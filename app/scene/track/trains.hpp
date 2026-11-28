@@ -25,18 +25,16 @@ namespace rct3::scene::track
 {
 
     /// Gives the tracked ride `index` of the scene's rides `trains` trains of `cars` cars, of the kind its first
-    /// train already is, with their seats and (in car_fits) how each car of a train sits on the track. On a course
-    /// with a station the cars are as many as its shortest station takes, and the trains as many as the course
-    /// takes (rct3::park::track::trains_fitting); a shuttle runs one. Whether its riders sit on arms.
+    /// train already is, fitted to its course as simulation::fit_trains does, and (in car_fits) how each car of a
+    /// train sits on the track. Whether its riders sit on arms.
     bool fit_trains(park::ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex index, i32 trains, i32 cars);
 
     /// Reads, the first time it is asked of the tracked ride `index`, the trains its kind offers and the car
     /// counts its train allows (the scene's train_choices and train_limits).
     void ready_trains(park::ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex index);
 
-    /// Stands the trains of the tracked ride `index` at its station: the first's front where trains set off, each
-    /// other queued behind the one before; boats back along their dock from its end. Nothing for a ride whose cars
-    /// are not fitted (car_fits) or whose course runs no train.
+    /// Stands the trains of the tracked ride `index` on its course as simulation::stand_trains does. Nothing for a
+    /// ride whose cars are not fitted (car_fits).
     void stand_trains(park::ParkScene& scene, save::model::RideIndex index);
 
     /// Gives the boat ride `index`, once the park runs it, a boat for each of its trains, all at its dock, sailing

@@ -111,7 +111,7 @@ declare namespace clipboard {
 
 declare namespace ui {
     /** The middle of the widget at `path` (such as "tools/Land/Land") and its edges, or undefined when it is not shown;
-     * `on` for a toggle button or a tick box, `text` for an edit box, a label, a button with words or a drop-down list's pick, `rows` for a
+     * `disabled` for one greyed out, `on` for a toggle button or a tick box, `text` for an edit box, a label, a button with words or a drop-down list's pick, `rows` for a
      * table (each row's cells as shown), `tooltip` for one with help.
      * These stay optional: they follow the widget's kind, which no field gives. */
     function find(path: string):
@@ -122,6 +122,7 @@ declare namespace ui {
               top: number;
               right: number;
               bottom: number;
+              disabled?: true;
               on?: boolean;
               text?: string;
               rows?: string[][];
@@ -539,7 +540,7 @@ declare namespace camera {
     function lens(): { drops: number; sheets: number };
     /** Riding along: in a car of a ride with a track (its place in rides.list() and the car's), on a flat ride (the
      *  seat or its fixed camera), going with a person (their place in people.list(); ride is -1), or AnimalCam with
-     *  an animal (its id in animals.list(); ride and car are -1). Once it is seen from (a frame or so after it
+     *  an animal (its id in animals.list(); ride and car are -1), the DartCam circling an escaped one. Once it is seen from (a frame or so after it
      *  starts, which no field tells), the rider's eyes in world units and the way they look. Undefined while the
      *  view is overhead. */
     function riding():
@@ -551,7 +552,7 @@ declare namespace camera {
               | { kind: "nose" | "front" | "rear"; ride: RideIndex; car: number }
               | { kind: "seat" | "fixed"; ride: RideIndex; car: number }
               | { kind: "guest" | "behind"; ride: -1; car: PersonIndex }
-              | { kind: "follow" | "static" | "head"; ride: -1; car: -1; animal: number }
+              | { kind: "follow" | "static" | "head" | "dartcam"; ride: -1; car: -1; animal: number }
           ))
         | undefined;
 }

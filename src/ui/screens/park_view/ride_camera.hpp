@@ -9,6 +9,9 @@
 // Once the pointer has been still a while the panel slides down out of sight, unless it is pinned or the
 // pointer is over it, and it slides back up as soon as the pointer moves. The owner tells it how far the
 // pointer moved each frame, and takes what the player asked for with take_action().
+//
+// The DartCam's sights cover the whole view behind the panel: a round scope, square in the middle, in four quarters,
+// and the screen dark on either side of it. They let the pointer through to the view, which aims and fires.
 #pragma once
 
 #include "core/types.hpp"
@@ -67,6 +70,29 @@ namespace rct3::ui::screens::park_view
     {
         bool cameras = false; ///< Other cameras on the train
         bool trains = false;  ///< Other trains
+    };
+
+    struct DartCamSightsStyle
+    {
+        /// The scope's top left, top right, bottom left and bottom right quarters.
+        std::array<std::string, 4> quarters;
+        std::string back; ///< Either side of the scope
+    };
+
+    /// The DartCam's sights over the whole of its rect.
+    class DartCamSights : public Widget
+    {
+    public:
+        DartCamSights(std::string name, DartCamSightsStyle style);
+
+        [[nodiscard]] bool takes_pointer() const override
+        {
+            return false;
+        }
+        void draw(DrawContext& context) const override;
+
+    private:
+        DartCamSightsStyle style_;
     };
 
     class RideCameraPanel : public Widget

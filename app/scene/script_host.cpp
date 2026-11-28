@@ -249,6 +249,8 @@ namespace rct3::scene
             const f32 across = scale / static_cast<f32>(view.width);
             const f32 down = scale / static_cast<f32>(view.height);
             Json found { { "x", (r.x0 + r.x1) / 2 * across }, { "y", (r.y0 + r.y1) / 2 * down }, { "left", r.x0 * across }, { "top", r.y0 * down }, { "right", r.x1 * across }, { "bottom", r.y1 * down } };
+            if (!w->enabled)
+                found["disabled"] = true;
             if (const auto* b = dynamic_cast<const ui::widgets::Button*>(core::as_pointer(w)); b != nullptr && b->toggle)
                 found["on"] = b->on;
             if (const auto* b = dynamic_cast<const ui::widgets::Button*>(core::as_pointer(w)); b != nullptr && !b->text.empty())
@@ -1015,7 +1017,7 @@ namespace rct3::scene
             Json out;
             if (park.riding_animal)
             {
-                constexpr std::array<std::string_view, 3> kViews { "follow", "static", "head" };
+                constexpr std::array<std::string_view, 4> kViews { "follow", "static", "head", "dartcam" };
                 out = { { "ride", -1 }, { "car", -1 }, { "animal", entt::to_integral(*park.riding_animal) }, { "kind", kViews[std::to_underlying(park.animal_eye)] } };
             }
             else if (park.riding_person)

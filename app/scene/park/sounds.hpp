@@ -119,7 +119,11 @@ namespace rct3::scene::park
         u32 built_heard = 0;                       ///< ParkScene::built when last looked at
         std::optional<audio::SoundBuffer> fanfare; ///< Of a level won
         u32 levels_heard = 0;                      ///< ParkScene::levels_won when last looked at
-        std::vector<audio::SoundBuffer> rumbles;   ///< Of the ground being shaped
+        u32 darts_fired_heard = 0;                 ///< ParkScene::darts_fired when last looked at
+        u32 darts_hit_heard = 0;                   ///< ParkScene::darts_hit when last looked at
+        audio::VoiceHandle helicopter;             ///< Its loop while the DartCam is on
+        bool helicopter_on = false;
+        std::vector<audio::SoundBuffer> rumbles; ///< Of the ground being shaped
         audio::VoiceHandle rumble;
         bool rumbling = false; ///< A stroke's rumble was started; one a stroke, though it ends first
         units::Seconds since_thump { 1 };

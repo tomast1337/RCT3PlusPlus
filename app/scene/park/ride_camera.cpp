@@ -218,6 +218,24 @@ namespace rct3::scene::park
         scene.riding_animal = animal;
         scene.animal_eye = eye;
         const ui::StringTable& strings = *assets.strings;
+        // The DartCam: its sights over the view, and the train buttons going from loose animal to loose animal.
+        ui::Widget& root = scene.desktop->root();
+        if (auto sights = root.find(kDartCamSightsName); sights && eye != AnimalEye::DartCam)
+            sights->close();
+        if (eye == AnimalEye::DartCam)
+        {
+            if (!root.find(kDartCamSightsName))
+                root.add<ui::screens::park_view::DartCamSights>(std::string(kDartCamSightsName), skins::dartcam_sights_style());
+            if (auto panel = root.find_as<ui::screens::park_view::RideCameraPanel>(kRideCameraName))
+            {
+                root.raise(*panel); // Its buttons over the sights
+                panel->show(strings::to_utf16(a->name), { .trains = loose_animals(scene).size() > 1 }, { });
+                panel->button(ui::screens::park_view::RideCameraAction::Leave).tooltip = strings.get("RidecamGUI_DartCamExit");
+                panel->button(ui::screens::park_view::RideCameraAction::PreviousTrain).tooltip = strings.get("DartCamGUI_PrevAnimalTT");
+                panel->button(ui::screens::park_view::RideCameraAction::NextTrain).tooltip = strings.get("DartCamGUI_NextAnimalTT");
+            }
+            return;
+        }
         constexpr std::array<std::string_view, 3> kNames { "AnimalCam_FollowCam", "AnimalCam_StaticCam", "AnimalCam_HeadCam" };
         // By AnimalEye, the ride camera panel's type icon that shows it best: behind, a fixed camera, the eyes.
         constexpr std::array<usize, 3> kIcons { std::to_underlying(rct3::park::object::RideEye::Rear), ui::screens::park_view::kFlatFixedType, std::to_underlying(rct3::park::object::RideEye::Front) };
@@ -257,6 +275,14 @@ namespace rct3::scene::park
         }
         const bool next = action == NextCamera || action == NextTrain;
         const auto step = [&](usize at, usize count) { return (at + (next ? 1 : count - 1)) % count; };
+        // In the DartCam, the trains are the other loose animals.
+        if (scene.riding_animal && scene.animal_eye == AnimalEye::DartCam)
+        {
+            const std::vector<entt::entity> loose = loose_animals(scene);
+            if (const auto at = std::ranges::find(loose, *scene.riding_animal); (action == PreviousTrain || action == NextTrain) && at != loose.end())
+                ride_animal(scene, assets, loose[step(static_cast<usize>(at - loose.begin()), loose.size())], AnimalEye::DartCam);
+            return;
+        }
         // With an animal, the type goes round its views, and the trains are the park's other animals out of their crates.
         if (scene.riding_animal)
         {
@@ -337,6 +363,8 @@ namespace rct3::scene::park
                 w->visible = true;
         if (auto panel = root.find(kRideCameraName))
             panel->close();
+        if (auto sights = root.find(kDartCamSightsName))
+            sights->close();
         if (scene.paused_for_ride)
             scene.park.speed.paused = true;
         scene.riding.reset();

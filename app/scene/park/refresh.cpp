@@ -1026,6 +1026,30 @@ namespace rct3::scene::park
                     scene.seat = rct3::park::looked_round(glm::translate(animal.world, glm::vec3(0, high.y * kHeadHigh, high.z)), scene.ride_turn);
                     scene.seat_across = rct3::park::kRideNarrowView;
                     break;
+                case AnimalEye::DartCam:
+                {
+                    // Chosen to match the original's feel: the helicopter goes slowly round, farther off and higher
+                    // for a bigger animal, bobbing up and down, never lower than kDartCamLowest over it.
+                    constexpr units::Radians kDartCamTurn { 0.05f }; ///< A second
+                    constexpr f32 kDartCamReach = 16;                ///< A size of animal farther off
+                    constexpr f32 kDartCamFar = 22;
+                    constexpr f32 kDartCamRise = 6; ///< A size of animal higher
+                    constexpr f32 kDartCamHigh = 17;
+                    constexpr f32 kDartCamBob = 5;
+                    constexpr f32 kDartCamBobPace = 1.4f; ///< Bobs for each turn round
+                    constexpr f32 kDartCamLowest = 10;
+                    const glm::vec3 size = high - low;
+                    const f32 big = (size.x + size.y + size.z) / 3 / 3;
+                    scene.dartcam_round.value += kDartCamTurn.value * seconds;
+                    const f32 round = scene.dartcam_round.value;
+                    const f32 ground = animal.world[3].y;
+                    const f32 up = std::max(ground + kDartCamRise * big + kDartCamHigh + kDartCamBob * std::sin(kDartCamBobPace * round), ground + kDartCamLowest);
+                    const f32 out = kDartCamReach * big + kDartCamFar;
+                    const glm::vec3 eye { middle.x + out * std::cos(round), up, middle.z + out * std::sin(round) };
+                    scene.seat = rct3::park::looked_round(rct3::park::seat_looking(eye, middle), scene.ride_turn);
+                    scene.seat_across = std::lerp(kDartCamWide, kDartCamNarrow, scene.dartcam_zoom);
+                    break;
+                }
             }
         }
         // The wheel pulls the view back off its mount, the farther the more it is turned. Pulled back, it stays

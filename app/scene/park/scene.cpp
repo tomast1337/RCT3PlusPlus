@@ -552,24 +552,76 @@ namespace rct3::scene::park
             const glm::vec2 moved(input.pointer.position.x - scene.last_pointer.x, input.pointer.position.y - scene.last_pointer.y);
             panel->pointer_moved(glm::length(moved) / scale);
             // Dragging over the view looks round from the seat, the way the pointer goes; a drag begun on the panel
-            // does not.
+            // does not. In the DartCam the pointer aims the sights instead, the farther from the middle of the view
+            // the farther off the animal, and holding the right button narrows them.
+            const bool dartcam = scene.riding_animal && scene.animal_eye == AnimalEye::DartCam;
+            const glm::vec2 screen(desktop.root().rect().width() * scale, desktop.root().rect().height() * scale);
+            const f32 pitch = options.flag(config::game::GameOption::InvertRideCameraY) ? -1.0f : 1.0f;
             if (!input.pointer.down)
                 scene.ride_dragging = false;
             else if (!over_interface && !scene.ride_dragging)
-                scene.ride_dragging = true;
-            else if (scene.ride_dragging)
             {
-                const glm::vec2 screen(desktop.root().rect().width() * scale, desktop.root().rect().height() * scale);
-                const f32 pitch = options.flag(config::game::GameOption::InvertRideCameraY) ? -1.0f : 1.0f;
+                scene.ride_dragging = true;
+                // A click over the DartCam's view fires a dart where its sights are.
+                if (dartcam && scene.seat)
+                {
+                    scene.darts.push_back({ .at = glm::vec3((*scene.seat)[3]), .velocity = glm::normalize(glm::vec3((*scene.seat)[2])) * kDartSpeed.value, .left = kDartLife });
+                    ++scene.darts_fired;
+                }
+            }
+            else if (scene.ride_dragging && !dartcam)
                 scene.ride_turn = rct3::park::look_round_limited(scene.ride_turn + glm::vec2(-moved.x / screen.x, -pitch * moved.y / screen.y) * rct3::park::kRideLookPerScreen);
+            if (dartcam && screen.x > 0 && screen.y > 0)
+            {
+                const glm::vec2 off = (glm::vec2(input.pointer.position.x, input.pointer.position.y) - screen / 2.0f) / (screen / 2.0f);
+                scene.ride_turn = glm::clamp(glm::vec2(-off.x, -pitch * off.y), -1.0f, 1.0f) * kDartCamAim.value;
+                scene.dartcam_zoom = std::clamp(scene.dartcam_zoom + (input.right ? 1.0f : -1.0f) * elapsed.value / kDartCamZooming.value, 0.0f, 1.0f);
             }
             if (!over_interface)
                 scene.ride_pull = std::clamp(scene.ride_pull - input.pointer.wheel.y * kRidePullPerNotch, 0.0f, kRidePullMost);
             scene.last_pointer = input.pointer.position;
-            if ((scene.riding_person && *scene.riding_person >= scene.shown_people.size()) || (scene.riding_animal && !std::ranges::contains(scene.drawn_animals.placed_animals, *scene.riding_animal)))
+            // The DartCam's animal once in a crate or home again: on to the next loose one, else back.
+            if (const std::vector<entt::entity> loose = dartcam ? loose_animals(scene) : std::vector<entt::entity> { }; dartcam && !std::ranges::contains(loose, *scene.riding_animal) && !loose.empty() && std::ranges::contains(scene.drawn_animals.placed_animals, loose.front()))
+                ride_animal(scene, assets, loose.front(), AnimalEye::DartCam);
+            else if ((dartcam && !std::ranges::contains(loose, *scene.riding_animal)) || (scene.riding_person && *scene.riding_person >= scene.shown_people.size()) || (scene.riding_animal && !std::ranges::contains(scene.drawn_animals.placed_animals, *scene.riding_animal)))
                 stop_riding(scene);
             if (const auto action = panel->take_action())
                 ride_action(scene, assets, *action);
+        }
+        // Darts fly on, falling a little, till they strike the ground or a loose animal, which falls asleep; one
+        // that strikes nothing is gone after a while. Only loose animals take a dart; others it passes by.
+        // shortcut: a dart is not drawn, only the dust where it strikes; draw the dart's model once it is found.
+        if (!scene.darts.empty())
+        {
+            const std::vector<entt::entity> loose = loose_animals(scene);
+            const DrawnAnimals& drawn = scene.drawn_animals;
+            std::erase_if(scene.darts, [&](Dart& dart) {
+                const glm::vec3 from = dart.at;
+                dart.velocity.y -= kDartFall * elapsed.value;
+                dart.at += dart.velocity * elapsed.value;
+                const f32 length = glm::distance(from, dart.at);
+                const rct3::park::Ray ray { from, length > 0 ? (dart.at - from) / length : glm::vec3(0, -1, 0) };
+                f32 nearest = scene.grid.height_at(dart.at.x, dart.at.z).value_or(-rct3::park::kFar) >= dart.at.y ? length : length + 1;
+                std::optional<entt::entity> struck;
+                for (usize i = 0; i < drawn.placed.size() && i < drawn.placed_animals.size(); ++i)
+                {
+                    if (!std::ranges::contains(loose, drawn.placed_animals[i]))
+                        continue;
+                    const glm::mat4 back = glm::inverse(drawn.placed[i].world);
+                    const rct3::park::Ray local { glm::vec3(back * glm::vec4(ray.origin, 1.0f)), glm::vec3(back * glm::vec4(ray.direction, 0.0f)) };
+                    if (const auto t = rct3::park::object::box_hit(local, drawn.placed[i].body->low, drawn.placed[i].body->high); t && *t <= nearest)
+                    {
+                        nearest = *t;
+                        struck = drawn.placed_animals[i];
+                    }
+                }
+                if (nearest > length)
+                    return (dart.left -= elapsed).value <= 0;
+                fire_park_particles(scene.particles, "Dust", ray.origin + ray.direction * nearest, glm::vec3(0, 1, 0));
+                if (struck && simulation::tranquilise(scene.sim, *struck))
+                    ++scene.darts_hit;
+                return true;
+            });
         }
         if (!scene.riding_along())
             profiling::section("Camera", [&] { move_camera(scene, input, over, options, elapsed); });
@@ -1210,7 +1262,7 @@ namespace rct3::scene::park
             if (bar->rating_button().take_click())
                 open_management_window(desktop, ui::screens::management::ManagementTopic::ParkOperations, ui::screens::management::kRatingTab, management_facts(scene), *assets.strings, assets.palette, info_units(assets, options));
             if (const std::vector<entt::entity> loose = loose_animals(scene); bar->escaped_button().take_click() && !loose.empty())
-                ride_animal(scene, assets, loose.front(), AnimalEye::Follow);
+                ride_animal(scene, assets, loose.front(), AnimalEye::DartCam);
         }
         for (const ui::PlayCommand c : input.commands)
         {

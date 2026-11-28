@@ -281,6 +281,22 @@ namespace rct3::scene::park
             (void)engine.play(*sounds.fanfare, { });
             logging::logger("audio").info("fanfare for a level won");
         }
+        // The DartCam's helicopter, heard while it is on, and its darts, fired and striking an animal.
+        if (const bool dartcam = scene.riding_animal && scene.animal_eye == AnimalEye::DartCam && !quiet; dartcam != sounds.helicopter_on)
+        {
+            sounds.helicopter_on = dartcam;
+            engine.stop(sounds.helicopter);
+            sounds.helicopter = { };
+            if (const PackSound* rotor = dartcam ? pack_sound(sounds, "Helicopter") : nullptr)
+                if (const auto played = engine.play(rotor->buffer, { .volume = kEffectLevel, .loop = true }))
+                    sounds.helicopter = *played;
+        }
+        if (scene.darts_fired != std::exchange(sounds.darts_fired_heard, scene.darts_fired) && !quiet)
+            if (const PackSound* fired = pack_sound(sounds, "DartFire"))
+                (void)engine.play(fired->buffer, { .volume = kEffectLevel });
+        if (scene.darts_hit != std::exchange(sounds.darts_hit_heard, scene.darts_hit) && !quiet)
+            if (const PackSound* hit = pack_sound(sounds, "DartHitAnimal"))
+                (void)engine.play(hit->buffer, { .volume = kEffectLevel });
         if (!scene.land.rumble)
         {
             engine.stop(sounds.rumble);

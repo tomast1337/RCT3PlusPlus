@@ -59,8 +59,9 @@ TEST_CASE("the bar sits centred along the top, its items inside it and in order"
     f32 last = r.x0;
     for (const auto& child : f.bar->children())
     {
-        // Hidden ones may share a place with another, as the money's two arrows do.
-        if (!child->visible)
+        // Hidden ones may share a place with another, as the money's two arrows do. The escaped animals button
+        // sits over the empty end of the date's room, as the game has it.
+        if (!child->visible || child->name() == "escaped_animals")
             continue;
         const Rect c = child->rect();
         CHECK(c.x0 >= last);
@@ -263,6 +264,26 @@ TEST_CASE("the bar's last button turns the people's highlights on and off, off a
     f.click(f.bar->highlight_button());
     f.desktop.update({ });
     CHECK_FALSE(f.bar->highlights());
+}
+
+TEST_CASE("the escaped animals button may be pressed only while animals are loose, telling which")
+{
+    Fixture f;
+    f.strings.add("DartCam_DoTheDartCam", u"Los");
+    f.strings.add("DartCam_NoAnimalsEscaped", u"Ruhig");
+    widgets::Button& button = f.bar->escaped_button();
+    CHECK(button.icon == "DartCam_TopButton");
+    CHECK(button.rect().x1 < f.bar->highlight_button().rect().x0);
+    f.bar->show({ });
+    CHECK_FALSE(button.enabled);
+    CHECK(button.tooltip == u"Ruhig");
+    f.click(button);
+    CHECK_FALSE(button.take_click());
+    f.bar->show({ .animals_loose = true });
+    CHECK(button.enabled);
+    CHECK(button.tooltip == u"Los");
+    f.click(button);
+    CHECK(button.take_click());
 }
 
 TEST_CASE("an arrow before the money shows which way last month went")

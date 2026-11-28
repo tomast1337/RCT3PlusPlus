@@ -158,6 +158,16 @@ namespace rct3::scene::park
 
     } // namespace
 
+    std::vector<entt::entity> loose_animals(const ParkScene& scene)
+    {
+        std::vector<entt::entity> loose;
+        const auto& r = scene.sim.registry;
+        for (const auto [e, animal] : r.view<const simulation::Animal>().each())
+            if (animal.escaped && animal.job != simulation::AnimalJob::Crated && animal.job != simulation::AnimalJob::AwaitingPickup && !r.all_of<simulation::Held>(e))
+                loose.push_back(e);
+        return loose;
+    }
+
     std::vector<usize> ride_seats(const ParkScene& scene, save::model::RideIndex ride, rct3::park::object::RideEye eye)
     {
         std::vector<usize> seats;

@@ -21,6 +21,9 @@ namespace rct3::scene::park
     struct ParkScene;
     enum class AnimalEye : u8;
 
+    /// The escaped animals still loose: awake, or asleep where a dart felled them, but not yet in a crate or carried.
+    [[nodiscard]] std::vector<entt::entity> loose_animals(const ParkScene& scene);
+
     /// Of the cars of ride `ride`, those with a camera of kind `eye`, in the order the park keeps them.
     [[nodiscard]] std::vector<usize> ride_seats(const ParkScene& scene, save::model::RideIndex ride, rct3::park::object::RideEye eye);
 

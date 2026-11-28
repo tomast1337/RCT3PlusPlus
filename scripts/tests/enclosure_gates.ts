@@ -2,7 +2,8 @@
 //
 // A safari ride's track through an animal enclosure. On the game's blank landscape a small enclosure is fenced,
 // then a safari transport's station is laid beside it and a run of straights through it: where the track goes in
-// and comes out the fence takes its gate piece in place of a panel. Tested, the ride's cars open each gate as they
+// and comes out the fence takes its gate piece in place of a panel. The view menu's walk view shows the pen's tiles
+// all walkable, the low track across it too. Tested, the ride's cars open each gate as they
 // come to it, and it shuts again behind them.
 //
 //   ./nob script scripts/tests/enclosure_gates.ts -- --no-audio
@@ -99,6 +100,24 @@ expect(
     `both gates shut, not ${JSON.stringify(map.gates())}`,
 );
 await screenshot("safari_gates");
+
+// The view menu's walk view tints the pen's tiles: all walked on, the low track across it too.
+const walk_view = "tools/View/AnimalWalkingGridOff";
+if (ui.find(walk_view) === undefined)
+    await ui.click(`tools/View/${must(ui.children("tools/View"), "tools/View shown")[0]}`);
+await frames(4);
+await ui.click(walk_view);
+await frames(10);
+for (let col = a.col; col <= a.col + 2; ++col)
+    for (let row = a.row - 1; row <= a.row + 1; ++row)
+        expect(
+            map.tile(col, row)!.walkable === true,
+            `tile ${col}, ${row} walked on, not ${JSON.stringify(map.tile(col, row))}`,
+        );
+expect(map.tile(a.col - 1, a.row)!.walkable === undefined, "no walk outside the pen");
+await screenshot("walk_view");
+await ui.click(walk_view);
+await frames(4);
 
 // Tested, its cars open each gate as they come to it, and it shuts again behind them.
 expect(rides.setState(ride, "testing") == null, "the ride tested");

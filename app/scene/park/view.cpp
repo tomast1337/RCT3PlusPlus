@@ -4,6 +4,7 @@
 #include "core/types.hpp"
 #include "logging/log.hpp"
 #include "park/camera.hpp"
+#include "park/tile_shaping.hpp"
 #include "park/view_lines.hpp"
 #include "scene/park/scene.hpp"
 #include "scene/track/laying.hpp"
@@ -22,6 +23,8 @@ namespace rct3::scene::park
     {
         constexpr glm::vec4 kGridColour { 0.0f, 0.0f, 0.0f, 0.35f };
         constexpr glm::vec4 kContourColour { 1.0f, 1.0f, 1.0f, 0.45f };
+        constexpr glm::vec4 kWalkableColour { 0.25f, 0.55f, 1.0f, 0.45f };   ///< Over an enclosure tile animals walk on
+        constexpr glm::vec4 kUnwalkableColour { 1.0f, 0.55f, 0.15f, 0.55f }; ///< And over one they keep off
         /// How far from the middle of the view heights are labelled, in world units: farther, they crowd. Our
         /// own value.
         constexpr f32 kLabelReach = 48.0f;
@@ -100,11 +103,20 @@ namespace rct3::scene::park
             drop(device, scene.height_ticks);
         update(device, scene.grid_lines, scene.show_grid, [&] { return rct3::park::grid_lines(scene.grid, kGridColour); });
         update(device, scene.contour_lines, scene.show_contours, [&] { return rct3::park::contour_lines(scene.grid, rct3::park::kContourStep, kContourColour); });
+        update(device, scene.animal_tiles, scene.show_animal_tiles, [&] {
+            rct3::park::TerrainMesh mesh;
+            const save::model::EnclosureMap& map = scene.enclosures;
+            for (i32 row = 0; row < map.rows; ++row)
+                for (i32 col = 0; col < map.cols; ++col)
+                    if (const auto k = static_cast<usize>(row * map.cols + col); map.at(col, row) && scene.grid.contains(col, row))
+                        rct3::park::tile_marks(mesh, scene.grid, col, row, col, row, rct3::park::TilePart::Whole, k < scene.animal_walkable.size() && scene.animal_walkable[k] ? kWalkableColour : kUnwalkableColour);
+            return mesh;
+        });
     }
 
     void draw_view_lines(render::Device& device, const ParkScene& scene, const glm::mat4& transform, const render::SceneLight& light)
     {
-        for (const ViewLines* lines : { &scene.grid_lines, &scene.contour_lines, &scene.land_marks, &scene.delete_marks, &scene.enclosure_marks, &scene.pool_marks, &scene.height_ticks })
+        for (const ViewLines* lines : { &scene.grid_lines, &scene.contour_lines, &scene.animal_tiles, &scene.land_marks, &scene.delete_marks, &scene.enclosure_marks, &scene.pool_marks, &scene.height_ticks })
         {
             if (lines->count == 0)
                 continue;
@@ -126,6 +138,7 @@ namespace rct3::scene::park
     {
         drop(device, scene.grid_lines);
         drop(device, scene.contour_lines);
+        drop(device, scene.animal_tiles);
         drop(device, scene.land_marks);
         drop(device, scene.pool_marks);
         drop(device, scene.height_ticks);

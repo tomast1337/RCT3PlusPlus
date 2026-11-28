@@ -298,6 +298,7 @@ namespace rct3::scene::park
                 }
             }
         });
+        scene.walk_stale = true;
         if (enclosure_reshaped)
             enclosures_changed(scene, assets);
         // The ground is built in chunks, and only those the change reaches are built again: with the tile

@@ -946,6 +946,8 @@ namespace rct3::scene
                 return nullptr;
             const save::model::TerrainCell& c = g.at(col, row);
             Json tile { { "corners", c.corners }, { "surface", c.surface }, { "cliff", c.cliff_style }, { "owned", rct3::park::owned_outright(c) }, { "ownership", save::model::to_string(c.ownership()) }, { "enclosure", park_->enclosures.at(col, row).value_or(-1) }, { "fence", kFenceWears[std::to_underlying(park_->enclosures.wear_at(col, row))] } };
+            if (const auto k = static_cast<usize>(row * park_->enclosures.cols + col); park_->enclosures.at(col, row) && k < park_->animal_walkable.size())
+                tile["walkable"] = static_cast<bool>(park_->animal_walkable[k]);
             for (const save::model::WaterBody& b : park_->footpaths.water.bodies)
                 if (rct3::park::water::holds(b, { col, row }))
                     tile["water"] = b.level;

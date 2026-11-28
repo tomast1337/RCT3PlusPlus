@@ -571,6 +571,8 @@ interface Tile {
     enclosure: number;
     /** How worn the enclosure fence on it is; sound for a tile with none. */
     fence: "sound" | "damaged" | "broken";
+    /** In an enclosure: whether its animals may walk on it. */
+    walkable?: boolean;
     /** The surface height of the water on it, when it holds any. */
     water?: number;
 }

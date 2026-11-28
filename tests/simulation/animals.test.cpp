@@ -1064,3 +1064,37 @@ TEST_CASE("animals: a park's saved young come in at their age, growing up when t
         if (a.name == "Zia")
             CHECK(a.adult);
 }
+
+TEST_CASE("animals: a park's saved animals come in with their rest after a birth, which were bred, and their families")
+{
+    SimWorld world;
+    const AnimalGround ground = two_pens();
+    using save::model::PeopleRef;
+    save::model::ZooAnimal father { .id = 10, .first_names = "Zack", .is_male = true, .is_adult = true, .species = "zebu" };
+    save::model::ZooAnimal mother { .id = 11, .first_names = "Zoe", .is_adult = true, .species = "zebu", .pregnancy_timer = 360, .babies_in_womb = 1, .dont_breed_timer = -5, .mate = PeopleRef { 10 } };
+    save::model::ZooAnimal rested { .id = 12, .first_names = "Zara", .is_adult = true, .species = "zebu", .dont_breed_timer = 360 * 2, .mate = PeopleRef { 10 } };
+    save::model::ZooAnimal young { .id = 13, .first_names = "Zia", .is_adult = false, .species = "zebu", .flags = 1 | 2, .mother = PeopleRef { 11 }, .father = PeopleRef { 10 } };
+    save::model::ZooAnimal orphan { .id = 14, .first_names = "Zed", .is_adult = false, .species = "zebu", .flags = 2, .mother = PeopleRef { 99 } };
+    const std::array saved { father, mother, rested, young, orphan };
+    import_animals(world, saved, ground.enclosure, [](const save::model::ZooAnimal& z) { return z.first_names; }, 0);
+    const auto named = [&](std::string_view name) {
+        const auto view = world.registry.view<const Animal>();
+        const auto found = std::ranges::find_if(view, [&](entt::entity e) { return view.get<const Animal>(e).name == name; });
+        REQUIRE(found != view.end());
+        return *found;
+    };
+    const Animal& her = world.registry.get<Animal>(named("Zoe"));
+    CHECK(her.rest.value == 0);
+    CHECK(her.mate == named("Zack"));
+    CHECK(her.origin == AnimalOrigin::Bought);
+    const Animal& zara = world.registry.get<Animal>(named("Zara"));
+    CHECK(zara.rest.value == doctest::Approx(2 * kAnimalMonth.value));
+    CHECK(zara.mate == entt::null); // Not carrying
+    const Animal& zia = world.registry.get<Animal>(named("Zia"));
+    CHECK(zia.origin == AnimalOrigin::Bred);
+    CHECK(zia.mother == named("Zoe"));
+    CHECK(zia.father == named("Zack"));
+    const Animal& zed = world.registry.get<Animal>(named("Zed"));
+    CHECK(zed.origin == AnimalOrigin::Bought);
+    CHECK(zed.mother == entt::null);
+}

@@ -40,6 +40,7 @@ namespace rct3::save::model
             constexpr std::string_view part_group = "PPGDatabaseEntry";
             constexpr std::string_view passport = "GlobalPassportData";
             constexpr std::string_view animal_house = "AnimalShelter";
+            constexpr std::string_view family_member = "WildAnimalFamilyMember";
         } // namespace cls
 
         namespace at
@@ -253,6 +254,13 @@ namespace rct3::save::model
             constexpr std::string_view wa_visual = "Visual";
             constexpr std::string_view wa_pregnancy = "PregnancyTimer";
             constexpr std::string_view wa_babies = "NumBabiesInWomb";
+            constexpr std::string_view wa_rest = "DontBreedTimer";
+            constexpr std::string_view wa_flags = "Flags";
+            constexpr std::string_view wa_father_member = "FatherFamilyMember";
+            // its family member
+            constexpr std::string_view fm_member = "Member";
+            constexpr std::string_view fm_mother = "Mother";
+            constexpr std::string_view fm_father = "Father";
             constexpr std::string_view wa_enclosure_score = "EnclosureHealthScore";
             constexpr std::string_view wa_thoughts = "ThoughtsAbout";
             // groups
@@ -1062,6 +1070,9 @@ namespace rct3::save::model
             .visual = ref(get(at::wa_visual), index),
             .pregnancy_timer = core::none_if_negative(read_f32(get(at::wa_pregnancy), -1)),
             .babies_in_womb = read_i32(get(at::wa_babies)),
+            .dont_breed_timer = read_f32(get(at::wa_rest)),
+            .flags = static_cast<u32>(read_i32(get(at::wa_flags))),
+            .mate = ref(get(at::wa_father_member), index),
             .enclosure_health_score = read_f32(get(at::wa_enclosure_score)),
             .thoughts = thoughts(get(at::wa_thoughts), index),
         };
@@ -1311,6 +1322,27 @@ namespace rct3::save::model
                             if (const auto v = decode_object(file, *visual))
                                 if (const auto world = v->find(at::world_matrix); world && world->floats().size() == z->world.size())
                                     std::ranges::copy(world->floats(), z->world.begin());
+                        // Its family: the file names family member objects, each standing for one animal.
+                        // shortcut: a member's Mother and Father are taken to name either members or animals, as no
+                        // shipped park has a family to show which; settle it with a park saved with young.
+                        const auto animal_of = [&](PeopleRef r) -> PeopleRef {
+                            const auto o = resolve(r, index);
+                            if (!o)
+                                return { };
+                            const auto d = decode_object(file, *o);
+                            if (!d)
+                                return { };
+                            if (d->class_name == cls::wild_animal)
+                                return r;
+                            return d->class_name == cls::family_member ? ref(d->find(at::fm_member), index) : PeopleRef { };
+                        };
+                        z->mate = animal_of(z->mate);
+                        if (const auto member = resolve(z->family_membership, index))
+                            if (const auto m = decode_object(file, *member); m && m->class_name == cls::family_member)
+                            {
+                                z->mother = animal_of(ref(m->find(at::fm_mother), index));
+                                z->father = animal_of(ref(m->find(at::fm_father), index));
+                            }
                         m.zoo_animals.push_back(std::move(*z));
                     }
                     break;

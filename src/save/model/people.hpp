@@ -530,6 +530,11 @@ namespace rct3::save::model
         std::array<f32, 16> world { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
         std::optional<f32> pregnancy_timer { }; ///< None when not pregnant
         i32 babies_in_womb = 0;
+        f32 dont_breed_timer = 0; ///< Left of its rest after a birth; nought or below once rested
+        u32 flags = 0;
+        /// Animals (WildAnimal objects) found through its family objects: its parents, and while pregnant the
+        /// father of its young; none where the file names none.
+        PeopleRef mother { }, father { }, mate { };
         f32 enclosure_health_score = 0;
         std::array<Thought, kThoughtSlots> thoughts { };
     };

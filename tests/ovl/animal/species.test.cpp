@@ -140,3 +140,39 @@ TEST_CASE("a prey count over the list's bytes leaves the prey out")
     REQUIRE(items[0].species.has_value());
     CHECK(items[0].species->prey.empty());
 }
+
+TEST_CASE("an animal's sounds name the motion each goes with, its pitch and volume, and how far it is heard")
+{
+    Pool pool;
+    pool.add("wombat:was");
+    pool.add("Grunt:snd");
+    pool.add("Snore:snd");
+    const u32 at = pool.base();
+    // The species, its one animal block with two sounds, then the sounds; the second keeps the usual distances.
+    std::vector<std::byte> bytes;
+    put(bytes, { 0, 0, 0, 0, 0, 0, at + 0x40 });
+    bytes.resize(0x40, std::byte { 0 });
+    bytes.resize(0x40 + 0x50, std::byte { 0 });
+    put(bytes, { 2, at + 0x98 });
+    put(bytes, { 0, 21, bits(0.5f), bits(0.8f), bits(1.2f), bits(0.3f), bits(0.6f), bits(4), bits(40), 0, 0 });
+    put(bytes, { 0, 15, 0, bits(1), bits(1), bits(1), bits(1), bits(-1), bits(-1), 0, 0 });
+    const auto overlay = make_record_overlay(5, pool, "wombat:was", bytes, { { 0x98, "Grunt:snd" }, { 0x98 + 0x2C, "Snore:snd" } });
+    const auto items = read_animal_species(overlay, overlay.common());
+    REQUIRE(items[0].species.has_value());
+    REQUIRE(items[0].species->variants[0].has_value());
+    const auto& sounds = items[0].species->variants[0]->sounds;
+    REQUIRE(sounds.size() == 2);
+    CHECK(sounds[0].sound == "Grunt");
+    CHECK(sounds[0].motion == 21);
+    CHECK(sounds[0].delay == 0.5f);
+    CHECK(sounds[0].pitch_low == 0.8f);
+    CHECK(sounds[0].pitch_high == 1.2f);
+    CHECK(sounds[0].volume_low == 0.3f);
+    CHECK(sounds[0].volume_high == 0.6f);
+    CHECK(sounds[0].near == 4);
+    CHECK(sounds[0].far == 40);
+    CHECK(sounds[1].sound == "Snore");
+    CHECK(sounds[1].motion == 15);
+    CHECK(sounds[1].near == 10);
+    CHECK(sounds[1].far == 100);
+}

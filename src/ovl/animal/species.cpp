@@ -46,6 +46,18 @@ namespace rct3::ovl::animal
         constexpr usize kVariantRarity = 0x18;
         constexpr usize kVariantDescription = 0x1C;
         constexpr usize kVariantIcon = 0x30;
+        // Its sounds, past the block as first read.
+        constexpr usize kVariantWithSounds = 0x58;
+        constexpr usize kSoundCount = 0x50;
+        constexpr usize kSoundList = 0x54;
+        constexpr usize kSoundSize = 0x2C;
+        constexpr i32 kMostSounds = 256; // Far over the two dozen of the game's noisiest animal
+        constexpr usize kSoundMotion = 0x04;
+        constexpr usize kSoundDelay = 0x08;
+        constexpr usize kSoundPitch = 0x0C;
+        constexpr usize kSoundVolume = 0x14;
+        constexpr usize kSoundNear = 0x1C;
+        constexpr usize kSoundFar = 0x20;
 
     } // namespace
 
@@ -99,6 +111,17 @@ namespace rct3::ovl::animal
                         continue;
                     if (const auto v = ItemRecord::open(space, refs, at, kVariantSize))
                         s.variants[i] = AnimalVariant { v->ref(kVariantModel, "mdl"), v->ref(kVariantMotions, "wad"), v->ref(kVariantDescription, "txt"), v->ref(kVariantIcon, "gsi"), v->read_i32(kVariantPrice), v->real(kVariantRarity) };
+                    const auto v = ItemRecord::open(space, refs, at, kVariantWithSounds);
+                    const i32 count = v ? v->read_i32(kSoundCount) : 0;
+                    if (!s.variants[i] || count <= 0 || count > kMostSounds)
+                        continue;
+                    if (const auto list = ItemRecord::open(space, refs, v->read_u32(kSoundList), kSoundSize * static_cast<usize>(count)))
+                        for (usize k = 0; k < static_cast<usize>(count); ++k)
+                        {
+                            const usize e = k * kSoundSize;
+                            const auto distance = [&](usize offset, f32 otherwise) { return list->real(e + offset) < 0 ? otherwise : list->real(e + offset); };
+                            s.variants[i]->sounds.push_back({ .sound = std::string(list->ref(e, "snd")), .motion = list->read_u32(e + kSoundMotion), .delay = list->real(e + kSoundDelay), .pitch_low = list->real(e + kSoundPitch), .pitch_high = list->real(e + kSoundPitch + 4), .volume_low = list->real(e + kSoundVolume), .volume_high = list->real(e + kSoundVolume + 4), .near = distance(kSoundNear, AnimalSound { }.near), .far = distance(kSoundFar, AnimalSound { }.far) });
+                        }
                 }
                 item.species = s;
             }

@@ -4,7 +4,6 @@
 #include "core/types.hpp"
 #include "logging/log.hpp"
 #include "park/camera.hpp"
-#include "park/tile_shaping.hpp"
 #include "park/view_lines.hpp"
 #include "scene/park/scene.hpp"
 #include "scene/track/laying.hpp"
@@ -109,7 +108,21 @@ namespace rct3::scene::park
             for (i32 row = 0; row < map.rows; ++row)
                 for (i32 col = 0; col < map.cols; ++col)
                     if (const auto k = static_cast<usize>(row * map.cols + col); map.at(col, row) && scene.grid.contains(col, row))
-                        rct3::park::tile_marks(mesh, scene.grid, col, row, col, row, rct3::park::TilePart::Whole, k < scene.animal_walkable.size() && scene.animal_walkable[k] ? kWalkableColour : kUnwalkableColour);
+                    {
+                        // Each tile filled, a little in from its edges so the tiles stay apart, just over the ground.
+                        constexpr f32 kInset = 0.06f; ///< Of a tile
+                        constexpr f32 kLift = 0.04f;  ///< World units
+                        const glm::vec4 colour = k < scene.animal_walkable.size() && scene.animal_walkable[k] ? kWalkableColour : kUnwalkableColour;
+                        const auto first = static_cast<u32>(mesh.vertices.size());
+                        for (const glm::vec2 corner : { glm::vec2 { kInset, kInset }, glm::vec2 { 1 - kInset, kInset }, glm::vec2 { 1 - kInset, 1 - kInset }, glm::vec2 { kInset, 1 - kInset } })
+                        {
+                            const f32 x = scene.grid.origin_x + (static_cast<f32>(col) + corner.x) * scene.grid.tile_size_x;
+                            const f32 z = scene.grid.origin_z + (static_cast<f32>(row) + corner.y) * scene.grid.tile_size_z;
+                            mesh.vertices.push_back({ .position = { x, scene.grid.height_at(x, z).value_or(0.0f) + kLift, z }, .colour = colour, .normal = { 0, 1, 0 } });
+                        }
+                        for (const u32 i : { 0u, 1u, 2u, 0u, 2u, 3u, 0u, 2u, 1u, 0u, 3u, 2u })
+                            mesh.indices.push_back(first + i);
+                    }
             return mesh;
         });
     }

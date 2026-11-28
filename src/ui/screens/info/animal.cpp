@@ -67,6 +67,9 @@ namespace rct3::ui::screens::info
                 case AnimalJob::Playing:
                     // Likewise their time together runs only once both stand.
                     return a.busy.value < simulation::kAnimalRates.playing.value ? "WildAnimalState_Playing" : "WildAnimalState_PlayWithAnimals_MoveTo";
+                case AnimalJob::Tranquilised: // Escaped still, above, till carried home
+                case AnimalJob::AwaitingPickup:
+                    return "WildAnimalState_Escaped";
             }
             return { };
         }

@@ -526,6 +526,8 @@ namespace rct3::simulation
             switch (animal.job)
             {
                 case AnimalJob::Crated:
+                case AnimalJob::Tranquilised: // Never here: darted ones stand still, above
+                case AnimalJob::AwaitingPickup:
                     break;
                 case AnimalJob::Idle:
                     animal.busy.value -= dt.value;

@@ -10,6 +10,7 @@
 #include "simulation/animals.hpp"
 #include "simulation/systems.hpp"
 
+#include <algorithm>
 #include <array>
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -69,7 +70,8 @@ namespace rct3::scene
                 return Walking;
             if (animal.job == AnimalJob::Feeding)
                 return animal.hunger.value >= animal.thirst.value ? Eating : Drinking;
-            if (animal.job == AnimalJob::Sleeping)
+            // A darted animal lies down as one going to sleep does, then sleeps.
+            if (animal.job == AnimalJob::Sleeping || animal.job == AnimalJob::Tranquilised)
                 return Sleeping;
             // At play once its time together runs; the one that sought the other plays the first half.
             if (animal.job == AnimalJob::Playing && animal.busy.value < simulation::kAnimalRates.playing.value && r.valid(animal.partner))
@@ -143,7 +145,8 @@ namespace rct3::scene
         {
             const simulation::Pose at = simulation::between_steps(pose, scene.sim_time / simulation::kTickSeconds);
             const glm::mat4 world = glm::rotate(glm::translate(glm::mat4(1.0f), at.position), at.heading.value, glm::vec3(0.0f, 1.0f, 0.0f));
-            const auto body = animal.job == simulation::AnimalJob::Crated || !drawn.library ? std::nullopt : drawn.library->body(animal.species, age_of(animal));
+            const bool waiting = animal.job == simulation::AnimalJob::AwaitingPickup;
+            const auto body = animal.job == simulation::AnimalJob::Crated || waiting || !drawn.library ? std::nullopt : drawn.library->body(animal.species, age_of(animal));
             if (!body)
             {
                 // shortcut: the helicopter hangs still and draws no rope; animate its rotor and draw the rope once
@@ -151,7 +154,10 @@ namespace rct3::scene
                 const f32 lift = animal.flying.value / simulation::kAnimalRates.delivery.value * kDropHeight.value;
                 const glm::mat4 lifted = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, lift, 0.0f)) * world;
                 crated.push_back(e);
-                crate_places.push_back(lifted);
+                // shortcut: the crate round a darted animal grows up out of the ground where the game fades it in;
+                // fade it once moving meshes take a colour each.
+                const f32 grown = waiting ? 1 - animal.busy.value / simulation::kAnimalRates.crate_fade.value : 1.0f;
+                crate_places.push_back(glm::scale(lifted, glm::vec3(1.0f, std::clamp(grown, 0.05f, 1.0f), 1.0f)));
                 if (animal.flying.value > 0 && helicopters)
                 {
                     flown.push_back(e);

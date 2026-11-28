@@ -1714,12 +1714,13 @@ namespace rct3::scene::park
             built.insert(built.end(), std::make_move_iterator(boundary.pieces.begin()), std::make_move_iterator(boundary.pieces.end()));
             scene.leans.merge(boundary.leans);
             // The animal enclosures' fences: the park keeps only which tiles are in which.
-            rct3::park::BoundaryFence enclosed = rct3::park::enclosure_fences(scene.enclosures, scene.grid, largest_id());
+            rct3::park::BoundaryFence enclosed = rct3::park::enclosure_fences(scene.enclosures, scene.grid, fence_crossings(scene), largest_id());
             log.info("{} enclosure fence panels", enclosed.pieces.size());
             for (const save::model::PlacedObject& panel : enclosed.pieces)
                 scene.enclosure_panels.push_back(panel.id);
             built.insert(built.end(), std::make_move_iterator(enclosed.pieces.begin()), std::make_move_iterator(enclosed.pieces.end()));
             scene.leans.merge(enclosed.leans);
+            scene.stepped_panels = std::move(enclosed.stepped);
             scene.pool_openings = pool_openings(scene);
             for (save::model::PlacedObject& piece : rct3::park::pools::pool_objects(scene.pools, rct3::park::kPoolOverlay, largest_id(), scene.pool_openings))
             {

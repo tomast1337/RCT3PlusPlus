@@ -12,6 +12,7 @@
 // does, and the tool stays out; picking another tool puts it away.
 #pragma once
 
+#include "core/types.hpp"
 #include "park/build_catalogue.hpp"
 #include "park/ride/placement.hpp"
 #include "render/device.hpp"
@@ -19,6 +20,8 @@
 #include "scene/tool_input.hpp"
 #include "ui/interface_assets.hpp"
 #include "ui/widget.hpp"
+
+#include <vector>
 
 namespace rct3::scene
 {
@@ -42,7 +45,10 @@ namespace rct3::scene
     /// keeper, who starts at the hut.
     void house_placed(park::ParkScene& scene, const ui::InterfaceAssets& assets, const save::model::PlacedObject& house, const rct3::park::BuildItem& item, const rct3::park::ride::RideSite& site);
 
-    /// Builds the enclosures' fences again after they changed.
+    /// The sides of the enclosures' tiles the safari rides' tracks cross, as rct3::park::mark_crossings marks them.
+    [[nodiscard]] std::vector<u8> fence_crossings(const park::ParkScene& scene);
+
+    /// Builds the enclosures' fences again after they changed, or a safari ride's track did.
     /// shortcut: the old panels stay hidden among the objects; drop them when objects can be taken out.
     void enclosures_changed(park::ParkScene& scene, const ui::InterfaceAssets& assets);
 

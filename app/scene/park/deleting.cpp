@@ -5,6 +5,7 @@
 #include "logging/log.hpp"
 #include "park/demolish_refund.hpp"
 #include "park/edge_walls.hpp"
+#include "scene/enclosure_tools.hpp"
 #include "scene/park/ground.hpp"
 #include "scene/park/questions.hpp"
 #include "scene/park/ride_camera.hpp"
@@ -184,6 +185,9 @@ namespace rct3::scene::park
         base->demolished = true;
         if (ride)
             rejoin_queues(scene, assets, ref.ride());
+        if (ride && ref.index < scene.track_rules.size() && scene.track_rules[ref.index].crosses_enclosures && !scene.enclosures.tiles.empty())
+            enclosures_changed(scene, assets); // Its gates close up
+
         simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, -back, simulation::park::LedgerLine::RideConstruction, simulation::park::Charge::IfAffordable);
         if (at)
             float_money(scene, *at, back);

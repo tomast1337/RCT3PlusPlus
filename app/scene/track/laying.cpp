@@ -20,6 +20,7 @@
 #include "park/track/split.hpp"
 #include "park/water/fill.hpp"
 #include "profiling/profiler.hpp"
+#include "scene/enclosure_tools.hpp"
 #include "scene/ghosts.hpp"
 #include "scene/objects.hpp"
 #include "scene/park/footpaths.hpp"
@@ -684,6 +685,9 @@ namespace rct3::scene::track
         // a changed track is taken into the running park.
         if (b.ride->value < scene.courses.size())
             scene.courses[b.ride->value] = rct3::park::track::track_course(ride, scene.objects, scene.models, scene.grid, scene.fitted, [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) { return rct3::park::track::shape_named(*c, p.symbol); });
+        // A safari ride's track turns the fences it crosses into gates.
+        if (b.ride->value < scene.track_rules.size() && scene.track_rules[b.ride->value].crosses_enclosures && !scene.enclosures.tiles.empty())
+            enclosures_changed(scene, assets);
         update_platforms(scene, *b.ride, assets);
     }
 

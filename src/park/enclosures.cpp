@@ -164,7 +164,28 @@ namespace rct3::park
         return std::format("Enclosures/Fences/{0}/{0}_Stub", fence);
     }
 
-    BoundaryFence enclosure_fences(const save::model::EnclosureMap& map, const save::model::TerrainGrid& grid, u64 last_id)
+    void mark_crossings(std::vector<u8>& crossed, const save::model::EnclosureMap& map, const save::model::TerrainGrid& grid, std::span<const glm::vec3> points)
+    {
+        crossed.resize(std::max(crossed.size(), map.tiles.size()));
+        const auto tile_of = [&](glm::vec3 p) { return save::model::Tile { static_cast<i32>(std::floor((p.x - grid.origin_x) / grid.tile_size_x)), static_cast<i32>(std::floor((p.z - grid.origin_z) / grid.tile_size_z)) }; };
+        for (usize i = 1; i < points.size(); ++i)
+        {
+            const save::model::Tile from = tile_of(points[i - 1]);
+            const save::model::Tile to = tile_of(points[i]);
+            if (!map.at(from.col, from.row) && !map.at(to.col, to.row))
+                continue;
+            const auto side = std::ranges::find_if(ground::kSidesFromRowBefore, [&](Side s) { return s.beyond(from) == to; });
+            if (side == ground::kSidesFromRowBefore.end() || !grid.contains(from) || !grid.contains(to))
+                continue;
+            const f32 ground = std::min(grid.at(from).min_height(), grid.at(to).min_height());
+            if (std::min(points[i - 1].y, points[i].y) - ground > kGateReach.value)
+                continue;
+            crossed[static_cast<usize>(from.row * map.cols + from.col)] |= static_cast<u8>(side->bit());
+            crossed[static_cast<usize>(to.row * map.cols + to.col)] |= static_cast<u8>(side->opposite().bit());
+        }
+    }
+
+    BoundaryFence enclosure_fences(const save::model::EnclosureMap& map, const save::model::TerrainGrid& grid, std::span<const u8> crossed, u64 last_id)
     {
         BoundaryFence out;
         for (i32 row = 0; row < map.rows; ++row)
@@ -206,7 +227,17 @@ namespace rct3::park
                         if (const glm::vec2 lean = fence_piece_lean(grid, o); lean != glm::vec2(0.0f))
                             out.leans.emplace(o.id, lean);
                 };
-                const u32 out_sides = sides_out(map, col, row);
+                // A crossed side takes a gate; the other sides their pieces as though it were open.
+                const auto k = static_cast<usize>(row * map.cols + col);
+                const u32 boundary = sides_out(map, col, row);
+                u32 gates = 0;
+                for (i32 t = 0; t < 4; ++t)
+                    if (k < crossed.size() && (crossed[k] & side_of(t).bit()) != 0 && (boundary & (1u << t)) != 0)
+                    {
+                        gates |= 1u << t;
+                        add("Gate", t, 1u << t);
+                    }
+                const u32 out_sides = boundary & ~gates;
                 const auto turns_of = [](u32 bit) { return static_cast<i32>(std::countr_zero(bit)); };
                 switch (std::popcount(out_sides))
                 {
@@ -234,7 +265,7 @@ namespace rct3::park
                 // A post in each inside corner: both sides there in the enclosure, the tile across the corner not.
                 for (i32 t = 0; t < 4; ++t)
                 {
-                    if ((out_sides & (1u << t)) != 0 || (out_sides & (1u << ((t + 1) % 4))) != 0)
+                    if ((boundary & (1u << t)) != 0 || (boundary & (1u << ((t + 1) % 4))) != 0)
                         continue;
                     const save::model::Tile side = across(col, row, side_of(t));
                     const save::model::Tile corner = across(side.col, side.row, side_of(t + 1));

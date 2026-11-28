@@ -13,6 +13,7 @@
 #include "scene/park/setup.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/rides.hpp"
+#include "simulation/train_fit.hpp"
 #include "strings/ascii.hpp"
 #include "ui/screens/info/attraction.hpp"
 
@@ -74,24 +75,33 @@ namespace rct3::scene::track
         if (lift_file)
             (void)found.add_file(*lift_file);
         rct3::park::object::ModelLoader loader(found);
-        // The train's designs by slot (rct3::park::ride::car_slots), each that it fills.
-        std::array<std::optional<rct3::park::object::ObjectModel>, 6> designs;
+        const auto limits = scene.train_limits.find(index);
+        simulation::TrainKind kind { .fewest_cars = limits != scene.train_limits.end() ? limits->second.fewest_cars : 1 };
+        for (usize slot = 0; slot < kind.designs.size(); ++slot)
+            if (const auto design = loader.load_car(name, path, slot))
+                kind.designs[slot] = simulation::CarTraits { .fit = design->car_fit, .seats = design->seats, .arms = !design->arm_joints.empty(), .boat_handling = design->boat_handling };
+        if (lift_file)
+        {
+            std::string lift_path = std::filesystem::relative(*lift_file, install.root()).generic_string();
+            lift_path.resize(lift_path.size() - std::string_view(".common.ovl").size());
+            if (const auto carrier = loader.load_car(lift->train, lift_path, 0); carrier && rct3::park::track::carried_length(*carrier) > 0)
+                kind.lift_carries = rct3::park::track::carried_length(*carrier);
+        }
         std::array<bool, 6> filled { };
-        for (usize slot = 0; slot < designs.size(); ++slot)
-            filled[slot] = (designs[slot] = loader.load_car(name, path, slot)).has_value();
+        for (usize slot = 0; slot < filled.size(); ++slot)
+            filled[slot] = kind.designs[slot].has_value();
         // How each car of a train filling `slots` sits, by car; one without a model of its own takes no room.
         const auto fits_of = [&](const std::vector<usize>& slots) {
             std::vector<rct3::park::object::CarFit> fits;
             for (const usize slot : slots)
-                fits.push_back(designs[slot] && designs[slot]->car_fit ? *designs[slot]->car_fit : rct3::park::object::CarFit { });
+                fits.push_back(kind.designs[slot] && kind.designs[slot]->fit ? *kind.designs[slot]->fit : rct3::park::object::CarFit { });
             return fits;
         };
         // On a course with a station, as many cars as its shortest station takes, as in the game; where even the
         // fewest its kind allows do not fit, that many all the same, so that any circuit runs.
         if (course && ride.mode != save::model::OperatingMode::MiniGolf && std::ranges::contains(course->kinds, rct3::park::track::CourseKind::Station))
         {
-            const auto limits = scene.train_limits.find(index);
-            const i32 fewest = std::min(limits != scene.train_limits.end() ? limits->second.fewest_cars : 1, cars);
+            const i32 fewest = std::min(kind.fewest_cars, cars);
             std::vector<f32> lengths;
             for (i32 n = 1; n <= cars; ++n)
                 lengths.push_back(rct3::park::track::train_length(fits_of(rct3::park::ride::car_slots(n, filled))));
@@ -99,20 +109,15 @@ namespace rct3::scene::track
             cars = fit > 0 ? fit : fewest;
         }
         // No longer than the track a lift's car carries.
-        if (lift_file)
-        {
-            std::string lift_path = std::filesystem::relative(*lift_file, install.root()).generic_string();
-            lift_path.resize(lift_path.size() - std::string_view(".common.ovl").size());
-            if (const auto carrier = loader.load_car(lift->train, lift_path, 0); carrier && rct3::park::track::carried_length(*carrier) > 0)
-                while (cars > 1 && rct3::park::track::train_length(fits_of(rct3::park::ride::car_slots(cars, filled))) > rct3::park::track::carried_length(*carrier))
-                    --cars;
-        }
+        if (kind.lift_carries)
+            while (cars > 1 && rct3::park::track::train_length(fits_of(rct3::park::ride::car_slots(cars, filled))) > *kind.lift_carries)
+                --cars;
         // A car more where those there have no seat, as a front car alone may have none.
-        while (cars < 2 && std::ranges::none_of(rct3::park::ride::car_slots(cars, filled), [&](usize slot) { return designs[slot] && designs[slot]->seats > 0; }))
+        while (cars < 2 && std::ranges::none_of(rct3::park::ride::car_slots(cars, filled), [&](usize slot) { return kind.designs[slot] && kind.designs[slot]->seats > 0; }))
             ++cars;
         const std::vector<usize> slots = rct3::park::ride::car_slots(cars, filled);
         std::vector<rct3::park::object::CarFit>& fits = scene.car_fits[index] = fits_of(slots);
-        if (std::ranges::none_of(slots, [&](usize slot) { return designs[slot] && designs[slot]->car_fit; }))
+        if (std::ranges::none_of(slots, [&](usize slot) { return kind.designs[slot] && kind.designs[slot]->fit; }))
             fits.clear(); // Nothing to stand them by
         // As many trains as the course takes; a shuttle runs one.
         if (const auto coaster = course ? simulation::coaster_of(*course, ride) : std::nullopt; coaster && coaster->shuttle != simulation::Shuttle::None)
@@ -129,8 +134,8 @@ namespace rct3::scene::track
             train.overlay_path = path;
             for (usize car = 0; car < slots.size(); ++car)
             {
-                const auto& seated = designs[slots[car]];
-                arm = arm || (seated && !seated->arm_joints.empty());
+                const auto& seated = kind.designs[slots[car]];
+                arm = arm || (seated && seated->arms);
                 train.cars.push_back({ .index = static_cast<i32>(car), .car_count = static_cast<i32>(slots.size()), .design_slot = static_cast<i32>(slots[car]) });
                 for (u32 seat = 0; seated && seat < seated->seats; ++seat)
                     ride.seats.push_back({ .car = static_cast<i32>(car), .seat = static_cast<i32>(seat), .train = t });

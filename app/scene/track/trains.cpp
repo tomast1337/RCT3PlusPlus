@@ -85,7 +85,7 @@ namespace rct3::scene::track
             std::string lift_path = std::filesystem::relative(*lift_file, install.root()).generic_string();
             lift_path.resize(lift_path.size() - std::string_view(".common.ovl").size());
             if (const auto carrier = loader.load_car(lift->train, lift_path, 0); carrier && rct3::park::track::carried_length(*carrier) > 0)
-                kind.lift_carries = rct3::park::track::carried_length(*carrier);
+                kind.lift_carries = units::Distance { rct3::park::track::carried_length(*carrier) };
         }
         auto fitted = simulation::fit_trains(ride, kind, course ? core::maybe(&*course) : std::nullopt, index.value < scene.track_rules.size() ? scene.track_rules[index.value].most_trains : std::nullopt, trains, cars);
         if (!fitted)

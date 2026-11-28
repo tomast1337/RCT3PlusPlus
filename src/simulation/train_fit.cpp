@@ -40,7 +40,7 @@ namespace rct3::simulation
         }
         // No longer than the track a lift's car carries.
         if (kind.lift_carries)
-            while (cars > 1 && rct3::park::track::train_length(fits_of(rct3::park::ride::car_slots(cars, filled))) > *kind.lift_carries)
+            while (cars > 1 && rct3::park::track::train_length(fits_of(rct3::park::ride::car_slots(cars, filled))) > kind.lift_carries->value)
                 --cars;
         // A car more where those there have no seat, as a front car alone may have none.
         while (cars < 2 && std::ranges::none_of(rct3::park::ride::car_slots(cars, filled), [&](usize slot) { return kind.designs[slot] && kind.designs[slot]->seats > 0; }))

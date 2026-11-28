@@ -726,9 +726,12 @@ namespace rct3::scene::park
                     // Not with the path panel or track building out: a click they did not take would open a window
                     // in their place and put them away.
                     const Picked picked = picked_at(scene, pointer.position, { screen.width(), screen.height() });
-                    // A crate is opened by a click on it, with no window; an animal out of it opens its window.
+                    // A crate is opened by a click on it, with no window, and one round a darted animal is picked up
+                    // to carry home; an animal out of it opens its window.
                     if (picked.animal && scene.sim.registry.get<simulation::Animal>(*picked.animal).job == simulation::AnimalJob::Crated)
                         (void)simulation::open_crate(scene.sim, *picked.animal);
+                    else if (picked.animal && scene.sim.registry.get<simulation::Animal>(*picked.animal).job == simulation::AnimalJob::AwaitingPickup)
+                        (void)pick_up_animal(scene, *picked.animal);
                     else if (picked.animal)
                         open_animal(scene, *info, *picked.animal, assets, options);
                     else if (picked.person)

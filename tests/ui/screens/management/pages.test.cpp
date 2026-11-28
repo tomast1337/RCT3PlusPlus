@@ -496,6 +496,7 @@ TEST_CASE("an animals-of-species goal names its species and whether only bred an
     ManagementPage page = management_page(ManagementTopic::Objectives, 0, { .park = &park, .species_name = name }, s, kUnits);
     CHECK(value_of(page, u"Kind") == u"Made-up beast");
     CHECK(value_of(page, u"Bred only").has_value());
+    CHECK(std::ranges::find(page.lines, u"Bred only", &InfoLine::label)->plain);
     CHECK_FALSE(value_of(page, u"Any will do").has_value());
     park.objectives.conditions[0].animals->bought_count = true;
     park.objectives.conditions[0].animals->species = "unknown";

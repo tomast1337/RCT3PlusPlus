@@ -584,6 +584,10 @@ namespace rct3::park::object
         std::vector<std::pair<const ovl::SceneryVisual*, std::string>> visuals;
         std::optional<std::pair<const ovl::SceneryVisual*, std::string>> broken;
         std::optional<std::pair<const ovl::SceneryVisual*, std::string>> damaged;
+        std::optional<std::pair<const ovl::SceneryVisual*, std::string>> step;
+        // Only plants list a modelled look after their flat one; other items' later visuals are something else.
+        const bool plant = item->type <= std::to_underlying(ItemCategory::Flowers);
+        std::string_view first_name;
         for (const std::string_view visual_name : item->visuals)
         {
             const auto visual_file = files_->holding(tagged(visual_name, kVisualTag), near, own_folder);
@@ -595,14 +599,18 @@ namespace rct3::park::object
                     broken.emplace(visual, visual_file->first);
                 else if (ends_with(visual_name, kDamaged))
                     damaged.emplace(visual, visual_file->first);
+                else if (!plant && !visuals.empty() && visual_name.size() == first_name.size() + 1 && visual_name.back() == '2' && strings::equals_ignoring_case(visual_name.substr(0, first_name.size()), first_name))
+                    step.emplace(visual, visual_file->first);
                 else
+                {
+                    if (visuals.empty())
+                        first_name = visual_name;
                     visuals.emplace_back(visual, visual_file->first);
+                }
             }
         }
         if (visuals.empty())
             return std::nullopt;
-        // Only plants list a modelled look after their flat one; other items' later visuals are something else.
-        const bool plant = item->type <= std::to_underlying(ItemCategory::Flowers);
         const auto& [visual, visual_path] = modelled_plants && plant ? visuals.back() : visuals.front();
 
         ObjectModel model;
@@ -658,7 +666,7 @@ namespace rct3::park::object
         add_levels(model, *visual, visual_path);
         if (model.levels.empty())
             return std::nullopt;
-        for (auto [look, levels] : { std::pair { &broken, &model.broken_levels }, std::pair { &damaged, &model.damaged_levels } })
+        for (auto [look, levels] : { std::pair { &broken, &model.broken_levels }, std::pair { &damaged, &model.damaged_levels }, std::pair { &step, &model.step_levels } })
         {
             if (!*look)
                 continue;

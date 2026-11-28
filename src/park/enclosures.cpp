@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -30,6 +31,23 @@ namespace rct3::park
         save::model::Tile across(i32 col, i32 row, Side side) noexcept
         {
             return side.beyond({ col, row });
+        }
+
+        /// Whether the ground steps between tiles `a` and `b` at a corner they share: the two tiles' own heights for it
+        /// differ by more than kFenceStep. Never off the map.
+        bool steps(const save::model::TerrainGrid& grid, save::model::Tile a, save::model::Tile b)
+        {
+            if (!grid.contains(a) || !grid.contains(b))
+                return false;
+            for (i32 corner = 0; corner < 4; ++corner)
+            {
+                // Corner 1 is towards the next column, 2 towards the next row.
+                const i32 x = a.col + (corner & 1) - b.col;
+                const i32 z = a.row + (corner >> 1) - b.row;
+                if (x >= 0 && x <= 1 && z >= 0 && z <= 1 && std::abs(grid.at(a).corners[static_cast<usize>(corner)] - grid.at(b).corners[static_cast<usize>(x + 2 * z)]) > kFenceStep.value)
+                    return true;
+            }
+            return false;
         }
 
         /// The fence along `side` of (`col`, `row`) in `map`, if one stands there.
@@ -157,7 +175,22 @@ namespace rct3::park
                 if (!own)
                     continue;
                 const std::string& fence = map.fences[static_cast<usize>(*own)];
-                const auto add = [&](std::string_view piece, i32 turns) {
+                // Whether the ground steps under a piece fencing the sides of bits `sides`: across each, and across
+                // each corner where two of them meet.
+                const auto stepped = [&](u32 sides) {
+                    for (i32 t = 0; t < 4; ++t)
+                    {
+                        if ((sides & (1u << t)) == 0)
+                            continue;
+                        const save::model::Tile beside = across(col, row, side_of(t));
+                        if (steps(grid, { col, row }, beside))
+                            return true;
+                        if ((sides & (1u << ((t + 1) % 4))) != 0 && steps(grid, { col, row }, across(beside.col, beside.row, side_of(t + 1))))
+                            return true;
+                    }
+                    return false;
+                };
+                const auto add = [&](std::string_view piece, i32 turns, u32 sides) {
                     save::model::PlacedObject& o = out.pieces.emplace_back();
                     o.id = ++last_id;
                     o.owner_ref = o.id;
@@ -167,6 +200,8 @@ namespace rct3::park
                     o.col = col;
                     o.row = row;
                     o.rotation = turns;
+                    if (stepped(sides))
+                        out.stepped.insert(o.id);
                     if (grid.contains(col, row))
                         if (const glm::vec2 lean = fence_piece_lean(grid, o); lean != glm::vec2(0.0f))
                             out.leans.emplace(o.id, lean);
@@ -176,22 +211,22 @@ namespace rct3::park
                 switch (std::popcount(out_sides))
                 {
                     case 1:
-                        add("Edge", turns_of(out_sides));
+                        add("Edge", turns_of(out_sides), out_sides);
                         break;
                     case 2:
                         if (out_sides == 0b0101 || out_sides == 0b1010)
                         {
-                            add("Edge", turns_of(out_sides));
-                            add("Edge", turns_of(out_sides) + 2);
+                            add("Edge", turns_of(out_sides), 1u << turns_of(out_sides));
+                            add("Edge", turns_of(out_sides) + 2, 1u << (turns_of(out_sides) + 2));
                         }
                         else // Two sides meeting: the corner piece turned to the first of them going round
-                            add("Corner", out_sides == 0b1001 ? 3 : turns_of(out_sides));
+                            add("Corner", out_sides == 0b1001 ? 3 : turns_of(out_sides), out_sides);
                         break;
                     case 3:
-                        add("End", turns_of(~out_sides & 0b1111)); // Turned to its open side
+                        add("End", turns_of(~out_sides & 0b1111), out_sides); // Turned to its open side
                         break;
                     case 4:
-                        add("Full", 0);
+                        add("Full", 0, 0); // It has no taller look
                         break;
                     default:
                         break;
@@ -203,8 +238,8 @@ namespace rct3::park
                         continue;
                     const save::model::Tile side = across(col, row, side_of(t));
                     const save::model::Tile corner = across(side.col, side.row, side_of(t + 1));
-                    if (map.at(corner.col, corner.row) != own)
-                        add("CornerI", t);
+                    if (map.at(corner.col, corner.row) != own && !steps(grid, { col, row }, corner))
+                        add("CornerI", t, 0);
                 }
             }
         }

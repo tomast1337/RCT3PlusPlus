@@ -22,7 +22,8 @@ namespace rct3::park
     struct BoundaryFence
     {
         std::vector<save::model::PlacedObject> pieces;
-        object::Leans leans; ///< Of the pieces that do not stand level
+        object::Leans leans;        ///< Of the pieces that do not stand level
+        object::Broken stepped { }; ///< Of an enclosure's pieces, those over a step in the ground, which take their taller look
     };
 
     [[nodiscard]] bool owned_outright(const save::model::TerrainCell& cell) noexcept;

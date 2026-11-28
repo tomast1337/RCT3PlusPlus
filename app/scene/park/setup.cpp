@@ -1819,7 +1819,7 @@ namespace rct3::scene::park
                 }
             }
             profiling::section("ObjectBuffers", [&] {
-                if (auto built = build_objects(scene, rct3::park::eye(scene.camera), { }, 0, scene.blend_band, scene.level_scales, scene.show_supports, scene.broken_panels, rct3::park::chain_runs(scene.rides, scene.objects, scene.models), flow_fades(scene), scene.damaged_panels))
+                if (auto built = build_objects(scene, rct3::park::eye(scene.camera), { }, 0, scene.blend_band, scene.level_scales, scene.show_supports, scene.broken_panels, rct3::park::chain_runs(scene.rides, scene.objects, scene.models), flow_fades(scene), scene.damaged_panels, scene.stepped_panels))
                     show_objects(device, scene, std::move(*built));
             });
             if (auto sky = load_sky(device, install, options, rct3::park::background_theme(world->sky_background), scene); !sky)

@@ -1714,13 +1714,14 @@ namespace rct3::scene::park
             built.insert(built.end(), std::make_move_iterator(boundary.pieces.begin()), std::make_move_iterator(boundary.pieces.end()));
             scene.leans.merge(boundary.leans);
             // The animal enclosures' fences: the park keeps only which tiles are in which.
-            rct3::park::BoundaryFence enclosed = rct3::park::enclosure_fences(scene.enclosures, scene.grid, fence_crossings(scene), largest_id());
+            rct3::park::BoundaryFence enclosed = rct3::park::enclosure_fences(scene.enclosures, scene.grid, { }, largest_id()); // Gates once the tracks are known
             log.info("{} enclosure fence panels", enclosed.pieces.size());
             for (const save::model::PlacedObject& panel : enclosed.pieces)
                 scene.enclosure_panels.push_back(panel.id);
             built.insert(built.end(), std::make_move_iterator(enclosed.pieces.begin()), std::make_move_iterator(enclosed.pieces.end()));
             scene.leans.merge(enclosed.leans);
             scene.stepped_panels = std::move(enclosed.stepped);
+            scene.gates_stale = true;
             scene.pool_openings = pool_openings(scene);
             for (save::model::PlacedObject& piece : rct3::park::pools::pool_objects(scene.pools, rct3::park::kPoolOverlay, largest_id(), scene.pool_openings))
             {
@@ -1929,6 +1930,7 @@ namespace rct3::scene::park
         for (usize k = 0; k < scene.objects.size(); ++k)
             animate_scenery(device, scene, save::model::PlacedObjectIndex { k });
         start_simulation(device, scene, install, *file, index, saved, *world, park_model, strings, seed, ratings);
+        scene.fences_stale = !fence_crossings(scene).empty(); // The safari tracks' courses are known now
 
         // ── 10. Tutorial, map and summary ──
         {

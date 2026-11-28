@@ -1110,6 +1110,17 @@ namespace rct3::scene
             }
             return objects;
         });
+        engine_.define("map.gates", [this](const Json&) {
+            constexpr std::array kSteps { "shut", "opening", "open", "shutting" };
+            Json gates = Json::array();
+            for (const park::ParkScene::BonedRide& boned : park_of(park_).boned_rides)
+                if (boned.gate && boned.ride == entt::null && boned.step < kSteps.size())
+                {
+                    const save::model::PlacedObject& o = park_of(park_).objects[boned.object.value];
+                    gates.push_back({ { "col", o.col }, { "row", o.row }, { "step", kSteps[boned.step] } });
+                }
+            return gates;
+        });
         engine_.define("map.poolPieces", [this](const Json&) {
             Json pieces = Json::array();
             for (const save::model::PlacedObject& o : rct3::park::pools::pool_objects(park_of(park_).pools, rct3::park::kPoolOverlay, 0))

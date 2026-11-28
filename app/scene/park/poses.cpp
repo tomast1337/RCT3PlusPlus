@@ -328,7 +328,10 @@ namespace rct3::scene::park
                 }
                 const bool falling = held == nullptr && now.position.y > r.get<simulation::Dropped>(shown.guest).ground;
                 pose.world = glm::rotate(glm::translate(glm::mat4(1.0f), held != nullptr ? now.position : at.position), at.heading.value, glm::vec3(0.0f, 1.0f, 0.0f));
-                pose.motion = held != nullptr ? (held->happy ? kDangleHappyMotion : kDangleCrossMotion) : falling ? kDangleCrossMotion : rct3::park::person::motion::kWalk;
+                // Running from an escaped meat-eater, they run.
+                const bool fleeing = held == nullptr && !falling && r.get<simulation::Dropped>(shown.guest).fleeing.value > 0;
+                const usize gait = fleeing && shown.paces[std::to_underlying(simulation::Gait::Run)] > 0 ? std::to_underlying(simulation::Gait::Run) : 0;
+                pose.motion = held != nullptr ? (held->happy ? kDangleHappyMotion : kDangleCrossMotion) : falling ? kDangleCrossMotion : kGaitMotions[gait];
                 // Falling into a pool they tip over as they go, to land in the water.
                 // Off the end of a pool slide, they splash down as they rode it, on their back or in their ring.
                 if (const auto* drop = held == nullptr ? &r.get<simulation::Dropped>(shown.guest) : nullptr; falling && drop->pool != entt::null)
@@ -339,8 +342,8 @@ namespace rct3::scene::park
                     pose.motion = rct3::park::person::motion_number(drop->slide == entt::null ? "knockdownin" : body ? "slidebodybacksplashdownin" : "slideringsplashdownin").value_or(pose.motion);
                     pose.time = drop->fall.value / simulation::kTuning.holding.gravity.value;
                 }
-                if (held == nullptr && !falling && shown.paces[0] > 0)
-                    pose.time = at.walked.value / shown.paces[0];
+                if (held == nullptr && !falling && shown.paces[gait] > 0)
+                    pose.time = at.walked.value / shown.paces[gait];
                 if (held == nullptr && !falling)
                     gestured(r.try_get<simulation::Gesture>(shown.guest));
                 return pose;

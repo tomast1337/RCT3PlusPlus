@@ -3,6 +3,7 @@
 
 #include "core/types.hpp"
 #include "math/portable.hpp"
+#include "simulation/animals.hpp"
 #include "simulation/components.hpp"
 #include "simulation/crash.hpp"
 #include "simulation/guests.hpp"
@@ -257,11 +258,36 @@ namespace rct3::simulation
                 r.emplace_or_replace<Swimmer>(e, Swimmer { .changed = true, .left = left, .goal = landed, .in_water = wet });
                 continue;
             }
+            // A guest on open ground runs from an escaped meat-eater near them, out of the way of anything it does,
+            // looking round again every few seconds; those on the paths go on as they were.
+            const auto* visitor = r.try_get<Visitor>(e);
+            const glm::vec2 here { pose.position.x, pose.position.z };
+            if (visitor != nullptr && (drop.fleeing.value -= dt) <= 0)
+            {
+                drop.fleeing = { };
+                f32 nearest = kTuning.holding.flee_reach.value;
+                for (const auto [a, animal, hunter, at] : r.view<const Animal, const Hunter, const Pose>(entt::exclude<Held>).each())
+                    if (const glm::vec2 there { at.position.x, at.position.z }; animal.escaped && animal.job != AnimalJob::Crated && animal.job != AnimalJob::Tranquilised && animal.job != AnimalJob::AwaitingPickup && glm::distance(here, there) < nearest)
+                    {
+                        nearest = glm::distance(here, there);
+                        drop.fled = there;
+                        drop.fleeing = kTuning.holding.flee_look;
+                    }
+            }
+            if (visitor != nullptr && drop.fleeing.value > 0 && here != drop.fled)
+            {
+                const glm::vec2 away = glm::normalize(here - drop.fled);
+                const f32 pace = kTuning.walking.speed[std::to_underlying(visitor->age)].value * static_cast<f32>(kTuning.gaits.run_pace.value) * dt;
+                pose.heading.value = math::atan2(away.x, away.y);
+                pose.position += glm::vec3 { away.x, 0, away.y } * pace;
+                if (surroundings != nullptr && surroundings->ground)
+                    pose.position.y = drop.ground = surroundings->ground({ pose.position.x, pose.position.z });
+                continue;
+            }
             const glm::vec3 to = paths.centre(*drop.node) - pose.position;
             const f32 left = glm::length(glm::vec2(to.x, to.z));
             if (left > kLaneReach)
             {
-                const auto* visitor = r.try_get<Visitor>(e);
                 const f32 pace = (visitor != nullptr ? kTuning.walking.speed[std::to_underlying(visitor->age)] : Stride { }.speed).value * dt;
                 pose.heading.value = math::atan2(to.x, to.z);
                 pose.position += glm::vec3 { to.x, 0, to.z } * (std::min(pace, left) / left); // Over the ground they landed on

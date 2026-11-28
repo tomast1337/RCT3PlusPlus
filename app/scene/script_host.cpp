@@ -1626,6 +1626,7 @@ namespace rct3::scene
         engine_.define("animals.list", [this](const Json&) {
             const park::ParkScene& park = park_of(park_);
             const save::model::TerrainGrid& g = park.grid;
+            constexpr std::array<std::string_view, 9> kJobs { "crated", "idle", "strolling", "feeding", "sleeping", "birthing", "playing", "tranquilised", "awaiting_pickup" };
             Json out = Json::array();
             for (const auto [e, animal, pose] : park.sim.registry.view<const simulation::Animal, const simulation::Pose>().each())
             {
@@ -1657,6 +1658,7 @@ namespace rct3::scene
                       { "origin", animal.origin == simulation::AnimalOrigin::Bred ? "bred" : "bought" },
                       { "mother", animal.mother == entt::null ? -1 : static_cast<i64>(entt::to_integral(animal.mother)) },
                       { "generation", animal.generation },
+                      { "job", kJobs.at(std::to_underlying(animal.job)) },
                       { "at", tile },
                       { "height", pose.position.y } });
             }
@@ -1667,6 +1669,13 @@ namespace rct3::scene
             for (const auto& [sound, count] : park_of(park_).drawn_animals.called_since_open)
                 out[sound] = count;
             return out;
+        });
+        engine_.define("animals.tranquilise", [this](const Json& a) {
+            park::ParkScene& park = park_of(park_);
+            const entt::entity e = a.at(0).is_number_unsigned() ? entt::entity { a[0].get<entt::id_type>() } : entt::null;
+            if (!park.sim.registry.valid(e) || !park.sim.registry.all_of<simulation::Animal>(e))
+                throw std::invalid_argument("animals.tranquilise takes an animal's id from animals.list()");
+            return Json(simulation::tranquilise(park.sim, e));
         });
         engine_.define("animals.open", [this](const Json& a) {
             park::ParkScene& park = park_of(park_);
@@ -1700,7 +1709,7 @@ namespace rct3::scene
             const save::model::Tile t { a[1].at("col").get<i32>(), a[1].at("row").get<i32>() };
             if (!park.grid.contains(t.col, t.row) || !rct3::park::owned_outright(park.grid.at(t.col, t.row)) || !simulation::lift_animal(park.sim, e))
                 return Json(false);
-            return Json(simulation::set_down_animal(park.sim, e, park::tile_point(park.grid, t), park.enclosures.at(t.col, t.row)));
+            return Json(simulation::set_down_animal(park.sim, e, park::tile_point(park.grid, t), park.enclosures.at(t.col, t.row), park.park_model.objectives));
         });
         engine_.define("animals.shown", [this](const Json&) -> Json {
             const park::ParkScene& park = park_of(park_);

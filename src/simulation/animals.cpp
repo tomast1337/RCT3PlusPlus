@@ -4,6 +4,7 @@
 #include "core/types.hpp"
 #include "math/portable.hpp"
 #include "simulation/animal_care.hpp"
+#include "simulation/animal_release.hpp"
 #include "simulation/components.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/staff/care.hpp"
@@ -192,18 +193,31 @@ namespace rct3::simulation
         return true;
     }
 
-    bool set_down_animal(SimWorld& world, entt::entity animal, glm::vec3 at, std::optional<i32> enclosure)
+    bool set_down_animal(SimWorld& world, entt::entity animal, glm::vec3 at, std::optional<i32> enclosure, std::optional<save::model::ObjectiveSet&> goals)
     {
         auto& r = world.registry;
         if (!r.valid(animal) || !r.all_of<Held, Animal, Pose>(animal))
             return false;
         r.remove<Held>(animal);
         Animal& a = r.get<Animal>(animal);
+        if (a.escaped && enclosure && goals)
+            count_capture(*goals);
         a.enclosure = enclosure;
         a.escaped = a.escaped && !enclosure;
         a.busy = kRates.crated;
         Pose& pose = r.get<Pose>(animal);
         pose.position = pose.was = at;
+        return true;
+    }
+
+    bool tranquilise(SimWorld& world, entt::entity animal)
+    {
+        auto& r = world.registry;
+        Animal* a = r.valid(animal) ? r.try_get<Animal>(animal) : nullptr;
+        if (a == nullptr || !a->escaped || r.all_of<Held>(animal) || a->job == AnimalJob::Crated || a->job == AnimalJob::Tranquilised || a->job == AnimalJob::AwaitingPickup)
+            return false;
+        a->job = AnimalJob::Tranquilised;
+        a->busy = kRates.dozing;
         return true;
     }
 
@@ -387,6 +401,17 @@ namespace rct3::simulation
                 animal.busy.value -= dt.value;
                 if (animal.busy.value <= 0)
                     animal.job = AnimalJob::Idle;
+                continue;
+            }
+            // Darted: asleep where it fell, then in the crate that came round it, waiting for the player's hand.
+            if (animal.job == AnimalJob::Tranquilised || animal.job == AnimalJob::AwaitingPickup)
+            {
+                animal.busy.value = std::max(animal.busy.value - dt.value, 0.0f);
+                if (animal.job == AnimalJob::Tranquilised && animal.busy.value <= 0)
+                {
+                    animal.job = AnimalJob::AwaitingPickup;
+                    animal.busy = kRates.crate_fade;
+                }
                 continue;
             }
             // Where it stands decides its enclosure; in none, it is out.

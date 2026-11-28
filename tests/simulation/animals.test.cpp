@@ -494,6 +494,48 @@ TEST_CASE("animals: no keeper leaves their enclosure for an escaped animal, whic
     CHECK(r.get<Animal>(e).escaped);
 }
 
+TEST_CASE("animals: a dart sends an escaped animal to sleep in a crate, which carried home counts as caught")
+{
+    SimWorld world;
+    const AnimalGround ground = two_pens();
+    auto& r = world.registry;
+    const entt::entity home = add_animal(world, { .species = "zebu" }, { 1, 0, 1 });
+    const entt::entity e = add_animal(world, { .species = "zebu" }, { 7, 0, 2 });
+    run(world, ground, kAnimalRates.crated.value + 1);
+    REQUIRE_FALSE(r.get<Animal>(home).escaped);
+    REQUIRE(r.get<Animal>(e).escaped);
+    CHECK_FALSE(tranquilise(world, home)); // In its enclosure
+    CHECK_FALSE(tranquilise(world, entt::null));
+
+    CHECK(tranquilise(world, e));
+    CHECK(r.get<Animal>(e).job == AnimalJob::Tranquilised);
+    CHECK_FALSE(tranquilise(world, e)); // Asleep already
+    run(world, ground, kAnimalRates.dozing.value + 0.5f);
+    CHECK(r.get<Animal>(e).job == AnimalJob::AwaitingPickup);
+    CHECK_FALSE(tranquilise(world, e));
+    const glm::vec3 lying = r.get<Pose>(e).position;
+    run(world, ground, 120);
+    CHECK(r.get<Animal>(e).job == AnimalJob::AwaitingPickup);
+    CHECK(r.get<Pose>(e).position == lying);
+    CHECK(r.get<Animal>(e).escaped);
+
+    save::model::ObjectiveSet goals { .conditions = { { .kind = save::model::ConditionKind::EscapedAnimals, .value = 1, .animals = save::model::AnimalTarget { } } } };
+    // Set down outside again, it is not caught; in an enclosure it is, once.
+    REQUIRE(lift_animal(world, e));
+    REQUIRE(set_down_animal(world, e, { 7, 0, 3 }, std::nullopt, goals));
+    CHECK(goals.conditions[0].animals->done == 0);
+    REQUIRE(lift_animal(world, e));
+    REQUIRE(set_down_animal(world, e, { 12, 0, 2 }, 1, goals));
+    CHECK(goals.conditions[0].animals->done == 1);
+    CHECK_FALSE(r.get<Animal>(e).escaped);
+    REQUIRE(lift_animal(world, e));
+    REQUIRE(set_down_animal(world, e, { 2, 0, 2 }, 0, goals)); // Moved between enclosures: not an escape caught
+    CHECK(goals.conditions[0].animals->done == 1);
+    run(world, ground, kAnimalRates.crated.value + 1);
+    CHECK(r.get<Animal>(e).job != AnimalJob::Crated);
+    CHECK(r.get<Animal>(e).enclosure == 0);
+}
+
 TEST_CASE("animals: a park's saved zoo animals come in where they stood, those in crates still crated")
 {
     SimWorld world;

@@ -30,6 +30,11 @@ namespace
         s.add("AnimalInfo_DietLabel", u"Eats:");
         s.add("AnimalInfo_House", u"Lives in a #SHELTERNAME#");
         s.add("BurrowName", u"burrow");
+        s.add("WildAnimal_Pregnant", u"Expecting");
+        s.add("WildAnimal_PregnantDueDate", u"[due %NUMMONTHS%]");
+        s.add("OneMonth", u"# moon");
+        s.add("ThreeMonths", u"# moons");
+        s.add("ManyMonths", u"# many moons");
         return s;
     }
 
@@ -60,6 +65,23 @@ TEST_CASE("an animal's details name it, give its kind and say what it is doing")
     CHECK(doing->label == u"Munching");
     CHECK(std::ranges::contains(page.controls, animal_control(AnimalControl::Locate), &InfoControl::id));
     CHECK(std::ranges::contains(page.controls, animal_control(AnimalControl::Camera), &InfoControl::id));
+}
+
+TEST_CASE("a pregnant animal's details say so, with the months left till the young are due counted from one")
+{
+    const StringTable strings = table();
+    const auto heading = [&](simulation::Animal a) { return animal_page(AnimalTab::Details, { .animal = a }, strings).heading; };
+    simulation::Animal a { .species = "wombat", .adult = true, .male = false, .due = units::Seconds { 2 * simulation::kAnimalMonth.value }, .litter = 2 };
+    CHECK(heading(a) == u"Girl Grown Expecting [due 3 moons]");
+    a.due = units::Seconds { 0.2f * simulation::kAnimalMonth.value };
+    CHECK(heading(a) == u"Girl Grown Expecting [due 1 moon]");
+    a.due = units::Seconds { 9 * simulation::kAnimalMonth.value };
+    CHECK(heading(a) == u"Girl Grown Expecting [due 10 many moons]");
+    a.rescued = true;
+    CHECK(heading(a) == u"Girl Grown (saved), Expecting [due 10 many moons]");
+    a.litter = 0;
+    a.rescued = false;
+    CHECK(heading(a) == u"Girl Grown");
 }
 
 TEST_CASE("an animal's stats are six bars, its enclosure's dung making it less clean")

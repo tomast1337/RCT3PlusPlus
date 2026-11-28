@@ -340,6 +340,15 @@ namespace rct3::scene
         scene.sim.registry.emplace<simulation::HouseCare>(scene.sim.registry.get<const simulation::KeeperDuty>(keeper).house, simulation::HouseCare { .kind = house.symbol, .hut = hut });
     }
 
+    std::vector<u8> fence_crossings(const park::ParkScene& scene)
+    {
+        std::vector<u8> crossed;
+        for (usize i = 0; i < scene.rides.rides.size() && i < scene.courses.size() && i < scene.track_rules.size(); ++i)
+            if (scene.track_rules[i].crosses_enclosures && !scene.rides.rides[i].base.demolished && scene.courses[i])
+                rct3::park::mark_crossings(crossed, scene.enclosures, scene.grid, scene.courses[i]->points);
+        return crossed;
+    }
+
     void enclosures_changed(park::ParkScene& scene, const ui::InterfaceAssets& assets)
     {
         wait_for_build(scene);
@@ -347,7 +356,7 @@ namespace rct3::scene
             if (std::ranges::contains(scene.enclosure_panels, o.id))
                 o.hidden = true;
         scene.enclosure_panels.clear();
-        rct3::park::BoundaryFence fence = rct3::park::enclosure_fences(scene.enclosures, scene.grid, last_id(scene));
+        rct3::park::BoundaryFence fence = rct3::park::enclosure_fences(scene.enclosures, scene.grid, fence_crossings(scene), last_id(scene));
         for (save::model::PlacedObject& panel : fence.pieces)
         {
             if (!load_object_model(scene, scene.placing.models, assets, panel))

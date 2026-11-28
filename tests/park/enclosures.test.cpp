@@ -8,6 +8,7 @@
 #include <doctest/doctest.h>
 #include <format>
 #include <map>
+#include <vector>
 
 using namespace rct3;
 using namespace rct3::park;
@@ -54,7 +55,7 @@ TEST_CASE("enclosures: a fenced rectangle takes corner pieces at its corners and
     CHECK(enclose(map, g, { 1, 1 }, { 3, 4 }, "Wood", any) == 0);
     CHECK(map.cols == 6);
     CHECK(enclosure_size(map, 0) == 12);
-    const BoundaryFence fence = enclosure_fences(map, g, 100);
+    const BoundaryFence fence = enclosure_fences(map, g, { }, 100);
     CHECK(fence.pieces.front().id == 101);
     CHECK(fence.pieces.front().overlay == "Enclosures/Fences/Wood/Wood_Stub");
     // Three by four: four corners, then 1 + 1 + 2 + 2 panels between.
@@ -76,13 +77,13 @@ TEST_CASE("enclosures: one-tile pens, strips and L shapes take full, end, panel 
     {
         save::model::EnclosureMap map;
         (void)enclose(map, g, { 2, 2 }, { 2, 2 }, "Chain", any);
-        CHECK(kinds(enclosure_fences(map, g, 0), "Chain") == std::map<std::string, i32> { { "Full", 1 } });
+        CHECK(kinds(enclosure_fences(map, g, { }, 0), "Chain") == std::map<std::string, i32> { { "Full", 1 } });
     }
     SUBCASE("a strip one tile wide")
     {
         save::model::EnclosureMap map;
         (void)enclose(map, g, { 1, 2 }, { 4, 2 }, "Chain", any);
-        CHECK(kinds(enclosure_fences(map, g, 0), "Chain") == std::map<std::string, i32> { { "End", 2 }, { "Edge", 4 } });
+        CHECK(kinds(enclosure_fences(map, g, { }, 0), "Chain") == std::map<std::string, i32> { { "End", 2 }, { "Edge", 4 } });
     }
     SUBCASE("an L")
     {
@@ -90,7 +91,7 @@ TEST_CASE("enclosures: one-tile pens, strips and L shapes take full, end, panel 
         (void)enclose(map, g, { 0, 0 }, { 2, 2 }, "Chain", any);
         (void)enclose(map, g, { 3, 0 }, { 4, 0 }, "Chain", any);
         // The inside corner where the arm leaves the square gets a post.
-        CHECK(kinds(enclosure_fences(map, g, 0), "Chain").at("CornerI") == 1);
+        CHECK(kinds(enclosure_fences(map, g, { }, 0), "Chain").at("CornerI") == 1);
     }
 }
 
@@ -200,7 +201,7 @@ TEST_CASE("enclosures: a fence's panels look as worn as their tile; its end piec
     map.wear = std::vector<save::model::FenceWear>(map.tiles.size());
     map.wear[static_cast<usize>(1 * 5 + 1)] = save::model::FenceWear::Damaged; // Under an end piece
     map.wear[static_cast<usize>(1 * 5 + 2)] = save::model::FenceWear::Broken;
-    for (const save::model::PlacedObject& piece : enclosure_fences(map, g, 0).pieces)
+    for (const save::model::PlacedObject& piece : enclosure_fences(map, g, { }, 0).pieces)
         CHECK(piece_wear(map, piece) == (piece.col == 2 ? save::model::FenceWear::Broken : save::model::FenceWear::Sound));
 }
 
@@ -211,7 +212,7 @@ TEST_CASE("enclosures: a piece over a step in the ground takes its taller look")
     REQUIRE(enclose(map, g, { 1, 1 }, { 3, 1 }, "Chain", any) == 0);
     // The pieces stepped, by the tile each stands on and its kind.
     const auto stepped = [&] {
-        const BoundaryFence fence = enclosure_fences(map, g, 0);
+        const BoundaryFence fence = enclosure_fences(map, g, { }, 0);
         std::vector<std::string> out;
         for (const save::model::PlacedObject& o : fence.pieces)
             if (fence.stepped.contains(o.id))
@@ -242,7 +243,35 @@ TEST_CASE("enclosures: an inside corner's post over a step is left out")
     save::model::EnclosureMap map;
     (void)enclose(map, g, { 0, 0 }, { 2, 2 }, "Chain", any);
     (void)enclose(map, g, { 3, 0 }, { 4, 0 }, "Chain", any);
-    REQUIRE(kinds(enclosure_fences(map, g, 0), "Chain").at("CornerI") == 1);
+    REQUIRE(kinds(enclosure_fences(map, g, { }, 0), "Chain").at("CornerI") == 1);
     g.at(3, 1).corners[0] = -1; // The tile across the inside corner, outside the enclosure
-    CHECK_FALSE(kinds(enclosure_fences(map, g, 0), "Chain").contains("CornerI"));
+    CHECK_FALSE(kinds(enclosure_fences(map, g, { }, 0), "Chain").contains("CornerI"));
+}
+
+TEST_CASE("enclosures: a safari track crossing the fence near the ground takes a gate there")
+{
+    const save::model::TerrainGrid g = flat(6, 6);
+    save::model::EnclosureMap map;
+    REQUIRE(enclose(map, g, { 1, 1 }, { 3, 3 }, "Chain", any) == 0);
+    const auto through_at = [](f32 height) {
+        std::vector<glm::vec3> points;
+        for (f32 x = 2; x <= 22; x += 1)
+            points.push_back({ x, height, 10 });
+        return points;
+    };
+    const std::map<std::string, i32> plain = kinds(enclosure_fences(map, g, { }, 0), "Chain");
+    SUBCASE("low across the pen: a gate where it goes in and where it comes out, in place of panels")
+    {
+        std::vector<u8> crossed;
+        mark_crossings(crossed, map, g, through_at(0.5f));
+        const std::map<std::string, i32> gated = kinds(enclosure_fences(map, g, crossed, 0), "Chain");
+        CHECK(gated.at("Gate") == 2);
+        CHECK(gated.at("Edge") == plain.at("Edge") - 2);
+    }
+    SUBCASE("high over it: no gate")
+    {
+        std::vector<u8> crossed;
+        mark_crossings(crossed, map, g, through_at(5));
+        CHECK_FALSE(kinds(enclosure_fences(map, g, crossed, 0), "Chain").contains("Gate"));
+    }
 }

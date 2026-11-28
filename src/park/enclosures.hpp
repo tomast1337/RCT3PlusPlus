@@ -10,7 +10,9 @@
 // it fences: a straight panel for one side (two for opposite sides), a corner piece for two sides that meet,
 // an end piece for three and a closed pen for all four; a post fills each inside corner of the area. Where the
 // ground at a piece's sides steps from the tile across, the piece takes its taller look so no gap shows under it,
-// and an inside corner's post over such a step is left out.
+// and an inside corner's post over such a step is left out. Where a safari ride's track crosses the fence near the
+// ground, the fence's gate piece stands on that side instead, and the tile's other sides take pieces as if the gated
+// side were open.
 #pragma once
 
 #include "core/function_ref.hpp"
@@ -22,8 +24,10 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace rct3::park
 {
@@ -37,10 +41,17 @@ namespace rct3::park
     /// tile across.
     inline constexpr units::Distance kFenceStep { 0.1f };
 
-    /// The fences of every enclosure in `map`, over `grid`. New objects take ids after `last_id`.
-    /// shortcut: no gates; the gate piece goes where a ride's track crosses the fence, add it when tracks may
-    /// run through enclosures.
-    [[nodiscard]] BoundaryFence enclosure_fences(const save::model::EnclosureMap& map, const save::model::TerrainGrid& grid, u64 last_id);
+    /// A track crossing between tiles this high over the lower ground of the two makes a gate; one higher passes over
+    /// the fence.
+    inline constexpr units::Distance kGateReach { 2 };
+
+    /// Marks in `crossed` (by tile of `map`, Side bits; sized to the map when smaller) the sides between tiles where
+    /// the track along `points` crosses within kGateReach of the ground.
+    void mark_crossings(std::vector<u8>& crossed, const save::model::EnclosureMap& map, const save::model::TerrainGrid& grid, std::span<const glm::vec3> points);
+
+    /// The fences of every enclosure in `map`, over `grid`, gates on the sides `crossed` marks (as mark_crossings
+    /// does; empty for none). New objects take ids after `last_id`.
+    [[nodiscard]] BoundaryFence enclosure_fences(const save::model::EnclosureMap& map, const save::model::TerrainGrid& grid, std::span<const u8> crossed, u64 last_id);
 
     /// How enclosure fence piece `piece` leans with the ground under it as it is now.
     [[nodiscard]] glm::vec2 fence_piece_lean(const save::model::TerrainGrid& grid, const save::model::PlacedObject& piece);

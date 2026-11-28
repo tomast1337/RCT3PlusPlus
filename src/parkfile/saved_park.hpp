@@ -219,8 +219,8 @@ namespace rct3::parkfile
         simulation::AnimalCare care { };
         u32 entity = 0; ///< Its entity in the run saved, which it gets back when it is free
         std::optional<random::RandomState> dice { };
-        /// Of SavedAnimals::animals: its parents, and the father of the young it carries.
-        std::optional<i32> mother { }, father { }, mate { };
+        /// Of SavedAnimals::animals: its parents, the father of the young it carries, and the animal it plays with.
+        std::optional<i32> mother { }, father { }, mate { }, partner { };
     };
 
     /// Dung left lying.

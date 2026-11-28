@@ -1635,6 +1635,7 @@ namespace rct3::scene
                       { "hunting", hunter != nullptr && hunter->quarry != entt::null ? static_cast<i64>(entt::to_integral(hunter->quarry)) : -1 },
                       { "pregnant", animal.due.has_value() },
                       { "birthing", animal.job == simulation::AnimalJob::Birthing },
+                      { "playing_with", animal.job == simulation::AnimalJob::Playing && animal.partner != entt::null ? static_cast<i64>(entt::to_integral(animal.partner)) : -1 },
                       { "origin", animal.origin == simulation::AnimalOrigin::Bred ? "bred" : "bought" },
                       { "mother", animal.mother == entt::null ? -1 : static_cast<i64>(entt::to_integral(animal.mother)) },
                       { "generation", animal.generation },

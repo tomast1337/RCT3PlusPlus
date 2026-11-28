@@ -1098,3 +1098,72 @@ TEST_CASE("animals: a park's saved animals come in with their rest after a birth
     CHECK(zed.origin == AnimalOrigin::Bought);
     CHECK(zed.mother == entt::null);
 }
+
+TEST_CASE("animals: two animals of an enclosure now and then play together, facing each other, then go their ways")
+{
+    SimWorld world;
+    const AnimalGround ground = two_pens();
+    const entt::entity a = add_animal(world, { .species = "zebu", .enclosure = std::optional { 0 } }, { 1, 0, 1 });
+    const entt::entity b = add_animal(world, { .species = "zebu", .enclosure = std::optional { 0 } }, { 3, 0, 3 });
+    (void)add_animal(world, { .species = "zebu", .enclosure = std::optional { 1 } }, { 12, 0, 2 }); // Too far, behind a fence
+    auto& r = world.registry;
+    bool played = false;
+    for (i32 i = 0; i < 2400 && !played; ++i)
+    {
+        run(world, ground, 0.25f);
+        const Animal& one = r.get<Animal>(a);
+        const Animal& two = r.get<Animal>(b);
+        if (one.job != AnimalJob::Playing || two.job != AnimalJob::Playing || one.busy.value >= kAnimalRates.playing.value || two.busy.value >= kAnimalRates.playing.value)
+            continue;
+        // Together: each other's partners, side by side and facing.
+        played = true;
+        CHECK(one.partner == b);
+        CHECK(two.partner == a);
+        const Pose& p = r.get<Pose>(a);
+        const Pose& q = r.get<Pose>(b);
+        CHECK(glm::distance(p.position, q.position) == doctest::Approx(kAnimalRates.play_apart.value).epsilon(0.05));
+        CHECK(std::sin(p.heading.value) == doctest::Approx((q.position.x - p.position.x) / glm::distance(p.position, q.position)).epsilon(0.01));
+        CHECK(std::sin(q.heading.value) == doctest::Approx((p.position.x - q.position.x) / glm::distance(p.position, q.position)).epsilon(0.01));
+    }
+    REQUIRE(played);
+    run(world, ground, kAnimalRates.playing.value + 0.5f);
+    CHECK(r.get<Animal>(a).job != AnimalJob::Playing);
+    CHECK(r.get<Animal>(b).job != AnimalJob::Playing);
+    CHECK(r.get<Animal>(a).partner == entt::null);
+}
+
+TEST_CASE("animals: an animal whose playmate is taken off stops playing")
+{
+    SimWorld world;
+    const AnimalGround ground = two_pens();
+    const entt::entity a = add_animal(world, { .species = "zebu", .enclosure = std::optional { 0 }, .job = AnimalJob::Idle }, { 1, 0, 1 });
+    const entt::entity b = add_animal(world, { .species = "zebu", .enclosure = std::optional { 0 }, .job = AnimalJob::Idle }, { 3, 0, 3 });
+    auto& r = world.registry;
+    r.get<Animal>(a) = { .species = "zebu", .enclosure = std::optional { 0 }, .job = AnimalJob::Playing, .goal = { 2, 0, 2 }, .busy = kAnimalRates.playing, .partner = b };
+    r.get<Animal>(b).job = AnimalJob::Crated;
+    run(world, ground, 2);
+    CHECK(r.get<Animal>(a).job != AnimalJob::Playing);
+    CHECK(r.get<Animal>(a).partner == entt::null);
+}
+
+TEST_CASE("animals: after eating it stands while it gets up")
+{
+    SimWorld world;
+    const AnimalGround ground = two_pens();
+    const entt::entity e = animal_at_home(world, ground);
+    auto& r = world.registry;
+    r.get<Animal>(e).hunger = { 0.9f };
+    bool fed = false;
+    for (i32 i = 0; i < 400; ++i)
+    {
+        const bool eating = r.get<Animal>(e).job == AnimalJob::Feeding;
+        run(world, ground, 0.25f);
+        if (eating && r.get<Animal>(e).job == AnimalJob::Idle)
+        {
+            fed = true;
+            CHECK(r.get<Animal>(e).busy.value >= kAnimalRates.getting_up.value - 0.25f);
+            break;
+        }
+    }
+    CHECK(fed);
+}

@@ -142,6 +142,7 @@ namespace rct3::simulation
         Feeding,   ///< On the way to the troughs, or eating and drinking there
         Sleeping,  ///< On the way to the troughs, or asleep beside them
         Birthing,  ///< Due: on the way to a house, or giving birth there or where it stands
+        Playing,   ///< With `partner`: on the way to it, or playing beside it once both stand
     };
 
     /// How an animal came to the park; a rescued one is bought.
@@ -187,6 +188,7 @@ namespace rct3::simulation
         /// gives birth where it stands.
         u8 missed_house = 0;
         AnimalOrigin origin = AnimalOrigin::Bought; ///< Kept after its parents are gone, for goals on bred animals
+        entt::entity partner = entt::null;          ///< While playing: the animal it plays with
     };
 
     /// A meat-eater's hunting, beside its Animal.
@@ -256,6 +258,12 @@ namespace rct3::simulation
         u8 birth_reminder = 3;                                 ///< Setting off after this many missed tries is announced again
         units::Seconds birth_gap { 5 };                        ///< Between one young of a litter and the next
         units::Share birth_toll { 0.3f };                      ///< Health a mother loses for each young born away from a house
+        units::Seconds getting_up { 2 };                       ///< Standing still after eating, drinking or sleeping, while it gets up
+        units::Share play_chance { 0.3f };                     ///< Of a standing animal's choices, that it seeks another to play with
+        units::Distance play_reach { 35 };                     ///< Farthest across, either way, an animal it plays with stands
+        units::Distance play_height { 1 };                     ///< And farthest up or down
+        units::Distance play_apart { 2 };                      ///< The pair stand this far apart as they play
+        units::Seconds playing { 4 };                          ///< Together, once both stand
     };
 
     inline constexpr AnimalRates kAnimalRates { };

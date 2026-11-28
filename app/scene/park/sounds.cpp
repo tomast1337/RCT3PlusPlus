@@ -33,6 +33,7 @@ namespace rct3::scene::park
         constexpr units::Distance kChatterReach { 30 }; ///< About the camera's point, whose people are heard chatting
         constexpr f32 kChatterLevel = 0.5f;             ///< Of full loudness, with a full crowd
         constexpr f32 kGestureLevel = 0.8f;
+        constexpr usize kAnimalVoices = 8; ///< Animal calls heard at once
         constexpr f32 kScreamLevel = 0.9f;
         constexpr f32 kRideLevel = 0.7f;
         constexpr f32 kCrashLevel = 1;                            ///< Of the game volume, a wreck blowing up
@@ -446,6 +447,15 @@ namespace rct3::scene::park
                 play_any(engine, sounds.retches[visitor.age == simulation::AgeGroup::Child ? 0 : visitor.female ? 1 : 2], sounds.random, params);
         }
         sounds.heard = std::move(heard);
+
+        // The animals' calls of the last posing, the nearest first, while few enough of the last are still heard.
+        std::erase_if(sounds.animal_voices, [&](audio::VoiceHandle v) { return !engine.is_playing(v); });
+        std::vector<DrawnAnimals::Call> calls = scene.drawn_animals.calls;
+        std::ranges::sort(calls, { }, [&](const DrawnAnimals::Call& c) { return glm::distance(c.at, eye); });
+        for (const DrawnAnimals::Call& call : calls)
+            if (const PackSound* sound = quiet || sounds.animal_voices.size() >= kAnimalVoices ? nullptr : pack_sound(sounds, call.sound->sound))
+                if (const auto played = engine.play(sound->buffer, { .volume = call.volume, .pitch = std::clamp(call.pitch, 0.1f, audio::kMaxPitch), .at = call.at, .near = call.sound->near, .far = call.sound->far }))
+                    sounds.animal_voices.push_back(*played);
 
         // Divers going under, heard as they come back up.
         std::set<entt::entity> under;

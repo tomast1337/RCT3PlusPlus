@@ -14,6 +14,7 @@
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <string_view>
+#include <utility>
 
 namespace rct3::scene
 {
@@ -54,25 +55,26 @@ namespace rct3::scene
             return animal.male ? YoungMale : YoungFemale;
         }
 
-        /// The motion of `body` that shows what `animal` is doing, standing at `pose`.
-        ovl::animal::AnimalMotion motion_of(const rct3::park::AnimalBody& body, const simulation::Animal& animal, const simulation::Pose& pose)
+        /// What `animal` (`e`) is doing as its motions show it, standing at `pose`.
+        // shortcut: an animal sets off without first turning on the spot; play the turning motions once strolls
+        // start with a turn towards where they go.
+        rct3::park::AnimalActivity activity_of(const entt::registry& r, entt::entity e, const simulation::Animal& animal, const simulation::Pose& pose)
         {
             using simulation::AnimalJob;
-            const bool moving = pose.position != pose.was;
+            using enum rct3::park::AnimalActivity;
             // A predator after its prey, and the prey, go faster than any animal walks.
-            const bool running = glm::distance(pose.position, pose.was) > simulation::kAnimalRates.animal_pace.value * simulation::kTickSeconds * kRunningOver;
-            ovl::animal::AnimalMotion motion = ovl::animal::AnimalMotion::Stand;
-            if (running && rct3::park::motion_seconds(body, ovl::animal::AnimalMotion::Run) > 0)
-                motion = ovl::animal::AnimalMotion::Run;
-            else if (moving)
-                motion = ovl::animal::AnimalMotion::Walk;
-            else if (animal.job == AnimalJob::Feeding)
-                motion = animal.hunger.value >= animal.thirst.value ? ovl::animal::AnimalMotion::EatLoop : ovl::animal::AnimalMotion::DrinkLoop;
-            else if (animal.job == AnimalJob::Sleeping)
-                motion = ovl::animal::AnimalMotion::SleepLoop;
-            if (rct3::park::motion_seconds(body, motion) > 0)
-                return motion;
-            return rct3::park::motion_seconds(body, ovl::animal::AnimalMotion::Stand) > 0 ? ovl::animal::AnimalMotion::Stand : ovl::animal::AnimalMotion::Idle1;
+            if (glm::distance(pose.position, pose.was) > simulation::kAnimalRates.animal_pace.value * simulation::kTickSeconds * kRunningOver)
+                return Running;
+            if (pose.position != pose.was)
+                return Walking;
+            if (animal.job == AnimalJob::Feeding)
+                return animal.hunger.value >= animal.thirst.value ? Eating : Drinking;
+            if (animal.job == AnimalJob::Sleeping)
+                return Sleeping;
+            // At play once its time together runs; the one that sought the other plays the first half.
+            if (animal.job == AnimalJob::Playing && animal.busy.value < simulation::kAnimalRates.playing.value && r.valid(animal.partner))
+                return animal.partner > e ? PlayingFirst : PlayingSecond;
+            return Standing;
         }
     } // namespace
 
@@ -127,6 +129,9 @@ namespace rct3::scene
         const auto& r = scene.sim.registry;
         drawn.placed.clear();
         drawn.placed_animals.clear();
+        drawn.calls.clear();
+        std::map<entt::entity, rct3::park::AnimalMotionState> was; // Those of the last posing, the gone left out
+        std::swap(was, drawn.motions);
         std::vector<entt::entity> crated;
         std::vector<glm::mat4> crate_places;
         std::vector<entt::entity> flown;
@@ -154,9 +159,29 @@ namespace rct3::scene
                 }
                 continue;
             }
-            const f32 offset = static_cast<f32>(entt::to_entity(e)) * kMotionSpread;
-            drawn.placed.push_back({ .body = &*body, .motion = motion_of(*body, animal, pose), .time = { scene.park_clock + offset }, .world = world });
+            // A newcomer's motion starts a little after the one before's, so they do not move as one.
+            const auto found = was.find(e);
+            const bool fresh = found == was.end();
+            rct3::park::AnimalMotionState& state = drawn.motions[e] = fresh ? rct3::park::AnimalMotionState { .started = scene.park_clock - static_cast<f32>(entt::to_entity(e)) * kMotionSpread } : found->second;
+            const bool clicked = drawn.clicked == e;
+            if (clicked)
+                drawn.clicked.reset();
+            const bool cue = rct3::park::step_motion(state, *body, activity_of(r, e, animal, pose), animal.health.value < rct3::park::kSickHealth, clicked, scene.park_clock, drawn.dice);
+            drawn.placed.push_back({ .body = &*body, .world = world });
+            rct3::park::pose_motion(drawn.placed.back(), state, scene.park_clock);
             drawn.placed_animals.push_back(e);
+            // One of the sounds it makes with the motion, as it starts or comes round.
+            // shortcut: a sound's delay into its motion is left out, as every animal's is nought.
+            std::vector<const ovl::animal::AnimalSound*> fitting;
+            for (const ovl::animal::AnimalSound& sound : body->sounds)
+                if (cue && !fresh && sound.motion == std::to_underlying(drawn.placed.back().motion))
+                    fitting.push_back(&sound);
+            if (fitting.empty())
+                continue;
+            const ovl::animal::AnimalSound* sound = fitting[std::uniform_int_distribution<usize>(0, fitting.size() - 1)(drawn.dice)];
+            const auto roll = [&](f32 low, f32 high) { return std::uniform_real_distribution<f32>(std::min(low, high), std::max(low, high))(drawn.dice); };
+            drawn.calls.push_back({ .sound = sound, .at = at.position, .pitch = roll(sound->pitch_low, sound->pitch_high), .volume = roll(sound->volume_low, sound->volume_high) });
+            ++drawn.called_since_open[sound->sound];
         }
         if (crated != drawn.crated || flown != drawn.flown)
         {

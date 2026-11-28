@@ -97,6 +97,7 @@ namespace rct3::scene::park
         std::array<std::vector<audio::SoundBuffer>, 4> screams;                    ///< A man alone, a woman alone, men, women
         std::array<audio::VoiceHandle, 2> chatter_voices;                          ///< Overlapping, so the chatter never stops
         std::set<entt::entity> heard;                                              ///< Guests whose gesture was heard
+        std::vector<audio::VoiceHandle> animal_voices;                             ///< Animal calls still heard
         std::array<std::vector<audio::SoundBuffer>, 2> dives;                      ///< Going under off a small board, and off a high one
         std::set<entt::entity> under;                                              ///< Divers coming back up, their splash heard
         std::map<std::pair<entt::entity, usize>, audio::VoiceHandle> train_voices; ///< By ride and train

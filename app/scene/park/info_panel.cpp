@@ -620,7 +620,10 @@ namespace rct3::scene::park
             tabs.push_back({ .icon = std::string(t.icon), .help = std::u16string(assets.strings->get(t.help)), .slot = t.slot });
         }
         if (scene.shown_animal != animal)
+        {
             scene.view_camera = animal_view(scene, animal, scene.camera.yaw);
+            scene.drawn_animals.clicked = animal;
+        }
         scene.shown.reset();
         scene.shown_person.reset();
         scene.shown_prop.reset();

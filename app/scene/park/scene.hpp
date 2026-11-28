@@ -741,6 +741,9 @@ namespace rct3::scene::park
         /// Of tracked rides whose trains were made here (fit_trains), by ride: how each car of a train
         /// sits on the track, by car.
         std::map<save::model::RideIndex, std::vector<rct3::park::object::CarFit>> car_fits;
+        /// Of tracked rides whose car models were loaded (fit_trains, or before their kind of train is changed), by
+        /// ride: the kind of train each is to run, as the actions on trains read it.
+        std::map<save::model::RideIndex, simulation::TrainKind> train_kinds;
         /// Tracked rides put to test or opened since the last update, whose trains are made ready to run then.
         std::vector<save::model::RideIndex> readying;
         /// Of tracked rides whose window has shown or built them, by ride: how many cars their trains may have.

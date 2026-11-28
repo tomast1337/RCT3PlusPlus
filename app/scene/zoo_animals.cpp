@@ -193,16 +193,24 @@ namespace rct3::scene
             drawn.crated = std::move(crated);
             drawn.flown = std::move(flown);
         }
-        // The bodies of killed animals, on their side.
-        // shortcut: a body is its species' standing pose rolled over; draw it lying as the game does once its
-        // motions for that are read.
+        // The bodies of killed animals: falling as an animal lies down to sleep, then still, sinking into the
+        // ground. A species with no motion for lying down is drawn on its side.
         for (const auto [c, carcass, pose] : r.view<const simulation::Carcass, const simulation::Pose>().each())
         {
             const auto body = drawn.library ? drawn.library->body(carcass.species, age_of(carcass)) : std::nullopt;
             if (!body)
                 continue;
+            const glm::vec3 at = pose.position - glm::vec3(0.0f, carcass.sunk.value, 0.0f);
+            const f32 age = simulation::kAnimalRates.carcass.value - carcass.left.value;
+            const f32 falling = rct3::park::motion_seconds(*body, ovl::animal::AnimalMotion::SleepIn);
+            if (rct3::park::motion_seconds(*body, ovl::animal::AnimalMotion::SleepLoop) > 0)
+            {
+                const glm::mat4 world = glm::rotate(glm::translate(glm::mat4(1.0f), at), pose.heading.value, glm::vec3(0.0f, 1.0f, 0.0f));
+                drawn.placed.push_back(age < falling ? rct3::park::PlacedAnimal { .body = &*body, .motion = ovl::animal::AnimalMotion::SleepIn, .time = { age }, .world = world } : rct3::park::PlacedAnimal { .body = &*body, .motion = ovl::animal::AnimalMotion::SleepLoop, .time = { }, .world = world });
+                continue;
+            }
             const f32 half_wide = (body->high.x - body->low.x) / 2;
-            const glm::mat4 upright = glm::rotate(glm::translate(glm::mat4(1.0f), pose.position + glm::vec3(0.0f, half_wide, 0.0f)), pose.heading.value, glm::vec3(0.0f, 1.0f, 0.0f));
+            const glm::mat4 upright = glm::rotate(glm::translate(glm::mat4(1.0f), at + glm::vec3(0.0f, half_wide, 0.0f)), pose.heading.value, glm::vec3(0.0f, 1.0f, 0.0f));
             drawn.placed.push_back({ .body = &*body, .motion = ovl::animal::AnimalMotion::Stand, .time = { }, .world = glm::rotate(upright, glm::half_pi<f32>(), glm::vec3(0.0f, 0.0f, 1.0f)) });
         }
         crate_places.insert(crate_places.end(), helicopter_places.begin(), helicopter_places.end());

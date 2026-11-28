@@ -1377,6 +1377,7 @@ declare namespace animals {
     /** The dung lying about, each piece with the enclosure it lies in (-1 for none), its size from 0 to 2, and the
      *  point of the map it lies on, in tiles. */
     function dung(): { enclosure: number; size: number; col: Tiles; row: Tiles }[];
-    /** The bodies of animals predators killed, each with its species and the point of the map it lies on, in tiles. */
-    function carcasses(): { species: string; col: Tiles; row: Tiles }[];
+    /** The bodies of animals predators killed, each with its species, how far it has sunk into the ground and the
+     *  point of the map it lies on, in tiles. */
+    function carcasses(): { species: string; sunk: WorldUnits; col: Tiles; row: Tiles }[];
 }

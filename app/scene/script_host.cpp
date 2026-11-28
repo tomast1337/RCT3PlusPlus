@@ -1758,7 +1758,7 @@ namespace rct3::scene
             const save::model::TerrainGrid& g = park.grid;
             Json out = Json::array();
             for (const auto [e, carcass, pose] : park.sim.registry.view<const simulation::Carcass, const simulation::Pose>().each())
-                out.push_back({ { "species", carcass.species }, { "col", g.tile_size_x > 0 ? (pose.position.x - g.origin_x) / g.tile_size_x : 0 }, { "row", g.tile_size_z > 0 ? (pose.position.z - g.origin_z) / g.tile_size_z : 0 } });
+                out.push_back({ { "species", carcass.species }, { "sunk", carcass.sunk.value }, { "col", g.tile_size_x > 0 ? (pose.position.x - g.origin_x) / g.tile_size_x : 0 }, { "row", g.tile_size_z > 0 ? (pose.position.z - g.origin_z) / g.tile_size_z : 0 } });
             return out;
         });
         engine_.define("rides.shown", [this](const Json&) -> Json {

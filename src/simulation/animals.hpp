@@ -206,7 +206,8 @@ namespace rct3::simulation
         std::string species { }; ///< The symbol of its species
         bool adult = true;
         bool male = false;
-        units::Seconds left { }; ///< Till it is cleared
+        units::Seconds left { };  ///< Till it is gone
+        units::Distance sunk { }; ///< Into the ground so far
     };
 
     /// Dung an animal left in its enclosure.
@@ -252,7 +253,9 @@ namespace rct3::simulation
         units::Distance pounce { 0.8f };                       ///< A predator this near its prey has caught it
         units::Distance hunt_reach { 36 };                     ///< A grown predator goes after prey this near
         units::Distance flee_reach { 50 };                     ///< And prey runs from a grown predator this near
-        units::Seconds carcass { 240 };                        ///< A killed animal's body lies this long
+        units::Seconds carcass { 600 };                        ///< A killed animal's body lies this long, sinking away
+        units::Seconds sinking { 5 };                          ///< Its body sinks in steps this far apart
+        units::Distance sunk { 1 };                            ///< As far as it sinks by the time it is gone
         units::Distance seen { 20 };                           ///< Guests this near a kill see it
         units::Seconds courting { 60 };                        ///< On average between a willing male's tries to breed
         units::Seconds growing_up { 24 * kAnimalMonth.value }; ///< A young one's age when it grows up, give or take a tenth

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Predators and prey: a grown lion bought into a run-down zoo's zebra enclosure, hungry or not, runs down the prey
-// in reach and kills it. The park posts a message, and the body lies where it fell. Screenshots: the chase, and the body afterwards.
+// in reach and kills it. The park posts a message, the kill bursts out, and the body lies where it fell, slowly sinking.
+// Screenshots: the chase, the kill, and the body afterwards.
 //
 //   ./nob script scripts/tests/predators.ts -- --no-intro --no-audio --seed 1
 
@@ -61,11 +62,32 @@ const bodies = animals.carcasses();
 log("carcasses", JSON.stringify(bodies));
 expect(bodies.length === 1, `one body left, not ${bodies.length}`);
 expect((now(lion.id)?.hunger ?? 1) < 0.2, "the lion fed");
-camera.look(
-    { col: bodies[0].col, row: bodies[0].row, up: 0.5 },
-    { col: bodies[0].col - 2, row: bodies[0].row - 1, up: 3 },
+const above = { col: bodies[0].col, row: bodies[0].row + 2, up: 5 };
+camera.look({ col: bodies[0].col, row: bodies[0].row, up: 0.3 }, above);
+await frames(3);
+const bursts = map.effects().filter((e) => e.effect.toLowerCase().startsWith("animalkill"));
+log("kill bursts", JSON.stringify(bursts));
+expect(bursts.length === 2, "both kill bursts where the zebra fell");
+await frames(15);
+log(
+    "kill bursts live",
+    JSON.stringify(
+        map
+            .effects()
+            .filter((e) => e.effect.toLowerCase().startsWith("animalkill"))
+            .map((e) => e.live),
+    ),
 );
-await frames(10);
+await screenshot("predators_kill");
+// Fallen, it lies still.
+await park.advance(15);
+camera.look({ col: bodies[0].col, row: bodies[0].row, up: 0.3 }, above);
+await frames(3);
 await screenshot("predators_body");
+
+// The body sinks slowly into the ground, and lies a good while before it is gone.
+await park.advanceUntil(() => (animals.carcasses()[0]?.sunk ?? 0) > 0.2, 600, "the body sinking");
+expect(animals.carcasses().length === 1, "the body still there, sinking");
+log("sunk", animals.carcasses()[0].sunk);
 
 quit();

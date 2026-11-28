@@ -1295,12 +1295,22 @@ namespace rct3::scene::park
                         const glm::ivec2 t = tile_of(p);
                         return scene.enclosures.at(t.x, t.y);
                     },
+                .walkable =
+                    [&](glm::vec2 p) {
+                        const glm::ivec2 t = tile_of(p);
+                        const auto i = static_cast<usize>(t.y * scene.enclosures.cols + t.x);
+                        return scene.animal_walkable.size() != scene.enclosures.tiles.size() || !scene.enclosures.at(t.x, t.y) || scene.animal_walkable[i];
+                    },
                 .somewhere = [&](std::optional<i32> which, random::RandomState& dice) -> std::optional<glm::vec2> {
-                    const auto tiles = static_cast<u64>(rct3::park::enclosure_size(scene.enclosures, which));
+                    // Outside every enclosure, nothing marks where animals may walk.
+                    const auto open = [&](usize i) { return scene.enclosures.tiles[i] == which && (!which || scene.animal_walkable.size() != scene.enclosures.tiles.size() || scene.animal_walkable[i]); };
+                    u64 tiles = 0;
+                    for (usize i = 0; i < scene.enclosures.tiles.size(); ++i)
+                        tiles += open(i) ? 1 : 0;
                     if (tiles == 0)
                         return std::nullopt;
                     for (u64 i = 0, pick = random::below(dice, tiles); i < scene.enclosures.tiles.size(); ++i)
-                        if (scene.enclosures.tiles[i] == which && pick-- == 0)
+                        if (open(i) && pick-- == 0)
                         {
                             const auto col = static_cast<f32>(i % static_cast<usize>(scene.enclosures.cols)) + static_cast<f32>(random::unit(dice));
                             const auto row = static_cast<f32>(i / static_cast<usize>(scene.enclosures.cols)) + static_cast<f32>(random::unit(dice));

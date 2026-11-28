@@ -127,6 +127,23 @@ TEST_CASE("animals: an animal stays in its crate a while, then walks out about i
     CHECK(moved);
 }
 
+TEST_CASE("animals: an animal keeps to the ground it may walk on, though asked to stroll past it")
+{
+    SimWorld world;
+    AnimalGround ground = two_pens();
+    ground.walkable = [](glm::vec2 p) { return p.x < 2; }; // The far half of enclosure 0 kept off
+    const entt::entity e = add_animal(world, { .species = "zebu", .enclosure = std::optional { 0 } }, { 1, 0, 1 });
+    bool moved = false;
+    for (i32 i = 0; i < 240; ++i)
+    {
+        run(world, ground, 1);
+        const glm::vec3 at = world.registry.get<Pose>(e).position;
+        REQUIRE(at.x < 2);
+        moved = moved || at != glm::vec3 { 1, 0, 1 };
+    }
+    CHECK(moved);
+}
+
 TEST_CASE("animals: a crate the helicopter is lowering stays shut, then waits as any crate does")
 {
     SimWorld world;

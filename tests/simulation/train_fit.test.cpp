@@ -72,7 +72,7 @@ TEST_CASE("a train gets as many cars as its station takes, and the course as man
     SUBCASE("no longer than the track a lift's car carries")
     {
         simulation::TrainKind kind = invented_kind();
-        kind.lift_carries = 6;
+        kind.lift_carries = units::Distance { 6 };
         CHECK(simulation::fit_trains(ride, kind, course, std::nullopt, 1, 6));
         CHECK(ride.cars_per_train == 2);
     }

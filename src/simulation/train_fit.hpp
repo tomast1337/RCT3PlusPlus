@@ -10,9 +10,9 @@
 #include "park/object/models.hpp"
 #include "park/track/course.hpp"
 #include "save/model/rides.hpp"
+#include "units/units.hpp"
 
 #include <array>
-#include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
@@ -34,9 +34,9 @@ namespace rct3::simulation
     {
         std::array<std::optional<CarTraits>, 6> designs { };
         i32 fewest_cars = 1;
-        /// How long the track the course's lift car carries is, metres, which no train may outgrow; none where the
-        /// course has no lift car.
-        std::optional<f32> lift_carries { };
+        /// How long the track the course's lift car carries is, which no train may outgrow; none where the course has
+        /// no lift car.
+        std::optional<units::Distance> lift_carries { };
     };
 
     /// What fitting trains gave: how each car of a train sits on the track (none where no car has a model to stand

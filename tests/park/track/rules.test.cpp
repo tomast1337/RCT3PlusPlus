@@ -346,3 +346,11 @@ TEST_CASE("a new track starts in the colours of the first piece its ride lists")
     CHECK(starting_colours(TrackRules { }, set) == save::model::RideColours { 9, 9, 9 });
     CHECK(starting_colours(rules, { }) == save::model::RideColours { });
 }
+
+TEST_CASE("only the safari rides' track may cross enclosures")
+{
+    ovl::TrackedRide ride;
+    CHECK_FALSE(track_rules(ride).crosses_enclosures);
+    ride.info.type_id = kSafariType;
+    CHECK(track_rules(ride).crosses_enclosures);
+}

@@ -55,6 +55,10 @@ namespace rct3::park::track
 
     using PiecePattern = std::vector<PatternStep>;
 
+    /// The attraction type of the safari rides (the Safari Transport, Safari Train and Elephant Transport), whose
+    /// track may cross animal enclosures, a gate standing in the fence where it does.
+    inline constexpr u32 kSafariType = 21;
+
     /// What building a kind of tracked ride must keep to.
     struct TrackRules
     {
@@ -65,7 +69,8 @@ namespace rct3::park::track
         /// Its kind runs no train, so a test has nothing to run: it is refused, though offered, and the ride is
         /// rated without a lap. A walk-through such as the aquarium.
         bool no_trains = false;
-        bool may_be_split = false; ///< Its track may be in several unjoined parts
+        bool may_be_split = false;       ///< Its track may be in several unjoined parts
+        bool crosses_enclosures = false; ///< A safari ride (kSafariType): a gate stands where its track crosses a fence
         std::optional<u32> min_pieces;
         bool circuit_only = false;
         std::optional<u32> most_trains; ///< Most trains it may run at once; none when its file sets no limit

@@ -56,6 +56,7 @@ namespace rct3::park::track
         rules.lapless_kind = (stored.flags & kLapless) != 0;
         rules.no_trains = ride.operating && ride.operating->trains.empty();
         rules.may_be_split = (stored.flags & kMayBeSplit) != 0;
+        rules.crosses_enclosures = ride.info.type_id == kSafariType;
         rules.one_piece = (stored.flags & kOnePiece) != 0;
         rules.min_pieces = stored.min_pieces;
         rules.circuit_only = stored.circuit_only;

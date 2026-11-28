@@ -206,6 +206,7 @@ namespace rct3::ui::screens::info
         Color bar_colour = hex("#40c040"); ///< The bar's filled part
         std::string icon = { };            ///< Skin before the label, such as a thought's face
         std::string value_icon = { };      ///< Skin in the value column, such as a mood's face
+        bool plain = false;                ///< With no value: a line of text across the page, not a heading
     };
 
     struct InfoSeries

@@ -977,7 +977,7 @@ namespace rct3::ui::screens::management
                     const std::string_view species = f.species_name ? f.species_name(c->animals->species) : std::string_view { };
                     page.lines.push_back({ text(strings, "NumAnimalsOfSpeciesConditionSetup_Classification"), species.empty() ? std::u16string(kDash) : std::u16string(strings.get_ignoring_case(species)), false, "NumAnimalsOfSpeciesConditionSetup_Classification" });
                     const std::string_view rule = c->animals->bought_count ? "NumAnimalsOfSpeciesCondition_CountBoughtBredAnimals" : "NumAnimalsOfSpeciesCondition_CountBredAnimals";
-                    page.lines.push_back({ text(strings, rule), { }, false, std::string(rule) });
+                    page.lines.push_back({ .label = text(strings, rule), .name = std::string(rule), .plain = true });
                 }
                 // A goal the simulation cannot judge yet says so, rather than looking merely unmet.
                 const usize place = static_cast<usize>(c - set.conditions.data());

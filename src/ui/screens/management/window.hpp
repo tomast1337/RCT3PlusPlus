@@ -54,8 +54,8 @@ namespace rct3::ui::screens::management
         Color text_colour = hex("#000000");
         Color heading_colour = hex("#2484be"); ///< Of a line that has no value: a heading over the lines below it
         f32 line_height = 15;
-        f32 value_column = 0.55f; ///< Of the page's width, where values start
-        f32 pair_gap = 12;        ///< Between the two half lines of a row
+        f32 value_column = 0.6f; ///< Of the page's width, where values start
+        f32 pair_gap = 12;       ///< Between the two half lines of a row
         f32 plot_height = 90;
         f32 axis_width = 64;  ///< Of the numbers left of a graph
         std::string tick_box; ///< Skins of a graph's series' tick boxes

@@ -120,9 +120,9 @@ namespace rct3::ui::screens::management
             if (l.value.empty())
             {
                 // A heading over the lines below it, with a little room above unless it starts the page.
-                if (y > 0)
+                if (y > 0 && !l.plain)
                     y += style_.gap / 2;
-                label(info::keyed_name(l.name, "label", i), l.label, band(0, 1, y, style_.line_height), style_.heading_colour);
+                label(info::keyed_name(l.name, "label", i), l.label, band(0, 1, y, style_.line_height), l.plain ? style_.text_colour : style_.heading_colour);
             }
             else
             {

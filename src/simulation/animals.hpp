@@ -79,8 +79,10 @@ namespace rct3::simulation
     {
         std::function<f32(glm::vec2)> height;                   ///< Of the ground, at a point across the park
         std::function<std::optional<i32>(glm::vec2)> enclosure; ///< The enclosure a point is in
-        /// A point picked at random in enclosure `which`, or with none outside every enclosure; nothing when it
-        /// has no ground.
+        /// Whether animals may walk at a point; none, or a point outside every enclosure, is walkable.
+        std::function<bool(glm::vec2)> walkable;
+        /// A point picked at random on walkable ground in enclosure `which`, or with none outside every enclosure;
+        /// nothing when it has no such ground.
         std::function<std::optional<glm::vec2>(std::optional<i32> which, random::RandomState&)> somewhere;
         /// How the animals of `species` breed; nothing for a species that does not.
         std::function<std::optional<AnimalBreeding>(std::string_view species)> breeding;

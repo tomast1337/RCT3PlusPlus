@@ -23,14 +23,26 @@ namespace rct3::simulation
     {
         constexpr const AnimalRates& kRates = kAnimalRates;
 
-        /// Takes `pose` towards `goal` at `pace` for `dt`, over the ground; true once there.
-        bool walk_towards(Pose& pose, glm::vec3 goal, units::Pace pace, units::Seconds dt, const AnimalGround& ground)
+        /// Where a walker may go: animals keep to the walkable tiles, keepers go anywhere.
+        enum class Footing : u8
+        {
+            Anywhere,
+            Walkable,
+        };
+
+        /// Takes `pose` towards `goal` at `pace` for `dt`, over the ground; true once there, or, on `Footing::Walkable`,
+        /// once the next step would leave walkable ground for ground that is not.
+        // shortcut: walks straight and stops at whatever keeps it off, a tree or rock between it and its goal included;
+        // find a way round once animals get stuck in sight of the player.
+        bool walk_towards(Pose& pose, glm::vec3 goal, units::Pace pace, units::Seconds dt, const AnimalGround& ground, Footing footing = Footing::Anywhere)
         {
             const glm::vec2 from { pose.position.x, pose.position.z };
             const glm::vec2 to { goal.x, goal.z };
             const f32 left = glm::distance(from, to);
             const f32 step = pace.value * dt.value;
             const glm::vec2 at = left <= step ? to : from + (to - from) * (step / left);
+            if (footing == Footing::Walkable && ground.walkable && ground.walkable(from) && !ground.walkable(at))
+                return true;
             if (left > 0)
                 pose.heading.value = math::atan2(to.x - from.x, to.y - from.y);
             pose.position = { at.x, ground.height ? ground.height(at) : pose.position.y, at.y };
@@ -104,7 +116,7 @@ namespace rct3::simulation
             const glm::vec3 at = r.get<const Pose>(animal.mother).position;
             const auto off = [&] { return static_cast<f32>(random::between(dice, -static_cast<f64>(kRates.following.value), static_cast<f64>(kRates.following.value))); };
             const glm::vec3 spot { at.x + off(), 0.0f, at.z + off() };
-            if (ground.enclosure && ground.enclosure({ spot.x, spot.z }) != animal.enclosure)
+            if ((ground.enclosure && ground.enclosure({ spot.x, spot.z }) != animal.enclosure) || (ground.walkable && !ground.walkable({ spot.x, spot.z })))
                 return std::nullopt;
             return spot;
         }
@@ -415,7 +427,7 @@ namespace rct3::simulation
             const auto chaser = std::ranges::find_if(hunters, [&](entt::entity h) { return hunters.get<Hunter>(h).quarry == e; });
             if (chaser != hunters.end())
             {
-                const bool arrived = animal.job == AnimalJob::Strolling && walk_towards(pose, animal.goal, kRates.flee_pace, dt, ground);
+                const bool arrived = animal.job == AnimalJob::Strolling && walk_towards(pose, animal.goal, kRates.flee_pace, dt, ground, Footing::Walkable);
                 if (animal.job != AnimalJob::Strolling || arrived)
                 {
                     const glm::vec3 from = r.get<Pose>(*chaser).position;
@@ -451,7 +463,7 @@ namespace rct3::simulation
                 {
                     animal.job = AnimalJob::Strolling;
                     animal.goal = r.get<Pose>(hunter->quarry).position;
-                    walk_towards(pose, animal.goal, kRates.chase_pace, dt, ground);
+                    walk_towards(pose, animal.goal, kRates.chase_pace, dt, ground, Footing::Walkable);
                     if (glm::distance(pose.position, animal.goal) <= kRates.pounce.value)
                     {
                         killed.push_back(hunter->quarry);
@@ -537,7 +549,7 @@ namespace rct3::simulation
                         animal.busy = kRates.idle;
                     break;
                 case AnimalJob::Strolling:
-                    if (walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground))
+                    if (walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable))
                     {
                         animal.job = AnimalJob::Idle;
                         animal.busy.value = idle_seconds(dice.state);
@@ -545,7 +557,7 @@ namespace rct3::simulation
                     break;
                 case AnimalJob::Feeding:
                 case AnimalJob::Sleeping:
-                    if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground))
+                    if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable))
                         break;
                     animal.busy.value -= dt.value;
                     if (animal.busy.value > 0)

@@ -55,6 +55,11 @@
 #include <utility>
 #include <vector>
 
+namespace rct3::save::model
+{
+    struct ObjectiveSet;
+}
+
 namespace rct3::simulation
 {
 
@@ -137,13 +142,15 @@ namespace rct3::simulation
 
     enum class AnimalJob : u8
     {
-        Crated,    ///< Still in the crate it came in
-        Idle,      ///< Stands about
-        Strolling, ///< On the way to `goal`
-        Feeding,   ///< On the way to the troughs, or eating and drinking there
-        Sleeping,  ///< On the way to the troughs, or asleep beside them
-        Birthing,  ///< Due: on the way to a house, or giving birth there or where it stands
-        Playing,   ///< With `partner`: on the way to it, or playing beside it once both stand
+        Crated,         ///< Still in the crate it came in
+        Idle,           ///< Stands about
+        Strolling,      ///< On the way to `goal`
+        Feeding,        ///< On the way to the troughs, or eating and drinking there
+        Sleeping,       ///< On the way to the troughs, or asleep beside them
+        Birthing,       ///< Due: on the way to a house, or giving birth there or where it stands
+        Playing,        ///< With `partner`: on the way to it, or playing beside it once both stand
+        Tranquilised,   ///< Escaped and darted, falling asleep where it was hit
+        AwaitingPickup, ///< Asleep outside in the crate that came round it, till the player carries it home
     };
 
     /// How an animal came to the park; a rescued one is bought.
@@ -269,6 +276,8 @@ namespace rct3::simulation
         units::Distance play_height { 1 };                     ///< And farthest up or down
         units::Distance play_apart { 2 };                      ///< The pair stand this far apart as they play
         units::Seconds playing { 4 };                          ///< Together, once both stand
+        units::Seconds dozing { 3 };                           ///< A darted animal falling asleep before its crate comes
+        units::Seconds crate_fade { 1 };                       ///< The crate coming round a darted animal fades in over
     };
 
     inline constexpr AnimalRates kAnimalRates { };
@@ -296,9 +305,14 @@ namespace rct3::simulation
     bool lift_animal(SimWorld& world, entt::entity animal);
 
     /// The player sets the carried `animal`'s crate down at `at`, in `enclosure`, or with none outside every
-    /// enclosure, where the animal escapes once out; one escaped set down in an enclosure is home again. The crate
-    /// opens after its usual wait. False for one not carried.
-    bool set_down_animal(SimWorld& world, entt::entity animal, glm::vec3 at, std::optional<i32> enclosure);
+    /// enclosure, where the animal escapes once out; one escaped set down in an enclosure is home again, captured,
+    /// counted on the escaped-animals goals of `goals` taken on. The crate opens after its usual wait. False for one
+    /// not carried.
+    bool set_down_animal(SimWorld& world, entt::entity animal, glm::vec3 at, std::optional<i32> enclosure, std::optional<save::model::ObjectiveSet&> goals = std::nullopt);
+
+    /// A tranquiliser dart hits `animal`: an escaped one, awake and out of its crate, falls asleep where it stands
+    /// (Tranquilised), and a crate comes round it to wait for the player (AwaitingPickup). Returns whether it took.
+    bool tranquilise(SimWorld& world, entt::entity animal);
 
     /// The message posted as an animal escapes; its subject's name is the animal's.
     inline constexpr std::string_view kAnimalEscaped = "Thought_PI_AnimalEscaped1";

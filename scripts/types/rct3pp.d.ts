@@ -1289,8 +1289,9 @@ declare namespace animals {
      *  held on the pointer, or out of every enclosure, their health and hunger from 0 to 1, the animal a predator is running after (-1
      *  for none), the point of the map they stand on, in tiles, the height of the ground under them, whether
      *  pregnant and whether due (on the way to a house or giving birth), the mother's id of one born in the park (-1 for none), its generation (2 for a "Jr"),
-     *  whether it was born in the park or bought (a rescued or captured one is bought), and the id of the animal it
-     *  plays with (-1 for none). */
+     *  whether it was born in the park or bought (a rescued or captured one is bought), the id of the animal it
+     *  plays with (-1 for none), and what it is doing: a darted one is "tranquilised" while it falls asleep, then
+     *  "awaiting_pickup" in its crate. */
     function list(): {
         id: number;
         species: string;
@@ -1316,10 +1317,23 @@ declare namespace animals {
         mother: number;
         generation: number;
         origin: "bred" | "bought";
+        job:
+            | "crated"
+            | "idle"
+            | "strolling"
+            | "feeding"
+            | "sleeping"
+            | "birthing"
+            | "playing"
+            | "tranquilised"
+            | "awaiting_pickup";
     }[];
     /** The animals' calls since the park opened, by sound: one each time a motion with sounds starts or comes round,
      *  whether or not it was heard (none are with --no-audio). */
     function calls(): Record<string, number>;
+    /** A tranquiliser dart hitting the animal `id` (as animals.list() gives it), as one fired from the DartCam does:
+     *  an escaped one, awake and out of its crate, falls asleep and a crate comes round it. Returns whether it took. */
+    function tranquilise(id: number): boolean;
     /** Opens the window of the animal `id` (as animals.list() gives it), as a click on it does. */
     function open(id: number): void;
     /** Sets the animal `id` (as animals.list() gives it) free in the wild, as the player answering yes to its window's
@@ -1331,7 +1345,7 @@ declare namespace animals {
     /** Lifts the animal `id` (as animals.list() gives it) into its crate and sets it down on tile `tile`, as its
      *  window's move button and a click there do: in that tile's enclosure, or outside them all, where it escapes
      *  once out. The crate opens after a while. False, and nothing done, off the park's own land, and for one held,
-     *  lowered by the helicopter, or one a keeper is after. */
+     *  or lowered by the helicopter. An escaped one set down in an enclosure counts on the escaped-animals goals. */
     function move(id: number, tile: { col: Tiles; row: Tiles }): boolean;
     /** The animal whose window is open, and its open tab by its help's string key; undefined when none is. */
     function shown(): { id: number; tab: string } | undefined;

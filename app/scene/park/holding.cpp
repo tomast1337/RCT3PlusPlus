@@ -66,7 +66,7 @@ namespace rct3::scene::park
         // An animal's crate goes into the enclosure of the tile it is set down on, if any.
         const auto set_down = [&](glm::vec3 ground) {
             const save::model::Tile t = tile_of(ground);
-            return simulation::set_down_animal(scene.sim, held.who, ground, scene.enclosures.at(t.col, t.row));
+            return simulation::set_down_animal(scene.sim, held.who, ground, scene.enclosures.at(t.col, t.row), scene.park_model.objectives);
         };
         if (hold == Hold::GiveBack)
         {

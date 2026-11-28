@@ -25,6 +25,10 @@ namespace rct3::simulation
     /// scenario's own, and those of challenges taken on and still running.
     void count_release(save::model::ObjectiveSet& goals, std::string_view species);
 
+    /// Counts an escaped animal brought home on every escaped-animals goal: the scenario's own, and those of
+    /// challenges taken on and still running.
+    void count_capture(save::model::ObjectiveSet& goals);
+
     /// Sets `animal` of `world` free at calendar time `now`, when may_release lets it go: it is taken out of the
     /// park, counted on the goals (count_release), and its kind's `rarity` (0 common to 1 endangered) draws more
     /// parties for that share of a challenge's one-step publicity prize. Returns whether it went.

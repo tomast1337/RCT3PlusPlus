@@ -316,6 +316,7 @@ namespace rct3::simulation
         // The animals.
         std::vector<std::pair<glm::vec3, std::optional<i32>>> dropped; // Dung left this step, and its enclosure
         std::vector<entt::entity> killed;                              // By predators this step
+        std::vector<entt::entity> mothers;                             // Giving birth to a young one this step
         const auto hunters = r.view<Hunter>();
         const auto animals = r.view<Animal, Pose, Dice>();
         for (auto [e, animal, pose, dice] : animals.each())
@@ -431,6 +432,26 @@ namespace rct3::simulation
                     animal.busy.value -= dt.value;
                     if (animal.busy.value > 0)
                         break;
+                    // Due, she sets off for a house to give birth, or once she has found none often enough gives
+                    // birth where she stands.
+                    if (animal.due && animal.due->value <= 0)
+                    {
+                        if (animal.missed_house < kRates.missed_houses && house == nullptr)
+                        {
+                            ++animal.missed_house;
+                            animal.busy = kRates.birth_tries;
+                            break;
+                        }
+                        if (animal.missed_house < kRates.missed_houses && animal.missed_house % kRates.birth_reminder == 0)
+                        {
+                            park::post(messages, { .text_key = std::string(kAnimalAboutToGiveBirth), .subject_name = animal.name });
+                            animal.missed_house = 0;
+                        }
+                        animal.job = AnimalJob::Birthing;
+                        animal.goal = animal.missed_house < kRates.missed_houses ? house->troughs : pose.position;
+                        animal.busy = kRates.birth_gap;
+                        break;
+                    }
                     if (house != nullptr && animal.hunger.value >= kRates.wants.value && house->food.value <= 0 && ++animal.empty_troughs >= kRates.empty_tries)
                     {
                         animal.empty_troughs = 0;
@@ -490,6 +511,15 @@ namespace rct3::simulation
                     animal.job = AnimalJob::Idle;
                     animal.busy.value = idle_seconds(dice.state);
                     break;
+                case AnimalJob::Birthing:
+                    if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground))
+                        break;
+                    animal.busy.value -= dt.value;
+                    if (animal.busy.value > 0)
+                        break;
+                    animal.busy.value += kRates.birth_gap.value;
+                    mothers.push_back(e);
+                    break;
             }
         }
         for (const auto& [at, enclosure] : dropped)
@@ -523,7 +553,6 @@ namespace rct3::simulation
 
         // Breeding. Now and then an adult male out of his crate tries for a mate in his enclosure.
         const auto content = [](const Animal& a) { return std::min(a.health.value, 1 - std::max({ a.hunger.value, a.thirst.value, a.loneliness.value })); };
-        std::vector<entt::entity> mothers; // Giving birth this step
         usize changed = 0;
         for (auto [e, animal, dice] : r.view<Animal, Dice>().each())
         {
@@ -536,11 +565,7 @@ namespace rct3::simulation
                 ++changed;
             }
             if (animal.due)
-            {
                 animal.due->value = std::max(0.0f, animal.due->value - dt.value);
-                if (animal.due->value <= 0 && animal.job != AnimalJob::Crated)
-                    mothers.push_back(e);
-            }
             if (!animal.adult || !animal.male || animal.job == AnimalJob::Crated || !animal.enclosure || animal.rest.value > 0 || !ground.breeding || !random::chance(dice.state, dt.value / kRates.courting.value))
                 continue;
             const std::optional<AnimalBreeding> facts = ground.breeding(animal.species);
@@ -580,32 +605,35 @@ namespace rct3::simulation
             // A copy: adding the young may move the dice of the animals about.
             random::RandomState dice = r.get<Dice>(m).state;
             const entt::entity father = r.valid(mother.mate) && r.all_of<Animal>(mother.mate) ? mother.mate : entt::null;
-            for (i32 i = 0; i < mother.litter; ++i)
-            {
-                // A parent's age at growing up, picked at random, give or take a tenth.
-                const std::optional<units::Seconds> parents = father != entt::null && random::chance(dice, 0.5) ? r.get<const Animal>(father).grows_up : mother.grows_up;
-                const units::Seconds grows_up { parents.value_or(kRates.growing_up).value * static_cast<f32>(random::between(dice, 0.9, 1.1)) };
-                Animal young { .species = mother.species, .overlay = mother.overlay, .adult = false, .male = random::chance(dice, 0.5), .enclosure = mother.enclosure, .mother = m, .father = father, .grows_up = grows_up };
-                const bool first_son = young.male && father != entt::null && std::ranges::none_of(r.view<const Animal>(), [&](entt::entity o) {
-                                           const Animal& other = r.get<const Animal>(o);
-                                           return other.male && other.father == father;
-                                       });
-                if (first_son)
-                    young.generation = r.get<const Animal>(father).generation + 1;
-                if (ground.name)
-                    young.name = ground.name(young, first_son ? std::optional<const Animal&>(r.get<const Animal>(father)) : std::nullopt);
-                const glm::vec3 beside = at + glm::vec3 { static_cast<f32>(random::between(dice, -0.5, 0.5)), 0, static_cast<f32>(random::between(dice, -0.5, 0.5)) };
-                const entt::entity y = add_animal(world, young, beside);
-                Animal& out = r.get<Animal>(y);
-                out.job = AnimalJob::Idle;
-                out.busy = { };
-                park::post(messages, { .text_key = std::string(kAnimalBorn), .subject_name = mother.name, .other_name = out.name });
-                ++changed;
-            }
+            // A parent's age at growing up, picked at random, give or take a tenth.
+            const std::optional<units::Seconds> parents = father != entt::null && random::chance(dice, 0.5) ? r.get<const Animal>(father).grows_up : mother.grows_up;
+            const units::Seconds grows_up { parents.value_or(kRates.growing_up).value * static_cast<f32>(random::between(dice, 0.9, 1.1)) };
+            Animal young { .species = mother.species, .overlay = mother.overlay, .adult = false, .male = random::chance(dice, 0.5), .enclosure = mother.enclosure, .mother = m, .father = father, .grows_up = grows_up };
+            const bool first_son = young.male && father != entt::null && std::ranges::none_of(r.view<const Animal>(), [&](entt::entity o) {
+                                       const Animal& other = r.get<const Animal>(o);
+                                       return other.male && other.father == father;
+                                   });
+            if (first_son)
+                young.generation = r.get<const Animal>(father).generation + 1;
+            if (ground.name)
+                young.name = ground.name(young, first_son ? std::optional<const Animal&>(r.get<const Animal>(father)) : std::nullopt);
+            const glm::vec3 beside = at + glm::vec3 { static_cast<f32>(random::between(dice, -0.5, 0.5)), 0, static_cast<f32>(random::between(dice, -0.5, 0.5)) };
+            const entt::entity y = add_animal(world, young, beside);
+            Animal& out = r.get<Animal>(y);
+            out.job = AnimalJob::Idle;
+            out.busy = { };
+            park::post(messages, { .text_key = std::string(kAnimalBorn), .subject_name = mother.name, .other_name = out.name });
+            ++changed;
             r.get<Dice>(m).state = dice;
             Animal& her = r.get<Animal>(m);
+            if (her.missed_house >= kRates.missed_houses)
+                her.health.value = std::max(0.0f, her.health.value - kRates.birth_toll.value);
+            if (--her.litter > 0)
+                continue;
+            her.job = AnimalJob::Idle;
+            her.busy = { };
+            her.missed_house = 0;
             her.due.reset();
-            her.litter = 0;
             her.mate = entt::null;
             her.rest = ground.breeding ? ground.breeding(her.species).value_or(AnimalBreeding { }).rest : units::Seconds { };
         }

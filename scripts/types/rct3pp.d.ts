@@ -1284,7 +1284,7 @@ declare namespace animals {
      *  none), whether grown, male and bought rescued, whether they are in a crate, still lowered by the helicopter,
      *  held on the pointer, or out of every enclosure, their health and hunger from 0 to 1, the animal a predator is running after (-1
      *  for none), the point of the map they stand on, in tiles, the height of the ground under them, whether
-     *  pregnant, the mother's id of one born in the park (-1 for none) and its generation (2 for a "Jr"). */
+     *  pregnant and whether due (on the way to a house or giving birth), the mother's id of one born in the park (-1 for none) and its generation (2 for a "Jr"). */
     function list(): {
         id: number;
         species: string;
@@ -1303,6 +1303,7 @@ declare namespace animals {
         at: { col: Tiles; row: Tiles };
         height: WorldUnits;
         pregnant: boolean;
+        birthing: boolean;
         mother: number;
         generation: number;
     }[];

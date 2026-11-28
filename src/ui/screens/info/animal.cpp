@@ -60,6 +60,9 @@ namespace rct3::ui::screens::info
                     return a.hunger.value >= a.thirst.value ? "WildAnimalState_Eat" : "WildAnimalState_Drink";
                 case AnimalJob::Sleeping:
                     return "WildAnimalState_Sleep";
+                case AnimalJob::Birthing:
+                    // Her wait for the next young starts only once she is where she gives birth.
+                    return a.busy.value < simulation::kAnimalRates.birth_gap.value ? "WildAnimalState_GiveBirth" : "WildAnimalState_GiveBirth_Move";
             }
             return { };
         }

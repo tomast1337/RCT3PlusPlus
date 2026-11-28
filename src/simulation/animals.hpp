@@ -28,8 +28,10 @@
 //
 // Now and then an adult male, content enough, looks for a mate: an adult female of his kind in his enclosure, as
 // content, not carrying young and rested since her last birth. With room left in the enclosure for the young they
-// mate, and she carries a litter about the species' average size for the months its data says. Then the young
-// are born beside her, each a son or a daughter at even odds, and she rests before she breeds again. Her first son
+// mate, and she carries a litter about the species' average size for the months its data says. When she is due
+// she sets off for a house in her enclosure, which the park announces, and her young are born there one at a time,
+// each a son or a daughter at even odds; one who keeps finding no house to go to gives birth where she stands, at
+// a cost to her health for each young. Then she rests before she breeds again. Her first son
 // by a father who has no other is named after him, with the next generation's suffix; the others get names of
 // their own. A young animal keeps near its mother while she lives in its enclosure, and grows up about two years
 // after it came to the park, or its parents' age at growing up give or take a tenth for one born here; its model
@@ -139,6 +141,7 @@ namespace rct3::simulation
         Strolling, ///< On the way to `goal`
         Feeding,   ///< On the way to the troughs, or eating and drinking there
         Sleeping,  ///< On the way to the troughs, or asleep beside them
+        Birthing,  ///< Due: on the way to a house, or giving birth there or where it stands
     };
 
     /// An animal of a species, bought into an enclosure.
@@ -173,6 +176,9 @@ namespace rct3::simulation
         i32 generation = 1;                         ///< Named after its father: one more than his; else 1
         units::Seconds age { };                     ///< Since it came to the park, or was born in it
         std::optional<units::Seconds> grows_up { }; ///< The age a young one grows up at
+        /// While due: tries in a row that found no house to give birth at; from AnimalRates::missed_houses on, it
+        /// gives birth where it stands.
+        u8 missed_house = 0;
     };
 
     /// A meat-eater's hunting, beside its Animal.
@@ -237,6 +243,11 @@ namespace rct3::simulation
         units::Seconds courting { 60 };                        ///< On average between a willing male's tries to breed
         units::Seconds growing_up { 24 * kAnimalMonth.value }; ///< A young one's age when it grows up, give or take a tenth
         units::Distance following { 2 };                       ///< Farthest a young one strolls from its mother
+        units::Seconds birth_tries { 3 };                      ///< Between a due mother's tries to set off for a house
+        u8 missed_houses = 4;                                  ///< Tries that find no house before she gives birth where she stands
+        u8 birth_reminder = 3;                                 ///< Setting off after this many missed tries is announced again
+        units::Seconds birth_gap { 5 };                        ///< Between one young of a litter and the next
+        units::Share birth_toll { 0.3f };                      ///< Health a mother loses for each young born away from a house
     };
 
     inline constexpr AnimalRates kAnimalRates { };
@@ -274,6 +285,8 @@ namespace rct3::simulation
     inline constexpr std::string_view kAnimalKilled = "WildAnimalMessage_Killed";
     /// Posted as a female falls pregnant; its subject's name is hers.
     inline constexpr std::string_view kAnimalPregnant = "WildAnimalMessage_Pregnant";
+    /// Posted as a due female sets off for a house to give birth; its subject's name is hers.
+    inline constexpr std::string_view kAnimalAboutToGiveBirth = "WildAnimalMessage_AboutToGiveBirth";
     /// Posted as a young one is born; its subject's name is the mother's, its other name the young one's.
     inline constexpr std::string_view kAnimalBorn = "WildAnimalMessage_GiveBirth";
     /// Posted as a young one grows up; its subject's name is the animal's.

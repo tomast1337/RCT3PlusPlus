@@ -94,7 +94,7 @@ await frames(10);
 log("gates", JSON.stringify(gates().map((g) => [g.col, g.row, g.symbol])));
 expect(gates().length === 2, `a gate where the track goes in and one where it comes out, not ${gates().length}`);
 camera.look({ col: a.col + 0.5, row: a.row + 0.5 }, { col: a.col - 2, row: a.row + 3.5, up: 3.5 });
-await frames(30);
+await frames(200); // Till what building cost has floated away
 expect(
     map.gates().length === 2 && map.gates().every((g) => g.step === "shut"),
     `both gates shut, not ${JSON.stringify(map.gates())}`,

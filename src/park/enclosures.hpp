@@ -8,7 +8,9 @@
 // A fence runs along every side of an enclosure's tile that faces a tile not of the enclosure, inside the
 // enclosure, leaning with the ground as the fence round the park does. Each tile takes one piece for the sides
 // it fences: a straight panel for one side (two for opposite sides), a corner piece for two sides that meet,
-// an end piece for three and a closed pen for all four; a post fills each inside corner of the area.
+// an end piece for three and a closed pen for all four; a post fills each inside corner of the area. Where the
+// ground at a piece's sides steps from the tile across, the piece takes its taller look so no gap shows under it,
+// and an inside corner's post over such a step is left out.
 #pragma once
 
 #include "core/function_ref.hpp"
@@ -31,11 +33,13 @@ namespace rct3::park
     /// fence's own record when a mod names them otherwise.
     [[nodiscard]] std::string fence_overlay(std::string_view fence);
 
+    /// The ground at a fence steps where a corner it stands on is further than this from the touching corner of the
+    /// tile across.
+    inline constexpr units::Distance kFenceStep { 0.1f };
+
     /// The fences of every enclosure in `map`, over `grid`. New objects take ids after `last_id`.
     /// shortcut: no gates; the gate piece goes where a ride's track crosses the fence, add it when tracks may
     /// run through enclosures.
-    /// shortcut: always the plain look; the pieces also have a taller look for a step in the ground at the
-    /// fence, add it when fences follow steps.
     [[nodiscard]] BoundaryFence enclosure_fences(const save::model::EnclosureMap& map, const save::model::TerrainGrid& grid, u64 last_id);
 
     /// How enclosure fence piece `piece` leans with the ground under it as it is now.

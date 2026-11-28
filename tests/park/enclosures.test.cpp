@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <doctest/doctest.h>
+#include <format>
 #include <map>
 
 using namespace rct3;
@@ -201,4 +202,47 @@ TEST_CASE("enclosures: a fence's panels look as worn as their tile; its end piec
     map.wear[static_cast<usize>(1 * 5 + 2)] = save::model::FenceWear::Broken;
     for (const save::model::PlacedObject& piece : enclosure_fences(map, g, 0).pieces)
         CHECK(piece_wear(map, piece) == (piece.col == 2 ? save::model::FenceWear::Broken : save::model::FenceWear::Sound));
+}
+
+TEST_CASE("enclosures: a piece over a step in the ground takes its taller look")
+{
+    save::model::TerrainGrid g = flat(5, 3);
+    save::model::EnclosureMap map;
+    REQUIRE(enclose(map, g, { 1, 1 }, { 3, 1 }, "Chain", any) == 0);
+    // The pieces stepped, by the tile each stands on and its kind.
+    const auto stepped = [&] {
+        const BoundaryFence fence = enclosure_fences(map, g, 0);
+        std::vector<std::string> out;
+        for (const save::model::PlacedObject& o : fence.pieces)
+            if (fence.stepped.contains(o.id))
+                out.push_back(std::format("{} {}", o.col, o.symbol));
+        return out;
+    };
+    CHECK(stepped().empty());
+    SUBCASE("ground across a panel raised past the step")
+    {
+        g.at(2, 0).corners[2] = 0.2f; // Touches the middle tile's corner 0
+        CHECK(stepped() == std::vector<std::string> { "2 ChainEdge" });
+    }
+    SUBCASE("raised less than the step")
+    {
+        g.at(2, 0).corners[2] = 0.05f;
+        CHECK(stepped().empty());
+    }
+    SUBCASE("an end piece stepped by the tile across its corner")
+    {
+        g.at(0, 0).corners[3] = 0.5f; // Only the tile diagonal to (1, 1) moves
+        CHECK(stepped() == std::vector<std::string> { "1 ChainEnd" });
+    }
+}
+
+TEST_CASE("enclosures: an inside corner's post over a step is left out")
+{
+    save::model::TerrainGrid g = flat(8, 8);
+    save::model::EnclosureMap map;
+    (void)enclose(map, g, { 0, 0 }, { 2, 2 }, "Chain", any);
+    (void)enclose(map, g, { 3, 0 }, { 4, 0 }, "Chain", any);
+    REQUIRE(kinds(enclosure_fences(map, g, 0), "Chain").at("CornerI") == 1);
+    g.at(3, 1).corners[0] = -1; // The tile across the inside corner, outside the enclosure
+    CHECK_FALSE(kinds(enclosure_fences(map, g, 0), "Chain").contains("CornerI"));
 }

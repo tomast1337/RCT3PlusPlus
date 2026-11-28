@@ -14,6 +14,7 @@
 #include "park/surrounding_land.hpp"
 #include "park/track/ground.hpp"
 #include "profiling/profiler.hpp"
+#include "scene/enclosure_tools.hpp"
 #include "scene/park/footpaths.hpp"
 #include "scene/park/scene.hpp"
 #include "scene/park/setup.hpp"
@@ -269,6 +270,7 @@ namespace rct3::scene::park
         }
         f.pavings_stale = false;
         // The fences round the park and the enclosures lean with the ground as it is now.
+        bool enclosure_reshaped = false;
         profiling::section("Leans", [&] {
             const std::set<u64> panels(scene.fence_panels.begin(), scene.fence_panels.end());
             const std::set<u64> pieces(scene.enclosure_panels.begin(), scene.enclosure_panels.end());
@@ -281,6 +283,8 @@ namespace rct3::scene::park
                 const auto was = scene.leans.find(o.id);
                 if (lean != (was != scene.leans.end() ? was->second : glm::vec2(0.0f)))
                     leaning.emplace_back(o.id, lean);
+                // The ground under an enclosure's fence changed: it may step there now, or no longer.
+                enclosure_reshaped = enclosure_reshaped || (pieces.contains(o.id) && !leaning.empty() && leaning.back().first == o.id);
             }
             if (!leaning.empty())
             {
@@ -294,6 +298,8 @@ namespace rct3::scene::park
                 }
             }
         });
+        if (enclosure_reshaped)
+            enclosures_changed(scene, assets);
         // The ground is built in chunks, and only those the change reaches are built again: with the tile
         // round it, as the ground's shading, the walls between tiles and the paths' edges look at their neighbours.
         const i32 across = (scene.grid.width + kGroundChunk - 1) / kGroundChunk;

@@ -313,12 +313,9 @@ await until(
 camera.look({ col: loose().at.col, row: loose().at.row }, { col: loose().at.col + 2, row: loose().at.row + 6, up: 4 });
 await frames(10);
 await screenshot("animal_escaped");
-await until(
-    () => !loose().escaped && loose().enclosure === map.tile(c0, r0)!.enclosure,
-    9000,
-    "the keeper bringing the zebra home",
-);
-camera.look({ col: c0 + 2.5, row: r0 + 2 }, { col: c0 + 2.5, row: r0 + 14, up: 20 });
+// The nearest keeper goes, the park's own or the new one, and takes it to their own enclosure.
+await until(() => !loose().escaped && loose().enclosure >= 0, 9000, "a keeper bringing the zebra home");
+camera.look({ col: loose().at.col, row: loose().at.row }, { col: loose().at.col + 2, row: loose().at.row + 6, up: 4 });
 await frames(10);
 await screenshot("animal_recaptured");
 camera.look({ col: c0 + 2.5, row: r0 + 2 }, { col: c0 + 2.5, row: r0 + 14, up: 20 });

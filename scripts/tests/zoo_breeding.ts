@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Zoo animals breeding in a Wild! scenario: the Debug tab makes the adult females pregnant, the clock runs on to
-// the births: each due mother is announced and walks to a house of her enclosure, and her young stand beside her, named, with a message for each birth. Aged on, the young
-// grow up, each with a message. Screenshots: a mother setting off with the park's message about it, a mother and her young close up, with the birth messages at the top,
-// and the young one grown up.
+// Zoo animals breeding in a Wild! scenario: the Debug tab makes the adult females pregnant and the clock runs on
+// to the births. Each due mother is announced and walks to a house of her enclosure, and her young stand beside her,
+// named, with a message for each birth. Aged on, the young grow up, each with a message. Screenshots: a mother setting
+// off with the park's message about it, a mother and her young close up with the birth messages at the top, the young
+// one grown up, and a pregnant female's window with the months till she is due.
 //
 //   ./nob script scripts/tests/zoo_breeding.ts -- --no-intro --no-audio --seed 1
 
@@ -87,5 +88,16 @@ const same = must(
 camera.look({ col: same.at.col, row: same.at.row, up: 1.5 }, { col: same.at.col + 3, row: same.at.row + 2.4, up: 3.5 });
 await frames(10);
 await screenshot("grown_up");
+
+// Pregnant again, for an hour of game time: her window says so, with the months left.
+expect(debug.use("breed_animals", 0) > 0, "females made pregnant again");
+const expecting = must(
+    animals.list().find((a) => a.pregnant),
+    "a pregnant female",
+);
+animals.open(expecting.id);
+await until(() => animals.shown() !== undefined, 60, "her window");
+await frames(10);
+await screenshot("window_pregnant");
 
 quit();

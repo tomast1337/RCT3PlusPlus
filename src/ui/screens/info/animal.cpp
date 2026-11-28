@@ -9,6 +9,7 @@
 #include "units/units.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <string>
@@ -72,6 +73,15 @@ namespace rct3::ui::screens::info
             page.heading = text(strings, a.male ? "Male" : "Female") + u' ' + text(strings, a.adult ? "Adult" : "Baby");
             if (a.rescued)
                 page.heading += u' ' + text(strings, "WildAnimal_Rescued");
+            if (a.due && a.litter > 0)
+            {
+                // Months left counted from one, each count with its own wording for the languages that need it.
+                const i64 months = 1 + std::lround(a.due->value / simulation::kAnimalMonth.value);
+                constexpr std::array<std::string_view, 5> kMonths { "ZeroMonths", "OneMonth", "TwoMonths", "ThreeMonths", "FourMonths" };
+                const std::string_view wording = months < std::ssize(kMonths) ? kMonths[static_cast<usize>(months)] : "ManyMonths";
+                const std::u16string due = filled(strings, "WildAnimal_PregnantDueDate", "%NUMMONTHS%", filled(strings, wording, "#", strings::to_utf16(std::to_string(months))));
+                page.heading += (a.rescued ? u", " : u" ") + text(strings, "WildAnimal_Pregnant") + u' ' + due;
+            }
             page.lines.push_back({ .label = text(strings, "WildAnimal_Species"), .value = std::u16string(strings.get_ignoring_case(f.species_text)), .name = "WildAnimal_Species" });
             page.controls.push_back({ .id = animal_control(AnimalControl::Name), .name = "AnimalName", .kind = InfoControlKind::Text, .maximum = kLongestName, .text = strings::to_utf16(a.name), .width = kNameWidth });
             page.controls.push_back({ .name = "AnimalDoing", .kind = InfoControlKind::Words, .label = text(strings, doing(a)) });

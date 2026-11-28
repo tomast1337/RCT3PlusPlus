@@ -42,6 +42,8 @@ namespace
         Changed changed { };
         save::model::TerrainGrid grid { };
         save::model::EnclosureMap enclosures { };
+        std::map<save::model::RideIndex, simulation::TrainKind> train_kinds { };
+        std::map<save::model::RideIndex, std::vector<rct3::park::object::CarFit>> car_fits { };
         World world { .sim = sandbox.world(),
                       .park = state,
                       .model = model,
@@ -66,7 +68,9 @@ namespace
                       .objects = objects,
                       .changed = changed,
                       .grid = grid,
-                      .enclosures = enclosures };
+                      .enclosures = enclosures,
+                      .train_kinds = train_kinds,
+                      .car_fits = car_fits };
         entt::entity ride = entt::null;
 
         Park()

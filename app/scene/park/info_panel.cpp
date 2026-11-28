@@ -290,7 +290,7 @@ namespace rct3::scene::park
                 f.pool_ride = kind_rules.pool_ride;
                 f.rated_without_lap = rct3::park::track::rated_without_lap(kind_rules, f.ride->mode);
                 // Its trains can change while it is not open, as in the game, and while none of them has riders
-                // aboard (set_trains).
+                // aboard (the SetTrains action).
                 const entt::entity e = scene.simulate && ref.index < scene.ride_entities.size() ? scene.ride_entities[ref.index] : entt::null;
                 const auto* fleet = e != entt::null ? scene.sim.registry.try_get<simulation::Trains>(e) : nullptr;
                 f.lap_to_go = lap_to_go(fleet);
@@ -790,7 +790,7 @@ namespace rct3::scene::park
         show_info_page(scene, panel, assets, options);
     }
 
-    void change_attraction(render::Device& device, ParkScene& scene, ui::screens::info::InfoPanel& panel, rct3::park::AttractionRef ref, const ui::screens::info::InfoChange& change, const ui::InterfaceAssets& assets, const config::game::GameOptions& options)
+    void change_attraction(ParkScene& scene, ui::screens::info::InfoPanel& panel, rct3::park::AttractionRef ref, const ui::screens::info::InfoChange& change, const ui::InterfaceAssets& assets, const config::game::GameOptions& options)
     {
         using enum ui::screens::info::AttractionControl;
         save::model::Ride* ride = ref.kind == rct3::park::AttractionRef::Kind::Ride && ref.index < scene.rides.rides.size() ? &scene.rides.rides[ref.index] : nullptr;
@@ -905,7 +905,7 @@ namespace rct3::scene::park
         else if ((change.id == ui::screens::info::control_id(Trains) || change.id == ui::screens::info::control_id(Cars)) && scene.train_limits.contains(ref.ride()) && ride->base.state != save::model::AttractionState::Open && assets.install)
         {
             const bool trains = change.id == ui::screens::info::control_id(Trains);
-            (void)track::set_trains(device, scene, *assets.install, ref.ride(), trains ? change.value : ride->train_count.value_or(0), trains ? ride->cars_per_train.value_or(0) : change.value);
+            track::ask_trains(scene, *assets.install, ref.ride(), trains ? change.value : ride->train_count.value_or(0), trains ? ride->cars_per_train.value_or(0) : change.value);
         }
         else if (change.id == ui::screens::info::control_id(CarKind) && scene.train_limits.contains(ref.ride()) && ride->base.state != save::model::AttractionState::Open && assets.install && !ride->trains.empty())
         {
@@ -915,11 +915,7 @@ namespace rct3::scene::park
             const std::string_view now = symbol.substr(0, symbol.find(':'));
             const auto at = std::ranges::find_if(choices, [&](const std::string& c) { return strings::equals_ignoring_case(c, now); });
             if (choices.size() > 1)
-                if (track::use_train(scene, *assets.install, ref.ride(), choices[at == choices.end() ? 0 : static_cast<usize>(at - choices.begin() + 1) % choices.size()]))
-                {
-                    (void)track::set_trains(device, scene, *assets.install, ref.ride(), ride->train_count.value_or(0), ride->cars_per_train.value_or(0));
-                    track::update_platforms(scene, ref.ride(), assets);
-                }
+                (void)track::ask_train_kind(scene, *assets.install, ref.ride(), choices[at == choices.end() ? 0 : static_cast<usize>(at - choices.begin() + 1) % choices.size()]);
         }
         else if (change.id == ui::screens::info::control_id(Circuits))
             set_ride(simulation::actions::RideSetting::Circuits, change.value);

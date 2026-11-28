@@ -960,6 +960,8 @@ type RideInfo = {
           carsPerTrain: number;
           /** Passenger cars in each train, without the links between them, when the park file says. */
           passengerCars?: number;
+          /** The kind of train it runs, by name; empty with none. */
+          train: string;
           /** Each piece's name, in track order. */
           track: string[];
           /** Each piece's three colours (palette places), in track order. */

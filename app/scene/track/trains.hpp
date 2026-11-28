@@ -21,6 +21,11 @@ namespace rct3::scene::park
     struct ParkScene;
 } // namespace rct3::scene::park
 
+namespace rct3::ui
+{
+    struct InterfaceAssets;
+} // namespace rct3::ui
+
 namespace rct3::scene::track
 {
 
@@ -45,10 +50,22 @@ namespace rct3::scene::track
     /// among them.
     [[nodiscard]] rct3::park::path::SolidTiles boat_obstacles(const park::ParkScene& scene);
 
-    /// Gives the tracked ride `index` new trains as fit_trains does (its kind's first when it has none), stood at
-    /// its station, and has the park run them and draw their cars. False, and nothing changed, while riders are
+    /// Gives the tracked ride `index` new trains at once, as the SetTrains action does (its kind's first when it has
+    /// none), its kind of train loaded again first, and draws their cars. False, and nothing changed, while riders are
     /// aboard or when no train can be found.
-    bool set_trains(render::Device& device, park::ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex index, i32 trains, i32 cars);
+    bool set_trains(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::RideIndex index, i32 trains, i32 cars);
+
+    /// Asks the park to give the tracked ride `index` `trains` trains of `cars` cars (SetTrains), its kind's first
+    /// kind of train before that when it has none; loads the kind of train it is to run for the action first.
+    void ask_trains(park::ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex index, i32 trains, i32 cars);
+
+    /// Asks the park to give the tracked ride `index` a train of the kind named `train_name` (SetCarKind), loading
+    /// that kind for the action first. False when the install has no such train.
+    bool ask_train_kind(park::ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex index, std::string_view train_name);
+
+    /// Draws again what the actions on trains changed (simulation::actions::Changed): the rides' cars, their boats
+    /// sent back to the dock, and the platforms of those given another kind of train.
+    void show_changed_trains(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
 
     /// Gives the tracked ride `index` one train of the kind named `train_name`, as many cars long as that kind
     /// usually is, and sets the ride's limits to the kind's. Whether its riders sit on arms; nothing when the

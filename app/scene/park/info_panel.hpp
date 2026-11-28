@@ -79,7 +79,7 @@ namespace rct3::scene::park
 
     /// Writes a change the player made on an attraction's page into the save. Nothing is shown again, so a
     /// spinner held down keeps stepping; a page that looks different after the change is set up here.
-    void change_attraction(render::Device& device, ParkScene& scene, ui::screens::info::InfoPanel& panel, rct3::park::AttractionRef ref, const ui::screens::info::InfoChange& change, const ui::InterfaceAssets& assets, const config::game::GameOptions& options);
+    void change_attraction(ParkScene& scene, ui::screens::info::InfoPanel& panel, rct3::park::AttractionRef ref, const ui::screens::info::InfoChange& change, const ui::InterfaceAssets& assets, const config::game::GameOptions& options);
 
     /// Opens the info panel on what a management window's row is about, if the park shows it.
     void open_row(ParkScene& scene, ui::screens::info::InfoPanel& panel, ui::screens::management::ManagementRow row, const ui::InterfaceAssets& assets, const config::game::GameOptions& options);

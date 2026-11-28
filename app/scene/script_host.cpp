@@ -1868,6 +1868,7 @@ namespace rct3::scene
                     one["carsPerTrain"] = ride.trains.empty() ? 0 : ride.trains.front().cars.size();
                     if (ride.cars_per_train)
                         one["passengerCars"] = *ride.cars_per_train;
+                    one["train"] = ride.trains.empty() ? std::string { } : ride.trains.front().symbol.substr(0, ride.trains.front().symbol.find(':'));
                     Json symbols = Json::array();
                     for (const save::model::TrackPiece& p : pieces)
                         symbols.push_back(p.symbol);

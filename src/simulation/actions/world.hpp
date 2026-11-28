@@ -18,10 +18,12 @@
 #include "simulation/park/state.hpp"
 #include "simulation/research.hpp"
 #include "simulation/sim_world.hpp"
+#include "simulation/train_fit.hpp"
 #include "units/units.hpp"
 
 #include <cstdint>
 #include <expected>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -42,6 +44,8 @@ namespace rct3::simulation::actions
         std::vector<u64> painted_objects { };                       ///< Placed objects given new colours, by id
         std::vector<save::model::ObjectId> fenced_rides { };        ///< Rides given another fence: it, their doors' paint and their queues' railings
         std::vector<save::model::ObjectId> redoored_rides { };      ///< Rides whose entrances or exits are shown as another item, and the fence round them
+        std::vector<save::model::ObjectId> retrained_rides { };     ///< Tracked rides given other trains: their cars, and boats sent back to the dock
+        std::vector<save::model::ObjectId> rekinded_rides { };      ///< Tracked rides given another kind of train: their stations' platforms
         bool land_owned = false;                                    ///< What the park owns changed: its boundary fence, and all objects placed again
         bool fences_worn = false;                                   ///< Enclosure fence panels were worn or broken: all objects placed again
         bool invented = false;                                      ///< Research finished at once: what may be built is listed again
@@ -75,6 +79,10 @@ namespace rct3::simulation::actions
         Changed& changed;
         save::model::TerrainGrid& grid;        ///< The ground, and who owns each tile
         save::model::EnclosureMap& enclosures; ///< The animal enclosures' tiles and fences
+        /// Of tracked rides, by ride: the kind of train each is to run, as loaded from its car models.
+        const std::map<save::model::RideIndex, TrainKind>& train_kinds;
+        /// Of tracked rides whose trains were fitted, by ride: how each car of a train sits on the track, by car.
+        std::map<save::model::RideIndex, std::vector<rct3::park::object::CarFit>>& car_fits;
     };
 
     /// Why an action was not done.

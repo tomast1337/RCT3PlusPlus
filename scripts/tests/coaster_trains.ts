@@ -2,7 +2,8 @@
 //
 // Lays a saved design the install offers for a corkscrew coaster on the game's blank landscape and tests it with
 // no path to it: its train runs all the same. Closed, its window's number boxes change its trains and its cars,
-// and the park runs as many trains as the window shows, with the cars drawn to match. Opened, the boxes no
+// and the park runs as many trains as the window shows, with the cars drawn to match; its car button gives it
+// another kind of train. Opened, the boxes no
 // longer change it. A shuttle coaster laid the same way runs one train, and its window offers no more.
 //
 //   ./nob script scripts/tests/coaster_trains.ts -- --no-audio
@@ -92,6 +93,21 @@ log("other cars:", shown(coaster));
 expect(cars.passengerCars !== now.passengerCars, "the cars changed");
 expect(cars.running === cars.trains && cars.trains === now.trains, "as many trains run");
 expect(cars.cars.length === cars.trains * cars.carsPerTrain, "the new cars drawn, the old ones gone");
+
+// Another kind of train from its window: one train of it, run and drawn.
+rides.show(coaster);
+await frames(5);
+await ui.click("info/Attraction_Vehicles");
+await frames(5);
+const kindButton = must(ui.find("info/body/Ride_Coaster"), "the car kind button");
+expect(kindButton.disabled !== true, "another kind of train offered");
+await ui.click("info/body/Ride_Coaster");
+await frames(10);
+const other = tracked(rides.list()[coaster], "the coaster");
+log("other kind:", other.train, shown(coaster));
+expect(other.train !== cars.train && other.train !== "", `another kind of train than ${cars.train}`);
+expect(other.trains === 1 && other.running === 1, "one train of it run");
+expect(other.cars.length === other.carsPerTrain, "its cars drawn");
 
 // Tested again, its trains set off in turn.
 expect(rides.setState(coaster, "testing") == null, "the coaster tested again");

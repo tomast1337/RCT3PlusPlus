@@ -474,7 +474,9 @@ namespace rct3::scene::park
                  .objects = scene.objects,
                  .changed = scene.actions.changed,
                  .grid = scene.grid,
-                 .enclosures = scene.enclosures };
+                 .enclosures = scene.enclosures,
+                 .train_kinds = scene.train_kinds,
+                 .car_fits = scene.car_fits };
     }
 
     void update_park_scene(render::Device& device, ParkScene& scene, ui::InterfaceAssets& assets, const config::game::GameOptions& options, const ParkInput& input, const ui::KeyboardState& keyboard, units::Seconds elapsed)
@@ -926,7 +928,7 @@ namespace rct3::scene::park
                 toggle_pool_panel(device, scene, assets, info_units(assets, options).currency, ui::screens::build::PoolPage::Paths);
             else if (change && scene.shown)
             {
-                change_attraction(device, scene, *info, *scene.shown, *change, assets, options);
+                change_attraction(scene, *info, *scene.shown, *change, assets, options);
                 // Longer trains fit fewer times round the track, so the page shows the new limits; a new name, once
                 // applied, and the graph's series show.
                 scene.info_after_actions = scene.info_after_actions || change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Name);
@@ -1298,6 +1300,7 @@ namespace rct3::scene::park
                 simulation::actions::apply_due(scene.actions, action_world);
                 show_changed_people(scene);
                 show_changed_looks(device, scene, assets);
+                track::show_changed_trains(device, scene, assets);
                 show_changed_park(device, scene, assets);
                 // Tracked rides put to test or opened: their trains made ready, as the game does, and run round a whole
                 // circuit, a shuttle's track, or an unfinished one to its end, where they crash. While the panel builds an
@@ -1317,7 +1320,7 @@ namespace rct3::scene::park
                         continue;
                     const bool ghosted = coaster && !coaster->closed && coaster->shuttle == simulation::Shuttle::None && scene.building.ride == ride;
                     // A lazy river has no trains: swimmers float round it; nor has a slide climbed on foot, nor a walk-through.
-                    if ((r.mode == save::model::OperatingMode::LazyRiver || (!coaster && !boats) || track::set_trains(device, scene, *assets.install, ride, r.train_count.value_or(0), r.cars_per_train.value_or(0))) && !ghosted && (ride.value >= scene.ride_entities.size() || scene.ride_entities[ride.value] == entt::null) && !std::ranges::contains(scene.placing.unjoined, ride))
+                    if ((r.mode == save::model::OperatingMode::LazyRiver || (!coaster && !boats) || track::set_trains(device, scene, assets, ride, r.train_count.value_or(0), r.cars_per_train.value_or(0))) && !ghosted && (ride.value >= scene.ride_entities.size() || scene.ride_entities[ride.value] == entt::null) && !std::ranges::contains(scene.placing.unjoined, ride))
                         scene.placing.unjoined.push_back(ride);
                     if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName); info && scene.shown == rct3::park::AttractionRef::of(ride))
                         show_info_page(scene, *info, assets, options);

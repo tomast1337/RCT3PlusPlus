@@ -15,6 +15,7 @@
 #include <array>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace rct3::simulation
@@ -26,14 +27,21 @@ namespace rct3::simulation
         std::optional<rct3::park::object::CarFit> fit { }; ///< How it sits on the track; none: it takes no room
         u32 seats = 0;
         bool arms = false; ///< Whether its riders sit on arms
-        ovl::BoatHandling boat_handling { };
     };
 
-    /// A kind of train: its car designs by slot (rct3::park::ride::car_slots), a slot it does not fill left empty.
+    /// A kind of train, as one tracked ride runs it: its car designs by slot (rct3::park::ride::car_slots), a slot it
+    /// does not fill left empty.
     struct TrainKind
     {
+        std::string name { };         ///< As the ride's trains are named, without their tag
+        std::string overlay_path { }; ///< Of its file, as the ride's trains keep it
+        std::string platform { };     ///< The platforms its stations take; empty where it names none
         std::array<std::optional<CarTraits>, 6> designs { };
         i32 fewest_cars = 1;
+        i32 most_cars = 1;
+        i32 usual_cars = 1; ///< What a new train of it has
+        /// How its boats handle on open water; none turning at all where its file does not say.
+        ovl::BoatHandling boat_handling { };
         /// How long the track the course's lift car carries is, which no train may outgrow; none where the course has
         /// no lift car.
         std::optional<units::Distance> lift_carries { };

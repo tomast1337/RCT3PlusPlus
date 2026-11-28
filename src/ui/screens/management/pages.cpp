@@ -971,6 +971,14 @@ namespace rct3::ui::screens::management
                 // The condition and its target, then how long it must hold and whether it has been met.
                 const std::string_view key = simulation::condition_name(c->kind);
                 page.lines.push_back({ key.empty() ? std::u16string(kDash) : text(strings, key), condition_target(*c, units), false, std::string(key) });
+                // Which species, and whether only animals born in the park count.
+                if (c->kind == save::model::ConditionKind::AnimalsOfSpecies && c->animals)
+                {
+                    const std::string_view species = f.species_name ? f.species_name(c->animals->species) : std::string_view { };
+                    page.lines.push_back({ text(strings, "NumAnimalsOfSpeciesConditionSetup_Classification"), species.empty() ? std::u16string(kDash) : std::u16string(strings.get_ignoring_case(species)), false, "NumAnimalsOfSpeciesConditionSetup_Classification" });
+                    const std::string_view rule = c->animals->bought_count ? "NumAnimalsOfSpeciesCondition_CountBoughtBredAnimals" : "NumAnimalsOfSpeciesCondition_CountBredAnimals";
+                    page.lines.push_back({ text(strings, rule), { }, false, std::string(rule) });
+                }
                 // A goal the simulation cannot judge yet says so, rather than looking merely unmet.
                 const usize place = static_cast<usize>(c - set.conditions.data());
                 const std::optional<simulation::GoalReading> reading = place < f.goals.size() ? std::optional(f.goals[place]) : std::nullopt;

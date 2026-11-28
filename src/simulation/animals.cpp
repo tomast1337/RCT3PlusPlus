@@ -461,8 +461,8 @@ namespace rct3::simulation
                 continue;
             }
             // A grown predator goes after the nearest of its prey in reach in its enclosure, hungry or not, and once
-            // it catches it, eats it.
-            if (Hunter* hunter = r.try_get<Hunter>(e); hunter != nullptr && !animal.escaped)
+            // it catches it, eats it. One loaded from a save waits for its species to name its prey, keeping its chase.
+            if (Hunter* hunter = r.try_get<Hunter>(e); hunter != nullptr && !hunter->prey.empty() && !animal.escaped)
             {
                 const auto huntable = [&](entt::entity o) {
                     const Animal* other = r.valid(o) ? r.try_get<Animal>(o) : nullptr;

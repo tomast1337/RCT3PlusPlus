@@ -1931,7 +1931,7 @@ namespace rct3::scene::park
                         if (item == scene.build.items.get().end())
                             continue;
                         if (!item->prey.empty())
-                            r.emplace_or_replace<simulation::Hunter>(e, simulation::Hunter { .prey = item->prey });
+                            r.get_or_emplace<simulation::Hunter>(e).prey = item->prey; // Keeping a chase a save carried on
                         if (care.house.empty() && care.space == 0)
                             care = simulation::care_for(item->care, item->needs, scene.sim.gameplay);
                     }

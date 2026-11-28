@@ -2,6 +2,7 @@
 #include "ui/screens/build/rows.hpp"
 
 #include "core/types.hpp"
+#include "park/track/rules.hpp"
 #include "strings/ascii.hpp"
 #include "strings/unicode.hpp"
 
@@ -179,7 +180,7 @@ namespace rct3::ui::screens::build
                     return "Coaster_Suspended";
                 case 17:
                     return "Coaster_Water";
-                case 21:
+                case park::track::kSafariType:
                     return "Transport_Safari";
                 default:
                     return { };

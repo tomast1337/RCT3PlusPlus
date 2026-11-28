@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Predators and prey: a lion bought into a run-down zoo's zebra enclosure grows hungry, runs the zebra down and kills
-// it. The park posts a message, and the body lies where it fell. Screenshots: the chase, and the body afterwards.
+// Predators and prey: a grown lion bought into a run-down zoo's zebra enclosure, hungry or not, runs down the prey
+// in reach and kills it. The park posts a message, and the body lies where it fell. Screenshots: the chase, and the body afterwards.
 //
 //   ./nob script scripts/tests/predators.ts -- --no-intro --no-audio --seed 1
 
@@ -37,7 +37,7 @@ expect(
 );
 
 const now = (id: number) => animals.list().find((a) => a.id === id);
-// Out of its crate, the lion grows hungry and goes after the prey of its enclosure: the zebra or the horses.
+// Out of its crate, the lion goes after the prey in reach in its enclosure: the zebra or the horses.
 await park.advanceUntil(() => (now(lion.id)?.hunting ?? -1) >= 0, 900, "the lion hunting");
 const quarry = must(now(must(now(lion.id), "the lion").hunting), "the lion's quarry");
 log("hunting", JSON.stringify(quarry), "hunger", now(lion.id)?.hunger);

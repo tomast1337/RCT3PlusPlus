@@ -423,6 +423,24 @@ namespace rct3::simulation
             else
                 animal.health.value = std::min(most, animal.health.value + dt.value / kRates.mending.value);
 
+            // A grown predator after its kind, at rest or strolling in its enclosure, gives chase once it is seen
+            // near enough; prey seen first by the predator is chased from nearer, below.
+            const auto preys_on = [&](const Hunter& hunter, const Animal& prey) { return std::ranges::any_of(hunter.prey, [&](const std::string& p) { return strings::equals_ignoring_case(p, prey.species); }); };
+            const auto ready_to_hunt = [&](const Animal& a) { return a.adult && !a.escaped && (a.job == AnimalJob::Strolling || (a.job == AnimalJob::Idle && a.busy.value <= 0)); };
+            const auto chased = [&](entt::entity prey) { return std::ranges::any_of(hunters, [&](entt::entity h) { return hunters.get<Hunter>(h).quarry == prey; }); };
+            const bool on_walkable = !ground.walkable || ground.walkable({ pose.position.x, pose.position.z });
+            if (!animal.escaped && on_walkable && (animal.job == AnimalJob::Idle || animal.job == AnimalJob::Strolling) && !chased(e) && !std::ranges::contains(killed, e))
+                for (const entt::entity h : hunters)
+                {
+                    Hunter& hunter = hunters.get<Hunter>(h);
+                    const Animal* predator = h != e ? r.try_get<Animal>(h) : nullptr;
+                    if (hunter.quarry == entt::null && predator != nullptr && predator->enclosure == animal.enclosure && ready_to_hunt(*predator) && preys_on(hunter, animal) && glm::distance(r.get<Pose>(h).position, pose.position) <= kRates.flee_reach.value)
+                    {
+                        hunter.quarry = e;
+                        animal.job = AnimalJob::Idle; // Off what it was doing, to run
+                        break;
+                    }
+                }
             // Running from a predator after it, to the spot of a few in its enclosure farthest from it.
             const auto chaser = std::ranges::find_if(hunters, [&](entt::entity h) { return hunters.get<Hunter>(h).quarry == e; });
             if (chaser != hunters.end())
@@ -442,19 +460,20 @@ namespace rct3::simulation
                 }
                 continue;
             }
-            // A hungry predator goes after the nearest of its prey in its enclosure, and once it catches it, eats it.
+            // A grown predator goes after the nearest of its prey in reach in its enclosure, hungry or not, and once
+            // it catches it, eats it.
             if (Hunter* hunter = r.try_get<Hunter>(e); hunter != nullptr && !animal.escaped)
             {
                 const auto huntable = [&](entt::entity o) {
                     const Animal* other = r.valid(o) ? r.try_get<Animal>(o) : nullptr;
-                    return other != nullptr && other->enclosure == animal.enclosure && other->job != AnimalJob::Crated && !other->escaped && !std::ranges::contains(killed, o) && std::ranges::any_of(hunter->prey, [&](const std::string& p) { return strings::equals_ignoring_case(p, other->species); });
+                    return other != nullptr && other->enclosure == animal.enclosure && other->job != AnimalJob::Crated && !other->escaped && !std::ranges::contains(killed, o) && preys_on(*hunter, *other);
                 };
                 if (!huntable(hunter->quarry))
                     hunter->quarry = entt::null;
-                if (hunter->quarry == entt::null && animal.hunger.value >= kRates.wants.value && (animal.job == AnimalJob::Idle || animal.job == AnimalJob::Strolling))
+                if (hunter->quarry == entt::null && ready_to_hunt(animal))
                 {
                     for (const auto [o, other, at] : r.view<const Animal, const Pose>().each())
-                        if (huntable(o) && (hunter->quarry == entt::null || glm::distance(at.position, pose.position) < glm::distance(r.get<Pose>(hunter->quarry).position, pose.position)))
+                        if (huntable(o) && !chased(o) && (!ground.walkable || ground.walkable({ at.position.x, at.position.z })) && glm::distance(at.position, pose.position) <= kRates.hunt_reach.value && (hunter->quarry == entt::null || glm::distance(at.position, pose.position) < glm::distance(r.get<Pose>(hunter->quarry).position, pose.position)))
                             hunter->quarry = o;
                     if (hunter->quarry != entt::null)
                         r.get<Animal>(hunter->quarry).job = AnimalJob::Idle; // Off what it was doing, to run

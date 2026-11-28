@@ -250,6 +250,8 @@ namespace rct3::simulation
         units::Pace chase_pace { 3.5f };                       ///< A predator runs after its prey at
         units::Pace flee_pace { 2.5f };                        ///< And its prey runs from it at
         units::Distance pounce { 0.8f };                       ///< A predator this near its prey has caught it
+        units::Distance hunt_reach { 36 };                     ///< A grown predator goes after prey this near
+        units::Distance flee_reach { 50 };                     ///< And prey runs from a grown predator this near
         units::Seconds carcass { 240 };                        ///< A killed animal's body lies this long
         units::Distance seen { 20 };                           ///< Guests this near a kill see it
         units::Seconds courting { 60 };                        ///< On average between a willing male's tries to breed

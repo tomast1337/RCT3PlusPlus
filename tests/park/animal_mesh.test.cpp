@@ -69,6 +69,16 @@ TEST_CASE("frames between keys blend and the motion repeats")
     check_near(animal_pose(body, AnimalMotion::Stand, frame)[1] * glm::vec4(0, 1, 0, 1), glm::vec3(glm::angleAxis(kTurn / 2, glm::vec3(0, 0, 1)) * glm::vec3(0, 1, 0)));
 }
 
+TEST_CASE("a change of motion blends each bone from the motion before")
+{
+    const AnimalBody body = two_bones();
+    const f32 end = 2.0f / kAnimalFramesPerSecond - 1e-6f; // The stand's end: the root turned a quarter
+    const auto root = [&](f32 blend) { return glm::vec3(animal_pose(body, AnimalMotion::Walk, 0, AnimalMotion::Stand, end, blend)[0] * glm::vec4(1, 0, 0, 1)); };
+    check_near(root(0), { 0, 1, 0 });
+    check_near(root(1), { 1, 0, 0 });
+    check_near(root(0.5f), glm::vec3(glm::angleAxis(kTurn / 2, glm::vec3(0, 0, 1)) * glm::vec3(1, 0, 0)));
+}
+
 TEST_CASE("motion lengths come from the clips")
 {
     const AnimalBody body = two_bones();

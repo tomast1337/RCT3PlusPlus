@@ -72,7 +72,7 @@ namespace rct3::park
         return slot < body.motions.size() && body.motions[slot] ? body.motions[slot]->seconds : 0.0f;
     }
 
-    std::vector<glm::mat4> animal_pose(const AnimalBody& body, ovl::animal::AnimalMotion motion, f32 time)
+    std::vector<glm::mat4> animal_pose(const AnimalBody& body, ovl::animal::AnimalMotion motion, f32 time, ovl::animal::AnimalMotion from, f32 from_time, f32 blend)
     {
         const usize n = body.parents.size();
         std::vector<glm::vec3> positions = body.rest_positions;
@@ -84,9 +84,11 @@ namespace rct3::park
             rest[b] = bone_local(positions[b], rotations[b]);
         chain(body.parents, rest);
 
-        const auto slot = static_cast<usize>(motion);
-        if (slot < body.motions.size() && body.motions[slot] && body.motions[slot]->frames > 0)
-        {
+        // Each bone's place `time` seconds into `motion`, into `positions` and `rotations`.
+        const auto sample = [&](ovl::animal::AnimalMotion motion, f32 time, std::vector<glm::vec3>& positions, std::vector<glm::quat>& rotations) {
+            const auto slot = static_cast<usize>(motion);
+            if (slot >= body.motions.size() || !body.motions[slot] || body.motions[slot]->frames == 0)
+                return;
             const AnimalClip& clip = *body.motions[slot];
             const f32 last = static_cast<f32>(clip.frames - 1);
             f32 frame = clip.seconds > 0 && std::isfinite(time) ? std::fmod(std::max(time, 0.0f), clip.seconds) * kAnimalFramesPerSecond : 0.0f;
@@ -105,6 +107,22 @@ namespace rct3::park
                 const auto b = static_cast<usize>(clip.turning[k]);
                 if (b < n && (to + 1) * clip.turning.size() <= clip.rotations.size())
                     rotations[b] = glm::slerp(clip.rotations[from * clip.turning.size() + k], clip.rotations[to * clip.turning.size() + k], along);
+            }
+        };
+        sample(motion, time, positions, rotations);
+        // Part way from the motion before, each bone between the two, from its parent.
+        if (blend < 1)
+        {
+            std::vector<glm::vec3> before_positions = body.rest_positions;
+            std::vector<glm::quat> before_rotations = body.rest_rotations;
+            before_positions.resize(n);
+            before_rotations.resize(n, glm::quat(1, 0, 0, 0));
+            sample(from, from_time, before_positions, before_rotations);
+            const f32 along = std::clamp(blend, 0.0f, 1.0f);
+            for (usize b = 0; b < n; ++b)
+            {
+                positions[b] = glm::mix(before_positions[b], positions[b], along);
+                rotations[b] = glm::slerp(before_rotations[b], rotations[b], along);
             }
         }
 

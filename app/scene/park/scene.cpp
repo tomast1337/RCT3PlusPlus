@@ -1209,6 +1209,8 @@ namespace rct3::scene::park
                 open_management_window(desktop, ui::screens::management::ManagementTopic::Finances, 0, management_facts(scene), *assets.strings, assets.palette, info_units(assets, options));
             if (bar->rating_button().take_click())
                 open_management_window(desktop, ui::screens::management::ManagementTopic::ParkOperations, ui::screens::management::kRatingTab, management_facts(scene), *assets.strings, assets.palette, info_units(assets, options));
+            if (const std::vector<entt::entity> loose = loose_animals(scene); bar->escaped_button().take_click() && !loose.empty())
+                ride_animal(scene, assets, loose.front(), AnimalEye::Follow);
         }
         for (const ui::PlayCommand c : input.commands)
         {
@@ -2316,6 +2318,7 @@ namespace rct3::scene::park
             // The player chooses how the day goes in a sandbox, whatever its money.
             if (scene.game.sandbox)
                 values.day_mode = scene.day_clock.mode;
+            values.animals_loose = !loose_animals(scene).empty();
             bar->show(values);
         }
         if (auto messages = desktop.root().find_as<ui::screens::park_view::MessageDrawer>(kMessagesName))

@@ -16,7 +16,8 @@
 // finances, taken with take_finances(); a click on the rating asks for its breakdown (rating_button()).
 //
 // At the bar's right end, a button turns on and off the labels floating over the people the player picked to
-// highlight; highlights() tells whether they show.
+// highlight; highlights() tells whether they show. Before it, the escaped animals button may be pressed only while
+// animals are loose (ParkBarValues::animals_loose); a press is the owner's to take, to open the DartCam.
 #pragma once
 
 #include "core/types.hpp"
@@ -60,6 +61,7 @@ namespace rct3::ui::screens::park_view
         std::array<std::string, 3> day_mode_icons;
         /// The highlights button's picture while off and while on.
         std::array<std::string, 2> highlight_icons;
+        std::string escaped_icon; ///< The escaped animals button's picture
         Color text_colour = hex("#ffffff");
         Color rating_back = hex("#00000080");
         Color rating_low = hex("#d8402c");  ///< The rating bar's colour at no rating
@@ -83,6 +85,7 @@ namespace rct3::ui::screens::park_view
         std::u16string date;
         /// The day's mode, when the player may change it; nothing hides the day mode button.
         std::optional<simulation::DayMode> day_mode;
+        bool animals_loose = false; ///< Escaped animals awake out of a crate: the escaped animals button may be pressed
     };
 
     namespace park_bar
@@ -190,6 +193,11 @@ namespace rct3::ui::screens::park_view
         {
             return *highlight_;
         }
+        /// Pressed only while animals are loose; a click asks for the DartCam.
+        [[nodiscard]] widgets::Button& escaped_button() const
+        {
+            return *escaped_;
+        }
         /// Whether the people picked for it show their highlight.
         [[nodiscard]] bool highlights() const
         {
@@ -247,6 +255,7 @@ namespace rct3::ui::screens::park_view
         widgets::Panel* forecast_ = nullptr;
         widgets::Label* date_ = nullptr;
         widgets::Button* highlight_ = nullptr;
+        widgets::Button* escaped_ = nullptr;
     };
 
 } // namespace rct3::ui::screens::park_view

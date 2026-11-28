@@ -689,6 +689,51 @@ TEST_CASE("a save keeps the animals' families, ages, pregnancies and births unde
     CHECK(young.grows_up->value == 90);
 }
 
+TEST_CASE("a save keeps a chase under way and the bodies of killed animals, sinking")
+{
+    using namespace simulation;
+    SimWorld world;
+    auto& r = world.registry;
+    const entt::entity lion = add_animal(world, { .species = "lion", .name = "Leo" }, { 1, 0, 1 });
+    const entt::entity zebra = add_animal(world, { .species = "zebra", .name = "Stripes" }, { 5, 0, 1 });
+    r.emplace<Hunter>(lion, Hunter { .prey = { "zebra" }, .quarry = zebra });
+    const entt::entity body = r.create();
+    r.emplace<Carcass>(body, Carcass { .species = "gnu", .adult = false, .male = true, .left = units::Seconds { 300 }, .sunk = units::Distance { 0.5f } });
+    r.emplace<Pose>(body, Pose { .position = { 3, 0.25f, 2 }, .heading = units::Radians { 1.5f } });
+    parkfile::SavedPark park = small_park();
+    park.animals = parkfile::keep_animals(world, { });
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    REQUIRE_MESSAGE(read, (read ? "" : read.error()));
+    SimWorld loaded;
+    auto& l = loaded.registry;
+    parkfile::place_animals(loaded, *read->animals, { });
+    const auto named = [&](std::string_view name) {
+        const auto view = l.view<const Animal>();
+        const auto found = std::ranges::find_if(view, [&](entt::entity e) { return view.get<const Animal>(e).name == name; });
+        REQUIRE(found != view.end());
+        return *found;
+    };
+    REQUIRE(l.all_of<Hunter>(named("Leo")));
+    CHECK(l.get<Hunter>(named("Leo")).quarry == named("Stripes"));
+    CHECK_FALSE(l.all_of<Hunter>(named("Stripes")));
+    const auto bodies = l.view<const Carcass, const Pose>();
+    REQUIRE(std::ranges::distance(bodies) == 1);
+    const entt::entity kept = bodies.front();
+    const Carcass& carcass = l.get<const Carcass>(kept);
+    CHECK(carcass.species == "gnu");
+    CHECK_FALSE(carcass.adult);
+    CHECK(carcass.male);
+    CHECK(carcass.left.value == 300);
+    CHECK(carcass.sunk.value == 0.5f);
+    CHECK(l.get<const Pose>(kept).position == glm::vec3 { 3, 0.25f, 2 });
+    CHECK(l.get<const Pose>(kept).heading.value == 1.5f);
+    // Till its species names its prey, the lion keeps after the zebra.
+    l.get<Animal>(named("Leo")).job = l.get<Animal>(named("Stripes")).job = AnimalJob::Idle;
+    simulation::park::ParkMessages messages;
+    (void)step_animals(loaded, { }, { 0.25f }, messages);
+    CHECK(l.get<Hunter>(named("Leo")).quarry == named("Stripes"));
+}
+
 TEST_CASE("a save keeps the pools, their extras and changing rooms")
 {
     parkfile::SavedPark park = small_park();

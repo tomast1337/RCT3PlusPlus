@@ -2,7 +2,7 @@
 //
 // Predators and prey: a grown lion bought into a run-down zoo's zebra enclosure, hungry or not, runs down the prey
 // in reach and kills it. The park posts a message, the kill bursts out, and the body lies where it fell, slowly sinking.
-// Screenshots: the chase, the kill, and the body afterwards.
+// Saved and loaded, the body is still there. Screenshots: the chase, the kill, and the body afterwards.
 //
 //   ./nob script scripts/tests/predators.ts -- --no-intro --no-audio --seed 1
 
@@ -89,5 +89,29 @@ await screenshot("predators_body");
 await park.advanceUntil(() => (animals.carcasses()[0]?.sunk ?? 0) > 0.2, 600, "the body sinking");
 expect(animals.carcasses().length === 1, "the body still there, sinking");
 log("sunk", animals.carcasses()[0].sunk);
+
+// Saved and loaded, the body lies where it was, as far sunk.
+const body = animals.carcasses()[0];
+await files_menu("File_SaveGame");
+await until(() => ui.find("park_files") !== undefined, 120, "the save window");
+await ui.click("park_files/content/open");
+await until(() => ui.find("park_files") === undefined, 120, "the save window to close");
+await files_menu("File_LoadGame");
+// Loading asks first whether to save; the park was saved just now.
+await until(() => ui.find("load_question") !== undefined, 120, "the question before loading");
+await ui.click("load_question/content/answer1");
+const saved_row = "park_files/content/list/view/content/row0";
+await until(() => ui.find(saved_row) !== undefined, 120, "the save in the load window");
+await ui.click(saved_row);
+await ui.click("park_files/content/open");
+await until(() => animals.carcasses().length === 1, 1200, "the body back after loading");
+const back = animals.carcasses()[0];
+log("body back", JSON.stringify(back));
+expect(
+    Math.abs(back.col - body.col) < 0.01 &&
+        Math.abs(back.row - body.row) < 0.01 &&
+        Math.abs(back.sunk - body.sunk) < 0.05,
+    `the body where it was, as far sunk: ${JSON.stringify(body)}, not ${JSON.stringify(back)}`,
+);
 
 quit();

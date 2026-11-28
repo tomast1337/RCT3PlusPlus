@@ -33,9 +33,10 @@
 //              Saves made before it lack it; their waterfalls are read again from the original park.
 //   "DAYM" v1  simulation::DayMode: which part of the day the park keeps. Saves made before it lack it; they keep
 //              the original park's mode.
-//   "ANML" v6  SavedAnimals: the enclosures with their fences' wear, animal houses, animals and their dung, with
-//              their care, and each animal's entity, dice, family, age and pregnancy. Saves made before it lack it,
-//              and v2 to v5 are skipped; their enclosures are read again from the original park.
+//   "ANML" v7  SavedAnimals: the enclosures with their fences' wear, animal houses, animals and their dung, with
+//              their care, and each animal's entity, dice, family, age, pregnancy and the prey it is after; the
+//              bodies of killed animals. Saves made before it lack it, and v2 to v6 are skipped; their enclosures
+//              are read again from the original park.
 //   "POOL" v10 park::pools::PoolMap: the swimming pools the player laid, their extras and changing rooms; their
 //              pieces are built again on loading. Only when there are any.
 //   "BEDS" v1  std::vector<save::model::FlowerBedState>: how much water each flower bed holds. Only when there are any;
@@ -221,6 +222,7 @@ namespace rct3::parkfile
         std::optional<random::RandomState> dice { };
         /// Of SavedAnimals::animals: its parents, the father of the young it carries, and the animal it plays with.
         std::optional<i32> mother { }, father { }, mate { }, partner { };
+        std::optional<i32> quarry { }; ///< Of SavedAnimals::animals: the prey it is running after
     };
 
     /// Dung left lying.
@@ -231,12 +233,21 @@ namespace rct3::parkfile
         u8 size = 0; ///< As Dung's
     };
 
+    /// The body of a killed animal, lying.
+    struct SavedCarcass
+    {
+        simulation::Carcass carcass { };
+        glm::vec3 position { 0.0f };
+        f32 heading = 0;
+    };
+
     struct SavedAnimals
     {
         save::model::EnclosureMap enclosures { };
         std::vector<SavedAnimalHouse> houses { };
         std::vector<SavedAnimal> animals { };
         std::vector<SavedDung> dung { };
+        std::vector<SavedCarcass> carcasses { };
     };
 
     /// A piece of litter, or sick, lying on the paths.

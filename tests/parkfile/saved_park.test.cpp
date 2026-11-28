@@ -655,7 +655,7 @@ TEST_CASE("a save keeps the animals' families, ages, pregnancies and births unde
     const entt::entity father = add_animal(world, { .species = "zebu", .name = "Zack", .male = true }, { 1, 0, 1 });
     const entt::entity mother = add_animal(world, { .species = "zebu", .name = "Zoe", .due = units::Seconds { 30 }, .litter = 2, .mate = father, .rest = units::Seconds { 5 }, .missed_house = 2 }, { 2, 0, 1 });
     r.get<Animal>(mother).job = AnimalJob::Birthing;
-    (void)add_animal(world, { .species = "zebu", .name = "Zack Jr", .adult = false, .male = true, .mother = mother, .father = father, .generation = 2, .age = units::Seconds { 40 }, .grows_up = units::Seconds { 90 } }, { 3, 0, 1 });
+    (void)add_animal(world, { .species = "zebu", .name = "Zack Jr", .adult = false, .male = true, .mother = mother, .father = father, .generation = 2, .age = units::Seconds { 40 }, .grows_up = units::Seconds { 90 }, .origin = AnimalOrigin::Bred }, { 3, 0, 1 });
     r.destroy(father);
     parkfile::SavedPark park = small_park();
     park.animals = parkfile::keep_animals(world, { });
@@ -683,6 +683,8 @@ TEST_CASE("a save keeps the animals' families, ages, pregnancies and births unde
     CHECK(young.mother == zoe);
     CHECK(young.father == entt::null);
     CHECK(young.generation == 2);
+    CHECK(young.origin == AnimalOrigin::Bred);
+    CHECK(her.origin == AnimalOrigin::Bought);
     CHECK(young.age.value == 40);
     CHECK(young.grows_up->value == 90);
 }

@@ -144,6 +144,13 @@ namespace rct3::simulation
         Birthing,  ///< Due: on the way to a house, or giving birth there or where it stands
     };
 
+    /// How an animal came to the park; a rescued one is bought.
+    enum class AnimalOrigin : u8
+    {
+        Bought,
+        Bred, ///< Born in the park
+    };
+
     /// An animal of a species, bought into an enclosure.
     struct Animal
     {
@@ -179,6 +186,7 @@ namespace rct3::simulation
         /// While due: tries in a row that found no house to give birth at; from AnimalRates::missed_houses on, it
         /// gives birth where it stands.
         u8 missed_house = 0;
+        AnimalOrigin origin = AnimalOrigin::Bought; ///< Kept after its parents are gone, for goals on bred animals
     };
 
     /// A meat-eater's hunting, beside its Animal.

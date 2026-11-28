@@ -147,6 +147,7 @@ namespace rct3::scene
         scene.levels = { };
         scene.since_rebuild = park::kObjectRebuildInterval;
         scene.chairs_changed = true;
+        scene.walk_stale = true;
     }
 
     bool replace_fixtures(park::ParkScene& scene, std::vector<u64>& ids, std::vector<save::model::PlacedObject> pieces)

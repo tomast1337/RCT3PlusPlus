@@ -4,7 +4,8 @@
 // fences stand again round them when it loads. There, a drag with a fence from the enclosure list fences the
 // tiles round, paid for, with its cost shown while it is held: corner pieces at the corners, panels between.
 // Beside an enclosure of another fence it stays apart; a column taken out cuts one in two and put back joins
-// it again, and the fence taken down is paid back. Dragged over a path, it leaves the path out. An animal house goes only inside it, with its keeper's hut and a keeper, who walks
+// it again, and the fence taken down is paid back. The view menu's walk view marks which enclosure tiles animals
+// walk on. Dragged over a path, it leaves the path out. An animal house goes only inside it, with its keeper's hut and a keeper, who walks
 // about the enclosure. An animal goes only inside it too, coming in a crate. A drag with the list's delete tool
 // takes some of the tiles out again. With no money a fence goes up nowhere, told once. Saved and loaded, the enclosures, the keeper and the animals are all back.
 //
@@ -366,3 +367,22 @@ await until(() => keepers() === kept.keepers, 600, "the keeper back");
 camera.look({ col: c0 + 2.5, row: r0 + 2 }, { col: c0 + 2.5, row: r0 + 14, up: 20 });
 await frames(10);
 await screenshot("enclosure_loaded");
+
+// The view menu's walk view: of the enclosures' tiles, most are walked on, some kept off (trees, rocks, water,
+// steep ground).
+let walked = 0;
+let kept_off = 0;
+for (let row = 0; row < height; ++row)
+    for (let col = 0; col < width; ++col) {
+        const w = map.tile(col, row)?.walkable;
+        if (w === true) ++walked;
+        else if (w === false) ++kept_off;
+    }
+log(`enclosure tiles: ${walked} walkable, ${kept_off} not`);
+expect(walked > kept_off && kept_off > 0, `most enclosure tiles walkable, some not: ${walked} and ${kept_off}`);
+await ui.click(`tools/View/${must(ui.children("tools/View"), "tools/View shown")[0]}`);
+await frames(4);
+await ui.click("tools/View/AnimalWalkingGridOff");
+camera.look({ col: mid.col + 0.5, row: mid.row + 0.5 }, { col: mid.col + 12, row: mid.row + 14, up: 18 });
+await frames(10);
+await screenshot("scrub_gardens_walk_view");

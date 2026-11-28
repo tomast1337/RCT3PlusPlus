@@ -507,6 +507,8 @@ namespace rct3::scene::park
         rct3::park::object::Broken damaged_panels;                     ///< Those worn but whole
         rct3::park::object::Broken stepped_panels;                     ///< Those over a step in the ground
         bool fences_stale = false;                                     ///< To be built again, for the gates where safari tracks cross them
+        std::vector<bool> animal_walkable;                             ///< By tile of the enclosure map, whether animals may walk there
+        bool walk_stale = true;                                        ///< animal_walkable to be worked out again
         bool gates_stale = false;                                      ///< Their gates are to be made to swing again
         rct3::park::pools::PoolMap pools;                              ///< The swimming pools the player laid
         usize pools_seen = 0;                                          ///< A fingerprint of `pools` as the simulation last took them in
@@ -877,6 +879,7 @@ namespace rct3::scene::park
         bool see_through_ground = false;                                                 ///< Likewise the ground drawn faded
         bool show_grid = false;                                                          ///< Likewise the tile grid over the ground
         bool show_contours = false;                                                      ///< Likewise contours over the ground
+        bool show_animal_tiles = false;                                                  ///< Likewise the enclosure tiles animals may walk on
         bool show_supports = true;                                                       ///< Likewise the supports under paths and track
         bool show_path_heights = false;                                                  ///< Likewise a label of its height over each path
         bool show_ride_heights = false;                                                  ///< Likewise over each piece of track
@@ -886,6 +889,7 @@ namespace rct3::scene::park
         std::unordered_map<entt::entity, i64> income_seen;                               ///< Of each attraction's takings, what has floated up
         ViewLines grid_lines;                                                            ///< The tile grid over the ground, while the view menu shows it
         ViewLines contour_lines;                                                         ///< Likewise the contours
+        ViewLines animal_tiles;                                                          ///< Likewise the enclosures' tiles, tinted by whether animals walk there
         ViewLines delete_marks;                                                          ///< The tiles the area delete tool marked
         ViewLines enclosure_marks;                                                       ///< The tiles the enclosure tool marks
         ViewLines pool_marks;                                                            ///< The squares the pool tool marks

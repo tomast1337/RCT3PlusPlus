@@ -8,6 +8,7 @@
 #include "core/types.hpp"
 #include "logging/log.hpp"
 #include "ovl/overlay.hpp"
+#include "park/animal_walk.hpp"
 #include "park/chain_lifts.hpp"
 #include "park/daylight.hpp"
 #include "park/edge_walls.hpp"
@@ -112,6 +113,7 @@
 #include <string_view>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace rct3::scene::park
@@ -2497,6 +2499,8 @@ namespace rct3::scene::park
                     scene.show_grid = tools->switched_on(*item);
                 else if (*item == ui::screens::park_view::ToolItem::Contours)
                     scene.show_contours = tools->switched_on(*item);
+                else if (*item == ui::screens::park_view::ToolItem::AnimalTiles)
+                    scene.show_animal_tiles = tools->switched_on(*item);
                 else if (*item == ui::screens::park_view::ToolItem::PathHeights)
                     scene.show_path_heights = tools->switched_on(*item);
                 else if (*item == ui::screens::park_view::ToolItem::RideHeights)
@@ -2622,6 +2626,25 @@ namespace rct3::scene::park
         // on slopes show it.
         if (std::exchange(scene.fences_stale, false))
             enclosures_changed(scene, assets);
+        // Which enclosure tiles animals may walk on, from what stands in the enclosures: their own houses and toys
+        // are walked into, and a safari ride's track is walked over where it lies low.
+        if (std::exchange(scene.walk_stale, false) && !scene.enclosures.tiles.empty())
+        {
+            std::unordered_set<u64> safari_pieces;
+            for (usize i = 0; i < scene.rides.rides.size() && i < scene.track_rules.size(); ++i)
+                if (scene.track_rules[i].crosses_enclosures && !scene.rides.rides[i].base.demolished && scene.rides.rides[i].track)
+                    for (const save::model::TrackPiece& p : scene.rides.rides[i].track->pieces)
+                        safari_pieces.insert(p.scenery);
+            // shortcut: only what stands on an enclosure's tile counts; take in items over several tiles reaching in
+            // from outside if animals are seen walking through them.
+            std::vector<save::model::PlacedObject> standing;
+            std::vector<save::model::PlacedObject> safari;
+            for (const save::model::PlacedObject& o : scene.objects)
+                if (!o.hidden && scene.enclosures.at(o.col, o.row) && !o.overlay.starts_with("Enclosures/"))
+                    (safari_pieces.contains(o.id) ? safari : standing).push_back(o);
+            rct3::park::animal_walkable(scene.animal_walkable, scene.enclosures, scene.grid, rct3::park::path::solid_tiles(standing, scene.models, scene.grid), rct3::park::path::solid_tiles(safari, scene.models, scene.grid), scene.footpaths.paths, scene.footpaths.water.bodies);
+            scene.animal_tiles.stale = true;
+        }
         if (std::exchange(scene.gates_stale, false))
         {
             std::erase_if(scene.boned_rides, [&](const ParkScene::BonedRide& b) { return b.ride == entt::null && b.gate && scene.objects[b.object.value].hidden; });

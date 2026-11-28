@@ -724,6 +724,26 @@ TEST_CASE("animals: a grown predator runs down its prey in its enclosure, hungry
     CHECK(r.view<const Carcass>().empty());
 }
 
+TEST_CASE("animals: prey running from a predator never runs out of its enclosure")
+{
+    SimWorld world;
+    AnimalGround ground = two_pens();
+    ground.somewhere = nullptr; // No spot to pick: only straight on, which is out past the fence
+    auto& r = world.registry;
+    const auto [lion, zebra] = lion_and_zebra(world, { 0 });
+    ParkMessages messages;
+    for (i32 i = 0; i < 40 && r.valid(zebra); ++i)
+    {
+        step_animals(world, ground, { 0.25f }, messages);
+        if (!r.valid(zebra))
+            break; // Caught, at home
+        const glm::vec3 at = r.get<Pose>(zebra).position;
+        REQUIRE(ground.enclosure({ at.x, at.z }) == 0);
+        REQUIRE_FALSE(r.get<Animal>(zebra).escaped);
+    }
+    CHECK(r.valid(lion));
+}
+
 TEST_CASE("animals: a young predator, one far off, and plant-eaters, live with others in peace")
 {
     SimWorld world;

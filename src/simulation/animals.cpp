@@ -473,8 +473,11 @@ namespace rct3::simulation
                 {
                     const glm::vec3 from = r.get<Pose>(*chaser).position;
                     const glm::vec2 away = glm::vec2(pose.position.x - from.x, pose.position.z - from.z);
-                    const glm::vec2 straight_on = glm::vec2(pose.position.x, pose.position.z) + (glm::length(away) > 0 ? glm::normalize(away) : glm::vec2(1, 0)) * kRates.roam.value;
-                    glm::vec2 best = straight_on;
+                    const glm::vec2 here { pose.position.x, pose.position.z };
+                    const glm::vec2 straight_on = here + (glm::length(away) > 0 ? glm::normalize(away) : glm::vec2(1, 0)) * kRates.roam.value;
+                    // Straight on only while that stays in its enclosure on ground it walks; never out of it.
+                    const bool stays_in = (!ground.enclosure || ground.enclosure(straight_on) == animal.enclosure) && (!ground.walkable || ground.walkable(straight_on));
+                    glm::vec2 best = stays_in ? straight_on : here;
                     for (i32 i = 0; ground.somewhere && i < kRates.stroll_tries; ++i)
                         if (const auto spot = ground.somewhere(animal.enclosure, dice.state); spot && (i == 0 || glm::distance(*spot, { from.x, from.z }) > glm::distance(best, { from.x, from.z })))
                             best = *spot;

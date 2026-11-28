@@ -453,6 +453,8 @@ namespace rct3::simulation
         bool swimwear = false;           ///< Taken out of a pool in their swimwear, kept on till they land
         entt::entity pool = entt::null;  ///< The changing room of the pool complex they fall into, to swim there
         entt::entity slide = entt::null; ///< The pool slide they came off the end of, splashing down
+        units::Seconds fleeing { };      ///< Left of running from an escaped meat-eater, before looking round again
+        glm::vec2 fled { };              ///< Where that animal stood, x and z
     };
 
     /// What a bin holds, in pieces of rubbish.

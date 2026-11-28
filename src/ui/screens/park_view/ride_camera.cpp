@@ -3,6 +3,7 @@
 
 #include "core/types.hpp"
 #include "ui/placement.hpp"
+#include "ui/skin/library.hpp"
 
 #include <algorithm>
 
@@ -25,6 +26,39 @@ namespace rct3::ui::screens::park_view
         /// Left to right, after the pin: leave, change the kind, then the steps.
         constexpr std::array<usize, 6> kSlot { 0, 2, 3, 4, 5, 1 };
     } // namespace
+
+    DartCamSights::DartCamSights(std::string name, DartCamSightsStyle style)
+        : Widget(std::move(name))
+        , style_(std::move(style))
+    {
+        placement = { { 0, 0, 1, 1 }, { 0, 0, 0, 0 } };
+    }
+
+    void DartCamSights::draw(DrawContext& context) const
+    {
+        const Rect r = rect();
+        const f32 side = std::min(r.width(), r.height());
+        const f32 x0 = std::round(r.x0 + (r.width() - side) / 2);
+        const f32 y0 = std::round(r.y0 + (r.height() - side) / 2);
+        const f32 half = std::round(side / 2);
+        for (usize i = 0; i < style_.quarters.size(); ++i)
+        {
+            const f32 x = x0 + (i % 2 == 0 ? 0 : half);
+            const f32 y = y0 + (i < 2 ? 0 : half);
+            skin::draw_skin(context.list, context.skins.find(style_.quarters[i]), { x, y, x + half, y + half });
+        }
+        const auto back = context.skins.find(style_.back);
+        if (x0 > r.x0)
+        {
+            skin::draw_skin(context.list, back, { r.x0, r.y0, x0, r.y1 });
+            skin::draw_skin(context.list, back, { x0 + 2 * half, r.y0, r.x1, r.y1 });
+        }
+        if (y0 > r.y0)
+        {
+            skin::draw_skin(context.list, back, { r.x0, r.y0, r.x1, y0 });
+            skin::draw_skin(context.list, back, { r.x0, y0 + 2 * half, r.x1, r.y1 });
+        }
+    }
 
     RideCameraPanel::RideCameraPanel(std::string name, RideCameraPanelStyle style, const StringTable& strings)
         : Widget(std::move(name))

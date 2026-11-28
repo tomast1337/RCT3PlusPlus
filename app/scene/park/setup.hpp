@@ -35,6 +35,7 @@ namespace rct3::scene::park
     using rct3::park::person::kColourCells;
     inline constexpr std::string_view kInfoName = "info";
     inline constexpr std::string_view kRideCameraName = "ride_camera";       ///< The panel shown while riding along
+    inline constexpr std::string_view kDartCamSightsName = "dartcam_sights"; ///< Over the view while in the DartCam
     inline constexpr std::string_view kPlacingName = "placing";              ///< The round panel of the scenery being placed
     inline constexpr std::string_view kDesignPlacingName = "design_placing"; ///< The round panel of a ride's design being placed
 

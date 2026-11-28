@@ -668,6 +668,12 @@ namespace rct3::ui::game_skins
         return s;
     }
 
+    /// The DartCam's sights.
+    [[nodiscard]] inline screens::park_view::DartCamSightsStyle dartcam_sights_style()
+    {
+        return { .quarters = { "CrossHairTopLeft", "CrossHairTopRight", "CrossHairBottomLeft", "CrossHairBottomRight" }, .back = "CrossHairBackground" };
+    }
+
     /// The park's messages, hanging from the middle of the bar.
     [[nodiscard]] inline screens::park_view::MessageDrawerStyle message_drawer_style(const Palette& p)
     {

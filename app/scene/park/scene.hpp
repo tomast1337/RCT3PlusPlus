@@ -109,6 +109,7 @@
 #include <future>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <set>
 #include <string>
@@ -139,9 +140,31 @@ namespace rct3::scene::park
     /// How AnimalCam looks at its animal, in the order its type button goes round them.
     enum class AnimalEye : u8
     {
-        Follow, ///< From behind and over it, turning as it turns
-        Static, ///< From a fixed spot near it, turning to keep it in view
-        Head,   ///< From its head, looking where it looks
+        Follow,  ///< From behind and over it, turning as it turns
+        Static,  ///< From a fixed spot near it, turning to keep it in view
+        Head,    ///< From its head, looking where it looks
+        DartCam, ///< From a helicopter circling an escaped animal, aiming tranquiliser darts at it
+    };
+
+    /// The DartCam's sights, chosen to match the original's feel: how far across the view takes in at their widest
+    /// and narrowest, how long they take to narrow fully while held, and the farthest the pointer aims them off the
+    /// animal, either way.
+    inline constexpr f32 kDartCamWide = std::numbers::pi_v<f32> / 4;
+    inline constexpr f32 kDartCamNarrow = std::numbers::pi_v<f32> / 16;
+    inline constexpr units::Seconds kDartCamZooming { 0.375f };
+    inline constexpr units::Radians kDartCamAim { 0.35f };
+    /// A tranquiliser dart flies off this fast, falls this much a second, and is gone this long after if it hits
+    /// nothing.
+    inline constexpr units::Pace kDartSpeed { 100 };
+    inline constexpr f32 kDartFall = 2;
+    inline constexpr units::Seconds kDartLife { 10 };
+
+    /// A dart fired from the DartCam, in flight.
+    struct Dart
+    {
+        glm::vec3 at { 0.0f };
+        glm::vec3 velocity { 0.0f }; ///< World units a second
+        units::Seconds left { };     ///< Till it is gone, hitting nothing
     };
 
     /// The pointer and the keys that act for as long as they are held, in framebuffer pixels.
@@ -656,6 +679,11 @@ namespace rct3::scene::park
         std::optional<entt::entity> riding_animal;
         AnimalEye animal_eye = AnimalEye::Follow;
         std::optional<glm::vec3> animal_spot; ///< Where the static AnimalCam stands, once placed
+        units::Radians dartcam_round { };     ///< How far the DartCam's helicopter has gone round its animal
+        f32 dartcam_zoom = 0;                 ///< The DartCam's sights, 0 at their widest to 1 at their narrowest
+        std::vector<Dart> darts;              ///< Fired from the DartCam, still flying
+        u32 darts_fired = 0;                  ///< Each heard as it goes (scene/park/sounds.hpp)
+        u32 darts_hit = 0;                    ///< Animals darts put to sleep, each heard as it strikes
         f32 ride_pull = 0;                    ///< How far the wheel has pulled the view back off its mount, in notches
         /// Of a person in `shown_people`, a new name asked by a script, given as the name box gives one.
         std::optional<std::pair<usize, std::u16string>> rename_requested;

@@ -1,20 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The park's animals, drawn. One out of its crate is drawn with its species' own model, posed every frame in
-// the motion that fits what it is doing: walking, eating or drinking at the troughs, asleep, or standing. One
+// the motion that fits what it is doing (park/animal_motion.hpp), each start or round of a motion calling up one of
+// the sounds its species makes with it. One
 // still in its crate, or of a species whose model cannot be read, is drawn as the crate, which a helicopter lowers
 // from the sky when the animal was just bought.
 #pragma once
 
 #include "config/game/install.hpp"
 #include "park/animal_mesh.hpp"
+#include "park/animal_motion.hpp"
 #include "park/moving_meshes.hpp"
 #include "render/device.hpp"
 #include "save/model/world.hpp"
 #include "simulation/entt.hpp"
 #include "ui/ui_textures.hpp"
 
+#include <map>
 #include <optional>
+#include <random>
+#include <string>
 #include <vector>
 
 namespace rct3::scene
@@ -33,9 +38,22 @@ namespace rct3::scene
         rct3::park::AnimalRuns runs { };
         rct3::park::object::ObjectMesh mesh; ///< As last posed
         ui::UiTextures textures;
-        rct3::park::MovingMeshes crates;      ///< The animals still in their crates, then the helicopters lowering them
-        std::vector<entt::entity> crated { }; ///< By crate, its animal
-        std::vector<entt::entity> flown { };  ///< By helicopter, its animal; none while the helicopter's model is not loaded
+        rct3::park::MovingMeshes crates;                                   ///< The animals still in their crates, then the helicopters lowering them
+        std::vector<entt::entity> crated { };                              ///< By crate, its animal
+        std::vector<entt::entity> flown { };                               ///< By helicopter, its animal; none while the helicopter's model is not loaded
+        std::map<entt::entity, rct3::park::AnimalMotionState> motions { }; ///< Of the animals drawn with their models
+        std::minstd_rand dice { };                                         ///< For idles and the sounds' picks
+        std::optional<entt::entity> clicked { };                           ///< Just clicked, to react as it is next posed
+
+        /// A sound an animal makes, at its pitch and volume.
+        struct Call
+        {
+            const ovl::animal::AnimalSound* sound = nullptr; ///< Into the body of the animal in `library`
+            glm::vec3 at { 0.0f };
+            f32 pitch = 1, volume = 1;
+        };
+        std::vector<Call> calls { };                                   ///< Those of the last posing
+        std::map<std::string, u32, std::less<>> called_since_open { }; ///< By sound, the calls of every posing so far
     };
 
     /// Finds the animals' models in `install`, to read as animals come.

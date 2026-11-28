@@ -237,6 +237,7 @@ namespace rct3::park
             return std::nullopt;
 
         AnimalBody body;
+        body.sounds = (*variant)->sounds;
         std::vector<std::string> bone_names;
         for (const ovl::animal::AnimalBone& bone : model->bones)
         {

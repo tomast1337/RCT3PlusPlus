@@ -1307,10 +1307,15 @@ declare namespace animals {
         pregnant: boolean;
         birthing: boolean;
         playing_with: number;
+        /** The motion it is drawn in, as its motion set names the slot ("Stand", "EatLoop", ...); "" while crated. */
+        motion: string;
         mother: number;
         generation: number;
         origin: "bred" | "bought";
     }[];
+    /** The animals' calls since the park opened, by sound: one each time a motion with sounds starts or comes round,
+     *  whether or not it was heard (none are with --no-audio). */
+    function calls(): Record<string, number>;
     /** Opens the window of the animal `id` (as animals.list() gives it), as a click on it does. */
     function open(id: number): void;
     /** Sets the animal `id` (as animals.list() gives it) free in the wild, as the player answering yes to its window's

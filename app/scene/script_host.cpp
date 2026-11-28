@@ -1618,6 +1618,10 @@ namespace rct3::scene
             {
                 const Json tile { { "col", g.tile_size_x > 0 ? (pose.position.x - g.origin_x) / g.tile_size_x : 0 }, { "row", g.tile_size_z > 0 ? (pose.position.z - g.origin_z) / g.tile_size_z : 0 } };
                 const auto* hunter = park.sim.registry.try_get<simulation::Hunter>(e);
+                // The motion it is drawn in, by slot; empty in its crate or before it is drawn.
+                constexpr std::array<std::string_view, 22> kMotions { "Walk", "WalkSick", "Run", "Leap", "Stand", "StandSick", "Idle1", "Idle2", "EatIn", "EatLoop", "EatOut", "DrinkIn", "DrinkLoop", "DrinkOut", "SleepIn", "SleepLoop", "SleepOut", "Scratch", "InteractionA", "InteractionB", "HitObject", "ClickReaction" };
+                const auto drawn = std::ranges::find(park.drawn_animals.placed_animals, e);
+                const usize slot = drawn == park.drawn_animals.placed_animals.end() ? kMotions.size() : std::to_underlying(park.drawn_animals.placed[static_cast<usize>(drawn - park.drawn_animals.placed_animals.begin())].motion);
                 out.push_back(
                     { { "id", entt::to_integral(e) },
                       { "species", animal.species },
@@ -1635,6 +1639,7 @@ namespace rct3::scene
                       { "hunting", hunter != nullptr && hunter->quarry != entt::null ? static_cast<i64>(entt::to_integral(hunter->quarry)) : -1 },
                       { "pregnant", animal.due.has_value() },
                       { "birthing", animal.job == simulation::AnimalJob::Birthing },
+                      { "motion", slot < kMotions.size() ? kMotions[slot] : "" },
                       { "playing_with", animal.job == simulation::AnimalJob::Playing && animal.partner != entt::null ? static_cast<i64>(entt::to_integral(animal.partner)) : -1 },
                       { "origin", animal.origin == simulation::AnimalOrigin::Bred ? "bred" : "bought" },
                       { "mother", animal.mother == entt::null ? -1 : static_cast<i64>(entt::to_integral(animal.mother)) },
@@ -1642,6 +1647,12 @@ namespace rct3::scene
                       { "at", tile },
                       { "height", pose.position.y } });
             }
+            return out;
+        });
+        engine_.define("animals.calls", [this](const Json&) {
+            Json out = Json::object();
+            for (const auto& [sound, count] : park_of(park_).drawn_animals.called_since_open)
+                out[sound] = count;
             return out;
         });
         engine_.define("animals.open", [this](const Json& a) {

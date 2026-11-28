@@ -610,7 +610,11 @@ namespace rct3::simulation
                         const bool again = c.next_stop >= c.stops.size() && c.passed + 1 < c.passes;
                         const f32 stop = again ? std::numeric_limits<f32>::infinity() : c.next_stop < c.stops.size() ? c.stops[c.next_stop] : c.length();
                         const f32 most = std::max(std::sqrt(2 * kStationBrake.value * std::max(stop - c.travelled, 0.0f)), kStationCreep.value);
-                        c.speed = std::clamp(c.speed, std::min(c.station_speed, most), most);
+                        // The tyres speed up a slower train rather than set it at their speed at once, hard enough
+                        // that one setting off has the station's speed by the time its tail is off the platform.
+                        const f32 least = std::min(c.station_speed, most);
+                        const f32 tyres = std::max(kStationTyres.value, c.station_speed * c.station_speed / (2 * std::max(c.train_length, 1.0f)));
+                        c.speed = std::min(c.speed < least ? std::min(c.speed + tyres * dt, least) : c.speed, most);
                     }
                 }
                 else

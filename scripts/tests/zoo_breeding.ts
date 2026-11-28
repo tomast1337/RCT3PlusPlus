@@ -56,6 +56,7 @@ for (const y of young) {
         "the young one's mother",
     );
     expect(!y.adult && !y.crated, `${y.name} born young and out of any crate`);
+    expect(y.origin === "bred" && mother.origin === "bought", `${y.name} bred, its mother bought`);
     expect(y.species === mother.species && y.enclosure === mother.enclosure, `${y.name} beside its mother`);
     expect(y.name.split(" ").length >= 2, `${y.name}: a name of its own`);
     expect(!mother.pregnant, `${mother.name} no longer pregnant`);

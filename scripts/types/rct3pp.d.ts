@@ -1284,7 +1284,8 @@ declare namespace animals {
      *  none), whether grown, male and bought rescued, whether they are in a crate, still lowered by the helicopter,
      *  held on the pointer, or out of every enclosure, their health and hunger from 0 to 1, the animal a predator is running after (-1
      *  for none), the point of the map they stand on, in tiles, the height of the ground under them, whether
-     *  pregnant and whether due (on the way to a house or giving birth), the mother's id of one born in the park (-1 for none) and its generation (2 for a "Jr"). */
+     *  pregnant and whether due (on the way to a house or giving birth), the mother's id of one born in the park (-1 for none), its generation (2 for a "Jr"),
+     *  and whether it was born in the park or bought (a rescued or captured one is bought). */
     function list(): {
         id: number;
         species: string;
@@ -1306,6 +1307,7 @@ declare namespace animals {
         birthing: boolean;
         mother: number;
         generation: number;
+        origin: "bred" | "bought";
     }[];
     /** Opens the window of the animal `id` (as animals.list() gives it), as a click on it does. */
     function open(id: number): void;

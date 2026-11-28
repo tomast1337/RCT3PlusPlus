@@ -888,8 +888,10 @@ TEST_CASE("animals: a due mother walks to her house, announced, and gives birth 
             CHECK(animal.species == "zebu");
             CHECK(animal.enclosure == std::optional { 0 });
             CHECK(animal.job != AnimalJob::Crated);
+            CHECK(animal.origin == AnimalOrigin::Bred);
         }
     REQUIRE(young.size() == 3);
+    CHECK(world.registry.get<Animal>(mother).origin == AnimalOrigin::Bought);
     REQUIRE(messages.list.size() == 4);
     CHECK(messages.list.front().text_key == kAnimalAboutToGiveBirth);
     CHECK(messages.list.front().subject_name == "Zoe");

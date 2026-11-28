@@ -608,7 +608,7 @@ namespace rct3::simulation
             // A parent's age at growing up, picked at random, give or take a tenth.
             const std::optional<units::Seconds> parents = father != entt::null && random::chance(dice, 0.5) ? r.get<const Animal>(father).grows_up : mother.grows_up;
             const units::Seconds grows_up { parents.value_or(kRates.growing_up).value * static_cast<f32>(random::between(dice, 0.9, 1.1)) };
-            Animal young { .species = mother.species, .overlay = mother.overlay, .adult = false, .male = random::chance(dice, 0.5), .enclosure = mother.enclosure, .mother = m, .father = father, .grows_up = grows_up };
+            Animal young { .species = mother.species, .overlay = mother.overlay, .adult = false, .male = random::chance(dice, 0.5), .enclosure = mother.enclosure, .mother = m, .father = father, .grows_up = grows_up, .origin = AnimalOrigin::Bred };
             const bool first_son = young.male && father != entt::null && std::ranges::none_of(r.view<const Animal>(), [&](entt::entity o) {
                                        const Animal& other = r.get<const Animal>(o);
                                        return other.male && other.father == father;

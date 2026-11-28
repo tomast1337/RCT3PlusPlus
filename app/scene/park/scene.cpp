@@ -1635,7 +1635,7 @@ namespace rct3::scene::park
                     {
                         health += animal.health.value;
                         ++animals;
-                        goal_animals.push_back({ .species = animal.species, .born_here = animal.mother != entt::null });
+                        goal_animals.push_back({ .species = animal.species, .born_here = animal.origin == simulation::AnimalOrigin::Bred });
                     }
                     // The ledger moved on to this month, so that the period before it is last month's.
                     save::model::Finance& money = scene.park_model.finance;

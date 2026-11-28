@@ -64,6 +64,9 @@ namespace rct3::ui::screens::info
                 case AnimalJob::Birthing:
                     // Her wait for the next young starts only once she is where she gives birth.
                     return a.busy.value < simulation::kAnimalRates.birth_gap.value ? "WildAnimalState_GiveBirth" : "WildAnimalState_GiveBirth_Move";
+                case AnimalJob::Playing:
+                    // Likewise their time together runs only once both stand.
+                    return a.busy.value < simulation::kAnimalRates.playing.value ? "WildAnimalState_Playing" : "WildAnimalState_PlayWithAnimals_MoveTo";
             }
             return { };
         }

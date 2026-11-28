@@ -38,6 +38,30 @@ namespace rct3::simulation
             return left <= step;
         }
 
+        /// The nearest animal that `animal` (`e`, standing at `at`) can play with: standing about in its enclosure,
+        /// near enough; none when there is none.
+        // shortcut: which animals the game lets play together beyond these is unknown (same species or any, young
+        // or grown); narrow it once a park shows pairs of different kinds never playing.
+        entt::entity playmate(const entt::registry& r, entt::entity e, const Animal& animal, glm::vec3 at)
+        {
+            entt::entity best = entt::null;
+            f32 nearest = 0;
+            for (const auto [o, other, pose] : r.view<const Animal, const Pose>().each())
+            {
+                const glm::vec3 off = pose.position - at;
+                if (o == e || other.job != AnimalJob::Idle || other.escaped || other.enclosure != animal.enclosure || (other.due && other.due->value <= 0))
+                    continue;
+                if (std::abs(off.x) > kRates.play_reach.value || std::abs(off.z) > kRates.play_reach.value || std::abs(off.y) > kRates.play_height.value)
+                    continue;
+                if (best == entt::null || glm::length(off) < nearest)
+                {
+                    best = o;
+                    nearest = glm::length(off);
+                }
+            }
+            return best;
+        }
+
         /// A spot to stroll to in `enclosure`, off the houses; nothing when none turns up.
         std::optional<glm::vec3> stroll_spot(const entt::registry& r, const AnimalGround& ground, std::optional<i32> enclosure, random::RandomState& dice)
         {
@@ -488,6 +512,22 @@ namespace rct3::simulation
                         animal.goal = house->troughs;
                         animal.busy = kRates.sleeping;
                     }
+                    else if (const entt::entity other = !animal.escaped && random::chance(dice.state, kRates.play_chance.value) ? playmate(r, e, animal, pose.position) : entt::null; other != entt::null)
+                    {
+                        // Off to play beside the other, which waits where it stands.
+                        Animal& them = r.get<Animal>(other);
+                        const glm::vec3 there = r.get<const Pose>(other).position;
+                        const glm::vec3 apart = pose.position - there;
+                        const f32 far = glm::length(glm::vec2(apart.x, apart.z));
+                        // Beside it on this side, or where it stands when that is past the fence.
+                        const glm::vec3 beside = far > 0 ? there + apart * (kRates.play_apart.value / far) : pose.position;
+                        animal.goal = !ground.enclosure || ground.enclosure({ beside.x, beside.z }) == animal.enclosure ? beside : pose.position;
+                        animal.job = them.job = AnimalJob::Playing;
+                        animal.busy = them.busy = kRates.playing;
+                        animal.partner = other;
+                        them.partner = e;
+                        them.goal = there;
+                    }
                     else if (const auto spot = animal.escaped ? std::optional(roam_spot(pose.position, dice.state)) : beside_mother(r, ground, animal, dice.state).or_else([&] { return stroll_spot(r, ground, animal.enclosure, dice.state); }))
                     {
                         animal.job = AnimalJob::Strolling;
@@ -527,8 +567,33 @@ namespace rct3::simulation
                         take(house->water, animal.thirst);
                     }
                     animal.job = AnimalJob::Idle;
+                    animal.busy.value = std::max(idle_seconds(dice.state), kRates.getting_up.value);
+                    break;
+                case AnimalJob::Playing:
+                {
+                    if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground))
+                        break;
+                    const Animal* them = r.valid(animal.partner) ? r.try_get<Animal>(animal.partner) : nullptr;
+                    if (them == nullptr || them->job != AnimalJob::Playing || them->partner != e)
+                    {
+                        animal.job = AnimalJob::Idle;
+                        animal.partner = entt::null;
+                        animal.busy.value = idle_seconds(dice.state);
+                        break;
+                    }
+                    // Facing each other, they play once both stand.
+                    const Pose& their = r.get<const Pose>(animal.partner);
+                    if (glm::distance(glm::vec2(their.position.x, their.position.z), glm::vec2(them->goal.x, them->goal.z)) > 0)
+                        break;
+                    pose.heading.value = math::atan2(their.position.x - pose.position.x, their.position.z - pose.position.z);
+                    animal.busy.value -= dt.value;
+                    if (animal.busy.value > 0)
+                        break;
+                    animal.job = AnimalJob::Idle;
+                    animal.partner = entt::null;
                     animal.busy.value = idle_seconds(dice.state);
                     break;
+                }
                 case AnimalJob::Birthing:
                     if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground))
                         break;

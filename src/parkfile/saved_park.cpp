@@ -369,6 +369,7 @@ namespace rct3::parkfile
             saved.mother = place(saved.animal.mother);
             saved.father = place(saved.animal.father);
             saved.mate = place(saved.animal.mate);
+            saved.partner = place(saved.animal.partner);
         }
         for (const auto [e, dung, pose] : r.view<const Dung, const Pose>().each())
         {
@@ -424,6 +425,7 @@ namespace rct3::parkfile
             animal.mother = entity(animals.animals[i].mother);
             animal.father = entity(animals.animals[i].father);
             animal.mate = entity(animals.animals[i].mate);
+            animal.partner = entity(animals.animals[i].partner);
         }
         std::vector<entt::entity> dropped;
         for (const SavedDung& saved : animals.dung)
@@ -795,7 +797,7 @@ namespace rct3::parkfile
             }
             if (tag == "ANML")
             {
-                if (park.animals || version < 2 || version > 7) // 2 adds each dung's size, 3 the wear of each tile's fence, 4 the care of each animal and house, 5 their entities and dice, 6 the animals' families, ages and pregnancies, 7 the births under way and where each animal came from
+                if (park.animals || version < 2 || version > 7) // 2 adds each dung's size, 3 the wear of each tile's fence, 4 the care of each animal and house, 5 their entities and dice, 6 the animals' families, ages and pregnancies, 7 the births under way, where each animal came from and the animals at play
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
                 // A park saved before is opened as one saved before the animals were kept.
                 if (version < 7)

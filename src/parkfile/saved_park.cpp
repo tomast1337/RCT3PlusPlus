@@ -455,7 +455,7 @@ namespace rct3::parkfile
             if (keeper == entt::null || !r.valid(keeper))
                 continue;
             // A job after something no longer there starts over.
-            const std::span<const entt::entity> targets = saved.job == KeeperJob::Clearing ? std::span(dropped) : saved.job == KeeperJob::Catching ? std::span(placed) : saved.job == KeeperJob::Filling ? std::span(homes) : std::span<const entt::entity> { };
+            const std::span<const entt::entity> targets = saved.job == KeeperJob::Clearing ? std::span(dropped) : saved.job == KeeperJob::Filling ? std::span(homes) : std::span<const entt::entity> { };
             const entt::entity target = saved.target && static_cast<usize>(*saved.target) < targets.size() ? targets[static_cast<usize>(*saved.target)] : entt::null;
             const bool lost = target == entt::null && saved.job != KeeperJob::Idle && saved.job != KeeperJob::Strolling;
             r.emplace_or_replace<KeeperDuty>(keeper, lost ? KeeperDuty { .house = homes[i] } : KeeperDuty { .house = homes[i], .job = saved.job, .goal = saved.goal, .target = target, .busy = units::Seconds { saved.busy } });

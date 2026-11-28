@@ -122,7 +122,6 @@ namespace rct3::simulation
         Strolling, ///< On the way to `goal`, about the enclosure
         Filling,   ///< On the way to the troughs, or filling them
         Clearing,  ///< On the way to dung, or clearing it
-        Catching,  ///< After an escaped animal, or taking it home in its crate
         Swapping,  ///< On the way to their house's hut, or changing tools there (animal_care.hpp)
     };
 
@@ -132,7 +131,7 @@ namespace rct3::simulation
         entt::entity house = entt::null; ///< The house whose enclosure they keep
         KeeperJob job = KeeperJob::Idle;
         glm::vec3 goal { 0.0f };
-        entt::entity target = entt::null; ///< The dung they are clearing, or the animal they are catching
+        entt::entity target = entt::null; ///< The dung they are clearing, or the house whose troughs they fill
         units::Seconds busy { };          ///< Left at the job in hand where it is done, or standing about
     };
 
@@ -246,7 +245,6 @@ namespace rct3::simulation
         units::Seconds clearing { 3 };                         ///< The keeper at a dung
         i32 stroll_tries = 8;                                  ///< Spots picked for a stroll before giving up till later
         units::Distance roam { 4 };                            ///< Farthest an escaped animal wanders at a time
-        units::Seconds catching { 4 };                         ///< The keeper shutting an escaped animal in its crate
         i32 empty_tries = 3;                                   ///< Times in a row an animal finds its food trough empty before the inspector tells
         units::Pace chase_pace { 3.5f };                       ///< A predator runs after its prey at
         units::Pace flee_pace { 2.5f };                        ///< And its prey runs from it at
@@ -287,14 +285,14 @@ namespace rct3::simulation
     /// `animal` in its crate at `at`. Returns it.
     entt::entity add_animal(SimWorld& world, const Animal& animal, glm::vec3 at);
 
-    /// Lets `animal` out of its crate now, as the player opening it does, unless a keeper is carrying it home or
-    /// the helicopter is still lowering it.
+    /// Lets `animal` out of its crate now, as the player opening it does, unless it is carried or the helicopter is
+    /// still lowering it.
     /// Returns whether it came out.
     bool open_crate(SimWorld& world, entt::entity animal);
 
     /// The player lifts `animal` into its crate to carry it elsewhere (Held), out of whatever it was doing; the crate
-    /// stays shut while carried. False, and nothing done, for one carried already, one a keeper is after or
-    /// carrying, or one the helicopter is still lowering.
+    /// stays shut while carried. False, and nothing done, for one carried already or one the helicopter is
+    /// still lowering.
     bool lift_animal(SimWorld& world, entt::entity animal);
 
     /// The player sets the carried `animal`'s crate down at `at`, in `enclosure`, or with none outside every

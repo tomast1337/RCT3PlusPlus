@@ -156,7 +156,7 @@ TEST_CASE("animals: a crate the helicopter is lowering stays shut, then waits as
     CHECK(open_crate(world, e));
 }
 
-TEST_CASE("animals: a crate opened by hand lets its animal out at once, but not one a keeper carries")
+TEST_CASE("animals: a crate opened by hand lets its animal out at once, but not one carried")
 {
     SimWorld world;
     const entt::entity e = add_animal(world, { .species = "zebu", .enclosure = std::optional { 0 } }, { 1, 0, 1 });
@@ -164,8 +164,7 @@ TEST_CASE("animals: a crate opened by hand lets its animal out at once, but not 
     CHECK(world.registry.get<Animal>(e).job == AnimalJob::Idle);
     CHECK_FALSE(open_crate(world, e));
     const entt::entity carried = add_animal(world, { .species = "zebu" }, { 1, 0, 1 });
-    const entt::entity keeper = world.registry.create();
-    world.registry.emplace<KeeperDuty>(keeper, KeeperDuty { .job = KeeperJob::Catching, .target = carried });
+    REQUIRE(lift_animal(world, carried));
     CHECK_FALSE(open_crate(world, carried));
     CHECK(world.registry.get<Animal>(carried).job == AnimalJob::Crated);
 }
@@ -228,20 +227,17 @@ TEST_CASE("animals: an animal set down outside every enclosure escapes once out;
     CHECK(r.get<Animal>(e).enclosure == 1);
 }
 
-TEST_CASE("animals: no lifting an animal the helicopter is lowering, one a keeper is after, or what is not an animal")
+TEST_CASE("animals: no lifting an animal the helicopter is lowering, or what is not an animal")
 {
     SimWorld world;
     auto& r = world.registry;
     const entt::entity flown = add_animal(world, { .species = "zebu", .flying = kAnimalRates.delivery }, { 1, 0, 1 });
     CHECK_FALSE(lift_animal(world, flown));
-    const entt::entity chased = add_animal(world, { .species = "zebu" }, { 7, 0, 2 });
     const entt::entity keeper = r.create();
-    r.emplace<KeeperDuty>(keeper, KeeperDuty { .job = KeeperJob::Catching, .target = chased });
-    CHECK_FALSE(lift_animal(world, chased));
+    r.emplace<KeeperDuty>(keeper, KeeperDuty { });
     CHECK_FALSE(lift_animal(world, keeper));
     CHECK_FALSE(lift_animal(world, entt::null));
     CHECK_FALSE(r.all_of<Held>(flown));
-    CHECK_FALSE(r.all_of<Held>(chased));
     CHECK_FALSE(set_down_animal(world, flown, { 1, 0, 1 }, 0)); // Never lifted
 }
 
@@ -479,29 +475,23 @@ TEST_CASE("animals: an animal whose enclosure is taken from under it escapes")
     CHECK(world.registry.get<Animal>(e).escaped);
 }
 
-TEST_CASE("animals: a keeper crates an escaped animal and takes it back to their enclosure, where it comes out again")
+TEST_CASE("animals: no keeper leaves their enclosure for an escaped animal, which stays out")
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    (void)add_animal_house(world, { .enclosure = std::optional { 1 }, .troughs = { 13, 0, 2 }, .low = { 13.5f, 0 }, .high = { 14, 4 } }, { 12, 0, 2 });
+    const entt::entity keeper = add_animal_house(world, { .enclosure = std::optional { 1 }, .troughs = { 13, 0, 2 }, .low = { 13.5f, 0 }, .high = { 14, 4 } }, { 12, 0, 2 });
     const entt::entity e = add_animal(world, { .species = "zebu" }, { 7, 0, 2 });
     auto& r = world.registry;
     run(world, ground, kAnimalRates.crated.value + 1);
     REQUIRE(r.get<Animal>(e).escaped);
-    bool caught = false;
-    for (i32 i = 0; i < 240 && !caught; ++i)
+    for (i32 i = 0; i < 240; ++i)
     {
         run(world, ground, 1);
-        const Animal& animal = r.get<Animal>(e);
-        caught = !animal.escaped && animal.enclosure == 1;
+        const glm::vec3 at = r.get<Pose>(keeper).position;
+        REQUIRE(ground.enclosure({ at.x, at.z }) == 1);
+        REQUIRE(r.get<KeeperDuty>(keeper).target != e);
     }
-    REQUIRE(caught);
-    const glm::vec3 at = r.get<Pose>(e).position;
-    CHECK(ground.enclosure({ at.x, at.z }) == 1);
-    CHECK(r.get<Animal>(e).job == AnimalJob::Crated);
-    run(world, ground, kAnimalRates.crated.value + 1);
-    CHECK(r.get<Animal>(e).job != AnimalJob::Crated);
-    CHECK_FALSE(r.get<Animal>(e).escaped);
+    CHECK(r.get<Animal>(e).escaped);
 }
 
 TEST_CASE("animals: a park's saved zoo animals come in where they stood, those in crates still crated")

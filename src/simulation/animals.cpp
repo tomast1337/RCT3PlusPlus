@@ -173,8 +173,7 @@ namespace rct3::simulation
     {
         auto& r = world.registry;
         Animal* a = r.try_get<Animal>(animal);
-        const bool carried = r.all_of<Held>(animal) || std::ranges::any_of(r.view<const KeeperDuty>(), [&](entt::entity k) { return r.get<const KeeperDuty>(k).target == animal; });
-        if (a == nullptr || a->job != AnimalJob::Crated || carried || a->flying.value > 0)
+        if (a == nullptr || a->job != AnimalJob::Crated || r.all_of<Held>(animal) || a->flying.value > 0)
             return false;
         a->job = AnimalJob::Idle;
         a->busy = { };
@@ -185,8 +184,7 @@ namespace rct3::simulation
     {
         auto& r = world.registry;
         Animal* a = r.valid(animal) ? r.try_get<Animal>(animal) : nullptr;
-        const bool chased = std::ranges::any_of(r.view<const KeeperDuty>(), [&](entt::entity k) { return r.get<const KeeperDuty>(k).target == animal; });
-        if (a == nullptr || r.all_of<Held>(animal) || chased || a->flying.value > 0)
+        if (a == nullptr || r.all_of<Held>(animal) || a->flying.value > 0)
             return false;
         a->job = AnimalJob::Crated;
         a->busy = kRates.crated;
@@ -784,24 +782,8 @@ namespace rct3::simulation
                     duty.busy.value -= dt.value;
                     if (duty.busy.value > 0)
                         break;
-                    // An escaped animal first, the nearest no other keeper is after; then the nearest house's troughs
-                    // when due or running low; then the dung nearest.
-                    entt::entity loose = entt::null;
-                    for (const auto [a, animal, at] : r.view<const Animal, const Pose>().each())
-                    {
-                        const bool chased = std::ranges::any_of(r.view<const KeeperDuty>(), [&](entt::entity k) { return k != e && r.get<const KeeperDuty>(k).target == a; });
-                        if (animal.escaped && animal.job != AnimalJob::Crated && !chased && (loose == entt::null || glm::distance(at.position, pose.position) < glm::distance(r.get<Pose>(loose).position, pose.position)))
-                            loose = a;
-                    }
-                    if (loose != entt::null)
-                    {
-                        // shortcut: the keeper walks up and crates the animal; the darts from the air and the
-                        // player carrying the crate home come once the pick-up hand can lift crates.
-                        duty.job = KeeperJob::Catching;
-                        duty.target = loose;
-                        duty.busy = kRates.catching;
-                        break;
-                    }
+                    // The nearest house's troughs when due or running low; then the dung nearest. Escaped animals are
+                    // the player's to dart and carry home.
                     entt::entity fill = entt::null;
                     if (tasked(e, kFillTroughsTask))
                         for (const auto [h, other] : houses.each())
@@ -845,39 +827,6 @@ namespace rct3::simulation
                         duty.busy.value = idle_seconds(dice.state);
                     }
                     break;
-                case KeeperJob::Catching:
-                {
-                    Animal* animal = r.valid(duty.target) ? r.try_get<Animal>(duty.target) : nullptr;
-                    if (animal == nullptr)
-                    {
-                        duty.job = KeeperJob::Idle;
-                        duty.target = entt::null;
-                        break;
-                    }
-                    Pose& caught = r.get<Pose>(duty.target);
-                    if (animal->job != AnimalJob::Crated)
-                    {
-                        // After it till close enough, then into a crate where it stands, long enough to be carried home.
-                        if (!walk_towards(pose, caught.position, kRates.keeper_pace, dt, ground))
-                            break;
-                        animal->job = AnimalJob::Crated;
-                        animal->busy.value = kRates.catching.value + kRates.crated.value;
-                        break;
-                    }
-                    duty.busy.value -= dt.value;
-                    if (duty.busy.value > 0)
-                        break;
-                    const glm::vec3 home = stroll_spot(r, ground, house->enclosure, dice.state).value_or(house->troughs);
-                    const glm::vec2 flat { home.x, home.z };
-                    caught.position = caught.was = { home.x, ground.height ? ground.height(flat) : home.y, home.z };
-                    animal->enclosure = house->enclosure;
-                    animal->escaped = false;
-                    animal->busy = kRates.crated;
-                    duty.target = entt::null;
-                    duty.job = KeeperJob::Idle;
-                    duty.busy.value = idle_seconds(dice.state);
-                    break;
-                }
                 case KeeperJob::Swapping:
                     if (!walk_towards(pose, duty.goal, kRates.keeper_pace, dt, ground))
                         break;

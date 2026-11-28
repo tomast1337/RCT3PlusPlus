@@ -125,7 +125,7 @@ TEST_CASE("debug tools: rides break down all at once, and a reset repairs, empti
     park.run_seconds(30);
 }
 
-TEST_CASE("debug tools: animals are taken away, keepers after them go back to work, and needs are met")
+TEST_CASE("debug tools: animals are taken away, and needs are met")
 {
     SimWorld world;
     const entt::entity keeper = add_animal_house(world, { .object = 7, .enclosure = std::optional { 0 } }, { 1, 0, 1 });
@@ -134,12 +134,9 @@ TEST_CASE("debug tools: animals are taken away, keepers after them go back to wo
     CHECK(world.registry.get<Animal>(animal).hunger.value == 0);
     CHECK(world.registry.get<Animal>(animal).health.value == 1);
 
-    world.registry.get<KeeperDuty>(keeper).job = KeeperJob::Catching;
-    world.registry.get<KeeperDuty>(keeper).target = animal;
     CHECK(remove_animals(world) == 1);
     CHECK(world.registry.view<Animal>().empty());
-    CHECK(world.registry.get<KeeperDuty>(keeper).job == KeeperJob::Idle);
-    CHECK(world.registry.get<KeeperDuty>(keeper).target == entt::null);
+    CHECK(world.registry.valid(keeper));
 }
 
 TEST_CASE("debug tools: every adult female out of her crate falls pregnant, by a male of her kind beside her if any")

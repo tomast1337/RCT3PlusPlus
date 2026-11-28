@@ -1346,7 +1346,7 @@ declare namespace animals {
         enclosure: number;
         keepers: {
             id: number;
-            job: "idle" | "strolling" | "filling" | "clearing" | "catching" | "swapping";
+            job: "idle" | "strolling" | "filling" | "clearing" | "swapping";
             target: number;
             at: { col: Tiles; row: Tiles };
         }[];

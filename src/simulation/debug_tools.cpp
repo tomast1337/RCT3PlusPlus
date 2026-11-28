@@ -149,9 +149,6 @@ namespace rct3::simulation
         entt::registry& r = world.registry;
         const auto animals = r.view<Animal>();
         const usize count = animals.size();
-        for (auto [keeper, duty] : r.view<KeeperDuty>().each())
-            if (duty.job == KeeperJob::Catching)
-                duty = KeeperDuty { .house = duty.house };
         r.destroy(animals.begin(), animals.end());
         return count;
     }

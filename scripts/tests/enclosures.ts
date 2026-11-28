@@ -295,8 +295,8 @@ camera.look(
 await frames(10);
 await screenshot("zebra_out");
 
-// One put down outside every enclosure gets out as its crate opens; the park says so, and the keeper goes after
-// it, crates it and takes it home.
+// One put down outside every enclosure gets out as its crate opens; the park says so. No keeper goes after it:
+// escaped animals are the player's to dart and carry home (escapes.ts).
 expect(build.pick("WildAnimals/WildAnimals", "zebra"), "the zebra in the animal list");
 await pointer.click(...on_view(c0 + 2, r0 - 2));
 await frames(3);
@@ -313,11 +313,9 @@ await until(
 camera.look({ col: loose().at.col, row: loose().at.row }, { col: loose().at.col + 2, row: loose().at.row + 6, up: 4 });
 await frames(10);
 await screenshot("animal_escaped");
-// The nearest keeper goes, the park's own or the new one, and takes it to their own enclosure.
-await until(() => !loose().escaped && loose().enclosure >= 0, 9000, "a keeper bringing the zebra home");
-camera.look({ col: loose().at.col, row: loose().at.row }, { col: loose().at.col + 2, row: loose().at.row + 6, up: 4 });
-await frames(10);
-await screenshot("animal_recaptured");
+await park.advance(60);
+await frames(2);
+expect(loose().escaped, "the zebra still out, with no keeper after it");
 camera.look({ col: c0 + 2.5, row: r0 + 2 }, { col: c0 + 2.5, row: r0 + 14, up: 20 });
 await frames(5);
 expect(build.pick("", "EnclosureDelete"), "the enclosure delete tool");

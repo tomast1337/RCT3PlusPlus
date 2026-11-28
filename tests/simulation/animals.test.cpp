@@ -641,7 +641,7 @@ TEST_CASE("animals: a called keeper is the nearest free one of the house's enclo
 
 namespace
 {
-    /// A lion and a zebra let out of their crates in enclosure 0, the lion as hungry as `hunger`; returns them.
+    /// A grown lion and a zebra let out of their crates in enclosure 0, the lion as hungry as `hunger`; returns them.
     struct LionAndZebra
     {
         entt::entity lion = entt::null;
@@ -659,12 +659,12 @@ namespace
     }
 } // namespace
 
-TEST_CASE("animals: a hungry predator runs down its prey in its enclosure, and its body lies a while")
+TEST_CASE("animals: a grown predator runs down its prey in its enclosure, hungry or not, and its body lies a while")
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
     auto& r = world.registry;
-    const auto [lion, zebra] = lion_and_zebra(world, { 0.9f });
+    const auto [lion, zebra] = lion_and_zebra(world, { 0 });
     const entt::entity guest = r.create();
     r.emplace<Visitor>(guest);
     r.emplace<Pose>(guest, Pose { .position = { 6, 0, 2 } });
@@ -686,17 +686,31 @@ TEST_CASE("animals: a hungry predator runs down its prey in its enclosure, and i
     CHECK(r.view<const Carcass>().empty());
 }
 
-TEST_CASE("animals: a predator that is not hungry, and plant-eaters, live with others in peace")
+TEST_CASE("animals: a young predator, one far off, and plant-eaters, live with others in peace")
 {
     SimWorld world;
-    const AnimalGround ground = two_pens();
+    AnimalGround ground = two_pens();
     auto& r = world.registry;
-    SUBCASE("a lion fed a moment ago")
+    SUBCASE("a young lion, however hungry")
     {
-        const auto [lion, zebra] = lion_and_zebra(world, { 0 });
+        const auto [lion, zebra] = lion_and_zebra(world, { 1 });
+        r.get<Animal>(lion).adult = false;
         run(world, ground, 30);
         CHECK(r.valid(zebra));
         CHECK(r.get<Hunter>(lion).quarry == entt::null);
+    }
+    SUBCASE("a lion beyond the zebra's sight in a long enclosure, till they meet")
+    {
+        ground.enclosure = [](glm::vec2 p) -> std::optional<i32> { return p.x >= 0 && p.x < 100 && p.y >= 0 && p.y < 4 ? std::optional { 0 } : std::nullopt; };
+        ground.somewhere = [](std::optional<i32> which, random::RandomState&) -> std::optional<glm::vec2> { return which == 0 ? std::optional { glm::vec2 { 1, 1 } } : std::nullopt; };
+        const auto [lion, zebra] = lion_and_zebra(world, { 1 });
+        r.get<Pose>(zebra).position = { 60, 0, 2 };
+        run(world, ground, 0.25f);
+        CHECK(r.get<Hunter>(lion).quarry == entt::null);
+        // Nearer than the zebra sees the lion from, not as near as the lion goes after it from: the zebra runs.
+        r.get<Pose>(zebra).position = { 45, 0, 2 };
+        run(world, ground, 0.25f);
+        CHECK(r.get<Hunter>(lion).quarry == zebra);
     }
     SUBCASE("a zebra and a horse, hungry as they get")
     {

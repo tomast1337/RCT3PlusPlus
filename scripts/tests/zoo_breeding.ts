@@ -98,6 +98,12 @@ const expecting = must(
 );
 animals.open(expecting.id);
 await until(() => animals.shown() !== undefined, 60, "her window");
+// Opening the window moves the camera to her; look at her from farther out, clear of the walls round her.
+const her = must(
+    animals.list().find((a) => a.id === expecting.id),
+    "her, still in the park",
+);
+camera.look({ col: her.at.col, row: her.at.row, up: 1.5 }, { col: her.at.col - 8, row: her.at.row - 6, up: 6 });
 await frames(10);
 await screenshot("window_pregnant");
 

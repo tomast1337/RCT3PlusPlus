@@ -2,7 +2,8 @@
 //
 // A safari ride's track through an animal enclosure. On the game's blank landscape a small enclosure is fenced,
 // then a safari transport's station is laid beside it and a run of straights through it: where the track goes in
-// and comes out the fence takes its gate piece in place of a panel.
+// and comes out the fence takes its gate piece in place of a panel. Tested, the ride's cars open each gate as they
+// come to it, and it shuts again behind them.
 //
 //   ./nob script scripts/tests/enclosure_gates.ts -- --no-audio
 
@@ -78,6 +79,14 @@ expect(
     run.some((t) => t.col === a.col + 1 && t.row === a.row),
     "the run through the pen",
 );
+await ui.click("placing/body/construction/complete");
+await until(
+    () => build.construction()?.completing === false && (build.construction()?.proposed ?? 0) > 0,
+    600,
+    "a way back round to the station",
+);
+await ui.click("placing/body/construction/complete");
+await frames(10);
 build.stop();
 await frames(10);
 
@@ -85,4 +94,15 @@ log("gates", JSON.stringify(gates().map((g) => [g.col, g.row, g.symbol])));
 expect(gates().length === 2, `a gate where the track goes in and one where it comes out, not ${gates().length}`);
 camera.look({ col: a.col + 0.5, row: a.row + 0.5 }, { col: a.col - 2, row: a.row + 3.5, up: 3.5 });
 await frames(30);
+expect(
+    map.gates().length === 2 && map.gates().every((g) => g.step === "shut"),
+    `both gates shut, not ${JSON.stringify(map.gates())}`,
+);
 await screenshot("safari_gates");
+
+// Tested, its cars open each gate as they come to it, and it shuts again behind them.
+expect(rides.setState(ride, "testing") == null, "the ride tested");
+await until(() => map.gates().some((g) => g.step === "open"), 3600, "a gate opened for the cars");
+await frames(20);
+await screenshot("safari_gate_open");
+await until(() => map.gates().every((g) => g.step === "shut"), 3600, "the gates shut behind them");

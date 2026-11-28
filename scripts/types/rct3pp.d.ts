@@ -630,6 +630,8 @@ declare namespace map {
         height: number | null;
         turn: number;
     }[];
+    /** The enclosures' gates that swing, and where each is in its swing. */
+    function gates(): { col: Tiles; row: Tiles; step: "shut" | "opening" | "open" | "shutting" }[];
     /** The pieces the pools' squares place now, their extras and changing rooms, shaped as `objects` gives them: what
      * the pool tool's work should leave shown. */
     function poolPieces(): { symbol: string; overlay: string; col: Tiles; row: Tiles; height: number | null }[];

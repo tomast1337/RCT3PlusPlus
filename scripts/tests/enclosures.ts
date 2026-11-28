@@ -16,8 +16,13 @@ export {};
 
 await park.open("Campaigns/Base/Wild/ScrubGardens.dat");
 await until(() => ui.find("tools/Land/Land") !== undefined, 600, "the tool row");
+await frames(2); // Where its safari track crosses them, the fences take their gates once the park runs
 const panels = map.objects().filter((o) => o.overlay.startsWith("Enclosures/Fences/"));
 log(`${panels.length} enclosure fence panels`);
+expect(
+    panels.some((o) => o.symbol.endsWith("Gate")),
+    "gates where the safari track crosses the fences",
+);
 expect(panels.length > 100, `the enclosures fenced, not ${panels.length} panels`);
 const mid = panels[Math.floor(panels.length / 2)];
 camera.look({ col: mid.col + 0.5, row: mid.row + 0.5 }, { col: mid.col + 12, row: mid.row + 14, up: 18 });

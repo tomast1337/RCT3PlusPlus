@@ -334,6 +334,8 @@ namespace rct3::scene::park
         }
 
         constexpr f32 kGateHold = 3;                               ///< How long a ride's gate stays open after its last rider walks through
+        constexpr f32 kEnclosureGateHold = 1;                      ///< How long an enclosure's gate stays open after a car passes
+        constexpr f32 kEnclosureGateNear = 8;                      ///< How near a car opens an enclosure's gate, metres: far enough for it to stand open as the car passes
         constexpr std::string_view kCannonSplash = "paddlesplash"; ///< Chosen by eye: the effect where a cannon's water lands
 
         /// Turns and moves the bones of the boned flat rides as far into their motions as their rides are, and
@@ -358,13 +360,20 @@ namespace rct3::scene::park
                         for (const auto [g, walk, errand] : scene.sim.registry.view<const simulation::RideWalk, const simulation::Errand>().each())
                             if (errand.target == boned.ride && walk.off == boned.exit)
                                 boned.open_until = scene.park_clock + kGateHold;
+                    // An enclosure's gate opens for the cars of the safari track through it.
+                    const bool enclosure_gate = boned.ride == entt::null;
+                    if (enclosure_gate && std::ranges::any_of(scene.car_places, [&](const glm::mat4& car) { return glm::distance(glm::vec2(car[3].x, car[3].z), glm::vec2(at.x, at.z)) < kEnclosureGateNear; }))
+                        boned.open_until = scene.park_clock + kEnclosureGateHold;
                     const usize now = (*boned.gate)[boned.step];
                     if (scene.park_clock - boned.since >= (now < seconds.size() ? seconds[now] : 0.0f))
                     {
                         boned.step = rct3::park::next_gate_motion(boned.step, scene.park_clock < boned.open_until);
                         boned.since = scene.park_clock;
                     }
-                    playing = { (*boned.gate)[boned.step], scene.park_clock - boned.since };
+                    // Its shut and open poses are the ends of its closing and opening motions.
+                    const usize motion = (*boned.gate)[boned.step];
+                    const bool held = enclosure_gate && (boned.step == rct3::park::kGateShut || boned.step == rct3::park::kGateOpen);
+                    playing = { motion, held && motion < seconds.size() ? seconds[motion] : scene.park_clock - boned.since };
                 }
                 else
                 {

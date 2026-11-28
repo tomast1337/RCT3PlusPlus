@@ -367,6 +367,7 @@ namespace rct3::scene
         }
         scene.leans.merge(fence.leans);
         scene.stepped_panels = std::move(fence.stepped);
+        scene.gates_stale = true;
         (void)fence_wear_changed(scene);
         objects_changed(scene);
         // Enclosures joined or cut in two may have moved to other places in the map: the houses and dung take

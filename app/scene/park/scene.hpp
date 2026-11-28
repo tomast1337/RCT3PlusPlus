@@ -506,6 +506,8 @@ namespace rct3::scene::park
         rct3::park::object::Broken broken_panels;                      ///< Those of `enclosure_panels` broken through
         rct3::park::object::Broken damaged_panels;                     ///< Those worn but whole
         rct3::park::object::Broken stepped_panels;                     ///< Those over a step in the ground
+        bool fences_stale = false;                                     ///< To be built again, for the gates where safari tracks cross them
+        bool gates_stale = false;                                      ///< Their gates are to be made to swing again
         rct3::park::pools::PoolMap pools;                              ///< The swimming pools the player laid
         usize pools_seen = 0;                                          ///< A fingerprint of `pools` as the simulation last took them in
         std::vector<rct3::park::pools::PoolExtra> scenery_pool_extras; ///< Pool extras a park from the game placed as scenery, for its swimmers to use

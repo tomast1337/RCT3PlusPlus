@@ -2616,6 +2616,42 @@ namespace rct3::scene::park
             }
             scene.info_shown = info->visible;
         }
+        // The enclosures' gates swing apart from the fixed fence, by their motions ...Close and ...Open, each held at
+        // its end. Those over a step in the ground stand still in their taller look.
+        // shortcut: a swinging gate stands upright where the ground leans; lean it as the fixed pieces do if gates
+        // on slopes show it.
+        if (std::exchange(scene.fences_stale, false))
+            enclosures_changed(scene, assets);
+        if (std::exchange(scene.gates_stale, false))
+        {
+            std::erase_if(scene.boned_rides, [&](const ParkScene::BonedRide& b) { return b.ride == entt::null && b.gate && scene.objects[b.object.value].hidden; });
+            for (usize k = 0; k < scene.objects.size(); ++k)
+            {
+                const save::model::PlacedObject& o = scene.objects[k];
+                const auto model = scene.models.find(rct3::park::object::model_ref(o));
+                if (o.hidden || !o.symbol.ends_with("Gate") || model == scene.models.end() || !model->second.rig || scene.stepped_panels.contains(o.id) || !std::ranges::contains(scene.enclosure_panels, o.id) || std::ranges::contains(scene.boned_rides, save::model::PlacedObjectIndex { k }, &ParkScene::BonedRide::object))
+                    continue;
+                const auto& names = model->second.animation_names;
+                const auto opening = std::ranges::find_if(names, [](const std::string& n) { return n.ends_with("Open"); });
+                const auto shutting = std::ranges::find_if(names, [](const std::string& n) { return n.ends_with("Close"); });
+                if (opening == names.end() || shutting == names.end())
+                    continue;
+                const auto open = static_cast<usize>(opening - names.begin());
+                const auto shut = static_cast<usize>(shutting - names.begin());
+                ParkScene::BonedRide& boned = scene.boned_rides.emplace_back();
+                boned.object = save::model::PlacedObjectIndex { k };
+                boned.placed = rct3::park::object::placed_transform(o, &model->second, scene.grid, scene.fitted);
+                auto [meshes, bones] = rct3::park::boned_meshes(o, model->second, scene.grid);
+                boned.mesh = std::move(meshes);
+                boned.bones = std::move(bones);
+                boned.first_seat = scene.seat_carriers.size();
+                boned.reach = scene.grid.tile_size_x;
+                boned.gate = { shut, open, open, shut };
+                add_textures(device, scene, boned.mesh.mesh.batches);
+            }
+            scene.levels = { };
+            scene.since_rebuild = kObjectRebuildInterval;
+        }
         update_view_lines(device, scene);
         if (auto heights = desktop.root().find_as<ui::widgets::WorldLabels>(kHeightsName))
         {

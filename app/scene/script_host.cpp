@@ -1715,7 +1715,7 @@ namespace rct3::scene
             const auto& r = park.sim.registry;
             const auto tile = [&](glm::vec3 at) { return Json { { "col", g.tile_size_x > 0 ? (at.x - g.origin_x) / g.tile_size_x : 0 }, { "row", g.tile_size_z > 0 ? (at.z - g.origin_z) / g.tile_size_z : 0 } }; };
             constexpr std::array<std::string_view, 3> kSchedules { "infrequent", "normal", "often" };
-            constexpr std::array<std::string_view, 6> kJobs { "idle", "strolling", "filling", "clearing", "catching", "swapping" };
+            constexpr std::array<std::string_view, 5> kJobs { "idle", "strolling", "filling", "clearing", "swapping" };
             Json out = Json::array();
             for (const auto [e, house] : r.view<const simulation::AnimalHouse>().each())
             {

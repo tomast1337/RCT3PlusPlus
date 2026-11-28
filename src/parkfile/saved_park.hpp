@@ -207,7 +207,7 @@ namespace rct3::parkfile
         std::optional<i32> keeper { };
         simulation::KeeperJob job = simulation::KeeperJob::Idle;
         glm::vec3 goal { 0.0f };
-        std::optional<i32> target { }; ///< Of SavedAnimals::dung while clearing, ::animals while catching, ::houses while filling
+        std::optional<i32> target { }; ///< Of SavedAnimals::dung while clearing, ::houses while filling
         units::Seconds busy { };
     };
 

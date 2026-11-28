@@ -22,7 +22,7 @@ TEST_CASE("every motion a worker plays at work is a known one")
                 CHECK_MESSAGE((name.empty() || park::person::motion_number(name).has_value()), name);
             CHECK((job == static_cast<i32>(StaffJob::None)) == look.loop.empty());
         }
-    for (const KeeperJob job : { KeeperJob::Idle, KeeperJob::Strolling, KeeperJob::Filling, KeeperJob::Clearing, KeeperJob::Catching })
+    for (const KeeperJob job : { KeeperJob::Idle, KeeperJob::Strolling, KeeperJob::Filling, KeeperJob::Clearing })
         for (const bool walking : { false, true })
             CHECK(park::person::motion_number(simulation::staff::keeper_motion(job, walking)).has_value());
 }

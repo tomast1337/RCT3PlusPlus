@@ -27,7 +27,11 @@ namespace rct3::park
         const AnimalBody* body = nullptr;
         usize level = 0; ///< Of detail, 0 the finest; past the coarsest drawn level, that one
         ovl::animal::AnimalMotion motion = ovl::animal::AnimalMotion::Stand;
-        units::Seconds time { };  ///< Into the motion
+        units::Seconds time { }; ///< Into the motion
+        /// The motion it changes from, and how far into it, for the `blend` share (0..1) of the change made so far.
+        ovl::animal::AnimalMotion from = ovl::animal::AnimalMotion::Stand;
+        units::Seconds from_time { };
+        f32 blend = 1;
         glm::mat4 world { 1.0f }; ///< Model to park
     };
 

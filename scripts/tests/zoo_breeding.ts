@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Zoo animals breeding in a Wild! scenario: the Debug tab makes the adult females pregnant, the clock runs on to
-// the births, and each mother's young stand beside her, named, with a message for each birth. Aged on, the young
-// grow up, each with a message. Screenshots: a mother and her young close up, with the birth messages at the top,
+// the births: each due mother is announced and walks to a house of her enclosure, and her young stand beside her, named, with a message for each birth. Aged on, the young
+// grow up, each with a message. Screenshots: a mother setting off with the park's message about it, a mother and her young close up, with the birth messages at the top,
 // and the young one grown up.
 //
 //   ./nob script scripts/tests/zoo_breeding.ts -- --no-intro --no-audio --seed 1
@@ -23,8 +23,26 @@ expect(
     animals.list().every((a) => a.pregnant === (a.adult && !a.male && !a.crated)),
     "only the adult females pregnant",
 );
-park.advance(25);
+// Due, each mother sets off for a house in her enclosure, which the park announces, and gives birth there.
+park.advance(20);
+for (let i = 0; i < 30 && !animals.list().some((a) => a.birthing); ++i) {
+    park.advance(1);
+    await frames(1);
+}
+const due = must(
+    animals.list().find((a) => a.birthing),
+    "a due mother on her way to a house or giving birth",
+);
+camera.look({ col: due.at.col, row: due.at.row, up: 1 }, { col: due.at.col + 9, row: due.at.row + 7, up: 7 });
+await frames(10);
+await screenshot("about_to_give_birth");
+for (let i = 0; i < 24 && animals.list().filter((a) => a.mother >= 0).length < females.length; ++i) {
+    park.advance(5);
+    await frames(1);
+}
 await frames(5);
+const announced = park.messages().filter((m) => m.key === "WildAnimalMessage_AboutToGiveBirth");
+expect(announced.length > 0, "a mother announced as about to give birth");
 
 const after = animals.list();
 const young = after.filter((a) => a.mother >= 0);

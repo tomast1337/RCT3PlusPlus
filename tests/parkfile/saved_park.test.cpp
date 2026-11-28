@@ -647,13 +647,14 @@ TEST_CASE("a save keeps the house a keeper is filling the troughs of")
     CHECK(l.get<AnimalHouse>(l.get<const KeeperDuty>(*filling).target).object == 8);
 }
 
-TEST_CASE("a save keeps the animals' families, ages and pregnancies")
+TEST_CASE("a save keeps the animals' families, ages, pregnancies and births under way")
 {
     using namespace simulation;
     SimWorld world;
     auto& r = world.registry;
     const entt::entity father = add_animal(world, { .species = "zebu", .name = "Zack", .male = true }, { 1, 0, 1 });
-    const entt::entity mother = add_animal(world, { .species = "zebu", .name = "Zoe", .due = units::Seconds { 30 }, .litter = 2, .mate = father, .rest = units::Seconds { 5 } }, { 2, 0, 1 });
+    const entt::entity mother = add_animal(world, { .species = "zebu", .name = "Zoe", .due = units::Seconds { 30 }, .litter = 2, .mate = father, .rest = units::Seconds { 5 }, .missed_house = 2 }, { 2, 0, 1 });
+    r.get<Animal>(mother).job = AnimalJob::Birthing;
     (void)add_animal(world, { .species = "zebu", .name = "Zack Jr", .adult = false, .male = true, .mother = mother, .father = father, .generation = 2, .age = units::Seconds { 40 }, .grows_up = units::Seconds { 90 } }, { 3, 0, 1 });
     r.destroy(father);
     parkfile::SavedPark park = small_park();
@@ -675,6 +676,8 @@ TEST_CASE("a save keeps the animals' families, ages and pregnancies")
     CHECK(her.due->value == 30);
     CHECK(her.litter == 2);
     CHECK(her.rest.value == 5);
+    CHECK(her.missed_house == 2);
+    CHECK(her.job == AnimalJob::Birthing);
     CHECK(her.mate == entt::null); // He has left the park
     const Animal& young = l.get<const Animal>(named("Zack Jr"));
     CHECK(young.mother == zoe);

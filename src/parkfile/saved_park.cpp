@@ -695,7 +695,7 @@ namespace rct3::parkfile
         if (park.day_mode)
             put_chunk(w, "DAYM", 1, *park.day_mode);
         if (park.animals)
-            put_chunk(w, "ANML", 6, *park.animals);
+            put_chunk(w, "ANML", 7, *park.animals);
         if (park.pools)
             put_chunk(w, "POOL", 10, *park.pools);
         if (park.litter)
@@ -795,10 +795,10 @@ namespace rct3::parkfile
             }
             if (tag == "ANML")
             {
-                if (park.animals || version < 2 || version > 6) // 2 adds each dung's size, 3 the wear of each tile's fence, 4 the care of each animal and house, 5 their entities and dice, 6 the animals' families, ages and pregnancies
+                if (park.animals || version < 2 || version > 7) // 2 adds each dung's size, 3 the wear of each tile's fence, 4 the care of each animal and house, 5 their entities and dice, 6 the animals' families, ages and pregnancies, 7 the births under way
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
                 // A park saved before is opened as one saved before the animals were kept.
-                if (version < 6)
+                if (version < 7)
                     return { };
                 return get_chunk(tag, body, park.animals.emplace());
             }

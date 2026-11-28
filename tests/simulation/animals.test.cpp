@@ -17,6 +17,7 @@
 #include <format>
 #include <numbers>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -837,10 +838,11 @@ namespace
     }
 } // namespace
 
-TEST_CASE("animals: at the end of her pregnancy a mother gives birth to her litter beside her, then rests")
+TEST_CASE("animals: a due mother walks to her house, announced, and gives birth there one young at a time, then rests")
 {
     SimWorld world;
     const AnimalGround ground = naming_pens(world);
+    (void)add_animal_house(world, { .enclosure = std::optional { 0 }, .troughs = { 3.5f, 0, 3.5f }, .low = { 3, 3 }, .high = { 4, 4 } }, { 3, 0, 3 });
     const entt::entity father = adult(world, true);
     const entt::entity mother = adult(world, false);
     {
@@ -854,13 +856,28 @@ TEST_CASE("animals: at the end of her pregnancy a mother gives birth to her litt
     for (f32 t = 0; t < 9.5f; t += 0.25f)
         born += step_animals(world, ground, { 0.25f }, messages);
     CHECK(born == 0);
-    for (f32 t = 0; t < 1; t += 0.25f)
-        born += step_animals(world, ground, { 0.25f }, messages);
+    // She sets off once she next looks about, and the young come a few seconds apart once she is there.
+    f32 first_birth = 0, last_birth = 0;
+    for (f32 t = 0; t < 60 && born < 3; t += 0.25f)
+    {
+        const usize now = step_animals(world, ground, { 0.25f }, messages);
+        if (now > 0 && born == 0)
+            first_birth = t;
+        if (now > 0)
+        {
+            last_birth = t;
+            CHECK(glm::distance(world.registry.get<Pose>(mother).position, glm::vec3 { 3.5f, 0, 3.5f }) < 0.01f);
+        }
+        born += now;
+    }
     CHECK(born == 3);
+    CHECK(last_birth - first_birth == doctest::Approx(2 * kAnimalRates.birth_gap.value));
     const Animal& her = world.registry.get<Animal>(mother);
     CHECK_FALSE(her.due.has_value());
     CHECK(her.litter == 0);
-    CHECK(her.rest.value == doctest::Approx(900).epsilon(0.01));
+    CHECK(her.job != AnimalJob::Birthing);
+    CHECK(her.health.value > 0.9f); // No cost at a house
+    CHECK(her.rest.value == doctest::Approx(900).epsilon(0.02));
     std::vector<const Animal*> young;
     for (const auto [e, animal, pose] : world.registry.view<const Animal, const Pose>().each())
         if (animal.mother == mother)
@@ -871,22 +888,57 @@ TEST_CASE("animals: at the end of her pregnancy a mother gives birth to her litt
             CHECK(animal.species == "zebu");
             CHECK(animal.enclosure == std::optional { 0 });
             CHECK(animal.job != AnimalJob::Crated);
-            CHECK(glm::distance(pose.position, world.registry.get<Pose>(mother).position) < 1.5f);
         }
     REQUIRE(young.size() == 3);
-    CHECK(std::ranges::count(messages.list, std::string(kAnimalBorn), &ParkMessage::text_key) == 3);
-    for (const ParkMessage& m : messages.list)
-        if (m.text_key == kAnimalBorn)
-        {
-            CHECK(m.subject_name == "Zoe");
-            CHECK(std::ranges::any_of(young, [&](const Animal* y) { return y->name == m.other_name; }));
-        }
+    REQUIRE(messages.list.size() == 4);
+    CHECK(messages.list.front().text_key == kAnimalAboutToGiveBirth);
+    CHECK(messages.list.front().subject_name == "Zoe");
+    for (const ParkMessage& m : messages.list | std::views::drop(1))
+    {
+        CHECK(m.text_key == kAnimalBorn);
+        CHECK(m.subject_name == "Zoe");
+        CHECK(std::ranges::any_of(young, [&](const Animal* y) { return y->name == m.other_name; }));
+    }
     // Only the first son is named after his father.
     const auto sons = std::ranges::count_if(young, [](const Animal* y) { return y->male; });
     const auto juniors = std::ranges::count_if(young, [](const Animal* y) { return y->name == "Zack Jr"; });
     CHECK(juniors == std::min<i64>(sons, 1));
     for (const Animal* y : young)
         CHECK(y->generation == (y->name == "Zack Jr" ? 2 : 1));
+}
+
+TEST_CASE("animals: a due mother who keeps finding no house gives birth where she stands, unannounced, losing health for each young")
+{
+    SimWorld world;
+    const AnimalGround ground = breeding_pens();
+    const entt::entity mother = adult(world, false);
+    {
+        Animal& her = world.registry.get<Animal>(mother);
+        her.due = units::Seconds { 1 };
+        her.litter = 2;
+    }
+    ParkMessages messages;
+    usize born = 0;
+    f32 first_birth = 0;
+    for (f32 t = 0; t < 60 && born < 2; t += 0.25f)
+    {
+        if (world.registry.get<Animal>(mother).job != AnimalJob::Birthing)
+            world.registry.get<Animal>(mother).health = units::Share { 1 }; // Only the births cost her
+        const glm::vec3 was = world.registry.get<Pose>(mother).position;
+        const usize now = step_animals(world, ground, { 0.25f }, messages);
+        if (now > 0 && born == 0)
+            first_birth = t;
+        if (now > 0)
+            CHECK(world.registry.get<Pose>(mother).position == was);
+        born += now;
+    }
+    CHECK(born == 2);
+    // Four tries a few seconds apart before she gives up on a house.
+    CHECK(first_birth >= kAnimalRates.missed_houses * kAnimalRates.birth_tries.value);
+    CHECK(world.registry.get<Animal>(mother).health.value == doctest::Approx(1 - 2 * kAnimalRates.birth_toll.value).epsilon(0.03));
+    CHECK(world.registry.get<Animal>(mother).missed_house == 0);
+    CHECK(std::ranges::count(messages.list, std::string(kAnimalAboutToGiveBirth), &ParkMessage::text_key) == 0);
+    CHECK(std::ranges::count(messages.list, std::string(kAnimalBorn), &ParkMessage::text_key) == 2);
 }
 
 TEST_CASE("animals: a son is named after a father who has a son already only if he is the first")
@@ -900,7 +952,7 @@ TEST_CASE("animals: a son is named after a father who has a son already only if 
     world.registry.get<Animal>(mother).litter = 8;
     world.registry.get<Animal>(mother).mate = father;
     ParkMessages messages;
-    run_cared_for(world, ground, 2, messages);
+    run_cared_for(world, ground, 70, messages);
     for (const auto [e, animal] : world.registry.view<const Animal>().each())
         if (animal.mother == mother)
             CHECK(animal.generation == 1);
@@ -940,7 +992,7 @@ TEST_CASE("animals: the young grow up at about a parent's age for it")
     (void)open_crate(world, father);
     (void)open_crate(world, mother);
     ParkMessages messages;
-    run_cared_for(world, ground, 2, messages);
+    run_cared_for(world, ground, 130, messages);
     usize young = 0;
     for (const auto [e, animal] : world.registry.view<const Animal>().each())
         if (animal.mother == mother)

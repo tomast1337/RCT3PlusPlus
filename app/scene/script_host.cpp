@@ -1634,6 +1634,7 @@ namespace rct3::scene
                       { "hunger", animal.hunger.value },
                       { "hunting", hunter != nullptr && hunter->quarry != entt::null ? static_cast<i64>(entt::to_integral(hunter->quarry)) : -1 },
                       { "pregnant", animal.due.has_value() },
+                      { "birthing", animal.job == simulation::AnimalJob::Birthing },
                       { "mother", animal.mother == entt::null ? -1 : static_cast<i64>(entt::to_integral(animal.mother)) },
                       { "generation", animal.generation },
                       { "at", tile },

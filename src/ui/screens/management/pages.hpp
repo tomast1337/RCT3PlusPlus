@@ -109,6 +109,8 @@ namespace rct3::ui::screens::management
         std::optional<std::span<const simulation::ResearchItem>> research_left { };
         /// The string key of the name of a research item (simulation::ResearchItem::id); empty when unknown.
         std::function<std::string_view(u64)> research_name { };
+        /// The string key of the name of an animal species, by its symbol; empty when unknown.
+        std::function<std::string_view(std::string_view)> species_name { };
         /// The item picked on the research window's list of what may come next.
         std::optional<u64> research_pick { };
         /// The line the finances ledger shows in its last column (kLedgerLineControl).

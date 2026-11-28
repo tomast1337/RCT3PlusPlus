@@ -483,6 +483,27 @@ TEST_CASE("an objective's condition shows where the park stands on it and how lo
     CHECK(value_of(page, u"Held so far") == u"1.5");
 }
 
+TEST_CASE("an animals-of-species goal names its species and whether only bred animals count")
+{
+    StringTable s = test_strings();
+    s.add("NumAnimalsOfSpeciesConditionSetup_Classification", u"Kind");
+    s.add("NumAnimalsOfSpeciesCondition_CountBredAnimals", u"Bred only");
+    s.add("NumAnimalsOfSpeciesCondition_CountBoughtBredAnimals", u"Any will do");
+    s.add("MadeUpBeast", u"Made-up beast");
+    save::model::ParkModel park;
+    park.objectives.conditions = { { .kind = save::model::ConditionKind::AnimalsOfSpecies, .value = 6, .animals = save::model::AnimalTarget { .species = "beast", .bought_count = false } } };
+    const auto name = [](std::string_view species) { return species == "beast" ? std::string_view("MadeUpBeast") : std::string_view { }; };
+    ManagementPage page = management_page(ManagementTopic::Objectives, 0, { .park = &park, .species_name = name }, s, kUnits);
+    CHECK(value_of(page, u"Kind") == u"Made-up beast");
+    CHECK(value_of(page, u"Bred only").has_value());
+    CHECK_FALSE(value_of(page, u"Any will do").has_value());
+    park.objectives.conditions[0].animals->bought_count = true;
+    park.objectives.conditions[0].animals->species = "unknown";
+    page = management_page(ManagementTopic::Objectives, 0, { .park = &park, .species_name = name }, s, kUnits);
+    CHECK(value_of(page, u"Kind") == u"-");
+    CHECK(value_of(page, u"Any will do").has_value());
+}
+
 TEST_CASE("an objective's condition the simulation cannot judge says so")
 {
     const StringTable s = test_strings();

@@ -237,6 +237,14 @@ namespace rct3::scene::park
                 .research = &scene.research,
                 .research_left = scene.research_items ? std::optional(std::span<const simulation::ResearchItem>(*scene.research_items)) : std::nullopt,
                 .research_name = [&scene](u64 id) { return content_name(scene, id); },
+                .species_name =
+                    [&scene](std::string_view species) {
+                        if (!scene.build.items.valid() || scene.build.items.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+                            return std::string_view { };
+                        const std::vector<rct3::park::BuildItem>& catalogue = scene.build.items.get();
+                        const auto item = std::ranges::find_if(catalogue, [&](const rct3::park::BuildItem& b) { return b.kind == rct3::park::BuildKind::Animal && strings::equals_ignoring_case(b.symbol, species); });
+                        return item != catalogue.end() ? std::string_view(item->group_text) : std::string_view { };
+                    },
                 .takings =
                     [&scene](u64 id) {
                         ui::screens::management::AttractionTakings t;

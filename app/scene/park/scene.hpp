@@ -772,6 +772,7 @@ namespace rct3::scene::park
         /// What guests carry from stalls, by its carried item's symbol (as `Burger:cid`).
         std::map<std::string, CarriedLook, std::less<>> carried_looks;
         std::vector<ShownPerson> shown_people;
+        std::vector<entt::entity> bodies_seen;                       ///< The bodies of killed animals already marked by the kill's particles
         std::vector<entt::entity> staff_walkers;                     ///< By place in people.staff, the simulated worker of each; null for one not walked
         std::vector<ui::screens::management::StaffLook> staff_looks; ///< Of each worker, for the staff window; filled each frame
         std::vector<Outfit> wardrobe;                                ///< What guests coming in at the gate wear

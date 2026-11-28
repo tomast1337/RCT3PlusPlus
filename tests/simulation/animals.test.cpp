@@ -659,7 +659,7 @@ namespace
     }
 } // namespace
 
-TEST_CASE("animals: a grown predator runs down its prey in its enclosure, hungry or not, and its body lies a while")
+TEST_CASE("animals: a grown predator runs down its prey in its enclosure, hungry or not, and its body sinks away")
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
@@ -678,11 +678,17 @@ TEST_CASE("animals: a grown predator runs down its prey in its enclosure, hungry
     CHECK_FALSE(r.valid(zebra));
     CHECK(r.view<const Animal>().size() == 1);
     CHECK(r.get<Animal>(lion).hunger.value < 0.1f);
-    CHECK(std::ranges::any_of(messages.list, [](const ParkMessage& m) { return m.text_key == kAnimalKilled && m.subject_name == "Stripes"; }));
+    CHECK(std::ranges::any_of(messages.list, [](const ParkMessage& m) { return m.text_key == kAnimalKilled && m.subject_name == "Stripes" && m.place.has_value(); }));
     CHECK(std::ranges::any_of(r.get<Thoughts>(guest).recent, [](const Thought& t) { return t.kind == ThoughtKind::AnimalKilled; }));
     REQUIRE(r.view<const Carcass>().size() == 1);
-    CHECK(r.get<Carcass>(r.view<const Carcass>().front()).species == "Zebra");
-    run(world, ground, kAnimalRates.carcass.value, messages);
+    const entt::entity body = r.view<const Carcass>().front();
+    CHECK(r.get<Carcass>(body).species == "Zebra");
+    CHECK(r.get<Carcass>(body).sunk.value < 0.05f);
+    // It sinks slowly, about halfway by half its time, and is gone after it.
+    run(world, ground, kAnimalRates.carcass.value / 2, messages);
+    REQUIRE(r.valid(body));
+    CHECK(r.get<Carcass>(body).sunk.value == doctest::Approx(kAnimalRates.sunk.value / 2).epsilon(0.05));
+    run(world, ground, kAnimalRates.carcass.value / 2, messages);
     CHECK(r.view<const Carcass>().empty());
 }
 

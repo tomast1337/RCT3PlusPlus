@@ -1418,6 +1418,21 @@ namespace rct3::scene::park
                 shown.dive = swimmer->dive;
             }
         }
+        // A kill bursts out where the body falls; a body already lying, as in a park just loaded, does not.
+        if (scene.simulate)
+        {
+            constexpr std::array<std::string_view, 2> kKillBursts { "AnimalKill", "AnimalKill2" };
+            constexpr f32 kFreshBody = 2; ///< Seconds; a body younger than this is a kill just made
+            std::vector<entt::entity> bodies;
+            for (const auto [e, carcass, pose] : scene.sim.registry.view<const simulation::Carcass, const simulation::Pose>().each())
+            {
+                bodies.push_back(e);
+                if (!std::ranges::contains(scene.bodies_seen, e) && simulation::kAnimalRates.carcass.value - carcass.left.value < kFreshBody)
+                    for (const std::string_view burst : kKillBursts)
+                        fire_park_particles(scene.particles, burst, pose.position, glm::vec3 { 0, 1, 0 });
+            }
+            scene.bodies_seen = std::move(bodies);
+        }
         // The people in motion are posed away from the frame, again as soon as the last posing is done.
         if (ready(scene.moving_build))
             scene.moving_people = scene.moving_build.get();

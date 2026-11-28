@@ -647,7 +647,7 @@ namespace rct3::simulation
         {
             const Animal& dead = r.get<Animal>(prey);
             const Pose fell = r.get<Pose>(prey);
-            park::post(messages, { .text_key = std::string(kAnimalKilled), .subject_name = dead.name });
+            park::post(messages, { .text_key = std::string(kAnimalKilled), .subject_name = dead.name, .place = fell.position });
             for (const auto [g, at, visitor, dice] : r.view<const Pose, const Visitor, const Dice>().each())
                 if (glm::distance(at.position, fell.position) < kRates.seen.value)
                     think(r, g, ThoughtKind::AnimalKilled, entt::null, now);
@@ -656,10 +656,13 @@ namespace rct3::simulation
             r.emplace<Pose>(body, Pose { .position = fell.position, .heading = fell.heading, .was = fell.position, .was_heading = fell.heading });
             r.destroy(prey);
         }
+        // Bodies sink slowly into the ground, step by step, and are gone once under it.
         std::vector<entt::entity> cleared;
         for (auto [c, carcass] : r.view<Carcass>().each())
         {
             carcass.left.value -= dt.value;
+            const f32 age = kRates.carcass.value - carcass.left.value;
+            carcass.sunk.value = std::floor(age / kRates.sinking.value) * kRates.sinking.value / kRates.carcass.value * kRates.sunk.value;
             if (carcass.left.value <= 0)
                 cleared.push_back(c);
         }

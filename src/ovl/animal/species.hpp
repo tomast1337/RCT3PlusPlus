@@ -10,11 +10,24 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
 namespace rct3::ovl::animal
 {
+
+    /// A sound an animal makes with one of its motions, heard from where it stands: full loud up to `near`, gone at
+    /// `far`. Each time the motion starts or comes round, one of the motion's sounds is picked.
+    struct AnimalSound
+    {
+        std::string sound; ///< "snd" item
+        u32 motion = 0;    ///< Slot of its motion set (animal/motions.hpp)
+        f32 delay = 0;     ///< Into the motion
+        f32 pitch_low = 1, pitch_high = 1;
+        f32 volume_low = 1, volume_high = 1;
+        f32 near = 10, far = 100;
+    };
 
     /// One animal of a species that can be bought.
     struct AnimalVariant
@@ -25,6 +38,7 @@ namespace rct3::ovl::animal
         std::string_view icon;             ///< "gsi" item; adults of both sexes often share one
         i32 price = 0;                     ///< Hundredths of the currency unit
         f32 rarity = 0;                    ///< From 0, common, to 1, endangered
+        std::vector<AnimalSound> sounds { };
     };
 
     /// The order of `AnimalSpecies::variants`.
@@ -81,7 +95,10 @@ namespace rct3::ovl::animal
     /// (each with its model, motion set, description, icon and price), a pointer to the name of its shelter and the fence strength it needs. Two more
     /// pointers lead to blocks of its care: at 0x28 the middle of its animals' nature (appetite at 0x00, sociability at 0x08, both i32) and at 0x2C its
     /// statistics (the number of species it preys on, i32 at 0x00, a pointer at 0x04 to as many pointers to their own names, and the
-    /// space each animal wants, i32 at 0x0C; further on, how it breeds). Views in the result point into the overlay's bytes.
+    /// space each animal wants, i32 at 0x0C; further on, how it breeds). An animal's sounds are a count (i32 at 0x50 of its
+    /// block) and a pointer (0x54) to that many entries of 0x2C bytes: the sound reference, the motion slot (i32), a delay,
+    /// lowest and highest pitch, lowest and highest volume, and the near and far distances (f32 each, -1 for 10 and 100).
+    /// Views in the result point into the overlay's bytes.
     [[nodiscard]] std::vector<AnimalSpeciesItem> read_animal_species(const Overlay& overlay, const Part& part);
 
 } // namespace rct3::ovl::animal

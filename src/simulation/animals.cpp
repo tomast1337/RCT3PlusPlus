@@ -227,6 +227,7 @@ namespace rct3::simulation
     {
         // The park keeps times in calendar units.
         const auto months = [](f32 units) { return units::Seconds { units / save::model::GameClock::kUnitsPerMonth * kAnimalMonth.value }; };
+        std::vector<entt::entity> placed; // By place in `saved`
         for (const save::model::ZooAnimal& z : saved)
         {
             // Its model's place: rows of the x, y and z axes, then the position.
@@ -254,6 +255,23 @@ namespace rct3::simulation
                 animal.litter = std::max(1, z.babies_in_womb);
             }
             animal.generation = std::max(1, z.generation_suffix);
+            // shortcut: the rest is taken to count in calendar units like the pregnancy, and flag bit 0 to mark one
+            // born in the park, as no shipped park has either; settle both with a park saved just after a birth.
+            animal.rest = months(std::max(0.0f, z.dont_breed_timer));
+            animal.origin = (z.flags & 1) != 0 ? AnimalOrigin::Bred : AnimalOrigin::Bought;
+            placed.push_back(e);
+        }
+        // The families, once every animal is in.
+        const auto entity_of = [&](save::model::PeopleRef ref) {
+            const auto at = std::ranges::find(saved, ref.id, &save::model::ZooAnimal::id);
+            return ref && at != saved.end() ? placed[static_cast<usize>(at - saved.begin())] : entt::null;
+        };
+        for (usize i = 0; i < saved.size(); ++i)
+        {
+            Animal& animal = world.registry.get<Animal>(placed[i]);
+            animal.mother = entity_of(saved[i].mother);
+            animal.father = entity_of(saved[i].father);
+            animal.mate = animal.due ? entity_of(saved[i].mate) : entt::null;
         }
     }
 

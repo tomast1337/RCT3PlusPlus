@@ -662,6 +662,44 @@ TEST_CASE("a zoo animal takes its species from its entry and its place from its 
     CHECK(a.world[14] == 6.0f);
 }
 
+TEST_CASE("a zoo animal finds its parents and its young's father through its family members")
+{
+    // A young one (1) whose member (2) names its mother's member (4) and its father's animal (5) straight; its mother
+    // (3) carries young by the father, named through his member (6); a dangling member reference names nobody.
+    // Objects of one class share their fields, as in a save.
+    const auto animal = [](u64 id, u64 member, u64 mate, i32 flags, f32 rest) {
+        Obj a("WildAnimal", id);
+        a.ref("FamilyMembership", member).ref("FatherFamilyMember", mate).put_i32("Flags", flags).put_f32("DontBreedTimer", rest);
+        return a;
+    };
+    const auto family_member = [](u64 id, u64 who, u64 mother, u64 father) {
+        Obj m("WildAnimalFamilyMember", id);
+        m.ref("Member", who).ref("Mother", mother).ref("Father", father);
+        return m;
+    };
+    const Obj young = animal(1, 2, 0, 3, -1);
+    const Obj member = family_member(2, 1, 4, 5);
+    const Obj mother = animal(3, 4, 6, 0, 720);
+    const Obj her_member = family_member(4, 3, 77, 77);
+    const Obj father = animal(5, 6, 0, 0, 0);
+    const Obj his_member = family_member(6, 5, 0, 0);
+    const auto w = make_world({ young, member, mother, her_member, father, his_member });
+    const auto model = load_people(w->file, *w->index);
+    REQUIRE(model);
+    REQUIRE(model->zoo_animals.size() == 3);
+    const auto& y = model->zoo_animals[0];
+    CHECK(y.flags == 3);
+    CHECK(y.dont_breed_timer == -1.0f);
+    CHECK(y.mother.id == 3);
+    CHECK(y.father.id == 5);
+    CHECK(y.mate.is_none());
+    const auto& m = model->zoo_animals[1];
+    CHECK(m.dont_breed_timer == 720.0f);
+    CHECK(m.mate.id == 5);
+    CHECK(m.mother.is_none());
+    CHECK(m.father.is_none());
+}
+
 TEST_CASE("an animal house's care names the placed house and how often it is fed")
 {
     Obj h("AnimalShelter", 1);

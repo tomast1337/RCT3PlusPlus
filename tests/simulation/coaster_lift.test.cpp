@@ -73,7 +73,9 @@ TEST_CASE("a train boards a lift's car, is carried up, let go at the top, and th
     drive_until(c, cars, [&] { return !c.lifted; });
     CHECK(cars[0].state == CarriageState::Lowering);
     CHECK(c.at > 40);
-    CHECK(c.speed > 5);
+    // Its cars hang straight down from the tipped car's track till the last is off: it falls freely the 10.5 m
+    // from where it stood to there, not held back by the tower's rails behind its front.
+    CHECK(c.speed > 14);
     drive_until(c, cars, [&] { return cars[0].state == CarriageState::Waiting; });
     CHECK(cars[0].at.value == doctest::Approx(14));
     // And it comes round home.

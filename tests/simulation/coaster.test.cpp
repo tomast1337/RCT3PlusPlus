@@ -1039,6 +1039,13 @@ TEST_CASE("a lap's time and graphs leave out the train's waits")
     record(lap, c, 0.25f);
     CHECK(lap.under_way == doctest::Approx(0.75f));
     CHECK(lap.speed.size() == 7); // A sample each tenth of a second under way
+    SUBCASE("standing on a lift's car as it sets off still counts")
+    {
+        c.lifted = LiftRide { .phase = LiftPhase::Engaging };
+        c.speed = 0;
+        record(lap, c, 2);
+        CHECK(lap.under_way == doctest::Approx(2.75f));
+    }
 }
 
 TEST_CASE("a long lap's graphs keep its last samples")

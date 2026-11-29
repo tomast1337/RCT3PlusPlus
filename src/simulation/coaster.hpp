@@ -355,7 +355,7 @@ namespace rct3::simulation
     inline constexpr usize kLapSamples = 200;
 
     /// Adds `seconds` of the run of `coaster`'s train, as it is now, to `lap`: nothing while it stands still, as
-    /// a lap's time and graphs leave out its waits on the way.
+    /// a lap's time and graphs leave out its waits on the way, though not a lift's car setting off with it.
     void record(LapRecorder& lap, const Coaster& coaster, f32 seconds);
 
     /// The lap recorded into `lap`, newest sample first as saved and no more than kLapSamples, and starts the

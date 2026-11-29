@@ -46,6 +46,9 @@ namespace
         std::vector<save::model::SignState> signs { };
         bool sandbox = false;
         std::vector<save::model::PathTile> paths { };
+        save::model::WaterLayer water { };
+        std::vector<save::model::Waterfall> waterfalls { };
+        simulation::actions::GroundStroke stroke { };
         World world { .sim = sim,
                       .park = state,
                       .model = model,
@@ -78,7 +81,10 @@ namespace
                       .bins = bins,
                       .signs = signs,
                       .sandbox = sandbox,
-                      .paths = paths };
+                      .paths = paths,
+                      .water = water,
+                      .waterfalls = waterfalls,
+                      .stroke = stroke };
 
         /// A short path, unless `pathless`, and a uniform of each part for handymen and two entertainer costumes,
         /// 0 and 2.

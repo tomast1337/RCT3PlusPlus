@@ -62,6 +62,34 @@ namespace rct3::simulation::actions
         units::Money paid { };
     };
 
+    /// The ground and its water as a stroke shaping it found them: its lakes settle from there on every step, so a
+    /// lake a drag lowered or dried comes back when the drag does.
+    struct GroundStroke
+    {
+        u64 id = 0; ///< Of the stroke, as ShapeGround::stroke names it
+        save::model::TerrainGrid grid { };
+        save::model::WaterLayer water { };
+        std::vector<save::model::Waterfall> waterfalls { };
+    };
+
+    /// The ground or its water changed, for the app to show again.
+    struct GroundChanged
+    {
+        enum class By : u8
+        {
+            Shaped,  ///< Raised, lowered or smoothed
+            Painted, ///< Its surface or cliff faces
+            Water,   ///< Lakes or waterfalls made or taken away, the ground with them
+            Bought,  ///< Land or the right to build on it, the park's own now
+        };
+        By by = By::Shaped;
+        save::model::Tile first { }; ///< Of the tiles changed; where the land was bought for Bought
+        save::model::Tile last { };
+        units::Money cost { };
+        bool water = false;  ///< Lakes or waterfalls changed too, which may reach far from the tiles
+        bool seated = false; ///< Items standing on the ground were set on its new height
+    };
+
     /// What applied actions changed of what the park is drawn from, for whoever draws it to build again only that,
     /// and then to empty, keeping the lists' memory. Lists are in the order the changes were made.
     struct Changed
@@ -78,6 +106,7 @@ namespace rct3::simulation::actions
         std::vector<save::model::ObjectId> rekinded_rides { };      ///< Tracked rides given another kind of train: their stations' platforms
         std::vector<PutScenery> put_scenery { };
         std::vector<TakenScenery> taken_scenery { };
+        std::vector<GroundChanged> ground { };
         std::vector<save::model::Tile> walled_tiles { }; ///< Where a fence or wall went up or came down, which paths do not join across
         bool land_owned = false;                         ///< What the park owns changed: its boundary fence, and all objects placed again
         bool fences_worn = false;                        ///< Enclosure fence panels were worn or broken: all objects placed again
@@ -122,6 +151,9 @@ namespace rct3::simulation::actions
         std::vector<save::model::SignState>& signs;      ///< Of the signs among the objects
         const bool& sandbox;                             ///< Whether scenery may go anywhere on the map, owned or not
         const std::vector<save::model::PathTile>& paths; ///< The park's paths, which scenery other than path items keeps off
+        save::model::WaterLayer& water;                  ///< The park's lakes
+        std::vector<save::model::Waterfall>& waterfalls;
+        GroundStroke& stroke; ///< Of the ground being shaped, as the stroke found it
     };
 
     /// Why an action was not done.
@@ -138,8 +170,9 @@ namespace rct3::simulation::actions
         /// Where the player is told why.
         enum class Shown : u8
         {
-            Panel, ///< In the window of what was asked of
-            Box,   ///< In a box of its own, to be closed
+            Panel,   ///< In the window of what was asked of
+            Box,     ///< In a box of its own, to be closed
+            Message, ///< Among the park's messages
         };
 
         Refusal(Kind kind, std::string told = { }, Shown shown = Shown::Panel)

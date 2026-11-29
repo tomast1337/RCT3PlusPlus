@@ -83,6 +83,7 @@
 #include "park/tile_shaping.hpp"
 #include "render/device.hpp"
 #include "scene/tool_input.hpp"
+#include "simulation/actions/world.hpp"
 #include "ui/widget.hpp"
 #include "units/units.hpp"
 
@@ -128,7 +129,6 @@ namespace rct3::scene
         std::vector<glm::vec3> marked;                           ///< Where the marks on the ground were made, to make them again only on a change
         rct3::park::ground::GroundHolds holds;                   ///< Gathered as a stroke starts
         std::unordered_set<u32> refused;                         ///< Tiles the stroke may not move, as GroundHolds keys them
-        std::optional<std::array<save::model::Tile, 2>> stirred; ///< The first and last tiles the stroke moved
         std::vector<rct3::park::ground::GroundSurface> surfaces; ///< Read once, the first time the paint tool opens
         bool surfaces_read = false;
         usize surface = 0;                                          ///< Chosen, of `surfaces`
@@ -142,19 +142,11 @@ namespace rct3::scene
         std::optional<glm::vec2> travel;                            ///< The way the pointer last went over the ground, in tile units
         std::optional<std::pair<glm::vec2, glm::vec2>> travel_from; ///< Where that was last read: on the view, and on the ground
         f32 amount = 0;                                             ///< Of the brush stroke so far, in height units
-        /// The ground, lakes and waterfalls as the stroke found them. The water settles from these onto the ground
-        /// as it is now, so a lake a drag lowered or dried comes back when the drag does, within the stroke.
-        /// Later: with the ground now, all an undo of the stroke needs.
-        struct Start
-        {
-            save::model::TerrainGrid grid;
-            save::model::WaterLayer water;
-            std::vector<save::model::Waterfall> waterfalls;
-        };
-        std::optional<Start> start;
-        std::optional<glm::vec3> cost_at; ///< Where the stroke's cost is shown, once it has paid
-        f32 paid_for = 0;                 ///< The most ground the stroke has moved, already paid for
-        bool spray = true;                ///< The brushes spray while held, rather than follow a drag
+        std::optional<save::model::TerrainGrid> start;              ///< The ground as the stroke found it
+        u64 strokes = 0;                                            ///< Begun, each step of one asked under its count
+        simulation::actions::GroundStroke shaping;                  ///< The ground and water as the stroke the actions apply found them
+        std::optional<glm::vec3> cost_at;                           ///< Where the stroke's cost is shown, once it has paid
+        bool spray = true;                                          ///< The brushes spray while held, rather than follow a drag
         i32 spray_speed = rct3::park::ground::kDefaultSpray;
         std::optional<usize> smoothing;                    ///< The smoothing brush chosen, by its place in its tab
         f32 target = 0;                                    ///< Of a levelling stroke
@@ -177,15 +169,19 @@ namespace rct3::scene
     void land_owned_changed(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
 
     /// Takes the lake holding `tile` away, its waterfalls with it, putting back the ground they cut.
-    void remove_lake(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::Tile tile);
+    void remove_lake(park::ParkScene& scene, save::model::Tile tile);
 
     /// Takes away the waterfalls pouring from `tops`, putting back the ground they cut.
-    void remove_falls(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, std::span<const save::model::WorldPoint3> tops);
+    void remove_falls(park::ParkScene& scene, std::span<const save::model::WorldPoint3> tops);
     [[nodiscard]] bool land_tool(const park::ParkScene& scene);
 
     /// A right click at `at` (of a view `size`) with the waterfall tool out: deletes the waterfall there; whether
     /// there was one.
-    bool delete_waterfall(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, ui::Point at, ui::Point size);
+    bool delete_waterfall(park::ParkScene& scene, ui::Point at, ui::Point size);
+
+    /// Shows the ground and water the actions changed (simulation::actions::Changed::ground) as they are now, with
+    /// what each cost floating up.
+    void show_changed_ground(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
 
     /// Each frame: follows the pointer at `at` (of a view `size`, not over the interface) while the left
     /// button is down.

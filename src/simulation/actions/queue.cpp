@@ -2,6 +2,7 @@
 #include "simulation/actions/queue.hpp"
 
 #include "simulation/park/finance.hpp"
+#include "simulation/park/messages.hpp"
 
 #include <utility>
 
@@ -23,6 +24,8 @@ namespace rct3::simulation::actions
                     const Refusal& why = done.error();
                     if (why.told.empty() && why == Refusal::CannotAfford)
                         park::cannot_pay(world.park);
+                    else if (!why.told.empty() && why.shown == Refusal::Shown::Message)
+                        park::post(world.park.messages, park::ParkMessage { .text_key = why.told });
                     else if (!why.told.empty())
                         (why.shown == Refusal::Shown::Box ? queue.boxed : queue.told).push_back(why.told);
                 }

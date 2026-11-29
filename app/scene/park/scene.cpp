@@ -482,7 +482,10 @@ namespace rct3::scene::park
                  .bins = scene.bins,
                  .signs = scene.signs,
                  .sandbox = scene.game.sandbox,
-                 .paths = scene.footpaths.paths };
+                 .paths = scene.footpaths.paths,
+                 .water = scene.footpaths.water,
+                 .waterfalls = scene.footpaths.waterfalls,
+                 .stroke = scene.land.shaping };
     }
 
     void update_park_scene(render::Device& device, ParkScene& scene, ui::InterfaceAssets& assets, const config::game::GameOptions& options, const ParkInput& input, const ui::KeyboardState& keyboard, units::Seconds elapsed)
@@ -842,7 +845,7 @@ namespace rct3::scene::park
                 else if (land_tool(scene))
                 {
                     // A waterfall pointed at goes first.
-                    if (!over && !delete_waterfall(device, scene, assets, pointer.position, { screen.width(), screen.height() }))
+                    if (!over && !delete_waterfall(scene, pointer.position, { screen.width(), screen.height() }))
                         delete_under(pointer.position, { screen.width(), screen.height() });
                 }
                 else if (!over)
@@ -1298,6 +1301,8 @@ namespace rct3::scene::park
             // also when no tick runs, so building while paused works.
             if (!scene.actions.waiting.empty() && scene.object_build.valid())
                 scene.object_build.wait(); // The build beside the frame reads the objects actions change
+            if (!scene.actions.waiting.empty() && scene.people_build.valid())
+                scene.people_build.wait(); // And the people, who follow the ground
             simulation::actions::World action_world = park::action_world(scene);
             // Rides opened by an action have their trains made ready on the tick it applies at, so every machine
             // readies them alike, whatever its frames.
@@ -1306,6 +1311,7 @@ namespace rct3::scene::park
                 show_changed_people(scene);
                 show_changed_looks(device, scene, assets);
                 show_changed_scenery(device, scene, assets);
+                show_changed_ground(device, scene, assets);
                 track::show_changed_trains(device, scene, assets);
                 show_changed_park(device, scene, assets);
                 // Tracked rides put to test or opened: their trains made ready, as the game does, and run round a whole
@@ -2929,12 +2935,12 @@ namespace rct3::scene::park
         {
             if (const auto answer = question->take_answer(); answer && *answer == 0)
                 if (const auto tile = std::exchange(scene.land.lake_asked, std::nullopt))
-                    remove_lake(device, scene, assets, *tile);
+                    remove_lake(scene, *tile);
         }
         if (auto question = desktop.root().find_as<ui::widgets::QuestionBox>(kFloodName))
         {
             if (const auto answer = question->take_answer(); answer && *answer == 0)
-                remove_falls(device, scene, assets, std::exchange(scene.land.falls_asked, { }));
+                remove_falls(scene, std::exchange(scene.land.falls_asked, { }));
         }
         if (auto question = desktop.root().find_as<ui::widgets::QuestionBox>(kReleaseName))
         {

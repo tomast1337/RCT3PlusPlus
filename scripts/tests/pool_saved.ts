@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // A park from the game with pools, opened: its pools come in as squares the pool tool works on, their pieces
-// and changing rooms placed again from them, saved and loaded again as they were, and on a warm day its guests
-// swim. Give it a park the game saved
-// with a pool complex and a changing room (best with guests swimming, sun loungers and a spa pool):
+// and changing rooms placed again from them, saved and loaded again as they were (the rooms with their guests and
+// takings so far), and on a warm day its guests swim. Give it a park the game saved with a pool complex and a
+// changing room (best with guests swimming, sun loungers and a spa pool):
 //
 //   ./nob script scripts/tests/pool_saved.ts -- --no-intro --no-audio --seed 1 --park PARK
 
@@ -35,12 +35,18 @@ expect(
     map.objects().filter((o) => o.col === room!.col && o.row === room!.row && o.symbol === room!.symbol).length === 1,
     "the changing room there once",
 );
-camera.look({ col: room!.col + 0.5, row: room!.row + 0.5 }, { col: room!.col + 0.5, row: room!.row + 6, up: 5 });
-await frames(10);
-// Its roof, above the guests' heads.
-const middle = must(map.screen(room!.col + 0.5, room!.row + 0.5), "the tile in sight");
-await pointer.click(middle.x, middle.y - 0.12);
-await until(() => ui.find("info/Attraction_OpMode") !== undefined, 120, "the changing room's window");
+// Seen from above, over the buildings a park may have around it.
+await look_down((room!.col + 0.5) as Tiles, (room!.row + 0.5) as Tiles, 30 as WorldUnits);
+// Opened by the object it stands as, as a click on it does; a click may meet a tree or a guest in front of it.
+const open_room = async () => {
+    const at = must(
+        map.pools().rooms.find((r) => r.col === room!.col && r.row === room!.row),
+        "the room among the pools' rooms",
+    );
+    park.showObject(must(at.object, "the room's placed object"));
+    await until(() => ui.find("info/Attraction_OpMode") !== undefined, 120, "the changing room's window");
+};
+await open_room();
 const state = () => (ui.find("info/Attraction_General_Open") !== undefined ? "Open" : "Closed");
 const saved_state = state();
 if (saved_state !== "Open") {
@@ -78,6 +84,23 @@ const stacks = () => {
 };
 const saved_stacks = stacks();
 log("stacked tiles", saved_stacks);
+// How the room has run so far, its guests and takings, kept through the save.
+const number = (text: string | undefined) => Number((text ?? "").replace(/[^0-9.]/g, ""));
+const room_totals = async (shot: string) => {
+    await open_room();
+    await ui.click("info/Attraction_Customers");
+    await frames(3);
+    const guests = number(ui.find("info/body/AttractionCustomersDialogLabel_TotalCustomers_value")?.text);
+    await ui.click("info/Attraction_Finances");
+    await frames(3);
+    const takings = number(ui.find("info/body/AttractionFinancesDialogLabel_TotalProfit_value")?.text);
+    await screenshot(shot);
+    await ui.click("info/close");
+    await frames(2);
+    return { guests, takings };
+};
+const saved_totals = await room_totals("pool_saved_room_totals");
+log("room totals", JSON.stringify(saved_totals));
 await click_tool("Files");
 await ui.click("tools/Files/File_SaveGame");
 await until(() => ui.find("park_files") !== undefined, 120, "the save window");
@@ -103,6 +126,12 @@ expect(
 );
 expect(again === pieces.length, `${pieces.length} pool pieces after loading, not ${again}`);
 expect(map.objects().length === objects, `${objects} objects after loading, not ${map.objects().length}`);
+const loaded_totals = await room_totals("pool_saved_room_totals_loaded");
+log("room totals after loading", JSON.stringify(loaded_totals));
+expect(
+    loaded_totals.guests >= saved_totals.guests && loaded_totals.takings >= saved_totals.takings,
+    `the room's ${JSON.stringify(saved_totals)} kept, not ${JSON.stringify(loaded_totals)}`,
+);
 // Its swimmers saved with it, still in the water.
 const reloaded_swimmers = people.list().filter((p) => p.state === "swimming").length;
 log("swimming after loading", reloaded_swimmers);

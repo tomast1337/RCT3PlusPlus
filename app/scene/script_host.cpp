@@ -1142,8 +1142,13 @@ namespace rct3::scene
                 if (e.fit.step > 0)
                     ramps.push_back({ { "col", e.col }, { "row", e.row }, { "side", e.side.value }, { "step", e.fit.step } });
             Json rooms = Json::array();
+            const auto& objects = park_of(park_).objects;
             for (const rct3::park::pools::PoolRoom& room : pools.rooms)
-                rooms.push_back({ { "col", room.col }, { "row", room.row } });
+            {
+                // The placed object standing as the room, which opens its window.
+                const auto object = std::ranges::find_if(objects, [&](const save::model::PlacedObject& o) { return o.col == room.col && o.row == room.row && o.symbol == room.symbol; });
+                rooms.push_back({ { "col", room.col }, { "row", room.row }, { "object", object != objects.end() ? Json(object->id) : Json(nullptr) } });
+            }
             return Json { { "squares", squares }, { "ramps", ramps }, { "rooms", rooms } };
         });
         engine_.define("build.offers", [this](const Json& a) -> Json {

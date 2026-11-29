@@ -3,7 +3,8 @@
 // Ride cars' moving parts, each on a saved design laid on the blank landscape and tested, watched every twentieth of
 // a second:
 //
-//   - Green Meanies: its tubs stay upright while their bases climb straight up and loop;
+//   - Green Meanies: its tubs stay upright while their bases climb straight up and loop, and the view riding
+//     one stays level with it;
 //   - Flight of the Phoenix: its cars swing out in the curves and hang straight again at the station;
 //   - Dizzymouse: its tubs spin in the turns and square up before the station;
 //   - Splash Down and Water Python: dinghies and bobsleighs sit upright at the station and swing in the turns;
@@ -121,6 +122,23 @@ async function shoot(car: MapPoint, name: string, rise = 2): Promise<void> {
     log("Green Meanies: bases climbed or fell up to", steepest.toFixed(3), "rad, tubs leant up to", worst.toFixed(3));
     expect(steepest > 1.4, `a Green Meanies base on its vertical lift, not only ${steepest.toFixed(3)} rad steep`);
     expect(worst < 0.05, `Green Meanies tubs upright, not leaning ${worst.toFixed(3)} rad`);
+    // Ridden from a tub: the view comes from the tub, so it looks level while its base climbs the lift.
+    rides.show(ride);
+    await frames(30);
+    await ui.click("info/body/RideCamGUI_Enabled");
+    await until(() => camera.riding()?.eye !== undefined, 240, "the view from a Green Meanies tub");
+    let climbing: number | undefined;
+    for (let k = 0; k < 90 * 20 && climbing === undefined; ++k) {
+        await park.advance(1 / 20);
+        const view = camera.riding();
+        const car = view && view.ride === ride ? tracked(rides.list()[ride], "the ride").cars[view.car] : undefined;
+        if (car && Math.abs(car.pitch) > 1.4 && view?.ahead) climbing = view.ahead[1];
+    }
+    expect(climbing !== undefined, "the ridden tub's base on the vertical lift");
+    log("Green Meanies: riding up the lift, looking", climbing!.toFixed(3), "up of ahead");
+    expect(Math.abs(climbing!) < 0.2, `the view from a climbing tub level, not ${climbing!.toFixed(3)} up`);
+    await frames(5);
+    await screenshot("car_parts_riding_a_tub");
 }
 
 // Swinging: out in the curves, straight again at rest.

@@ -210,6 +210,7 @@ namespace
         kWaterfall,
         kEnclosures,
         kFlowerBed,
+        kChangingRoom,
     };
 
     Attr u8a(const char* n)
@@ -276,6 +277,7 @@ namespace
             { "WaterfallBody", { { "Dir", "vector3", 12, { } }, { "HiWaterPos", "vector3", 12, { } }, { "LoWaterPos", "vector3", 12, { } }, { "StartPosLeft", "vector3", 12, { } }, { "StartPosRight", "vector3", 12, { } } } },
             { "EnclosureManager", { i32a("Cols"), { "Regions", "list", 0, { refa("Entry"), { "Valid", "bool", 1, { } } } }, i32a("Rows"), { "Tiles", "list", 0, { i32a("BrokenState"), i32a("Region") } } } },
             { "WaterableBehaviour", { refa("\"SceneryItem\""), f32a("Capacity"), f32a("CurrentWater") } },
+            { "ChangingRoomInstance", { f32a("CleaningFluidLeft"), i32a("CleaningFluidSelected"), i32a("Flags"), i32a("InspectionInterval"), refa("PoolSegment"), { "Prototype", "bool", 1, { } }, refa("Scenery"), i32a("State"), f32a("TimeSinceLastInspection"), i32a("TotalGuests"), i32a("TotalProfit") } },
         };
     }
 
@@ -982,6 +984,29 @@ TEST_CASE("load_world: the pool squares that hold water, at their surface and de
     CHECK(l->world->pool_water[0].surface == -5);
     CHECK(l->world->pool_water[0].depth == 2);
     CHECK(l->world->pool_water[1].col == 2);
+}
+
+TEST_CASE("load_world: changing rooms, with how each has run")
+{
+    const auto room = [](u64 id, f32 fluid_left, i32 flags, i32 every, f32 since, i32 guests, i32 takings) { return Obj { kChangingRoom, id, Bytes().put_f32(fluid_left).put_i32(1).put_i32(flags).put_i32(every).put_u64(500).put_u8(0).put_u64(90).put_i32(2).put_f32(since).put_i32(guests).put_i32(takings) }; };
+    const auto l = load(schema(), { terrain_obj(1, make_terrain_3x2()), room(700, 0.75f, 2, 0, 120.5f, 40, 4000), room(701, 1, 2 | 4, 2, -1, 0, 0) });
+    REQUIRE(l->world);
+    REQUIRE(l->world->changing_rooms.size() == 2);
+    const auto& used = l->world->changing_rooms[0];
+    CHECK(used.object_ref == 90);
+    CHECK(used.segment == 500);
+    CHECK(used.open);
+    CHECK(used.fluid == 1);
+    CHECK(used.guests == 40);
+    CHECK(used.takings.value == 4000);
+    CHECK_FALSE(used.broken);
+    CHECK(used.inspect_every == 0);
+    REQUIRE(used.since_inspection.has_value());
+    CHECK(used.since_inspection->value == doctest::Approx(120.5f));
+    CHECK(used.fluid_left.value == doctest::Approx(0.75f));
+    // The broken-down bit of its flags; never inspected.
+    CHECK(l->world->changing_rooms[1].broken);
+    CHECK_FALSE(l->world->changing_rooms[1].since_inspection.has_value());
 }
 
 TEST_CASE("load_world: waterfalls, from their lip down to where they land")

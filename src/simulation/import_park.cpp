@@ -927,6 +927,25 @@ namespace rct3::simulation
             attraction.price = { room.ticket };
             attraction.open = room.open;
             r.get_or_emplace<PoolTank>(e).fluid = static_cast<PoolFluid>(std::min<u8>(room.fluid, 2));
+            // A room new to the simulation carries on as it was saved; one it has already runs on.
+            if (was == rooms.end())
+            {
+                const save::model::ChangingRoomState& saved = room.saved;
+                attraction.customers = static_cast<u32>(std::clamp<i64>(saved.guests, 0, std::numeric_limits<u32>::max()));
+                attraction.income = saved.takings;
+                r.get<PoolTank>(e).left = saved.fluid_left;
+                const i32 every = saved.inspect_every;
+                r.emplace_or_replace<Upkeep>(
+                    e,
+                    Upkeep {
+                        .broken = saved.broken,
+                        .since_inspection = saved.since_inspection.value_or(units::Seconds { }),
+                        .inspect_every = every >= 0 && std::cmp_less(every, kInspectionSeconds.size()) ? kInspectionSeconds[static_cast<usize>(every)] : kInspectionSeconds[kRoomInspection],
+                    });
+            }
+            // Broken down, it stays shut until mended, whatever its flag says.
+            if (const auto* upkeep = r.try_get<Upkeep>(e); upkeep != nullptr && upkeep->broken)
+                attraction.open = false;
             r.emplace_or_replace<PoolDoor>(e, PoolDoor { .pool = pool, .col = room.col, .row = room.row, .room = middle(room.col, room.row, surface), .poolside = middle(square->col, square->row, surface) + glm::vec3 { 0, kTuning.pools.deck.value, 0 } });
         }
         // A complex kept keeps its dirt; a new one takes what its rooms were saved with.

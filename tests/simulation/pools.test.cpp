@@ -62,6 +62,48 @@ TEST_CASE("a changing room opens on the path tile before its door, at its comple
     CHECK(pool.paved.size() == 1);
 }
 
+TEST_CASE("a changing room from a saved park carries on with its guests, takings, upkeep and fluid")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 5, 0 });
+    rct3::park::pools::PoolMap pools;
+    pools.squares.push_back({ .col = 5, .row = 2, .kind = rct3::park::pools::PoolKind::Tile });
+    pools.squares.push_back({ .col = 5, .row = 3 });
+    pools.rooms.push_back({ .col = 5, .row = 1, .side = rct3::park::Side { 0 }, .open = true, .saved = { .guests = 30, .takings = { 6000 }, .inspect_every = 0, .since_inspection = units::Seconds { 90 }, .fluid_left = { 0.5f } } });
+    import_pools(park.world(), pools);
+    auto& r = park.world().registry;
+    const entt::entity room = room_of(r);
+    REQUIRE(room != entt::null);
+    CHECK(r.get<Attraction>(room).customers == 30);
+    CHECK(r.get<Attraction>(room).income.value == 6000);
+    CHECK(r.get<Attraction>(room).open);
+    CHECK(r.get<PoolTank>(room).left.value == doctest::Approx(0.5f));
+    REQUIRE(r.all_of<Upkeep>(room));
+    CHECK(r.get<Upkeep>(room).since_inspection.value == doctest::Approx(90));
+    CHECK(r.get<Upkeep>(room).inspect_every == kInspectionSeconds[0]);
+    CHECK_FALSE(r.get<Upkeep>(room).broken);
+
+    SUBCASE("taken in again, it keeps what it has done since")
+    {
+        r.get<Attraction>(room).customers = 31;
+        import_pools(park.world(), pools);
+        CHECK(r.get<Attraction>(room).customers == 31);
+    }
+    SUBCASE("broken down, it stays shut, as the park left it, until mended")
+    {
+        Sandbox broken_park;
+        broken_park.path({ 0, 0 }, { 5, 0 });
+        pools.rooms[0].saved.broken = true;
+        import_pools(broken_park.world(), pools);
+        auto& b = broken_park.world().registry;
+        const entt::entity shut = room_of(b);
+        CHECK_FALSE(b.get<Attraction>(shut).open);
+        CHECK(b.get<Upkeep>(shut).broken);
+        import_pools(broken_park.world(), pools);
+        CHECK_FALSE(b.get<Attraction>(shut).open);
+    }
+}
+
 TEST_CASE("a guest wishing to swim pays at the changing room, swims for their stay and comes out at the door")
 {
     Sandbox park;

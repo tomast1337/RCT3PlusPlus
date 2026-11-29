@@ -1008,8 +1008,8 @@ TEST_CASE("a lap's graphs take a sample each tenth of a second, newest first whe
     for (i32 i = 0; i < 3; ++i)
     {
         c.at = static_cast<f32>(i);
-        record(lap, c, 0.06f);
-        record(lap, c, 0.06f);
+        record(lap, c, 0.05f);
+        record(lap, c, 0.05f);
         c.speed += 1;
     }
     REQUIRE(lap.speed.size() == 3);
@@ -1082,6 +1082,27 @@ TEST_CASE("a lap counts the times its train turns upside down and goes up a lift
     }
     CHECK(lap.inversions == 1);
     CHECK(lap.lift_hills == 1);
+}
+
+TEST_CASE("a lap run in steps longer than a sample keeps its time and length")
+{
+    Coaster c;
+    c.distance = { 0, 100 };
+    c.height = { 0, 0 };
+    c.points = { { 0, 0, 0 }, { 0, 0, 100 } };
+    c.ups = { { 0, 1, 0 }, { 0, 1, 0 } };
+    c.kinds = { Stretch::Plain, Stretch::Plain };
+    c.speed = 8;
+    LapRecorder lap;
+    // Ten seconds in quarter-second steps, as the park steps.
+    for (i32 step = 0; step < 40; ++step)
+    {
+        c.at = 2.0f * static_cast<f32>(step);
+        record(lap, c, 0.25f);
+    }
+    const auto results = lap_results(lap);
+    CHECK(results.ride_time.value == doctest::Approx(10).epsilon(0.02));
+    CHECK(results.ride_length.value == doctest::Approx(80).epsilon(0.02));
 }
 
 TEST_CASE("a turn banked to suit the train's speed presses riders into their seats, not sideways")

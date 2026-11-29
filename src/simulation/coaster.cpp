@@ -162,12 +162,19 @@ namespace rct3::simulation
         constexpr f32 kSample = 1.0f / static_cast<f32>(save::model::kGraphSamplesPerSecond);
         if (lap.seconds < kSample)
             return;
-        lap.speed.push_back(lap.speed_sum / lap.seconds);
-        lap.altitude.push_back(lap.height_sum / lap.seconds);
-        lap.vertical.push_back(lap.vertical_sum / lap.seconds);
-        lap.lateral.push_back(lap.lateral_sum / lap.seconds);
-        lap.seconds = 0;
-        lap.speed_sum = lap.height_sum = lap.vertical_sum = lap.lateral_sum = 0;
+        // A step longer than a sample gives a sample for each one it covers, so a lap's samples keep its time.
+        const f32 speed = lap.speed_sum / lap.seconds, height = lap.height_sum / lap.seconds, vertical = lap.vertical_sum / lap.seconds, lateral = lap.lateral_sum / lap.seconds;
+        for (; lap.seconds >= kSample; lap.seconds -= kSample)
+        {
+            lap.speed.push_back(speed);
+            lap.altitude.push_back(height);
+            lap.vertical.push_back(vertical);
+            lap.lateral.push_back(lateral);
+        }
+        lap.speed_sum = speed * lap.seconds;
+        lap.height_sum = height * lap.seconds;
+        lap.vertical_sum = vertical * lap.seconds;
+        lap.lateral_sum = lateral * lap.seconds;
     }
 
     save::model::RideGraphs end_lap(LapRecorder& lap)

@@ -1306,7 +1306,13 @@ namespace rct3::scene::track
                 const rct3::park::ride::RideCars cars = rct3::park::ride::ride_cars(std::span(&ghost, 1), 0);
                 park::load_car_models(scene, *assets.install, cars);
                 if (const auto model = cars.pieces.empty() ? scene.models.end() : scene.models.find(rct3::park::object::model_ref(cars.pieces.front())); model != scene.models.end())
-                    park::fit_car(*train, model->second, b.ride->value < scene.track_rules.size() ? &scene.track_rules[b.ride->value] : nullptr);
+                {
+                    units::Mass mass { };
+                    for (usize i = 0; i < cars.pieces.size(); ++i)
+                        if (const auto piece = scene.models.find(rct3::park::object::model_ref(cars.pieces[i])); piece != scene.models.end() && !cars.spots[i].lift)
+                            mass.value += piece->second.mass;
+                    park::fit_car(*train, model->second, mass, b.ride->value < scene.track_rules.size() ? &scene.track_rules[b.ride->value] : nullptr);
+                }
                 TrackBuilding::GhostTrain& t = b.test.emplace(TrackBuilding::GhostTrain { .train = *train, .spots = cars.spots, .stood_at = ghost.trains.front().distance.value });
                 for (const save::model::PlacedObject& car : cars.pieces)
                     t.stood.push_back(cars.fitted.at(car.id));

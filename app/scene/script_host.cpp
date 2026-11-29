@@ -251,8 +251,8 @@ namespace rct3::scene
             Json found { { "x", (r.x0 + r.x1) / 2 * across }, { "y", (r.y0 + r.y1) / 2 * down }, { "left", r.x0 * across }, { "top", r.y0 * down }, { "right", r.x1 * across }, { "bottom", r.y1 * down } };
             if (!w->enabled)
                 found["disabled"] = true;
-            if (const auto* b = dynamic_cast<const ui::widgets::Button*>(core::as_pointer(w)); b != nullptr && b->toggle)
-                found["on"] = b->on;
+            if (const auto* b = dynamic_cast<const ui::widgets::Button*>(core::as_pointer(w)); b != nullptr && (b->toggle || b->kept_down))
+                found["on"] = b->on || b->kept_down;
             if (const auto* b = dynamic_cast<const ui::widgets::Button*>(core::as_pointer(w)); b != nullptr && !b->text.empty())
                 found["text"] = strings::to_utf8(b->text);
             if (const auto* t = dynamic_cast<const ui::widgets::Tickbox*>(core::as_pointer(w)); t != nullptr)
@@ -1848,8 +1848,21 @@ namespace rct3::scene
             {
                 const save::model::Ride& ride = park.rides.rides[i];
                 const save::model::Station* station = ride.stations.empty() ? nullptr : &ride.stations.front();
-                Json one { { "index", i },      { "name", ride.base.name },     { "symbol", ride.base.symbol }, { "overlay", ride.base.overlay_path },  { "flat", ride.kind == save::model::RideKind::Flat }, { "kind", std::array { "tracked", "flat", "facility", "gallery" }[std::to_underlying(ride.kind)] }, { "site", spot_json(ride.base.spot) }, { "entrance", spot_json(station ? station->entrance_spot : std::nullopt) }, { "exit", spot_json(station ? station->exit_spot : std::nullopt) },
-                           { "joined", false }, { "fence", ride.fence_symbol }, { "music", ride.music },        { "demolished", ride.base.demolished }, { "graphSamples", ride.graphs.speed.size() } };
+                Json one { { "index", i },
+                           { "name", ride.base.name },
+                           { "symbol", ride.base.symbol },
+                           { "overlay", ride.base.overlay_path },
+                           { "flat", ride.kind == save::model::RideKind::Flat },
+                           { "kind", std::array { "tracked", "flat", "facility", "gallery" }[std::to_underlying(ride.kind)] },
+                           { "site", spot_json(ride.base.spot) },
+                           { "entrance", spot_json(station ? station->entrance_spot : std::nullopt) },
+                           { "exit", spot_json(station ? station->exit_spot : std::nullopt) },
+                           { "joined", false },
+                           { "fence", ride.fence_symbol },
+                           { "fenceColours", ride.fence_colours },
+                           { "music", ride.music },
+                           { "demolished", ride.base.demolished },
+                           { "graphSamples", ride.graphs.speed.size() } };
                 for (const auto& [field, id] : { std::pair { "entranceItem", station ? station->entrance : 0 }, std::pair { "exitItem", station ? station->exit : 0 } })
                 {
                     const auto door = id == 0 ? park.objects.end() : std::ranges::find(park.objects, id, &save::model::PlacedObject::id);

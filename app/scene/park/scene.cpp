@@ -387,7 +387,7 @@ namespace rct3::scene::park
         {
             const bool placing = scene.placing.item && (scene.placing.step == RidePlacing::Step::Ride || scene.placing.step == RidePlacing::Step::Scenery);
             const bool land = scene.land.tool == LandTools::Tool::Shape || scene.land.tool == LandTools::Tool::Paint || scene.land.tool == LandTools::Tool::Buy;
-            return scene.building.ride || placing || land || footpath_panel_open(scene) || pool_panel_open(scene) || scene.deleting.tool == DeleteTools::Tool::Area || scene.structures.tool != StructureTools::Tool::None;
+            return scene.building.ride || placing || scene.ride_looks.fence || land || footpath_panel_open(scene) || pool_panel_open(scene) || scene.deleting.tool == DeleteTools::Tool::Area || scene.structures.tool != StructureTools::Tool::None;
         }
 
         /// Puts the window of a ride, a stall, a person or a piece of scenery away.
@@ -415,6 +415,7 @@ namespace rct3::scene::park
             stop_structure_tools(scene);
             stop_pooling(scene);
             stop_enclosing(scene);
+            scene.ride_looks.fence.reset();
         }
     } // namespace
 
@@ -679,6 +680,7 @@ namespace rct3::scene::park
             footpath_drag(scene, pointer.position, { view.width(), view.height() }, { .down = pointer.down && !input.middle && (going || !over), .over_interface = over, .shift = input.shift, .control = input.control, .cancel = input.right });
             // The tools below work with the left button alone.
             const ToolInput tool_input { .down = pointer.down && !input.right && !input.middle, .over_interface = over, .shift = input.shift };
+            update_ride_looks(device, scene, assets);
             update_ride_placing(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input, input.commands);
             update_land_tools(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input, elapsed);
             update_enclosing(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input);
@@ -927,6 +929,14 @@ namespace rct3::scene::park
                     info->hide();
                 }
             }
+            // The fence button swaps the window for the panel of the fence's looks.
+            else if (change && scene.shown && scene.shown->kind == rct3::park::AttractionRef::Kind::Ride && change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Fence))
+            {
+                const save::model::RideIndex ride = scene.shown->ride();
+                hide_info(scene);
+                put_tools_away(scene);
+                scene.ride_looks.fence = ride;
+            }
             else if (change && scene.shown && change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Demolish))
                 ask_demolish(scene, *assets.strings, assets.palette, { *scene.shown });
             else if (change && scene.shown && scene.shown->kind == rct3::park::AttractionRef::Kind::Ride && change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::SaveDesign))
@@ -940,8 +950,7 @@ namespace rct3::scene::park
                 // Longer trains fit fewer times round the track, so the page shows the new limits; a new name, once
                 // applied, and the graph's series show.
                 scene.info_after_actions = scene.info_after_actions || change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Name);
-                if (change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Trains) || change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Cars) || change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::CarKind) || (change->id >= ui::screens::info::control_id(ui::screens::info::AttractionControl::SpeedSeries) && change->id <= ui::screens::info::control_id(ui::screens::info::AttractionControl::LateralSeries))
-                    || (change->id >= ui::screens::info::control_id(ui::screens::info::AttractionControl::FenceStyle) && change->id <= ui::screens::info::control_id(ui::screens::info::AttractionControl::ExitStyle)) || change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Fence))
+                if (change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Trains) || change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Cars) || change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::CarKind) || (change->id >= ui::screens::info::control_id(ui::screens::info::AttractionControl::SpeedSeries) && change->id <= ui::screens::info::control_id(ui::screens::info::AttractionControl::LateralSeries)))
                     show_info_page(scene, *info, assets, options);
             }
             else if (auto* rules = change && scene.shown_prop && (change->id == ui::screens::info::kPassportStampsControl || change->id == ui::screens::info::kPassportGiftControl) ? scene.sim.registry.ctx().find<simulation::PassportRules>() : nullptr)

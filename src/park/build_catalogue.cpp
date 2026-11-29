@@ -539,10 +539,10 @@ namespace rct3::park
         // Rides take the first entrance and exit of their own theme.
         const auto first_of = [&](ItemCategory category) {
             const auto found = std::ranges::find_if(scenery, [&](const ovl::SceneryItemEntry& e) { return e.item && e.item->type == std::to_underlying(category); });
-            return found == scenery.end() ? std::string { } : std::string(found->name);
+            return found == scenery.end() ? std::pair<std::string, std::string> { } : std::pair { std::string(found->name), std::string(found->item->icon) };
         };
-        const std::string entrance = first_of(ItemCategory::RideEntrance);
-        const std::string exit = first_of(ItemCategory::RideExit);
+        const auto [entrance, entrance_icon] = first_of(ItemCategory::RideEntrance);
+        const auto [exit, exit_icon] = first_of(ItemCategory::RideExit);
         // Everything a theme's overlay offers is of that theme.
         std::optional<i32> style_index;
         std::string style, style_title, fence;
@@ -577,6 +577,8 @@ namespace rct3::park
                 items[i].entrance = entrance;
                 items[i].exit = exit;
                 items[i].door_overlay = path;
+                items[i].entrance_icon = entrance_icon;
+                items[i].exit_icon = exit_icon;
             }
         }
     }
@@ -678,6 +680,8 @@ namespace rct3::park
                 item.entrance = plain->entrance;
                 item.exit = plain->exit;
                 item.door_overlay = plain->door_overlay;
+                item.entrance_icon = plain->entrance_icon;
+                item.exit_icon = plain->exit_icon;
             }
             if ((item.kind == BuildKind::FlatRide || item.kind == BuildKind::TrackedRide) && item.fence.empty() && plain_fence != items.end())
                 item.fence = plain_fence->fence;

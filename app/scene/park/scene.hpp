@@ -65,6 +65,7 @@
 #include "scene/park/view.hpp"
 #include "scene/park/water.hpp"
 #include "scene/park/waterfalls.hpp"
+#include "scene/ride_looks.hpp"
 #include "scene/ride_placing.hpp"
 #include "scene/save_browser.hpp"
 #include "scene/structure_tools.hpp"
@@ -840,7 +841,6 @@ namespace rct3::scene::park
         /// with info_tab when the panel goes from one to the other.
         ui::screens::info::AttractionTab other_info_tab = ui::screens::info::AttractionTab::View;
         bool info_tracked = false;               ///< Whether info_tab is the tracked rides' one
-        bool ride_styles_shown = false;          ///< Whether a ride's window shows the looks of its fence and doors to pick from
         usize info_section = 0;                  ///< Of the open tab's page
         std::vector<std::u16string> tunes;       ///< The install's music, by name, for rides to play
         std::vector<std::u16string> tune_labels; ///< Each of tunes as its window lists it, with its style
@@ -1005,6 +1005,7 @@ namespace rct3::scene::park
         DeleteTools deleting;                                          ///< The delete menu's tool out
         LandTools land;                                                ///< The land menu's shape and paint tools
         RidePlacing placing;                                           ///< The ride picked in a build list, while it is placed
+        RideLooks ride_looks;                                          ///< A ride's fence or doors, while their looks are picked
         StructureTools structures;                                     ///< The scenery menu's tools that pick out and place structures
         DesignFiles designs;                                           ///< The window that saves a ride's design
         LedSigns led_signs;                                            ///< The scrolling boards over queues and on park entrances

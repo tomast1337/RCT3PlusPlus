@@ -17,9 +17,9 @@ namespace rct3::park::ride
         }
 
         /// Adds the style to `styles` once; a theme's own item names it over one that only borrows it.
-        void add(std::vector<ExtraStyle>& styles, ExtraStyle style, bool own)
+        void add(std::vector<DoorStyle>& styles, DoorStyle style, bool own)
         {
-            const auto same = std::ranges::find_if(styles, [&](const ExtraStyle& s) { return strings::equals_ignoring_case(s.symbol, style.symbol) && same_overlay(s.overlay, style.overlay); });
+            const auto same = std::ranges::find_if(styles, [&](const DoorStyle& s) { return strings::equals_ignoring_case(s.symbol, style.symbol) && same_overlay(s.overlay, style.overlay); });
             if (same == styles.end())
                 styles.push_back(std::move(style));
             else if (own && !style.title.empty())
@@ -27,24 +27,20 @@ namespace rct3::park::ride
         }
     } // namespace
 
-    RideStyles ride_styles(std::span<const BuildItem> items)
+    std::vector<DoorStyle> door_styles(std::span<const BuildItem> items)
     {
-        RideStyles styles;
+        std::vector<DoorStyle> doors;
         for (const BuildItem& item : items)
         {
-            if (item.kind != BuildKind::FlatRide && item.kind != BuildKind::TrackedRide)
-                continue;
-            if (!item.fence.empty() && !item.fence_overlay.empty())
-                add(styles.fences, { .title = item.style_title, .symbol = item.fence, .overlay = item.fence_overlay }, same_overlay(item.overlay, item.fence_overlay));
-            if (!item.entrance.empty() && !item.exit.empty())
-                add(styles.doors, { .title = item.style_title, .symbol = item.entrance, .exit_symbol = item.exit, .overlay = item.door_overlay }, same_overlay(item.overlay, item.door_overlay));
+            if ((item.kind == BuildKind::FlatRide || item.kind == BuildKind::TrackedRide) && !item.entrance.empty() && !item.exit.empty())
+                add(doors, { .title = item.style_title, .symbol = item.entrance, .exit_symbol = item.exit, .icon = item.entrance_icon, .exit_icon = item.exit_icon, .overlay = item.door_overlay }, same_overlay(item.overlay, item.door_overlay));
         }
-        return styles;
+        return doors;
     }
 
-    std::optional<usize> style_of(std::span<const ExtraStyle> styles, std::string_view symbol, std::string_view overlay, DoorEnd end)
+    std::optional<usize> style_of(std::span<const DoorStyle> styles, std::string_view symbol, std::string_view overlay, DoorEnd end)
     {
-        const auto found = std::ranges::find_if(styles, [&](const ExtraStyle& s) { return strings::equals_ignoring_case(end == DoorEnd::Exit ? s.exit_symbol : s.symbol, symbol) && same_overlay(s.overlay, overlay); });
+        const auto found = std::ranges::find_if(styles, [&](const DoorStyle& s) { return strings::equals_ignoring_case(end == DoorEnd::Exit ? s.exit_symbol : s.symbol, symbol) && same_overlay(s.overlay, overlay); });
         return found == styles.end() ? std::nullopt : std::optional { static_cast<usize>(found - styles.begin()) };
     }
 

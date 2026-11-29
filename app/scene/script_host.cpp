@@ -1970,6 +1970,7 @@ namespace rct3::scene
                         one["running"] = fleet->trains.size();
                         one["moving"] = std::ranges::count_if(fleet->trains, [](const simulation::Coaster& c) { return c.running; });
                         one["lapSamples"] = fleet->lap.speed.size();
+                        one["lapTime"] = fleet->lap_time.value;
                         Json at = Json::array();
                         for (usize t = 0; t < fleet->trains.size(); ++t)
                         {

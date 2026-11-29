@@ -1023,6 +1023,24 @@ TEST_CASE("a lap's graphs take a sample each tenth of a second, newest first whe
     CHECK(lap.speed.empty());
 }
 
+TEST_CASE("a lap's time and graphs leave out the train's waits")
+{
+    Coaster c;
+    c.distance = { 0, 100 };
+    c.height = { 5, 5 };
+    c.points = { { 0, 5, 0 }, { 0, 5, 100 } };
+    c.kinds = { Stretch::Plain, Stretch::Plain };
+    LapRecorder lap;
+    c.speed = 4;
+    record(lap, c, 0.5f);
+    c.speed = 0; // Held, as for the block ahead
+    record(lap, c, 3);
+    c.speed = 4;
+    record(lap, c, 0.25f);
+    CHECK(lap.under_way == doctest::Approx(0.75f));
+    CHECK(lap.speed.size() == 7); // A sample each tenth of a second under way
+}
+
 TEST_CASE("a long lap's graphs keep its last samples")
 {
     LapRecorder lap;

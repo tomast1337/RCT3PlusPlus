@@ -339,7 +339,8 @@ namespace rct3::simulation
     /// banked turn presses riders into their seats rather than sideways.
     struct LapRecorder
     {
-        f32 seconds = 0; ///< Into the sample being taken
+        f32 seconds = 0;   ///< Into the sample being taken
+        f32 under_way = 0; ///< Of the lap so far, the seconds the train was moving
         f32 speed_sum = 0, height_sum = 0, vertical_sum = 0, lateral_sum = 0;
         std::vector<f32> speed, altitude, vertical, lateral; ///< Oldest first
         /// What the samples cannot tell: times the train turned upside down, and went up a lift hill.
@@ -353,7 +354,8 @@ namespace rct3::simulation
     /// Samples a ride's graphs keep in a park file, the lap's last ones.
     inline constexpr usize kLapSamples = 200;
 
-    /// Adds `seconds` of the run of `coaster`'s train, as it is now, to `lap`.
+    /// Adds `seconds` of the run of `coaster`'s train, as it is now, to `lap`: nothing while it stands still, as
+    /// a lap's time and graphs leave out its waits on the way.
     void record(LapRecorder& lap, const Coaster& coaster, f32 seconds);
 
     /// The lap recorded into `lap`, newest sample first as saved and no more than kLapSamples, and starts the

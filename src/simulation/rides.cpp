@@ -630,6 +630,7 @@ namespace rct3::simulation
                     {
                         fleet->lap_samples = fleet->lap.speed.size();
                         fleet->lap_results = lap_results(fleet->lap);
+                        fleet->lap_time = { fleet->lap.under_way };
                         fleet->lap_done = end_lap(fleet->lap);
                         ride.untested = false;
                     }

@@ -172,6 +172,7 @@ namespace rct3::simulation
         std::optional<save::model::RideGraphs> lap_done { };
         std::optional<save::model::TestResults> lap_results { }; ///< And its test results, likewise
         usize lap_samples = 0;                                   ///< Taken over the first train's last whole lap, before the graphs keep only its end
+        units::Seconds lap_time { };                             ///< The first train's last whole lap, its waits on the way left out
     };
 
     /// A ride whose trains have crashed, and how long since the last did. A crashed train's cars fly off as

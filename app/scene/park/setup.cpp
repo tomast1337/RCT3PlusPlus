@@ -1446,10 +1446,11 @@ namespace rct3::scene::park
         {
             // The park's own pools, then those the player laid, which the park keeps as squares. A park from the game
             // has its pools taken in as squares too, the pieces and rooms it placed for them left for those the squares
-            // place, so the pool tool works on them; a park saved since keeps them as squares itself.
+            // place, so the pool tool works on them; a park saved since keeps them as squares itself, unless saved before
+            // the pools were kept as they are now.
             if (!world->pool_segments.empty())
             {
-                if (!saved)
+                if (!saved || !saved->pools)
                 {
                     scene.pools = rct3::park::pools::saved_pools(*world, world->objects);
                     // A room's scenery may be kept twice on its tile, once not named by the room: both go, or the one left

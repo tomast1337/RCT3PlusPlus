@@ -3150,12 +3150,29 @@ namespace rct3::scene::park
         saved.day_mode = scene.day_clock.mode;
         saved.animals = parkfile::keep_animals(scene.sim, scene.enclosures);
         saved.pools = scene.pooling.before ? *scene.pooling.before : scene.pools; // Even none, so the game's pools stay sold
-        // Each room keeps its complex's dirt, in the game's parks' measure.
+        // Each room keeps how it has run, and its complex's dirt in the game's parks' measure.
         for (const auto [e, door] : scene.sim.registry.view<const simulation::PoolDoor>().each())
-            if (const auto* pool = scene.sim.registry.valid(door.pool) ? scene.sim.registry.try_get<const simulation::SwimPool>(door.pool) : nullptr)
-                for (rct3::park::pools::PoolRoom& room : saved.pools->rooms)
-                    if (room.col == door.col && room.row == door.row)
+            for (rct3::park::pools::PoolRoom& room : saved.pools->rooms)
+                if (room.col == door.col && room.row == door.row)
+                {
+                    const auto& r = scene.sim.registry;
+                    if (const auto* attraction = r.try_get<const simulation::Attraction>(e))
+                    {
+                        room.saved.guests = attraction->customers;
+                        room.saved.takings = attraction->income;
+                    }
+                    if (const auto* upkeep = r.try_get<const simulation::Upkeep>(e))
+                    {
+                        room.saved.broken = upkeep->broken;
+                        room.saved.since_inspection = upkeep->since_inspection;
+                        const auto row = std::ranges::find(simulation::kInspectionSeconds, upkeep->inspect_every);
+                        room.saved.inspect_every = static_cast<i32>(row != simulation::kInspectionSeconds.end() ? row - simulation::kInspectionSeconds.begin() : simulation::kRoomInspection);
+                    }
+                    if (const auto* tank = r.try_get<const simulation::PoolTank>(e))
+                        room.saved.fluid_left = tank->left;
+                    if (const auto* pool = r.valid(door.pool) ? r.try_get<const simulation::SwimPool>(door.pool) : nullptr)
                         room.dirt = pool->dirt.value * static_cast<f32>(pool->water.size()) * simulation::kTuning.pools.saved_dirt;
+                }
         for (const auto [e, item] : scene.sim.registry.view<const simulation::PathItem>().each())
             if (item.broken && item.object != 0)
                 saved.broken_items.push_back(item.object);

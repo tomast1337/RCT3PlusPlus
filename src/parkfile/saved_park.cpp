@@ -713,7 +713,7 @@ namespace rct3::parkfile
         if (park.animals)
             put_chunk(w, "ANML", 8, *park.animals);
         if (park.pools)
-            put_chunk(w, "POOL", 10, *park.pools);
+            put_chunk(w, "POOL", 11, *park.pools);
         if (park.litter)
             put_chunk(w, "LITR", 1, *park.litter);
         if (!park.queues.empty())
@@ -820,8 +820,11 @@ namespace rct3::parkfile
             }
             if (tag == "POOL")
             {
-                if (park.pools || version != 10) // 9 adds the ground each square dug, 10 the rooms' dirt
+                if (park.pools || version > 11) // 9 adds the ground each square dug, 10 the rooms' dirt, 11 how each room has run
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
+                // A park saved before is opened as one saved before the pools were kept.
+                if (version < 11)
+                    return { };
                 return get_chunk(tag, body, park.pools.emplace());
             }
             if (tag == "LITR")

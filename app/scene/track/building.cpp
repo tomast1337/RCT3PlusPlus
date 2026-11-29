@@ -818,6 +818,7 @@ namespace rct3::scene::track
             return false;
         if (!scene.desktop->root().find(kPanelName))
         {
+            placing->show_page({ }); // Of a ride's looks, say, its window left open
             auto& panel = placing->body().add<ui::screens::build::ConstructionPanel>("construction", ui::game_skins::construction_panel_style(assets.palette), std::array { std::u16string(assets.strings->get(kToggleHelps[0])), std::u16string(assets.strings->get(kToggleHelps[1])), std::u16string(assets.strings->get(kToggleHelps[2])), std::u16string(assets.strings->get(kToggleHelps[3])), std::u16string(assets.strings->get(kToggleHelps[4])) }, std::u16string(assets.strings->get(kDemolishHelp)));
             panel.placement = ui::top_left(-kControlsLeft, -kControlsTop, ui::screens::build::construction_panel::kWidth, ui::screens::build::construction_panel::kHeight);
             panel.complete_button().tooltip = assets.strings->get(kCompleteHelp);

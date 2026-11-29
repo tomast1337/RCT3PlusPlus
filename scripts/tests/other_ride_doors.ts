@@ -42,8 +42,11 @@ async function doorsDone(i: RideIndex, what: string): Promise<void> {
 async function placeDoor(i: RideIndex, step: "entrance" | "exit"): Promise<void> {
     rides.show(i);
     await frames(5);
-    await ui.click(`info/body/Attraction_General_${step === "entrance" ? "Entrance" : "Exit"}`);
-    await frames(3);
+    // The exit follows the entrance by itself, its button held down: pressed again, it would put it away.
+    if (build.placing()?.step !== step) {
+        await ui.click(`info/body/Attraction_General_${step === "entrance" ? "Entrance" : "Exit"}`);
+        await frames(3);
+    }
     expect(build.placing()?.step === step, `placing the ${step}, not ${JSON.stringify(build.placing())}`);
     const seen = new Set<string>();
     for (let k = 0; k < 625 && build.placing()?.step === step; ++k) {

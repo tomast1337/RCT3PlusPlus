@@ -429,7 +429,8 @@ namespace rct3::scene
         if (panel && panel->take_closed())
             stop_ride_placing(scene);
         const bool whole = p.step == RidePlacing::Step::Ride || p.step == RidePlacing::Step::Scenery;
-        if (panel && panel->showing() && (!p.item || !whole))
+        // The panel is lent to the looks of a ride's fence or of the door being placed (scene/ride_looks.hpp).
+        if (panel && panel->showing() && scene.ride_looks.shown.empty() && (!p.item || !whole))
             panel->hide();
         if (!p.item)
             return;

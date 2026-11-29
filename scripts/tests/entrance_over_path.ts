@@ -5,7 +5,8 @@
 // ground along the entrance's row, passing under it. Then:
 //
 //   - the entrance keeps its raised floor, and the path runs on under it;
-//   - with its fence and entrance changed to another theme's from the ride's window, it still has its floor.
+//   - with its fence and entrance changed to another theme's from the panels of the ride's window, it still has its
+//     floor.
 //
 // A look from the side, along the path, shows both.
 //
@@ -91,32 +92,24 @@ expect(floored(), "the entrance's raised floor kept over the path");
 expect(ground(door.col), "the path under it kept");
 await look("entrance_over_path");
 
-// Another theme's fence and entrance, picked from the ride's window.
-/** Picks rows of the list `name` from the top down until `has` gives `want`. */
-async function pickRow(name: string, has: () => string, want: string): Promise<void> {
-    const body = must(ui.find("info/body"), "the window's body");
-    for (let k = 0; k < 12 && has() !== want; ++k) {
-        const list = must(ui.find(`info/body/${name}`), name);
-        pointer.move(body.x, body.y);
-        pointer.wheel(list.bottom > body.bottom ? -3 : list.top < body.top ? 3 : 0);
-        await frames(3);
-        await ui.click(`info/body/${name}`);
-        await frames(3);
-        keys.press("Home");
-        for (let i = 0; i < k; ++i) keys.press("Down");
-        await frames(1);
-        keys.press("Enter");
+// Another theme's fence and entrance, picked from the panels the ride's window opens.
+/** Presses the looks on the panel opened by the window's button `button` in turn until `has` gives `want`. */
+async function pick(button: string, has: () => string, want: string): Promise<void> {
+    rides.show(ride);
+    await until(() => ui.find(`info/body/${button}`) !== undefined, 120, "the ride's window");
+    await ui.click(`info/body/${button}`);
+    await until(() => (ui.children("placing/body")?.length ?? 0) > 1, 120, `the looks of ${button}`);
+    for (const look of must(ui.children("placing/body"), "the looks").filter((n) => !n.endsWith("_label"))) {
+        if (has() === want) break;
+        await ui.click(`placing/body/${look}`);
         await frames(5);
     }
-    expect(has() === want, `${name} picked as ${want}, not ${has()}`);
+    expect(has() === want, `${button} picked as ${want}, not ${has()}`);
+    keys.press("Escape");
+    await frames(3);
 }
-rides.show(ride);
-await until(() => ui.find("info/body/Attraction_General_PickFence") !== undefined, 120, "the ride's window");
-await ui.click("info/body/Attraction_General_PickFence");
-await until(() => ui.find("info/body/fence_style") !== undefined, 60, "the looks to pick from");
-await pickRow("fence_style", () => now().fence, "SteelWall_FenceStraight");
-await pickRow("entrance_style", () => now().entranceItem, "RocketEntrance");
-await ui.click("info/close");
+await pick("Attraction_General_PickFence", () => now().fence, "SteelWall_FenceStraight");
+await pick("Attraction_General_Entrance", () => now().entranceItem, "RocketEntrance");
 expect(floored(), "the entrance's raised floor kept with its new look");
 expect(ground(door.col), "the path under it still there");
 await look("restyled_entrance_over_path");

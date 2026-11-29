@@ -928,6 +928,8 @@ type RideInfo = {
     name: string;
     /** The fence round it, without its tag; empty when it has none. */
     fence: string;
+    /** The fence's three colours, each one of the 32. */
+    fenceColours: [number, number, number];
     /** The tune it plays, a file of the game's music folder; empty for none. */
     music: string;
     /** The scenery items its first station's entrance and exit are placed as; empty where it has none. */

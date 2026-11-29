@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// A ride's extras, changed from its window in the game's Vanilla Hills: its fence button shows the looks its fence,
-// entrance and exit may take, and each one picked shows in the park at once. A tune picked plays near the ride
+// A ride's extras, changed from its window in the game's Vanilla Hills: its fence, entrance and exit buttons open the
+// looks each may take, and each one picked shows in the park at once. A tune picked plays near the ride
 // while it is open, and all of it is still there once the park is saved and loaded again.
 //
 //   ./nob script scripts/tests/ride_extras.ts -- --audio
@@ -46,15 +46,25 @@ async function pickOther(name: string, has: () => string): Promise<string> {
     return has();
 }
 
-rides.show(ride);
-await until(() => ui.find("info/body/Attraction_General_PickFence") !== undefined, 120, "the ride's window");
-expect(ui.find("info/body/fence_style") === undefined, "the looks hidden until the fence button is pressed");
-await ui.click("info/body/Attraction_General_PickFence");
-await until(() => ui.find("info/body/fence_style") !== undefined, 60, "the looks to pick from");
-expect(
-    ui.find("info/body/entrance_style") !== undefined && ui.find("info/body/exit_style") !== undefined,
-    "door looks too",
-);
+/** Opens the panel of the window's button `button` and presses a look other than the one held down. */
+async function pickLook(button: string, has: () => string): Promise<string> {
+    const before = has();
+    rides.show(ride);
+    await until(() => ui.find(`info/body/${button}`) !== undefined, 120, "the ride's window");
+    await ui.click(`info/body/${button}`);
+    await until(() => (ui.children("placing/body")?.length ?? 0) > 1, 120, `the looks of ${button}`);
+    const other = must(
+        must(ui.children("placing/body"), "the looks").find(
+            (n) => !n.endsWith("_label") && ui.find(`placing/body/${n}`)?.on !== true,
+        ),
+        `another look than ${before}`,
+    );
+    await ui.click(`placing/body/${other}`);
+    await until(() => has() !== before, 120, `${button} changed from ${before}`);
+    keys.press("Escape");
+    await frames(3);
+    return has();
+}
 
 // The queue's railings before, which the new fence replaces.
 const queueBefore = (() => {
@@ -71,10 +81,12 @@ log(
     "objects on it",
     standingBefore,
 );
-const fence = await pickOther("fence_style", () => now().fence);
-const entrance = await pickOther("entrance_style", () => now().entranceItem);
-const exit = await pickOther("exit_style", () => now().exitItem);
+const fence = await pickLook("Attraction_General_PickFence", () => now().fence);
+const entrance = await pickLook("Attraction_General_Entrance", () => now().entranceItem);
+const exit = await pickLook("Attraction_General_Exit", () => now().exitItem);
 log("now fence", fence, "doors", entrance, exit);
+rides.show(ride);
+await until(() => ui.find("info/body/Attraction_General_PickFence") !== undefined, 120, "the ride's window");
 await screenshot("ride_window");
 
 // The park shows them: the new fence stands beside the entrance, and the doors are placed as the new items.

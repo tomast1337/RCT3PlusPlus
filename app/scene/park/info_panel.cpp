@@ -4,7 +4,6 @@
 #include "audio/ride_sounds.hpp"
 #include "core/types.hpp"
 #include "logging/log.hpp"
-#include "park/ride/styles.hpp"
 #include "scene/park/attraction_state.hpp"
 #include "scene/park/patrol.hpp"
 #include "scene/park/people.hpp"
@@ -330,27 +329,6 @@ namespace rct3::scene::park
                 if (a.saved != 0 && a.saved == f.common->id)
                     f.takings = ui::screens::info::Takings { .income = a.income, .customers = a.customers, .income_per_hour = units::Money { std::llround(rate.income) }, .customers_per_hour = rate.customers };
         f.now = scene.park.time;
-        // While its fence button is down, the looks its fence and doors may take, each theme's named after it.
-        if (f.ride != nullptr && scene.ride_styles_shown && f.station.value_or(false) && !f.pool_ride && scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
-        {
-            const rct3::park::ride::RideStyles styles = rct3::park::ride::ride_styles(scene.build.items.get());
-            const auto pick = [](std::span<const rct3::park::ride::ExtraStyle> list, std::optional<usize> picked) {
-                ui::screens::info::StylePick p { .picked = picked };
-                for (const rct3::park::ride::ExtraStyle& s : list)
-                    p.themes.push_back(strings::to_utf16(s.title.empty() ? s.symbol : s.title));
-                return p;
-            };
-            f.fence_style = pick(styles.fences, rct3::park::ride::style_of(styles.fences, f.ride->fence_symbol, f.ride->fence_overlay));
-            // Its doors' looks are those of its first station's.
-            const auto door = [&](u64 id, rct3::park::ride::DoorEnd end) {
-                const auto o = id == 0 ? scene.objects.end() : std::ranges::find(scene.objects, id, &save::model::PlacedObject::id);
-                return pick(styles.doors, o == scene.objects.end() ? std::nullopt : rct3::park::ride::style_of(styles.doors, o->symbol, o->overlay, end));
-            };
-            const save::model::Station no_station;
-            const save::model::Station& first = f.ride->stations.empty() ? no_station : f.ride->stations.front();
-            f.entrance_style = door(first.entrance, rct3::park::ride::DoorEnd::Entrance);
-            f.exit_style = door(first.exit, rct3::park::ride::DoorEnd::Exit);
-        }
         if (const auto painted = painted_object(scene, ref))
         {
             for (const usize slot : painted->second)
@@ -966,34 +944,6 @@ namespace rct3::scene::park
         }
         else if (change.id == ui::screens::info::control_id(Music))
             simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetRideMusic { .ride = ride->base.id, .file = audio::tune_file(static_cast<usize>(std::max(change.value, 0)), scene.tunes) });
-        else if (change.id == ui::screens::info::control_id(Fence))
-            scene.ride_styles_shown = !scene.ride_styles_shown;
-        else if (const bool fence = change.id == ui::screens::info::control_id(FenceStyle); fence || change.id == ui::screens::info::control_id(EntranceStyle) || change.id == ui::screens::info::control_id(ExitStyle))
-        {
-            if (!scene.build.items.valid() || scene.build.items.wait_for(std::chrono::seconds(0)) != std::future_status::ready || change.value < 0)
-                return;
-            const rct3::park::ride::RideStyles styles = rct3::park::ride::ride_styles(scene.build.items.get());
-            const std::vector<rct3::park::ride::ExtraStyle>& list = fence ? styles.fences : styles.doors;
-            if (std::cmp_greater_equal(change.value, list.size()))
-                return;
-            const rct3::park::ride::ExtraStyle& style = list[static_cast<usize>(change.value)];
-            wait_for_build(scene); // The build beside the frame reads the models loaded here
-            if (fence)
-            {
-                // In the fence's own colours, which its model has; one that does not load keeps the ride's.
-                simulation::actions::SetRideFence restyle { .ride = ride->base.id, .symbol = style.symbol, .overlay = style.overlay, .colours = ride->fence_colours };
-                if (const save::model::PlacedObject panel { .symbol = style.symbol, .overlay = style.overlay }; !style.symbol.empty() && load_object_model(scene, scene.placing.models, assets, panel))
-                    std::ranges::transform(scene.models.at(rct3::park::object::model_key(panel)).default_colours, restyle.colours.begin(), [](i32 c) { return static_cast<u8>(c); });
-                simulation::actions::ask(scene.actions, scene.sim, std::move(restyle));
-            }
-            else
-            {
-                const bool exits = change.id == ui::screens::info::control_id(ExitStyle);
-                const std::string& symbol = exits ? style.exit_symbol : style.symbol;
-                if (load_object_model(scene, scene.placing.models, assets, { .symbol = symbol, .overlay = style.overlay }))
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetRideDoors { .ride = ride->base.id, .exits = exits, .symbol = symbol, .overlay = style.overlay });
-            }
-        }
         else if (change.id == ui::screens::info::control_id(QueueSigns))
         {
             // The button turns them round.

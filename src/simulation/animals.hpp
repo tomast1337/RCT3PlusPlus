@@ -279,13 +279,17 @@ namespace rct3::simulation
         units::Seconds birth_gap { 5 };                        ///< Between one young of a litter and the next
         units::Share birth_toll { 0.3f };                      ///< Health a mother loses for each young born away from a house
         units::Seconds getting_up { 2 };                       ///< Standing still after eating, drinking or sleeping, while it gets up
-        units::Share play_chance { 0.3f };                     ///< Of a standing animal's choices, that it seeks another to play with
-        units::Distance play_reach { 35 };                     ///< Farthest across, either way, an animal it plays with stands
-        units::Distance play_height { 1 };                     ///< And farthest up or down
-        units::Distance play_apart { 2 };                      ///< The pair stand this far apart as they play
-        units::Seconds playing { 4 };                          ///< Together, once both stand
-        units::Seconds dozing { 3 };                           ///< A darted animal falling asleep before its crate comes
-        units::Seconds crate_fade { 1 };                       ///< The crate coming round a darted animal fades in over
+        units::Radians facing_slack { 0.08f };                 ///< Setting off on a stroll facing further from its way, it first turns on the spot
+        // shortcut: one rate for every kind and step, where each turn motion has its own length; take the turn's rate
+        // from the motion once the simulation knows the animals' motions.
+        units::TurnRate turning { 2 };     ///< How fast it turns on the spot
+        units::Share play_chance { 0.3f }; ///< Of a standing animal's choices, that it seeks another to play with
+        units::Distance play_reach { 35 }; ///< Farthest across, either way, an animal it plays with stands
+        units::Distance play_height { 1 }; ///< And farthest up or down
+        units::Distance play_apart { 2 };  ///< The pair stand this far apart as they play
+        units::Seconds playing { 4 };      ///< Together, once both stand
+        units::Seconds dozing { 3 };       ///< A darted animal falling asleep before its crate comes
+        units::Seconds crate_fade { 1 };   ///< The crate coming round a darted animal fades in over
         /// By its danger, how near an animal people on open ground where it stands run from it, as in the original
         /// game; nobody runs from one of danger 1 or less.
         std::array<units::Distance, 4> scare_reach { units::Distance { 0 }, units::Distance { 0 }, units::Distance { 20 }, units::Distance { 30 } };

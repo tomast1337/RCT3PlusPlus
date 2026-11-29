@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numbers>
 #include <vector>
 
 namespace rct3::simulation
@@ -620,7 +621,9 @@ namespace rct3::simulation
                         animal.busy = kRates.idle;
                     break;
                 case AnimalJob::Strolling:
-                    if (walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable))
+                    if (const f32 off = std::remainder(math::atan2(animal.goal.x - pose.position.x, animal.goal.z - pose.position.z) - pose.heading.value, 2 * std::numbers::pi_v<f32>); std::abs(off) > kRates.facing_slack.value && glm::vec2(animal.goal.x, animal.goal.z) != glm::vec2(pose.position.x, pose.position.z))
+                        pose.heading.value += std::copysign(std::min(std::abs(off), kRates.turning.value * dt.value), off);
+                    else if (walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable))
                     {
                         animal.job = AnimalJob::Idle;
                         animal.busy.value = idle_seconds(dice.state);

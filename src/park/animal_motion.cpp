@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <optional>
+#include <utility>
 
 namespace rct3::park
 {
@@ -49,6 +50,18 @@ namespace rct3::park
                     return AnimalMotion::InteractionA;
                 case PlayingSecond:
                     return AnimalMotion::InteractionB;
+                case TurningLeft20:
+                case TurningLeft45:
+                case TurningLeft90:
+                case TurningRight20:
+                case TurningRight45:
+                case TurningRight90:
+                {
+                    const auto turn = static_cast<AnimalMotion>(std::to_underlying(AnimalMotion::TurnLeft20) + (std::to_underlying(d) - std::to_underlying(TurningLeft20)));
+                    if (has(turn))
+                        return turn;
+                    break;
+                }
                 case Standing:
                     break;
             }
@@ -98,6 +111,10 @@ namespace rct3::park
         {
             if (doing != AnimalActivity::Standing || done)
                 change(start_of(doing), true);
+        }
+        else if (now_motion >= AnimalMotion::TurnLeft20 && doing >= AnimalActivity::TurningLeft20)
+        {
+            // The step it began turning with plays on, round again if need be, till it faces its way.
         }
         else if (now_motion != start_of(doing))
             change(start_of(doing), true);

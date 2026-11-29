@@ -150,6 +150,8 @@ await open("Attraction_General_Entrance");
 expect(build.placing()?.step === "entrance", `placing the entrance, not ${build.placing()?.step}`);
 expect(build.placing()?.flatten === "sharp", `the levelling kept, not ${build.placing()?.flatten}`);
 await screenshot("entrance");
+// Every set the park's themes hold: the plain one and two of each of four themes.
+expect(looks().length === 9, `nine entrances offered, not ${looks().length}: ${JSON.stringify(looks())}`);
 expect(ui.find("info/body/Attraction_General_Entrance")?.on === true, "the entrance button held down");
 const entrance = await pickOther("entrance", () => now().entranceItem);
 await frames(5);
@@ -161,6 +163,7 @@ await frames(5);
 await open("Attraction_General_Exit");
 expect(build.placing()?.step === "exit", `placing the exit, not ${build.placing()?.step}`);
 await screenshot("exit");
+expect(looks().length === 9, `nine exits offered, not ${looks().length}: ${JSON.stringify(looks())}`);
 const exit = await pickOther("exit", () => now().exitItem);
 await frames(5);
 await screenshot("exit_picked");

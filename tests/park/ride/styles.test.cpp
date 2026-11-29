@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "park/ride/styles.hpp"
 
+#include "park/item_category.hpp"
+
 #include <doctest/doctest.h>
+#include <utility>
 
 using namespace rct3;
 using park::BuildItem;
@@ -9,35 +12,33 @@ using park::BuildKind;
 
 namespace
 {
-    BuildItem ride(std::string overlay, std::string title, std::string door_overlay)
+    BuildItem door(std::string overlay, std::string symbol, park::ItemCategory end)
     {
-        return BuildItem {
-            .kind = BuildKind::FlatRide,
-            .overlay = std::move(overlay),
-            .entrance = "Gate",
-            .exit = "Arch",
-            .door_overlay = std::move(door_overlay),
-            .entrance_icon = "GateIcon",
-            .exit_icon = "ArchIcon",
-            .style_title = std::move(title),
-        };
+        return BuildItem { .list = park::BuildList::RideDoors, .kind = BuildKind::Scenery, .symbol = symbol, .overlay = std::move(overlay), .name_text = symbol + "Name", .icon = symbol + "Icon", .type = std::to_underlying(end), .style_title = "Castle" };
     }
 } // namespace
 
-TEST_CASE("each theme's doors are offered once, named after the theme whose own they are")
+TEST_CASE("each overlay's entrances take its exits in turn, the first with the first")
 {
+    using enum park::ItemCategory;
     const std::vector<BuildItem> items {
-        // A garden ride borrowing the plain doors, listed before the plain ride that owns them.
-        ride("Themes/Garden", "Garden", "Themes/Plain"), ride("Themes/Plain", "Plain", "Themes/Plain"), ride("Themes/Garden", "Garden", "Themes/Plain"), ride("Themes/Castle", "Castle", "Themes/Castle"), BuildItem { .kind = BuildKind::Scenery, .entrance = "Gate", .exit = "Arch", .door_overlay = "Themes/Shed" },
+        door("Themes/Plain", "Arch", RideExit),                                                                                                                                                                                                                                                                                                                                                                          // An exit listed before its entrance
+        door("Themes/Plain", "Gate", RideEntrance), door("Themes/Castle", "Portcullis", RideEntrance), BuildItem { .list = park::BuildList::Fences, .kind = BuildKind::Scenery, .symbol = "Wall", .overlay = "Themes/Castle" }, door("Themes/Castle", "Drawbridge", RideExit), door("Themes/Castle", "Postern", RideEntrance), door("Themes/Castle", "SallyPort", RideExit), door("Themes/Shed", "Hatch", RideEntrance), // No exit: no set
     };
     const std::vector<park::ride::DoorStyle> doors = park::ride::door_styles(items);
-    REQUIRE(doors.size() == 2);
-    CHECK(doors[0].title == "Plain");
+    REQUIRE(doors.size() == 3);
     CHECK(doors[0].symbol == "Gate");
     CHECK(doors[0].exit_symbol == "Arch");
     CHECK(doors[0].icon == "GateIcon");
     CHECK(doors[0].exit_icon == "ArchIcon");
-    CHECK(doors[1].overlay == "Themes/Castle");
+    CHECK(doors[0].overlay == "Themes/Plain");
+    CHECK(doors[1].symbol == "Portcullis");
+    CHECK(doors[1].exit_symbol == "Drawbridge");
+    CHECK(doors[1].name_text == "PortcullisName");
+    CHECK(doors[1].title == "Castle");
+    CHECK(doors[2].symbol == "Postern");
+    CHECK(doors[2].exit_symbol == "SallyPort");
+    CHECK(doors[2].exit_name_text == "SallyPortName");
 }
 
 TEST_CASE("a ride's door is found among the styles by its item, in any case and with either slash")

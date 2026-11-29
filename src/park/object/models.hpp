@@ -309,7 +309,7 @@ namespace rct3::park::object
         /// looking along +Z with +Y up, as its camera bones have them. A car hung under its track has them
         /// turned over. Its nose's are the front seat's where it has no nose camera.
         std::array<std::optional<glm::mat4>, 3> ride_eyes;
-        bool ride_eyes_on_part = false; ///< They are on `car_part`, so move with it
+        bool ride_eyes_on_part = false;  ///< They are on `car_part`, so move with it
         ovl::RideCameraTuning ride_look; ///< How they move, as the car's train sets it
         /// What it is heard making as it moves (audio/sound_scripts.hpp): per entry of its item's sound table, the
         /// sounds one of which plays, by name, and a script for each of its animations in the order listed.

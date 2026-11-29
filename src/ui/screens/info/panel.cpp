@@ -474,7 +474,8 @@ namespace rct3::ui::screens::info
                     widgets::Button& b = body_->add<widgets::Button>(name, c.icon.empty() ? style_.button : style_.tab_face, c.icon);
                     b.text = c.text;
                     b.font = font::FontRole::Small;
-                    b.icon_scale = info_panel::kPaintSize / info_panel::kIconSize;
+                    // Fitted, as a look's picture (a fence's, a door's) may be bigger than the icons'.
+                    b.icon_fit = info_panel::kPaintSize;
                     b.kept_down = c.value != 0;
                     w = &b;
                     break;

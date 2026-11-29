@@ -592,7 +592,6 @@ namespace rct3::scene::park
         }
         // Darts fly on, falling a little, till they strike the ground or a loose animal, which falls asleep; one
         // that strikes nothing is gone after a while. Only loose animals take a dart; others it passes by.
-        // shortcut: a dart is not drawn, only the dust where it strikes; draw the dart's model once it is found.
         if (!scene.darts.empty())
         {
             const std::vector<entt::entity> loose = loose_animals(scene);

@@ -197,6 +197,7 @@ namespace rct3::scene
             }
             (void)load_object_model(scene, scene.placing.models, assets, animal_crate());
             (void)load_object_model(scene, scene.placing.models, assets, animal_helicopter());
+            (void)load_object_model(scene, scene.placing.models, assets, animal_dart());
             animals_changed(device, scene);
         }
     } // namespace

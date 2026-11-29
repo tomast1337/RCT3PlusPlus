@@ -71,7 +71,7 @@ namespace rct3::scene
             if (animal.job == AnimalJob::Feeding)
                 return animal.hunger.value >= animal.thirst.value ? Eating : Drinking;
             // A darted animal lies down as one going to sleep does, then sleeps.
-            if (animal.job == AnimalJob::Sleeping || animal.job == AnimalJob::Tranquilised)
+            if (animal.job == AnimalJob::Sleeping || animal.job == AnimalJob::Tranquilised || animal.job == AnimalJob::AwaitingPickup)
                 return Sleeping;
             // At play once its time together runs; the one that sought the other plays the first half.
             if (animal.job == AnimalJob::Playing && animal.busy.value < simulation::kAnimalRates.playing.value && r.valid(animal.partner))
@@ -107,10 +107,18 @@ namespace rct3::scene
         return helicopter;
     }
 
+    save::model::PlacedObject animal_dart()
+    {
+        save::model::PlacedObject dart;
+        dart.symbol = "Darts";
+        dart.overlay = "WildAnimals/Darts/Darts";
+        return dart;
+    }
+
     void animals_changed(render::Device& device, park::ParkScene& scene)
     {
         DrawnAnimals& drawn = scene.drawn_animals;
-        for (save::model::PlacedObject shape : { animal_crate(), animal_helicopter() })
+        for (save::model::PlacedObject shape : { animal_crate(), animal_helicopter(), animal_dart() })
             if (scene.models.contains(rct3::park::object::model_key(shape)))
                 park::add_textures(device, scene, rct3::park::moving_meshes(std::span(&shape, 1), scene.models, scene.grid).mesh.batches);
         if (drawn.library)
@@ -136,34 +144,38 @@ namespace rct3::scene
         std::swap(was, drawn.motions);
         std::vector<entt::entity> crated;
         std::vector<glm::mat4> crate_places;
+        std::vector<f32> faded; // By crate, how far in it has faded
         std::vector<entt::entity> flown;
         std::vector<glm::mat4> helicopter_places;
         const save::model::PlacedObject crate = animal_crate();
         const save::model::PlacedObject helicopter = animal_helicopter();
         const bool helicopters = scene.models.contains(rct3::park::object::model_key(helicopter));
+        const save::model::PlacedObject dart = animal_dart();
+        const usize darts = scene.models.contains(rct3::park::object::model_key(dart)) ? scene.darts.size() : 0;
         for (const auto [e, animal, pose] : r.view<const simulation::Animal, const simulation::Pose>().each())
         {
             const simulation::Pose at = simulation::between_steps(pose, scene.sim_time / simulation::kTickSeconds);
             const glm::mat4 world = glm::rotate(glm::translate(glm::mat4(1.0f), at.position), at.heading.value, glm::vec3(0.0f, 1.0f, 0.0f));
+            // A darted animal still shows asleep while its crate fades in round it.
             const bool waiting = animal.job == simulation::AnimalJob::AwaitingPickup;
-            const auto body = animal.job == simulation::AnimalJob::Crated || waiting || !drawn.library ? std::nullopt : drawn.library->body(animal.species, age_of(animal));
-            if (!body)
+            const bool fading_in = waiting && animal.busy.value > 0;
+            const auto body = animal.job == simulation::AnimalJob::Crated || (waiting && !fading_in) || !drawn.library ? std::nullopt : drawn.library->body(animal.species, age_of(animal));
+            if (!body || fading_in)
             {
                 // shortcut: the helicopter hangs still and draws no rope; animate its rotor and draw the rope once
                 // model animations play on moving meshes.
                 const f32 lift = animal.flying.value / simulation::kAnimalRates.delivery.value * kDropHeight.value;
                 const glm::mat4 lifted = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, lift, 0.0f)) * world;
                 crated.push_back(e);
-                // shortcut: the crate round a darted animal grows up out of the ground where the game fades it in;
-                // fade it once moving meshes take a colour each.
-                const f32 grown = waiting ? 1 - animal.busy.value / simulation::kAnimalRates.crate_fade.value : 1.0f;
-                crate_places.push_back(glm::scale(lifted, glm::vec3(1.0f, std::clamp(grown, 0.05f, 1.0f), 1.0f)));
+                crate_places.push_back(lifted);
+                faded.push_back(waiting ? std::clamp(1 - animal.busy.value / simulation::kAnimalRates.crate_fade.value, 0.0f, 1.0f) : 1.0f);
                 if (animal.flying.value > 0 && helicopters)
                 {
                     flown.push_back(e);
                     helicopter_places.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, kRopeLength.value, 0.0f)) * lifted);
                 }
-                continue;
+                if (!body)
+                    continue;
             }
             // A newcomer's motion starts a little after the one before's, so they do not move as one.
             const auto found = was.find(e);
@@ -189,15 +201,17 @@ namespace rct3::scene
             drawn.calls.push_back({ .sound = sound, .at = at.position, .pitch = roll(sound->pitch_low, sound->pitch_high), .volume = roll(sound->volume_low, sound->volume_high) });
             ++drawn.called_since_open[sound->sound];
         }
-        if (crated != drawn.crated || flown != drawn.flown)
+        if (crated != drawn.crated || flown != drawn.flown || darts != drawn.darts)
         {
             std::vector<save::model::PlacedObject> shapes(crated.size(), crate);
             shapes.insert(shapes.end(), flown.size(), helicopter);
+            shapes.insert(shapes.end(), darts, dart);
             for (usize i = 0; i < shapes.size(); ++i)
                 shapes[i].id = i + 1;
             drawn.crates = scene.models.contains(rct3::park::object::model_key(crate)) ? rct3::park::moving_meshes(shapes, scene.models, scene.grid) : rct3::park::MovingMeshes { };
             drawn.crated = std::move(crated);
             drawn.flown = std::move(flown);
+            drawn.darts = darts;
         }
         // The bodies of killed animals: falling as an animal lies down to sleep, then still, sinking into the
         // ground. A species with no motion for lying down is drawn on its side.
@@ -220,7 +234,23 @@ namespace rct3::scene
             drawn.placed.push_back({ .body = &*body, .motion = ovl::animal::AnimalMotion::Stand, .time = { }, .world = glm::rotate(upright, glm::half_pi<f32>(), glm::vec3(0.0f, 0.0f, 1.0f)) });
         }
         crate_places.insert(crate_places.end(), helicopter_places.begin(), helicopter_places.end());
+        // Each dart where it flies, pointing the way it goes, its model's length along z.
+        for (usize i = 0; i < darts; ++i)
+        {
+            const park::Dart& flying = scene.darts[i];
+            const f32 speed = glm::length(flying.velocity);
+            const f32 down = speed > 0 ? std::asin(std::clamp(-flying.velocity.y / speed, -1.0f, 1.0f)) : 0.0f;
+            const glm::mat4 heading = glm::rotate(glm::translate(glm::mat4(1.0f), flying.at), std::atan2(flying.velocity.x, flying.velocity.z), glm::vec3(0.0f, 1.0f, 0.0f));
+            crate_places.push_back(glm::rotate(heading, down, glm::vec3(1.0f, 0.0f, 0.0f)));
+        }
         rct3::park::move_meshes(drawn.crates, crate_places);
+        drawn.crates_fading = false;
+        for (usize i = 0; i < faded.size() && i < drawn.crates.ends.size(); ++i)
+            for (u32 v = i == 0 ? 0 : drawn.crates.ends[i - 1]; v < drawn.crates.ends[i] && v < drawn.crates.own.size(); ++v)
+            {
+                drawn.crates.mesh.vertices[v].colour.a = drawn.crates.own[v].colour.a * faded[i];
+                drawn.crates_fading |= faded[i] < 1;
+            }
         // Each at the level of detail its distance from `eye` calls for, by the animal options; too far, it is not
         // drawn, though it is still placed, to be clicked and followed.
         // shortcut: every animal near enough is posed on the frame's thread, every frame; fine for the few dozen a

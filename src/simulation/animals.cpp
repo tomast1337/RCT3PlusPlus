@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 namespace rct3::simulation
@@ -378,6 +379,28 @@ namespace rct3::simulation
         for (const auto [d, dung] : r.view<const Dung>().each())
             count_in(dung.enclosure, 1);
         const auto dung_over = [&](std::optional<i32> enclosure) { return enclosure && static_cast<usize>(*enclosure) < dung_in.size() ? dung_in[static_cast<usize>(*enclosure)] : 0; };
+
+        // People on open ground, off the paths, run from the nearest dangerous animal near them, awake and out of its
+        // crate, that stands where they do: in their enclosure, or loose outside every one. How near it frightens
+        // them goes by its danger.
+        for (auto [g, drop, at, visitor] : r.view<Dropped, const Pose, const Visitor>().each())
+        {
+            const glm::vec2 here { at.position.x, at.position.z };
+            const std::optional<i32> region = ground.enclosure ? ground.enclosure(here) : std::nullopt;
+            f32 nearest = std::numeric_limits<f32>::max();
+            for (const auto [a, animal, danger, pose] : r.view<const Animal, const Danger, const Pose>(entt::exclude<Held>).each())
+            {
+                const u8 level = std::min<u8>(danger.by_age[(animal.adult ? 0u : 2u) + (animal.male ? 0u : 1u)], kRates.scare_reach.size() - 1);
+                const bool awake = animal.job != AnimalJob::Crated && animal.job != AnimalJob::Tranquilised && animal.job != AnimalJob::AwaitingPickup;
+                const bool beside = animal.escaped ? !region : region && region == animal.enclosure;
+                if (const glm::vec2 there { pose.position.x, pose.position.z }; awake && beside && glm::distance(here, there) < std::min(kRates.scare_reach[level].value, nearest))
+                {
+                    nearest = glm::distance(here, there);
+                    drop.fled = there;
+                    drop.fleeing = kRates.scared;
+                }
+            }
+        }
 
         // The animals.
         std::vector<std::pair<glm::vec3, std::optional<i32>>> dropped; // Dung left this step, and its enclosure

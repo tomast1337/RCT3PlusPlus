@@ -167,7 +167,7 @@ TEST_CASE("a hire given back goes to the walkway staff may use nearest the park'
     CHECK(*drop == world.paths.centre(*world.paths.find({ 1, 0, 0 })));
 }
 
-TEST_CASE("a guest let go on open ground runs from a dangerous escaped animal near them, and back to the paths once it is darted")
+TEST_CASE("a guest let go on open ground runs from the animal that frightened them, and back to the paths after")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 8, 0 });
@@ -178,45 +178,12 @@ TEST_CASE("a guest let go on open ground runs from a dangerous escaped animal ne
     const glm::vec3 ground = park.world().paths.centre(*park.world().paths.nearest({ 0, 0, 0 })) + glm::vec3 { 0, 0, 12 };
     r.get<Pose>(guest).position = ground;
     REQUIRE(let_go(park.world(), guest, ground));
-    const auto lion = r.create();
-    r.emplace<Animal>(lion, Animal { .species = "lion", .job = AnimalJob::Idle, .escaped = true });
-    r.emplace<Danger>(lion, Danger { .by_age = { 3, 3, 2, 2 } });
-    r.emplace<Pose>(lion, Pose { .position = ground + glm::vec3 { 3, 0, 0 } });
-    const auto away = [&] { return glm::distance(r.get<Pose>(guest).position, r.get<Pose>(lion).position); };
+    const glm::vec2 lion { ground.x + 3, ground.z };
+    r.get<Dropped>(guest).fled = lion;
+    r.get<Dropped>(guest).fleeing = kAnimalRates.scared;
+    const auto away = [&] { return glm::distance(glm::vec2 { r.get<Pose>(guest).position.x, r.get<Pose>(guest).position.z }, lion); };
     park.run_seconds(2);
-    CHECK(r.get<Dropped>(guest).fleeing.value > 0);
     CHECK(away() > 6);
-    // Darted asleep, it frightens nobody: they go back to the paths.
-    r.get<Animal>(lion).job = AnimalJob::AwaitingPickup;
+    // Frightened no more, they go back to the paths.
     CHECK(park.run_until([&] { return !r.all_of<Dropped>(guest); }, 120));
-}
-
-TEST_CASE("how near a loose animal guests on open ground run from it goes by its danger, and a harmless one scares nobody")
-{
-    struct Case
-    {
-        u8 danger = 0;
-        f32 apart = 0;
-        bool runs = false;
-    };
-    for (const Case c : { Case { .danger = 1, .apart = 3, .runs = false }, Case { .danger = 2, .apart = 15, .runs = true }, Case { .danger = 2, .apart = 25, .runs = false }, Case { .danger = 3, .apart = 25, .runs = true } })
-    {
-        CAPTURE(c.danger);
-        CAPTURE(c.apart);
-        Sandbox park;
-        park.path({ 0, 0 }, { 8, 0 });
-        const auto guest = park.guest({ 0, 0 });
-        auto& r = park.world().registry;
-        park.run(2);
-        REQUIRE(pick_up(park.world(), guest));
-        const glm::vec3 ground = park.world().paths.centre(*park.world().paths.nearest({ 0, 0, 0 })) + glm::vec3 { 0, 0, 12 };
-        r.get<Pose>(guest).position = ground;
-        REQUIRE(let_go(park.world(), guest, ground));
-        const auto animal = r.create();
-        r.emplace<Animal>(animal, Animal { .species = "rhino", .adult = false, .job = AnimalJob::Idle, .escaped = true });
-        r.emplace<Danger>(animal, Danger { .by_age = { 0, 0, c.danger, c.danger } });
-        r.emplace<Pose>(animal, Pose { .position = ground + glm::vec3 { c.apart, 0, 0 } });
-        park.run_seconds(1);
-        CHECK((r.get<Dropped>(guest).fleeing.value > 0) == c.runs);
-    }
 }

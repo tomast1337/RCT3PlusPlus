@@ -15,6 +15,7 @@
 #include "save/model/rides.hpp"
 #include "simulation/coaster.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <expected>
@@ -32,6 +33,12 @@ namespace rct3::simulation
         f32 intensity = 0;
         f32 nausea = 0;
     };
+
+    /// A rating as a park keeps it, about 0 to 10, as the share of a guest's taste the simulation weighs it by.
+    [[nodiscard]] constexpr f32 rating_share(f32 saved)
+    {
+        return std::clamp(saved / 10.0f, 0.0f, 1.0f);
+    }
 
     /// What the model reads off a test run, in the order of `kRatingFeatures`.
     inline constexpr std::array<std::string_view, 13> kRatingFeatures { "one", "max_speed", "average_speed", "ride_time", "ride_length", "up_force", "down_force", "side_force", "air_time", "drops", "highest_drop", "inversions", "lift_hills" };

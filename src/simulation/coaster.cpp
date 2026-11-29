@@ -146,8 +146,9 @@ namespace rct3::simulation
 
     void record(LapRecorder& lap, const Coaster& c, f32 seconds)
     {
-        if (seconds <= 0)
+        if (seconds <= 0 || c.speed == 0)
             return;
+        lap.under_way += seconds;
         const Felt forces = felt(c);
         const glm::vec3 here = track_point(c, c.at);
         if (const bool upside_down = track_up(c, c.at).y < 0; upside_down != lap.upside_down)

@@ -40,6 +40,7 @@ interface Row {
     ratings: [number, number, number] | null;
     seconds: number;
     parkSeconds: number; // Of the test
+    lapTime: number; // Of the lap the test ran, its waits left out
 }
 
 const argv = args();
@@ -295,6 +296,7 @@ async function run(d: (typeof all)[number], row: Row): Promise<void> {
         if (now.graphSamples > 0) {
             // A lap with a stall told on the way is no clean test.
             row.test = park.messages().some((m) => m.key === "RideTestStalled") ? "finished, stalled" : "finished";
+            row.lapTime = now.lapTime ?? 0;
             return;
         }
         const trains = now.trainsAt ?? [];
@@ -329,11 +331,11 @@ const ok = (r: Row) =>
 function write(): void {
     const fmt = (v: number) => (v * 10).toFixed(2);
     const lines = [
-        "| # | Design | Kind | Laid | Closed | Test | Park s | Where | E | I | N | s |",
-        "|---|--------|------|------|--------|------|--------|-------|---|---|---|---|",
+        "| # | Design | Kind | Laid | Closed | Test | Park s | Lap s | Where | E | I | N | s |",
+        "|---|--------|------|------|--------|------|--------|-------|-------|---|---|---|---|",
         ...rows.map(
             (r) =>
-                `| ${r.index} | ${r.design} | ${r.kind} | ${r.laid} | ${r.closed} | ${r.test} | ${r.parkSeconds} | ${r.where} | ${r.ratings ? r.ratings.map(fmt).join(" | ") : " | | "} | ${r.seconds.toFixed(0)} |`,
+                `| ${r.index} | ${r.design} | ${r.kind} | ${r.laid} | ${r.closed} | ${r.test} | ${r.parkSeconds} | ${r.lapTime.toFixed(1)} | ${r.where} | ${r.ratings ? r.ratings.map(fmt).join(" | ") : " | | "} | ${r.seconds.toFixed(0)} |`,
         ),
         "",
         `${rows.filter(ok).length} of ${rows.length} built and tested (or opened, for a kind never tested).`,
@@ -355,6 +357,7 @@ for (let i = first; i <= last; ++i) {
         ratings: null,
         seconds: 0,
         parkSeconds: 0,
+        lapTime: 0,
     };
     const since = Date.now();
     trouble = undefined;

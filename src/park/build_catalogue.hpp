@@ -198,6 +198,8 @@ namespace rct3::park
         std::vector<i32> pool_prices { };
         std::string pool_extra { };        ///< Pool extras: the words of their setting, read by park::pools::pool_extra_fit
         std::vector<std::string> prey { }; ///< Animals: the own names of the species they hunt, in any case
+        /// Animals: how dangerous each of their species' animals is to people, in ovl::animal::AnimalAge's order.
+        std::array<u8, 4> danger { };
     };
 
     /// Names the theme of each item that has only its number, after another item of that number.

@@ -48,6 +48,7 @@ namespace rct3::ovl::animal
         constexpr usize kVariantIcon = 0x30;
         // Its sounds, past the block as first read.
         constexpr usize kVariantWithSounds = 0x58;
+        constexpr usize kVariantDanger = 0x4C;
         constexpr usize kSoundCount = 0x50;
         constexpr usize kSoundList = 0x54;
         constexpr usize kSoundSize = 0x2C;
@@ -112,6 +113,8 @@ namespace rct3::ovl::animal
                     if (const auto v = ItemRecord::open(space, refs, at, kVariantSize))
                         s.variants[i] = AnimalVariant { v->ref(kVariantModel, "mdl"), v->ref(kVariantMotions, "wad"), v->ref(kVariantDescription, "txt"), v->ref(kVariantIcon, "gsi"), v->read_i32(kVariantPrice), v->real(kVariantRarity) };
                     const auto v = ItemRecord::open(space, refs, at, kVariantWithSounds);
+                    if (v && s.variants[i])
+                        s.variants[i]->danger = v->read_i32(kVariantDanger);
                     const i32 count = v ? v->read_i32(kSoundCount) : 0;
                     if (!s.variants[i] || count <= 0 || count > kMostSounds)
                         continue;

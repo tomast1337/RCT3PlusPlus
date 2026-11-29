@@ -176,3 +176,24 @@ TEST_CASE("an animal's sounds name the motion each goes with, its pitch and volu
     CHECK(sounds[1].near == 10);
     CHECK(sounds[1].far == 100);
 }
+
+TEST_CASE("an animal says how dangerous it is to people, from its block past the first read")
+{
+    Pool pool;
+    pool.add("wombat:was");
+    const u32 at = pool.base();
+    // The species with its grown male and a young male; only the grown one's block reaches that far.
+    std::vector<std::byte> bytes;
+    put(bytes, { 0, 0, 0, 0, 0, 0, at + 0x40, 0, at + 0x98 });
+    bytes.resize(0x40, std::byte { 0 });
+    bytes.resize(0x40 + 0x4C, std::byte { 0 });
+    put(bytes, { 3, 0, 0 });
+    bytes.resize(0x98 + 0x34, std::byte { 0 });
+    const auto overlay = make_record_overlay(5, pool, "wombat:was", bytes, { });
+    const auto items = read_animal_species(overlay, overlay.common());
+    REQUIRE(items[0].species.has_value());
+    REQUIRE(items[0].species->variants[0].has_value());
+    REQUIRE(items[0].species->variants[2].has_value());
+    CHECK(items[0].species->variants[0]->danger == 3);
+    CHECK(items[0].species->variants[2]->danger == 0);
+}

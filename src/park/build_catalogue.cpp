@@ -222,6 +222,8 @@ namespace rct3::park
                     item.species_name = s.own_name;
                     item.care = s.care;
                     item.prey.assign(s.prey.begin(), s.prey.end());
+                    for (usize b = 0; b < s.variants.size(); ++b)
+                        item.danger[b] = s.variants[b] ? static_cast<u8>(std::clamp(s.variants[b]->danger, 0, 255)) : u8 { 0 };
                     items.push_back(std::move(item));
                 }
             }

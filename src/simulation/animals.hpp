@@ -17,7 +17,8 @@
 // An animal standing where there is no enclosure has escaped: one let out of its crate there, or one whose
 // enclosure was taken from under it. The park posts a message as it gets out. It roams about, and a keeper
 // goes after it, shuts it in a crate where it stands and takes it back to their own enclosure, where the crate
-// opens again. Guests keep to the paths, where a loose animal does not scare them off.
+// opens again. Guests keep to the paths, where a loose animal does not scare them off; those on open ground run from a
+// dangerous one near them.
 //
 // The player may lift an animal into its crate, carry it and set the crate down elsewhere: in any enclosure, which
 // it then lives in once out, or outside every one, where it escapes.
@@ -206,6 +207,13 @@ namespace rct3::simulation
         entt::entity quarry = entt::null;  ///< The animal it is running after
     };
 
+    /// How dangerous an animal is to people, from its species' data: from 0, harmless, to 3, the most dangerous, for
+    /// each age and sex in ovl::animal::AnimalAge's order, so a young one grows into the adults' danger.
+    struct Danger
+    {
+        std::array<u8, 4> by_age { };
+    };
+
     /// The body of an animal a predator killed, lying where it fell till cleared.
     struct Carcass
     {
@@ -278,6 +286,9 @@ namespace rct3::simulation
         units::Seconds playing { 4 };                          ///< Together, once both stand
         units::Seconds dozing { 3 };                           ///< A darted animal falling asleep before its crate comes
         units::Seconds crate_fade { 1 };                       ///< The crate coming round a darted animal fades in over
+        /// Chosen to match the original's feel: by its danger, how near a loose animal people on open ground run from
+        /// it; nobody runs from one of danger 1 or less.
+        std::array<units::Distance, 4> scare_reach { units::Distance { 0 }, units::Distance { 0 }, units::Distance { 20 }, units::Distance { 30 } };
     };
 
     inline constexpr AnimalRates kAnimalRates { };

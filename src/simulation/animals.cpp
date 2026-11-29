@@ -764,6 +764,10 @@ namespace rct3::simulation
                 young.name = ground.name(young, first_son ? std::optional<const Animal&>(r.get<const Animal>(father)) : std::nullopt);
             const glm::vec3 beside = at + glm::vec3 { static_cast<f32>(random::between(dice, -0.5, 0.5)), 0, static_cast<f32>(random::between(dice, -0.5, 0.5)) };
             const entt::entity y = add_animal(world, young, beside);
+            if (const auto* danger = r.try_get<Danger>(m))
+                r.emplace<Danger>(y, *danger);
+            if (const auto* hunter = r.try_get<Hunter>(m))
+                r.emplace<Hunter>(y, Hunter { .prey = hunter->prey });
             Animal& out = r.get<Animal>(y);
             out.job = AnimalJob::Idle;
             out.busy = { };

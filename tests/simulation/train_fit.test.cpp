@@ -131,3 +131,21 @@ TEST_CASE("boats wait back along their dock from its end")
     CHECK(ride.trains[0].distance.value == doctest::Approx(40));
     CHECK(ride.trains[1].distance.value == doctest::Approx(40 - 5 - park::track::kTrainGap));
 }
+
+TEST_CASE("a train weighs each of its cars and links as its design does")
+{
+    simulation::TrainKind kind;
+    kind.designs[0] = simulation::CarTraits { .mass = units::Mass { 400 } };
+    kind.designs[2] = simulation::CarTraits { .mass = units::Mass { 700 } };
+    kind.designs[5] = simulation::CarTraits { .mass = units::Mass { 30 } };
+    save::model::Train train;
+    for (const i32 slot : { 0, 5, 2, 5, 2 })
+        train.cars.push_back({ .design_slot = slot });
+    CHECK(simulation::train_mass(kind, train).value == doctest::Approx(400 + 2 * 700 + 2 * 30));
+    SUBCASE("a car whose design the kind lacks weighs nothing")
+    {
+        train.cars.push_back({ .design_slot = 4 });
+        train.cars.push_back({ .design_slot = -1 });
+        CHECK(simulation::train_mass(kind, train).value == doctest::Approx(1860));
+    }
+}

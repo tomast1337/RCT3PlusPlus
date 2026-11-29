@@ -26,7 +26,8 @@ namespace rct3::simulation
     {
         std::optional<rct3::park::object::CarFit> fit { }; ///< How it sits on the track; none: it takes no room
         u32 seats = 0;
-        bool arms = false; ///< Whether its riders sit on arms
+        bool arms = false;    ///< Whether its riders sit on arms
+        units::Mass mass { }; ///< Empty, as its file has it
     };
 
     /// A kind of train, as one tracked ride runs it: its car designs by slot (rct3::park::ride::car_slots), a slot it
@@ -54,6 +55,9 @@ namespace rct3::simulation
         std::vector<rct3::park::object::CarFit> fits { };
         bool arms = false;
     };
+
+    /// What `train` of `kind` weighs empty: each of its cars and links as heavy as its design.
+    [[nodiscard]] units::Mass train_mass(const TrainKind& kind, const save::model::Train& train);
 
     /// Gives `ride` `trains` trains of `cars` cars of `kind`, named as its first train already is, with their seats.
     /// On `course`, where it has a station, the cars are as many as its shortest station takes (the fewest the kind

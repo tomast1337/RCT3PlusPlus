@@ -86,7 +86,7 @@ namespace rct3::scene::track
             for (usize slot = 0; slot < kind.designs.size(); ++slot)
                 if (const auto design = loader.load_car(train_name, path, slot))
                 {
-                    kind.designs[slot] = simulation::CarTraits { .fit = design->car_fit, .seats = design->seats, .arms = !design->arm_joints.empty() };
+                    kind.designs[slot] = simulation::CarTraits { .fit = design->car_fit, .seats = design->seats, .arms = !design->arm_joints.empty(), .mass = units::Mass { design->mass } };
                     kind.boat_handling = design->boat_handling; // Its train's, the same for each car
                 }
             if (lift_file)

@@ -511,8 +511,9 @@ namespace rct3::simulation
                         break;
                     case LiftPhase::Leaving:
                         // Tipped over, it rolls off the car's track as steeply as that points down, at least as
-                        // fast as a station sends a train off; its front off it, the track takes it.
-                        if (ride.aboard.value >= lift.carried.value)
+                        // fast as a station sends a train off; its last car off it, the track takes it. Till then the
+                        // cars still on the car's track hang from it as it points, not along the tower's rails.
+                        if (ride.aboard.value - c.train_length >= lift.carried.value)
                         {
                             held = false;
                             break;

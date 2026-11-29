@@ -110,10 +110,17 @@ await screenshot("delete_tool");
 // A bench's own panel pulls it down too, paid for as the tool does.
 expect(build.pick("Style/Vanilla/Style", "Bench"), "a bench in the scenery lists");
 await frames(2);
+const itemsBefore = park.pathItems().map((i) => i.object);
 await click(road[5].col, road[5].row);
 build.stop();
 const placed = park.pathItems().length;
-await click(road[5].col, road[5].row, 0.01, 0.016);
+// Opened by its id, as a click on it does: which side of the road it takes depends on the road's ends.
+const newBench = must(
+    park.pathItems().find((i) => !itemsBefore.includes(i.object)),
+    "the new bench",
+).object;
+park.showObject(newBench);
+await frames(3);
 expect(ui.find("info") !== undefined, "the bench's panel open");
 await ui.click("info/Attraction_General_Delete");
 await frames(3);

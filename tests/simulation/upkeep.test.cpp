@@ -67,12 +67,12 @@ TEST_CASE("a mechanic inspects a ride when it is due, winning back reliability")
     park.path({ 0, 0 }, { 3, 0 });
     const auto ride = park.flat_ride("Twister", { 3, 0 }, 0);
     auto& r = park.world().registry;
-    r.emplace<Upkeep>(ride, Upkeep { .reliability = { 0.5f }, .since_inspection = { 0 }, .inspect_every = rct3::units::Seconds { 60 } });
+    r.emplace<Upkeep>(ride, Upkeep { .reliability = { 0.5f }, .since_inspection = rct3::units::Seconds { 0 }, .inspect_every = rct3::units::Seconds { 60 } });
     const auto mechanic = park.staff(StaffRole::Mechanic, { 0, 0 });
     park.run_seconds(50);
     CHECK(r.get<Staff>(mechanic).ride == entt::null); // Not due yet
     CHECK(park.run_until([&] { return r.get<Upkeep>(ride).reliability.value > 0.5f; }, 60));
-    CHECK(r.get<Upkeep>(ride).since_inspection.value < 1);
+    CHECK(r.get<Upkeep>(ride).since_inspection->value < 1);
 }
 
 TEST_CASE("a mechanic the player calls inspects the ride before it is due")
@@ -81,7 +81,7 @@ TEST_CASE("a mechanic the player calls inspects the ride before it is due")
     park.path({ 0, 0 }, { 3, 0 });
     const auto ride = park.flat_ride("Twister", { 3, 0 }, 0);
     auto& r = park.world().registry;
-    r.emplace<Upkeep>(ride, Upkeep { .reliability = { 0.5f }, .since_inspection = { 0 }, .inspect_every = std::nullopt, .called = true });
+    r.emplace<Upkeep>(ride, Upkeep { .reliability = { 0.5f }, .since_inspection = rct3::units::Seconds { 0 }, .inspect_every = std::nullopt, .called = true });
     park.staff(StaffRole::Mechanic, { 0, 0 });
     CHECK(park.run_until([&] { return r.get<Upkeep>(ride).reliability.value > 0.5f; }, 60));
     CHECK_FALSE(r.get<Upkeep>(ride).called);
@@ -165,7 +165,7 @@ TEST_CASE("a saved ride brings its reliability, breakdown and inspections")
     CHECK(upkeep.reliability.value == doctest::Approx(0.8f));
     CHECK_FALSE(upkeep.broken);
     CHECK(upkeep.inspect_every == rct3::units::Seconds { 3600 });
-    CHECK(upkeep.since_inspection.value == 90);
+    CHECK(upkeep.since_inspection->value == 90);
     ride.base.repair_status = rct3::save::model::RepairStatus::MechanicCalled; // Kept on some fixed rides too
     CHECK_FALSE(upkeep_of(ride).broken);
     ride.base.flags |= rct3::save::model::AttractionCommon::kBrokenDown;

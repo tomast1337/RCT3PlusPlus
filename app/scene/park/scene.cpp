@@ -2124,7 +2124,7 @@ namespace rct3::scene::park
                     ride.breakdown.reliability = upkeep->reliability.value * units::kPercent;
                     ride.breakdown.current = static_cast<save::model::BreakdownKind>(std::to_underlying(upkeep->kind));
                     ride.breakdown.last = static_cast<save::model::BreakdownKind>(std::to_underlying(upkeep->last));
-                    ride.base.time_since_inspection.emplace(upkeep->since_inspection);
+                    ride.base.time_since_inspection = upkeep->since_inspection;
                     ride.breakdown.downtime_windows = upkeep->downtime;
                     ride.breakdown.saved_downtime_percent.reset();
                     using enum save::model::RepairStatus;

@@ -761,10 +761,11 @@ int main(int argc, char** argv)
         }
         for (const auto [e, upkeep] : world.registry.view<const simulation::Upkeep>().each())
         {
-            const auto [since, broken] = ride_was.try_emplace(e, upkeep.since_inspection.value, upkeep.broken).first->second;
+            const f32 now = upkeep.since_inspection.value_or(units::Seconds { }).value;
+            const auto [since, broken] = ride_was.try_emplace(e, now, upkeep.broken).first->second;
             tally.repaired += broken && !upkeep.broken;
-            tally.inspected += !broken && upkeep.since_inspection.value < since;
-            ride_was[e] = { upkeep.since_inspection.value, upkeep.broken };
+            tally.inspected += !broken && now < since;
+            ride_was[e] = { now, upkeep.broken };
         }
         for (auto& [e, fleet] : fleets)
         {

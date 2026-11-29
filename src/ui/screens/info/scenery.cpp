@@ -313,7 +313,7 @@ namespace rct3::ui::screens::info
                 choice(kPoolInspectionControl, kInspection, kInspections, pool.inspection);
                 choice(kPoolFluidControl, kFluid, kFluids, pool.fluid);
                 button(kPoolMechanicControl, "Staff_JobIsMechanicIcon", "TT_RideMaintenanceDialog_MechanicButton", true);
-                line("RideMaintenanceDialogLabel_TimeSinceLastInspection", ascii(std::to_string(std::lround(pool.since_inspection.value / kSecondsPerMinute))));
+                line("RideMaintenanceDialogLabel_TimeSinceLastInspection", !pool.since_inspection ? std::u16string(u"-") : ascii(std::to_string(std::lround(pool.since_inspection->value / kSecondsPerMinute))));
                 line(kDirt, text(kDirtSteps[std::min(pool.dirt, kDirtSteps.size() - 1)]));
             }
         }

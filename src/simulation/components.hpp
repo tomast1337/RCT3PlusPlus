@@ -575,7 +575,9 @@ namespace rct3::simulation
     {
         units::Share reliability { 1 };
         bool broken = false;
-        units::Seconds since_inspection { };
+        /// None when never inspected and no time has passed since it was built, as the game's parks keep a new one;
+        /// the clock runs from its first tick on, inspected or not.
+        std::optional<units::Seconds> since_inspection { };
         std::optional<units::Seconds> inspect_every { units::Seconds { 600 } }; ///< None never
         entt::entity mechanic = entt::null;                                     ///< Sent to it, or at work on it
         bool called = false;                                                    ///< The player asked for a mechanic, who inspects it as if due

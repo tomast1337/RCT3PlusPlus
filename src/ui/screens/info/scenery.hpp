@@ -95,11 +95,11 @@ namespace rct3::ui::screens::info
         park::pools::PoolWaves waves { };
         bool machines = false; ///< It has wave machines; without, their times cannot be set
         Currency currency { };
-        i64 customers = 0;       ///< The room's, so far
-        units::Money income { }; ///< Its takings so far
-        units::Money refill { }; ///< A full tank of its fluid, which a mechanic's inspection tops up
-        f32 reliability = 1;     ///< 0 to 1
-        units::Seconds since_inspection { };
+        i64 customers = 0;                                   ///< The room's, so far
+        units::Money income { };                             ///< Its takings so far
+        units::Money refill { };                             ///< A full tank of its fluid, which a mechanic's inspection tops up
+        f32 reliability = 1;                                 ///< 0 to 1
+        std::optional<units::Seconds> since_inspection { };  ///< None when never inspected
         i32 inspection = kPoolInspection;                    ///< As kPoolInspectionControl's value
         std::vector<save::model::ThoughtEntry> thoughts { }; ///< Guests' thoughts about the room
     };

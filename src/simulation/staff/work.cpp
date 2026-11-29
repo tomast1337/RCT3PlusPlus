@@ -169,7 +169,7 @@ namespace rct3::simulation::staff
             upkeep.mechanic = *who;
             free.erase(who);
         };
-        const auto due_inspection = [](const Upkeep& upkeep) { return upkeep.called || (upkeep.inspect_every && upkeep.since_inspection >= *upkeep.inspect_every); };
+        const auto due_inspection = [](const Upkeep& upkeep) { return upkeep.called || (upkeep.inspect_every && upkeep.since_inspection.value_or(units::Seconds { }) >= *upkeep.inspect_every); };
         // A mechanic with a list goes, once free, to the next ride on it that still needs them.
         for (const entt::entity m : sorted(r.view<Jobs>()))
         {
@@ -270,7 +270,7 @@ namespace rct3::simulation::staff
                     upkeep.reliability.value = std::min(upkeep.reliability.value + (upkeep.broken ? kTuning.wear.repair_gain.value : kTuning.wear.inspect_gain.value), 1.0f);
                     upkeep.broken = false;
                     upkeep.kind = Breakdown::None;
-                    upkeep.since_inspection.value = 0;
+                    upkeep.since_inspection = units::Seconds { };
                     upkeep.called = false;
                     upkeep.mechanic = entt::null;
                     // A changing room's tank filled up again, the park paying for the fluid.

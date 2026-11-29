@@ -939,7 +939,7 @@ namespace rct3::simulation
                     e,
                     Upkeep {
                         .broken = saved.broken,
-                        .since_inspection = saved.since_inspection.value_or(units::Seconds { }),
+                        .since_inspection = saved.since_inspection,
                         .inspect_every = every >= 0 && std::cmp_less(every, kInspectionSeconds.size()) ? kInspectionSeconds[static_cast<usize>(every)] : kInspectionSeconds[kRoomInspection],
                     });
             }
@@ -1434,7 +1434,7 @@ namespace rct3::simulation
         return {
             .reliability = { std::clamp(ride.breakdown.reliability / 100, 0.0f, 1.0f) },
             .broken = broken,
-            .since_inspection = ride.base.time_since_inspection.value_or(units::Seconds { }),
+            .since_inspection = ride.base.time_since_inspection,
             .inspect_every = interval >= 0 && std::cmp_less(interval, kIntervals.size()) ? kIntervals[static_cast<usize>(interval)] : Upkeep { }.inspect_every,
             .called = ride.base.mechanic_asked,
             .kind = broken ? static_cast<Breakdown>(std::to_underlying(ride.breakdown.current)) : Breakdown::None,

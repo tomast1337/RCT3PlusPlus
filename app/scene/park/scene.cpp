@@ -1923,13 +1923,10 @@ namespace rct3::scene::park
                     fences_worn = simulation::step_fence_wear(scene.sim, scene.enclosures, animal_ground, strength, { simulation::kTickSeconds }, scene.park.messages) || fences_worn;
                     simulation::step_wild_birds(scene.sim, birds, { simulation::kTickSeconds });
                 });
-                // A coaster's lap just run becomes its graphs.
+                // A coaster's lap just run becomes its graphs, and its test results.
                 for (usize i = 0; i < scene.ride_entities.size() && i < scene.rides.rides.size(); ++i)
-                    if (auto* fleet = scene.ride_entities[i] == entt::null ? nullptr : scene.sim.registry.try_get<simulation::Trains>(scene.ride_entities[i]); fleet != nullptr && fleet->lap_done)
-                    {
-                        scene.rides.rides[i].graphs = std::move(*fleet->lap_done);
-                        fleet->lap_done.reset();
-                    }
+                    if (scene.ride_entities[i] != entt::null && simulation::take_lap(scene.sim, scene.ride_entities[i], scene.rides.rides[i]))
+                        scene.info_after_actions = scene.info_after_actions || (scene.shown == rct3::park::AttractionRef::of(save::model::RideIndex { i }) && (scene.info_tab == ui::screens::info::AttractionTab::Tests || scene.info_tab == ui::screens::info::AttractionTab::Graphs));
                 // The scenario's VIPs: told of, let in, looking round and judging the park as they go.
                 std::map<std::string_view, i32, std::less<>> theme_of; // Of each themed item, by symbol
                 const auto themed = [&](glm::vec3 at, i32 theme, i32 reach) {

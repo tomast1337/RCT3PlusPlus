@@ -13,6 +13,7 @@
 #include "simulation/holding.hpp"
 #include "simulation/name_cheats.hpp"
 #include "simulation/parties.hpp"
+#include "simulation/ratings.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/swimming.hpp"
 #include "simulation/systems.hpp"
@@ -202,6 +203,31 @@ namespace rct3::simulation
             round = round || k + 1 == track.size();
         }
         return way;
+    }
+
+    bool take_lap(SimWorld& world, entt::entity e, save::model::Ride& saved)
+    {
+        auto* fleet = world.registry.try_get<Trains>(e);
+        if (fleet == nullptr || !fleet->lap_done)
+            return false;
+        saved.graphs = *std::exchange(fleet->lap_done, std::nullopt);
+        const auto results = std::exchange(fleet->lap_results, std::nullopt);
+        const auto* attraction = world.registry.try_get<Attraction>(e);
+        if (!results || !results->valid || (saved.assessment.valid && !(attraction && attraction->testing)))
+            return true;
+        saved.stats.last_lap = *results;
+        const Ratings rated = rate(world.ratings, saved.base.symbol, *results);
+        saved.assessment.valid = true;
+        saved.assessment.excitement = rated.excitement;
+        saved.assessment.intensity = rated.intensity;
+        saved.assessment.nausea = rated.nausea;
+        if (auto* cycle = world.registry.try_get<CycleRide>(e))
+        {
+            cycle->excitement.value = rating_share(rated.excitement);
+            cycle->intensity.value = rating_share(rated.intensity);
+            cycle->nausea.value = rating_share(rated.nausea);
+        }
+        return true;
     }
 
     void step_rides(SimWorld& world, const Weather& weather, bool night, std::optional<profiling::Scope>& phase)
@@ -603,6 +629,7 @@ namespace rct3::simulation
                     if (t == 0 && lap_end)
                     {
                         fleet->lap_samples = fleet->lap.speed.size();
+                        fleet->lap_results = lap_results(fleet->lap);
                         fleet->lap_done = end_lap(fleet->lap);
                         ride.untested = false;
                     }

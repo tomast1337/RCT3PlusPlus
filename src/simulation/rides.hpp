@@ -170,7 +170,8 @@ namespace rct3::simulation
         LapRecorder lap { };                           ///< Of the first train's lap under way
         /// The first train's last lap, for the ride's graphs, till the park takes it.
         std::optional<save::model::RideGraphs> lap_done { };
-        usize lap_samples = 0; ///< Taken over the first train's last whole lap, before the graphs keep only its end
+        std::optional<save::model::TestResults> lap_results { }; ///< And its test results, likewise
+        usize lap_samples = 0;                                   ///< Taken over the first train's last whole lap, before the graphs keep only its end
     };
 
     /// A ride whose trains have crashed, and how long since the last did. A crashed train's cars fly off as
@@ -213,6 +214,11 @@ namespace rct3::simulation
     /// just stopped, back to loading, and its riders get off; a `held` ride (its restraints or doors stuck shut)
     /// stays stopped with its riders aboard till it is not.
     bool advance_cycle(CycleRide& ride, f32 dt, bool held);
+
+    /// Moves the lap the first train of `ride` last ran, if one ended since, into `saved`: its graphs, and, run while
+    /// it is tested or before it was ever rated, its test results and the ratings they earn, which its guests then go
+    /// by too. Whether a lap had ended.
+    bool take_lap(SimWorld& world, entt::entity ride, save::model::Ride& saved);
 
     /// One tick of the rides, in entity order: queues shuffle forward, riders get off, the next ones board, and
     /// trains and boats run. `weather` and `night` are the tick's, as the riders feel them. Times the phase on

@@ -342,7 +342,13 @@ namespace rct3::simulation
         f32 seconds = 0; ///< Into the sample being taken
         f32 speed_sum = 0, height_sum = 0, vertical_sum = 0, lateral_sum = 0;
         std::vector<f32> speed, altitude, vertical, lateral; ///< Oldest first
+        /// What the samples cannot tell: times the train turned upside down, and went up a lift hill.
+        i32 inversions = 0, lift_hills = 0;
+        bool upside_down = false, lifting = false;
     };
+
+    /// Down, before a descent counts as a drop in a ride's test results.
+    inline constexpr units::Distance kSmallestDrop { 1 };
 
     /// Samples a ride's graphs keep in a park file, the lap's last ones.
     inline constexpr usize kLapSamples = 200;
@@ -353,6 +359,10 @@ namespace rct3::simulation
     /// The lap recorded into `lap`, newest sample first as saved and no more than kLapSamples, and starts the
     /// next.
     [[nodiscard]] save::model::RideGraphs end_lap(LapRecorder& lap);
+
+    /// The test results of the lap recorded into `lap` so far, measured from all its samples. Forces are kept as a
+    /// park keeps them: in metres per second squared, over and under what riders feel at rest.
+    [[nodiscard]] save::model::TestResults lap_results(const LapRecorder& lap);
 
     /// Where `coaster`'s front is drawn `along` (0 to 1) through its last step, between where it began and ended it.
     [[nodiscard]] f32 between_drives(const Coaster& coaster, f32 along);

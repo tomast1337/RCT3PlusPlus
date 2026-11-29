@@ -367,12 +367,6 @@ namespace rct3::simulation
             }
             return best;
         }
-
-        /// A rating as saved, about 0 to 10, as a fraction.
-        f32 rating(f32 saved)
-        {
-            return std::clamp(saved / 10.0f, 0.0f, 1.0f);
-        }
     } // namespace
 
     std::optional<RideTiming> flat_ride_timing(std::span<const f32> animation_seconds, u32 seats, i32 loops)
@@ -1454,9 +1448,9 @@ namespace rct3::simulation
         const auto& rated = kTuning.climbs.rated;
         const bool valid = ride.assessment.valid;
         CycleRide cycle { .capacity = 0, .splash = true };
-        cycle.excitement.value = rating(valid ? ride.assessment.excitement : rated[0]);
-        cycle.intensity.value = rating(valid ? ride.assessment.intensity : rated[1]);
-        cycle.nausea.value = rating(valid ? ride.assessment.nausea : rated[2]);
+        cycle.excitement.value = rating_share(valid ? ride.assessment.excitement : rated[0]);
+        cycle.intensity.value = rating_share(valid ? ride.assessment.intensity : rated[1]);
+        cycle.nausea.value = rating_share(valid ? ride.assessment.nausea : rated[2]);
         r.emplace<CycleRide>(e, std::move(cycle));
         r.emplace<ClimbSlide>(e, std::move(slide));
         r.emplace<Upkeep>(e, upkeep_of(ride));
@@ -1477,9 +1471,9 @@ namespace rct3::simulation
         const Ratings rated = ride.assessment.valid ? Ratings { ride.assessment.excitement, ride.assessment.intensity, ride.assessment.nausea } : rate(world.ratings, ride.base.symbol, { });
         const u32 inside = crowd.value_or(kTuning.walk_throughs.crowd);
         CycleRide cycle { .capacity = inside, .room = inside, .line = links ? links->line : std::vector<NodeId> { }, .exit = links ? links->exit : std::nullopt };
-        cycle.excitement.value = rating(rated.excitement);
-        cycle.intensity.value = rating(rated.intensity);
-        cycle.nausea.value = rating(rated.nausea);
+        cycle.excitement.value = rating_share(rated.excitement);
+        cycle.intensity.value = rating_share(rated.intensity);
+        cycle.nausea.value = rating_share(rated.nausea);
         if (ride.assessment.valid)
             cycle.cover.value = std::clamp(ride.assessment.under_cover.value, 0.0f, 1.0f);
         r.emplace<CycleRide>(e, std::move(cycle));
@@ -1520,9 +1514,9 @@ namespace rct3::simulation
                 const auto& rated = kTuning.rivers.rated;
                 const auto valid = ride.assessment.valid;
                 CycleRide cycle { .capacity = 0, .splash = true };
-                cycle.excitement.value = rating(valid ? ride.assessment.excitement : rated[0]);
-                cycle.intensity.value = rating(valid ? ride.assessment.intensity : rated[1]);
-                cycle.nausea.value = rating(valid ? ride.assessment.nausea : rated[2]);
+                cycle.excitement.value = rating_share(valid ? ride.assessment.excitement : rated[0]);
+                cycle.intensity.value = rating_share(valid ? ride.assessment.intensity : rated[1]);
+                cycle.nausea.value = rating_share(valid ? ride.assessment.nausea : rated[2]);
                 if (i < guests.size() && guests[i])
                     cycle.room = *guests[i];
                 r.emplace<CycleRide>(e, std::move(cycle));
@@ -1587,9 +1581,9 @@ namespace rct3::simulation
             CycleRide cycle { .capacity = timing->seats, .start = { timing->start }, .run = { timing->run }, .stop = { timing->stop }, .loops = timing->loops, .line = std::move(line), .exit = exit };
             if (rated)
             {
-                cycle.excitement.value = rating(rated->excitement);
-                cycle.intensity.value = rating(rated->intensity);
-                cycle.nausea.value = rating(rated->nausea);
+                cycle.excitement.value = rating_share(rated->excitement);
+                cycle.intensity.value = rating_share(rated->intensity);
+                cycle.nausea.value = rating_share(rated->nausea);
             }
             if (ride.assessment.valid)
                 cycle.cover.value = std::clamp(ride.assessment.under_cover.value, 0.0f, 1.0f);

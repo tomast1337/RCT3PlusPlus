@@ -22,7 +22,6 @@ namespace rct3::simulation
     namespace
     {
         using units::kGravity;
-        constexpr units::Distance kSmallestDrop { 1 }; ///< Down, before a descent counts as a drop
         constexpr std::string_view kModelPath = "simulation/ride_ratings.json";
         constexpr std::string_view kFallbackFamily = "default";
         constexpr std::array<std::string_view, 3> kRatingNames { "excitement", "intensity", "nausea" };

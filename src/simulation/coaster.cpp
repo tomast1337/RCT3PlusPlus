@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <utility>
 
 namespace rct3::simulation
 {
@@ -149,6 +150,10 @@ namespace rct3::simulation
             return;
         const Felt forces = felt(c);
         const glm::vec3 here = track_point(c, c.at);
+        if (const bool upside_down = track_up(c, c.at).y < 0; upside_down != lap.upside_down)
+            lap.inversions += std::exchange(lap.upside_down, upside_down) ? 0 : 1;
+        if (const bool lifting = chain_at(c, c.at); lifting != lap.lifting)
+            lap.lift_hills += std::exchange(lap.lifting, lifting) ? 0 : 1;
         lap.seconds += seconds;
         lap.speed_sum += std::abs(c.speed) * seconds;
         lap.height_sum += here.y * seconds;
@@ -174,6 +179,48 @@ namespace rct3::simulation
         save::model::RideGraphs out { .speed = newest_first(lap.speed), .altitude = newest_first(lap.altitude), .vertical_g = newest_first(lap.vertical), .lateral_g = newest_first(lap.lateral) };
         lap = { };
         return out;
+    }
+
+    save::model::TestResults lap_results(const LapRecorder& lap)
+    {
+        constexpr f32 kSample = 1.0f / static_cast<f32>(save::model::kGraphSamplesPerSecond);
+        save::model::TestResults t { .inversion_count = lap.inversions, .lift_hill_count = lap.lift_hills, .valid = !lap.speed.empty() };
+        if (!t.valid)
+            return t;
+        for (const f32 v : lap.speed)
+        {
+            t.max_speed = std::max(t.max_speed, v);
+            t.ride_length.value += v * kSample;
+        }
+        t.ride_time = { static_cast<f32>(lap.speed.size()) * kSample };
+        t.average_speed = t.ride_length.value / t.ride_time.value;
+        for (const f32 v : lap.vertical)
+        {
+            t.max_positive_vertical = std::max(t.max_positive_vertical, v - kGravity.value);
+            t.max_negative_vertical = std::min(t.max_negative_vertical, v - kGravity.value);
+            // Pressed into their seats by less than nothing: lifted off them.
+            t.air_time.value += v < 0 ? kSample : 0;
+        }
+        for (const f32 v : lap.lateral)
+            t.max_lateral = std::max(t.max_lateral, std::abs(v));
+        // A drop runs from the highest point since the track last rose down to where it rises again.
+        const auto end_drop = [&](f32 top, f32 bottom) {
+            if (top - bottom < kSmallestDrop.value)
+                return;
+            ++t.drop_count;
+            t.highest_drop.value = std::max(t.highest_drop.value, top - bottom);
+        };
+        for (usize i = 1, top = 0; i < lap.altitude.size(); ++i)
+        {
+            if (lap.altitude[i] > lap.altitude[i - 1])
+            {
+                end_drop(lap.altitude[top], lap.altitude[i - 1]);
+                top = i;
+            }
+            else if (i + 1 == lap.altitude.size())
+                end_drop(lap.altitude[top], lap.altitude[i]);
+        }
+        return t;
     }
 
     std::vector<Wreck> thrown_cars(const Coaster& c, random::RandomState& dice)

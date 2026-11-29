@@ -1033,6 +1033,57 @@ TEST_CASE("a long lap's graphs keep its last samples")
     CHECK(graphs.speed.front() == 7);
 }
 
+TEST_CASE("a lap's test results are measured from all its samples")
+{
+    LapRecorder lap;
+    // Two seconds: up to 10 m at 5 m/s, down 8 m speeding to 15, a bump of 0.5 m, then level at rest.
+    lap.speed = { 5, 5, 5, 5, 5, 10, 15, 15, 15, 15, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10 };
+    lap.altitude = { 6, 8, 10, 10, 10, 6, 2, 2, 2, 2, 2.5f, 2, 2, 2, 2, 2, 2, 2, 2, 2 };
+    lap.vertical.assign(20, 9.81f);
+    lap.vertical[5] = -1; // Lifted out of the seats over the top
+    lap.vertical[6] = 30;
+    lap.lateral.assign(20, 0);
+    lap.lateral[8] = -4;
+    lap.inversions = 1;
+    lap.lift_hills = 1;
+    const rct3::save::model::TestResults t = lap_results(lap);
+    CHECK(t.valid);
+    CHECK(t.max_speed == doctest::Approx(15));
+    CHECK(t.ride_time.value == doctest::Approx(2));
+    CHECK(t.ride_length.value == doctest::Approx(19.5f));
+    CHECK(t.average_speed == doctest::Approx(9.75f));
+    // Over and under what riders feel at rest.
+    CHECK(t.max_positive_vertical == doctest::Approx(30 - 9.81f));
+    CHECK(t.max_negative_vertical == doctest::Approx(-1 - 9.81f));
+    CHECK(t.max_lateral == doctest::Approx(4));
+    CHECK(t.air_time.value == doctest::Approx(0.1f));
+    // The 0.5 m bump's way down is too small to count as a drop.
+    CHECK(t.drop_count == 1);
+    CHECK(t.highest_drop.value == doctest::Approx(8));
+    CHECK(t.inversion_count == 1);
+    CHECK(t.lift_hill_count == 1);
+    CHECK_FALSE(lap_results(LapRecorder { }).valid);
+}
+
+TEST_CASE("a lap counts the times its train turns upside down and goes up a lift hill")
+{
+    Coaster c;
+    c.distance = { 0, 10, 20, 30 };
+    c.height = { 0, 0, 0, 0 };
+    c.points = { { 0, 0, 0 }, { 0, 0, 10 }, { 0, 0, 20 }, { 0, 0, 30 } };
+    c.ups = { { 0, 1, 0 }, { 0, -1, 0 }, { 0, -1, 0 }, { 0, 1, 0 } };
+    c.kinds = { Stretch::Chain, Stretch::Plain, Stretch::Plain, Stretch::Plain };
+    c.speed = 10;
+    LapRecorder lap;
+    for (const f32 at : { 1.0f, 12.0f, 18.0f, 29.0f })
+    {
+        c.at = at;
+        record(lap, c, 0.1f);
+    }
+    CHECK(lap.inversions == 1);
+    CHECK(lap.lift_hills == 1);
+}
+
 TEST_CASE("a turn banked to suit the train's speed presses riders into their seats, not sideways")
 {
     // A circle 20 m round its middle, banked 45 degrees in, taken at the speed whose pull into the turn is one g.

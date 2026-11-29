@@ -556,10 +556,7 @@ namespace rct3::simulation::tuning
         units::Acceleration gravity { 9.8f }; ///< A falling person speeds up by
         units::Pace fastest_fall { 6 };       ///< Most they fall at
         units::Chance happy { 0.6 };          ///< Of a held person enjoying it; the rest hang there cross
-        /// A guest on open ground, off the paths, runs from an escaped meat-eater this near, looking round again
-        /// this often. shortcut: every meat-eater counts as dangerous, at one reach; upgrade once the species data's
-        /// danger rating is read, which gives some no reach and others a longer one.
-        units::Distance flee_reach { 20 };
+        /// A guest on open ground, off the paths, running from a dangerous loose animal looks round again this often.
         units::Seconds flee_look { 3 };
     };
 

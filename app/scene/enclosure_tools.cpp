@@ -176,6 +176,7 @@ namespace rct3::scene
             scene.sim.registry.emplace<simulation::AnimalCare>(added, simulation::care_for(item.care, item.needs, scene.sim.gameplay));
             if (!item.prey.empty())
                 scene.sim.registry.emplace<simulation::Hunter>(added, simulation::Hunter { .prey = item.prey });
+            scene.sim.registry.emplace<simulation::Danger>(added, simulation::Danger { .by_age = item.danger });
             park::float_money(scene, at, -item.price);
             if (enclosure)
             {

@@ -1980,7 +1980,7 @@ namespace rct3::scene::park
                 // The animals the park came with, given their species' care once the build lists say it; those kept
                 // in our save have theirs. shortcut: each animal's appetite and sociability are drawn afresh rather
                 // than read from the original park; read them if players see animals change on loading. Every
-                // meat-eater, kept in our save or not, learns its prey from its species.
+                // meat-eater, kept in our save or not, learns its prey from its species, and every animal its danger.
                 if (!scene.animals_cared && scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
                 {
                     auto& r = scene.sim.registry;
@@ -1992,6 +1992,7 @@ namespace rct3::scene::park
                             continue;
                         if (!item->prey.empty())
                             r.get_or_emplace<simulation::Hunter>(e).prey = item->prey; // Keeping a chase a save carried on
+                        r.emplace_or_replace<simulation::Danger>(e, simulation::Danger { .by_age = item->danger });
                         if (care.house.empty() && care.space == 0)
                             care = simulation::care_for(item->care, item->needs, scene.sim.gameplay);
                     }

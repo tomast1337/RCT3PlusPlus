@@ -2,7 +2,7 @@
 //
 // ovl-dump: print the structure of an OVL common/unique pair.
 //
-//   ovl-dump [--symbols] [--loaders] [--text] [--sound] [--ftx] [--shs] [--svd] [--ban] [--bsh] [--flt] [--btbl] [--gsi] [--psi] [--tex] [--fct] [--flic] [--int] [--spl] [--san] [--modelanim] [--mdl] [--wad] [--ssk] [--mam] [--tks] [--trr] [--ric] [--rit] [--anr] [--sta] [--sat] [--tex-export DIR|-] [--obj DIR] PATH
+//   ovl-dump [--symbols] [--loaders] [--text] [--sound] [--ftx] [--shs] [--svd] [--ban] [--bsh] [--flt] [--btbl] [--gsi] [--psi] [--tex] [--fct] [--flic] [--int] [--spl] [--san] [--modelanim] [--mdl] [--wad] [--was] [--ssk] [--mam] [--tks] [--trr] [--ric] [--rit] [--anr] [--sta] [--sat] [--tex-export DIR|-] [--obj DIR] PATH
 //
 // PATH names either file of the pair (X.common.ovl or X.unique.ovl) or the stem X.
 #include "core/types.hpp"
@@ -32,6 +32,7 @@
 // --- end scenery and placement item types ---
 #include "ovl/animal/model.hpp"
 #include "ovl/animal/motions.hpp"
+#include "ovl/animal/species.hpp"
 #include "ovl/animated_ride.hpp"
 #include "ovl/bitmap_table.hpp"
 #include "ovl/bone_anim.hpp"
@@ -93,6 +94,7 @@ namespace
         bool modelanim = false;
         bool mdl = false;
         bool wad = false;
+        bool was = false;
         bool ssk = false;
         bool mam = false;
         bool fct = false;
@@ -460,6 +462,25 @@ namespace
                     continue;
                 for (const auto& mesh : item.model->levels.front())
                     out.info("    material {} vertices {:d} triangles {:d}", mesh.texture, mesh.vertex_count, mesh.index_count / 3);
+            }
+        }
+        if (opt.was)
+        {
+            for (const auto& item : rct3::ovl::animal::read_animal_species(overlay, part))
+            {
+                const std::string name(item.name);
+                if (!item.species)
+                {
+                    out.info("  {:<32} <unreadable>", name.c_str());
+                    continue;
+                }
+                std::string danger;
+                for (const auto& variant : item.species->variants)
+                    danger += variant ? std::format(" {}", variant->danger) : std::string(" -");
+                std::string prey;
+                for (const std::string_view p : item.species->prey)
+                    prey += std::format(" {}", p);
+                out.info("  {:<32} danger by age{} shelter {} fence {:g} prey{}", name.c_str(), danger, item.species->shelter, item.species->fence_strength, prey);
             }
         }
         if (opt.wad)
@@ -1440,6 +1461,8 @@ int main(int argc, char** argv)
             opt.mdl = true;
         else if (std::strcmp(argv[i], "--wad") == 0)
             opt.wad = true;
+        else if (std::strcmp(argv[i], "--was") == 0)
+            opt.was = true;
         else if (std::strcmp(argv[i], "--ssk") == 0)
             opt.ssk = true;
         else if (std::strcmp(argv[i], "--mam") == 0)

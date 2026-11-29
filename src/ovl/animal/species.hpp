@@ -38,6 +38,7 @@ namespace rct3::ovl::animal
         std::string_view icon;             ///< "gsi" item; adults of both sexes often share one
         i32 price = 0;                     ///< Hundredths of the currency unit
         f32 rarity = 0;                    ///< From 0, common, to 1, endangered
+        i32 danger = 0;                    ///< To people, from 0, harmless, to 3, the most dangerous
         std::vector<AnimalSound> sounds { };
     };
 
@@ -95,8 +96,8 @@ namespace rct3::ovl::animal
     /// (each with its model, motion set, description, icon and price), a pointer to the name of its shelter and the fence strength it needs. Two more
     /// pointers lead to blocks of its care: at 0x28 the middle of its animals' nature (appetite at 0x00, sociability at 0x08, both i32) and at 0x2C its
     /// statistics (the number of species it preys on, i32 at 0x00, a pointer at 0x04 to as many pointers to their own names, and the
-    /// space each animal wants, i32 at 0x0C; further on, how it breeds). An animal's sounds are a count (i32 at 0x50 of its
-    /// block) and a pointer (0x54) to that many entries of 0x2C bytes: the sound reference, the motion slot (i32), a delay,
+    /// space each animal wants, i32 at 0x0C; further on, how it breeds). An animal's block holds how dangerous it is (i32 at
+    /// 0x4C) and its sounds: a count (i32 at 0x50) and a pointer (0x54) to that many entries of 0x2C bytes: the sound reference, the motion slot (i32), a delay,
     /// lowest and highest pitch, lowest and highest volume, and the near and far distances (f32 each, -1 for 10 and 100).
     /// Views in the result point into the overlay's bytes.
     [[nodiscard]] std::vector<AnimalSpeciesItem> read_animal_species(const Overlay& overlay, const Part& part);

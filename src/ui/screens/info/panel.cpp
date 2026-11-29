@@ -472,13 +472,15 @@ namespace rct3::ui::screens::info
                 }
                 case InfoControlKind::Button:
                 {
-                    // An icon sits on a bubble, as the tabs' do.
-                    widgets::Button& b = body_->add<widgets::Button>(name, c.icon.empty() ? style_.button : style_.tab_face, c.icon);
+                    // An icon sits on a bubble, as the tabs' do, unless flat.
+                    widgets::Button& b = body_->add<widgets::Button>(name, c.icon.empty() ? style_.button : c.flat ? std::string() : style_.tab_face, c.icon);
                     b.text = c.text;
                     b.font = font::FontRole::Small;
                     // Fitted, as a look's picture (a fence's, a door's) may be bigger than the icons'.
                     b.icon_fit = c.width > 0 ? c.width : info_panel::kPaintSize;
                     b.kept_down = c.value != 0;
+                    if (c.flat && !b.kept_down)
+                        b.icon_colour = info_panel::kUnheldPicture;
                     w = &b;
                     break;
                 }

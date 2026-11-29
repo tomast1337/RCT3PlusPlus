@@ -45,10 +45,10 @@ namespace rct3::simulation
         constexpr units::Acceleration kWadeDrag { 40 };    ///< The water slows a faster car by, down to that. Measured likewise: 13 m/s down to 3 in 2 m
         constexpr units::Acceleration kJetPull { 15 };     ///< Booster jets push a car over them by. Chosen by eye
         constexpr f32 kBlockBrakeEnd = 2;                  ///< Chosen by eye: a block brake run's last piece grips a car this many times harder, so a fast train is down to the run's speed by its end
-        constexpr units::Seconds kLiftPause { 2 };         ///< A lift's car stands before it sets off, and before it lets its train go. Chosen by eye
+        constexpr units::Seconds kLiftPause { 2 };         ///< A lift's car stands before it sets off, and before it lets its train go
         constexpr units::Distance kBoardShort { 0.5f };    ///< Short of the far end of a lift car's track, a train boarding it stops. Chosen by eye
-        constexpr units::Acceleration kLiftEase { 2 };     ///< A lift's car speeds up by from either end of its climb, and slows by to it. Chosen by eye
-        constexpr units::Pace kLiftCreep { 0.3f };         ///< A lift's car keeps up at its ends. Chosen by eye
+        constexpr units::Distance kLiftEase { 2 };         ///< Within this of either end of its climb, a lift's car goes the slower the nearer it is to that end
+        constexpr units::Pace kLiftCreep { 0.2f };         ///< A lift's car keeps up at its ends
         /// Radians a slide's car swings up its trough's wall to go over a rim. The rims are the piece's rails,
         /// level with the track's line the car swings from, so it goes over once swung out level with them.
         // shortcut: every piece's rims are taken as level with its line, upgrade when each piece's own rails are read.
@@ -146,7 +146,9 @@ namespace rct3::simulation
 
     void record(LapRecorder& lap, const Coaster& c, f32 seconds)
     {
-        if (seconds <= 0 || c.speed == 0)
+        // A train standing on a lift's car as it sets off counts: it is on its way up.
+        const bool setting_off = c.lifted && c.lifted->phase == LiftPhase::Engaging;
+        if (seconds <= 0 || (c.speed == 0 && !setting_off))
             return;
         lap.under_way += seconds;
         const Felt forces = felt(c);
@@ -488,7 +490,7 @@ namespace rct3::simulation
                     {
                         const f32 left = lift.to - car.at.value;
                         const f32 end = std::min(car.at.value - lift.from, left);
-                        c.speed = std::clamp(std::sqrt(2 * kLiftEase.value * std::max(end, 0.0f)), kLiftCreep.value, std::max(lift.up.value, kLiftCreep.value));
+                        c.speed = std::max(lift.up.value * std::clamp(end, 0.0f, kLiftEase.value) / kLiftEase.value, kLiftCreep.value);
                         car.at.value += std::min(c.speed * dt, left);
                         if (car.at.value >= lift.to - kArrived)
                         {

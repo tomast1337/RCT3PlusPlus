@@ -481,7 +481,8 @@ namespace rct3::scene::park
                  .placed = scene.placed,
                  .bins = scene.bins,
                  .signs = scene.signs,
-                 .sandbox = scene.game.sandbox };
+                 .sandbox = scene.game.sandbox,
+                 .paths = scene.footpaths.paths };
     }
 
     void update_park_scene(render::Device& device, ParkScene& scene, ui::InterfaceAssets& assets, const config::game::GameOptions& options, const ParkInput& input, const ui::KeyboardState& keyboard, units::Seconds elapsed)

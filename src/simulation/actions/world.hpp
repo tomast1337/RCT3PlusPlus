@@ -116,11 +116,12 @@ namespace rct3::simulation::actions
         const std::map<save::model::RideIndex, TrainKind>& train_kinds;
         /// Of tracked rides whose trains were fitted, by ride: how each car of a train sits on the track, by car.
         std::map<save::model::RideIndex, std::vector<rct3::park::object::CarFit>>& car_fits;
-        const rct3::park::object::ObjectModels& models; ///< Of the objects placed, and those the player is placing
-        std::unordered_set<u64>& placed;                ///< Scenery the player put down, by id, which the park keeps
-        std::vector<save::model::BinState>& bins;       ///< Of the litter bins among the objects
-        std::vector<save::model::SignState>& signs;     ///< Of the signs among the objects
-        const bool& sandbox;                            ///< Whether scenery may go anywhere on the map, owned or not
+        const rct3::park::object::ObjectModels& models;  ///< Of the objects placed, and those the player is placing
+        std::unordered_set<u64>& placed;                 ///< Scenery the player put down, by id, which the park keeps
+        std::vector<save::model::BinState>& bins;        ///< Of the litter bins among the objects
+        std::vector<save::model::SignState>& signs;      ///< Of the signs among the objects
+        const bool& sandbox;                             ///< Whether scenery may go anywhere on the map, owned or not
+        const std::vector<save::model::PathTile>& paths; ///< The park's paths, which scenery other than path items keeps off
     };
 
     /// Why an action was not done.

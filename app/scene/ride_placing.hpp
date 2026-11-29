@@ -133,7 +133,6 @@ namespace rct3::scene
         struct Placed
         {
             std::vector<u64> ids;
-            units::Money each;
         };
         std::vector<Placed> placed_scenery;          ///< Newest last, for the undo key to take back
         std::optional<usize> stroke_from;            ///< Where in placed_scenery the press going on began

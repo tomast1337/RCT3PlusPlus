@@ -49,6 +49,7 @@ namespace
         std::vector<save::model::BinState> bins { };
         std::vector<save::model::SignState> signs { };
         bool scenery_anywhere = false;
+        std::vector<save::model::PathTile> paths { };
         World world { .sim = sandbox.world(),
                       .park = state,
                       .model = model,
@@ -80,7 +81,8 @@ namespace
                       .placed = placed,
                       .bins = bins,
                       .signs = signs,
-                      .sandbox = scenery_anywhere };
+                      .sandbox = scenery_anywhere,
+                      .paths = paths };
         entt::entity ride = entt::null;
 
         Park()

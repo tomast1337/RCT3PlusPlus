@@ -23,7 +23,8 @@ namespace
         return { .symbol = symbol, .col = col, .row = row, .base_height = 0 };
     }
 
-    /// A park of 3 by 1 tiles, owned but for the last, with a tree, the park's entrance and a ride, and 1,000.00.
+    /// A park of 4 by 1 tiles, owned but for the last, with a tree filling the first, the park's entrance on the
+    /// next, a ride, and 1,000.00. A tree costs 15.00 and a bench, which goes on paths, 5.00.
     struct Park
     {
         simulation::SimWorld sim { };
@@ -58,6 +59,7 @@ namespace
         std::vector<save::model::BinState> bins { };
         std::vector<save::model::SignState> signs { };
         bool sandbox = false;
+        std::vector<save::model::PathTile> paths { };
         World world { .sim = sim,
                       .park = state,
                       .model = model,
@@ -89,23 +91,32 @@ namespace
                       .placed = placed,
                       .bins = bins,
                       .signs = signs,
-                      .sandbox = sandbox };
+                      .sandbox = sandbox,
+                      .paths = paths };
 
         Park()
         {
             state.cash = units::Money { 100'000 };
-            grid.width = 3;
+            grid.width = 4;
             grid.height = 1;
             grid.tile_size_x = 4;
             grid.tile_size_z = 4;
-            grid.cells.resize(3);
-            for (usize col = 0; col < 2; ++col)
+            grid.cells.resize(4);
+            for (usize col = 0; col < 3; ++col)
                 grid.cells[col].flags = static_cast<u8>(save::model::TileFlag::Owned);
-            for (const auto [symbol, category, removal] : { std::tuple { "tree", rct3::park::ItemCategory::Tree, 2'000 }, std::tuple { "gate", rct3::park::ItemCategory::ParkEntrance, 0 } })
+            using enum rct3::park::ItemCategory;
+            for (const auto [symbol, category, price, removal] : { std::tuple { "tree", Tree, 1'500, 2'000 }, std::tuple { "gate", ParkEntrance, 0, 0 }, std::tuple { "bench", Bench, 500, 0 } })
             {
                 rct3::park::object::ObjectModel m;
                 m.category = std::to_underlying(category);
+                m.price = price;
                 m.removal_cost = removal;
+                m.ground_height = false;
+                m.levels = { { 100, { }, { } } };
+                if (category == Tree)
+                    m.solid = { std::array<i32, 2> { 0, 4 } };
+                if (category == Bench)
+                    m.positioning = std::to_underlying(rct3::park::object::Positioning::PathSide);
                 models.emplace(rct3::park::object::model_key(item(symbol, 0, 0)), m);
             }
             objects.push_back(item("tree", 0, 0));
@@ -122,12 +133,11 @@ namespace
     };
 } // namespace
 
-TEST_CASE("placing scenery adds each item under a new id, paid for apiece")
+TEST_CASE("placing scenery adds each item under a new id, paid for apiece at its item's price")
 {
     Park p;
-    const Outcome done = simulation::actions::apply(p.world, Action { PlaceScenery { .objects = { item("tree", 0, 0), item("tree", 1, 0) }, .each = units::Money { 1'500 } } });
+    const Outcome done = simulation::actions::apply(p.world, Action { PlaceScenery { .objects = { item("tree", 1, 0), item("tree", 2, 0) } } });
     REQUIRE(done);
-    CHECK(done->cost == units::Money { 3'000 });
     CHECK(p.state.cash == units::Money { 97'000 });
     REQUIRE(p.objects.size() == 4);
     CHECK(p.objects[2].id == kRideId + 1);
@@ -137,39 +147,99 @@ TEST_CASE("placing scenery adds each item under a new id, paid for apiece")
     REQUIRE(p.changed.put_scenery.size() == 1);
     CHECK(p.changed.put_scenery[0].by == PutScenery::By::Item);
     CHECK(p.changed.put_scenery[0].objects == std::vector<u64> { kRideId + 1, kRideId + 2 });
+    CHECK(p.changed.put_scenery[0].cost == units::Money { 3'000 });
 
     SUBCASE("off the park's land it is refused, unless in a sandbox")
     {
-        CHECK(check(p.world, PlaceScenery { .objects = { item("tree", 2, 0) } }).error() == Refusal::Forbidden);
+        CHECK(check(p.world, PlaceScenery { .objects = { item("tree", 3, 0) } }).error() == Refusal::Forbidden);
         p.sandbox = true;
-        CHECK(check(p.world, PlaceScenery { .objects = { item("tree", 2, 0) } }));
+        CHECK(check(p.world, PlaceScenery { .objects = { item("tree", 3, 0) } }));
     }
     SUBCASE("an item whose model is not read is refused")
     {
         CHECK(check(p.world, PlaceScenery { .objects = { item("bush", 0, 0) } }).error() == Refusal::Missing);
     }
-    SUBCASE("one the park cannot pay for is refused, and the park says so")
+}
+
+TEST_CASE("scenery needs room where it goes")
+{
+    Park p;
+    SUBCASE("where a solid item stands it is refused")
     {
+        CHECK(check(p.world, PlaceScenery { .objects = { item("tree", 0, 0) } }).error() == Refusal::Forbidden);
+    }
+    SUBCASE("on a path it is refused, unless in a sandbox")
+    {
+        p.paths.push_back({ .kind = save::model::PathKind::Ground, .col = 1, .row = 0 });
+        CHECK(check(p.world, PlaceScenery { .objects = { item("tree", 1, 0) } }).error() == Refusal::Forbidden);
+        p.sandbox = true;
+        CHECK(check(p.world, PlaceScenery { .objects = { item("tree", 1, 0) } }));
+    }
+    SUBCASE("a path item goes only on a path, and not on a side one has already")
+    {
+        CHECK(check(p.world, PlaceScenery { .objects = { item("bench", 1, 0) } }).error() == Refusal::Forbidden);
+        p.paths.push_back({ .kind = save::model::PathKind::Ground, .col = 1, .row = 0 });
+        REQUIRE(simulation::actions::apply(p.world, Action { PlaceScenery { .objects = { item("bench", 1, 0) } } }));
+        CHECK(p.state.cash == units::Money { 99'500 });
+        CHECK(check(p.world, PlaceScenery { .objects = { item("bench", 1, 0) } }).error() == Refusal::Forbidden);
+    }
+    SUBCASE("a run passes over the items with no room")
+    {
+        REQUIRE(simulation::actions::apply(p.world, Action { PlaceScenery { .objects = { item("tree", 0, 0), item("tree", 1, 0) } } }));
+        CHECK(p.objects.size() == 3);
+        CHECK(p.objects.back().col == 1);
+    }
+}
+
+TEST_CASE("a run is paid for item by item, stopping where the money does")
+{
+    Park p;
+    p.state.cash = units::Money { 2'000 };
+    SUBCASE("the park cannot pay for the first: refused, and the park says so")
+    {
+        p.state.cash = units::Money { 1'000 };
         ActionQueue queue;
-        ask(queue, p.sim, PlaceScenery { .objects = { item("tree", 0, 0) }, .each = units::Money { 200'000 } });
+        ask(queue, p.sim, PlaceScenery { .objects = { item("tree", 1, 0) } });
         apply_due(queue, p.world);
-        CHECK(p.objects.size() == 4);
+        CHECK(p.objects.size() == 2);
+        CHECK(std::ranges::contains(p.state.messages.list, simulation::park::kCannotPayKey, &simulation::park::ParkMessage::text_key));
+    }
+    SUBCASE("those it can pay for are set down, and the park says it cannot pay for the rest")
+    {
+        REQUIRE(simulation::actions::apply(p.world, Action { PlaceScenery { .objects = { item("tree", 1, 0), item("tree", 2, 0) } } }));
+        CHECK(p.objects.size() == 3);
+        CHECK(p.state.cash == units::Money { 500 });
+        REQUIRE(p.changed.put_scenery.size() == 1);
+        CHECK(p.changed.put_scenery[0].cost == units::Money { 1'500 });
         CHECK(std::ranges::contains(p.state.messages.list, simulation::park::kCannotPayKey, &simulation::park::ParkMessage::text_key));
     }
 }
 
-TEST_CASE("a structure is paid for as one")
+TEST_CASE("a structure is paid for as one, at its items' prices")
 {
     Park p;
-    const PlaceStructure built { .pieces = { item("tree", 0, 0), item("tree", 1, 0) }, .cost = units::Money { 5'000 } };
+    const PlaceStructure built { .pieces = { item("tree", 1, 0), item("tree", 2, 0) } };
     REQUIRE(simulation::actions::apply(p.world, Action { built }));
-    CHECK(p.state.cash == units::Money { 95'000 });
+    CHECK(p.state.cash == units::Money { 97'000 });
     REQUIRE(p.changed.put_scenery.size() == 1);
     CHECK(p.changed.put_scenery[0].by == PutScenery::By::Structure);
     CHECK(p.changed.put_scenery[0].objects.size() == 2);
+    CHECK(p.changed.put_scenery[0].cost == units::Money { 3'000 });
 
-    p.state.cash = units::Money { 4'000 };
-    CHECK(check(p.world, built).error() == Refusal::CannotAfford);
+    SUBCASE("refused where it has no room")
+    {
+        CHECK(check(p.world, built).error() == Refusal::Forbidden);
+    }
+    SUBCASE("refused off the park's land, even in a sandbox")
+    {
+        p.sandbox = true;
+        CHECK(check(p.world, PlaceStructure { .pieces = { item("bench", 3, 0) } }).error() == Refusal::Forbidden);
+    }
+    SUBCASE("refused when the park cannot pay for the whole")
+    {
+        p.state.cash = units::Money { 2'000 };
+        CHECK(check(p.world, PlaceStructure { .pieces = { item("bench", 1, 0), item("bench", 2, 0), item("bench", 1, 0), item("bench", 2, 0), item("bench", 1, 0) } }).error() == Refusal::CannotAfford);
+    }
 }
 
 TEST_CASE("a moved item is set down again under a new id, for nothing")
@@ -190,6 +260,14 @@ TEST_CASE("a moved item is set down again under a new id, for nothing")
 
     // Gone already, it cannot be moved again.
     CHECK(check(p.world, MoveScenery { .object = kTree, .to = to }).error() == Refusal::Missing);
+}
+
+TEST_CASE("a moved item needs room where it goes, though not from itself")
+{
+    Park p;
+    CHECK(check(p.world, MoveScenery { .object = kTree, .to = item("tree", 0, 0) }));
+    REQUIRE(simulation::actions::apply(p.world, Action { PlaceScenery { .objects = { item("tree", 2, 0) } } }));
+    CHECK(check(p.world, MoveScenery { .object = kTree, .to = item("tree", 2, 0) }).error() == Refusal::Forbidden);
 }
 
 TEST_CASE("pulling scenery down pays what its item says, passing over what is gone")
@@ -230,10 +308,10 @@ TEST_CASE("pulling scenery down pays what its item says, passing over what is go
 TEST_CASE("taking back what was just placed gives back its price for each still standing")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { PlaceScenery { .objects = { item("tree", 0, 0), item("tree", 1, 0) }, .each = units::Money { 1'500 } } }));
+    REQUIRE(simulation::actions::apply(p.world, Action { PlaceScenery { .objects = { item("tree", 1, 0), item("tree", 2, 0) } } }));
     REQUIRE(simulation::actions::apply(p.world, Action { RemoveScenery { .objects = { kRideId + 2 } } }));
     const units::Money before = *p.state.cash;
-    const Outcome done = simulation::actions::apply(p.world, Action { TakeBackScenery { .objects = { kRideId + 1, kRideId + 2 }, .each = units::Money { 1'500 } } });
+    const Outcome done = simulation::actions::apply(p.world, Action { TakeBackScenery { .objects = { kRideId + 1, kRideId + 2 } } });
     REQUIRE(done);
     CHECK(*p.state.cash == before + units::Money { 1'500 });
     CHECK(p.object(kRideId + 1).hidden);
@@ -241,5 +319,5 @@ TEST_CASE("taking back what was just placed gives back its price for each still 
     CHECK(p.changed.taken_scenery.back().objects == std::vector<u64> { kRideId + 1 });
 
     // With none of it left, there is nothing to take back.
-    CHECK(check(p.world, TakeBackScenery { .objects = { kRideId + 1, kRideId + 2 }, .each = units::Money { 1'500 } }).error() == Refusal::Missing);
+    CHECK(check(p.world, TakeBackScenery { .objects = { kRideId + 1, kRideId + 2 } }).error() == Refusal::Missing);
 }

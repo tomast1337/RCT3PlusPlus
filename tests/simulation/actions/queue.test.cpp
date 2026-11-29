@@ -45,6 +45,7 @@ namespace
         std::vector<save::model::BinState> bins { };
         std::vector<save::model::SignState> signs { };
         bool sandbox = false;
+        std::vector<save::model::PathTile> paths { };
         World world { .sim = sim,
                       .park = state,
                       .model = model,
@@ -76,7 +77,8 @@ namespace
                       .placed = placed,
                       .bins = bins,
                       .signs = signs,
-                      .sandbox = sandbox };
+                      .sandbox = sandbox,
+                      .paths = paths };
     };
 } // namespace
 

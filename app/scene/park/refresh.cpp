@@ -956,8 +956,12 @@ namespace rct3::scene::park
             std::optional<glm::vec3> ahead;
             if (const auto& course = scene.courses[spot.ride.value]; course && tuning.look_ahead > 0 && scene.riding_eye != rct3::park::object::RideEye::Rear && !(train && train->speed < 0))
                 ahead = glm::vec3(rct3::park::track::moved_along(*course, scene.saved_cars.at(scene.cars[i].id), { spot.front_wheels, spot.rear_wheels }, moved[i] + tuning.look_ahead) * (*seat)[3]);
+            // Eyes on a moving part turn with it, as the part is drawn turned below.
+            glm::mat4 eye_place = scene.car_places[i] * *seat;
+            if (const rct3::park::object::ObjectModel& model = scene.models.at(rct3::park::object::model_key(scene.cars[i])); model.ride_eyes_on_part && train && !spot.lift)
+                eye_place = scene.car_places[i] * rct3::park::part_move(*model.car_part, scene.car_places[i], model.car_part->moves.motion == ovl::PartMotion::Spins ? part_turn(i, *train, train->spins) : part_turn(i, *train, train->swings)) * *seat;
             const glm::vec2 dice { static_cast<f32>(random::unit(scene.ride_dice)) * 2 - 1, static_cast<f32>(random::unit(scene.ride_dice)) * 2 - 1 };
-            scene.seat = rct3::park::looked_round(rct3::park::ride_look(scene.ride_view, scene.car_places[i] * *seat, ahead, scene.riding_eye != rct3::park::object::RideEye::Nose, tuning, seconds, dice), scene.ride_turn);
+            scene.seat = rct3::park::looked_round(rct3::park::ride_look(scene.ride_view, eye_place, ahead, scene.riding_eye != rct3::park::object::RideEye::Nose, tuning, seconds, dice), scene.ride_turn);
         }
         // On a flat ride, from one of its fixed cameras, or from a rider's eyes over their seat, as they move. A
         // seat faces +Z with +Y up, as the people sat on it are modelled.

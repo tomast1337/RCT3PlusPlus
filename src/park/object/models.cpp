@@ -1210,8 +1210,12 @@ namespace rct3::park::object
                 model.carried = line->path;
                 model.carried_ups = line->ups;
             }
-        const std::optional<glm::mat4> front = bone_of(car->visual, "camerafront");
-        model.ride_eyes = { bone_of(car->visual, "nosecamera").or_else([&] { return front; }), front, bone_of(car->visual, "camerarear") };
+        // A car whose riders sit in its moving part, as a tub turning on its base, has its cameras on that part.
+        const bool eyes_on_part = !bone_of(car->visual, "camerafront") && !bone_of(car->visual, "camerarear") && bone_of(car->part, "camerafront");
+        const auto eye = [&](std::string_view bone) { return eyes_on_part ? bone_of(car->part, bone).transform([&](const glm::mat4& m) { return part_place * m; }) : bone_of(car->visual, bone); };
+        const std::optional<glm::mat4> front = eye("camerafront");
+        model.ride_eyes = { eye("nosecamera").or_else([&] { return front; }), front, eye("camerarear") };
+        model.ride_eyes_on_part = eyes_on_part && model.car_part;
         model.ride_look = found->camera;
         model.boat_handling = found->boat;
         model.mass = car->mass;

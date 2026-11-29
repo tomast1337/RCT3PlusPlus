@@ -111,6 +111,66 @@ expect(
 );
 expect(/^[0-9]+$/.test(value("AttractionCustomersDialogLabel_FavouriteRide")), "a count of favourites");
 await screenshot("coaster_customers_checked");
+// Running, the details and finances pages follow the park without being opened again: the projected income moves
+// with the hour however the ride fares (it may break down and take no one).
+await ui.click("info/Attraction_Finances");
+await frames(10);
+const income_before = value("AttractionFinancesDialogLabel_Income");
+await ui.click("bar/Top_Pause"); // Running again, still super fast
+await until(
+    () => value("AttractionFinancesDialogLabel_Income") !== income_before,
+    3600,
+    "the projected income to follow the park",
+);
+await ui.click("info/Guest_Rides");
+await frames(10);
+await ui.click("bar/Top_Pause");
+await frames(70); // A page follows the park a second behind
+const now = rides.list()[coaster.index];
+const status = must(ui.find("info/body/status_label")?.text, "the coaster's status line");
+log(`coaster status: ${status} (open ${now.open}, broken ${now.broken}, riders ${now.riders}, queue ${now.queue})`);
+const counted = now.open && !now.broken && ((now.riders ?? 0) > 0 || (now.queue ?? 0) > 0);
+expect(status.includes(",") === counted, `how many ride or queue only while it runs, not "${status}"`);
+await ui.click("bar/Top_Pause");
+// Tested, its lap is measured again: the test results and the ratings they earn.
+await ui.click("info/Attraction_TestResults");
+await frames(10);
+const tested_before = page_lines().join("\n  ");
+// A broken down coaster runs no test, and this park's mechanics are slow to come: mended at once.
+debug.use("reset_rides");
+expect(rides.setState(coaster.index, "testing") == null, "the coaster tested");
+// A whole lap of its first train: tested, it runs on through the station, so a lap ends where its front comes round
+// to the start of the track again. The first may have begun before the test.
+let front = 0;
+let laps = 0;
+const came_round = () => {
+    const now = must(rides.list()[coaster.index].trainsAt?.[0], "the coaster's first train").front;
+    if (now < front) ++laps;
+    front = now;
+    return laps >= 2;
+};
+await until(came_round, 7200, "a whole test lap");
+await frames(10);
+await ui.click("bar/Top_Pause");
+await frames(10);
+log(`coaster tested, before:\n  ${tested_before}\nafter:\n  ${page_lines().join("\n  ")}`);
+expect(
+    ui.find("info/body/AttractionResultsDialogLabel_Excitement_value") !== undefined,
+    "its excitement after the test",
+);
+await screenshot("coaster_tested");
+// The speed, force and drop results, each picked from the list of sections.
+for (const section of [1, 2, 3]) {
+    await ui.click("info/body/sections");
+    await until(() => ui.find("sections.menu") !== undefined, 60, "the list of results");
+    keys.press("Home");
+    for (let k = 0; k < section; ++k) keys.press("Down");
+    keys.press("Enter");
+    await frames(10);
+    log(`coaster tested, section ${section}:\n  ${page_lines().join("\n  ")}`);
+    await screenshot(`coaster_tested_${section}`);
+}
+expect(rides.setState(coaster.index, "open") == null, "the coaster open again");
 rides.show(flat.index);
 await frames(10);
 await every_tab("flat");

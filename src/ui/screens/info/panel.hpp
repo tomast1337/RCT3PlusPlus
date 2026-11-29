@@ -438,6 +438,10 @@ namespace rct3::ui::screens::info
         /// values clear of the widest label, its note and its controls, each clear of its label. A page sits on paper,
         /// striped where it has lines, in dark text. An empty page hides the strip.
         void show_page(const InfoPage& page);
+        /// Writes the values, bars and wordings of `page` over those of the page shown, leaving its controls as the
+        /// player has them: for a page that follows the running park. Lines and wordings the page shown lacks are
+        /// left out.
+        void show_values(const InfoPage& page);
         /// Moves the line on the page's graph that marks where a train is, as InfoPage::graph_now, without building
         /// the page again.
         void mark_graph(std::optional<f32> now);

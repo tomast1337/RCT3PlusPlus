@@ -191,6 +191,26 @@ namespace rct3::ui::screens::info
             plot->marker = now;
     }
 
+    void InfoPanel::show_values(const InfoPage& page)
+    {
+        for (usize i = 0; i < page.lines.size(); ++i)
+        {
+            const InfoLine& l = page.lines[i];
+            const auto value = body_->find_as<widgets::Label>(keyed_name(l.name, "value", i));
+            if (!value)
+                continue;
+            value->text = l.value;
+            if (const auto row = std::ranges::find(value_rows_, &*value, &ValueRow::value); row != value_rows_.end())
+                row->fill = std::clamp(l.bar.value_or(0), 0.0f, 1.0f);
+        }
+        for (usize i = 0; i < page.controls.size(); ++i)
+            if (const InfoControl& c = page.controls[i]; c.kind == InfoControlKind::Words)
+                if (const auto label = body_->find_as<widgets::Label>(keyed_name(c.name, "label", i)))
+                    label->text = c.label;
+        // Placed again, for the values' and the bars' new widths.
+        measured_ = false;
+    }
+
     void InfoPanel::show_page(const InfoPage& page)
     {
         if (painting_page_)

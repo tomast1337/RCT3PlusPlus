@@ -50,6 +50,9 @@ namespace
         std::vector<save::model::SignState> signs { };
         bool scenery_anywhere = false;
         std::vector<save::model::PathTile> paths { };
+        save::model::WaterLayer water { };
+        std::vector<save::model::Waterfall> waterfalls { };
+        simulation::actions::GroundStroke stroke { };
         World world { .sim = sandbox.world(),
                       .park = state,
                       .model = model,
@@ -82,7 +85,10 @@ namespace
                       .bins = bins,
                       .signs = signs,
                       .sandbox = scenery_anywhere,
-                      .paths = paths };
+                      .paths = paths,
+                      .water = water,
+                      .waterfalls = waterfalls,
+                      .stroke = stroke };
         entt::entity ride = entt::null;
 
         Park()

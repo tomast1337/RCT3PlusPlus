@@ -382,7 +382,8 @@ namespace rct3::simulation
 
         // People on open ground, off the paths, run from the nearest dangerous animal near them, awake and out of its
         // crate, that stands where they do: in their enclosure, or loose outside every one. How near it frightens
-        // them goes by its danger.
+        // them goes by its danger, and once running they keep on further.
+        // shortcut: a guest runs on their last seconds when the animal is darted; keep the animal they flee to stop at once if it shows.
         for (auto [g, drop, at, visitor] : r.view<Dropped, const Pose, const Visitor>().each())
         {
             const glm::vec2 here { at.position.x, at.position.z };
@@ -393,7 +394,7 @@ namespace rct3::simulation
                 const u8 level = std::min<u8>(danger.by_age[(animal.adult ? 0u : 2u) + (animal.male ? 0u : 1u)], kRates.scare_reach.size() - 1);
                 const bool awake = animal.job != AnimalJob::Crated && animal.job != AnimalJob::Tranquilised && animal.job != AnimalJob::AwaitingPickup;
                 const bool beside = animal.escaped ? !region : region && region == animal.enclosure;
-                if (const glm::vec2 there { pose.position.x, pose.position.z }; awake && beside && glm::distance(here, there) < std::min(kRates.scare_reach[level].value, nearest))
+                if (const glm::vec2 there { pose.position.x, pose.position.z }; awake && beside && glm::distance(here, there) < std::min(kRates.scare_reach[level].value * (drop.fleeing.value > 0 ? kRates.calm_beyond : 1.0f), nearest))
                 {
                     nearest = glm::distance(here, there);
                     drop.fled = there;

@@ -1265,6 +1265,7 @@ TEST_CASE("animals: people on open ground run from a dangerous animal where they
         glm::vec3 animal { 0.0f };
         bool escaped = false;
         glm::vec3 guest { 0.0f };
+        bool running = false;
         bool runs = false;
     };
     // Enclosure 0 is the square from (0, 0) to (4, 4); outside it, the open ground of the park.
@@ -1275,7 +1276,9 @@ TEST_CASE("animals: people on open ground run from a dangerous animal where they
              Case { .danger = 2, .animal = { 20, 0, 2 }, .escaped = true, .guest = { 35, 0, 2 }, .runs = true },
              Case { .danger = 2, .animal = { 20, 0, 2 }, .escaped = true, .guest = { 45, 0, 2 }, .runs = false }, // Beyond its reach
              Case { .danger = 3, .animal = { 20, 0, 2 }, .escaped = true, .guest = { 45, 0, 2 }, .runs = true },
-             Case { .danger = 3, .animal = { 6, 0, 2 }, .escaped = true, .guest = { 3, 0, 2 }, .runs = false }, // Fenced in from it
+             Case { .danger = 3, .animal = { 6, 0, 2 }, .escaped = true, .guest = { 3, 0, 2 }, .runs = false },                    // Fenced in from it
+             Case { .danger = 2, .animal = { 20, 0, 2 }, .escaped = true, .guest = { 45, 0, 2 }, .running = true, .runs = true },  // Running on
+             Case { .danger = 2, .animal = { 20, 0, 2 }, .escaped = true, .guest = { 55, 0, 2 }, .running = true, .runs = false }, // Far enough
          })
     {
         CAPTURE(c.danger);
@@ -1289,10 +1292,10 @@ TEST_CASE("animals: people on open ground run from a dangerous animal where they
         const entt::entity guest = r.create();
         r.emplace<Visitor>(guest);
         r.emplace<Pose>(guest, Pose { .position = c.guest });
-        r.emplace<Dropped>(guest);
+        r.emplace<Dropped>(guest, Dropped { .fleeing = units::Seconds { c.running ? 0.1f : 0.0f } });
         ParkMessages messages;
         step_animals(world, ground, { 0.25f }, messages);
-        CHECK((r.get<Dropped>(guest).fleeing.value > 0) == c.runs);
+        CHECK((r.get<Dropped>(guest).fleeing.value > 0.1f) == c.runs);
         if (c.runs)
             CHECK(r.get<Dropped>(guest).fled == glm::vec2 { r.get<Pose>(animal).position.x, r.get<Pose>(animal).position.z });
     }

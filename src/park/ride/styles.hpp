@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The looks a ride's doors may take: each theme gives its rides an entrance and an exit, and the player may give a
-// ride another theme's pair.
+// The looks a ride's doors may take: each theme's overlay holds sets of an entrance and an exit, its rides taking the
+// first, and the player may give a ride any of them.
 #pragma once
 
 #include "core/types.hpp"
@@ -22,11 +22,12 @@ namespace rct3::park::ride
         std::string title;               ///< The theme's, as shown to the player; empty for one with none
         std::string symbol, exit_symbol; ///< The entrance and the exit
         std::string icon, exit_icon;
+        std::string name_text, exit_name_text; ///< String keys
         std::string overlay;
     };
 
-    /// Every pair of doors the build list's rides take, once each, in the order first met. Each is named after the
-    /// theme whose own it is, where a ride of that theme has it from its theme's overlay.
+    /// Every set of doors among the build list's entrances and exits, in their order: each overlay's first entrance
+    /// with its first exit, its second with its second, and so on. An entrance left without an exit makes none.
     [[nodiscard]] std::vector<DoorStyle> door_styles(std::span<const BuildItem> items);
 
     enum class DoorEnd : u8

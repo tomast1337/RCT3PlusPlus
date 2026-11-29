@@ -197,7 +197,11 @@ namespace rct3::scene
                 const std::vector<rct3::park::ride::DoorStyle> doors = rct3::park::ride::door_styles(items);
                 picked = rct3::park::ride::style_of(doors, alone.symbol, alone.overlay, exits ? rct3::park::ride::DoorEnd::Exit : rct3::park::ride::DoorEnd::Entrance);
                 for (const rct3::park::ride::DoorStyle& style : doors)
-                    tiles.push_back({ .icon = exits ? style.exit_icon : style.icon, .name = strings::to_utf16(style.title.empty() ? (exits ? style.exit_symbol : style.symbol) : style.title) });
+                {
+                    // A door the strings do not name goes by its theme, else its symbol.
+                    const std::u16string_view name = assets.strings->get(exits ? style.exit_name_text : style.name_text);
+                    tiles.push_back({ .icon = exits ? style.exit_icon : style.icon, .name = !name.empty() ? std::u16string(name) : strings::to_utf16(style.title.empty() ? (exits ? style.exit_symbol : style.symbol) : style.title) });
+                }
             }
             const std::vector<ui::screens::info::InfoTab> tabs = looks_tabs();
             panel->show(tabs, tabs.size());

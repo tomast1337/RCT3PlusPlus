@@ -71,6 +71,7 @@ namespace rct3::park
         Fireworks,
         GroundSurfaces,
         Billboards,
+        RideDoors, ///< In no menu: the entrances and exits a ride's doors may take
     };
 
     /// The list of a ride by its attraction kind; nothing for kinds the rides menu leaves out.

@@ -360,6 +360,9 @@ namespace rct3::park
             case 20:
             case 22:
                 return BuildList::ParkEntrances;
+            case 24:
+            case 25:
+                return BuildList::RideDoors;
             case 28:
                 return BuildList::RideEvents;
             case 29:

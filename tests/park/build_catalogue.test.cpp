@@ -46,7 +46,9 @@ TEST_CASE("scenery goes in the list of its category")
     CHECK(scenery_list(28) == BuildList::RideEvents);
     CHECK(scenery_list(41) == BuildList::Fireworks);
     CHECK(scenery_list(43) == BuildList::GroundSurfaces);
-    for (const u32 none : { 11u, 18u, 23u, 24u, 27u, 39u })
+    CHECK(scenery_list(24) == BuildList::RideDoors); // Entrances and exits, in no menu
+    CHECK(scenery_list(25) == BuildList::RideDoors);
+    for (const u32 none : { 11u, 18u, 23u, 27u, 39u })
         CHECK_FALSE(scenery_list(none).has_value());
 }
 

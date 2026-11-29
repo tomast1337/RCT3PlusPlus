@@ -76,6 +76,7 @@
 #include "simulation/rides.hpp"
 #include "simulation/swimming.hpp"
 #include "simulation/systems.hpp"
+#include "simulation/train_fit.hpp"
 #include "strings/ascii.hpp"
 #include "ui/animal_names.hpp"
 #include "ui/game_style.hpp"
@@ -930,11 +931,21 @@ namespace rct3::scene::park
         if (fleet != nullptr && !cars.empty())
             if (const auto model = scene.models.find(rct3::park::object::model_ref(scene.cars[cars.front()])); model != scene.models.end())
             {
-                // A train weighs every car and link of it, each as its own file has it; the trains are alike.
-                units::Mass mass { };
+                // Each design weighs as its car's model has it; the first train's cars stand in the order it lists them.
+                simulation::TrainKind kind;
+                auto design = ride.trains.front().cars.begin();
                 for (const usize car : cars)
-                    if (const auto piece = scene.models.find(rct3::park::object::model_ref(scene.cars[car])); piece != scene.models.end() && scene.car_spots[car].train == 0 && !scene.car_spots[car].lift)
-                        mass.value += piece->second.mass;
+                {
+                    if (scene.car_spots[car].train != 0 || scene.car_spots[car].lift)
+                        continue;
+                    design = std::ranges::find_if(design, ride.trains.front().cars.end(), [](const save::model::Car& c) { return c.position_valid && c.design_slot >= 0; });
+                    if (design == ride.trains.front().cars.end())
+                        break;
+                    if (const auto piece = scene.models.find(rct3::park::object::model_ref(scene.cars[car])); piece != scene.models.end() && static_cast<usize>(design->design_slot) < kind.designs.size())
+                        kind.designs[static_cast<usize>(design->design_slot)] = simulation::CarTraits { .mass = units::Mass { piece->second.mass } };
+                    ++design;
+                }
+                const units::Mass mass = simulation::train_mass(kind, ride.trains.front());
                 for (simulation::Coaster& train : fleet->trains)
                     fit_car(train, model->second, mass, ride_index.value < scene.track_rules.size() ? &scene.track_rules[ride_index.value] : nullptr);
             }

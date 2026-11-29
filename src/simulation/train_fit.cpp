@@ -13,6 +13,15 @@
 namespace rct3::simulation
 {
 
+    units::Mass train_mass(const TrainKind& kind, const save::model::Train& train)
+    {
+        units::Mass mass { };
+        for (const save::model::Car& car : train.cars)
+            if (car.design_slot >= 0 && static_cast<usize>(car.design_slot) < kind.designs.size() && kind.designs[static_cast<usize>(car.design_slot)])
+                mass.value += kind.designs[static_cast<usize>(car.design_slot)]->mass.value;
+        return mass;
+    }
+
     std::optional<FittedTrains> fit_trains(save::model::Ride& ride, const TrainKind& kind, std::optional<const rct3::park::track::TrackCourse&> course, std::optional<u32> most_trains, i32 trains, i32 cars)
     {
         if (ride.trains.empty() || trains < 1 || cars < 1)

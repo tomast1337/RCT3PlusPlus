@@ -22,6 +22,7 @@
 #include "simulation/components.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/rides.hpp"
+#include "simulation/train_fit.hpp"
 #include "strings/ascii.hpp"
 #include "strings/unicode.hpp"
 #include "ui/career_scenarios.hpp"
@@ -1307,11 +1308,11 @@ namespace rct3::scene::track
                 park::load_car_models(scene, *assets.install, cars);
                 if (const auto model = cars.pieces.empty() ? scene.models.end() : scene.models.find(rct3::park::object::model_ref(cars.pieces.front())); model != scene.models.end())
                 {
-                    units::Mass mass { };
+                    simulation::TrainKind kind;
                     for (usize i = 0; i < cars.pieces.size(); ++i)
-                        if (const auto piece = scene.models.find(rct3::park::object::model_ref(cars.pieces[i])); piece != scene.models.end() && !cars.spots[i].lift)
-                            mass.value += piece->second.mass;
-                    park::fit_car(*train, model->second, mass, b.ride->value < scene.track_rules.size() ? &scene.track_rules[b.ride->value] : nullptr);
+                        if (const auto piece = scene.models.find(rct3::park::object::model_ref(cars.pieces[i])); piece != scene.models.end() && cars.designs[i].slot < kind.designs.size())
+                            kind.designs[cars.designs[i].slot] = simulation::CarTraits { .mass = units::Mass { piece->second.mass } };
+                    park::fit_car(*train, model->second, simulation::train_mass(kind, ghost.trains.front()), b.ride->value < scene.track_rules.size() ? &scene.track_rules[b.ride->value] : nullptr);
                 }
                 TrackBuilding::GhostTrain& t = b.test.emplace(TrackBuilding::GhostTrain { .train = *train, .spots = cars.spots, .stood_at = ghost.trains.front().distance.value });
                 for (const save::model::PlacedObject& car : cars.pieces)

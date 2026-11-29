@@ -3,6 +3,7 @@
 
 #include "core/minus_one.hpp"
 #include "core/types.hpp"
+#include "save/model/rides.hpp"
 
 #include <algorithm>
 #include <array>
@@ -137,6 +138,12 @@ namespace rct3::save::model
             constexpr std::string_view kRoomState = "State";
             constexpr i64 kRoomOpen = 2;
             constexpr std::string_view kRoomFluid = "CleaningFluidSelected";
+            constexpr std::string_view kRoomGuests = "TotalGuests";
+            constexpr std::string_view kRoomTakings = "TotalProfit";
+            constexpr std::string_view kRoomFlags = "Flags";
+            constexpr std::string_view kRoomInspectEvery = "InspectionInterval";
+            constexpr std::string_view kRoomSinceInspection = "TimeSinceLastInspection";
+            constexpr std::string_view kRoomFluidLeft = "CleaningFluidLeft";
             // Waterfalls between two lakes.
             constexpr std::string_view kWaterfallClass = "WaterfallBody";
             constexpr std::string_view kWaterfallLipLeft = "StartPosLeft";
@@ -1126,7 +1133,21 @@ namespace rct3::save::model
                     break;
                 case Kind::ChangingRoom:
                     if (!get_bool(o.find(names::kPoolPrototype)).value_or(false))
-                        m.changing_rooms.push_back({ .object_ref = get_ref(o.find(names::kRoomScenery)).value_or(0), .segment = get_ref(o.find(names::kRoomSegment)).value_or(0), .open = get_int(o.find(names::kRoomState)) == names::kRoomOpen, .fluid = int_or(o.find(names::kRoomFluid)) });
+                        m.changing_rooms.push_back(
+                            {
+                                .object_ref = get_ref(o.find(names::kRoomScenery)).value_or(0),
+                                .segment = get_ref(o.find(names::kRoomSegment)).value_or(0),
+                                .open = get_int(o.find(names::kRoomState)) == names::kRoomOpen,
+                                .fluid = int_or(o.find(names::kRoomFluid)),
+                                .guests = get_int(o.find(names::kRoomGuests)).value_or(0),
+                                .takings = { get_int(o.find(names::kRoomTakings)).value_or(0) },
+                                // The broken-down bit of every attraction's flags: a mechanic called to inspect sets a
+                                // repair status too, so the status alone does not tell.
+                                .broken = (get_int(o.find(names::kRoomFlags)).value_or(0) & AttractionCommon::kBrokenDown) != 0,
+                                .inspect_every = int_or(o.find(names::kRoomInspectEvery), ChangingRoomState { }.inspect_every),
+                                .since_inspection = core::none_if_negative(units::Seconds { float_or(o.find(names::kRoomSinceInspection), -1) }),
+                                .fluid_left = { std::clamp(float_or(o.find(names::kRoomFluidLeft), 1), 0.0f, 1.0f) },
+                            });
                     break;
                 case Kind::Waterfall:
                     m.waterfalls.push_back(

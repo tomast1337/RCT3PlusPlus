@@ -396,6 +396,13 @@ namespace rct3::save::model
         u64 segment = 0; ///< A PoolSegmentState's id
         bool open = false;
         i32 fluid = 0; ///< The cleaning fluid picked, as stored
+        // How it has run, kept as every attraction keeps it.
+        i64 guests = 0;                                     ///< Who have paid to go in
+        units::Money takings { };                           ///< What they paid
+        bool broken = false;                                ///< Broken down
+        i32 inspect_every = 2;                              ///< The maintenance list's row, as a ride stores it; the third, every 30 minutes, by default
+        std::optional<units::Seconds> since_inspection { }; ///< None when never inspected
+        units::Share fluid_left { 1 };                      ///< Cleaning fluid left in its tank
     };
 
     /// A waterfall: water pouring from a higher lake over a cliff edge into a lower one.

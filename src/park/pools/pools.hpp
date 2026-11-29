@@ -187,6 +187,9 @@ namespace rct3::park::pools
         u8 fluid = 0;                 ///< The cleaning fluid it keeps its pool clean with, mildest 0 to harshest 2
         PoolWaves waves { };
         f32 dirt = 0; ///< Its complex's dirt, the same in every room of it, as the game's parks save it
+        /// How it had run, as the game's park saved it: its guests, takings, upkeep and fluid left, taken on when the
+        /// simulation first takes it in. As new for a room built here.
+        save::model::ChangingRoomState saved { };
     };
 
     /// The pools the player has laid, the extras in them and their changing rooms. A tile holds a square, or several

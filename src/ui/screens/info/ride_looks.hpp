@@ -24,9 +24,10 @@ namespace rct3::ui::screens::info
     };
 
     inline constexpr usize kLooksPerRow = 10;
+    inline constexpr f32 kLookSize = info_panel::kTabGrown; ///< A look's button: as big as a ring tab under the pointer
 
-    /// The looks as a page titled `title`: rows of kLooksPerRow buttons, each control's id its place in `tiles`, the
-    /// `picked` one held down.
-    [[nodiscard]] InfoPage looks_page(std::u16string title, std::span<const LookTile> tiles, std::optional<usize> picked);
+    /// The looks as an untitled page, each named only under the pointer: rows of kLooksPerRow buttons filling it,
+    /// each control's id its place in `tiles`, the `picked` one held down.
+    [[nodiscard]] InfoPage looks_page(std::span<const LookTile> tiles, std::optional<usize> picked);
 
 } // namespace rct3::ui::screens::info

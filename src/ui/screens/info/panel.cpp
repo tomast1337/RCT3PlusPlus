@@ -418,7 +418,9 @@ namespace rct3::ui::screens::info
             const bool toggle = c.kind == InfoControlKind::Tick && !c.icon.empty();
             // A toggle's row and a number shown in words take a stripe each, with no gap after.
             const bool striped = toggle || !c.shown.empty();
-            const f32 height = striped ? info_panel::kLineHeight : big ? info_panel::kPaintSize : info_panel::kControlHeight;
+            // A picture button given a width is that square.
+            const bool square = c.kind == InfoControlKind::Button && !c.icon.empty() && c.width > 0;
+            const f32 height = striped ? info_panel::kLineHeight : square ? c.width : big ? info_panel::kPaintSize : info_panel::kControlHeight;
             const bool joins = c.beside && !control_rows_.empty() && control_rows_.back().column == column;
             const f32 top = joins ? control_rows_.back().y : bottom[column];
             bottom[column] = std::max(joins ? bottom[column] : top, top + height + (striped ? 0 : 1));
@@ -475,7 +477,7 @@ namespace rct3::ui::screens::info
                     b.text = c.text;
                     b.font = font::FontRole::Small;
                     // Fitted, as a look's picture (a fence's, a door's) may be bigger than the icons'.
-                    b.icon_fit = info_panel::kPaintSize;
+                    b.icon_fit = c.width > 0 ? c.width : info_panel::kPaintSize;
                     b.kept_down = c.value != 0;
                     w = &b;
                     break;

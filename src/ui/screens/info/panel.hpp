@@ -267,7 +267,7 @@ namespace rct3::ui::screens::info
         /// On the row of the control before it, after it, instead of on a row of its own.
         bool beside = false;
         i32 column = 0;                  ///< 0 the page's left, or all of it; 1 its right half
-        f32 width = 0;                   ///< Of the control itself; 0 for its kind's own
+        f32 width = 0;                   ///< Of the control itself, and the height of a picture button; 0 for its kind's own
         std::u16string help { };         ///< Shown under the pointer
         std::optional<Color> colour { }; ///< Of its label, instead of the panel's text colour
         std::optional<usize> series { }; ///< The graph's series whose colour its label takes

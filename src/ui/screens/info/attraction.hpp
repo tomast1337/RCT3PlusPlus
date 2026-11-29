@@ -170,6 +170,8 @@ namespace rct3::ui::screens::info
         std::span<const save::model::Guest> guests { };
         /// Of a ride, whether signs stand over its queues.
         std::optional<bool> queue_signs { };
+        /// The id of the fence, entrance or exit button whose panel of looks is open beside the window, held down.
+        std::optional<i32> held_control { };
         /// Of a flat ride, whether it has rider seats the view can look out from.
         bool seats = false;
         /// Of a show ride, what it puts on.
@@ -237,7 +239,7 @@ namespace rct3::ui::screens::info
         Circuits,       ///< Times a flat ride runs round each go
         ShowTrick,      ///< The trick at the show's picked place, by place in show_offers; a new place's adds one
         ShowDelete,     ///< Takes the trick at the picked place out of the show
-        Entrance,       ///< Places a ride's entrance, in a look picked beside
+        Entrance,       ///< Opens the looks of a ride's entrance beside its window, and places one
         Exit,           ///< And its exit
         Trains,         ///< How many trains a tracked ride runs
         Cars,           ///< Cars in each of its trains
@@ -245,7 +247,7 @@ namespace rct3::ui::screens::info
         Music,          ///< The tune it plays, as AttractionFacts::tune
         Demolish,       ///< Pulls it down
         SaveDesign,     ///< Keeps a tracked ride's design
-        Fence,          ///< Opens the looks its fence may take, to pick from
+        Fence,          ///< Opens the looks its fence may take beside the window, to pick from
         Locate,         ///< Brings the view round to it
         RideCam,        ///< Rides along in its cars
         Mode,           ///< The operating mode, its place in the list

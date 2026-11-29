@@ -1060,6 +1060,7 @@ namespace rct3::ui::screens::info
                     c.kind = InfoControlKind::Button;
                     c.icon = icon;
                     c.help = text(strings, help);
+                    c.value = f.held_control == c.id ? 1 : 0;
                     c.enabled = enabled;
                     c.beside = !std::exchange(first, false);
                     page.controls.push_back(std::move(c));

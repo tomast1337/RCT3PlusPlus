@@ -286,8 +286,11 @@ namespace rct3::scene::park
                     for (const ParkScene::BonedCar& boned : scene.boned_cars)
                         draw_transient(device, scene, scene.frame_uploads, boned.mesh.mesh, scene.object_textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
                 });
-            if (scene.show_scenery && parts.scenery && still && !scene.drawn_animals.crated.empty())
-                profiling::section("Crates", [&] { draw_transient(device, scene, scene.frame_uploads, scene.drawn_animals.crates.mesh, scene.object_textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; }); });
+            if (scene.show_scenery && parts.scenery && still && !scene.drawn_animals.crates.mesh.indices.empty())
+                profiling::section("Crates", [&] {
+                    const auto crate_pipeline = [&](const rct3::park::object::ObjectBatch& b) { return scene.drawn_animals.crates_fading && b.blend != rct3::park::object::PartBlend::DepthOnly ? sided(scene.see_through_pipeline, b) : object_pipeline(b); };
+                    draw_transient(device, scene, scene.frame_uploads, scene.drawn_animals.crates.mesh, scene.object_textures, transform, light, crate_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
+                });
             const auto draw_rides = [&](auto&& pipeline_of) {
                 for (const ParkScene::BonedRide& boned : scene.boned_rides)
                     if ((boned.ride != entt::null && !boned.gate) || maybe_in_view(transform, glm::vec3(boned.placed[3]), boned.reach))

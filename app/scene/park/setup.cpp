@@ -1261,8 +1261,8 @@ namespace rct3::scene::park
                     }
                     if (!scene.sim.registry.view<const simulation::Animal>().empty())
                     {
-                        const save::model::PlacedObject crate = animal_crate();
-                        load_models(install, std::span(&crate, 1), false, scene.models, scene.pictures);
+                        const std::array<save::model::PlacedObject, 2> shapes { animal_crate(), animal_dart() };
+                        load_models(install, shapes, false, scene.models, scene.pictures);
                         animals_changed(device, scene);
                     }
                     if (saved && saved->simulation)

@@ -4,7 +4,7 @@
 // button lights up. Guests let go of on the open ground near it run away from it. The button opens the DartCam,
 // a helicopter circling the lion, whose sights a click fires a tranquiliser dart from: the lion falls asleep and a
 // crate comes round it. Carried home with the hand into an enclosure, it is caught, and the button greys out again.
-// Screenshots: guests fleeing, the DartCam, the dart's hit, the crate carried home.
+// Screenshots: guests fleeing, the DartCam, the dart in flight and its hit, the crate fading in, the crate carried home.
 //
 //   ./nob script scripts/tests/escapes.ts -- --no-intro --no-audio --seed 1
 
@@ -112,10 +112,15 @@ pointer.move(0.5, 0.5);
 await frames(60);
 await screenshot("dartcam");
 await pointer.click(0.5, 0.5);
+await frames(2);
+await screenshot("dart_in_flight");
 await until(() => lion().job === "tranquilised", 120, "the dart hitting the lion");
 await frames(20);
 await screenshot("dart_hit");
 await until(() => lion().job === "awaiting_pickup", 600, "the lion asleep in a crate");
+camera.look({ col: lion().at.col, row: lion().at.row }, { col: lion().at.col + 1, row: lion().at.row + 3, up: 3 });
+await frames(20);
+await screenshot("crate_fading_in");
 await until(() => camera.riding() === undefined, 60, "the DartCam off with no animal loose");
 await until(() => ui.find("dartcam_sights") === undefined, 10, "the sights gone");
 

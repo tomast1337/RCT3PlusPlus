@@ -38,9 +38,11 @@ namespace rct3::scene
         rct3::park::AnimalRuns runs { };
         rct3::park::object::ObjectMesh mesh; ///< As last posed
         ui::UiTextures textures;
-        rct3::park::MovingMeshes crates;                                   ///< The animals still in their crates, then the helicopters lowering them
+        rct3::park::MovingMeshes crates;                                   ///< The animals still in their crates, then the helicopters lowering them, then the darts in flight
         std::vector<entt::entity> crated { };                              ///< By crate, its animal
         std::vector<entt::entity> flown { };                               ///< By helicopter, its animal; none while the helicopter's model is not loaded
+        usize darts = 0;                                                   ///< In flight, drawn; none while the dart's model is not loaded
+        bool crates_fading = false;                                        ///< A crate is fading in, so they are drawn see-through
         std::map<entt::entity, rct3::park::AnimalMotionState> motions { }; ///< Of the animals drawn with their models
         std::minstd_rand dice { };                                         ///< For idles and the sounds' picks
         std::optional<entt::entity> clicked { };                           ///< Just clicked, to react as it is next posed
@@ -64,6 +66,9 @@ namespace rct3::scene
 
     /// The helicopter that lowers a bought animal's crate, as an object to load the model of.
     [[nodiscard]] save::model::PlacedObject animal_helicopter();
+
+    /// A tranquiliser dart, as an object to load the model of.
+    [[nodiscard]] save::model::PlacedObject animal_dart();
 
     /// Reads the models of animals that came since and uploads their pictures, and the crate's; the crate's
     /// model must be loaded.

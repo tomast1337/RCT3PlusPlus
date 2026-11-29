@@ -259,7 +259,7 @@ namespace rct3::simulation
                 continue;
             }
             // A guest on open ground runs from a dangerous animal that frightened them (see step_animals), out of
-            // the way of anything it does, till they have been out of its reach a few seconds; those on the paths go
+            // the way of anything it does, till they are well out of its reach; those on the paths go
             // on as they were.
             const auto* visitor = r.try_get<Visitor>(e);
             const glm::vec2 here { pose.position.x, pose.position.z };

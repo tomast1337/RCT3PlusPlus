@@ -286,10 +286,11 @@ namespace rct3::simulation
         units::Seconds playing { 4 };                          ///< Together, once both stand
         units::Seconds dozing { 3 };                           ///< A darted animal falling asleep before its crate comes
         units::Seconds crate_fade { 1 };                       ///< The crate coming round a darted animal fades in over
-        /// Chosen to match the original's feel: by its danger, how near an animal people on open ground where it
-        /// stands run from it; nobody runs from one of danger 1 or less.
+        /// By its danger, how near an animal people on open ground where it stands run from it, as in the original
+        /// game; nobody runs from one of danger 1 or less.
         std::array<units::Distance, 4> scare_reach { units::Distance { 0 }, units::Distance { 0 }, units::Distance { 20 }, units::Distance { 30 } };
-        units::Seconds scared { 3 }; ///< And they keep running this long after it is out of reach
+        f32 calm_beyond = 1.5f;      ///< Once running, they run on till this many times its reach away
+        units::Seconds scared { 5 }; ///< And then this much longer
     };
 
     inline constexpr AnimalRates kAnimalRates { };

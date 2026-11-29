@@ -37,8 +37,9 @@
 //              their care, and each animal's entity, dice, family, age, pregnancy and the prey it is after; the
 //              bodies of killed animals. Saves made before it lack it, and v2 to v6 are skipped; their enclosures
 //              are read again from the original park.
-//   "POOL" v10 park::pools::PoolMap: the swimming pools the player laid, their extras and changing rooms; their
-//              pieces are built again on loading. Only when there are any.
+//   "POOL" v11 park::pools::PoolMap: the swimming pools the player laid, their extras and changing rooms with how
+//              each has run; their pieces are built again on loading. Only when there are any. v10 and before are
+//              skipped; their pools are read again from the original park.
 //   "BEDS" v1  std::vector<save::model::FlowerBedState>: how much water each flower bed holds. Only when there are any;
 //              without it, the beds' water is read again from the original park.
 //   "LITR" v1  std::vector<SavedLitter>: the litter and sick lying on the paths. Saves made before it lack it; their

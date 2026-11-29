@@ -737,7 +737,9 @@ TEST_CASE("a save keeps a chase under way and the bodies of killed animals, sink
 TEST_CASE("a save keeps the pools, their extras and changing rooms")
 {
     parkfile::SavedPark park = small_park();
-    park.pools = park::pools::PoolMap { { { .col = 3, .row = 4, .kind = park::pools::PoolKind::Jacuzzi, .surface = 6, .depth = 3 } }, { { .symbol = "Lamp", .overlay = "Pools/Own", .col = 3, .row = 4, .side = rct3::park::Side { 2 }, .refund = units::Money { -5 }, .fit = { .side = true, .step = 1 } } }, { { .symbol = "Hut", .overlay = "Style/Own", .col = 2, .row = 4, .side = rct3::park::Side { 1 }, .ticket = 250, .open = true } } };
+    park.pools = park::pools::PoolMap { { { .col = 3, .row = 4, .kind = park::pools::PoolKind::Jacuzzi, .surface = 6, .depth = 3 } },
+                                        { { .symbol = "Lamp", .overlay = "Pools/Own", .col = 3, .row = 4, .side = rct3::park::Side { 2 }, .refund = units::Money { -5 }, .fit = { .side = true, .step = 1 } } },
+                                        { { .symbol = "Hut", .overlay = "Style/Own", .col = 2, .row = 4, .side = rct3::park::Side { 1 }, .ticket = 250, .open = true, .saved = { .guests = 40, .takings = { 8000 }, .broken = true, .inspect_every = 0, .since_inspection = units::Seconds { 75 }, .fluid_left = { 0.25f } } } } };
     const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     REQUIRE(read->pools);
@@ -750,6 +752,14 @@ TEST_CASE("a save keeps the pools, their extras and changing rooms")
     REQUIRE(read->pools->rooms.size() == 1);
     const park::pools::PoolRoom& r = read->pools->rooms[0];
     CHECK((r.symbol == "Hut" && r.overlay == "Style/Own" && r.col == 2 && r.row == 4 && r.side == park::Side { 1 } && r.ticket == 250 && r.open));
+    // How the room has run, so a park taken from the game keeps it past its first save.
+    CHECK(r.saved.guests == 40);
+    CHECK(r.saved.takings.value == 8000);
+    CHECK(r.saved.broken);
+    CHECK(r.saved.inspect_every == 0);
+    REQUIRE(r.saved.since_inspection.has_value());
+    CHECK(r.saved.since_inspection->value == doctest::Approx(75));
+    CHECK(r.saved.fluid_left.value == doctest::Approx(0.25f));
     CHECK_FALSE(parkfile::read_saved_park(parkfile::write_saved_park(small_park()))->pools);
 }
 

@@ -258,27 +258,12 @@ namespace rct3::simulation
                 r.emplace_or_replace<Swimmer>(e, Swimmer { .changed = true, .left = left, .goal = landed, .in_water = wet });
                 continue;
             }
-            // A guest on open ground runs from a dangerous escaped animal near them, as near as its danger reaches,
-            // out of the way of anything it does, looking round again every few seconds; those on the paths go on as
-            // they were.
+            // A guest on open ground runs from a dangerous animal that frightened them (see step_animals), out of
+            // the way of anything it does, till they have been out of its reach a few seconds; those on the paths go
+            // on as they were.
             const auto* visitor = r.try_get<Visitor>(e);
             const glm::vec2 here { pose.position.x, pose.position.z };
-            if (visitor != nullptr && (drop.fleeing.value -= dt) <= 0)
-            {
-                drop.fleeing = { };
-                f32 nearest = std::numeric_limits<f32>::max();
-                for (const auto [a, animal, danger, at] : r.view<const Animal, const Danger, const Pose>(entt::exclude<Held>).each())
-                {
-                    const u8 level = danger.by_age[(animal.adult ? 0u : 2u) + (animal.male ? 0u : 1u)];
-                    const f32 reach = level < kAnimalRates.scare_reach.size() ? kAnimalRates.scare_reach[level].value : kAnimalRates.scare_reach.back().value;
-                    if (const glm::vec2 there { at.position.x, at.position.z }; animal.escaped && animal.job != AnimalJob::Crated && animal.job != AnimalJob::Tranquilised && animal.job != AnimalJob::AwaitingPickup && glm::distance(here, there) < std::min(reach, nearest))
-                    {
-                        nearest = glm::distance(here, there);
-                        drop.fled = there;
-                        drop.fleeing = kTuning.holding.flee_look;
-                    }
-                }
-            }
+            drop.fleeing.value = std::max(drop.fleeing.value - dt, 0.0f);
             if (visitor != nullptr && drop.fleeing.value > 0 && here != drop.fled)
             {
                 const glm::vec2 away = glm::normalize(here - drop.fled);

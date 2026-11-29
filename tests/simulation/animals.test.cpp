@@ -1256,3 +1256,44 @@ TEST_CASE("animals: after eating it stands while it gets up")
     }
     CHECK(fed);
 }
+
+TEST_CASE("animals: people on open ground run from a dangerous animal where they stand, as near as its danger reaches")
+{
+    struct Case
+    {
+        u8 danger = 0;
+        glm::vec3 animal { 0.0f };
+        bool escaped = false;
+        glm::vec3 guest { 0.0f };
+        bool runs = false;
+    };
+    // Enclosure 0 is the square from (0, 0) to (4, 4); outside it, the open ground of the park.
+    for (const Case c : {
+             Case { .danger = 3, .animal = { 1, 0, 1 }, .guest = { 3, 0, 3 }, .runs = true },  // In its enclosure
+             Case { .danger = 1, .animal = { 1, 0, 1 }, .guest = { 3, 0, 3 }, .runs = false }, // Harmless
+             Case { .danger = 3, .animal = { 1, 0, 1 }, .guest = { 6, 0, 1 }, .runs = false }, // Outside its fence
+             Case { .danger = 2, .animal = { 20, 0, 2 }, .escaped = true, .guest = { 35, 0, 2 }, .runs = true },
+             Case { .danger = 2, .animal = { 20, 0, 2 }, .escaped = true, .guest = { 45, 0, 2 }, .runs = false }, // Beyond its reach
+             Case { .danger = 3, .animal = { 20, 0, 2 }, .escaped = true, .guest = { 45, 0, 2 }, .runs = true },
+             Case { .danger = 3, .animal = { 6, 0, 2 }, .escaped = true, .guest = { 3, 0, 2 }, .runs = false }, // Fenced in from it
+         })
+    {
+        CAPTURE(c.danger);
+        CAPTURE(c.guest.x);
+        SimWorld world;
+        const AnimalGround ground = two_pens();
+        auto& r = world.registry;
+        const entt::entity animal = add_animal(world, Animal { .species = "Rhino", .enclosure = c.escaped ? std::nullopt : std::optional { 0 }, .escaped = c.escaped }, c.animal);
+        r.get<Animal>(animal).job = AnimalJob::Idle; // Out of its crate
+        r.emplace<Danger>(animal, Danger { .by_age = { c.danger, c.danger, 0, 0 } });
+        const entt::entity guest = r.create();
+        r.emplace<Visitor>(guest);
+        r.emplace<Pose>(guest, Pose { .position = c.guest });
+        r.emplace<Dropped>(guest);
+        ParkMessages messages;
+        step_animals(world, ground, { 0.25f }, messages);
+        CHECK((r.get<Dropped>(guest).fleeing.value > 0) == c.runs);
+        if (c.runs)
+            CHECK(r.get<Dropped>(guest).fled == glm::vec2 { r.get<Pose>(animal).position.x, r.get<Pose>(animal).position.z });
+    }
+}

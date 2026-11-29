@@ -556,8 +556,6 @@ namespace rct3::simulation::tuning
         units::Acceleration gravity { 9.8f }; ///< A falling person speeds up by
         units::Pace fastest_fall { 6 };       ///< Most they fall at
         units::Chance happy { 0.6 };          ///< Of a held person enjoying it; the rest hang there cross
-        /// A guest on open ground, off the paths, running from a dangerous loose animal looks round again this often.
-        units::Seconds flee_look { 3 };
     };
 
     /// People on foot whose ground the land tools tip too steep: they slide down it, fall over, and get up.

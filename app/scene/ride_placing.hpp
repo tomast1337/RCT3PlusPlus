@@ -186,6 +186,10 @@ namespace rct3::scene
     /// Draws again what the actions applied changed of the park's looks (simulation::actions::Changed), and empties
     /// those lists.
     void show_changed_looks(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
+    /// Draws again the scenery the actions applied put down, moved or took away (simulation::actions::Changed), with
+    /// the walls paths do not join across, carries the placing tool on (its undo, a moved prop's end) and empties
+    /// those lists.
+    void show_changed_scenery(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
     /// Adds `door`, whose model is loaded, as the entrance (or `exit`) of station `station` of the tracked ride
     /// `ride`, standing at `height`, in place of the one it had.
     void place_station_door(park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::RideIndex ride, usize station, const save::model::PlacedObject& door, i32 height, bool exit);

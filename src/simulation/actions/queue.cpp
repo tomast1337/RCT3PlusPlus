@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "simulation/actions/queue.hpp"
 
+#include "simulation/park/finance.hpp"
+
 #include <utility>
 
 namespace rct3::simulation::actions
@@ -16,8 +18,14 @@ namespace rct3::simulation::actions
         const auto due = [&](const ActionQueue::Queued& q) { return q.tick <= world.sim.tick; };
         for (const ActionQueue::Queued& q : queue.waiting)
             if (due(q))
-                if (const Outcome done = actions::apply(world, q.action); !done && !done.error().told.empty())
-                    queue.told.push_back(done.error().told);
+                if (const Outcome done = actions::apply(world, q.action); !done)
+                {
+                    const Refusal& why = done.error();
+                    if (why.told.empty() && why == Refusal::CannotAfford)
+                        park::cannot_pay(world.park);
+                    else if (!why.told.empty())
+                        (why.shown == Refusal::Shown::Box ? queue.boxed : queue.told).push_back(why.told);
+                }
         std::erase_if(queue.waiting, due);
     }
 

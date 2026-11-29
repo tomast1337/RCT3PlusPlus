@@ -163,16 +163,9 @@ namespace rct3::scene::park
     /// The object drawing raised path `path` of `style`, with the piece the paths around it call for.
     save::model::PlacedObject deck_object(const rct3::park::path::PathStyle& style, const save::model::PathTile& path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, u64 id);
 
-    /// What happened to a fence or wall on a tile's edge.
-    enum class WallChange : u8
-    {
-        PutUp,
-        TakenDown,
-    };
-
-    /// Stands the fence or wall `wall` between the paths either side of it, or takes it away, as `change` says,
-    /// once the scene's objects show it: the paths' looks and the walks guests take change.
-    void wall_changed(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, const rct3::park::EdgeWall& wall, WallChange change);
+    /// Shows the paths round `tile` as a fence or wall put up or taken down on its edge leaves them, once the
+    /// scene's objects show it (the walks guests take changed with the park).
+    void wall_changed(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, save::model::Tile tile);
 
     /// Acts on what the player did in the panel since the last frame, and shows the result.
     void update_footpaths(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, const config::game::GameOptions& options);

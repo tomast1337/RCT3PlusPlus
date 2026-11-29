@@ -6,6 +6,7 @@
 
 #include "core/types.hpp"
 #include "park/carried_goods.hpp"
+#include "park/object/mesh.hpp"
 #include "park/person/outfit.hpp"
 #include "park/pools/pools.hpp"
 #include "park/track/course.hpp"
@@ -26,11 +27,40 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
 namespace rct3::simulation::actions
 {
+
+    /// Scenery one action set down, by id. The objects stand at the end of the park's list, in this order.
+    struct PutScenery
+    {
+        enum class By : u8
+        {
+            Item,      ///< An item clicked or a run dragged with the placing tool
+            Structure, ///< A saved structure built
+            Move,      ///< One moved, set down again
+        };
+        By by = By::Item;
+        std::vector<u64> objects { };
+        units::Money cost { };
+    };
+
+    /// Scenery one action pulled down or took back, by id, and what that took from the park's cash (below zero, gave).
+    struct TakenScenery
+    {
+        enum class By : u8
+        {
+            Deleted,   ///< Pulled down with the delete tools or its panel
+            TakenBack, ///< Placed just before, and undone
+            Moved,     ///< Picked up to be set down again
+        };
+        By by = By::Deleted;
+        std::vector<u64> objects { };
+        units::Money paid { };
+    };
 
     /// What applied actions changed of what the park is drawn from, for whoever draws it to build again only that,
     /// and then to empty, keeping the lists' memory. Lists are in the order the changes were made.
@@ -46,9 +76,12 @@ namespace rct3::simulation::actions
         std::vector<save::model::ObjectId> redoored_rides { };      ///< Rides whose entrances or exits are shown as another item, and the fence round them
         std::vector<save::model::ObjectId> retrained_rides { };     ///< Tracked rides given other trains: their cars, and boats sent back to the dock
         std::vector<save::model::ObjectId> rekinded_rides { };      ///< Tracked rides given another kind of train: their stations' platforms
-        bool land_owned = false;                                    ///< What the park owns changed: its boundary fence, and all objects placed again
-        bool fences_worn = false;                                   ///< Enclosure fence panels were worn or broken: all objects placed again
-        bool invented = false;                                      ///< Research finished at once: what may be built is listed again
+        std::vector<PutScenery> put_scenery { };
+        std::vector<TakenScenery> taken_scenery { };
+        std::vector<save::model::Tile> walled_tiles { }; ///< Where a fence or wall went up or came down, which paths do not join across
+        bool land_owned = false;                         ///< What the park owns changed: its boundary fence, and all objects placed again
+        bool fences_worn = false;                        ///< Enclosure fence panels were worn or broken: all objects placed again
+        bool invented = false;                           ///< Research finished at once: what may be built is listed again
     };
 
     /// The parts of a park that actions read and change. Whoever runs the park owns them and lends them for the call.
@@ -83,6 +116,11 @@ namespace rct3::simulation::actions
         const std::map<save::model::RideIndex, TrainKind>& train_kinds;
         /// Of tracked rides whose trains were fitted, by ride: how each car of a train sits on the track, by car.
         std::map<save::model::RideIndex, std::vector<rct3::park::object::CarFit>>& car_fits;
+        const rct3::park::object::ObjectModels& models; ///< Of the objects placed, and those the player is placing
+        std::unordered_set<u64>& placed;                ///< Scenery the player put down, by id, which the park keeps
+        std::vector<save::model::BinState>& bins;       ///< Of the litter bins among the objects
+        std::vector<save::model::SignState>& signs;     ///< Of the signs among the objects
+        const bool& sandbox;                            ///< Whether scenery may go anywhere on the map, owned or not
     };
 
     /// Why an action was not done.
@@ -96,14 +134,23 @@ namespace rct3::simulation::actions
             Forbidden,    ///< The park's rules do not let it be done as things are
         };
 
-        Refusal(Kind kind, std::string told = { })
+        /// Where the player is told why.
+        enum class Shown : u8
+        {
+            Panel, ///< In the window of what was asked of
+            Box,   ///< In a box of its own, to be closed
+        };
+
+        Refusal(Kind kind, std::string told = { }, Shown shown = Shown::Panel)
             : kind(kind)
             , told(std::move(told))
+            , shown(shown)
         {
         }
 
         Kind kind;
         std::string told; ///< The string key the player is told why by, where the game tells them
+        Shown shown;
 
         bool operator==(Kind other) const
         {

@@ -11,6 +11,7 @@
 #include "simulation/actions/park_management.hpp"
 #include "simulation/actions/play.hpp"
 #include "simulation/actions/ride_settings.hpp"
+#include "simulation/actions/scenery.hpp"
 #include "simulation/actions/staff.hpp"
 #include "simulation/actions/stall_settings.hpp"
 #include "simulation/actions/trains.hpp"
@@ -22,7 +23,7 @@ namespace rct3::simulation::actions
 {
 
     using Action = std::variant<
-        LoanStep, SetLoan, OpenPark, SetResearchBudget, FocusResearch, SetResearchPriority, StartCampaign, SetSpeed, TogglePause, SetDayMode, ChangeRide, CallMechanic, RenameAttraction, EditShow, SetRideSpeed, SetRideMusic, ChangeStall, SetAttractionState, HireStaff, FireStaff, ChangeStaff, PaintObject, PaintAttraction, SetRideFence, SetRideDoors, SetTrains, SetCarKind,
+        LoanStep, SetLoan, OpenPark, SetResearchBudget, FocusResearch, SetResearchPriority, StartCampaign, SetSpeed, TogglePause, SetDayMode, ChangeRide, CallMechanic, RenameAttraction, EditShow, SetRideSpeed, SetRideMusic, ChangeStall, SetAttractionState, HireStaff, FireStaff, ChangeStaff, PaintObject, PaintAttraction, SetRideFence, SetRideDoors, SetTrains, SetCarKind, PlaceScenery, PlaceStructure, MoveScenery, RemoveScenery, TakeBackScenery,
         // Developer tools, host only in a shared park
         UseDeveloperTool, SetParkValues>;
 

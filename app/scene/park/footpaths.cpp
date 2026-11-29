@@ -838,13 +838,12 @@ namespace rct3::scene::park
 
     } // namespace
 
-    void wall_changed(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, const rct3::park::EdgeWall& wall, WallChange change)
+    void wall_changed(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, save::model::Tile tile)
     {
         scene.footpaths.walls = rct3::park::edge_walls(scene.objects, scene.models, scene.grid);
-        simulation::set_wall(scene.sim, wall, change == WallChange::PutUp);
-        refresh_around(scene, assets, wall.tile);
+        refresh_around(scene, assets, tile);
         objects_changed(scene);
-        rebuild_ground(device, scene, assets, rct3::park::TileRect { wall.tile.col, wall.tile.row, wall.tile.col + 1, wall.tile.row + 1 });
+        rebuild_ground(device, scene, assets, rct3::park::TileRect { tile.col, tile.row, tile.col + 1, tile.row + 1 });
     }
 
     void read_path_styles(ParkFootpaths& f, const ui::InterfaceAssets& assets)

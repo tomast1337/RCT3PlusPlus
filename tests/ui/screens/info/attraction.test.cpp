@@ -143,6 +143,17 @@ TEST_CASE("pages are written from the attraction's state")
     CHECK(status_words(attraction_page(AttractionTab::View, running, counted, units)) == u"Open, 3 aboard");
     running.flow->riding = 1;
     CHECK(status_words(attraction_page(AttractionTab::View, running, counted, units)) == u"Open, 1 alone");
+    // With no one on it, how many queue; with neither, its state alone.
+    counted.add("PeopleQueueing0", u"# waiting");
+    running.flow = RideFlow { .queued = 4 };
+    CHECK(status_words(attraction_page(AttractionTab::View, running, counted, units)) == u"Open, 4 waiting");
+    running.flow->queued = 0;
+    CHECK(status_words(attraction_page(AttractionTab::View, running, counted, units)) == u"Open");
+    // Only while it is open.
+    ride.base.state = save::model::AttractionState::Closed;
+    running.flow->riding = 2;
+    CHECK(status_words(attraction_page(AttractionTab::View, running, counted, units)) == u"Closed");
+    ride.base.state = save::model::AttractionState::Open;
 
     const InfoPage money = attraction_page(AttractionTab::Finances, f, s, units);
     const auto profit = std::ranges::find(money.lines, std::u16string(u"Profit"), &InfoLine::label);

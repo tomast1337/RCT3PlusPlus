@@ -578,6 +578,17 @@ namespace rct3::scene::park
         }
     }
 
+    void follow_info_page(ParkScene& scene, ui::screens::info::InfoPanel& panel, const ui::InterfaceAssets& assets, const config::game::GameOptions& options)
+    {
+        using enum ui::screens::info::AttractionTab;
+        if (!scene.shown || !scene.shown_party.empty() || scene.shown_prop || scene.shown_animal || scene.shown_person)
+            return;
+        if (scene.info_tab == Customers)
+            show_info_page(scene, panel, assets, options);
+        else if (scene.info_tab == View || scene.info_tab == Finances || scene.info_tab == Tests || scene.info_tab == Maintenance)
+            panel.show_values(ui::screens::info::attraction_page(scene.info_tab, facts(scene, *scene.shown), *assets.strings, info_units(assets, options), scene.info_section));
+    }
+
     rct3::park::ParkCamera person_view(const ParkScene& scene, usize shown, f32 yaw)
     {
         rct3::park::ParkCamera camera;

@@ -1040,12 +1040,15 @@ namespace rct3::ui::screens::info
                 words.name = "status";
                 words.kind = InfoControlKind::Words;
                 words.label = note;
-                // Running, how many are on it after its state.
-                if (f.flow && f.refusal.empty())
+                // Open and running, how many are on it after its state, else how many queue for it.
+                const bool working = f.common->state == save::model::AttractionState::Open && (f.common->flags & save::model::AttractionCommon::kBrokenDown) == 0;
+                if (f.flow && f.refusal.empty() && working && (f.flow->riding > 0 || f.flow->queued > 0))
                 {
-                    std::u16string on = text(strings, f.flow->riding == 1 ? "PeopleOnRide1" : "PeopleOnRide0");
+                    const bool riding = f.flow->riding > 0;
+                    const usize people = riding ? f.flow->riding : f.flow->queued;
+                    std::u16string on = text(strings, std::format("{}{}", riding ? "PeopleOnRide" : "PeopleQueueing", people == 1 ? 1 : 0));
                     if (const auto mark = on.find(u'#'); mark != std::u16string::npos)
-                        on.replace(mark, 1, count(static_cast<i64>(f.flow->riding)));
+                        on.replace(mark, 1, count(static_cast<i64>(people)));
                     words.label += u", " + on;
                 }
                 page.controls.push_back(std::move(words));

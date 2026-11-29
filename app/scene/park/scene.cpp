@@ -843,13 +843,17 @@ namespace rct3::scene::park
                 else if (!over)
                     (void)footpath_sell(scene, pointer.position, { screen.width(), screen.height() });
             }
-            // The customers page follows the running park; it has no controls to lose a half-made change in. Any page
-            // shows again once a crash closed its ride.
+            // An attraction's page follows the running park. Any page shows again once a crash closed its ride.
             scene.since_info_page += elapsed;
-            if (scene.shown && (std::exchange(scene.shown_closed, false) || (scene.simulate && scene.info_tab == ui::screens::info::AttractionTab::Customers && scene.since_info_page >= kLivePageInterval)))
+            if (scene.shown && std::exchange(scene.shown_closed, false))
             {
                 scene.since_info_page = { };
                 show_info_page(scene, *info, assets, options);
+            }
+            else if (scene.shown && scene.simulate && scene.since_info_page >= kLivePageInterval)
+            {
+                scene.since_info_page = { };
+                follow_info_page(scene, *info, assets, options);
             }
             const auto action = info->take_action();
             if (action && scene.shown_prop && *action < scene.prop_tabs.size() && scene.prop_tabs[*action] == ui::screens::info::SceneryTab::Destroy)

@@ -53,6 +53,10 @@ namespace rct3::scene::park
     /// Moves the mark on a ride's graph page to where its first train is now, each frame.
     void mark_train(const ParkScene& scene, ui::screens::info::InfoPanel& panel);
     void show_info_page(ParkScene& scene, ui::screens::info::InfoPanel& panel, const ui::InterfaceAssets& assets, const config::game::GameOptions& options);
+    /// Brings the attraction page shown up to date with the running park, as the game does all the time: the
+    /// customers page whole, as it has no controls to lose a half-made change in; the details, finances, test
+    /// results and maintenance pages' values and wordings in place, their controls left as the player has them.
+    void follow_info_page(ParkScene& scene, ui::screens::info::InfoPanel& panel, const ui::InterfaceAssets& assets, const config::game::GameOptions& options);
 
     /// The round view of a person: looking at them from where the player looks from, turning from there.
     [[nodiscard]] rct3::park::ParkCamera person_view(const ParkScene& scene, usize shown, f32 yaw);

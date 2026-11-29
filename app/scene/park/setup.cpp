@@ -841,7 +841,7 @@ namespace rct3::scene::park
         board_tracked_ride(device, scene, install, ride_index);
     }
 
-    void fit_car(simulation::Coaster& train, const rct3::park::object::ObjectModel& model, const rct3::park::track::TrackRules* rules)
+    void fit_car(simulation::Coaster& train, const rct3::park::object::ObjectModel& model, const units::Mass mass, const rct3::park::track::TrackRules* rules)
     {
         train.trough = model.trough ? std::optional(simulation::Trough { .damping = { model.trough->damping }, .centring = { model.trough->centring }, .friction = model.trough->friction, .pull = model.trough->pull, .length = model.swing_arm > 0 ? units::Distance { model.swing_arm } : simulation::Trough { }.length, .pivot = { model.swing_pivot } }) : std::nullopt;
         // A part held level stays level as it is drawn; one that swings swings as its car file has it, on an arm as
@@ -884,14 +884,13 @@ namespace rct3::scene::park
                 .held_on_chains = spin->held_on_chains,
             };
         }
-        // shortcut: the train weighs as many empty cars as its front one, upgrade with riders' weight and each car's own.
+        // shortcut: the train weighs its empty cars and links, upgrade with riders' weight.
         train.stalls_by_design = rules != nullptr && rules->trains_stall_by_design();
-        if (model.mass > 0)
+        if (model.mass > 0 && mass.value > 0)
         {
             train.rolling = model.rolling;
             train.resting = model.resting;
             train.drag = model.air;
-            const units::Mass mass { model.mass * static_cast<f32>(std::max(train.cars, 1)) };
             // Brakes and block brakes push each car as hard whatever it weighs: the heavier train, the less it is slowed.
             train.brake_pull *= train.mass.value / mass.value;
             train.boost_pull *= train.mass.value / mass.value;
@@ -930,8 +929,15 @@ namespace rct3::scene::park
         // A pool slide's cars swing in their trough as their car's file has them.
         if (fleet != nullptr && !cars.empty())
             if (const auto model = scene.models.find(rct3::park::object::model_ref(scene.cars[cars.front()])); model != scene.models.end())
+            {
+                // A train weighs every car and link of it, each as its own file has it; the trains are alike.
+                units::Mass mass { };
+                for (const usize car : cars)
+                    if (const auto piece = scene.models.find(rct3::park::object::model_ref(scene.cars[car])); piece != scene.models.end() && scene.car_spots[car].train == 0 && !scene.car_spots[car].lift)
+                        mass.value += piece->second.mass;
                 for (simulation::Coaster& train : fleet->trains)
-                    fit_car(train, model->second, ride_index.value < scene.track_rules.size() ? &scene.track_rules[ride_index.value] : nullptr);
+                    fit_car(train, model->second, mass, ride_index.value < scene.track_rules.size() ? &scene.track_rules[ride_index.value] : nullptr);
+            }
         // Each lift's car carries a train as long as its track, at its kind's speeds, letting it go as steeply as
         // that track points down at the top.
         const auto& lift_car = ride_index.value < scene.track_rules.size() ? scene.track_rules[ride_index.value].lift_car : std::nullopt;

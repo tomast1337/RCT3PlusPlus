@@ -1085,9 +1085,9 @@ namespace rct3::scene::park
     /// go and its trains' cars are added where they stand, boarded as board_tracked_ride boards them.
     void replace_ride_cars(render::Device& device, ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex ride);
 
-    /// Has `train`, of cars of `model`, swing in a pool slide's trough as the car does (not at all for a car that
-    /// does not) and, on a pool slide, be held back as its train's file has it.
-    void fit_car(simulation::Coaster& train, const rct3::park::object::ObjectModel& model, const rct3::park::track::TrackRules* rules);
+    /// Has `train`, of cars of `model` weighing `mass` in all, swing in a pool slide's trough as the car does (not at
+    /// all for a car that does not) and, on a pool slide, be held back as its train's file has it.
+    void fit_car(simulation::Coaster& train, const rct3::park::object::ObjectModel& model, units::Mass mass, const rct3::park::track::TrackRules* rules);
 
     /// Loads the models of `cars` the scene does not have yet, and their pictures.
     void load_car_models(ParkScene& scene, const config::game::GameInstall& install, const rct3::park::ride::RideCars& cars);

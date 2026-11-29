@@ -40,6 +40,10 @@ namespace rct3::park
             {
                 case Walking:
                     return sick && has(AnimalMotion::WalkSick) ? AnimalMotion::WalkSick : AnimalMotion::Walk;
+                case Leaping:
+                    if (has(AnimalMotion::Leap))
+                        return AnimalMotion::Leap;
+                    [[fallthrough]];
                 case Running:
                     return has(AnimalMotion::Run) ? AnimalMotion::Run : AnimalMotion::Walk;
                 case Eating:
@@ -111,6 +115,15 @@ namespace rct3::park
         {
             if (doing != AnimalActivity::Standing || done)
                 change(start_of(doing), true);
+        }
+        else if (now_motion == AnimalMotion::Leap)
+        {
+            if (done)
+                change(start_of(doing == AnimalActivity::Leaping ? AnimalActivity::Running : doing), true);
+        }
+        else if (doing == AnimalActivity::Leaping && state.before == AnimalMotion::Leap)
+        {
+            // Sprung once this chase; it runs on.
         }
         else if (now_motion >= AnimalMotion::TurnLeft20 && doing >= AnimalActivity::TurningLeft20)
         {

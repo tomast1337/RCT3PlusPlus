@@ -5,7 +5,8 @@
 // Eating, drinking and sleeping start with their own motion once, then loop till the animal is done, then end with
 // their own motion once as it gets up. A standing animal now and then plays one of its two idle motions as its
 // stand comes round, a sick one walks and stands sick, a clicked one reacts, a pair at play each play their own
-// half of the game, and one turning on the spot plays the turn it started with till it is done turning. A change fades over a quarter of a second, except from a start into its loop, which follows on
+// half of the game, one turning on the spot plays the turn it started with till it is done turning, and a predator near its prey
+// springs at it once. A change fades over a quarter of a second, except from a start into its loop, which follows on
 // at once as the motions are made to meet. A motion the animal lacks is passed over.
 #pragma once
 
@@ -25,6 +26,7 @@ namespace rct3::park
         Standing,
         Walking,
         Running,
+        Leaping, ///< Running after its prey, near enough to spring at it once
         Eating,
         Drinking,
         Sleeping,

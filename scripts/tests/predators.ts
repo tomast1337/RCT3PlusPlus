@@ -2,7 +2,7 @@
 //
 // Predators and prey: a grown lion bought into a run-down zoo's zebra enclosure, hungry or not, runs down the prey
 // in reach and kills it. The park posts a message, the kill bursts out, and the body lies where it fell, slowly sinking.
-// Saved and loaded, the body is still there. Screenshots: the chase, the kill, and the body afterwards.
+// Saved and loaded, the body is still there. Screenshots: the chase, the lion springing, the kill, and the body afterwards.
 //
 //   ./nob script scripts/tests/predators.ts -- --no-intro --no-audio --seed 1
 
@@ -42,7 +42,20 @@ const now = (id: number) => animals.list().find((a) => a.id === id);
 await park.advanceUntil(() => (now(lion.id)?.hunting ?? -1) >= 0, 900, "the lion hunting");
 const quarry = must(now(must(now(lion.id), "the lion").hunting), "the lion's quarry");
 log("hunting", JSON.stringify(quarry), "hunger", now(lion.id)?.hunger);
-await frames(20);
+// Near its prey, the lion springs at it once.
+let leapt = false;
+for (let i = 0; i < 600 && !leapt && now(quarry.id) !== undefined; ++i) {
+    await frames(1);
+    const l = now(lion.id);
+    if (l?.motion === "Leap") {
+        leapt = true;
+        camera.look({ col: l.at.col, row: l.at.row, up: 0.5 }, { col: l.at.col - 3, row: l.at.row - 1.5, up: 2.5 });
+        await frames(1);
+        await screenshot("predators_leap");
+    }
+}
+expect(leapt, "the lion springing at its prey");
+await frames(1);
 log("lion", JSON.stringify(now(lion.id)), "quarry", JSON.stringify(now(quarry.id)));
 const a = must(now(lion.id), "the lion");
 const b = now(quarry.id) ?? quarry;

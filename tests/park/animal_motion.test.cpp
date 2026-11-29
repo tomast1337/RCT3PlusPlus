@@ -122,3 +122,23 @@ TEST_CASE("a turn on the spot plays the step it began with till the turning ends
     CHECK(step(AnimalActivity::Walking, 1) == AnimalMotion::Walk);
     CHECK(step(AnimalActivity::TurningRight45, 2) == AnimalMotion::Stand);
 }
+
+TEST_CASE("a predator near its prey springs at it once, then runs on")
+{
+    const AnimalBody body = lasting({ { AnimalMotion::Stand, 1 }, { AnimalMotion::Run, 0.5f }, { AnimalMotion::Leap, 0.6f } });
+    std::minstd_rand dice(1);
+    AnimalMotionState state;
+    const auto step = [&](AnimalActivity doing, f32 now) {
+        (void)step_motion(state, body, doing, false, false, now, dice);
+        return state.motion;
+    };
+    CHECK(step(AnimalActivity::Running, 0) == AnimalMotion::Run);
+    CHECK(step(AnimalActivity::Leaping, 1) == AnimalMotion::Leap);
+    CHECK(step(AnimalActivity::Leaping, 1.4f) == AnimalMotion::Leap);
+    CHECK(step(AnimalActivity::Leaping, 1.7f) == AnimalMotion::Run);
+    CHECK(step(AnimalActivity::Leaping, 3) == AnimalMotion::Run);
+    const AnimalBody no_leap = lasting({ { AnimalMotion::Stand, 1 }, { AnimalMotion::Run, 0.5f } });
+    AnimalMotionState other;
+    (void)step_motion(other, no_leap, AnimalActivity::Leaping, false, false, 0, dice);
+    CHECK(other.motion == AnimalMotion::Run);
+}

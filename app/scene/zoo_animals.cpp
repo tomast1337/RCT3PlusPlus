@@ -29,6 +29,8 @@ namespace rct3::scene
         constexpr f32 kMotionSpread = 0.37f;
         /// Of a walk's pace, beyond which an animal is running; over 1 so rounding never makes a walk a run.
         constexpr f32 kRunningOver = 1.1f;
+        /// A predator running after its prey springs at it once this near, as in the original game.
+        constexpr units::Distance kLeapReach { 8 };
         /// How high the helicopter starts lowering a crate from, and how far above the crate it hangs.
         constexpr units::Distance kDropHeight { 30 };
         constexpr units::Distance kRopeLength { 12 };
@@ -60,15 +62,17 @@ namespace rct3::scene
         }
 
         /// What `animal` (`e`) is doing as its motions show it, standing at `pose`.
-        // shortcut: an animal sets off without first turning on the spot; play the turning motions once strolls
-        // start with a turn towards where they go.
         rct3::park::AnimalActivity activity_of(const entt::registry& r, entt::entity e, const simulation::Animal& animal, const simulation::Pose& pose)
         {
             using simulation::AnimalJob;
             using enum rct3::park::AnimalActivity;
             // A predator after its prey, and the prey, go faster than any animal walks.
             if (glm::distance(pose.position, pose.was) > simulation::kAnimalRates.animal_pace.value * simulation::kTickSeconds * kRunningOver)
-                return Running;
+            {
+                const auto* hunter = r.try_get<simulation::Hunter>(e);
+                const bool near_prey = hunter != nullptr && r.valid(hunter->quarry) && glm::distance(r.get<simulation::Pose>(hunter->quarry).position, pose.position) <= kLeapReach.value;
+                return near_prey ? Leaping : Running;
+            }
             if (pose.position != pose.was)
                 return Walking;
             // Turning on the spot to set off: the step by what is left to turn, as the game picks it.

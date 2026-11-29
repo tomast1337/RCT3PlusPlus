@@ -11,7 +11,7 @@ namespace rct3::ui::screens::info
         // A row of buttons, each with the gap the page leaves after a control, and room for the ring's tabs.
         page.width = static_cast<f32>(kLooksPerRow) * (kLookSize + info_panel::kPairGap) + info_panel::kRingReach;
         for (usize i = 0; i < tiles.size(); ++i)
-            page.controls.push_back({ .id = static_cast<i32>(i), .name = tiles[i].icon, .kind = InfoControlKind::Button, .value = picked == i ? 1 : 0, .icon = tiles[i].icon, .beside = i % kLooksPerRow != 0, .width = kLookSize, .help = tiles[i].name });
+            page.controls.push_back({ .id = static_cast<i32>(i), .name = tiles[i].icon, .kind = InfoControlKind::Button, .value = picked == i ? 1 : 0, .icon = tiles[i].icon, .beside = i % kLooksPerRow != 0, .flat = true, .width = kLookSize, .help = tiles[i].name });
         return page;
     }
 

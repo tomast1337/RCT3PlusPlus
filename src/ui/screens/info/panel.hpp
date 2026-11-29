@@ -150,13 +150,14 @@ namespace rct3::ui::screens::info
         inline constexpr f32 kTabGrown = 40;                   ///< Under the pointer
         inline constexpr f32 kIconSize = 40;                   ///< Of the tab icons' own pictures
         inline constexpr f32 kCloseSize = 14;
-        inline constexpr f32 kHideSize = 12;     ///< The button that puts the strip away
-        inline constexpr f32 kHideInset = 4;     ///< From the strip's open end and the band's top
-        inline constexpr f32 kTitleLeft = 20;    ///< Of the title, clear of that button
-        inline constexpr f32 kCloseRight = 9;    ///< From the screen's right edge
-        inline constexpr f32 kCloseBottom = 9;   ///< From the screen's bottom edge
-        inline constexpr f32 kStripOverlap = 13; ///< Of the strip under the disc
-        inline constexpr f32 kStripExtra = 40;   ///< Of the strip's width beyond its content's
+        inline constexpr f32 kHideSize = 12;                    ///< The button that puts the strip away
+        inline constexpr f32 kHideInset = 4;                    ///< From the strip's open end and the band's top
+        inline constexpr f32 kTitleLeft = 20;                   ///< Of the title, clear of that button
+        inline constexpr f32 kCloseRight = 9;                   ///< From the screen's right edge
+        inline constexpr f32 kCloseBottom = 9;                  ///< From the screen's bottom edge
+        inline constexpr f32 kStripOverlap = 13;                ///< Of the strip under the disc
+        inline constexpr Color kUnheldPicture = hex("#a0a0a0"); ///< Multiplies a flat button's picture but the held one's; chosen by eye
+        inline constexpr f32 kStripExtra = 40;                  ///< Of the strip's width beyond its content's
         inline constexpr f32 kStripNarrowest = 136;
         inline constexpr f32 kStripHeight = 130;                                ///< Of the strip, whatever its content
         inline constexpr f32 kBodyLeft = 24;                                    ///< Of the content, from the strip's left edge, past the paper's margin
@@ -266,6 +267,8 @@ namespace rct3::ui::screens::info
         bool enabled = true;
         /// On the row of the control before it, after it, instead of on a row of its own.
         bool beside = false;
+        /// A picture button drawn as its picture alone, no face behind it, held down by being lit among the dimmed.
+        bool flat = false;
         i32 column = 0;                  ///< 0 the page's left, or all of it; 1 its right half
         f32 width = 0;                   ///< Of the control itself, and the height of a picture button; 0 for its kind's own
         std::u16string help { };         ///< Shown under the pointer

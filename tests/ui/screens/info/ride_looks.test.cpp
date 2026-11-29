@@ -26,6 +26,7 @@ TEST_CASE("the looks page lays the looks out in rows of round buttons, the ride'
         CHECK(c.name == tiles[i].icon);
         CHECK(c.help == u"Picket");
         CHECK(c.width == kLookSize);
+        CHECK(c.flat);
         CHECK(c.value == (i == 3 ? 1 : 0));
         // A new row every kLooksPerRow.
         CHECK(c.beside == (i % kLooksPerRow != 0));

@@ -1640,7 +1640,7 @@ namespace rct3::scene
                 const Json tile { { "col", g.tile_size_x > 0 ? (pose.position.x - g.origin_x) / g.tile_size_x : 0 }, { "row", g.tile_size_z > 0 ? (pose.position.z - g.origin_z) / g.tile_size_z : 0 } };
                 const auto* hunter = park.sim.registry.try_get<simulation::Hunter>(e);
                 // The motion it is drawn in, by slot; empty in its crate or before it is drawn.
-                constexpr std::array<std::string_view, 22> kMotions { "Walk", "WalkSick", "Run", "Leap", "Stand", "StandSick", "Idle1", "Idle2", "EatIn", "EatLoop", "EatOut", "DrinkIn", "DrinkLoop", "DrinkOut", "SleepIn", "SleepLoop", "SleepOut", "Scratch", "InteractionA", "InteractionB", "HitObject", "ClickReaction" };
+                constexpr std::array<std::string_view, 31> kMotions { "Walk", "WalkSick", "Run", "Leap", "Stand", "StandSick", "Idle1", "Idle2", "EatIn", "EatLoop", "EatOut", "DrinkIn", "DrinkLoop", "DrinkOut", "SleepIn", "SleepLoop", "SleepOut", "Scratch", "InteractionA", "InteractionB", "HitObject", "ClickReaction", "", "", "", "TurnLeft20", "TurnLeft45", "TurnLeft90", "TurnRight20", "TurnRight45", "TurnRight90" };
                 const auto drawn = std::ranges::find(park.drawn_animals.placed_animals, e);
                 const usize slot = drawn == park.drawn_animals.placed_animals.end() ? kMotions.size() : std::to_underlying(park.drawn_animals.placed[static_cast<usize>(drawn - park.drawn_animals.placed_animals.begin())].motion);
                 out.push_back(

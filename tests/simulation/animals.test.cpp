@@ -144,6 +144,25 @@ TEST_CASE("animals: an animal keeps to the ground it may walk on, though asked t
     CHECK(moved);
 }
 
+TEST_CASE("animals: an animal setting off on a stroll first turns on the spot to face its way")
+{
+    SimWorld world;
+    const AnimalGround ground = two_pens();
+    const entt::entity e = add_animal(world, { .species = "zebu", .enclosure = std::optional { 0 } }, { 1, 0, 1 });
+    auto& r = world.registry;
+    r.get<Animal>(e).job = AnimalJob::Strolling;
+    r.get<Animal>(e).goal = { 1, 0, 3 }; // Straight ahead is heading 0; face away from it
+    r.get<Pose>(e).heading.value = std::numbers::pi_v<f32>;
+    ParkMessages messages;
+    step_animals(world, ground, { 0.25f }, messages);
+    CHECK(r.get<Pose>(e).position == glm::vec3 { 1, 0, 1 });
+    CHECK(std::abs(r.get<Pose>(e).heading.value) < std::numbers::pi_v<f32>);
+    for (i32 i = 0; i < 20 && r.get<Pose>(e).position == glm::vec3 { 1, 0, 1 }; ++i)
+        step_animals(world, ground, { 0.25f }, messages);
+    CHECK(std::abs(r.get<Pose>(e).heading.value) <= kAnimalRates.facing_slack.value);
+    CHECK(r.get<Pose>(e).position.z > 1);
+}
+
 TEST_CASE("animals: a crate the helicopter is lowering stays shut, then waits as any crate does")
 {
     SimWorld world;

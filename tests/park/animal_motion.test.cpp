@@ -107,3 +107,18 @@ TEST_CASE("a change of motion is drawn fading from the one before")
     pose_motion(placed, state, 11);
     CHECK(placed.blend == 1.0f);
 }
+
+TEST_CASE("a turn on the spot plays the step it began with till the turning ends, or stands for an animal without it")
+{
+    const AnimalBody body = lasting({ { AnimalMotion::Stand, 1 }, { AnimalMotion::Walk, 1 }, { AnimalMotion::TurnLeft90, 0.8f } });
+    std::minstd_rand dice(1);
+    AnimalMotionState state;
+    const auto step = [&](AnimalActivity doing, f32 now) {
+        (void)step_motion(state, body, doing, false, false, now, dice);
+        return state.motion;
+    };
+    CHECK(step(AnimalActivity::TurningLeft90, 0) == AnimalMotion::TurnLeft90);
+    CHECK(step(AnimalActivity::TurningLeft20, 0.5f) == AnimalMotion::TurnLeft90); // Less left to turn, same step
+    CHECK(step(AnimalActivity::Walking, 1) == AnimalMotion::Walk);
+    CHECK(step(AnimalActivity::TurningRight45, 2) == AnimalMotion::Stand);
+}

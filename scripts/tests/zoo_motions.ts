@@ -2,8 +2,8 @@
 //
 // Zoo animals' motions in a Wild! scenario. An animal whose window opens reacts to the click. The clock runs on, frame
 // by frame, till an animal goes to eat or drink: it starts with its own motion, loops it, and ends with its own as it
-// gets up. Then till two animals play together, each playing its half. Their sounds are called up as the motions
-// start and come round. Screenshots: the click reaction, the eater starting, looping and getting up, and the pair.
+// gets up. Then till two animals play together, each playing its half, and till one turns on the spot before walking off. Their sounds are called up as the motions
+// start and come round. Screenshots: the click reaction, the eater starting, looping and getting up, the pair, and the turn.
 //
 //   ./nob script scripts/tests/zoo_motions.ts -- --no-intro --no-audio --seed 1
 
@@ -73,6 +73,17 @@ expect(
     `each its half: ${motion(pair[0])}, ${motion(pair[1])}`,
 );
 await screenshot("interaction");
+
+// One setting off on a stroll first turns on the spot to face its way.
+let turner = -1;
+for (let i = 0; i < 6000 && turner < 0; ++i) {
+    await park.advance(0.05);
+    turner = free().find((b) => b.motion.startsWith("Turn"))?.id ?? -1;
+}
+expect(turner >= 0, "an animal turning on the spot before it walks off");
+log("turning", motion(turner));
+await look(turner);
+await screenshot("turning");
 
 const calls = animals.calls();
 log("calls", JSON.stringify(calls));

@@ -3,6 +3,7 @@
 
 #include "core/types.hpp"
 #include "logging/log.hpp"
+#include "math/portable.hpp"
 #include "park/camera.hpp"
 #include "park/item_category.hpp"
 #include "scene/park/scene.hpp"
@@ -12,8 +13,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <numbers>
 #include <string_view>
 #include <utility>
 
@@ -68,6 +71,13 @@ namespace rct3::scene
                 return Running;
             if (pose.position != pose.was)
                 return Walking;
+            // Turning on the spot to set off: the step by what is left to turn, as the game picks it.
+            if (animal.job == AnimalJob::Strolling && pose.heading.value != pose.was_heading.value)
+            {
+                const f32 left = std::remainder(math::atan2(animal.goal.x - pose.position.x, animal.goal.z - pose.position.z) - pose.heading.value, 2 * std::numbers::pi_v<f32>);
+                const i32 step = std::abs(left) < std::numbers::pi_v<f32> / 4 ? 0 : std::abs(left) < std::numbers::pi_v<f32> / 2 ? 1 : 2;
+                return static_cast<rct3::park::AnimalActivity>(std::to_underlying(left > 0 ? TurningLeft20 : TurningRight20) + step);
+            }
             if (animal.job == AnimalJob::Feeding)
                 return animal.hunger.value >= animal.thirst.value ? Eating : Drinking;
             // A darted animal lies down as one going to sleep does, then sleeps.

@@ -446,7 +446,7 @@ namespace rct3::scene
                     // What was moved or pulled down since is left as it is.
                     RidePlacing::Placed last = std::move(p.placed_scenery.back());
                     p.placed_scenery.pop_back();
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::TakeBackScenery { .objects = std::move(last.ids), .each = last.each });
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::TakeBackScenery { .objects = std::move(last.ids) });
                 }
             }
         }
@@ -637,7 +637,7 @@ namespace rct3::scene
                 const std::vector<save::model::PlacedObject> run = std::move(p.drag->fitting);
                 p.drag.reset();
                 if (run.size() >= 2)
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceScenery { .objects = run, .each = p.item->price });
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceScenery { .objects = run });
                 end_stroke();
                 p.ghost_mesh = { };
                 return;
@@ -770,7 +770,7 @@ namespace rct3::scene
                     o.base_height = ground.height;
                     o.height_offset = 0;
                     if (fits(o))
-                        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceScenery { .objects = { o }, .each = p.item->price });
+                        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceScenery { .objects = { o } });
                 }
                 p.ghost_mesh = { };
                 return;
@@ -978,7 +978,7 @@ namespace rct3::scene
             const bool item = put.by == simulation::actions::PutScenery::By::Item;
             if (item && p.item && p.item->kind == rct3::park::BuildKind::Scenery)
             {
-                p.placed_scenery.push_back({ .ids = put.objects, .each = p.item->price });
+                p.placed_scenery.push_back({ .ids = put.objects });
                 if (p.placed_scenery.size() > kUndoDepth && !p.stroke_from)
                     p.placed_scenery.erase(p.placed_scenery.begin());
             }
@@ -996,7 +996,13 @@ namespace rct3::scene
                     objects_changed(scene);
                 }
             }
-            if (put.by != simulation::actions::PutScenery::By::Move)
+            // Each item of a run floats what it cost, as a click each would; a structure floats its sum.
+            if (item)
+                for (const u64 id : put.objects)
+                    if (const auto i = index_of(id))
+                        if (const auto model = scene.models.find(rct3::park::object::model_ref(scene.objects[i->value])); model != scene.models.end())
+                            park::float_money(scene, spot_of(scene.objects[i->value]), -units::Money { model->second.price });
+            if (put.by == simulation::actions::PutScenery::By::Structure)
                 park::float_money(scene, spot_of(placed), -put.cost);
             logging::logger("park").info("{} {} ({} items) at {},{} height {}", put.by == simulation::actions::PutScenery::By::Move ? "moved" : "placed", placed.symbol, put.objects.size(), placed.col, placed.row, placed.base_height.value_or(0));
             if (put.by == simulation::actions::PutScenery::By::Move && p.moving)
@@ -1056,7 +1062,7 @@ namespace rct3::scene
             if (p.step == RidePlacing::Step::Scenery)
             {
                 if (!p.moving)
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceScenery { .objects = { *o }, .each = p.item->price });
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceScenery { .objects = { *o } });
                 else if (p.moving->value < scene.objects.size() && !scene.objects[p.moving->value].hidden)
                     simulation::actions::ask(scene.actions, scene.sim, simulation::actions::MoveScenery { .object = scene.objects[p.moving->value].id, .to = *o });
                 else // Pulled down meanwhile

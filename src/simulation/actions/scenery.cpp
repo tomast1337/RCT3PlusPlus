@@ -3,6 +3,8 @@
 
 #include "park/edge_walls.hpp"
 #include "park/item_category.hpp"
+#include "park/path/clearance.hpp"
+#include "park/path/furniture.hpp"
 #include "park/scenery_fit.hpp"
 #include "simulation/actions/ids.hpp"
 #include "simulation/components.hpp"
@@ -18,16 +20,39 @@ namespace rct3::simulation::actions
     namespace
     {
 
-        /// Why `objects` may not be set down: one of an item whose model is not read, or one off the land scenery
-        /// may go on (the park's own, or in a sandbox the map). Nothing when they may.
-        std::optional<Refusal> unfit(const World& world, std::span<const save::model::PlacedObject> objects)
+        rct3::park::FitRules fit_rules(const World& world)
         {
-            if (objects.empty() || std::ranges::any_of(objects, [&](const save::model::PlacedObject& o) { return !world.models.contains(rct3::park::object::model_ref(o)); }))
-                return Refusal::Missing;
+            return world.sandbox ? rct3::park::FitRules::Sandbox : rct3::park::FitRules::Park;
+        }
+
+        /// Whether every one of `objects` is of an item whose model is read.
+        bool known(const World& world, std::span<const save::model::PlacedObject> objects)
+        {
+            return !objects.empty() && std::ranges::all_of(objects, [&](const save::model::PlacedObject& o) { return world.models.contains(rct3::park::object::model_ref(o)); });
+        }
+
+        const rct3::park::object::ObjectModel& model_of(const World& world, const save::model::PlacedObject& o)
+        {
+            return world.models.find(rct3::park::object::model_ref(o))->second; // Known
+        }
+
+        /// Whether `o` has room among `standing`, whose solid items fill `room`: on the land scenery may stand on,
+        /// and a path item on a path with its side free, other items clear of solid items and paths.
+        bool fits(const World& world, const save::model::PlacedObject& o, std::span<const save::model::PlacedObject> standing, const rct3::park::path::SolidTiles& room)
+        {
+            const auto positioning = static_cast<rct3::park::object::Positioning>(model_of(world, o).positioning);
+            const std::span one(&o, 1);
+            if (!rct3::park::path::on_paths(positioning))
+                return rct3::park::scenery_problem(one, world.models, room, world.paths, world.grid, fit_rules(world)) == rct3::park::ride::SiteProblem::None;
             // With no room taken and no paths, only the land can be in the way.
-            if (rct3::park::scenery_problem(objects, world.models, { }, { }, world.grid, world.sandbox ? rct3::park::FitRules::Sandbox : rct3::park::FitRules::Park) != rct3::park::ride::SiteProblem::None)
-                return Refusal::Forbidden;
-            return std::nullopt;
+            return rct3::park::scenery_problem(one, world.models, { }, { }, world.grid, fit_rules(world)) == rct3::park::ride::SiteProblem::None && std::ranges::any_of(world.paths, [&](const save::model::PathTile& p) { return p.col == o.col && p.row == o.row; }) && !rct3::park::path::furniture_taken(standing, world.models, o, positioning);
+        }
+
+        /// What `o`'s item costs to build; nothing for one whose model is not read.
+        units::Money price_of(const World& world, const save::model::PlacedObject& o)
+        {
+            const auto model = world.models.find(rct3::park::object::model_ref(o));
+            return units::Money { model != world.models.end() ? model->second.price : 0 };
         }
 
         /// The object saved under `id` while it stands, not pulled down. (The world lends its objects, so they
@@ -142,9 +167,13 @@ namespace rct3::simulation::actions
 
     Outcome check(const World& world, const PlaceScenery& action)
     {
-        if (const auto why = unfit(world, action.objects))
-            return std::unexpected(*why);
-        const units::Money cost { action.each.value * static_cast<i64>(action.objects.size()) };
+        if (!known(world, action.objects))
+            return std::unexpected(Refusal::Missing);
+        const rct3::park::path::SolidTiles room = rct3::park::scenery_room(world.objects, world.models, world.grid, fit_rules(world));
+        const auto first = std::ranges::find_if(action.objects, [&](const save::model::PlacedObject& o) { return fits(world, o, world.objects, room); });
+        if (first == action.objects.end())
+            return std::unexpected(Refusal::Forbidden);
+        const units::Money cost = price_of(world, *first);
         if (!affordable(world, cost))
             return std::unexpected(Refusal::CannotAfford);
         return Checked { .cost = cost };
@@ -152,32 +181,48 @@ namespace rct3::simulation::actions
 
     void apply(World& world, const PlaceScenery& action)
     {
-        const units::Money cost { action.each.value * static_cast<i64>(action.objects.size()) };
-        if (!park::book(world.park, world.model.finance, world.ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
-            return;
-        PutScenery& put = world.changed.put_scenery.emplace_back(PutScenery { .by = PutScenery::By::Item, .objects = { }, .cost = cost });
+        const rct3::park::path::SolidTiles room = rct3::park::scenery_room(world.objects, world.models, world.grid, fit_rules(world));
+        PutScenery put { .by = PutScenery::By::Item, .objects = { }, .cost = { } };
         u64 id = last_object_id(world.objects, world.rides);
         for (const save::model::PlacedObject& o : action.objects)
         {
+            if (!fits(world, o, world.objects, room))
+                continue;
+            // As a click each: the run stops where the money does, the park told it cannot pay.
+            const units::Money price = price_of(world, o);
+            if (!park::book(world.park, world.model.finance, world.ledger_month, price, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
+                break;
             put_down(world, o, ++id);
             put.objects.push_back(id);
+            put.cost += price;
         }
+        if (!put.objects.empty())
+            world.changed.put_scenery.push_back(std::move(put));
     }
 
     Outcome check(const World& world, const PlaceStructure& action)
     {
-        if (const auto why = unfit(world, action.pieces))
-            return std::unexpected(*why);
-        if (!affordable(world, action.cost))
+        if (!known(world, action.pieces))
+            return std::unexpected(Refusal::Missing);
+        // Only on land the park owns, sandbox or not, and clear of every solid item and path.
+        if (rct3::park::scenery_problem(action.pieces, world.models, { }, { }, world.grid, rct3::park::FitRules::Park) != rct3::park::ride::SiteProblem::None || rct3::park::path::clash(rct3::park::path::solid_tiles(action.pieces, world.models, world.grid), rct3::park::path::solid_tiles(world.objects, world.models, world.grid), world.paths, world.grid) != rct3::park::path::Clash::None)
+            return std::unexpected(Refusal::Forbidden);
+        units::Money cost { };
+        for (const save::model::PlacedObject& o : action.pieces)
+            cost += price_of(world, o);
+        if (!affordable(world, cost))
             return std::unexpected(Refusal::CannotAfford);
-        return Checked { .cost = action.cost };
+        return Checked { .cost = cost };
     }
 
     void apply(World& world, const PlaceStructure& action)
     {
-        if (!park::book(world.park, world.model.finance, world.ledger_month, action.cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
+        units::Money cost { };
+        for (const save::model::PlacedObject& o : action.pieces)
+            cost += price_of(world, o);
+        if (!park::book(world.park, world.model.finance, world.ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
             return;
-        PutScenery& put = world.changed.put_scenery.emplace_back(PutScenery { .by = PutScenery::By::Structure, .objects = { }, .cost = action.cost });
+        PutScenery& put = world.changed.put_scenery.emplace_back(PutScenery { .by = PutScenery::By::Structure, .objects = { }, .cost = cost });
         u64 id = last_object_id(world.objects, world.rides);
         for (const save::model::PlacedObject& o : action.pieces)
         {
@@ -188,10 +233,14 @@ namespace rct3::simulation::actions
 
     Outcome check(const World& world, const MoveScenery& action)
     {
-        if (standing(world, action.object) == world.objects.end())
+        const auto from = standing(world, action.object);
+        if (from == world.objects.end() || !known(world, std::span(&action.to, 1)))
             return std::unexpected(Refusal::Missing);
-        if (const auto why = unfit(world, std::span(&action.to, 1)))
-            return std::unexpected(*why);
+        // Picked up, it leaves its own room free.
+        std::vector<save::model::PlacedObject> others = world.objects;
+        others[static_cast<usize>(from - world.objects.begin())].hidden = true;
+        if (!fits(world, action.to, others, rct3::park::scenery_room(others, world.models, world.grid, fit_rules(world))))
+            return std::unexpected(Refusal::Forbidden);
         return Checked { };
     }
 
@@ -237,10 +286,17 @@ namespace rct3::simulation::actions
 
     Outcome check(const World& world, const TakeBackScenery& action)
     {
-        const auto still = std::ranges::count_if(action.objects, [&](u64 id) { return standing(world, id) != world.objects.end(); });
-        if (still == 0)
+        units::Money back { };
+        bool any = false;
+        for (const u64 id : action.objects)
+            if (const auto o = standing(world, id); o != world.objects.end())
+            {
+                any = true;
+                back -= price_of(world, *o);
+            }
+        if (!any)
             return std::unexpected(Refusal::Missing);
-        return Checked { .cost = units::Money { -action.each.value * still } };
+        return Checked { .cost = back };
     }
 
     void apply(World& world, const TakeBackScenery& action)
@@ -249,10 +305,10 @@ namespace rct3::simulation::actions
         for (const u64 id : action.objects)
             if (const auto o = standing(world, id); o != world.objects.end())
             {
+                taken.paid -= price_of(world, *o);
                 take_away(world, *o);
                 taken.objects.push_back(id);
             }
-        taken.paid = units::Money { -action.each.value * static_cast<i64>(taken.objects.size()) };
         park::book(world.park, world.model.finance, world.ledger_month, taken.paid, park::LedgerLine::Landscaping, park::Charge::IfAffordable);
     }
 

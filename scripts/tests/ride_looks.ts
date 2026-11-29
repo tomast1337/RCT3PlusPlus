@@ -3,7 +3,8 @@
 // The looks of a ride's fence and doors in the game's Vanilla Hills, picked from the round panel its window's fence,
 // entrance and exit buttons open beside the window, the button held down: a fence picked and painted shows at once,
 // the levelling tabs light one at a time and stay as they were for the doors, the fence button pressed again puts the
-// panel away, and a door's look picked gives the ride's doors of that kind the new look, its placing going on in it.
+// panel away, the button beside it takes the fence away, and a door's look picked gives the ride's doors of that kind
+// the new look, its placing going on in it.
 //
 //   ./nob script scripts/tests/ride_looks.ts -- --no-audio
 
@@ -137,6 +138,12 @@ expect(
 await ui.click("info/body/Attraction_General_PickFence");
 await until(() => (ui.children("placing/body")?.length ?? 0) === 0, 60, "the panel put away");
 expect(ui.find("info/body/Attraction_General_PickFence")?.on !== true, "the fence button let go");
+
+// The button beside it takes the fence away.
+await ui.click("info/body/Attraction_General_NoFence");
+await until(() => now().fence === "", 60, `the fence taken away, not ${now().fence}`);
+await frames(5);
+await screenshot("no_fence");
 
 // 5. The entrance: its looks shown while it is placed, the levelling kept from the fence's panel.
 await open("Attraction_General_Entrance");

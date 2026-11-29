@@ -268,6 +268,7 @@ namespace rct3::ui::screens::info
         SyncStalls,     ///< Whether a stall's menu changes go to every stall of its kind
         JoinPool,       ///< Opens the pool complex's path tool, to join a pool ride's station to its paving
         SellsAs,        ///< The kind of stall a custom stall sells as: 0 none, k for AttractionFacts::stall_kinds[k - 1]
+        NoFence,        ///< Takes a ride's fence away
         /// Families of a stall's controls, one for each of its items, offers or extras: the first's id, the next's
         /// one more, and so on, up to kMostListed.
         ItemPrice = 64,   ///< An item's price

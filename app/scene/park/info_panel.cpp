@@ -950,6 +950,8 @@ namespace rct3::scene::park
         }
         else if (change.id == ui::screens::info::control_id(Music))
             simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetRideMusic { .ride = ride->base.id, .file = audio::tune_file(static_cast<usize>(std::max(change.value, 0)), scene.tunes) });
+        else if (change.id == ui::screens::info::control_id(NoFence))
+            simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetRideFence { .ride = ride->base.id, .colours = ride->fence_colours });
         else if (change.id == ui::screens::info::control_id(QueueSigns))
         {
             // The button turns them round.

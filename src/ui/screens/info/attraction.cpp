@@ -1081,6 +1081,7 @@ namespace rct3::ui::screens::info
                 else if (f.station)
                 {
                     button(AttractionControl::Fence, "Attraction_General_PickFence", *f.station ? "TT_AttractionDialogIconSetFenceButton" : "CantChooseFenceAsRideIsNotPlaced", *f.station);
+                    button(AttractionControl::NoFence, "Attraction_General_NoFence", "Rct3pp_NoFenceHelp", *f.station);
                     for (const bool exit : { false, true })
                     {
                         const std::string_view help = exit ? "TT_AttractionDialogIconSetExitButton" : "TT_AttractionDialogIconSetEntranceButton";

@@ -470,8 +470,11 @@ TEST_CASE("a placed ride's fence button is greyed until it is placed, and held d
     const InfoPage page = attraction_page(AttractionTab::View, f, s, { });
     REQUIRE(find(page, AttractionControl::Fence) != page.controls.end());
     CHECK(find(page, AttractionControl::Fence)->enabled);
-
     CHECK(find(page, AttractionControl::Fence)->value == 0);
+    // Next to it, the button that takes the fence away.
+    const auto no_fence = find(page, AttractionControl::NoFence);
+    REQUIRE(no_fence == find(page, AttractionControl::Fence) + 1);
+    CHECK(no_fence->enabled);
 
     // Its panel of looks open: held down, the doors' buttons not.
     f.held_control = control_id(AttractionControl::Fence);
@@ -480,7 +483,9 @@ TEST_CASE("a placed ride's fence button is greyed until it is placed, and held d
     CHECK(find(held, AttractionControl::Entrance)->value == 0);
 
     f.station = false; // Not placed: greyed
-    CHECK_FALSE(find(attraction_page(AttractionTab::View, f, s, { }), AttractionControl::Fence)->enabled);
+    const InfoPage unplaced = attraction_page(AttractionTab::View, f, s, { });
+    CHECK_FALSE(find(unplaced, AttractionControl::Fence)->enabled);
+    CHECK_FALSE(find(unplaced, AttractionControl::NoFence)->enabled);
 }
 
 TEST_CASE("a stall's items page offers what its kind sells and is not yet on its menu")

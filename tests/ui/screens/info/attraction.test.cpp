@@ -458,7 +458,7 @@ TEST_CASE("values the save does not hold are shown as missing, and what it holds
     CHECK(attraction_page(AttractionTab::View, shop, s, { }).controls.size() == 5);
 }
 
-TEST_CASE("a placed ride's fence button is greyed until it is placed")
+TEST_CASE("a placed ride's fence button is greyed until it is placed, and held down while its looks are out")
 {
     save::model::Ride ride;
     ride.kind = save::model::RideKind::Flat;
@@ -470,6 +470,14 @@ TEST_CASE("a placed ride's fence button is greyed until it is placed")
     const InfoPage page = attraction_page(AttractionTab::View, f, s, { });
     REQUIRE(find(page, AttractionControl::Fence) != page.controls.end());
     CHECK(find(page, AttractionControl::Fence)->enabled);
+
+    CHECK(find(page, AttractionControl::Fence)->value == 0);
+
+    // Its panel of looks open: held down, the doors' buttons not.
+    f.held_control = control_id(AttractionControl::Fence);
+    const InfoPage held = attraction_page(AttractionTab::View, f, s, { });
+    CHECK(find(held, AttractionControl::Fence)->value == 1);
+    CHECK(find(held, AttractionControl::Entrance)->value == 0);
 
     f.station = false; // Not placed: greyed
     CHECK_FALSE(find(attraction_page(AttractionTab::View, f, s, { }), AttractionControl::Fence)->enabled);

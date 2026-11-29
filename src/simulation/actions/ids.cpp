@@ -24,6 +24,18 @@ namespace rct3::simulation::actions
         return found != people.staff.end() ? std::optional<save::model::Staff&>(*found) : std::nullopt;
     }
 
+    u64 last_object_id(std::span<const save::model::PlacedObject> objects, const save::model::RideModel& rides)
+    {
+        u64 last = 0;
+        for (const save::model::PlacedObject& o : objects)
+            last = std::max(last, o.id);
+        for (const save::model::Ride& r : rides.rides)
+            last = std::max(last, r.base.id);
+        for (const save::model::Stall& s : rides.stalls)
+            last = std::max(last, s.base.id);
+        return last;
+    }
+
     save::model::PeopleObjectId new_person_id(const save::model::PeopleModel& people)
     {
         save::model::PeopleObjectId next = save::model::PeopleObjectId { 1 } << 32;

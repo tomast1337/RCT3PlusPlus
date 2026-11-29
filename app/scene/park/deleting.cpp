@@ -4,7 +4,6 @@
 #include "core/types.hpp"
 #include "logging/log.hpp"
 #include "park/demolish_refund.hpp"
-#include "park/edge_walls.hpp"
 #include "scene/enclosure_tools.hpp"
 #include "scene/park/ground.hpp"
 #include "scene/park/questions.hpp"
@@ -12,6 +11,7 @@
 #include "scene/park/scene.hpp"
 #include "scene/park/setup.hpp"
 #include "scene/park/view.hpp"
+#include "simulation/actions/queue.hpp"
 #include "simulation/components.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/systems.hpp"
@@ -23,44 +23,6 @@
 namespace rct3::scene::park
 {
 
-    namespace
-    {
-
-        constexpr std::string_view kEntranceStays = "YouMayNotSellParkEntrance";
-        constexpr std::string_view kNoMoney = "PlaceObject_NotEnoughMoney";
-
-    } // namespace
-
-    void take_away_prop(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, save::model::PlacedObjectIndex index)
-    {
-        if (index.value >= scene.objects.size())
-            return;
-        const auto wall = rct3::park::edge_wall(scene.objects[index.value], scene.models, scene.grid);
-        if (const auto model = scene.models.find(rct3::park::object::model_ref(scene.objects[index.value])); model != scene.models.end())
-            simulation::add_scenery(scene.sim, scene.objects[index.value], -simulation::scenery_weight(model->second.category, model->second.feature));
-        change_object(device, scene, index, [](save::model::PlacedObject& o) { o.hidden = true; });
-        // Guests stop using what stood on the path, and the park keeps no bin or sign for it.
-        const u64 id = scene.objects[index.value].id;
-        auto& r = scene.sim.registry;
-        std::vector<entt::entity> gone;
-        const auto sign = std::ranges::find(scene.signs, id, &save::model::SignState::object_ref);
-        for (const auto [e, item] : r.view<const simulation::PathItem>().each())
-            if (item.object == id)
-            {
-                gone.push_back(e);
-                if (sign != scene.signs.end() && sign->kind == 1)
-                    scene.sim.paths.set_no_entry(item.node, simulation::no_entry_side(scene.objects[index.value]), false);
-            }
-        for (const auto [e, bed] : r.view<const simulation::FlowerBed>().each())
-            if (bed.object == id)
-                gone.push_back(e);
-        r.destroy(gone.begin(), gone.end());
-        std::erase_if(scene.bins, [&](const save::model::BinState& b) { return b.object_ref == id; });
-        std::erase_if(scene.signs, [&](const save::model::SignState& s) { return s.object_ref == id; });
-        if (wall)
-            wall_changed(device, scene, assets, *wall, WallChange::TakenDown);
-    }
-
     void stop_deleting(ParkScene& scene)
     {
         if (auto panel = scene.desktop->root().find(kDeleteAreaName))
@@ -68,40 +30,19 @@ namespace rct3::scene::park
         scene.deleting = DeleteTools { .drawn = scene.deleting.drawn }; // The marks go on the next frame
     }
 
-    std::optional<units::Money> delete_props(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, std::span<const save::model::PlacedObjectIndex> indices, bool floated)
+    void ask_delete_props(ParkScene& scene, std::span<const save::model::PlacedObjectIndex> indices)
     {
-        std::vector<save::model::PlacedObjectIndex> going;
-        units::Money cost;
-        bool entrance = false;
+        std::vector<u64> going;
         for (const save::model::PlacedObjectIndex i : indices)
         {
             const auto model = scene.models.find(rct3::park::object::model_ref(scene.objects.at(i.value)));
             if (model != scene.models.end() && model->second.category == std::to_underlying(rct3::park::ItemCategory::ParkEntrance))
-                entrance = true;
+                scene.prizes.emplace_back(simulation::actions::kParkEntranceStays);
             else
-            {
-                going.push_back(i);
-                cost += units::Money { model != scene.models.end() ? model->second.removal_cost : 0 };
-            }
+                going.push_back(scene.objects[i.value].id);
         }
-        if (entrance)
-            scene.prizes.emplace_back(kEntranceStays);
-        if (going.empty())
-            return std::nullopt;
-        // Deleting the park cannot pay for asks in a box, as the original does, rather than the park message.
-        if (cost > units::Money { } && scene.park.cash && *scene.park.cash < cost)
-        {
-            scene.prizes.emplace_back(kNoMoney);
-            return std::nullopt;
-        }
-        if (!simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, cost, simulation::park::LedgerLine::Landscaping, simulation::park::Charge::IfAffordable))
-            return std::nullopt;
-        const save::model::PlacedObject& first = scene.objects[going.front().value];
-        if (floated)
-            float_money(scene, tile_point(scene.grid, { first.col, first.row }), -cost, true);
-        for (const save::model::PlacedObjectIndex i : going)
-            take_away_prop(device, scene, assets, i);
-        return cost;
+        if (!going.empty())
+            simulation::actions::ask(scene.actions, scene.sim, simulation::actions::RemoveScenery { .objects = std::move(going) });
     }
 
     void delete_paths(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, std::span<const u64> ids)
@@ -111,17 +52,35 @@ namespace rct3::scene::park
             if (std::ranges::contains(ids, p.id))
                 tiles.emplace_back(p.col, p.row);
         std::ranges::sort(tiles);
-        std::vector<save::model::PlacedObjectIndex> extras;
-        for (usize i = 0; i < scene.objects.size(); ++i)
+        std::vector<u64> extras;
+        for (const save::model::PlacedObject& o : scene.objects)
         {
-            const save::model::PlacedObject& o = scene.objects[i];
             if (o.hidden || !std::ranges::binary_search(tiles, std::pair { o.col, o.row }))
                 continue;
             const auto model = scene.models.find(rct3::park::object::model_ref(o));
             if (model != scene.models.end() && model->second.category >= std::to_underlying(rct3::park::ItemCategory::LitterBin) && model->second.category <= std::to_underlying(rct3::park::ItemCategory::PathFeature))
-                extras.emplace_back(i);
+                extras.push_back(o.id);
         }
-        const units::Money paid = delete_props(device, scene, assets, extras, false).value_or(units::Money { });
+        // shortcut: pulled down at once, before the paths they stand on, as paths are not laid or taken through the
+        // queue yet; ask for both together once they are.
+        units::Money paid { };
+        if (!extras.empty())
+        {
+            wait_for_build(scene);
+            simulation::actions::World world = action_world(scene);
+            if (const simulation::actions::Outcome done = simulation::actions::apply(world, simulation::actions::Action { simulation::actions::RemoveScenery { .objects = std::move(extras) } }))
+            {
+                paid = done->cost;
+                // Shown here, its money floating with the paths'.
+                simulation::actions::TakenScenery taken = std::move(scene.actions.changed.taken_scenery.back());
+                scene.actions.changed.taken_scenery.pop_back();
+                for (const u64 id : taken.objects)
+                    if (const auto o = std::ranges::find(scene.objects, id, &save::model::PlacedObject::id); o != scene.objects.end())
+                        change_object(device, scene, save::model::PlacedObjectIndex { static_cast<usize>(o - scene.objects.begin()) }, [](save::model::PlacedObject&) { });
+            }
+            else if (!done.error().told.empty())
+                scene.prizes.push_back(done.error().told);
+        }
         remove_footpaths(device, scene, assets, ids, -paid);
     }
 
@@ -228,7 +187,7 @@ namespace rct3::scene::park
         for (const save::model::PathTile& p : scene.footpaths.paths)
             if (inside(p.col, p.row))
                 paths.push_back(p.id);
-        delete_props(device, scene, assets, props);
+        ask_delete_props(scene, props);
         delete_paths(device, scene, assets, paths);
         ask_demolish(scene, *assets.strings, assets.palette, std::move(attractions));
     }

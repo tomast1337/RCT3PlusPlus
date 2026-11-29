@@ -9,8 +9,10 @@
 
 #include "save/model/people.hpp"
 #include "save/model/rides.hpp"
+#include "save/model/world.hpp"
 
 #include <optional>
+#include <span>
 
 namespace rct3::simulation::actions
 {
@@ -23,6 +25,9 @@ namespace rct3::simulation::actions
 
     /// The worker saved under `id`, unless the park has none.
     [[nodiscard]] std::optional<save::model::Staff&> staff_of(save::model::PeopleModel& people, save::model::PeopleObjectId id);
+
+    /// The highest id a placed object, ride or stall of the park is saved under; a new object's goes past it.
+    [[nodiscard]] u64 last_object_id(std::span<const save::model::PlacedObject> objects, const save::model::RideModel& rides);
 
     /// An id for a new person that none of `people`'s people or part groups has: past those the game saves (32
     /// bits), as the part groups rct3++ adds are.

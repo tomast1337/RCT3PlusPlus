@@ -87,8 +87,8 @@ namespace rct3::scene
     /// the game's `commands`, and the panels.
     void update_structure_tools(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, ui::Point at, ui::Point size, ToolInput input, std::span<const ui::PlayCommand> commands);
 
-    /// A click on the park: builds the structure placed. False when no structure is being placed.
-    bool structure_tools_click(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
+    /// A click on the park: asks for the structure placed to be built. False when no structure is being placed.
+    bool structure_tools_click(park::ParkScene& scene);
 
     void draw_structure_ghost(render::Device& device, const park::ParkScene& scene, const glm::mat4& transform, const render::SceneLight& light);
 

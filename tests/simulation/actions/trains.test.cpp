@@ -68,6 +68,11 @@ namespace
         save::model::EnclosureMap enclosures { };
         std::map<save::model::RideIndex, simulation::TrainKind> train_kinds { };
         std::map<save::model::RideIndex, std::vector<rct3::park::object::CarFit>> car_fits { };
+        rct3::park::object::ObjectModels models { };
+        std::unordered_set<u64> placed { };
+        std::vector<save::model::BinState> bins { };
+        std::vector<save::model::SignState> signs { };
+        bool scenery_anywhere = false;
         World world { .sim = sandbox.world(),
                       .park = state,
                       .model = model,
@@ -94,7 +99,12 @@ namespace
                       .grid = grid,
                       .enclosures = enclosures,
                       .train_kinds = train_kinds,
-                      .car_fits = car_fits };
+                      .car_fits = car_fits,
+                      .models = models,
+                      .placed = placed,
+                      .bins = bins,
+                      .signs = signs,
+                      .sandbox = scenery_anywhere };
         entt::entity ride = entt::null;
 
         Park()

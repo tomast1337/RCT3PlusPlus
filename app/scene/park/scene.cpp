@@ -476,7 +476,12 @@ namespace rct3::scene::park
                  .grid = scene.grid,
                  .enclosures = scene.enclosures,
                  .train_kinds = scene.train_kinds,
-                 .car_fits = scene.car_fits };
+                 .car_fits = scene.car_fits,
+                 .models = scene.models,
+                 .placed = scene.placed,
+                 .bins = scene.bins,
+                 .signs = scene.signs,
+                 .sandbox = scene.game.sandbox };
     }
 
     void update_park_scene(render::Device& device, ParkScene& scene, ui::InterfaceAssets& assets, const config::game::GameOptions& options, const ParkInput& input, const ui::KeyboardState& keyboard, units::Seconds elapsed)
@@ -727,7 +732,7 @@ namespace rct3::scene::park
                     pools_changed(device, scene, assets);
                 }
                 else if (picked.prop)
-                    delete_props(device, scene, assets, std::span(&*picked.prop, 1));
+                    ask_delete_props(scene, std::span(&*picked.prop, 1));
                 else if (const auto path = footpath_at(scene, at, size))
                     delete_paths(device, scene, assets, std::span(&*path, 1));
                 // What was taken stays among the objects, hidden: the tools out see its room free again.
@@ -773,7 +778,7 @@ namespace rct3::scene::park
                 }
                 else if (still && !over && scene.deleting.tool == DeleteTools::Tool::One)
                     delete_under(pointer.position, { screen.width(), screen.height() });
-                else if (still && !over && (structure_tools_click(device, scene, assets) || ride_placing_click(device, scene, assets) || track::track_building_click(scene, assets, pointer.position, { screen.width(), screen.height() })))
+                else if (still && !over && (structure_tools_click(scene) || ride_placing_click(device, scene, assets) || track::track_building_click(scene, assets, pointer.position, { screen.width(), screen.height() })))
                     ;
                 else if (still && !over && !footpath_click(scene, pointer.position, { screen.width(), screen.height() }, input.control) && !footpath_panel_open(scene) && !scene.building.ride)
                 {
@@ -854,12 +859,8 @@ namespace rct3::scene::park
             const auto action = info->take_action();
             if (action && scene.shown_prop && *action < scene.prop_tabs.size() && scene.prop_tabs[*action] == ui::screens::info::SceneryTab::Destroy)
             {
-                // Pulled down at once and paid for, as in the game; the panel goes with it.
-                if (delete_props(device, scene, assets, std::span(&*scene.shown_prop, 1)).has_value())
-                {
-                    scene.shown_prop.reset();
-                    info->hide();
-                }
+                // Pulled down and paid for, as in the game; the panel goes with it (show_changed_scenery).
+                ask_delete_props(scene, std::span(&*scene.shown_prop, 1));
             }
             // Moving a prop or placing more of it puts the other tools away, as a pick from a list does, and the panel.
             if (action && scene.shown_prop && *action < scene.prop_tabs.size() && (scene.prop_tabs[*action] == ui::screens::info::SceneryTab::Move || scene.prop_tabs[*action] == ui::screens::info::SceneryTab::Copy))
@@ -1300,6 +1301,7 @@ namespace rct3::scene::park
                 simulation::actions::apply_due(scene.actions, action_world);
                 show_changed_people(scene);
                 show_changed_looks(device, scene, assets);
+                show_changed_scenery(device, scene, assets);
                 track::show_changed_trains(device, scene, assets);
                 show_changed_park(device, scene, assets);
                 // Tracked rides put to test or opened: their trains made ready, as the game does, and run round a whole
@@ -1330,6 +1332,7 @@ namespace rct3::scene::park
             if (!scene.actions.told.empty())
                 scene.refusal = scene.actions.told.back();
             scene.actions.told.clear();
+            scene.prizes.append_range(std::exchange(scene.actions.boxed, { }));
             if (std::exchange(scene.info_after_actions, false))
                 if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName))
                     show_info_page(scene, *info, assets, options);

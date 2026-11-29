@@ -4,7 +4,6 @@
 #include "core/types.hpp"
 #include "logging/log.hpp"
 #include "park/camera.hpp"
-#include "park/edge_walls.hpp"
 #include "park/object/pick.hpp"
 #include "park/ride/placement.hpp"
 #include "park/tile_shaping.hpp"
@@ -15,6 +14,7 @@
 #include "scene/park/scene.hpp"
 #include "scene/park/view.hpp"
 #include "scene/ride_placing.hpp"
+#include "simulation/actions/queue.hpp"
 #include "ui/game_style.hpp"
 #include "ui/screens/build/delete_area.hpp"
 
@@ -282,37 +282,18 @@ namespace rct3::scene
         ghost_textures(device, scene, t.ghost_mesh);
     }
 
-    bool structure_tools_click(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets)
+    bool structure_tools_click(park::ParkScene& scene)
     {
         StructureTools& t = scene.structures;
         if (t.tool == StructureTools::Tool::Grab)
             return true; // Its drags mark; a click picks nothing
         if (t.tool != StructureTools::Tool::Place || !t.structure)
             return false;
-        if (t.ghost_items.empty() || t.problem != rct3::park::StructureProblem::None || !simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, t.cost, simulation::park::LedgerLine::Landscaping, simulation::park::Charge::IfAffordable))
+        if (t.ghost_items.empty() || t.problem != rct3::park::StructureProblem::None)
             return true;
-        wait_for_build(scene);
-        ++scene.built;
         // The tool stays out for another, as in the game.
-        const usize first = scene.objects.size();
-        u64 id = last_id(scene);
-        for (save::model::PlacedObject o : t.ghost_items)
-        {
-            o.id = ++id;
-            o.owner_ref = o.id;
-            scene.placed.insert(o.id);
-            scene.objects.push_back(std::move(o));
-        }
-        objects_changed(scene);
-        for (usize i = first; i < scene.objects.size(); ++i)
-        {
-            if (const auto wall = rct3::park::edge_wall(scene.objects[i], scene.models, scene.grid))
-                park::wall_changed(device, scene, assets, *wall, park::WallChange::PutUp);
-            park::animate_scenery(device, scene, save::model::PlacedObjectIndex { i });
-        }
-        const save::model::TerrainGrid& g = scene.grid;
-        park::float_money(scene, { g.world_x(t.pointed_tile->col) + g.tile_size_x / 2, static_cast<f32>(t.height), g.world_z(t.pointed_tile->row) + g.tile_size_z / 2 }, -t.cost);
-        logging::logger("park").info("structures: built {} ({} items) at {},{} height {} turned {}", t.structure->name, t.ghost_items.size(), t.pointed_tile->col, t.pointed_tile->row, t.height, t.turn.value);
+        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceStructure { .pieces = t.ghost_items, .cost = t.cost });
+        logging::logger("park").info("structures: building {} ({} items) at {},{} height {} turned {}", t.structure->name, t.ghost_items.size(), t.pointed_tile->col, t.pointed_tile->row, t.height, t.turn.value);
         t.ghost_mesh = { };
         return true;
     }

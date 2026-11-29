@@ -70,14 +70,7 @@ namespace rct3::scene
 
     u64 last_id(const park::ParkScene& scene)
     {
-        u64 last = 0;
-        for (const save::model::PlacedObject& o : scene.objects)
-            last = std::max(last, o.id);
-        for (const save::model::Ride& r : scene.rides.rides)
-            last = std::max(last, r.base.id);
-        for (const save::model::Stall& s : scene.rides.stalls)
-            last = std::max(last, s.base.id);
-        return last;
+        return simulation::actions::last_object_id(scene.objects, scene.rides);
     }
 
     std::optional<save::model::Tile> ground_tile(const park::ParkScene& scene, ui::Point at, ui::Point size)
@@ -162,21 +155,15 @@ namespace rct3::scene
             return o;
         }
 
-        /// Adds `o` to the park with a new id, in the colours its item gives, as part of the ride being placed
-        /// unless it is scenery. Its supports follow with the park's (scene/park/supports.hpp).
+        /// Adds `o` to the park with a new id, in the colours its item gives, as part of the ride being placed. Its
+        /// supports follow with the park's (scene/park/supports.hpp).
         u64 add_object(park::ParkScene& scene, save::model::PlacedObject o)
         {
             o.id = last_id(scene) + 1;
             o.owner_ref = o.id;
-            // Scenery comes in the colours its ghost shows.
-            if (scene.placing.step != RidePlacing::Step::Scenery)
-            {
-                if (const auto model = scene.models.find(rct3::park::object::model_ref(o)); model != scene.models.end())
-                    o.colours = model->second.default_colours;
-                scene.attractions[o.id] = scene.placing.placed;
-            }
-            else
-                scene.placed.insert(o.id);
+            if (const auto model = scene.models.find(rct3::park::object::model_ref(o)); model != scene.models.end())
+                o.colours = model->second.default_colours;
+            scene.attractions[o.id] = scene.placing.placed;
             scene.objects.push_back(o);
             objects_changed(scene);
             return o.id;
@@ -457,19 +444,9 @@ namespace rct3::scene
                 else if (c == ui::PlayCommand::UndoPlacing && !p.placed_scenery.empty())
                 {
                     // What was moved or pulled down since is left as it is.
-                    const RidePlacing::Placed last = std::move(p.placed_scenery.back());
+                    RidePlacing::Placed last = std::move(p.placed_scenery.back());
                     p.placed_scenery.pop_back();
-                    units::Money back;
-                    std::optional<glm::vec3> at;
-                    for (const u64 id : last.ids)
-                        if (const auto o = std::ranges::find(scene.objects, id, &save::model::PlacedObject::id); o != scene.objects.end() && !o->hidden)
-                        {
-                            at = site_point(scene, { o->col, o->row, 0, o->base_height.value_or(0), { 1, 1 } });
-                            park::take_away_prop(device, scene, assets, save::model::PlacedObjectIndex { static_cast<usize>(o - scene.objects.begin()) });
-                            back += last.each;
-                        }
-                    if (at && simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, -back, simulation::park::LedgerLine::Landscaping, simulation::park::Charge::IfAffordable))
-                        park::float_money(scene, *at, back);
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::TakeBackScenery { .objects = std::move(last.ids), .each = last.each });
                 }
             }
         }
@@ -637,14 +614,6 @@ namespace rct3::scene
             return o && load_object_model(scene, p.models, assets, *o) && rct3::park::track::lies_buried(std::span { &*o, 1 }, scene.models, scene.grid);
         };
         // Each item of a run or a scatter is placed as a click places the ghost, set where the item goes.
-        const auto place_at = [&](const save::model::PlacedObject& o) {
-            p.site = rct3::park::ride::RideSite { o.col, o.row, o.rotation, o.base_height.value_or(0), { 1, 1 } };
-            p.ground = p.site->height - o.height_offset;
-            p.quadrant = o.quadrant;
-            p.absolute = o.force_absolute_height;
-            p.problem = rct3::park::ride::SiteProblem::None;
-            (void)place_ghost(device, scene, assets);
-        };
         if (p.step == RidePlacing::Step::Scenery)
         {
             const bool was_held = std::exchange(p.held, input.down);
@@ -668,8 +637,7 @@ namespace rct3::scene
                 const std::vector<save::model::PlacedObject> run = std::move(p.drag->fitting);
                 p.drag.reset();
                 if (run.size() >= 2)
-                    for (const save::model::PlacedObject& o : run)
-                        place_at(o);
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceScenery { .objects = run, .each = p.item->price });
                 end_stroke();
                 p.ghost_mesh = { };
                 return;
@@ -802,7 +770,7 @@ namespace rct3::scene
                     o.base_height = ground.height;
                     o.height_offset = 0;
                     if (fits(o))
-                        place_at(o);
+                        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceScenery { .objects = { o }, .each = p.item->price });
                 }
                 p.ghost_mesh = { };
                 return;
@@ -956,6 +924,91 @@ namespace rct3::scene
         changed.fenced_rides.clear();
     }
 
+    void show_changed_scenery(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets)
+    {
+        simulation::actions::Changed& changed = scene.actions.changed;
+        if (changed.taken_scenery.empty() && changed.put_scenery.empty() && changed.walled_tiles.empty())
+            return;
+        RidePlacing& p = scene.placing;
+        const auto index_of = [&](u64 id) {
+            const auto o = std::ranges::find(scene.objects, id, &save::model::PlacedObject::id);
+            return o != scene.objects.end() ? std::optional(save::model::PlacedObjectIndex { static_cast<usize>(o - scene.objects.begin()) }) : std::nullopt;
+        };
+        const auto spot_of = [&](const save::model::PlacedObject& o) { return site_point(scene, { o.col, o.row, 0, o.base_height.value_or(0), { 1, 1 } }); };
+        for (const simulation::actions::TakenScenery& taken : changed.taken_scenery)
+        {
+            std::optional<glm::vec3> first;
+            std::optional<glm::vec3> last;
+            for (const u64 id : taken.objects)
+                if (const auto i = index_of(id))
+                {
+                    const save::model::PlacedObject& o = scene.objects[i->value];
+                    first = first.value_or(park::tile_point(scene.grid, { o.col, o.row }));
+                    last = spot_of(o);
+                    park::change_object(device, scene, *i, [](save::model::PlacedObject&) { }); // Its bones let it go
+                    if (scene.shown_prop == *i)
+                    {
+                        scene.shown_prop.reset();
+                        if (auto info = scene.desktop->root().find_as<ui::screens::info::InfoPanel>(park::kInfoName))
+                            info->hide();
+                    }
+                }
+            if (taken.by == simulation::actions::TakenScenery::By::Deleted && first)
+                park::float_money(scene, *first, -taken.paid, true);
+            else if (taken.by == simulation::actions::TakenScenery::By::TakenBack && last)
+                park::float_money(scene, *last, -taken.paid);
+        }
+        // What was taken stays among the objects, hidden: the tools out see its room free again.
+        if (!changed.taken_scenery.empty())
+        {
+            p.solids_of.reset();
+            scene.footpaths.solids_of.reset();
+        }
+        if (!changed.put_scenery.empty())
+            objects_changed(scene);
+        for (const simulation::actions::PutScenery& put : changed.put_scenery)
+        {
+            const auto from = index_of(put.objects.front());
+            if (!from)
+                continue;
+            ++scene.built;
+            for (usize i = from->value; i < from->value + put.objects.size() && i < scene.objects.size(); ++i)
+                park::animate_scenery(device, scene, save::model::PlacedObjectIndex { i });
+            const save::model::PlacedObject placed = scene.objects[from->value];
+            const bool item = put.by == simulation::actions::PutScenery::By::Item;
+            if (item && p.item && p.item->kind == rct3::park::BuildKind::Scenery)
+            {
+                p.placed_scenery.push_back({ .ids = put.objects, .each = p.item->price });
+                if (p.placed_scenery.size() > kUndoDepth && !p.stroke_from)
+                    p.placed_scenery.erase(p.placed_scenery.begin());
+            }
+            // shortcut: an animal house brings its keeper's hut at once, as enclosures are not built through the queue yet.
+            if (item && p.item && p.item->kind == rct3::park::BuildKind::Shelter && p.site)
+                house_placed(scene, assets, placed, *p.item, *p.site);
+            // The woods beyond the edge grow with the park's: a tree planted near it seeds some there.
+            if (item && scene.off_map_stream && rct3::park::is_plant(placed, scene.models))
+            {
+                std::vector<save::model::PlacedObject> trees = rct3::park::off_map_trees(scene.objects, from->value, scene.models, scene.grid, rct3::park::land_rings(scene.grid, scene.footpaths.water), *scene.off_map_stream);
+                if (!trees.empty())
+                {
+                    logging::logger("park").info("{} more trees beyond the edge", trees.size());
+                    scene.objects.insert(scene.objects.end(), std::make_move_iterator(trees.begin()), std::make_move_iterator(trees.end()));
+                    objects_changed(scene);
+                }
+            }
+            if (put.by != simulation::actions::PutScenery::By::Move)
+                park::float_money(scene, spot_of(placed), -put.cost);
+            logging::logger("park").info("{} {} ({} items) at {},{} height {}", put.by == simulation::actions::PutScenery::By::Move ? "moved" : "placed", placed.symbol, put.objects.size(), placed.col, placed.row, placed.base_height.value_or(0));
+            if (put.by == simulation::actions::PutScenery::By::Move && p.moving)
+                stop_ride_placing(scene);
+        }
+        for (const save::model::Tile tile : changed.walled_tiles)
+            park::wall_changed(device, scene, assets, tile);
+        changed.taken_scenery.clear();
+        changed.put_scenery.clear();
+        changed.walled_tiles.clear();
+    }
+
     void place_station_door(park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::RideIndex ride, usize station_index, const save::model::PlacedObject& door, i32 height, bool exit)
     {
         RidePlacing& p = scene.placing;
@@ -999,90 +1052,26 @@ namespace rct3::scene
             const auto o = ghost_object(p);
             if (!o || p.problem != rct3::park::ride::SiteProblem::None || !scene.models.contains(rct3::park::object::model_key(*o)))
                 return true;
+            // The tool stays out for the next one, as in the game; a prop moved is set down once (show_changed_scenery).
+            if (p.step == RidePlacing::Step::Scenery)
+            {
+                if (!p.moving)
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceScenery { .objects = { *o }, .each = p.item->price });
+                else if (p.moving->value < scene.objects.size() && !scene.objects[p.moving->value].hidden)
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::MoveScenery { .object = scene.objects[p.moving->value].id, .to = *o });
+                else // Pulled down meanwhile
+                    stop_ride_placing(scene);
+                p.ghost_mesh = { };
+                return true;
+            }
             // Paid before anything goes down, so a spend refused builds nothing. A ride set on the ground pays for its
             // levelling with it (see below); doors are free.
             const bool levels = p.site->height == p.ground;
-            const units::Money price = p.step == RidePlacing::Step::Scenery ? p.item->price : p.step == RidePlacing::Step::Ride ? p.item->price + (levels ? p.levelling_cost : units::Money { }) : units::Money { };
-            if (!simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, price, p.step == RidePlacing::Step::Scenery ? simulation::park::LedgerLine::Landscaping : simulation::park::LedgerLine::RideConstruction, simulation::park::Charge::IfAffordable))
+            const units::Money price = p.step == RidePlacing::Step::Ride ? p.item->price + (levels ? p.levelling_cost : units::Money { }) : units::Money { };
+            if (!simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, price, simulation::park::LedgerLine::RideConstruction, simulation::park::Charge::IfAffordable))
                 return true;
             wait_for_build(scene);
             ++scene.built;
-            // A prop moved goes from where it stood first, keeping what a bin holds and a sign says; one pulled down
-            // meanwhile is not set down again.
-            std::optional<save::model::BinState> kept_bin;
-            std::optional<save::model::SignState> kept_sign;
-            if (p.step == RidePlacing::Step::Scenery && p.moving)
-            {
-                if (p.moving->value >= scene.objects.size() || scene.objects[p.moving->value].hidden)
-                {
-                    stop_ride_placing(scene);
-                    return true;
-                }
-                const u64 old = scene.objects[p.moving->value].id;
-                if (const auto bin = std::ranges::find(scene.bins, old, &save::model::BinState::object_ref); bin != scene.bins.end())
-                    kept_bin = *bin;
-                if (const auto sign = std::ranges::find(scene.signs, old, &save::model::SignState::object_ref); sign != scene.signs.end())
-                    kept_sign = *sign;
-                park::take_away_prop(device, scene, assets, *p.moving);
-            }
-            if (p.step == RidePlacing::Step::Scenery)
-            {
-                // The tool stays out for the next one, as in the game; a prop moved is set down once.
-                const u64 id = add_object(scene, *o);
-                if (!p.moving && p.item->kind == rct3::park::BuildKind::Scenery)
-                {
-                    p.placed_scenery.push_back({ .ids = { id }, .each = p.item->price });
-                    if (p.placed_scenery.size() > kUndoDepth && !p.stroke_from)
-                        p.placed_scenery.erase(p.placed_scenery.begin());
-                }
-                if (p.item->kind == rct3::park::BuildKind::Shelter)
-                    house_placed(scene, assets, scene.objects.back(), *p.item, *p.site);
-                // What guests use on the paths is theirs at once.
-                const rct3::park::object::ObjectModel& model = scene.models.at(rct3::park::object::model_key(*o));
-                const auto category = model.category;
-                const auto kind = category == std::to_underlying(rct3::park::ItemCategory::LitterBin) ? std::optional(simulation::PathItemKind::Bin) : category == std::to_underlying(rct3::park::ItemCategory::Bench) ? std::optional(simulation::PathItemKind::Bench) : category == std::to_underlying(rct3::park::ItemCategory::Sign) ? std::optional(simulation::PathItemKind::Sign) : simulation::sight_of(category, model.feature);
-                if (const auto wall = rct3::park::edge_wall(scene.objects.back(), scene.models, scene.grid))
-                    park::wall_changed(device, scene, assets, *wall, park::WallChange::PutUp);
-                // Bins and signs are kept with the park; benches are found again by their kind when it loads.
-                if (const entt::entity item = kind ? simulation::add_path_item(scene.sim, scene.objects.back(), *kind) : entt::null; item != entt::null)
-                {
-                    if (*kind == simulation::PathItemKind::Bench && !model.seat_places.empty())
-                        scene.sim.registry.get<simulation::PathItem>(item).seats = static_cast<u8>(std::min<usize>(model.seat_places.size(), 255));
-                    if (*kind == simulation::PathItemKind::Bin)
-                    {
-                        scene.bins.push_back(kept_bin.value_or(save::model::BinState { .capacity = simulation::kNewBinPieces * simulation::kSavedBinPiece }));
-                        scene.bins.back().object_ref = id;
-                    }
-                    else if (*kind == simulation::PathItemKind::Sign)
-                    {
-                        scene.signs.push_back(kept_sign.value_or(save::model::SignState { }));
-                        scene.signs.back().object_ref = id;
-                        if (scene.signs.back().kind == 1)
-                            scene.sim.paths.set_no_entry(scene.sim.registry.get<simulation::PathItem>(item).node, simulation::no_entry_side(scene.objects.back()), true);
-                    }
-                }
-                simulation::add_scenery(scene.sim, scene.objects.back(), simulation::scenery_weight(category, model.feature));
-                if (model.water_capacity)
-                    simulation::add_flower_bed(scene.sim, scene.objects.back(), *model.water_capacity, std::nullopt);
-                park::animate_scenery(device, scene, save::model::PlacedObjectIndex { scene.objects.size() - 1 });
-                // The woods beyond the edge grow with the park's: a tree planted near it seeds some there.
-                if (scene.off_map_stream && !p.moving && rct3::park::is_plant(scene.objects.back(), scene.models))
-                {
-                    std::vector<save::model::PlacedObject> trees = rct3::park::off_map_trees(scene.objects, scene.objects.size() - 1, scene.models, scene.grid, rct3::park::land_rings(scene.grid, scene.footpaths.water), *scene.off_map_stream);
-                    if (!trees.empty())
-                    {
-                        logging::logger("park").info("{} more trees beyond the edge", trees.size());
-                        scene.objects.insert(scene.objects.end(), std::make_move_iterator(trees.begin()), std::make_move_iterator(trees.end()));
-                        objects_changed(scene);
-                    }
-                }
-                park::float_money(scene, site_point(scene, *p.site), -p.item->price);
-                logging::logger("park").info("{} {} at {},{} height {}", p.moving ? "moved" : "placed", p.item->symbol, o->col, o->row, p.site->height);
-                p.ghost_mesh = { };
-                if (p.moving)
-                    stop_ride_placing(scene);
-                return true;
-            }
             if (p.step == RidePlacing::Step::Ride)
             {
                 // Raised or lowered with Shift, it stands over the ground as it is or lies buried in it; else the ground is

@@ -329,6 +329,12 @@ namespace rct3::scene::park
                 if (a.saved != 0 && a.saved == f.common->id)
                     f.takings = ui::screens::info::Takings { .income = a.income, .customers = a.customers, .income_per_hour = units::Money { std::llround(rate.income) }, .customers_per_hour = rate.customers };
         f.now = scene.park.time;
+        // The button whose panel of looks is open beside the window shows held down.
+        if (const RideLooks& looks = scene.ride_looks; looks.ride && ref == rct3::park::AttractionRef::of(*looks.ride))
+        {
+            using enum ui::screens::info::AttractionControl;
+            f.held_control = ui::screens::info::control_id(looks.of == LookOf::Fence ? Fence : looks.of == LookOf::Entrance ? Entrance : Exit);
+        }
         if (const auto painted = painted_object(scene, ref))
         {
             for (const usize slot : painted->second)

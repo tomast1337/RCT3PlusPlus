@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The looks of a ride's fence and doors in the game's Vanilla Hills, picked from the round panel its window's fence,
-// entrance and exit buttons open: a fence picked and painted shows at once, the levelling tabs light one at a time
-// and stay as they were for the doors, the back tab opens the window again, and a door's look picked while it is
-// placed gives the ride's doors of that kind the new look.
+// entrance and exit buttons open beside the window, the button held down: a fence picked and painted shows at once,
+// the levelling tabs light one at a time and stay as they were for the doors, the fence button pressed again puts the
+// panel away, and a door's look picked gives the ride's doors of that kind the new look, its placing going on in it.
 //
 //   ./nob script scripts/tests/ride_looks.ts -- --no-audio
 
@@ -61,21 +61,22 @@ async function pickOther(what: string, has: () => string): Promise<string> {
     return has();
 }
 
-// 1. The fence: the window gives way to the panel, the ride's fence held down among those offered.
+// 1. The fence: the panel beside the window, the ride's fence held down among those offered.
 rides.show(ride);
 await until(() => ui.find("info/body/Attraction_General_PickFence") !== undefined, 120, "the ride's window");
 await screenshot("window");
 await open("Attraction_General_PickFence");
 await screenshot("fence");
-log(
-    "fence looks",
-    looks().length,
-    "tabs",
-    JSON.stringify(ui.children("placing")),
-    "window",
-    JSON.stringify(ui.children("info")),
+expect(ui.children("info") !== undefined, "the window kept open beside the panel");
+expect(ui.find("info/body/Attraction_General_PickFence")?.on === true, "the fence button held down");
+expect(
+    JSON.stringify(
+        ui.children("placing")!.filter((n) => !["body", "title", "view_text", "close", "hide"].includes(n)),
+    ) ===
+        JSON.stringify(["Guest_Rides", "Attraction_Colour", "TerrainFlattener_SmoothOff", "TerrainFlattener_SharpOff"]),
+    "the ride, paint and levelling tabs in turn",
 );
-expect(ui.children("info") === undefined, "the window put away");
+log("fence looks", looks().length, "tabs", JSON.stringify(ui.children("placing")));
 expect(looks().length > 5, "the park's fences offered");
 // 2. Its paint: a colour from the palette repaints it at once.
 const door = now().entrance!;
@@ -125,26 +126,24 @@ await until(
 );
 await screenshot("fence_levelling");
 
-// 4. Back to the ride's window, which puts the panel away.
-// The back tab bears the picture of the ride's kind: the one tab that is neither paint nor levelling.
-const back = must(
-    must(ui.children("placing"), "the panel's tabs").find(
-        (n) =>
-            !["body", "title", "view_text", "close", "hide", "Attraction_Colour"].includes(n) &&
-            !n.startsWith("TerrainFlattener"),
-    ),
-    "the back tab",
+// 4. The tabs on the ring, in order; the fence button pressed again puts the panel away.
+const tabs = must(ui.children("placing"), "the panel's tabs").filter(
+    (n) => !["body", "title", "view_text", "close", "hide"].includes(n),
 );
-log("back tab", back);
-await ui.click(`placing/${back}`);
-await until(() => ui.find("info/body/Attraction_General_PickFence") !== undefined, 120, "the ride's window again");
-expect((ui.children("placing/body")?.length ?? 0) === 0, "the panel put away");
+expect(
+    JSON.stringify(tabs) === JSON.stringify(["Guest_Rides", "TerrainFlattener_SmoothOff", "TerrainFlattener_SharpOn"]),
+    `the ride, then the levelling tabs on a fence that takes no paint, not ${JSON.stringify(tabs)}`,
+);
+await ui.click("info/body/Attraction_General_PickFence");
+await until(() => (ui.children("placing/body")?.length ?? 0) === 0, 60, "the panel put away");
+expect(ui.find("info/body/Attraction_General_PickFence")?.on !== true, "the fence button let go");
 
 // 5. The entrance: its looks shown while it is placed, the levelling kept from the fence's panel.
 await open("Attraction_General_Entrance");
 expect(build.placing()?.step === "entrance", `placing the entrance, not ${build.placing()?.step}`);
 expect(build.placing()?.flatten === "sharp", `the levelling kept, not ${build.placing()?.flatten}`);
 await screenshot("entrance");
+expect(ui.find("info/body/Attraction_General_Entrance")?.on === true, "the entrance button held down");
 const entrance = await pickOther("entrance", () => now().entranceItem);
 await frames(5);
 await screenshot("entrance_picked");

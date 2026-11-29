@@ -387,7 +387,7 @@ namespace rct3::scene::park
         {
             const bool placing = scene.placing.item && (scene.placing.step == RidePlacing::Step::Ride || scene.placing.step == RidePlacing::Step::Scenery);
             const bool land = scene.land.tool == LandTools::Tool::Shape || scene.land.tool == LandTools::Tool::Paint || scene.land.tool == LandTools::Tool::Buy;
-            return scene.building.ride || placing || scene.ride_looks.fence || land || footpath_panel_open(scene) || pool_panel_open(scene) || scene.deleting.tool == DeleteTools::Tool::Area || scene.structures.tool != StructureTools::Tool::None;
+            return scene.building.ride || placing || land || footpath_panel_open(scene) || pool_panel_open(scene) || scene.deleting.tool == DeleteTools::Tool::Area || scene.structures.tool != StructureTools::Tool::None;
         }
 
         /// Puts the window of a ride, a stall, a person or a piece of scenery away.
@@ -415,7 +415,7 @@ namespace rct3::scene::park
             stop_structure_tools(scene);
             stop_pooling(scene);
             stop_enclosing(scene);
-            scene.ride_looks.fence.reset();
+            scene.ride_looks.ride.reset();
         }
     } // namespace
 
@@ -895,7 +895,17 @@ namespace rct3::scene::park
                 open_party(scene, *info, *scene.shown_person, assets, options);
             if (action && scene.shown && *action < scene.shown_tabs.size() && scene.shown_tabs[*action] == ui::screens::info::AttractionTab::Construction)
                 scene.construct_requested = *scene.shown;
-            const auto door = [](const ui::screens::info::InfoChange& c) { return c.id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Entrance) || c.id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Exit); };
+            // The fence, entrance and exit buttons each open a panel of looks beside the window.
+            const auto look_of = [](const ui::screens::info::InfoChange& c) -> std::optional<LookOf> {
+                using enum ui::screens::info::AttractionControl;
+                if (c.id == ui::screens::info::control_id(Fence))
+                    return LookOf::Fence;
+                if (c.id == ui::screens::info::control_id(Entrance))
+                    return LookOf::Entrance;
+                if (c.id == ui::screens::info::control_id(Exit))
+                    return LookOf::Exit;
+                return std::nullopt;
+            };
             // A tracked ride's entrance or exit goes beside its station, a flat ride's round its ground, placed as its
             // kind's item has it; a flat ride takes its own item, whose size it stands on.
             const auto start_door = [&](save::model::RideIndex ride, bool exit) {
@@ -911,7 +921,30 @@ namespace rct3::scene::park
                     kind = std::ranges::find_if(items, in_overlay);
                 const auto any = std::ranges::find_if(items, [](const rct3::park::BuildItem& i) { return !i.entrance.empty(); });
                 const auto item = kind != items.end() || scene.rides.rides[ride.value].kind == save::model::RideKind::Flat ? kind : any;
-                return item != items.end() && start_door_placing(scene, ride, *item, track::station_pieces(scene, ride, assets), exit);
+                if (item == items.end())
+                    return false;
+                // In the look the ride's doors have, where a theme gives it.
+                rct3::park::BuildItem doors = *item;
+                const std::vector<save::model::Station>& stations = scene.rides.rides[ride.value].stations;
+                for (const bool exits : { false, true })
+                {
+                    const u64 id = stations.empty() ? 0 : exits ? stations.front().exit : stations.front().entrance;
+                    const auto placed = id == 0 ? scene.objects.end() : std::ranges::find(scene.objects, id, &save::model::PlacedObject::id);
+                    if (placed == scene.objects.end())
+                        continue;
+                    const std::vector<rct3::park::ride::DoorStyle> styles = rct3::park::ride::door_styles(items);
+                    if (const auto style = rct3::park::ride::style_of(styles, placed->symbol, placed->overlay, exits ? rct3::park::ride::DoorEnd::Exit : rct3::park::ride::DoorEnd::Entrance))
+                    {
+                        const rct3::park::ride::DoorStyle& own = styles[*style];
+                        doors.entrance = own.symbol;
+                        doors.exit = own.exit_symbol;
+                        doors.door_overlay = own.overlay;
+                        doors.entrance_icon = own.icon;
+                        doors.exit_icon = own.exit_icon;
+                        break;
+                    }
+                }
+                return start_door_placing(scene, ride, doors, track::station_pieces(scene, ride, assets), exit);
             };
             // A closed circuit goes on to its doors, the entrance first, while its window shows, as in the game.
             if (const auto ride = std::exchange(scene.doors_requested, std::nullopt); ride && ride->value < scene.rides.rides.size())
@@ -919,23 +952,27 @@ namespace rct3::scene::park
                 const auto& stations = scene.rides.rides[ride->value].stations;
                 const bool entrance = !stations.empty() && stations.front().entrance_spot.has_value();
                 if ((!entrance || stations.front().exit_spot == std::nullopt) && start_door(*ride, entrance))
-                    stop_land_tools(scene);
-            }
-            if (const auto change = info->take_change(); change && scene.shown && scene.shown->kind == rct3::park::AttractionRef::Kind::Ride && door(*change))
-            {
-                if (start_door(scene.shown->ride(), change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Exit)))
                 {
                     stop_land_tools(scene);
-                    info->hide();
+                    scene.ride_looks.ride = *ride;
                 }
             }
-            // The fence button swaps the window for the panel of the fence's looks.
-            else if (change && scene.shown && scene.shown->kind == rct3::park::AttractionRef::Kind::Ride && change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Fence))
+            // Pressed again, a button puts its panel away; another opens its own in its place. A door's starts
+            // placing one too.
+            if (const auto change = info->take_change(); change && scene.shown && scene.shown->kind == rct3::park::AttractionRef::Kind::Ride && look_of(*change))
             {
                 const save::model::RideIndex ride = scene.shown->ride();
-                hide_info(scene);
+                const LookOf of = *look_of(*change);
+                const bool again = scene.ride_looks.ride == ride && scene.ride_looks.of == of;
                 put_tools_away(scene);
-                scene.ride_looks.fence = ride;
+                if (!again)
+                {
+                    scene.ride_looks.ride = ride;
+                    scene.ride_looks.of = of;
+                    if (of != LookOf::Fence)
+                        (void)start_door(ride, of == LookOf::Exit);
+                }
+                scene.info_after_actions = true;
             }
             else if (change && scene.shown && change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Demolish))
                 ask_demolish(scene, *assets.strings, assets.palette, { *scene.shown });

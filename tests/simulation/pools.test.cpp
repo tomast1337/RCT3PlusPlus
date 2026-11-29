@@ -79,10 +79,18 @@ TEST_CASE("a changing room from a saved park carries on with its guests, takings
     CHECK(r.get<Attraction>(room).open);
     CHECK(r.get<PoolTank>(room).left.value == doctest::Approx(0.5f));
     REQUIRE(r.all_of<Upkeep>(room));
-    CHECK(r.get<Upkeep>(room).since_inspection.value == doctest::Approx(90));
+    CHECK(r.get<Upkeep>(room).since_inspection->value == doctest::Approx(90));
     CHECK(r.get<Upkeep>(room).inspect_every == kInspectionSeconds[0]);
     CHECK_FALSE(r.get<Upkeep>(room).broken);
 
+    SUBCASE("never inspected, it stays so till time passes")
+    {
+        Sandbox fresh_park;
+        fresh_park.path({ 0, 0 }, { 5, 0 });
+        pools.rooms[0].saved.since_inspection.reset();
+        import_pools(fresh_park.world(), pools);
+        CHECK_FALSE(fresh_park.world().registry.get<Upkeep>(room_of(fresh_park.world().registry)).since_inspection.has_value());
+    }
     SUBCASE("taken in again, it keeps what it has done since")
     {
         r.get<Attraction>(room).customers = 31;

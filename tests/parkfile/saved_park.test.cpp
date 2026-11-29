@@ -760,6 +760,11 @@ TEST_CASE("a save keeps the pools, their extras and changing rooms")
     REQUIRE(r.saved.since_inspection.has_value());
     CHECK(r.saved.since_inspection->value == doctest::Approx(75));
     CHECK(r.saved.fluid_left.value == doctest::Approx(0.25f));
+    // A room never inspected comes back never inspected.
+    park.pools->rooms[0].saved.since_inspection.reset();
+    const auto never = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    REQUIRE_MESSAGE(never, (never ? "" : never.error()));
+    CHECK_FALSE(never->pools->rooms[0].saved.since_inspection.has_value());
     CHECK_FALSE(parkfile::read_saved_park(parkfile::write_saved_park(small_park()))->pools);
 }
 

@@ -476,7 +476,7 @@ namespace rct3::simulation
             const auto& door = r.get<PoolDoor>(e);
             auto& tank = r.get<PoolTank>(e);
             auto& upkeep = r.get_or_emplace<Upkeep>(e, Upkeep { .inspect_every = kInspectionSeconds[kRoomInspection] });
-            upkeep.since_inspection.value += dt;
+            upkeep.since_inspection = units::Seconds { upkeep.since_inspection.value_or(units::Seconds { }).value + dt };
             if (tank.left.value < kTuning.pools.refill_at.value)
                 upkeep.called = true;
             if (!r.get<Attraction>(e).open || tank.left.value <= 0)

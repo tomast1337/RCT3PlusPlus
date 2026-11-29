@@ -221,7 +221,7 @@ namespace rct3::simulation
             if (!r.all_of<Dice>(e))
                 r.emplace<Dice>(e, dice_for(world, e));
             if (!upkeep.broken)
-                upkeep.since_inspection.value += dt;
+                upkeep.since_inspection = units::Seconds { upkeep.since_inspection.value_or(units::Seconds { }).value + dt };
             if ((upkeep.sample_clock.value += dt) >= kDowntimeSampleSeconds)
             {
                 upkeep.sample_clock.value -= kDowntimeSampleSeconds;

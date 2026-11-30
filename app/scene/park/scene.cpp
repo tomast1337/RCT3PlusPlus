@@ -1345,6 +1345,7 @@ namespace rct3::scene::park
                 // Attractions built and pulled down change the objects the build beside the frame reads.
                 if (!scene.actions.waiting.empty())
                     wait_for_build(scene);
+                read_pool_ride_platforms(scene, assets);
                 simulation::actions::apply_due(scene.actions, action_world);
                 show_changed_people(scene);
                 show_changed_looks(device, scene, assets);

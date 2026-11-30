@@ -3,6 +3,7 @@
 
 #include "park/boundary_fence.hpp"
 #include "park/build_catalogue.hpp"
+#include "simulation/actions/track.hpp"
 #include "simulation/components.hpp"
 #include "simulation/park/finance.hpp"
 #include "simulation/swimming.hpp"
@@ -68,6 +69,10 @@ namespace rct3::simulation::actions
             rct3::park::pools::dig_under_pools(world.pools, world.grid);
             done.cost = cost;
             world.changed.pools.push_back(done);
+            // Pool rides' platforms show steps down the sides the paving now meets, or no longer does.
+            for (usize ride = 0; ride < world.rides.rides.size() && ride < world.track_rules.size(); ++ride)
+                if (world.track_rules[ride].pool_ride && !world.rides.rides[ride].base.demolished)
+                    update_platforms(world, save::model::RideIndex { ride });
         }
 
         bool same(const rct3::park::pools::PoolMap& a, const rct3::park::pools::PoolMap& b)

@@ -12,7 +12,8 @@
 //
 // A shot is a firework, a laser or a water jet, and a display mostly of water jets is a fountain show. In a park, a
 // laser or water jet shot carries its whole description (particles/show_effect.hpp), so the park does not need the
-// file the shot names.
+// file the shot names. A park keeps its displays as FireworkDisplay objects. The shipped display files hold
+// fireworks only.
 //
 // A display starts on a day of a month it runs in, as the time of day reaches its start, and runs its shots at
 // their times from then on.
@@ -44,14 +45,28 @@ namespace rct3::save
 namespace rct3::particles
 {
 
-    /// Which way a launcher fires, turned off the way its tubes stand.
+    /// Which way a launcher fires, turned off the way its tubes stand. A placed launcher (a SceneryItem) keeps it in
+    /// FireworkSlotTransform, a struct of two float32 angles in radians, Elevation and Angle. The tilt goes toward
+    /// the tube's front: the way it leans away from straight up, and +z for a tube standing straight up. The turn
+    /// is right-handed round the tube as it stood, so for a standing tube a positive angle takes +z toward +x: the
+    /// angle is a compass direction in the park, not one relative to the way the launcher is turned. An item never
+    /// aimed keeps 0 and 0 and fires the way its tubes stand; a show of cannons, say, may keep each cannon tilted
+    /// most of the way down to level and turned toward its target. Shells, laser beams and water jets all leave
+    /// along the aimed tube, and a laser's elevation and turn are measured from the aimed tube as from a standing one.
     struct Aim
     {
         units::Radians elevation { }; ///< Tilted this far off the tube, 0 to a quarter turn (level, for a tube standing up)
         units::Radians angle { };     ///< Then turned this far round the tube
     };
 
-    /// A launcher's aim at a time of its display.
+    /// A launcher's aim at a time of its display. A display keeps its keys in SlotKeyFrames, a reference to a
+    /// timeline (a Blender, particles/show_effect.hpp) whose point times are seconds from the start of the show, not
+    /// shares of it, and whose values are FireworkSlotKeyFrame objects:
+    ///   NumCachedItems  int32  how many of the slots are in use, counting from the first
+    ///   SlotInfo        array  slots, each a launcher (SceneryItem, a reference to the placed item), its Elevation
+    ///                          and Angle, and a StorageIndex (not read)
+    /// The slots past the count hold leftovers from earlier keys, which may name launchers too. A display with no keys
+    /// has a timeline with no points. Only the launchers a display's shots fire from are moved by its keys.
     struct AimKey
     {
         f32 seconds = 0; ///< From the start of the show
@@ -81,11 +96,15 @@ namespace rct3::particles
     struct Shot
     {
         ShotKind kind = ShotKind::Firework;
-        std::string effect { };            ///< The effect's name, without folder or extension
-        usize launcher = 0;                ///< In Display::launchers
-        i32 tube = 0;                      ///< Which of the launcher's firing points
-        f32 seconds = 0;                   ///< From the start of the show
-        i32 lane = 0;                      ///< The timeline row it sits on in the editor
+        std::string effect { }; ///< The effect's name, without folder or extension
+        usize launcher = 0;     ///< In Display::launchers
+        i32 tube = 0;           ///< Which of the launcher's firing points
+        f32 seconds = 0;        ///< From the start of the show
+        i32 lane = 0;           ///< The timeline row it sits on in the editor
+        /// A laser or water jet shot in a park names the file it came from (a path, which may point outside the
+        /// install or name a file that no longer exists) and refers, through ParticleSourceRef, to a source object:
+        /// LaserSource with a reference LaserBaseDesc, or WaterJetSource with a reference WaterJetBaseDesc. That
+        /// leads to a full description with the same fields as the loose file, read into these.
         std::optional<JetPattern> jet { }; ///< Of a water jet shot in a park
         std::optional<Laser> laser { };    ///< Of a laser shot in a park
     };

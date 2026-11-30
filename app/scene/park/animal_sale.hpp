@@ -27,8 +27,4 @@ namespace rct3::scene::park
     /// Asks whether to sell `animal`, naming what it fetches; the answer comes back in the park's update.
     void ask_sell_animal(ParkScene& scene, const ui::InterfaceAssets& assets, const ui::Currency& currency, entt::entity animal);
 
-    /// Sells `animal` (simulation::sell_animal), closes its window and tells the player in a box; nothing comes
-    /// back for one that may not be sold, or whose kind the catalogue does not price.
-    std::optional<units::Money> sell_animal(ParkScene& scene, const ui::InterfaceAssets& assets, entt::entity animal);
-
 } // namespace rct3::scene::park

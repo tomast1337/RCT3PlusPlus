@@ -327,7 +327,7 @@ namespace rct3::scene::park
                     return pose;
                 }
                 const bool falling = held == nullptr && now.position.y > r.get<simulation::Dropped>(shown.guest).ground;
-                pose.world = glm::rotate(glm::translate(glm::mat4(1.0f), held != nullptr ? now.position : at.position), at.heading.value, glm::vec3(0.0f, 1.0f, 0.0f));
+                pose.world = glm::rotate(glm::translate(glm::mat4(1.0f), held != nullptr ? held_at(scene, shown.guest).value_or(now.position) : at.position), at.heading.value, glm::vec3(0.0f, 1.0f, 0.0f));
                 // Running from an escaped meat-eater, they run.
                 const bool fleeing = held == nullptr && !falling && r.get<simulation::Dropped>(shown.guest).fleeing.value > 0;
                 const usize gait = fleeing && shown.paces[std::to_underlying(simulation::Gait::Run)] > 0 ? std::to_underlying(simulation::Gait::Run) : 0;

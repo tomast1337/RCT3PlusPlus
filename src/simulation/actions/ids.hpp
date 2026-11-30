@@ -4,7 +4,8 @@
 // a list. A ride or stall goes by the id it is saved under (AttractionCommon::id), a placed object by its own
 // (PlacedObject::id), and a guest by their entity, whose version tells someone gone from whoever is given their slot
 // after. A worker goes by the id they are saved under (Person::id), as some have no walker: a park seen without its
-// simulation, or one the save left off the paths. A changing room goes by its tile, which no other room has.
+// simulation, or one the save left off the paths. A zoo animal goes by its entity as a guest does, and a changing
+// room by its tile, which no other room has.
 #pragma once
 
 #include "save/model/people.hpp"

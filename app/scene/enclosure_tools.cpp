@@ -13,6 +13,8 @@
 #include "scene/park/view.hpp"
 #include "scene/ride_placing.hpp"
 #include "scene/zoo_animals.hpp"
+#include "simulation/actions/action.hpp"
+#include "simulation/actions/queue.hpp"
 #include "simulation/animal_care.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
@@ -22,6 +24,7 @@
 #include "strings/ascii.hpp"
 #include "strings/unicode.hpp"
 #include "ui/animal_names.hpp"
+#include "ui/screens/info/panel.hpp"
 
 #include <algorithm>
 #include <array>
@@ -39,11 +42,6 @@ namespace rct3::scene
     {
         constexpr glm::vec4 kMarkColour { 0.45f, 0.9f, 0.4f, 0.9f };
         constexpr glm::vec4 kRefusedColour { 1.0f, 0.35f, 0.3f, 0.9f };
-        /// What the park says as an animal is put into an enclosure whose fence is too weak for it, and into one
-        /// without the house its species needs; the subject's name is the animal's.
-        constexpr std::string_view kFenceTooWeak = "Thought_PI_FenceUnsuitable1";
-        constexpr std::string_view kNoAnimalHouse = "Thought_PI_AnimalNeedsHouse1";
-
         bool deleting(const park::EnclosureTool& t)
         {
             return t.item && t.item->symbol == rct3::park::kEnclosureDelete;
@@ -65,59 +63,6 @@ namespace rct3::scene
                     if (i.kind == rct3::park::BuildKind::EnclosureFence && i.symbol == fence)
                         return { .build = i.price, .refund = i.refund };
             return { };
-        }
-
-        /// Whether an item of `category` keeps enclosures off the tiles under it: rides, shops, park entrances
-        /// and the floors and roofs of buildings do; plants, scenery, fences and what stands on paths do not.
-        bool keeps_out(u32 category) noexcept
-        {
-            using rct3::park::ItemCategory;
-            return std::ranges::contains(std::array { ItemCategory::TrackPiece, ItemCategory::ParkEntrance, ItemCategory::Ride, ItemCategory::RideEntrance, ItemCategory::RideExit, ItemCategory::Stall, ItemCategory::Floor, ItemCategory::Roof }, category, [](ItemCategory c) { return std::to_underlying(c); });
-        }
-
-        /// The tiles a drag may not take into enclosures, or with `deleting`, out of them, row by row. Into:
-        /// land the park does not own outright, paths, and what keeps enclosures out. Out of: what keeps
-        /// enclosures out, animal houses and the animals.
-        /// shortcut: lakes and the rest of an item over several tiles are not kept whole; keep them so once
-        /// enclosures may hold water.
-        std::vector<bool> kept_tiles(const park::ParkScene& scene, bool deleting)
-        {
-            const save::model::TerrainGrid& g = scene.grid;
-            std::vector<bool> kept(static_cast<usize>(g.width) * static_cast<usize>(g.height));
-            const auto keep = [&](i32 col, i32 row) {
-                if (g.contains(col, row))
-                    kept[static_cast<usize>(row * g.width + col)] = true;
-            };
-            const auto keep_at = [&](f32 x, f32 z) { keep(static_cast<i32>(std::floor((x - g.origin_x) / g.tile_size_x)), static_cast<i32>(std::floor((z - g.origin_z) / g.tile_size_z))); };
-            for (const save::model::PlacedObject& o : scene.objects)
-            {
-                const auto model = scene.models.find(rct3::park::object::model_key(o));
-                if (o.hidden || o.fixture || model == scene.models.end() || !keeps_out(model->second.category))
-                    continue;
-                rct3::park::support::SupportFootprint shape;
-                shape.x_squares = model->second.squares[0];
-                shape.z_squares = model->second.squares[1];
-                for (const auto& [col, row] : rct3::park::support::footprint_tiles(o, shape))
-                    keep(col, row);
-            }
-            const auto& r = scene.sim.registry;
-            if (deleting)
-            {
-                for (const auto [e, house] : r.view<const simulation::AnimalHouse>().each())
-                    for (f32 z = house.low.y + g.tile_size_z / 2; z < house.high.y; z += g.tile_size_z)
-                        for (f32 x = house.low.x + g.tile_size_x / 2; x < house.high.x; x += g.tile_size_x)
-                            keep_at(x, z);
-                for (const auto [e, animal, pose] : r.view<const simulation::Animal, const simulation::Pose>().each())
-                    keep_at(pose.position.x, pose.position.z);
-                return kept;
-            }
-            for (i32 row = 0; row < g.height; ++row)
-                for (i32 col = 0; col < g.width; ++col)
-                    if (!rct3::park::owned_outright(g.at(col, row)))
-                        keep(col, row);
-            for (const save::model::PathTile& p : scene.footpaths.paths)
-                keep(p.col, p.row);
-            return kept;
         }
 
         /// What letting go of the drag now would do, worked out again only once the area marked changes.
@@ -150,56 +95,6 @@ namespace rct3::scene
         {
             return scene.grid.contains(tile.col, tile.row) && rct3::park::owned_outright(scene.grid.at(tile.col, tile.row));
         }
-
-        /// The animal of `item` on `tile`, paid for: the helicopter lowers its crate, unless the game runs at its
-        /// fastest. The park says when the enclosure's fence is too weak for it or it has no house of its kind.
-        void put_animal(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, const rct3::park::BuildItem& item, save::model::Tile tile)
-        {
-            using ovl::animal::AnimalAge;
-            const glm::vec3 at = park::tile_point(scene.grid, tile);
-            if (!simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, item.price, simulation::park::LedgerLine::AnimalPurchaseSale, simulation::park::Charge::IfAffordable, item.symbol))
-                return;
-            const std::optional<i32> enclosure = scene.enclosures.at(tile.col, tile.row);
-            const bool rescued = scene.build.animals.rescued;
-            const simulation::Animal animal {
-                .species = item.symbol,
-                .overlay = item.overlay,
-                .name = ui::new_animal_name(*assets.strings, item.symbol, item.age, scene.sim.gameplay),
-                .adult = item.age == AnimalAge::AdultMale || item.age == AnimalAge::AdultFemale,
-                .male = item.age == AnimalAge::AdultMale || item.age == AnimalAge::YoungMale,
-                .enclosure = enclosure,
-                .health = rescued ? simulation::kAnimalRates.rescued : units::Share { 1 },
-                .rescued = rescued,
-                .flying = scene.park.speed.speed == simulation::Speed::Fastest ? units::Seconds { } : simulation::kAnimalRates.delivery,
-            };
-            const entt::entity added = simulation::add_animal(scene.sim, animal, at);
-            scene.sim.registry.emplace<simulation::AnimalCare>(added, simulation::care_for(item.care, item.needs, scene.sim.gameplay));
-            if (!item.prey.empty())
-                scene.sim.registry.emplace<simulation::Hunter>(added, simulation::Hunter { .prey = item.prey });
-            scene.sim.registry.emplace<simulation::Danger>(added, simulation::Danger { .by_age = item.danger });
-            park::float_money(scene, at, -item.price);
-            if (enclosure)
-            {
-                const auto& fences = scene.enclosures.fences;
-                const std::string_view fence = static_cast<usize>(*enclosure) < fences.size() ? std::string_view(fences[static_cast<usize>(*enclosure)]) : std::string_view { };
-                const auto& items = scene.build.items;
-                const bool weak = items.valid() && items.wait_for(std::chrono::seconds(0)) == std::future_status::ready && std::ranges::any_of(items.get(), [&](const rct3::park::BuildItem& f) { return f.kind == rct3::park::BuildKind::EnclosureFence && f.symbol == fence && f.strength < item.strength; });
-                if (weak)
-                    simulation::park::post(scene.park.messages, { .text_key = std::string(kFenceTooWeak), .subject_name = animal.name });
-                const auto houses = scene.sim.registry.view<const simulation::AnimalHouse>();
-                const bool housed = item.needs.empty() || std::ranges::any_of(houses, [&](entt::entity h) {
-                                        const simulation::AnimalHouse& house = houses.get<const simulation::AnimalHouse>(h);
-                                        const auto placed = std::ranges::find(scene.objects, house.object, &save::model::PlacedObject::id);
-                                        return house.enclosure == enclosure && placed != scene.objects.end() && strings::equals_ignoring_case(placed->symbol, item.needs);
-                                    });
-                if (!housed)
-                    simulation::park::post(scene.park.messages, { .text_key = std::string(kNoAnimalHouse), .subject_name = animal.name });
-            }
-            (void)load_object_model(scene, scene.placing.models, assets, animal_crate());
-            (void)load_object_model(scene, scene.placing.models, assets, animal_helicopter());
-            (void)load_object_model(scene, scene.placing.models, assets, animal_dart());
-            animals_changed(device, scene);
-        }
     } // namespace
 
     bool start_enclosing(park::ParkScene& scene, const rct3::park::BuildItem& item)
@@ -228,29 +123,25 @@ namespace rct3::scene
             {
                 t.corner = tile;
                 if (!animal)
-                    t.kept = kept_tiles(scene, deleting(t));
+                    t.kept = simulation::actions::enclosure_kept_tiles(park::action_world(scene), t.item->symbol);
             }
             if (tile)
                 t.other = tile;
         }
         else if (t.corner && t.other && animal)
         {
-            // Let go: the animal comes down in its crate when paid for, and the tool stays out for the next.
+            // Let go: the animal comes down in its crate when paid for, and the tool stays out for the next. It is
+            // named at random among the first names its kind may have.
             if (crate_allowed(scene, *t.other))
-                put_animal(device, scene, assets, *t.item, *t.other);
+                simulation::actions::ask(scene.actions, scene.sim, simulation::actions::BuyAnimal { .symbol = t.item->symbol, .overlay = t.item->overlay, .age = t.item->age, .at = *t.other, .rescued = scene.build.animals.rescued, .names = ui::animal_name_choices(*assets.strings, t.item->symbol, t.item->age), .plain_name = strings::to_utf8(ui::species_word(*assets.strings, t.item->symbol)) });
             t.corner.reset();
             t.other.reset();
         }
         else if (t.corner && t.other)
         {
             // Let go: the tiles go in or out, the fence put up paid for and the fence taken down paid back.
-            const park::EnclosureTool::Marked& m = marked_now(scene);
-            if (m.enclosures.tiles != scene.enclosures.tiles && simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, m.cost, simulation::park::LedgerLine::RideConstruction, simulation::park::Charge::IfAffordable))
-            {
-                scene.enclosures = m.enclosures;
-                park::float_money(scene, park::tile_point(scene.grid, *t.other), -m.cost);
-                enclosures_changed(scene, assets);
-            }
+            if (marked_now(scene).enclosures.tiles != scene.enclosures.tiles)
+                simulation::actions::ask(scene.actions, scene.sim, simulation::actions::Enclose { .fence = t.item->symbol, .from = *t.corner, .to = *t.other });
             t.corner.reset();
             t.other.reset();
             t.marked.reset();
@@ -291,55 +182,55 @@ namespace rct3::scene
         }
     }
 
-    void house_placed(park::ParkScene& scene, const ui::InterfaceAssets& assets, const save::model::PlacedObject& house, const rct3::park::BuildItem& item, const rct3::park::ride::RideSite& site)
+    void show_changed_zoo(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets)
     {
-        const std::optional<i32> enclosure = rct3::park::enclosure_under(scene.enclosures, { site.col, site.row }, site.span);
-        // The hut goes on a tile beside the house in the same enclosure that nothing stands on, the side it
-        // faces first.
-        // shortcut: a tile is taken when an object's corner is on it; check the hut's footprint against solid
-        // items if huts end up inside large ones.
-        const auto free = [&](save::model::Tile t) { return scene.enclosures.at(t.col, t.row) == enclosure && std::ranges::none_of(scene.objects, [&](const save::model::PlacedObject& o) { return !o.hidden && !o.fixture && o.col == t.col && o.row == t.row; }); };
-        std::optional<save::model::Tile> spot;
-        for (i32 side = 0; side < 4 && !spot; ++side)
+        using By = simulation::actions::ZooChanged::By;
+        constexpr std::string_view kSoldText = "SellAnimalSoldMessage";
+        constexpr std::string_view kReleased = "ReleaseAnimalReleasedMessage";
+        std::vector<simulation::actions::ZooChanged>& changed = scene.actions.changed.zoo;
+        bool animals = false;
+        for (const simulation::actions::ZooChanged& done : changed)
         {
-            // The house's turn counted as sides from the next row, as a pool piece's is.
-            const rct3::park::Side way = site.turn.facing().turned(side);
-            const i32 across = way.on_columns() ? site.span[1] : site.span[0];
-            for (i32 i = across / 2, n = 0; n < across && !spot; ++n, i = (i + 1) % across)
+            // An animal gone closes its window.
+            if ((done.by == By::Sold || done.by == By::Released) && scene.shown_animal == done.who)
             {
-                const save::model::Tile t = way == rct3::park::Side::kNextRow ? save::model::Tile { site.col + i, site.row + site.span[1] } : way == rct3::park::Side::kNextCol ? save::model::Tile { site.col + site.span[0], site.row + i } : way == rct3::park::Side::kRowBefore ? save::model::Tile { site.col + i, site.row - 1 } : save::model::Tile { site.col - 1, site.row + i };
-                if (free(t))
-                    spot = t;
+                if (auto info = scene.desktop->root().find_as<ui::screens::info::InfoPanel>(park::kInfoName))
+                    info->hide();
+                scene.shown_animal.reset();
             }
-        }
-        const save::model::Tile middle { site.col + site.span[0] / 2, site.row + site.span[1] / 2 };
-        const save::model::TerrainGrid& g = scene.grid;
-        const glm::vec2 low { g.world_x(site.col), g.world_z(site.row) };
-        const glm::vec2 high = low + glm::vec2 { static_cast<f32>(site.span[0]) * g.tile_size_x, static_cast<f32>(site.span[1]) * g.tile_size_z };
-        simulation::AnimalHouse home { .object = house.id, .enclosure = enclosure, .troughs = park::tile_point(g, middle), .low = low, .high = high };
-        if (spot && !item.scenery.empty())
-        {
-            save::model::PlacedObject hut;
-            hut.symbol = item.scenery;
-            hut.overlay = item.overlay;
-            hut.col = spot->col;
-            hut.row = spot->row;
-            hut.base_height = rct3::park::ride::ride_site({ spot->col, spot->row }, { 1, 1 }, site.turn, scene.grid).height;
-            hut.rotation = site.turn.value;
-            hut.id = last_id(scene) + 1;
-            hut.owner_ref = hut.id;
-            if (load_object_model(scene, scene.placing.models, assets, hut))
+            if (done.by == By::Bought)
             {
-                hut.colours = scene.models.at(rct3::park::object::model_key(hut)).default_colours;
-                home.hut = hut.id;
-                scene.placed.insert(hut.id);
-                scene.objects.push_back(std::move(hut));
+                park::float_money(scene, done.at, -done.cost);
+                animals = true;
+            }
+            else if (done.by == By::Enclosed)
+            {
+                park::float_money(scene, done.at, -done.cost);
+                enclosures_changed(scene, assets);
+            }
+            else if (done.by == By::Housed && done.hut != 0)
                 objects_changed(scene);
-            }
+            else if (done.by == By::Sold)
+                scene.challenge_notes.emplace_back(assets.strings->get(kSoldText));
+            else if (done.by == By::Released)
+                scene.prizes.emplace_back(kReleased);
+            else if (done.by == By::Darted)
+                ++scene.darts_hit;
+            else if (done.by == By::Renamed && scene.shown_animal == done.who)
+                scene.info_after_actions = true;
+            else if (done.by == By::PickedUp && !scene.holding)
+                scene.holding = park::HeldPerson { .who = done.who, .from = done.at };
+            else if (done.by == By::SetDown && scene.holding && scene.holding->who == done.who)
+                scene.holding.reset();
         }
-        const entt::entity keeper = simulation::add_animal_house(scene.sim, home, park::tile_point(scene.grid, spot.value_or(middle)));
-        const std::optional<glm::vec3> hut = home.hut != 0 ? std::optional(park::tile_point(scene.grid, *spot)) : std::nullopt;
-        scene.sim.registry.emplace<simulation::HouseCare>(scene.sim.registry.get<const simulation::KeeperDuty>(keeper).house, simulation::HouseCare { .kind = house.symbol, .hut = hut });
+        changed.clear();
+        if (!animals)
+            return;
+        // A crate comes down from a helicopter, and darts may be fired at what gets out.
+        (void)load_object_model(scene, scene.placing.models, assets, animal_crate());
+        (void)load_object_model(scene, scene.placing.models, assets, animal_helicopter());
+        (void)load_object_model(scene, scene.placing.models, assets, animal_dart());
+        animals_changed(device, scene);
     }
 
     std::vector<u8> fence_crossings(const park::ParkScene& scene)

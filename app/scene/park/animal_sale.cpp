@@ -21,7 +21,6 @@ namespace rct3::scene::park
     {
         constexpr std::string_view kSellText = "SellAnimalConfirmMessage";
         constexpr std::u16string_view kAmountMark = u"%AMOUNT%";
-        constexpr std::string_view kSoldText = "SellAnimalSoldMessage";
         constexpr std::string_view kYes = "SMB_Label_Yes";
         constexpr std::string_view kNo = "SMB_Label_No";
     } // namespace
@@ -50,23 +49,6 @@ namespace rct3::scene::park
         const ui::widgets::QuestionBoxStyle style = ui::game_skins::question_box_style(assets.palette);
         scene.desktop->root().add<ui::widgets::QuestionBox>(std::string(kSellAnimalName), style, std::move(text), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(assets.strings->get(kYes)), style.confirm_icon }, { std::u16string(assets.strings->get(kNo)), style.cancel_icon } });
         scene.animal_sale_asked = animal;
-    }
-
-    std::optional<units::Money> sell_animal(ParkScene& scene, const ui::InterfaceAssets& assets, entt::entity animal)
-    {
-        const auto* sold = scene.sim.registry.valid(animal) ? scene.sim.registry.try_get<simulation::Animal>(animal) : nullptr;
-        const std::optional<units::Money> price = sold != nullptr ? animal_buy_price(scene, *sold) : std::nullopt;
-        const std::optional<units::Money> got = price ? simulation::sell_animal(scene.sim.registry, animal, *price, scene.park, scene.park_model.finance, scene.ledger_month) : std::nullopt;
-        if (!got)
-            return std::nullopt;
-        if (scene.shown_animal == animal)
-        {
-            if (auto info = scene.desktop->root().find_as<ui::screens::info::InfoPanel>(kInfoName))
-                info->hide();
-            scene.shown_animal.reset();
-        }
-        scene.challenge_notes.emplace_back(assets.strings->get(kSoldText));
-        return got;
     }
 
 } // namespace rct3::scene::park

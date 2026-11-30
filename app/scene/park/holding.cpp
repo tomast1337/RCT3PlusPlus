@@ -8,6 +8,8 @@
 #include "park/path/drag.hpp"
 #include "park/water/surface.hpp"
 #include "scene/park/scene.hpp"
+#include "simulation/actions/action.hpp"
+#include "simulation/actions/queue.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
@@ -24,29 +26,30 @@ namespace rct3::scene::park
 
     bool pick_up_person(ParkScene& scene, usize shown)
     {
-        if (!scene.simulate || shown >= scene.shown_people.size())
+        if (shown >= scene.shown_people.size())
             return false;
-        const entt::entity who = scene.shown_people[shown].guest;
-        auto& r = scene.sim.registry;
-        if (!r.valid(who) || !r.all_of<simulation::Pose>(who))
+        const simulation::actions::PickUp up { .who = scene.shown_people[shown].guest };
+        if (!simulation::actions::check(action_world(scene), up))
             return false;
-        const glm::vec3 from = r.get<simulation::Pose>(who).position;
-        if (!simulation::pick_up(scene.sim, who))
-            return false;
-        scene.holding = HeldPerson { .who = who, .from = from };
+        simulation::actions::ask(scene.actions, scene.sim, up);
         return true;
     }
 
     bool pick_up_animal(ParkScene& scene, entt::entity animal)
     {
-        auto& r = scene.sim.registry;
-        if (!scene.simulate || scene.holding || !r.valid(animal) || !r.all_of<simulation::Pose>(animal))
+        const simulation::actions::PickUp up { .who = animal };
+        if (scene.holding || !simulation::actions::check(action_world(scene), up))
             return false;
-        const glm::vec3 from = r.get<simulation::Pose>(animal).position;
-        if (!simulation::lift_animal(scene.sim, animal))
-            return false;
-        scene.holding = HeldPerson { .who = animal, .from = from };
+        simulation::actions::ask(scene.actions, scene.sim, up);
         return true;
+    }
+
+    std::optional<glm::vec3> held_at(const ParkScene& scene, entt::entity who)
+    {
+        const auto& r = scene.sim.registry;
+        if (!scene.holding || scene.holding->who != who || !scene.holding->spot || !r.valid(who) || !r.all_of<simulation::Held>(who))
+            return std::nullopt;
+        return *scene.holding->spot + glm::vec3 { 0, r.get<simulation::Held>(who).height.value, 0 };
     }
 
     bool hold_person(ParkScene& scene, ui::Point at, ui::Point size, Hold hold)
@@ -63,17 +66,9 @@ namespace rct3::scene::park
         const bool animal = r.all_of<simulation::Animal>(held.who);
         const save::model::TerrainGrid& g = scene.grid;
         const auto tile_of = [&](glm::vec3 p) { return save::model::Tile { static_cast<i32>(std::floor((p.x - g.origin_x) / g.tile_size_x)), static_cast<i32>(std::floor((p.z - g.origin_z) / g.tile_size_z)) }; };
-        // An animal's crate goes into the enclosure of the tile it is set down on, if any.
-        const auto set_down = [&](glm::vec3 ground) {
-            const save::model::Tile t = tile_of(ground);
-            return simulation::set_down_animal(scene.sim, held.who, ground, scene.enclosures.at(t.col, t.row), scene.park_model.objectives);
-        };
         if (hold == Hold::GiveBack)
         {
-            if (animal)
-                set_down(held.from);
-            else
-                simulation::let_go(scene.sim, held.who, held.from);
+            simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetDown { .who = held.who, .at = held.from });
             scene.holding.reset();
             return true;
         }
@@ -126,16 +121,16 @@ namespace rct3::scene::park
                 const auto water = rct3::park::water::water_hit(ray, scene.water.surface);
                 allowed = scene.grid.contains(col, row) && rct3::park::owned_outright(scene.grid.at(col, row)) && !(water && *water < *ground + 1e-3f);
             }
+            // Carried, they are only drawn there (held_at); the park sees them nowhere until set down.
             if (spot)
             {
                 held.spot = spot;
                 held.allowed = allowed;
-                auto& pose = r.get<simulation::Pose>(held.who);
-                pose.position = pose.was = *spot + glm::vec3 { 0, r.get<simulation::Held>(held.who).height.value, 0 };
             }
         }
-        if (hold == Hold::PutDown && held.spot && held.allowed && (animal ? set_down(*held.spot) : simulation::let_go(scene.sim, held.who, *held.spot)))
-            scene.holding.reset();
+        // Let go, they are no longer held once set down (show_changed_zoo).
+        if (hold == Hold::PutDown && held.spot && held.allowed)
+            simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetDown { .who = held.who, .at = *held.spot });
         return true;
     }
 

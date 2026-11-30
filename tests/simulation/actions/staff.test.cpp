@@ -3,6 +3,7 @@
 #include "simulation/actions/action.hpp"
 #include "simulation/components.hpp"
 #include "simulation/staff/care.hpp"
+#include "simulation/staff/patrol.hpp"
 
 #include <doctest/doctest.h>
 
@@ -250,4 +251,24 @@ TEST_CASE("a worker's colours and costume change their clothes, and go on the re
     CHECK(kept.sub_type == 2);
     CHECK(kept.appearance.head.id == 40);
     CHECK(p.changed.dressed_staff == std::vector<save::model::PeopleObjectId> { id, id });
+}
+
+TEST_CASE("a stroke's step paints a worker's patrol area, and a copy gives it to their job")
+{
+    Park p;
+    p.grid.width = 8;
+    p.grid.height = 8;
+    const save::model::PeopleObjectId first = p.hire(save::model::StaffKind::Handyman);
+    (void)p.hire(save::model::StaffKind::Handyman);
+    const auto& r = p.sim.registry;
+    REQUIRE(simulation::actions::apply(p.world, Action { PaintPatrol { .worker = first, .tile = { 2, 2 }, .across = 3 } }));
+    REQUIRE(r.all_of<simulation::staff::Patrol>(p.staff_walkers[0]));
+    CHECK(r.get<simulation::staff::Patrol>(p.staff_walkers[0]).tiles.size() == 9);
+    REQUIRE(simulation::actions::apply(p.world, Action { PaintPatrol { .worker = first, .tile = { 2, 2 }, .across = 1, .add = false } }));
+    CHECK(r.get<simulation::staff::Patrol>(p.staff_walkers[0]).tiles.size() == 8);
+    CHECK_FALSE(r.all_of<simulation::staff::Patrol>(p.staff_walkers[1]));
+    REQUIRE(simulation::actions::apply(p.world, Action { CopyPatrol { .worker = first } }));
+    CHECK(r.get<simulation::staff::Patrol>(p.staff_walkers[1]).tiles == r.get<simulation::staff::Patrol>(p.staff_walkers[0]).tiles);
+    CHECK(simulation::actions::apply(p.world, Action { PaintPatrol { .worker = first, .tile = { 9, 2 } } }).error() == Refusal::Missing);
+    CHECK(simulation::actions::apply(p.world, Action { CopyPatrol { .worker = 12345 } }).error() == Refusal::Missing);
 }

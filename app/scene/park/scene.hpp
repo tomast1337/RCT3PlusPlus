@@ -900,6 +900,7 @@ namespace rct3::scene::park
         bool painting_patrol = false;                                                    ///< Strokes on the ground paint the shown staff member's patrol area
         i32 patrol_brush = 0;                                                            ///< Of ui::screens::info::kPatrolBrushes
         std::optional<bool> patrol_stroke;                                               ///< While a stroke goes on: whether it adds tiles, or takes them away
+        std::optional<glm::ivec2> patrol_tile;                                           ///< The tile the stroke last painted round
         std::optional<HeldPerson> holding;                                               ///< The person the player has picked up
         std::vector<save::model::BinState> bins;                                         ///< Of the litter bins among the objects
         std::vector<save::model::SignState> signs;                                       ///< Of the signs among the objects

@@ -155,20 +155,6 @@ namespace rct3::scene
             return o;
         }
 
-        /// Adds `o` to the park with a new id, in the colours its item gives, as part of the ride being placed. Its
-        /// supports follow with the park's (scene/park/supports.hpp).
-        u64 add_object(park::ParkScene& scene, save::model::PlacedObject o)
-        {
-            o.id = last_id(scene) + 1;
-            o.owner_ref = o.id;
-            if (const auto model = scene.models.find(rct3::park::object::model_ref(o)); model != scene.models.end())
-                o.colours = model->second.default_colours;
-            scene.attractions[o.id] = scene.placing.placed;
-            scene.objects.push_back(o);
-            objects_changed(scene);
-            return o.id;
-        }
-
         /// Gives `ride` its fence round it and beside the doors that stand, in place of the one it had, and paints
         /// the doors in the fence's colours.
         void fence_ride(park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::Ride& ride)
@@ -209,81 +195,83 @@ namespace rct3::scene
             objects_changed(scene);
         }
 
-        /// Has the simulation run the rides placed here whose entrances now have a path behind them, and the stalls
-        /// placed here that now face one.
-        void join_rides(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets)
-        {
-            RidePlacing& p = scene.placing;
-            std::erase_if(p.unjoined, [&](save::model::RideIndex index) {
-                const usize i = index.value;
-                if (i >= scene.rides.rides.size() || scene.rides.rides[i].base.demolished)
-                    return true;
-                save::model::Ride& ride = scene.rides.rides[i];
-                // One the park runs already has its doors moved, or a station given doors: its trains stop at every
-                // station already, and its guests find the doors from the paths.
-                if (i < scene.ride_entities.size() && scene.ride_entities[i] != entt::null)
-                {
-                    (void)simulation::relink_attractions(scene.sim, scene.rides);
-                    return true;
-                }
-                // A tracked ride runs its train round the course it was built with. Trains made here stand at its
-                // station, from where they run up to it in turn.
-                const auto& course = i < scene.courses.size() ? scene.courses[i] : std::nullopt;
-                // An unfinished track waits while the panel builds it: a test of it runs a ghost till then.
-                if (scene.building.ride == index && course && !course->closed)
-                    if (const auto runs = simulation::coaster_of(*course, ride); runs && runs->shuttle == simulation::Shuttle::None)
-                        return false;
-                track::stand_trains(scene, index);
-                const std::array coaster { course ? simulation::coaster_of(*course, ride) : std::nullopt };
-                save::model::RideModel one;
-                one.rides.push_back(ride);
-                const auto timings = simulation::flat_ride_timings(one, scene.objects, [&](const save::model::PlacedObject& o) -> const rct3::park::object::ObjectModel* {
-                    const auto found = scene.models.find(rct3::park::object::model_ref(o));
-                    return found != scene.models.end() ? &found->second : nullptr;
-                });
-                auto added = simulation::import_rides(scene.sim, one, timings, coaster);
-                if (!added.empty() && added.front() == entt::null && course)
-                    added.front() = simulation::import_climb_slide(scene.sim, ride, *course);
-                if (!added.empty() && added.front() == entt::null && course)
-                    added.front() = simulation::import_walk_through(scene.sim, ride, *course, assets.install ? simulation::ride_guests(one, [&](std::string_view path) { return assets.install->find(path); }).front() : std::nullopt);
-                if (added.empty() || added.front() == entt::null)
-                    return false;
-                scene.ride_entities.resize(scene.rides.rides.size(), entt::null);
-                scene.ride_entities[i] = added.front();
-                if (auto* cycle = scene.sim.registry.try_get<simulation::CycleRide>(added.front()); cycle != nullptr && i < scene.track_rules.size())
-                    cycle->untested = rct3::park::track::awaits_first_lap(scene.track_rules[i], ride);
-                if (const auto seating = assets.install ? simulation::ride_seatings(one, [&](std::string_view path) { return assets.install->find(path); }).front() : std::nullopt)
-                    scene.ride_seatings[added.front()] = static_cast<u8>(*seating);
-                if (assets.install)
-                    simulation::bar_children(scene.sim, added, simulation::ride_flags(one, [&](std::string_view path) { return assets.install->find(path); }));
-                if (const auto show = std::ranges::find(scene.shows, ride.base.id, &save::model::RideShow::ride); show != scene.shows.end())
-                    park::stage_show(scene, *show);
-                park::seat_flat_ride(device, scene, index);
-                if (assets.install && ride.kind == save::model::RideKind::Tracked)
-                    park::replace_ride_cars(device, scene, *assets.install, index);
-                track::ready_boats(scene, index);
-                logging::logger("park").info("{} joins the paths", ride.base.name);
-                return true;
-            });
-            // A stall serves from the path on the tile it faces.
-            std::erase_if(p.unjoined_stalls, [&](save::model::StallIndex stall) {
-                const usize i = stall.value;
-                if (i >= scene.rides.stalls.size() || scene.rides.stalls[i].base.demolished)
-                    return true;
-                save::model::RideModel one;
-                one.stalls.push_back(scene.rides.stalls[i]);
-                return simulation::import_stalls(scene.sim, one, scene.carried) > 0;
-            });
-            // A facility serves from a path on any side.
-            std::erase_if(p.unjoined_facilities, [&](const std::pair<save::model::RideIndex, u32>& f) {
-                if (f.first.value >= scene.rides.rides.size() || scene.rides.rides[f.first.value].base.demolished)
-                    return true;
-                save::model::RideModel one;
-                one.rides.push_back(scene.rides.rides[f.first.value]);
-                return simulation::import_facilities(scene.sim, one, [&](const save::model::Ride&) { return std::optional(f.second); }) > 0;
-            });
-        }
+    } // namespace
 
+    void join_placed_rides(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets)
+    {
+        RidePlacing& p = scene.placing;
+        std::erase_if(p.unjoined, [&](save::model::RideIndex index) {
+            const usize i = index.value;
+            if (i >= scene.rides.rides.size() || scene.rides.rides[i].base.demolished)
+                return true;
+            save::model::Ride& ride = scene.rides.rides[i];
+            // One the park runs already has its doors moved, or a station given doors: its trains stop at every
+            // station already, and its guests find the doors from the paths.
+            if (i < scene.ride_entities.size() && scene.ride_entities[i] != entt::null)
+            {
+                (void)simulation::relink_attractions(scene.sim, scene.rides);
+                return true;
+            }
+            // A tracked ride runs its train round the course it was built with. Trains made here stand at its
+            // station, from where they run up to it in turn.
+            const auto& course = i < scene.courses.size() ? scene.courses[i] : std::nullopt;
+            // An unfinished track waits while the panel builds it: a test of it runs a ghost till then.
+            if (scene.building.ride == index && course && !course->closed)
+                if (const auto runs = simulation::coaster_of(*course, ride); runs && runs->shuttle == simulation::Shuttle::None)
+                    return false;
+            track::stand_trains(scene, index);
+            const std::array coaster { course ? simulation::coaster_of(*course, ride) : std::nullopt };
+            save::model::RideModel one;
+            one.rides.push_back(ride);
+            const auto timings = simulation::flat_ride_timings(one, scene.objects, [&](const save::model::PlacedObject& o) -> const rct3::park::object::ObjectModel* {
+                const auto found = scene.models.find(rct3::park::object::model_ref(o));
+                return found != scene.models.end() ? &found->second : nullptr;
+            });
+            auto added = simulation::import_rides(scene.sim, one, timings, coaster);
+            if (!added.empty() && added.front() == entt::null && course)
+                added.front() = simulation::import_climb_slide(scene.sim, ride, *course);
+            if (!added.empty() && added.front() == entt::null && course)
+                added.front() = simulation::import_walk_through(scene.sim, ride, *course, assets.install ? simulation::ride_guests(one, [&](std::string_view path) { return assets.install->find(path); }).front() : std::nullopt);
+            if (added.empty() || added.front() == entt::null)
+                return false;
+            scene.ride_entities.resize(scene.rides.rides.size(), entt::null);
+            scene.ride_entities[i] = added.front();
+            if (auto* cycle = scene.sim.registry.try_get<simulation::CycleRide>(added.front()); cycle != nullptr && i < scene.track_rules.size())
+                cycle->untested = rct3::park::track::awaits_first_lap(scene.track_rules[i], ride);
+            if (const auto seating = assets.install ? simulation::ride_seatings(one, [&](std::string_view path) { return assets.install->find(path); }).front() : std::nullopt)
+                scene.ride_seatings[added.front()] = static_cast<u8>(*seating);
+            if (assets.install)
+                simulation::bar_children(scene.sim, added, simulation::ride_flags(one, [&](std::string_view path) { return assets.install->find(path); }));
+            if (const auto show = std::ranges::find(scene.shows, ride.base.id, &save::model::RideShow::ride); show != scene.shows.end())
+                park::stage_show(scene, *show);
+            park::seat_flat_ride(device, scene, index);
+            if (assets.install && ride.kind == save::model::RideKind::Tracked)
+                park::replace_ride_cars(device, scene, *assets.install, index);
+            track::ready_boats(scene, index);
+            logging::logger("park").info("{} joins the paths", ride.base.name);
+            return true;
+        });
+        // A stall serves from the path on the tile it faces.
+        std::erase_if(p.unjoined_stalls, [&](save::model::StallIndex stall) {
+            const usize i = stall.value;
+            if (i >= scene.rides.stalls.size() || scene.rides.stalls[i].base.demolished)
+                return true;
+            save::model::RideModel one;
+            one.stalls.push_back(scene.rides.stalls[i]);
+            return simulation::import_stalls(scene.sim, one, scene.carried) > 0;
+        });
+        // A facility serves from a path on any side.
+        std::erase_if(p.unjoined_facilities, [&](const std::pair<save::model::RideIndex, u32>& f) {
+            if (f.first.value >= scene.rides.rides.size() || scene.rides.rides[f.first.value].base.demolished)
+                return true;
+            save::model::RideModel one;
+            one.rides.push_back(scene.rides.rides[f.first.value]);
+            return simulation::import_facilities(scene.sim, one, [&](const save::model::Ride&) { return std::optional(f.second); }) > 0;
+        });
+    }
+
+    namespace
+    {
         /// The middle of `site` at its height, where what it cost floats up from.
         glm::vec3 site_point(const park::ParkScene& scene, const rct3::park::ride::RideSite& site)
         {
@@ -292,7 +280,7 @@ namespace rct3::scene
         }
 
         /// Places what the ghost shows, paying for it; false when not placing.
-        bool place_ghost(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
+        bool place_ghost(park::ParkScene& scene, const ui::InterfaceAssets& assets);
     } // namespace
 
     bool start_ride_placing(park::ParkScene& scene, const rct3::park::BuildItem& item)
@@ -421,7 +409,6 @@ namespace rct3::scene
     void update_ride_placing(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, ui::Point at, ui::Point size, ToolInput input, std::span<const ui::PlayCommand> commands)
     {
         RidePlacing& p = scene.placing;
-        join_rides(device, scene, assets);
         // A ride that is one building borrows the round panel while it is set down (scene/track/building.cpp).
         if (!p.item && scene.building.ride)
             return;
@@ -887,18 +874,6 @@ namespace rct3::scene
         show_ghost();
     }
 
-    void take_fence(park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::Ride& ride, std::string_view fence, std::string_view overlay)
-    {
-        ride.fence_symbol = fence;
-        ride.fence_overlay = overlay;
-        const save::model::PlacedObject panel { .symbol = std::string(fence), .overlay = std::string(overlay) };
-        if (fence.empty() || !load_object_model(scene, scene.placing.models, assets, panel))
-            return;
-        const auto& colours = scene.models.at(rct3::park::object::model_key(panel)).default_colours;
-        for (usize i = 0; i < ride.fence_colours.size(); ++i)
-            ride.fence_colours[i] = static_cast<u8>(colours[i]);
-    }
-
     void show_changed_looks(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets)
     {
         simulation::actions::Changed& changed = scene.actions.changed;
@@ -1016,42 +991,115 @@ namespace rct3::scene
         changed.walled_tiles.clear();
     }
 
-    void place_station_door(park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::RideIndex ride, usize station_index, const save::model::PlacedObject& door, i32 height, bool exit)
+    void show_changed_attractions(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets)
     {
+        simulation::actions::Changed& changed = scene.actions.changed;
+        if (changed.built_attractions.empty() && changed.placed_doors.empty())
+            return;
         RidePlacing& p = scene.placing;
-        p.placed = rct3::park::AttractionRef::of(ride);
-        p.step = exit ? RidePlacing::Step::Exit : RidePlacing::Step::Entrance;
-        const u64 object = add_object(scene, door);
-        save::model::Ride& r = scene.rides.rides.at(ride.value);
-        if (r.stations.size() <= station_index)
-            r.stations.resize(station_index + 1);
-        // One placed before moves: at this station, or anywhere on a ride that has just one of that door.
-        const rct3::park::track::TrackRules rules = ride.value < scene.track_rules.size() ? scene.track_rules[ride.value] : rct3::park::track::TrackRules { };
-        const bool only_one = (exit ? rules.exits : rules.entrances) == rct3::park::track::kOneDoor;
-        for (usize k = 0; k < r.stations.size(); ++k)
+        // The placing tool still out on what was placed carries on from it.
+        const auto placing = [&](rct3::park::BuildKind kind) { return p.item && p.item->kind == kind && p.step == RidePlacing::Step::Ride; };
+        const simulation::actions::World world = park::action_world(scene);
+        for (const simulation::actions::BuiltAttraction& built : changed.built_attractions)
         {
-            if (k != station_index && !only_one)
+            using Kind = simulation::actions::BuiltAttraction::Kind;
+            if (built.kind == Kind::TrackedRide)
+            {
+                track::show_new_tracked_ride(scene, assets, built.attraction);
                 continue;
-            u64& old = exit ? r.stations[k].exit : r.stations[k].entrance;
-            if (const auto at = std::ranges::find(scene.objects, old, &save::model::PlacedObject::id); old != 0 && at != scene.objects.end())
-                at->hidden = true;
-            old = 0;
-            (exit ? r.stations[k].exit_spot : r.stations[k].entrance_spot).reset();
+            }
+            const auto stall = built.kind == Kind::Stall ? simulation::actions::stall_of(scene.rides, built.attraction) : std::nullopt;
+            const auto ride = built.kind == Kind::Stall ? std::nullopt : simulation::actions::ride_of(scene.rides, built.attraction);
+            save::model::AttractionCommon* base = stall ? &stall->base : ride ? &ride->base : nullptr;
+            if (base == nullptr || !base->spot)
+                continue;
+            const rct3::park::AttractionRef ref = stall ? rct3::park::AttractionRef::of(save::model::StallIndex { static_cast<usize>(&*stall - scene.rides.stalls.data()) }) : rct3::park::AttractionRef::of(save::model::RideIndex { static_cast<usize>(&*ride - scene.rides.rides.data()) });
+            const save::model::PlacementSpot spot = *base->spot;
+            const auto item = simulation::actions::built_from(world, *base);
+            const std::array squares { item ? static_cast<i32>(item->width) : 1, item ? static_cast<i32>(item->length) : 1 };
+            const rct3::park::ride::RideSite site { .col = spot.col, .row = spot.row, .turn = rct3::park::ride::spot_turn(spot), .height = spot.height, .span = spot.direction % 2 == 0 ? squares : std::array { squares[1], squares[0] } };
+            ++scene.built;
+            scene.attractions[spot.object] = ref;
+            objects_changed(scene);
+            park::float_money(scene, site_point(scene, site), -built.cost);
+            logging::logger("park").info("placed {} at {},{} height {}", base->symbol, spot.col, spot.row, spot.height);
+            // Its window opens at once: a stall's or a facility's as the tool goes away, a ride's while its doors are placed.
+            scene.info_requested = ref;
+            if (built.kind == Kind::Stall)
+            {
+                if (const auto o = std::ranges::find(scene.objects, spot.object, &save::model::PlacedObject::id); o != scene.objects.end())
+                    park::animate_scenery(device, scene, save::model::PlacedObjectIndex { static_cast<usize>(o - scene.objects.begin()) });
+                if (placing(rct3::park::BuildKind::Shop))
+                    stop_ride_placing(scene);
+            }
+            else if (built.kind == Kind::Facility)
+            {
+                p.unjoined_facilities.emplace_back(ref.ride(), item ? item->type : 0);
+                if (placing(rct3::park::BuildKind::Shop))
+                    stop_ride_placing(scene);
+            }
+            else
+            {
+                fence_ride(scene, assets, *ride);
+                if (placing(rct3::park::BuildKind::FlatRide))
+                {
+                    p.placed = ref;
+                    p.step = RidePlacing::Step::Entrance;
+                    p.door.reset();
+                    p.ghost_mesh = { };
+                }
+            }
+            park::refresh_pavings(scene);
+            park::rebuild_ground(device, scene, assets);
         }
-        save::model::Station& station = r.stations[station_index];
-        (exit ? station.exit : station.entrance) = object;
-        (exit ? station.exit_spot : station.entrance_spot) = save::model::PlacementSpot { object, door.col, door.row, height, static_cast<u8>(door.rotation) };
-        track::update_platforms(scene, ride, assets);
-        fence_ride(scene, assets, r);
-        park::rejoin_queues(scene, assets, ride);
-        park::refresh_pavings(scene);
-        if (station.entrance != 0 && station.exit != 0 && !std::ranges::contains(p.unjoined, ride))
-            p.unjoined.push_back(ride);
+        for (const simulation::actions::PlacedDoor& placed : changed.placed_doors)
+        {
+            const auto ride = simulation::actions::ride_of(scene.rides, placed.ride);
+            if (!ride || placed.station >= ride->stations.size())
+                continue;
+            const save::model::RideIndex index { static_cast<usize>(&*ride - scene.rides.rides.data()) };
+            const save::model::Station& station = ride->stations[placed.station];
+            const auto& spot = placed.exit ? station.exit_spot : station.entrance_spot;
+            if (!spot)
+                continue;
+            ++scene.built;
+            scene.attractions[spot->object] = rct3::park::AttractionRef::of(index);
+            objects_changed(scene);
+            logging::logger("park").info("placed the {} of {} at {},{}", placed.exit ? "exit" : "entrance", ride->base.name, spot->col, spot->row);
+            const bool tracked = ride->kind != save::model::RideKind::Flat;
+            if (tracked)
+                track::update_platforms(scene, index, assets);
+            fence_ride(scene, assets, *ride);
+            park::rejoin_queues(scene, assets, index);
+            // A ride with both doors joins the paths (join_placed_rides); one the park runs finds its moved door from them.
+            if (station.entrance_spot && station.exit_spot && !std::ranges::contains(p.unjoined, index))
+                p.unjoined.push_back(index);
+            if (p.item && p.placed == rct3::park::AttractionRef::of(index) && (p.step == RidePlacing::Step::Entrance || p.step == RidePlacing::Step::Exit))
+            {
+                // The entrance down, the exit follows when its station has none, as in the game.
+                const bool exit_follows = !placed.exit && !station.exit_spot;
+                if (!exit_follows)
+                    stop_ride_placing(scene);
+                else if (tracked && !start_door_placing(scene, index, rct3::park::BuildItem(*p.item), std::vector(p.stations), true))
+                    stop_ride_placing(scene);
+                else if (!tracked)
+                {
+                    p.entrance = rct3::park::ride::DoorSpot::of(*spot);
+                    p.step = RidePlacing::Step::Exit;
+                }
+                p.door.reset();
+                p.ghost_mesh = { };
+            }
+            park::refresh_pavings(scene);
+            park::rebuild_ground(device, scene, assets);
+        }
+        changed.built_attractions.clear();
+        changed.placed_doors.clear();
     }
 
     namespace
     {
-        bool place_ghost(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets)
+        bool place_ghost(park::ParkScene& scene, const ui::InterfaceAssets& assets)
         {
             RidePlacing& p = scene.placing;
             if (!p.item)
@@ -1071,103 +1119,12 @@ namespace rct3::scene
                 p.ghost_mesh = { };
                 return true;
             }
-            // Paid before anything goes down, so a spend refused builds nothing. A ride set on the ground pays for its
-            // levelling with it (see below); doors are free.
-            const bool levels = p.site->height == p.ground;
-            const units::Money price = p.step == RidePlacing::Step::Ride ? p.item->price + (levels ? p.levelling_cost : units::Money { }) : units::Money { };
-            if (!simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, price, simulation::park::LedgerLine::RideConstruction, simulation::park::Charge::IfAffordable))
-                return true;
-            wait_for_build(scene);
-            ++scene.built;
             if (p.step == RidePlacing::Step::Ride)
             {
-                // Raised or lowered with Shift, it stands over the ground as it is or lies buried in it; else the ground is
-                // levelled for it, paid with it, and the scenery standing there seated again. Taken away, it leaves the
-                // ground levelled.
-                if (levels)
-                {
-                    rct3::park::ground::make_cuts(scene.grid, p.levelling);
-                    if (rct3::park::ground::seat_followers(scene.objects, p.holds, scene.models, scene.grid, { p.site->col - 1, p.site->row - 1 }, { p.site->col + p.site->span[0], p.site->row + p.site->span[1] }))
-                        objects_changed(scene);
-                }
-                if (p.item->stall)
-                {
-                    p.placed = rct3::park::AttractionRef::of(save::model::StallIndex { scene.rides.stalls.size() });
-                    const u64 object = add_object(scene, *o);
-                    park::animate_scenery(device, scene, save::model::PlacedObjectIndex { scene.objects.size() - 1 });
-                    save::model::Stall& stall = scene.rides.stalls.emplace_back();
-                    stall.base.id = last_id(scene) + 1;
-                    stall.base.symbol = std::format("{}:sta", p.item->symbol);
-                    stall.base.overlay_path = p.item->overlay;
-                    stall.base.name = rct3::park::ride::numbered_name(scene.rides.stalls, stall.base.symbol);
-                    // Built closed: the game sets no state when a stall goes down, so it opens from its window.
-                    stall.base.state = save::model::AttractionState::Closed;
-                    stall.base.flags = save::model::AttractionCommon::kNeverOpened;
-                    stall.base.build_time = units::Seconds { scene.park.time };
-                    stall.base.placement = object;
-                    stall.base.spot = save::model::PlacementSpot { object, p.site->col, p.site->row, p.site->height, static_cast<u8>(p.site->turn.value) };
-                    // It serves the tile it faces.
-                    stall.base.facing = static_cast<u8>(p.site->turn.value);
-                    // Everything its kind sells, each named after its item.
-                    // shortcut: at the stall's own price for it; the game lowers a price over what guests would pay,
-                    // cap it so once carried items' price limits are read.
-                    for (const rct3::park::BuildItem::Goods& g : p.item->goods)
-                        stall.items.push_back({ .kind_symbol = std::format("{}:cid", g.item), .price = { g.price }, .name = "%ME%" });
-                    // And the extras those take, at the usual amount, on none of them yet.
-                    rct3::park::ride::offer_extras(stall, scene.carried.items);
-                    park::float_money(scene, site_point(scene, *p.site), -price);
-                    logging::logger("park").info("placed {} at {},{} height {}", p.item->symbol, p.site->col, p.site->row, p.site->height);
-                    p.unjoined_stalls.push_back(p.placed.stall());
-                    // One stall a pick: the tool goes away and the stall's window opens, as in the game.
-                    scene.info_requested = p.placed;
-                    stop_ride_placing(scene);
-                    park::refresh_pavings(scene);
-                    park::rebuild_ground(device, scene, assets);
-                    return true;
-                }
-                p.placed = rct3::park::AttractionRef::of(save::model::RideIndex { scene.rides.rides.size() });
-                if (p.item->kind == rct3::park::BuildKind::Shop)
-                {
-                    // A facility (a toilet, a cash machine and the like): a special attraction, opening onto every side.
-                    const u64 object = add_object(scene, *o);
-                    save::model::Ride& facility = scene.rides.rides.emplace_back();
-                    facility.kind = save::model::RideKind::Special;
-                    facility.base.id = last_id(scene) + 1;
-                    facility.base.symbol = std::format("{}:sat", p.item->symbol);
-                    facility.base.overlay_path = p.item->overlay;
-                    facility.base.name = rct3::park::ride::numbered_name(scene.rides.rides, facility.base.symbol);
-                    // Built closed, as a stall is; it opens from its window.
-                    facility.base.state = save::model::AttractionState::Closed;
-                    facility.base.flags = save::model::AttractionCommon::kNeverOpened;
-                    facility.base.build_time = units::Seconds { scene.park.time };
-                    facility.base.placement = object;
-                    facility.base.spot = save::model::PlacementSpot { object, p.site->col, p.site->row, p.site->height, static_cast<u8>(p.site->turn.value) };
-                    facility.base.facing = static_cast<u8>(p.site->turn.value);
-                    facility.base.running_cost = simulation::kTuning.charges.facility_running_cost;
-                    park::float_money(scene, site_point(scene, *p.site), -price);
-                    logging::logger("park").info("placed {} at {},{} height {}", p.item->symbol, p.site->col, p.site->row, p.site->height);
-                    p.unjoined_facilities.emplace_back(p.placed.ride(), p.item->type);
-                    scene.info_requested = p.placed;
-                    stop_ride_placing(scene);
-                    park::refresh_pavings(scene);
-                    park::rebuild_ground(device, scene, assets);
-                    return true;
-                }
-                save::model::Ride& ride = scene.rides.rides.emplace_back();
-                ride.kind = save::model::RideKind::Flat;
-                const u64 object = add_object(scene, *o);
-                ride.base.id = last_id(scene) + 1;
-                ride.base.symbol = std::format("{}:anr", p.item->symbol);
-                ride.base.overlay_path = p.item->overlay;
-                // Its kind's name and a number, as the game names a new ride.
-                ride.base.name = rct3::park::ride::numbered_name(scene.rides.rides, ride.base.symbol);
-                // Built closed, as in the game: the player tests it and opens it from its window.
-                ride.base.state = save::model::AttractionState::Closed;
-                ride.base.flags = save::model::AttractionCommon::kNeverOpened;
-                ride.base.build_time = units::Seconds { scene.park.time };
-                // A show ride knows the tricks the game's main file names for its kind (each has a picture there,
-                // "<trick>Skin"), and puts on the first two after its idle until its window changes
-                // them.
+                // The fence it takes, and the tricks a show ride knows (each has a picture in the game's main file,
+                // "<trick>Skin"), are read for the action to give them.
+                if (!p.item->fence.empty())
+                    (void)load_object_model(scene, scene.placing.models, assets, save::model::PlacedObject { .symbol = p.item->fence, .overlay = p.item->fence_overlay });
                 if (!p.trick_names && assets.install)
                 {
                     p.trick_names.emplace();
@@ -1177,90 +1134,26 @@ namespace rct3::scene
                         if (const ovl::SymbolName n = ovl::split_symbol_name(symbol.name); n.tag == "txt" && n.name.contains("Show") && n.name.ends_with("Skin"))
                             p.trick_names->emplace_back(n.name.substr(0, n.name.size() - 4));
                 }
-                if (const auto model = scene.models.find(rct3::park::object::model_ref(*o)); model != scene.models.end() && p.trick_names)
-                    if (auto tricks = rct3::park::ride::show_tricks(p.item->symbol, *p.trick_names, model->second.animation_names, model->second.animation_seconds); !tricks.empty())
-                    {
-                        save::model::RideShow& show = scene.shows.emplace_back(save::model::RideShow { .ride = ride.base.id, .tricks = std::move(tricks), .order = { } });
-                        for (u32 t = 1; t < show.tricks.size() && t <= 2; ++t)
-                            show.order.push_back(t);
-                    }
-                ride.base.placement = object;
-                ride.base.spot = save::model::PlacementSpot { object, p.site->col, p.site->row, p.site->height, static_cast<u8>(p.site->turn.value) };
-                ride.base.facing = static_cast<u8>(p.site->turn.value);
-                ride.base.running_cost = simulation::park::running_cost(p.item->price, false);
-                // It waits for a load as every flat ride in the saved parks checked does, with no setting to change it.
-                ride.options.min_wait = 10;
-                ride.options.max_wait = 120;
-                park::float_money(scene, site_point(scene, *p.site), -price);
-                logging::logger("park").info("placed {} at {},{} height {}", p.item->symbol, p.site->col, p.site->row, p.site->height);
-                take_fence(scene, assets, ride, p.item->fence, p.item->fence_overlay);
-                fence_ride(scene, assets, ride);
-                p.step = RidePlacing::Step::Entrance;
-                // Its window opens at once, on the tab last used, while its doors are placed.
-                scene.info_requested = p.placed;
+                simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceAttraction { .item = p.item->symbol, .overlay = p.item->overlay, .col = p.site->col, .row = p.site->row, .turn = p.site->turn, .height = p.site->height, .flatten = p.flatten });
+                p.ghost_mesh = { };
+                return true;
             }
-            else
-            {
-                // The door stands on ground levelled to the ride's height, as the ride does, unless it lies buried.
-                if (p.site->height == p.ground || (p.site->height < p.ground && !rct3::park::track::lies_buried(std::span { &*o, 1 }, scene.models, scene.grid)))
-                    rct3::park::ride::level_ground(scene.grid, rct3::park::ride::RideSite { p.door->col, p.door->row, 0, p.site->height, { 1, 1 } });
-                logging::logger("park").info("placed {} at {},{}", o->symbol, p.door->col, p.door->row);
-                if (!p.stations.empty())
-                {
-                    // Each door goes to the station it stands beside; a station on a base of its own is the only one.
-                    const usize k = p.base ? 0 : rct3::park::ride::door_station(p.stations, scene.rides.rides.at(p.placed.index).stations, *p.door);
-                    place_station_door(scene, assets, p.placed.ride(), k, *o, p.site->height, p.step == RidePlacing::Step::Exit);
-                    // The entrance down, the exit follows when its station has none, as in the game.
-                    const auto& doors = scene.rides.rides.at(p.placed.index).stations;
-                    if (p.step == RidePlacing::Step::Exit || k >= doors.size() || doors[k].exit_spot || !start_door_placing(scene, p.placed.ride(), rct3::park::BuildItem(*p.item), std::vector(p.stations), true))
-                        stop_ride_placing(scene);
-                    p.door.reset();
-                    p.ghost_mesh = { };
-                    park::rebuild_ground(device, scene, assets);
-                    return true;
-                }
-                const u64 object = add_object(scene, *o);
-                save::model::Ride& ride = scene.rides.rides.at(p.placed.index);
-                if (ride.stations.empty())
-                    ride.stations.emplace_back();
-                save::model::Station& doors = ride.stations.front();
-                const bool exit = p.step == RidePlacing::Step::Exit;
-                // One placed before moves.
-                u64& old = exit ? doors.exit : doors.entrance;
-                if (const auto at = std::ranges::find(scene.objects, old, &save::model::PlacedObject::id); old != 0 && at != scene.objects.end())
-                    at->hidden = true;
-                old = object;
-                (exit ? doors.exit_spot : doors.entrance_spot) = save::model::PlacementSpot { object, p.door->col, p.door->row, p.site->height, static_cast<u8>(p.door->turn.value) };
-                fence_ride(scene, assets, ride);
-                park::rejoin_queues(scene, assets, p.placed.ride());
-                // The entrance down, the exit follows when the ride has none, as in the game.
-                if (!exit && !doors.exit_spot)
-                {
-                    p.entrance = p.door;
-                    p.step = RidePlacing::Step::Exit;
-                }
-                else
-                {
-                    // One the park runs already finds its moved door from the paths there (join_rides).
-                    if (doors.entrance_spot && doors.exit_spot && !std::ranges::contains(p.unjoined, p.placed.ride()))
-                        p.unjoined.push_back(p.placed.ride());
-                    stop_ride_placing(scene);
-                }
-            }
+            // Each door of a tracked ride goes to the station it stands beside; a station on a base of its own is the only one.
+            const save::model::Ride& ride = scene.rides.rides.at(p.placed.index);
+            const usize station = p.stations.empty() || p.base ? 0 : rct3::park::ride::door_station(p.stations, ride.stations, *p.door);
+            simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceRideDoor { .ride = ride.base.id, .door = { .col = p.door->col, .row = p.door->row, .turn = p.door->turn, .height = p.site->height }, .exit = p.step == RidePlacing::Step::Exit, .station = station, .symbol = o->symbol, .overlay = o->overlay });
             p.door.reset();
             p.ghost_mesh = { };
-            park::refresh_pavings(scene);
-            park::rebuild_ground(device, scene, assets);
             return true;
         }
     } // namespace
 
-    bool ride_placing_click(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets)
+    bool ride_placing_click([[maybe_unused]] render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets)
     {
         // With the scatter brush on, a click puts down only what the brush scattered while it was held.
         if (scene.placing.item && scene.placing.step == RidePlacing::Step::Scenery && scene.placing.scatter != rct3::park::Scatter::Off)
             return true;
-        return place_ghost(device, scene, assets);
+        return place_ghost(scene, assets);
     }
 
     rct3::park::TerrainMesh stall_arrow(const park::ParkScene& scene)

@@ -13,6 +13,7 @@
 #include "scene/park/setup.hpp"
 #include "scene/track/building.hpp"
 #include "simulation/actions/ids.hpp"
+#include "simulation/actions/queue.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/train_fit.hpp"
@@ -216,9 +217,12 @@ namespace rct3::scene::track
         }
         const std::string_view symbol = ride.trains.front().symbol;
         scene.train_kinds[index] = load_train_kind(scene, install, index, symbol.substr(0, symbol.find(':')), ride.trains.front().overlay_path);
-        // Now, on the tick the ride is readied at, as the queue would apply it.
+        // Through the queue, applied now, on the tick the ride is readied at.
         simulation::actions::World world = park::action_world(scene);
-        const bool done = simulation::actions::apply(world, simulation::actions::Action { simulation::actions::SetTrains { .ride = ride.base.id, .trains = trains, .cars = cars } }).has_value();
+        const simulation::actions::SetTrains set { .ride = ride.base.id, .trains = trains, .cars = cars };
+        const bool done = simulation::actions::check(world, set).has_value();
+        simulation::actions::ask(scene.actions, scene.sim, set);
+        simulation::actions::apply_due(scene.actions, world);
         show_changed_trains(device, scene, assets);
         return done;
     }

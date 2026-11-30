@@ -5,6 +5,7 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "park/build_catalogue.hpp"
 #include "park/carried_goods.hpp"
 #include "park/footpath_builder.hpp"
 #include "park/object/mesh.hpp"
@@ -128,6 +129,62 @@ namespace rct3::simulation::actions
         bool seated = false; ///< Items standing on the ground were set on its new height
     };
 
+    /// An attraction one action built: a ride placed whole, a stall, a facility, or a tracked ride begun, for the app
+    /// to show, open its window on and have the simulation take on.
+    struct BuiltAttraction
+    {
+        enum class Kind : u8
+        {
+            FlatRide,
+            Stall,
+            Facility,
+            TrackedRide,
+        };
+        Kind kind = Kind::FlatRide;
+        save::model::ObjectId attraction = 0; ///< As it is saved, among the rides or the stalls as its kind says
+        units::Money cost { };
+    };
+
+    /// An entrance or exit one action placed for a ride, and of which of its stations.
+    struct PlacedDoor
+    {
+        save::model::ObjectId ride = 0;
+        usize station = 0;
+        bool exit = false;
+    };
+
+    /// An attraction one action pulled down, and what it gave back.
+    struct DemolishedAttraction
+    {
+        save::model::ObjectId attraction = 0;
+        bool stall = false;
+        entt::entity simulated = entt::null; ///< What the park ran it as, gone now; null for one it did not run
+        std::vector<u64> objects { };        ///< Its parts, hidden now
+        units::Money back { };
+    };
+
+    /// Track one action laid on a ride or took off it: the objects laid, or the one taken away, what laying cost and
+    /// what came back, to float up from `at`, where the first piece laid starts or the piece taken away started.
+    struct TrackLaid
+    {
+        enum class By : u8
+        {
+            Piece,   ///< One piece, at the open end or over a piece picked mid-track
+            Way,     ///< Auto-complete's way round, piece after piece
+            Design,  ///< A saved design, whole
+            Removed, ///< A piece taken away, or a stretch begun given up
+        };
+        By by = By::Piece;
+        save::model::ObjectId ride = 0;
+        std::vector<u64> objects { };
+        units::Money cost { };
+        units::Money back { };
+        std::optional<glm::vec3> at { };
+        bool over = false;     ///< Laid over, or taken from, a piece picked mid-track
+        bool closed = false;   ///< The track closed round, so its doors are placed next
+        bool reground = false; ///< The ground was cut, or a tunnel opened or closed: the ground is built again
+    };
+
     /// What applied actions changed of what the park is drawn from, for whoever draws it to build again only that,
     /// and then to empty, keeping the lists' memory. Lists are in the order the changes were made.
     struct Changed
@@ -151,6 +208,12 @@ namespace rct3::simulation::actions
         bool land_owned = false;                         ///< What the park owns changed: its boundary fence, and all objects placed again
         bool fences_worn = false;                        ///< Enclosure fence panels were worn or broken: all objects placed again
         bool invented = false;                           ///< Research finished at once: what may be built is listed again
+        std::vector<BuiltAttraction> built_attractions { };
+        std::vector<PlacedDoor> placed_doors { };
+        std::vector<DemolishedAttraction> demolished { };
+        std::vector<TrackLaid> track_laid { };
+        /// Tracked rides whose pieces, stretches, platforms or settings changed: their course and pieces drawn again
+        std::vector<save::model::ObjectId> track_changed { };
     };
 
     /// The parts of a park that actions read and change. Whoever runs the park owns them and lends them for the call.
@@ -196,6 +259,12 @@ namespace rct3::simulation::actions
         GroundStroke& stroke;                                         ///< Of the ground being shaped, as the stroke found it
         const std::vector<rct3::park::path::PathStyle>& path_styles;  ///< The styles paths are laid in and priced by
         const std::vector<rct3::park::pools::PoolExtra>& pool_extras; ///< Pool extras placed as scenery (simulation::import_pools)
+        const std::vector<rct3::park::BuildItem>& build_items;        ///< What may be built, and its price; empty until the build lists are read
+        const std::vector<std::string>& show_tricks;                  ///< Every show trick the game names; empty until read
+        /// The pieces of the track overlays read, by the overlay as a park names it
+        const std::map<std::string, rct3::park::track::PieceCatalogue, std::less<>>& track_catalogues;
+        /// The platform pieces of the platform types read, by their file as a park names it
+        const std::map<std::string, std::vector<std::string>, std::less<>>& platform_names;
     };
 
     /// Why an action was not done.

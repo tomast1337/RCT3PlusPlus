@@ -180,8 +180,6 @@ namespace rct3::scene
     /// ride beside its `stations`, of a placed flat ride (no stations) round its ground; one placed before moves.
     /// False without stations on a tracked ride or a door in the item.
     bool start_door_placing(park::ParkScene& scene, save::model::RideIndex ride, const rct3::park::BuildItem& item, std::vector<save::model::TrackPiece> stations, bool exit);
-    /// Gives the new ride `ride` the fence `fence` of `overlay` (its theme's), in the fence's own colours.
-    void take_fence(park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::Ride& ride, std::string_view fence, std::string_view overlay);
     /// Draws again what the actions applied changed of the park's looks (simulation::actions::Changed), and empties
     /// those lists.
     void show_changed_looks(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
@@ -189,9 +187,13 @@ namespace rct3::scene
     /// the walls paths do not join across, carries the placing tool on (its undo, a moved prop's end) and empties
     /// those lists.
     void show_changed_scenery(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
-    /// Adds `door`, whose model is loaded, as the entrance (or `exit`) of station `station` of the tracked ride
-    /// `ride`, standing at `height`, in place of the one it had.
-    void place_station_door(park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::RideIndex ride, usize station, const save::model::PlacedObject& door, i32 height, bool exit);
+    /// Draws again what the actions applied built (simulation::actions::Changed): attractions set down, with their
+    /// fences, and the doors placed for them; carries the placing tool on to a ride's doors, or puts it away and
+    /// opens the attraction's window; and empties those lists.
+    void show_changed_attractions(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
+    /// Has the simulation run the rides placed here whose entrances now have a path behind them, and the stalls and
+    /// facilities placed here that now face one. Done as the park's actions apply, on the tick they apply at.
+    void join_placed_rides(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
 
     /// The scenery of the build lists that `object` was placed from; none until the lists are read, or when they hold
     /// no such item.

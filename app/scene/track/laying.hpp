@@ -14,6 +14,7 @@
 #include "save/model/rides.hpp"
 #include "save/model/world.hpp"
 #include "scene/track/building.hpp"
+#include "simulation/actions/track.hpp"
 #include "simulation/park/finance.hpp"
 
 #include <array>
@@ -27,8 +28,7 @@
 namespace rct3::scene::track
 {
 
-    /// The role track files give holding brakes (ovl::TrackSection::role).
-    inline constexpr u32 kHoldingRole = 24;
+    using simulation::actions::kHoldingRole;
 
     const rct3::park::track::PieceCatalogue* catalogue(const TrackBuilding& b);
 
@@ -72,9 +72,6 @@ namespace rct3::scene::track
     /// The catalogue's piece a track piece is, laid as it is.
     std::optional<rct3::park::track::LaidPiece> laid_piece(const rct3::park::track::PieceCatalogue& c, const save::model::TrackPiece& piece);
 
-    /// Hides the platform built beside a station piece, which goes with it.
-    void hide_platform(park::ParkScene& scene, const save::model::TrackPiece& piece);
-
     /// Builds on in `state`, at the open end of its track: the last stretch of that track still open, made the
     /// track's last.
     void use_split(park::ParkScene& scene, TrackBuilding& b, rct3::park::track::SplitState state);
@@ -97,11 +94,22 @@ namespace rct3::scene::track
     /// Recomputes what fits the open end, the piece picked and its ghost.
     void refresh(park::ParkScene& scene, TrackBuilding& b, const ui::InterfaceAssets& assets);
 
-    /// After a piece is built or taken away: swaps the pieces the ride's patterns match for the pieces they
-    /// become, each laid where the one it replaces started, and measures the track's course again.
-    void track_changed(park::ParkScene& scene, TrackBuilding& b, const ui::InterfaceAssets& assets);
+    /// After the ride kept at `index`'s track changed: the models of pieces its patterns swapped read, its
+    /// course measured again, the fences it crosses made gates and its platforms built again.
+    void track_changed(park::ParkScene& scene, save::model::RideIndex index, const ui::InterfaceAssets& assets);
 
-    /// Adds the ghost to the park and to the ride's track, paid for as `charge` says. Over a piece picked
+    /// Picks the piece after the one picked mid-track (before it, picked from its start), or the open end off the
+    /// end of a stretch.
+    void step_on(park::ParkScene& scene, TrackBuilding& b, const ui::InterfaceAssets& assets);
+
+    /// The picked piece of `shape` as it would be laid standing as `object`, set as the panel sets it.
+    [[nodiscard]] simulation::actions::TrackPieceLaid laid_now(const TrackBuilding& b, const rct3::park::track::PieceShape& shape, const save::model::PlacedObject& object);
+
+    /// Draws again what the actions applied laid or took away (simulation::actions::Changed): what it cost
+    /// floats up, the course and platforms follow, and the panel picks on from it; and empties those lists.
+    void show_changed_track(park::ParkScene& scene, const ui::InterfaceAssets& assets);
+
+    /// Asks for the ghost to be laid on the ride's track, paid for as `charge` says. Over a piece picked
     /// mid-track, the ghost takes its place, unless it is the same piece, which is left as it stands; either way
     /// the next piece along is picked.
     void build(park::ParkScene& scene, TrackBuilding& b, const ui::InterfaceAssets& assets, simulation::park::Charge charge = simulation::park::Charge::IfAffordable);

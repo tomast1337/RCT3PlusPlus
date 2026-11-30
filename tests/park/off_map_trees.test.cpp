@@ -75,7 +75,8 @@ TEST_CASE("trees beyond the edge copy the park's plants near it, on the land rou
     const std::vector<save::model::PlacedObject> trees = off_map_trees(objects, 0, models, g, land, s);
     REQUIRE(trees.size() > 20);
     CHECK(trees.size() <= 20 * kOffMapTries);
-    u64 id = 100;
+    // Built only to be seen, they take ids from the range kept for that, past none of the park's own.
+    u64 id = save::model::kFirstLookId - 1;
     for (const save::model::PlacedObject& t : trees)
     {
         CHECK(t.symbol == "Pine");
@@ -161,8 +162,8 @@ TEST_CASE("a park's own list of trees beyond the edge copies the plants it names
     };
     const auto trees = listed_off_map_trees(listed, objects, models, g, land_rings(g));
     REQUIRE(trees.size() == 2);
-    CHECK(trees[0].id == 3);
-    CHECK(trees[1].id == 4);
+    CHECK(trees[0].id == save::model::kFirstLookId);
+    CHECK(trees[1].id == save::model::kFirstLookId + 1);
     for (const save::model::PlacedObject& t : trees)
     {
         CHECK(t.symbol == "Pine");

@@ -358,7 +358,7 @@ namespace rct3::scene
             if (std::ranges::contains(scene.enclosure_panels, o.id))
                 o.hidden = true;
         scene.enclosure_panels.clear();
-        rct3::park::BoundaryFence fence = rct3::park::enclosure_fences(scene.enclosures, scene.grid, fence_crossings(scene), last_id(scene));
+        rct3::park::BoundaryFence fence = rct3::park::enclosure_fences(scene.enclosures, scene.grid, fence_crossings(scene), save::model::last_look_id(scene.objects));
         for (save::model::PlacedObject& panel : fence.pieces)
         {
             if (!load_object_model(scene, scene.placing.models, assets, panel))

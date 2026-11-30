@@ -321,6 +321,22 @@ namespace rct3::save::model
         }
     };
 
+    /// Ids from here up are for objects built only to be seen (supports, fences, cars, trees off the map, decks): never
+    /// saved, and left out when an id is handed out for anything the park keeps, so how many a machine shows never
+    /// moves those.
+    inline constexpr u64 kFirstLookId = u64 { 1 } << 48;
+
+    /// The highest id among `objects` built only to be seen; one under kFirstLookId when there are none. The next
+    /// such object goes past it.
+    [[nodiscard]] inline u64 last_look_id(std::span<const PlacedObject> objects) noexcept
+    {
+        u64 last = kFirstLookId - 1;
+        for (const PlacedObject& o : objects)
+            if (o.id >= kFirstLookId && o.id > last)
+                last = o.id;
+        return last;
+    }
+
     /// What a litter bin placed in the park holds.
     struct BinState
     {

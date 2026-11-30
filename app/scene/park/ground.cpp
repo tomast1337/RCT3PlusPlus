@@ -204,11 +204,7 @@ namespace rct3::scene::park
             if (const auto set = sets.find(o.id); set != sets.end())
                 o.support_set = set->second;
         }
-        u64 id = 0;
-        for (const save::model::PathTile& p : f.paths)
-            id = std::max(id, p.id);
-        for (const save::model::PlacedObject& o : scene.objects)
-            id = std::max(id, o.id);
+        u64 id = save::model::last_look_id(scene.objects);
         // Paving off the ground is a deck of its style at its height, open towards its own tiles and its links:
         // laid again when the pavings changed, or something on or beside their tiles did.
         const auto near = [&](save::model::Tile t) { return touched->grown(1).contains(t.col, t.row); };

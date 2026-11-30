@@ -144,9 +144,7 @@ namespace rct3::scene::park
             if (o.hidden && !scene.columns.contains(o.id))
                 spare.push_back(i);
         }
-        u64 last = 0;
-        for (const save::model::PlacedObject& o : scene.objects)
-            last = std::max(last, o.id);
+        const u64 last = save::model::last_look_id(scene.objects);
         place_objects(scene); // Their models, kept
         rct3::park::support::BuiltSupports built = profiling::section("Columns", [&] { return rct3::park::support::support_columns(scene.objects, scene.models, scene.footpaths.paths, scene.grid, *sets, last, supports_passed(scene), tiles, scene.places.models); });
         for (usize i = 0; i < built.pieces.size(); ++i)
@@ -189,9 +187,7 @@ namespace rct3::scene::park
     std::vector<save::model::PlacedObject> supports_under(const ParkScene& scene, std::span<const save::model::PlacedObject> ghosts, const rct3::park::support::SupportSets& sets)
     {
         std::vector<save::model::PlacedObject> objects = scene.objects;
-        u64 last = 0;
-        for (const save::model::PlacedObject& o : objects)
-            last = std::max(last, o.id);
+        u64 last = save::model::last_look_id(objects);
         std::set<save::model::Tile> tiles;
         std::unordered_set<u64> ids;
         for (const save::model::PlacedObject& ghost : ghosts)

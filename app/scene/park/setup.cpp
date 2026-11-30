@@ -737,10 +737,7 @@ namespace rct3::scene::park
 
     void add_ride_cars(render::Device& device, ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex from, usize count, RideCarsAdded added)
     {
-        u64 last = 0;
-        for (const auto& list : { std::span<const save::model::PlacedObject>(scene.objects), std::span<const save::model::PlacedObject>(scene.cars) })
-            for (const save::model::PlacedObject& o : list)
-                last = std::max(last, o.id);
+        u64 last = std::max(save::model::last_look_id(scene.objects), save::model::last_look_id(scene.cars));
         rct3::park::ride::RideCars cars = added == RideCarsAdded::LiftsOnly ? rct3::park::ride::RideCars { } : rct3::park::ride::ride_cars(std::span(scene.rides.rides).subspan(from.value, count), last);
         for (rct3::park::ride::CarSpot& spot : cars.spots)
             spot.ride.value += from.value;
@@ -1652,15 +1649,7 @@ namespace rct3::scene::park
             // What a park does not keep but builds when it loads: supports under raised paths and track, railings
             // along queues and fences round rides.
             std::vector<save::model::PlacedObject> built;
-            const auto largest_id = [&] {
-                u64 last = 0;
-                for (const auto& list : { std::span<const save::model::PlacedObject>(scene.objects), std::span<const save::model::PlacedObject>(built) })
-                {
-                    for (const save::model::PlacedObject& o : list)
-                        last = std::max(last, o.id);
-                }
-                return last;
-            };
+            const auto largest_id = [&] { return std::max(save::model::last_look_id(scene.objects), save::model::last_look_id(built)); };
             if (const auto found = install.find(std::format("{}.common.ovl", rct3::park::support::kSupportOverlay)))
             {
                 if (const auto sets = rct3::park::support::load_support_sets(*found))

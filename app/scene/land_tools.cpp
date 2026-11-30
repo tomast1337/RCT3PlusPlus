@@ -523,7 +523,7 @@ namespace rct3::scene
                 o.hidden = true;
         scene.fence_panels.clear();
         const save::model::Park& park = scene.park_model.park;
-        rct3::park::BoundaryFence fence = rct3::park::boundary_fence(park.fence_symbol, park.fence_overlay, scene.grid, scene.footpaths.paths, last_id(scene));
+        rct3::park::BoundaryFence fence = rct3::park::boundary_fence(park.fence_symbol, park.fence_overlay, scene.grid, scene.footpaths.paths, save::model::last_look_id(scene.objects));
         if (!fence.pieces.empty() && load_object_model(scene, scene.placing.models, assets, fence.pieces.front()))
         {
             const auto& colours = scene.models.at(rct3::park::object::model_key(fence.pieces.front())).default_colours;

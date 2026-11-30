@@ -28,7 +28,8 @@ namespace rct3::simulation::actions
     {
         u64 last = 0;
         for (const save::model::PlacedObject& o : objects)
-            last = std::max(last, o.id);
+            if (o.id < save::model::kFirstLookId)
+                last = std::max(last, o.id);
         for (const save::model::Ride& r : rides.rides)
             last = std::max(last, r.base.id);
         for (const save::model::Stall& s : rides.stalls)

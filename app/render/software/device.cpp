@@ -21,8 +21,9 @@ namespace rct3::render::software
     namespace
     {
 
-        /// Triangles a batch takes before it is drawn, within a pass; bounds the batch's memory (about 20 MB).
-        constexpr usize kBatchTriangles = 65536;
+        /// Triangles a batch queues before it is drawn, within a pass, before clipping and culling, which most
+        /// do not pass; bounds the batch's memory (about 40 MB).
+        constexpr usize kBatchTriangles = 131072;
         /// The most threads that draw, the caller's among them: tiles are small, so more add little.
         constexpr u32 kMostThreads = 8;
         constexpr u32 kLargestSide = 16384;
@@ -150,9 +151,12 @@ namespace rct3::render::software
 
     void SoftwareDevice::destroy_buffer(BufferHandle buffer)
     {
-        // A draw's vertices are read as it is called, so nothing waiting to be drawn needs the buffer.
-        if (buffer.id != transient_id_)
-            buffers_.erase(buffer.id);
+        if (buffer.id == transient_id_)
+            return;
+        // Queued draws may read it.
+        if (!batch_.queued.empty())
+            set_up_queued(batch_, *pool_);
+        buffers_.erase(buffer.id);
     }
 
     std::expected<TextureHandle, std::string> SoftwareDevice::create_texture(const TextureDesc& desc)
@@ -232,6 +236,9 @@ namespace rct3::render::software
         assert(state_ == State::InFrame || state_ == State::InPass);
         std::vector<std::byte>& memory = buffers_.at(transient_id_);
         const usize offset = (memory.size() + 15) & ~usize { 15 };
+        // Growing it may move it, and queued draws may read it.
+        if (offset + data.size() > memory.capacity() && !batch_.queued.empty())
+            set_up_queued(batch_, *pool_);
         memory.resize(offset + data.size());
         std::memcpy(memory.data() + offset, data.data(), data.size());
         frame_stats_.transient_bytes += data.size();
@@ -345,8 +352,8 @@ namespace rct3::render::software
         }
         if (command.vertices.offset > vertices->second.size())
             return;
-        add_triangles(batch_, state, { .vertices = std::span<const std::byte>(vertices->second).subspan(command.vertices.offset), .indices = indices, .index_type = command.index_type, .count = command.count, .first = command.first, .vertex_offset = command.vertex_offset, .layout = p.desc.layout }, p.desc.cull);
-        if (batch_.triangles.size() >= kBatchTriangles)
+        queue_draw(batch_, state, { .vertices = std::span<const std::byte>(vertices->second).subspan(command.vertices.offset), .indices = indices, .index_type = command.index_type, .count = command.count, .first = command.first, .vertex_offset = command.vertex_offset, .layout = p.desc.layout }, p.desc.cull);
+        if (batch_.queued_triangles >= kBatchTriangles)
             flush();
     }
 
@@ -529,7 +536,7 @@ namespace rct3::render::software
                 const auto left = static_cast<u32>(x0);
                 const auto top = static_cast<u32>(y0);
                 state.scissor = { left, top, { static_cast<u32>(x1) - left, static_cast<u32>(y1) - top } };
-                add_triangles(batch_, state, { .vertices = vertices, .indices = indices, .index_type = sizeof(ImDrawIdx) == 2 ? IndexType::U16 : IndexType::U32, .count = cmd.ElemCount, .first = cmd.IdxOffset, .vertex_offset = static_cast<i32>(cmd.VtxOffset), .layout = { .stride = sizeof(ImDrawVert), .attributes = kAttributes } }, CullMode::None);
+                queue_draw(batch_, state, { .vertices = vertices, .indices = indices, .index_type = sizeof(ImDrawIdx) == 2 ? IndexType::U16 : IndexType::U32, .count = cmd.ElemCount, .first = cmd.IdxOffset, .vertex_offset = static_cast<i32>(cmd.VtxOffset), .layout = { .stride = sizeof(ImDrawVert), .attributes = kAttributes } }, CullMode::None);
             }
         }
         if (!batch_.empty())

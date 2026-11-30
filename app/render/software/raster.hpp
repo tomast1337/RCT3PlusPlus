@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The software backend's rasteriser. Draws are run through their vertex stage as they come and their triangles
-// clipped (near and far planes, and a wide band round the screen), culled and set up into a batch. A batch is
-// drawn when its pass ends, or sooner once it is big, on a few threads at once: the target is cut into tiles,
-// each tile takes the triangles that touch it, in the order they were drawn, so the result is as one thread
+// The software backend's rasteriser. Draws are queued into a batch as they come. When the batch is drawn (its
+// pass ends, or sooner once it is big), the queued draws are run through their vertex stage and their triangles
+// clipped (near and far planes, and a wide band round the screen), culled and set up, on a few threads at once,
+// each taking runs of a draw's triangles; the runs are put back in the order they were drawn. Then the target is
+// cut into tiles, each tile takes the triangles that touch it in that order, so the result is as one thread
 // would draw it. Depth is tested before the fragment stage and written after it, which a discard skips.
 #pragma once
 
@@ -97,6 +98,18 @@ namespace rct3::render::software
         Extent target;          ///< The target's size
     };
 
+    /// Where one draw's vertices come from.
+    struct VertexSource
+    {
+        std::span<const std::byte> vertices; ///< From the draw's offset on
+        std::span<const std::byte> indices;  ///< From the draw's offset on; empty for a draw without
+        IndexType index_type = IndexType::U16;
+        u32 count = 0;
+        u32 first = 0;
+        i32 vertex_offset = 0;
+        VertexLayout layout;
+    };
+
     /// The triangles of draws not drawn yet, all into one target. Reused from batch to batch.
     struct Batch
     {
@@ -114,20 +127,48 @@ namespace rct3::render::software
             glm::vec3 depth { 0.0f };           ///< Value at the origin and change per pixel across and down
         };
 
+        /// A draw whose vertex stage has not run yet. Its source must stay readable until it runs.
+        struct Queued
+        {
+            u32 draw = 0; ///< In `draws`
+            VertexSource source;
+            CullMode cull = CullMode::None;
+            bool valid = false;
+            bool shared = false; ///< Its vertices were run once each, into `vertices`
+            i64 lowest = 0;      ///< Its first vertex
+        };
+
+        /// A run of one queued draw's triangles, set up on one thread, then copied into place.
+        struct Part
+        {
+            u32 queued = 0;
+            u32 first = 0; ///< Its first index into the draw, and how many
+            u32 count = 0;
+            usize triangles_at = 0; ///< Where it goes in `triangles` and `planes`
+            usize planes_at = 0;
+            std::vector<Triangle> triangles;
+            std::vector<f32> planes;
+        };
+
         std::vector<DrawState> draws;
+        std::vector<Queued> queued;
+        usize queued_triangles = 0; ///< Before clipping and culling
         std::vector<Triangle> triangles;
         /// Per triangle, per varying then 1 / w: the value over w at the origin and its changes across and down.
         std::vector<f32> planes;
-        std::vector<f32> vertices; ///< Scratch: one draw's vertices after their stage
+        std::vector<std::vector<f32>> vertices; ///< Scratch: by queued draw, its vertices after their stage
+        std::vector<Part> parts;                ///< Scratch, only the first ones in use
         std::vector<std::vector<u32>> tiles;
 
         [[nodiscard]] bool empty() const
         {
-            return triangles.empty();
+            return triangles.empty() && queued.empty();
         }
         void clear()
         {
             draws.clear();
+            queued.clear();
+            queued_triangles = 0;
             triangles.clear();
             planes.clear();
         }
@@ -161,23 +202,13 @@ namespace rct3::render::software
         std::atomic<u32> next_ { 0 };
     };
 
-    /// Where one draw's vertices come from.
-    struct VertexSource
-    {
-        std::span<const std::byte> vertices; ///< From the draw's offset on
-        std::span<const std::byte> indices;  ///< From the draw's offset on; empty for a draw without
-        IndexType index_type = IndexType::U16;
-        u32 count = 0;
-        u32 first = 0;
-        i32 vertex_offset = 0;
-        VertexLayout layout;
-    };
+    /// Queues `draw` into `batch`. What `source` reads must stay as it is until the batch's draws are set up.
+    void queue_draw(Batch& batch, const DrawState& draw, const VertexSource& source, CullMode cull);
 
-    /// Runs `draw`'s vertices through its vertex stage and adds its triangles to `batch`. Returns how many it
-    /// added, after clipping and culling.
-    u32 add_triangles(Batch& batch, const DrawState& draw, const VertexSource& source, CullMode cull);
+    /// Runs the queued draws' vertex stages and sets up their triangles, on `pool`'s threads.
+    void set_up_queued(Batch& batch, WorkerPool& pool);
 
-    /// Draws `batch` into `target` and empties it.
+    /// Sets up what is queued, draws `batch` into `target` and empties it.
     void draw_batch(Batch& batch, Texture& target, WorkerPool& pool);
 
 } // namespace rct3::render::software

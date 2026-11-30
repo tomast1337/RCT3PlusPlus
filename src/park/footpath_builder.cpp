@@ -263,41 +263,21 @@ namespace rct3::park
         return true;
     }
 
-    std::optional<save::model::PathTile> remove_last(FootpathBuilder& builder, std::vector<save::model::PathTile>& paths)
+    std::optional<u64> step_back(FootpathBuilder& builder)
     {
         if (builder.trail.empty())
             return std::nullopt;
         const TrailStep last = builder.trail.back();
         builder.trail.pop_back();
-        if (last.laid == 0)
-            return std::nullopt;
-        const auto at = std::ranges::find(paths, last.laid, &save::model::PathTile::id);
-        if (at == paths.end())
-            return std::nullopt;
-        save::model::PathTile removed = std::move(*at);
-        paths.erase(at);
-        return removed;
+        return last.laid != 0 ? std::optional(last.laid) : std::nullopt;
     }
 
-    std::vector<save::model::PathTile> remove_paths(FootpathBuilder& builder, std::vector<save::model::PathTile>& paths, std::span<const u64> ids)
+    void back_up(FootpathBuilder& builder, std::span<const u64> ids)
     {
-        std::vector<save::model::PathTile> out;
         while (!builder.trail.empty() && builder.trail.back().laid != 0 && std::ranges::contains(ids, builder.trail.back().laid))
-        {
-            if (auto removed = remove_last(builder, paths))
-                out.push_back(std::move(*removed));
-        }
+            builder.trail.pop_back();
         if (std::ranges::any_of(builder.trail, [&](const TrailStep& s) { return s.laid != 0 && std::ranges::contains(ids, s.laid); }))
             builder = FootpathBuilder { .heading = builder.heading, .slope = builder.slope, .cut_into_ground = builder.cut_into_ground, .queue = builder.queue };
-        for (const u64 id : ids)
-        {
-            if (const auto at = std::ranges::find(paths, id, &save::model::PathTile::id); at != paths.end())
-            {
-                out.push_back(std::move(*at));
-                paths.erase(at);
-            }
-        }
-        return out;
     }
 
     bool can_turn(const FootpathBuilder& builder) noexcept

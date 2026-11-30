@@ -55,6 +55,8 @@ namespace
         save::model::WaterLayer water { };
         std::vector<save::model::Waterfall> waterfalls { };
         simulation::actions::GroundStroke stroke { };
+        std::vector<rct3::park::path::PathStyle> path_styles { };
+        std::vector<rct3::park::pools::PoolExtra> pool_extras { };
         World world { .sim = sim,
                       .park = state,
                       .model = model,
@@ -90,7 +92,9 @@ namespace
                       .paths = paths,
                       .water = water,
                       .waterfalls = waterfalls,
-                      .stroke = stroke };
+                      .stroke = stroke,
+                      .path_styles = path_styles,
+                      .pool_extras = pool_extras };
 
         Park()
         {

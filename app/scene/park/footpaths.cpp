@@ -251,19 +251,6 @@ namespace rct3::scene::park
             return ghost;
         }
 
-        /// Pays back what laying `path` cost, floating it up from there with `also` (above 0 for money in) paid
-        /// elsewhere for what stood on it, so the two show as one sum.
-        void refund(ParkScene& scene, const save::model::PathTile& path, units::Money also = { })
-        {
-            const auto style = rct3::park::path::laid_style(scene.footpaths.styles, path);
-            const units::Money back = style ? rct3::park::laid_price(path, scene.grid, style->piece_cost) : units::Money { };
-            simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, -back, simulation::park::LedgerLine::Landscaping, simulation::park::Charge::IfAffordable);
-            glm::vec3 at = tile_point(scene.grid, { path.col, path.row });
-            if (path.elevation && !rct3::park::ground::is_ground_queue(path))
-                at.y = static_cast<f32>(path.elevation->quantised_height);
-            float_money(scene, at, back + also);
-        }
-
         /// The paths the remove tab would take away, red over themselves: those a press went over and the one
         /// pointed at.
         void remove_ghost(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets)
@@ -436,18 +423,22 @@ namespace rct3::scene::park
             ghost_textures(device, scene, f.raised_ghost);
         }
 
-        /// Gives the raised paths around `spot` the pieces their neighbours call for, loading new models.
+        /// Loads the models of the pieces raised paths are drawn with, on the tiles from `low` to `high` and beside them.
+        void load_decks(ParkScene& scene, const ui::InterfaceAssets& assets, save::model::Tile low, save::model::Tile high)
+        {
+            for (const save::model::PlacedObject& o : scene.objects)
+            {
+                if (o.col >= low.col - 1 && o.col <= high.col + 1 && o.row >= low.row - 1 && o.row <= high.row + 1 && !o.hidden && !o.overlay.empty())
+                    (void)load_object_model(scene, scene.footpaths.models, assets, o);
+            }
+        }
+
         /// Gives the raised pieces on the tiles from `low` to `high` and those beside them the pieces they call for.
         void refresh_area(ParkScene& scene, const ui::InterfaceAssets& assets, save::model::Tile low, save::model::Tile high)
         {
             ParkFootpaths& f = scene.footpaths;
-            if (rct3::park::path::refresh_decks(f.paths, scene.objects, scene.grid, f.styles, low.col - 1, low.row - 1, high.col + 1, high.row + 1, f.walls) == 0)
-                return;
-            for (const save::model::PlacedObject& o : scene.objects)
-            {
-                if (o.col >= low.col - 1 && o.col <= high.col + 1 && o.row >= low.row - 1 && o.row <= high.row + 1 && !o.hidden && !o.overlay.empty())
-                    (void)load_object_model(scene, f.models, assets, o);
-            }
+            if (rct3::park::path::refresh_decks(f.paths, scene.objects, scene.grid, f.styles, low.col - 1, low.row - 1, high.col + 1, high.row + 1, f.walls) != 0)
+                load_decks(scene, assets, low, high);
         }
 
         void refresh_around(ParkScene& scene, const ui::InterfaceAssets& assets, save::model::Tile spot)
@@ -497,8 +488,18 @@ namespace rct3::scene::park
             simulation::change_paths(scene.sim, laid, gone, scene.grid, scene.rides, scene.pools, scene.scenery_pool_extras, scene.footpaths.water.bodies, track::boat_obstacles(scene));
         }
 
+        /// Asks for `action`, the panel telling at once when the park cannot pay for it; once applied it shows
+        /// (show_changed_paths).
+        void ask_paths(ParkScene& scene, const ui::InterfaceAssets& assets, simulation::actions::Action action)
+        {
+            const simulation::actions::Outcome checked = simulation::actions::check(action_world(scene), action);
+            if (!checked && checked.error() == simulation::actions::Refusal::CannotAfford)
+                scene.footpaths.notice = std::u16string(assets.strings->get(kNoMoney));
+            simulation::actions::ask(scene.actions, scene.sim, std::move(action));
+        }
+
         /// Lays the paths of the stroke just ended.
-        void lay_stroke(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets)
+        void lay_stroke(ParkScene& scene, const ui::InterfaceAssets& assets)
         {
             ParkFootpaths& f = scene.footpaths;
             const auto plan = stroke_plan(scene);
@@ -510,205 +511,41 @@ namespace rct3::scene::park
                     rct3::park::start_at(f.builder, brush.front());
                 return;
             }
-            const units::Money cost = stroke_cost(f, *plan);
-            if (!simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, cost, simulation::park::LedgerLine::Landscaping, simulation::park::Charge::IfAffordable))
+            const std::string& style = f.styles[*f.style].name;
+            // The trail goes on from the last tile, the way the stroke last went, when the park can pay for it.
+            if (!scene.park.cash || *scene.park.cash >= stroke_cost(f, *plan))
             {
-                f.notice = std::u16string(assets.strings->get(kNoMoney));
-                return;
+                const save::model::Tile last = brush.back();
+                if (brush.size() > 1)
+                {
+                    const save::model::Tile before = brush[brush.size() - 2];
+                    f.builder.heading = last.row > before.row ? rct3::park::Side::kNextRow : last.col > before.col ? rct3::park::Side::kNextCol : last.row < before.row ? rct3::park::Side::kRowBefore : rct3::park::Side::kColBefore;
+                }
+                const auto there = rct3::park::ground_path_at(f.paths, last);
+                const save::model::PathTile path = there ? f.paths[*there] : rct3::park::ground_path(last, style, 0);
+                if ((!there && !std::ranges::contains(plan->lay, last)) || !rct3::park::path::start_from_edge(f.builder, path, scene.grid, f.builder.heading))
+                    rct3::park::start_at(f.builder, last);
             }
-            wait_for_build(scene);
-            u64 id = unused_id(scene);
-            f.stroke.clear();
-            for (const save::model::Tile spot : plan->lay)
-            {
-                f.paths.push_back(rct3::park::ground_path(spot, f.styles[*f.style].name, id));
-                f.stroke.push_back(id++);
-            }
-            sim_paths(scene, std::span(f.paths).last(plan->lay.size()), { });
-            float_money(scene, tile_point(scene.grid, plan->lay.back()), -cost);
-            // The trail goes on from the last tile, the way the stroke last went.
-            const save::model::Tile last = brush.back();
-            if (brush.size() > 1)
-            {
-                const save::model::Tile before = brush[brush.size() - 2];
-                f.builder.heading = last.row > before.row ? rct3::park::Side::kNextRow : last.col > before.col ? rct3::park::Side::kNextCol : last.row < before.row ? rct3::park::Side::kRowBefore : rct3::park::Side::kColBefore;
-            }
-            const auto there = rct3::park::ground_path_at(f.paths, last);
-            if (!there || !rct3::park::path::start_from_edge(f.builder, f.paths[*there], scene.grid, f.builder.heading))
-                rct3::park::start_at(f.builder, last);
-            save::model::Tile low = last;
-            save::model::Tile high = last;
-            for (const save::model::Tile spot : plan->lay)
-            {
-                low = { std::min(low.col, spot.col), std::min(low.row, spot.row) };
-                high = { std::max(high.col, spot.col), std::max(high.row, spot.row) };
-            }
-            refresh_area(scene, assets, low, high);
-            objects_changed(scene);
-            rebuild_ground(device, scene, assets, rct3::park::TileRect { low.col, low.row, high.col + 1, high.row + 1 });
+            ask_paths(scene, assets, simulation::actions::PaintPaths { .area = plan->lay, .style = style });
         }
 
-        /// Takes the paths of the last stroke away.
-        void remove_stroke(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets)
-        {
-            ParkFootpaths& f = scene.footpaths;
-            wait_for_build(scene);
-            const std::vector<u64> gone = std::exchange(f.stroke, { });
-            save::model::Tile low { scene.grid.width, scene.grid.height };
-            save::model::Tile high { -1, -1 };
-            std::vector<save::model::PathTile> taken;
-            std::erase_if(f.paths, [&](const save::model::PathTile& p) {
-                if (!std::ranges::contains(gone, p.id))
-                    return false;
-                taken.push_back(p);
-                low = { std::min<i32>(low.col, p.col), std::min<i32>(low.row, p.row) };
-                high = { std::max<i32>(high.col, p.col), std::max<i32>(high.row, p.row) };
-                return true;
-            });
-            if (high.col < 0)
-                return;
-            for (const save::model::PathTile& p : taken)
-                refund(scene, p);
-            sim_paths(scene, { }, taken);
-            refresh_area(scene, assets, low, high);
-            objects_changed(scene);
-            rebuild_ground(device, scene, assets, rct3::park::TileRect { low.col, low.row, high.col + 1, high.row + 1 });
-        }
-
-        /// Lays the next piece; `refresh` false leaves building the ground and the objects again to the caller.
-        void lay(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, bool refresh = true)
+        /// Lays the next piece.
+        void lay(ParkScene& scene, const ui::InterfaceAssets& assets)
         {
             ParkFootpaths& f = scene.footpaths;
             if (rct3::park::lay_problem(f.builder, scene.grid, f.paths, f.solids) != rct3::park::LayProblem::None)
                 return;
-            const rct3::park::path::PathStyle& style = f.styles[*f.style];
             const rct3::park::NextPiece piece = *rct3::park::next_piece(f.builder, scene.grid);
-            const bool there = rct3::park::same_piece_at(f.paths, piece, f.builder).has_value();
-            const units::Money cost = piece_price(style, piece, scene.grid);
-            // Paid before the ground is cut; walking over the same piece costs nothing.
-            if (!there && !simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, cost, simulation::park::LedgerLine::Landscaping, simulation::park::Charge::IfAffordable))
-            {
-                f.notice = std::u16string(assets.strings->get(kNoMoney));
-                return;
-            }
-            const u64 id = unused_id(scene);
-            wait_for_build(scene);
-            if (!there && piece.cut)
-                rct3::park::cut_down(scene.grid, piece, f.builder.heading);
-            if (!rct3::park::lay_path(f.builder, f.paths, piece, style.name, id, piece.ground ? 0 : id + 1))
-                return;
-            f.stroke.clear();
-            f.route_laid = 0;
-            f.last_height = piece.end;
-            const glm::vec3 ground = tile_point(scene.grid, piece.spot);
-            float_money(scene, { ground.x, static_cast<f32>(std::max(piece.start, piece.end)), ground.z }, -cost);
-            // The queue tile laid before may now open towards this one.
-            std::vector<u64> railed { f.paths.back().id };
-            if (f.builder.trail.size() > 1 && f.builder.trail[f.builder.trail.size() - 2].laid != 0)
-                railed.push_back(f.builder.trail[f.builder.trail.size() - 2].laid);
-            if (!piece.ground)
-            {
-                const save::model::PathTile& laid = f.paths.back();
-                save::model::PlacedObject deck = rct3::park::path::deck_object(style, laid, f.paths, scene.grid, id + 1);
-                if (load_object_model(scene, f.models, assets, deck))
-                {
-                    scene.objects.push_back(std::move(deck));
-                }
-                else
-                    logging::logger("park").warning("{}: no model for {}", style.overlay, deck.symbol);
-            }
-            if (f.builder.queue)
-            {
-                save::model::PathTile& laid = f.paths.back();
-                laid.surface_colours = std::array<i32, 3> { };
-                // A line's railing is its ride's fence; a queue of no ride yet has the plain one.
-                if (laid.queue->fence_symbol.empty())
-                {
-                    laid.queue->fence_symbol = rct3::park::kPlainQueueRailing;
-                    laid.queue->fence_overlay = rct3::park::kPlainQueueRailingOverlay;
-                }
-            }
-            const rct3::park::LaidJoin joined = rct3::park::join_laid(scene.rides, f.paths, scene.grid, piece, unused_id(scene));
-            if (joined.entrance)
-                logging::logger("park").info("queue joins ride {} on line {}", joined.entrance->ride.value, *joined.line);
-            for (const save::model::PathTile& p : f.paths)
-            {
-                if (joined.line && p.queue && p.queue->queue_line_ref == *joined.line && !std::ranges::contains(railed, p.id))
-                    railed.push_back(p.id);
-            }
-            for (const usize i : joined.turned)
-            {
-                if (!std::ranges::contains(railed, f.paths[i].id))
-                    railed.push_back(f.paths[i].id);
-            }
-            if (f.builder.queue || !joined.turned.empty())
-                rail(scene, assets, railed);
-            // Raised queue tiles whose line changed take new pieces too.
-            for (const u64 changed : railed)
-            {
-                if (const auto at = std::ranges::find(f.paths, changed, &save::model::PathTile::id); at != f.paths.end())
-                    refresh_around(scene, assets, { at->col, at->row });
-            }
-            std::vector<save::model::PathTile> changed;
-            std::ranges::copy_if(f.paths, std::back_inserter(changed), [&](const save::model::PathTile& p) { return std::ranges::contains(railed, p.id); });
-            sim_paths(scene, changed, { });
-            if (!refresh)
-                return;
-            objects_changed(scene);
-            // A ground queue's picture follows its open sides, which laying the next tile changes.
-            if (piece.ground || piece.cut || piece.tunnel || f.builder.queue)
-                rebuild_ground(device, scene, assets, rct3::park::TileRect { piece.spot.col, piece.spot.row, piece.spot.col + 1, piece.spot.row + 1 }.grown(1));
+            ask_paths(scene, assets, simulation::actions::LayPath { .trail = f.builder, .style = f.styles[*f.style].name, .steps = { { .heading = f.builder.heading, .slope = f.builder.slope, .piece = piece } } });
         }
 
-        /// Takes away what draws and holds up `removed`, just taken out of the paths; `also` as refund takes it.
-        void take_away(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, const save::model::PathTile& removed, units::Money also = { })
+        /// Takes paths `ids` away; the trail backs up over its own once they are gone (rct3::park::back_up).
+        void take_paths(ParkScene& scene, std::span<const u64> ids)
         {
-            ParkFootpaths& f = scene.footpaths;
-            refund(scene, removed, also);
-            wait_for_build(scene);
-            std::vector<u64> gone = std::move(f.railings[removed.id]);
-            f.railings.erase(removed.id);
-            if (removed.elevation)
-                gone.push_back(removed.elevation->scenery_ref);
-            hide(scene, gone);
-            sim_paths(scene, { }, std::span(&removed, 1));
-            if (removed.queue && removed.queue->queue_line_ref != 0)
-            {
-                for (save::model::Ride& ride : scene.rides.rides)
-                {
-                    for (save::model::Station& station : ride.stations)
-                    {
-                        if (station.queue_line == removed.queue->queue_line_ref)
-                            station.queue_tiles = std::max(station.queue_tiles - 1, 0);
-                    }
-                }
-            }
-            // A raised piece beside may lose a joined side.
-            refresh_around(scene, assets, { removed.col, removed.row });
-            objects_changed(scene);
-            if (!removed.elevation || rct3::park::ground::is_ground_queue(removed) || removed.elevation->underground)
-                rebuild_ground(device, scene, assets, rct3::park::TileRect { removed.col, removed.row, removed.col + 1, removed.row + 1 });
-        }
-
-        /// Takes the last piece of the trail away, with what draws and holds it up.
-        void remove(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets)
-        {
-            if (const auto removed = rct3::park::remove_last(scene.footpaths.builder, scene.footpaths.paths))
-                take_away(device, scene, assets, *removed);
-        }
-
-        /// Takes paths `ids` away, the trail backing up over its own (rct3::park::remove_paths).
-        void take_paths(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, std::span<const u64> ids, units::Money also = { })
-        {
-            ParkFootpaths& f = scene.footpaths;
-            // Indices into the paths may point at what is gone, and the last stroke or route may be part of it.
-            f.hover.reset();
-            f.hover_edge.reset();
-            f.stroke.clear();
-            f.route_laid = 0;
-            // shortcut: builds the ground again for each path taken; once per drag if long drags are slow.
-            for (const save::model::PathTile& gone : rct3::park::remove_paths(f.builder, f.paths, ids))
-                take_away(device, scene, assets, gone, std::exchange(also, units::Money { }));
+            // The last stroke or route may be part of it.
+            scene.footpaths.stroke.clear();
+            scene.footpaths.route_laid = 0;
+            simulation::actions::ask(scene.actions, scene.sim, simulation::actions::RemovePaths { .paths = { ids.begin(), ids.end() } });
         }
 
         std::u16string problem_text(const ui::InterfaceAssets& assets, rct3::park::LayProblem problem)
@@ -734,10 +571,10 @@ namespace rct3::scene::park
         }
 
         /// Lays the route shown, piece by piece as the controls would, so it can be taken away the same way.
-        void lay_route(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets)
+        void lay_route(ParkScene& scene, const ui::InterfaceAssets& assets)
         {
             ParkFootpaths& f = scene.footpaths;
-            const auto route = std::exchange(f.route, std::nullopt);
+            auto route = std::exchange(f.route, std::nullopt);
             if (!route || route->empty())
                 return;
             if (f.route_blocked)
@@ -745,27 +582,7 @@ namespace rct3::scene::park
                 f.notice = std::u16string(assets.strings->get(kBlocked));
                 return;
             }
-            if (scene.park.cash && *scene.park.cash < route_cost(scene, *route))
-            {
-                simulation::park::cannot_pay(scene.park);
-                f.notice = std::u16string(assets.strings->get(kNoMoney));
-                return;
-            }
-            const rct3::park::PathSlope slope = f.builder.slope;
-            const usize before = f.builder.trail.size();
-            for (const rct3::park::path::RouteStep& step : *route)
-            {
-                f.builder.heading = step.heading;
-                f.builder.slope = step.slope;
-                const usize had = f.builder.trail.size();
-                lay(device, scene, assets, false);
-                if (f.builder.trail.size() == had)
-                    break; // Refused part way; what was laid stays
-            }
-            f.builder.slope = slope;
-            f.route_laid = f.builder.trail.size() - before;
-            objects_changed(scene);
-            rebuild_ground(device, scene, assets);
+            ask_paths(scene, assets, simulation::actions::LayPath { .trail = f.builder, .style = f.styles[*f.style].name, .steps = std::move(*route) });
         }
 
     } // namespace
@@ -873,14 +690,14 @@ namespace rct3::scene::park
             // Shift held on, the next piece is picked up afresh.
             f.lift.reset();
             f.notice.clear();
-            lay(device, scene, assets);
+            lay(scene, assets);
             f.dirty = true;
         }
         f.took_click = false;
         if (std::exchange(f.drop, false))
         {
             f.notice.clear();
-            lay_stroke(device, scene, assets);
+            lay_stroke(scene, assets);
             f.dirty = true;
         }
         if (panel->routing() != f.routing)
@@ -903,7 +720,7 @@ namespace rct3::scene::park
         if (std::exchange(f.lay_route, false))
         {
             f.notice.clear();
-            lay_route(device, scene, assets);
+            lay_route(scene, assets);
             f.route_goal.reset();
             f.route_goal_height.reset();
             f.dirty = true;
@@ -924,13 +741,13 @@ namespace rct3::scene::park
         if (const auto id = std::exchange(f.sell, std::nullopt))
         {
             f.notice.clear();
-            take_paths(device, scene, assets, std::span(&*id, 1));
+            take_paths(scene, std::span(&*id, 1));
             f.dirty = true;
         }
         if (std::exchange(f.remove_now, false))
         {
             f.notice.clear();
-            take_paths(device, scene, assets, std::exchange(f.remove_marked, { }));
+            take_paths(scene, std::exchange(f.remove_marked, { }));
             f.remove_hover.reset();
             f.dirty = true;
         }
@@ -939,16 +756,20 @@ namespace rct3::scene::park
             f.notice.clear();
             const rct3::park::PathStep step = rct3::park::press(f.builder, static_cast<rct3::park::PathControl>(*control));
             if (step == rct3::park::PathStep::Lay)
-                lay(device, scene, assets);
-            else if (step == rct3::park::PathStep::Remove && f.route_laid > 0)
-            {
-                for (usize n = std::exchange(f.route_laid, 0); n > 0; --n)
-                    remove(device, scene, assets);
-            }
-            else if (step == rct3::park::PathStep::Remove && !f.stroke.empty())
-                remove_stroke(device, scene, assets);
+                lay(scene, assets);
             else if (step == rct3::park::PathStep::Remove)
-                remove(device, scene, assets);
+            {
+                // Right after a route, the whole route goes; right after a stroke, the whole stroke; else the last piece.
+                std::vector<u64> ids;
+                if (f.route_laid == 0 && !f.stroke.empty())
+                    ids = std::exchange(f.stroke, { });
+                else
+                    for (usize n = std::max<usize>(std::exchange(f.route_laid, 0), 1); n > 0; --n)
+                        if (const auto laid = rct3::park::step_back(f.builder))
+                            ids.push_back(*laid);
+                if (!ids.empty())
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::RemovePaths { .paths = std::move(ids) });
+            }
             f.dirty = true;
         }
 
@@ -1372,13 +1193,102 @@ namespace rct3::scene::park
         return under ? std::optional(scene.footpaths.paths[under->path_index].id) : std::nullopt;
     }
 
-    void remove_footpaths(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, std::span<const u64> ids, units::Money also)
+    void remove_footpaths(ParkScene& scene, const ui::InterfaceAssets& assets, std::span<const u64> ids)
     {
         if (ids.empty())
             return;
-        read_path_styles(scene.footpaths, assets);
-        take_paths(device, scene, assets, ids, also);
+        read_path_styles(scene.footpaths, assets); // To pay them back by
+        take_paths(scene, ids);
         scene.footpaths.dirty = true;
+    }
+
+    void show_changed_paths(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets)
+    {
+        simulation::actions::Changed& changed = scene.actions.changed;
+        if (changed.laid_paths.empty() && changed.taken_paths.empty())
+            return;
+        ParkFootpaths& f = scene.footpaths;
+        std::optional<rct3::park::TileRect> ground;
+        bool everywhere = false;
+        const auto redraw = [&](rct3::park::TileRect r) { ground = !ground ? r : rct3::park::TileRect { std::min(ground->col, r.col), std::min(ground->row, r.row), std::max(ground->end_col, r.end_col), std::max(ground->end_row, r.end_row) }; };
+        for (const simulation::actions::LaidPaths& laid : changed.laid_paths)
+        {
+            // The trail goes on from what was laid, unless another was begun meanwhile.
+            if (laid.by != simulation::actions::LaidPaths::By::Stroke && f.builder.start == laid.trail.start)
+            {
+                f.builder.trail = laid.trail.trail;
+                f.builder.on_slope = laid.trail.on_slope;
+                f.builder.heading = laid.trail.heading;
+            }
+            std::vector<u64> stroke;
+            units::Money stroke_cost { };
+            for (const simulation::actions::LaidPaths::Piece& p : laid.pieces)
+            {
+                if (!p.path)
+                    continue;
+                f.stroke.clear();
+                f.route_laid = 0;
+                if (laid.by == simulation::actions::LaidPaths::By::Stroke)
+                {
+                    stroke.push_back(*p.path);
+                    stroke_cost += p.cost;
+                    redraw(rct3::park::TileRect { p.piece.spot.col, p.piece.spot.row, p.piece.spot.col + 1, p.piece.spot.row + 1 });
+                    continue;
+                }
+                f.last_height = p.piece.end;
+                const glm::vec3 at = tile_point(scene.grid, p.piece.spot);
+                float_money(scene, { at.x, static_cast<f32>(std::max(p.piece.start, p.piece.end)), at.z }, -p.cost);
+                // A ground queue's picture follows its open sides, which laying the next tile changes.
+                if (p.piece.ground || p.piece.cut || p.piece.tunnel || laid.trail.queue)
+                    redraw(rct3::park::TileRect { p.piece.spot.col, p.piece.spot.row, p.piece.spot.col + 1, p.piece.spot.row + 1 }.grown(1));
+            }
+            if (laid.by == simulation::actions::LaidPaths::By::Route)
+            {
+                f.route_laid = laid.pieces.size();
+                everywhere = true;
+            }
+            if (!stroke.empty())
+            {
+                float_money(scene, tile_point(scene.grid, laid.pieces.back().piece.spot), -stroke_cost);
+                f.stroke = std::move(stroke);
+            }
+            rail(scene, assets, laid.railed);
+            for (const u64 id : laid.changed)
+                if (const auto p = std::ranges::find(f.paths, id, &save::model::PathTile::id); p != f.paths.end())
+                    load_decks(scene, assets, { p->col, p->row }, { p->col, p->row });
+        }
+        for (const simulation::actions::TakenPaths& taken : changed.taken_paths)
+        {
+            units::Money also = -taken.items_paid;
+            std::vector<u64> ids;
+            for (const auto& [p, back] : taken.paths)
+            {
+                ids.push_back(p.id);
+                glm::vec3 at = tile_point(scene.grid, { p.col, p.row });
+                if (p.elevation && !rct3::park::ground::is_ground_queue(p))
+                    at.y = static_cast<f32>(p.elevation->quantised_height);
+                float_money(scene, at, back + std::exchange(also, units::Money { }));
+                hide(scene, f.railings[p.id]);
+                f.railings.erase(p.id);
+                load_decks(scene, assets, { p.col, p.row }, { p.col, p.row });
+                if (!p.elevation || rct3::park::ground::is_ground_queue(p) || p.elevation->underground)
+                    redraw(rct3::park::TileRect { p.col, p.row, p.col + 1, p.row + 1 });
+            }
+            rct3::park::back_up(f.builder, ids);
+            // Indices into the paths may point at what is gone; the objects taken leave their room free.
+            f.hover.reset();
+            f.hover_edge.reset();
+            scene.placing.solids_of.reset();
+            f.solids_of.reset();
+        }
+        changed.laid_paths.clear();
+        changed.taken_paths.clear();
+        objects_changed(scene);
+        if (everywhere)
+            rebuild_ground(device, scene, assets);
+        else if (ground)
+            rebuild_ground(device, scene, assets, ground);
+        f.dirty = true;
     }
 
     void rejoin_queues(ParkScene& scene, const ui::InterfaceAssets& assets, save::model::RideIndex ride)

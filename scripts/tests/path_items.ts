@@ -74,6 +74,15 @@ await ui.click("footpaths/body/Path_Straight");
 await ui.click("footpaths/body/Path_Straight");
 await ui.click("footpaths/body/Path_NoSlope");
 await ui.click("footpaths/body/Path_Straight");
+// The remove control takes the level piece just laid away again, and the straight control lays it back.
+await frames(2);
+const climbed = map.paths().length;
+await ui.click("footpaths/body/PathEditor_Delete");
+await frames(2);
+expect(map.paths().length === climbed - 1, `the last piece taken away, ${map.paths().length} paths of ${climbed}`);
+await ui.click("footpaths/body/Path_Straight");
+await frames(2);
+expect(map.paths().length === climbed, `the piece laid again, ${map.paths().length} paths of ${climbed}`);
 build.stop();
 await frames(5);
 const sloped = map

@@ -128,46 +128,40 @@ TEST_CASE("laying walks on, over paths already there, and removing steps back")
     CHECK(b.trail.size() == 2);
     CHECK(next_spot(b) == save::model::Tile { 2, 2 });
 
-    // Stepping back over the walked tile keeps the old path.
-    CHECK_FALSE(remove_last(b, paths));
-    CHECK(paths.size() == 2);
-    CHECK(remove_last(b, paths)->id == 10);
-    CHECK(paths.size() == 1);
-    CHECK(paths.front().id == 7);
+    // Stepping back over the walked tile leaves the old path; over the piece laid, gives it to be taken away.
+    CHECK_FALSE(step_back(b));
+    CHECK(step_back(b) == 10);
     CHECK(b.trail.empty());
     CHECK(next_spot(b) == save::model::Tile { 2, 0 });
-    CHECK_FALSE(remove_last(b, paths));
+    CHECK_FALSE(step_back(b));
 }
 
-TEST_CASE("removing paths backs the trail up from its end, newest first, and lets go of it from further back")
+TEST_CASE("paths taken away back the trail up from its end, and let go of it from further back")
 {
     const save::model::TerrainGrid g = owned_grid(1, 6);
-    const auto ids = [](const std::vector<save::model::PathTile>& taken) { return taken | std::views::transform(&save::model::PathTile::id) | std::ranges::to<std::vector>(); };
-    const auto lay_trail = [&](FootpathBuilder& b, std::vector<save::model::PathTile>& paths) {
-        paths = { ground_path({ 0, 5 }, "Old", 99) };
+    const auto lay_trail = [&](FootpathBuilder& b) {
+        std::vector<save::model::PathTile> paths;
         b = { };
         start_at(b, { 0, 0 });
         for (u64 id = 1; id <= 4; ++id)
             REQUIRE(lay_path(b, paths, *next_piece(b, g), "Gravel", id, 0));
     };
     FootpathBuilder b;
-    std::vector<save::model::PathTile> paths;
 
-    // A drag from the trail's third piece to its end: the end goes first, and the arrow backs up over both.
-    lay_trail(b, paths);
+    // A drag from the trail's third piece to its end: the arrow backs up over both.
+    lay_trail(b);
     const std::vector<u64> back { 3, 4 };
-    CHECK(ids(remove_paths(b, paths, back)) == std::vector<u64> { 4, 3 });
+    back_up(b, back);
     CHECK(b.start.has_value());
     CHECK(b.trail.size() == 2);
     CHECK(next_spot(b) == save::model::Tile { 0, 2 });
 
-    // The trail's second piece and a path the trail never laid: the trail is let go, both are taken.
-    lay_trail(b, paths);
-    const std::vector<u64> middle { 2, 99, 50 };
-    CHECK(ids(remove_paths(b, paths, middle)) == std::vector<u64> { 2, 99 });
+    // The trail's second piece and a path the trail never laid: the trail is let go.
+    lay_trail(b);
+    const std::vector<u64> middle { 2, 99 };
+    back_up(b, middle);
     CHECK_FALSE(b.start.has_value());
     CHECK(b.trail.empty());
-    CHECK(ids(paths) == std::vector<u64> { 1, 3, 4 });
 }
 
 TEST_CASE("slopes climb off the ground and later pieces start where the last ended")

@@ -10,6 +10,7 @@
 #include "simulation/guest_edits.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/import_park.hpp"
+#include "simulation/systems.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -144,6 +145,10 @@ namespace rct3::simulation::actions
                 }
                 return given;
             }
+            case StartDisplay:
+            case StopDisplay:
+                world.changed.display = action.tool == StartDisplay ? std::max<i64>(action.amount, 0) : -1;
+                return 1;
             case CheerEveryone:
             {
                 usize cheered = 0;
@@ -190,6 +195,103 @@ namespace rct3::simulation::actions
             // The clock runs on from there, into the park's hours if outside.
             world.day_clock.time = world.day_clock.shown = *action.time_of_day;
             world.day_clock.fade = 0;
+        }
+    }
+
+    Outcome check(const World& world, const CloseGate& action)
+    {
+        if (!world.sim.registry.valid(action.gate) || !world.sim.registry.all_of<ParkGate>(action.gate))
+            return std::unexpected(Refusal::Missing);
+        return Checked { };
+    }
+
+    void apply(World& world, const CloseGate& action)
+    {
+        world.park.cheats_used = true;
+        world.sim.registry.get<ParkGate>(action.gate).closed = action.closed;
+    }
+
+    Outcome check(const World& world, const EditGuest& action)
+    {
+        const auto& r = world.sim.registry;
+        if (!r.valid(action.guest) || !r.all_of<Visitor>(action.guest))
+            return std::unexpected(Refusal::Missing);
+        using enum GuestEdit;
+        switch (action.edit)
+        {
+            case Name:
+                return action.text.empty() ? Outcome(std::unexpected(Refusal::NothingToDo)) : Checked { };
+            case Cash:
+            case Bank:
+                return r.all_of<Wallet>(action.guest) ? Outcome(Checked { }) : std::unexpected(Refusal::Missing);
+            case Level:
+            case Hold:
+                return level_of(r, action.guest, action.level) ? Outcome(Checked { }) : std::unexpected(Refusal::Missing);
+            case SendTo:
+            {
+                const auto view = r.view<const Attraction>();
+                return std::ranges::any_of(view, [&](entt::entity e) { return view.get<const Attraction>(e).saved == static_cast<u64>(action.amount) && view.get<const Attraction>(e).entrance; }) ? Outcome(Checked { }) : std::unexpected(Refusal::Missing);
+            }
+            case Think:
+                return r.all_of<Dice>(action.guest) ? Outcome(Checked { }) : std::unexpected(Refusal::Missing);
+            default:
+                return Checked { };
+        }
+    }
+
+    void apply(World& world, const EditGuest& action)
+    {
+        auto& r = world.sim.registry;
+        const entt::entity guest = action.guest;
+        using enum GuestEdit;
+        world.park.cheats_used |= action.edit != Name;
+        switch (action.edit)
+        {
+            case Name:
+                r.get<Visitor>(guest).name = action.text;
+                return;
+            case Cash:
+                r.get<Wallet>(guest).cash = units::Money { action.amount };
+                return;
+            case Bank:
+                r.get<Wallet>(guest).bank = units::Money { action.amount };
+                return;
+            case Level:
+                (void)set_level(r, guest, action.level, { action.share });
+                return;
+            case Hold:
+                hold_level(r, guest, action.level, action.amount != 0);
+                return;
+            case Taste:
+            {
+                simulation::Taste& taste = r.get_or_emplace<simulation::Taste>(guest);
+                taste.least = { action.share };
+                taste.most = { action.most };
+                return;
+            }
+            case Pools:
+                r.get_or_emplace<simulation::Taste>(guest).pools = { action.share };
+                return;
+            case Cheer:
+                make_happy_and_healthy(r, guest);
+                return;
+            case CureNausea:
+                cure_nausea(r, guest);
+                return;
+            case SendHome:
+                (void)send_home(world.sim, guest);
+                return;
+            case SendTo:
+                for (const auto [e, a] : r.view<const Attraction>().each())
+                    if (a.saved == static_cast<u64>(action.amount) && a.entrance)
+                    {
+                        (void)send_to(world.sim, guest, e);
+                        return;
+                    }
+                return;
+            case Think:
+                think(r, guest, static_cast<ThoughtKind>(action.amount), entt::null, static_cast<f32>(world.sim.tick) * kTickSeconds);
+                return;
         }
     }
 

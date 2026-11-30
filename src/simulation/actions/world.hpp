@@ -262,6 +262,7 @@ namespace rct3::simulation::actions
         std::vector<ZooChanged> zoo { };
         std::vector<save::model::PeopleObjectId> dressed_guests { };         ///< Guests whose clothes' colours changed, by their page's id
         std::vector<std::pair<save::model::ObjectId, bool>> queue_signs { }; ///< Rides whose queue signs were shown (true) or taken down
+        std::optional<i64> display { };                                      ///< A display to put on, by number, or stop (below nought)
     };
 
     /// The parts of a park that actions read and change. Whoever runs the park owns them and lends them for the call.

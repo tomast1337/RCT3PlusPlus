@@ -67,34 +67,34 @@ namespace rct3::scene::park
             return true;
         }
 
-        /// A change made here counts as a cheat used in the park; looking, renaming and picking a guest do not.
-        /// Passes `changed` on.
-        bool cheat(ParkScene& scene, bool changed)
+        /// Asks the park to change the guest picked in the editor; a change counts as a cheat used there, but for
+        /// their name.
+        void edit(ParkScene& scene, simulation::actions::EditGuest change)
         {
-            scene.park.cheats_used |= changed;
-            return changed;
+            change.guest = scene.editor.guest;
+            simulation::actions::ask(scene.actions, scene.sim, std::move(change));
         }
 
-        /// A level's slider and its hold switch; true when either changed.
-        bool level_row(entt::registry& r, entt::entity guest, simulation::GuestLevel level)
+        /// A level's slider and its hold switch.
+        void level_row(ParkScene& scene, simulation::GuestLevel level)
         {
+            const entt::registry& r = scene.sim.registry;
+            const entt::entity guest = scene.editor.guest;
             const auto now = simulation::level_of(r, guest, level);
             if (!now)
-                return false;
+                return;
+            using simulation::actions::GuestEdit;
             const std::string_view name = simulation::level_name(level);
             ImGui::PushID(static_cast<int>(level)); // c-api
             bool held = simulation::level_held(r, guest, level);
-            const bool hold_changed = ImGui::Checkbox("hold", &held);
-            if (hold_changed)
-                simulation::hold_level(r, guest, level, held);
+            if (ImGui::Checkbox("hold", &held))
+                edit(scene, { .edit = GuestEdit::Hold, .level = level, .amount = held ? 1 : 0 });
             ImGui::SetItemTooltip("Kept at this level while the park runs on; not saved with the park");
             ImGui::SameLine();
             f32 value = now->value;
-            const bool level_changed = ImGui::SliderFloat(std::string(name).c_str(), &value, 0, 1, "%.2f");
-            if (level_changed)
-                (void)simulation::set_level(r, guest, level, { value });
+            if (ImGui::SliderFloat(std::string(name).c_str(), &value, 0, 1, "%.2f"))
+                edit(scene, { .edit = GuestEdit::Level, .level = level, .share = value });
             ImGui::PopID();
-            return hold_changed || level_changed;
         }
 
         void draw_guest_list(ParkScene& scene)
@@ -218,9 +218,9 @@ namespace rct3::scene::park
                 if (ImGui::Button("Rename") && ed.name[0] != '\0')
                 {
                     // The simulation's name is saved; the page's is what the game's windows show.
-                    r.get<simulation::Visitor>(guest).name = ed.name.data();
-                    if (shown != nullptr && shown->saved < scene.people.guests.size())
-                        scene.people.guests[shown->saved].person.name = ed.name.data();
+                    edit(scene, { .text = ed.name.data() });
+                    if (page != nullptr)
+                        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::ChangeGuest { .guest = page->person.id, .text = ed.name.data() });
                 }
                 ImGui::SameLine();
                 if (ImGui::Button("Look at") && r.all_of<simulation::Pose>(guest))
@@ -260,12 +260,17 @@ namespace rct3::scene::park
                 return;
             if (ImGui::CollapsingHeader("Money"))
             {
-                if (auto* wallet = r.try_get<simulation::Wallet>(guest))
+                if (const auto* wallet = r.try_get<simulation::Wallet>(guest))
                 {
+                    using simulation::actions::GuestEdit;
+                    units::Money cash = wallet->cash;
+                    units::Money bank = wallet->bank;
                     ImGui::SetNextItemWidth(160);
-                    (void)cheat(scene, money_input("Cash", wallet->cash));
+                    if (money_input("Cash", cash))
+                        edit(scene, { .edit = GuestEdit::Cash, .amount = cash.value });
                     ImGui::SetNextItemWidth(160);
-                    (void)cheat(scene, money_input("Bank", wallet->bank));
+                    if (money_input("Bank", bank))
+                        edit(scene, { .edit = GuestEdit::Bank, .amount = bank.value });
                     const auto at = [](units::Money m) { return static_cast<f64>(m.value) / 100; };
                     ImGui::Text("Spent %.2f: entry %.2f, rides %.2f, food %.2f, drink %.2f, souvenirs %.2f", at(wallet->spent), at(wallet->spent_entry), at(wallet->spent_rides), at(wallet->spent_food), at(wallet->spent_drink), at(wallet->spent_souvenirs));
                 }
@@ -274,14 +279,18 @@ namespace rct3::scene::park
             {
                 for (usize k = 0; k < simulation::kGuestLevels; ++k)
                     if (static_cast<simulation::GuestLevel>(k) != simulation::GuestLevel::Tolerance)
-                        (void)cheat(scene, level_row(r, guest, static_cast<simulation::GuestLevel>(k)));
+                        level_row(scene, static_cast<simulation::GuestLevel>(k));
             }
             if (ImGui::CollapsingHeader("Preferences"))
             {
-                simulation::Taste& taste = r.get_or_emplace<simulation::Taste>(guest);
-                (void)cheat(scene, ImGui::DragFloatRange2("intensity", &taste.least.value, &taste.most.value, 0.01f, 0, 1, "%.2f"));
-                (void)cheat(scene, ImGui::SliderFloat("pools", &taste.pools.value, 0, 1, "%.2f"));
-                (void)cheat(scene, level_row(r, guest, simulation::GuestLevel::Tolerance));
+                using simulation::actions::GuestEdit;
+                const auto* had = r.try_get<simulation::Taste>(guest);
+                simulation::Taste taste = had != nullptr ? *had : simulation::Taste { };
+                if (ImGui::DragFloatRange2("intensity", &taste.least.value, &taste.most.value, 0.01f, 0, 1, "%.2f"))
+                    edit(scene, { .edit = GuestEdit::Taste, .share = taste.least.value, .most = taste.most.value });
+                if (ImGui::SliderFloat("pools", &taste.pools.value, 0, 1, "%.2f"))
+                    edit(scene, { .edit = GuestEdit::Pools, .share = taste.pools.value });
+                level_row(scene, simulation::GuestLevel::Tolerance);
             }
             if (ImGui::CollapsingHeader("Route"))
             {
@@ -304,14 +313,15 @@ namespace rct3::scene::park
             }
             if (ImGui::CollapsingHeader("Actions", ImGuiTreeNodeFlags_DefaultOpen))
             {
-                if (cheat(scene, ImGui::Button("Make happy and healthy")))
-                    simulation::make_happy_and_healthy(r, guest);
+                using simulation::actions::GuestEdit;
+                if (ImGui::Button("Make happy and healthy"))
+                    edit(scene, { .edit = GuestEdit::Cheer });
                 ImGui::SameLine();
-                if (cheat(scene, ImGui::Button("Cure nausea")))
-                    simulation::cure_nausea(r, guest);
+                if (ImGui::Button("Cure nausea"))
+                    edit(scene, { .edit = GuestEdit::CureNausea });
                 ImGui::SameLine();
-                if (cheat(scene, ImGui::Button("Send home")))
-                    (void)simulation::send_home(scene.sim, guest);
+                if (ImGui::Button("Send home"))
+                    edit(scene, { .edit = GuestEdit::SendHome });
                 ImGui::SetItemTooltip("With their party; only while they walk the paths");
 
                 if (ed.thoughts.empty())
@@ -328,8 +338,8 @@ namespace rct3::scene::park
                     ImGui::EndCombo();
                 }
                 ImGui::SameLine();
-                if (cheat(scene, ImGui::Button("Give thought") && thought != ed.thoughts.end() && r.all_of<simulation::Dice>(guest)))
-                    simulation::think(r, guest, static_cast<simulation::ThoughtKind>(ed.thought), entt::null, static_cast<f32>(scene.sim.tick) * simulation::kTickSeconds);
+                if (ImGui::Button("Give thought") && thought != ed.thoughts.end())
+                    edit(scene, { .edit = GuestEdit::Think, .amount = ed.thought });
 
                 ImGui::SetNextItemWidth(260);
                 if (ImGui::BeginCombo("##send", r.valid(ed.send_to) ? std::string(attraction_name(r, ed.send_to)).c_str() : "a ride or shop"))
@@ -345,8 +355,8 @@ namespace rct3::scene::park
                     ImGui::EndCombo();
                 }
                 ImGui::SameLine();
-                if (cheat(scene, ImGui::Button("Send there")))
-                    (void)simulation::send_to(scene.sim, guest, ed.send_to);
+                if (ImGui::Button("Send there") && r.valid(ed.send_to) && r.all_of<simulation::Attraction>(ed.send_to))
+                    edit(scene, { .edit = GuestEdit::SendTo, .amount = static_cast<i64>(r.get<simulation::Attraction>(ed.send_to).saved) });
                 ImGui::SetItemTooltip("With their party; only while they walk the paths");
             }
         }
@@ -388,11 +398,11 @@ namespace rct3::scene::park
             ImGui::SetNextItemWidth(160);
             if (ImGui::SliderInt2("Opening hours (minutes)", hours.data(), 0, kMinutesPerDay))
                 set({ .hours = std::pair { hours[0], hours[1] } });
-            // shortcut: gates have no saved id for an action to name them by; queue this once they do.
-            for (auto [e, gate] : r.view<simulation::ParkGate>().each())
+            for (auto [e, gate] : r.view<const simulation::ParkGate>().each())
             {
                 ImGui::PushID(static_cast<int>(entt::to_integral(e))); // c-api
-                (void)cheat(scene, ImGui::Checkbox("Gate closed", &gate.closed));
+                if (bool closed = gate.closed; ImGui::Checkbox("Gate closed", &closed))
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::CloseGate { .gate = e, .closed = closed });
                 ImGui::PopID();
             }
 

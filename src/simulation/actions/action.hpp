@@ -44,7 +44,9 @@ namespace rct3::simulation::actions
         // Zoo
         BuyAnimal, Enclose, SellAnimal, ReleaseAnimal, TranquiliseAnimal, OpenCrate, RenameAnimal, CallKeeper, FeedAnimals, PickUp, SetDown,
         // Staff patrols, guests and what the park offers them
-        PaintPatrol, CopyPatrol, ChangeGuest, UseNameCheat, SetPassportRules, ReplaceBrokenItems, ShowQueueSigns>;
+        PaintPatrol, CopyPatrol, ChangeGuest, UseNameCheat, SetPassportRules, ReplaceBrokenItems, ShowQueueSigns,
+        // Developer tools again
+        CloseGate, EditGuest>;
 
     /// Whether `action` can be done in `world` as it is now, and what it costs.
     [[nodiscard]] Outcome check(const World& world, const Action& action);

@@ -3,6 +3,7 @@
 #include "park/object/mesh.hpp"
 #include "simulation/actions/action.hpp"
 #include "simulation/components.hpp"
+#include "simulation/guest_edits.hpp"
 #include "simulation/guests.hpp"
 
 #include <doctest/doctest.h>
@@ -282,4 +283,45 @@ TEST_CASE("queue signs shown or taken down go on the record for the ride's id")
     REQUIRE(simulation::actions::apply(p.world, Action { ShowQueueSigns { .ride = 9, .shown = false } }));
     CHECK(p.changed.queue_signs == std::vector<std::pair<save::model::ObjectId, bool>> { { 9, false } });
     CHECK(simulation::actions::apply(p.world, Action { ShowQueueSigns { .ride = 10 } }).error() == Refusal::Missing);
+}
+
+TEST_CASE("a gate is closed by its entity, and the editor changes a guest the simulation walks")
+{
+    Park p;
+    auto& r = p.sim.registry;
+    const entt::entity gate = r.create();
+    r.emplace<simulation::ParkGate>(gate);
+    REQUIRE(simulation::actions::apply(p.world, Action { CloseGate { .gate = gate } }));
+    CHECK(r.get<simulation::ParkGate>(gate).closed);
+    CHECK(simulation::actions::apply(p.world, Action { CloseGate { .gate = r.create() } }).error() == Refusal::Missing);
+    CHECK(CloseGate::kHostOnly);
+    CHECK(EditGuest::kHostOnly);
+
+    p.state.cheats_used = false;
+    const entt::entity guest = r.create();
+    r.emplace<simulation::Visitor>(guest);
+    r.emplace<simulation::Wallet>(guest);
+    r.emplace<simulation::Mood>(guest);
+    r.emplace<simulation::Needs>(guest);
+    REQUIRE(simulation::actions::apply(p.world, Action { EditGuest { .guest = guest, .text = "Lee" } }));
+    CHECK(r.get<simulation::Visitor>(guest).name == "Lee");
+    CHECK_FALSE(p.state.cheats_used);
+    REQUIRE(simulation::actions::apply(p.world, Action { EditGuest { .guest = guest, .edit = GuestEdit::Cash, .amount = 1234 } }));
+    CHECK(r.get<simulation::Wallet>(guest).cash == units::Money { 1234 });
+    CHECK(p.state.cheats_used);
+    REQUIRE(simulation::actions::apply(p.world, Action { EditGuest { .guest = guest, .edit = GuestEdit::Level, .level = simulation::GuestLevel::Hunger, .share = 0.8f } }));
+    CHECK(simulation::level_of(r, guest, simulation::GuestLevel::Hunger)->value == doctest::Approx(0.8f));
+    REQUIRE(simulation::actions::apply(p.world, Action { EditGuest { .guest = guest, .edit = GuestEdit::Taste, .share = 0.2f, .most = 0.6f } }));
+    CHECK(r.get<simulation::Taste>(guest).most.value == doctest::Approx(0.6f));
+    CHECK(simulation::actions::apply(p.world, Action { EditGuest { .guest = guest, .edit = GuestEdit::SendTo, .amount = 77 } }).error() == Refusal::Missing);
+    CHECK(simulation::actions::apply(p.world, Action { EditGuest { .guest = r.create(), .edit = GuestEdit::Cheer } }).error() == Refusal::Missing);
+}
+
+TEST_CASE("a display started or stopped is for whoever shows the park to put on")
+{
+    Park p;
+    CHECK(simulation::actions::apply(p.world, UseDeveloperTool { .tool = DeveloperTool::StartDisplay, .amount = 2 }) == 1);
+    CHECK(p.changed.display == 2);
+    (void)simulation::actions::apply(p.world, UseDeveloperTool { .tool = DeveloperTool::StopDisplay });
+    CHECK(p.changed.display == -1);
 }

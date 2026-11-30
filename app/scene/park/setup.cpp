@@ -1989,6 +1989,8 @@ namespace rct3::scene::park
         destroy_led_signs(device, scene.led_signs);
         destroy_park_glow(device, scene.glow);
         destroy_park_lens(device, scene.lens);
+        if (scene.small_world)
+            device.destroy_texture(scene.small_world);
         destroy_park_particles(device, scene.particles);
         destroy_park_fireworks(device, scene.fireworks);
         destroy_park_rain(device, scene.rain);

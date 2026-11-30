@@ -26,7 +26,9 @@
 #include "scene/park/view.hpp"
 #include "scene/park/water.hpp"
 #include "scene/pool_tools.hpp"
+#include "ui/scale.hpp"
 #include "ui/screens/build/pools.hpp"
+#include "ui/ui_renderer.hpp"
 #include "units/units.hpp"
 
 #include <algorithm>
@@ -640,7 +642,7 @@ namespace rct3::scene::park
         return scale_for(device, scene);
     }
 
-    void draw_park_scene(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, bool interface)
+    void draw_park_scene(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, bool interface, f32 world_scale)
     {
         scene.frame_uploads.clear();
         // The ripples on the still water of objects (fountain basins, rct3::park::kWaterPicture) move on to now.
@@ -729,6 +731,19 @@ namespace rct3::scene::park
             profiling::section("PlacingView", [&] { draw_view(device, scene, *placing, scene.placing.preview_target, scene.placing.preview_pixels, "placing view", render::hex("#7f7f7f"), [&] { draw_ghost_mesh(device, scene, scene.placing.preview_bones.empty() ? scene.placing.preview_mesh : scene.placing.preview_moving.mesh, rct3::park::view_projection(scene.placing.preview_camera, 1), scene.light, true); }); });
         if (!scene.photos.empty() && !scene.photo_reading)
             profiling::section("Photo", [&] { draw_photo(device, scene); });
+        // Below a 3D render scale of 1 the 3D view draws into the top-left share of its part of the screen, then is
+        // stretched over that part before the interface draws, at the screen's own pixels.
+        const std::optional<render::ScreenView> whole_view = device.view();
+        const bool small = world_scale < 1;
+        if (small)
+        {
+            const render::ScreenView area = whole_view.value_or(render::ScreenView { .size = device.screen_extent() });
+            device.end_pass();
+            device.set_view(render::ScreenView { area.x, area.y, { ui::scaled_pixels(area.size.width, world_scale), ui::scaled_pixels(area.size.height, world_scale) } });
+            render::PassDesc back;
+            back.clear = false;
+            device.begin_pass(back);
+        }
         const glm::mat4 view_projection = rct3::park::view_projection(scene.camera, aspect(device), scene.seat, scene.seat_across);
         const glm::vec3 eye = rct3::park::eye(scene.camera, scene.seat);
         profiling::section("Shadows", [&] { draw_shadow_map(device, scene); });
@@ -840,6 +855,53 @@ namespace rct3::scene::park
         if (!scene.lens.water.drops.empty())
             profiling::section("LensDrops", [&] { draw_park_lens(device, scene.lens); });
 
+        if (small)
+            profiling::section("Stretch", [&] {
+                const render::Extent size = device.extent();
+                if (scene.small_world && (scene.small_world_size.width != size.width || scene.small_world_size.height != size.height))
+                {
+                    device.destroy_texture(scene.small_world);
+                    scene.small_world = { };
+                }
+                // The screen is copied only into targets whose depth can be read.
+                if (!scene.small_world)
+                    if (auto made = device.create_texture({ .width = size.width, .height = size.height, .label = "small 3D view", .target = true, .readable_depth = true }))
+                    {
+                        scene.small_world = *made;
+                        scene.small_world_size = size;
+                    }
+                device.end_pass();
+                const bool copied = scene.small_world && device.copy_screen(scene.small_world);
+                device.set_view(whole_view);
+                render::PassDesc back;
+                back.clear = false;
+                device.begin_pass(back);
+                if (!copied)
+                    return;
+                const render::Extent screen = device.extent();
+                const f32 w = static_cast<f32>(screen.width);
+                const f32 h = static_cast<f32>(screen.height);
+                constexpr std::array<u8, 4> kWhite { 255, 255, 255, 255 };
+                const std::array<ui::Vertex, 6> corners { {
+                    { 0, 0, kWhite, 0, 0 },
+                    { w, 0, kWhite, 1, 0 },
+                    { w, h, kWhite, 1, 1 },
+                    { 0, 0, kWhite, 0, 0 },
+                    { w, h, kWhite, 1, 1 },
+                    { 0, h, kWhite, 0, 1 },
+                } };
+                const auto vertices = device.allocate_transient(std::as_bytes(std::span(corners)));
+                if (!vertices)
+                    return;
+                render::DrawCommand stretch;
+                stretch.pipeline = assets.renderer.opaque;
+                stretch.vertices = *vertices;
+                stretch.count = static_cast<u32>(corners.size());
+                stretch.transform = glm::ortho(0.0f, w, h, 0.0f, -1.0f, 1.0f);
+                stretch.texture = scene.small_world;
+                stretch.filter = device.smooth_scaling() ? render::Filter::Linear : render::Filter::Nearest;
+                device.draw(stretch);
+            });
         if (!interface || !scene.show_interface)
             return;
         const profiling::Scope zone("Interface");

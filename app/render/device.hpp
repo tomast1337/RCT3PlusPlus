@@ -130,6 +130,11 @@ namespace rct3::render
             smooth_scaling_ = smooth;
         }
 
+        [[nodiscard]] bool smooth_scaling() const
+        {
+            return smooth_scaling_;
+        }
+
         /// How bright the stretched screen shows: 0.5 as drawn, lower darker, higher brighter. Screenshots are
         /// taken before it, as drawn.
         void set_brightness(f32 brightness)

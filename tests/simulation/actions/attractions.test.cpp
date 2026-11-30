@@ -252,3 +252,47 @@ TEST_CASE("a tracked ride begins with no track, past every id, and is built on s
     CHECK(ride.track->segments.size() == 2);
     CHECK(check(p.world, NewTrackStretch { .ride = kTree }).error() == Refusal::Missing);
 }
+
+TEST_CASE("a tracked ride's stations take platforms of its type, each a new object, hidden where its type has none")
+{
+    Park p;
+    save::model::Ride& ride = p.rides.rides.emplace_back();
+    ride.kind = save::model::RideKind::Tracked;
+    ride.base.id = 60;
+    ride.platform_style = "Wood";
+    ride.platform_type = "Plat";
+    ride.track.emplace().segments.push_back({ .piece_count = 2 });
+    for (const i32 col : { 4, 5 })
+    {
+        const u64 scenery = 60 + static_cast<u64>(col);
+        ride.track->pieces.push_back({ .id = scenery + 10, .symbol = "Station:tks", .scenery = scenery, .tile_x = col, .tile_z = 2 });
+        p.objects.push_back({ .id = scenery, .symbol = "Station:tks", .overlay = "Kit", .col = col, .row = 2, .owner_ref = scenery });
+    }
+    p.track_catalogues["Kit"].pieces.push_back({ .record = { .name = "Station", .flags = rct3::park::track::kPieceStation } });
+    // Only the one platform kind stands at each end of the station; a type unread builds none.
+    p.platform_names[platform_file("Wood", "Plat")] = { "Platstart", "Platend" };
+    const save::model::RideIndex index { 0 };
+    update_platforms(p.world, index);
+    REQUIRE(p.changed.replatformed_rides.size() == 1);
+    std::vector<std::string> shown;
+    for (const save::model::TrackPiece& piece : ride.track->pieces)
+    {
+        REQUIRE(piece.platform);
+        const auto o = std::ranges::find_if(p.objects, [&](const save::model::PlacedObject& x) { return x.owner_ref == piece.platform->id && x.id != piece.platform->id; });
+        REQUIRE(o != p.objects.end());
+        CHECK(o->overlay == "Tracks/Platforms/Wood/Plat");
+        CHECK_FALSE(o->hidden);
+        shown.push_back(o->symbol);
+    }
+    CHECK(shown == std::vector<std::string> { "Platstart", "Platend" });
+    // Built again as it is, nothing changes; a type with no platform for a station hides them.
+    p.changed.replatformed_rides.clear();
+    update_platforms(p.world, index);
+    CHECK(p.changed.replatformed_rides.empty());
+    p.platform_names[platform_file("Wood", "Plat")] = { "Other" };
+    update_platforms(p.world, index);
+    CHECK(p.changed.replatformed_rides.size() == 1);
+    CHECK(std::ranges::count_if(p.objects, [](const save::model::PlacedObject& o) { return o.overlay == "Tracks/Platforms/Wood/Plat" && o.hidden; }) == 2);
+    // There is no side to build on of a track never split.
+    CHECK(check(p.world, SetTrackSplit { .ride = 60 }).error() == Refusal::NothingToDo);
+}

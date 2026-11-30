@@ -742,14 +742,16 @@ namespace rct3::scene::park
         } week_began;
         /// The cars of each simulated ride, by their places in `cars`, front to back.
         std::map<entt::entity, std::vector<usize>> ride_cars; ///< In the simulation, by ride; null when not there
-        /// Of tracked rides whose trains were made here (fit_trains), by ride: how each car of a train
+        /// Of tracked rides whose trains were made here (the actions on trains), by ride: how each car of a train
         /// sits on the track, by car.
         std::map<save::model::RideIndex, std::vector<rct3::park::object::CarFit>> car_fits;
-        /// Of tracked rides whose car models were loaded (fit_trains, or before their kind of train is changed), by
+        /// Of tracked rides whose car models were loaded (before their trains or their kind of train are changed), by
         /// ride: the kind of train each is to run, as the actions on trains read it.
         std::map<save::model::RideIndex, simulation::TrainKind> train_kinds;
         /// Tracked rides put to test or opened since the last update, whose trains are made ready to run then.
         std::vector<save::model::RideIndex> readying;
+        /// Tracked rides readied whose trains were asked for: each joins the paths once given them.
+        std::vector<save::model::RideIndex> readied;
         /// Of tracked rides whose window has shown or built them, by ride: how many cars their trains may have.
         /// Their trains can be changed while they are not open.
         std::map<save::model::RideIndex, ui::screens::info::TrainLimits> train_limits;

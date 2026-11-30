@@ -214,6 +214,7 @@ namespace rct3::simulation::actions
         std::vector<TrackLaid> track_laid { };
         /// Tracked rides whose pieces, stretches, platforms or settings changed: their course and pieces drawn again
         std::vector<save::model::ObjectId> track_changed { };
+        std::vector<save::model::ObjectId> replatformed_rides { }; ///< Tracked rides whose stations' platforms were built, changed or hidden
     };
 
     /// The parts of a park that actions read and change. Whoever runs the park owns them and lends them for the call.

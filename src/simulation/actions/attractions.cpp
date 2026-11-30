@@ -336,6 +336,9 @@ namespace rct3::simulation::actions
         (action.exit ? doors.exit : doors.entrance) = object;
         (action.exit ? doors.exit_spot : doors.entrance_spot) = save::model::PlacementSpot { object, action.door.col, action.door.row, action.door.height, static_cast<u8>(action.door.turn.value) };
         world.changed.placed_doors.push_back({ .ride = action.ride, .station = station, .exit = action.exit });
+        // Its station's platforms show steps down to its doors.
+        if (tracked)
+            update_platforms(world, index);
     }
 
     Outcome check(const World& world, const DemolishAttraction& action)

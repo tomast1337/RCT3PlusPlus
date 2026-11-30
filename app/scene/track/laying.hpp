@@ -51,8 +51,8 @@ namespace rct3::scene::track
     /// The colours the next piece is built in: as painted, else as the last piece, else as a new track starts.
     save::model::RideColours next_colours(const park::ParkScene& scene, const TrackBuilding& b);
 
-    /// Whether `shape` stands beside a platform.
-    bool has_platform(const rct3::park::track::PieceShape& shape);
+    using simulation::actions::has_platform;
+    using simulation::actions::platform_place;
 
     /// What the ride's station pieces take their platforms from: its platform type's file as a park names it,
     /// the platform pieces in it, and its doors. Nothing when it has no platform type, or its file is missing.
@@ -65,15 +65,15 @@ namespace rct3::scene::track
 
     std::optional<Platforms> ride_platforms(TrackBuilding& b, const save::model::Ride& ride, const ui::InterfaceAssets& assets);
 
-    /// Where a station piece of `shape` stands, from `neighbours`: which pieces beside it are stations and
-    /// whether it has any (their run and side are not read).
-    rct3::park::ride::PlatformPlace platform_place(const rct3::park::track::PieceShape& shape, const rct3::park::ride::PlatformPlace& neighbours);
+    /// The platform pieces of the platform type's file `overlay`, as a park names it, read once and kept for the
+    /// park's actions; none when it is not found.
+    std::optional<std::span<const std::string>> platform_names(TrackBuilding& b, const std::string& overlay, const config::game::GameInstall& install);
 
     /// The catalogue's piece a track piece is, laid as it is.
     std::optional<rct3::park::track::LaidPiece> laid_piece(const rct3::park::track::PieceCatalogue& c, const save::model::TrackPiece& piece);
 
-    /// Builds on in `state`, at the open end of its track: the last stretch of that track still open, made the
-    /// track's last.
+    /// Builds on in `state`, at the open end of its track: the last stretch of that track still open is made the
+    /// track's last as the park's actions apply (SetTrackSplit).
     void use_split(park::ParkScene& scene, TrackBuilding& b, rct3::park::track::SplitState state);
 
     /// Of the left and the right track of a ride of two, whether it is closed: none of its stretches is open.

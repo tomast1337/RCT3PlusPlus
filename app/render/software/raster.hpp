@@ -71,6 +71,8 @@ namespace rct3::render::software
         VertexStage vertex = nullptr; ///< None for programs this backend does not draw
         FragmentStage fragment = nullptr;
         u32 varyings = 0;
+        /// Reads what every pixel of a draw needs from its textures into the draw, once (DrawState::sun_views).
+        void (*prepare)(DrawState& draw) = nullptr;
     };
 
     inline constexpr usize kMaxAttributes = 10;
@@ -96,6 +98,10 @@ namespace rct3::render::software
         ScreenView viewport;    ///< Where clip space lands on the target
         ScreenView scissor;     ///< What may be drawn
         Extent target;          ///< The target's size
+        /// The sun's views and their extra numbers, as the shadow maps were drawn under, read from their texture
+        /// by Program::prepare.
+        std::array<glm::mat4, 2> sun_views { };
+        std::array<glm::vec4, 2> sun_view_more { };
     };
 
     /// Where one draw's vertices come from.

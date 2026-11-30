@@ -48,7 +48,7 @@ namespace rct3::ovl
         std::string_view texture; ///< Name of the texture item holding the glyphs, without the tag. Empty if none.
         /// Three fractions of the font's cell size N (the cell size in pixels is 1 / metrics[0]): the first is
         /// 1/N, the second the line height and the third the distance from the bottom of a line to the
-        /// baseline, as far as the layout code shows.
+        /// baseline, as far as the layout code shows. Layout multiplies them by the text size in pixels.
         std::array<f32, 3> metrics { };
         u32 weight = 0; ///< 400 normal or 700 bold
         /// Code of the first glyph for fonts without a code table (glyph i has code first_char + i), 0 otherwise.

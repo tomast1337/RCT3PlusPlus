@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Static shapes: fixed 3D models made of meshes, plus named attachment points (effects).
+// Static shapes: fixed 3D models made of meshes, plus named attachment points (effects). Bone shapes
+// (ovl/bone_shape.hpp) use the same per-mesh fields, described here.
 #pragma once
 
 #include "core/types.hpp"
@@ -24,8 +25,11 @@ namespace rct3::ovl
     {
         std::array<f32, 3> position { };
         std::array<f32, 3> normal { }; ///< Unit length in every file seen
-        /// Vertex colour, four bytes in file order (blue, green, red, alpha). Alpha is 255 in every file seen
-        /// and almost all vertices are white.
+        /// Vertex colour, four bytes in file order (blue, green, red, alpha), in the same place in bone shapes.
+        /// Alpha is 255 in every file seen and almost all vertices are white (99.95 percent of the 1.4 million
+        /// bone-shape vertices of a full install); the rest are a few tints (black, grey, a handful of saturated
+        /// colours). Whether the engine multiplies it into lighting for bone shapes was not confirmed, so draw
+        /// white-tinted and treat other values as optional.
         std::array<u8, 4> colour { };
         std::array<f32, 2> texcoord { }; ///< u, v. Origin at the top left of the image, values beyond 0..1 occur
     };
@@ -55,13 +59,17 @@ namespace rct3::ovl
         /// sorted pass). Always agrees with the texture style's name in files seen.
         u32 transparency = 0;
         /// Bit mask that selects special handling, 0 for almost all parts. Terrain and advertisement bits are
-        /// the `kMeshFlag*` constants. The low bits are not fully understood: 0x4 is present in every nonzero
-        /// value below 0x1000. With 0x8 it marks sign and entrance boards, which are drawn with the texture
-        /// style alone. With 0x10 it marks chain lifts and flowing water, with 0x20 or 0x40 wheels, whose
-        /// texture is likely animated at run time. Bit 0x1 is never stored.
+        /// the `kMeshFlag*` constants. Building a part's draw call, the engine checks the advertisement and
+        /// terrain bits first, then 0x4, and with 0x4 set 0x8, each choosing a different way to prepare the part.
+        /// What the two 0x4 paths differ in was not followed, so the low bits are described by which pieces
+        /// carry them: 0x4 is present in every nonzero value below 0x1000. With 0x8 it marks sign and entrance
+        /// boards (unlit, words shown on them), which all use the unlit opaque styles and are drawn with the
+        /// texture style alone. With 0x10 it marks chain lifts, chain-like ride pieces and flowing water, whose
+        /// texture scrolls; with 0x20 or 0x40 wheels, for which the engine's handling was not found. Bit 0x1 is
+        /// never stored and 0x2 does not appear below 0x1000.
         u32 texture_flags = 0;
         /// Face culling, a Direct3D cull mode: 1 draws both sides of every triangle, 3 draws only the front
-        /// (triangles wound clockwise as seen from outside in the game's left-handed space).
+        /// (triangles wound clockwise as seen from outside in the game's left-handed space). 2 does not occur.
         u32 sides = 0;
         u32 vertex_count = 0;
         u32 index_count = 0;

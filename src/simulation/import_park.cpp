@@ -592,6 +592,18 @@ namespace rct3::simulation
         r.destroy(swept.begin(), swept.end());
     }
 
+    void change_paths(SimWorld& world, std::span<const save::model::PathTile> laid, std::span<const save::model::PathTile> gone, const save::model::TerrainGrid& grid, const save::model::RideModel& rides, const rct3::park::pools::PoolMap& pools, std::span<const rct3::park::pools::PoolExtra> pool_extras, std::span<const save::model::WaterBody> water, const rct3::park::path::SolidTiles& boat_obstacles)
+    {
+        for (const save::model::PathTile& p : gone)
+            remove_path(world, p, grid);
+        for (const save::model::PathTile& p : laid)
+            (void)add_path(world, p, grid);
+        (void)relink_attractions(world, rides);
+        import_pools(world, pools, pool_extras);
+        // Boats keep out from under the paths laid low over their water.
+        boat_water(world, grid, water, boat_obstacles);
+    }
+
     void follow_ground(SimWorld& world, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& was, const save::model::TerrainGrid& grid, save::model::Tile first, save::model::Tile last)
     {
         const auto inside = [&](i32 col, i32 row) { return col >= first.col && col <= last.col && row >= first.row && row <= last.row; };

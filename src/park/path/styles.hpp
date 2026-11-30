@@ -12,10 +12,13 @@
 
 #include "ovl/overlay.hpp"
 #include "ovl/piece_set.hpp"
+#include "save/model/world.hpp"
 #include "units/units.hpp"
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -58,5 +61,8 @@ namespace rct3::park::path
     /// file in each folder whose loaders include path or queue types, in name order. Folders without a readable
     /// description are skipped.
     [[nodiscard]] std::vector<PathStyle> folder_path_styles(const std::filesystem::path& folder);
+
+    /// Of `styles`, the one `path` was laid in: a queue's style for a queue, a path's for a path, by its name.
+    [[nodiscard]] std::optional<const PathStyle&> laid_style(std::span<const PathStyle> styles, const save::model::PathTile& path);
 
 } // namespace rct3::park::path

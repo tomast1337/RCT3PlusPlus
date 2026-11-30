@@ -223,4 +223,23 @@ namespace rct3::park
         return line;
     }
 
+    LaidJoin join_laid(save::model::RideModel& rides, std::vector<save::model::PathTile>& paths, const save::model::TerrainGrid& grid, const NextPiece& piece, u64 new_line)
+    {
+        LaidJoin out;
+        const save::model::PathTile laid = paths.back();
+        const bool queue = laid.kind == save::model::PathKind::Queue;
+        if (queue)
+        {
+            out.entrance = entrance_beside(rides, piece.spot, laid.elevation ? laid.elevation->quantised_height : piece.start);
+            out.line = out.entrance ? join_entrance(rides, paths, grid, paths.size() - 1, *out.entrance, new_line) : join_line(rides, paths, grid, paths.size() - 1);
+        }
+        for (usize i = 0; i < paths.size(); ++i)
+        {
+            const bool candidate = queue ? i + 1 == paths.size() : paths[i].queue && std::abs(paths[i].col - laid.col) + std::abs(paths[i].row - laid.row) == 1;
+            if (candidate && turn_to_path(paths, grid, i))
+                out.turned.push_back(i);
+        }
+        return out;
+    }
+
 } // namespace rct3::park

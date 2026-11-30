@@ -300,6 +300,25 @@ namespace rct3::park::path
         return choose(path, TilePaths(paths), grid, walls);
     }
 
+    save::model::PlacedObject deck_object(const PathStyle& style, const save::model::PathTile& path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, u64 id)
+    {
+        const auto [symbol, turn] = deck_for(style, path, paths, grid);
+        const save::model::PathElevation& e = *path.elevation;
+        save::model::PlacedObject o;
+        o.id = id;
+        o.owner_ref = path.id;
+        o.symbol = symbol;
+        o.overlay = style.overlay;
+        o.col = path.col;
+        o.row = path.row;
+        // Stands on its low end: a piece going down is entered at its top.
+        o.base_height = e.quantised_height - (slope_falls(e.slope) ? static_cast<i32>(ground::path_rise(e.slope)) : 0);
+        o.rotation = turn.value;
+        // Held at its own height: an object with no offset from the ground would be put on the ground.
+        o.force_absolute_height = true;
+        return o;
+    }
+
     usize refresh_decks(std::span<const save::model::PathTile> paths, std::vector<save::model::PlacedObject>& objects, const save::model::TerrainGrid& grid, std::span<const PathStyle> styles, i32 low_col, i32 low_row, i32 high_col, i32 high_row, std::optional<const EdgeWalls&> walls)
     {
         const TilePaths tiles(paths);

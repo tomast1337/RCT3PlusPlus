@@ -116,6 +116,11 @@ namespace rct3::simulation
     /// boat ride's dock, as after the park's paths or water change. Nothing while no ride has boats.
     void boat_water(SimWorld& world, const save::model::TerrainGrid& grid, std::span<const save::model::WaterBody> water, const rct3::park::path::SolidTiles& solids = { });
 
+    /// Takes paths `gone` out of the walks and brings `laid` (new, or changed) in, so guests use them at once; then the
+    /// attractions of `rides` and the pools of `pools` (with `pool_extras`, as import_pools takes them) find their
+    /// doors on the paths again, and boats take their water again, closed where `boat_obstacles` stand in it.
+    void change_paths(SimWorld& world, std::span<const save::model::PathTile> laid, std::span<const save::model::PathTile> gone, const save::model::TerrainGrid& grid, const save::model::RideModel& rides, const rct3::park::pools::PoolMap& pools, std::span<const rct3::park::pools::PoolExtra> pool_extras, std::span<const save::model::WaterBody> water, const rct3::park::path::SolidTiles& boat_obstacles);
+
     /// Links the rides of `added` whose stations, as their courses in `courses` run through them, stand on tiles
     /// side by side on the same level, so trains told to may leave them together.
     void link_stations(SimWorld& world, std::span<const entt::entity> added, std::span<const std::optional<rct3::park::track::TrackCourse>> courses, const save::model::TerrainGrid& grid);

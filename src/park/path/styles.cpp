@@ -131,4 +131,11 @@ namespace rct3::park::path
         return styles;
     }
 
+    std::optional<const PathStyle&> laid_style(std::span<const PathStyle> styles, const save::model::PathTile& path)
+    {
+        const bool queue = path.kind == save::model::PathKind::Queue;
+        const auto found = std::ranges::find_if(styles, [&](const PathStyle& s) { return s.queue == queue && s.name == path.surface_name; });
+        return found != styles.end() ? std::optional<const PathStyle&>(*found) : std::nullopt;
+    }
+
 } // namespace rct3::park::path

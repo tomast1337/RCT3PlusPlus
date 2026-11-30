@@ -955,11 +955,8 @@ namespace rct3::scene::park
         else if (change.id == ui::screens::info::control_id(QueueSigns))
         {
             // The button turns them round.
-            if (scene.led_signs.hidden.contains(ride->base.id))
-                scene.led_signs.hidden.erase(ride->base.id);
-            else
-                scene.led_signs.hidden.insert(ride->base.id);
-            scene.led_signs.stale = true;
+            simulation::actions::ask(scene.actions, scene.sim, simulation::actions::ShowQueueSigns { .ride = ride->base.id, .shown = scene.led_signs.hidden.contains(ride->base.id) });
+            scene.info_after_actions = true;
         }
     }
 

@@ -8,6 +8,7 @@
 #include "simulation/actions/attraction_state.hpp"
 #include "simulation/actions/attractions.hpp"
 #include "simulation/actions/developer.hpp"
+#include "simulation/actions/guests.hpp"
 #include "simulation/actions/looks.hpp"
 #include "simulation/actions/park_management.hpp"
 #include "simulation/actions/paths.hpp"
@@ -42,8 +43,8 @@ namespace rct3::simulation::actions
         LayPool, TakeUpPool, PutPoolExtra, RemovePoolRoom, SellPoolComplex, ChangePoolComplex,
         // Zoo
         BuyAnimal, Enclose, SellAnimal, ReleaseAnimal, TranquiliseAnimal, OpenCrate, RenameAnimal, CallKeeper, FeedAnimals, PickUp, SetDown,
-        // Staff patrols
-        PaintPatrol, CopyPatrol>;
+        // Staff patrols, guests and what the park offers them
+        PaintPatrol, CopyPatrol, ChangeGuest, UseNameCheat, SetPassportRules, ReplaceBrokenItems, ShowQueueSigns>;
 
     /// Whether `action` can be done in `world` as it is now, and what it costs.
     [[nodiscard]] Outcome check(const World& world, const Action& action);

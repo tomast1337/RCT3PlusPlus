@@ -56,27 +56,12 @@ namespace rct3::scene::park
         const auto found = simulation::named_cheat(strings::to_utf8(name), cheats, [&](std::string_view key) { return strings::to_utf8(assets.strings->get(key)); });
         if (!found)
             return;
-        using enum simulation::NameCheat;
-        if (found->cheat != Nothing && found->cheat != NotYet)
-            scene.park.cheats_used = true;
-        switch (found->cheat)
-        {
-            case Money:
-                simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, units::Money { -simulation::kCheatMoney.value }, simulation::park::LedgerLine::Other, simulation::park::Charge::Always);
-                return;
-            case GuestCamera:
-                ride_person(scene, assets, shown, false);
-                return;
-            case NotYet:
-                logging::logger("park").info("name cheat {} is not in rct3++ yet", found->key);
-                break;
-            default:
-                break;
-        }
-        (void)simulation::set_off(scene.sim, found->cheat);
-        // Those with nothing to see at once say they are on, and those not here yet say so.
-        if (const std::string_view said = simulation::set_off_message(found->cheat); !said.empty())
-            simulation::park::post(scene.park.messages, { .text_key = std::string(said) });
+        // The view going with the guest is the player's own; the park sets the cheat off.
+        if (found->cheat == simulation::NameCheat::GuestCamera)
+            ride_person(scene, assets, shown, false);
+        else if (found->cheat == simulation::NameCheat::NotYet)
+            logging::logger("park").info("name cheat {} is not in rct3++ yet", found->key);
+        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::UseNameCheat { .cheat = found->cheat });
     }
 
     bool change_person(ParkScene& scene, usize shown, const ui::screens::info::InfoChange& change)
@@ -130,9 +115,8 @@ namespace rct3::scene::park
         save::model::Person& person = scene.people.guests[p.saved].person;
         if (change.id == ui::screens::info::person_control(Name))
         {
-            // A blank name keeps the old one.
-            if (!change.text.empty())
-                person.name = strings::to_utf8(change.text);
+            simulation::actions::ask(scene.actions, scene.sim, simulation::actions::ChangeGuest { .guest = person.id, .text = strings::to_utf8(change.text) });
+            scene.info_after_actions = true;
             return true;
         }
         if (change.id == ui::screens::info::person_control(ToConsole))
@@ -160,9 +144,7 @@ namespace rct3::scene::park
             simulation::actions::ask(scene.actions, scene.sim, simulation::actions::ChangeStaff { .worker = scene.people.staff.at(p.saved).person.id, .setting = simulation::actions::StaffSetting::Colour, .value = c, .pot = palette });
             return;
         }
-        change_people(scene);
-        p.pose.look.colours.at(palette) = c;
-        scene.people.guests.at(p.saved).person.appearance.palettes.at(palette) = c;
+        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::ChangeGuest { .guest = scene.people.guests.at(p.saved).person.id, .setting = simulation::actions::GuestSetting::Colour, .value = c, .pot = palette });
     }
 
     void fire(ParkScene& scene, usize shown)
@@ -176,7 +158,7 @@ namespace rct3::scene::park
     void show_changed_people(ParkScene& scene)
     {
         simulation::actions::Changed& changed = scene.actions.changed;
-        if (changed.sacked_staff.empty() && changed.hired_staff.empty() && changed.dressed_staff.empty())
+        if (changed.sacked_staff.empty() && changed.hired_staff.empty() && changed.dressed_staff.empty() && changed.dressed_guests.empty())
             return;
         change_people(scene);
         const auto shown_page = [&](usize page) { return std::ranges::find_if(scene.shown_people, [&](const ShownPerson& p) { return p.staff && p.saved == page; }); };
@@ -235,9 +217,17 @@ namespace rct3::scene::park
             if (const auto worker = simulation::actions::staff_of(scene.people, id))
                 if (const auto shown = shown_page(static_cast<usize>(&*worker - scene.people.staff.data())); shown != scene.shown_people.end())
                     dress(*shown, worker->person.appearance);
+        // A guest's colours as saved; their clothes stay, swimwear or not.
+        for (const save::model::PeopleObjectId id : changed.dressed_guests)
+            if (const auto guest = simulation::actions::guest_of(scene.people, id))
+                if (const auto shown = std::ranges::find_if(scene.shown_people, [&](const ShownPerson& p) { return !p.staff && p.saved == static_cast<usize>(&*guest - scene.people.guests.data()); }); shown != scene.shown_people.end())
+                    for (usize i = 0; i < shown->pose.look.colours.size(); ++i)
+                        if (guest->person.appearance.palettes[i] < kColourCells)
+                            shown->pose.look.colours[i] = guest->person.appearance.palettes[i];
         changed.sacked_staff.clear();
         changed.hired_staff.clear();
         changed.dressed_staff.clear();
+        changed.dressed_guests.clear();
     }
 
 } // namespace rct3::scene::park

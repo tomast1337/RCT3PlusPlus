@@ -997,15 +997,15 @@ namespace rct3::scene::park
                 if (change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Trains) || change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Cars) || change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::CarKind) || (change->id >= ui::screens::info::control_id(ui::screens::info::AttractionControl::SpeedSeries) && change->id <= ui::screens::info::control_id(ui::screens::info::AttractionControl::LateralSeries)))
                     show_info_page(scene, *info, assets, options);
             }
-            else if (auto* rules = change && scene.shown_prop && (change->id == ui::screens::info::kPassportStampsControl || change->id == ui::screens::info::kPassportGiftControl) ? scene.sim.registry.ctx().find<simulation::PassportRules>() : nullptr)
+            else if (change && scene.shown_prop && (change->id == ui::screens::info::kPassportStampsControl || change->id == ui::screens::info::kPassportGiftControl) && scene.sim.registry.ctx().contains<simulation::PassportRules>())
             {
                 // The rules are the park's, whichever post's window sets them.
                 const auto gifts = simulation::passport_gifts(scene.carried);
                 if (change->id == ui::screens::info::kPassportStampsControl)
-                    rules->stamps_for_gift = static_cast<u32>(std::clamp<i32>(change->value, 1, static_cast<i32>(simulation::kTuning.surroundings.most_stamps)));
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetPassportRules { .stamps = static_cast<u32>(std::clamp<i32>(change->value, 1, static_cast<i32>(simulation::kTuning.surroundings.most_stamps))) });
                 else if (change->value >= 0 && std::cmp_less(change->value, gifts.size()))
-                    simulation::set_passport_gift(*rules, gifts[static_cast<usize>(change->value)]->symbol, scene.carried);
-                open_prop(scene, *info, *scene.shown_prop, assets, options, scene.prop_tab);
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetPassportRules { .gift = gifts[static_cast<usize>(change->value)]->symbol });
+                scene.info_after_actions = true;
             }
             else if (const entt::entity home = change && scene.shown_prop ? animal_house_of(scene, scene.objects[scene.shown_prop->value]) : entt::null; home != entt::null)
             {
@@ -2957,8 +2957,8 @@ namespace rct3::scene::park
         if (const auto& p = asks.research_priority)
             simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetResearchPriority { .area = p->first, .weight = p->second });
         // Every broken path item back new at once, at the full price of each: the dear way, a handyman's the free one.
-        if (asks.replace_broken && facts.broken_items > 0 && simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, facts.replace_cost, simulation::park::LedgerLine::Landscaping, simulation::park::Charge::IfAffordable))
-            simulation::replace_broken(scene.sim);
+        if (asks.replace_broken && facts.broken_items > 0)
+            simulation::actions::ask(scene.actions, scene.sim, simulation::actions::ReplaceBrokenItems { });
         profiling::section("Footpaths", [&] { update_footpaths(device, scene, assets, options); });
         profiling::section("Supports", [&] { refresh_supports(scene, assets); });
         follow_footpaths(scene, elapsed);

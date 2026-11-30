@@ -117,6 +117,8 @@ namespace rct3::scene::park
         scene.park.cheats_used = true;
         switch (tool)
         {
+            // Wild birds are only to be looked at: they roll on the looks' dice, nothing is saved of them and no
+            // guest heeds them, so they come and go at once on this machine alone.
             case DebugTool::AddDucks:
                 return simulation::add_ducks(scene.sim, bird_ground(scene), kDebugFlock);
             case DebugTool::AddGulls:
@@ -204,6 +206,14 @@ namespace rct3::scene::park
         {
             scene.build.offer = rct3::park::BuildOffer(scene.park_model.content);
             scene.build.researching = std::nullopt;
+        }
+        for (const auto [ride, shown] : std::exchange(changed.queue_signs, { }))
+        {
+            if (shown)
+                scene.led_signs.hidden.erase(ride);
+            else
+                scene.led_signs.hidden.insert(ride);
+            scene.led_signs.stale = true;
         }
     }
 

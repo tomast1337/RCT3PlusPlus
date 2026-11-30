@@ -21,9 +21,11 @@ namespace rct3::ovl
         f32 time = 0;
         /// Translation for a position track. For a rotation track a rotation vector: its direction is the axis
         /// and its length the angle in radians, so the three values are not separate per-axis angles and have no
-        /// axis order. For a single axis it matches the bone's stored rotation under the row-vector convention
-        /// [[1,0,0],[0,cos,sin],[0,-sin,cos]]. Checked on thousands of bones whose first keyframe equals the
-        /// rest pose. How keyframes are blended between two times is not confirmed.
+        /// axis order: (a, 0, 0) is a turn of a radians about x. For a single axis it matches the bone's stored
+        /// rotation under the row-vector convention [[1,0,0],[0,cos,sin],[0,-sin,cos]]. Checked on thousands of
+        /// bones whose first keyframe equals the rest local transform stored in the bone shape. Whether the engine
+        /// blends between two rotation keys by interpolating the vector, the matrix or a quaternion is not
+        /// confirmed; playback here takes the shortest arc, a fair match for the small turns between shipped keys.
         std::array<f32, 3> value { };
     };
 

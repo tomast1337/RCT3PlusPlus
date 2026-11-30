@@ -47,10 +47,21 @@ namespace rct3::ovl
 
     struct SceneryVisual
     {
-        /// Bit mask. 0x01000000 is set on exactly the items of version-4 files and 0x02000000 on exactly the
-        /// items of version-5 files (the first and second expansion). The low bits mark plants (0x1, with
-        /// swaying, mostly), 0x2, 0x4 and 0x70 groups; their exact meaning is not confirmed. 0x1000 is set on
-        /// one item only (a ferris wheel); objects with this bit are handled separately when the level of detail is chosen.
+        /// Bit mask. What carries each bit in a full install:
+        ///
+        ///   bit           seen on                                     notes
+        ///   0x1           bushes, trees, light glows                  217 items, about half also sway
+        ///   0x2           litter, track data pieces, vomit and such   58 items, none sway
+        ///   0x4           trees and bushes                            70 items, 60 of them swaying
+        ///   0x10..0x40    stalls, buildings, crates                   together, as 0x70 or 0x60
+        ///   0x800         trains and carriage parts                   25 items
+        ///   0x1000        one item, a giant ferris wheel              handled apart when the level of detail is chosen
+        ///   1 << 24       every item of version-4 files               the first expansion
+        ///   1 << 25       every item of version-5 files               the second expansion
+        ///
+        /// The plant bits (0x1, 0x4) go with a non-zero `sway`, a brightness below 1 and a scale variation. The
+        /// groups 0x2, 0x4 and 0x70 fit what the objects are, but the engine's use of them was not confirmed
+        /// beyond 0x1000, so they describe the data, not behaviour.
         u32 flags = 0;
         f32 sway = 0;            ///< 0 for static items, 0.1 to 0.2 for plants
         f32 brightness = 0;      ///< 1, or 0.6 to 0.8 for plants

@@ -28,8 +28,8 @@ Suggested messages:
 - Fuzz targets live in `fuzz/<name>.cpp` (libFuzzer). Every new parser entry point that takes
   untrusted bytes gets one. Run `./nob fuzz <name> --seconds 60`. Corpora and crashes go to `local/`.
   Seeds under `fuzz/seeds/` and `fuzz/*.dict` must be synthetic.
-- Format specifications, when published, live in this repository's `docs/`, written in our own words. Fix
-  the spec in the same change that corrects the parser.
+- Format descriptions live in the parser's header as comments, written in our own words. Fix them in the
+  same change that corrects the parser.
 - Verify format claims against real game files, not only against existing docs. `ovl-dump` over the game
   install is the oracle.
 - Code in `third_party/` is off limits: do not edit it.

@@ -81,6 +81,7 @@
 #include "ui/inspect.hpp"
 #include "ui/key_map.hpp"
 #include "ui/language.hpp"
+#include "ui/scale.hpp"
 #include "ui/screens/park_view/tool_row.hpp"
 #include "units/units.hpp"
 #include "video/recording.hpp"
@@ -1486,11 +1487,12 @@ int main(int argc, char** argv)
                 });
                 prof::section("Draw", [&] {
                     // The anti-aliasing option picks among the levels the device offers, after none.
+                    const rct3::ui::RenderScales scales = rct3::ui::split_render_scale(front ? front->live->options.get(config::game::GameOption::RenderScale) / 100 : 1);
                     if (front)
                     {
                         const auto level = static_cast<usize>(front->live->options.choice(config::game::GameOption::AntiAliasing));
                         device->set_samples(level > 0 && level <= sample_levels.size() ? sample_levels[level - 1] : 1);
-                        device->set_render_scale(front->live->options.get(config::game::GameOption::RenderScale) / 100);
+                        device->set_render_scale(scales.screen);
                         device->set_smooth_scaling(front->live->options.get(config::game::GameOption::SmoothScaling) != 0);
                         device->set_brightness(front->live->options.get(config::game::GameOption::Brightness));
                     }
@@ -1512,7 +1514,7 @@ int main(int argc, char** argv)
                         if (widgets)
                             rct3::scene::draw_widget_demo(*device, *widgets);
                         else if (park && front)
-                            rct3::scene::park::draw_park_scene(*device, *park, front->assets, !screenshot || !script_shot.empty());
+                            rct3::scene::park::draw_park_scene(*device, *park, front->assets, !screenshot || !script_shot.empty(), scales.world);
                         else if (park_to_load && front)
                         {
                             // Warnings from here on are this load's.

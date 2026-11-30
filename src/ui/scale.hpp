@@ -30,4 +30,25 @@ namespace rct3::ui
         return chosen.value_or(auto_scale(height / render)) * render;
     }
 
+    /// The 3D render scale the player chose (a share of the window's pixels), split between the screen and the
+    /// park's 3D view on it. The screen, which the interface draws on, never has fewer pixels than the window, so
+    /// the interface stays sharp; above 1 the whole picture draws at more pixels and is shrunk to the window.
+    /// Below 1 the 3D view draws at `world` of the screen's sides and is stretched over it.
+    struct RenderScales
+    {
+        f32 screen = 1;
+        f32 world = 1;
+    };
+
+    [[nodiscard]] inline RenderScales split_render_scale(f32 chosen)
+    {
+        return { std::max(1.0f, chosen), std::min(1.0f, chosen) };
+    }
+
+    /// `pixels` at `scale` of them, rounded, at least 1.
+    [[nodiscard]] inline u32 scaled_pixels(u32 pixels, f32 scale)
+    {
+        return std::max(1u, static_cast<u32>(std::lround(static_cast<f32>(pixels) * scale)));
+    }
+
 } // namespace rct3::ui

@@ -52,6 +52,16 @@ namespace rct3::ui
         if (!pipeline)
             return std::unexpected(pipeline.error());
         renderer.pipeline = *pipeline;
+        render::PipelineDesc opaque_desc = desc;
+        opaque_desc.blend = render::BlendMode::Opaque;
+        opaque_desc.label = "ui opaque";
+        auto opaque = device.create_pipeline(opaque_desc);
+        if (!opaque)
+        {
+            destroy_ui_renderer(device, renderer);
+            return std::unexpected(opaque.error());
+        }
+        renderer.opaque = *opaque;
 
         auto shapes = device.create_pipeline(
             {
@@ -123,6 +133,7 @@ namespace rct3::ui
         device.destroy_texture(renderer.white);
         device.destroy_pipeline(renderer.pipeline);
         device.destroy_pipeline(renderer.shapes);
+        device.destroy_pipeline(renderer.opaque);
         renderer = { };
     }
 

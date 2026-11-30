@@ -19,6 +19,9 @@ namespace rct3::ui
     {
         render::PipelineHandle pipeline;
         render::PipelineHandle shapes;
+        /// As `pipeline`, but over what is there whatever the picture's alpha: for the park's 3D view stretched
+        /// over the screen.
+        render::PipelineHandle opaque;
         render::TextureHandle white;
     };
 

@@ -476,7 +476,10 @@ namespace rct3::scene::park
         ParkWater water;
         ParkWaterfalls waterfalls; ///< At the Waterfall detail option's level
         ParkGlow glow;
-        ParkLens lens;                                          ///< Water on the camera's lens
+        ParkLens lens; ///< Water on the camera's lens
+        /// The 3D view drawn at a 3D render scale below 1, copied out to be stretched over the screen.
+        render::TextureHandle small_world;
+        render::Extent small_world_size;
         ParkParticles particles;                                ///< The effects scenery and rides show
         ParkFireworks fireworks;                                ///< The park's firework displays
         ParkRain rain;                                          ///< Rain falling round the camera
@@ -1055,8 +1058,9 @@ namespace rct3::scene::park
     /// The colour to clear to before drawing the park.
     [[nodiscard]] render::Color park_background(const ParkScene& scene);
 
-    /// Draws the park, then its interface over it unless `interface` is false (a screenshot of the park alone).
-    void draw_park_scene(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, bool interface);
+    /// Draws the park, then its interface over it unless `interface` is false (a screenshot of the park alone). The
+    /// 3D view draws at `world_scale` of the screen's sides (ui::split_render_scale), stretched over the screen.
+    void draw_park_scene(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, bool interface, f32 world_scale);
 
     /// The park as it stands, in our own format (see parkfile/saved_park.hpp): the original park it started
     /// from and the player's changes. Guests, staff and the simulation are not kept.

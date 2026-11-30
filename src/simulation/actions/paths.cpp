@@ -32,15 +32,6 @@ namespace rct3::simulation::actions
             return found != world.path_styles.end() ? std::optional<const rct3::park::path::PathStyle&>(*found) : std::nullopt;
         }
 
-        /// An id past every path, placed object, ride and stall of the park.
-        u64 new_id(const World& world)
-        {
-            u64 last = last_object_id(world.objects, world.rides);
-            for (const save::model::PathTile& p : world.paths)
-                last = std::max(last, p.id);
-            return last + 1;
-        }
-
         bool affordable(const World& world, units::Money cost)
         {
             return !world.park.cash || cost <= units::Money { } || *world.park.cash >= cost;
@@ -141,7 +132,7 @@ namespace rct3::simulation::actions
             // Paid before the ground is cut; walking over the same piece costs nothing.
             if (!there && !park::book(world.park, world.model.finance, world.ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
                 break;
-            const u64 id = new_id(world);
+            const u64 id = new_object_id(world);
             if (!there && piece->cut)
                 rct3::park::cut_down(world.grid, *piece, b.heading);
             if (!rct3::park::lay_path(b, world.paths, *piece, style.name, id, piece->ground ? 0 : id + 1))
@@ -167,7 +158,7 @@ namespace rct3::simulation::actions
                     queue.queue->fence_overlay = rct3::park::kPlainQueueRailingOverlay;
                 }
             }
-            const rct3::park::LaidJoin joined = rct3::park::join_laid(world.rides, world.paths, world.grid, *piece, new_id(world));
+            const rct3::park::LaidJoin joined = rct3::park::join_laid(world.rides, world.paths, world.grid, *piece, new_object_id(world));
             for (const save::model::PathTile& p : world.paths)
                 if (joined.line && p.queue && p.queue->queue_line_ref == *joined.line && !std::ranges::contains(changed, p.id))
                     changed.push_back(p.id);
@@ -218,7 +209,7 @@ namespace rct3::simulation::actions
         if (!park::book(world.park, world.model.finance, world.ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
             return;
         LaidPaths laid { .by = LaidPaths::By::Stroke, .trail = { }, .pieces = { }, .changed = { }, .railed = { } };
-        u64 id = new_id(world);
+        u64 id = new_object_id(world);
         for (const save::model::Tile spot : plan.lay)
         {
             world.paths.push_back(rct3::park::ground_path(spot, style.name, id));

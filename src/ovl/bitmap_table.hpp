@@ -29,7 +29,8 @@ namespace rct3::ovl
     [[nodiscard]] std::optional<BitmapLayout> bitmap_layout(u32 format) noexcept;
 
     /// Bytes of all `levels` mip levels of a bitmap, stored from the largest level down with each level
-    /// halving both sides down to 1. Nothing for an unknown format.
+    /// halving both sides down to 1. Block formats store no level below 4x4: a smaller level still takes one
+    /// whole block. Nothing for an unknown format.
     [[nodiscard]] std::optional<u64> bitmap_data_size(u32 format, u32 width, u32 height, u32 levels) noexcept;
 
     struct Bitmap

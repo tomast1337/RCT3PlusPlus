@@ -2,6 +2,11 @@
 //
 // Flics: small image and frame-list items. They have no symbol name. Each one is a loader row whose
 // extra data chunk holds its payload.
+//
+// A revision 2 flic holds one image directly. A revision 3 flic holds a list of frame numbers, each an index into
+// the bitmaps of the bitmap table (ovl/bitmap_table.hpp) that comes before it in the same file, and nothing else.
+// A textured item reaches its pixels by pointing at the flic record: the first words of the flic are the same
+// record a texture's node points to (ovl/texture/texture.hpp).
 #pragma once
 
 #include "core/types.hpp"
@@ -31,7 +36,7 @@ namespace rct3::ovl
     {
         u32 revision = 0;    ///< Format revision of the handler that declares the flic: 2 or 3
         u32 frame_count = 0; ///< 1 for every revision 2 flic
-        f32 rate = 0;        ///< 1.0 in all files seen but one animation, which has 30.0
+        f32 rate = 0;        ///< 1.0 for 793 of 794 flics in a full install, 30.0 for one animation. Use not confirmed
         /// The item's extra data chunk. For revision 2 it is the 32-byte image header, then the pixels of the
         /// first mip level, then for each smaller level a 16-byte record (width, height, row bytes, row count)
         /// followed by its pixels, then 16 bytes of padding. Block formats store no level below 4x4.

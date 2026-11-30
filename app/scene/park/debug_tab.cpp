@@ -75,6 +75,10 @@ namespace rct3::scene::park
                     return D::BreedAnimals;
                 case DebugTool::AgeAnimals:
                     return D::AgeAnimals;
+                case DebugTool::StartDisplay:
+                    return D::StartDisplay;
+                case DebugTool::StopDisplay:
+                    return D::StopDisplay;
                 default:
                     return std::nullopt;
             }
@@ -109,11 +113,14 @@ namespace rct3::scene::park
             // At once, as a script expects to see it.
             simulation::actions::World world = action_world(scene);
             const simulation::actions::UseDeveloperTool used { .tool = *action, .amount = amount };
+            const bool playing = scene.fireworks.playing.has_value();
             const usize changed = simulation::actions::check(world, used) ? simulation::actions::apply(world, used) : 0;
             show_changed_park(device, scene, assets);
+            // A display started or stopped counts only when one is going up after, or was before.
+            if (tool == DebugTool::StartDisplay || tool == DebugTool::StopDisplay)
+                return (tool == DebugTool::StartDisplay ? scene.fireworks.playing.has_value() : playing) ? 1 : 0;
             return changed;
         }
-        const auto count = static_cast<usize>(std::max<i64>(amount, 0));
         scene.park.cheats_used = true;
         switch (tool)
         {
@@ -182,14 +189,6 @@ namespace rct3::scene::park
                 scene.held_motion = ParkScene::HeldMotion { .since = scene.clock, .in_turn = true, .everyone = everyone };
                 return 1;
             }
-            case DebugTool::StartDisplay:
-                return start_park_display(scene, count) ? 1 : 0;
-            case DebugTool::StopDisplay:
-            {
-                const bool playing = scene.fireworks.playing.has_value();
-                stop_park_display(scene);
-                return playing ? 1 : 0;
-            }
             default: // The developer actions, above
                 return 0;
         }
@@ -207,6 +206,10 @@ namespace rct3::scene::park
             scene.build.offer = rct3::park::BuildOffer(scene.park_model.content);
             scene.build.researching = std::nullopt;
         }
+        if (const auto display = std::exchange(changed.display, std::nullopt); display && *display < 0)
+            stop_park_display(scene);
+        else if (display)
+            (void)start_park_display(scene, static_cast<usize>(*display));
         for (const auto [ride, shown] : std::exchange(changed.queue_signs, { }))
         {
             if (shown)

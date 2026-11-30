@@ -116,9 +116,9 @@ namespace rct3::scene::park
             const bool playing = scene.fireworks.playing.has_value();
             const usize changed = simulation::actions::check(world, used) ? simulation::actions::apply(world, used) : 0;
             show_changed_park(device, scene, assets);
-            // A display started or stopped counts only when one is going up after, or was before.
+            // A display started counts only when the park has it, one stopped only when one was going up.
             if (tool == DebugTool::StartDisplay || tool == DebugTool::StopDisplay)
-                return (tool == DebugTool::StartDisplay ? scene.fireworks.playing.has_value() : playing) ? 1 : 0;
+                return (tool == DebugTool::StartDisplay ? amount >= 0 && std::cmp_less(amount, scene.fireworks.displays.size()) : playing) ? 1 : 0;
             return changed;
         }
         scene.park.cheats_used = true;

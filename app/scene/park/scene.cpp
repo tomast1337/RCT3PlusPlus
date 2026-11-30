@@ -639,8 +639,8 @@ namespace rct3::scene::park
                 if (nearest > length)
                     return (dart.left -= elapsed).value <= 0;
                 fire_park_particles(scene.particles, "Dust", ray.origin + ray.direction * nearest, glm::vec3(0, 1, 0));
-                if (struck && simulation::tranquilise(scene.sim, *struck))
-                    ++scene.darts_hit;
+                if (struck)
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::TranquiliseAnimal { .animal = *struck });
                 return true;
             });
         }
@@ -800,7 +800,7 @@ namespace rct3::scene::park
                     // A crate is opened by a click on it, with no window, and one round a darted animal is picked up
                     // to carry home; an animal out of it opens its window.
                     if (picked.animal && scene.sim.registry.get<simulation::Animal>(*picked.animal).job == simulation::AnimalJob::Crated)
-                        (void)simulation::open_crate(scene.sim, *picked.animal);
+                        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::OpenCrate { .animal = *picked.animal });
                     else if (picked.animal && scene.sim.registry.get<simulation::Animal>(*picked.animal).job == simulation::AnimalJob::AwaitingPickup)
                         (void)pick_up_animal(scene, *picked.animal);
                     else if (picked.animal)
@@ -1009,13 +1009,13 @@ namespace rct3::scene::park
             }
             else if (const entt::entity home = change && scene.shown_prop ? animal_house_of(scene, scene.objects[scene.shown_prop->value]) : entt::null; home != entt::null)
             {
-                auto& house = scene.sim.registry.get<simulation::AnimalHouse>(home);
+                const auto& house = scene.sim.registry.get<const simulation::AnimalHouse>(home);
                 if (change->id == ui::screens::info::kHouseLocateControl)
                     scene.camera.target = house.troughs;
                 else if (change->id == ui::screens::info::kHouseCallKeeperControl)
-                    (void)simulation::call_keeper(scene.sim, home);
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::CallKeeper { .house = house.object });
                 else if (change->id == ui::screens::info::kHouseScheduleControl && change->value >= 0 && change->value <= std::to_underlying(simulation::FeedingSchedule::Often))
-                    house.schedule = static_cast<simulation::FeedingSchedule>(change->value);
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::FeedAnimals { .house = house.object, .schedule = static_cast<simulation::FeedingSchedule>(change->value) });
             }
             else if (const auto room = change && scene.shown_prop ? pool_room(scene, scene.objects[scene.shown_prop->value]) : std::nullopt)
             {
@@ -1054,14 +1054,11 @@ namespace rct3::scene::park
                 else
                     open_prop(scene, *info, *scene.shown_prop, assets, options, scene.prop_tab);
             }
-            else if (auto* animal = change && scene.shown_animal ? scene.sim.registry.try_get<simulation::Animal>(*scene.shown_animal) : nullptr)
+            else if (change && scene.shown_animal && scene.sim.registry.valid(*scene.shown_animal) && scene.sim.registry.all_of<simulation::Animal>(*scene.shown_animal))
             {
                 // A blank name keeps the old one, as a person's does.
-                if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Name) && change->text.find_first_not_of(u' ') != std::u16string::npos)
-                {
-                    animal->name = strings::to_utf8(change->text);
-                    show_info_page(scene, *info, assets, options);
-                }
+                if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Name))
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::RenameAnimal { .animal = *scene.shown_animal, .name = strings::to_utf8(change->text) });
                 else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Locate))
                     scene.camera.target = scene.sim.registry.get<simulation::Pose>(*scene.shown_animal).position;
                 else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Camera))
@@ -1357,6 +1354,7 @@ namespace rct3::scene::park
                 track::show_changed_trains(device, scene, assets);
                 show_changed_park(device, scene, assets);
                 show_changed_pools(device, scene, assets);
+                show_changed_zoo(device, scene, assets);
                 // Tracked rides put to test or opened: their trains made ready, as the game does, and run round a whole
                 // circuit, a shuttle's track, or an unfinished one to its end, where they crash. While the panel builds an
                 // unfinished track, a test of it runs a ghost instead (scene/track/building.hpp); closing the panel readies it again.
@@ -2988,7 +2986,7 @@ namespace rct3::scene::park
         {
             if (const auto answer = question->take_answer(); answer && *answer == 0)
                 if (const auto animal = std::exchange(scene.animal_sale_asked, std::nullopt))
-                    (void)sell_animal(scene, assets, *animal);
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SellAnimal { .animal = *animal });
         }
         if (auto question = desktop.root().find_as<ui::widgets::QuestionBox>(kLakeName))
         {
@@ -3005,7 +3003,7 @@ namespace rct3::scene::park
         {
             if (const auto answer = question->take_answer(); answer && *answer == 0)
                 if (const auto animal = std::exchange(scene.release_asked, std::nullopt))
-                    release_animal(scene, *animal);
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::ReleaseAnimal { .animal = *animal });
         }
         if (auto question = desktop.root().find_as<ui::widgets::QuestionBox>(kDemolishName))
         {

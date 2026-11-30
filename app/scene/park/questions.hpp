@@ -46,8 +46,4 @@ namespace rct3::scene::park
     /// instead, the player told why.
     void ask_release(ParkScene& scene, const ui::StringTable& strings, const ui::Palette& palette, entt::entity animal);
 
-    /// Sets `animal` free when it may go (simulation::release_animal), closing its window and telling the player
-    /// of the publicity; one that may not go is refused as ask_release refuses it. Returns whether it went.
-    bool release_animal(ParkScene& scene, entt::entity animal);
-
 } // namespace rct3::scene::park

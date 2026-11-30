@@ -16,13 +16,16 @@
 #include "scene/park/animal_sale.hpp"
 #include "scene/park/attraction_state.hpp"
 #include "scene/park/debug_tab.hpp"
+#include "scene/park/holding.hpp"
 #include "scene/park/info_panel.hpp"
 #include "scene/park/poses.hpp"
 #include "scene/park/questions.hpp"
 #include "scene/park/refresh.hpp"
 #include "scene/park/scene.hpp"
 #include "scene/pool_tools.hpp"
+#include "simulation/actions/action.hpp"
 #include "simulation/animal_care.hpp"
+#include "simulation/animal_sale.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
 #include "simulation/crowds.hpp"
@@ -1511,7 +1514,8 @@ namespace rct3::scene
                     const auto* sitting = linger != nullptr && linger->at == simulation::PathItemKind::Bench && r.valid(linger->bench) ? linger : nullptr;
                     const auto* floating = r.try_get<simulation::Floating>(p.guest);
                     const auto* climbing = r.try_get<simulation::Climbing>(p.guest);
-                    const glm::vec3 at = (errand != nullptr && errand->kind == simulation::ErrandKind::Riding && floating == nullptr && climbing == nullptr) || sitting != nullptr ? standing : r.get<simulation::Pose>(p.guest).position; // Seated, in their seat
+                    // Seated, in their seat; held, where they are drawn, under the pointer
+                    const glm::vec3 at = (errand != nullptr && errand->kind == simulation::ErrandKind::Riding && floating == nullptr && climbing == nullptr) || sitting != nullptr ? standing : park::held_at(park, p.guest).value_or(r.get<simulation::Pose>(p.guest).position);
                     person["col"] = (at.x - park.grid.origin_x) / park.grid.tile_size_x;
                     person["row"] = (at.z - park.grid.origin_z) / park.grid.tile_size_z;
                     person["up"] = at.y;
@@ -1637,7 +1641,8 @@ namespace rct3::scene
             Json out = Json::array();
             for (const auto [e, animal, pose] : park.sim.registry.view<const simulation::Animal, const simulation::Pose>().each())
             {
-                const Json tile { { "col", g.tile_size_x > 0 ? (pose.position.x - g.origin_x) / g.tile_size_x : 0 }, { "row", g.tile_size_z > 0 ? (pose.position.z - g.origin_z) / g.tile_size_z : 0 } };
+                const glm::vec3 at = park::held_at(park, e).value_or(pose.position); // Held, where it is drawn
+                const Json tile { { "col", g.tile_size_x > 0 ? (at.x - g.origin_x) / g.tile_size_x : 0 }, { "row", g.tile_size_z > 0 ? (at.z - g.origin_z) / g.tile_size_z : 0 } };
                 const auto* hunter = park.sim.registry.try_get<simulation::Hunter>(e);
                 // The motion it is drawn in, by slot; empty in its crate or before it is drawn.
                 constexpr std::array<std::string_view, 31> kMotions { "Walk", "WalkSick", "Run", "Leap", "Stand", "StandSick", "Idle1", "Idle2", "EatIn", "EatLoop", "EatOut", "DrinkIn", "DrinkLoop", "DrinkOut", "SleepIn", "SleepLoop", "SleepOut", "Scratch", "InteractionA", "InteractionB", "HitObject", "ClickReaction", "", "", "", "TurnLeft20", "TurnLeft45", "TurnLeft90", "TurnRight20", "TurnRight45", "TurnRight90" };
@@ -1667,7 +1672,7 @@ namespace rct3::scene
                       { "generation", animal.generation },
                       { "job", kJobs.at(std::to_underlying(animal.job)) },
                       { "at", tile },
-                      { "height", pose.position.y } });
+                      { "height", at.y } });
             }
             return out;
         });
@@ -1697,15 +1702,22 @@ namespace rct3::scene
             const entt::entity e = a.at(0).is_number_unsigned() ? entt::entity { a[0].get<entt::id_type>() } : entt::null;
             if (!park.sim.registry.valid(e) || !park.sim.registry.all_of<simulation::Animal>(e))
                 throw std::invalid_argument("animals.release takes an animal's id from animals.list()");
-            return Json(park::release_animal(park, e));
+            // At once, as the script reads the result; the park shows it with the queue's next changes.
+            simulation::actions::World world = park::action_world(park);
+            const simulation::actions::Outcome done = simulation::actions::apply(world, simulation::actions::Action { simulation::actions::ReleaseAnimal { .animal = e } });
+            if (!done && !done.error().told.empty())
+                park.prizes.push_back(done.error().told);
+            return Json(done.has_value());
         });
         engine_.define("animals.sell", [this](const Json& a) -> Json {
             park::ParkScene& park = park_of(park_);
             const entt::entity e = a.at(0).is_number_unsigned() ? entt::entity { a[0].get<entt::id_type>() } : entt::null;
             if (!park.sim.registry.valid(e) || !park.sim.registry.all_of<simulation::Animal>(e))
                 throw std::invalid_argument("animals.sell takes an animal's id from animals.list()");
-            const std::optional<units::Money> got = park::sell_animal(park, front_->assets, e);
-            return got ? Json(got->value) : Json(nullptr);
+            const auto price = park::animal_buy_price(park, park.sim.registry.get<simulation::Animal>(e));
+            const units::Money got = price ? simulation::sale_price(*price, park.sim.registry.get<simulation::Animal>(e).health) : units::Money { };
+            simulation::actions::World world = park::action_world(park);
+            return simulation::actions::apply(world, simulation::actions::Action { simulation::actions::SellAnimal { .animal = e } }) ? Json(got.value) : Json(nullptr);
         });
         engine_.define("animals.move", [this](const Json& a) {
             park::ParkScene& park = park_of(park_);

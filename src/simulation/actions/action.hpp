@@ -21,6 +21,7 @@
 #include "simulation/actions/track.hpp"
 #include "simulation/actions/trains.hpp"
 #include "simulation/actions/world.hpp"
+#include "simulation/actions/zoo.hpp"
 
 #include <variant>
 
@@ -37,7 +38,9 @@ namespace rct3::simulation::actions
         // Tracked rides built
         NewTrackedRide, LayTrackPiece, CompleteTrack, LayDesign, RemoveTrackPiece, NewTrackStretch, SetArmAngles, SetTrackSplit,
         // Pools
-        LayPool, TakeUpPool, PutPoolExtra, RemovePoolRoom, SellPoolComplex, ChangePoolComplex>;
+        LayPool, TakeUpPool, PutPoolExtra, RemovePoolRoom, SellPoolComplex, ChangePoolComplex,
+        // Zoo
+        BuyAnimal, Enclose, SellAnimal, ReleaseAnimal, TranquiliseAnimal, OpenCrate, RenameAnimal, CallKeeper, FeedAnimals, PickUp, SetDown>;
 
     /// Whether `action` can be done in `world` as it is now, and what it costs.
     [[nodiscard]] Outcome check(const World& world, const Action& action);

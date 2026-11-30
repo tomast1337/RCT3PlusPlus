@@ -31,11 +31,11 @@ namespace rct3::scene::park
         bool allowed = false;          ///< They may be let go there
     };
 
-    /// Picks up the shown person `shown` (of ParkScene::shown_people). False when they cannot be picked up now:
-    /// not walking in the park, or on a ride.
+    /// Asks to pick up the shown person `shown` (of ParkScene::shown_people); they are held once it applies. False
+    /// when they cannot be picked up now: not walking in the park, or on a ride.
     bool pick_up_person(ParkScene& scene, usize shown);
 
-    /// Lifts `animal` into its crate (simulation::lift_animal). False when it cannot be lifted now.
+    /// Asks to lift `animal` into its crate (simulation::lift_animal). False when it cannot be lifted now.
     bool pick_up_animal(ParkScene& scene, entt::entity animal);
 
     /// What to do with the person held this frame.
@@ -45,6 +45,10 @@ namespace rct3::scene::park
         PutDown,  ///< Let them go where they hang, if they may be there
         GiveBack, ///< Send them back where they came from
     };
+
+    /// Where `who`, held by the player, hangs under the pointer; none before the pointer has been anywhere, or for
+    /// someone not held.
+    [[nodiscard]] std::optional<glm::vec3> held_at(const ParkScene& scene, entt::entity who);
 
     /// Hangs the held person over what is under the pointer at `at` (interface units, on a view `size`
     /// across), then does `hold` with them. Returns whether someone is held, so a click goes to nothing else.

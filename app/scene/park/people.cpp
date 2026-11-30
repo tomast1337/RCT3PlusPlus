@@ -229,8 +229,7 @@ namespace rct3::scene::park
             if (const auto hired = std::ranges::find(scene.shown_people, changed.hired_staff.back(), &ShownPerson::guest); hired != scene.shown_people.end())
             {
                 (void)hold_person(scene, { }, { }, Hold::GiveBack);
-                if (pick_up_person(scene, static_cast<usize>(hired - scene.shown_people.begin())))
-                    scene.holding->from = simulation::entrance_drop(scene.sim).value_or(scene.holding->from);
+                simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PickUp { .who = hired->guest, .back = simulation::entrance_drop(scene.sim) });
             }
         for (const save::model::PeopleObjectId id : changed.dressed_staff)
             if (const auto worker = simulation::actions::staff_of(scene.people, id))

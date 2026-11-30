@@ -1,0 +1,269 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "core/types.hpp"
+#include "park/build_catalogue.hpp"
+#include "simulation/actions/action.hpp"
+#include "simulation/actions/queue.hpp"
+#include "simulation/animal_care.hpp"
+#include "simulation/animals.hpp"
+#include "simulation/components.hpp"
+#include "simulation/park/finance.hpp"
+
+#include <algorithm>
+#include <array>
+#include <doctest/doctest.h>
+
+using namespace rct3;
+using namespace rct3::simulation::actions;
+using ovl::animal::AnimalAge;
+
+namespace
+{
+    /// A park of 6 by 3 flat tiles at height 4, owned but for the last column, with 10,000.00, whose build lists
+    /// sell an adult male zebra at 800.00 and a fence at 10.00 a length, paying back 2.00.
+    struct Park
+    {
+        simulation::SimWorld sim { };
+        simulation::park::ParkState state { };
+        save::model::ParkModel model { };
+        save::model::RideModel rides { };
+        simulation::Research research { };
+        std::optional<std::vector<simulation::ResearchItem>> research_items { };
+        std::optional<i64> ledger_month { };
+        simulation::DayClock day_clock { };
+        rct3::park::CarriedKinds carried { };
+        std::vector<save::model::StallIndex> unjoined_stalls { };
+        std::vector<rct3::park::track::TrackRules> track_rules { };
+        std::vector<std::optional<rct3::park::track::TrackCourse>> courses { };
+        rct3::park::pools::PoolMap pools { };
+        std::optional<save::model::RideIndex> building { };
+        std::vector<save::model::RideIndex> readying { };
+        std::vector<save::model::RideShow> shows { };
+        save::model::PeopleModel people { };
+        std::vector<entt::entity> staff_walkers { };
+        std::vector<rct3::park::person::Outfit> wardrobe { };
+        usize costumes_given = 0;
+        bool simulating = true;
+        std::vector<save::model::PlacedObject> objects { };
+        Changed changed { };
+        save::model::TerrainGrid grid { };
+        save::model::EnclosureMap enclosures { };
+        std::map<save::model::RideIndex, simulation::TrainKind> train_kinds { };
+        std::map<save::model::RideIndex, std::vector<rct3::park::object::CarFit>> car_fits { };
+        rct3::park::object::ObjectModels models { };
+        std::unordered_set<u64> placed { };
+        std::vector<save::model::BinState> bins { };
+        std::vector<save::model::SignState> signs { };
+        bool sandbox = false;
+        std::vector<save::model::PathTile> paths { };
+        save::model::WaterLayer water { };
+        std::vector<save::model::Waterfall> waterfalls { };
+        simulation::actions::GroundStroke stroke { };
+        std::vector<rct3::park::path::PathStyle> path_styles { };
+        std::vector<rct3::park::pools::PoolExtra> pool_extras { };
+        std::vector<rct3::park::BuildItem> items { };
+        std::vector<std::string> show_tricks { };
+        std::map<std::string, rct3::park::track::PieceCatalogue, std::less<>> track_catalogues { };
+        std::map<std::string, std::vector<std::string>, std::less<>> platform_names { };
+        World world { .sim = sim,
+                      .park = state,
+                      .model = model,
+                      .rides = rides,
+                      .research = research,
+                      .research_items = research_items,
+                      .ledger_month = ledger_month,
+                      .day_clock = day_clock,
+                      .carried = carried,
+                      .unjoined_stalls = unjoined_stalls,
+                      .track_rules = track_rules,
+                      .courses = courses,
+                      .pools = pools,
+                      .building = building,
+                      .readying = readying,
+                      .shows = shows,
+                      .people = people,
+                      .staff_walkers = staff_walkers,
+                      .wardrobe = wardrobe,
+                      .costumes_given = costumes_given,
+                      .simulating = simulating,
+                      .objects = objects,
+                      .changed = changed,
+                      .grid = grid,
+                      .enclosures = enclosures,
+                      .train_kinds = train_kinds,
+                      .car_fits = car_fits,
+                      .models = models,
+                      .placed = placed,
+                      .bins = bins,
+                      .signs = signs,
+                      .sandbox = sandbox,
+                      .paths = paths,
+                      .water = water,
+                      .waterfalls = waterfalls,
+                      .stroke = stroke,
+                      .path_styles = path_styles,
+                      .pool_extras = pool_extras,
+                      .build_items = items,
+                      .show_tricks = show_tricks,
+                      .track_catalogues = track_catalogues,
+                      .platform_names = platform_names };
+
+        Park()
+        {
+            state.cash = units::Money { 1'000'000 };
+            grid.width = 6;
+            grid.height = 3;
+            grid.tile_size_x = 4;
+            grid.tile_size_z = 4;
+            grid.cells.resize(18);
+            for (usize i = 0; i < grid.cells.size(); ++i)
+            {
+                grid.cells[i].corners.fill(4);
+                if (i % 6 != 5)
+                    grid.cells[i].flags = static_cast<u8>(save::model::TileFlag::Owned);
+            }
+            items.push_back({ .kind = rct3::park::BuildKind::Animal, .symbol = "Zebra", .overlay = "Animals", .price = units::Money { 80'000 }, .age = AnimalAge::AdultMale });
+            items.push_back({ .kind = rct3::park::BuildKind::EnclosureFence, .symbol = "Wire", .price = units::Money { 1'000 }, .refund = units::Money { -200 } });
+        }
+
+        /// A zebra standing on tile 1,1, out of its crate.
+        entt::entity zebra()
+        {
+            const entt::entity e = simulation::add_animal(sim, { .species = "Zebra", .overlay = "Animals", .name = "Zed", .male = true }, { 6, 4, 6 });
+            sim.registry.get<simulation::Animal>(e).job = simulation::AnimalJob::Idle;
+            return e;
+        }
+    };
+} // namespace
+
+TEST_CASE("an animal bought is paid for, named one of its names, and comes down in its crate")
+{
+    Park p;
+    const BuyAnimal buy { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::AdultMale, .at = { 1, 1 }, .names = { "Zak the Zebra", "Zed the Zebra" }, .plain_name = "Zebra" };
+    REQUIRE(simulation::actions::apply(p.world, Action { buy }));
+    CHECK(p.state.cash == units::Money { 1'000'000 - 80'000 });
+    const auto animals = p.sim.registry.view<const simulation::Animal>();
+    REQUIRE(animals.size() == 1);
+    const simulation::Animal& a = animals.get<const simulation::Animal>(animals.front());
+    CHECK((a.name == "Zak the Zebra" || a.name == "Zed the Zebra"));
+    CHECK(a.job == simulation::AnimalJob::Crated);
+    CHECK(a.male);
+    CHECK(p.sim.registry.all_of<simulation::AnimalCare>(animals.front()));
+    REQUIRE(p.changed.zoo.size() == 1);
+    CHECK(p.changed.zoo[0].by == ZooChanged::By::Bought);
+    CHECK(p.changed.zoo[0].cost == units::Money { 80'000 });
+}
+
+TEST_CASE("an animal is refused off the park's land, of a kind not sold, or when the park cannot pay")
+{
+    Park p;
+    CHECK(check(p.world, BuyAnimal { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::AdultMale, .at = { 5, 1 } }).error() == Refusal::Forbidden);
+    CHECK(check(p.world, BuyAnimal { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::YoungFemale, .at = { 1, 1 } }).error() == Refusal::Missing);
+    p.state.cash = units::Money { 100 };
+    ActionQueue queue;
+    ask(queue, p.sim, BuyAnimal { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::AdultMale, .at = { 1, 1 } });
+    apply_due(queue, p.world);
+    CHECK(p.sim.registry.view<const simulation::Animal>().empty());
+    CHECK(std::ranges::contains(p.state.messages.list, simulation::park::kCannotPayKey, &simulation::park::ParkMessage::text_key));
+}
+
+TEST_CASE("an enclosure drawn takes in the tiles, its fence paid for; taken out, the fence is paid back")
+{
+    Park p;
+    REQUIRE(simulation::actions::apply(p.world, Action { Enclose { .fence = "Wire", .from = { 1, 0 }, .to = { 2, 1 } } }));
+    CHECK(p.enclosures.at(1, 0).has_value());
+    CHECK(p.enclosures.at(2, 1).has_value());
+    CHECK_FALSE(p.enclosures.at(3, 1).has_value());
+    const units::Money paid = units::Money { 1'000'000 } - *p.state.cash;
+    CHECK(paid > units::Money { });
+    REQUIRE(p.changed.zoo.size() == 1);
+    CHECK(p.changed.zoo[0].cost == paid);
+
+    SUBCASE("taken out")
+    {
+        REQUIRE(simulation::actions::apply(p.world, Action { Enclose { .fence = std::string(rct3::park::kEnclosureDelete), .from = { 1, 0 }, .to = { 2, 1 } } }));
+        CHECK_FALSE(p.enclosures.at(1, 0).has_value());
+        CHECK(*p.state.cash > units::Money { 1'000'000 } - paid);
+    }
+    SUBCASE("refused with a fence not sold, or where nothing would change")
+    {
+        CHECK(check(p.world, Enclose { .fence = "Brick", .from = { 3, 0 }, .to = { 3, 0 } }).error() == Refusal::Missing);
+        CHECK(check(p.world, Enclose { .fence = "Wire", .from = { 5, 0 }, .to = { 5, 2 } }).error() == Refusal::NothingToDo); // Not the park's
+        CHECK(check(p.world, Enclose { .fence = "Wire", .from = { 1, 0 }, .to = { 2, 1 } }).error() == Refusal::NothingToDo);
+    }
+}
+
+TEST_CASE("an animal is sold out of its crate, released when grown and well, and renamed with a name not blank")
+{
+    Park p;
+    const entt::entity z = p.zebra();
+    CHECK(check(p.world, RenameAnimal { .animal = z, .name = " " }).error() == Refusal::NothingToDo);
+    REQUIRE(simulation::actions::apply(p.world, Action { RenameAnimal { .animal = z, .name = "Ziggy" } }));
+    CHECK(p.sim.registry.get<simulation::Animal>(z).name == "Ziggy");
+
+    SUBCASE("sold, it is gone and the money comes in")
+    {
+        p.sim.registry.get<simulation::Animal>(z).job = simulation::AnimalJob::Crated;
+        CHECK(check(p.world, SellAnimal { .animal = z }).error() == Refusal::Forbidden); // Still in its crate
+        p.sim.registry.get<simulation::Animal>(z).job = simulation::AnimalJob::Idle;
+        REQUIRE(simulation::actions::apply(p.world, Action { SellAnimal { .animal = z } }));
+        CHECK_FALSE(p.sim.registry.valid(z));
+        CHECK(*p.state.cash > units::Money { 1'000'000 });
+        CHECK(check(p.world, SellAnimal { .animal = z }).error() == Refusal::Missing);
+    }
+    SUBCASE("released; a young one is not, the player told in a box")
+    {
+        p.sim.registry.get<simulation::Animal>(z).adult = false;
+        const Outcome refused = check(p.world, ReleaseAnimal { .animal = z });
+        REQUIRE_FALSE(refused);
+        CHECK(refused.error().shown == Refusal::Shown::Box);
+        p.sim.registry.get<simulation::Animal>(z).adult = true;
+        REQUIRE(simulation::actions::apply(p.world, Action { ReleaseAnimal { .animal = z } }));
+        CHECK_FALSE(p.sim.registry.valid(z));
+    }
+}
+
+TEST_CASE("a dart puts an escaped animal to sleep, and a crate set down opens on a click")
+{
+    Park p;
+    const entt::entity z = p.zebra();
+    CHECK(check(p.world, TranquiliseAnimal { .animal = z }).error() == Refusal::NothingToDo); // Not escaped
+    p.sim.registry.get<simulation::Animal>(z).escaped = true;
+    REQUIRE(simulation::actions::apply(p.world, Action { TranquiliseAnimal { .animal = z } }));
+    CHECK(p.sim.registry.get<simulation::Animal>(z).job == simulation::AnimalJob::Tranquilised);
+    p.sim.registry.get<simulation::Animal>(z).job = simulation::AnimalJob::Crated;
+    REQUIRE(simulation::actions::apply(p.world, Action { OpenCrate { .animal = z } }));
+    CHECK(p.sim.registry.get<simulation::Animal>(z).job == simulation::AnimalJob::Idle);
+    CHECK(check(p.world, OpenCrate { .animal = z }).error() == Refusal::NothingToDo);
+}
+
+TEST_CASE("an animal picked up goes into its crate, carried unseen, and set down into the enclosure under it")
+{
+    Park p;
+    const entt::entity z = p.zebra();
+    p.sim.registry.get<simulation::Animal>(z).escaped = true;
+    REQUIRE(simulation::actions::apply(p.world, Action { Enclose { .fence = "Wire", .from = { 3, 0 }, .to = { 4, 2 } } }));
+    CHECK(check(p.world, SetDown { .who = z, .at = { 14, 4, 6 } }).error() == Refusal::Missing); // Not held
+    REQUIRE(simulation::actions::apply(p.world, Action { PickUp { .who = z } }));
+    CHECK(p.sim.registry.all_of<simulation::Held>(z));
+    CHECK(p.changed.zoo.back().by == ZooChanged::By::PickedUp);
+    CHECK(p.changed.zoo.back().at == glm::vec3 { 6, 4, 6 });
+    CHECK(check(p.world, PickUp { .who = z }).error() == Refusal::Forbidden); // Held already
+    REQUIRE(simulation::actions::apply(p.world, Action { SetDown { .who = z, .at = { 14, 4, 6 } } }));
+    CHECK_FALSE(p.sim.registry.all_of<simulation::Held>(z));
+    const simulation::Animal& a = p.sim.registry.get<simulation::Animal>(z);
+    CHECK(a.enclosure == p.enclosures.at(3, 1));
+    CHECK_FALSE(a.escaped);
+    CHECK(p.sim.registry.get<simulation::Pose>(z).position == glm::vec3 { 14, 4, 6 });
+}
+
+TEST_CASE("an animal house's keeper is called, and its feeding times set, by its placed object")
+{
+    Park p;
+    CHECK(check(p.world, CallKeeper { .house = 7 }).error() == Refusal::Missing);
+    CHECK(check(p.world, FeedAnimals { .house = 7, .schedule = simulation::FeedingSchedule::Often }).error() == Refusal::Missing);
+    const entt::entity keeper = simulation::add_animal_house(p.sim, { .object = 7, .troughs = { 6, 4, 6 } }, { 6, 4, 6 });
+    const entt::entity house = p.sim.registry.get<simulation::KeeperDuty>(keeper).house;
+    REQUIRE(simulation::actions::apply(p.world, Action { FeedAnimals { .house = 7, .schedule = simulation::FeedingSchedule::Often } }));
+    CHECK(p.sim.registry.get<simulation::AnimalHouse>(house).schedule == simulation::FeedingSchedule::Often);
+    CHECK(check(p.world, CallKeeper { .house = 7 }).has_value());
+}

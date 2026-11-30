@@ -7,6 +7,7 @@
 #include "park/path/furniture.hpp"
 #include "park/scenery_fit.hpp"
 #include "simulation/actions/ids.hpp"
+#include "simulation/actions/zoo.hpp"
 #include "simulation/components.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/park/finance.hpp"
@@ -196,6 +197,9 @@ namespace rct3::simulation::actions
             put.objects.push_back(id);
             put.cost += price;
         }
+        // An animal house brings its keeper's hut and troughs.
+        for (const u64 placed : put.objects)
+            house_animals(world, placed);
         if (!put.objects.empty())
             world.changed.put_scenery.push_back(std::move(put));
     }

@@ -50,7 +50,7 @@ namespace rct3::ui
         return name;
     }
 
-    std::string new_animal_name(const StringTable& strings, std::string_view species, ovl::animal::AnimalAge age, random::RandomState& dice)
+    std::vector<std::string> animal_name_choices(const StringTable& strings, std::string_view species, ovl::animal::AnimalAge age)
     {
         const bool male = age == ovl::animal::AnimalAge::AdultMale || age == ovl::animal::AnimalAge::YoungMale;
         const std::string_view list = male ? "GuestName_Male" : "GuestName_Female";
@@ -69,14 +69,22 @@ namespace rct3::ui
             if (!initial.empty() && strings::search_folded(first).starts_with(initial))
                 alike.push_back(first);
         }
-        const std::vector<std::u16string_view>& from = alike.empty() ? names : alike;
-        if (from.empty())
-            return strings::to_utf8(word);
-        std::u16string name(from[random::below(dice, from.size())]);
-        for (const std::u16string_view part : { strings.get("AnimalMiddleNameThe"), std::u16string_view(word) })
-            if (!part.empty())
-                name += u' ' + std::u16string(part);
-        return strings::to_utf8(name);
+        std::vector<std::string> out;
+        for (const std::u16string_view first : alike.empty() ? names : alike)
+        {
+            std::u16string name(first);
+            for (const std::u16string_view part : { strings.get("AnimalMiddleNameThe"), std::u16string_view(word) })
+                if (!part.empty())
+                    name += u' ' + std::u16string(part);
+            out.push_back(strings::to_utf8(name));
+        }
+        return out;
+    }
+
+    std::string new_animal_name(const StringTable& strings, std::string_view species, ovl::animal::AnimalAge age, random::RandomState& dice)
+    {
+        const std::vector<std::string> names = animal_name_choices(strings, species, age);
+        return names.empty() ? strings::to_utf8(species_word(strings, species)) : names[random::below(dice, names.size())];
     }
 
     std::string son_name(const StringTable& strings, std::string_view father, i32 generation)

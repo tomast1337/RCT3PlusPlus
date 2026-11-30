@@ -206,6 +206,28 @@ namespace rct3::simulation::actions
         units::Money cost { };
     };
 
+    /// Of the zoo, what an action changed.
+    struct ZooChanged
+    {
+        enum class By : u8
+        {
+            Bought,   ///< `who` bought for `cost`, its crate coming down on `at`
+            Enclosed, ///< Enclosures drawn, paid `cost`, let go at `at`
+            Housed,   ///< An animal house given its keeper, and its hut `hut` placed when not 0
+            Sold,     ///< `who` sold, gone
+            Released, ///< `who` released, gone
+            Darted,   ///< `who` hit by a tranquiliser dart
+            Renamed,  ///< `who` given another name
+            PickedUp, ///< `who` picked up, to be given back at `at`
+            SetDown,  ///< `who` set down at `at`
+        };
+        By by;
+        entt::entity who = entt::null;
+        glm::vec3 at { 0.0f };
+        units::Money cost { };
+        u64 hut = 0;
+    };
+
     /// What applied actions changed of what the park is drawn from, for whoever draws it to build again only that,
     /// and then to empty, keeping the lists' memory. Lists are in the order the changes were made.
     struct Changed
@@ -237,6 +259,7 @@ namespace rct3::simulation::actions
         std::vector<save::model::ObjectId> track_changed { };
         std::vector<save::model::ObjectId> replatformed_rides { }; ///< Tracked rides whose stations' platforms were built, changed or hidden
         std::vector<PoolsChanged> pools { };
+        std::vector<ZooChanged> zoo { };
     };
 
     /// The parts of a park that actions read and change. Whoever runs the park owns them and lends them for the call.

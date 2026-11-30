@@ -15,6 +15,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace rct3::ui
 {
@@ -26,9 +27,13 @@ namespace rct3::ui
     /// generation's suffix put in.
     [[nodiscard]] std::string saved_animal_name(const StringTable& strings, const save::model::ZooAnimal& animal);
 
-    /// A name for a new animal of `species`, of the sex `age` says: a first name off that sex's list, picked with
-    /// `dice` among those starting with the species word's first letter (among them all when none does), then
-    /// "the" and the word.
+    /// The names a new animal of `species`, of the sex `age` says, may have: a first name off that sex's list among
+    /// those starting with the species word's first letter (among them all when none does), then "the" and the
+    /// word. Empty when the language has no first names.
+    [[nodiscard]] std::vector<std::string> animal_name_choices(const StringTable& strings, std::string_view species, ovl::animal::AnimalAge age);
+
+    /// A name for a new animal of `species`, one of animal_name_choices picked with `dice`, or the species word when
+    /// there are none.
     [[nodiscard]] std::string new_animal_name(const StringTable& strings, std::string_view species, ovl::animal::AnimalAge age, random::RandomState& dice);
 
     /// The name of a son named after his father `father`, of generation `generation`: the father's name with his

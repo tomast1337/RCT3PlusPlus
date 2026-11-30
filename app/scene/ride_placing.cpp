@@ -958,9 +958,6 @@ namespace rct3::scene
                 if (p.placed_scenery.size() > kUndoDepth && !p.stroke_from)
                     p.placed_scenery.erase(p.placed_scenery.begin());
             }
-            // shortcut: an animal house brings its keeper's hut at once, as enclosures are not built through the queue yet.
-            if (item && p.item && p.item->kind == rct3::park::BuildKind::Shelter && p.site)
-                house_placed(scene, assets, placed, *p.item, *p.site);
             // The woods beyond the edge grow with the park's: a tree planted near it seeds some there.
             if (item && scene.off_map_stream && rct3::park::is_plant(placed, scene.models))
             {
@@ -1108,6 +1105,9 @@ namespace rct3::scene
             // The tool stays out for the next one, as in the game; a prop moved is set down once (show_changed_scenery).
             if (p.step == RidePlacing::Step::Scenery)
             {
+                // An animal house brings its keeper's hut, whose model is read first.
+                if (!p.moving && p.item->kind == rct3::park::BuildKind::Shelter && !p.item->scenery.empty())
+                    (void)load_object_model(scene, p.models, assets, save::model::PlacedObject { .symbol = p.item->scenery, .overlay = p.item->overlay });
                 if (!p.moving)
                     simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceScenery { .objects = { *o } });
                 else if (p.moving->value < scene.objects.size() && !scene.objects[p.moving->value].hidden)

@@ -6,6 +6,7 @@
 #include "park/object/pick.hpp"
 #include "park/terrain_mesh.hpp"
 #include "scene/park/scene.hpp"
+#include "simulation/actions/queue.hpp"
 #include "simulation/components.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/systems.hpp"
@@ -98,10 +99,16 @@ namespace rct3::scene::park
     {
         const entt::entity staff = shown_staff(scene);
         if (!down || !scene.painting_patrol || staff == entt::null)
+        {
+            scene.patrol_tile.reset();
+            // And again once its last step is in.
+            scene.info_after_actions |= scene.patrol_stroke.has_value();
             return std::exchange(scene.patrol_stroke, std::nullopt).has_value();
+        }
         const auto tile = tile_at(scene, at, size);
-        if (!tile)
+        if (!tile || scene.patrol_tile == tile)
             return false;
+        scene.patrol_tile = tile;
         if (!scene.patrol_stroke)
         {
             // Adds, unless it starts on the area.
@@ -109,27 +116,15 @@ namespace rct3::scene::park
             scene.patrol_stroke = patrol == nullptr || !std::ranges::contains(patrol->tiles, *tile);
         }
         const i32 across = ui::screens::info::kPatrolBrushes.at(static_cast<usize>(std::clamp(scene.patrol_brush, 0, static_cast<i32>(ui::screens::info::kPatrolBrushes.size()) - 1)));
-        simulation::staff::paint_patrol(scene.sim.registry, staff, *tile, across, *scene.patrol_stroke);
+        const save::model::PeopleObjectId worker = scene.people.staff.at(scene.shown_people.at(*scene.shown_person).saved).person.id;
+        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PaintPatrol { .worker = worker, .tile = *tile, .across = across, .add = *scene.patrol_stroke });
         return false;
     }
 
     void copy_patrol(ParkScene& scene)
     {
-        const entt::entity staff = shown_staff(scene);
-        if (staff == entt::null)
-            return;
-        auto& r = scene.sim.registry;
-        const auto* patrol = r.try_get<simulation::staff::Patrol>(staff);
-        const simulation::StaffRole role = r.get<simulation::Staff>(staff).role;
-        for (const auto [e, other] : r.view<const simulation::Staff>().each())
-        {
-            if (e == staff || other.role != role)
-                continue;
-            if (patrol != nullptr)
-                r.emplace_or_replace<simulation::staff::Patrol>(e, simulation::staff::Patrol { patrol->tiles }); // The tiles, not the zone
-            else
-                r.remove<simulation::staff::Patrol>(e);
-        }
+        if (shown_staff(scene) != entt::null)
+            simulation::actions::ask(scene.actions, scene.sim, simulation::actions::CopyPatrol { .worker = scene.people.staff.at(scene.shown_people.at(*scene.shown_person).saved).person.id });
     }
 
     void draw_patrol(render::Device& device, const ParkScene& scene, const glm::mat4& transform, const render::SceneLight& light)

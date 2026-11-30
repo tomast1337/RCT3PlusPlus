@@ -1037,11 +1037,14 @@ namespace rct3::scene::park
             if (people)
             {
                 scene.people = std::move(*people);
-                // Workers go by the id they are saved under; those hired before rct3++ gave them one get theirs now.
-                std::unordered_set<save::model::PeopleObjectId> worker_ids;
+                // People go by the id they are saved under; those taken in before rct3++ gave them one get theirs now.
+                std::unordered_set<save::model::PeopleObjectId> person_ids;
                 for (save::model::Staff& s : scene.people.staff)
-                    if (s.person.id == 0 || !worker_ids.insert(s.person.id).second)
-                        worker_ids.insert(s.person.id = simulation::actions::new_person_id(scene.people));
+                    if (s.person.id == 0 || !person_ids.insert(s.person.id).second)
+                        person_ids.insert(s.person.id = simulation::actions::new_person_id(scene.people));
+                for (save::model::Guest& g : scene.people.guests)
+                    if (g.person.id == 0 || !person_ids.insert(g.person.id).second)
+                        person_ids.insert(g.person.id = simulation::actions::new_person_id(scene.people));
                 load_people_models(device, scene, install, seed);
                 load_zoo_animals(scene, install);
                 load_wild_birds(device, scene, install);

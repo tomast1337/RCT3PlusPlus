@@ -2,10 +2,10 @@
 //
 // How actions name what they change: by ids that stay the same while the park's lists change, never by a place in
 // a list. A ride or stall goes by the id it is saved under (AttractionCommon::id), a placed object by its own
-// (PlacedObject::id), and a guest by their entity, whose version tells someone gone from whoever is given their slot
-// after. A worker goes by the id they are saved under (Person::id), as some have no walker: a park seen without its
-// simulation, or one the save left off the paths. A zoo animal goes by its entity as a guest does, and a changing
-// room by its tile, which no other room has.
+// (PlacedObject::id), and a guest the simulation walks by their entity, whose version tells someone gone from whoever
+// is given their slot after; so does the park's gate. A worker, and a guest's page, go by the id they are saved under
+// (Person::id), as some have no walker: a park seen without its simulation, or one the save left off the paths. A zoo
+// animal goes by its entity as a guest does, and a changing room by its tile, which no other room has.
 #pragma once
 
 #include "save/model/people.hpp"
@@ -27,6 +27,9 @@ namespace rct3::simulation::actions
 
     /// The worker saved under `id`, unless the park has none.
     [[nodiscard]] std::optional<save::model::Staff&> staff_of(save::model::PeopleModel& people, save::model::PeopleObjectId id);
+
+    /// The guest saved under `id`, unless the park has none.
+    [[nodiscard]] std::optional<save::model::Guest&> guest_of(save::model::PeopleModel& people, save::model::PeopleObjectId id);
 
     /// The highest id a placed object, ride or stall of the park is saved under; a new object's goes past it. Objects
     /// built only to be seen (save::model::kFirstLookId) are left out.

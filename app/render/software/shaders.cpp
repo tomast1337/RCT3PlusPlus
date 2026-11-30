@@ -157,14 +157,24 @@ namespace rct3::render::software
             put(v, 12, vec2(through, side.y));
         }
 
+        // The sun's views in rows of `slot`'s texture: four texels of matrix columns, then one of extra numbers.
+        template<usize kSlot, i32 kRows> void read_sun_views(DrawState& d)
+        {
+            const Texture& view_texels = extra(d, kSlot);
+            for (i32 row = 0; row < kRows; ++row)
+            {
+                d.sun_views[static_cast<usize>(row)] = glm::mat4(load(view_texels, 0, row), load(view_texels, 1, row), load(view_texels, 2, row), load(view_texels, 3, row));
+                d.sun_view_more[static_cast<usize>(row)] = load(view_texels, 4, row);
+            }
+        }
+
         // How much of the sun reaches `world` by the shadow map in `shadow`, drawn as row `row` of the sun's view
         // says. shortcut: one blended 2 by 2 read where lit.slang averages 3 by 3 of them, so the shadow's edge is
         // harder; read more if the edges show stairs.
         f32 sunlit(const DrawState& d, const Texture& shadow, i32 row, vec3 world, vec3 n)
         {
-            const Texture& view_texels = extra(d, 1);
-            const glm::mat4 view(load(view_texels, 0, row), load(view_texels, 1, row), load(view_texels, 2, row), load(view_texels, 3, row));
-            const vec4 more = load(view_texels, 4, row);
+            const glm::mat4& view = d.sun_views[static_cast<usize>(row)];
+            const vec4 more = d.sun_view_more[static_cast<usize>(row)];
             const f32 facing = std::clamp(glm::dot(n, vec3(d.constants.a)), 0.05f, 1.0f);
             const f32 lean = std::min(std::sqrt(1.0f - facing * facing) / facing, 6.0f);
             const vec4 clip = view * vec4(world + n * more.x * (1.0f + lean), 1.0f);
@@ -656,9 +666,8 @@ namespace rct3::render::software
         // 1 where the sun reaches `at`, by the shadow map's texel there (water.slang averages 3 by 3).
         f32 water_sunlit(const DrawState& d, vec3 at)
         {
-            const Texture& view_texels = extra(d, 5);
-            const glm::mat4 view(load(view_texels, 0, 0), load(view_texels, 1, 0), load(view_texels, 2, 0), load(view_texels, 3, 0));
-            const vec4 more = load(view_texels, 4, 0);
+            const glm::mat4& view = d.sun_views[0];
+            const vec4 more = d.sun_view_more[0];
             const vec4 clip = view * vec4(at, 1.0f);
             const vec3 p = vec3(clip) / clip.w;
             const f32 edge = std::max(std::abs(p.x), std::abs(p.y));
@@ -1199,23 +1208,23 @@ namespace rct3::render::software
             case Shader::TexturedCutout:
                 return { textured_vertex, textured_cutout_fragment, 6 };
             case Shader::Lit:
-                return { lit_vertex, lit_fragment<0>, kLitVaryings };
+                return { lit_vertex, lit_fragment<0>, kLitVaryings, read_sun_views<1, 2> };
             case Shader::LitCutout:
-                return { lit_vertex, lit_fragment<1>, kLitVaryings };
+                return { lit_vertex, lit_fragment<1>, kLitVaryings, read_sun_views<1, 2> };
             case Shader::LitCrossing:
-                return { lit_crossing_vertex, lit_fragment<0>, kLitCrossingVaryings };
+                return { lit_crossing_vertex, lit_fragment<0>, kLitCrossingVaryings, read_sun_views<1, 2> };
             case Shader::LitCrossingCutout:
-                return { lit_crossing_vertex, lit_fragment<1>, kLitCrossingVaryings };
+                return { lit_crossing_vertex, lit_fragment<1>, kLitCrossingVaryings, read_sun_views<1, 2> };
             case Shader::LitLayerAdded:
-                return { lit_vertex, lit_fragment<2>, kLitVaryings };
+                return { lit_vertex, lit_fragment<2>, kLitVaryings, read_sun_views<1, 2> };
             case Shader::LitChrome:
-                return { lit_vertex, lit_fragment<4>, kLitVaryings };
+                return { lit_vertex, lit_fragment<4>, kLitVaryings, read_sun_views<1, 2> };
             case Shader::LitCrossingChrome:
-                return { lit_crossing_vertex, lit_fragment<4>, kLitCrossingVaryings };
+                return { lit_crossing_vertex, lit_fragment<4>, kLitCrossingVaryings, read_sun_views<1, 2> };
             case Shader::Water:
-                return { water_vertex, water_fragment, 17 };
+                return { water_vertex, water_fragment, 17, read_sun_views<5, 1> };
             case Shader::Waterfall:
-                return { waterfall_vertex, waterfall_fragment, 18 };
+                return { waterfall_vertex, waterfall_fragment, 18, read_sun_views<5, 1> };
             case Shader::Shape:
                 return { shape_vertex, shape_fragment, 34 };
             case Shader::Glow:

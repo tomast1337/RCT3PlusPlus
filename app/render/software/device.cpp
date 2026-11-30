@@ -341,6 +341,8 @@ namespace rct3::render::software
         const std::array<TextureHandle, kExtraTextures> extras = bound_extra_textures(command, p.desc.shader);
         for (usize i = 0; i < kExtraTextures; ++i)
             state.extras[i] = find_texture(extras[i]);
+        if (state.program.prepare != nullptr)
+            state.program.prepare(state);
         std::span<const std::byte> indices;
         if (command.indices.buffer)
         {

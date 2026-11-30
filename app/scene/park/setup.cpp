@@ -923,12 +923,15 @@ namespace rct3::scene::park
         for (usize i = 0; i < scene.car_spots.size(); ++i)
             if (scene.car_spots[i].ride == ride_index)
                 cars.push_back(i);
+        if (cars.empty())
+        {
+            scene.ride_cars.erase(entity);
+            return;
+        }
         auto* fleet = scene.sim.registry.try_get<simulation::Trains>(entity);
         const save::model::Ride& ride = scene.rides.rides[ride_index.value];
-        if (cars.empty())
-            scene.ride_cars.erase(entity);
         // A pool slide's cars swing in their trough as their car's file has them.
-        if (fleet != nullptr && !cars.empty())
+        if (fleet != nullptr)
             if (const auto model = scene.models.find(rct3::park::object::model_ref(scene.cars[cars.front()])); model != scene.models.end())
             {
                 // Each design weighs as its car's model has it; the first train's cars stand in the order it lists them.
@@ -972,7 +975,7 @@ namespace rct3::scene::park
                     l.drop = drop;
                 }
         }
-        if (cars.empty() || fleet == nullptr || fleet->trains.empty() || !scene.courses[ride_index.value] || ride.trains.empty())
+        if (fleet == nullptr || fleet->trains.empty() || !scene.courses[ride_index.value] || ride.trains.empty())
             return;
         // Riders of tracked rides board the first train as it waits at the station, seats front to back.
         // shortcut: rides built in the running park keep boarding straight in, upgrade with the station's

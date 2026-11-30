@@ -127,8 +127,9 @@ namespace rct3::render::software
             const f32* varyings = nullptr;
         };
 
-        // Sets up the triangle a, b, c (as on screen) into `batch`. False when it covers no pixel or is culled.
-        bool set_up(Batch& batch, u32 draw_index, const DrawState& draw, ScreenCorner a, ScreenCorner b, ScreenCorner c, CullMode cull)
+        // Sets up the triangle a, b, c (as on screen) into `triangles` and `planes`. False when it covers no pixel
+        // or is culled.
+        bool set_up(std::vector<Batch::Triangle>& triangles, std::vector<f32>& planes, u32 draw_index, const DrawState& draw, ScreenCorner a, ScreenCorner b, ScreenCorner c, CullMode cull)
         {
             f32 area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
             if (!(area != 0.0f) || !std::isfinite(area))
@@ -150,7 +151,7 @@ namespace rct3::render::software
             if (x0 >= x1 || y0 >= y1)
                 return false;
 
-            Batch::Triangle t { .draw = draw_index, .planes = static_cast<u32>(batch.planes.size()), .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1, .origin = { a.x, a.y } };
+            Batch::Triangle t { .draw = draw_index, .planes = static_cast<u32>(planes.size()), .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1, .origin = { a.x, a.y } };
             const std::array<const ScreenCorner*, 3> corner { &a, &b, &c };
             for (usize e = 0; e < 3; ++e)
             {
@@ -173,11 +174,11 @@ namespace rct3::render::software
             for (u32 k = 0; k < n; ++k)
             {
                 const glm::vec3 p = plane(a.varyings[k] * a.iw, b.varyings[k] * b.iw, c.varyings[k] * c.iw);
-                batch.planes.insert(batch.planes.end(), { p.x, p.y, p.z });
+                planes.insert(planes.end(), { p.x, p.y, p.z });
             }
             const glm::vec3 w = plane(a.iw, b.iw, c.iw);
-            batch.planes.insert(batch.planes.end(), { w.x, w.y, w.z });
-            batch.triangles.push_back(t);
+            planes.insert(planes.end(), { w.x, w.y, w.z });
+            triangles.push_back(t);
             return true;
         }
 
@@ -324,22 +325,25 @@ namespace rct3::render::software
             (*job_)(i);
     }
 
-    u32 add_triangles(Batch& batch, const DrawState& draw, const VertexSource& source, CullMode cull)
+    void queue_draw(Batch& batch, const DrawState& draw, const VertexSource& source, CullMode cull)
     {
-        const usize n = draw.program.varyings;
-        const usize stride = 4 + n;
-        const bool indexed = !source.indices.empty();
-        const usize index_size = source.index_type == IndexType::U16 ? 2 : 4;
-        if (indexed && (usize { source.first } + source.count) * index_size > source.indices.size())
-        {
-            assert(false && "draw reads past its index buffer");
-            return 0;
-        }
-        const auto vertex_at = [&](u32 i) -> i64 {
-            if (!indexed)
+        batch.queued.push_back({ .draw = static_cast<u32>(batch.draws.size()), .source = source, .cull = cull });
+        batch.draws.push_back(draw);
+        batch.queued_triangles += source.count / 3;
+    }
+
+    void set_up_queued(Batch& batch, WorkerPool& pool)
+    {
+        if (batch.queued.empty())
+            return;
+        if (batch.vertices.size() < batch.queued.size())
+            batch.vertices.resize(batch.queued.size());
+        const auto index_size = [](const VertexSource& source) -> usize { return source.index_type == IndexType::U16 ? 2 : 4; };
+        const auto vertex_at = [&](const VertexSource& source, u32 i) -> i64 {
+            if (source.indices.empty())
                 return i64 { source.first } + i;
-            const std::byte* at = source.indices.data() + (usize { source.first } + i) * index_size;
-            if (index_size == 2)
+            const std::byte* at = source.indices.data() + (usize { source.first } + i) * index_size(source);
+            if (index_size(source) == 2)
             {
                 u16 v = 0;
                 std::memcpy(&v, at, 2);
@@ -349,25 +353,7 @@ namespace rct3::render::software
             std::memcpy(&v, at, 4);
             return i64 { v } + source.vertex_offset;
         };
-
-        // The draw's vertices are run once each when they lie close together, as most do; else once a corner.
-        i64 lowest = std::numeric_limits<i64>::max();
-        i64 highest = -1;
-        for (u32 i = 0; i < source.count; ++i)
-        {
-            const i64 v = vertex_at(i);
-            lowest = std::min(lowest, v);
-            highest = std::max(highest, v);
-        }
-        usize attributes_end = 0;
-        for (const VertexAttribute& a : source.layout.attributes)
-            attributes_end = std::max(attributes_end, a.offset + attribute_bytes(a.format));
-        if (source.count < 3 || lowest < 0 || static_cast<usize>(highest) * source.layout.stride + attributes_end > source.vertices.size())
-        {
-            assert((source.count < 3 || lowest >= 0) && "draw reads past its vertex buffer");
-            return 0;
-        }
-        const auto shade = [&](i64 vertex, f32* out) {
+        const auto shade = [](const DrawState& draw, const VertexSource& source, i64 vertex, f32* out) {
             std::array<glm::vec4, kMaxAttributes> attributes;
             attributes.fill(glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
             const std::byte* at = source.vertices.data() + static_cast<usize>(vertex) * source.layout.stride;
@@ -375,65 +361,148 @@ namespace rct3::render::software
                 if (a.location < kMaxAttributes)
                     attributes[a.location] = read_attribute(at + a.offset, a.format);
             glm::vec4 clip;
-            draw.program.vertex(draw, attributes, clip, std::span<f32>(out + 4, n));
+            draw.program.vertex(draw, attributes, clip, std::span<f32>(out + 4, draw.program.varyings));
             std::memcpy(out, &clip, sizeof clip);
         };
-        const bool shared = static_cast<u64>(highest - lowest) < u64 { source.count } * 2 + 64;
-        if (shared)
-        {
-            batch.vertices.resize(static_cast<usize>(highest - lowest + 1) * stride);
+
+        // 1. Each draw checked, and its vertices run once each when they lie close together, as most do.
+        pool.run(static_cast<u32>(batch.queued.size()), [&](u32 i) {
+            Batch::Queued& q = batch.queued[i];
+            const VertexSource& source = q.source;
+            if (!source.indices.empty() && (usize { source.first } + source.count) * index_size(source) > source.indices.size())
+            {
+                assert(false && "draw reads past its index buffer");
+                return;
+            }
+            i64 lowest = std::numeric_limits<i64>::max();
+            i64 highest = -1;
+            for (u32 k = 0; k < source.count; ++k)
+            {
+                const i64 v = vertex_at(source, k);
+                lowest = std::min(lowest, v);
+                highest = std::max(highest, v);
+            }
+            usize attributes_end = 0;
+            for (const VertexAttribute& a : source.layout.attributes)
+                attributes_end = std::max(attributes_end, a.offset + attribute_bytes(a.format));
+            if (source.count < 3 || lowest < 0 || static_cast<usize>(highest) * source.layout.stride + attributes_end > source.vertices.size())
+            {
+                assert((source.count < 3 || lowest >= 0) && "draw reads past its vertex buffer");
+                return;
+            }
+            q.valid = true;
+            q.lowest = lowest;
+            q.shared = static_cast<u64>(highest - lowest) < u64 { source.count } * 2 + 64;
+            if (!q.shared)
+                return;
+            const DrawState& draw = batch.draws[q.draw];
+            const usize stride = 4 + draw.program.varyings;
+            std::vector<f32>& vertices = batch.vertices[i];
+            vertices.resize(static_cast<usize>(highest - lowest + 1) * stride);
             for (i64 v = lowest; v <= highest; ++v)
-                shade(v, batch.vertices.data() + static_cast<usize>(v - lowest) * stride);
+                shade(draw, source, v, vertices.data() + static_cast<usize>(v - lowest) * stride);
+        });
+
+        // 2. The draws' triangles cut into runs, so a big draw is shared out too.
+        constexpr u32 kPartTriangles = 1024;
+        usize parts = 0;
+        for (u32 i = 0; i < batch.queued.size(); ++i)
+        {
+            const Batch::Queued& q = batch.queued[i];
+            if (!q.valid)
+                continue;
+            const u32 triangles = q.source.count / 3;
+            for (u32 first = 0; first < triangles; first += kPartTriangles)
+            {
+                if (batch.parts.size() <= parts)
+                    batch.parts.emplace_back();
+                Batch::Part& part = batch.parts[parts++];
+                part.queued = i;
+                part.first = first * 3;
+                part.count = std::min(kPartTriangles, triangles - first) * 3;
+                part.triangles.clear();
+                part.planes.clear();
+            }
         }
 
-        const auto draw_index = static_cast<u32>(batch.draws.size());
-        batch.draws.push_back(draw);
-        const ScreenView& view = draw.viewport;
-        const auto to_screen = [&](const f32* c) {
-            const f32 iw = 1.0f / c[3];
-            return ScreenCorner { .x = static_cast<f32>(view.x) + (c[0] * iw * 0.5f + 0.5f) * static_cast<f32>(view.size.width), .y = static_cast<f32>(view.y) + (0.5f - c[1] * iw * 0.5f) * static_cast<f32>(view.size.height), .z = c[2] * iw, .iw = iw, .varyings = c + 4 };
-        };
-        std::array<Corner, kMaxCorners> corners;
-        u32 added = 0;
-        for (u32 i = 0; i + 2 < source.count; i += 3)
-        {
-            std::array<const f32*, 3> v { };
-            for (u32 k = 0; k < 3; ++k)
+        // 3. Each run's triangles clipped, culled and set up.
+        pool.run(static_cast<u32>(parts), [&](u32 part_index) {
+            Batch::Part& part = batch.parts[part_index];
+            const Batch::Queued& q = batch.queued[part.queued];
+            const DrawState& draw = batch.draws[q.draw];
+            const VertexSource& source = q.source;
+            const usize stride = 4 + draw.program.varyings;
+            const std::vector<f32>& vertices = batch.vertices[part.queued];
+            const ScreenView& view = draw.viewport;
+            const auto to_screen = [&](const f32* c) {
+                const f32 iw = 1.0f / c[3];
+                return ScreenCorner { .x = static_cast<f32>(view.x) + (c[0] * iw * 0.5f + 0.5f) * static_cast<f32>(view.size.width), .y = static_cast<f32>(view.y) + (0.5f - c[1] * iw * 0.5f) * static_cast<f32>(view.size.height), .z = c[2] * iw, .iw = iw, .varyings = c + 4 };
+            };
+            std::array<Corner, kMaxCorners> corners;
+            for (u32 i = part.first; i + 2 < part.first + part.count; i += 3)
             {
-                const i64 vertex = vertex_at(i + k);
-                if (shared)
-                {
-                    v[k] = batch.vertices.data() + static_cast<usize>(vertex - lowest) * stride;
-                }
-                else
-                {
-                    shade(vertex, corners[k].data());
-                    v[k] = corners[k].data();
-                }
-            }
-            bool all_inside = true;
-            for (i32 p = 0; p < 6 && all_inside; ++p)
-                for (const f32* c : v)
-                    all_inside = all_inside && inside(c, p) >= 0.0f;
-            if (all_inside)
-            {
-                added += set_up(batch, draw_index, draw, to_screen(v[0]), to_screen(v[1]), to_screen(v[2]), cull) ? 1 : 0;
-                continue;
-            }
-            if (shared)
+                std::array<const f32*, 3> v { };
                 for (u32 k = 0; k < 3; ++k)
-                    std::copy_n(v[k], stride, corners[k].begin());
-            const usize count = clip(corners, 3, stride);
-            for (usize k = 1; k + 1 < count; ++k)
-                added += set_up(batch, draw_index, draw, to_screen(corners[0].data()), to_screen(corners[k].data()), to_screen(corners[k + 1].data()), cull) ? 1 : 0;
+                {
+                    const i64 vertex = vertex_at(source, i + k);
+                    if (q.shared)
+                    {
+                        v[k] = vertices.data() + static_cast<usize>(vertex - q.lowest) * stride;
+                    }
+                    else
+                    {
+                        shade(draw, source, vertex, corners[k].data());
+                        v[k] = corners[k].data();
+                    }
+                }
+                bool all_inside = true;
+                for (i32 p = 0; p < 6 && all_inside; ++p)
+                    for (const f32* c : v)
+                        all_inside = all_inside && inside(c, p) >= 0.0f;
+                if (all_inside)
+                {
+                    set_up(part.triangles, part.planes, q.draw, draw, to_screen(v[0]), to_screen(v[1]), to_screen(v[2]), q.cull);
+                    continue;
+                }
+                if (q.shared)
+                    for (u32 k = 0; k < 3; ++k)
+                        std::copy_n(v[k], stride, corners[k].begin());
+                const usize count = clip(corners, 3, stride);
+                for (usize k = 1; k + 1 < count; ++k)
+                    set_up(part.triangles, part.planes, q.draw, draw, to_screen(corners[0].data()), to_screen(corners[k].data()), to_screen(corners[k + 1].data()), q.cull);
+            }
+        });
+
+        // 4. The runs put back in the order they were drawn.
+        usize triangles = batch.triangles.size();
+        usize planes = batch.planes.size();
+        for (usize i = 0; i < parts; ++i)
+        {
+            Batch::Part& part = batch.parts[i];
+            part.triangles_at = triangles;
+            part.planes_at = planes;
+            triangles += part.triangles.size();
+            planes += part.planes.size();
         }
-        if (added == 0)
-            batch.draws.pop_back();
-        return added;
+        batch.triangles.resize(triangles);
+        batch.planes.resize(planes);
+        pool.run(static_cast<u32>(parts), [&](u32 part_index) {
+            const Batch::Part& part = batch.parts[part_index];
+            for (usize i = 0; i < part.triangles.size(); ++i)
+            {
+                Batch::Triangle& t = batch.triangles[part.triangles_at + i];
+                t = part.triangles[i];
+                t.planes += static_cast<u32>(part.planes_at);
+            }
+            std::ranges::copy(part.planes, batch.planes.begin() + static_cast<std::ptrdiff_t>(part.planes_at));
+        });
+        batch.queued.clear();
+        batch.queued_triangles = 0;
     }
 
     void draw_batch(Batch& batch, Texture& target, WorkerPool& pool)
     {
+        set_up_queued(batch, pool);
         const i32 across = (static_cast<i32>(target.extent.width) + kTileSize - 1) / kTileSize;
         const i32 down = (static_cast<i32>(target.extent.height) + kTileSize - 1) / kTileSize;
         const auto tiles = static_cast<usize>(across * down);

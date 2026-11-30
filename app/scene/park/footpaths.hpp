@@ -183,9 +183,13 @@ namespace rct3::scene::park
     /// The path under the pointer at `at`, in interface units on a screen of `size`, by its id.
     [[nodiscard]] std::optional<u64> footpath_at(const ParkScene& scene, ui::Point at, ui::Point size);
 
-    /// Takes paths `ids` away, paying back what laying them cost, as selling them from the path panel does. The
-    /// first one's floating sum takes in `also` (above 0 for money in), paid for what stood on them.
-    void remove_footpaths(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, std::span<const u64> ids, units::Money also = { });
+    /// Asks for paths `ids` to be taken away, paying back what laying them cost, as selling them from the path panel
+    /// does, with the bins, benches, signs and the like on the tiles they leave bare.
+    void remove_footpaths(ParkScene& scene, const ui::InterfaceAssets& assets, std::span<const u64> ids);
+
+    /// Shows the paths actions laid and took away (simulation::actions::Changed): their pieces, railings and ground
+    /// built again, the money floating up, and the trail going on from them or backing up over them.
+    void show_changed_paths(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets);
 
     /// Joins the queues laid behind ride `ride`'s entrances to their stations' lines, as a queue laid there after
     /// the entrance joins; when the ride is demolished, its lines go back to plain queues instead.

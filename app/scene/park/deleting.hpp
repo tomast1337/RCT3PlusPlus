@@ -60,10 +60,6 @@ namespace rct3::scene::park
     /// their kinds say pulling one down costs (or gets back). The park entrance stays, told in a box.
     void ask_delete_props(ParkScene& scene, std::span<const save::model::PlacedObjectIndex> indices);
 
-    /// Takes paths `ids` away with the delete tools, and the bins, benches, signs and the like on their tiles, the
-    /// money for both floating up as one sum.
-    void delete_paths(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, std::span<const u64> ids);
-
     /// Pulls attraction `ref` down: it goes from the park with its doors, track and fence, its guests walk off
     /// (out of its queue at the entrance, riders off at the exit), and what it is worth comes back. It keeps its
     /// place in the scene's rides or stalls, marked, and saving leaves it out.
@@ -71,6 +67,6 @@ namespace rct3::scene::park
 
     /// Deletes what stands on the tiles from `a` to `b`: props and paths at once, and asks once about every
     /// ride and stall with a part there.
-    void delete_area(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, save::model::Tile a, save::model::Tile b);
+    void delete_area(ParkScene& scene, const ui::InterfaceAssets& assets, save::model::Tile a, save::model::Tile b);
 
 } // namespace rct3::scene::park

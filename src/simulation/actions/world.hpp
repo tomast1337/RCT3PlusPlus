@@ -6,7 +6,9 @@
 
 #include "core/types.hpp"
 #include "park/carried_goods.hpp"
+#include "park/footpath_builder.hpp"
 #include "park/object/mesh.hpp"
+#include "park/path/styles.hpp"
 #include "park/person/outfit.hpp"
 #include "park/pools/pools.hpp"
 #include "park/track/course.hpp"
@@ -56,10 +58,46 @@ namespace rct3::simulation::actions
             Deleted,   ///< Pulled down with the delete tools or its panel
             TakenBack, ///< Placed just before, and undone
             Moved,     ///< Picked up to be set down again
+            WithPaths, ///< Stood on paths taken away, and paid for with them (TakenPaths::items_paid)
         };
         By by = By::Deleted;
         std::vector<u64> objects { };
         units::Money paid { };
+    };
+
+    /// Paths one action laid, for the app to show.
+    struct LaidPaths
+    {
+        enum class By : u8
+        {
+            Click,  ///< The trail's next piece
+            Route,  ///< A route's pieces, one after another
+            Stroke, ///< Paths painted on the ground
+        };
+        /// A piece laid, or walked over where the same piece was already.
+        struct Piece
+        {
+            rct3::park::NextPiece piece { };
+            std::optional<u64> path { }; ///< The path laid; none when walked over
+            units::Money cost { };
+        };
+        By by = By::Click;
+        rct3::park::FootpathBuilder trail { }; ///< The trail laid on, as laying left it; none for a stroke
+        std::vector<Piece> pieces { };         ///< In the order laid
+        std::vector<u64> changed { };          ///< Paths laid, and those whose ends or line laying them changed
+        std::vector<u64> railed { };           ///< Of those, the queue tiles whose railings go up again
+    };
+
+    /// Paths one action took away, as they were, and what was paid back for each.
+    struct TakenPaths
+    {
+        struct Path
+        {
+            save::model::PathTile path { };
+            units::Money back { };
+        };
+        std::vector<Path> paths { };
+        units::Money items_paid { }; ///< For what guests used on them, taken with them
     };
 
     /// The ground and its water as a stroke shaping it found them: its lakes settle from there on every step, so a
@@ -107,6 +145,8 @@ namespace rct3::simulation::actions
         std::vector<PutScenery> put_scenery { };
         std::vector<TakenScenery> taken_scenery { };
         std::vector<GroundChanged> ground { };
+        std::vector<LaidPaths> laid_paths { };
+        std::vector<TakenPaths> taken_paths { };
         std::vector<save::model::Tile> walled_tiles { }; ///< Where a fence or wall went up or came down, which paths do not join across
         bool land_owned = false;                         ///< What the park owns changed: its boundary fence, and all objects placed again
         bool fences_worn = false;                        ///< Enclosure fence panels were worn or broken: all objects placed again
@@ -145,15 +185,17 @@ namespace rct3::simulation::actions
         const std::map<save::model::RideIndex, TrainKind>& train_kinds;
         /// Of tracked rides whose trains were fitted, by ride: how each car of a train sits on the track, by car.
         std::map<save::model::RideIndex, std::vector<rct3::park::object::CarFit>>& car_fits;
-        const rct3::park::object::ObjectModels& models;  ///< Of the objects placed, and those the player is placing
-        std::unordered_set<u64>& placed;                 ///< Scenery the player put down, by id, which the park keeps
-        std::vector<save::model::BinState>& bins;        ///< Of the litter bins among the objects
-        std::vector<save::model::SignState>& signs;      ///< Of the signs among the objects
-        const bool& sandbox;                             ///< Whether scenery may go anywhere on the map, owned or not
-        const std::vector<save::model::PathTile>& paths; ///< The park's paths, which scenery other than path items keeps off
-        save::model::WaterLayer& water;                  ///< The park's lakes
+        const rct3::park::object::ObjectModels& models; ///< Of the objects placed, and those the player is placing
+        std::unordered_set<u64>& placed;                ///< Scenery the player put down, by id, which the park keeps
+        std::vector<save::model::BinState>& bins;       ///< Of the litter bins among the objects
+        std::vector<save::model::SignState>& signs;     ///< Of the signs among the objects
+        const bool& sandbox;                            ///< Whether scenery may go anywhere on the map, owned or not
+        std::vector<save::model::PathTile>& paths;      ///< The park's paths, which scenery other than path items keeps off
+        save::model::WaterLayer& water;                 ///< The park's lakes
         std::vector<save::model::Waterfall>& waterfalls;
-        GroundStroke& stroke; ///< Of the ground being shaped, as the stroke found it
+        GroundStroke& stroke;                                         ///< Of the ground being shaped, as the stroke found it
+        const std::vector<rct3::park::path::PathStyle>& path_styles;  ///< The styles paths are laid in and priced by
+        const std::vector<rct3::park::pools::PoolExtra>& pool_extras; ///< Pool extras placed as scenery (simulation::import_pools)
     };
 
     /// Why an action was not done.

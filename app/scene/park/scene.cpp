@@ -486,7 +486,9 @@ namespace rct3::scene::park
                  .paths = scene.footpaths.paths,
                  .water = scene.footpaths.water,
                  .waterfalls = scene.footpaths.waterfalls,
-                 .stroke = scene.land.shaping };
+                 .stroke = scene.land.shaping,
+                 .path_styles = scene.footpaths.styles,
+                 .pool_extras = scene.scenery_pool_extras };
     }
 
     void update_park_scene(render::Device& device, ParkScene& scene, ui::InterfaceAssets& assets, const config::game::GameOptions& options, const ParkInput& input, const ui::KeyboardState& keyboard, units::Seconds elapsed)
@@ -704,7 +706,7 @@ namespace rct3::scene::park
                 panel->set_marked(deleting.corner.has_value());
                 const auto asked = panel->take_action();
                 if (asked == ui::screens::build::DeleteAreaAction::Delete && deleting.corner && deleting.other)
-                    delete_area(device, scene, assets, *deleting.corner, *deleting.other);
+                    delete_area(scene, assets, *deleting.corner, *deleting.other);
                 if (asked)
                 {
                     deleting.corner.reset();
@@ -739,7 +741,7 @@ namespace rct3::scene::park
                 else if (picked.prop)
                     ask_delete_props(scene, std::span(&*picked.prop, 1));
                 else if (const auto path = footpath_at(scene, at, size))
-                    delete_paths(device, scene, assets, std::span(&*path, 1));
+                    remove_footpaths(scene, assets, std::span(&*path, 1));
                 // What was taken stays among the objects, hidden: the tools out see its room free again.
                 scene.placing.solids_of.reset();
                 scene.footpaths.solids_of.reset();
@@ -1357,6 +1359,7 @@ namespace rct3::scene::park
                 show_changed_people(scene);
                 show_changed_looks(device, scene, assets);
                 show_changed_scenery(device, scene, assets);
+                show_changed_paths(device, scene, assets);
                 show_changed_ground(device, scene, assets);
                 track::show_changed_trains(device, scene, assets);
                 show_changed_park(device, scene, assets);

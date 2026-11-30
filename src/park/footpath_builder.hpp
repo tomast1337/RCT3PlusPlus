@@ -190,14 +190,13 @@ namespace rct3::park
     /// and moves on. Returns whether a path was added to `paths`.
     bool lay_path(FootpathBuilder& builder, std::vector<save::model::PathTile>& paths, const NextPiece& piece, std::string_view style, u64 id, u64 deck);
 
-    /// Steps back along the trail, taking its last piece away from `paths` when the trail laid it. Returns the
-    /// path removed.
-    std::optional<save::model::PathTile> remove_last(FootpathBuilder& builder, std::vector<save::model::PathTile>& paths);
+    /// Steps back along the trail, off its last piece. Returns the path the trail laid there, to be taken away;
+    /// none when it walked over one already there.
+    std::optional<u64> step_back(FootpathBuilder& builder);
 
-    /// Takes the paths `ids` away from `paths`, returning them in the order taken. Those at the trail's end go
-    /// first, newest first, stepping the trail back over them, so the arrow backs up; a piece further back on
-    /// the trail lets go of it, since the trail no longer leads on from its last piece.
-    std::vector<save::model::PathTile> remove_paths(FootpathBuilder& builder, std::vector<save::model::PathTile>& paths, std::span<const u64> ids);
+    /// The paths `ids` were taken away: the trail backs up over those at its end, so the arrow backs up, and lets go
+    /// of a piece further back on it, since it no longer leads on from its last piece.
+    void back_up(FootpathBuilder& builder, std::span<const u64> ids);
 
     /// Whether the turn controls can be used now.
     [[nodiscard]] bool can_turn(const FootpathBuilder& builder) noexcept;

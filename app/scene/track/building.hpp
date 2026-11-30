@@ -231,11 +231,6 @@ namespace rct3::scene::track
     /// platform type's. Whether both are read.
     bool read_platforms(park::ParkScene& scene, save::model::RideIndex ride, const ui::InterfaceAssets& assets);
 
-    /// Gives each station piece of the tracked ride `ride` the platform piece its type, its place in the station
-    /// and the doors beside it call for, at once (simulation::actions::update_platforms), for changes no action
-    /// makes. Nothing for a ride without a platform type.
-    void update_platforms(park::ParkScene& scene, save::model::RideIndex ride, const ui::InterfaceAssets& assets);
-
     /// A click on the park at `at`, in interface units on a screen of `size`, while a ride is built. With no
     /// pieces yet, lays its first piece where the ghost shows it. Otherwise a click on one of its pieces picks
     /// it to build over, stepping on toward the end of it nearer the click; one at the track's open end goes

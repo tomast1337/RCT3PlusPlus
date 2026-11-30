@@ -525,15 +525,6 @@ namespace rct3::scene::track
         return overlay && assets.install && load_catalogue(scene.building, *overlay, assets) && platform_names(scene.building, simulation::actions::platform_file(ride.platform_style, ride.platform_type), *assets.install);
     }
 
-    void update_platforms(park::ParkScene& scene, save::model::RideIndex ride_index, const ui::InterfaceAssets& assets)
-    {
-        if (!read_platforms(scene, ride_index, assets))
-            return;
-        wait_for_build(scene);
-        simulation::actions::World world = park::action_world(scene);
-        simulation::actions::update_platforms(world, ride_index);
-    }
-
     bool track_building_click(park::ParkScene& scene, const ui::InterfaceAssets& assets, ui::Point at, ui::Point size)
     {
         TrackBuilding& b = scene.building;

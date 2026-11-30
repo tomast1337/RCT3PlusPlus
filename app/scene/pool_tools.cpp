@@ -342,7 +342,7 @@ namespace rct3::scene
                     alone.rooms.push_back({ .symbol = item.symbol, .overlay = item.overlay, .col = tile->col, .row = tile->row, .side = side });
                 else
                     alone.extras.push_back({ .symbol = item.symbol, .overlay = item.overlay, .col = tile->col, .row = tile->row, .side = side, .fit = fit });
-                ghost = rct3::park::pools::pool_objects(alone, item.overlay, 0).back();
+                ghost = rct3::park::pools::pool_objects(alone, item.overlay, save::model::kFirstLookId - 1).back();
                 const bool on_square = room ? fits : scene.pools.at(tile->col, tile->row).has_value();
                 if (!on_square)
                     ghost->base_height = static_cast<i32>(std::lround(scene.grid.at(tile->col, tile->row).max_height()));
@@ -569,7 +569,7 @@ namespace rct3::scene
                     if (std::abs(s.col - at_spot.col) <= 1 && std::abs(s.row - at_spot.row) <= 1 && (s.col != at_spot.col || s.row != at_spot.row))
                         near.squares.push_back(s);
                 near.squares.push_back(piece->square);
-                for (save::model::PlacedObject& o : rct3::park::pools::pool_objects(near, rct3::park::kPoolOverlay, 0))
+                for (save::model::PlacedObject& o : rct3::park::pools::pool_objects(near, rct3::park::kPoolOverlay, save::model::kFirstLookId - 1))
                     if (o.col == at_spot.col && o.row == at_spot.row && o.base_height == piece->square.surface && o.symbol.starts_with("Path"))
                         ghost = std::move(o);
                 if (ghost && !load_object_model(scene, scene.placing.models, assets, *ghost))
@@ -652,7 +652,7 @@ namespace rct3::scene
                     const bool taking_up = t.item->symbol == rct3::park::kPoolDelete;
                     const auto [c0, r0, c1, r1] = marked(working->first, working->second);
                     std::vector<save::model::PlacedObject> pieces;
-                    for (save::model::PlacedObject& piece : rct3::park::pools::pool_objects(taking_up ? scene.pools : map, rct3::park::kPoolOverlay, 0, scene.pool_openings))
+                    for (save::model::PlacedObject& piece : rct3::park::pools::pool_objects(taking_up ? scene.pools : map, rct3::park::kPoolOverlay, save::model::kFirstLookId - 1, scene.pool_openings))
                         if (piece.col >= c0 && piece.col <= c1 && piece.row >= r0 && piece.row <= r1 && load_object_model(scene, scene.placing.models, assets, piece))
                             pieces.push_back(std::move(piece));
                     t.work = rct3::park::object::object_mesh(pieces, scene.models, scene.grid);
@@ -729,10 +729,6 @@ namespace rct3::scene
             const auto found = std::ranges::find_if(scene.objects, [&](const save::model::PlacedObject& o) { return (!shown_piece && o.id == shown->id) || same_piece(o); });
             scene.shown_prop = found != scene.objects.end() ? std::optional(save::model::PlacedObjectIndex { static_cast<usize>(found - scene.objects.begin()) }) : std::nullopt;
         }
-        // Pool rides' platforms show steps down the sides the paving now meets, or no longer does.
-        for (usize ride = 0; ride < scene.rides.rides.size() && ride < scene.track_rules.size(); ++ride)
-            if (scene.track_rules[ride].pool_ride && !scene.rides.rides[ride].base.demolished)
-                track::update_platforms(scene, save::model::RideIndex { ride }, assets);
         objects_changed(scene);
         std::vector<save::model::PoolWater>& water = scene.footpaths.pools;
         water.resize(scene.saved_pool_water);
@@ -759,6 +755,16 @@ namespace rct3::scene
         // The top square there goes as the delete tool takes it up, with what stands on it, the ground it dug put back.
         simulation::actions::ask(scene.actions, scene.sim, simulation::actions::TakeUpPool { .from = *tile, .to = *tile, .level = top->surface });
         return true;
+    }
+
+    void read_pool_ride_platforms(park::ParkScene& scene, const ui::InterfaceAssets& assets)
+    {
+        const auto lays = [](const simulation::actions::ActionQueue::Queued& q) { return std::holds_alternative<simulation::actions::LayPool>(q.action) || std::holds_alternative<simulation::actions::TakeUpPool>(q.action) || std::holds_alternative<simulation::actions::SellPoolComplex>(q.action); };
+        if (!std::ranges::any_of(scene.actions.waiting, lays))
+            return;
+        for (usize ride = 0; ride < scene.rides.rides.size() && ride < scene.track_rules.size(); ++ride)
+            if (scene.track_rules[ride].pool_ride && !scene.rides.rides[ride].base.demolished)
+                (void)track::read_platforms(scene, save::model::RideIndex { ride }, assets);
     }
 
     void show_changed_pools(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets)

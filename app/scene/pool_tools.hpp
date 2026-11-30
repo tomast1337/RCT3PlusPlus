@@ -68,6 +68,10 @@ namespace rct3::scene
 
     void pools_changed(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, std::optional<rct3::park::TileRect> touched = std::nullopt);
 
+    /// Reads the pool rides' track and platform pieces when pool work waits to apply, for its actions to build
+    /// their platforms the sides the paving meets.
+    void read_pool_ride_platforms(park::ParkScene& scene, const ui::InterfaceAssets& assets);
+
     /// Lays the pools' pieces again after actions changed them, pays out the money shown, and keeps the paths
     /// page's trail going from what it laid.
     void show_changed_pools(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);

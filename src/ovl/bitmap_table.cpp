@@ -14,6 +14,10 @@ namespace rct3::ovl
     {
 
         constexpr std::string_view kTableTag = "btbl";
+        // The reserved word of the row data and the two prefix words of the description chunk are 0 in all 188
+        // tables of a full install. The original reader ignores the reserved word, requires the first prefix
+        // word to be 0 and accepts 0 or 1 in the second (a flag, 0 in shipped files); a written table should
+        // hold 0 in all three. This reader checks none of them.
         constexpr usize kRowDataSize = 8; // {reserved, bitmap count}
         constexpr usize kPrefixSize = 8;  // two words before the bitmap descriptions
         constexpr usize kBitmapSize = 16; // {format, width, height, levels}

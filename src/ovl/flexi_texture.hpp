@@ -28,8 +28,8 @@ namespace rct3::ovl
         u32 flags = 0; ///< Same value as the texture's `flags` in all files seen
 
         /// 256 palette entries, 4 bytes each, stored as blue, green, red and a fourth byte that is not used as
-        /// alpha (it is zero in most textures). Decoded frames look right only in this order. Transparency comes
-        /// from the separate alpha plane.
+        /// alpha (it is zero in most textures). Decoded frames look right only in this order; red, green, blue
+        /// gives wrong colours. Transparency comes from the separate alpha plane, never from the palette.
         std::span<const std::byte> palette;
         std::span<const std::byte> pixels; ///< width * height palette indices
         /// width * height alpha values (0 transparent, 255 opaque), absent when the frame has no alpha plane.
@@ -44,12 +44,14 @@ namespace rct3::ovl
         u32 height = 0;
         /// 0 for single-frame textures, non-zero for all multi-frame ones. It is the playback speed in frames of
         /// the sequence per second: textures that differ only by a "slow" variant carry half the value. Seen
-        /// values are 3 to 25. The sequence position shown at clock time t (seconds) is
+        /// values are 3 to 25, on the 20 animated textures of an install. The sequence position shown at clock
+        /// time t (seconds) is
         /// (floor(animation * t) + offset) mod sequence.size(), where the offset is a per-use start phase that
         /// is 0 unless a piece wants to desynchronise copies of the same texture.
         u32 animation = 0;
         /// Bit mask, 0..7: which of three recolourable colour slots the texture uses. The art marks each slot
-        /// with a solid colour region: bit 0 blue, bit 1 magenta, bit 2 yellow.
+        /// with a solid marker colour that the game replaces with the player's colour choice: bit 0 blue, bit 1
+        /// magenta, bit 2 yellow. Equals the `flags` of every frame.
         u32 flags = 0;
 
         /// Order in which frames are shown, repeating entries are allowed and the list can be longer than

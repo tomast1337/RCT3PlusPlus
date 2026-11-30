@@ -3,7 +3,6 @@
 
 #include "core/types.hpp"
 #include "logging/log.hpp"
-#include "park/demolish_refund.hpp"
 #include "scene/enclosure_tools.hpp"
 #include "scene/park/ground.hpp"
 #include "scene/park/questions.hpp"
@@ -11,6 +10,7 @@
 #include "scene/park/scene.hpp"
 #include "scene/park/setup.hpp"
 #include "scene/park/view.hpp"
+#include "scene/track/laying.hpp"
 #include "simulation/actions/queue.hpp"
 #include "simulation/components.hpp"
 #include "simulation/import_park.hpp"
@@ -47,83 +47,80 @@ namespace rct3::scene::park
 
     void demolish(ParkScene& scene, const ui::InterfaceAssets& assets, rct3::park::AttractionRef ref)
     {
-        save::model::AttractionCommon* base = attraction_common(scene, ref);
+        const save::model::AttractionCommon* base = attraction_common(scene, ref);
         if (base == nullptr || base->demolished)
             return;
         const bool ride = ref.kind == rct3::park::AttractionRef::Kind::Ride;
         if (ride && scene.building.ride == ref.ride())
             track::close_track_building(scene);
         stop_ride_placing(scene);
-        wait_for_build(scene);
-        // shortcut: a flat ride or a stall gives back its item's price by the tracked rides' rule; use what its
-        // kind's data says it is worth once that is read.
-        const auto main = base->spot ? std::ranges::find(scene.objects, base->spot->object, &save::model::PlacedObject::id) : scene.objects.end();
-        const auto model = main != scene.objects.end() ? scene.models.find(rct3::park::object::model_ref(*main)) : scene.models.end();
-        const bool tracked = ride && scene.rides.rides[ref.index].kind == save::model::RideKind::Tracked;
-        const units::Money value = tracked ? track::track_cost(scene, ref.ride(), assets) : units::Money { model != scene.models.end() ? model->second.price : 0 };
-        const units::Money back = rct3::park::demolish_refund(value, (base->flags & save::model::AttractionCommon::kNeverOpened) == 0);
-        std::set<u64> parts;
-        // Its fence, which the park built round it, goes with it.
-        if (const auto fence = scene.ride_fence_pieces.find(base->id); ride && fence != scene.ride_fence_pieces.end())
-        {
-            parts.insert(fence->second.begin(), fence->second.end());
-            scene.ride_fence_pieces.erase(fence);
-        }
-        for (const auto& [id, owner] : scene.attractions)
-            if (owner == ref)
-                parts.insert(id);
-        if (ride && scene.rides.rides[ref.index].track)
-            for (const save::model::TrackPiece& piece : scene.rides.rides[ref.index].track->pieces)
-                if (piece.platform)
-                    parts.insert(piece.platform->id);
-        std::optional<glm::vec3> at;
-        for (usize i = 0; i < scene.objects.size(); ++i)
-        {
-            save::model::PlacedObject& o = scene.objects[i];
-            if (o.hidden || !(parts.contains(o.id) || parts.contains(o.owner_ref)))
-                continue;
-            o.hidden = true;
-            at = at.value_or(tile_point(scene.grid, { o.col, o.row }));
-            std::erase_if(scene.boned_rides, [&](const ParkScene::BonedRide& b) { return b.object.value == i; });
-        }
-        for (const u64 id : parts)
-            scene.attractions.erase(id);
-        for (const auto [e, a] : scene.sim.registry.view<const simulation::Attraction>().each())
-            if (a.saved == base->id)
-            {
-                scene.ride_cars.erase(e);
-                scene.ride_seats.erase(e);
-                scene.ride_seatings.erase(e);
-                simulation::pull_down(scene.sim, e);
-                break;
-            }
-        if (ride)
-            drop_ride_cars(scene, ref.ride());
-        if (ride && ref.index < scene.ride_entities.size())
-            scene.ride_entities[ref.index] = entt::null;
-        base->state = save::model::AttractionState::Closed;
-        base->demolished = true;
-        if (ride)
-            rejoin_queues(scene, assets, ref.ride());
-        if (ride && ref.index < scene.track_rules.size() && scene.track_rules[ref.index].crosses_enclosures && !scene.enclosures.tiles.empty())
-            enclosures_changed(scene, assets); // Its gates close up
+        // A tracked ride is worth its pieces, as its track's file prices them.
+        if (const auto overlay = ride ? track::ride_track_overlay(scene, ref.ride()) : std::nullopt)
+            (void)track::load_catalogue(scene.building, *overlay, assets);
+        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::DemolishAttraction { .attraction = base->id, .stall = !ride });
+    }
 
-        simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, -back, simulation::park::LedgerLine::RideConstruction, simulation::park::Charge::IfAffordable);
-        if (at)
-            float_money(scene, *at, back);
-        if (scene.shown == ref)
+    void show_changed_demolished(ParkScene& scene, const ui::InterfaceAssets& assets)
+    {
+        simulation::actions::Changed& changed = scene.actions.changed;
+        for (const simulation::actions::DemolishedAttraction& gone : changed.demolished)
         {
-            scene.shown.reset();
-            if (auto info = scene.desktop->root().find_as<ui::screens::info::InfoPanel>(kInfoName))
-                info->hide();
+            const auto in = [&](const auto& list) { return std::ranges::find(list, gone.attraction, [](const auto& a) { return a.base.id; }); };
+            const auto ride = gone.stall ? scene.rides.rides.end() : in(scene.rides.rides);
+            const auto stall = gone.stall ? in(scene.rides.stalls) : scene.rides.stalls.end();
+            if (ride == scene.rides.rides.end() && stall == scene.rides.stalls.end())
+                continue;
+            const rct3::park::AttractionRef ref = gone.stall ? rct3::park::AttractionRef::of(save::model::StallIndex { static_cast<usize>(stall - scene.rides.stalls.begin()) }) : rct3::park::AttractionRef::of(save::model::RideIndex { static_cast<usize>(ride - scene.rides.rides.begin()) });
+            const save::model::AttractionCommon& base = gone.stall ? stall->base : ride->base;
+            std::optional<glm::vec3> at;
+            for (const u64 id : gone.objects)
+                if (const auto o = std::ranges::find(scene.objects, id, &save::model::PlacedObject::id); o != scene.objects.end())
+                {
+                    at = at.value_or(tile_point(scene.grid, { o->col, o->row }));
+                    const usize i = static_cast<usize>(o - scene.objects.begin());
+                    std::erase_if(scene.boned_rides, [&](const ParkScene::BonedRide& b) { return b.object.value == i; });
+                    scene.attractions.erase(id);
+                }
+            // Its fence, which the park built round it, goes with it.
+            if (const auto fence = scene.ride_fence_pieces.find(base.id); !gone.stall && fence != scene.ride_fence_pieces.end())
+            {
+                for (save::model::PlacedObject& o : scene.objects)
+                    if (std::ranges::contains(fence->second, o.id))
+                        o.hidden = true;
+                scene.ride_fence_pieces.erase(fence);
+            }
+            if (gone.simulated != entt::null)
+            {
+                scene.ride_cars.erase(gone.simulated);
+                scene.ride_seats.erase(gone.simulated);
+                scene.ride_seatings.erase(gone.simulated);
+            }
+            if (!gone.stall)
+            {
+                drop_ride_cars(scene, ref.ride());
+                if (ref.index < scene.ride_entities.size())
+                    scene.ride_entities[ref.index] = entt::null;
+                rejoin_queues(scene, assets, ref.ride());
+                if (ref.index < scene.track_rules.size() && scene.track_rules[ref.index].crosses_enclosures && !scene.enclosures.tiles.empty())
+                    enclosures_changed(scene, assets); // Its gates close up
+            }
+            if (at)
+                float_money(scene, *at, gone.back);
+            if (scene.shown == ref)
+            {
+                scene.shown.reset();
+                if (auto info = scene.desktop->root().find_as<ui::screens::info::InfoPanel>(kInfoName))
+                    info->hide();
+            }
+            logging::logger("park").info("demolished {}, {} back", base.name, gone.back.value);
+            scene.led_signs.stale = true;
+            scene.levels = { };
+            scene.since_rebuild = kObjectRebuildInterval;
+            scene.supports.stale = true;
+            refresh_pavings(scene);
+            objects_changed(scene);
         }
-        logging::logger("park").info("demolished {}, {} back", base->name, back.value);
-        scene.led_signs.stale = true;
-        scene.levels = { };
-        scene.since_rebuild = kObjectRebuildInterval;
-        scene.supports.stale = true;
-        refresh_pavings(scene);
-        objects_changed(scene);
+        changed.demolished.clear();
     }
 
     void delete_area(ParkScene& scene, const ui::InterfaceAssets& assets, save::model::Tile a, save::model::Tile b)

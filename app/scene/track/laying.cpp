@@ -29,6 +29,8 @@
 #include "scene/park/view.hpp"
 #include "scene/ride_placing.hpp"
 #include "scene/track/trains.hpp"
+#include "simulation/actions/ids.hpp"
+#include "simulation/actions/queue.hpp"
 #include "simulation/components.hpp"
 #include "ui/interface_assets.hpp"
 #include "ui/screens/info/attraction.hpp"
@@ -48,13 +50,6 @@
 
 namespace rct3::scene::track
 {
-
-    namespace
-    {
-        /// How near a piece's end must come to where the first piece starts to close the track, in park units.
-        constexpr f32 kCloses = 0.1f;
-        constexpr std::string_view kSectionTag = ":tks";
-    } // namespace
 
     const rct3::park::track::PieceCatalogue* catalogue(const TrackBuilding& b)
     {
@@ -242,39 +237,7 @@ namespace rct3::scene::track
             return BuiltPiece { save::model::PlacedObjectIndex { static_cast<usize>(object - scene.objects.begin()) }, *laid };
         }
 
-        /// Adds to ride `ride`'s running cost what building `cost` of its track adds (taking it away when below
-        /// nought), on the ride and on the attraction the park runs for it.
-        void add_running_cost(park::ParkScene& scene, save::model::Ride& ride, units::Money cost)
-        {
-            ride.base.running_cost = std::max(ride.base.running_cost + simulation::park::running_cost(cost, true), units::Money { });
-            for (const auto [e, a] : scene.sim.registry.view<simulation::Attraction>().each())
-                if (a.saved == ride.base.id)
-                    a.running_cost = ride.base.running_cost;
-        }
-
-        /// Pays back what piece `piece` of ride `index`, standing as object `object`, cost to build, as pulling the
-        /// whole ride down would, floating it up from where the piece starts. The ride costs that much less to run.
-        void refund_piece(park::ParkScene& scene, const rct3::park::track::PieceCatalogue& c, save::model::RideIndex index, const save::model::TrackPiece& piece, const save::model::PlacedObject& object)
-        {
-            const auto shape = rct3::park::track::shape_named(c, piece.symbol);
-            if (!shape)
-                return;
-            save::model::Ride& ride = scene.rides.rides.at(index.value);
-            const units::Money cost = piece_price(scene, index, *shape, object);
-            add_running_cost(scene, ride, -cost);
-            const units::Money back = rct3::park::demolish_refund(cost, (ride.base.flags & save::model::AttractionCommon::kNeverOpened) == 0);
-            simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, -back, simulation::park::LedgerLine::RideConstruction, simulation::park::Charge::IfAffordable);
-            park::float_money(scene, rct3::park::track::start_of(object, *shape, piece.reversed, scene.grid).position, back);
-        }
-
     } // namespace
-
-    void hide_platform(park::ParkScene& scene, const save::model::TrackPiece& piece)
-    {
-        for (save::model::PlacedObject& o : scene.objects)
-            if (piece.platform && o.owner_ref == piece.platform->id && o.id != piece.platform->id)
-                o.hidden = true;
-    }
 
     void use_split(park::ParkScene& scene, TrackBuilding& b, rct3::park::track::SplitState state)
     {
@@ -632,247 +595,140 @@ namespace rct3::scene::track
             v.colour *= b.off_water || b.clashes ? kRefusedTint : kGhostTint;
     }
 
-    void track_changed(park::ParkScene& scene, TrackBuilding& b, const ui::InterfaceAssets& assets)
+    void track_changed(park::ParkScene& scene, save::model::RideIndex index, const ui::InterfaceAssets& assets)
     {
         const profiling::Scope zone("TrackChanged");
-        const rct3::park::track::PieceCatalogue* c = catalogue(b);
-        save::model::Ride& ride = scene.rides.rides.at(b.ride->value);
-        if (c == nullptr || !ride.track)
+        save::model::Ride& ride = scene.rides.rides.at(index.value);
+        const auto overlay = ride_track_overlay(scene, index);
+        const auto c = overlay ? load_catalogue(scene.building, *overlay, assets) : std::nullopt;
+        if (!c || !ride.track)
             return;
-        std::vector<rct3::park::track::LaidPiece> laid;
+        // Pieces its patterns swapped (simulation::actions) take their own models.
+        const auto objects = object_indices(scene);
         for (const save::model::TrackPiece& p : ride.track->pieces)
-            if (const auto shape = rct3::park::track::shape_named(*c, p.symbol))
-                laid.push_back({ static_cast<usize>(&*shape - c->pieces.data()), p.reversed });
-        const bool patterned = laid.size() == ride.track->pieces.size() && b.ride->value < scene.track_rules.size();
-        const std::vector<rct3::park::track::LaidPiece> swapped = patterned ? rct3::park::track::apply_patterns(c->pieces, laid, scene.track_rules[b.ride->value].patterns, ride.track->circuit) : laid;
-        if (swapped != laid)
-        {
-            wait_for_build(scene);
-            const auto objects = object_indices(scene);
-            const auto object_of = [&](const save::model::TrackPiece& p) {
-                const auto found = objects.find(p.scenery);
-                return found != objects.end() ? core::maybe(&scene.objects[found->second.value]) : std::nullopt;
-            };
-            for (usize i = 0; i < laid.size(); ++i)
-            {
-                save::model::TrackPiece& piece = ride.track->pieces[i];
-                const auto object = object_of(piece);
-                if (swapped[i] == laid[i] || !object)
-                    continue;
-                // Where the piece starts: past the piece before it, or where it starts itself.
-                const auto before = i > 0 ? object_of(ride.track->pieces[i - 1]) : std::nullopt;
-                const rct3::park::track::TrackTip start = before ? rct3::park::track::tip_of(*before, c->pieces[swapped[i - 1].index], swapped[i - 1].reversed, scene.grid) : rct3::park::track::start_of(*object, c->pieces[laid[i].index], laid[i].reversed, scene.grid);
-                const rct3::park::track::PieceShape& shape = c->pieces[swapped[i].index];
-                const auto placed = rct3::park::track::place_after(start, shape, swapped[i].reversed, scene.grid);
-                if (!placed)
-                    continue;
-                object->symbol = placed->object.symbol;
-                object->col = placed->object.col;
-                object->row = placed->object.row;
-                object->rotation = placed->object.rotation;
-                object->base_height = placed->object.base_height;
-                (void)load_object_model(scene, b.models, assets, *object);
-                piece.symbol = shape.record.name + std::string(kSectionTag);
-                piece.tile_x = object->col;
-                piece.tile_z = object->row;
-                piece.height = object->base_height.value_or(0);
-                piece.direction = static_cast<u8>(object->rotation);
-                piece.reversed = swapped[i].reversed;
-            }
-            objects_changed(scene);
-        }
+            if (const auto found = objects.find(p.scenery); found != objects.end() && !scene.models.contains(rct3::park::object::model_key(scene.objects[found->second.value])))
+                (void)load_object_model(scene, scene.building.models, assets, scene.objects[found->second.value]);
         // shortcut: the simulation keeps running the trains on the course the park loaded with, upgrade when
         // a changed track is taken into the running park.
-        if (b.ride->value < scene.courses.size())
-            scene.courses[b.ride->value] = rct3::park::track::track_course(ride, scene.objects, scene.models, scene.grid, scene.fitted, [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) { return rct3::park::track::shape_named(*c, p.symbol); });
+        if (index.value < scene.courses.size())
+            scene.courses[index.value] = rct3::park::track::track_course(ride, scene.objects, scene.models, scene.grid, scene.fitted, [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) { return rct3::park::track::shape_named(*c, p.symbol); });
         // A safari ride's track turns the fences it crosses into gates.
-        if (b.ride->value < scene.track_rules.size() && scene.track_rules[b.ride->value].crosses_enclosures && !scene.enclosures.tiles.empty())
+        if (index.value < scene.track_rules.size() && scene.track_rules[index.value].crosses_enclosures && !scene.enclosures.tiles.empty())
             enclosures_changed(scene, assets);
-        update_platforms(scene, *b.ride, assets);
+        update_platforms(scene, index, assets);
+    }
+
+    void step_on(park::ParkScene& scene, TrackBuilding& b, const ui::InterfaceAssets& assets)
+    {
+        const rct3::park::track::PieceCatalogue* c = catalogue(b);
+        const save::model::Ride& ride = scene.rides.rides.at(b.ride->value);
+        if (c == nullptr || !b.selected || !ride.track)
+            return;
+        const auto around = rct3::park::track::piece_neighbours(*ride.track, *b.selected);
+        const usize next = around ? (b.selected_back ? around->before : around->after) : 0;
+        // Off the end of a stretch, building goes back to the open end.
+        b.selected = around && rct3::park::track::piece_neighbours(*ride.track, next) ? std::optional(next) : std::nullopt;
+        if (const auto laid = b.selected ? laid_piece(*c, ride.track->pieces[next]) : std::nullopt)
+            b.choice = rct3::park::track::choice_of(c->pieces, *laid);
+        if (!b.selected)
+            use_split(scene, b, b.split);
+        refresh(scene, b, assets);
     }
 
     void build(park::ParkScene& scene, TrackBuilding& b, const ui::InterfaceAssets& assets, simulation::park::Charge charge)
     {
         const rct3::park::track::PieceCatalogue* c = catalogue(b);
-        save::model::Ride& ride = scene.rides.rides.at(b.ride->value);
+        const save::model::Ride& ride = scene.rides.rides.at(b.ride->value);
         if (c == nullptr || !b.ghost || b.off_water || b.clashes || !b.picked || !ride.track)
             return;
-        wait_for_build(scene);
         const auto over = b.selected ? built_piece(scene, *c, ride.track->pieces.at(*b.selected)) : std::nullopt;
         if (b.selected && !over)
             return;
-        const auto step_on = [&] {
-            const auto around = rct3::park::track::piece_neighbours(*ride.track, *b.selected);
-            const usize next = around ? (b.selected_back ? around->before : around->after) : 0;
-            // Off the end of a stretch, building goes back to the open end.
-            b.selected = around && rct3::park::track::piece_neighbours(*ride.track, next) ? std::optional(next) : std::nullopt;
-            if (const auto laid = b.selected ? laid_piece(*c, ride.track->pieces[next]) : std::nullopt)
-                b.choice = rct3::park::track::choice_of(c->pieces, *laid);
-            if (!b.selected)
-                use_split(scene, b, b.split);
-            refresh(scene, b, assets);
-        };
         if (over && over->laid == *b.picked)
         {
-            step_on();
+            step_on(scene, b, assets);
             return;
-        }
-        save::model::PlacedObject object = b.ghost->object;
-        object.id = over ? scene.objects[over->object.value].id : last_id(scene) + 1;
-        object.owner_ref = over ? scene.objects[over->object.value].owner_ref : object.id;
-        const auto objects = object_indices(scene);
-        save::model::TrackPiece piece;
-        if (!ride.track->pieces.empty())
-        {
-            const save::model::TrackPiece& before = b.selected ? ride.track->pieces[*b.selected] : ride.track->pieces.back();
-            piece.colours = before.colours;
-            piece.segment = ride.track->segments.empty() || b.selected ? before.segment : static_cast<u32>(ride.track->segments.size() - 1);
-            piece.asset = before.asset;
-            if (const auto found = objects.find(before.scenery); found != objects.end())
-                object.colours = scene.objects[found->second.value].colours;
-        }
-        else
-        {
-            piece.colours = starting_colours(scene, b);
-            object.colours = { piece.colours[0], piece.colours[1], piece.colours[2] };
-        }
-        if (b.colours)
-        {
-            piece.colours = *b.colours;
-            object.colours = { (*b.colours)[0], (*b.colours)[1], (*b.colours)[2] };
         }
         const rct3::park::track::PieceShape& shape = c->pieces[b.picked->index];
-        const units::Money cost = piece_price(scene, *b.ride, shape, b.ghost->object);
-        if (!simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, cost, simulation::park::LedgerLine::RideConstruction, charge))
-            return;
-        park::float_money(scene, rct3::park::track::start_of(b.ghost->object, shape, b.picked->reversed, scene.grid).position, -cost);
-        add_running_cost(scene, ride, cost);
-        ++scene.built;
-        // The ground it passes into is cut down round it, sharply or smoothly, the scenery standing there seated
-        // again; the ground is built again for that, or for the tunnel it lies in.
-        // shortcut: the cut costs nothing, upgrade when the original's price for moving ground is matched.
-        const std::span<const save::model::PlacedObject> ghost(&b.ghost->object, 1);
-        if (!rct3::park::track::buried_hollows(ghost, scene.models, scene.grid).empty())
-            scene.footpaths.pavings_stale = true;
-        if (rct3::park::ground::GroundCuts cuts = rct3::park::track::ground_cuts(ghost, scene.models, scene.grid, b.smooth_cuts); !cuts.footprint.empty())
-        {
-            const rct3::park::ground::GroundHolds holds = rct3::park::ground::ground_holds(scene.objects, scene.models, scene.footpaths.paths, scene.grid);
-            (void)rct3::park::ground::allow_cuts(cuts, scene.grid, holds, scene.footpaths.water.bodies);
-            save::model::Tile low = cuts.footprint.front().tile;
-            save::model::Tile high = low;
-            for (const std::vector<rct3::park::ground::GroundCut>* part : { &cuts.footprint, &cuts.rim })
-            {
-                for (const rct3::park::ground::GroundCut& cut : *part)
-                {
-                    low = { std::min(low.col, cut.tile.col), std::min(low.row, cut.tile.row) };
-                    high = { std::max(high.col, cut.tile.col), std::max(high.row, cut.tile.row) };
-                }
-            }
-            rct3::park::ground::make_cuts(scene.grid, cuts);
-            if (rct3::park::ground::seat_followers(scene.objects, holds, scene.models, scene.grid, low, high))
-                objects_changed(scene);
-            scene.footpaths.pavings_stale = true;
-        }
-        const bool closed_before = ride.track->circuit;
-        // Its end meeting where the first piece starts closes the track.
-        if (!opening(ride) && !b.backward && !b.selected)
-        {
-            const save::model::TrackPiece& first = stretch_start(*ride.track);
-            const auto first_object = objects.find(first.scenery);
-            const auto first_shape = rct3::park::track::shape_named(*c, first.symbol);
-            if (first_object != objects.end() && first_shape)
-            {
-                const rct3::park::track::TrackTip start = rct3::park::track::start_of(scene.objects[first_object->second.value], *first_shape, first.reversed, scene.grid);
-                const bool closes = glm::length(b.ghost->next.position - start.position) < kCloses && b.ghost->next.end == start.end;
-                if (!ride.track->segments.empty())
-                    ride.track->segments.back().closed = closes;
-                ride.track->circuit = closes && std::ranges::all_of(ride.track->segments, &save::model::TrackSegment::closed);
-            }
-        }
-        piece.id = b.selected ? ride.track->pieces[*b.selected].id : object.id;
-        piece.symbol = shape.record.name + std::string(kSectionTag);
-        piece.scenery = object.id;
-        piece.tile_x = object.col;
-        piece.tile_z = object.row;
-        piece.height = object.base_height.value_or(0);
-        piece.direction = static_cast<u8>(object.rotation);
-        piece.reversed = b.picked->reversed != b.backward;
-        // Brake speeds are stored in whole metres a second, as the files do; none until set, so the ride's.
-        if (shape.record.role == rct3::park::track::kRoleBrakes || shape.record.role == rct3::park::track::kRoleBlockBrake)
-            piece.brake_speed = b.brake_speed > 0 ? std::optional(b.brake_speed) : std::nullopt;
-        if (shape.record.role == kHoldingRole)
-            piece.holding_time = b.holding_time;
-        piece.car_turn = static_cast<f32>(b.car_turn);
-        piece.facing = b.facing;
-        if (over)
-        {
-            save::model::TrackPiece& old = ride.track->pieces[*b.selected];
-            refund_piece(scene, *c, *b.ride, old, scene.objects[over->object.value]);
-            hide_platform(scene, old); // A station's platform is built again if the new piece is one
-            old = piece;
-            scene.objects[over->object.value] = std::move(object);
-            objects_changed(scene);
-            track_changed(scene, b, assets);
-            step_on();
-            return;
-        }
-        ride.track->pieces.insert(b.backward ? ride.track->pieces.begin() : ride.track->pieces.end(), piece);
-        if (!ride.track->segments.empty())
-            ++ride.track->segments.back().piece_count;
-        scene.attractions[object.id] = rct3::park::AttractionRef::of(*b.ride);
-        scene.objects.push_back(std::move(object));
-        // A joined piece is laid with its other half on the other track: on after that track's open end where
-        // it starts, else as a stretch of its own.
-        // shortcut: demolishing or building over one half leaves the other as it is, upgrade by finding the
-        // other half on the same tiles.
+        // A joined piece's other half, laid with it, is read for it.
         if (const auto other = b.split != rct3::park::track::SplitState::None && !shape.record.partner.empty() ? rct3::park::track::shape_named(*c, shape.record.partner) : std::nullopt)
         {
-            save::model::PlacedObject half = scene.objects.back();
-            half.id = last_id(scene) + 1;
-            half.owner_ref = half.id;
+            save::model::PlacedObject half = b.ghost->object;
             half.symbol = other->record.item;
-            save::model::TrackPiece joined = piece;
-            joined.id = joined.scenery = half.id;
-            joined.symbol = other->record.name + std::string(kSectionTag);
-            const rct3::park::track::TrackTip start = rct3::park::track::start_of(half, *other, joined.reversed, scene.grid);
-            const rct3::park::track::TrackTip end = rct3::park::track::tip_of(half, *other, joined.reversed, scene.grid);
-            const auto meets = [](const rct3::park::track::TrackTip& a, const rct3::park::track::TrackTip& b) { return glm::length(a.position - b.position) < kCloses && a.end == b.end; };
-            std::optional<usize> onto;
-            const auto& segments = ride.track->segments;
-            for (usize s = 0; !onto && s + 1 < segments.size(); ++s)
-            {
-                const auto last = segments[s].closed || segments[s].piece_count == 0 ? std::nullopt : built_piece(scene, *c, ride.track->pieces.at(segments[s].first_piece + segments[s].piece_count - 1));
-                if (last && c->pieces[last->laid.index].record.side == other->record.side && meets(rct3::park::track::tip_of(scene.objects[last->object.value], c->pieces[last->laid.index], last->laid.reversed, scene.grid), start))
-                    onto = s;
-            }
-            const usize s = rct3::park::track::add_piece(*ride.track, onto, std::move(joined));
-            // Its end meeting where its stretch starts closes that stretch.
-            if (const auto first = segments[s].piece_count > 1 ? built_piece(scene, *c, ride.track->pieces.at(segments[s].first_piece)) : std::nullopt)
-                ride.track->segments[s].closed = meets(end, rct3::park::track::start_of(scene.objects[first->object.value], c->pieces[first->laid.index], first->laid.reversed, scene.grid));
-            ride.track->circuit = std::ranges::all_of(ride.track->segments, &save::model::TrackSegment::closed);
             (void)load_object_model(scene, b.models, assets, half);
-            scene.attractions[half.id] = rct3::park::AttractionRef::of(*b.ride);
-            scene.objects.push_back(std::move(half));
         }
-        // A pool ride has no doors: its stations join a pool complex's paving.
-        if (ride.track->circuit && !closed_before && !(b.ride->value < scene.track_rules.size() && scene.track_rules[b.ride->value].pool_ride))
-            scene.doors_requested = *b.ride;
-        // Its end meeting where another open stretch starts, as across a gap left mid-track, joins that one on.
-        auto& segments = ride.track->segments;
-        for (usize s = 0; !b.backward && segments.size() > 1 && !segments.back().closed && s + 1 < segments.size(); ++s)
+        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::LayTrackPiece { .ride = ride.base.id, .laid = laid_now(b, shape, b.ghost->object), .over = over ? std::optional(ride.track->pieces[*b.selected].id) : std::nullopt, .backward = b.backward, .split = b.split, .smooth_cuts = b.smooth_cuts, .charge = charge });
+    }
+
+    simulation::actions::TrackPieceLaid laid_now(const TrackBuilding& b, const rct3::park::track::PieceShape& shape, const save::model::PlacedObject& object)
+    {
+        return { .piece = shape.record.name, .reversed = b.picked->reversed, .object = object, .colours = b.colours, .brake_speed = b.brake_speed, .holding_time = b.holding_time, .car_turn = b.car_turn, .facing = b.facing };
+    }
+
+    void show_changed_track(park::ParkScene& scene, const ui::InterfaceAssets& assets)
+    {
+        simulation::actions::Changed& changed = scene.actions.changed;
+        if (changed.track_laid.empty() && changed.track_changed.empty())
+            return;
+        TrackBuilding& b = scene.building;
+        for (const simulation::actions::TrackLaid& laid : changed.track_laid)
         {
-            const auto start = segments[s].closed || segments[s].piece_count == 0 ? std::nullopt : built_piece(scene, *c, ride.track->pieces.at(segments[s].first_piece));
-            const auto at = start ? std::optional(rct3::park::track::start_of(scene.objects[start->object.value], c->pieces[start->laid.index], start->laid.reversed, scene.grid)) : std::nullopt;
-            if (at && c->pieces[start->laid.index].record.side == shape.record.side && glm::length(b.ghost->next.position - at->position) < kCloses && b.ghost->next.end == at->end)
+            const auto ride = simulation::actions::ride_of(scene.rides, laid.ride);
+            if (!ride)
+                continue;
+            const save::model::RideIndex index { static_cast<usize>(&*ride - scene.rides.rides.data()) };
+            const bool removed = laid.by == simulation::actions::TrackLaid::By::Removed;
+            for (const u64 id : laid.objects)
+                if (removed)
+                    scene.attractions.erase(id);
+                else
+                    scene.attractions[id] = rct3::park::AttractionRef::of(index);
+            if (!removed)
+                ++scene.built;
+            if (laid.at && laid.cost != units::Money { })
+                park::float_money(scene, *laid.at, -laid.cost);
+            if (laid.at && laid.back != units::Money { })
+                park::float_money(scene, *laid.at, laid.back);
+            if (laid.reground)
+                scene.footpaths.pavings_stale = true;
+            if (laid.by == simulation::actions::TrackLaid::By::Way)
+                logging::logger("park").info("track finished with {} pieces", laid.objects.size());
+            objects_changed(scene);
+            track_changed(scene, index, assets);
+            if (laid.closed)
+                scene.doors_requested = index;
+            // The height Shift gave the first piece goes with it; a track begun again starts on the ground.
+            if (!removed && !ride->track->pieces.empty())
             {
-                rct3::park::track::join_stretch(*ride.track, s);
-                break;
+                b.raised.reset();
+                b.lift.reset();
+            }
+            if (laid.by == simulation::actions::TrackLaid::By::Design)
+                show_design_laid(scene, assets, index, laid);
+            if (b.ride != index)
+                continue;
+            // A ride that is one building is done once set down: on to its window, where its doors are placed.
+            if (laid.by == simulation::actions::TrackLaid::By::Piece && index.value < scene.track_rules.size() && scene.track_rules[index.value].one_piece && !ride->track->pieces.empty())
+            {
+                scene.info_requested = rct3::park::AttractionRef::of(index);
+                close_track_building(scene);
+                continue;
+            }
+            if (laid.over && !removed)
+                step_on(scene, b, assets);
+            else
+            {
+                if (laid.over)
+                    use_split(scene, b, b.split);
+                b.tip = track_tip(scene, b);
+                refresh(scene, b, assets);
             }
         }
-        objects_changed(scene);
-        track_changed(scene, b, assets);
-        b.tip = track_tip(scene, b);
-        refresh(scene, b, assets);
+        for (const save::model::ObjectId id : changed.track_changed)
+            if (const auto ride = simulation::actions::ride_of(scene.rides, id))
+                track_changed(scene, save::model::RideIndex { static_cast<usize>(&*ride - scene.rides.rides.data()) }, assets);
+        changed.track_laid.clear();
+        changed.track_changed.clear();
     }
 
     void show_way(park::ParkScene& scene, TrackBuilding& b, const ui::InterfaceAssets& assets, std::span<const rct3::park::track::LaidPlacement> way)
@@ -923,87 +779,38 @@ namespace rct3::scene::track
         }
         const std::vector<rct3::park::track::LaidPlacement> way = std::exchange(b.proposed, { });
         units::Money cost;
+        simulation::actions::CompleteTrack complete { .ride = ride.base.id, .way = { } };
         for (const rct3::park::track::LaidPlacement& p : way)
         {
             save::model::PlacedObject o = p.object;
             o.overlay = b.overlay;
+            if (!load_object_model(scene, b.models, assets, o))
+                break;
             cost += piece_price(scene, *b.ride, c->pieces[p.piece.index], o);
+            b.picked = p.piece;
+            complete.way.push_back(laid_now(b, c->pieces[p.piece.index], o));
         }
         if (scene.park.cash && *scene.park.cash < cost)
         {
             b.complaint = "RideAutoCompleteNotEnoughCash";
             return;
         }
-        logging::logger("park").info("track finished with {} pieces", way.size());
-        for (const rct3::park::track::LaidPlacement& p : way)
-        {
-            const rct3::park::track::PieceShape& laid = c->pieces[p.piece.index];
-            save::model::PlacedObject o = p.object;
-            o.overlay = b.overlay;
-            if (!load_object_model(scene, b.models, assets, o))
-                return;
-            b.picked = p.piece;
-            b.ghost = rct3::park::track::PiecePlacement { o, rct3::park::track::tip_of(o, laid, p.piece.reversed, scene.grid) };
-            b.off_water = false; // The way was found on water
-            b.clashes = false;   // and clear of what stands
-            build(scene, b, assets);
-        }
+        simulation::actions::ask(scene.actions, scene.sim, std::move(complete));
     }
 
-    void demolish(park::ParkScene& scene, TrackBuilding& b, const ui::InterfaceAssets& assets)
+    void demolish(park::ParkScene& scene, TrackBuilding& b, [[maybe_unused]] const ui::InterfaceAssets& assets)
     {
-        save::model::Ride& ride = scene.rides.rides.at(b.ride->value);
+        const save::model::Ride& ride = scene.rides.rides.at(b.ride->value);
         if (!ride.track || ride.track->pieces.empty())
             return;
-        // A stretch begun but not yet laid is given up instead.
-        if (opening(ride))
-        {
-            ride.track->segments.pop_back();
-            b.tip = track_tip(scene, b);
-            refresh(scene, b, assets);
-            return;
-        }
-        wait_for_build(scene);
-        save::model::TrackPiece last;
-        const rct3::park::track::PieceCatalogue* c = catalogue(b);
-        if (b.selected)
-        {
-            last = rct3::park::track::take_out_piece(*ride.track, *std::exchange(b.selected, std::nullopt));
-            if (const auto laid = c != nullptr ? laid_piece(*c, last) : std::nullopt)
-                b.choice = rct3::park::track::choice_of(c->pieces, *laid); // NOLINT(clang-analyzer-core.NonNullParamChecker): `c` is checked in the condition; the analyzer loses track of it
-            use_split(scene, b, b.split);
-        }
-        else
-        {
-            // Built backwards, the first piece is the one laid last.
-            const bool front = b.backward && ride.track->pieces.size() > 1;
-            last = front ? ride.track->pieces.front() : ride.track->pieces.back();
-            ride.track->pieces.erase(front ? ride.track->pieces.begin() : ride.track->pieces.end() - 1);
-            ride.track->circuit = false;
-            if (!ride.track->segments.empty() && ride.track->segments.back().piece_count > 0)
-                --ride.track->segments.back().piece_count;
-            // A stretch emptied gives way to the one before, open at its end again.
-            if (ride.track->segments.size() > 1 && ride.track->segments.back().piece_count == 0)
-                ride.track->segments.pop_back();
-            if (!ride.track->segments.empty())
-                ride.track->segments.back().closed = false;
-        }
-        const auto objects = object_indices(scene);
-        if (const auto found = objects.find(last.scenery); found != objects.end())
-        {
-            if (c != nullptr)
-                refund_piece(scene, *c, *b.ride, last, scene.objects[found->second.value]);
-            // Its tunnel closes; the ground it cut stays cut.
-            if (!rct3::park::track::buried_hollows(std::span(&scene.objects[found->second.value], 1), scene.models, scene.grid).empty())
-                scene.footpaths.pavings_stale = true;
-            scene.objects[found->second.value].hidden = true;
-        }
-        hide_platform(scene, last);
-        scene.attractions.erase(last.scenery);
-        objects_changed(scene);
-        track_changed(scene, b, assets);
-        b.tip = track_tip(scene, b);
-        refresh(scene, b, assets);
+        // The piece taken mid-track is the next to build in its place.
+        const std::optional<save::model::ObjectId> piece = !opening(ride) && b.selected ? std::optional(ride.track->pieces.at(*b.selected).id) : std::nullopt;
+        if (const rct3::park::track::PieceCatalogue* c = catalogue(b); piece && c != nullptr)
+            if (const auto laid = laid_piece(*c, ride.track->pieces.at(*b.selected)))
+                b.choice = rct3::park::track::choice_of(c->pieces, *laid);
+        if (piece)
+            b.selected.reset();
+        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::RemoveTrackPiece { .ride = ride.base.id, .piece = piece, .backward = b.backward });
     }
 
 } // namespace rct3::scene::track

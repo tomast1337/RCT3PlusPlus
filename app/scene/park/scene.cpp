@@ -50,6 +50,7 @@
 #include "scene/park/water.hpp"
 #include "scene/pool_tools.hpp"
 #include "scene/track/building.hpp"
+#include "scene/track/laying.hpp"
 #include "scene/track/trains.hpp"
 #include "scene/zoo_animals.hpp"
 #include "simulation/animals.hpp"
@@ -451,6 +452,9 @@ namespace rct3::scene::park
 
     simulation::actions::World action_world(ParkScene& scene)
     {
+        static const std::vector<rct3::park::BuildItem> kNothingListed;
+        static const std::vector<std::string> kNoTricks;
+        const bool listed = scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
         return { .sim = scene.sim,
                  .park = scene.park,
                  .model = scene.park_model,
@@ -488,7 +492,11 @@ namespace rct3::scene::park
                  .waterfalls = scene.footpaths.waterfalls,
                  .stroke = scene.land.shaping,
                  .path_styles = scene.footpaths.styles,
-                 .pool_extras = scene.scenery_pool_extras };
+                 .pool_extras = scene.scenery_pool_extras,
+                 .build_items = listed ? scene.build.items.get() : kNothingListed,
+                 .show_tricks = scene.placing.trick_names ? *scene.placing.trick_names : kNoTricks,
+                 .track_catalogues = scene.building.catalogues,
+                 .platform_names = scene.building.platform_names };
     }
 
     void update_park_scene(render::Device& device, ParkScene& scene, ui::InterfaceAssets& assets, const config::game::GameOptions& options, const ParkInput& input, const ui::KeyboardState& keyboard, units::Seconds elapsed)
@@ -1355,6 +1363,9 @@ namespace rct3::scene::park
             // Rides opened by an action have their trains made ready on the tick it applies at, so every machine
             // readies them alike, whatever its frames.
             const auto apply_actions = [&] {
+                // Attractions built and pulled down change the objects the build beside the frame reads.
+                if (!scene.actions.waiting.empty())
+                    wait_for_build(scene);
                 simulation::actions::apply_due(scene.actions, action_world);
                 show_changed_people(scene);
                 show_changed_looks(device, scene, assets);
@@ -1386,6 +1397,11 @@ namespace rct3::scene::park
                     if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName); info && scene.shown == rct3::park::AttractionRef::of(ride))
                         show_info_page(scene, *info, assets, options);
                 }
+                show_changed_attractions(device, scene, assets);
+                show_changed_demolished(scene, assets);
+                track::show_changed_track(scene, assets);
+                // Rides, stalls and facilities placed join the paths on the tick a path reaches them, on every machine alike.
+                join_placed_rides(device, scene, assets);
             };
             apply_actions();
             if (!scene.actions.told.empty())

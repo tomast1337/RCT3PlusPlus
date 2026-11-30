@@ -51,6 +51,10 @@ namespace
         simulation::actions::GroundStroke stroke { };
         std::vector<rct3::park::path::PathStyle> path_styles { };
         std::vector<rct3::park::pools::PoolExtra> pool_extras { };
+        std::vector<rct3::park::BuildItem> build_items { };
+        std::vector<std::string> show_tricks { };
+        std::map<std::string, rct3::park::track::PieceCatalogue, std::less<>> track_catalogues { };
+        std::map<std::string, std::vector<std::string>, std::less<>> platform_names { };
         World world { .sim = sim,
                       .park = state,
                       .model = model,
@@ -88,7 +92,11 @@ namespace
                       .waterfalls = waterfalls,
                       .stroke = stroke,
                       .path_styles = path_styles,
-                      .pool_extras = pool_extras };
+                      .pool_extras = pool_extras,
+                      .build_items = build_items,
+                      .show_tricks = show_tricks,
+                      .track_catalogues = track_catalogues,
+                      .platform_names = platform_names };
     };
 } // namespace
 

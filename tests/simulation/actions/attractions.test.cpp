@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "core/types.hpp"
+#include "park/demolish_refund.hpp"
+#include "simulation/actions/action.hpp"
+#include "simulation/actions/queue.hpp"
+#include "simulation/park/finance.hpp"
+
+#include <algorithm>
+#include <doctest/doctest.h>
+
+using namespace rct3;
+using namespace rct3::simulation::actions;
+
+namespace
+{
+    constexpr u64 kTree = 50; ///< A tree standing in the park, under the highest id yet
+
+    /// A park of 4 by 1 flat tiles, owned but for the last, with a tree on the first and 1,000.00. The build lists
+    /// hold a booth, a stall of one tile at 20.00 selling drinks at 1.50, a toilet, a facility of one tile at 30.00,
+    /// and a swing, a ride placed whole of one tile at 50.00 with a door model.
+    struct Park
+    {
+        simulation::SimWorld sim { };
+        simulation::park::ParkState state { };
+        save::model::ParkModel model { };
+        save::model::RideModel rides { };
+        simulation::Research research { };
+        std::optional<std::vector<simulation::ResearchItem>> research_items { };
+        std::optional<i64> ledger_month { };
+        simulation::DayClock day_clock { };
+        rct3::park::CarriedKinds carried { };
+        std::vector<save::model::StallIndex> unjoined_stalls { };
+        std::vector<rct3::park::track::TrackRules> track_rules { };
+        std::vector<std::optional<rct3::park::track::TrackCourse>> courses { };
+        rct3::park::pools::PoolMap pools { };
+        std::optional<save::model::RideIndex> building { };
+        std::vector<save::model::RideIndex> readying { };
+        std::vector<save::model::RideShow> shows { };
+        save::model::PeopleModel people { };
+        std::vector<entt::entity> staff_walkers { };
+        std::vector<rct3::park::person::Outfit> wardrobe { };
+        usize costumes_given = 0;
+        bool simulating = true;
+        std::vector<save::model::PlacedObject> objects { };
+        Changed changed { };
+        save::model::TerrainGrid grid { };
+        save::model::EnclosureMap enclosures { };
+        std::map<save::model::RideIndex, simulation::TrainKind> train_kinds { };
+        std::map<save::model::RideIndex, std::vector<rct3::park::object::CarFit>> car_fits { };
+        rct3::park::object::ObjectModels models { };
+        std::unordered_set<u64> placed { };
+        std::vector<save::model::BinState> bins { };
+        std::vector<save::model::SignState> signs { };
+        bool sandbox = false;
+        std::vector<save::model::PathTile> paths { };
+        save::model::WaterLayer water { };
+        std::vector<save::model::Waterfall> waterfalls { };
+        simulation::actions::GroundStroke stroke { };
+        std::vector<rct3::park::path::PathStyle> path_styles { };
+        std::vector<rct3::park::pools::PoolExtra> pool_extras { };
+        std::vector<rct3::park::BuildItem> build_items { };
+        std::vector<std::string> show_tricks { };
+        std::map<std::string, rct3::park::track::PieceCatalogue, std::less<>> track_catalogues { };
+        std::map<std::string, std::vector<std::string>, std::less<>> platform_names { };
+        World world { .sim = sim,
+                      .park = state,
+                      .model = model,
+                      .rides = rides,
+                      .research = research,
+                      .research_items = research_items,
+                      .ledger_month = ledger_month,
+                      .day_clock = day_clock,
+                      .carried = carried,
+                      .unjoined_stalls = unjoined_stalls,
+                      .track_rules = track_rules,
+                      .courses = courses,
+                      .pools = pools,
+                      .building = building,
+                      .readying = readying,
+                      .shows = shows,
+                      .people = people,
+                      .staff_walkers = staff_walkers,
+                      .wardrobe = wardrobe,
+                      .costumes_given = costumes_given,
+                      .simulating = simulating,
+                      .objects = objects,
+                      .changed = changed,
+                      .grid = grid,
+                      .enclosures = enclosures,
+                      .train_kinds = train_kinds,
+                      .car_fits = car_fits,
+                      .models = models,
+                      .placed = placed,
+                      .bins = bins,
+                      .signs = signs,
+                      .sandbox = sandbox,
+                      .paths = paths,
+                      .water = water,
+                      .waterfalls = waterfalls,
+                      .stroke = stroke,
+                      .path_styles = path_styles,
+                      .pool_extras = pool_extras,
+                      .build_items = build_items,
+                      .show_tricks = show_tricks,
+                      .track_catalogues = track_catalogues,
+                      .platform_names = platform_names };
+
+        Park()
+        {
+            state.cash = units::Money { 100'000 };
+            grid.width = 4;
+            grid.height = 1;
+            grid.tile_size_x = 4;
+            grid.tile_size_z = 4;
+            grid.cells.resize(4);
+            for (usize col = 0; col < 3; ++col)
+                grid.cells[col].flags = static_cast<u8>(save::model::TileFlag::Owned);
+            for (const char* symbol : { "tree", "booth", "toilet", "swing", "door" })
+            {
+                rct3::park::object::ObjectModel m;
+                m.ground_height = false;
+                m.levels = { { 100, { }, { } } };
+                m.solid = { std::array<i32, 2> { 0, 4 } };
+                models.emplace(rct3::park::object::model_key({ .symbol = symbol, .overlay = "Kit" }), m);
+            }
+            models.find(rct3::park::object::model_key({ .symbol = "swing", .overlay = "Kit" }))->second.price = 5'000;
+            objects.push_back({ .id = kTree, .symbol = "tree", .overlay = "Kit", .owner_ref = kTree });
+            const auto whole = [&](rct3::park::BuildKind kind, const char* symbol, i64 price) -> rct3::park::BuildItem& {
+                rct3::park::BuildItem& i = build_items.emplace_back();
+                i.kind = kind;
+                i.symbol = symbol;
+                i.overlay = "Kit";
+                i.scenery = symbol;
+                i.price = units::Money { price };
+                i.width = i.length = 1;
+                return i;
+            };
+            rct3::park::BuildItem& booth = whole(rct3::park::BuildKind::Shop, "booth", 2'000);
+            booth.stall = true;
+            booth.goods = { { .item = "Drink", .price = 150 } };
+            whole(rct3::park::BuildKind::Shop, "toilet", 3'000);
+            rct3::park::BuildItem& swing = whole(rct3::park::BuildKind::FlatRide, "swing", 5'000);
+            swing.entrance = swing.exit = "door";
+            swing.door_overlay = "Kit";
+        }
+
+        [[nodiscard]] static PlaceAttraction at(const char* item, i32 col)
+        {
+            return { .item = item, .overlay = "Kit", .col = col, .row = 0, .turn = { }, .height = 0, .flatten = rct3::park::ride::Flatten::Off };
+        }
+    };
+} // namespace
+
+TEST_CASE("a stall set down is a new attraction past every id, built closed, and paid for at its item's price")
+{
+    Park p;
+    REQUIRE(simulation::actions::apply(p.world, Action { Park::at("booth", 1) }));
+    CHECK(p.state.cash == units::Money { 98'000 });
+    REQUIRE(p.objects.size() == 2);
+    CHECK(p.objects[1].id == kTree + 1);
+    REQUIRE(p.rides.stalls.size() == 1);
+    const save::model::Stall& stall = p.rides.stalls[0];
+    CHECK(stall.base.id == kTree + 2);
+    CHECK(stall.base.symbol == "booth:sta");
+    CHECK(stall.base.state == save::model::AttractionState::Closed);
+    CHECK(stall.base.spot->object == kTree + 1);
+    REQUIRE(stall.items.size() == 1);
+    CHECK(stall.items[0].kind_symbol == "Drink:cid");
+    CHECK(p.unjoined_stalls.size() == 1);
+    REQUIRE(p.changed.built_attractions.size() == 1);
+    CHECK(p.changed.built_attractions[0].kind == BuiltAttraction::Kind::Stall);
+    CHECK(p.changed.built_attractions[0].attraction == kTree + 2);
+    CHECK(p.changed.built_attractions[0].cost == units::Money { 2'000 });
+
+    SUBCASE("pulled down, it is marked and gives back what it is worth, its building gone")
+    {
+        REQUIRE(simulation::actions::apply(p.world, Action { DemolishAttraction { .attraction = kTree + 2, .stall = true } }));
+        CHECK(p.rides.stalls[0].base.demolished);
+        CHECK(p.objects[1].hidden);
+        REQUIRE(p.changed.demolished.size() == 1);
+        CHECK(p.changed.demolished[0].objects == std::vector<u64> { kTree + 1 });
+        CHECK(p.state.cash == units::Money { 98'000 } + rct3::park::demolish_refund(units::Money { 0 }, false));
+        CHECK(check(p.world, DemolishAttraction { .attraction = kTree + 7, .stall = true }).error() == Refusal::Missing);
+    }
+}
+
+TEST_CASE("an attraction needs its item, room, and the money")
+{
+    Park p;
+    CHECK(check(p.world, Park::at("kiosk", 1)).error() == Refusal::Missing);
+    CHECK(check(p.world, Park::at("booth", 0)).error() == Refusal::Forbidden); // The tree stands there
+    CHECK(check(p.world, Park::at("booth", 3)).error() == Refusal::Forbidden); // Not the park's land
+    p.state.cash = units::Money { 1'000 };
+    CHECK(check(p.world, Park::at("booth", 1)).error() == Refusal::CannotAfford);
+}
+
+TEST_CASE("a facility is a special ride; a ride placed whole waits for its doors")
+{
+    Park p;
+    REQUIRE(simulation::actions::apply(p.world, Action { Park::at("toilet", 1) }));
+    REQUIRE(simulation::actions::apply(p.world, Action { Park::at("swing", 2) }));
+    REQUIRE(p.rides.rides.size() == 2);
+    CHECK(p.rides.rides[0].kind == save::model::RideKind::Special);
+    CHECK(p.rides.rides[0].base.symbol == "toilet:sat");
+    const save::model::Ride& swing = p.rides.rides[1];
+    CHECK(swing.kind == save::model::RideKind::Flat);
+    CHECK(swing.base.id == kTree + 4);
+    CHECK(swing.options.min_wait == 10);
+    CHECK(p.state.cash == units::Money { 92'000 });
+
+    SUBCASE("its entrance goes round it, on the park's land and clear of what stands there")
+    {
+        const PlaceRideDoor door { .ride = swing.base.id, .door = { .col = 1, .row = 0, .turn = { }, .height = 0 }, .exit = false, .station = 0 };
+        CHECK(check(p.world, door).error() == Refusal::Forbidden); // The toilet stands there
+        const PlaceRideDoor beyond { .ride = swing.base.id, .door = { .col = 3, .row = 0, .turn = { }, .height = 0 }, .exit = false, .station = 0 };
+        CHECK(check(p.world, beyond).error() == Refusal::Forbidden);
+        CHECK(check(p.world, PlaceRideDoor { .ride = 999 }).error() == Refusal::Missing);
+    }
+    SUBCASE("pulled down, it gives back from its item's price")
+    {
+        const units::Money before = *p.state.cash;
+        REQUIRE(simulation::actions::apply(p.world, Action { DemolishAttraction { .attraction = swing.base.id } }));
+        CHECK(*p.state.cash == before + rct3::park::demolish_refund(units::Money { 5'000 }, false));
+        CHECK(p.changed.demolished[0].back == rct3::park::demolish_refund(units::Money { 5'000 }, false));
+    }
+}
+
+TEST_CASE("a tracked ride begins with no track, past every id, and is built on stretch by stretch")
+{
+    Park p;
+    p.build_items.push_back({ .kind = rct3::park::BuildKind::TrackedRide, .symbol = "coaster", .overlay = "Kit" });
+    CHECK(check(p.world, NewTrackedRide { .item = "flume", .overlay = "Kit" }).error() == Refusal::Missing);
+    REQUIRE(simulation::actions::apply(p.world, Action { NewTrackedRide { .item = "coaster", .overlay = "Kit", .mode = save::model::OperatingMode::PoweredLaunch } }));
+    REQUIRE(p.rides.rides.size() == 1);
+    const save::model::Ride& ride = p.rides.rides[0];
+    CHECK(ride.base.id == kTree + 1);
+    CHECK(ride.base.symbol == "coaster:trr");
+    CHECK(ride.kind == save::model::RideKind::Tracked);
+    CHECK(ride.mode == save::model::OperatingMode::PoweredLaunch);
+    CHECK(ride.base.state == save::model::AttractionState::Closed);
+    REQUIRE(ride.track);
+    CHECK(ride.track->segments.size() == 1);
+    REQUIRE(p.changed.built_attractions.size() == 1);
+    CHECK(p.changed.built_attractions[0].kind == BuiltAttraction::Kind::TrackedRide);
+
+    // With no piece yet there is nothing to take away, and a piece of no catalogue read is refused.
+    CHECK(check(p.world, RemoveTrackPiece { .ride = ride.base.id }).error() == Refusal::NothingToDo);
+    CHECK(check(p.world, LayTrackPiece { .ride = ride.base.id, .laid = { .piece = "Straight" } }).error() == Refusal::Missing);
+    CHECK(check(p.world, SetArmAngles { .ride = ride.base.id, .piece = 5 }).error() == Refusal::Missing);
+
+    REQUIRE(simulation::actions::apply(p.world, Action { NewTrackStretch { .ride = ride.base.id } }));
+    CHECK(ride.track->segments.size() == 2);
+    CHECK(check(p.world, NewTrackStretch { .ride = kTree }).error() == Refusal::Missing);
+}

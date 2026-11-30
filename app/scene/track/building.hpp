@@ -41,6 +41,7 @@
 #include "scene/build_menus.hpp"
 #include "scene/objects.hpp"
 #include "scene/tool_input.hpp"
+#include "simulation/actions/world.hpp"
 #include "simulation/coaster.hpp"
 #include "ui/key_map.hpp"
 #include "ui/screens/info/attraction.hpp"
@@ -192,11 +193,34 @@ namespace rct3::scene::track
             std::vector<usize> joints;                      ///< The car each joint rides with, in the order of the meshes
         };
         std::optional<GhostTrain> test;
+        /// A tracked ride asked to begin: what its kind's file gave, for opening it once it has.
+        struct Begun
+        {
+            std::string item;
+            std::string pieces;         ///< The overlay holding its track's pieces
+            std::filesystem::path file; ///< Its kind's file
+            std::vector<std::string> trains;
+            std::string train; ///< The one it starts with
+        };
+        std::optional<Begun> begun;
+        /// A design asked to be laid: what comes after, once it is.
+        struct DesignLaid
+        {
+            std::vector<save::model::TrackPiece> design;
+            std::optional<save::model::Ride> settings;
+            rct3::park::track::SplitState split = rct3::park::track::SplitState::None;
+        };
+        std::optional<DesignLaid> design_laid;
     };
 
     /// Adds a new tracked ride of `item` (a ride built piece by piece) to the park, closed and without pieces, and
     /// opens the construction panel on it. False when its pieces cannot be found.
     bool new_tracked_ride(park::ParkScene& scene, const rct3::park::BuildItem& item, const ui::InterfaceAssets& assets);
+    /// Carries on from a design laid on the ride kept at `index` as LayDesign asked (`laid`): its trains fitted, then
+    /// on to its window and its doors as a ride set down.
+    void show_design_laid(park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::RideIndex index, const simulation::actions::TrackLaid& laid);
+    /// Opens the tracked ride saved as `id`, begun as new_tracked_ride asked, for building, with its trains and rules.
+    void show_new_tracked_ride(park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::ObjectId id);
 
     /// Opens the construction panel on the tracked ride `ride`, its pieces coming from
     /// the track overlay `overlay` (as a park names it). False when the ride has no track or the overlay

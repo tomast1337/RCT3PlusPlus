@@ -6,6 +6,7 @@
 #pragma once
 
 #include "simulation/actions/attraction_state.hpp"
+#include "simulation/actions/attractions.hpp"
 #include "simulation/actions/developer.hpp"
 #include "simulation/actions/looks.hpp"
 #include "simulation/actions/park_management.hpp"
@@ -16,6 +17,7 @@
 #include "simulation/actions/staff.hpp"
 #include "simulation/actions/stall_settings.hpp"
 #include "simulation/actions/terrain.hpp"
+#include "simulation/actions/track.hpp"
 #include "simulation/actions/trains.hpp"
 #include "simulation/actions/world.hpp"
 
@@ -28,7 +30,11 @@ namespace rct3::simulation::actions
         LoanStep, SetLoan, OpenPark, SetResearchBudget, FocusResearch, SetResearchPriority, StartCampaign, SetSpeed, TogglePause, SetDayMode, ChangeRide, CallMechanic, RenameAttraction, EditShow, SetRideSpeed, SetRideMusic, ChangeStall, SetAttractionState, HireStaff, FireStaff, ChangeStaff, PaintObject, PaintAttraction, SetRideFence, SetRideDoors, SetTrains, SetCarKind, PlaceScenery, PlaceStructure, MoveScenery, RemoveScenery, TakeBackScenery, ShapeGround, PaintGround, BuyLand, PourWater, RemoveLake,
         MakeWaterfall, RemoveWaterfalls, LayPath, PaintPaths, RemovePaths,
         // Developer tools, host only in a shared park
-        UseDeveloperTool, SetParkValues>;
+        UseDeveloperTool, SetParkValues,
+        // Attractions built and pulled down
+        PlaceAttraction, PlaceRideDoor, DemolishAttraction,
+        // Tracked rides built
+        NewTrackedRide, LayTrackPiece, CompleteTrack, LayDesign, RemoveTrackPiece, NewTrackStretch, SetArmAngles>;
 
     /// Whether `action` can be done in `world` as it is now, and what it costs.
     [[nodiscard]] Outcome check(const World& world, const Action& action);

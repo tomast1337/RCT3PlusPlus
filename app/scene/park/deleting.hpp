@@ -60,10 +60,14 @@ namespace rct3::scene::park
     /// their kinds say pulling one down costs (or gets back). The park entrance stays, told in a box.
     void ask_delete_props(ParkScene& scene, std::span<const save::model::PlacedObjectIndex> indices);
 
-    /// Pulls attraction `ref` down: it goes from the park with its doors, track and fence, its guests walk off
+    /// Asks for attraction `ref` to be pulled down: it goes from the park with its doors, track and fence, its guests walk off
     /// (out of its queue at the entrance, riders off at the exit), and what it is worth comes back. It keeps its
     /// place in the scene's rides or stalls, marked, and saving leaves it out.
     void demolish(ParkScene& scene, const ui::InterfaceAssets& assets, rct3::park::AttractionRef ref);
+
+    /// Draws again what the actions applied pulled down (simulation::actions::Changed): the attractions' fences, cars
+    /// and queues go, and what each gave back floats up; and empties that list.
+    void show_changed_demolished(ParkScene& scene, const ui::InterfaceAssets& assets);
 
     /// Deletes what stands on the tiles from `a` to `b`: props and paths at once, and asks once about every
     /// ride and stall with a part there.

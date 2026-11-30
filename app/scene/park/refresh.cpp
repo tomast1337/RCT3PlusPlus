@@ -1226,7 +1226,9 @@ namespace rct3::scene::park
                 }
                 if (std::ranges::contains(std::span(worn).first(3), nullptr))
                     continue;
+                const save::model::PeopleObjectId id = simulation::actions::new_person_id(scene.people);
                 save::model::Guest& kept = scene.people.guests.emplace_back();
+                kept.person.id = id;
                 kept.in_park = true;
                 kept.mood_now.happiness = mood.happiness.value;
                 kept.person.type = type;

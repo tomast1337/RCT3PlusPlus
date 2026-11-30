@@ -24,6 +24,12 @@ namespace rct3::simulation::actions
         return found != people.staff.end() ? std::optional<save::model::Staff&>(*found) : std::nullopt;
     }
 
+    std::optional<save::model::Guest&> guest_of(save::model::PeopleModel& people, save::model::PeopleObjectId id)
+    {
+        const auto found = std::ranges::find(people.guests, id, [](const save::model::Guest& g) { return g.person.id; });
+        return found != people.guests.end() ? std::optional<save::model::Guest&>(*found) : std::nullopt;
+    }
+
     u64 last_object_id(std::span<const save::model::PlacedObject> objects, const save::model::RideModel& rides)
     {
         u64 last = 0;

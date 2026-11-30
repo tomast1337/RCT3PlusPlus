@@ -176,6 +176,10 @@ namespace rct3::park::path
     /// The object drawing raised path or queue `path` of `style` among `paths`.
     [[nodiscard]] DeckObject deck_for(const PathStyle& style, const save::model::PathTile& path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid);
 
+    /// The object saved under `id` drawing raised path or queue `path` of `style` among `paths`: the piece its
+    /// neighbours call for, standing on its low end at its own height.
+    [[nodiscard]] save::model::PlacedObject deck_object(const PathStyle& style, const save::model::PathTile& path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, u64 id);
+
     /// Gives each raised path and queue on the tiles from `low` to `high` (inclusive) the piece and turn
     /// its neighbours call for, changing the symbol and rotation of the object that draws it. The pieces come
     /// from the path's style among `styles`. A path does not join one across a wall of `walls`. Returns how many

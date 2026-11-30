@@ -11,6 +11,7 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "park/footpath_builder.hpp"
 #include "park/turns.hpp"
 #include "save/model/rides.hpp"
 #include "save/model/world.hpp"
@@ -19,10 +20,15 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace rct3::park
 {
+
+    /// The railing a queue of no ride yet has: the one most queues in the parks seen use, and its overlay.
+    inline constexpr std::string_view kPlainQueueRailing = "Van_Scaffold2";
+    inline constexpr std::string_view kPlainQueueRailingOverlay = "Style\\Vanilla\\style";
 
     /// A station entrance beside a tile.
     struct EntranceBeside
@@ -62,5 +68,19 @@ namespace rct3::park
     /// station's line (made with id `new_line` when it has none), and the tiles laid on from it follow. Returns the
     /// line's id, nothing when no such queue is there.
     std::optional<u64> join_queue_behind(save::model::RideModel& rides, std::vector<save::model::PathTile>& paths, const save::model::TerrainGrid& grid, save::model::RideIndex ride, usize station, u64 new_line);
+
+    /// What laying the last of the paths joined: the entrance and the line a queue joined, and the queue tiles whose
+    /// open end turned to a path.
+    struct LaidJoin
+    {
+        std::optional<EntranceBeside> entrance { };
+        std::optional<u64> line { };
+        std::vector<usize> turned { }; ///< Of the paths
+    };
+
+    /// Joins `paths.back()`, the piece `piece` just laid: a queue to the entrance it is behind, at its height,
+    /// giving the station line `new_line` when it has none, or to the line whose head it meets. Then a queue's
+    /// open end bends to a path beside it: the queue just laid, or those beside the path just laid.
+    LaidJoin join_laid(save::model::RideModel& rides, std::vector<save::model::PathTile>& paths, const save::model::TerrainGrid& grid, const NextPiece& piece, u64 new_line);
 
 } // namespace rct3::park

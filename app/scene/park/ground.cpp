@@ -257,7 +257,7 @@ namespace rct3::scene::park
                         }
                     }
                 }
-                save::model::PlacedObject deck = deck_object(*style, t.path, around, scene.grid, ++id);
+                save::model::PlacedObject deck = rct3::park::path::deck_object(*style, t.path, around, scene.grid, ++id);
                 deck.fixture = true;
                 // Scaffold tops beside it end at the same height; a hair over them keeps the two from flickering.
                 deck.height_adjust = 0.02f;

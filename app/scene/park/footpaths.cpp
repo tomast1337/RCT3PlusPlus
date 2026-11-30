@@ -60,9 +60,6 @@ namespace rct3::scene::park
         constexpr f32 kFollowRate = 6;
         constexpr f32 kFollowNear = 0.05f;
         constexpr std::string_view kNoRoute = "Rct3pp_Paths_NoRoute";
-        /// The railing new queues get: the one most queues in the parks seen use.
-        constexpr std::string_view kQueueRailing = "Van_Scaffold2";
-        constexpr std::string_view kQueueRailingOverlay = "Style\\Vanilla\\style";
 
         std::optional<ui::screens::build::FootpathPanel&> panel_of(const ParkScene& scene)
         {
@@ -138,25 +135,6 @@ namespace rct3::scene::park
         }
 
     } // namespace
-
-    save::model::PlacedObject deck_object(const rct3::park::path::PathStyle& style, const save::model::PathTile& path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, u64 id)
-    {
-        const auto [symbol, turn] = rct3::park::path::deck_for(style, path, paths, grid);
-        const save::model::PathElevation& e = *path.elevation;
-        save::model::PlacedObject o;
-        o.id = id;
-        o.owner_ref = path.id;
-        o.symbol = symbol;
-        o.overlay = style.overlay;
-        o.col = path.col;
-        o.row = path.row;
-        // Stands on its low end: a piece going down is entered at its top.
-        o.base_height = e.quantised_height - (rct3::park::slope_falls(e.slope) ? static_cast<i32>(rct3::park::ground::path_rise(e.slope)) : 0);
-        o.rotation = turn.value;
-        // Held at its own height: an object with no offset from the ground would be put on the ground.
-        o.force_absolute_height = true;
-        return o;
-    }
 
     namespace
     {
@@ -273,20 +251,12 @@ namespace rct3::scene::park
             return ghost;
         }
 
-        /// The style `path` was laid in.
-        const rct3::park::path::PathStyle* style_named(const ParkFootpaths& f, const save::model::PathTile& path)
-        {
-            const bool queue = path.kind == save::model::PathKind::Queue;
-            const auto found = std::ranges::find_if(f.styles, [&](const rct3::park::path::PathStyle& s) { return s.queue == queue && s.name == path.surface_name; });
-            return found != f.styles.end() ? &*found : nullptr;
-        }
-
         /// Pays back what laying `path` cost, floating it up from there with `also` (above 0 for money in) paid
         /// elsewhere for what stood on it, so the two show as one sum.
         void refund(ParkScene& scene, const save::model::PathTile& path, units::Money also = { })
         {
-            const rct3::park::path::PathStyle* style = style_named(scene.footpaths, path);
-            const units::Money back = style != nullptr ? rct3::park::laid_price(path, scene.grid, style->piece_cost) : units::Money { };
+            const auto style = rct3::park::path::laid_style(scene.footpaths.styles, path);
+            const units::Money back = style ? rct3::park::laid_price(path, scene.grid, style->piece_cost) : units::Money { };
             simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, -back, simulation::park::LedgerLine::Landscaping, simulation::park::Charge::IfAffordable);
             glm::vec3 at = tile_point(scene.grid, { path.col, path.row });
             if (path.elevation && !rct3::park::ground::is_ground_queue(path))
@@ -353,7 +323,7 @@ namespace rct3::scene::park
             // not shown; show them once routes are laid often enough to need it.
             std::vector<save::model::PlacedObject> shown;
             for (const usize i : raised)
-                shown.push_back(deck_object(style, with[i], with, scene.grid, with[i].elevation->scenery_ref));
+                shown.push_back(rct3::park::path::deck_object(style, with[i], with, scene.grid, with[i].elevation->scenery_ref));
             std::erase_if(shown, [&](const save::model::PlacedObject& o) { return !load_object_model(scene, f.models, assets, o); });
             if (const rct3::park::support::SupportSets* sets = support_sets(scene, assets); sets != nullptr && !shown.empty())
             {
@@ -367,37 +337,6 @@ namespace rct3::scene::park
             for (rct3::park::GroundVertex& v : f.raised_ghost.vertices)
                 v.colour *= tint;
             ghost_textures(device, scene, f.raised_ghost);
-        }
-
-        /// What laying the last of the paths joined: the entrance and the line a queue joined, and the queue tiles whose
-        /// open end turned to a path.
-        struct Joined
-        {
-            std::optional<rct3::park::EntranceBeside> entrance { };
-            std::optional<u64> line { };
-            std::vector<usize> turned { }; ///< Of the paths
-        };
-
-        /// Joins `paths.back()`, the piece `piece` just laid: a queue to the entrance it is behind, at its height,
-        /// giving the station line `new_line` when it has none, or to the line whose head it meets. Then a queue's
-        /// open end bends to a path beside it: the queue just laid, or those beside the path just laid.
-        Joined join_laid(save::model::RideModel& rides, std::vector<save::model::PathTile>& paths, const save::model::TerrainGrid& grid, const rct3::park::NextPiece& piece, u64 new_line)
-        {
-            Joined out;
-            const save::model::PathTile laid = paths.back();
-            const bool queue = laid.kind == save::model::PathKind::Queue;
-            if (queue)
-            {
-                out.entrance = rct3::park::entrance_beside(rides, piece.spot, laid.elevation ? laid.elevation->quantised_height : piece.start);
-                out.line = out.entrance ? rct3::park::join_entrance(rides, paths, grid, paths.size() - 1, *out.entrance, new_line) : rct3::park::join_line(rides, paths, grid, paths.size() - 1);
-            }
-            for (usize i = 0; i < paths.size(); ++i)
-            {
-                const bool candidate = queue ? i + 1 == paths.size() : paths[i].queue && std::abs(paths[i].col - laid.col) + std::abs(paths[i].row - laid.row) == 1;
-                if (candidate && rct3::park::turn_to_path(paths, grid, i))
-                    out.turned.push_back(i);
-            }
-            return out;
         }
 
         /// The next piece faint, as it will look once laid: its deck and supports when raised, the ground's
@@ -459,7 +398,7 @@ namespace rct3::scene::park
             // Joined as laying it would, so its ends and the queues beside turn as they will; a path joins no ride, so
             // only a queue needs the rides, which are a copy here.
             save::model::RideModel rides = style.queue ? scene.rides : save::model::RideModel { };
-            (void)join_laid(rides, with, scene.grid, *piece, id + 2);
+            (void)rct3::park::join_laid(rides, with, scene.grid, *piece, id + 2);
             if (piece->ground)
             {
                 f.ghost = ground_ghost(device, scene, assets, with, std::span(&piece->spot, 1), tint);
@@ -467,16 +406,16 @@ namespace rct3::scene::park
             }
 
             // The new deck, the decks beside it that take another piece, and the supports under the new one.
-            std::vector<save::model::PlacedObject> shown { deck_object(style, with.back(), with, scene.grid, id + 1) };
+            std::vector<save::model::PlacedObject> shown { rct3::park::path::deck_object(style, with.back(), with, scene.grid, id + 1) };
             for (const save::model::PathTile& p : std::span(with).first(with.size() - 1))
             {
                 if (!p.elevation || rct3::park::ground::is_ground_queue(p) || std::abs(p.col - piece->spot.col) > 1 || std::abs(p.row - piece->spot.row) > 1)
                     continue;
-                const rct3::park::path::PathStyle* own = style_named(f, p);
+                const auto own = rct3::park::path::laid_style(f.styles, p);
                 const auto now = std::ranges::find(scene.objects, p.elevation->scenery_ref, &save::model::PlacedObject::id);
-                if (own == nullptr || now == scene.objects.end() || now->hidden)
+                if (!own || now == scene.objects.end() || now->hidden)
                     continue;
-                save::model::PlacedObject next = deck_object(*own, p, with, scene.grid, 0);
+                save::model::PlacedObject next = rct3::park::path::deck_object(*own, p, with, scene.grid, 0);
                 if (next.symbol != now->symbol || next.rotation != now->rotation)
                     shown.push_back(std::move(next));
             }
@@ -555,14 +494,7 @@ namespace rct3::scene::park
         /// rides find their way in.
         void sim_paths(ParkScene& scene, std::span<const save::model::PathTile> laid, std::span<const save::model::PathTile> gone)
         {
-            for (const save::model::PathTile& p : gone)
-                simulation::remove_path(scene.sim, p, scene.grid);
-            for (const save::model::PathTile& p : laid)
-                (void)simulation::add_path(scene.sim, p, scene.grid);
-            (void)simulation::relink_attractions(scene.sim, scene.rides);
-            simulation::import_pools(scene.sim, scene.pools, scene.scenery_pool_extras);
-            // Boats keep out from under the paths laid low over their water.
-            simulation::boat_water(scene.sim, scene.grid, scene.footpaths.water.bodies, track::boat_obstacles(scene));
+            simulation::change_paths(scene.sim, laid, gone, scene.grid, scene.rides, scene.pools, scene.scenery_pool_extras, scene.footpaths.water.bodies, track::boat_obstacles(scene));
         }
 
         /// Lays the paths of the stroke just ended.
@@ -677,7 +609,7 @@ namespace rct3::scene::park
             if (!piece.ground)
             {
                 const save::model::PathTile& laid = f.paths.back();
-                save::model::PlacedObject deck = deck_object(style, laid, f.paths, scene.grid, id + 1);
+                save::model::PlacedObject deck = rct3::park::path::deck_object(style, laid, f.paths, scene.grid, id + 1);
                 if (load_object_model(scene, f.models, assets, deck))
                 {
                     scene.objects.push_back(std::move(deck));
@@ -692,11 +624,11 @@ namespace rct3::scene::park
                 // A line's railing is its ride's fence; a queue of no ride yet has the plain one.
                 if (laid.queue->fence_symbol.empty())
                 {
-                    laid.queue->fence_symbol = kQueueRailing;
-                    laid.queue->fence_overlay = kQueueRailingOverlay;
+                    laid.queue->fence_symbol = rct3::park::kPlainQueueRailing;
+                    laid.queue->fence_overlay = rct3::park::kPlainQueueRailingOverlay;
                 }
             }
-            const Joined joined = join_laid(scene.rides, f.paths, scene.grid, piece, unused_id(scene));
+            const rct3::park::LaidJoin joined = rct3::park::join_laid(scene.rides, f.paths, scene.grid, piece, unused_id(scene));
             if (joined.entrance)
                 logging::logger("park").info("queue joins ride {} on line {}", joined.entrance->ride.value, *joined.line);
             for (const save::model::PathTile& p : f.paths)
@@ -1481,8 +1413,8 @@ namespace rct3::scene::park
                     if (station.queue_line == 0 || !p.queue || p.queue->queue_line_ref != station.queue_line)
                         continue;
                     p.queue->queue_line_ref = 0;
-                    p.queue->fence_symbol = kQueueRailing;
-                    p.queue->fence_overlay = kQueueRailingOverlay;
+                    p.queue->fence_symbol = rct3::park::kPlainQueueRailing;
+                    p.queue->fence_overlay = rct3::park::kPlainQueueRailingOverlay;
                     p.queue->fence_colours = { };
                     railed.push_back(p.id);
                 }

@@ -514,7 +514,6 @@ namespace rct3::scene
     /// shortcut: the old panels stay hidden among the objects; drop them when objects can be taken out.
     void land_owned_changed(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets)
     {
-        simulation::keep_staff_in(scene.sim, scene.grid);
         wait_for_build(scene);
         // A panel that moves (a laser fence's beams) is drawn from its bones, apart from the other objects.
         std::erase_if(scene.boned_rides, [&](const park::ParkScene::BonedRide& b) { return b.ride == entt::null && b.object.value < scene.objects.size() && std::ranges::contains(scene.fence_panels, scene.objects[b.object.value].id); });

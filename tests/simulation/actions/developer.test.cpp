@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/types.hpp"
+#include "park/object/mesh.hpp"
 #include "simulation/actions/action.hpp"
 #include "simulation/components.hpp"
 #include "simulation/guests.hpp"
@@ -216,4 +217,69 @@ TEST_CASE("a value the park does not keep is refused")
     CHECK(simulation::actions::apply(p.world, Action { SetParkValues { .cash = units::Money { 100 } } }).error() == Refusal::Missing);
     CHECK(simulation::actions::apply(p.world, Action { SetParkValues { .entrance_fee = units::Money { 100 } } }).error() == Refusal::Missing);
     CHECK_FALSE(p.state.cheats_used);
+}
+
+TEST_CASE("a guest's page is renamed and coloured by the id it is saved under")
+{
+    Park p;
+    p.people.guests.emplace_back().person.id = 42;
+    const save::model::Person& kept = p.people.guests[0].person;
+    REQUIRE(simulation::actions::apply(p.world, Action { ChangeGuest { .guest = 42, .text = "Pat" } }));
+    CHECK(kept.name == "Pat");
+    CHECK(simulation::actions::apply(p.world, Action { ChangeGuest { .guest = 42 } }).error() == Refusal::NothingToDo);
+    REQUIRE(simulation::actions::apply(p.world, Action { ChangeGuest { .guest = 42, .setting = GuestSetting::Colour, .value = 5, .pot = 3 } }));
+    CHECK(kept.appearance.palettes[3] == 5);
+    CHECK(p.changed.dressed_guests == std::vector<save::model::PeopleObjectId> { 42 });
+    CHECK(simulation::actions::apply(p.world, Action { ChangeGuest { .guest = 7, .text = "Pat" } }).error() == Refusal::Missing);
+    CHECK_FALSE(p.state.cheats_used);
+}
+
+TEST_CASE("a name's cheat counts as one used, but for a name that does nothing")
+{
+    Park p;
+    p.state.cash = units::Money { 0 };
+    REQUIRE(simulation::actions::apply(p.world, Action { UseNameCheat { .cheat = simulation::NameCheat::Nothing } }));
+    CHECK_FALSE(p.state.cheats_used);
+    REQUIRE(simulation::actions::apply(p.world, Action { UseNameCheat { .cheat = simulation::NameCheat::Money } }));
+    CHECK(p.state.cash == simulation::kCheatMoney);
+    CHECK(p.state.cheats_used);
+}
+
+TEST_CASE("the passport's rules are the park's, and a gift or count it cannot keep is refused")
+{
+    Park p;
+    CHECK(simulation::actions::apply(p.world, Action { SetPassportRules { .stamps = 3 } }).error() == Refusal::Missing);
+    p.sim.registry.ctx().emplace<simulation::PassportRules>();
+    REQUIRE(simulation::actions::apply(p.world, Action { SetPassportRules { .stamps = 3 } }));
+    CHECK(p.sim.registry.ctx().get<simulation::PassportRules>().stamps_for_gift == 3);
+    CHECK(simulation::actions::apply(p.world, Action { SetPassportRules { .stamps = 0 } }).error() == Refusal::Forbidden);
+    CHECK(simulation::actions::apply(p.world, Action { SetPassportRules { .gift = "NoSuchGift" } }).error() == Refusal::Missing);
+}
+
+TEST_CASE("broken path items are replaced at once, paid for at their objects' prices")
+{
+    Park p;
+    p.state.cash = units::Money { 1000 };
+    CHECK(simulation::actions::apply(p.world, Action { ReplaceBrokenItems { } }).error() == Refusal::NothingToDo);
+    save::model::PlacedObject bin;
+    bin.id = 5;
+    bin.symbol = "bin";
+    rct3::park::object::ObjectModel m;
+    m.price = 300;
+    p.models.emplace(rct3::park::object::model_key(bin), m);
+    p.objects.push_back(bin);
+    const entt::entity item = p.sim.registry.create();
+    p.sim.registry.emplace<simulation::PathItem>(item, simulation::PathItem { .broken = true, .object = 5 });
+    REQUIRE(simulation::actions::apply(p.world, Action { ReplaceBrokenItems { } }));
+    CHECK_FALSE(p.sim.registry.get<simulation::PathItem>(item).broken);
+    CHECK(p.state.cash == units::Money { 700 });
+}
+
+TEST_CASE("queue signs shown or taken down go on the record for the ride's id")
+{
+    Park p;
+    p.rides.rides.emplace_back().base.id = 9;
+    REQUIRE(simulation::actions::apply(p.world, Action { ShowQueueSigns { .ride = 9, .shown = false } }));
+    CHECK(p.changed.queue_signs == std::vector<std::pair<save::model::ObjectId, bool>> { { 9, false } });
+    CHECK(simulation::actions::apply(p.world, Action { ShowQueueSigns { .ride = 10 } }).error() == Refusal::Missing);
 }

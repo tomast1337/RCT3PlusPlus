@@ -237,6 +237,7 @@ namespace rct3::simulation::actions
             cover(changed, any, t);
         world.changed.ground.push_back(changed);
         world.changed.land_owned = true;
+        keep_staff_in(world.sim, world.grid);
     }
 
     Outcome check(const World& world, const PourWater& action)

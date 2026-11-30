@@ -3,7 +3,6 @@
 
 #include "core/types.hpp"
 #include "scene/park/scene.hpp"
-#include "scene/pool_tools.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -220,17 +219,13 @@ namespace rct3::scene::park
         }
         else if (yaw != 0 || pitch != 0)
             c = rct3::park::turned(c, yaw * kKeyTurn.value * dt, pitch * kKeyTurn.value * dt, free);
-        // Advanced turns round points above the ground too. The pool tool's work shown is not yet the
-        // ground: the view settles as if it were not there, so a drag's squares stay under the pointer.
-        swap_pool_work(scene);
+        // Advanced turns round points above the ground too.
         scene.camera = free ? c : rct3::park::on_ground(c, scene.grid, mode == ControlMode::Advanced);
-        // Over a pool it settles on the surface, not on the ground dug out under it, so the view keeps still
-        // while the pool tool shows its work there.
+        // Over a pool it settles on the surface, not on the ground dug out under it.
         const save::model::TerrainGrid& g = scene.grid;
         const auto pool = free || g.empty() ? std::nullopt : scene.pools.at(static_cast<i32>(std::floor((scene.camera.target.x - g.origin_x) / g.tile_size_x)), static_cast<i32>(std::floor((scene.camera.target.z - g.origin_z) / g.tile_size_z)));
         if (pool)
             scene.camera.target.y = std::max(scene.camera.target.y, static_cast<f32>(pool->surface));
-        swap_pool_work(scene);
     }
 
 } // namespace rct3::scene::park

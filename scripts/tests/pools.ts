@@ -88,17 +88,17 @@ await frames(2);
 let cash = park.cash()!;
 await ui.click("pool_panel/body/editor/Pool_PlaceTiles");
 await frames(2);
-// The square under the pointer is laid to be seen, and the drag's rectangle while it lasts, unpaid till let go.
+// The square under the pointer is drawn see-through, and the drag's rectangle while it lasts, nothing laid in the
+// park nor paid till let go.
 pointer.move(...on_view(c0 + 0.5, r0 + 0.5));
 await frames(3);
-expect(count("SolidTop") === 1, `the square under the pointer shown, not ${count("SolidTop")}`);
+expect(build.pooling()?.work === true && count("SolidTop") === 0, `the square under the pointer shown, not laid`);
 pointer.press();
 await frames(2);
-// Aimed at the middle of the far square: its corners are dug with the squares shown beside it.
 pointer.move(...on_view(c0 + 7.5, r0 + 7.5));
 await frames(4);
 await screenshot("pool_laying");
-expect(count("SolidTop") === 64, `the rectangle shown while dragging, not ${count("SolidTop")}`);
+expect(build.pooling()?.work === true && count("SolidTop") === 0, `the rectangle shown while dragging, not laid`);
 expect(park.cash()! >= cash - 100, "nothing paid before letting go");
 pointer.release();
 await frames(3);
@@ -208,8 +208,8 @@ cash = park.cash()!;
 pointer.move(...on_view(c0 + 6.5, r0 + 2.8));
 await frames(3);
 expect(
-    on_square("SolidTop", c0 + 6, r0 + 2) && !on_square("Base", c0 + 6, r0 + 2) && on_square("DBBase", c0 + 6, r0 + 2),
-    "the tower shown on paving where the water was",
+    build.pooling()?.work === true && on_square("Base", c0 + 6, r0 + 2) && !on_square("DBBase", c0 + 6, r0 + 2),
+    "the tower shown on paving where the water was, the water still there",
 );
 await screenshot("pool_high_dive_on_water_shown");
 const at_wall = on_view(c0 + 6.5, r0 + 2.8);
@@ -481,7 +481,10 @@ pointer.press();
 await frames(2);
 pointer.move(...on_view(c0 + 7, r0 + 7));
 await frames(4);
-expect(count("SolidTop") < paved, `the row gone while dragging, ${count("SolidTop")} of ${paved} left`);
+expect(
+    build.pooling()?.work === true && count("SolidTop") === paved,
+    `the row shown taken up while dragging, still laid, ${count("SolidTop")} of ${paved}`,
+);
 const during = park.cash()!;
 await screenshot("pool_deleting");
 pointer.release();
@@ -512,7 +515,7 @@ const kept = pieces().length;
 expect(build.pick(kPool, "Pool_PlaceTiles"), "the tiles in the pool list");
 pointer.move(...on_view(c0 + 1.5, r0 + 7.5));
 await frames(3);
-expect(pieces().length > kept, "the square under the pointer shown before saving");
+expect(build.pooling()?.work === true, "the square under the pointer shown before saving");
 await ui.click(`tools/Files/${must(ui.children("tools/Files"), "tools/Files shown")[0]}`);
 await ui.click("tools/Files/File_SaveGame");
 await until(() => ui.find("park_files") !== undefined, 120, "the save window");

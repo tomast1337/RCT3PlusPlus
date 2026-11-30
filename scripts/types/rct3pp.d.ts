@@ -793,9 +793,10 @@ declare namespace build {
      * (several close together are heard as one), and while a shaping stroke goes the loudness of its rumble, 0..1. */
     function sounds(): { thumps: number; rumble: number | null };
     /** With the pool tool out: the piece its ghost shows (an extra, a changing room or the paths page's next piece)
-     * and where, and whether the arrow over the next pool path piece shows; undefined while the tool is away. */
+     * and where, whether the arrow over the next pool path piece shows, and whether the squares the drag or the
+     * pointer would lay or take up are drawn see-through; undefined while the tool is away. */
     function pooling():
-        | ({ arrow: boolean } & (
+        | ({ arrow: boolean; work: boolean } & (
               { ghost: string; ghostAt: { col: Tiles; row: Tiles; height: number } } | { ghost: null }
           ))
         | undefined;

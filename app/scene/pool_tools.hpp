@@ -51,22 +51,14 @@ namespace rct3::scene
     /// on that page whether it shows or not.
     void toggle_pool_panel(render::Device& device, park::ParkScene& scene, ui::InterfaceAssets& assets, const ui::Currency& currency, std::optional<ui::screens::build::PoolPage> page = std::nullopt);
 
-    /// Swaps the pool tool's work shown, not yet kept, with the pools and the ground as they were before it;
-    /// twice swaps it back.
-    void swap_pool_work(park::ParkScene& scene);
-
     /// Marks the squares under a drag at `at`, in a view of `size`, while `input.down`; lays them when it ends.
     void update_pooling(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, ui::Point at, ui::Point size, ToolInput input, std::span<const ui::PlayCommand> commands);
 
-    /// Takes up the pool complex the changing room `room` (of the pools' rooms) opens on, its squares, extras
-    /// and rooms, refunded as the delete tool refunds them.
-    void delete_pool_complex(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, usize room);
-
     /// A right click at `at`, in a view of `size`, with a pool tool out: takes up the top pool square pointed at,
     /// with what stands on it, refunded as the delete tool refunds it. False when no square is there.
-    bool delete_pool_square(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, ui::Point at, ui::Point size);
+    bool delete_pool_square(park::ParkScene& scene, ui::Point at, ui::Point size);
 
-    /// Draws the extra or changing room picked, see-through where it would go.
+    /// Draws the work under the drag, or the extra or changing room picked, see-through where it would go.
     void draw_pool_ghost(render::Device& device, const park::ParkScene& scene, const glm::mat4& transform, const render::SceneLight& light);
 
     /// Builds the pools' pieces and water again after they changed, on the tiles of `touched` or anywhere.
@@ -75,5 +67,9 @@ namespace rct3::scene
     [[nodiscard]] std::vector<rct3::park::pools::PoolOpening> pool_openings(const park::ParkScene& scene);
 
     void pools_changed(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, std::optional<rct3::park::TileRect> touched = std::nullopt);
+
+    /// Lays the pools' pieces again after actions changed them, pays out the money shown, and keeps the paths
+    /// page's trail going from what it laid.
+    void show_changed_pools(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
 
 } // namespace rct3::scene

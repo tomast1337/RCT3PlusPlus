@@ -11,7 +11,7 @@
 - [ ] `./nob test` passes, and `./nob format --check` is clean
 - [ ] New behaviour has tests, with inputs built in code
 - [ ] No new compiler warnings
-- [ ] Format descriptions in `docs/` are updated if a parser changed
+- [ ] Format comments in the parser are updated if a parser changed
 - [ ] Original work: no game files, extracted assets, byte dumps, decompiler output, recovered names or
       addresses, and no absolute paths, in the code, tests, docs or this description
       ([ORIGINAL_WORK.md](../ORIGINAL_WORK.md))

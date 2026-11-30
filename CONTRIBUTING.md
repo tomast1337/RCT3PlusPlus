@@ -180,8 +180,8 @@ If you are unsure whether something is allowed, ask in an issue before writing i
 
 ## Format documentation
 
-Format descriptions live in [docs/](docs/), written in your own words, with invented examples. A change
-that corrects a parser corrects its description in the same pull request. Check every claim against the
+Format descriptions live in the parser's header as comments, written in your own words, with invented
+examples. A change that corrects a parser corrects its description in the same pull request. Check every claim against the
 files of a real install (`ovl-dump` is the reference), but never paste their bytes.
 
 ## Licence

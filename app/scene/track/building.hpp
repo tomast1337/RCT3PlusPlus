@@ -227,9 +227,13 @@ namespace rct3::scene::track
     /// cannot be read. The selection windows open new rides through this.
     bool open_track_building(park::ParkScene& scene, save::model::RideIndex ride, std::string overlay, const ui::InterfaceAssets& assets);
 
-    /// Gives each station piece of the tracked ride `ride` the platform piece its type, its place in the
-    /// station and the doors beside it call for (rct3::park::ride::platform_symbol), adding those it lacks. Nothing for a
-    /// ride without a platform type.
+    /// Reads what the park's actions build the tracked ride `ride`'s platforms from: its track's pieces and its
+    /// platform type's. Whether both are read.
+    bool read_platforms(park::ParkScene& scene, save::model::RideIndex ride, const ui::InterfaceAssets& assets);
+
+    /// Gives each station piece of the tracked ride `ride` the platform piece its type, its place in the station
+    /// and the doors beside it call for, at once (simulation::actions::update_platforms), for changes no action
+    /// makes. Nothing for a ride without a platform type.
     void update_platforms(park::ParkScene& scene, save::model::RideIndex ride, const ui::InterfaceAssets& assets);
 
     /// A click on the park at `at`, in interface units on a screen of `size`, while a ride is built. With no

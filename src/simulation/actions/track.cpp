@@ -3,6 +3,8 @@
 
 #include "park/demolish_refund.hpp"
 #include "park/ground/holds.hpp"
+#include "park/object/placement.hpp"
+#include "park/pools/pools.hpp"
 #include "park/ride/placement.hpp"
 #include "park/track/edit.hpp"
 #include "park/track/ground.hpp"
@@ -291,6 +293,97 @@ namespace rct3::simulation::actions
 
     } // namespace
 
+    bool has_platform(const rct3::park::track::PieceShape& shape)
+    {
+        return (shape.record.flags & rct3::park::track::kPieceStation) != 0 || shape.record.role == rct3::park::track::kRoleStation;
+    }
+
+    rct3::park::ride::PlatformPlace platform_place(const rct3::park::track::PieceShape& shape, const rct3::park::ride::PlatformPlace& neighbours)
+    {
+        // A piece whose platform stands alone takes no part in a longer station.
+        const bool alone = (shape.record.flags & rct3::park::track::kPiecePlatformAlone) != 0;
+        return { .station_before = !alone && neighbours.station_before, .station_after = !alone && neighbours.station_after, .track_before = neighbours.track_before, .track_after = neighbours.track_after, .run = shape.record.platform_run, .side = shape.record.side };
+    }
+
+    std::string platform_file(std::string_view style, std::string_view type)
+    {
+        return type.empty() ? std::string { } : std::format("Tracks/Platforms/{}/{}", style, type);
+    }
+
+    void update_platforms(World& world, save::model::RideIndex index)
+    {
+        save::model::Ride& ride = world.rides.rides.at(index.value);
+        const auto c = catalogue_of(world, index);
+        const std::string platforms = platform_file(ride.platform_style, ride.platform_type);
+        const auto names = world.platform_names.find(platforms);
+        if (!c || !ride.track || names == world.platform_names.end())
+            return;
+        auto& pieces = ride.track->pieces;
+        std::vector<rct3::park::ride::DoorSpot> doors;
+        for (const save::model::Station& s : ride.stations)
+            for (const auto& spot : { s.entrance_spot, s.exit_spot })
+                if (spot)
+                    doors.push_back(rct3::park::ride::DoorSpot::of(*spot));
+        // A pool ride's station has no doors; where the complex's paving meets a side of it, its platform shows
+        // steps down that side as it would for a door there.
+        if (index.value < world.track_rules.size() && world.track_rules[index.value].pool_ride)
+            for (const save::model::TrackPiece& p : pieces)
+                for (i32 q = 0; q < 4; ++q)
+                    if (const rct3::park::Side side = rct3::park::Side::from(q); rct3::park::pools::slide_platform_joined(world.pools, { .col = p.tile_x, .row = p.tile_z, .height = p.height, .turn = rct3::park::ModelTurn::from(p.direction) }, side))
+                    {
+                        const auto [dc, dr] = side.step();
+                        doors.push_back({ .col = p.tile_x + dc, .row = p.tile_z + dr, .turn = rct3::park::object::turn_facing(side.opposite()), .height = p.height });
+                    }
+        const auto station = [&](usize i) {
+            const auto shape = rct3::park::track::shape_named(*c, pieces[i].symbol);
+            return pieces[i].platform.has_value() || (shape && has_platform(*shape));
+        };
+        bool changed = false;
+        for (usize i = 0; i < pieces.size(); ++i)
+        {
+            const auto shape = station(i) ? rct3::park::track::shape_named(*c, pieces[i].symbol) : std::nullopt;
+            if (!shape)
+                continue;
+            // shortcut: the open end being built on counts as the track's end, which only the aquarium's platforms
+            // show; upgrade by leaving that end open while the construction panel is on it.
+            const rct3::park::ride::PlatformPlace place = platform_place(*shape, { .station_before = i > 0 ? station(i - 1) : ride.track->circuit && station(pieces.size() - 1), .station_after = i + 1 < pieces.size() ? station(i + 1) : ride.track->circuit && station(0), .track_before = i > 0 || ride.track->circuit, .track_after = i + 1 < pieces.size() || ride.track->circuit });
+            const auto name = rct3::park::ride::platform_symbol(ride.platform_type, pieces[i], place, doors, names->second);
+            if (!name)
+            {
+                // Its type has no platform for it there, as some have none without stairs.
+                hide_platform(world, pieces[i]);
+                changed = changed || pieces[i].platform.has_value();
+                continue;
+            }
+            auto platform = pieces[i].platform ? std::ranges::find_if(world.objects, [&](const save::model::PlacedObject& o) { return o.owner_ref == pieces[i].platform->id && o.id != pieces[i].platform->id; }) : world.objects.end();
+            if (platform == world.objects.end())
+            {
+                const save::model::PlacedObject* piece_object = object_of(world, pieces[i].scenery);
+                if (piece_object == nullptr)
+                    continue;
+                // Stands where its piece does; its record takes one id, its object the next.
+                save::model::PlacedObject o = *piece_object;
+                const u64 id = new_object_id(world);
+                pieces[i].platform = save::model::TrackPlatform { .id = id, .tile_x = pieces[i].tile_x, .tile_z = pieces[i].tile_z, .height = pieces[i].height, .direction = pieces[i].direction };
+                o.id = id + 1;
+                o.owner_ref = id;
+                o.overlay = platforms;
+                o.symbol.clear();
+                world.objects.push_back(std::move(o));
+                platform = world.objects.end() - 1;
+            }
+            if (platform->symbol == *name && platform->overlay == platforms && !platform->hidden)
+                continue;
+            // A new train may bring another platform type.
+            platform->overlay = platforms;
+            platform->symbol = *name;
+            platform->hidden = false;
+            changed = true;
+        }
+        if (changed)
+            world.changed.replatformed_rides.push_back(ride.base.id);
+    }
+
     void hide_platform(World& world, const save::model::TrackPiece& piece)
     {
         for (save::model::PlacedObject& o : world.objects)
@@ -381,7 +474,10 @@ namespace rct3::simulation::actions
     {
         TrackLaid record { .by = TrackLaid::By::Piece, .ride = action.ride };
         if (lay(world, *tracked(world, action.ride), action.laid, action, record))
+        {
             world.changed.track_laid.push_back(std::move(record));
+            update_platforms(world, *tracked(world, action.ride));
+        }
     }
 
     Outcome check(const World& world, const CompleteTrack& action)
@@ -408,6 +504,7 @@ namespace rct3::simulation::actions
             if (!lay(world, ride, laid, LayTrackPiece { .ride = action.ride }, record))
                 break;
         world.changed.track_laid.push_back(std::move(record));
+        update_platforms(world, ride);
     }
 
     Outcome check(const World& world, const LayDesign& action)
@@ -468,6 +565,7 @@ namespace rct3::simulation::actions
             ride.base.name = *action.name;
         ride.music = action.music;
         world.changed.track_laid.push_back(std::move(record));
+        update_platforms(world, index);
     }
 
     Outcome check(const World& world, const RemoveTrackPiece& action)
@@ -536,6 +634,7 @@ namespace rct3::simulation::actions
         if (c)
             swap_patterns(world, index, *c);
         world.changed.track_laid.push_back(std::move(record));
+        update_platforms(world, index);
     }
 
     Outcome check(const World& world, const NewTrackStretch& action)
@@ -566,6 +665,37 @@ namespace rct3::simulation::actions
         auto& pieces = world.rides.rides[tracked(world, action.ride)->value].track->pieces;
         std::ranges::find(pieces, action.piece, &save::model::TrackPiece::id)->arm_angles = action.angles;
         world.changed.track_changed.push_back(action.ride);
+    }
+
+    Outcome check(const World& world, const SetTrackSplit& action)
+    {
+        const auto ride = tracked(world, action.ride);
+        if (!ride || !catalogue_of(world, *ride))
+            return std::unexpected(Refusal::Missing);
+        if (action.state == rct3::park::track::SplitState::None)
+            return std::unexpected(Refusal::NothingToDo);
+        return Checked { };
+    }
+
+    void apply(World& world, const SetTrackSplit& action)
+    {
+        const save::model::RideIndex index = *tracked(world, action.ride);
+        const rct3::park::track::PieceCatalogue& c = *catalogue_of(world, index);
+        save::model::Track& track = *world.rides.rides[index.value].track;
+        for (usize s = track.segments.size(); s-- > 0;)
+        {
+            const save::model::TrackSegment& stretch = track.segments[s];
+            const auto end = stretch.closed || stretch.piece_count == 0 ? std::nullopt : rct3::park::track::shape_named(c, track.pieces.at(stretch.first_piece + stretch.piece_count - 1).symbol);
+            if (end && end->record.side == rct3::park::track::split_side(action.state))
+            {
+                if (s + 1 != track.segments.size())
+                {
+                    rct3::park::track::make_last(track, s);
+                    world.changed.track_changed.push_back(action.ride);
+                }
+                return;
+            }
+        }
     }
 
 } // namespace rct3::simulation::actions

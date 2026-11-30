@@ -46,6 +46,7 @@
 #include <string_view>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace rct3::scene::track
@@ -170,20 +171,14 @@ namespace rct3::scene::track
         return b.colours.value_or(ride.track && !ride.track->pieces.empty() ? ride.track->pieces.back().colours : starting_colours(scene, b));
     }
 
-    bool has_platform(const rct3::park::track::PieceShape& shape)
+    std::optional<std::span<const std::string>> platform_names(TrackBuilding& b, const std::string& overlay, const config::game::GameInstall& install)
     {
-        return (shape.record.flags & rct3::park::track::kPieceStation) != 0 || shape.record.role == rct3::park::track::kRoleStation;
-    }
-
-    std::optional<Platforms> ride_platforms(TrackBuilding& b, const save::model::Ride& ride, const ui::InterfaceAssets& assets)
-    {
-        if (ride.platform_type.empty() || !assets.install)
+        if (overlay.empty())
             return std::nullopt;
-        Platforms p { .overlay = std::format("Tracks/Platforms/{}/{}", ride.platform_style, ride.platform_type), .names = { }, .doors = { } };
-        auto found = b.platform_names.find(p.overlay);
+        auto found = b.platform_names.find(overlay);
         if (found == b.platform_names.end())
         {
-            const auto file = assets.install->find(std::format("{}.common.ovl", p.overlay));
+            const auto file = install.find(std::format("{}.common.ovl", overlay));
             if (!file)
                 return std::nullopt;
             const auto loaded = ovl::Overlay::load(*file);
@@ -195,21 +190,23 @@ namespace rct3::scene::track
                 for (const auto& symbol : part ? part->symbols : std::vector<ovl::Symbol> { })
                     if (const ovl::SymbolName n = ovl::split_symbol_name(symbol.name); n.tag == "sid")
                         names.emplace_back(n.name);
-            found = b.platform_names.emplace(p.overlay, std::move(names)).first;
+            found = b.platform_names.emplace(overlay, std::move(names)).first;
         }
-        p.names = found->second;
+        return found->second;
+    }
+
+    std::optional<Platforms> ride_platforms(TrackBuilding& b, const save::model::Ride& ride, const ui::InterfaceAssets& assets)
+    {
+        Platforms p { .overlay = simulation::actions::platform_file(ride.platform_style, ride.platform_type), .names = { }, .doors = { } };
+        const auto names = assets.install ? platform_names(b, p.overlay, *assets.install) : std::nullopt;
+        if (!names)
+            return std::nullopt;
+        p.names = *names;
         for (const save::model::Station& s : ride.stations)
             for (const auto& spot : { s.entrance_spot, s.exit_spot })
                 if (spot)
                     p.doors.push_back(rct3::park::ride::DoorSpot::of(*spot));
         return p;
-    }
-
-    rct3::park::ride::PlatformPlace platform_place(const rct3::park::track::PieceShape& shape, const rct3::park::ride::PlatformPlace& neighbours)
-    {
-        // A piece whose platform stands alone takes no part in a longer station.
-        const bool alone = (shape.record.flags & rct3::park::track::kPiecePlatformAlone) != 0;
-        return { .station_before = !alone && neighbours.station_before, .station_after = !alone && neighbours.station_after, .track_before = neighbours.track_before, .track_after = neighbours.track_after, .run = shape.record.platform_run, .side = shape.record.side };
     }
 
     std::optional<rct3::park::track::LaidPiece> laid_piece(const rct3::park::track::PieceCatalogue& c, const save::model::TrackPiece& piece)
@@ -242,20 +239,12 @@ namespace rct3::scene::track
     void use_split(park::ParkScene& scene, TrackBuilding& b, rct3::park::track::SplitState state)
     {
         b.split = state;
-        const rct3::park::track::PieceCatalogue* c = catalogue(b);
-        save::model::Ride& ride = scene.rides.rides.at(b.ride->value);
-        if (c == nullptr || !ride.track || state == rct3::park::track::SplitState::None)
+        if (!b.ride)
             return;
-        const auto& segments = ride.track->segments;
-        for (usize s = segments.size(); s-- > 0;)
-        {
-            const auto end = segments[s].closed || segments[s].piece_count == 0 ? std::nullopt : rct3::park::track::shape_named(*c, ride.track->pieces.at(segments[s].first_piece + segments[s].piece_count - 1).symbol);
-            if (end && end->record.side == rct3::park::track::split_side(state))
-            {
-                rct3::park::track::make_last(*ride.track, s);
-                return;
-            }
-        }
+        // Asked only where it may be done, so the player is not told of a side with nothing to build on.
+        const simulation::actions::SetTrackSplit split { .ride = scene.rides.rides.at(b.ride->value).base.id, .state = state };
+        if (simulation::actions::check(park::action_world(scene), split))
+            simulation::actions::ask(scene.actions, scene.sim, split);
     }
 
     std::array<bool, 2> split_closed(const park::ParkScene& scene, const TrackBuilding& b)
@@ -615,7 +604,6 @@ namespace rct3::scene::track
         // A safari ride's track turns the fences it crosses into gates.
         if (index.value < scene.track_rules.size() && scene.track_rules[index.value].crosses_enclosures && !scene.enclosures.tiles.empty())
             enclosures_changed(scene, assets);
-        update_platforms(scene, index, assets);
     }
 
     void step_on(park::ParkScene& scene, TrackBuilding& b, const ui::InterfaceAssets& assets)
@@ -668,7 +656,7 @@ namespace rct3::scene::track
     void show_changed_track(park::ParkScene& scene, const ui::InterfaceAssets& assets)
     {
         simulation::actions::Changed& changed = scene.actions.changed;
-        if (changed.track_laid.empty() && changed.track_changed.empty())
+        if (changed.track_laid.empty() && changed.track_changed.empty() && changed.replatformed_rides.empty())
             return;
         TrackBuilding& b = scene.building;
         for (const simulation::actions::TrackLaid& laid : changed.track_laid)
@@ -726,9 +714,31 @@ namespace rct3::scene::track
         }
         for (const save::model::ObjectId id : changed.track_changed)
             if (const auto ride = simulation::actions::ride_of(scene.rides, id))
-                track_changed(scene, save::model::RideIndex { static_cast<usize>(&*ride - scene.rides.rides.data()) }, assets);
+            {
+                const save::model::RideIndex index { static_cast<usize>(&*ride - scene.rides.rides.data()) };
+                track_changed(scene, index, assets);
+                // Its stretches put in another order (SetTrackSplit): building goes on from the open end now last.
+                if (b.ride == index)
+                {
+                    b.tip = track_tip(scene, b);
+                    refresh(scene, b, assets);
+                }
+            }
+        // Platforms built or changed take their models.
+        std::unordered_set<u64> platforms;
+        for (const save::model::ObjectId id : changed.replatformed_rides)
+            if (const auto ride = simulation::actions::ride_of(scene.rides, id); ride && ride->track)
+                for (const save::model::TrackPiece& piece : ride->track->pieces)
+                    if (piece.platform)
+                        platforms.insert(piece.platform->id);
+        for (save::model::PlacedObject& o : platforms.empty() ? std::span<save::model::PlacedObject> { } : std::span(scene.objects))
+            if (platforms.contains(o.owner_ref) && o.id != o.owner_ref && !o.hidden && !scene.models.contains(rct3::park::object::model_key(o)))
+                (void)load_object_model(scene, scene.building.models, assets, o);
+        if (!platforms.empty())
+            objects_changed(scene);
         changed.track_laid.clear();
         changed.track_changed.clear();
+        changed.replatformed_rides.clear();
     }
 
     void show_way(park::ParkScene& scene, TrackBuilding& b, const ui::InterfaceAssets& assets, std::span<const rct3::park::track::LaidPlacement> way)

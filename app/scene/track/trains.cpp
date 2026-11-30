@@ -12,6 +12,7 @@
 #include "scene/park/scene.hpp"
 #include "scene/park/setup.hpp"
 #include "scene/track/building.hpp"
+#include "scene/track/laying.hpp"
 #include "simulation/actions/ids.hpp"
 #include "simulation/actions/queue.hpp"
 #include "simulation/import_park.hpp"
@@ -106,43 +107,8 @@ namespace rct3::scene::track
 
         /// Fits the tracked ride `index` `trains` trains of `cars` cars of the kind of train the scene keeps for it, as
         /// fit_trains does once that is loaded.
-        bool fit_kind(park::ParkScene& scene, save::model::RideIndex index, i32 trains, i32 cars)
-        {
-            const auto& course = index.value < scene.courses.size() ? scene.courses[index.value] : std::nullopt;
-            auto fitted = simulation::fit_trains(scene.rides.rides[index.value], scene.train_kinds[index], course ? core::maybe(&*course) : std::nullopt, index.value < scene.track_rules.size() ? scene.track_rules[index.value].most_trains : std::nullopt, trains, cars);
-            if (!fitted)
-                return false;
-            scene.car_fits[index] = std::move(fitted->fits);
-            return fitted->arms;
-        }
 
     } // namespace
-
-    bool fit_trains(park::ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex index, i32 trains, i32 cars)
-    {
-        save::model::Ride& ride = scene.rides.rides[index.value];
-        if (ride.trains.empty() || trains < 1 || cars < 1)
-            return false;
-        const std::string_view symbol = ride.trains.front().symbol;
-        scene.train_kinds[index] = load_train_kind(scene, install, index, symbol.substr(0, symbol.find(':')), ride.trains.front().overlay_path);
-        return fit_kind(scene, index, trains, cars);
-    }
-
-    std::optional<bool> use_train(park::ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex index, std::string_view train_name)
-    {
-        save::model::Ride& ride = scene.rides.rides[index.value];
-        const auto file = train_file(install, train_name);
-        if (!file)
-            return std::nullopt;
-        const std::string path = overlay_path_of(install, *file);
-        ride.trains.assign(1, save::model::Train { .symbol = std::format("{}:rit", train_name), .overlay_path = path });
-        // As SetCarKind does: its kind's platforms, the fewest and most cars it may have, and as many as it usually has.
-        const simulation::TrainKind& kind = scene.train_kinds[index] = load_train_kind(scene, install, index, train_name, path);
-        if (!kind.platform.empty())
-            ride.platform_type = kind.platform;
-        scene.train_limits[index] = { .fewest_cars = kind.fewest_cars, .most_cars = kind.most_cars, .usual_cars = kind.usual_cars };
-        return fit_kind(scene, index, 1, kind.usual_cars);
-    }
 
     void ready_trains(park::ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex index)
     {
@@ -200,33 +166,6 @@ namespace rct3::scene::track
                 boats->handling = model->second.boat_handling;
     }
 
-    bool set_trains(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::RideIndex index, i32 trains, i32 cars)
-    {
-        if (!assets.install)
-            return false;
-        const config::game::GameInstall& install = *assets.install;
-        save::model::Ride& ride = scene.rides.rides[index.value];
-        ready_trains(scene, install, index);
-        // One with none, as the game leaves a closed ride, gets the first its kind offers; counts never set are
-        // its kind's usual.
-        if (ride.trains.empty())
-        {
-            const std::vector<std::string>& choices = scene.train_choices[index];
-            if (choices.empty() || !use_train(scene, install, index, choices.front()))
-                return false;
-        }
-        const std::string_view symbol = ride.trains.front().symbol;
-        scene.train_kinds[index] = load_train_kind(scene, install, index, symbol.substr(0, symbol.find(':')), ride.trains.front().overlay_path);
-        // Through the queue, applied now, on the tick the ride is readied at.
-        simulation::actions::World world = park::action_world(scene);
-        const simulation::actions::SetTrains set { .ride = ride.base.id, .trains = trains, .cars = cars };
-        const bool done = simulation::actions::check(world, set).has_value();
-        simulation::actions::ask(scene.actions, scene.sim, set);
-        simulation::actions::apply_due(scene.actions, world);
-        show_changed_trains(device, scene, assets);
-        return done;
-    }
-
     void ask_trains(park::ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex index, i32 trains, i32 cars)
     {
         const save::model::Ride& ride = scene.rides.rides[index.value];
@@ -251,8 +190,12 @@ namespace rct3::scene::track
         const auto file = train_file(install, train_name);
         if (!file)
             return false;
-        scene.train_kinds[index] = load_train_kind(scene, install, index, train_name, overlay_path_of(install, *file));
-        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetCarKind { .ride = scene.rides.rides[index.value].base.id, .train = std::string(train_name) });
+        const save::model::Ride& ride = scene.rides.rides[index.value];
+        const simulation::TrainKind& kind = scene.train_kinds[index] = load_train_kind(scene, install, index, train_name, overlay_path_of(install, *file));
+        // The platforms its train brings are read for the action, which builds them.
+        if (!kind.platform.empty())
+            (void)platform_names(scene.building, simulation::actions::platform_file(ride.platform_style, kind.platform), install);
+        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetCarKind { .ride = ride.base.id, .train = std::string(train_name) });
         return true;
     }
 
@@ -277,13 +220,18 @@ namespace rct3::scene::track
             limits = { .fewest_cars = kind->second.fewest_cars, .most_cars = kind->second.most_cars, .usual_cars = kind->second.usual_cars, .most_trains = limits.most_trains };
             park::replace_ride_cars(device, scene, *assets.install, index);
             // Boats all go back to the dock, as many as the ride now has.
-            if (const entt::entity e = index.value < scene.ride_entities.size() ? scene.ride_entities[index.value] : entt::null; e != entt::null && scene.sim.registry.all_of<simulation::Boats>(e))
+            const entt::entity e = index.value < scene.ride_entities.size() ? scene.ride_entities[index.value] : entt::null;
+            if (e != entt::null && scene.sim.registry.all_of<simulation::Boats>(e))
                 ready_boats(scene, index);
+            // Readied, it joins the paths now it has its trains.
+            if (const auto readied = std::ranges::find(scene.readied, index); readied != scene.readied.end())
+            {
+                scene.readied.erase(readied);
+                if (e == entt::null && !std::ranges::contains(scene.placing.unjoined, index))
+                    scene.placing.unjoined.push_back(index);
+            }
             scene.info_after_actions = true;
         }
-        for (const save::model::ObjectId id : changed.rekinded_rides)
-            if (const auto ride = simulation::actions::ride_of(scene.rides, id))
-                update_platforms(scene, save::model::RideIndex { static_cast<usize>(&*ride - scene.rides.rides.data()) }, assets);
         changed.retrained_rides.clear();
         changed.rekinded_rides.clear();
     }

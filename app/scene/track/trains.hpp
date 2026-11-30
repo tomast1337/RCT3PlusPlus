@@ -29,11 +29,6 @@ namespace rct3::ui
 namespace rct3::scene::track
 {
 
-    /// Gives the tracked ride `index` of the scene's rides `trains` trains of `cars` cars, of the kind its first
-    /// train already is, fitted to its course as simulation::fit_trains does, and (in car_fits) how each car of a
-    /// train sits on the track. Whether its riders sit on arms.
-    bool fit_trains(park::ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex index, i32 trains, i32 cars);
-
     /// Reads, the first time it is asked of the tracked ride `index`, the trains its kind offers and the car
     /// counts its train allows (the scene's train_choices and train_limits).
     void ready_trains(park::ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex index);
@@ -50,27 +45,17 @@ namespace rct3::scene::track
     /// among them.
     [[nodiscard]] rct3::park::path::SolidTiles boat_obstacles(const park::ParkScene& scene);
 
-    /// Gives the tracked ride `index` new trains at once, as the SetTrains action does (its kind's first when it has
-    /// none), its kind of train loaded again first, and draws their cars. False, and nothing changed, while riders are
-    /// aboard or when no train can be found.
-    bool set_trains(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::RideIndex index, i32 trains, i32 cars);
-
     /// Asks the park to give the tracked ride `index` `trains` trains of `cars` cars (SetTrains), its kind's first
     /// kind of train before that when it has none; loads the kind of train it is to run for the action first.
     void ask_trains(park::ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex index, i32 trains, i32 cars);
 
     /// Asks the park to give the tracked ride `index` a train of the kind named `train_name` (SetCarKind), loading
-    /// that kind for the action first. False when the install has no such train.
+    /// that kind, and the platforms it brings, for the action first. False when the install has no such train.
     bool ask_train_kind(park::ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex index, std::string_view train_name);
 
-    /// Draws again what the actions on trains changed (simulation::actions::Changed): the rides' cars, their boats
-    /// sent back to the dock, and the platforms of those given another kind of train.
+    /// Draws again what the actions on trains changed (simulation::actions::Changed): the rides' cars and their boats
+    /// sent back to the dock; a ride readied (ParkScene::readied) joins the paths.
     void show_changed_trains(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
-
-    /// Gives the tracked ride `index` one train of the kind named `train_name`, as many cars long as that kind
-    /// usually is, and sets the ride's limits to the kind's. Whether its riders sit on arms; nothing when the
-    /// install has no such train.
-    std::optional<bool> use_train(park::ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex index, std::string_view train_name);
 
     /// The file of the train named `train_name` among the install's cars.
     std::optional<std::filesystem::path> train_file(const config::game::GameInstall& install, std::string_view train_name);

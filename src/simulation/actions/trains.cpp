@@ -2,6 +2,7 @@
 #include "simulation/actions/trains.hpp"
 
 #include "simulation/actions/ids.hpp"
+#include "simulation/actions/track.hpp"
 #include "simulation/components.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/rides.hpp"
@@ -127,6 +128,7 @@ namespace rct3::simulation::actions
             ride.platform_type = kind.platform;
         refit(world, action.ride, ride, kind, 1, kind.usual_cars);
         world.changed.rekinded_rides.push_back(action.ride);
+        update_platforms(world, index_of(world, ride));
     }
 
 } // namespace rct3::simulation::actions

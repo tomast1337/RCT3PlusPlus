@@ -34,7 +34,7 @@ namespace rct3::simulation::actions
         // Attractions built and pulled down
         PlaceAttraction, PlaceRideDoor, DemolishAttraction,
         // Tracked rides built
-        NewTrackedRide, LayTrackPiece, CompleteTrack, LayDesign, RemoveTrackPiece, NewTrackStretch, SetArmAngles>;
+        NewTrackedRide, LayTrackPiece, CompleteTrack, LayDesign, RemoveTrackPiece, NewTrackStretch, SetArmAngles, SetTrackSplit>;
 
     /// Whether `action` can be done in `world` as it is now, and what it costs.
     [[nodiscard]] Outcome check(const World& world, const Action& action);

@@ -488,6 +488,8 @@ namespace rct3::scene::track
                 begin.platform_style = it->path().filename().string();
         if (begin.platform_style.empty())
             begin.platform_type.clear();
+        // Its platforms' pieces are read for the actions that build them.
+        (void)platform_names(scene.building, simulation::actions::platform_file(begin.platform_style, begin.platform_type), *assets.install);
         scene.building.begun = std::move(begun);
         simulation::actions::ask(scene.actions, scene.sim, std::move(begin));
         return true;
@@ -502,97 +504,34 @@ namespace rct3::scene::track
         const save::model::RideIndex index { static_cast<usize>(&*found - scene.rides.rides.data()) };
         save::model::Ride& ride = *found;
         scene.train_choices[index] = begun->trains;
-        // Its riders sit on arms.
-        const bool arm = !begun->train.empty() && use_train(scene, *assets.install, index, begun->train).value_or(false);
-        if (!ride.trains.empty())
-            logging::logger("park").info("new {} runs {} with {} seats, lift {} m/s", begun->item, begun->train, ride.seats.size(), ride.options.lift_speed.value);
+        // Its train asked for (whether its riders sit on arms is seen once given, show_changed_trains).
+        if (!begun->train.empty() && ask_train_kind(scene, *assets.install, index, begun->train))
+            logging::logger("park").info("new {} runs {}, lift {} m/s", begun->item, begun->train, ride.options.lift_speed.value);
         // The simulation takes it on once its entrance and exit are placed beside its station (ride_placing.hpp).
         scene.track_rules.resize(scene.rides.rides.size());
         scene.track_rules[index.value] = rct3::park::track::load_track_rules(begun->file, ride.base.symbol);
         scene.courses.resize(scene.rides.rides.size());
         logging::logger("park").info("new {} built from {}", begun->item, begun->pieces);
         const bool opened = open_track_building(scene, index, begun->pieces, assets);
-        scene.building.arm = scene.building.arm || arm;
         // The saved designs of its kind, offered in their window when it was picked from a list.
         scene.building.designs = designs_for(scene.build, begun->item);
         scene.building.offer_designs = std::exchange(scene.build.offer_designs, false) && opened && !scene.building.designs.empty();
     }
 
+    bool read_platforms(park::ParkScene& scene, save::model::RideIndex ride_index, const ui::InterfaceAssets& assets)
+    {
+        const save::model::Ride& ride = scene.rides.rides.at(ride_index.value);
+        const auto overlay = ride_track_overlay(scene, ride_index);
+        return overlay && assets.install && load_catalogue(scene.building, *overlay, assets) && platform_names(scene.building, simulation::actions::platform_file(ride.platform_style, ride.platform_type), *assets.install);
+    }
+
     void update_platforms(park::ParkScene& scene, save::model::RideIndex ride_index, const ui::InterfaceAssets& assets)
     {
-        save::model::Ride& ride = scene.rides.rides.at(ride_index.value);
-        const auto overlay = ride_track_overlay(scene, ride_index);
-        const auto c = overlay ? load_catalogue(scene.building, *overlay, assets) : std::nullopt;
-        const auto kit = c && ride.track ? ride_platforms(scene.building, ride, assets) : std::nullopt;
-        if (!kit)
+        if (!read_platforms(scene, ride_index, assets))
             return;
-        const std::string& platforms = kit->overlay;
-        auto& pieces = ride.track->pieces;
-        // A pool ride's station has no doors; where the complex's paving meets a side of it, its platform shows
-        // steps down that side as it would for a door there.
-        std::vector<rct3::park::ride::DoorSpot> doors = kit->doors;
-        if (ride_index.value < scene.track_rules.size() && scene.track_rules[ride_index.value].pool_ride)
-            for (const save::model::TrackPiece& p : pieces)
-                for (i32 q = 0; q < 4; ++q)
-                    if (const rct3::park::Side side = rct3::park::Side::from(q); rct3::park::pools::slide_platform_joined(scene.pools, { .col = p.tile_x, .row = p.tile_z, .height = p.height, .turn = rct3::park::ModelTurn::from(p.direction) }, side))
-                    {
-                        const auto [dc, dr] = side.step();
-                        doors.push_back({ .col = p.tile_x + dc, .row = p.tile_z + dr, .turn = rct3::park::object::turn_facing(side.opposite()), .height = p.height });
-                    }
-        const auto station = [&](usize i) {
-            const auto shape = rct3::park::track::shape_named(*c, pieces[i].symbol);
-            return pieces[i].platform.has_value() || (shape && has_platform(*shape));
-        };
         wait_for_build(scene);
-        bool changed = false;
-        for (usize i = 0; i < pieces.size(); ++i)
-        {
-            if (!station(i))
-                continue;
-            const auto shape = rct3::park::track::shape_named(*c, pieces[i].symbol);
-            if (!shape)
-                continue;
-            // shortcut: the open end being built on counts as the track's end, which only the aquarium's platforms
-            // show; upgrade by leaving that end open while the construction panel is on it.
-            const rct3::park::ride::PlatformPlace place = platform_place(*shape, { .station_before = i > 0 ? station(i - 1) : ride.track->circuit && station(pieces.size() - 1), .station_after = i + 1 < pieces.size() ? station(i + 1) : ride.track->circuit && station(0), .track_before = i > 0 || ride.track->circuit, .track_after = i + 1 < pieces.size() || ride.track->circuit });
-            const auto name = rct3::park::ride::platform_symbol(ride.platform_type, pieces[i], place, doors, kit->names);
-            if (!name)
-            {
-                // Its type has no platform for it there, as some have none without stairs.
-                simulation::actions::World world = park::action_world(scene);
-                simulation::actions::hide_platform(world, pieces[i]);
-                changed = changed || pieces[i].platform.has_value();
-                continue;
-            }
-            const auto objects = object_indices(scene);
-            const auto piece_object = objects.find(pieces[i].scenery);
-            auto platform = pieces[i].platform ? std::ranges::find_if(scene.objects, [&](const save::model::PlacedObject& o) { return o.owner_ref == pieces[i].platform->id && o.id != pieces[i].platform->id; }) : scene.objects.end();
-            if (platform == scene.objects.end())
-            {
-                if (piece_object == objects.end())
-                    continue;
-                // Stands where its piece does.
-                save::model::PlacedObject o = scene.objects[piece_object->second.value];
-                const u64 id = last_id(scene) + 1;
-                pieces[i].platform = save::model::TrackPlatform { .id = id, .tile_x = pieces[i].tile_x, .tile_z = pieces[i].tile_z, .height = pieces[i].height, .direction = pieces[i].direction };
-                o.id = id + 1;
-                o.owner_ref = id;
-                o.overlay = platforms;
-                o.symbol.clear();
-                scene.objects.push_back(std::move(o));
-                platform = scene.objects.end() - 1;
-            }
-            if (platform->symbol == *name && platform->overlay == platforms && !platform->hidden)
-                continue;
-            // A new train may bring another platform type.
-            platform->overlay = platforms;
-            platform->symbol = *name;
-            platform->hidden = false;
-            (void)load_object_model(scene, scene.building.models, assets, *platform);
-            changed = true;
-        }
-        if (changed)
-            objects_changed(scene);
+        simulation::actions::World world = park::action_world(scene);
+        simulation::actions::update_platforms(world, ride_index);
     }
 
     bool track_building_click(park::ParkScene& scene, const ui::InterfaceAssets& assets, ui::Point at, ui::Point size)
@@ -727,7 +666,7 @@ namespace rct3::scene::track
         {
             // Its trains as many and as long as the design's, as far as its kind and its track allow.
             if (const auto limits = scene.train_limits.find(index); d->settings && limits != scene.train_limits.end() && d->settings->train_count > 0 && d->settings->cars_per_train > 0)
-                b.arm = fit_trains(scene, *assets.install, index, *d->settings->train_count, std::clamp(*d->settings->cars_per_train, limits->second.fewest_cars, limits->second.most_cars)) || b.arm;
+                ask_trains(scene, *assets.install, index, *d->settings->train_count, std::clamp(*d->settings->cars_per_train, limits->second.fewest_cars, limits->second.most_cars));
         }
         if (b.ride == index)
             use_split(scene, b, d->split);
@@ -751,6 +690,8 @@ namespace rct3::scene::track
         TrackBuilding& b = scene.building;
         if (!load_catalogue(b, overlay, assets))
             return false;
+        // Its platforms' pieces are read for the actions that build them.
+        (void)platform_names(b, simulation::actions::platform_file(scene.rides.rides[ride.value].platform_style, scene.rides.rides[ride.value].platform_type), *assets.install);
         rct3::park::track::shape_for_ride(b.catalogues.at(overlay).pieces, ride.value < scene.track_rules.size() ? scene.track_rules[ride.value] : rct3::park::track::TrackRules { });
         // Golf paths are never banked, and their pieces list the path's edges either way round, which reads as
         // upside down against the station.
@@ -1517,8 +1458,7 @@ namespace rct3::scene::track
                 }
             }
             if (design && b.design_train < trains.size())
-                if (const auto arm = use_train(scene, *assets.install, *b.ride, trains[b.design_train]))
-                    b.arm = *arm || b.arm;
+                (void)ask_train_kind(scene, *assets.install, *b.ride, trains[b.design_train]);
             refresh(scene, b, assets);
         }
     }

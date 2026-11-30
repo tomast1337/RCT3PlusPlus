@@ -1067,8 +1067,6 @@ namespace rct3::scene
             objects_changed(scene);
             logging::logger("park").info("placed the {} of {} at {},{}", placed.exit ? "exit" : "entrance", ride->base.name, spot->col, spot->row);
             const bool tracked = ride->kind != save::model::RideKind::Flat;
-            if (tracked)
-                track::update_platforms(scene, index, assets);
             fence_ride(scene, assets, *ride);
             park::rejoin_queues(scene, assets, index);
             // A ride with both doors joins the paths (join_placed_rides); one the park runs finds its moved door from them.
@@ -1141,6 +1139,9 @@ namespace rct3::scene
             // Each door of a tracked ride goes to the station it stands beside; a station on a base of its own is the only one.
             const save::model::Ride& ride = scene.rides.rides.at(p.placed.index);
             const usize station = p.stations.empty() || p.base ? 0 : rct3::park::ride::door_station(p.stations, ride.stations, *p.door);
+            // Its station's platforms, which show steps down to the door, are built as it is placed.
+            if (ride.kind != save::model::RideKind::Flat)
+                (void)track::read_platforms(scene, save::model::RideIndex { p.placed.index }, assets);
             simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceRideDoor { .ride = ride.base.id, .door = { .col = p.door->col, .row = p.door->row, .turn = p.door->turn, .height = p.site->height }, .exit = p.step == RidePlacing::Step::Exit, .station = station, .symbol = o->symbol, .overlay = o->overlay });
             p.door.reset();
             p.ghost_mesh = { };

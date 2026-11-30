@@ -36,6 +36,14 @@ namespace rct3::simulation::actions
         return last;
     }
 
+    u64 new_object_id(const World& world)
+    {
+        u64 last = last_object_id(world.objects, world.rides);
+        for (const save::model::PathTile& p : world.paths)
+            last = std::max(last, p.id);
+        return last + 1;
+    }
+
     save::model::PeopleObjectId new_person_id(const save::model::PeopleModel& people)
     {
         save::model::PeopleObjectId next = save::model::PeopleObjectId { 1 } << 32;

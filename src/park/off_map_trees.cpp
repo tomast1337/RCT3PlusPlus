@@ -73,9 +73,7 @@ namespace rct3::park
         std::vector<save::model::PlacedObject> out;
         if (grid.empty())
             return out;
-        u64 last_id = 0;
-        for (const save::model::PlacedObject& o : objects)
-            last_id = std::max(last_id, o.id);
+        u64 last_id = save::model::last_look_id(objects);
         const f32 reach = kOffMapReachShare * (grid.world_x(grid.width) - grid.world_x(0) + grid.world_z(grid.height) - grid.world_z(0));
         // The land's upward share at (x, z), from its heights a step either way; a step onto the map counts as level.
         const auto flatness = [&](f32 x, f32 z, f32 y) {
@@ -113,12 +111,9 @@ namespace rct3::park
     {
         std::vector<save::model::PlacedObject> out;
         std::unordered_map<u64, const save::model::PlacedObject*> by_id;
-        u64 last_id = 0;
+        u64 last_id = save::model::last_look_id(objects);
         for (const save::model::PlacedObject& o : objects)
-        {
-            last_id = std::max(last_id, o.id);
             by_id.emplace(o.id, &o);
-        }
         out.reserve(listed.size());
         for (const save::model::SkirtTree& t : listed)
         {

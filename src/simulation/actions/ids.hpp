@@ -27,7 +27,8 @@ namespace rct3::simulation::actions
     /// The worker saved under `id`, unless the park has none.
     [[nodiscard]] std::optional<save::model::Staff&> staff_of(save::model::PeopleModel& people, save::model::PeopleObjectId id);
 
-    /// The highest id a placed object, ride or stall of the park is saved under; a new object's goes past it.
+    /// The highest id a placed object, ride or stall of the park is saved under; a new object's goes past it. Objects
+    /// built only to be seen (save::model::kFirstLookId) are left out.
     [[nodiscard]] u64 last_object_id(std::span<const save::model::PlacedObject> objects, const save::model::RideModel& rides);
 
     /// An id for a new placed object, path, ride or stall of `world`'s park, past every one it has: handed out as an

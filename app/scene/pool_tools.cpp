@@ -856,7 +856,7 @@ namespace rct3::scene
         rct3::park::pools::dig_under_pools(scene.pools, scene.grid);
         scene.pool_openings = pool_openings(scene);
         std::vector<save::model::PlacedObject> pieces;
-        for (save::model::PlacedObject& piece : rct3::park::pools::pool_objects(scene.pools, rct3::park::kPoolOverlay, last_id(scene), scene.pool_openings))
+        for (save::model::PlacedObject& piece : rct3::park::pools::pool_objects(scene.pools, rct3::park::kPoolOverlay, save::model::last_look_id(scene.objects), scene.pool_openings))
         {
             if (!load_object_model(scene, scene.placing.models, assets, piece))
                 continue;

@@ -26,3 +26,22 @@ TEST_CASE("a ride or stall is found by its id however the lists around it change
     rides.stalls.front().base.demolished = true;
     CHECK_FALSE(stall_of(rides, 21));
 }
+
+TEST_CASE("objects built only to be seen never move the id a new object gets")
+{
+    // Two machines with the same park, one showing supports and trees off the map, the other not.
+    save::model::RideModel rides;
+    rides.rides.push_back({ .base = { .id = 7 } });
+    std::vector<save::model::PlacedObject> plain(3);
+    for (u64 i = 0; i < plain.size(); ++i)
+        plain[i].id = i + 1;
+    std::vector<save::model::PlacedObject> shown = plain;
+    for (u64 last = save::model::last_look_id(shown), i = 0; i < 4; ++i)
+        shown.push_back({ .id = ++last });
+    CHECK(shown.back().id == save::model::kFirstLookId + 3);
+    CHECK(last_object_id(plain, rides) == 7);
+    CHECK(last_object_id(shown, rides) == last_object_id(plain, rides));
+    // The next one to be seen goes past them, the first from its own range.
+    CHECK(save::model::last_look_id(plain) == save::model::kFirstLookId - 1);
+    CHECK(save::model::last_look_id(shown) == save::model::kFirstLookId + 3);
+}

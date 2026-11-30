@@ -176,7 +176,7 @@ namespace rct3::scene
                     const auto found = o != placed.end() ? scene.models.find(rct3::park::object::model_ref(*o->second)) : scene.models.end();
                     return found != scene.models.end() ? &found->second : nullptr;
                 },
-                last_id(scene));
+                save::model::last_look_id(scene.objects));
             if (pieces.empty() || !load_object_model(scene, scene.placing.models, assets, pieces.front()))
                 return;
             const std::array<i32, 3> colours { ride.fence_colours[0], ride.fence_colours[1], ride.fence_colours[2] };

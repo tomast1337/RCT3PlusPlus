@@ -198,7 +198,8 @@ namespace rct3::scene::park
             for (const save::model::PathTile& p : scene.footpaths.paths)
                 last = std::max(last, p.id);
             for (const save::model::PlacedObject& o : scene.objects)
-                last = std::max(last, o.id);
+                if (o.id < save::model::kFirstLookId)
+                    last = std::max(last, o.id);
             return last + 1;
         }
 
@@ -468,7 +469,7 @@ namespace rct3::scene::park
                 std::vector<u64>& railings = f.railings[id];
                 hide(scene, railings);
                 railings.clear();
-                rct3::park::QueueFences fences = rct3::park::queue_fences(std::span(&*tile, 1), scene.grid, unused_id(scene));
+                rct3::park::QueueFences fences = rct3::park::queue_fences(std::span(&*tile, 1), scene.grid, save::model::last_look_id(scene.objects));
                 for (save::model::PlacedObject& o : fences.pieces)
                 {
                     if (!load_object_model(scene, f.models, assets, o))

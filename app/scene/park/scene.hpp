@@ -316,10 +316,8 @@ namespace rct3::scene::park
         std::optional<std::pair<save::model::Tile, save::model::Tile>> working;
         units::Money cost; ///< Of the work, below zero for money back
         bool ok = false;   ///< Whether the work may be done
-        /// The pools before the work was laid into them to be seen, and the ground it dug, to put back.
-        std::optional<rct3::park::pools::PoolMap> before;
-        std::vector<std::pair<save::model::Tile, std::array<f32, 4>>> dug;
-        bool redraw = false;                        ///< The pools were put back away from the frame and are drawn on the next
+        /// The work's pieces, drawn see-through from a copy of the pools: the park changes only once it is let go.
+        rct3::park::object::ObjectMesh work;
         rct3::park::Side side { };                  ///< Of an extra, changing room or high diving board, as the turn keys turn it
         std::optional<f32> press_y;                 ///< Where on the screen the drag began
         i32 board = rct3::park::pools::kBoardLevel; ///< A high diving board's or a staircase's height, from the drag
@@ -346,8 +344,7 @@ namespace rct3::scene::park
         rct3::park::ParkCamera preview_camera;
         render::TextureHandle preview_target;
         u32 preview_pixels = 0;
-        rct3::park::FootpathBuilder trail;                           ///< The paths page's: the heading, the slope and the pool paths laid along it
-        std::vector<std::optional<std::array<f32, 4>>> trail_ground; ///< By trail step, the ground's corners before its piece, when known
+        rct3::park::FootpathBuilder trail; ///< The paths page's: the heading, the slope and the pool paths laid along it
     };
 
     /// Objects' shapes in buffers for drawing, and their billboards, turned whenever the eye moves. For crossing
@@ -663,6 +660,7 @@ namespace rct3::scene::park
         simulation::SimWorld sim;                 ///< The paths, shops and guests the simulation runs
         simulation::actions::ActionQueue actions; ///< What the player asked of the park, waiting for its tick
         bool info_after_actions = false;          ///< Show the info panel's page again once the actions asked apply
+        bool prop_after_actions = false;          ///< Show the shown prop's window again, its tabs too, once the actions asked apply
         bool simulate = true;                     ///< Run the simulation and show its guests; off only to see the park as saved
         f32 sim_time = 0;                         ///< Park seconds the simulation has still to step
         /// Ride cars, drawn apart from the objects so the simulation can move them round their rides' courses.

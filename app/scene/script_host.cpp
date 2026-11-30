@@ -1805,7 +1805,7 @@ namespace rct3::scene
             const park::PoolTool& t = park_of(park_).pooling;
             if (!t.item)
                 return nullptr;
-            Json pooling { { "ghost", t.ghost.vertices.empty() || !t.ghost_of ? Json(nullptr) : Json(t.ghost_of->symbol) }, { "arrow", !t.arrow.vertices.empty() } };
+            Json pooling { { "ghost", t.ghost.vertices.empty() || !t.ghost_of ? Json(nullptr) : Json(t.ghost_of->symbol) }, { "arrow", !t.arrow.vertices.empty() }, { "work", !t.work.vertices.empty() } };
             if (t.ghost_of && !t.ghost.vertices.empty())
                 pooling["ghostAt"] = { { "col", t.ghost_of->col }, { "row", t.ghost_of->row }, { "height", t.ghost_of->base_height.value_or(0) } };
             return pooling;

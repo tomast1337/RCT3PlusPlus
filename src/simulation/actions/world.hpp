@@ -185,6 +185,27 @@ namespace rct3::simulation::actions
         bool reground = false; ///< The ground was cut, or a tunnel opened or closed: the ground is built again
     };
 
+    /// The pools one action changed, for the app to lay their pieces again.
+    struct PoolsChanged
+    {
+        enum class By : u8
+        {
+            Drag,        ///< Squares laid by the pool tool's drag, from `from` to `to`
+            Trail,       ///< The paths page's trail's next piece, on `from`
+            TakenUp,     ///< Squares taken up, from `from` to `to`
+            Extra,       ///< An extra put on `from`
+            Room,        ///< A changing room built on `from`
+            RoomRemoved, ///< A changing room taken away
+            Sold,        ///< A complex sold, one of its squares on `from`
+            Settings,    ///< A complex's settings, or its room's upkeep
+            Opened,      ///< A complex opened or closed
+        };
+        By by = By::Drag;
+        save::model::Tile from { };
+        save::model::Tile to { };
+        units::Money cost { };
+    };
+
     /// What applied actions changed of what the park is drawn from, for whoever draws it to build again only that,
     /// and then to empty, keeping the lists' memory. Lists are in the order the changes were made.
     struct Changed
@@ -215,6 +236,7 @@ namespace rct3::simulation::actions
         /// Tracked rides whose pieces, stretches, platforms or settings changed: their course and pieces drawn again
         std::vector<save::model::ObjectId> track_changed { };
         std::vector<save::model::ObjectId> replatformed_rides { }; ///< Tracked rides whose stations' platforms were built, changed or hidden
+        std::vector<PoolsChanged> pools { };
     };
 
     /// The parts of a park that actions read and change. Whoever runs the park owns them and lends them for the call.
@@ -232,7 +254,7 @@ namespace rct3::simulation::actions
         std::vector<save::model::StallIndex>& unjoined_stalls;                     ///< Stalls with something to sell, waiting to be joined to the paths
         const std::vector<rct3::park::track::TrackRules>& track_rules;             ///< By ride, what its kind asks of its track
         const std::vector<std::optional<rct3::park::track::TrackCourse>>& courses; ///< By ride, of those whose track is known whole
-        const rct3::park::pools::PoolMap& pools;
+        rct3::park::pools::PoolMap& pools;
         const std::optional<save::model::RideIndex>& building; ///< The ride under construction, if any
         std::vector<save::model::RideIndex>& readying;         ///< Tracked rides whose trains are to be made ready to run
         std::vector<save::model::RideShow>& shows;             ///< What the show rides put on, by ride id

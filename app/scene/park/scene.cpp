@@ -742,10 +742,7 @@ namespace rct3::scene::park
                 if (picked.attraction)
                     ask_demolish(scene, *assets.strings, assets.palette, { *picked.attraction });
                 else if (const auto room = picked.prop ? pool_room(scene, scene.objects[picked.prop->value]) : std::nullopt)
-                {
-                    scene.pools.rooms.erase(scene.pools.rooms.begin() + static_cast<std::ptrdiff_t>(*room));
-                    pools_changed(device, scene, assets);
-                }
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::RemovePoolRoom { .room = { scene.pools.rooms[*room].col, scene.pools.rooms[*room].row } });
                 else if (picked.prop)
                     ask_delete_props(scene, std::span(&*picked.prop, 1));
                 else if (const auto path = footpath_at(scene, at, size))
@@ -846,7 +843,7 @@ namespace rct3::scene::park
                 else if (scene.pooling.item)
                 {
                     // A pool tool takes up the pool square pointed at first.
-                    if (!over && !delete_pool_square(device, scene, assets, pointer.position, { screen.width(), screen.height() }))
+                    if (!over && !delete_pool_square(scene, pointer.position, { screen.width(), screen.height() }))
                         delete_under(pointer.position, { screen.width(), screen.height() });
                 }
                 else if (ride_placing(scene) || scene.deleting.tool != DeleteTools::Tool::None || scene.enclosing.item || scene.structures.tool != StructureTools::Tool::None)
@@ -1023,54 +1020,39 @@ namespace rct3::scene::park
             else if (const auto room = change && scene.shown_prop ? pool_room(scene, scene.objects[scene.shown_prop->value]) : std::nullopt)
             {
                 const save::model::PlacedObject& o = scene.objects[scene.shown_prop->value];
+                const save::model::Tile at { scene.pools.rooms[*room].col, scene.pools.rooms[*room].row };
+                // The whole complex is opened or closed, takes the ticket price, the name and the wave settings, all
+                // its rooms alike; each room is inspected on its own, as each ride is. The window shows the change
+                // once it applies.
+                using simulation::actions::PoolEdit;
+                namespace info_ids = ui::screens::info;
+                constexpr std::array<std::pair<i32, PoolEdit>, 9> kEdits { { { info_ids::kPoolTicketControl, PoolEdit::Ticket },
+                                                                             { info_ids::kPoolFluidControl, PoolEdit::Fluid },
+                                                                             { info_ids::kPoolWaveHeightControl, PoolEdit::WaveHeight },
+                                                                             { info_ids::kPoolWaveLengthControl, PoolEdit::WaveLength },
+                                                                             { info_ids::kPoolWaveOnControl, PoolEdit::WaveOn },
+                                                                             { info_ids::kPoolWaveEveryControl, PoolEdit::WaveEvery },
+                                                                             { info_ids::kPoolNameControl, PoolEdit::Name },
+                                                                             { info_ids::kPoolMechanicControl, PoolEdit::Mechanic },
+                                                                             { info_ids::kPoolInspectionControl, PoolEdit::Inspection } } };
+                const auto edit = std::ranges::find(kEdits, change->id, &std::pair<i32, PoolEdit>::first);
                 if (change->id == ui::screens::info::kPoolDeleteRoomControl)
                 {
-                    scene.pools.rooms.erase(scene.pools.rooms.begin() + static_cast<std::ptrdiff_t>(*room));
-                    pools_changed(device, scene, assets);
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::RemovePoolRoom { .room = at });
                     scene.shown_prop.reset();
                     info->hide();
                 }
                 else if (change->id == ui::screens::info::kPoolDeleteComplexControl)
                     ask_sell_pool_complex(scene, *assets.strings, assets.palette, *room);
-                else if (change->id == ui::screens::info::kPoolMechanicControl)
-                {
-                    if (const entt::entity e = room_entity(scene, *room); e != entt::null)
-                        scene.sim.registry.get_or_emplace<simulation::Upkeep>(e).called = true;
-                }
-                else if (change->id == ui::screens::info::kPoolInspectionControl)
-                {
-                    // Each room is inspected on its own, as each ride is.
-                    if (const entt::entity e = room_entity(scene, *room); e != entt::null && change->value >= 0 && std::cmp_less(change->value, simulation::kInspectionSeconds.size()))
-                        scene.sim.registry.get_or_emplace<simulation::Upkeep>(e).inspect_every = simulation::kInspectionSeconds[static_cast<usize>(change->value)];
-                }
                 else if (change->id == ui::screens::info::kPoolLocateControl)
                 {
                     const auto model = scene.models.find(rct3::park::object::model_ref(o));
                     scene.camera.target = glm::vec3(rct3::park::object::placed_transform(o, model == scene.models.end() ? nullptr : &model->second, scene.grid, scene.fitted)[3]);
                 }
+                else if (edit != kEdits.end())
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::ChangePoolComplex { .room = at, .edit = edit->second, .value = change->value, .text = strings::to_utf8(change->text) });
                 else
-                {
-                    // The whole complex is opened or closed, takes the ticket price, the name and the wave
-                    // settings, all its rooms alike. A blank name keeps the old one, as an attraction's does.
-                    for (const usize r : rct3::park::pools::pool_complex_rooms(scene.pools, *room))
-                    {
-                        if (change->id == ui::screens::info::kPoolTicketControl)
-                            scene.pools.rooms[r].ticket = change->value;
-                        else if (change->id == ui::screens::info::kPoolFluidControl)
-                            scene.pools.rooms[r].fluid = static_cast<u8>(std::clamp(change->value, 0, 2));
-                        else if (change->id == ui::screens::info::kPoolWaveHeightControl)
-                            scene.pools.rooms[r].waves.height = static_cast<f32>(change->value);
-                        else if (change->id == ui::screens::info::kPoolWaveLengthControl)
-                            scene.pools.rooms[r].waves.frequency = { rct3::park::pools::kLeastWaveFrequency + rct3::park::pools::kMostWaveFrequency - static_cast<f32>(change->value) };
-                        else if (change->id == ui::screens::info::kPoolWaveOnControl)
-                            scene.pools.rooms[r].waves.on = { static_cast<f32>(change->value) };
-                        else if (change->id == ui::screens::info::kPoolWaveEveryControl)
-                            scene.pools.rooms[r].waves.every = { static_cast<f32>(change->value) * 60 };
-                        else if (change->id == ui::screens::info::kPoolNameControl && change->text.find_first_not_of(u' ') != std::u16string::npos)
-                            scene.pools.rooms[r].complex_name = strings::to_utf8(change->text);
-                    }
                     open_prop(scene, *info, *scene.shown_prop, assets, options, scene.prop_tab);
-                }
             }
             else if (auto* animal = change && scene.shown_animal ? scene.sim.registry.try_get<simulation::Animal>(*scene.shown_animal) : nullptr)
             {
@@ -1171,11 +1153,11 @@ namespace rct3::scene::park
             const auto choice = info->take_choice();
             if (const auto room = choice && scene.shown_prop ? pool_room(scene, scene.objects[scene.shown_prop->value]) : std::nullopt)
             {
-                // The whole complex opened or closed, all its rooms alike; then shown again for the flag's new look.
+                // The whole complex opened or closed, all its rooms alike; then shown again for the flag's new look, once
+                // the change applies.
                 const std::vector<ui::screens::info::StateChoice> states = ui::screens::info::state_choices(ui::screens::info::AttractionKind::Stall);
                 if (choice->choice < states.size())
-                    for (const usize r : rct3::park::pools::pool_complex_rooms(scene.pools, *room))
-                        scene.pools.rooms[r].open = states[choice->choice].state == save::model::AttractionState::Open;
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::ChangePoolComplex { .room = { scene.pools.rooms[*room].col, scene.pools.rooms[*room].row }, .edit = simulation::actions::PoolEdit::Open, .value = states[choice->choice].state == save::model::AttractionState::Open ? 1 : 0 });
                 open_prop(scene, *info, *scene.shown_prop, assets, options, scene.prop_tab);
             }
             if (choice && scene.shown)
@@ -1374,6 +1356,7 @@ namespace rct3::scene::park
                 show_changed_ground(device, scene, assets);
                 track::show_changed_trains(device, scene, assets);
                 show_changed_park(device, scene, assets);
+                show_changed_pools(device, scene, assets);
                 // Tracked rides put to test or opened: their trains made ready, as the game does, and run round a whole
                 // circuit, a shuttle's track, or an unfinished one to its end, where they crash. While the panel builds an
                 // unfinished track, a test of it runs a ghost instead (scene/track/building.hpp); closing the panel readies it again.
@@ -1419,6 +1402,9 @@ namespace rct3::scene::park
             if (std::exchange(scene.info_after_actions, false))
                 if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName))
                     show_info_page(scene, *info, assets, options);
+            if (std::exchange(scene.prop_after_actions, false) && scene.shown_prop)
+                if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName))
+                    open_prop(scene, *info, *scene.shown_prop, assets, options, scene.prop_tab);
             const f32 frame_seconds = elapsed.value * simulation::time_factor(scene.park.speed);
             scene.thunder = rct3::park::advance_weather_look(scene.weather_look, scene.park.weather, scene.park.speed.paused ? 0.0f : elapsed.value, scene.weather_dice);
             if (scene.rain_strength)
@@ -2990,7 +2976,7 @@ namespace rct3::scene::park
             if (const auto answer = question->take_answer(); answer && *answer == 0)
                 if (const auto room = std::exchange(scene.pool_complex_asked, std::nullopt); room && *room < scene.pools.rooms.size())
                 {
-                    delete_pool_complex(device, scene, assets, *room);
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SellPoolComplex { .room = { scene.pools.rooms[*room].col, scene.pools.rooms[*room].row } });
                     if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName); info && scene.shown_prop)
                     {
                         scene.shown_prop.reset();
@@ -3151,10 +3137,7 @@ namespace rct3::scene::park
         saved.summary.day = scene.park.date.week * 7 + 1;
         saved.summary.minutes = static_cast<i32>(scene.day_clock.time * 24 * 60);
         saved.summary.guests = scene.park.guests;
-        // The pool tool's work shown is not built: the park is saved as it was before it.
         saved.grid = scene.grid;
-        for (const auto& [tile, corners] : scene.pooling.dug)
-            saved.grid.at(tile.col, tile.row).corners = corners;
         saved.paths = scene.footpaths.paths;
         saved.bins = scene.bins;
         saved.signs = scene.signs;
@@ -3233,7 +3216,7 @@ namespace rct3::scene::park
         saved.waterfalls = scene.footpaths.waterfalls;
         saved.day_mode = scene.day_clock.mode;
         saved.animals = parkfile::keep_animals(scene.sim, scene.enclosures);
-        saved.pools = scene.pooling.before ? *scene.pooling.before : scene.pools; // Even none, so the game's pools stay sold
+        saved.pools = scene.pools; // Even none, so the game's pools stay sold
         // Each room keeps how it has run, and its complex's dirt in the game's parks' measure.
         for (const auto [e, door] : scene.sim.registry.view<const simulation::PoolDoor>().each())
             for (rct3::park::pools::PoolRoom& room : saved.pools->rooms)

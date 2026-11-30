@@ -12,6 +12,7 @@
 #include "simulation/actions/park_management.hpp"
 #include "simulation/actions/paths.hpp"
 #include "simulation/actions/play.hpp"
+#include "simulation/actions/pools.hpp"
 #include "simulation/actions/ride_settings.hpp"
 #include "simulation/actions/scenery.hpp"
 #include "simulation/actions/staff.hpp"
@@ -34,7 +35,9 @@ namespace rct3::simulation::actions
         // Attractions built and pulled down
         PlaceAttraction, PlaceRideDoor, DemolishAttraction,
         // Tracked rides built
-        NewTrackedRide, LayTrackPiece, CompleteTrack, LayDesign, RemoveTrackPiece, NewTrackStretch, SetArmAngles, SetTrackSplit>;
+        NewTrackedRide, LayTrackPiece, CompleteTrack, LayDesign, RemoveTrackPiece, NewTrackStretch, SetArmAngles, SetTrackSplit,
+        // Pools
+        LayPool, TakeUpPool, PutPoolExtra, RemovePoolRoom, SellPoolComplex, ChangePoolComplex>;
 
     /// Whether `action` can be done in `world` as it is now, and what it costs.
     [[nodiscard]] Outcome check(const World& world, const Action& action);

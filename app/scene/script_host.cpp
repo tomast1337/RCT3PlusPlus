@@ -1700,14 +1700,12 @@ namespace rct3::scene
                 out[sound] = count;
             return out;
         });
-        // shortcut: tranquilising, releasing, selling and moving animals change the zoo at once, as the zoo's windows
-        // still do; ask their actions once the zoo has them.
         engine_.define("animals.tranquilise", [this](const Json& a) {
             park::ParkScene& park = park_of(park_);
             const entt::entity e = a.at(0).is_number_unsigned() ? entt::entity { a[0].get<entt::id_type>() } : entt::null;
             if (!park.sim.registry.valid(e) || !park.sim.registry.all_of<simulation::Animal>(e))
                 throw std::invalid_argument("animals.tranquilise takes an animal's id from animals.list()");
-            return Json(simulation::tranquilise(park.sim, e));
+            return Json(apply_now(park, simulation::actions::TranquiliseAnimal { .animal = e }).has_value());
         });
         engine_.define("animals.open", [this](const Json& a) {
             park::ParkScene& park = park_of(park_);
@@ -1722,9 +1720,7 @@ namespace rct3::scene
             const entt::entity e = a.at(0).is_number_unsigned() ? entt::entity { a[0].get<entt::id_type>() } : entt::null;
             if (!park.sim.registry.valid(e) || !park.sim.registry.all_of<simulation::Animal>(e))
                 throw std::invalid_argument("animals.release takes an animal's id from animals.list()");
-            // At once, as the script reads the result; the park shows it with the queue's next changes.
-            simulation::actions::World world = park::action_world(park);
-            const simulation::actions::Outcome done = simulation::actions::apply(world, simulation::actions::Action { simulation::actions::ReleaseAnimal { .animal = e } });
+            const simulation::actions::Outcome done = apply_now(park, simulation::actions::ReleaseAnimal { .animal = e });
             if (!done && !done.error().told.empty())
                 park.prizes.push_back(done.error().told);
             return Json(done.has_value());
@@ -1736,8 +1732,7 @@ namespace rct3::scene
                 throw std::invalid_argument("animals.sell takes an animal's id from animals.list()");
             const auto price = park::animal_buy_price(park, park.sim.registry.get<simulation::Animal>(e));
             const units::Money got = price ? simulation::sale_price(*price, park.sim.registry.get<simulation::Animal>(e).health) : units::Money { };
-            simulation::actions::World world = park::action_world(park);
-            return simulation::actions::apply(world, simulation::actions::Action { simulation::actions::SellAnimal { .animal = e } }) ? Json(got.value) : Json(nullptr);
+            return apply_now(park, simulation::actions::SellAnimal { .animal = e }) ? Json(got.value) : Json(nullptr);
         });
         engine_.define("animals.move", [this](const Json& a) {
             park::ParkScene& park = park_of(park_);
@@ -1746,9 +1741,9 @@ namespace rct3::scene
                 throw std::invalid_argument("animals.move takes an animal's id from animals.list() and a tile { col, row }");
             // As the move button and a click on the tile do: onto the park's own land only.
             const save::model::Tile t { a[1].at("col").get<i32>(), a[1].at("row").get<i32>() };
-            if (!park.grid.contains(t.col, t.row) || !rct3::park::owned_outright(park.grid.at(t.col, t.row)) || !simulation::lift_animal(park.sim, e))
+            if (!park.grid.contains(t.col, t.row) || !rct3::park::owned_outright(park.grid.at(t.col, t.row)) || !apply_now(park, simulation::actions::PickUp { .who = e }))
                 return Json(false);
-            return Json(simulation::set_down_animal(park.sim, e, park::tile_point(park.grid, t), park.enclosures.at(t.col, t.row), park.park_model.objectives));
+            return Json(apply_now(park, simulation::actions::SetDown { .who = e, .at = park::tile_point(park.grid, t) }).has_value());
         });
         engine_.define("animals.shown", [this](const Json&) -> Json {
             const park::ParkScene& park = park_of(park_);

@@ -135,6 +135,17 @@ namespace rct3::scene
         {
             return spot ? Json { { "col", spot->col }, { "row", spot->row }, { "direction", spot->direction } } : Json(nullptr);
         }
+
+        /// Checks `action` and applies it at once rather than at the next tick, for a script that reads what came of
+        /// it on its next line. A script setting the park up is not a player using a cheat.
+        simulation::actions::Outcome apply_now(park::ParkScene& park, const simulation::actions::Action& action)
+        {
+            const bool cheated = park.park.cheats_used;
+            simulation::actions::World world = park::action_world(park);
+            const simulation::actions::Outcome done = simulation::actions::apply(world, action);
+            park.park.cheats_used = cheated;
+            return done;
+        }
     } // namespace
 
     std::unique_ptr<ScriptHost> ScriptHost::start(const std::filesystem::path& file, std::optional<std::filesystem::path> report, std::vector<std::string> args, platform::Window& window)
@@ -443,7 +454,8 @@ namespace rct3::scene
                     throw std::invalid_argument("park.startCampaign: no ride with that index");
                 order.attraction = scene.rides.rides[static_cast<usize>(ride)].base.id;
             }
-            return Json(simulation::park::start_campaign(scene.park, scene.park_model.finance, scene.ledger_month, scene.park_model.campaigns, order));
+            const usize had = scene.park_model.campaigns.size();
+            return Json(apply_now(scene, simulation::actions::StartCampaign { .order = order }) && scene.park_model.campaigns.size() > had);
         });
         engine_.define("park.admitted", [this](const Json&) -> Json {
             const auto* turnstile = park_of(park_).sim.registry.ctx().find<simulation::Turnstile>();
@@ -483,20 +495,21 @@ namespace rct3::scene
             if (!scene.research_items)
                 return Json(false);
             if (a[0].is_null())
-                return Json(simulation::focus_research(scene.research, std::nullopt, *scene.research_items));
+                return Json(apply_now(scene, simulation::actions::FocusResearch { }).has_value());
             const auto item = std::ranges::find_if(*scene.research_items, [&](const simulation::ResearchItem& i) {
                 const auto entry = std::ranges::find(scene.park_model.content.entries, i.id, &save::model::AssetRequirement::id);
                 return entry != scene.park_model.content.entries.end() && entry->symbol == a[0].get<std::string>();
             });
-            return Json(item != scene.research_items->end() && simulation::focus_research(scene.research, item->id, *scene.research_items));
+            return Json(item != scene.research_items->end() && apply_now(scene, simulation::actions::FocusResearch { .item = item->id }));
         });
         engine_.define("park.setResearch", [this](const Json& a) -> Json {
             if (a.empty() || a.size() > 2 || !a[0].is_number_integer() || a[0].get<i64>() < 0 || (a.size() == 2 && !a[1].is_array()))
                 throw std::invalid_argument("park.setResearch takes a monthly budget in hundredths and optional priorities");
-            simulation::Research& r = park_of(park_).research;
-            r.budget = units::Money { a[0].get<i64>() };
-            if (a.size() == 2)
-                r.priorities = a[1].get<std::vector<f32>>();
+            park::ParkScene& scene = park_of(park_);
+            (void)apply_now(scene, simulation::actions::SetResearchBudget { .per_month = units::Money { a[0].get<i64>() } });
+            const std::vector<f32> weights = a.size() == 2 ? a[1].get<std::vector<f32>>() : std::vector<f32> { };
+            for (usize area = 0; area < weights.size(); ++area)
+                (void)apply_now(scene, simulation::actions::SetResearchPriority { .area = area, .weight = weights[area] });
             return Json(nullptr);
         });
         engine_.define("park.history", [this](const Json&) -> Json {
@@ -519,13 +532,13 @@ namespace rct3::scene
                 throw std::runtime_error("no park with money is open");
             if (a.size() != 1 || !a[0].is_number_integer())
                 throw std::invalid_argument("park.setCash takes hundredths of the currency");
-            park_->park.cash = units::Money { a[0].get<i64>() };
+            (void)apply_now(*park_, simulation::actions::SetParkValues { .cash = units::Money { a[0].get<i64>() } });
             return Json(nullptr);
         });
         engine_.define("park.setEntranceFee", [this](const Json& a) -> Json {
             if (a.size() != 1 || !a[0].is_number_integer() || a[0].get<i64>() < 0 || a[0].get<i64>() > std::numeric_limits<i32>::max())
                 throw std::invalid_argument("park.setEntranceFee takes hundredths of the currency");
-            park_of(park_).park_model.finance.entrance_fee = a[0].get<i32>();
+            (void)apply_now(park_of(park_), simulation::actions::SetParkValues { .entrance_fee = units::Money { a[0].get<i64>() } });
             return Json(nullptr);
         });
         engine_.define("park.setTime", [this](const Json& a) -> Json {
@@ -533,10 +546,7 @@ namespace rct3::scene
                 throw std::runtime_error("no park is open");
             if (a.size() != 1 || !a[0].is_number())
                 throw std::invalid_argument("park.setTime takes a fraction of a day from midnight");
-            // Shown at once, without a blend; the clock runs on from there, into the park's hours if outside.
-            const f32 time = a[0].get<f32>();
-            park_->day_clock.time = park_->day_clock.shown = time;
-            park_->day_clock.fade = 0;
+            (void)apply_now(*park_, simulation::actions::SetParkValues { .time_of_day = a[0].get<f32>() });
             return Json(nullptr);
         });
         engine_.define("park.setDayMode", [this](const Json& a) -> Json {
@@ -545,7 +555,7 @@ namespace rct3::scene
             const auto named = a.size() == 1 && a[0].is_string() ? std::ranges::find(kDayModes, a[0].get<std::string>()) : kDayModes.end();
             if (named == kDayModes.end())
                 throw std::invalid_argument("park.setDayMode takes \"hours\", \"day\" or \"night\"");
-            simulation::change_mode(park_->day_clock, static_cast<simulation::DayMode>(named - kDayModes.begin()));
+            (void)apply_now(*park_, simulation::actions::SetDayMode { .mode = static_cast<simulation::DayMode>(named - kDayModes.begin()) });
             return Json(nullptr);
         });
         engine_.define("park.dayClock", [this](const Json&) -> Json {
@@ -578,6 +588,7 @@ namespace rct3::scene
             return tiles;
         });
         engine_.define("park.dropParties", [this](const Json& a) -> Json {
+            // Test hook: changes the park at once, as no player could.
             if (park_ == nullptr)
                 throw std::runtime_error("no park is open");
             // The park's own walkable tiles, not its queues nor the road out to the gate.
@@ -619,16 +630,10 @@ namespace rct3::scene
         engine_.define("park.setPassport", [this](const Json& a) -> Json {
             if (park_ == nullptr)
                 throw std::runtime_error("no park is open");
-            auto* rules = park_->sim.registry.ctx().find<simulation::PassportRules>();
-            const auto gifts = simulation::passport_gifts(park_->carried);
-            const std::string gift = a.size() > 1 && a[1].is_string() ? a[1].get<std::string>() : std::string { };
             const auto stamps = static_cast<i64>(number(a, 0));
-            if (rules == nullptr || stamps < 1 || std::cmp_greater(stamps, simulation::kTuning.surroundings.most_stamps) || (!gift.empty() && std::ranges::none_of(gifts, [&](const rct3::park::CarriedKind* g) { return g->symbol == gift; })))
+            if (stamps < 1 || std::cmp_greater(stamps, simulation::kTuning.surroundings.most_stamps))
                 return Json(false);
-            rules->stamps_for_gift = static_cast<u32>(stamps);
-            if (!gift.empty())
-                simulation::set_passport_gift(*rules, gift, park_->carried);
-            return Json(true);
+            return Json(apply_now(*park_, simulation::actions::SetPassportRules { .stamps = static_cast<u32>(stamps), .gift = a.size() > 1 && a[1].is_string() ? a[1].get<std::string>() : std::string { } }).has_value());
         });
         engine_.define("park.showObject", [this](const Json& a) -> Json {
             park_of(park_).prop_requested = static_cast<u64>(number(a, 0));
@@ -658,6 +663,7 @@ namespace rct3::scene
             return birds;
         });
         engine_.define("park.breakPathItems", [this](const Json&) -> Json {
+            // Test hook: changes the park at once, as no player could.
             if (park_ == nullptr)
                 throw std::runtime_error("no park is open");
             usize broke = 0;
@@ -670,6 +676,7 @@ namespace rct3::scene
             return Json(broke);
         });
         engine_.define("park.tireGuests", [this](const Json& a) -> Json {
+            // Test hook: changes the park at once, as no player could.
             if (park_ == nullptr)
                 throw std::runtime_error("no park is open");
             usize tired = 0;
@@ -681,6 +688,7 @@ namespace rct3::scene
             return Json(tired);
         });
         engine_.define("park.setGuestCash", [this](const Json& a) -> Json {
+            // Test hook: changes the park at once, as no player could.
             if (park_ == nullptr)
                 throw std::runtime_error("no park is open");
             usize set = 0;
@@ -692,6 +700,7 @@ namespace rct3::scene
             return Json(set);
         });
         engine_.define("park.dropLitter", [this](const Json& a) -> Json {
+            // Test hook: changes the park at once, as no player could.
             if (park_ == nullptr)
                 throw std::runtime_error("no park is open");
             const simulation::PathNetwork& paths = park_->sim.paths;
@@ -715,6 +724,7 @@ namespace rct3::scene
             return Json(park::use_debug_tool(*device_, park_of(park_), front_->assets, tool, a.size() > 1 ? static_cast<i64>(number(a, 1)) : 0));
         });
         engine_.define("park.dryFlowerBeds", [this](const Json&) -> Json {
+            // Test hook: changes the park at once, as no player could.
             if (park_ == nullptr)
                 throw std::runtime_error("no park is open");
             const auto beds = park_->sim.registry.view<simulation::FlowerBed>();
@@ -723,6 +733,7 @@ namespace rct3::scene
             return Json(beds.size());
         });
         engine_.define("park.addHandyman", [this](const Json& a) -> Json {
+            // Test hook: changes the park at once, as no player could.
             if (park_ == nullptr)
                 throw std::runtime_error("no park is open");
             const simulation::PathNetwork& paths = park_->sim.paths;
@@ -737,6 +748,7 @@ namespace rct3::scene
             return Json(true);
         });
         engine_.define("park.postMessage", [this](const Json& a) -> Json {
+            // Test hook: changes the park at once, as no player could.
             park::ParkScene& park = park_of(park_);
             if (a.empty() || !a[0].is_string())
                 throw std::invalid_argument("park.postMessage takes a text key, and may take a ride's place in rides.list() and a tab number");
@@ -835,13 +847,20 @@ namespace rct3::scene
             }
             return out;
         });
-        engine_.define("park.startDisplay", [this](const Json& a) { return Json(park::start_park_display(park_of(park_), a.empty() ? 0 : a[0].get<usize>())); });
+        engine_.define("park.startDisplay", [this](const Json& a) {
+            if (front_ == nullptr)
+                throw std::runtime_error("no park is open");
+            return Json(park::use_debug_tool(*device_, park_of(park_), front_->assets, park::DebugTool::StartDisplay, a.empty() ? 0 : a[0].get<i64>()) > 0);
+        });
         engine_.define("park.stopDisplay", [this](const Json&) {
-            park::stop_park_display(park_of(park_));
+            if (front_ == nullptr)
+                throw std::runtime_error("no park is open");
+            (void)park::use_debug_tool(*device_, park_of(park_), front_->assets, park::DebugTool::StopDisplay, 0);
             return Json();
         });
         engine_.define("park.date", [this](const Json&) { return Json(park_of(park_).park.time); });
         engine_.define("park.setDate", [this](const Json& a) -> Json {
+            // Test hook: changes the park at once, as no player could.
             if (a.size() != 1 || !a[0].is_number())
                 throw std::invalid_argument("park.setDate takes calendar units");
             park_of(park_).park.time = a[0].get<f32>();
@@ -849,6 +868,7 @@ namespace rct3::scene
         });
         engine_.define("park.levelsWon", [this](const Json&) { return Json(park_of(park_).levels_won); });
         engine_.define("park.givePrize", [this](const Json& a) -> Json {
+            // Test hook: changes the park at once, as no player could.
             if (a.size() != 1 || !a[0].is_number_integer())
                 throw std::invalid_argument("park.givePrize takes a prize number");
             park::ParkScene& scene = park_of(park_);
@@ -858,6 +878,7 @@ namespace rct3::scene
             return Json(nullptr);
         });
         engine_.define("park.setTemperature", [this](const Json& a) -> Json {
+            // Test hook: changes the park at once, as no player could.
             if (a.size() != 1 || !a[0].is_number())
                 throw std::invalid_argument("park.setTemperature takes degrees");
             park_of(park_).park.temperature = units::Degrees { a[0].get<f32>() };
@@ -868,7 +889,7 @@ namespace rct3::scene
             for (i32 raw = 0; a.size() == 1 && a[0].is_string() && raw <= 6; ++raw)
                 if (const save::model::WeatherType w = save::model::weather_type_from(raw); a[0].get<std::string>() == save::model::to_string(w))
                 {
-                    park_of(park_).park.weather = w;
+                    (void)apply_now(park_of(park_), simulation::actions::SetParkValues { .weather = w });
                     return Json(nullptr);
                 }
             throw std::invalid_argument("park.setWeather takes the name of a weather, such as \"light rain\"");
@@ -1343,12 +1364,11 @@ namespace rct3::scene
             if (!a.at(0).is_number_unsigned() || a[0].get<usize>() >= park.rides.rides.size() || state == kStates.end())
                 throw std::invalid_argument("rides.setState takes a ride's place in rides.list() and \"closed\", \"testing\" or \"open\"");
             // The reason it stays as it was, as a string key; null once changed.
-            // At once, as a script expects to see it.
-            simulation::actions::World world = park::action_world(park);
-            const auto done = simulation::actions::apply(world, simulation::actions::Action { simulation::actions::SetAttractionState { .attraction = park.rides.rides[a[0].get<usize>()].base.id, .state = state->second } });
+            const auto done = apply_now(park, simulation::actions::SetAttractionState { .attraction = park.rides.rides[a[0].get<usize>()].base.id, .state = state->second });
             return done ? Json(nullptr) : Json(done.error().told);
         });
         engine_.define("rides.setFixedSpeed", [this](const Json& a) {
+            // Test hook: changes the park at once, as no player could.
             park::ParkScene& park = park_of(park_);
             const usize i = a.size() == 2 && a[0].is_number_unsigned() && a[1].is_number() ? a[0].get<usize>() : park.ride_entities.size();
             auto* fleet = i < park.ride_entities.size() && park.ride_entities[i] != entt::null ? park.sim.registry.try_get<simulation::Trains>(park.ride_entities[i]) : nullptr;
@@ -1363,17 +1383,14 @@ namespace rct3::scene
             const bool open = a.size() == 2 && a[1] == "open";
             if (!a.at(0).is_number_unsigned() || a[0].get<usize>() >= park.rides.stalls.size() || !(open || (a.size() == 2 && a[1] == "closed")))
                 throw std::invalid_argument("stalls.setState takes a stall's place in stalls.list() and \"closed\" or \"open\"");
-            simulation::actions::World world = park::action_world(park);
-            const auto done = simulation::actions::apply(world, simulation::actions::Action { simulation::actions::SetAttractionState { .attraction = park.rides.stalls[a[0].get<usize>()].base.id, .state = open ? save::model::AttractionState::Open : save::model::AttractionState::Closed } });
+            const auto done = apply_now(park, simulation::actions::SetAttractionState { .attraction = park.rides.stalls[a[0].get<usize>()].base.id, .state = open ? save::model::AttractionState::Open : save::model::AttractionState::Closed });
             return done ? Json(nullptr) : Json(done.error().told);
         });
         engine_.define("stalls.setPrice", [this](const Json& a) {
             park::ParkScene& park = park_of(park_);
             if (a.size() != 3 || !a[0].is_number_unsigned() || a[0].get<usize>() >= park.rides.stalls.size() || !a[1].is_number_unsigned() || a[1].get<usize>() >= park.rides.stalls[a[0].get<usize>()].items.size() || !a[2].is_number_integer())
                 throw std::invalid_argument("stalls.setPrice takes a stall's place in stalls.list(), an item's place in its menu and hundredths");
-            save::model::Stall& stall = park.rides.stalls[a[0].get<usize>()];
-            stall.items[a[1].get<usize>()].price = { a[2].get<i64>() };
-            simulation::restock(park.sim, stall, park.carried);
+            (void)apply_now(park, simulation::actions::ChangeStall { .stall = park.rides.stalls[a[0].get<usize>()].base.id, .edit = simulation::actions::StallEdit::ItemPrice, .item = a[1].get<usize>(), .value = a[2].get<i32>() });
             return Json(nullptr);
         });
         engine_.define("rides.show", [this](const Json& a) {
@@ -1384,6 +1401,7 @@ namespace rct3::scene
             return Json(nullptr);
         });
         engine_.define("stalls.breakDown", [this](const Json& a) -> Json {
+            // Test hook: changes the park at once, as no player could.
             park::ParkScene& park = park_of(park_);
             if (!a.at(0).is_number_unsigned() || a[0].get<usize>() >= park.rides.stalls.size())
                 throw std::invalid_argument("stalls.breakDown takes a stall's place in stalls.list()");
@@ -1456,11 +1474,11 @@ namespace rct3::scene
             const auto [park, level] = picked_level(a, "editor.set");
             if (!a.at(1).is_number())
                 throw std::invalid_argument("editor.set takes a level's name and a value from 0 to 1");
-            return Json(simulation::set_level(park.sim.registry, park.editor.guest, level, { a[1].get<f32>() }));
+            return Json(apply_now(park, simulation::actions::EditGuest { .guest = park.editor.guest, .edit = simulation::actions::GuestEdit::Level, .level = level, .share = a[1].get<f32>() }).has_value());
         });
         engine_.define("editor.hold", [picked_level](const Json& a) {
             const auto [park, level] = picked_level(a, "editor.hold");
-            simulation::hold_level(park.sim.registry, park.editor.guest, level, a.at(1).is_boolean() && a[1].get<bool>());
+            (void)apply_now(park, simulation::actions::EditGuest { .guest = park.editor.guest, .edit = simulation::actions::GuestEdit::Hold, .level = level, .amount = a.at(1).is_boolean() && a[1].get<bool>() ? 1 : 0 });
             return Json(nullptr);
         });
         engine_.define("people.list", [this](const Json&) {
@@ -1682,6 +1700,8 @@ namespace rct3::scene
                 out[sound] = count;
             return out;
         });
+        // shortcut: tranquilising, releasing, selling and moving animals change the zoo at once, as the zoo's windows
+        // still do; ask their actions once the zoo has them.
         engine_.define("animals.tranquilise", [this](const Json& a) {
             park::ParkScene& park = park_of(park_);
             const entt::entity e = a.at(0).is_number_unsigned() ? entt::entity { a[0].get<entt::id_type>() } : entt::null;

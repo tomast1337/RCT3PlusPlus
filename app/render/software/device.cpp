@@ -24,8 +24,10 @@ namespace rct3::render::software
         /// Triangles a batch queues before it is drawn, within a pass, before clipping and culling, which most
         /// do not pass; bounds the batch's memory (about 40 MB).
         constexpr usize kBatchTriangles = 131072;
-        /// The most threads that draw, the caller's among them: tiles are small, so more add little.
-        constexpr u32 kMostThreads = 8;
+        /// The most threads that draw, the caller's among them. All the machine's threads draw: on a 16-core
+        /// machine, 32 drew a big park faster than 16, and 16 than 8. The bound keeps a very wide machine from
+        /// starting more threads than a frame's tiles keep busy.
+        constexpr u32 kMostThreads = 64;
         constexpr u32 kLargestSide = 16384;
 
         Texture make_target(Extent extent)
@@ -77,7 +79,7 @@ namespace rct3::render::software
                 return std::unexpected("the window's OpenGL context cannot draw pixels");
             glfwSwapInterval(config_.vsync ? 1 : 0);
         }
-        const u32 threads = std::clamp(std::thread::hardware_concurrency() / 2, 1u, kMostThreads);
+        const u32 threads = std::clamp(std::thread::hardware_concurrency(), 1u, kMostThreads);
         pool_ = std::make_unique<WorkerPool>(threads - 1);
         device_name_ = std::format("CPU, {} threads", threads);
         transient_id_ = next_id_++;

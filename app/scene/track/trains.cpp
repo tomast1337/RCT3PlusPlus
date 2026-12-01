@@ -233,6 +233,10 @@ namespace rct3::scene::track
             scene.info_after_actions = true;
         }
         changed.retrained_rides.clear();
+        // The ghost being built on shows the platforms of the ride's new kind of train.
+        for (const save::model::ObjectId id : changed.rekinded_rides)
+            if (const auto ride = simulation::actions::ride_of(scene.rides, id); ride && scene.building.ride && scene.building.ride->value == static_cast<usize>(&*ride - scene.rides.rides.data()))
+                refresh(scene, scene.building, assets);
         changed.rekinded_rides.clear();
     }
 

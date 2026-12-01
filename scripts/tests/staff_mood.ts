@@ -13,6 +13,8 @@ export {};
 // The tutorial's mechanic has thought nothing of their own yet, only of being picked up.
 await park.open("Tutorials/Tutorial7.dat");
 await park.ready();
+// Only the park is wanted, not its tutorial shutting the windows.
+tutorial.close();
 await frames(10);
 const who = must(
     people.list().find((p) => p.staff && p.role === "mechanic"),

@@ -48,6 +48,13 @@
 //   career.map()        whether the career map is shown, with no park open
 //   park.loaded()       whether a park is open; park.ready() waits until one is
 //   render.live()       { buffers, pipelines, textures } alive on the device as the last frame ended
+//   tutorial.step()     the tutorial step shown, or undefined outside one: { index, count, continue, waits,
+//                       usable, flashing, limited, parkView }: whether Continue is offered, what ends it ({ kind,
+//                       key }: opened, closed, pressed, placed or shown, and the widget's path), the paths of the
+//                       controls it leaves usable and of the one flashing (null for one we lack), whether the
+//                       interface is limited and whether the park takes presses
+//   tutorial.close()    takes the guide away, leaving the park open and nothing limited, for scripts that only
+//                       want a tutorial's park
 //   park.cash()         hundredths of the currency, or undefined in a park without money
 //   park.cheatsUsed()   whether a cheat was ever used in the park, as its park window says
 //   park.fingerprint()  { tick, simulation, time, day, cash, rating, guests, weather }: the ticks run and what the

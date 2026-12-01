@@ -28,8 +28,8 @@
 // A limit (Desktop::limit), set while a tutorial step leads the player, shuts out every widget whose guidance
 // does not leave it usable, with what it holds: a press there does nothing, and a press on the park view too
 // unless the limit lets it through. Top-level widgets beyond limits, modal ones and popups stay usable, as does
-// a window's own frame, so it can still be dragged. A press already held goes on as before, and the wheel is
-// never limited, so the camera stays free.
+// a window's own frame, so it can still be dragged. Keys reach only usable widgets. A press already held goes
+// on as before, and the wheel is never limited, so the camera stays free.
 #pragma once
 
 #include "core/maybe.hpp"
@@ -161,7 +161,7 @@ namespace rct3::ui
         std::optional<std::u16string> clipboard_;
         std::vector<InterfaceSound> sounds_;
         bool was_down_ = false;
-        bool shut_out_ = false;          // The press held is one the limit shut out
+        bool shut_out_ = false;         // The press held is one the limit shut out
         Widget* pressed_now_ = nullptr; // Checked before use
         Tooltip tooltip_;
         std::optional<CursorKind> cursor_;

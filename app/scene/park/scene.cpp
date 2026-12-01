@@ -499,8 +499,20 @@ namespace rct3::scene::park
                  .platform_names = scene.building.platform_names };
     }
 
-    void update_park_scene(render::Device& device, ParkScene& scene, ui::InterfaceAssets& assets, const config::game::GameOptions& options, const ParkInput& input, const ui::KeyboardState& keyboard, units::Seconds elapsed)
+    void update_park_scene(render::Device& device, ParkScene& scene, ui::InterfaceAssets& assets, const config::game::GameOptions& options, const ParkInput& given_input, const ui::KeyboardState& keyboard, units::Seconds elapsed)
     {
+        // While a tutorial step limits the controls, keys that would start something it did not ask for are
+        // dropped; moving the camera, pausing, closing and leaving stay.
+        ParkInput limited_input;
+        if (scene.desktop->limit)
+        {
+            limited_input = given_input;
+            std::erase_if(limited_input.commands, [](ui::PlayCommand c) {
+                using enum ui::PlayCommand;
+                return std::ranges::contains(std::array { NextCoasterCamType, NextRideCamera, PreviousRideCamera, NextRide, PreviousRide, ToggleRideCamera, FlattenTerrainSmooth, FlattenTerrain, UndoPlacing }, c);
+            });
+        }
+        const ParkInput& input = scene.desktop->limit ? limited_input : given_input;
         // The ground is built before the models that give the rides' and stalls' paving its size are read.
         if (scene.footpaths.pavings_stale)
             profiling::section("Ground", [&] { rebuild_ground(device, scene, assets); });
@@ -567,6 +579,10 @@ namespace rct3::scene::park
         pointer.position = { pointer.position.x / scale, pointer.position.y / scale };
         scene.current_fonts = &ui::fonts_for(device, assets, desktop.root().rect().width());
         const bool over_interface = profiling::section("Interface", [&] { return desktop.update(pointer, keys, { elapsed, scene.current_fonts }); });
+        if (auto guide = desktop.root().find_as<ui::screens::tutorial::TutorialGuide>(kGuideName))
+            guide->lead(desktop, scene.objects.size());
+        else
+            desktop.limit.reset();
         // Riding along, the park takes no clicks: the whole screen counts as interface.
         const bool over = over_interface || scene.riding_along();
         if (auto panel = scene.riding_along() ? desktop.root().find_as<ui::screens::park_view::RideCameraPanel>(kRideCameraName) : std::nullopt)

@@ -53,4 +53,5 @@ TEST_CASE("a key may stand for a row of widgets or a kind anywhere")
     CHECK(names("**/vertical").size() == 2);
     CHECK(names("*/split") == std::vector<std::string_view> { "split" });
     CHECK(names("window/missing").empty());
+    CHECK(names("window/split|vertical") == std::vector<std::string_view> { "split", "vertical" });
 }

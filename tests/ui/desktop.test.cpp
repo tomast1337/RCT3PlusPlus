@@ -559,3 +559,64 @@ TEST_CASE("widgets that click on hover click once as the pointer comes over them
         CHECK(desktop.take_sounds().empty());
     }
 }
+
+TEST_CASE("a limit shuts out what its guidance does not leave usable")
+{
+    Desktop desktop;
+    Widget& window = desktop.root().add<Widget>("window");
+    window.placement = top_left(0, 0, 100, 100);
+    Probe& shut = window.add<Probe>("shut");
+    shut.placement = top_left(0, 0, 50, 50);
+    Widget& panel = window.add<Widget>("panel");
+    panel.placement = top_left(50, 0, 50, 50);
+    Probe& open = panel.add<Probe>("open");
+    open.placement = fill();
+    panel.guidance.usable = true;
+    desktop.layout(kView);
+    desktop.limit = Desktop::Limit { };
+
+    SUBCASE("a press on a widget shut out does nothing but still belongs to the interface")
+    {
+        CHECK(desktop.update(at(10, 10, true)));
+        CHECK(shut.events.empty());
+        CHECK_FALSE(desktop.pressed_now());
+        CHECK(desktop.update(at(10, 10, false)));
+        CHECK(shut.events.empty());
+    }
+    SUBCASE("what a usable widget holds is usable, and the press is told")
+    {
+        desktop.update(at(70, 10, true));
+        CHECK(open.events == std::vector<std::string> { "press 70" });
+        REQUIRE(desktop.pressed_now());
+        CHECK(&*desktop.pressed_now() == &open);
+        desktop.update(at(70, 10, true));
+        CHECK_FALSE(desktop.pressed_now());
+    }
+    SUBCASE("the park takes a press only when the limit lets it")
+    {
+        CHECK(desktop.update(at(150, 50, true)));
+        CHECK_FALSE(desktop.update(at(150, 50, false)));
+        desktop.limit = Desktop::Limit { .park_view = true };
+        CHECK_FALSE(desktop.update(at(150, 50, true)));
+    }
+    SUBCASE("a widget beyond limits stays usable")
+    {
+        Widget& guide = desktop.root().add<Widget>("guide");
+        guide.placement = top_left(100, 50, 100, 50);
+        guide.beyond_limits = true;
+        Probe& button = guide.add<Probe>("button");
+        button.placement = fill();
+        desktop.layout(kView);
+        desktop.update(at(150, 70, true));
+        CHECK(button.events == std::vector<std::string> { "press 150" });
+    }
+    SUBCASE("a press held when the limit comes goes on to its release")
+    {
+        desktop.limit.reset();
+        desktop.update(at(10, 10, true));
+        desktop.limit = Desktop::Limit { };
+        desktop.update(at(12, 10, true));
+        desktop.update(at(12, 10, false));
+        CHECK(shut.events == std::vector<std::string> { "press 10", "drag 12", "release inside" });
+    }
+}

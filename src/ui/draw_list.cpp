@@ -60,6 +60,21 @@ namespace rct3::ui
         return { std::max(a.x0, b.x0), std::max(a.y0, b.y0), std::min(a.x1, b.x1), std::min(a.y1, b.y1) };
     }
 
+    void DrawList::recolour_since(Mark from, Color shade)
+    {
+        const auto toward = [&](u8 c, u8 to) { return static_cast<u8>((c * (255 - shade.a) + to * shade.a) / 255); };
+        const auto recolour = [&](std::array<u8, 4>& c) { c = { toward(c[0], shade.r), toward(c[1], shade.g), toward(c[2], shade.b), c[3] }; };
+        for (Vertex& v : std::span(vertices_).subspan(from.vertices))
+            recolour(v.color);
+        for (ShapeVertex& v : std::span(shape_vertices_).subspan(from.shape_vertices))
+        {
+            recolour(v.top);
+            recolour(v.bottom);
+            recolour(v.outline);
+            recolour(v.light);
+        }
+    }
+
     void DrawList::clear()
     {
         vertices_.clear();

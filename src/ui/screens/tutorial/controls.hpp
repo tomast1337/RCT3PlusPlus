@@ -29,9 +29,16 @@ namespace rct3::ui::screens::tutorial
 
     /// Calls `f` with each widget below `root` that `key` names. A key is a path of names as Widget::find
     /// follows; a segment may hold one `*` (see name_fits), and a segment `**` stands for any number of levels,
-    /// for a control the park names by its kind wherever it is, such as a scroll bar.
+    /// for a control the park names by its kind wherever it is, such as a scroll bar. Keys joined by `|` name
+    /// the widgets of each, for a part of the park that stands for different widgets of ours by what it holds.
     template<typename W, typename F> void each_control(W& root, std::string_view key, F&& f)
     {
+        if (const usize bar = key.find('|'); bar != std::string_view::npos)
+        {
+            each_control(root, key.substr(0, bar), f);
+            each_control(root, key.substr(bar + 1), f);
+            return;
+        }
         if (key.empty())
         {
             f(root);

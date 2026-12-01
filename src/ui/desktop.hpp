@@ -30,8 +30,8 @@
 // unless the limit lets it through. Top-level widgets beyond limits, modal ones and popups stay usable, as does
 // a window's own frame, so it can still be dragged. Keys reach only usable widgets. A press already held goes
 // on as before, and the wheel is never limited, so the camera stays free. While limited, what is shut is drawn
-// under a shade, the park too unless it takes presses, what is usable over a light that rings round buttons,
-// and a flashing widget pulses with a light that grows and shrinks.
+// darker where it draws, the park never, what is usable over a light that rings round buttons, and a flashing
+// widget pulses with a light that grows and shrinks.
 #pragma once
 
 #include "core/maybe.hpp"
@@ -135,7 +135,7 @@ namespace rct3::ui
             bool park_view = false; ///< Presses on the park get through
         };
         std::optional<Limit> limit;
-        Color limit_shade = hex("#00000066");  ///< Over what a limit shuts
+        Color limit_shade = hex("#00000066");  ///< What a limit shuts takes it where it draws
         Color usable_light = hex("#ffffff66"); ///< Under what a limit leaves usable
         Color flash_light = hex("#ffffffa0");  ///< Round a flashing widget, at its brightest
 
@@ -156,21 +156,22 @@ namespace rct3::ui
         void drop_shut_out_focus();
         [[nodiscard]] std::optional<CursorKind> pointer_cursor(const PointerState& pointer, const Widget* under) const;
 
-        std::unique_ptr<Widget> root_ = std::make_unique<Widget>("desktop"); // On the heap so moving keeps parent links
+        // The small ones first, packed after the public colours.
+        bool focus_shown_ = false;
+        bool was_down_ = false;
+        bool shut_out_ = false; // The press held is one the limit shut out
+        std::optional<CursorKind> cursor_;
         Rect view_;
+        std::unique_ptr<Widget> root_ = std::make_unique<Widget>("desktop"); // On the heap so moving keeps parent links
         Widget* held_ = nullptr;
         const Widget* last_under_ = nullptr; // Under the pointer at the last update with nothing held
         Widget* focus_ = nullptr;
-        bool focus_shown_ = false;
         Widget* before_popup_ = nullptr; // The focus before a popup took it; checked before use
+        Widget* pressed_now_ = nullptr;  // Checked before use
         std::optional<std::u16string> clipboard_;
         std::vector<InterfaceSound> sounds_;
-        bool was_down_ = false;
-        bool shut_out_ = false;         // The press held is one the limit shut out
-        Widget* pressed_now_ = nullptr; // Checked before use
-        units::Seconds clock_ { };      // Drives the flash
+        units::Seconds clock_ { }; // Drives the flash
         Tooltip tooltip_;
-        std::optional<CursorKind> cursor_;
     };
 
 } // namespace rct3::ui

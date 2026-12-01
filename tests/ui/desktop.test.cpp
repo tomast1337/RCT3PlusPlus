@@ -4,6 +4,7 @@
 #include "core/types.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <doctest/doctest.h>
 #include <format>
@@ -621,12 +622,22 @@ TEST_CASE("a limit shuts out what its guidance does not leave usable")
     }
 }
 
-TEST_CASE("under a limit, what is shut is shaded and what is usable lit")
+TEST_CASE("under a limit, what is shut is darkened where it draws, once, and what is usable lit")
 {
+    // Draws a half see-through square in a corner of its rect, as a button's picture would.
+    class Painted : public Widget
+    {
+    public:
+        using Widget::Widget;
+        void draw(DrawContext& context) const override
+        {
+            context.list.fill(Rect { rect().x0, rect().y0, rect().x0 + 10, rect().y0 + 10 }, Color { 200, 100, 50, 128 });
+        }
+    };
     Desktop desktop;
     Widget& window = desktop.root().add<Widget>("window");
     window.placement = top_left(0, 0, 100, 100);
-    Widget& shut = window.add<Widget>("shut");
+    Widget& shut = window.add<Painted>("shut");
     shut.placement = top_left(0, 0, 50, 50);
     Widget& open = window.add<Widget>("open");
     open.placement = top_left(50, 0, 20, 20);
@@ -639,33 +650,26 @@ TEST_CASE("under a limit, what is shut is shaded and what is usable lit")
     const FontSet fonts;
     DrawContext context { list, skins, fonts };
     desktop.draw(context);
-    // The park, then the widget shut; the window round them holds a usable one, so it is left bright.
-    REQUIRE(list.vertices().size() == 8);
-    CHECK(list.vertices()[0].x == kView.x0);
-    CHECK(list.vertices()[0].color[3] == desktop.limit_shade.a);
-    CHECK(list.vertices()[4].x == shut.rect().x0);
-    CHECK(list.vertices()[4].color[3] == desktop.limit_shade.a);
+    // Nothing over the park: the shut one drawn once, darkened toward the shade with its own cover kept.
+    REQUIRE(list.vertices().size() == 4);
+    CHECK(list.vertices()[0].x == shut.rect().x0);
+    CHECK(list.vertices()[1].x == shut.rect().x0 + 10);
+    const Color shade = desktop.limit_shade;
+    const auto toward = [&](u8 c, u8 to) { return static_cast<u8>((c * (255 - shade.a) + to * shade.a) / 255); };
+    CHECK(list.vertices()[0].color == std::array<u8, 4> { toward(200, shade.r), toward(100, shade.g), toward(50, shade.b), 128 });
     CHECK_FALSE(list.shape_vertices().empty()); // The light under the usable one
     CHECK(!list.clip());
 
-    SUBCASE("the park is left bright when it takes presses")
+    SUBCASE("a shut panel across the desktop darkens only what it draws")
     {
-        DrawList bright;
-        DrawContext again { bright, skins, fonts };
-        desktop.limit = Desktop::Limit { .park_view = true };
-        desktop.draw(again);
-        CHECK(bright.vertices().size() == 4);
-    }
-    SUBCASE("a shut panel across the desktop shades its parts, not all under it")
-    {
-        Probe& panel = desktop.root().add<Probe>("panel");
-        Widget& part = panel.add<Widget>("part");
-        part.placement = top_left(200, 200, 30, 30);
+        Widget& panel = desktop.root().add<Painted>("panel");
+        panel.add<Painted>("part").placement = top_left(150, 50, 30, 30);
         desktop.layout(kView);
         DrawList parts;
         DrawContext again { parts, skins, fonts };
         desktop.draw(again);
-        REQUIRE(parts.vertices().size() == 12);
-        CHECK(parts.vertices()[8].x == part.rect().x0);
+        REQUIRE(parts.vertices().size() == 4 + 8); // The window as before, then the panel and its part
+        for (const Vertex& v : parts.vertices())
+            CHECK(v.x <= 160); // Never out to the view's far side
     }
 }

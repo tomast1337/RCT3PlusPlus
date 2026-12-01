@@ -204,16 +204,12 @@ namespace rct3::ui
                 draw_tree(w, context);
                 return;
             }
-            // A panel may fill what holds it, up to the whole desktop, to place parts by its corners: shading all
-            // of it would darken what lies under it, so its parts are shaded each.
-            // shortcut: what such a panel draws itself stays bright, shade that too once panels say where they draw.
-            const Rect& r = w.rect();
-            const Rect& whole = w.parent() != nullptr ? w.parent()->rect() : r;
-            const bool spans = r.x0 == whole.x0 && r.y0 == whole.y0 && r.x1 == whole.x1 && r.y1 == whole.y1 && w.parent() != nullptr;
-            if (!holds_usable(w) && !(spans && !w.children().empty()))
+            if (!holds_usable(w))
             {
+                // Shaded where it draws only, so a panel spanning the desktop does not darken what lies under it.
+                const DrawList::Mark from = context.list.mark();
                 draw_tree(w, context);
-                context.list.fill(w.rect(), look.shade);
+                context.list.recolour_since(from, look.shade);
                 return;
             }
             w.draw(context);
@@ -507,9 +503,8 @@ namespace rct3::ui
         const auto shaded = top_modal();
         if (limit && root_->visible)
         {
+            // The park stays bright: shut or not, it is the scene the guide talks about.
             root_->draw(context);
-            if (!limit->park_view)
-                context.list.fill(view_, limit_shade);
             const auto& tops = root_->children();
             for (usize i = 0; i < tops.size(); ++i)
             {

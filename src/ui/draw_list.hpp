@@ -156,6 +156,20 @@ namespace rct3::ui
         /// edges are not smoothed; for outlines and markers over pictures, such as a view drawn on a map.
         void polygon(std::span<const std::array<f32, 2>> corners, Color color);
 
+        /// How much has been drawn, to recolour what is drawn after it.
+        struct Mark
+        {
+            usize vertices = 0;
+            usize shape_vertices = 0;
+        };
+        [[nodiscard]] Mark mark() const
+        {
+            return { vertices_.size(), shape_vertices_.size() };
+        }
+        /// Moves the colour of all drawn since `from` toward `shade`'s, by its alpha, each part keeping its own
+        /// cover: it darkens only the pixels drawn, along a picture's own transparency, and each once.
+        void recolour_since(Mark from, Color shade);
+
         /// Narrows drawing to `rect` within the current clip until the matching pop_clip. Returns false when
         /// nothing would be visible, so the caller may skip what it was about to draw (it still has to pop).
         bool push_clip(const Rect& rect);

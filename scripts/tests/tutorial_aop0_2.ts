@@ -11,6 +11,7 @@ await park.open("Tutorials/Tutorial_AOP0_2.dat");
 await until(() => tutorial.step()?.limited === true, 300, "the guide to lead");
 const rooms = () => map.pools().rooms.length;
 const reached = await walk_tutorial({
+    shots: [4],
     at: {
         // A changing room set down by a pool, as the player places one from the rooms page, then its window.
         5: async () => {

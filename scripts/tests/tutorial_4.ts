@@ -9,7 +9,7 @@ export {};
 
 await park.open("Tutorials/Tutorial4.dat");
 await until(() => tutorial.step()?.limited === true, 300, "the guide to lead");
-const reached = await walk_tutorial();
+const reached = await walk_tutorial({ shots: [22] });
 await screenshot(`step_${reached + 1}`);
 const count = must(tutorial.step(), "the guide").count;
 expect(reached + 1 === count, `the last step reached, got ${reached + 1} of ${count}`);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The tutorial park Tutorial_AOP1_5: the guide leads each step until what it waits for happens, up to step 4, which
-// waits on the ride's window, once its station is built in the park, which this walk cannot do yet.
+// The tutorial park Tutorial_AOP1_5: played as a player would, each step led until what it waits for happens, with
+// Continue where a step offers it, to the last step: no step leaves the player with Quit alone.
 //
 //   ./nob script scripts/tests/tutorial_aop1_5.ts -- --no-audio
 
@@ -10,7 +10,6 @@ export {};
 await park.open("Tutorials/Tutorial_AOP1_5.dat");
 await until(() => tutorial.step()?.limited === true, 300, "the guide to lead");
 const reached = await walk_tutorial();
-const step = must(tutorial.step(), "the guide");
 await screenshot(`step_${reached + 1}`);
-expect(reached + 1 >= 4, `step 4 reached, got ${reached + 1}`);
-expect(!step.continue, "the step waits on what it asks for, with no Continue");
+const count = must(tutorial.step(), "the guide").count;
+expect(reached + 1 === count, `the last step reached, got ${reached + 1} of ${count}`);

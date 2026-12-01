@@ -25,9 +25,9 @@ namespace
         save::model::TutorialScript s;
         s.name = "Lessons";
         s.title = "Looking about";
-        s.steps.push_back({ "Step 1", "Look around.", { }, 0, 0 });
-        s.steps.push_back({ "Step 2", "Build.", { }, 1, 400 });
-        s.steps.push_back({ "Step 3", "Done.", { }, 2, 281 });
+        s.steps.push_back({ .title = "Step 1", .text = "Look around." });
+        s.steps.push_back({ .title = "Step 2", .text = "Build.", .window_position = 1, .window_width = 400 });
+        s.steps.push_back({ .title = "Step 3", .text = "Done.", .window_position = 2, .window_width = 281 });
         return s;
     }
 

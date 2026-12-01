@@ -680,7 +680,8 @@ namespace rct3::simulation::actions
     void apply(World& world, const SetTrackSplit& action)
     {
         const save::model::RideIndex index = *tracked(world, action.ride);
-        const rct3::park::track::PieceCatalogue& c = *catalogue_of(world, index);
+        const auto catalogue = catalogue_of(world, index); // Checked by check()
+        const rct3::park::track::PieceCatalogue& c = *catalogue;
         save::model::Track& track = *world.rides.rides[index.value].track;
         for (usize s = track.segments.size(); s-- > 0;)
         {

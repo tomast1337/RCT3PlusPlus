@@ -636,7 +636,9 @@ namespace rct3::scene
             return Json(apply_now(*park_, simulation::actions::SetPassportRules { .stamps = static_cast<u32>(stamps), .gift = a.size() > 1 && a[1].is_string() ? a[1].get<std::string>() : std::string { } }).has_value());
         });
         engine_.define("park.showObject", [this](const Json& a) -> Json {
-            park_of(park_).prop_requested = static_cast<u64>(number(a, 0));
+            (void)number(a, 0);
+            // Read whole: looks-only objects' ids are past what a float holds exactly.
+            park_of(park_).prop_requested = a[0].get<u64>();
             return Json(nullptr);
         });
         engine_.define("park.litter", [this](const Json&) -> Json {

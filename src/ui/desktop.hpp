@@ -29,7 +29,9 @@
 // does not leave it usable, with what it holds: a press there does nothing, and a press on the park view too
 // unless the limit lets it through. Top-level widgets beyond limits, modal ones and popups stay usable, as does
 // a window's own frame, so it can still be dragged. Keys reach only usable widgets. A press already held goes
-// on as before, and the wheel is never limited, so the camera stays free.
+// on as before, and the wheel is never limited, so the camera stays free. While limited, what is shut is drawn
+// under a shade, the park too unless it takes presses, what is usable over a light that rings round buttons,
+// and a flashing widget pulses with a light that grows and shrinks.
 #pragma once
 
 #include "core/maybe.hpp"
@@ -133,6 +135,9 @@ namespace rct3::ui
             bool park_view = false; ///< Presses on the park get through
         };
         std::optional<Limit> limit;
+        Color limit_shade = hex("#00000066");  ///< Over what a limit shuts
+        Color usable_light = hex("#ffffff66"); ///< Under what a limit leaves usable
+        Color flash_light = hex("#ffffffa0");  ///< Round a flashing widget, at its brightest
 
         /// The widget a new press went to at the last update; nothing when there was none or it was shut out.
         [[nodiscard]] std::optional<Widget&> pressed_now() const;
@@ -163,6 +168,7 @@ namespace rct3::ui
         bool was_down_ = false;
         bool shut_out_ = false;         // The press held is one the limit shut out
         Widget* pressed_now_ = nullptr; // Checked before use
+        units::Seconds clock_ { };      // Drives the flash
         Tooltip tooltip_;
         std::optional<CursorKind> cursor_;
     };

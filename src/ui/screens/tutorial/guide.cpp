@@ -233,6 +233,11 @@ namespace rct3::ui::screens::tutorial
         size_ = size.window;
     }
 
+    bool TutorialGuide::take_normal_camera()
+    {
+        return std::exchange(normal_camera_out_, false);
+    }
+
     bool TutorialGuide::take_quit()
     {
         return std::exchange(quit_out_, false);
@@ -245,6 +250,7 @@ namespace rct3::ui::screens::tutorial
         {
             starting_ = false;
             placed_seen_ = placed;
+            normal_camera_out_ = normal_camera_out_ || (step_ < script_.steps.size() && script_.steps[step_].normal_camera);
             bool already = false;
             for (Watched& w : watched_)
             {
@@ -262,12 +268,14 @@ namespace rct3::ui::screens::tutorial
                 const bool now = !w.key.empty() && any_shown(root, w.key);
                 switch (w.kind)
                 {
-                    case TutorialTriggerKind::Opened:
-                        fired = fired || (now && !w.was_shown);
-                        break;
                     case TutorialTriggerKind::Closed:
                         fired = fired || (!now && w.was_shown);
                         break;
+                    case TutorialTriggerKind::Opened:
+                        fired = fired || (now && !w.was_shown);
+                        // Some name a control shown already, such as a brush beside the one in use: picking it
+                        // counts, as the step's text asks for no more.
+                        [[fallthrough]];
                     case TutorialTriggerKind::Pressed:
                         if (const auto pressed = desktop.pressed_now(); pressed && now)
                         {
@@ -299,6 +307,10 @@ namespace rct3::ui::screens::tutorial
             return;
         }
         const save::model::TutorialStep& step = script_.steps[step_];
+        // Above what the step opens, though not above a question or an open menu, which must stay on top.
+        const bool held_above = std::ranges::any_of(desktop.root().children(), [](const auto& w) { return w->visible && (w->modal || w->popup); });
+        if (step.on_top && !held_above)
+            desktop.root().raise(*this);
         Desktop::Limit limit;
         bool all_found = true;
         const auto allow = [&](const save::model::TutorialAllowed& a) {

@@ -17,7 +17,8 @@
 // While a step shows, the guide leads (lead()): it limits the desktop to the controls the step names, marks
 // them, makes the one it names flash, and moves on by itself once the step's trigger fired as often as the
 // step asks. A step waiting on a control our interface does not have yet offers Continue instead, and one
-// naming a usable control we lack does not limit the desktop; such controls are logged once.
+// naming a usable control we lack does not limit the desktop; such controls are logged once. A step may keep
+// the window above the others, and ask the owner to put the camera back to its usual view as it starts.
 #pragma once
 
 #include "core/types.hpp"
@@ -131,6 +132,9 @@ namespace rct3::ui::screens::tutorial
         /// True once each time the player asks to leave.
         [[nodiscard]] bool take_quit();
 
+        /// True once as a step starts that puts the camera back to its usual view.
+        [[nodiscard]] bool take_normal_camera();
+
         /// Each frame after the desktop's update: moves on when the step's trigger fired often enough, then
         /// sets on the desktop's widgets what the step leaves usable, marks and flashes, and the desktop's limit.
         /// `placed` counts what the park has placed so far, for a step that waits for anything placed.
@@ -161,7 +165,8 @@ namespace rct3::ui::screens::tutorial
         std::vector<Watched> watched_; // Empty when the step waits for Continue
         u32 fired_ = 0;
         usize placed_seen_ = 0;
-        bool starting_ = true;  // The step's first lead() is still to come
+        bool starting_ = true; // The step's first lead() is still to come
+        bool normal_camera_out_ = false;
         Point size_;            // Of the window as last fitted
         bool to_place_ = false; // A new step goes to its place once its text has been measured
         bool quit_out_ = false;

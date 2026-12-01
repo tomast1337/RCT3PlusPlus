@@ -137,7 +137,8 @@ namespace rct3::ui::screens::tutorial
 
         /// Each frame after the desktop's update: moves on when the step's trigger fired often enough, then
         /// sets on the desktop's widgets what the step leaves usable, marks and flashes, and the desktop's limit.
-        /// `placed` counts what the park has placed so far, for a step that waits for anything placed.
+        /// `placed` counts what the player has built so far, objects and track pieces, for a step that waits for
+        /// anything placed or marks where to build.
         void lead(Desktop& desktop, usize placed);
 
         void update(const UpdateContext& context) override;
@@ -147,8 +148,8 @@ namespace rct3::ui::screens::tutorial
         struct Watched
         {
             save::model::TutorialTriggerKind kind = save::model::TutorialTriggerKind::Unknown;
-            std::string_view key; ///< Of the widget it watches; empty for anything placed
-            bool was_shown = false;
+            std::string_view key;             ///< Of the widget it watches; empty for anything placed
+            std::vector<const Widget*> shown; ///< The widgets the key names that were shown last frame
         };
 
         void show(usize index);

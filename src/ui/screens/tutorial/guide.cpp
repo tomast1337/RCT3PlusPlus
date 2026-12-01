@@ -5,6 +5,7 @@
 #include "logging/log.hpp"
 #include "strings/unicode.hpp"
 #include "ui/text_layout.hpp"
+#include "ui/widgets/button.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -52,11 +53,21 @@ namespace rct3::ui::screens::tutorial
             return false;
         }
 
-        bool any_shown(const Widget& root, std::string_view key)
+        std::vector<const Widget*> all_shown(const Widget& root, std::string_view key)
         {
-            bool found = false;
-            each_control(root, key, [&](const Widget& w) { found = found || shown(root, w); });
+            std::vector<const Widget*> found;
+            if (!key.empty())
+                each_control(root, key, [&](const Widget& w) {
+                    if (shown(root, w))
+                        found.push_back(&w);
+                });
             return found;
+        }
+
+        // Whether `now` holds a widget `before` does not.
+        bool holds_new(const std::vector<const Widget*>& now, const std::vector<const Widget*>& before)
+        {
+            return std::ranges::any_of(now, [&](const Widget* w) { return std::ranges::find(before, w) == before.end(); });
         }
 
         void clear_guidance(Widget& w)
@@ -254,8 +265,8 @@ namespace rct3::ui::screens::tutorial
             bool already = false;
             for (Watched& w : watched_)
             {
-                w.was_shown = !w.key.empty() && any_shown(root, w.key);
-                already = already || (w.kind == TutorialTriggerKind::AlreadyShown && w.was_shown);
+                w.shown = all_shown(root, w.key);
+                already = already || (w.kind == TutorialTriggerKind::AlreadyShown && !w.shown.empty());
             }
             if (already && step_ + 1 < script_.steps.size())
                 show(step_ + 1);
@@ -265,14 +276,16 @@ namespace rct3::ui::screens::tutorial
             bool fired = false;
             for (Watched& w : watched_)
             {
-                const bool now = !w.key.empty() && any_shown(root, w.key);
+                // Widget by widget, as a key may name several: one opening as another closes counts.
+                std::vector<const Widget*> shown_now = all_shown(root, w.key);
+                const bool now = !shown_now.empty();
                 switch (w.kind)
                 {
                     case TutorialTriggerKind::Closed:
-                        fired = fired || (!now && w.was_shown);
+                        fired = fired || holds_new(w.shown, shown_now);
                         break;
                     case TutorialTriggerKind::Opened:
-                        fired = fired || (now && !w.was_shown);
+                        fired = fired || holds_new(shown_now, w.shown);
                         // Some name a control shown already, such as a brush beside the one in use: picking it
                         // counts, as the step's text asks for no more.
                         [[fallthrough]];
@@ -292,8 +305,10 @@ namespace rct3::ui::screens::tutorial
                     case TutorialTriggerKind::Unknown:
                         break;
                 }
-                w.was_shown = now;
+                w.shown = std::move(shown_now);
             }
+            // A step marking where to build waits on what the park shows once it is built: building counts.
+            fired = fired || (script_.steps[step_].track_tiles && placed > placed_seen_);
             placed_seen_ = placed;
             if (fired && ++fired_ > script_.steps[step_].repeats && step_ + 1 < script_.steps.size())
                 show(step_ + 1);
@@ -307,20 +322,40 @@ namespace rct3::ui::screens::tutorial
             return;
         }
         const save::model::TutorialStep& step = script_.steps[step_];
-        // Above what the step opens, though not above a question or an open menu, which must stay on top.
+        // Above what the step opens, though not above a question or an open menu, which must stay on top; and
+        // while it offers Continue, which a window opened over it would hide.
         const bool held_above = std::ranges::any_of(desktop.root().children(), [](const auto& w) { return w->visible && (w->modal || w->popup); });
-        if (step.on_top && !held_above)
+        if ((step.on_top || continue_->visible) && !held_above)
             desktop.root().raise(*this);
         Desktop::Limit limit;
         bool all_found = true;
+        bool any_usable = false;  // Shown and enabled, so the player can act on it
+        bool any_fresh = false;   // Usable, and not a toggle already on, which opens nothing new
+        bool park_usable = false; // The park takes clicks for the step: alone, or with its panel shown
         const auto allow = [&](const save::model::TutorialAllowed& a) {
             const auto place = control_place(a.target);
             all_found = all_found && place.has_value();
             if (!place)
                 return;
             limit.park_view = limit.park_view || place->park_view;
+            park_usable = park_usable || (place->park_view && (place->key.empty() || !all_shown(desktop.root(), place->key).empty()));
             if (!place->key.empty())
-                each_control(desktop.root(), place->key, [&](Widget& w) { w.guidance = { .usable = true, .marked = a.marked, .flashing = w.guidance.flashing }; });
+                each_control(desktop.root(), place->key, [&](Widget& w) {
+                    w.guidance = { .usable = true, .marked = a.marked, .flashing = w.guidance.flashing };
+                    const bool usable = w.enabled && shown(desktop.root(), w);
+                    const auto* button = dynamic_cast<const widgets::Button*>(&w);
+                    any_usable = any_usable || usable;
+                    any_fresh = any_fresh || (usable && !(button && button->toggle && button->on));
+                    // A tool row item shows once its group's button, the group's first, opens it.
+                    if (place->key.starts_with("tools/") && std::ranges::count(place->key, '/') == 2 && w.parent()->children().front().get() != &w)
+                    {
+                        Widget& opener = *w.parent()->children().front();
+                        opener.guidance.usable = true;
+                        const bool usable = opener.enabled && shown(desktop.root(), opener);
+                        any_usable = any_usable || usable;
+                        any_fresh = any_fresh || usable;
+                    }
+                });
         };
         for (const save::model::TutorialAllowed& a : script_.allowed)
             allow(a);
@@ -332,6 +367,21 @@ namespace rct3::ui::screens::tutorial
         }
         // A control the step leaves usable that we lack could be the one it needs: nothing is shut then.
         desktop.limit = all_found ? std::optional(limit) : std::nullopt;
+        // A step that shuts all the player could act on leaves only Quit: Continue then, as for a control we
+        // lack. A window to close counts, as Escape closes it, and the park while what works in it shows. A step
+        // leaving usable a control we lack may need it to go on: Continue too.
+        const bool closable = std::ranges::any_of(watched_, [&](const Watched& w) { return w.kind == save::model::TutorialTriggerKind::Closed && !all_shown(desktop.root(), w.key).empty(); });
+        // So does one whose every control it waits on shows only greyed out, such as a choice the ride does not
+        // offer yet.
+        const bool greyed = std::ranges::all_of(watched_, [&](const Watched& w) {
+            const std::vector<const Widget*> found = all_shown(desktop.root(), w.key);
+            return !found.empty() && std::ranges::none_of(found, &Widget::enabled);
+        });
+        // While nothing it waits on shows, a tab already open cannot bring it: only fresh controls count then.
+        const bool awaited_shown = std::ranges::any_of(watched_, [&](const Watched& w) { return !all_shown(desktop.root(), w.key).empty(); });
+        const bool usable = awaited_shown ? any_usable : any_fresh;
+        if (!watched_.empty() && step_ + 1 < script_.steps.size())
+            continue_->visible = !all_found || (!park_usable && !usable && !closable) || greyed;
     }
 
     void TutorialGuide::update(const UpdateContext& context)

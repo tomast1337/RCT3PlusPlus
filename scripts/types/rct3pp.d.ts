@@ -226,8 +226,16 @@ declare namespace tutorial {
     function close(): void;
 }
 
-/** Plays the tutorial shown step by step, as a player following it would, until step `last` (from 0) shows, it
- *  ends, or a step waits on a control we lack; resolves with the step reached. `at` gives steps their own action,
+/** Turns the wheel over the list holding the row `key` (a path through `.../view/content/`) until the row shows. */
+declare function scroll_to(key: string): Promise<void>;
+
+/** Moves the pointer across the middle of the view and clicks wherever what is being placed (a ride, its door, a
+ *  track piece) may go, until `done`. */
+declare function place_in_view(done: () => boolean): Promise<void>;
+
+/** Plays the tutorial shown step by step, as a player following it would, pressing Continue where a step offers
+ *  it (logged when the step still waits on something), until step `last` (from 0) shows, it ends, or nothing the
+ *  step leaves usable moves it on; resolves with the step reached. `at` gives steps their own action,
  *  for what the park itself must take; a screenshot is taken at each step in `shots`. */
 declare function walk_tutorial(settings?: {
     last?: number;

@@ -135,10 +135,42 @@ globalThis.info_tab = (part) => ui.children("info").find((t) => t.toLowerCase().
 globalThis.has_path = (col, row) => map.paths().some((p) => p.col === col && p.row === row);
 globalThis.staff = () => people.list().filter((p) => p.staff);
 globalThis.swimmers = () => people.list().filter((p) => p.state === "swimming");
+// Turns the wheel over the list holding the row `key` until the row is in its view, as a player scrolls to it.
+globalThis.scroll_to = async (key) => {
+    const at = key.indexOf("/view/content/");
+    if (at < 0) return;
+    for (let k = 0; k < 60; ++k) {
+        const list = ui.find(key.slice(0, at));
+        const row = ui.find(key);
+        if (!list || !row || (row.top >= list.top && row.bottom <= list.bottom)) return;
+        pointer.move(list.x, list.y);
+        pointer.wheel(row.top < list.top ? 1 : -1);
+        await frames(2);
+    }
+};
+// Moves the pointer across the middle of the view and clicks wherever what is being placed (a ride, its door,
+// a track piece) may go, until `done`.
+globalThis.place_in_view = async (done) => {
+    for (let k = 0; k < 625 && !done(); ++k) {
+        const x = 0.26 + 0.02 * (k % 25);
+        const y = 0.2 + 0.02 * Math.floor(k / 25);
+        pointer.move(x, y);
+        await frames(1);
+        const c = build.construction();
+        if (
+            build.placing()?.problem === "none" ||
+            (c?.ghost && c.refusal === "" && c.cost <= (park.cash() ?? Infinity))
+        ) {
+            await pointer.click(x, y);
+            await frames(3);
+        }
+    }
+};
 // Plays a tutorial as a player following it would: Continue where it is offered, else the control the step
-// waits on, the one flashing, then those it leaves usable, until the step moves on. It stops at the step
-// `last`, at the end, at a step waiting on a control we lack (which offers Continue instead), or where none of
-// that moves it on. `at` gives steps (from 0) their own action for what the park itself must take, such as a
+// waits on, the one flashing, then those it leaves usable, then the park (see place_in_view), until the step
+// moves on. Continue on a step that
+// still waits (a control we lack, or none left usable) is pressed and logged. It stops at the step `last`, at
+// the end, or where none of that moves it on. `at` gives steps (from 0) their own action for what the park itself must take, such as a
 // click on a ride; `shots` the steps to take a screenshot of.
 globalThis.walk_tutorial = async ({ last = Infinity, shots = [], at = {} } = {}) => {
     const shown = async (key) => {
@@ -156,8 +188,7 @@ globalThis.walk_tutorial = async ({ last = Infinity, shots = [], at = {} } = {})
         if (shots.includes(s.index)) await screenshot(`step_${s.index + 1}`);
         if (s.index >= last || s.index + 1 >= s.count) return s.index;
         const moved = () => tutorial.step()?.index !== s.index;
-        if (s.continue && s.waits.some((w) => w.key === null && w.kind !== "placed")) return s.index;
-        if (s.continue) {
+        if (s.continue && s.waits.length === 0 && !at[s.index]) {
             await ui.click("tutorial/content/continue");
             await until(moved, 60, `step ${s.index + 1} to move on`);
             continue;
@@ -168,29 +199,75 @@ globalThis.walk_tutorial = async ({ last = Infinity, shots = [], at = {} } = {})
             continue;
         }
         const opened = s.waits.filter((w) => w.kind === "opened").map((w) => w.key);
-        const tries = [];
-        for (const w of s.waits) {
-            if (w.kind === "pressed") tries.push(w.key);
-            if (w.kind === "closed") tries.push(`${w.key}/close`);
-        }
-        if (s.flashing) tries.push(s.flashing);
-        for (const key of s.usable) if (key && key.includes("/") && !opened.includes(key)) tries.push(key);
+        // Not a build list's filters, which would hide rows later steps ask for.
+        const filter = (key) => /^build_list\/content\/[^/]+$/.test(key);
+        // Read again each pass: what a click opened may have lit other controls.
+        const tries_now = () => {
+            const now = tutorial.step() ?? s;
+            const tries = [];
+            for (const w of now.waits) {
+                if (w.kind === "pressed" && w.key) tries.push(w.key);
+                // A control closes with the window or panel holding it.
+                if (w.kind === "closed" && w.key) tries.push(`${w.key.split("/")[0]}/close`);
+            }
+            if (now.flashing) tries.push(now.flashing);
+            for (const key of now.usable)
+                if (key && key.includes("/") && !opened.includes(key) && !filter(key)) tries.push(key);
+            return [...new Set(tries)];
+        };
         // A wait for a control to show opens the tool menu that holds it.
         for (const key of opened) if (key && !moved()) await shown(key);
-        for (let pass = 0; pass < 3 && !moved(); ++pass) {
-            for (const key of tries) {
+        // Some steps ask for a control pressed many times over. A step offering Continue while it waits (on a
+        // control we lack, or with none left usable) is tried a little first, then Continue.
+        const offered = () => tutorial.step()?.continue === true;
+        for (let pass = 0; pass < 15 && !moved() && (s.continue ? pass < 3 : !offered()); ++pass) {
+            for (const key of tries_now()) {
                 if (moved()) break;
                 if (!(await shown(key))) continue;
+                await scroll_to(key);
                 await ui.click(key);
                 await frames(5);
             }
-            if (!moved() && s.waits.some((w) => w.kind === "closed")) {
+            // Escape closes the top window; with none open it would ask to leave the tutorial.
+            if (!moved() && s.waits.some((w) => w.kind === "closed" && w.key && ui.find(w.key) !== undefined)) {
                 keys.press("Escape");
                 await frames(5);
             }
         }
+        // Last, as a player would: set down in the park what is being placed, where it may go.
+        if (!moved() && !offered() && (s.parkView || !s.limited || s.waits.some((w) => w.kind === "placed"))) {
+            await place_in_view(moved);
+            // A show on water: over the middle of the park's water, as a player would look for it.
+            const water = [];
+            if (!moved() && build.placing()?.problem === "off water") {
+                const { width, height } = map.size();
+                for (let row = 0; row < height; ++row)
+                    for (let col = 0; col < width; ++col) {
+                        const t = map.tile(col, row);
+                        if (t?.owned && t.water !== undefined) water.push({ col, row });
+                    }
+            }
+            if (water.length > 0) {
+                const mid = (f) => water.reduce((sum, q) => sum + f(q), 0) / water.length;
+                camera.look({ col: mid((q) => q.col) + 0.5, row: mid((q) => q.row) + 0.5 });
+                await frames(3);
+                await place_in_view(moved);
+            }
+            if (!moved())
+                log(
+                    `tutorial: nothing set down moved it on: ${JSON.stringify({ placing: build.placing(), construction: build.construction()?.refusal })}`,
+                );
+        }
+        if (!moved() && offered()) {
+            log(`tutorial: step ${s.index + 1} offers Continue while it waits on ${JSON.stringify(s.waits)}`);
+            await ui.click("tutorial/content/continue");
+            await until(moved, 60, `step ${s.index + 1} to move on`);
+            continue;
+        }
         if (!moved()) {
-            log(`tutorial: step ${s.index + 1} did not move on; it waits on ${JSON.stringify(s.waits)}`);
+            log(
+                `tutorial: step ${s.index + 1} did not move on; it waits on ${JSON.stringify(s.waits)}, usable ${JSON.stringify(s.usable)}${s.parkView ? " and the park" : ""}`,
+            );
             return s.index;
         }
     }

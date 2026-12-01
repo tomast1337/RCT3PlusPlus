@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The tutorial park Tutorial2: the guide leads each step until what it waits for happens, up to step 5, which
-// waits on the construction panel, after Build this in the designs window, which this walk cannot do yet.
+// The tutorial park Tutorial2: played as a player would, each step led until what it waits for happens, with
+// Continue where a step offers it, to the last step: no step leaves the player with Quit alone.
 //
 //   ./nob script scripts/tests/tutorial_2.ts -- --no-audio
 
@@ -16,9 +16,19 @@ const reached = await walk_tutorial({
                 build.pick("tracks/coasters/WoodenRC/WoodenRC", "WoodenRC", "designs"),
                 "the wooden coaster in the build list",
             ),
+        // The first saved design, a heading and two rows below the custom track in the window's units (a button
+        // is 22 of them high), then Build this.
+        4: async () => {
+            const list = must(ui.find("design_browser/content/list"), "the designs");
+            const button = must(ui.find("design_browser/content/build"), "Build this");
+            await pointer.click(list.x, list.top + (18 + 16 * 2) * ((button.bottom - button.top) / 22));
+            await frames(5);
+            await ui.click("design_browser/content/build");
+        },
+        // The coaster's window, as clicking it in the park opens it.
+        23: () => rides.show(must(rides.list().at(-1), "the coaster").index),
     },
 });
-const step = must(tutorial.step(), "the guide");
 await screenshot(`step_${reached + 1}`);
-expect(reached + 1 >= 5, `step 5 reached, got ${reached + 1}`);
-expect(!step.continue, "the step waits on what it asks for, with no Continue");
+const count = must(tutorial.step(), "the guide").count;
+expect(reached + 1 === count, `the last step reached, got ${reached + 1} of ${count}`);

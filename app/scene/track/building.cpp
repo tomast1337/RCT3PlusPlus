@@ -480,6 +480,12 @@ namespace rct3::scene::track
                     begin.options.block_brake_off_speed = { o.block_brake_speed };
                     begin.options.fixed_speed = o.fixed_speed.transform([](f32 speed) { return units::Pace { speed }; });
                 }
+        // Its first train's platform type, where it names one, rather than its kind's (as SetCarKind gives it).
+        const auto car_file = ovl::Overlay::load((begun.train.empty() ? std::nullopt : train_file(*assets.install, begun.train)).value_or(std::filesystem::path { }));
+        for (const auto part : car_file ? std::array { core::maybe(&car_file->common()), car_file->unique() } : std::array<std::optional<const ovl::Part&>, 2> { })
+            for (const ovl::RideTrainItem& t : part ? ovl::read_ride_trains(*car_file, *part) : std::vector<ovl::RideTrainItem> { })
+                if (t.train && !t.train->platform.empty() && strings::equals_ignoring_case(t.name, begun.train))
+                    begin.platform_type = t.train->platform;
         // Its platforms come from the folder of tracks/Platforms that has its type.
         std::error_code error;
         const auto platform_folders = assets.install->find("Tracks/Platforms");

@@ -2,6 +2,7 @@
 #include "ui/screens/tutorial/guide.hpp"
 
 #include "core/types.hpp"
+#include "logging/log.hpp"
 #include "strings/unicode.hpp"
 #include "ui/text_layout.hpp"
 
@@ -24,6 +25,40 @@ namespace rct3::ui::screens::tutorial
         // The numbers a step stores for its window's place.
         constexpr i32 kStoredTopRight = 1;
         constexpr i32 kStoredBottomRight = 2;
+
+        using save::model::TutorialTriggerKind;
+
+        // Where a trigger's target is ours: a widget for all but anything placed, which names none.
+        std::optional<std::string_view> watched_key(const save::model::TutorialTrigger& t)
+        {
+            if (t.kind == TutorialTriggerKind::Placed)
+                return std::string_view { };
+            if (t.kind == TutorialTriggerKind::Unknown)
+                return std::nullopt;
+            const auto place = control_place(t.target);
+            return place && !place->key.empty() ? std::optional(place->key) : std::nullopt;
+        }
+
+        // Shown: it and all that hold it are visible and none is closing.
+        bool shown(const Widget& root, std::string_view key)
+        {
+            const auto w = root.find(key);
+            for (const Widget* p = w ? &*w : nullptr; p != nullptr; p = p->parent())
+            {
+                if (!p->visible || p->closing())
+                    return false;
+                if (p == &root)
+                    return true;
+            }
+            return false;
+        }
+
+        void clear_guidance(Widget& w)
+        {
+            w.guidance = { };
+            for (const auto& c : w.children())
+                clear_guidance(*c);
+        }
 
         std::u16string in_language(const StringTable& strings, const std::string& key, const std::string& stored)
         {
@@ -120,6 +155,26 @@ namespace rct3::ui::screens::tutorial
         continue_->placement = bottom_right(0, 0, style.button_size.x, style.button_size.y);
         default_button = continue_;
         cancel_button = quit_;
+        beyond_limits = true;
+
+        // Logged once, so a tutorial's missing controls show up in one place.
+        std::vector<std::string_view> missing;
+        const auto note = [&](std::string_view game_path, bool found) {
+            if (!found && !game_path.empty() && !std::ranges::contains(missing, game_path))
+                missing.push_back(game_path);
+        };
+        for (const save::model::TutorialAllowed& a : script_.allowed)
+            note(a.target, control_place(a.target).has_value());
+        for (const save::model::TutorialStep& step : script_.steps)
+        {
+            for (const save::model::TutorialTrigger& t : step.triggers)
+                note(t.target, watched_key(t).has_value());
+            for (const save::model::TutorialAllowed& a : step.allowed)
+                note(a.target, control_place(a.target).has_value());
+            note(step.flashing, control_place(step.flashing).has_value());
+        }
+        for (const std::string_view m : missing)
+            logging::logger("tutorial").info("{}: no control yet for {}", script_.name, m);
         show(0);
     }
 
@@ -129,7 +184,23 @@ namespace rct3::ui::screens::tutorial
         TutorialStepText t = tutorial_step_text(strings_, script_, index);
         step_line_->text = std::move(t.title);
         text_->text = std::move(t.text);
-        continue_->visible = index + 1 < script_.steps.size();
+        watched_.clear();
+        fired_ = 0;
+        starting_ = true;
+        bool all_watched = index < script_.steps.size();
+        if (all_watched)
+        {
+            for (const save::model::TutorialTrigger& trigger : script_.steps[index].triggers)
+            {
+                const auto key = watched_key(trigger);
+                all_watched = all_watched && key.has_value();
+                watched_.push_back({ .kind = trigger.kind, .key = key.value_or(std::string_view { }) });
+            }
+        }
+        // Continue stands in for a trigger we cannot watch yet.
+        if (!all_watched)
+            watched_.clear();
+        continue_->visible = index + 1 < script_.steps.size() && watched_.empty();
         to_place_ = true;
         fit(0, false);
     }
@@ -159,6 +230,90 @@ namespace rct3::ui::screens::tutorial
     bool TutorialGuide::take_quit()
     {
         return std::exchange(quit_out_, false);
+    }
+
+    void TutorialGuide::lead(Desktop& desktop, usize placed)
+    {
+        const Widget& root = desktop.root();
+        if (starting_)
+        {
+            starting_ = false;
+            placed_seen_ = placed;
+            bool already = false;
+            for (Watched& w : watched_)
+            {
+                w.was_shown = !w.key.empty() && shown(root, w.key);
+                already = already || (w.kind == TutorialTriggerKind::AlreadyShown && w.was_shown);
+            }
+            if (already && step_ + 1 < script_.steps.size())
+                show(step_ + 1);
+        }
+        else
+        {
+            bool fired = false;
+            for (Watched& w : watched_)
+            {
+                const bool now = !w.key.empty() && shown(root, w.key);
+                switch (w.kind)
+                {
+                    case TutorialTriggerKind::Opened:
+                        fired = fired || (now && !w.was_shown);
+                        break;
+                    case TutorialTriggerKind::Closed:
+                        fired = fired || (!now && w.was_shown);
+                        break;
+                    case TutorialTriggerKind::Pressed:
+                        if (const auto pressed = desktop.pressed_now(); pressed && now)
+                        {
+                            const auto target = root.find(w.key);
+                            for (const Widget* p = &*pressed; p != nullptr && !fired; p = p->parent())
+                                fired = p == &*target;
+                        }
+                        break;
+                    case TutorialTriggerKind::Placed:
+                        fired = fired || placed > placed_seen_;
+                        break;
+                    case TutorialTriggerKind::AlreadyShown:
+                    case TutorialTriggerKind::Unknown:
+                        break;
+                }
+                w.was_shown = now;
+            }
+            placed_seen_ = placed;
+            if (fired && ++fired_ > script_.steps[step_].repeats && step_ + 1 < script_.steps.size())
+                show(step_ + 1);
+        }
+
+        // What the step leaves usable, marked and flashing, set again on the whole tree.
+        clear_guidance(desktop.root());
+        if (step_ >= script_.steps.size())
+        {
+            desktop.limit.reset();
+            return;
+        }
+        const save::model::TutorialStep& step = script_.steps[step_];
+        Desktop::Limit limit;
+        bool all_found = true;
+        const auto allow = [&](const save::model::TutorialAllowed& a) {
+            const auto place = control_place(a.target);
+            all_found = all_found && place.has_value();
+            if (!place)
+                return;
+            limit.park_view = limit.park_view || place->park_view;
+            if (const auto w = place->key.empty() ? std::nullopt : desktop.root().find(place->key))
+                w->guidance = { .usable = true, .marked = a.marked, .flashing = w->guidance.flashing };
+        };
+        for (const save::model::TutorialAllowed& a : script_.allowed)
+            allow(a);
+        for (const save::model::TutorialAllowed& a : step.allowed)
+            allow(a);
+        if (const auto place = step.flashing.empty() ? std::nullopt : control_place(step.flashing); place && !place->key.empty())
+        {
+            if (const auto w = desktop.root().find(place->key))
+                w->guidance.flashing = true;
+        }
+        // A control the step leaves usable that we lack could be the one it needs: nothing is shut then.
+        desktop.limit = all_found ? std::optional(limit) : std::nullopt;
     }
 
     void TutorialGuide::update(const UpdateContext& context)

@@ -135,3 +135,61 @@ globalThis.info_tab = (part) => ui.children("info").find((t) => t.toLowerCase().
 globalThis.has_path = (col, row) => map.paths().some((p) => p.col === col && p.row === row);
 globalThis.staff = () => people.list().filter((p) => p.staff);
 globalThis.swimmers = () => people.list().filter((p) => p.state === "swimming");
+// Plays a tutorial as a player following it would: Continue where it is offered, else the control the step
+// waits on, the one flashing, then those it leaves usable, until the step moves on. It stops at the step
+// `last`, at the end, at a step waiting on a control we lack (which offers Continue instead), or where none of
+// that moves it on. `at` gives steps (from 0) their own action for what the park itself must take, such as a
+// click on a ride; `shots` the steps to take a screenshot of.
+globalThis.walk_tutorial = async ({ last = Infinity, shots = [], at = {} } = {}) => {
+    const shown = async (key) => {
+        if (ui.find(key) !== undefined) return true;
+        const parts = key.split("/");
+        if (parts[0] === "tools" && parts.length > 2 && ui.find(`tools/${parts[1]}`) !== undefined) {
+            await click_tool(parts[1]);
+            await frames(10);
+        }
+        return ui.find(key) !== undefined;
+    };
+    for (;;) {
+        const s = tutorial.step();
+        if (!s) return -1;
+        if (shots.includes(s.index)) await screenshot(`step_${s.index + 1}`);
+        if (s.index >= last || s.index + 1 >= s.count) return s.index;
+        const moved = () => tutorial.step()?.index !== s.index;
+        if (s.continue && s.waits.some((w) => w.key === null && w.kind !== "placed")) return s.index;
+        if (s.continue) {
+            await ui.click("tutorial/content/continue");
+            await until(moved, 60, `step ${s.index + 1} to move on`);
+            continue;
+        }
+        if (at[s.index]) {
+            await at[s.index]();
+            await until(moved, 300, `step ${s.index + 1} to move on after its action`);
+            continue;
+        }
+        const opened = s.waits.filter((w) => w.kind === "opened").map((w) => w.key);
+        const tries = [];
+        for (const w of s.waits) {
+            if (w.kind === "pressed") tries.push(w.key);
+            if (w.kind === "closed") tries.push(`${w.key}/close`);
+        }
+        if (s.flashing) tries.push(s.flashing);
+        for (const key of s.usable) if (key && key.includes("/") && !opened.includes(key)) tries.push(key);
+        for (let pass = 0; pass < 3 && !moved(); ++pass) {
+            for (const key of tries) {
+                if (moved()) break;
+                if (!(await shown(key))) continue;
+                await ui.click(key);
+                await frames(5);
+            }
+            if (!moved() && s.waits.some((w) => w.kind === "closed")) {
+                keys.press("Escape");
+                await frames(5);
+            }
+        }
+        if (!moved()) {
+            log(`tutorial: step ${s.index + 1} did not move on; it waits on ${JSON.stringify(s.waits)}`);
+            return s.index;
+        }
+    }
+};

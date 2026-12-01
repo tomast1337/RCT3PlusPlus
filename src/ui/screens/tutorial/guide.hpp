@@ -11,12 +11,19 @@
 // corner, so it does not jump while the text is measured or the language changes.
 //
 // The text is the language's where the strings have it, under keys built from the tutorial's name and the
-// step's number, else the English stored in the park. The window does not stop the player using the park
-// round it. Quit and Escape only ask: the owner confirms and leaves the tutorial.
+// step's number, else the English stored in the park. Quit and Escape only ask: the owner confirms and leaves
+// the tutorial.
+//
+// While a step shows, the guide leads (lead()): it limits the desktop to the controls the step names, marks
+// them, makes the one it names flash, and moves on by itself once the step's trigger fired as often as the
+// step asks. A step waiting on a control our interface does not have yet offers Continue instead, and one
+// naming a usable control we lack does not limit the desktop; such controls are logged once.
 #pragma once
 
 #include "core/types.hpp"
 #include "save/model/tutorial.hpp"
+#include "ui/desktop.hpp"
+#include "ui/screens/tutorial/controls.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widgets/label.hpp"
 #include "ui/widgets/window.hpp"
@@ -24,6 +31,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace rct3::ui::screens::tutorial
 {
@@ -123,9 +131,22 @@ namespace rct3::ui::screens::tutorial
         /// True once each time the player asks to leave.
         [[nodiscard]] bool take_quit();
 
+        /// Each frame after the desktop's update: moves on when the step's trigger fired often enough, then
+        /// sets on the desktop's widgets what the step leaves usable, marks and flashes, and the desktop's limit.
+        /// `placed` counts what the park has placed so far, for a step that waits for anything placed.
+        void lead(Desktop& desktop, usize placed);
+
         void update(const UpdateContext& context) override;
 
     private:
+        // A trigger of the step shown, with what it watches.
+        struct Watched
+        {
+            save::model::TutorialTriggerKind kind = save::model::TutorialTriggerKind::Unknown;
+            std::string_view key; ///< Of the widget it watches; empty for anything placed
+            bool was_shown = false;
+        };
+
         void show(usize index);
         void fit(f32 text_height, bool measured);
 
@@ -137,6 +158,10 @@ namespace rct3::ui::screens::tutorial
         widgets::Button* continue_ = nullptr;
         widgets::Button* quit_ = nullptr;
         usize step_ = 0;
+        std::vector<Watched> watched_; // Empty when the step waits for Continue
+        u32 fired_ = 0;
+        usize placed_seen_ = 0;
+        bool starting_ = true;  // The step's first lead() is still to come
         Point size_;            // Of the window as last fitted
         bool to_place_ = false; // A new step goes to its place once its text has been measured
         bool quit_out_ = false;

@@ -22,6 +22,7 @@
 #include "scene/park/questions.hpp"
 #include "scene/park/refresh.hpp"
 #include "scene/park/scene.hpp"
+#include "scene/park/setup.hpp"
 #include "scene/pool_tools.hpp"
 #include "simulation/actions/action.hpp"
 #include "simulation/animal_care.hpp"
@@ -50,6 +51,8 @@
 #include "ui/key_combo.hpp"
 #include "ui/screens/info/attraction.hpp"
 #include "ui/screens/management/pages.hpp"
+#include "ui/screens/tutorial/controls.hpp"
+#include "ui/screens/tutorial/guide.hpp"
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/column_table.hpp"
 #include "ui/widgets/dropdown.hpp"
@@ -416,6 +419,32 @@ namespace rct3::scene
             if (park_ == nullptr)
                 throw std::runtime_error("no park is open");
             return park_->park.cash ? Json(park_->park.cash->value) : Json(nullptr);
+        });
+        engine_.define("tutorial.step", [this](const Json&) -> Json {
+            const park::ParkScene& scene = park_of(park_);
+            const auto guide = scene.desktop->root().find_as<ui::screens::tutorial::TutorialGuide>(park::kGuideName);
+            if (!guide || guide->step() >= guide->steps())
+                return nullptr;
+            const save::model::TutorialStep& step = guide->script().steps[guide->step()];
+            const auto key_of = [](std::string_view game_path) -> Json {
+                const auto place = ui::screens::tutorial::control_place(game_path);
+                return place ? Json(place->key) : Json(nullptr);
+            };
+            static constexpr std::array kKinds { "unknown", "opened", "closed", "pressed", "placed", "shown" };
+            Json waits = Json::array();
+            for (const save::model::TutorialTrigger& t : step.triggers)
+                waits.push_back({ { "kind", kKinds[std::to_underlying(t.kind)] }, { "key", key_of(t.target) } });
+            Json usable = Json::array();
+            for (const auto* list : { &guide->script().allowed, &step.allowed })
+                for (const save::model::TutorialAllowed& a : *list)
+                    usable.push_back(key_of(a.target));
+            const ui::Desktop& desktop = *scene.desktop;
+            return Json { { "index", guide->step() }, { "count", guide->steps() }, { "continue", guide->continue_button().visible }, { "waits", std::move(waits) }, { "usable", std::move(usable) }, { "flashing", step.flashing.empty() ? Json(nullptr) : key_of(step.flashing) }, { "limited", desktop.limit.has_value() }, { "parkView", desktop.limit && desktop.limit->park_view } };
+        });
+        engine_.define("tutorial.close", [this](const Json&) {
+            if (auto guide = park_of(park_).desktop->root().find(park::kGuideName))
+                guide->close();
+            return Json(nullptr);
         });
         engine_.define("park.cheatsUsed", [this](const Json&) { return Json(park_of(park_).park.cheats_used); });
         engine_.define("park.fingerprint", [this](const Json&) -> Json {

@@ -75,11 +75,19 @@ namespace rct3::ui
             return const_cast<Widget*>(&w);
         }
 
-        // Whether a limit leaves `w` usable: it, or a widget holding it, is let through.
-        bool within_limit(const Widget& root, const Widget& w)
+        // Whether a top-level widget's own frame counts as usable: pressing it only raises or drags it, but a key
+        // it takes may press one of its buttons.
+        enum class Frames : u8
         {
-            if (w.parent() == &root)
-                return true; // A window's own frame: pressing it only raises or drags it
+            Usable,
+            Shut,
+        };
+
+        // Whether a limit leaves `w` usable: it, or a widget holding it, is let through.
+        bool within_limit(const Widget& root, const Widget& w, Frames frames = Frames::Usable)
+        {
+            if (frames == Frames::Usable && w.parent() == &root)
+                return true;
             for (const Widget* p = &w; p != nullptr; p = p->parent())
             {
                 if (p->guidance.usable || p->beyond_limits || p->modal || p->popup)
@@ -308,7 +316,7 @@ namespace rct3::ui
             bool used = false;
             for (Widget* w = start; w && !used; w = w->parent())
             {
-                used = w->enabled && w->on_key(key);
+                used = w->enabled && (!limit || within_limit(*root_, *w, Frames::Shut)) && w->on_key(key);
                 if (used)
                 {
                     if (auto copied = w->take_copied())

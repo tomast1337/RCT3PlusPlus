@@ -199,6 +199,42 @@ type PathItemKind =
 /** The weathers a park has. */
 type Weather = "sunny" | "sunny-cloudy" | "cloudy" | "light rain" | "heavy rain" | "thunderstorm" | "snowstorm";
 
+/** What ends a tutorial step: a widget opening, closing or pressed, anything placed, or a widget already shown as it starts. */
+interface TutorialWait {
+    kind: "unknown" | "opened" | "closed" | "pressed" | "placed" | "shown";
+    /** The widget's path; null for one our interface lacks, and for anything placed. */
+    key: string | null;
+}
+
+declare namespace tutorial {
+    /** The step shown, or undefined outside a tutorial. `usable` and `flashing` are widget paths, null for those
+     *  our interface lacks; `limited` whether the rest of the interface is shut, `parkView` whether the park takes
+     *  presses then. */
+    function step():
+        | {
+              index: number;
+              count: number;
+              continue: boolean;
+              waits: TutorialWait[];
+              usable: (string | null)[];
+              flashing: string | null;
+              limited: boolean;
+              parkView: boolean;
+          }
+        | undefined;
+    /** Takes the guide away, leaving the park open and nothing limited, for scripts that only want a tutorial's park. */
+    function close(): void;
+}
+
+/** Plays the tutorial shown step by step, as a player following it would, until step `last` (from 0) shows, it
+ *  ends, or a step waits on a control we lack; resolves with the step reached. `at` gives steps their own action,
+ *  for what the park itself must take; a screenshot is taken at each step in `shots`. */
+declare function walk_tutorial(settings?: {
+    last?: number;
+    shots?: number[];
+    at?: Record<number, () => Promise<void> | void>;
+}): Promise<number>;
+
 declare namespace park {
     /** Opens the park at `path` in the game's folder, such as "Campaigns/Base/BlankLandscape.dat", and waits until it shows.
      *  It is played as a sandbox, which offers everything, unless `sandbox` is false; as the coaster designer, a

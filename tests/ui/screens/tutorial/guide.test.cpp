@@ -244,3 +244,116 @@ TEST_CASE("quit and Escape ask to leave, and the window stays")
     CHECK(f.desktop.root().find("tutorial"));
     CHECK(f.window->cancel_button == &f.window->quit_button());
 }
+
+namespace
+{
+    using save::model::TutorialTriggerKind;
+
+    // Park paths the controls table knows: a tool's panel that works in the view, and the park view alone.
+    constexpr std::string_view kPathTool = "WindowArea:Editor:PathEditor";
+    constexpr std::string_view kParkView = "WindowArea:Desktop:RCTDesktop";
+    constexpr std::string_view kPathPanel = "footpaths";
+
+    save::model::TutorialScript waiting_for(TutorialTriggerKind kind, std::string_view target, u32 repeats = 0)
+    {
+        save::model::TutorialScript s = lessons();
+        s.steps[0].triggers.push_back({ .kind = kind, .target = std::string(target) });
+        s.steps[0].repeats = repeats;
+        return s;
+    }
+} // namespace
+
+TEST_CASE("a step moves on once what it waits for happens")
+{
+    SUBCASE("a window opening, as often as the step asks")
+    {
+        Fixture f(waiting_for(TutorialTriggerKind::Opened, kPathTool, 1));
+        Widget& panel = f.desktop.root().add<Widget>(std::string(kPathPanel));
+        panel.visible = false;
+        f.window->lead(f.desktop, 0);
+        CHECK_FALSE(f.window->continue_button().visible);
+        for (const bool open : { true, false, true })
+        {
+            CHECK(f.window->step() == 0);
+            panel.visible = open;
+            f.window->lead(f.desktop, 0);
+        }
+        CHECK(f.window->step() == 1);
+        CHECK(f.window->continue_button().visible);
+    }
+    SUBCASE("a window closing")
+    {
+        Fixture f(waiting_for(TutorialTriggerKind::Closed, kPathTool));
+        Widget& panel = f.desktop.root().add<Widget>(std::string(kPathPanel));
+        f.window->lead(f.desktop, 0);
+        f.window->lead(f.desktop, 0);
+        CHECK(f.window->step() == 0);
+        panel.close();
+        f.window->lead(f.desktop, 0);
+        CHECK(f.window->step() == 1);
+    }
+    SUBCASE("anything placed")
+    {
+        Fixture f(waiting_for(TutorialTriggerKind::Placed, "Anything"));
+        f.window->lead(f.desktop, 4);
+        f.window->lead(f.desktop, 4);
+        CHECK(f.window->step() == 0);
+        f.window->lead(f.desktop, 5);
+        CHECK(f.window->step() == 1);
+    }
+    SUBCASE("a window already open as the step starts")
+    {
+        Fixture f(waiting_for(TutorialTriggerKind::AlreadyShown, kPathTool));
+        f.desktop.root().add<Widget>(std::string(kPathPanel));
+        f.window->lead(f.desktop, 0);
+        CHECK(f.window->step() == 1);
+    }
+}
+
+TEST_CASE("a step waiting on a control we lack offers Continue instead")
+{
+    Fixture f(waiting_for(TutorialTriggerKind::Opened, "WindowArea:Nothing.LikeThis"));
+    f.window->lead(f.desktop, 0);
+    CHECK(f.window->continue_button().visible);
+}
+
+TEST_CASE("a step limits the desktop to what it leaves usable")
+{
+    save::model::TutorialScript s = lessons();
+
+    SUBCASE("nothing listed shuts all but the guide, the park included")
+    {
+        Fixture f(s);
+        f.window->lead(f.desktop, 0);
+        REQUIRE(f.desktop.limit);
+        CHECK_FALSE(f.desktop.limit->park_view);
+    }
+    SUBCASE("a listed tool leaves its panel usable and the park too")
+    {
+        s.steps[0].allowed.push_back({ .target = std::string(kPathTool), .marked = true });
+        s.steps[0].flashing = kPathTool;
+        Fixture f(s);
+        Widget& panel = f.desktop.root().add<Widget>(std::string(kPathPanel));
+        f.window->lead(f.desktop, 0);
+        REQUIRE(f.desktop.limit);
+        CHECK(f.desktop.limit->park_view);
+        CHECK(panel.guidance.usable);
+        CHECK(panel.guidance.marked);
+        CHECK(panel.guidance.flashing);
+    }
+    SUBCASE("the park view alone")
+    {
+        s.allowed.push_back({ .target = std::string(kParkView) });
+        Fixture f(s);
+        f.window->lead(f.desktop, 0);
+        REQUIRE(f.desktop.limit);
+        CHECK(f.desktop.limit->park_view);
+    }
+    SUBCASE("a listed control we lack lifts the limit")
+    {
+        s.steps[0].allowed.push_back({ .target = "WindowArea:Nothing.LikeThis" });
+        Fixture f(s);
+        f.window->lead(f.desktop, 0);
+        CHECK_FALSE(f.desktop.limit);
+    }
+}

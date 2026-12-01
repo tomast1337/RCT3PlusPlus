@@ -426,9 +426,23 @@ namespace rct3::scene
             if (!guide || guide->step() >= guide->steps())
                 return nullptr;
             const save::model::TutorialStep& step = guide->script().steps[guide->step()];
-            const auto key_of = [](std::string_view game_path) -> Json {
+            // A key standing for several widgets gives the path of the first one shown, so scripts can click it.
+            const ui::Widget& root = scene.desktop->root();
+            const auto key_of = [&](std::string_view game_path) -> Json {
                 const auto place = ui::screens::tutorial::control_place(game_path);
-                return place ? Json(place->key) : Json(nullptr);
+                if (!place)
+                    return nullptr;
+                std::string path(place->key);
+                bool picked = false;
+                ui::screens::tutorial::each_control(root, place->key, [&](const ui::Widget& w) {
+                    if (picked || !w.visible)
+                        return;
+                    picked = true;
+                    path.clear();
+                    for (const ui::Widget* p = &w; p != nullptr && p != &root; p = p->parent())
+                        path = path.empty() ? std::string(p->name()) : std::format("{}/{}", p->name(), path);
+                });
+                return path;
             };
             static constexpr std::array kKinds { "unknown", "opened", "closed", "pressed", "placed", "shown" };
             Json waits = Json::array();

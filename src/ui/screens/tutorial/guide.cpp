@@ -40,10 +40,9 @@ namespace rct3::ui::screens::tutorial
         }
 
         // Shown: it and all that hold it are visible and none is closing.
-        bool shown(const Widget& root, std::string_view key)
+        bool shown(const Widget& root, const Widget& w)
         {
-            const auto w = root.find(key);
-            for (const Widget* p = w ? &*w : nullptr; p != nullptr; p = p->parent())
+            for (const Widget* p = &w; p != nullptr; p = p->parent())
             {
                 if (!p->visible || p->closing())
                     return false;
@@ -51,6 +50,13 @@ namespace rct3::ui::screens::tutorial
                     return true;
             }
             return false;
+        }
+
+        bool any_shown(const Widget& root, std::string_view key)
+        {
+            bool found = false;
+            each_control(root, key, [&](const Widget& w) { found = found || shown(root, w); });
+            return found;
         }
 
         void clear_guidance(Widget& w)
@@ -242,7 +248,7 @@ namespace rct3::ui::screens::tutorial
             bool already = false;
             for (Watched& w : watched_)
             {
-                w.was_shown = !w.key.empty() && shown(root, w.key);
+                w.was_shown = !w.key.empty() && any_shown(root, w.key);
                 already = already || (w.kind == TutorialTriggerKind::AlreadyShown && w.was_shown);
             }
             if (already && step_ + 1 < script_.steps.size())
@@ -253,7 +259,7 @@ namespace rct3::ui::screens::tutorial
             bool fired = false;
             for (Watched& w : watched_)
             {
-                const bool now = !w.key.empty() && shown(root, w.key);
+                const bool now = !w.key.empty() && any_shown(root, w.key);
                 switch (w.kind)
                 {
                     case TutorialTriggerKind::Opened:
@@ -265,9 +271,10 @@ namespace rct3::ui::screens::tutorial
                     case TutorialTriggerKind::Pressed:
                         if (const auto pressed = desktop.pressed_now(); pressed && now)
                         {
-                            const auto target = root.find(w.key);
-                            for (const Widget* p = &*pressed; p != nullptr && !fired; p = p->parent())
-                                fired = p == &*target;
+                            each_control(root, w.key, [&](const Widget& target) {
+                                for (const Widget* p = &*pressed; p != nullptr && !fired; p = p->parent())
+                                    fired = p == &target;
+                            });
                         }
                         break;
                     case TutorialTriggerKind::Placed:
@@ -300,8 +307,8 @@ namespace rct3::ui::screens::tutorial
             if (!place)
                 return;
             limit.park_view = limit.park_view || place->park_view;
-            if (const auto w = place->key.empty() ? std::nullopt : desktop.root().find(place->key))
-                w->guidance = { .usable = true, .marked = a.marked, .flashing = w->guidance.flashing };
+            if (!place->key.empty())
+                each_control(desktop.root(), place->key, [&](Widget& w) { w.guidance = { .usable = true, .marked = a.marked, .flashing = w.guidance.flashing }; });
         };
         for (const save::model::TutorialAllowed& a : script_.allowed)
             allow(a);
@@ -309,8 +316,7 @@ namespace rct3::ui::screens::tutorial
             allow(a);
         if (const auto place = step.flashing.empty() ? std::nullopt : control_place(step.flashing); place && !place->key.empty())
         {
-            if (const auto w = desktop.root().find(place->key))
-                w->guidance.flashing = true;
+            each_control(desktop.root(), place->key, [](Widget& w) { w.guidance.flashing = true; });
         }
         // A control the step leaves usable that we lack could be the one it needs: nothing is shut then.
         desktop.limit = all_found ? std::optional(limit) : std::nullopt;

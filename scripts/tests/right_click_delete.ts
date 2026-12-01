@@ -58,11 +58,12 @@ let cash = park.cash()!;
 await pointer.click(...on_view(c0 + 1.5, r0 + 1.5), "right");
 await frames(3);
 const square_refund = park.cash()! - cash;
-// The tool shows the square it would lay under the pointer again; away from the site it is gone.
+// The tool shows the square it would lay under the pointer again, see-through, nothing laid there.
 pointer.move(...on_view(c0 + 5.5, r0 + 5.5));
 log("pool square refund", square_refund);
 await until(
-    () => at_tile(c0 + 1, r0 + 1).length === 0 && at_tile(c0 + 5, r0 + 5).length > 0,
+    () =>
+        at_tile(c0 + 1, r0 + 1).length === 0 && build.pooling()?.work === true && at_tile(c0 + 5, r0 + 5).length === 0,
     300,
     "the square taken up, and the tool still out showing its square away from it",
 );

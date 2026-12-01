@@ -16,7 +16,8 @@ await frames(10);
 park.setWeather("sunny");
 park.setTime(0.5);
 
-const platforms = () => map.objects().filter((o) => o.overlay.startsWith("Tracks/Platforms"));
+// Saved by the game with either slash in their file path.
+const platforms = () => map.objects().filter((o) => /^Tracks[\\/]Platforms/i.test(o.overlay));
 const stepped = platforms().filter((o) => /stair/i.test(o.symbol));
 log("platforms", platforms().length, "with steps", stepped.length);
 expect(stepped.length > 0, "a slide platform with steps where a pool's paving meets it");

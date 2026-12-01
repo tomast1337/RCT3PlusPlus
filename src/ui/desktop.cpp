@@ -5,8 +5,12 @@
 #include "core/types.hpp"
 #include "ui/inspect.hpp"
 #include "ui/keyboard_focus.hpp"
+#include "ui/shape.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <numbers>
 #include <vector>
 
 namespace rct3::ui
@@ -149,6 +153,82 @@ namespace rct3::ui
             }
             if (w.clip_children)
                 context.list.pop_clip();
+        }
+
+        // A flash's pulses a second, and how far its light reaches out from the widget at the full pulse.
+        constexpr f32 kFlashRate = 1.5f;
+        constexpr f32 kFlashReach = 10;
+        // Round a widget's light: round buttons (about square and small) are ringed by a light this much wider.
+        constexpr f32 kRing = 3;
+        constexpr f32 kRoundMost = 72;
+
+        bool usable_here(const Widget& w)
+        {
+            return w.guidance.usable || w.beyond_limits || w.modal || w.popup;
+        }
+
+        bool holds_usable(const Widget& w)
+        {
+            return std::ranges::any_of(w.children(), [](const auto& c) { return c->visible && (usable_here(*c) || holds_usable(*c)); });
+        }
+
+        // A light round `r`, `grow` wider each side; a disc for a small, about square widget.
+        void glow(DrawList& list, const Rect& r, f32 grow, Color colour)
+        {
+            const f32 w = r.x1 - r.x0;
+            const f32 h = r.y1 - r.y0;
+            const bool round = std::max(w, h) <= kRoundMost && std::abs(w - h) <= 0.2f * std::max(w, h);
+            const Rect grown { r.x0 - grow, r.y0 - grow, r.x1 + grow, r.y1 + grow };
+            const f32 radius = round ? std::min(w, h) / 2 + grow : grow + 4;
+            list.shape({ .rect = grown, .corners = round_corners(radius), .top = colour, .bottom = colour, .softness = round ? 1.0f : 2.0f });
+        }
+
+        struct LimitLook
+        {
+            Color shade;
+            Color light;
+        };
+
+        // Draws `w` under a limit: what is usable as usual over a light, what is shut under the shade, whole
+        // where it holds nothing usable, else its children one by one.
+        void draw_limited(const Widget& w, DrawContext& context, const LimitLook& look)
+        {
+            if (!w.visible)
+                return;
+            if (usable_here(w))
+            {
+                // Not under a top-level widget: some cover the whole desktop and draw only parts of it.
+                const bool top_level = w.parent() == nullptr || w.parent()->parent() == nullptr;
+                if (w.guidance.usable && !top_level)
+                    glow(context.list, w.rect(), kRing, look.light);
+                draw_tree(w, context);
+                return;
+            }
+            if (!holds_usable(w))
+            {
+                draw_tree(w, context);
+                context.list.fill(w.rect(), look.shade);
+                return;
+            }
+            w.draw(context);
+            const bool visible = !w.clip_children || context.list.push_clip(w.rect());
+            if (visible)
+            {
+                for (const auto& c : w.children())
+                    draw_limited(*c, context, look);
+            }
+            if (w.clip_children)
+                context.list.pop_clip();
+        }
+
+        void draw_flashing(const Widget& w, DrawList& list, f32 pulse, Color colour)
+        {
+            if (!w.visible)
+                return;
+            if (w.guidance.flashing)
+                glow(list, w.rect(), kRing + kFlashReach * pulse, Color { colour.r, colour.g, colour.b, static_cast<u8>(colour.a * (1 - pulse)) });
+            for (const auto& c : w.children())
+                draw_flashing(*c, list, pulse, colour);
         }
 
     } // namespace
@@ -366,6 +446,7 @@ namespace rct3::ui
         layout(view_);
         under = pointer.present ? core::as_pointer(hit(pointer.position)) : nullptr;
         tooltip_.update(under, pointer.position, down, context.elapsed, tooltip_style);
+        clock_ += context.elapsed;
         cursor_ = pointer_cursor(pointer, under);
         return under || held_ || shut_out_ || (pointer.present && top_modal());
     }
@@ -418,7 +499,23 @@ namespace rct3::ui
     void Desktop::draw(DrawContext& context) const
     {
         const auto shaded = top_modal();
-        if (!shaded)
+        if (limit && root_->visible)
+        {
+            root_->draw(context);
+            if (!limit->park_view)
+                context.list.fill(view_, limit_shade);
+            const auto& tops = root_->children();
+            for (usize i = 0; i < tops.size(); ++i)
+            {
+                if (shaded && i == *shaded)
+                    context.list.fill(view_, modal_shade);
+                draw_limited(*tops[i], context, { .shade = limit_shade, .light = usable_light });
+            }
+            // From nothing out to the full reach and back, fading as it grows.
+            const f32 pulse = 0.5f - 0.5f * std::cos(2 * std::numbers::pi_v<f32> * kFlashRate * clock_.value);
+            draw_flashing(*root_, context.list, pulse, flash_light);
+        }
+        else if (!shaded)
         {
             draw_tree(*root_, context);
         }

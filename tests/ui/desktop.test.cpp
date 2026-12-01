@@ -620,3 +620,40 @@ TEST_CASE("a limit shuts out what its guidance does not leave usable")
         CHECK(shut.events == std::vector<std::string> { "press 10", "drag 12", "release inside" });
     }
 }
+
+TEST_CASE("under a limit, what is shut is shaded and what is usable lit")
+{
+    Desktop desktop;
+    Widget& window = desktop.root().add<Widget>("window");
+    window.placement = top_left(0, 0, 100, 100);
+    Widget& shut = window.add<Widget>("shut");
+    shut.placement = top_left(0, 0, 50, 50);
+    Widget& open = window.add<Widget>("open");
+    open.placement = top_left(50, 0, 20, 20);
+    open.guidance.usable = true;
+    desktop.layout(kView);
+    desktop.limit = Desktop::Limit { };
+
+    DrawList list;
+    const SkinLibrary skins;
+    const FontSet fonts;
+    DrawContext context { list, skins, fonts };
+    desktop.draw(context);
+    // The park, then the widget shut; the window round them holds a usable one, so it is left bright.
+    REQUIRE(list.vertices().size() == 8);
+    CHECK(list.vertices()[0].x == kView.x0);
+    CHECK(list.vertices()[0].color[3] == desktop.limit_shade.a);
+    CHECK(list.vertices()[4].x == shut.rect().x0);
+    CHECK(list.vertices()[4].color[3] == desktop.limit_shade.a);
+    CHECK_FALSE(list.shape_vertices().empty()); // The light under the usable one
+    CHECK(!list.clip());
+
+    SUBCASE("the park is left bright when it takes presses")
+    {
+        DrawList bright;
+        DrawContext again { bright, skins, fonts };
+        desktop.limit = Desktop::Limit { .park_view = true };
+        desktop.draw(again);
+        CHECK(bright.vertices().size() == 4);
+    }
+}

@@ -175,6 +175,8 @@ globalThis.walk_tutorial = async ({ last = Infinity, shots = [], at = {} } = {})
         }
         if (s.flashing) tries.push(s.flashing);
         for (const key of s.usable) if (key && key.includes("/") && !opened.includes(key)) tries.push(key);
+        // A wait for a control to show opens the tool menu that holds it.
+        for (const key of opened) if (key && !moved()) await shown(key);
         for (let pass = 0; pass < 3 && !moved(); ++pass) {
             for (const key of tries) {
                 if (moved()) break;

@@ -5,6 +5,7 @@
 #include "ui/desktop.hpp"
 #include "ui/font/set.hpp"
 #include "ui/game_style.hpp"
+#include "ui/widgets/button.hpp"
 
 #include <array>
 #include <cstdint>
@@ -258,6 +259,7 @@ namespace
     {
         save::model::TutorialScript s = lessons();
         s.steps[0].triggers.push_back({ .kind = kind, .target = std::string(target) });
+        s.steps[0].allowed.push_back({ .target = std::string(target) });
         s.steps[0].repeats = repeats;
         return s;
     }
@@ -271,7 +273,6 @@ TEST_CASE("a step moves on once what it waits for happens")
         Widget& panel = f.desktop.root().add<Widget>(std::string(kPathPanel));
         panel.visible = false;
         f.window->lead(f.desktop, 0);
-        CHECK_FALSE(f.window->continue_button().visible);
         for (const bool open : { true, false, true })
         {
             CHECK(f.window->step() == 0);
@@ -319,6 +320,22 @@ TEST_CASE("a step moves on once what it waits for happens")
         f.window->lead(f.desktop, 0);
         CHECK(f.window->step() == 0);
         f.update(at(50, 650, true));
+        f.window->lead(f.desktop, 0);
+        CHECK(f.window->step() == 1);
+    }
+    SUBCASE("one of the widgets a key names opening as another closes")
+    {
+        Fixture f(waiting_for(TutorialTriggerKind::Opened, "WindowArea:Editor:SceneryItemPlacementEditor:AttractionPlacementEditor:Editor.GUI2_PlaceAttractionDetails"));
+        Widget& placing = f.desktop.root().add<Widget>("placing");
+        placing.add<Widget>("IconAttractionEditorRotate");
+        Widget& design = f.desktop.root().add<Widget>("design_placing");
+        design.add<Widget>("IconAttractionEditorRotate");
+        design.visible = false;
+        f.window->lead(f.desktop, 0);
+        f.window->lead(f.desktop, 0);
+        CHECK(f.window->step() == 0);
+        design.visible = true;
+        placing.visible = false;
         f.window->lead(f.desktop, 0);
         CHECK(f.window->step() == 1);
     }
@@ -398,4 +415,77 @@ TEST_CASE("a step may keep the guide on top and put the camera back")
         f.window->lead(f.desktop, 0);
         CHECK(f.desktop.root().children().back().get() == &other);
     }
+}
+
+TEST_CASE("a step that shuts all the player could act on offers Continue")
+{
+    constexpr std::string_view kRaise = "WindowArea:Button:PopUpButton:RaiseButton.GUI2_TerrainMaster";
+    save::model::TutorialScript s = waiting_for(TutorialTriggerKind::Pressed, kRaise);
+    Fixture f(s);
+    f.window->lead(f.desktop, 0);
+    CHECK(f.window->continue_button().visible);
+
+    Widget& raise = f.desktop.root().add<Widget>("land_panel").add<Widget>("Land_Brush_Height_Raise");
+    f.window->lead(f.desktop, 0);
+    CHECK_FALSE(f.window->continue_button().visible);
+
+    raise.enabled = false;
+    f.window->lead(f.desktop, 0);
+    CHECK(f.window->continue_button().visible);
+}
+
+TEST_CASE("a step leaving the park usable offers Continue while what works in it is put away")
+{
+    constexpr std::string_view kTrack = "WindowArea:Editor:AttractionEditor:Editor.PlaceTrackArea";
+    Fixture f(waiting_for(TutorialTriggerKind::Pressed, kTrack));
+    f.window->lead(f.desktop, 0);
+    CHECK(f.window->continue_button().visible);
+
+    f.desktop.root().add<Widget>("placing").add<Widget>("body").add<Widget>("construction");
+    f.window->lead(f.desktop, 0);
+    CHECK_FALSE(f.window->continue_button().visible);
+}
+
+TEST_CASE("a step whose only usable control is a tab already open, while what it waits on is missing, offers Continue")
+{
+    save::model::TutorialScript s = waiting_for(TutorialTriggerKind::Opened, "WindowArea:Button:SegmentTypeButton");
+    s.steps[0].allowed.push_back({ .target = "WindowArea:Button:PopUpButton:Paths.GUI2_PoolMaster" });
+    Fixture f(s);
+    widgets::Button& tab = f.desktop.root().add<Widget>("pool_panel").add<widgets::Button>("Pool_PathPanel", std::string { }, std::string { });
+    tab.toggle = true;
+    f.window->lead(f.desktop, 0);
+    CHECK_FALSE(f.window->continue_button().visible);
+
+    tab.on = true;
+    f.window->lead(f.desktop, 0);
+    CHECK(f.window->continue_button().visible);
+}
+
+TEST_CASE("a step leaving usable a control we lack shuts nothing and offers Continue")
+{
+    save::model::TutorialScript s = waiting_for(TutorialTriggerKind::Pressed, "WindowArea:Button:PopUpButton:RaiseButton.GUI2_TerrainMaster");
+    s.steps[0].allowed.push_back({ .target = "WindowArea:Nothing.LikeThis" });
+    Fixture f(s);
+    f.desktop.root().add<Widget>("land_panel").add<Widget>("Land_Brush_Height_Raise");
+    f.window->lead(f.desktop, 0);
+    CHECK_FALSE(f.desktop.limit.has_value());
+    CHECK(f.window->continue_button().visible);
+}
+
+TEST_CASE("a step whose awaited control shows only greyed out offers Continue, though others stay usable")
+{
+    constexpr std::string_view kRaise = "WindowArea:Button:PopUpButton:RaiseButton.GUI2_TerrainMaster";
+    constexpr std::string_view kPaint = "WindowArea:Button:PopUpButton:BaseButton.GUI2_PaintMaster";
+    save::model::TutorialScript s = waiting_for(TutorialTriggerKind::Pressed, kRaise);
+    s.steps[0].allowed.push_back({ .target = std::string(kPaint) });
+    Fixture f(s);
+    Widget& panel = f.desktop.root().add<Widget>("land_panel");
+    panel.add<Widget>("Land_Brush_Paint_Base");
+    f.window->lead(f.desktop, 0);
+    CHECK_FALSE(f.window->continue_button().visible); // The awaited control may show yet
+
+    Widget& raise = panel.add<Widget>("Land_Brush_Height_Raise");
+    raise.enabled = false;
+    f.window->lead(f.desktop, 0);
+    CHECK(f.window->continue_button().visible);
 }

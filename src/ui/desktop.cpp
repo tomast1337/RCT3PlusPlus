@@ -204,7 +204,13 @@ namespace rct3::ui
                 draw_tree(w, context);
                 return;
             }
-            if (!holds_usable(w))
+            // A panel may fill what holds it, up to the whole desktop, to place parts by its corners: shading all
+            // of it would darken what lies under it, so its parts are shaded each.
+            // shortcut: what such a panel draws itself stays bright, shade that too once panels say where they draw.
+            const Rect& r = w.rect();
+            const Rect& whole = w.parent() != nullptr ? w.parent()->rect() : r;
+            const bool spans = r.x0 == whole.x0 && r.y0 == whole.y0 && r.x1 == whole.x1 && r.y1 == whole.y1 && w.parent() != nullptr;
+            if (!holds_usable(w) && !(spans && !w.children().empty()))
             {
                 draw_tree(w, context);
                 context.list.fill(w.rect(), look.shade);

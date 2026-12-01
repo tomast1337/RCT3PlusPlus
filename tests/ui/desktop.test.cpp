@@ -656,4 +656,16 @@ TEST_CASE("under a limit, what is shut is shaded and what is usable lit")
         desktop.draw(again);
         CHECK(bright.vertices().size() == 4);
     }
+    SUBCASE("a shut panel across the desktop shades its parts, not all under it")
+    {
+        Probe& panel = desktop.root().add<Probe>("panel");
+        Widget& part = panel.add<Widget>("part");
+        part.placement = top_left(200, 200, 30, 30);
+        desktop.layout(kView);
+        DrawList parts;
+        DrawContext again { parts, skins, fonts };
+        desktop.draw(again);
+        REQUIRE(parts.vertices().size() == 12);
+        CHECK(parts.vertices()[8].x == part.rect().x0);
+    }
 }

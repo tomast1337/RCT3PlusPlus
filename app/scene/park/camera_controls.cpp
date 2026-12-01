@@ -40,7 +40,7 @@ namespace rct3::scene::park
         const f32 dx = p.x - scene.last_pointer.x;
         const f32 dy = p.y - scene.last_pointer.y;
         scene.last_pointer = p;
-        const auto mode = static_cast<ControlMode>(options.choice(config::game::GameOption::CameraMode));
+        const auto mode = scene.tutorial_camera ? ControlMode::Normal : static_cast<ControlMode>(options.choice(config::game::GameOption::CameraMode));
         const f32 scale = scene.scale.value_or(1);
 
         rct3::park::ParkCamera c = scene.camera;

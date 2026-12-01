@@ -967,12 +967,15 @@ namespace rct3::scene::park
         bool dragging = false;                                                  ///< The camera is being slid by a drag
         DragButtons drag_buttons = DragButtons::None;                           ///< Of the drag moving the camera
         rct3::park::ControlMode control_mode = rct3::park::ControlMode::Normal; ///< The camera last moved in
-        i32 iso_step = 0;                                                       ///< Isometric's diagonal, any whole number taken round the four
-        units::Pixels iso_drag { };                                             ///< Isometric: across the turning drag has gone since it last turned
-        std::optional<glm::vec3> pivot;                                         ///< Advanced: what the drag turns round, picked when it started
-        i32 zooming = 0;                                                        ///< From the keys: 1 in, -1 out
-        bool hover_pickable = false;                                            ///< A click would open a panel on what is under the pointer
-        units::Seconds since_hover_pick;                                        ///< Since that was looked at
+        /// A tutorial put the camera in its normal mode, which it keeps while the park is open, whatever the
+        /// options say, as the tutorial's text speaks of that mode.
+        bool tutorial_camera = false;
+        i32 iso_step = 0;                ///< Isometric's diagonal, any whole number taken round the four
+        units::Pixels iso_drag { };      ///< Isometric: across the turning drag has gone since it last turned
+        std::optional<glm::vec3> pivot;  ///< Advanced: what the drag turns round, picked when it started
+        i32 zooming = 0;                 ///< From the keys: 1 in, -1 out
+        bool hover_pickable = false;     ///< A click would open a panel on what is under the pointer
+        units::Seconds since_hover_pick; ///< Since that was looked at
         bool leave = false;
         bool message_alert = false;
         u32 built = 0;                                                 ///< Things put down so far, each heard as a thump (scene/park/sounds.hpp)

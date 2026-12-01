@@ -301,6 +301,27 @@ TEST_CASE("a step moves on once what it waits for happens")
         f.window->lead(f.desktop, 5);
         CHECK(f.window->step() == 1);
     }
+    SUBCASE("a control shown already, once pressed")
+    {
+        struct Pad : Widget
+        {
+            using Widget::Widget;
+            bool takes_pointer() const override
+            {
+                return true;
+            }
+        };
+        Fixture f(waiting_for(TutorialTriggerKind::Opened, kPathTool));
+        Widget& panel = f.desktop.root().add<Pad>(std::string(kPathPanel));
+        panel.placement = top_left(0, 600, 100, 100);
+        f.desktop.layout(kView);
+        f.window->lead(f.desktop, 0);
+        f.window->lead(f.desktop, 0);
+        CHECK(f.window->step() == 0);
+        f.update(at(50, 650, true));
+        f.window->lead(f.desktop, 0);
+        CHECK(f.window->step() == 1);
+    }
     SUBCASE("a window already open as the step starts")
     {
         Fixture f(waiting_for(TutorialTriggerKind::AlreadyShown, kPathTool));
@@ -355,5 +376,26 @@ TEST_CASE("a step limits the desktop to what it leaves usable")
         Fixture f(s);
         f.window->lead(f.desktop, 0);
         CHECK_FALSE(f.desktop.limit);
+    }
+}
+
+TEST_CASE("a step may keep the guide on top and put the camera back")
+{
+    save::model::TutorialScript s = lessons();
+    s.steps[0].on_top = true;
+    s.steps[0].normal_camera = true;
+    Fixture f(s);
+    Widget& other = f.desktop.root().add<Widget>("other");
+    f.window->lead(f.desktop, 0);
+    CHECK(f.desktop.root().children().back().get() == f.window);
+    CHECK(f.window->take_normal_camera());
+    CHECK_FALSE(f.window->take_normal_camera());
+
+    SUBCASE("not above a question")
+    {
+        other.modal = true;
+        f.desktop.root().raise(other);
+        f.window->lead(f.desktop, 0);
+        CHECK(f.desktop.root().children().back().get() == &other);
     }
 }

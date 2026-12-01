@@ -580,7 +580,15 @@ namespace rct3::scene::park
         scene.current_fonts = &ui::fonts_for(device, assets, desktop.root().rect().width());
         const bool over_interface = profiling::section("Interface", [&] { return desktop.update(pointer, keys, { elapsed, scene.current_fonts }); });
         if (auto guide = desktop.root().find_as<ui::screens::tutorial::TutorialGuide>(kGuideName))
+        {
             guide->lead(desktop, scene.objects.size());
+            // The usual view: the normal mode, looking half way down.
+            if (guide->take_normal_camera())
+            {
+                scene.tutorial_camera = true;
+                scene.camera.pitch = glm::quarter_pi<f32>();
+            }
+        }
         else
             desktop.limit.reset();
         // Riding along, the park takes no clicks: the whole screen counts as interface.

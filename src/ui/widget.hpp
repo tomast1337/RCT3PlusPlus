@@ -81,6 +81,18 @@ namespace rct3::ui
         /// For a top-level widget such as a question: while it is shown, the pointer and the keys reach only
         /// it and what is above it, and what is below is shaded (see Desktop).
         bool modal = false;
+        /// For a top-level widget such as a tutorial's guide: a limit on what the player may use (see Desktop)
+        /// never shuts it.
+        bool beyond_limits = false;
+        /// What a guide leading the player does with this widget, set again each frame (see Desktop::limited):
+        /// leaves it and all it holds usable, marks it, or makes it flash.
+        struct Guidance
+        {
+            bool usable = false;
+            bool marked = false;
+            bool flashing = false;
+        };
+        Guidance guidance;
         /// Help shown beside the pointer when it rests here; children without their own show this one.
         std::u16string tooltip;
 

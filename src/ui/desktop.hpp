@@ -24,6 +24,12 @@
 // A modal top-level widget (Widget::modal), such as a question, shuts out everything below it: the pointer
 // and the keys reach only it and what was put above it later, and pointer input never reaches the 3D view
 // while it is shown. The rest is drawn under a shade.
+//
+// A limit (Desktop::limit), set while a tutorial step leads the player, shuts out every widget whose guidance
+// does not leave it usable, with what it holds: a press there does nothing, and a press on the park view too
+// unless the limit lets it through. Top-level widgets beyond limits, modal ones and popups stay usable, as does
+// a window's own frame, so it can still be dragged. A press already held goes on as before, and the wheel is
+// never limited, so the camera stays free.
 #pragma once
 
 #include "core/maybe.hpp"
@@ -121,6 +127,16 @@ namespace rct3::ui
             return tooltip_;
         }
 
+        /// What a tutorial step leaves the player while it leads (see the header).
+        struct Limit
+        {
+            bool park_view = false; ///< Presses on the park get through
+        };
+        std::optional<Limit> limit;
+
+        /// The widget a new press went to at the last update; nothing when there was none or it was shut out.
+        [[nodiscard]] std::optional<Widget&> pressed_now() const;
+
         /// The widget under `p` that takes the pointer, if any. Below a modal widget, nothing does.
         [[nodiscard]] std::optional<Widget&> hit(Point p) const;
         /// The deepest visible widget under `p`, whether it takes the pointer or not; the root when nothing
@@ -145,6 +161,8 @@ namespace rct3::ui
         std::optional<std::u16string> clipboard_;
         std::vector<InterfaceSound> sounds_;
         bool was_down_ = false;
+        bool shut_out_ = false;          // The press held is one the limit shut out
+        Widget* pressed_now_ = nullptr; // Checked before use
         Tooltip tooltip_;
         std::optional<CursorKind> cursor_;
     };

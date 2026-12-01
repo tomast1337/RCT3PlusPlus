@@ -75,6 +75,19 @@ namespace rct3::ui
             return const_cast<Widget*>(&w);
         }
 
+        // Whether a limit leaves `w` usable: it, or a widget holding it, is let through.
+        bool within_limit(const Widget& root, const Widget& w)
+        {
+            if (w.parent() == &root)
+                return true; // A window's own frame: pressing it only raises or drags it
+            for (const Widget* p = &w; p != nullptr; p = p->parent())
+            {
+                if (p->guidance.usable || p->beyond_limits || p->modal || p->popup)
+                    return true;
+            }
+            return false;
+        }
+
         // The direct child of `root` that holds `w`.
         Widget* top_level(const Widget& root, Widget* w)
         {
@@ -214,6 +227,11 @@ namespace rct3::ui
 
         Widget* under = pointer.present ? core::as_pointer(hit(pointer.position)) : nullptr;
         const bool down = pointer.present && pointer.down;
+        pressed_now_ = nullptr;
+        if (down && !was_down_ && limit)
+            shut_out_ = under != nullptr ? !within_limit(*root_, *under) : !limit->park_view;
+        else if (!down)
+            shut_out_ = false;
         // Any press, even on the 3D view, takes the focus from where it was, and closes the popups it
         // misses.
         if (down && !was_down_)
@@ -233,9 +251,10 @@ namespace rct3::ui
             if (closed)
                 sounds_.push_back(InterfaceSound::Release);
         }
-        if (down && !was_down_ && under && under->enabled)
+        if (down && !was_down_ && under && under->enabled && !shut_out_)
         {
             held_ = under;
+            pressed_now_ = under;
             if (Widget* window = top_level(*root_, under); window && !window->stays_behind)
                 root_->raise(*window);
             for (Widget* w = under; w && !focus_; w = w->parent())
@@ -340,7 +359,12 @@ namespace rct3::ui
         under = pointer.present ? core::as_pointer(hit(pointer.position)) : nullptr;
         tooltip_.update(under, pointer.position, down, context.elapsed, tooltip_style);
         cursor_ = pointer_cursor(pointer, under);
-        return under || held_ || (pointer.present && top_modal());
+        return under || held_ || shut_out_ || (pointer.present && top_modal());
+    }
+
+    std::optional<Widget&> Desktop::pressed_now() const
+    {
+        return pressed_now_ != nullptr && in_tree(*root_, pressed_now_) ? core::maybe(pressed_now_) : std::nullopt;
     }
 
     std::optional<CursorKind> Desktop::pointer_cursor(const PointerState& pointer, const Widget* under) const
@@ -352,7 +376,7 @@ namespace rct3::ui
         if (under != nullptr)
         {
             const CursorKind wanted = under->cursor(pointer.position);
-            return wanted != CursorKind::Arrow && !usable(*under) ? CursorKind::NotAllowed : wanted;
+            return wanted != CursorKind::Arrow && (!usable(*under) || (limit && !within_limit(*root_, *under))) ? CursorKind::NotAllowed : wanted;
         }
         if (top_modal())
             return CursorKind::Arrow;

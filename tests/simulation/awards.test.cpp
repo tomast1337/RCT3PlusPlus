@@ -103,7 +103,7 @@ TEST_CASE("dangerous happenings bring fines, coasters weighing more than pools")
 
 TEST_CASE("a ride or stall carries a theme when enough of its scenery stands round it")
 {
-    const std::vector<park::BuildItem> catalogue { { .symbol = "Grave", .overlay = "Style/Themed/Gloom/Style", .width = 4, .length = 4, .style_index = 9, .style = "Gloom" } };
+    const std::vector<park::BuildItem> catalogue { { .symbol = "Grave", .overlay = "Style/Themed/Gloom/Style", .style = "Gloom", .width = 4, .length = 4, .style_index = 9 } };
     save::model::RideModel rides;
     for (const i32 col : { 10, 90 })
         rides.stalls.push_back({ .base = { .id = static_cast<save::model::ObjectId>(col), .overlay_path = "Style\\Themed\\Gloom\\Style", .spot = save::model::PlacementSpot { .col = col, .row = 10 } } });

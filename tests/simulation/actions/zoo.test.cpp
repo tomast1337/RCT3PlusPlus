@@ -4,6 +4,7 @@
 #include "simulation/actions/action.hpp"
 #include "simulation/actions/queue.hpp"
 #include "simulation/animal_care.hpp"
+#include "simulation/animal_looks.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
 #include "simulation/park/finance.hpp"
@@ -299,4 +300,19 @@ TEST_CASE("a toy is bought into an enclosure and taken away for nothing")
         p.state.cash = units::Money { 100 };
         CHECK(check(p.world, PlaceToy { .symbol = "Ball", .overlay = "Items", .at = { 1, 1 } }).error() == Refusal::CannotAfford);
     }
+}
+
+TEST_CASE("an animal's adoption fee is set to one of the fees on offer, and the adopters see it")
+{
+    Park p;
+    const entt::entity z = p.zebra();
+    CHECK(check(p.world, SetAdoptionFee { .animal = entt::null, .fee = { 200 } }).error() == Refusal::Missing);
+    CHECK(check(p.world, SetAdoptionFee { .animal = z, .fee = { 100 } }).error() == Refusal::NothingToDo); // Already its fee
+    CHECK(check(p.world, SetAdoptionFee { .animal = z, .fee = { 75 } }).error() == Refusal::Forbidden);
+    CHECK(check(p.world, SetAdoptionFee { .animal = z, .fee = { 1025 } }).error() == Refusal::Forbidden);
+    CHECK(check(p.world, SetAdoptionFee { .animal = z, .fee = { 210 } }).error() == Refusal::Forbidden); // Off the steps
+    REQUIRE(simulation::actions::apply(p.world, Action { SetAdoptionFee { .animal = z, .fee = { 225 } } }));
+    CHECK(p.sim.registry.get<simulation::Adoption>(z).fee == units::Money { 225 });
+    CHECK(p.world.changed.zoo.back().by == ZooChanged::By::Fee);
+    CHECK(check(p.world, SetAdoptionFee { .animal = z, .fee = { 225 } }).error() == Refusal::NothingToDo);
 }

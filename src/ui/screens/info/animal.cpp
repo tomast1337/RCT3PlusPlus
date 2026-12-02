@@ -6,6 +6,7 @@
 #include "ui/screens/build/rows.hpp"
 #include "ui/screens/info/attraction.hpp"
 #include "ui/screens/info/person.hpp"
+#include "ui/thought_text.hpp"
 #include "units/units.hpp"
 
 #include <algorithm>
@@ -150,18 +151,33 @@ namespace rct3::ui::screens::info
                 stats(page, facts, a, strings);
                 break;
             case AnimalTab::Thoughts:
-                // shortcut: guests do not think about animals yet; list their thoughts once they do.
-                page.note = text(strings, "Rct3pp_AnimalNoThoughts");
+                for (const simulation::AnimalThought& t : facts.thoughts)
+                    page.lines.push_back(animal_thought_line(t, page.title, strings));
+                if (facts.thoughts.empty())
+                    page.note = text(strings, "Rct3pp_AnimalNoThoughts");
                 break;
             case AnimalTab::Adoptions:
-                // shortcut: nobody adopts animals yet; list the adopters and the fee once guests do.
-                page.lines.push_back({ .label = text(strings, "WildAnimalAdoptersLabel"), .value = u"0", .name = "WildAnimalAdoptersLabel" });
+            {
+                page.lines.push_back({ .label = text(strings, "WildAnimalAdoptersLabel"), .value = strings::to_utf16(std::format("{}", facts.adopters.size())), .name = "WildAnimalAdoptersLabel" });
+                for (const std::string& name : facts.adopters)
+                    page.lines.push_back({ .label = strings::to_utf16(name), .value = { } });
+                const auto& k = simulation::kAnimalLookRates;
+                page.controls.push_back({ .id = animal_control(AnimalControl::Fee), .name = "WildAnimalAdoptPriceLabel", .kind = InfoControlKind::Number, .label = text(strings, "WildAnimalAdoptPriceLabel"), .value = static_cast<i32>(facts.fee.value), .minimum = static_cast<i32>(k.fee_least.value), .maximum = static_cast<i32>(k.fee_most.value), .step = static_cast<i32>(k.fee_step.value), .decimals = 2 });
                 break;
+            }
             case AnimalTab::Species:
                 species(page, facts, strings);
                 break;
         }
         return page;
+    }
+
+    InfoLine animal_thought_line(const simulation::AnimalThought& thought, std::u16string_view animal, const StringTable& strings)
+    {
+        const i32 id = std::to_underlying(thought.kind);
+        const std::u16string said = u"\"" + thought_text(strings, id, thought.variant, animal, strings::to_utf16(thought.like)) + u"\"";
+        // shortcut: guests arriving after load have no stored name, so only their words show; name them once arrivals get names.
+        return { .label = thought.guest.empty() ? said : strings::to_utf16(thought.guest) + u": " + said, .value = { }, .icon = mood_icon(thought_mood(id)) };
     }
 
     InfoPage toy_page(const ToyFacts& facts, const StringTable& strings)

@@ -717,9 +717,11 @@ namespace rct3::scene::park
                 hide_info(scene);
             else if (const auto* toy = scene.shown_animal ? scene.sim.registry.try_get<simulation::Toy>(*scene.shown_animal) : nullptr)
                 if (toy->condition.value != scene.shown_toy.condition.value || (toy->player != entt::null) != scene.shown_toy.played_with)
-            // An animal's window shows what it does again once it goes into or out of its crate, or gets out.
+                    show_info_page(scene, *info, assets, options);
+            // An animal's window shows what it does again once it goes into or out of its crate, or gets out, and
+            // shows guests' thoughts about it and its adopters as they change.
             if (const auto* shown = scene.shown_animal ? scene.sim.registry.try_get<simulation::Animal>(*scene.shown_animal) : nullptr)
-                if (scene.shown_animal_doing != AnimalDoing { .crated = shown->job == simulation::AnimalJob::Crated, .escaped = shown->escaped })
+                if (scene.shown_animal_doing != animal_doing(scene.sim.registry, *scene.shown_animal, *shown))
                     show_info_page(scene, *info, assets, options);
             // A person picked up hangs over what the pointer is on; a right click puts them back.
             hold_person(scene, pointer.position, { view.width(), view.height() }, input.right && !over ? Hold::GiveBack : Hold::Carry);
@@ -1115,6 +1117,8 @@ namespace rct3::scene::park
                     ask_sell_animal(scene, assets, info_units(assets, options).currency, *scene.shown_animal);
                 else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Move))
                     (void)pick_up_animal(scene, *scene.shown_animal); // Its window shows it in its crate on the next frame
+                else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Fee))
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetAdoptionFee { .animal = *scene.shown_animal, .fee = { change->value } });
             }
             else if (change && !scene.shown_party.empty())
             {
@@ -2037,6 +2041,7 @@ namespace rct3::scene::park
                     simulation::step(scene.sim);
                     born += simulation::step_animals(scene.sim, animal_ground, { simulation::kTickSeconds }, scene.park.messages);
                     simulation::step_toys(scene.sim, animal_ground, { simulation::kTickSeconds });
+                    simulation::step_adoptions(scene.sim, { simulation::kTickSeconds });
                     simulation::step_animal_care(scene.sim, scene.enclosure_sites, { simulation::kTickSeconds }, scene.park.messages);
                     fences_worn = simulation::step_fence_wear(scene.sim, scene.enclosures, animal_ground, strength, { simulation::kTickSeconds }, scene.park.messages) || fences_worn;
                     simulation::step_wild_birds(scene.sim, birds, { simulation::kTickSeconds });
@@ -2110,6 +2115,7 @@ namespace rct3::scene::park
                         r.emplace_or_replace<simulation::Danger>(e, simulation::Danger { .by_age = item->danger });
                         if (care.house.empty() && care.space == 0)
                             care = simulation::care_for(item->care, item->needs, scene.sim.gameplay);
+                        care.rarity = item->rarity;
                     }
                     scene.animals_cared = true;
                 }
@@ -2218,6 +2224,10 @@ namespace rct3::scene::park
                 for (usize line = 0; line < simulation::park::kLedgerLines; ++line)
                     if (const i64 cost = (supplies ? supplies->paid[line].value - scene.supplies_seen.paid[line].value : 0) - (receipts ? receipts->paid[line].value - scene.receipts_seen.paid[line].value : 0); cost != 0)
                         simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, units::Money { cost }, static_cast<simulation::park::LedgerLine>(line), simulation::park::Charge::Always);
+                // Adopters' fees, each on its species' spending too.
+                if (auto* adopted = scene.sim.registry.ctx().find<simulation::AdoptionIncome>())
+                    for (const auto& paid : std::exchange(adopted->paid, { }))
+                        simulation::park::book(scene.park, scene.park_model.finance, scene.ledger_month, units::Money { -paid.fee.value }, simulation::park::LedgerLine::AnimalAdoptions, simulation::park::Charge::Always, paid.species);
                 if (supplies)
                     scene.supplies_seen = *supplies;
                 if (receipts)

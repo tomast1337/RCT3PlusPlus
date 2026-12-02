@@ -8,6 +8,7 @@
 #pragma once
 
 #include "simulation/animal_care.hpp"
+#include "simulation/animal_looks.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/boat.hpp"
 #include "simulation/components.hpp"
@@ -140,12 +141,15 @@ namespace rct3::simulation
         Tagged<staff::Jobs> { "JOBS" },
         Tagged<staff::FenceMending> { "FMND" },
         Tagged<Toy> { "TOYS" },
+        Tagged<AnimalThoughts> { "ATHT" },
+        Tagged<Adoption> { "ADPT" },
+        Tagged<AnimalWatch> { "AWCH" },
     };
 
     /// The park-wide values (the registry's context), in the order a snapshot writes them.
     inline constexpr auto kParkValues = std::tuple {
-        Tagged<Daylight> { "DAYL" },  Tagged<Weather> { "WEAT" },     Tagged<Draw> { "DRAW" },          Tagged<Charges> { "CHRG" },       Tagged<Payroll> { "PAYR" },     Tagged<Supplies> { "SUPP" },      Tagged<Sales> { "SALE" },    Tagged<Receipts> { "RCPT" },     Tagged<Turnstile> { "TURN" }, Tagged<Findings> { "FIND" },    Tagged<Photos> { "PHOT" },        Tagged<PoolDangers> { "PDNG" },
-        Tagged<Vandalism> { "VAND" }, Tagged<SceneryNear> { "SCNR" }, Tagged<EntrancePaths> { "ENTP" }, Tagged<PassportRules> { "PRUL" }, Tagged<CouponsUsed> { "CPNU" }, Tagged<RoomElsewhere> { "ROOM" }, Tagged<PartyMix> { "PMIX" }, Tagged<FireworkShow> { "FSHW" }, Tagged<WildBirds> { "BIRS" }, Tagged<FenceUpkeep> { "FUPK" }, Tagged<PartyBoarding> { "PBRD" }, Tagged<WaterTiles> { "WATR" },
+        Tagged<Daylight> { "DAYL" },    Tagged<Weather> { "WEAT" },       Tagged<Draw> { "DRAW" },          Tagged<Charges> { "CHRG" },     Tagged<Payroll> { "PAYR" },       Tagged<Supplies> { "SUPP" }, Tagged<Sales> { "SALE" },        Tagged<Receipts> { "RCPT" },  Tagged<Turnstile> { "TURN" },   Tagged<Findings> { "FIND" },      Tagged<Photos> { "PHOT" },     Tagged<PoolDangers> { "PDNG" },    Tagged<Vandalism> { "VAND" },
+        Tagged<SceneryNear> { "SCNR" }, Tagged<EntrancePaths> { "ENTP" }, Tagged<PassportRules> { "PRUL" }, Tagged<CouponsUsed> { "CPNU" }, Tagged<RoomElsewhere> { "ROOM" }, Tagged<PartyMix> { "PMIX" }, Tagged<FireworkShow> { "FSHW" }, Tagged<WildBirds> { "BIRS" }, Tagged<FenceUpkeep> { "FUPK" }, Tagged<PartyBoarding> { "PBRD" }, Tagged<WaterTiles> { "WATR" }, Tagged<AdoptionIncome> { "ADIN" },
     };
 
     /// Whether no two components or park-wide values share a tag, nor take one the park file keeps for itself.

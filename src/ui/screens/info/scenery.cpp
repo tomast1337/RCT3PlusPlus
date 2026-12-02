@@ -4,6 +4,7 @@
 #include "core/types.hpp"
 #include "save/model/park.hpp"
 #include "strings/unicode.hpp"
+#include "ui/screens/info/animal.hpp"
 #include "ui/screens/info/attraction.hpp"
 #include "units/units.hpp"
 
@@ -202,8 +203,10 @@ namespace rct3::ui::screens::info
         }
         else if (tab == SceneryTab::HouseThoughts && facts.house)
         {
-            // shortcut: guests do not think about animals yet; list their thoughts once they do.
-            page.note = strings.get("Rct3pp_HouseNoThoughts");
+            for (const HouseThought& t : facts.house->thoughts)
+                page.lines.push_back(animal_thought_line(t.thought, t.animal, strings));
+            if (facts.house->thoughts.empty())
+                page.note = strings.get("Rct3pp_HouseNoThoughts");
         }
         else if (facts.pool)
         {

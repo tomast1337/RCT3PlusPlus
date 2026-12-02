@@ -200,7 +200,7 @@ namespace rct3::parkfile
             {
                 const save::model::Guest& page = people.model.guests[static_cast<usize>(*g.look)];
                 const save::model::Cash& c = page.cash;
-                wallet = { .cash = { g.cash }, .bank = { c.bank }, .withdrawn = { c.withdrawn }, .spent = { c.total_spent }, .spent_entry = { c.spent_park_entry }, .spent_rides = { c.spent_rides }, .spent_food = { c.spent_food }, .spent_drink = { c.spent_drink }, .spent_souvenirs = { c.spent_souvenirs } };
+                wallet = { .cash = { g.cash }, .bank = { c.bank }, .withdrawn = { c.withdrawn }, .spent = { c.total_spent }, .spent_entry = { c.spent_park_entry }, .spent_rides = { c.spent_rides }, .spent_food = { c.spent_food }, .spent_drink = { c.spent_drink }, .spent_souvenirs = { c.spent_souvenirs }, .generosity = page.price_modifier.value_or(1) };
                 if (page.favourite_ride)
                     r.emplace<Favourite>(e, Favourite { .ride = entt::null, .saved = page.favourite_ride.id, .score = page.favourite_ride_rating });
             }
@@ -356,7 +356,9 @@ namespace rct3::parkfile
             places.emplace(e, static_cast<i32>(out.animals.size()));
             const auto* care = r.try_get<AnimalCare>(e);
             const auto* dice = r.try_get<Dice>(e);
-            out.animals.push_back({ .animal = animal, .position = pose.position, .heading = pose.heading.value, .care = care != nullptr ? *care : AnimalCare { }, .entity = entt::to_integral(e), .dice = dice != nullptr ? std::optional(dice->state) : std::nullopt });
+            const auto* thoughts = r.try_get<AnimalThoughts>(e);
+            const auto* adoption = r.try_get<Adoption>(e);
+            out.animals.push_back({ .animal = animal, .position = pose.position, .heading = pose.heading.value, .care = care != nullptr ? *care : AnimalCare { }, .entity = entt::to_integral(e), .dice = dice != nullptr ? std::optional(dice->state) : std::nullopt, .thoughts = thoughts != nullptr ? std::optional(*thoughts) : std::nullopt, .adoption = adoption != nullptr ? std::optional(*adoption) : std::nullopt });
         }
         // Each one's family by its place in what is saved; one no longer in the park is left out.
         for (SavedAnimal& saved : out.animals)
@@ -428,6 +430,15 @@ namespace rct3::parkfile
             r.emplace<AnimalCare>(e, saved.care);
             r.emplace<Pose>(e, saved.position, saved.heading, saved.position, saved.heading);
             r.emplace<Dice>(e, saved.dice ? Dice { *saved.dice } : dice_for(world, e));
+            if (saved.thoughts)
+                r.emplace<AnimalThoughts>(e, *saved.thoughts);
+            if (saved.adoption)
+            {
+                Adoption& adoption = r.emplace<Adoption>(e, *saved.adoption);
+                for (Adopter& adopter : adoption.adopters)
+                    if (const auto* visitor = r.valid(adopter.guest) ? r.try_get<Visitor>(adopter.guest) : nullptr; visitor == nullptr || visitor->name != adopter.name)
+                        adopter.guest = entt::null;
+            }
         }
         for (usize i = 0; i < animals.animals.size(); ++i)
         {

@@ -122,6 +122,14 @@ namespace rct3::simulation::actions
         entt::entity toy = entt::null;
     };
 
+    /// Sets the monthly fee to adopt `animal` (simulation/animal_looks.hpp) to `fee`, one of the fees from
+    /// kAnimalLookRates.fee_least to fee_most in steps of fee_step; adopters signed up below it may quit.
+    struct SetAdoptionFee
+    {
+        entt::entity animal = entt::null;
+        units::Money fee { };
+    };
+
     /// The tiles an Enclose with `fence` may not change, row by row: taking tiles in, land the park does not own
     /// outright, paths, and what keeps enclosures out (rides, shops, entrances, buildings' floors and roofs);
     /// taking them out, what keeps enclosures out, animal houses and the animals.
@@ -159,5 +167,7 @@ namespace rct3::simulation::actions
     void apply(World& world, const PlaceToy& action);
     [[nodiscard]] Outcome check(const World& world, const RemoveToy& action);
     void apply(World& world, const RemoveToy& action);
+    [[nodiscard]] Outcome check(const World& world, const SetAdoptionFee& action);
+    void apply(World& world, const SetAdoptionFee& action);
 
 } // namespace rct3::simulation::actions

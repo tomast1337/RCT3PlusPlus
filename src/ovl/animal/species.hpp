@@ -57,6 +57,7 @@ namespace rct3::ovl::animal
         i32 space = 0;       ///< Tiles of enclosure each animal wants
         i32 appetite = 0;    ///< How much an animal eats, from 1 to 20 at most; each animal's own lies near it
         i32 sociability = 0; ///< How much it wants others of its kind about, from 0 to 20 at most; likewise
+        i32 appeal = 0;      ///< How much guests take to it, from 0 to 20 at most; likewise
     };
 
     /// How a species breeds, from its statistics block.
@@ -94,7 +95,7 @@ namespace rct3::ovl::animal
     /// Animal species of one part of an overlay: pointer symbols tagged "was". Parks name a species by its
     /// symbol name. The record holds a pointer to its own name at 0x04, its name, description and icon references from 0x08, four pointers to the animals
     /// (each with its model, motion set, description, icon and price), a pointer to the name of its shelter and the fence strength it needs. Two more
-    /// pointers lead to blocks of its care: at 0x28 the middle of its animals' nature (appetite at 0x00, sociability at 0x08, both i32) and at 0x2C its
+    /// pointers lead to blocks of its care: at 0x28 the middle of its animals' nature (appetite at 0x00, appeal to guests at 0x04, sociability at 0x08, all i32) and at 0x2C its
     /// statistics (the number of species it preys on, i32 at 0x00, a pointer at 0x04 to as many pointers to their own names, and the
     /// space each animal wants, i32 at 0x0C; further on, how it breeds). An animal's block holds how dangerous it is (i32 at
     /// 0x4C) and its sounds: a count (i32 at 0x50) and a pointer (0x54) to that many entries of 0x2C bytes: the sound reference, the motion slot (i32), a delay,

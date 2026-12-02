@@ -1426,6 +1426,17 @@ declare namespace animals {
     function placeToy(symbol: string, tile: { col: Tiles; row: Tiles }): number | null;
     /** Takes the toy `id` (as toys() gives it) away, as its window's button does; nothing is paid back. */
     function removeToy(id: number): boolean;
+    /** What guests made of the animal `id` (as animals.list() gives it): their latest thoughts about it, newest first,
+     *  each by its thought number (as a person's `thoughts` numbers them), the guest's name and when, in park seconds; its
+     *  adopters, each with the fee they signed up at and whether they are still in the park; and its monthly fee. */
+    function looks(id: number): {
+        thoughts: { kind: number; guest: string; time: Seconds }[];
+        adopters: { name: string; signed_at: Money; here: boolean }[];
+        fee: Money;
+    };
+    /** Sets the monthly fee to adopt the animal `id` to `fee`, as its Adoptions tab's spinner does: from 100 to
+     *  1000 hundredths in steps of 25. Returns whether it took. */
+    function setAdoptionFee(id: number, fee: Money): boolean;
     /** The animal houses, each with a number of its own, its placed object and its keeper's hut's (0 for none), the
      *  enclosure it stands in (-1 for none), the keepers who look after it, and the point of the map its troughs
      *  stand on, in tiles. Each keeper has a number of their own, the job in hand, what they are at it on (the

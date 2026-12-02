@@ -34,8 +34,8 @@
 //   "DAYM" v1  simulation::DayMode: which part of the day the park keeps. Saves made before it lack it; they keep
 //              the original park's mode.
 //   "ANML" v9  SavedAnimals: the enclosures with their fences' wear, animal houses, animals and their dung, with
-//              their care, and each animal's entity, dice, family, age, pregnancy and the prey it is after; the
-//              bodies of killed animals; the toys. Saves made before it lack it, and v2 to v8 are skipped; their
+//              their care, and each animal's entity, dice, family, age, pregnancy, the prey it is after, guests'
+//              thoughts about it and its adoption; the bodies of killed animals; the toys. Saves made before it lack it, and v2 to v8 are skipped; their
 //              enclosures are read again from the original park.
 //   "POOL" v11 park::pools::PoolMap: the swimming pools the player laid, their extras and changing rooms with how
 //              each has run; their pieces are built again on loading. Only when there are any. v10 and before are
@@ -70,6 +70,7 @@
 #include "save/model/world.hpp"
 #include "save/summary.hpp"
 #include "simulation/animal_care.hpp"
+#include "simulation/animal_looks.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
 #include "simulation/day_clock.hpp"
@@ -225,6 +226,9 @@ namespace rct3::parkfile
         /// Of SavedAnimals::animals: its parents, the father of the young it carries, and the animal it plays with.
         std::optional<i32> mother { }, father { }, mate { }, partner { };
         std::optional<i32> quarry { }; ///< Of SavedAnimals::animals: the prey it is running after
+        std::optional<simulation::AnimalThoughts> thoughts { };
+        /// Its adopters each with the entity they were in the run saved, theirs again if that guest is back by name.
+        std::optional<simulation::Adoption> adoption { };
     };
 
     /// Dung left lying.

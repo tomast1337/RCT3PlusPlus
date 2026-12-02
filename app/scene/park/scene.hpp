@@ -74,6 +74,7 @@
 #include "scene/zoo_animals.hpp"
 #include "simulation/actions/queue.hpp"
 #include "simulation/animal_care.hpp"
+#include "simulation/animal_looks.hpp"
 #include "simulation/boat.hpp"
 #include "simulation/components.hpp"
 #include "simulation/day_clock.hpp"
@@ -456,8 +457,25 @@ namespace rct3::scene::park
     {
         bool crated = false;
         bool escaped = false;
+        f32 thought_at = 0; ///< When the newest thought about it was had
+        usize adopters = 0;
+        i64 fee = 0;
         bool operator==(const AnimalDoing&) const = default;
     };
+
+    /// What `animal`'s window shows of the animal `a` that changes as the park runs.
+    [[nodiscard]] inline AnimalDoing animal_doing(const entt::registry& r, entt::entity animal, const simulation::Animal& a)
+    {
+        const auto* thoughts = r.try_get<simulation::AnimalThoughts>(animal);
+        const auto* adoption = r.try_get<simulation::Adoption>(animal);
+        return {
+            .crated = a.job == simulation::AnimalJob::Crated,
+            .escaped = a.escaped,
+            .thought_at = thoughts != nullptr && !thoughts->recent.empty() ? thoughts->recent.front().time.value : 0,
+            .adopters = adoption != nullptr ? adoption->adopters.size() : 0,
+            .fee = adoption != nullptr ? adoption->fee.value : simulation::Adoption { }.fee.value,
+        };
+    }
 
     struct ParkScene
     {

@@ -429,6 +429,15 @@ namespace rct3::scene::park
                 if (duty.house == home)
                     if (const auto shown = std::ranges::find(scene.shown_people, k, &ShownPerson::guest); shown != scene.shown_people.end() && shown->staff && shown->saved < scene.people.staff.size())
                         f.house->keepers.push_back(ui::screens::info::person_name({ .staff = &scene.people.staff[shown->saved] }, strings));
+            // Guests' thoughts about the animals of its enclosure, newest first.
+            const std::optional<i32> enclosure = r.get<simulation::AnimalHouse>(home).enclosure;
+            for (const auto [e, animal, thoughts] : r.view<const simulation::Animal, const simulation::AnimalThoughts>().each())
+                if (enclosure && animal.enclosure == enclosure)
+                    for (const simulation::AnimalThought& t : thoughts.recent)
+                        f.house->thoughts.push_back({ .thought = t, .animal = strings::to_utf16(animal.name) });
+            std::ranges::stable_sort(f.house->thoughts, std::ranges::greater { }, [](const ui::screens::info::HouseThought& t) { return t.thought.time.value; });
+            if (f.house->thoughts.size() > simulation::kAnimalLookRates.kept)
+                f.house->thoughts.resize(simulation::kAnimalLookRates.kept);
         }
         if (const auto room = pool_room(scene, o))
         {
@@ -524,7 +533,15 @@ namespace rct3::scene::park
             if (animal != nullptr)
             {
                 f.animal = *animal;
-                scene.shown_animal_doing = AnimalDoing { .crated = animal->job == simulation::AnimalJob::Crated, .escaped = animal->escaped };
+                scene.shown_animal_doing = animal_doing(r, *scene.shown_animal, *animal);
+                if (const auto* thoughts = r.try_get<simulation::AnimalThoughts>(*scene.shown_animal))
+                    f.thoughts = thoughts->recent;
+                if (const auto* adoption = r.try_get<simulation::Adoption>(*scene.shown_animal))
+                {
+                    f.fee = adoption->fee;
+                    for (const simulation::Adopter& a : adoption->adopters)
+                        f.adopters.push_back(a.name);
+                }
                 // The kind's facts, from its own animal in the catalogue: each kind lists its adult male, adult
                 // female, young male and young female in turn.
                 const bool listed = scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready;

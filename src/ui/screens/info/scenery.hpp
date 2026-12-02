@@ -11,6 +11,7 @@
 #include "park/pools/pools.hpp"
 #include "save/model/rides.hpp"
 #include "save/model/world.hpp"
+#include "simulation/animal_looks.hpp"
 #include "simulation/animals.hpp"
 #include "ui/money_text.hpp"
 #include "ui/screens/info/panel.hpp"
@@ -113,6 +114,13 @@ namespace rct3::ui::screens::info
         i32 gift = 0;                            ///< Of `gifts`
     };
 
+    /// A guest's thought about an animal of a house's enclosure.
+    struct HouseThought
+    {
+        simulation::AnimalThought thought { };
+        std::u16string animal { }; ///< Its name
+    };
+
     /// An animal house, and those who live in it and look after it.
     struct AnimalHouseFacts
     {
@@ -120,6 +128,8 @@ namespace rct3::ui::screens::info
         std::vector<std::u16string> keepers { };
         simulation::FeedingSchedule schedule { simulation::FeedingSchedule::Normal };
         Currency currency { }; ///< Of its food's cost
+        /// Guests' thoughts about the animals of its enclosure, newest first.
+        std::vector<HouseThought> thoughts { };
     };
 
     struct SceneryTabInfo

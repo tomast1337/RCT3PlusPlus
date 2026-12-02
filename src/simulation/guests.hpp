@@ -191,6 +191,13 @@ namespace rct3::simulation
         units::Money spent_drink { };
         units::Money spent_souvenirs { };
         bool needs_cash = false; ///< Could not afford something since they last drew cash
+        f32 generosity = 1;      ///< How freely they give, from about 0.9 to 2.5: a generous guest adopts animals more readily
+    };
+
+    /// When a guest walking about next looks at an animal; on guests of parks with animals.
+    struct AnimalWatch
+    {
+        units::Seconds next { };
     };
 
     /// `v` kept within 0..1.

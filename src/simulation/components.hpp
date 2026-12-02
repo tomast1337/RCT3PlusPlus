@@ -185,6 +185,21 @@ namespace rct3::simulation
         AnimalIsBoring = 220,       ///< Watched animals with little to see
         AnimalLooksHealthy = 222,   ///< Watched animals in fine health
         AnimalLooksUnhealthy = 202, ///< Watched animals in poor health
+        AnimalLooksHungry = 213,    ///< Saw an animal going hungry
+        AnimalEating = 215,         ///< Saw an animal eat
+        AnimalCuddly = 216,         ///< Saw a young animal
+        AnimalCute = 217,           ///< Likewise
+        AnimalUgly = 218,           ///< Did not care for the look of a grown animal
+        AnimalFunny = 219,          ///< Found an animal funny to watch
+        AnimalHavingFun = 224,      ///< Saw an animal at play
+        AnimalDirty = 225,          ///< Saw an animal in a dirty enclosure
+        AnimalClean = 226,          ///< Saw an animal in a clean enclosure
+        AnimalPreference = 227,     ///< Liked an animal's kind
+        AnimalLooksLike = 228,      ///< Saw an animal that looks like someone in their party
+        AnimalAntiSocial = 248,     ///< Saw an animal annoyed by a crowd of others
+        AnimalLonely = 249,         ///< Saw an animal short of company of its kind
+        AnimalPregnant = 254,       ///< Saw an animal expecting young
+        PandaPregnant = 255,        ///< Saw a panda expecting young
         // rct3++'s own, numbered on past the game's, with texts of rct3++'s (ui/thought_text.hpp)
         WaitingForFriends = 256, ///< Waiting by a ride for the rest of their party
         RodeTogether = 257,      ///< Rode in one load with others of their party

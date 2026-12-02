@@ -6,6 +6,7 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "simulation/animal_looks.hpp"
 #include "simulation/animals.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/string_table.hpp"
@@ -56,6 +57,7 @@ namespace rct3::ui::screens::info
         Sell,    ///< Asks whether to sell it
         Move,    ///< Lifts it into its crate, to be set down elsewhere
         Remove,  ///< Of a toy: takes it away
+        Fee,     ///< Its adoption fee
     };
 
     [[nodiscard]] constexpr i32 animal_control(AnimalControl control)
@@ -73,9 +75,15 @@ namespace rct3::ui::screens::info
         std::string_view species_text { }; ///< String key of its species' name
         /// The species' own name as its data spells it, which the string keys of its facts start with.
         std::string_view species_own_name { };
-        f32 rarity = 0;                  ///< From 0, common, to 1, endangered
-        std::string_view house_text { }; ///< String key of the name of the animal house its kind needs
+        f32 rarity = 0;                                      ///< From 0, common, to 1, endangered
+        std::string_view house_text { };                     ///< String key of the name of the animal house its kind needs
+        std::vector<simulation::AnimalThought> thoughts { }; ///< Guests' about it, newest first
+        std::vector<std::string> adopters { };               ///< Their names
+        units::Money fee { simulation::Adoption { }.fee };   ///< To adopt it, a month
     };
+
+    /// A line of a guest's thought about the animal `animal`: who had it and what they thought.
+    [[nodiscard]] InfoLine animal_thought_line(const simulation::AnimalThought& thought, std::u16string_view animal, const StringTable& strings);
 
     [[nodiscard]] InfoPage animal_page(AnimalTab tab, const AnimalFacts& facts, const StringTable& strings);
 

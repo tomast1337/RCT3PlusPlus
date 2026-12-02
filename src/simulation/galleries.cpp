@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "simulation/galleries.hpp"
 
+#include "simulation/animal_looks.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
 #include "simulation/guests.hpp"
@@ -84,10 +85,18 @@ namespace rct3::simulation
         Gallery& g = r.get<Gallery>(gallery);
         auto& happiness = r.get<Mood>(guest).happiness.value;
         happiness = clamp01(happiness + k.cheer.value * (g.excitement.value - k.boring.value) / (1 - k.boring.value));
-        const ThoughtKind thought = g.animals_health.value < k.unwell.value ? ThoughtKind::AnimalLooksUnhealthy : g.excitement.value < k.boring.value ? ThoughtKind::AnimalIsBoring : random::chance(r.get<Dice>(guest).state, 0.5) ? ThoughtKind::AnimalLooksHealthy : ThoughtKind::SeeAnimal;
-        think(r, guest, thought, gallery, now);
+        // They look at one of the animals in it, which may give them a thought about it and win it an adopter; with
+        // none out to see, the gallery bores them.
+        std::vector<entt::entity> seen;
+        for (const auto [e, animal] : r.view<const Animal>(entt::exclude<Held>).each())
+            if (g.enclosure && animal.enclosure == g.enclosure && animal.job != AnimalJob::Crated && animal.job != AnimalJob::AwaitingPickup && !animal.escaped)
+                seen.push_back(e);
+        if (seen.empty())
+            think(r, guest, ThoughtKind::AnimalIsBoring, gallery, now);
+        else
+            (void)look_at_animal(r, guest, seen[random::below(r.get<Dice>(guest).state, seen.size())], kAnimalLookRates.gallery, now);
         ++g.watched;
-        g.pleased += thought == ThoughtKind::SeeAnimal || thought == ThoughtKind::AnimalLooksHealthy ? 1 : 0;
+        g.pleased += !seen.empty() && g.animals_health.value >= k.unwell.value && g.excitement.value >= k.boring.value ? 1 : 0;
     }
 
 } // namespace rct3::simulation

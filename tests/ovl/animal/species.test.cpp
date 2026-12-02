@@ -86,7 +86,7 @@ TEST_CASE("an animal pointer outside the data leaves that animal out")
     CHECK_FALSE(items[0].species->breeding.has_value());
 }
 
-TEST_CASE("an animal species gives the space, appetite and sociability its animals have, from its care blocks")
+TEST_CASE("an animal species gives the space, appetite, appeal and sociability its animals have, from its care blocks")
 {
     Pool pool;
     pool.add("wombat:was");
@@ -101,6 +101,7 @@ TEST_CASE("an animal species gives the space, appetite and sociability its anima
     const auto items = read_animal_species(overlay, overlay.common());
     REQUIRE(items[0].species.has_value());
     CHECK(items[0].species->care.appetite == 7);
+    CHECK(items[0].species->care.appeal == 11);
     CHECK(items[0].species->care.sociability == 16);
     CHECK(items[0].species->care.space == 40);
 }

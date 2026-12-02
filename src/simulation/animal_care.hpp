@@ -40,6 +40,8 @@ namespace rct3::simulation
         i32 space = 0;                  ///< Tiles of enclosure it wants; 0 while its species is not known, which never lacks room
         i32 appetite = 10;              ///< 1 to 20: the more, the sooner it is hungry again
         i32 sociability = 10;           ///< 0 to 20: the more, the more of its kind it wants about it
+        i32 appeal = 10;                ///< 0 to 20: the more, the more guests who see it take to it
+        f32 rarity = 0;                 ///< Of its kind, from 0, common, to 1, endangered
         units::Share habitat { 1 };     ///< Its enclosure, for it: the room and the plants
         units::Share most_health { 1 }; ///< As far as its habitat and company let its health mend
         bool annoyed = false;           ///< By a crowd of other animals
@@ -103,7 +105,7 @@ namespace rct3::simulation
     inline constexpr std::string_view kConfiscated = "WildAnimalMessage_Confiscated";
 
     /// The care of a new animal of a species with `species`' care, eating at the house `house`: its appetite and
-    /// sociability near the species', by `dice`.
+    /// sociability and appeal near the species', by `dice`.
     [[nodiscard]] AnimalCare care_for(const ovl::animal::SpeciesCare& species, std::string_view house, random::RandomState& dice);
 
     /// Whether the animal `animal` of `r` eats at the house `house`: one of its species' kind, or any for an animal or

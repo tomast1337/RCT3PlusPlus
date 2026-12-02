@@ -56,7 +56,7 @@ namespace rct3::simulation
             const save::model::Cash& c = g.cash;
             if (g.favourite_ride)
                 r.emplace<Favourite>(e, Favourite { .ride = entt::null, .saved = g.favourite_ride.id, .score = g.favourite_ride_rating });
-            r.emplace<Wallet>(e, Wallet { .cash = { c.current }, .bank = { c.bank }, .withdrawn = { c.withdrawn }, .spent = { c.total_spent }, .spent_entry = { c.spent_park_entry }, .spent_rides = { c.spent_rides }, .spent_food = { c.spent_food }, .spent_drink = { c.spent_drink }, .spent_souvenirs = { c.spent_souvenirs }, .needs_cash = g.needs_cash });
+            r.emplace<Wallet>(e, Wallet { .cash = { c.current }, .bank = { c.bank }, .withdrawn = { c.withdrawn }, .spent = { c.total_spent }, .spent_entry = { c.spent_park_entry }, .spent_rides = { c.spent_rides }, .spent_food = { c.spent_food }, .spent_drink = { c.spent_drink }, .spent_souvenirs = { c.spent_souvenirs }, .needs_cash = g.needs_cash, .generosity = g.price_modifier.value_or(1) });
             if (g.ride_preference.max > g.ride_preference.min || g.pool_preference)
             {
                 Taste taste;

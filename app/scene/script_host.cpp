@@ -1782,6 +1782,27 @@ namespace rct3::scene
             const entt::entity e = a.at(0).is_number_unsigned() ? entt::entity { a[0].get<entt::id_type>() } : entt::null;
             return Json(apply_now(park, simulation::actions::RemoveToy { .toy = e }).has_value());
         });
+        engine_.define("animals.looks", [this](const Json& a) -> Json {
+            const park::ParkScene& park = park_of(park_);
+            const entt::entity e = a.at(0).is_number_unsigned() ? entt::entity { a[0].get<entt::id_type>() } : entt::null;
+            if (!park.sim.registry.valid(e) || !park.sim.registry.all_of<simulation::Animal>(e))
+                throw std::invalid_argument("animals.looks takes an animal's id from animals.list()");
+            Json thoughts = Json::array();
+            if (const auto* kept = park.sim.registry.try_get<simulation::AnimalThoughts>(e))
+                for (const simulation::AnimalThought& t : kept->recent)
+                    thoughts.push_back({ { "kind", std::to_underlying(t.kind) }, { "guest", t.guest }, { "time", t.time.value } });
+            Json adopters = Json::array();
+            const auto* adoption = park.sim.registry.try_get<simulation::Adoption>(e);
+            if (adoption != nullptr)
+                for (const simulation::Adopter& adopter : adoption->adopters)
+                    adopters.push_back({ { "name", adopter.name }, { "signed_at", adopter.signed_at.value }, { "here", adopter.guest != entt::null && park.sim.registry.valid(adopter.guest) } });
+            return Json { { "thoughts", std::move(thoughts) }, { "adopters", std::move(adopters) }, { "fee", adoption != nullptr ? adoption->fee.value : simulation::Adoption { }.fee.value } };
+        });
+        engine_.define("animals.setAdoptionFee", [this](const Json& a) {
+            park::ParkScene& park = park_of(park_);
+            const entt::entity e = a.at(0).is_number_unsigned() ? entt::entity { a[0].get<entt::id_type>() } : entt::null;
+            return Json(apply_now(park, simulation::actions::SetAdoptionFee { .animal = e, .fee = { a.at(1).get<i64>() } }).has_value());
+        });
         engine_.define("animals.calls", [this](const Json&) {
             Json out = Json::object();
             for (const auto& [sound, count] : park_of(park_).drawn_animals.called_since_open)

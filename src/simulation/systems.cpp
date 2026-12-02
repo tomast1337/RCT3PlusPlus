@@ -5,6 +5,7 @@
 #include "math/portable.hpp"
 #include "park/terrain_mesh.hpp"
 #include "profiling/profiler.hpp"
+#include "simulation/animal_looks.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/coaster.hpp"
 #include "simulation/components.hpp"
@@ -198,6 +199,7 @@ namespace rct3::simulation
             };
             // How often a guest with empties drops one, for the guards about.
             const std::vector<entt::entity> guests = sorted(guests_view);
+            const bool animals_about = !r.view<const Animal>().empty();
             const f64 littering = kTuning.litter.dropping.value / (1 + guards * kTuning.litter.guard_calm / std::max(static_cast<f32>(guests.size()), 1.0f));
             for (const entt::entity g : guests)
             {
@@ -225,6 +227,20 @@ namespace rct3::simulation
                     {
                         think(r, g, ThoughtKind::ReallyTidy, entt::null, now);
                         mood.happiness.value = clamp01(mood.happiness.value + kTuning.surroundings.tidy_cheer.value);
+                    }
+                }
+                // In a park with animals, a guest walking about looks at the nearest in sight every so often, each at
+                // a moment of their own.
+                if (animals_about && r.all_of<Visitor>(g) && !r.any_of<Watching, Gesture>(g))
+                {
+                    const auto& k = kAnimalLookRates;
+                    const auto again = [&] { return units::Seconds { now + k.every.value + k.spread.value * static_cast<f32>(random::between(dice.state, 0.0, 1.0)) }; };
+                    auto& watch = r.get_or_emplace<AnimalWatch>(g, AnimalWatch { .next = again() });
+                    if (now >= watch.next.value)
+                    {
+                        watch.next = again();
+                        if (const auto seen = animal_in_sight(r, r.get<Pose>(g).position))
+                            (void)look_at_animal(r, g, *seen, k.walking, now);
                     }
                 }
                 // Sitting rests a guest, watching cheers them; then they walk on.

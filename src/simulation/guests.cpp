@@ -1874,7 +1874,13 @@ namespace rct3::simulation
             const auto* draw = r.ctx().find<Draw>();
             const auto around = [&](units::Money average, units::Money fallback) { return units::Money { std::llround(static_cast<f64>(average.value > 0 ? average.value : fallback.value) * (1 + random::between(dice, -1.0, 1.0) * kTuning.arrivals.cash_spread.value)) }; };
             const units::Money cash = around(draw != nullptr ? draw->guest_cash : units::Money { }, kTuning.arrivals.cash);
-            r.emplace<Wallet>(guest, cash, around(draw != nullptr ? draw->guest_bank : units::Money { }, kTuning.arrivals.bank));
+            // Generosity a little either side of 1 for most; some well over, a few far over, as in the original game.
+            f32 generosity = 0.9f + 0.2f * static_cast<f32>(random::between(dice, 0.0, 1.0));
+            if (random::chance(dice, 0.4))
+                generosity += 0.6f * static_cast<f32>(random::between(dice, 0.0, 1.0));
+            if (random::chance(dice, 0.05))
+                generosity += static_cast<f32>(random::between(dice, 0.0, 1.0));
+            r.emplace<Wallet>(guest, Wallet { .cash = cash, .bank = around(draw != nullptr ? draw->guest_bank : units::Money { }, kTuning.arrivals.bank), .generosity = generosity });
             start_walking(world, guest, at);
             ++r.ctx().emplace<Turnstile>().in[static_cast<usize>(age)];
         }

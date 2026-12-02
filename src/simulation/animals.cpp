@@ -4,6 +4,7 @@
 #include "core/types.hpp"
 #include "math/portable.hpp"
 #include "simulation/animal_care.hpp"
+#include "simulation/animal_looks.hpp"
 #include "simulation/animal_release.hpp"
 #include "simulation/components.hpp"
 #include "simulation/guests.hpp"
@@ -310,6 +311,10 @@ namespace rct3::simulation
             // born in the park, as no shipped park has either; settle both with a park saved just after a birth.
             animal.rest = months(std::max(0.0f, z.dont_breed_timer));
             animal.origin = (z.flags & 1) != 0 ? AnimalOrigin::Bred : AnimalOrigin::Bought;
+            // shortcut: the fee only; the adopters and the thoughts about it are not read from the park yet, read
+            // them once the save's adopter list is parsed.
+            if (z.adoption_fee != Adoption { }.fee.value && z.adoption_fee > 0)
+                r.emplace<Adoption>(e, Adoption { .fee = { z.adoption_fee }, .due = kAnimalMonth });
             placed.push_back(e);
         }
         // The families, once every animal is in.
@@ -806,6 +811,8 @@ namespace rct3::simulation
                 r.emplace<Danger>(y, *danger);
             if (const auto* hunter = r.try_get<Hunter>(m))
                 r.emplace<Hunter>(y, Hunter { .prey = hunter->prey });
+            if (const auto* care = r.try_get<AnimalCare>(m)) // Its kind's look to guests
+                r.emplace<AnimalCare>(y, AnimalCare { .appeal = care->appeal, .rarity = care->rarity });
             Animal& out = r.get<Animal>(y);
             out.job = AnimalJob::Idle;
             out.busy = { };

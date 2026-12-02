@@ -16,6 +16,7 @@ namespace rct3::ui
     {
         constexpr std::string_view kKeyPrefix = "Thought_";
         constexpr std::u16string_view kNameMark = u"%NAME%";
+        constexpr std::u16string_view kMemberMark = u"%RANDOMGROUPMEMBERNAME%";
         /// Texts tried for one thought at most; no thought has nearly as many.
         constexpr i32 kMostTexts = 32;
 
@@ -353,7 +354,7 @@ namespace rct3::ui
         return std::format("{}{}", key, (variant % count + count) % count + 1);
     }
 
-    std::u16string thought_text(const StringTable& strings, i32 id, i64 variant, std::u16string_view name)
+    std::u16string thought_text(const StringTable& strings, i32 id, i64 variant, std::u16string_view name, std::u16string_view member)
     {
         const std::string key = thought_text_key(strings, id, variant);
         if (key.empty())
@@ -361,6 +362,9 @@ namespace rct3::ui
         std::u16string text(strings.get(key));
         for (auto at = text.find(kNameMark); at != std::u16string::npos; at = text.find(kNameMark, at + name.size()))
             text.replace(at, kNameMark.size(), name);
+        if (!member.empty())
+            for (auto at = text.find(kMemberMark); at != std::u16string::npos; at = text.find(kMemberMark, at + member.size()))
+                text.replace(at, kMemberMark.size(), member);
         return text;
     }
 

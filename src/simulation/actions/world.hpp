@@ -222,6 +222,7 @@ namespace rct3::simulation::actions
             SetDown,  ///< `who` set down at `at`
             Toy,      ///< The toy `who` bought for `cost`, dropped at `at`
             ToyGone,  ///< The toy `who` taken away
+            Fee,      ///< The adoption fee of the animal `who` changed
         };
         By by;
         entt::entity who = entt::null;

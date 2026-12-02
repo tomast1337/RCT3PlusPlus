@@ -9,6 +9,7 @@
 #include "random/generator.hpp"
 #include "simulation/actions/ids.hpp"
 #include "simulation/animal_care.hpp"
+#include "simulation/animal_looks.hpp"
 #include "simulation/animal_release.hpp"
 #include "simulation/animal_sale.hpp"
 #include "simulation/components.hpp"
@@ -271,7 +272,8 @@ namespace rct3::simulation::actions
             .flying = world.park.speed.speed == Speed::Fastest ? units::Seconds { } : kAnimalRates.delivery,
         };
         const entt::entity added = add_animal(world.sim, animal, at);
-        world.sim.registry.emplace<AnimalCare>(added, care_for(item.care, item.needs, world.sim.gameplay));
+        AnimalCare& care = world.sim.registry.emplace<AnimalCare>(added, care_for(item.care, item.needs, world.sim.gameplay));
+        care.rarity = item.rarity;
         if (!item.prey.empty())
             world.sim.registry.emplace<Hunter>(added, Hunter { .prey = item.prey });
         world.sim.registry.emplace<Danger>(added, Danger { .by_age = item.danger });
@@ -504,6 +506,26 @@ namespace rct3::simulation::actions
     {
         remove_toy(world.sim, action.toy);
         world.changed.zoo.push_back({ .by = ZooChanged::By::ToyGone, .who = action.toy });
+    }
+
+    Outcome check(const World& world, const SetAdoptionFee& action)
+    {
+        const entt::registry& r = world.sim.registry;
+        if (!r.valid(action.animal) || !r.all_of<Animal>(action.animal))
+            return std::unexpected(Refusal::Missing);
+        const auto& k = kAnimalLookRates;
+        if (action.fee < k.fee_least || action.fee > k.fee_most || (action.fee.value - k.fee_least.value) % k.fee_step.value != 0)
+            return std::unexpected(Refusal::Forbidden);
+        const auto* adoption = r.try_get<Adoption>(action.animal);
+        if ((adoption != nullptr ? adoption->fee : Adoption { }.fee) == action.fee)
+            return std::unexpected(Refusal::NothingToDo);
+        return Checked { };
+    }
+
+    void apply(World& world, const SetAdoptionFee& action)
+    {
+        world.sim.registry.get_or_emplace<Adoption>(action.animal, Adoption { .due = kAnimalMonth }).fee = action.fee;
+        world.changed.zoo.push_back({ .by = ZooChanged::By::Fee, .who = action.animal });
     }
 
 } // namespace rct3::simulation::actions

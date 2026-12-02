@@ -79,8 +79,9 @@ namespace rct3::simulation
     /// How many guests watch at the gallery `gallery` of `r` now.
     [[nodiscard]] usize watching(const entt::registry& r, entt::entity gallery);
 
-    /// The guest `guest` of `r` starts watching at `gallery`: their happiness follows its excitement, and they think of
-    /// what they see. `now` is the game time.
+    /// The guest `guest` of `r` starts watching at `gallery`: their happiness follows its excitement, and they look at
+    /// one of the animals in it (animal_looks.hpp), which may give them a thought about it and lead them to adopt it.
+    /// `now` is the game time.
     // shortcut: the thought comes as they start watching, not as they leave; move it once guests step through a
     // gallery's walkway to its windows.
     void watch_animals(entt::registry& r, entt::entity guest, entt::entity gallery, f32 now);

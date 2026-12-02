@@ -4,11 +4,13 @@
 #include "core/types.hpp"
 #include "parkfile/binary.hpp"
 #include "random/generator.hpp"
+#include "simulation/animal_looks.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/swimming.hpp"
+#include "simulation/toys.hpp"
 #include "units/units.hpp"
 
 #include <algorithm>
@@ -624,6 +626,51 @@ TEST_CASE("a save keeps the enclosures with their fences' wear, animal houses wi
     CHECK(duty.goal == glm::vec3 { 2, 0, 3 });
     CHECK(duty.target == l.view<const Dung>().front());
     CHECK(duty.busy.value == 4);
+}
+
+TEST_CASE("a save keeps an animal's toys, the thoughts guests had about it and its adopters")
+{
+    using namespace simulation;
+    SimWorld world;
+    auto& r = world.registry;
+    const entt::entity yak = add_animal(world, { .species = "yak", .name = "Yak", .enclosure = std::optional { 0 } }, { 3, 0, 1 });
+    r.emplace<AnimalThoughts>(yak, AnimalThoughts { .recent = { { .kind = ThoughtKind::AnimalLooksLike, .guest = "Ann B", .like = "Bob C" } } });
+    r.emplace<Adoption>(yak, Adoption { .fee = { 250 }, .adopters = { { .name = "Ann B", .signed_at = { 200 } } } });
+    const entt::entity ball = add_toy(world, { .symbol = "Ball", .overlay = "Items", .wear = { 0.1f }, .condition = { 0.6f }, .enclosure = std::optional { 0 } }, { 2, 0, 2 });
+    r.get<Toy>(ball).player = yak;
+
+    parkfile::SavedPark park = small_park();
+    park.people = parkfile::keep_people(world, { }, { });
+    park.animals = parkfile::keep_animals(world, { });
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    REQUIRE_MESSAGE(read, (read ? "" : read.error()));
+    REQUIRE(read->animals);
+
+    SimWorld loaded;
+    auto& l = loaded.registry;
+    parkfile::place_animals(loaded, *read->animals, parkfile::place_staff(loaded, *read->people));
+    const auto animals = l.view<const Animal>();
+    REQUIRE(std::ranges::distance(animals) == 1);
+    const entt::entity yak2 = animals.front();
+    REQUIRE(l.all_of<AnimalThoughts, Adoption>(yak2));
+    const AnimalThoughts& thoughts = l.get<AnimalThoughts>(yak2);
+    REQUIRE(thoughts.recent.size() == 1);
+    CHECK(thoughts.recent[0].kind == ThoughtKind::AnimalLooksLike);
+    CHECK(thoughts.recent[0].guest == "Ann B");
+    CHECK(thoughts.recent[0].like == "Bob C");
+    const Adoption& adoption = l.get<Adoption>(yak2);
+    CHECK(adoption.fee.value == 250);
+    REQUIRE(adoption.adopters.size() == 1);
+    CHECK(adoption.adopters[0].name == "Ann B");
+    CHECK(adoption.adopters[0].signed_at.value == 200);
+    const auto toys = l.view<const Toy, const Pose>();
+    REQUIRE(std::ranges::distance(toys) == 1);
+    const Toy& toy = toys.get<const Toy>(toys.front());
+    CHECK(toy.symbol == "Ball");
+    CHECK(toy.condition.value == doctest::Approx(0.6f));
+    CHECK(toy.enclosure == std::optional { 0 });
+    CHECK(toy.player == yak2);
+    CHECK(toys.get<const Pose>(toys.front()).position == glm::vec3 { 2, 0, 2 });
 }
 
 TEST_CASE("a save keeps the house a keeper is filling the troughs of")

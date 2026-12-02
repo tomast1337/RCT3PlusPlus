@@ -834,7 +834,7 @@ namespace rct3::parkfile
             }
             if (tag == "ANML")
             {
-                if (park.animals || version < 2 || version > 9) // 2 adds each dung's size, 3 the wear of each tile's fence, 4 the care of each animal and house, 5 their entities and dice, 6 the animals' families, ages and pregnancies, 7 the births under way, where each animal came from and the animals at play, 8 the predators' prey and the bodies they left, 9 the toys
+                if (park.animals || version < 2 || version > 9) // 2 adds each dung's size, 3 the wear of each tile's fence, 4 the care of each animal and house, 5 their entities and dice, 6 the animals' families, ages and pregnancies, 7 the births under way, where each animal came from and the animals at play, 8 the predators' prey and the bodies they left, 9 the toys and the animals' guest thoughts and adopters
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
                 // A park saved before is opened as one saved before the animals were kept.
                 if (version < 9)

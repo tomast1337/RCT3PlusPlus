@@ -38,7 +38,7 @@ jobs:
     name: ${{ matrix.cache == 'sanitize' && 'build and test (ASan + UBSan)' || 'build and test' }}
     needs: format
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     container:
       image: gcc:16
     strategy:

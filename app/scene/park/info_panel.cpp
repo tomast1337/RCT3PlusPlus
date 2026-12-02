@@ -23,6 +23,7 @@
 #include "simulation/staff/care.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/systems.hpp"
+#include "simulation/toys.hpp"
 #include "simulation/tuning.hpp"
 #include "simulation/vip.hpp"
 #include "strings/ascii.hpp"
@@ -34,6 +35,7 @@
 #include <chrono>
 #include <cstdint>
 #include <future>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -503,6 +505,16 @@ namespace rct3::scene::park
                 f.house->currency = info_units(assets, options).currency;
             panel.show_page(ui::screens::info::scenery_page(scene.prop_tab, f, *assets.strings));
         }
+        else if (const auto* toy = scene.shown_animal && scene.sim.registry.valid(*scene.shown_animal) ? scene.sim.registry.try_get<simulation::Toy>(*scene.shown_animal) : nullptr)
+        {
+            ui::screens::info::ToyFacts f { .condition = toy->condition, .played_with = toy->player != entt::null };
+            if (scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+                for (const rct3::park::BuildItem& item : scene.build.items.get())
+                    if (item.kind == rct3::park::BuildKind::AnimalToy && item.symbol == toy->symbol)
+                        f.name_text = item.name_text;
+            scene.shown_toy = f;
+            panel.show_page(ui::screens::info::toy_page(f, *assets.strings));
+        }
         else if (scene.shown_animal)
         {
             const auto& r = scene.sim.registry;
@@ -604,11 +616,12 @@ namespace rct3::scene::park
 
     void open_animal(ParkScene& scene, ui::screens::info::InfoPanel& panel, entt::entity animal, const ui::InterfaceAssets& assets, const config::game::GameOptions& options)
     {
-        if (!scene.sim.registry.all_of<simulation::Animal>(animal))
+        const bool toy = scene.sim.registry.all_of<simulation::Toy>(animal);
+        if (!toy && !scene.sim.registry.all_of<simulation::Animal>(animal))
             return;
         std::vector<ui::screens::info::InfoTab> tabs;
         usize picked = 0;
-        for (const ui::screens::info::AnimalTabInfo& t : ui::screens::info::kAnimalTabs)
+        for (const ui::screens::info::AnimalTabInfo& t : ui::screens::info::kAnimalTabs | std::views::take(toy ? 1 : ui::screens::info::kAnimalTabs.size()))
         {
             if (t.tab == scene.animal_tab)
                 picked = tabs.size();

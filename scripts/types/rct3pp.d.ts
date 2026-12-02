@@ -1379,7 +1379,8 @@ declare namespace animals {
             | "birthing"
             | "playing"
             | "tranquilised"
-            | "awaiting_pickup";
+            | "awaiting_pickup"
+            | "playing_with_toy";
     }[];
     /** The animals' calls since the park opened, by sound: one each time a motion with sounds starts or comes round,
      *  whether or not it was heard (none are with --no-audio). */
@@ -1400,8 +1401,31 @@ declare namespace animals {
      *  once out. The crate opens after a while. False, and nothing done, off the park's own land, and for one held,
      *  or lowered by the helicopter. An escaped one set down in an enclosure counts on the escaped-animals goals. */
     function move(id: number, tile: { col: Tiles; row: Tiles }): boolean;
-    /** The animal whose window is open, and its open tab by its help's string key; undefined when none is. */
+    /** The animal or toy whose window is open, and its open tab by its help's string key; undefined when none is. */
     function shown(): { id: number; tab: string } | undefined;
+    /** The animals' toys, each with a number of its own, its symbol in the build lists, its condition from whole (1)
+     *  to gone (0), what each hit or bite takes of it, the animals it is for (plant-eaters, meat-eaters, strong ones;
+     *  none set for any), whether it is food (an ice block for one diet), its enclosure, the id of the animal playing
+     *  with it (-1 for none) and where it lies, in tiles. */
+    function toys(): {
+        id: number;
+        symbol: string;
+        condition: number;
+        wear: number;
+        for_plant_eaters: boolean;
+        for_meat_eaters: boolean;
+        for_strong: boolean;
+        food: boolean;
+        enclosure: number;
+        player: number;
+        at: { col: Tiles; row: Tiles };
+    }[];
+    /** Buys the toy `symbol` (an animal toy of the build lists, such as "enrichball") and drops it on tile `tile` of
+     *  an enclosure, as the toy tool and a click there do. Its id, or null when refused: outside every enclosure, or
+     *  more than the park can pay. */
+    function placeToy(symbol: string, tile: { col: Tiles; row: Tiles }): number | null;
+    /** Takes the toy `id` (as toys() gives it) away, as its window's button does; nothing is paid back. */
+    function removeToy(id: number): boolean;
     /** The animal houses, each with a number of its own, its placed object and its keeper's hut's (0 for none), the
      *  enclosure it stands in (-1 for none), the keepers who look after it, and the point of the map its troughs
      *  stand on, in tiles. Each keeper has a number of their own, the job in hand, what they are at it on (the

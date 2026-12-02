@@ -67,6 +67,8 @@ namespace rct3::ui::screens::info
                 case AnimalJob::Playing:
                     // Likewise their time together runs only once both stand.
                     return a.busy.value < simulation::kAnimalRates.playing.value ? "WildAnimalState_Playing" : "WildAnimalState_PlayWithAnimals_MoveTo";
+                case AnimalJob::PlayingWithToy:
+                    return "WildAnimalState_Item_Play";
                 case AnimalJob::Tranquilised: // Escaped still, above, till carried home
                 case AnimalJob::AwaitingPickup:
                     return "WildAnimalState_Escaped";
@@ -159,6 +161,19 @@ namespace rct3::ui::screens::info
                 species(page, facts, strings);
                 break;
         }
+        return page;
+    }
+
+    InfoPage toy_page(const ToyFacts& facts, const StringTable& strings)
+    {
+        InfoPage page;
+        page.title = std::u16string(strings.get_ignoring_case(facts.name_text));
+        page.width = kWidePageWidth;
+        page.lines.push_back(bar(strings, "WildAnimalItem_Condition", facts.condition));
+        if (facts.played_with)
+            page.controls.push_back({ .name = "ToyPlayedWith", .kind = InfoControlKind::Words, .label = text(strings, "WildAnimalState_Item_Play") });
+        page.controls.push_back({ .id = animal_control(AnimalControl::Locate), .name = "CenterInViewIcon", .kind = InfoControlKind::Button, .icon = "CenterInViewIcon", .help = text(strings, "TT_AttractionDialogIconFocusCameraButton") });
+        page.controls.push_back({ .id = animal_control(AnimalControl::Remove), .name = "RemoveToy", .kind = InfoControlKind::Button, .icon = "PathEditor_IconDeleteOn", .beside = true });
         return page;
     }
 

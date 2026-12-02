@@ -220,6 +220,8 @@ namespace rct3::simulation::actions
             Renamed,  ///< `who` given another name
             PickedUp, ///< `who` picked up, to be given back at `at`
             SetDown,  ///< `who` set down at `at`
+            Toy,      ///< The toy `who` bought for `cost`, dropped at `at`
+            ToyGone,  ///< The toy `who` taken away
         };
         By by;
         entt::entity who = entt::null;

@@ -2,7 +2,7 @@
 //
 // What the info panel shows about a zoo animal out of its crate: its details (its name to change, its species,
 // sex and age, what it is doing, a button that turns the view to it, one that enters AnimalCam on it, one that sets it free and one that sells it), bars of how it fares, the facts of its
-// species, what guests thought of it and who adopted it.
+// species, what guests thought of it and who adopted it; and the window of a toy for the animals.
 #pragma once
 
 #include "core/types.hpp"
@@ -13,7 +13,9 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace rct3::ui::screens::info
 {
@@ -53,6 +55,7 @@ namespace rct3::ui::screens::info
         Release, ///< Asks whether to set it free in the wild
         Sell,    ///< Asks whether to sell it
         Move,    ///< Lifts it into its crate, to be set down elsewhere
+        Remove,  ///< Of a toy: takes it away
     };
 
     [[nodiscard]] constexpr i32 animal_control(AnimalControl control)
@@ -75,5 +78,16 @@ namespace rct3::ui::screens::info
     };
 
     [[nodiscard]] InfoPage animal_page(AnimalTab tab, const AnimalFacts& facts, const StringTable& strings);
+
+    /// A toy lying in an enclosure, as its window shows it.
+    struct ToyFacts
+    {
+        std::string_view name_text { }; ///< String key of its name
+        units::Share condition { 1 };   ///< Whole at 1, gone at 0
+        bool played_with = false;
+    };
+
+    /// The window of a toy: its name, its condition, and a button that takes it away.
+    [[nodiscard]] InfoPage toy_page(const ToyFacts& facts, const StringTable& strings);
 
 } // namespace rct3::ui::screens::info

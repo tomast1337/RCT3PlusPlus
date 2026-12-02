@@ -38,6 +38,7 @@ namespace rct3::park
         TurningRight20,
         TurningRight45,
         TurningRight90,
+        HittingToy, ///< Playing with a toy (simulation/toys.hpp)
     };
 
     inline constexpr f32 kAnimalBlendSeconds = 0.25f; ///< A change of motion fades over

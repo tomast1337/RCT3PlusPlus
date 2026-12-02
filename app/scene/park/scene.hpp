@@ -802,6 +802,8 @@ namespace rct3::scene::park
         /// How litter and sick look lying on the paths, then the three sizes of the animals' dung; each missing when
         /// its shape is.
         std::array<std::optional<rct3::park::object::ObjectModel>, 5> litter_looks;
+        /// How the animals' toys look, by the toy's symbol; those whose shape is missing are left out.
+        std::map<std::string, rct3::park::object::ObjectModel, std::less<>> toy_looks;
         /// The ring lazy river riders float in, about its middle; missing when its car is.
         std::optional<rct3::park::object::ObjectModel> swim_ring;
         /// What guests carry from stalls, by its carried item's symbol (as `Burger:cid`).
@@ -910,6 +912,7 @@ namespace rct3::scene::park
         std::optional<entt::entity> shown_animal;                                        ///< The zoo animal the info panel tells about instead
         ui::screens::info::AnimalTab animal_tab = ui::screens::info::AnimalTab::Details; ///< The tab last opened on an animal
         std::optional<AnimalDoing> shown_animal_doing;                                   ///< What its page showed it doing when last built
+        ui::screens::info::ToyFacts shown_toy;                                           ///< What a toy's window showed of it when last built
         bool show_people = true;                                                         ///< Switched in the view menu
         bool show_scenery = true;                                                        ///< Objects and rides, switched in the view menu
         bool see_through_ground = false;                                                 ///< Likewise the ground drawn faded

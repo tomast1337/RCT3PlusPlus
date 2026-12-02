@@ -10,6 +10,7 @@
 #include "simulation/staff/care.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/systems.hpp"
+#include "simulation/toys.hpp"
 #include "strings/ascii.hpp"
 
 #include <algorithm>
@@ -680,6 +681,16 @@ namespace rct3::simulation
                     animal.busy.value = idle_seconds(dice.state);
                     break;
                 }
+                case AnimalJob::PlayingWithToy:
+                    // The toy (step_toys) keeps `goal` on itself and ends the play; a pressing need ends it sooner.
+                    if (std::max({ animal.hunger.value, animal.thirst.value, animal.tiredness.value }) >= kRates.wants.value)
+                    {
+                        animal.job = AnimalJob::Idle;
+                        animal.busy = { };
+                    }
+                    else if (glm::distance(glm::vec2(pose.position.x, pose.position.z), glm::vec2(animal.goal.x, animal.goal.z)) > kToyRates.touch.value)
+                        walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable);
+                    break;
                 case AnimalJob::Birthing:
                     if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground))
                         break;

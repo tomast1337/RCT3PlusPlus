@@ -3,6 +3,7 @@
 
 #include "../record_file.hpp"
 
+#include <bit>
 #include <doctest/doctest.h>
 
 using namespace rct3::test;
@@ -46,6 +47,27 @@ TEST_CASE("an animal toy has a name, icon, shape and price")
     CHECK(t.icon == "HoopIcon");
     CHECK(t.shape == "hoop");
     CHECK(t.price == 4200);
+}
+
+TEST_CASE("an animal toy wears by its share per use and names the animals it is for")
+{
+    Pool pool;
+    pool.add("lump:wai");
+    std::vector<std::byte> bytes(0x5C, std::byte { 0 });
+    std::vector<std::byte> fields;
+    put(fields, { std::bit_cast<u32>(0.25f) });
+    std::copy(fields.begin(), fields.end(), bytes.begin() + 0x24);
+    fields.clear();
+    put(fields, { 6 });
+    std::copy(fields.begin(), fields.end(), bytes.begin() + 0x50);
+    const auto overlay = make_record_overlay(5, pool, "lump:wai", bytes);
+    const auto items = read_animal_toys(overlay, overlay.common());
+    REQUIRE(items.size() == 1);
+    REQUIRE(items[0].toy.has_value());
+    CHECK(items[0].toy->wear == doctest::Approx(0.25f));
+    CHECK_FALSE(items[0].toy->fit.plant_eaters);
+    CHECK(items[0].toy->fit.meat_eaters);
+    CHECK(items[0].toy->fit.strong);
 }
 
 TEST_CASE("an animal toy cut short is listed without its fields")

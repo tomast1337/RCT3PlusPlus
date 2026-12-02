@@ -73,6 +73,7 @@
 #include "simulation/stalls.hpp"
 #include "simulation/swimming.hpp"
 #include "simulation/systems.hpp"
+#include "simulation/toys.hpp"
 #include "simulation/tuning.hpp"
 #include "simulation/vip.hpp"
 #include "simulation/weather_cycle.hpp"
@@ -337,6 +338,10 @@ namespace rct3::scene::park
                 for (const entt::entity e : drawn.crated)
                     if (const auto* pose = scene.sim.registry.try_get<simulation::Pose>(e))
                         hit_animal(e, glm::translate(glm::mat4(1.0f), pose->position), { -kCrateHalf.x, 0, -kCrateHalf.z }, kCrateHalf);
+                // A toy, in about its size; it opens its own window as an animal does.
+                constexpr glm::vec3 kToyHalf { 0.5f, 0.8f, 0.5f };
+                for (const auto [e, toy, pose] : scene.sim.registry.view<const simulation::Toy, const simulation::Pose>().each())
+                    hit_animal(e, glm::translate(glm::mat4(1.0f), pose.position), { -kToyHalf.x, 0, -kToyHalf.z }, kToyHalf);
             }
             // Scenery's boxes are loose round its models, so an animal seen through one takes the click; only a
             // nearer attraction or person keeps it.
@@ -707,6 +712,11 @@ namespace rct3::scene::park
             const ui::Rect view = desktop.root().rect();
             if (paint_patrol(scene, pointer.position, { view.width(), view.height() }, pointer.down && !input.right && !input.middle && (scene.patrol_stroke || !over)))
                 show_info_page(scene, *info, assets, options);
+            // A toy's window goes once the toy wears through, and shows it again as it wears or is played with.
+            if (scene.shown_animal && !scene.sim.registry.valid(*scene.shown_animal))
+                hide_info(scene);
+            else if (const auto* toy = scene.shown_animal ? scene.sim.registry.try_get<simulation::Toy>(*scene.shown_animal) : nullptr)
+                if (toy->condition.value != scene.shown_toy.condition.value || (toy->player != entt::null) != scene.shown_toy.played_with)
             // An animal's window shows what it does again once it goes into or out of its crate, or gets out.
             if (const auto* shown = scene.shown_animal ? scene.sim.registry.try_get<simulation::Animal>(*scene.shown_animal) : nullptr)
                 if (scene.shown_animal_doing != AnimalDoing { .crated = shown->job == simulation::AnimalJob::Crated, .escaped = shown->escaped })
@@ -827,9 +837,10 @@ namespace rct3::scene::park
                     const Picked picked = picked_at(scene, pointer.position, { screen.width(), screen.height() });
                     // A crate is opened by a click on it, with no window, and one round a darted animal is picked up
                     // to carry home; an animal out of it opens its window.
-                    if (picked.animal && scene.sim.registry.get<simulation::Animal>(*picked.animal).job == simulation::AnimalJob::Crated)
+                    const auto* clicked = picked.animal ? scene.sim.registry.try_get<simulation::Animal>(*picked.animal) : nullptr;
+                    if (clicked != nullptr && clicked->job == simulation::AnimalJob::Crated)
                         simulation::actions::ask(scene.actions, scene.sim, simulation::actions::OpenCrate { .animal = *picked.animal });
-                    else if (picked.animal && scene.sim.registry.get<simulation::Animal>(*picked.animal).job == simulation::AnimalJob::AwaitingPickup)
+                    else if (clicked != nullptr && clicked->job == simulation::AnimalJob::AwaitingPickup)
                         (void)pick_up_animal(scene, *picked.animal);
                     else if (picked.animal)
                         open_animal(scene, *info, *picked.animal, assets, options);
@@ -1081,6 +1092,13 @@ namespace rct3::scene::park
                     simulation::actions::ask(scene.actions, scene.sim, simulation::actions::ChangePoolComplex { .room = at, .edit = edit->second, .value = change->value, .text = strings::to_utf8(change->text) });
                 else
                     open_prop(scene, *info, *scene.shown_prop, assets, options, scene.prop_tab);
+            }
+            else if (change && scene.shown_animal && scene.sim.registry.valid(*scene.shown_animal) && scene.sim.registry.all_of<simulation::Toy>(*scene.shown_animal))
+            {
+                if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Locate))
+                    scene.camera.target = scene.sim.registry.get<simulation::Pose>(*scene.shown_animal).position;
+                else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Remove))
+                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::RemoveToy { .toy = *scene.shown_animal });
             }
             else if (change && scene.shown_animal && scene.sim.registry.valid(*scene.shown_animal) && scene.sim.registry.all_of<simulation::Animal>(*scene.shown_animal))
             {
@@ -2018,6 +2036,7 @@ namespace rct3::scene::park
                 profiling::section("Guests", [&] {
                     simulation::step(scene.sim);
                     born += simulation::step_animals(scene.sim, animal_ground, { simulation::kTickSeconds }, scene.park.messages);
+                    simulation::step_toys(scene.sim, animal_ground, { simulation::kTickSeconds });
                     simulation::step_animal_care(scene.sim, scene.enclosure_sites, { simulation::kTickSeconds }, scene.park.messages);
                     fences_worn = simulation::step_fence_wear(scene.sim, scene.enclosures, animal_ground, strength, { simulation::kTickSeconds }, scene.park.messages) || fences_worn;
                     simulation::step_wild_birds(scene.sim, birds, { simulation::kTickSeconds });

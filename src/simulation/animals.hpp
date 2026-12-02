@@ -152,6 +152,7 @@ namespace rct3::simulation
         Playing,        ///< With `partner`: on the way to it, or playing beside it once both stand
         Tranquilised,   ///< Escaped and darted, falling asleep where it was hit
         AwaitingPickup, ///< Asleep outside in the crate that came round it, till the player carries it home
+        PlayingWithToy, ///< Called by a toy (toys.hpp): going after it to `goal`, or hitting or biting it there
     };
 
     /// How an animal came to the park; a rescued one is bought.

@@ -99,7 +99,7 @@ namespace rct3::scene
 
     bool start_enclosing(park::ParkScene& scene, const rct3::park::BuildItem& item)
     {
-        if (item.kind != rct3::park::BuildKind::EnclosureFence && item.kind != rct3::park::BuildKind::Animal)
+        if (item.kind != rct3::park::BuildKind::EnclosureFence && item.kind != rct3::park::BuildKind::Animal && item.kind != rct3::park::BuildKind::AnimalToy)
             return false;
         scene.enclosing.item = item;
         scene.enclosing.corner.reset();
@@ -115,7 +115,10 @@ namespace rct3::scene
     void update_enclosing(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, ui::Point at, ui::Point size, ToolInput input)
     {
         park::EnclosureTool& t = scene.enclosing;
-        const bool animal = t.item && t.item->kind == rct3::park::BuildKind::Animal;
+        // An animal or a toy goes on the one tile clicked.
+        const bool toy = t.item && t.item->kind == rct3::park::BuildKind::AnimalToy;
+        const bool animal = t.item && (t.item->kind == rct3::park::BuildKind::Animal || toy);
+        const auto allowed = [&](save::model::Tile at) { return toy ? scene.grid.contains(at.col, at.row) && scene.enclosures.at(at.col, at.row).has_value() : crate_allowed(scene, at); };
         const auto tile = t.item && !input.over_interface ? ground_tile(scene, at, size) : std::nullopt;
         if (t.item && input.down && (t.corner || tile))
         {
@@ -132,7 +135,9 @@ namespace rct3::scene
         {
             // Let go: the animal comes down in its crate when paid for, and the tool stays out for the next. It is
             // named at random among the first names its kind may have.
-            if (crate_allowed(scene, *t.other))
+            if (toy && allowed(*t.other))
+                simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceToy { .symbol = t.item->symbol, .overlay = t.item->overlay, .at = *t.other });
+            else if (allowed(*t.other))
                 simulation::actions::ask(scene.actions, scene.sim, simulation::actions::BuyAnimal { .symbol = t.item->symbol, .overlay = t.item->overlay, .age = t.item->age, .at = *t.other, .rescued = scene.build.animals.rescued, .names = ui::animal_name_choices(*assets.strings, t.item->symbol, t.item->age), .plain_name = strings::to_utf8(ui::species_word(*assets.strings, t.item->symbol)) });
             t.corner.reset();
             t.other.reset();
@@ -165,7 +170,7 @@ namespace rct3::scene
         {
             rct3::park::TerrainMesh mesh;
             if (animal && marks)
-                rct3::park::tile_marks(mesh, scene.grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, crate_allowed(scene, { (*marks)[0], (*marks)[1] }) && affordable(scene, scene.enclosing.item->price) ? kMarkColour : kRefusedColour);
+                rct3::park::tile_marks(mesh, scene.grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, allowed({ (*marks)[0], (*marks)[1] }) && affordable(scene, scene.enclosing.item->price) ? kMarkColour : kRefusedColour);
             else if (dragging)
             {
                 const park::EnclosureTool::Marked& m = marked_now(scene);
@@ -198,7 +203,15 @@ namespace rct3::scene
                     info->hide();
                 scene.shown_animal.reset();
             }
-            if (done.by == By::Bought)
+            if (done.by == By::Toy)
+                park::float_money(scene, done.at, -done.cost);
+            else if (done.by == By::ToyGone && scene.shown_animal == done.who)
+            {
+                if (auto info = scene.desktop->root().find_as<ui::screens::info::InfoPanel>(park::kInfoName))
+                    info->hide();
+                scene.shown_animal.reset();
+            }
+            else if (done.by == By::Bought)
             {
                 park::float_money(scene, done.at, -done.cost);
                 animals = true;

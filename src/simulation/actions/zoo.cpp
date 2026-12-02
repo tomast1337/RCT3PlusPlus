@@ -18,6 +18,7 @@
 #include "simulation/park/messages.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/swimming.hpp"
+#include "simulation/toys.hpp"
 #include "strings/ascii.hpp"
 
 #include <algorithm>
@@ -112,6 +113,12 @@ namespace rct3::simulation::actions
             };
             out.cost = rct3::park::fence_cost(world.enclosures, out.map, price);
             return out;
+        }
+
+        const rct3::park::BuildItem* toy_item(const World& world, const PlaceToy& action)
+        {
+            const auto item = std::ranges::find_if(world.build_items, [&](const rct3::park::BuildItem& i) { return i.kind == rct3::park::BuildKind::AnimalToy && i.symbol == action.symbol && i.overlay == action.overlay; });
+            return item != world.build_items.end() ? &*item : nullptr;
         }
 
         /// Whether `e` is someone the player may pick up now: a person walking in the park, or an animal out of its
@@ -461,6 +468,42 @@ namespace rct3::simulation::actions
         const bool down = r.all_of<Animal>(action.who) ? set_down_animal(world.sim, action.who, action.at, world.enclosures.at(t.col, t.row), world.model.objectives) : let_go(world.sim, action.who, action.at);
         if (down)
             world.changed.zoo.push_back({ .by = ZooChanged::By::SetDown, .who = action.who, .at = action.at });
+    }
+
+    Outcome check(const World& world, const PlaceToy& action)
+    {
+        const rct3::park::BuildItem* item = toy_item(world, action);
+        if (item == nullptr)
+            return std::unexpected(Refusal::Missing);
+        if (!world.grid.contains(action.at.col, action.at.row) || !world.enclosures.at(action.at.col, action.at.row))
+            return std::unexpected(Refusal::Forbidden); // Only into an enclosure
+        if (!affordable(world, item->price))
+            return std::unexpected(Refusal::CannotAfford);
+        return Checked { .cost = item->price };
+    }
+
+    void apply(World& world, const PlaceToy& action)
+    {
+        const rct3::park::BuildItem& item = *toy_item(world, action);
+        if (!park::book(world.park, world.model.finance, world.ledger_month, item.price, park::LedgerLine::OtherAnimalSpending, park::Charge::IfAffordable))
+            return;
+        const glm::vec3 at = tile_point(world.grid, action.at);
+        const Toy toy { .symbol = item.symbol, .overlay = item.overlay, .fit = item.fit, .wear = { item.wear }, .enclosure = world.enclosures.at(action.at.col, action.at.row) };
+        const entt::entity added = add_toy(world.sim, toy, at);
+        world.changed.zoo.push_back({ .by = ZooChanged::By::Toy, .who = added, .at = at, .cost = item.price });
+    }
+
+    Outcome check(const World& world, const RemoveToy& action)
+    {
+        if (!world.sim.registry.valid(action.toy) || !world.sim.registry.all_of<Toy>(action.toy))
+            return std::unexpected(Refusal::Missing);
+        return Checked { };
+    }
+
+    void apply(World& world, const RemoveToy& action)
+    {
+        remove_toy(world.sim, action.toy);
+        world.changed.zoo.push_back({ .by = ZooChanged::By::ToyGone, .who = action.toy });
     }
 
 } // namespace rct3::simulation::actions

@@ -7,6 +7,7 @@
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
 #include "simulation/park/finance.hpp"
+#include "simulation/toys.hpp"
 
 #include <algorithm>
 #include <array>
@@ -123,6 +124,7 @@ namespace
             }
             items.push_back({ .kind = rct3::park::BuildKind::Animal, .symbol = "Zebra", .overlay = "Animals", .price = units::Money { 80'000 }, .age = AnimalAge::AdultMale });
             items.push_back({ .kind = rct3::park::BuildKind::EnclosureFence, .symbol = "Wire", .price = units::Money { 1'000 }, .refund = units::Money { -200 } });
+            items.push_back({ .kind = rct3::park::BuildKind::AnimalToy, .symbol = "Ball", .overlay = "Items", .price = units::Money { 5'000 }, .wear = 0.1f });
         }
 
         /// A zebra standing on tile 1,1, out of its crate.
@@ -266,4 +268,35 @@ TEST_CASE("an animal house's keeper is called, and its feeding times set, by its
     REQUIRE(simulation::actions::apply(p.world, Action { FeedAnimals { .house = 7, .schedule = simulation::FeedingSchedule::Often } }));
     CHECK(p.sim.registry.get<simulation::AnimalHouse>(house).schedule == simulation::FeedingSchedule::Often);
     CHECK(check(p.world, CallKeeper { .house = 7 }).has_value());
+}
+
+TEST_CASE("a toy is bought into an enclosure and taken away for nothing")
+{
+    Park p;
+    REQUIRE(simulation::actions::apply(p.world, Action { Enclose { .fence = "Wire", .from = { 1, 0 }, .to = { 2, 1 } } }));
+    const units::Money before = *p.state.cash;
+    CHECK(check(p.world, PlaceToy { .symbol = "Ball", .overlay = "Items", .at = { 3, 1 } }).error() == Refusal::Forbidden); // Outside every enclosure
+    CHECK(check(p.world, PlaceToy { .symbol = "Tyre", .overlay = "Items", .at = { 1, 1 } }).error() == Refusal::Missing);
+    REQUIRE(simulation::actions::apply(p.world, Action { PlaceToy { .symbol = "Ball", .overlay = "Items", .at = { 1, 1 } } }));
+    CHECK(*p.state.cash == before - units::Money { 5'000 });
+    const auto toys = p.sim.registry.view<const simulation::Toy>();
+    REQUIRE(toys.size() == 1);
+    const entt::entity toy = toys.front();
+    CHECK(toys.get<const simulation::Toy>(toy).enclosure == p.enclosures.at(1, 1));
+    CHECK(toys.get<const simulation::Toy>(toy).wear.value == doctest::Approx(0.1f));
+    CHECK(p.changed.zoo.back().by == ZooChanged::By::Toy);
+    CHECK(p.changed.zoo.back().cost == units::Money { 5'000 });
+
+    SUBCASE("taken away, paying nothing back")
+    {
+        REQUIRE(simulation::actions::apply(p.world, Action { RemoveToy { .toy = toy } }));
+        CHECK_FALSE(p.sim.registry.valid(toy));
+        CHECK(*p.state.cash == before - units::Money { 5'000 });
+        CHECK(check(p.world, RemoveToy { .toy = toy }).error() == Refusal::Missing);
+    }
+    SUBCASE("refused when the park cannot pay")
+    {
+        p.state.cash = units::Money { 100 };
+        CHECK(check(p.world, PlaceToy { .symbol = "Ball", .overlay = "Items", .at = { 1, 1 } }).error() == Refusal::CannotAfford);
+    }
 }

@@ -123,9 +123,9 @@ namespace
                 if (i % 6 != 5)
                     grid.cells[i].flags = static_cast<u8>(save::model::TileFlag::Owned);
             }
-            items.push_back({ .kind = rct3::park::BuildKind::Animal, .symbol = "Zebra", .overlay = "Animals", .price = units::Money { 80'000 }, .age = AnimalAge::AdultMale });
-            items.push_back({ .kind = rct3::park::BuildKind::EnclosureFence, .symbol = "Wire", .price = units::Money { 1'000 }, .refund = units::Money { -200 } });
-            items.push_back({ .kind = rct3::park::BuildKind::AnimalToy, .symbol = "Ball", .overlay = "Items", .price = units::Money { 5'000 }, .wear = 0.1f });
+            items.push_back({ .price = units::Money { 80'000 }, .symbol = "Zebra", .overlay = "Animals", .kind = rct3::park::BuildKind::Animal, .age = AnimalAge::AdultMale });
+            items.push_back({ .price = units::Money { 1'000 }, .refund = units::Money { -200 }, .symbol = "Wire", .kind = rct3::park::BuildKind::EnclosureFence });
+            items.push_back({ .price = units::Money { 5'000 }, .symbol = "Ball", .overlay = "Items", .wear = 0.1f, .kind = rct3::park::BuildKind::AnimalToy });
         }
 
         /// A zebra standing on tile 1,1, out of its crate.

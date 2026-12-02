@@ -14,7 +14,7 @@ namespace
 {
     BuildItem door(std::string overlay, std::string symbol, park::ItemCategory end)
     {
-        return BuildItem { .list = park::BuildList::RideDoors, .kind = BuildKind::Scenery, .symbol = symbol, .overlay = std::move(overlay), .name_text = symbol + "Name", .icon = symbol + "Icon", .type = std::to_underlying(end), .style_title = "Castle" };
+        return BuildItem { .symbol = symbol, .overlay = std::move(overlay), .name_text = symbol + "Name", .icon = symbol + "Icon", .style_title = "Castle", .type = std::to_underlying(end), .list = park::BuildList::RideDoors, .kind = BuildKind::Scenery };
     }
 } // namespace
 
@@ -23,7 +23,7 @@ TEST_CASE("each overlay's entrances take its exits in turn, the first with the f
     using enum park::ItemCategory;
     const std::vector<BuildItem> items {
         door("Themes/Plain", "Arch", RideExit),                                                                                                                                                                                                                                                                                                                                                                          // An exit listed before its entrance
-        door("Themes/Plain", "Gate", RideEntrance), door("Themes/Castle", "Portcullis", RideEntrance), BuildItem { .list = park::BuildList::Fences, .kind = BuildKind::Scenery, .symbol = "Wall", .overlay = "Themes/Castle" }, door("Themes/Castle", "Drawbridge", RideExit), door("Themes/Castle", "Postern", RideEntrance), door("Themes/Castle", "SallyPort", RideExit), door("Themes/Shed", "Hatch", RideEntrance), // No exit: no set
+        door("Themes/Plain", "Gate", RideEntrance), door("Themes/Castle", "Portcullis", RideEntrance), BuildItem { .symbol = "Wall", .overlay = "Themes/Castle", .list = park::BuildList::Fences, .kind = BuildKind::Scenery }, door("Themes/Castle", "Drawbridge", RideExit), door("Themes/Castle", "Postern", RideEntrance), door("Themes/Castle", "SallyPort", RideExit), door("Themes/Shed", "Hatch", RideEntrance), // No exit: no set
     };
     const std::vector<park::ride::DoorStyle> doors = park::ride::door_styles(items);
     REQUIRE(doors.size() == 3);

@@ -228,7 +228,7 @@ TEST_CASE("a facility is a special ride; a ride placed whole waits for its doors
 TEST_CASE("a tracked ride begins with no track, past every id, and is built on stretch by stretch")
 {
     Park p;
-    p.build_items.push_back({ .kind = rct3::park::BuildKind::TrackedRide, .symbol = "coaster", .overlay = "Kit" });
+    p.build_items.push_back({ .symbol = "coaster", .overlay = "Kit", .kind = rct3::park::BuildKind::TrackedRide });
     CHECK(check(p.world, NewTrackedRide { .item = "flume", .overlay = "Kit" }).error() == Refusal::Missing);
     REQUIRE(simulation::actions::apply(p.world, Action { NewTrackedRide { .item = "coaster", .overlay = "Kit", .mode = save::model::OperatingMode::PoweredLaunch } }));
     REQUIRE(p.rides.rides.size() == 1);

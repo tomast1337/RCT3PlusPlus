@@ -121,12 +121,12 @@ namespace
                 if (i % 6 != 5)
                     grid.cells[i].flags = static_cast<u8>(save::model::TileFlag::Owned);
             }
-            rct3::park::BuildItem tiles { .list = rct3::park::BuildList::Pools, .kind = rct3::park::BuildKind::PoolSquare, .symbol = std::string(rct3::park::kPoolTiles), .overlay = std::string(rct3::park::kPoolOverlay) };
+            rct3::park::BuildItem tiles { .symbol = std::string(rct3::park::kPoolTiles), .overlay = std::string(rct3::park::kPoolOverlay), .list = rct3::park::BuildList::Pools, .kind = rct3::park::BuildKind::PoolSquare };
             for (i32 i = 1; i <= 18; ++i)
                 tiles.pool_prices.push_back(i * 100);
             items.push_back(tiles);
-            items.push_back({ .kind = rct3::park::BuildKind::PoolExtra, .symbol = "Lamp", .overlay = std::string(rct3::park::kPoolOverlay), .price = units::Money { 500 }, .pool_extra = "CentralSolid" });
-            items.push_back({ .kind = rct3::park::BuildKind::PoolRoom, .symbol = "Room", .overlay = "Rooms" });
+            items.push_back({ .price = units::Money { 500 }, .symbol = "Lamp", .overlay = std::string(rct3::park::kPoolOverlay), .pool_extra = "CentralSolid", .kind = rct3::park::BuildKind::PoolExtra });
+            items.push_back({ .symbol = "Room", .overlay = "Rooms", .kind = rct3::park::BuildKind::PoolRoom });
         }
 
         [[nodiscard]] std::span<const i32, 18> prices() const

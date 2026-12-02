@@ -137,10 +137,21 @@ namespace rct3::park
 
     struct BuildItem
     {
-        BuildList list = BuildList::Props;
-        BuildKind kind = BuildKind::Scenery;
-        std::string symbol;  ///< Without its tag
-        std::string overlay; ///< Relative to the install, '/' separated, without ".common.ovl"
+        units::Money price;  ///< Zero for rides with a track
+        units::Money refund; ///< Enclosure fences: what taking a length down pays back; below 0
+        /// Stalls: what a new one sells, each a carried item's name and the price it starts at, in hundredths;
+        /// empty when the stall's overlay does not give them.
+        struct Goods
+        {
+            std::string item;
+            i32 price = 0;
+        };
+        std::vector<Goods> goods;
+        /// Pool tools: the pool type's price list (ovl::PoolType::prices), what their squares cost.
+        std::vector<i32> pool_prices { };
+        std::vector<std::string> prey { }; ///< Animals: the own names of the species they hunt, in any case
+        std::string symbol;                ///< Without its tag
+        std::string overlay;               ///< Relative to the install, '/' separated, without ".common.ovl"
         /// Rides and shops: the scenery item they are placed as. Shelters: their keeper's hut. Animal toys: the shape they
         /// are drawn with.
         std::string scenery;
@@ -154,57 +165,45 @@ namespace rct3::park
         std::string name_text;        ///< String key
         std::string description_text; ///< String key; empty when there is none
         std::string icon;             ///< Skin
-        units::Money price;           ///< Zero for rides with a track
-        units::Money refund;          ///< Enclosure fences: what taking a length down pays back; below 0
         /// Scenery shown together under one heading, such as the pieces of a building set; empty otherwise.
         std::string group_icon;
         std::string group_text;
-        /// How the item sits on the grid, and its footprint in tiles; zero for rides with a track.
-        u16 placement = 0;
+        /// The theme the item belongs to, as the theme's overlay names it: its name for skins ("Space") and its
+        /// title shown to the player ("Sci-fi"). Empty for items of no theme; its number is style_index.
+        std::string style;
+        std::string style_title;
+        /// Animals: the symbol of the shelter their species needs, in any case; empty for other items.
+        std::string needs;
+        /// Animals: their species' own name as its data spells it, which the string keys of its facts start with.
+        std::string species_name;
+        std::string pool_extra { }; ///< Pool extras: the words of their setting, read by park::pools::pool_extra_fit
+        /// The item's footprint in tiles; zero for rides with a track.
         u32 width = 0;
         u32 length = 0;
-        bool water_only = false;     ///< Stands only on water
-        ovl::animal::ToyFit fit { }; ///< Animal toys: the animals they are for (beside the flag above, in its padding)
-        u32 addon = 0;               ///< 0 for the base game, else the expansion it came with
+        u32 addon = 0; ///< 0 for the base game, else the expansion it came with
         /// The kind of attraction (ride_list's `kind`) or the scenery category (scenery_list's) that put the
         /// item in its list; 0 for others.
         u32 type = 0;
-        /// The theme the item belongs to, as the theme's overlay numbers and names it: its name for skins
-        /// ("Space") and its title shown to the player ("Sci-fi"). None and empty for items of no theme. Overlays
-        /// that add to a theme give only its number.
-        std::optional<i32> style_index { };
-        std::string style;
-        std::string style_title;
-        EnclosurePart part = EnclosurePart::None;
-        /// Animals: the symbol of the shelter their species needs, in any case; empty for other items.
-        std::string needs;
         /// Enclosure fences: how strong they are. Animals: the least strength of fence that holds them.
         f32 strength = 0;
-        f32 wear = 0; ///< Animal toys: of their condition, from 1 to 0, that each use takes
-
-        std::optional<ovl::animal::AnimalBreeding> breeding; ///< Animals: how their species breeds
-
+        f32 wear = 0;   ///< Animal toys: of their condition, from 1 to 0, that each use takes
         f32 rarity = 0; ///< Animals: from 0, common, to 1, endangered
+        /// The theme's number, as its overlay numbers it; none for items of no theme. Overlays that add to a theme
+        /// give only this.
+        std::optional<i32> style_index { };
+        ovl::animal::SpeciesCare care { };                   ///< Animals: what keeps their species well
+        std::optional<ovl::animal::AnimalBreeding> breeding; ///< Animals: how their species breeds
+        u16 placement = 0;                                   ///< How the item sits on the grid; zero for rides with a track
+        BuildList list = BuildList::Props;
+        BuildKind kind = BuildKind::Scenery;
+        bool water_only = false; ///< Stands only on water
+        EnclosurePart part = EnclosurePart::None;
         /// Animals: which of its species' four it is, by age and sex.
         ovl::animal::AnimalAge age = ovl::animal::AnimalAge::AdultMale;
-        /// Animals: their species' own name as its data spells it, which the string keys of its facts start with.
-        std::string species_name;
-        ovl::animal::SpeciesCare care { }; ///< Animals: what keeps their species well
         /// Shops: whether placed as a stall, as against a special attraction such as a toilet.
         bool stall = false;
         bool names_category = false; ///< Scenery: names a research category, which keeps it out of research
-        /// Stalls: what a new one sells, each a carried item's name and the price it starts at, in hundredths;
-        /// empty when the stall's overlay does not give them.
-        struct Goods
-        {
-            std::string item;
-            i32 price = 0;
-        };
-        std::vector<Goods> goods;
-        /// Pool tools: the pool type's price list (ovl::PoolType::prices), what their squares cost.
-        std::vector<i32> pool_prices { };
-        std::string pool_extra { };        ///< Pool extras: the words of their setting, read by park::pools::pool_extra_fit
-        std::vector<std::string> prey { }; ///< Animals: the own names of the species they hunt, in any case
+        ovl::animal::ToyFit fit { }; ///< Animal toys: the animals they are for
         /// Animals: how dangerous each of their species' animals is to people, in ovl::animal::AnimalAge's order.
         std::array<u8, 4> danger { };
     };

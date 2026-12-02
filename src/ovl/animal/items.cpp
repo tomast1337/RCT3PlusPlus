@@ -18,9 +18,15 @@ namespace rct3::ovl::animal
         constexpr usize kToySize = 0x58; // up to and including the description
         constexpr usize kToyShape = 0x14;
         constexpr usize kToyPrice = 0x1C;
+        constexpr usize kToyWear = 0x24;
         constexpr usize kToyIcon = 0x38;
         constexpr usize kToyName = 0x3C;
+        constexpr usize kToyFlags = 0x50;
         constexpr usize kToyDescription = 0x54;
+        // The flags at kToyFlags.
+        constexpr u32 kForPlantEaters = 1;
+        constexpr u32 kForMeatEaters = 2;
+        constexpr u32 kForStrong = 4;
 
         template<typename Read> void each_item(const Overlay& overlay, const Part& part, std::string_view tag, Read read)
         {
@@ -54,7 +60,18 @@ namespace rct3::ovl::animal
         each_item(overlay, part, kToyTag, [&](std::string_view name, const AddressSpace& space, const ReferenceIndex& refs, u32 at) {
             AnimalToyItem item { name, std::nullopt };
             if (const auto record = ItemRecord::open(space, refs, at, kToySize))
-                item.toy = AnimalToy { record->ref(kToyName, "txt"), record->ref(kToyDescription, "txt"), record->ref(kToyIcon, "gsi"), record->ref(kToyShape, "shs"), record->read_i32(kToyPrice) };
+            {
+                const u32 flags = record->read_u32(kToyFlags);
+                item.toy = AnimalToy {
+                    .name_text = record->ref(kToyName, "txt"),
+                    .description_text = record->ref(kToyDescription, "txt"),
+                    .icon = record->ref(kToyIcon, "gsi"),
+                    .shape = record->ref(kToyShape, "shs"),
+                    .price = record->read_i32(kToyPrice),
+                    .wear = record->real(kToyWear),
+                    .fit = { .plant_eaters = (flags & kForPlantEaters) != 0, .meat_eaters = (flags & kForMeatEaters) != 0, .strong = (flags & kForStrong) != 0 },
+                };
+            }
             items.push_back(item);
         });
         return items;

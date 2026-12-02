@@ -22,6 +22,7 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "ovl/animal/items.hpp"
 #include "ovl/animal/species.hpp"
 #include "ovl/overlay.hpp"
 #include "save/model/park.hpp"
@@ -140,7 +141,9 @@ namespace rct3::park
         BuildKind kind = BuildKind::Scenery;
         std::string symbol;  ///< Without its tag
         std::string overlay; ///< Relative to the install, '/' separated, without ".common.ovl"
-        std::string scenery; ///< Rides and shops: the scenery item they are placed as. Shelters: their keeper's hut
+        /// Rides and shops: the scenery item they are placed as. Shelters: their keeper's hut. Animal toys: the shape they
+        /// are drawn with.
+        std::string scenery;
         /// Rides placed whole or built along a track: the scenery items of their entrance and exit, and the
         /// overlay they are in: their own theme's, else the plain theme's; empty when neither has one.
         std::string entrance, exit, door_overlay;
@@ -160,8 +163,9 @@ namespace rct3::park
         u16 placement = 0;
         u32 width = 0;
         u32 length = 0;
-        bool water_only = false; ///< Stands only on water
-        u32 addon = 0;           ///< 0 for the base game, else the expansion it came with
+        bool water_only = false;     ///< Stands only on water
+        ovl::animal::ToyFit fit { }; ///< Animal toys: the animals they are for (beside the flag above, in its padding)
+        u32 addon = 0;               ///< 0 for the base game, else the expansion it came with
         /// The kind of attraction (ride_list's `kind`) or the scenery category (scenery_list's) that put the
         /// item in its list; 0 for others.
         u32 type = 0;
@@ -176,6 +180,7 @@ namespace rct3::park
         std::string needs;
         /// Enclosure fences: how strong they are. Animals: the least strength of fence that holds them.
         f32 strength = 0;
+        f32 wear = 0; ///< Animal toys: of their condition, from 1 to 0, that each use takes
 
         std::optional<ovl::animal::AnimalBreeding> breeding; ///< Animals: how their species breeds
 

@@ -26,6 +26,7 @@
 #include "simulation/staff/work.hpp"
 #include "simulation/stalls.hpp"
 #include "simulation/swimming.hpp"
+#include "simulation/toys.hpp"
 #include "simulation/vip.hpp"
 #include "simulation/wild_birds.hpp"
 
@@ -138,6 +139,7 @@ namespace rct3::simulation
         Tagged<River> { "RIVR" },
         Tagged<staff::Jobs> { "JOBS" },
         Tagged<staff::FenceMending> { "FMND" },
+        Tagged<Toy> { "TOYS" },
     };
 
     /// The park-wide values (the registry's context), in the order a snapshot writes them.

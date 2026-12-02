@@ -42,7 +42,7 @@ namespace rct3::simulation::actions
         // Pools
         LayPool, TakeUpPool, PutPoolExtra, RemovePoolRoom, SellPoolComplex, ChangePoolComplex,
         // Zoo
-        BuyAnimal, Enclose, SellAnimal, ReleaseAnimal, TranquiliseAnimal, OpenCrate, RenameAnimal, CallKeeper, FeedAnimals, PickUp, SetDown,
+        BuyAnimal, Enclose, SellAnimal, ReleaseAnimal, TranquiliseAnimal, OpenCrate, RenameAnimal, CallKeeper, FeedAnimals, PickUp, SetDown, PlaceToy, RemoveToy,
         // Staff patrols, guests and what the park offers them
         PaintPatrol, CopyPatrol, ChangeGuest, UseNameCheat, SetPassportRules, ReplaceBrokenItems, ShowQueueSigns,
         // Developer tools again

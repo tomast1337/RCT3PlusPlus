@@ -6,6 +6,7 @@
 #include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "logging/log.hpp"
+#include "ovl/animal/items.hpp"
 #include "ovl/carried_item.hpp"
 #include "ovl/costume.hpp"
 #include "ovl/overlay.hpp"
@@ -205,6 +206,7 @@ namespace rct3::scene::park
         constexpr std::string_view kLitterFolder = "Objects/Litter";
         constexpr std::string_view kToolFolder = "People/Handyman";
         constexpr std::string_view kRingFolder = "Cars/TrackedRideCars/RingSlide";
+        constexpr std::string_view kToyFolder = "WildAnimals/Items";
         /// The umbrella shapes, in the order of ParkScene::umbrellas.
         constexpr std::array<std::string_view, 2> kUmbrellaShapes { "UmbrellaOpen", "KidsUmbrellaOpen" };
 
@@ -218,7 +220,8 @@ namespace rct3::scene::park
             const std::string litter = install.find(kLitterFolder).value_or(install.root() / kLitterFolder).lexically_relative(install.root()).generic_string();
             const std::string tools = install.find(kToolFolder).value_or(install.root() / kToolFolder).lexically_relative(install.root()).generic_string();
             const std::string ring = install.find(kRingFolder).value_or(install.root() / kRingFolder).lexically_relative(install.root()).generic_string();
-            const std::array<std::string_view, 4> folders { folder, litter, tools, ring };
+            const std::string toys = install.find(kToyFolder).value_or(install.root() / kToyFolder).lexically_relative(install.root()).generic_string();
+            const std::array<std::string_view, 5> folders { folder, litter, tools, ring, toys };
             const rct3::park::AssetIndex index = rct3::park::AssetIndex::scan(install.root(), folders);
             rct3::park::object::ModelLoader loader(index);
             std::vector<rct3::park::object::ObjectBatch> batches;
@@ -245,6 +248,15 @@ namespace rct3::scene::park
                 scene.litter_looks[i] = loader.load_shape(kLitterShapes[i], std::format("{}/Litter", litter));
                 add_pictures(scene.litter_looks[i]);
             }
+            // The animals' toys, all in one overlay.
+            if (const auto overlay = ovl::Overlay::load(install.root() / std::format("{}/Items.common.ovl", toys)))
+                for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
+                    for (const ovl::animal::AnimalToyItem& e : part ? ovl::animal::read_animal_toys(*overlay, *part) : std::vector<ovl::animal::AnimalToyItem> { })
+                        if (auto model = e.toy ? loader.load_shape(e.toy->shape, std::format("{}/Items", toys)) : std::nullopt)
+                        {
+                            add_pictures(model);
+                            scene.toy_looks.emplace(e.name, std::move(*model));
+                        }
             // Chosen by eye, not shown to be what the game draws: lazy river riders float in the ring slide's ring.
             scene.swim_ring = loader.load_car("ringslide", std::format("{}/RingSlide", ring), 0);
             if (!scene.swim_ring)

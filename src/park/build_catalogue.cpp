@@ -195,6 +195,9 @@ namespace rct3::park
                 item.description_text = e.toy->description_text;
                 item.icon = e.toy->icon;
                 item.price = units::Money { e.toy->price };
+                item.scenery = e.toy->shape;
+                item.wear = e.toy->wear;
+                item.fit = e.toy->fit;
                 items.push_back(std::move(item));
             }
             for (const auto& e : ovl::animal::read_animal_species(overlay, part))

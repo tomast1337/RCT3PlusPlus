@@ -33,10 +33,10 @@
 //              Saves made before it lack it; their waterfalls are read again from the original park.
 //   "DAYM" v1  simulation::DayMode: which part of the day the park keeps. Saves made before it lack it; they keep
 //              the original park's mode.
-//   "ANML" v7  SavedAnimals: the enclosures with their fences' wear, animal houses, animals and their dung, with
+//   "ANML" v9  SavedAnimals: the enclosures with their fences' wear, animal houses, animals and their dung, with
 //              their care, and each animal's entity, dice, family, age, pregnancy and the prey it is after; the
-//              bodies of killed animals. Saves made before it lack it, and v2 to v6 are skipped; their enclosures
-//              are read again from the original park.
+//              bodies of killed animals; the toys. Saves made before it lack it, and v2 to v8 are skipped; their
+//              enclosures are read again from the original park.
 //   "POOL" v11 park::pools::PoolMap: the swimming pools the player laid, their extras and changing rooms with how
 //              each has run; their pieces are built again on loading. Only when there are any. v10 and before are
 //              skipped; their pools are read again from the original park.
@@ -80,6 +80,7 @@
 #include "simulation/sim_world.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/swimming.hpp"
+#include "simulation/toys.hpp"
 #include "units/units.hpp"
 
 #include <cstddef>
@@ -242,6 +243,14 @@ namespace rct3::parkfile
         f32 heading = 0;
     };
 
+    /// A toy for the animals, lying where it lay.
+    struct SavedToy
+    {
+        simulation::Toy toy { }; ///< The animal playing with it as none; it is kept below
+        glm::vec3 position { 0.0f };
+        std::optional<i32> player { }; ///< Of SavedAnimals::animals
+    };
+
     struct SavedAnimals
     {
         save::model::EnclosureMap enclosures { };
@@ -249,6 +258,7 @@ namespace rct3::parkfile
         std::vector<SavedAnimal> animals { };
         std::vector<SavedDung> dung { };
         std::vector<SavedCarcass> carcasses { };
+        std::vector<SavedToy> toys { };
     };
 
     /// A piece of litter, or sick, lying on the paths.

@@ -43,6 +43,7 @@
 #include "simulation/staff/patrol.hpp"
 #include "simulation/swimming.hpp"
 #include "simulation/systems.hpp"
+#include "simulation/toys.hpp"
 #include "simulation/tuning.hpp"
 #include "simulation/vip.hpp"
 #include "simulation/wild_birds.hpp"
@@ -1704,7 +1705,7 @@ namespace rct3::scene
         engine_.define("animals.list", [this](const Json&) {
             const park::ParkScene& park = park_of(park_);
             const save::model::TerrainGrid& g = park.grid;
-            constexpr std::array<std::string_view, 9> kJobs { "crated", "idle", "strolling", "feeding", "sleeping", "birthing", "playing", "tranquilised", "awaiting_pickup" };
+            constexpr std::array<std::string_view, 10> kJobs { "crated", "idle", "strolling", "feeding", "sleeping", "birthing", "playing", "tranquilised", "awaiting_pickup", "playing_with_toy" };
             Json out = Json::array();
             for (const auto [e, animal, pose] : park.sim.registry.view<const simulation::Animal, const simulation::Pose>().each())
             {
@@ -1743,6 +1744,44 @@ namespace rct3::scene
             }
             return out;
         });
+        engine_.define("animals.toys", [this](const Json&) {
+            const park::ParkScene& park = park_of(park_);
+            const save::model::TerrainGrid& g = park.grid;
+            Json out = Json::array();
+            for (const auto [e, toy, pose] : park.sim.registry.view<const simulation::Toy, const simulation::Pose>().each())
+                out.push_back(
+                    { { "id", entt::to_integral(e) },
+                      { "symbol", toy.symbol },
+                      { "condition", toy.condition.value },
+                      { "wear", toy.wear.value },
+                      { "for_plant_eaters", toy.fit.plant_eaters },
+                      { "for_meat_eaters", toy.fit.meat_eaters },
+                      { "for_strong", toy.fit.strong },
+                      { "food", simulation::edible(toy) },
+                      { "enclosure", toy.enclosure.value_or(-1) },
+                      { "player", toy.player == entt::null ? -1 : static_cast<i64>(entt::to_integral(toy.player)) },
+                      { "at", { { "col", g.tile_size_x > 0 ? (pose.position.x - g.origin_x) / g.tile_size_x : 0 }, { "row", g.tile_size_z > 0 ? (pose.position.z - g.origin_z) / g.tile_size_z : 0 } } } });
+            return out;
+        });
+        engine_.define("animals.placeToy", [this](const Json& a) -> Json {
+            park::ParkScene& park = park_of(park_);
+            if (!a.at(0).is_string() || !a.at(1).is_object())
+                throw std::invalid_argument("animals.placeToy takes a toy's symbol from the build lists and a tile { col, row }");
+            const bool listed = park.build.items.valid() && park.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+            const auto items = listed ? std::span<const rct3::park::BuildItem>(park.build.items.get()) : std::span<const rct3::park::BuildItem> { };
+            const auto item = std::ranges::find_if(items, [&](const rct3::park::BuildItem& i) { return i.kind == rct3::park::BuildKind::AnimalToy && i.symbol == a[0].get<std::string>(); });
+            if (item == items.end())
+                return nullptr;
+            const usize before = park.actions.changed.zoo.size();
+            if (!apply_now(park, simulation::actions::PlaceToy { .symbol = item->symbol, .overlay = item->overlay, .at = { a[1].at("col").get<i32>(), a[1].at("row").get<i32>() } }) || park.actions.changed.zoo.size() <= before)
+                return nullptr;
+            return Json(entt::to_integral(park.actions.changed.zoo.back().who));
+        });
+        engine_.define("animals.removeToy", [this](const Json& a) {
+            park::ParkScene& park = park_of(park_);
+            const entt::entity e = a.at(0).is_number_unsigned() ? entt::entity { a[0].get<entt::id_type>() } : entt::null;
+            return Json(apply_now(park, simulation::actions::RemoveToy { .toy = e }).has_value());
+        });
         engine_.define("animals.calls", [this](const Json&) {
             Json out = Json::object();
             for (const auto& [sound, count] : park_of(park_).drawn_animals.called_since_open)
@@ -1759,8 +1798,8 @@ namespace rct3::scene
         engine_.define("animals.open", [this](const Json& a) {
             park::ParkScene& park = park_of(park_);
             const entt::entity e = a.at(0).is_number_unsigned() ? entt::entity { a[0].get<entt::id_type>() } : entt::null;
-            if (!park.sim.registry.valid(e) || !park.sim.registry.all_of<simulation::Animal>(e))
-                throw std::invalid_argument("animals.open takes an animal's id from animals.list()");
+            if (!park.sim.registry.valid(e) || !park.sim.registry.any_of<simulation::Animal, simulation::Toy>(e))
+                throw std::invalid_argument("animals.open takes an animal's id from animals.list() or a toy's from animals.toys()");
             park.animal_requested = e;
             return Json(nullptr);
         });

@@ -29,6 +29,7 @@
 #include "simulation/rides.hpp"
 #include "simulation/swimming.hpp"
 #include "simulation/systems.hpp"
+#include "simulation/toys.hpp"
 #include "simulation/tuning.hpp"
 #include "simulation/vip.hpp"
 #include "strings/unicode.hpp"
@@ -251,6 +252,14 @@ namespace rct3::scene::park
                         continue;
                     const auto seed = static_cast<u32>(entt::to_integral(e)) * core::kGoldenSpread;
                     placed.push_back({ .world = glm::rotate(glm::translate(glm::mat4(1.0f), pose.position), static_cast<f32>(seed >> 16 & 0xffu) / 255.0f * 2.0f * std::numbers::pi_v<f32>, glm::vec3(0.0f, 1.0f, 0.0f)), .held = &*model });
+                }
+                // The animals' toys where they lie.
+                for (const auto [e, toy, pose] : scene.sim.registry.view<const simulation::Toy, const simulation::Pose>().each())
+                {
+                    const auto model = scene.toy_looks.find(toy.symbol);
+                    const glm::vec3 at = simulation::between_steps(pose, scene.sim_time / simulation::kTickSeconds).position;
+                    if (model != scene.toy_looks.end() && maybe_in_view(view, at))
+                        placed.push_back({ .world = glm::translate(glm::mat4(1.0f), at), .held = &model->second });
                 }
             }
             return placed;

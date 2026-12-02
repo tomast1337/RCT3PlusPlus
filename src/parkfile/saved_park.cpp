@@ -381,6 +381,12 @@ namespace rct3::parkfile
         }
         for (const auto [e, carcass, pose] : r.view<const Carcass, const Pose>().each())
             out.carcasses.push_back({ .carcass = carcass, .position = pose.position, .heading = pose.heading.value });
+        for (const auto [e, toy, pose] : r.view<const Toy, const Pose>().each())
+        {
+            const auto player = places.find(toy.player);
+            SavedToy& saved = out.toys.emplace_back(SavedToy { .toy = toy, .position = pose.position, .player = player != places.end() && r.all_of<Animal>(toy.player) ? std::optional(player->second) : std::nullopt });
+            saved.toy.player = entt::null;
+        }
         std::map<entt::entity, i32> house_at; // Of what a keeper fills
         for (const entt::entity e : r.view<const AnimalHouse>())
             house_at.emplace(e, static_cast<i32>(house_at.size()));
@@ -440,6 +446,12 @@ namespace rct3::parkfile
             const entt::entity e = r.create();
             r.emplace<Carcass>(e, saved.carcass);
             r.emplace<Pose>(e, saved.position, saved.heading, saved.position, saved.heading);
+        }
+        for (const SavedToy& saved : animals.toys)
+        {
+            const entt::entity e = add_toy(world, saved.toy, saved.position);
+            if (saved.player && static_cast<usize>(*saved.player) < placed.size())
+                r.get<Toy>(e).player = placed[static_cast<usize>(*saved.player)];
         }
         std::vector<entt::entity> dropped;
         for (const SavedDung& saved : animals.dung)
@@ -711,7 +723,7 @@ namespace rct3::parkfile
         if (park.day_mode)
             put_chunk(w, "DAYM", 1, *park.day_mode);
         if (park.animals)
-            put_chunk(w, "ANML", 8, *park.animals);
+            put_chunk(w, "ANML", 9, *park.animals);
         if (park.pools)
             put_chunk(w, "POOL", 11, *park.pools);
         if (park.litter)
@@ -811,10 +823,10 @@ namespace rct3::parkfile
             }
             if (tag == "ANML")
             {
-                if (park.animals || version < 2 || version > 8) // 2 adds each dung's size, 3 the wear of each tile's fence, 4 the care of each animal and house, 5 their entities and dice, 6 the animals' families, ages and pregnancies, 7 the births under way, where each animal came from and the animals at play, 8 the predators' prey and the bodies they left
+                if (park.animals || version < 2 || version > 9) // 2 adds each dung's size, 3 the wear of each tile's fence, 4 the care of each animal and house, 5 their entities and dice, 6 the animals' families, ages and pregnancies, 7 the births under way, where each animal came from and the animals at play, 8 the predators' prey and the bodies they left, 9 the toys
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
                 // A park saved before is opened as one saved before the animals were kept.
-                if (version < 8)
+                if (version < 9)
                     return { };
                 return get_chunk(tag, body, park.animals.emplace());
             }

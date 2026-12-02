@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Actions on the zoo (simulation/animals.hpp): buying an animal, drawing enclosures, selling, releasing, moving
-// and darting animals, opening crates, and an animal house's keeper and feeding times. An animal is named by its
+// and darting animals, opening crates, toys for the animals, and an animal house's keeper and feeding times. An animal is named by its
 // entity, as a guest is, whose version tells one gone; a house by its placed object's id. What the build lists
 // price an animal or a fence at is what it costs. An animal house placed as scenery brings its keeper's hut and
 // its troughs with it (scenery.hpp's PlaceScenery).
@@ -108,6 +108,20 @@ namespace rct3::simulation::actions
         glm::vec3 at { 0.0f };
     };
 
+    /// Buys the animal toy `symbol` of `overlay` and drops it in the middle of `at`, a tile in an enclosure.
+    struct PlaceToy
+    {
+        std::string symbol { };
+        std::string overlay { };
+        save::model::Tile at { };
+    };
+
+    /// Takes the toy `toy` (simulation/toys.hpp) away, paying nothing back.
+    struct RemoveToy
+    {
+        entt::entity toy = entt::null;
+    };
+
     /// The tiles an Enclose with `fence` may not change, row by row: taking tiles in, land the park does not own
     /// outright, paths, and what keeps enclosures out (rides, shops, entrances, buildings' floors and roofs);
     /// taking them out, what keeps enclosures out, animal houses and the animals.
@@ -141,5 +155,9 @@ namespace rct3::simulation::actions
     void apply(World& world, const PickUp& action);
     [[nodiscard]] Outcome check(const World& world, const SetDown& action);
     void apply(World& world, const SetDown& action);
+    [[nodiscard]] Outcome check(const World& world, const PlaceToy& action);
+    void apply(World& world, const PlaceToy& action);
+    [[nodiscard]] Outcome check(const World& world, const RemoveToy& action);
+    void apply(World& world, const RemoveToy& action);
 
 } // namespace rct3::simulation::actions

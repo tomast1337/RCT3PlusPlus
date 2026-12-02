@@ -10,6 +10,7 @@
 #include "scene/park/setup.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/systems.hpp"
+#include "simulation/toys.hpp"
 
 #include <algorithm>
 #include <array>
@@ -90,6 +91,11 @@ namespace rct3::scene
             // At play once its time together runs; the one that sought the other plays the first half.
             if (animal.job == AnimalJob::Playing && animal.busy.value < simulation::kAnimalRates.playing.value && r.valid(animal.partner))
                 return animal.partner > e ? PlayingFirst : PlayingSecond;
+            // At its toy: biting an ice block as it eats, hitting any other.
+            if (animal.job == AnimalJob::PlayingWithToy)
+                for (const auto [t, toy] : r.view<const simulation::Toy>().each())
+                    if (toy.player == e)
+                        return simulation::edible(toy) ? Eating : HittingToy;
             return Standing;
         }
     } // namespace

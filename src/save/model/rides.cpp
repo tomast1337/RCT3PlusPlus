@@ -275,6 +275,7 @@ namespace rct3::save::model
             constexpr std::string_view kCarCount = "NCars";
             constexpr std::string_view kCarSlot = "WhichRideTrainCar";
             constexpr std::string_view kPeeps = "NumPeepsInCar";
+            constexpr std::string_view kCrash = "CrashState";
             constexpr std::string_view kCarStats = "Stats";
             constexpr std::string_view kStatPos = "Pos";
             constexpr std::string_view kStatPosValid = "PosValid";
@@ -1167,6 +1168,7 @@ namespace rct3::save::model
                             .design_slot = cf[id::kCarSlot].read_i32(),
                             .state = static_cast<CarState>(cf[id::kState].read_i32()),
                             .passengers = cf[id::kPeeps].read_i32(),
+                            .crash = static_cast<CarCrash>(cf[id::kCrash].read_i32()),
                             .distance = { st[id::kDistance].number() },
                             .speed = { st[id::kSpeed].number() },
                             .length = { st[id::kLength].number() },

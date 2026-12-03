@@ -334,7 +334,7 @@ namespace
             ref("TrackedRideInstance"), ref_list("Cars"), attr_i32("WhichTrain"), attr_i32("State"), attr_f32("StateTime"), attr_f32("Distance"), attr_f32("Speed"), attr_i32("Station"), str("RideTrainSymbolName"), ref("FrontTrackPiece"), attr_f32("Mass"),
         };
         s.classes["RideCarInstance"] = {
-            ref("RideTrainInstance"), attr_i32("WhichCar"), attr_i32("NCars"), attr_i32("WhichRideTrainCar"), attr_i32("State"), attr_i32("NumPeepsInCar"), structure("Stats", { attr_f32("Distance"), attr_f32("Speed"), vec3("Pos"), flag("PosValid"), ref("TrackPiece") }),
+            ref("RideTrainInstance"), attr_i32("WhichCar"), attr_i32("NCars"), attr_i32("WhichRideTrainCar"), attr_i32("State"), attr_i32("NumPeepsInCar"), attr_i32("CrashState"), structure("Stats", { attr_f32("Distance"), attr_f32("Speed"), vec3("Pos"), flag("PosValid"), ref("TrackPiece") }),
         };
         s.classes["StallInstance"] = { ref("AIDDatabaseEntry"), str("Name"), attr_i32("State"), attr_i32("TotalProfit"), str("StallSymbolName"), ref("Scenery"), attr_i32("Direction"), ref_list("ShopItems"), ref_list("ShopExtras") };
         s.classes["ShopItemInstance"] = { ref("CIDEntry"), attr_i32("Price"), attr_i32("TotalSold"), str("Name"), ref("Stall"), ref("SaleItem"), attr_i32("FlexiColour0"), attr_i32("Extras") };
@@ -552,6 +552,7 @@ TEST_CASE("trains and cars keep their stored indices and unknown states")
     objs.push_back(car(61, 50, 1, 3, 5));
     objs.push_back(car(62, 50, 2, 3, 2));
     objs.push_back(car(63, 51, 0, 1, 0));
+    objs.back().i("CrashState", 3);
     const auto w = build(ride_schema(), objs);
     const auto& r = w->model.rides[0];
     REQUIRE(r.trains.size() == 2);
@@ -563,7 +564,9 @@ TEST_CASE("trains and cars keep their stored indices and unknown states")
     REQUIRE(r.trains[0].cars.size() == 3);
     CHECK(r.trains[0].cars[1].design_slot == 5);
     CHECK(r.trains[0].cars[2].index == 2);
-    CHECK(r.trains[1].cars.size() == 1);
+    REQUIRE(r.trains[1].cars.size() == 1);
+    CHECK(r.trains[0].cars[0].crash == CarCrash::None);
+    CHECK(r.trains[1].cars[0].crash == CarCrash::Gone);
     const auto& d = w->model.diagnostics;
     CHECK(d.train_index_mismatch == 0);
     CHECK(d.car_index_mismatch == 0);

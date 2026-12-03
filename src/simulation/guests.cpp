@@ -11,6 +11,7 @@
 #include "simulation/enjoyment.hpp"
 #include "simulation/galleries.hpp"
 #include "simulation/name_cheats.hpp"
+#include "simulation/opinion.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
@@ -1212,6 +1213,8 @@ namespace rct3::simulation
                 r.emplace<ParkMap>(guest);
                 attraction.income.value += map->price.value;
                 ++attraction.customers;
+                if (auto* opinion = r.try_get<Opinion>(at))
+                    took(*opinion);
                 if (auto* sales = r.ctx().find<Sales>())
                     sales->sold.push_back({ at, static_cast<usize>(map - shop.menu.begin()) });
                 r.ctx().emplace<Supplies>().paid[std::to_underlying(park::LedgerLine::ShopStock)].value += map->cost.value;
@@ -1295,6 +1298,8 @@ namespace rct3::simulation
                 think(r, guest, ThoughtKind::GoodValue, at, now);
             attraction.income.value += price.value;
             ++attraction.customers;
+            if (auto* opinion = r.try_get<Opinion>(at))
+                took(*opinion);
             if (auto* sales = r.ctx().find<Sales>())
                 sales->sold.push_back({ at, ware });
             // The park pays for the stock each one sold took, its extras with it.
@@ -1411,11 +1416,17 @@ namespace rct3::simulation
                     place(paths, stride, pose);
                 };
                 // An inspector only stands at the counter a while; they judged its prices on the way.
+                // Each who goes away with nothing makes the stall less popular.
+                auto* opinion = r.try_get<Opinion>(arrived[i]);
                 if (const f32 needed = need(guest); r.all_of<Staff>(guest) || buy(guest, arrived[i], *shop, !r.all_of<Member>(guest)))
                     served(guest, needed);
+                else if (opinion != nullptr)
+                    turned_away(*opinion);
                 for (const entt::entity m : followers)
                     if (const f32 needed = need(m); buy(m, arrived[i], *shop, false))
                         served(m, needed);
+                    else if (opinion != nullptr)
+                        turned_away(*opinion);
             }
             else if (r.any_of<ParkGate, GuestSpawn>(arrived[i]))
             {

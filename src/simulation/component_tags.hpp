@@ -20,6 +20,7 @@
 #include "simulation/galleries.hpp"
 #include "simulation/guest_edits.hpp"
 #include "simulation/guests.hpp"
+#include "simulation/opinion.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
@@ -144,6 +145,7 @@ namespace rct3::simulation
         Tagged<AnimalThoughts> { "ATHT" },
         Tagged<Adoption> { "ADPT" },
         Tagged<AnimalWatch> { "AWCH" },
+        Tagged<Opinion> { "OPIN" },
     };
 
     /// The park-wide values (the registry's context), in the order a snapshot writes them.

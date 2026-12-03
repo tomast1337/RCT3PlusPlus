@@ -12,6 +12,7 @@
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
 #include "simulation/name_cheats.hpp"
+#include "simulation/opinion.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/ratings.hpp"
 #include "simulation/ride_walks.hpp"
@@ -385,7 +386,10 @@ namespace rct3::simulation
                     if (new_to_them)
                         ridden.push_back(e);
                     const RideTaken taken { .excitement = { felt }, .intensity = ride.intensity, .nausea = ride.nausea, .price = ride_price(r, attraction), .worth = ride_worth(ride), .waited = riding.queued, .new_to_them = new_to_them, .eating = eating(r, guest) };
-                    take_ride(mood, r.get_or_emplace<Favourite>(guest), e, attraction.saved, taken, enjoyment_points(taken, taste_of(r, guest), mood));
+                    const i32 points = enjoyment_points(taken, taste_of(r, guest), mood);
+                    take_ride(mood, r.get_or_emplace<Favourite>(guest), e, attraction.saved, taken, points);
+                    if (auto* opinion = r.try_get<Opinion>(e))
+                        rode(*opinion, points);
                     if (auto* taste = r.try_get<Taste>(guest); taste != nullptr && mood.happiness.value >= kTuning.enjoyment.delighted.value && taste->most.value < kTuning.enjoyment.boldest.value)
                         taste->most.value += kTuning.enjoyment.braver.value;
                     // shortcut: soaked as they get off, not the moment their car splashes (park/car_splashes.hpp);
@@ -885,6 +889,8 @@ namespace rct3::simulation
                             {
                                 think(r, guest, ThoughtKind::CantAfford, e, now);
                                 r.get<Wallet>(guest).needs_cash = true;
+                                if (auto* opinion = r.try_get<Opinion>(e))
+                                    turned_away(*opinion);
                             }
                             r.get<Errand>(guest) = after_ride(r, guest, e);
                             continue;
@@ -893,6 +899,8 @@ namespace rct3::simulation
                         {
                             attraction.income.value += price.value;
                             ++attraction.customers;
+                            if (auto* opinion = r.try_get<Opinion>(e))
+                                took(*opinion);
                         }
                         else if (r.get<Errand>(guest).queued.value >= kLongQueue.value)
                             tell(r, guest, Finding::LongQueue, e, now);

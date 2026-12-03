@@ -242,8 +242,11 @@ namespace rct3::scene::park
         // shortcut: the music runs on while paused, so a long pause leaves it ahead of the shots; hold the stream
         // once pausing a display matters.
         {
+            // shortcut: one track at a time, the earliest started display's that has one; mix them once displays
+            // playing together with music of their own matter.
             const auto& playing = scene.fireworks.playing;
-            const std::string& track = playing ? scene.fireworks.displays[playing->display].music_file : std::string { };
+            const auto with_music = std::ranges::find_if(playing, [&](const ParkFireworks::Playing& p) { return !scene.fireworks.displays[p.display].music_file.empty(); });
+            const std::string& track = with_music != playing.end() ? scene.fireworks.displays[with_music->display].music_file : std::string { };
             if (track != sounds.show_track)
             {
                 if (sounds.show_music)

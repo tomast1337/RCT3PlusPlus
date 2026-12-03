@@ -113,7 +113,7 @@ namespace rct3::scene::park
             // At once, as a script expects to see it.
             simulation::actions::World world = action_world(scene);
             const simulation::actions::UseDeveloperTool used { .tool = *action, .amount = amount };
-            const bool playing = scene.fireworks.playing.has_value();
+            const bool playing = !scene.fireworks.playing.empty();
             const usize changed = simulation::actions::check(world, used) ? simulation::actions::apply(world, used) : 0;
             show_changed_park(device, scene, assets);
             // A display started counts only when the park has it, one stopped only when one was going up.
@@ -398,12 +398,12 @@ namespace rct3::scene::park
                 ImGui::PushID(static_cast<int>(i)); // c-api
                 tool_button(device, scene, assets, "Start", DebugTool::StartDisplay, static_cast<i64>(i));
                 ImGui::SameLine();
-                const bool playing = fireworks.playing && fireworks.playing->display == i;
+                const bool playing = std::ranges::contains(fireworks.playing, i, &ParkFireworks::Playing::display);
                 ImGui::Text("%s%s", fireworks.displays[i].name.c_str(), playing ? " (playing)" : "");
                 ImGui::PopID();
             }
-            ImGui::BeginDisabled(!fireworks.playing);
-            tool_button(device, scene, assets, "Stop the display", DebugTool::StopDisplay);
+            ImGui::BeginDisabled(fireworks.playing.empty());
+            tool_button(device, scene, assets, "Stop the displays", DebugTool::StopDisplay);
             ImGui::EndDisabled();
         }
     }

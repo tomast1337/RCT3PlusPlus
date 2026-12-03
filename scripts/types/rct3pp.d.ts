@@ -467,7 +467,8 @@ declare namespace park {
     }[];
     /** The park's firework displays: name, what most of its shots are (a fountain show is mostly water jets), how
      *  long it runs, music file, the months they run in (a bit a month, the first lowest), start time in minutes
-     *  after midnight, launchers, shots, laser shots and those that draw pictures, and whether one plays now, how far it is, how many of its laser shots
+     *  after midnight, launchers, shots, laser shots and those that draw pictures, and whether one plays now (several may play at
+     *  once) or has played today, how far it is, how many of its laser shots
      *  shine now, how many spots drawing lasers have left lit, the middle of its launchers and of those spots, and its
      *  launchers' aimed tubes. */
     function displays(): {
@@ -487,6 +488,8 @@ declare namespace park {
         keyed: number;
         moving: number;
         playing: boolean;
+        /** Started today, so it does not start again before tomorrow. */
+        played: boolean;
         seconds: number;
         shining: number;
         spots: number;
@@ -508,8 +511,10 @@ declare namespace park {
         into: Seconds;
         trick: string | null;
     }[];
-    /** Starts display `index` at once, in place of any playing; false when there is no such display. */
+    /** Starts display `index` at once, beside any others playing (or again from its start if it plays); false when
+     *  there is no such display. */
     function startDisplay(index: number): boolean;
+    /** Stops every display playing. */
     function stopDisplay(): void;
 }
 

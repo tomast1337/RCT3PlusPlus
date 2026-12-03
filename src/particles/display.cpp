@@ -41,6 +41,12 @@ namespace rct3::particles
             return v && v->kind() == save::ValueKind::Integer ? static_cast<f32>(v->as_integer()) : 0.0f;
         }
 
+        bool flag(const save::Value& parent, std::string_view name)
+        {
+            const auto v = parent.field(name);
+            return v && v->kind() == save::ValueKind::Bool && v->as_bool();
+        }
+
         std::string text(const save::Value& parent, std::string_view name)
         {
             const auto v = parent.field(name);
@@ -82,6 +88,7 @@ namespace rct3::particles
                 .music_file = text(fields, "MusicSelection"),
                 .months = static_cast<u32>(whole(fields, "MonthMask")),
                 .start_minutes = static_cast<i32>(whole(fields, "StartTimeMinutes")),
+                .state = { .played_today = flag(fields, "PlayedToday"), .playing_at = flag(fields, "Started") ? std::optional(number(fields, "DisplayTime")) : std::nullopt },
             };
         }
 
@@ -292,6 +299,13 @@ namespace rct3::particles
         const bool in_month = month >= 0 && month < 32 && (display.months >> month & 1u) != 0;
         const f32 since = minutes - static_cast<f32>(display.start_minutes);
         return in_month && since >= 0 && since < kStartWindowMinutes;
+    }
+
+    bool display_starts(const Display& display, bool& played_today, i32 month, f32 minutes)
+    {
+        if (minutes < static_cast<f32>(display.start_minutes))
+            played_today = false;
+        return !played_today && display_due(display, month, minutes);
     }
 
     Aim aim_at(const Launcher& launcher, f32 seconds)

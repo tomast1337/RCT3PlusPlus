@@ -827,7 +827,8 @@ namespace rct3::scene
             for (usize i = 0; i < fireworks.displays.size(); ++i)
             {
                 const particles::Display& d = fireworks.displays[i];
-                const bool playing = fireworks.playing && fireworks.playing->display == i;
+                const auto running = std::ranges::find(fireworks.playing, i, &park::ParkFireworks::Playing::display);
+                const bool playing = running != fireworks.playing.end();
                 const particles::ShotKind kind = particles::main_kind(d);
                 out.push_back(
                     { { "name", d.name },
@@ -847,16 +848,17 @@ namespace rct3::scene
                       { "keyed", std::ranges::count_if(d.launchers, [](const particles::Launcher& l) { return !l.keys.empty(); }) },
                       { "moving", std::ranges::count_if(d.launchers, [](const particles::Launcher& l) { return std::ranges::any_of(l.keys, [&](const particles::AimKey& k) { return k.aim.elevation.value != l.keys.front().aim.elevation.value || k.aim.angle.value != l.keys.front().aim.angle.value; }); }) },
                       { "playing", playing },
-                      { "seconds", playing ? fireworks.playing->run.seconds : 0.0f },
-                      { "shining", playing ? fireworks.lasers.size() : 0 },
+                      { "played", fireworks.played_today[i] != 0 },
+                      { "seconds", playing ? running->run.seconds : 0.0f },
+                      { "shining", playing ? std::ranges::count(fireworks.lasers, i, &park::ParkFireworks::Shining::display) : 0 },
                       { "spots", playing ? fireworks.spots.size() : 0 } });
                 if (playing)
                 {
                     const save::model::TerrainGrid& g = grid_of(park_);
-                    const glm::vec3 c = fireworks.playing->centre;
+                    const glm::vec3 c = running->centre;
                     out.back()["centre"] = { { "col", (c.x - g.origin_x) / g.tile_size_x }, { "row", (c.z - g.origin_z) / g.tile_size_z } };
                     Json tubes = Json::array();
-                    for (const rct3::park::object::PlacedEffect& t : park::park_display_tubes(park_of(park_)))
+                    for (const rct3::park::object::PlacedEffect& t : park::park_display_tubes(park_of(park_), i))
                         tubes.push_back({ { "col", (t.position.x - g.origin_x) / g.tile_size_x }, { "row", (t.position.z - g.origin_z) / g.tile_size_z }, { "up", t.position.y }, { "way", { t.axes[1].x, t.axes[1].y, t.axes[1].z } } });
                     out.back()["tubes"] = tubes;
                     // The middle of the pictures drawing lasers leave, to look at.

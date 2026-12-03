@@ -1963,11 +1963,12 @@ namespace rct3::scene::park
                     continue;
                 scene.sim.registry.ctx().insert_or_assign(simulation::park::guest_weather(scene.park));
                 scene.sim.registry.ctx().insert_or_assign(simulation::Daylight { scene.day_clock.time });
-                if (scene.fireworks.playing)
+                if (!scene.fireworks.playing.empty())
                 {
-                    const particles::ShotKind kind = particles::main_kind(scene.fireworks.displays[scene.fireworks.playing->display]);
+                    // shortcut: the guests see the first display playing only; the watching step reads each display's shots next.
+                    const particles::ShotKind kind = particles::main_kind(scene.fireworks.displays[scene.fireworks.playing.front().display]);
                     const simulation::ThoughtKind thought = kind == particles::ShotKind::WaterJet ? simulation::ThoughtKind::WaterShowGood : kind == particles::ShotKind::Laser ? simulation::ThoughtKind::LasersGood : simulation::ThoughtKind::GreatFireworks;
-                    scene.sim.registry.ctx().insert_or_assign(simulation::FireworkShow { .centre = scene.fireworks.playing->centre, .dark = simulation::is_night(scene.day_clock.time), .thought = thought });
+                    scene.sim.registry.ctx().insert_or_assign(simulation::FireworkShow { .centre = scene.fireworks.playing.front().centre, .dark = simulation::is_night(scene.day_clock.time), .thought = thought });
                 }
                 else
                     scene.sim.registry.ctx().erase<simulation::FireworkShow>();
@@ -2542,7 +2543,7 @@ namespace rct3::scene::park
                 if (scene.park.messages.list[i].text_key == kDisplayMessage)
                 {
                     shown[i].icon = "Firework_Icon";
-                    shown[i].clickable = scene.fireworks.playing.has_value();
+                    shown[i].clickable = !scene.fireworks.playing.empty();
                     continue;
                 }
                 const auto& subject = scene.park.messages.list[i].subject;
@@ -3281,6 +3282,7 @@ namespace rct3::scene::park
         saved.queues = parkfile::keep_queues(scene.sim);
         saved.runs = parkfile::keep_runs(scene.sim);
         saved.campaigns = scene.park_model.campaigns;
+        saved.displays = park_display_states(scene.fireworks);
         saved.litter = parkfile::keep_litter(scene.sim);
         saved.no_queue_signs.assign(scene.led_signs.hidden.begin(), scene.led_signs.hidden.end());
         saved.shows = scene.shows;

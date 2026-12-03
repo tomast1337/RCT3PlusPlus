@@ -230,6 +230,24 @@ TEST_CASE("a saved park keeps its running campaigns")
     CHECK_FALSE(running->campaigns[1].attraction.has_value());
 }
 
+TEST_CASE("a saved park keeps where its firework displays stand in their day")
+{
+    parkfile::SavedPark park = small_park();
+    const auto older = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    REQUIRE(older);
+    CHECK_FALSE(older->displays.has_value()); // Stand as the original park has them
+    park.displays = std::vector<particles::DisplayState> { { .played_today = true, .playing_at = 12.5f }, { .played_today = true }, { } };
+    const auto kept = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    REQUIRE(kept);
+    REQUIRE(kept->displays.has_value());
+    REQUIRE(kept->displays->size() == 3);
+    CHECK((*kept->displays)[0].played_today);
+    CHECK((*kept->displays)[0].playing_at == std::optional(12.5f));
+    CHECK((*kept->displays)[1].played_today);
+    CHECK_FALSE((*kept->displays)[1].playing_at.has_value());
+    CHECK_FALSE((*kept->displays)[2].played_today);
+}
+
 TEST_CASE("a cut or changed saved park is refused")
 {
     auto bytes = parkfile::write_saved_park(small_park());

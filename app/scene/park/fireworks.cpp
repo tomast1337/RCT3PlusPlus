@@ -65,10 +65,18 @@ namespace rct3::scene::park
             return from;
         }
 
-        /// The aim now of the launcher shot `shot` of the display playing fires from.
-        particles::Aim aim_now(const ParkFireworks& fireworks, const particles::Display& display, usize shot)
+        /// How far display `display` has run; 0 when it does not play.
+        f32 run_seconds(const ParkFireworks& fireworks, usize display)
         {
-            return particles::aim_at(display.launchers[display.shots[shot].launcher], fireworks.playing ? fireworks.playing->run.seconds : 0.0f);
+            const auto p = std::ranges::find(fireworks.playing, display, &ParkFireworks::Playing::display);
+            return p != fireworks.playing.end() ? p->run.seconds : 0.0f;
+        }
+
+        /// The aim now of the launcher shot `shot` of display `display` fires from.
+        particles::Aim aim_now(const ParkFireworks& fireworks, usize display, usize shot)
+        {
+            const particles::Display& d = fireworks.displays[display];
+            return particles::aim_at(d.launchers[d.shots[shot].launcher], run_seconds(fireworks, display));
         }
 
         /// A curve's value, 0 when it has no points.
@@ -77,18 +85,19 @@ namespace rct3::scene::park
             return curve.values.empty() ? 0.0f : curve.at(t);
         }
 
-        void fire(ParkScene& scene, const particles::Display& display, const particles::Shot& shot)
+        void fire(ParkScene& scene, usize which, const particles::Shot& shot)
         {
+            const particles::Display& display = scene.fireworks.displays[which];
             const auto i = launcher_object(scene, display.launchers[shot.launcher]);
             if (!i)
                 return;
             const auto tube = static_cast<usize>(std::max(shot.tube, 0));
             const auto index = static_cast<usize>(&shot - display.shots.data());
-            const particles::Aim aim = aim_now(scene.fireworks, display, index);
+            const particles::Aim aim = aim_now(scene.fireworks, which, index);
             if (shot.kind == particles::ShotKind::Laser)
             {
                 if (shot.laser && shot.laser->seconds > 0)
-                    scene.fireworks.lasers.push_back({ .shot = index, .object = save::model::PlacedObjectIndex { *i }, .tube = tube, .shot_at = scene.park_clock });
+                    scene.fireworks.lasers.push_back({ .display = which, .shot = index, .object = save::model::PlacedObjectIndex { *i }, .tube = tube, .shot_at = scene.park_clock });
                 return;
             }
             if (shot.kind == particles::ShotKind::WaterJet)
@@ -101,7 +110,7 @@ namespace rct3::scene::park
                 const f32 life = 2 * highest / units::kGravity.value + kJetLinger.value;
                 // The pattern's widening, near 1, is read as what the stream's width is multiplied by each second.
                 const f32 spread = kJetRadius.value * std::max(value_at(shot.jet->widening, 0) - 1, 0.0f);
-                scene.jets.push_back(ParkScene::Jet { .object = save::model::PlacedObjectIndex { *i }, .water = rct3::park::water::WaterJet(life, kJetRadius.value, spread, kJetBreakup), .pattern = shot.jet, .shot_at = scene.park_clock, .tube = tube, .launcher = shot.launcher, .aim = aim });
+                scene.jets.push_back(ParkScene::Jet { .object = save::model::PlacedObjectIndex { *i }, .water = rct3::park::water::WaterJet(life, kJetRadius.value, spread, kJetBreakup), .pattern = shot.jet, .shot_at = scene.park_clock, .tube = tube, .launcher = shot.launcher, .aim = aim, .display = which });
                 return;
             }
             const rct3::park::object::PlacedEffect from = tube_of(scene, *i, tube, aim);
@@ -111,8 +120,9 @@ namespace rct3::scene::park
 
     } // namespace
 
-    void load_park_fireworks(render::Device& device, ParkFireworks& fireworks, const save::SaveFile& file)
+    void load_park_fireworks(render::Device& device, ParkScene& scene, const save::SaveFile& file, std::optional<std::span<const particles::DisplayState>> saved)
     {
+        ParkFireworks& fireworks = scene.fireworks;
         destroy_park_fireworks(device, fireworks);
         constexpr std::array kAttributes {
             render::VertexAttribute { 0, render::VertexFormat::Float3, offsetof(ParkFireworks::BeamCorner, position) },
@@ -129,7 +139,25 @@ namespace rct3::scene::park
             return;
         }
         fireworks.displays = std::move(*displays);
-        fireworks.was_due.assign(fireworks.displays.size(), 0);
+        fireworks.played_today.assign(fireworks.displays.size(), 0);
+        for (usize i = 0; i < fireworks.displays.size(); ++i)
+        {
+            const particles::DisplayState state = saved ? (i < saved->size() ? (*saved)[i] : particles::DisplayState { }) : fireworks.displays[i].state;
+            fireworks.played_today[i] = state.played_today ? 1 : 0;
+            if (state.playing_at)
+                (void)start_park_display(scene, i, units::Seconds { *state.playing_at });
+        }
+    }
+
+    std::vector<particles::DisplayState> park_display_states(const ParkFireworks& fireworks)
+    {
+        std::vector<particles::DisplayState> states;
+        for (usize i = 0; i < fireworks.displays.size(); ++i)
+        {
+            const auto p = std::ranges::find(fireworks.playing, i, &ParkFireworks::Playing::display);
+            states.push_back({ .played_today = fireworks.played_today[i] != 0, .playing_at = p != fireworks.playing.end() ? std::optional(p->run.seconds) : std::nullopt });
+        }
+        return states;
     }
 
     void destroy_park_fireworks(render::Device& device, ParkFireworks& fireworks)
@@ -139,13 +167,13 @@ namespace rct3::scene::park
         fireworks = { };
     }
 
-    bool start_park_display(ParkScene& scene, usize display)
+    bool start_park_display(ParkScene& scene, usize display, units::Seconds from)
     {
         ParkFireworks& fireworks = scene.fireworks;
         if (display >= fireworks.displays.size())
             return false;
-        fireworks.lasers.clear();
-        fireworks.spots.clear();
+        std::erase_if(fireworks.playing, [&](const ParkFireworks::Playing& p) { return p.display == display; });
+        std::erase_if(fireworks.lasers, [&](const ParkFireworks::Shining& l) { return l.display == display; });
         const particles::Display& d = fireworks.displays[display];
         glm::vec3 sum { 0.0f };
         usize standing = 0;
@@ -155,43 +183,47 @@ namespace rct3::scene::park
                 sum += glm::vec3(object_place(scene, *i)[3]);
                 ++standing;
             }
-        fireworks.playing = ParkFireworks::Playing { .display = display, .run = { }, .centre = standing > 0 ? sum / static_cast<f32>(standing) : glm::vec3(0.0f), .ticks_left = simulation::ticks(particles::display_seconds(d) + kAfterLastShot.value) };
-        simulation::park::post(scene.park.messages, { .text_key = std::string(kDisplayMessage), .subject_name = d.name });
-        logging::logger("fireworks").info("display {} starts, {} shots from {} launchers", d.name, d.shots.size(), standing);
+        const u32 length = simulation::ticks(particles::display_seconds(d) + kAfterLastShot.value);
+        ParkFireworks::Playing& playing = fireworks.playing.emplace_back(ParkFireworks::Playing { .display = display, .run = { }, .centre = standing > 0 ? sum / static_cast<f32>(standing) : glm::vec3(0.0f), .ticks_left = length - std::min(length - 1, simulation::ticks(from.value)) });
+        if (from.value > 0)
+            (void)particles::advance_display(playing.run, d, from.value);
+        else
+            simulation::park::post(scene.park.messages, { .text_key = std::string(kDisplayMessage), .subject_name = d.name });
+        fireworks.played_today[display] = 1;
+        logging::logger("fireworks").info("display {} starts at {:.1f} s, {} shots from {} launchers", d.name, from.value, d.shots.size(), standing);
         return true;
     }
 
     std::optional<rct3::park::ParkCamera> park_display_view(const ParkScene& scene, f32 yaw)
     {
-        if (!scene.fireworks.playing)
-            return std::nullopt;
         std::vector<glm::vec3> points;
-        for (const particles::Launcher& l : scene.fireworks.displays[scene.fireworks.playing->display].launchers)
-            if (const auto i = launcher_object(scene, l))
-            {
-                const glm::vec3 at = object_place(scene, *i)[3];
-                points.push_back(at);
-                points.push_back(at + glm::vec3(0, kShowHeight.value, 0));
-            }
+        for (const ParkFireworks::Playing& p : scene.fireworks.playing)
+            for (const particles::Launcher& l : scene.fireworks.displays[p.display].launchers)
+                if (const auto i = launcher_object(scene, l))
+                {
+                    const glm::vec3 at = object_place(scene, *i)[3];
+                    points.push_back(at);
+                    points.push_back(at + glm::vec3(0, kShowHeight.value, 0));
+                }
         if (points.empty())
             return std::nullopt;
         return rct3::park::framed(points, yaw, kShowPitch.value);
     }
 
-    std::vector<rct3::park::object::PlacedEffect> park_display_tubes(const ParkScene& scene)
+    std::vector<rct3::park::object::PlacedEffect> park_display_tubes(const ParkScene& scene, usize display)
     {
         std::vector<rct3::park::object::PlacedEffect> tubes;
-        if (!scene.fireworks.playing)
+        if (!std::ranges::contains(scene.fireworks.playing, display, &ParkFireworks::Playing::display))
             return tubes;
-        for (const particles::Launcher& l : scene.fireworks.displays[scene.fireworks.playing->display].launchers)
+        for (const particles::Launcher& l : scene.fireworks.displays[display].launchers)
             if (const auto i = launcher_object(scene, l))
-                tubes.push_back(tube_of(scene, *i, 0, particles::aim_at(l, scene.fireworks.playing->run.seconds)));
+                tubes.push_back(tube_of(scene, *i, 0, particles::aim_at(l, run_seconds(scene.fireworks, display))));
         return tubes;
     }
 
     void stop_park_display(ParkScene& scene)
     {
-        scene.fireworks.playing.reset();
+        scene.fireworks.playing.clear();
         scene.fireworks.lasers.clear();
         scene.fireworks.spots.clear();
     }
@@ -199,55 +231,60 @@ namespace rct3::scene::park
     void tick_park_fireworks(ParkScene& scene)
     {
         ParkFireworks& fireworks = scene.fireworks;
-        if (fireworks.playing && --fireworks.playing->ticks_left == 0)
-            stop_park_display(scene);
+        for (ParkFireworks::Playing& p : fireworks.playing)
+            --p.ticks_left;
+        std::erase_if(fireworks.playing, [](const ParkFireworks::Playing& p) { return p.ticks_left == 0; });
+        std::erase_if(fireworks.lasers, [&](const ParkFireworks::Shining& l) { return !std::ranges::contains(fireworks.playing, l.display, &ParkFireworks::Playing::display); });
+        if (fireworks.playing.empty())
+            fireworks.spots.clear();
         const f32 minutes = scene.day_clock.time * kMinutesPerDay;
         for (usize i = 0; i < fireworks.displays.size(); ++i)
         {
-            const bool due = particles::display_due(fireworks.displays[i], scene.park.date.month, minutes);
-            if (due && fireworks.was_due[i] == 0 && !fireworks.playing)
-                start_park_display(scene, i);
-            fireworks.was_due[i] = due ? 1 : 0;
+            bool played = fireworks.played_today[i] != 0;
+            const bool starts = particles::display_starts(fireworks.displays[i], played, scene.park.date.month, minutes);
+            fireworks.played_today[i] = played ? 1 : 0;
+            if (starts)
+                (void)start_park_display(scene, i);
         }
     }
 
     void update_park_fireworks(ParkScene& scene, units::Seconds park_time)
     {
         ParkFireworks& fireworks = scene.fireworks;
-        if (fireworks.playing)
+        for (usize p = 0; p < fireworks.playing.size(); ++p)
         {
-            const particles::Display& display = fireworks.displays[fireworks.playing->display];
-            for (const particles::Shot& shot : particles::advance_display(fireworks.playing->run, display, park_time.value))
-                fire(scene, display, shot);
-            // A drawing laser's beam leaves a spot where it lands on the ground, at the colour it shines then.
-            for (ParkFireworks::Shining& shining : fireworks.lasers)
-            {
-                const particles::Laser& laser = *display.shots[shining.shot].laser;
-                if (laser.look != particles::LaserLook::Drawing || shining.object.value >= scene.objects.size())
-                    continue;
-                const rct3::park::object::PlacedEffect from = tube_of(scene, shining.object.value, shining.tube, aim_now(fireworks, display, shining.shot));
-                const f32 into = std::min(scene.park_clock - shining.shot_at, laser.seconds);
-                for (; shining.traced + kSpotStep.value <= into; shining.traced += kSpotStep.value)
-                {
-                    const f32 at = shining.traced + kSpotStep.value;
-                    particles::laser_beams(laser, at, fireworks.ways);
-                    if (fireworks.ways.empty())
-                        continue;
-                    const glm::vec3 way = glm::normalize(from.axes * fireworks.ways.front());
-                    const auto hit = rct3::park::object::ground_hit({ .origin = from.position, .direction = way }, scene.grid, laser.power);
-                    if (!hit)
-                        continue;
-                    const f32 t = at / laser.seconds;
-                    const glm::vec3 light = glm::vec3(laser.colour[0].at(t), laser.colour[1].at(t), laser.colour[2].at(t)) * laser.colour[3].at(t);
-                    fireworks.spots.push_back({ .from = from.position, .at = from.position + way * *hit, .light = light, .laid_at = scene.park_clock });
-                }
-            }
-            std::erase_if(fireworks.spots, [&](const ParkFireworks::Spot& spot) { return scene.park_clock - spot.laid_at >= kSpotLife.value; });
-            std::erase_if(fireworks.lasers, [&](const ParkFireworks::Shining& l) { return scene.park_clock - l.shot_at >= display.shots[l.shot].laser->seconds; });
-            for (ParkScene::Jet& jet : scene.jets)
-                if (jet.pattern && jet.launcher < display.launchers.size())
-                    jet.aim = particles::aim_at(display.launchers[jet.launcher], fireworks.playing->run.seconds);
+            const usize which = fireworks.playing[p].display;
+            for (const particles::Shot& shot : particles::advance_display(fireworks.playing[p].run, fireworks.displays[which], park_time.value))
+                fire(scene, which, shot);
         }
+        // A drawing laser's beam leaves a spot where it lands on the ground, at the colour it shines then.
+        for (ParkFireworks::Shining& shining : fireworks.lasers)
+        {
+            const particles::Laser& laser = *fireworks.displays[shining.display].shots[shining.shot].laser;
+            if (laser.look != particles::LaserLook::Drawing || shining.object.value >= scene.objects.size())
+                continue;
+            const rct3::park::object::PlacedEffect from = tube_of(scene, shining.object.value, shining.tube, aim_now(fireworks, shining.display, shining.shot));
+            const f32 into = std::min(scene.park_clock - shining.shot_at, laser.seconds);
+            for (; shining.traced + kSpotStep.value <= into; shining.traced += kSpotStep.value)
+            {
+                const f32 at = shining.traced + kSpotStep.value;
+                particles::laser_beams(laser, at, fireworks.ways);
+                if (fireworks.ways.empty())
+                    continue;
+                const glm::vec3 way = glm::normalize(from.axes * fireworks.ways.front());
+                const auto hit = rct3::park::object::ground_hit({ .origin = from.position, .direction = way }, scene.grid, laser.power);
+                if (!hit)
+                    continue;
+                const f32 t = at / laser.seconds;
+                const glm::vec3 light = glm::vec3(laser.colour[0].at(t), laser.colour[1].at(t), laser.colour[2].at(t)) * laser.colour[3].at(t);
+                fireworks.spots.push_back({ .from = from.position, .at = from.position + way * *hit, .light = light, .laid_at = scene.park_clock });
+            }
+        }
+        std::erase_if(fireworks.spots, [&](const ParkFireworks::Spot& spot) { return scene.park_clock - spot.laid_at >= kSpotLife.value; });
+        std::erase_if(fireworks.lasers, [&](const ParkFireworks::Shining& l) { return scene.park_clock - l.shot_at >= fireworks.displays[l.display].shots[l.shot].laser->seconds; });
+        for (ParkScene::Jet& jet : scene.jets)
+            if (jet.pattern && std::ranges::contains(fireworks.playing, jet.display, &ParkFireworks::Playing::display) && jet.launcher < fireworks.displays[jet.display].launchers.size())
+                jet.aim = particles::aim_at(fireworks.displays[jet.display].launchers[jet.launcher], run_seconds(fireworks, jet.display));
         // The show's jets shoot as their patterns say, each from its start; past its end one is let be, and stops.
         for (ParkScene::Jet& jet : scene.jets)
         {
@@ -273,7 +310,7 @@ namespace rct3::scene::park
     void draw_park_lasers(render::Device& device, ParkScene& scene, const glm::mat4& view_projection, glm::vec3 eye)
     {
         ParkFireworks& fireworks = scene.fireworks;
-        if (!fireworks.playing || (fireworks.lasers.empty() && fireworks.spots.empty()) || !fireworks.beams)
+        if ((fireworks.lasers.empty() && fireworks.spots.empty()) || !fireworks.beams)
             return;
         constexpr units::Distance kBeamHalfWidth { 0.06f }; ///< Chosen by eye: a beam where it leaves the tube, at a width of 1
         /// Chosen by eye: how fast a beam opens with distance for each unit its width is past 1, so a searchlight's
@@ -312,14 +349,13 @@ namespace rct3::scene::park
             }
         };
 
-        const particles::Display& display = fireworks.displays[fireworks.playing->display];
         fireworks.beam_corners.clear();
         for (const ParkFireworks::Shining& shining : fireworks.lasers)
         {
             if (shining.object.value >= scene.objects.size())
                 continue;
-            const particles::Laser& laser = *display.shots[shining.shot].laser;
-            const rct3::park::object::PlacedEffect from = tube_of(scene, shining.object.value, shining.tube, aim_now(fireworks, display, shining.shot));
+            const particles::Laser& laser = *fireworks.displays[shining.display].shots[shining.shot].laser;
+            const rct3::park::object::PlacedEffect from = tube_of(scene, shining.object.value, shining.tube, aim_now(fireworks, shining.display, shining.shot));
             const f32 into = scene.park_clock - shining.shot_at;
             const f32 length = std::max(laser.power, 1.0f);
             for (usize copy = 0; copy <= kTrailCopies && (copy == 0 || laser.trail_seconds > 0); ++copy)

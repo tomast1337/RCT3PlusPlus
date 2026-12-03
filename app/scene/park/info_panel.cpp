@@ -330,6 +330,9 @@ namespace rct3::scene::park
             for (const auto [e, a, rate] : scene.sim.registry.view<const simulation::Attraction, const simulation::TakingsRate>().each())
                 if (a.saved != 0 && a.saved == f.common->id)
                     f.takings = ui::screens::info::Takings { .income = a.income, .customers = a.customers, .income_per_hour = units::Money { std::llround(rate.income) }, .customers_per_hour = rate.customers };
+        // One the running park does not run (a stall off the paths) takes nothing.
+        if (f.common != nullptr && scene.simulate && !f.takings)
+            f.takings = ui::screens::info::Takings { };
         f.now = scene.park.time;
         // The button whose panel of looks is open beside the window shows held down.
         if (const RideLooks& looks = scene.ride_looks; looks.ride && ref == rct3::park::AttractionRef::of(*looks.ride))

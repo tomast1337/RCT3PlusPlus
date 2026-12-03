@@ -140,6 +140,7 @@ namespace rct3::save::model
             constexpr std::string_view kBreakdownCar = "m_breakdownCar";
             constexpr std::string_view kBreakdownSeat = "m_breakdownSeatIndex";
             constexpr std::string_view kInspectionInterval = "m_inspectionInterval";
+            constexpr std::string_view kInspectionMinutes = "m_minutesSinceLastInspection";
             constexpr std::string_view kReliability = "m_reliability";
             constexpr std::string_view kDowntime = "m_downTimeCounters";
             constexpr std::string_view kDowntimePercent = "m_downTimePercent";
@@ -847,6 +848,13 @@ namespace rct3::save::model
                     .inspection_interval = f[id::kInspectionInterval].read_i32(),
                     .reliability = f[id::kReliability].number(100),
                 };
+                // A ride counts whole minutes since its inspection beside the seconds, and the two agree to the minute
+                // but where the seconds were set back without the minutes (every ride of one park): the minutes win.
+                if (const f32 minutes = f[id::kInspectionMinutes].number(); ride.base.time_since_inspection && minutes > 0)
+                {
+                    constexpr f32 kMinute = units::kHour.value / 60;
+                    ride.base.time_since_inspection->value = std::max(ride.base.time_since_inspection->value, minutes * kMinute);
+                }
                 Breakdown& b = ride.breakdown;
                 if (f[id::kDowntimePercent].present())
                     b.saved_downtime_percent = std::clamp(f[id::kDowntimePercent].number(), 0.0f, 100.0f);

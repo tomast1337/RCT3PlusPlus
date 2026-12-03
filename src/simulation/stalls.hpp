@@ -30,6 +30,7 @@ namespace rct3::simulation
         FirstAid,    ///< Settles a sick guest's stomach
         Umbrella,    ///< Keeps the rain off
         Map,         ///< A park map: its party goes for rides more often
+        Souvenir,    ///< A hat, a balloon, a T-shirt or the like, kept
     };
 
     /// Whether a shop's food or drink is cold (ice cream, a slush), hot (coffee, soup) or neither.
@@ -63,7 +64,7 @@ namespace rct3::simulation
         /// From the middle of its entrance tile towards the stall, along x and z, one long; buyers stand at
         /// its counter that way. Zero when not known: they stand in the tile's middle.
         glm::vec2 counter { 0.0f };
-        std::vector<Ware> menu { }; ///< Its food, drink and umbrellas; empty: one ware of `product` at its attraction's price
+        std::vector<Ware> menu { }; ///< Its food, drink, umbrellas and souvenirs; empty: one ware of `product` at its attraction's price
     };
 
     /// One tick of the stalls and cash machines: while open they wear, and break down, closing until a mechanic

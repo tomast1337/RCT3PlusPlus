@@ -70,7 +70,10 @@ jobs:
           ln -s /usr/bin/ccache /opt/ccache/clang
           echo "/opt/ccache" >> "$GITHUB_PATH"
           echo "CCACHE_DIR=$PWD/.ccache" >> "$GITHUB_ENV"
-          echo "CCACHE_MAXSIZE=400M" >> "$GITHUB_ENV"
+          # A full debug build of the tests and tools takes about 250 MB of cache, the viewer another 110 MB, more under
+          # the sanitizers: 400M filled up in one build and dropped entries. Three jobs of at most 1G each leave room
+          # for a few runs in the repository's 10 GB of caches.
+          echo "CCACHE_MAXSIZE=1G" >> "$GITHUB_ENV"
           # The tests load a precompiled header, which ccache caches only when told these differences do not matter.
           echo "CCACHE_SLOPPINESS=pch_defines,time_macros" >> "$GITHUB_ENV"
 
@@ -176,7 +179,8 @@ jobs:
 
       - name: Test
         run: |
-          export PATH="/opt/ccache:$PATH" CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=400M CCACHE_SLOPPINESS=pch_defines,time_macros RCT3PP_FINGERPRINTS=fingerprints.txt
+          # The tests and the viewer together need about 360 MB of cache; 1G as on Linux, for the reasons given there.
+          export PATH="/opt/ccache:$PATH" CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=1G CCACHE_SLOPPINESS=pch_defines,time_macros RCT3PP_FINGERPRINTS=fingerprints.txt
           ccache --zero-stats
           ./nob test
 
@@ -190,7 +194,7 @@ jobs:
 
       - name: Build the viewer
         run: |
-          export PATH="/opt/ccache:/opt/slang/bin:$PATH" CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=400M
+          export PATH="/opt/ccache:/opt/slang/bin:$PATH" CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=1G
           ./nob app
           ccache --show-stats
 

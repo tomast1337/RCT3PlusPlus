@@ -563,6 +563,10 @@ TEST_CASE("a running ride shows its riders an hour, the wait its queue now has a
 
     f.flow->per_hour = 0; // Not yet measured
     CHECK(value(attraction_page(AttractionTab::Customers, f, s, { }), u"Queue") == kMissingValue);
+    // Its goes not yet measured, what it takes tells the wait instead.
+    f.takings = Takings { .customers_per_hour = 360 };
+    CHECK(value(attraction_page(AttractionTab::Customers, f, s, { }), u"Queue") == u"10:00");
+    f.takings.reset();
     f.flow->queued = 0;
     CHECK(value(attraction_page(AttractionTab::Customers, f, s, { }), u"Queue") == u"0:00");
 }

@@ -178,6 +178,8 @@ await every_tab("flat");
 await ui.click("info/Attraction_Customers");
 await frames(10);
 expect(value("AttractionCustomersDialogLabel_Customers").includes(hourly), "the flat ride's customers an hour");
+// Its queue's wait, told by what it takes before its goes are measured.
+expect(value("AttractionCustomersDialogLabel_QueueTime") !== "?", "the flat ride's queue time");
 rides.show(facility.index);
 await frames(10);
 await ui.click("info/Attraction_Customers");

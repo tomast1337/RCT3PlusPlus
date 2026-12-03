@@ -311,6 +311,8 @@ namespace
             structure("TrackedRideStats", { structure("TrackedRideTesting", { results("Results"), results("SavedTrackedRideTestResults") }) }),
             int_list("m_downTimeCounters"),
             attr_f32("m_reliability"),
+            attr_f32("TimeSinceLastInspection"),
+            attr_i32("m_minutesSinceLastInspection"),
             attr_f32("FixedSpeed"),
             attr_i32("MinWaitTime"),
             attr_i32("m_breakdownType"),
@@ -709,6 +711,19 @@ TEST_CASE("downtime windows give a percentage")
     CHECK(b.downtime_percent() == doctest::Approx((20 + 20 + 20 + 7 + 20) * 100.0 / 160.0));
     CHECK(b.reliability == 62.5f);
     CHECK(b.current == BreakdownKind::RestraintsFailToClose);
+}
+
+TEST_CASE("a ride's time since its inspection is the longer of its seconds and its whole minutes")
+{
+    const auto since = [](f32 seconds, i32 minutes) {
+        Obj r { "TrackedRideInstance", 5, { } };
+        r.f("TimeSinceLastInspection", seconds).i("m_minutesSinceLastInspection", minutes);
+        return build(ride_schema(), { r })->model.rides[0].base.time_since_inspection;
+    };
+    CHECK(since(130.5f, 2)->value == doctest::Approx(130.5f)); // The two agree to the minute
+    CHECK(since(0, 27)->value == doctest::Approx(27 * 60));    // Seconds set back, the minutes not
+    CHECK(since(30, 0)->value == doctest::Approx(30));
+    CHECK_FALSE(since(-1, 5)); // Never inspected stays so
 }
 
 TEST_CASE("stalls load items and extras with prices in hundredths")

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Guests and the animals of Scrub Gardens: with its viewing galleries opened, guests walking past and watching
-// think about the animals they see, each animal keeps the latest thoughts about it, and some guests adopt one. An
-// adopted animal's fee is set through its Adoptions tab's spinner; the adopters pay it each month into the "Animal
-// adoptions" line of the finances. Screenshots: an animal's thoughts tab, its adoptions tab with its adopters and
-// fee, and the thoughts tab of an animal house.
+// Guests and the animals of Scrub Gardens: its animals come in with the adopters and the thoughts about them the park
+// was saved with, the adopters still in the park among its guests. With its viewing galleries opened, guests walking
+// past and watching think about the animals they see, each animal keeps the latest thoughts about it, and some guests
+// adopt one. An adopted animal's fee is set through its Adoptions tab's spinner; the adopters pay it each month into
+// the "Animal adoptions" line of the finances. Screenshots: an animal's thoughts tab, its adoptions tab with its
+// adopters and fee, and the thoughts tab of an animal house.
 //
 //   ./nob script scripts/tests/zoo_adoption.ts -- --no-intro --no-audio --seed 1
 
@@ -18,6 +19,20 @@ const kAnimalThoughts = new Set([202, 213, 215, 216, 217, 218, 219, 222, 224, 22
 await park.open("Campaigns/Base/Wild/ScrubGardens.dat", { sandbox: false });
 await park.ready();
 await frames(10);
+const saved = animals.list().map((a) => animals.looks(a.id));
+const saved_adopters = saved.flatMap((l) => l.adopters);
+log(
+    `as saved: ${saved.reduce((n, l) => n + l.thoughts.length, 0)} thoughts,`,
+    `adopters ${saved_adopters.map((a) => `${a.name} (${a.here ? "here" : "gone"})`).join(", ")}`,
+);
+expect(
+    saved.some((l) => l.thoughts.length > 0),
+    "the thoughts about the animals the park was saved with",
+);
+expect(
+    saved_adopters.some((a) => a.here),
+    "the park's adopters among its guests",
+);
 for (const g of rides.list().filter((r) => r.kind === "gallery" && !r.demolished)) {
     const refused = rides.setState(g.index, "open");
     expect(refused == null, `${g.name} opened, not refused for ${refused}`);
@@ -43,8 +58,9 @@ const thinking = people.list().filter((p) => p.thoughts.some((t) => kAnimalThoug
 log("guests with an animal thought", thinking.length);
 expect(thinking.length > 0, "guests holding a thought about an animal");
 const adopted = looked.filter(({ looks }) => looks.adopters.length > 0);
-log("animals adopted", adopted.length);
-expect(adopted.length > 0, "some animal adopted at the galleries");
+const adopters_now = animals.list().reduce((n, a) => n + animals.looks(a.id).adopters.length, 0);
+log("animals adopted", adopted.length, "adopters", adopters_now, "of them", saved_adopters.length, "as saved");
+expect(adopters_now > saved_adopters.length, "some animal adopted at the galleries");
 
 // The thoughts tab of the most thought-about animal.
 const most = thought.reduce((a, b) => (b.looks.thoughts.length > a.looks.thoughts.length ? b : a));

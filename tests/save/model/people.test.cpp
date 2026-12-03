@@ -212,6 +212,26 @@ namespace
             payload.blob(p);
             return *this;
         }
+        struct Adopted
+        {
+            u64 guest = 0;
+            std::u16string name { };
+            i32 fee = 0;
+        };
+        Obj& adopters(const std::string& n, const std::vector<Adopted>& as)
+        {
+            attrs.push_back({ n, "list", 0, { { "GuestPtr", "reference", 8, { } }, { "PeepName", "string", 0, { } }, { "InitialFee", "int32", 4, { } } } });
+            Bytes p;
+            p.put_u32(static_cast<u32>(as.size()));
+            for (const auto& a : as)
+            {
+                Obj name("", 0); // Its payload is the name as a string attribute is kept
+                name.str("", a.name);
+                p.put_u64(a.guest).cat(name.payload).put_u32(static_cast<u32>(a.fee));
+            }
+            payload.blob(p);
+            return *this;
+        }
         /// A mechanic's job list: each an attraction and the tasks to do there.
         Obj& jobs(const std::string& n, const std::vector<std::pair<u64, i32>>& js)
         {
@@ -627,7 +647,9 @@ TEST_CASE("zoo animal")
     z.str("FirstAndMiddleName", u"Rex the").boolean("IsMale", true).boolean("IsAdult", false).put_f32("DateOfBirth", -50);
     z.put_f32("Health", 0.5f).put_i32("AdoptionFee", 100).put_i32("SSHunger", 12).put_f32("PregnancyTimer", -1);
     z.ref("Entry", 2).ref("FamilyMembership", 31337).thoughts("ThoughtsAbout", { { 0, 0, 250, 3, 9 } });
-    const auto w = make_world({ z, blank("Entry", 2) });
+    // One adopter still in the park, one long gone.
+    z.adopters("AdoptionList", { { 3, u"Ann B", 125 }, { 31337, u"Cy D", 100 } });
+    const auto w = make_world({ z, blank("Entry", 2), blank("Guest", 3) });
     const auto a = build(*w, 1, make_zoo_animal);
     REQUIRE(a);
     CHECK(a->first_names == "Rex the");
@@ -641,6 +663,12 @@ TEST_CASE("zoo animal")
     CHECK(a->entry.id == 2);
     CHECK(a->family_membership.is_none());
     CHECK(a->thoughts[0].id == 250);
+    REQUIRE(a->adopters.size() == 2);
+    CHECK(a->adopters[0].guest.id == 3);
+    CHECK(a->adopters[0].name == "Ann B");
+    CHECK(a->adopters[0].fee == 125);
+    CHECK(a->adopters[1].guest.is_none());
+    CHECK(a->adopters[1].name == "Cy D");
 }
 
 TEST_CASE("a zoo animal takes its species from its entry and its place from its visual")

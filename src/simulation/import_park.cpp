@@ -2077,6 +2077,48 @@ namespace rct3::simulation
         return seated;
     }
 
+    usize keep_saved_queue_order(SimWorld& world, const save::model::PeopleModel& people, std::span<const entt::entity> guests, const save::model::RideModel& saved, std::span<const entt::entity> rides)
+    {
+        auto& r = world.registry;
+        std::unordered_map<entt::entity, save::model::ObjectId> saved_as;
+        for (usize i = 0; i < people.guests.size() && i < guests.size(); ++i)
+            saved_as.emplace(guests[i], people.guests[i].person.id);
+        usize kept = 0;
+        for (usize i = 0; i < saved.rides.size() && i < rides.size(); ++i)
+        {
+            auto* cycle = rides[i] != entt::null ? r.try_get<CycleRide>(rides[i]) : nullptr;
+            if (cycle == nullptr)
+                continue;
+            const auto& stations = saved.rides[i].stations;
+            for (usize station = 0; station <= cycle->stops.size(); ++station)
+            {
+                // The first station's line is the ride's own; each other keeps its place among the saved stations.
+                const std::optional<usize> at = station == 0 ? std::optional<usize> { 0 } : cycle->stops[station - 1].saved;
+                if (!at || *at >= stations.size())
+                    continue;
+                std::vector<entt::entity>& queue = station == 0 ? cycle->queue : cycle->stops[station - 1].queue;
+                const std::vector<save::model::ObjectId>& order = stations[*at].queue;
+                // Those the park listed go in its order, ahead of any it did not; each takes the next place in the
+                // line from the front, so no one stands ahead of the guest before them.
+                const auto place = [&](entt::entity g) {
+                    const auto id = saved_as.find(g);
+                    return id != saved_as.end() ? static_cast<usize>(std::ranges::find(order, id->second) - order.begin()) : order.size();
+                };
+                std::vector<f32> along;
+                for (const entt::entity g : queue)
+                    along.push_back(r.get<Stride>(g).along.value);
+                std::ranges::sort(along);
+                std::ranges::stable_sort(queue, { }, place);
+                for (usize k = 0; k < queue.size(); ++k)
+                {
+                    r.get<Stride>(queue[k]).along.value = along[k];
+                    kept += place(queue[k]) < order.size() ? 1 : 0;
+                }
+            }
+        }
+        return kept;
+    }
+
     usize resume_saved_swimmers(SimWorld& world, const save::model::PeopleModel& people, std::span<const entt::entity> guests)
     {
         auto& r = world.registry;

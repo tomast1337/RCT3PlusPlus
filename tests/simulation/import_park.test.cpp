@@ -411,6 +411,46 @@ TEST_CASE("a coaster tested with no path to its doors runs its train, and takes 
     CHECK(simulation::import_rides(other, rides, { }, coasters)[0] == entt::null);
 }
 
+TEST_CASE("guests the park had queueing stand in its line in the order it listed them, those it did not behind")
+{
+    simulation::SimWorld world;
+    for (i32 c = 0; c <= 2; ++c)
+        world.paths.add({ c, 0, 0 });
+    for (i32 c = 3; c <= 5; ++c)
+        world.paths.add({ c, 0, 0 }, true, std::nullopt, 7);
+    save::model::RideModel rides;
+    save::model::Ride& ride = rides.rides.emplace_back();
+    ride.kind = save::model::RideKind::Flat;
+    save::model::Station& station = ride.stations.emplace_back();
+    station.entrance_spot = save::model::PlacementSpot { .col = 6, .row = 0, .direction = 2 };
+    station.queue_line = 7;
+    station.queue = { 3, 1, 99 }; // Front first; 99 is no guest the park has
+    const std::array<std::optional<simulation::RideTiming>, 1> timings { simulation::RideTiming { .seats = 2, .run = 40 } };
+    const auto added = simulation::import_rides(world, rides, timings);
+    REQUIRE(world.registry.valid(added[0]));
+
+    // Guest 1 stands at the back of the line, 2 (listed nowhere) at its front, 3 in its middle.
+    save::model::PeopleModel people;
+    for (const i32 col : { 3, 5, 4 })
+    {
+        save::model::Guest& g = people.guests.emplace_back();
+        g.in_park = true;
+        g.person.id = people.guests.size();
+        g.person.state = save::model::PersonState::Queueing;
+        const glm::vec3 at = world.paths.centre(*world.paths.find({ col, 0, 0 }));
+        g.person.position = { at.x, at.y, at.z };
+    }
+    const auto guests = simulation::import_guests(world, people);
+    simulation::start_guests(world);
+    auto& r = world.registry;
+    const auto& cycle = r.get<simulation::CycleRide>(added[0]);
+    REQUIRE(cycle.queue == std::vector { guests[1], guests[2], guests[0] }); // By where they stand
+    CHECK(simulation::keep_saved_queue_order(world, people, guests, rides, added) == 2);
+    CHECK(cycle.queue == std::vector { guests[2], guests[0], guests[1] });
+    for (usize k = 0; k < cycle.queue.size(); ++k)
+        CHECK(r.get<simulation::Stride>(cycle.queue[k]).along.value == doctest::Approx(static_cast<f32>(k)));
+}
+
 TEST_CASE("guests the park had on a ride are put back on it, as many as it seats")
 {
     simulation::SimWorld world;

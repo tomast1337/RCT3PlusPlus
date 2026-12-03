@@ -274,10 +274,11 @@ namespace rct3::save::model
         std::optional<PlacementSpot> exit_spot { };
         f32 entrance_timer = 0;
         f32 exit_timer = 0;
-        ObjectId queue_line = 0;       ///< 0 when the line does not exist
-        i32 queue_size = 0;            ///< Stored size of the queue line (0 without one)
-        i32 queue_tiles = 0;           ///< Queue path tiles in the file that belong to the line
-        units::Seconds queue_time { }; ///< Estimated queue time
+        ObjectId queue_line = 0;         ///< 0 when the line does not exist
+        i32 queue_size = 0;              ///< Stored size of the queue line (0 without one)
+        i32 queue_tiles = 0;             ///< Queue path tiles in the file that belong to the line
+        units::Seconds queue_time { };   ///< Estimated queue time
+        std::vector<ObjectId> queue { }; ///< The guests waiting in its line, the first in line first
     };
 
     // ---------------------------------------------------------------------------------------------------------

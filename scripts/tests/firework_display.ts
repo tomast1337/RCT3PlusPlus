@@ -21,8 +21,11 @@ log(
 const show = must(shows[0], "a firework display in the park");
 expect(show.launchers > 0 && show.shots > 0, "the display has launchers and shots");
 
-// A minute before its start: nothing yet.
-park.setTime((show.start - 1) / (24 * 60));
+// Kept at night, past midnight: nothing yet. A park saved during its displays goes on with them, so stop them
+// first.
+park.setDayMode("night");
+park.stopDisplay();
+park.setTime(1 / 24);
 await frames(5);
 expect(!park.displays()[0].playing, "not before its time");
 const watching = () =>

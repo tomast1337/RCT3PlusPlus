@@ -1962,15 +1962,6 @@ namespace rct3::scene::park
                     continue;
                 scene.sim.registry.ctx().insert_or_assign(simulation::park::guest_weather(scene.park));
                 scene.sim.registry.ctx().insert_or_assign(simulation::Daylight { scene.day_clock.time });
-                if (!scene.fireworks.playing.empty())
-                {
-                    // shortcut: the guests see the first display playing only; the watching step reads each display's shots next.
-                    const particles::ShotKind kind = particles::main_kind(scene.fireworks.displays[scene.fireworks.playing.front().display]);
-                    const simulation::ThoughtKind thought = kind == particles::ShotKind::WaterJet ? simulation::ThoughtKind::WaterShowGood : kind == particles::ShotKind::Laser ? simulation::ThoughtKind::LasersGood : simulation::ThoughtKind::GreatFireworks;
-                    scene.sim.registry.ctx().insert_or_assign(simulation::FireworkShow { .centre = scene.fireworks.playing.front().centre, .dark = simulation::is_night(scene.day_clock.time), .thought = thought });
-                }
-                else
-                    scene.sim.registry.ctx().erase<simulation::FireworkShow>();
                 const i64 fee = scene.park_model.has_finance ? scene.park_model.finance.entrance_fee : 0;
                 simulation::Draw draw { .entrance_fee = { fee }, .pool_squares = static_cast<u32>(scene.footpaths.pools.size()), .rating = scene.park.rating, .guest_cash = { scene.park_model.has_finance ? scene.park_model.finance.average_guest_cash : 0 }, .guest_bank = { scene.park_model.has_finance ? scene.park_model.finance.average_guest_bank_funds : 0 } };
                 // Running campaigns draw parties of their own, some with coupons, and so does a challenge's publicity as

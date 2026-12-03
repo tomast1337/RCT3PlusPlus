@@ -200,6 +200,9 @@ namespace rct3::simulation
         AnimalLonely = 249,         ///< Saw an animal short of company of its kind
         AnimalPregnant = 254,       ///< Saw an animal expecting young
         PandaPregnant = 255,        ///< Saw a panda expecting young
+        BoringFireworks = 37,       ///< After a firework display cut short
+        LasersBad = 186,            ///< After a display mostly of lasers cut short
+        WaterShowBad = 188,         ///< After a fountain show cut short
         // rct3++'s own, numbered on past the game's, with texts of rct3++'s (ui/thought_text.hpp)
         WaitingForFriends = 256, ///< Waiting by a ride for the rest of their party
         RodeTogether = 257,      ///< Rode in one load with others of their party

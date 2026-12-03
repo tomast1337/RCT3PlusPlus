@@ -44,10 +44,11 @@ namespace rct3::scene::park
     {
         struct Playing
         {
-            usize display = 0; ///< In `displays`
-            particles::DisplayRun run { };
-            glm::vec3 centre { 0.0f }; ///< Among its launchers, on the ground
-            u32 ticks_left = 0;        ///< Of the park's, before it ends and guests stop watching it
+            usize display = 0;                ///< In `displays`
+            particles::DisplayRun run { };    ///< By the frames, firing its effects
+            particles::DisplayRun ticked { }; ///< By the park's ticks, for the guests who see its shots
+            glm::vec3 centre { 0.0f };        ///< Among its launchers, on the ground
+            u32 ticks_left = 0;               ///< Of the park's, before it ends and guests stop watching it
         };
 
         /// A laser shot of the display playing, shining.
@@ -104,8 +105,9 @@ namespace rct3::scene::park
     /// Where each standing launcher of display `display` fires its first tube from and which way it points now, as
     /// aimed; none when it does not play.
     std::vector<rct3::park::object::PlacedEffect> park_display_tubes(const ParkScene& scene, usize display);
-    /// A tick of the park's: starts the displays that fall due, and ends those playing once their time is up, so
-    /// guests watch them for the same ticks however the frames fall.
+    /// A tick of the park's: starts the displays that fall due, ends those playing once their time is up, and tells
+    /// the simulation which play, which ended and the shots they fired this tick (simulation::FireworkShow), so guests
+    /// watch them the same however the frames fall.
     void tick_park_fireworks(ParkScene& scene);
     /// Moves the displays playing on by `park_time`, firing their shots.
     void update_park_fireworks(ParkScene& scene, units::Seconds park_time);

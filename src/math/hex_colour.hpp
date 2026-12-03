@@ -7,7 +7,6 @@
 #pragma once
 
 #include "core/types.hpp"
-#include "math/glm.hpp"
 
 #include <cstdint>
 #include <string_view>
@@ -59,8 +58,9 @@ namespace rct3::math
         return { detail::hex_byte(text, 1), detail::hex_byte(text, 3), detail::hex_byte(text, 5), text.size() == 9 ? detail::hex_byte(text, 7) : u8 { 255 } };
     }
 
-    /// The colour as floats 0..1 in red, green, blue, alpha order.
-    constexpr glm::vec4 unit(HexColour c)
+    /// The colour as floats 0..1 in red, green, blue, alpha order, as a four-float vector such as glm::vec4. The
+    /// type is the caller's, so this header needs no GLM, which most sources that reach it never use.
+    template<typename Vec4> constexpr Vec4 unit(HexColour c)
     {
         return { c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, c.a / 255.0f };
     }

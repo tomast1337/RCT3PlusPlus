@@ -42,7 +42,7 @@ namespace rct3::render
     /// The colour `text` ("#rrggbb" or "#rrggbbaa") names, as floats; see math/hex_colour.hpp.
     consteval Color hex(std::string_view text)
     {
-        const glm::vec4 c = math::unit(math::hex(text));
+        const glm::vec4 c = math::unit<glm::vec4>(math::hex(text));
         return { c.x, c.y, c.z, c.w };
     }
 

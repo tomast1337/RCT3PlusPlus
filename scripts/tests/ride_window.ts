@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The ride window's pages on real rides: a coaster, a flat ride and a stall of a campaign park run a while, each
-// page opened, its lines logged and checked against the running park, and a screenshot of each.
+// page opened, its lines logged and checked against the running park, and a screenshot of each. The stall is one the
+// park runs, and has sold to guests by the end.
 //
 //   ./nob script scripts/tests/ride_window.ts -- --no-audio
 
@@ -42,10 +43,12 @@ const flat = must(
     list.find((r) => r.kind === "flat" && !r.demolished),
     "a flat ride",
 );
+// A stall the park runs: one joined to the path in front of it, which has sold to guests by now.
 const stall = must(
-    stalls.list().find((s) => !s.demolished),
-    "a stall",
+    stalls.list().find((s) => !s.demolished && s.joined),
+    "a stall on the paths",
 );
+log(`stalls joined: ${stalls.list().filter((s) => s.joined).length} of ${stalls.list().length}`);
 // A facility, which the park runs with no trains or goes: measured as it takes customers, as a stall is.
 const facility = must(
     list.find((r) => r.kind === "facility" && !r.demolished && r.joined),
@@ -204,4 +207,8 @@ for (const key of ["Income", "Profit"])
 await ui.click("info/Attraction_Customers");
 await frames(10);
 expect(value("AttractionCustomersDialogLabel_Customers").includes(hourly), "the stall's customers an hour");
+const sold = stalls.list()[stall.index];
+log(`stall ${stall.name}: ${sold.joined ? sold.customers : "not joined"} customers`);
+expect(sold.joined && sold.customers > 0, "the stall to have sold to guests");
+await screenshot("stall_sold");
 quit(0);

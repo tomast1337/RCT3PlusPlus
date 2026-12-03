@@ -186,8 +186,9 @@ namespace rct3::park::ground
             if (stall.base.demolished || !stall.base.spot)
                 continue;
             Paving under { .tiles = footprint_of(*stall.base.spot), .height = stall.base.spot->height, .owner = stall.base.spot->object };
-            // A stall serves the side it faces, opening onto the tiles there. Facings point at -row, -col, +row, +col.
-            const glm::vec2 front = object::turned_x(ModelTurn::from(stall.base.facing).turned(3));
+            // A stall serves the side it faces, opening onto the tiles there. Its turns point that side at -row, -col,
+            // +row, +col.
+            const glm::vec2 front = object::turned_x(ModelTurn::from(stall.base.spot->direction).turned(3));
             for (const save::model::Tile tile : under.tiles)
             {
                 const save::model::Tile there = step(tile, front);

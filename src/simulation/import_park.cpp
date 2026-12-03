@@ -270,11 +270,11 @@ namespace rct3::simulation
             return entrance;
         }
 
-        /// The path in front of a stall facing `facing`, on the side it serves; facings point at -row, -col, +row,
-        /// +col.
-        std::optional<NodeId> stall_front(const PathNetwork& paths, const save::model::PlacementSpot& spot, i32 facing)
+        /// The path in front of a stall placed at `spot`, on the side it serves; its turns point that side at -row,
+        /// -col, +row, +col.
+        std::optional<NodeId> stall_front(const PathNetwork& paths, const save::model::PlacementSpot& spot)
         {
-            return path_at(paths, spot, rct3::park::object::turned_x(rct3::park::ModelTurn::from(facing).turned(3)), false);
+            return path_at(paths, spot, rct3::park::object::turned_x(rct3::park::ModelTurn::from(spot.direction).turned(3)), false);
         }
 
         /// Where guests come to a viewing gallery: a footpath on a tile beside one of its panels, the first found from
@@ -708,7 +708,7 @@ namespace rct3::simulation
             const auto facility = std::ranges::find(rides.rides, attraction.saved, [](const save::model::Ride& x) { return x.base.id; });
             std::optional<NodeId> entrance;
             if (stall != rides.stalls.end() && stall->base.spot)
-                entrance = stall_front(world.paths, *stall->base.spot, stall->base.facing);
+                entrance = stall_front(world.paths, *stall->base.spot);
             else if (facility != rides.rides.end() && facility->kind == save::model::RideKind::Special && facility->base.spot)
                 entrance = facility_door(world.paths, *facility->base.spot);
             else if (auto* gallery = r.try_get<Gallery>(e); gallery != nullptr && facility != rides.rides.end())
@@ -979,7 +979,7 @@ namespace rct3::simulation
             const auto sale = sale_of(stall, kinds);
             if (!sale || !stall.base.spot)
                 continue;
-            const std::optional<NodeId> entrance = stall_front(world.paths, *stall.base.spot, stall.base.facing);
+            const std::optional<NodeId> entrance = stall_front(world.paths, *stall.base.spot);
             if (!entrance)
                 continue;
             auto& r = world.registry;

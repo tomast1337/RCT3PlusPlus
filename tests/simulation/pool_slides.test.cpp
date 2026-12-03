@@ -182,6 +182,40 @@ TEST_CASE("a pool slide's train kept past its open end is out of sight there, an
     CHECK_FALSE(trains_of(slide, ride).trains[1].splashed);
 }
 
+TEST_CASE("a pool slide's train the park held out of sight, waiting or gone into the pool, stays out of sight")
+{
+    Coaster slide;
+    slide.points = { { 0, 2, 0 }, { 0, 0, 10 } };
+    slide.distance = { 0, 10 };
+    slide.kinds = { Stretch::Station, Stretch::Plain };
+    slide.train_length = 1.5f;
+    slide.closed = false;
+    slide.splash_out = true;
+    slide.start = slide.at = 2;
+    save::model::Ride ride;
+    ride.trains.resize(4);
+    ride.trains[0].distance = { 2 };
+    ride.trains[1].distance = { 2 }; // Waiting its turn, held at the top
+    ride.trains[1].state = save::model::TrainState::Parked;
+    ride.trains[2].distance = { 6 }; // Thrown off on the way down
+    ride.trains[2].cars = { save::model::Car { .crash = save::model::CarCrash::Gone } };
+    ride.trains[3].distance = { 5 }; // Flying, its train still counted on the track
+    ride.trains[3].cars = { save::model::Car { }, save::model::Car { .crash = save::model::CarCrash::Flying } };
+    const Trains trains = trains_of(slide, ride);
+    REQUIRE(trains.trains.size() == 4);
+    CHECK_FALSE(trains.trains[0].splashed);
+    for (usize t = 1; t < 4; ++t)
+    {
+        CAPTURE(t);
+        CHECK(trains.trains[t].splashed);
+        CHECK_FALSE(trains.trains[t].running);
+    }
+    // A coaster's train held so is left on its track: no park was seen to do that.
+    slide.splash_out = false;
+    slide.closed = true;
+    CHECK_FALSE(trains_of(slide, ride).trains[1].splashed);
+}
+
 TEST_CASE("a mechanic mends a broken pool slide from its complex's changing room door, never going in")
 {
     Sandbox park;

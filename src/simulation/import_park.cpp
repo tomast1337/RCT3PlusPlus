@@ -1180,8 +1180,10 @@ namespace rct3::simulation
                 out.trains.push_back(train);
                 break;
             }
-            // One kept at or past a pool slide's open end is out of sight, as if gone off it, till the station is clear.
-            if (coaster.splash_out && length > 0 && saved.distance.value >= length)
+            // One kept at or past a pool slide's open end is out of sight, as if gone off it, till the station is clear;
+            // so is one the park held out of sight, waiting its turn or gone into the pool, wherever its cars were left.
+            const bool held = saved.state == save::model::TrainState::Parked || std::ranges::any_of(saved.cars, [](const save::model::Car& car) { return car.crash != save::model::CarCrash::None; });
+            if (coaster.splash_out && length > 0 && (held || saved.distance.value >= length))
             {
                 train.at = length;
                 train.running = false;

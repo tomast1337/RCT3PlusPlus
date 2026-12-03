@@ -368,7 +368,9 @@ namespace rct3::save::model
         Waiting = 1,   ///< Standing still at its station, for minutes at a time (112 trains, 24 saves)
         Running = 13,  ///< Moving round its track away from the stations (294 trains, 25 saves)
         Arriving = 22, ///< Slowing to a stop on a station platform (140 trains, 18 saves)
-        Parked = 68,   ///< Held for hours at a track's end with its cars on no piece (69 trains, 5 saves)
+        /// Held out of sight with its cars on no piece (69 trains, 5 saves), a pool slide's in every save checked:
+        /// the boats or riders the slide has waiting, and those gone off its end, till the station is clear
+        Parked = 68,
     };
 
     /// What a car is doing, as the number it is stored as; named as TrainState is, from the trains they are in.
@@ -381,6 +383,16 @@ namespace rct3::save::model
         Parked = 16,  ///< In a parked train, on no piece (69 cars)
     };
 
+    /// Where a car is in a crash: still on its track, thrown off and flying, blown up where it came down, or gone
+    /// from sight. A pool slide's boat or rider gone off the slide's end into the pool goes the same way.
+    enum class CarCrash : i32
+    {
+        None = 0,
+        Flying = 1,
+        Burning = 2,
+        Gone = 3,
+    };
+
     struct Car
     {
         ObjectId id = 0;
@@ -390,6 +402,7 @@ namespace rct3::save::model
         i32 design_slot = 0;
         CarState state = CarState { }; ///< As stored; most numbers are not named
         i32 passengers = 0;
+        CarCrash crash = CarCrash::None;
         units::Distance distance { }; ///< Along the track
         units::Pace speed { };
         units::Distance length { };

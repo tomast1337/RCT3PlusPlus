@@ -60,6 +60,9 @@ namespace rct3::save
             Skip { "PathQueue", "bool", "false in every save seen" },
             Skip { "PathGround", "bool", "false in every save seen" },
             Skip { "PathFlying", "bool", "false in every save seen" },
+            Skip { "RideCarInstance", "ExplodeDuration", "a thrown car's time left before it blows up; the only cars seen thrown were off pool slides, which go out of sight" },
+            Skip { "RideCarInstance", "BounceCount", "a thrown car's landings; the only cars seen thrown were off pool slides, which go out of sight" },
+            Skip { "RideCarInstance", "SceneryCollisionCount", "what a thrown car struck; the only cars seen thrown were off pool slides, which go out of sight" },
         };
 
         /// Sorts the fields of `attributes` into read, skipped and unread, naming the unread ones under `prefix`

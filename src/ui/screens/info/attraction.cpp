@@ -281,14 +281,20 @@ namespace rct3::ui::screens::info
         {
             const save::model::AttractionCommon& a = *f.common;
             // Projected an hour: what it takes at the rate the running park measures, less its running cost, which
-            // is charged a week at a time. Income, cost and profit, then the total apart under them.
+            // is charged a week at a time. Income, cost and profit, then the total under them.
             const auto hourly = [&](units::Money m) { return per_hour(strings, money_text(units.currency, m)); };
             const units::Money running { std::llround(static_cast<f64>(a.running_cost.value) * kWeeksPerHour) };
             add(page, strings, "AttractionFinancesDialogLabel_Income", f.takings ? hourly(f.takings->income_per_hour) : missing());
             const bool ride = f.ride != nullptr && f.ride->kind != save::model::RideKind::Special;
             add(page, strings, ride ? "AttractionFinancesDialogLabel_ProjectedRunningCost" : "AttractionFinancesDialogLabel_RunningCost", hourly(running));
             add(page, strings, "AttractionFinancesDialogLabel_Profit", f.takings ? hourly(f.takings->income_per_hour - running) : missing());
-            page.lines.push_back({ });
+            // shortcut: the park's mechanics inspect without charging the ride, so its cost is unknown; fill it once
+            // an inspection costs something.
+            // The total under a gap, but for a ride, whose inspection line takes the room.
+            if (ride)
+                add(page, strings, "AttractionFinancesDialogLabel_CostPerInspection", missing());
+            else
+                page.lines.push_back({ });
             add(page, strings, "AttractionFinancesDialogLabel_TotalProfit", money_text(units.currency, a.total_profit + (f.takings ? f.takings->income : units::Money { })));
             if (f.ride == nullptr)
                 return;

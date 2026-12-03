@@ -8,6 +8,7 @@
 #include "save/save_file.hpp"
 #include "scene/park/scene.hpp"
 #include "simulation/day_clock.hpp"
+#include "simulation/fireworks.hpp"
 #include "simulation/park/messages.hpp"
 #include "simulation/systems.hpp"
 
@@ -16,6 +17,7 @@
 #include <cmath>
 #include <cstddef>
 #include <span>
+#include <utility>
 
 namespace rct3::scene::park
 {
@@ -186,7 +188,10 @@ namespace rct3::scene::park
         const u32 length = simulation::ticks(particles::display_seconds(d) + kAfterLastShot.value);
         ParkFireworks::Playing& playing = fireworks.playing.emplace_back(ParkFireworks::Playing { .display = display, .run = { }, .centre = standing > 0 ? sum / static_cast<f32>(standing) : glm::vec3(0.0f), .ticks_left = length - std::min(length - 1, simulation::ticks(from.value)) });
         if (from.value > 0)
+        {
             (void)particles::advance_display(playing.run, d, from.value);
+            (void)particles::advance_display(playing.ticked, d, from.value);
+        }
         else
             simulation::park::post(scene.park.messages, { .text_key = std::string(kDisplayMessage), .subject_name = d.name });
         fireworks.played_today[display] = 1;
@@ -231,8 +236,16 @@ namespace rct3::scene::park
     void tick_park_fireworks(ParkScene& scene)
     {
         ParkFireworks& fireworks = scene.fireworks;
+        entt::registry& r = scene.sim.registry;
+        simulation::FireworkShow* show = r.ctx().find<simulation::FireworkShow>();
+        if (show == nullptr)
+            show = &r.ctx().emplace<simulation::FireworkShow>();
+        show->playing.clear();
+        show->ended.clear();
+        show->shots.clear();
         for (ParkFireworks::Playing& p : fireworks.playing)
-            --p.ticks_left;
+            if (--p.ticks_left == 0)
+                show->ended.push_back(static_cast<u32>(p.display));
         std::erase_if(fireworks.playing, [](const ParkFireworks::Playing& p) { return p.ticks_left == 0; });
         std::erase_if(fireworks.lasers, [&](const ParkFireworks::Shining& l) { return !std::ranges::contains(fireworks.playing, l.display, &ParkFireworks::Playing::display); });
         if (fireworks.playing.empty())
@@ -246,6 +259,17 @@ namespace rct3::scene::park
             if (starts)
                 (void)start_park_display(scene, i);
         }
+        constexpr std::array kSights { simulation::ShowSight::Firework, simulation::ShowSight::Laser, simulation::ShowSight::WaterJet }; // By particles::ShotKind
+        for (ParkFireworks::Playing& p : fireworks.playing)
+        {
+            const particles::Display& d = fireworks.displays[p.display];
+            show->playing.push_back(static_cast<u32>(p.display));
+            for (const particles::Shot& shot : particles::advance_display(p.ticked, d, simulation::kTickSeconds))
+                if (const auto i = launcher_object(scene, d.launchers[shot.launcher]))
+                    show->shots.push_back({ .at = glm::vec3(object_place(scene, *i)[3]), .sight = kSights.at(std::to_underlying(shot.kind)), .display = static_cast<u32>(p.display) });
+        }
+        if (show->playing.empty() && show->ended.empty())
+            r.ctx().erase<simulation::FireworkShow>();
     }
 
     void update_park_fireworks(ParkScene& scene, units::Seconds park_time)

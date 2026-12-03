@@ -16,67 +16,137 @@ using namespace rct3::simulation;
 
 namespace
 {
-    /// How much happier a guest walking a path comes out of watching a show from `centre`, in the dark or not;
-    /// none when they never stopped for it.
-    std::optional<f32> lift_of_show(glm::vec3 centre, bool dark)
+    /// Fires `shots` from display 0 every tick until `g` stops to watch, for at most `seconds`; whether they did.
+    bool watch_shots(Sandbox& park, entt::entity g, const std::vector<ShowShot>& shots, f32 seconds = 60)
     {
-        Sandbox park;
-        park.path({ 0, 0 }, { 6, 0 });
-        const entt::entity g = park.guest({ 3, 0 });
         auto& r = park.world().registry;
-        park.run(1);
-        r.get<Mood>(g).happiness.value = 0.5f;
-        r.ctx().emplace<FireworkShow>(FireworkShow { .centre = centre, .dark = dark });
-        park.run(1);
-        if (!r.all_of<FireworkWatcher, Linger>(g))
-            return std::nullopt;
-        // Facing the show.
-        const glm::vec3 at = r.get<Pose>(g).position;
-        const f32 heading = r.get<Pose>(g).heading.value;
-        CHECK(std::sin(heading) * (centre.z - at.z) - std::cos(heading) * (centre.x - at.x) == doctest::Approx(0).epsilon(1e-3));
-        const f32 before = r.get<Mood>(g).happiness.value;
-        r.ctx().erase<FireworkShow>();
-        park.run(1);
-        CHECK_FALSE(r.all_of<FireworkWatcher>(g));
-        CHECK_FALSE(r.all_of<Linger>(g));
-        CHECK(r.get<Gesture>(g).kind == GestureKind::Cheer);
-        return r.get<Mood>(g).happiness.value - before;
+        return park.run_until(
+            [&] {
+                r.ctx().insert_or_assign(FireworkShow { .playing = { 0 }, .shots = shots });
+                return r.all_of<FireworkWatcher>(g);
+            },
+            seconds);
+    }
+
+    /// Keeps display 0 playing, firing nothing, for `ticks`.
+    void quiet(Sandbox& park, u32 ticks)
+    {
+        for (u32 i = 0; i < ticks; ++i)
+        {
+            park.world().registry.ctx().insert_or_assign(FireworkShow { .playing = { 0 } });
+            park.run(1);
+        }
     }
 } // namespace
 
-TEST_CASE("guests near a firework display stop, watch it and come away happier, the more so in the dark")
-{
-    const auto by_day = lift_of_show({ 30, 0, 60 }, false);
-    const auto at_night = lift_of_show({ 30, 0, 60 }, true);
-    REQUIRE(by_day);
-    REQUIRE(at_night);
-    CHECK(*by_day == doctest::Approx(kFireworksLift.value).epsilon(0.1));
-    CHECK(*at_night > *by_day * 1.5f);
-}
-
-TEST_CASE("guests far from a display walk on")
-{
-    CHECK_FALSE(lift_of_show({ kFireworksReach.value * 2, 0, 0 }, true));
-}
-
-TEST_CASE("watchers of a fountain show come away thinking of the water show")
+TEST_CASE("a shot near a guest now and then stops them to watch its display, facing it")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 6, 0 });
     const entt::entity g = park.guest({ 3, 0 });
     auto& r = park.world().registry;
     park.run(1);
-    r.ctx().emplace<FireworkShow>(FireworkShow { .centre = { 30, 0, 60 }, .thought = ThoughtKind::WaterShowGood });
-    park.run(1);
-    REQUIRE(r.all_of<FireworkWatcher>(g));
-    r.ctx().erase<FireworkShow>();
-    park.run(1);
-    const auto& recent = r.get<Thoughts>(g).recent;
-    REQUIRE_FALSE(recent.empty());
-    CHECK(recent.front().kind == ThoughtKind::WaterShowGood);
+    const glm::vec3 launcher { 30, 0, 60 };
+    REQUIRE(watch_shots(park, g, { { .at = launcher } }));
+    CHECK(r.all_of<Linger>(g));
+    CHECK(r.get<FireworkWatcher>(g).display == 0);
+    const glm::vec3 at = r.get<Pose>(g).position;
+    const f32 heading = r.get<Pose>(g).heading.value;
+    CHECK(std::sin(heading) * (launcher.z - at.z) - std::cos(heading) * (launcher.x - at.x) == doctest::Approx(0).epsilon(1e-3));
+    quiet(park, 50);
+    CHECK(r.all_of<FireworkWatcher>(g)); // Watching while the display goes on
 }
 
-TEST_CASE("guests passing a stage watch its show while it runs and walk on cheered, lifted less than by a display")
+TEST_CASE("guests far from every shot walk on")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 6, 0 });
+    const entt::entity g = park.guest({ 3, 0 });
+    park.run(1);
+    CHECK_FALSE(watch_shots(park, g, { { .at = { kShotReach.value * 2, 0, 0 } } }));
+}
+
+TEST_CASE("a party stops together for a shot")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 6, 0 });
+    const entt::entity a = park.guest({ 2, 0 });
+    const entt::entity b = park.guest({ 3, 0 });
+    const entt::entity c = park.guest({ 4, 0 });
+    park.party({ a, b, c });
+    auto& r = park.world().registry;
+    park.run(1);
+    REQUIRE(park.run_until(
+        [&] {
+            r.ctx().insert_or_assign(FireworkShow { .playing = { 0 }, .shots = { { .at = { 30, 0, 60 } } } });
+            return r.all_of<FireworkWatcher>(a) || r.all_of<FireworkWatcher>(b) || r.all_of<FireworkWatcher>(c);
+        },
+        120));
+    for (const entt::entity m : { a, b, c })
+        CHECK(r.all_of<FireworkWatcher>(m));
+}
+
+TEST_CASE("watchers think of what they saw most of as their display ends, and the happy ones cheer")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 6, 0 });
+    const entt::entity g = park.guest({ 3, 0 });
+    auto& r = park.world().registry;
+    park.run(1);
+    REQUIRE(watch_shots(park, g, { { .at = { 30, 0, 60 }, .sight = ShowSight::WaterJet } }));
+    // Two jets to each firework from here on, one beyond their reach not counted.
+    r.ctx().insert_or_assign(FireworkShow { .playing = { 0 }, .shots = { { .at = { 30, 0, 60 }, .sight = ShowSight::WaterJet }, { .at = { 30, 0, 50 }, .sight = ShowSight::WaterJet }, { .at = { 30, 0, 40 } }, { .at = { kShotReach.value * 3, 0, 0 }, .sight = ShowSight::Laser } } });
+    park.run(1);
+    const std::array<u16, 3> seen = r.get<FireworkWatcher>(g).seen;
+    CHECK(seen[std::to_underlying(ShowSight::Firework)] == 1);
+    CHECK(seen[std::to_underlying(ShowSight::Laser)] == 0);
+    CHECK(seen[std::to_underlying(ShowSight::WaterJet)] >= 3);
+
+    SUBCASE("happy")
+    {
+        r.get<Mood>(g).happiness.value = 0.9f;
+        const f32 before = r.get<Mood>(g).happiness.value;
+        r.ctx().insert_or_assign(FireworkShow { .ended = { 0 } });
+        park.run(1);
+        CHECK_FALSE(r.all_of<FireworkWatcher>(g));
+        CHECK_FALSE(r.all_of<Linger>(g));
+        CHECK(r.get<Gesture>(g).kind == GestureKind::Cheer);
+        CHECK(r.get<Mood>(g).happiness.value == doctest::Approx(before).epsilon(0.02)); // The show itself lifts no one
+        const auto& recent = r.get<Thoughts>(g).recent;
+        REQUIRE_FALSE(recent.empty());
+        CHECK(recent.front().kind == ThoughtKind::WaterShowGood);
+    }
+    SUBCASE("glum")
+    {
+        r.get<Mood>(g).happiness.value = 0.3f;
+        r.ctx().insert_or_assign(FireworkShow { .ended = { 0 } });
+        park.run(1);
+        CHECK_FALSE(r.all_of<FireworkWatcher>(g));
+        CHECK_FALSE(r.all_of<Gesture>(g));
+        CHECK(r.get<Thoughts>(g).recent.front().kind == ThoughtKind::WaterShowGood);
+    }
+}
+
+TEST_CASE("a display cut short leaves its watchers standing a few seconds, then let down")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 6, 0 });
+    const entt::entity g = park.guest({ 3, 0 });
+    auto& r = park.world().registry;
+    park.run(1);
+    REQUIRE(watch_shots(park, g, { { .at = { 30, 0, 60 } } }));
+    r.ctx().erase<FireworkShow>();
+    park.run(ticks(kLetDownLeast.value) - 1);
+    CHECK(r.all_of<FireworkWatcher, Linger>(g));
+    park.run(ticks(kLetDownMost.value - kLetDownLeast.value) + 2);
+    CHECK_FALSE(r.all_of<FireworkWatcher>(g));
+    CHECK_FALSE(r.all_of<Linger>(g));
+    const auto& recent = r.get<Thoughts>(g).recent;
+    REQUIRE_FALSE(recent.empty());
+    CHECK(recent.front().kind == ThoughtKind::BoringFireworks);
+}
+
+TEST_CASE("guests passing a stage watch its show while it runs and walk on cheered and lifted")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 6, 0 });

@@ -3,7 +3,7 @@
 // The park's displays on their schedule: before their start time none plays; at it, every display due then
 // starts together, each on its own clock; guests near the shots stop to watch, a party at a time; when a display ends
 // its watchers walk on thinking of what they saw most of. A display does not start again the same day, and does the
-// next. Give it a park the game saved with displays (one with several set for one hour shows them together):
+// next. A park saved during a show goes on with it. Give it a park the game saved with displays (one with several set for one hour shows them together):
 //
 //   ./nob script scripts/tests/show_schedule.ts -- --no-intro --no-audio --seed 1 --park PARK
 
@@ -20,6 +20,10 @@ log(
     ),
 );
 must(shows[0], "a display in the park");
+// A park saved during its displays goes on with them, the lasers still shining that were then.
+const resumed = shows.filter((d) => d.playing);
+log("resumed", resumed.length, "shining", resumed.map((d) => d.shining));
+expect(resumed.length === 0 || resumed.some((d) => d.shining > 0), "a display loaded part way through goes on with its lasers");
 const month = Math.floor(park.date() / 360) % 8; // Eight months a year
 const runs = (d: (typeof shows)[number]) => ((d.months >> month) & 1) !== 0;
 const first = must(shows.filter(runs).sort((a, b) => a.start - b.start)[0], "a display that runs this month");

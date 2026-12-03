@@ -96,10 +96,13 @@ namespace rct3::scene::park
             const auto tube = static_cast<usize>(std::max(shot.tube, 0));
             const auto index = static_cast<usize>(&shot - display.shots.data());
             const particles::Aim aim = aim_now(scene.fireworks, which, index);
+            // Lasers and jets keep to the display's clock, as in the game: one goes on from its time in the show, not
+            // from the frame that fired it, so a show loaded part way through has them where they would be.
+            const f32 shot_at = scene.park_clock - (run_seconds(scene.fireworks, which) - shot.seconds);
             if (shot.kind == particles::ShotKind::Laser)
             {
                 if (shot.laser && shot.laser->seconds > 0)
-                    scene.fireworks.lasers.push_back({ .display = which, .shot = index, .object = save::model::PlacedObjectIndex { *i }, .tube = tube, .shot_at = scene.park_clock });
+                    scene.fireworks.lasers.push_back({ .display = which, .shot = index, .object = save::model::PlacedObjectIndex { *i }, .tube = tube, .shot_at = shot_at });
                 return;
             }
             if (shot.kind == particles::ShotKind::WaterJet)
@@ -112,7 +115,7 @@ namespace rct3::scene::park
                 const f32 life = 2 * highest / units::kGravity.value + kJetLinger.value;
                 // The pattern's widening, near 1, is read as what the stream's width is multiplied by each second.
                 const f32 spread = kJetRadius.value * std::max(value_at(shot.jet->widening, 0) - 1, 0.0f);
-                scene.jets.push_back(ParkScene::Jet { .object = save::model::PlacedObjectIndex { *i }, .water = rct3::park::water::WaterJet(life, kJetRadius.value, spread, kJetBreakup), .pattern = shot.jet, .shot_at = scene.park_clock, .tube = tube, .launcher = shot.launcher, .aim = aim, .display = which });
+                scene.jets.push_back(ParkScene::Jet { .object = save::model::PlacedObjectIndex { *i }, .water = rct3::park::water::WaterJet(life, kJetRadius.value, spread, kJetBreakup), .pattern = shot.jet, .shot_at = shot_at, .tube = tube, .launcher = shot.launcher, .aim = aim, .display = which });
                 return;
             }
             const rct3::park::object::PlacedEffect from = tube_of(scene, *i, tube, aim);
@@ -189,7 +192,10 @@ namespace rct3::scene::park
         ParkFireworks::Playing& playing = fireworks.playing.emplace_back(ParkFireworks::Playing { .display = display, .run = { }, .centre = standing > 0 ? sum / static_cast<f32>(standing) : glm::vec3(0.0f), .ticks_left = length - std::min(length - 1, simulation::ticks(from.value)) });
         if (from.value > 0)
         {
-            (void)particles::advance_display(playing.run, d, from.value);
+            // The lasers and jets that would still be going on; the fireworks' bursts are over.
+            for (const particles::Shot& shot : particles::advance_display(playing.run, d, from.value))
+                if (shot.kind != particles::ShotKind::Firework)
+                    fire(scene, display, shot);
             (void)particles::advance_display(playing.ticked, d, from.value);
         }
         else

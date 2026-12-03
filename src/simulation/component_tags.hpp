@@ -24,6 +24,7 @@
 #include "simulation/parties.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
+#include "simulation/souvenirs.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/staff/work.hpp"
 #include "simulation/stalls.hpp"
@@ -146,6 +147,7 @@ namespace rct3::simulation
         Tagged<Adoption> { "ADPT" },
         Tagged<AnimalWatch> { "AWCH" },
         Tagged<Opinion> { "OPIN" },
+        Tagged<Souvenirs> { "SOUV" },
     };
 
     /// The park-wide values (the registry's context), in the order a snapshot writes them.

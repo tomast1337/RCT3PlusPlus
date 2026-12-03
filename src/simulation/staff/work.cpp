@@ -440,7 +440,7 @@ namespace rct3::simulation::staff
                     const auto* shop = r.try_get<Shop>(a);
                     const bool refreshments = shop != nullptr && (shop->product == Product::Food || shop->product == Product::Drink);
                     const bool rides = r.all_of<CycleRide>(a) && task == (r.all_of<Trains>(a) ? kTrackedRidesTask : kFlatRidesTask);
-                    const bool of_task = task == kRefreshmentsTask ? refreshments : task == kSouvenirsTask ? shop != nullptr && shop->product == Product::Umbrella : task == kPoolsTask ? r.all_of<PoolDoor>(a) : task == kVistasTask ? attraction.off_theme : rides;
+                    const bool of_task = task == kRefreshmentsTask ? refreshments : task == kSouvenirsTask ? shop != nullptr && (shop->product == Product::Umbrella || shop->product == Product::Souvenir) : task == kPoolsTask ? r.all_of<PoolDoor>(a) : task == kVistasTask ? attraction.off_theme : rides;
                     if (!of_task || been(a))
                         continue;
                     // A broken ride: whether a mechanic is near.

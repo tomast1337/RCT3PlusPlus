@@ -75,6 +75,13 @@ namespace rct3::simulation
             return std::nullopt;
         }
 
+        /// Whether an item of kind `k` is kept rather than used up: a souvenir, sold for a price, neither eaten nor
+        /// drunk, nor a map or an empty.
+        bool keepsake(const rct3::park::CarriedKind& k)
+        {
+            return !k.empty && !k.map && std::ranges::all_of(k.effects, [](f32 e) { return e == 0; }) && std::ranges::any_of(k.worth, [](i64 w) { return w > 0; });
+        }
+
         /// Whether food or drink by that name is served cold or hot, guessed from the name as product_named does.
         Serve serve_named(std::string_view name)
         {
@@ -94,7 +101,7 @@ namespace rct3::simulation
             return std::ranges::any_of(std::initializer_list<std::string_view> { "flume", "rapids", "splash", "dingy", "dinghy", "raft", "bumperboat", "jetski", "watercoaster", "supersoaker", "seaserpent", "bodyslide", "ringslide", "proslide", "sinkingship", "airboat" }, [&](std::string_view w) { return contains(symbol, w); });
         }
 
-        /// The first item of a stall that is a drink, food or umbrella, by its name or else its kind's symbol (custom
+        /// The first item of a stall that is a drink, food, umbrella or souvenir, by its name or else its kind's symbol (custom
         /// stalls keep only a placeholder name); where neither tells, by the stall's own symbol, at its first item's price.
         /// Its shop's menu holds every such item, each with the extras of `kinds` that go on it.
         struct Sale
@@ -115,7 +122,7 @@ namespace rct3::simulation
                 const std::string_view name = product_named(item.name) ? std::string_view(item.name) : std::string_view(item.kind_symbol);
                 const rct3::park::CarriedKind* kind = kind_of(kinds.items, item.kind_symbol);
                 // What it feeds or quenches says what it is; a name only where its kind is unknown or does neither.
-                const auto product = kind && kind->map ? std::optional(Product::Map) : kind && kind->effects[0] > 0 ? std::optional(Product::Food) : kind && kind->effects[1] > 0 ? std::optional(Product::Drink) : product_named(name);
+                const auto product = kind && kind->map ? std::optional(Product::Map) : kind && kind->effects[0] > 0 ? std::optional(Product::Food) : kind && kind->effects[1] > 0 ? std::optional(Product::Drink) : product_named(name) ? product_named(name) : kind && keepsake(*kind) ? std::optional(Product::Souvenir) : std::nullopt;
                 if (!product)
                     continue;
                 Ware& ware = menu.emplace_back(Ware { *product, serve_named(name), item.price, item.kind_symbol });
@@ -2302,7 +2309,7 @@ namespace rct3::simulation
     {
         std::vector<const rct3::park::CarriedKind*> gifts;
         for (const rct3::park::CarriedKind& k : kinds.items)
-            if (!k.empty && !k.map && std::ranges::all_of(k.effects, [](f32 e) { return e == 0; }) && std::ranges::any_of(k.worth, [](i64 w) { return w > 0; }))
+            if (keepsake(k))
                 gifts.push_back(&k);
         return gifts;
     }

@@ -384,7 +384,7 @@ namespace rct3::simulation
                     const bool new_to_them = !std::ranges::contains(ridden, e);
                     if (new_to_them)
                         ridden.push_back(e);
-                    const RideTaken taken { .excitement = { felt }, .intensity = ride.intensity, .nausea = ride.nausea, .price = attraction.price, .worth = ride_worth(ride), .waited = riding.queued, .new_to_them = new_to_them, .eating = eating(r, guest) };
+                    const RideTaken taken { .excitement = { felt }, .intensity = ride.intensity, .nausea = ride.nausea, .price = ride_price(r, attraction), .worth = ride_worth(ride), .waited = riding.queued, .new_to_them = new_to_them, .eating = eating(r, guest) };
                     take_ride(mood, r.get_or_emplace<Favourite>(guest), e, attraction.saved, taken, enjoyment_points(taken, taste_of(r, guest), mood));
                     if (auto* taste = r.try_get<Taste>(guest); taste != nullptr && mood.happiness.value >= kTuning.enjoyment.delighted.value && taste->most.value < kTuning.enjoyment.boldest.value)
                         taste->most.value += kTuning.enjoyment.braver.value;
@@ -878,7 +878,7 @@ namespace rct3::simulation
                             r.remove<Coupon>(guest);
                             ++r.ctx().emplace<CouponsUsed>().rides;
                         }
-                        const units::Money price = free || r.all_of<Swimmer>(guest) ? units::Money { } : attraction.price;
+                        const units::Money price = free || r.all_of<Swimmer>(guest) ? units::Money { } : ride_price(r, attraction);
                         if (!attraction.open || (!inspector && !pay(r, guest, price, &Wallet::spent_rides, park::LedgerLine::RideTickets)))
                         {
                             if (attraction.open)

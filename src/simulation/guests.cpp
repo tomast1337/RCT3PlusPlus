@@ -159,10 +159,10 @@ namespace rct3::simulation
                 else if (const auto* ride = r.try_get<CycleRide>(e))
                 {
                     // A ride with more than one station is on offer at each, guests going to the nearest.
-                    out.push_back({ e, AttractionKind::Ride, Product::Drink, *a.entrance, a.price.value, ride->intensity.value, ride->cover.value, Serve::Any, ride->splash, ride->excitement.value, ride->nausea.value, ride_worth(*ride), ride->untested, ride->queue.size(), r.all_of<Trains>(e), ride->no_children });
+                    out.push_back({ e, AttractionKind::Ride, Product::Drink, *a.entrance, ride_price(r, a).value, ride->intensity.value, ride->cover.value, Serve::Any, ride->splash, ride->excitement.value, ride->nausea.value, ride_worth(*ride), ride->untested, ride->queue.size(), r.all_of<Trains>(e), ride->no_children });
                     for (const Stop& stop : ride->stops)
                         if (stop.entrance)
-                            out.push_back({ e, AttractionKind::Ride, Product::Drink, *stop.entrance, a.price.value, ride->intensity.value, ride->cover.value, Serve::Any, ride->splash, ride->excitement.value, ride->nausea.value, ride_worth(*ride), ride->untested, stop.queue.size(), r.all_of<Trains>(e), ride->no_children });
+                            out.push_back({ e, AttractionKind::Ride, Product::Drink, *stop.entrance, ride_price(r, a).value, ride->intensity.value, ride->cover.value, Serve::Any, ride->splash, ride->excitement.value, ride->nausea.value, ride_worth(*ride), ride->untested, stop.queue.size(), r.all_of<Trains>(e), ride->no_children });
                 }
                 else if (const auto* door = r.try_get<PoolDoor>(e))
                 {
@@ -759,7 +759,7 @@ namespace rct3::simulation
                         const std::optional<NodeId> in = entrance_of(r, e, from);
                         const std::optional<NodeId> out = exit_of(r, e, to);
                         if (in && out)
-                            world.paths.link({ .from = *in, .to = *out, .length = seconds * pace, .toll = attraction.price, .owner = entt::to_integral(e) });
+                            world.paths.link({ .from = *in, .to = *out, .length = seconds * pace, .toll = ride_price(r, attraction), .owner = entt::to_integral(e) });
                     }
                 }
             }
@@ -1756,7 +1756,7 @@ namespace rct3::simulation
         {
             if (!at.open)
                 continue;
-            over += std::max<i64>(0, ride_worth(ride).value - at.price.value);
+            over += std::max<i64>(0, ride_worth(ride).value - ride_price(r, at).value);
         }
         return { std::llround(static_cast<f64>(over) * kTuning.arrivals.fair_fee.value) };
     }

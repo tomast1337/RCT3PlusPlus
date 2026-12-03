@@ -1973,6 +1973,7 @@ namespace rct3::scene::park
                 const i64 fee = scene.park_model.has_finance ? scene.park_model.finance.entrance_fee : 0;
                 simulation::Draw draw { .entrance_fee = { fee }, .pool_squares = static_cast<u32>(scene.footpaths.pools.size()), .rating = scene.park.rating, .guest_cash = { scene.park_model.has_finance ? scene.park_model.finance.average_guest_cash : 0 }, .guest_bank = { scene.park_model.has_finance ? scene.park_model.finance.average_guest_bank_funds : 0 } };
                 // Running campaigns draw parties of their own, some with coupons, and so does a challenge's publicity as
+                draw.free_rides = scene.park_model.has_finance && scene.park_model.finance.free_rides();
                 // a plain advertising campaign would.
                 if (scene.park.time < scene.park_model.objectives.publicity_until)
                     draw.advertised += simulation::park::campaign_pull(save::model::CampaignKind::Advertising);

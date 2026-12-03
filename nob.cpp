@@ -42,6 +42,7 @@
 #include <future>
 #include <iterator>
 #include <ranges>
+#include <semaphore>
 #include <thread>
 
 using namespace nob;
@@ -218,10 +219,10 @@ namespace
         return inputs;
     }
 
-    // Compiles sources in parallel. Objects are rebuilt when the source or a header it includes is newer.
-    bool compile(const Config& cfg, const std::vector<fs::path>& sources, std::vector<fs::path>& objects, std::vector<CompileEntry>& database)
+    // Starts compiling sources in `procs`, which runs at most cfg.jobs at once; `procs.wait_all()` waits for them.
+    // Objects are rebuilt when the source or a header it includes is newer. False when a compiler could not start.
+    bool compile(const Config& cfg, const std::vector<fs::path>& sources, std::vector<fs::path>& objects, std::vector<CompileEntry>& database, Procs& procs)
     {
-        Procs procs(cfg.jobs);
         bool ok = true;
         for (const auto& source : sources)
         {
@@ -243,7 +244,7 @@ namespace
             else
                 ok = false;
         }
-        return procs.wait_all() && ok;
+        return ok;
     }
 
 #ifdef _WIN32
@@ -572,7 +573,7 @@ namespace
         return !ec;
     }
 
-    bool compile_audio(const Config& cfg, std::vector<fs::path>& objects, std::vector<CompileEntry>& database)
+    bool compile_audio(const Config& cfg, std::vector<fs::path>& objects, std::vector<CompileEntry>& database, Procs& procs)
     {
         std::vector<fs::path> sources;
         for (auto& p : find_sources("src", ".cpp"))
@@ -580,12 +581,12 @@ namespace
             if (is_audio_source(p))
                 sources.push_back(std::move(p));
         }
-        if (!compile(cfg, sources, objects, database))
+        if (!compile(cfg, sources, objects, database, procs))
             return false;
 
         Config vendored = cfg;
         vendored.compile_flags.push_back("-w");
-        if (!compile(vendored, { "third_party/miniaudio/miniaudio_impl.cpp" }, objects, database))
+        if (!compile(vendored, { "third_party/miniaudio/miniaudio_impl.cpp" }, objects, database, procs))
             return false;
 #ifdef _WIN32
         return true;
@@ -604,19 +605,19 @@ namespace
             log(Level::Error, "third_party/ffmpeg/sources.txt is missing or empty");
             return false;
         }
-        return compile(c_config(cfg, { "-Ithird_party/ffmpeg", "-DHAVE_AV_CONFIG_H", "-D_ISOC11_SOURCE", "-D_FILE_OFFSET_BITS=64", "-D_LARGEFILE_SOURCE", "-D_POSIX_C_SOURCE=200112", "-D_XOPEN_SOURCE=600" }), ffmpeg, objects, database);
+        return compile(c_config(cfg, { "-Ithird_party/ffmpeg", "-DHAVE_AV_CONFIG_H", "-D_ISOC11_SOURCE", "-D_FILE_OFFSET_BITS=64", "-D_LARGEFILE_SOURCE", "-D_POSIX_C_SOURCE=200112", "-D_XOPEN_SOURCE=600" }), ffmpeg, objects, database, procs);
 #endif
     }
 
     // Vendored code every target links: the stb_truetype and stb_image implementation units and the QuickJS-NG
     // script engine, built without our warnings.
-    bool compile_vendored_core(const Config& cfg, std::vector<fs::path>& objects, std::vector<CompileEntry>& database)
+    bool compile_vendored_core(const Config& cfg, std::vector<fs::path>& objects, std::vector<CompileEntry>& database, Procs& procs)
     {
         Config vendored = cfg;
         vendored.compile_flags.push_back("-w");
-        if (!compile(vendored, { "third_party/stb/stb_truetype_impl.cpp", "third_party/stb/stb_image_impl.cpp" }, objects, database))
+        if (!compile(vendored, { "third_party/stb/stb_truetype_impl.cpp", "third_party/stb/stb_image_impl.cpp" }, objects, database, procs))
             return false;
-        return compile(c_config(cfg, { "-D_GNU_SOURCE" }), find_files("third_party/quickjs", ".c"), objects, database);
+        return compile(c_config(cfg, { "-D_GNU_SOURCE" }), find_files("third_party/quickjs", ".c"), objects, database, procs);
     }
 
     Config with_audio_link(Config cfg)
@@ -650,37 +651,67 @@ namespace
 
         std::vector<CompileEntry> database;
 
+        // Every compile goes into one pool, and the links wait for all of them, so no compiler slot stands idle
+        // between the library, the tools and the tests.
+        Procs procs(cfg.jobs);
         std::vector<fs::path> lib_objects;
-        if (!compile(cfg, core_sources(cfg), lib_objects, database))
+        if (!compile(cfg, core_sources(cfg), lib_objects, database, procs))
             return false;
-        if (!compile_vendored_core(cfg, lib_objects, database))
+        if (!compile_vendored_core(cfg, lib_objects, database, procs))
             return false;
 
         std::vector<fs::path> audio_objects;
-        if (!compile_audio(cfg, audio_objects, database))
+        if (!compile_audio(cfg, audio_objects, database, procs))
             return false;
 
+        struct Binary
+        {
+            Config linker;
+            fs::path output;
+            std::vector<fs::path> objects; // Its own, without the library's
+        };
+        std::vector<Binary> binaries;
         for (const auto& main_cpp : tools ? find_sources("tools", ".cpp") : std::vector<fs::path> { })
         {
             const bool audio = uses_audio(main_cpp);
-            std::vector<fs::path> objects = lib_objects;
+            Binary& tool = binaries.emplace_back(audio ? with_audio_link(cfg) : cfg, cfg.out_dir() / main_cpp.parent_path().filename());
             if (audio)
-                objects.insert(objects.end(), audio_objects.begin(), audio_objects.end());
-            if (!compile(cfg, { main_cpp }, objects, database))
-                return false;
-            if (!link(audio ? with_audio_link(cfg) : cfg, cfg.out_dir() / main_cpp.parent_path().filename(), objects))
+                tool.objects = audio_objects;
+            if (!compile(cfg, { main_cpp }, tool.objects, database, procs))
                 return false;
         }
 
         // All of tests/**/*.cpp (the doctest runner plus every *.test.cpp) links into one binary, together
         // with the audio module.
-        std::vector<fs::path> test_objects = lib_objects;
-        test_objects.insert(test_objects.end(), audio_objects.begin(), audio_objects.end());
+        Binary& test_binary = binaries.emplace_back(with_audio_link(cfg), cfg.test_binary(), audio_objects);
         Config tests = cfg;
         tests.compile_flags.push_back("-Wno-#warnings"); // doctest includes <ciso646>, which libstdc++ warns is gone in C++20
-        if (!compile(tests, find_sources("tests", ".cpp"), test_objects, database))
+        if (!compile(tests, find_sources("tests", ".cpp"), test_binary.objects, database, procs))
             return false;
-        if (!link(with_audio_link(cfg), cfg.test_binary(), test_objects))
+        if (!procs.wait_all())
+            return false;
+#ifdef _WIN32
+        if (!utf8_code_page_object(cfg)) // made here, so the links below do not race to make it
+            return false;
+#endif
+
+        // The links in parallel too, at most cfg.jobs at once (each linker runs threads of its own as well).
+        std::counting_semaphore<> slots(static_cast<std::ptrdiff_t>(cfg.jobs));
+        std::vector<std::future<bool>> links;
+        for (Binary& binary : binaries)
+        {
+            binary.objects.insert(binary.objects.begin(), lib_objects.begin(), lib_objects.end());
+            links.push_back(std::async(std::launch::async, [&binary, &slots] {
+                slots.acquire();
+                const bool linked = link(binary.linker, binary.output, binary.objects);
+                slots.release();
+                return linked;
+            }));
+        }
+        bool linked = true;
+        for (auto& l : links)
+            linked = l.get() && linked;
+        if (!linked)
             return false;
 
         // The app's sources too, as build_app compiles them, so editors find their headers.
@@ -811,13 +842,14 @@ namespace
         }
 
         std::vector<CompileEntry> ignored;
+        Procs procs(cfg.jobs);
 
         // Dear ImGui is vendored as-is; its warnings are not ours.
         Config third_party = cfg;
         third_party.compile_flags.insert(third_party.compile_flags.end(), { "-w", "-isystem", "third_party/imgui", "-isystem", "third_party/vulkan", "-isystem", "third_party/glfw/include", "-DGLFW_INCLUDE_NONE" });
         std::vector<fs::path> imgui_sources = find_files("third_party/imgui", ".cpp");
         std::vector<fs::path> objects;
-        if (!compile(third_party, imgui_sources, objects, ignored))
+        if (!compile(third_party, imgui_sources, objects, ignored, procs))
             return false;
 
         // GLFW, vendored and built in, so neither building nor running needs a GLFW library. On Linux it has both
@@ -834,18 +866,18 @@ namespace
 #else
         const Config glfw = c_config(cfg, { "-D_GLFW_X11", "-D_GLFW_WAYLAND", "-D_DEFAULT_SOURCE", "-DHAVE_MEMFD_CREATE" });
 #endif
-        if (!compile(glfw, glfw_sources, objects, ignored))
+        if (!compile(glfw, glfw_sources, objects, ignored, procs))
             return false;
 
         const Config app = app_config(cfg);
         std::vector<fs::path> lib_sources = core_sources(cfg);
-        if (!compile(app, lib_sources, objects, ignored))
+        if (!compile(app, lib_sources, objects, ignored, procs))
             return false;
-        if (!compile_vendored_core(cfg, objects, ignored))
+        if (!compile_vendored_core(cfg, objects, ignored, procs))
             return false;
-        if (!compile_audio(cfg, objects, ignored))
+        if (!compile_audio(cfg, objects, ignored, procs))
             return false;
-        if (!compile(app, find_sources("app", ".cpp"), objects, ignored))
+        if (!compile(app, find_sources("app", ".cpp"), objects, ignored, procs) || !procs.wait_all())
             return false;
 
         binary = cfg.out_dir() / "rct3pp";
@@ -867,23 +899,24 @@ namespace
             return false;
 
         std::vector<CompileEntry> database;
+        Procs procs(cfg.jobs);
 
         std::vector<fs::path> lib_objects;
-        if (!compile(cfg, core_sources(cfg), lib_objects, database))
+        if (!compile(cfg, core_sources(cfg), lib_objects, database, procs))
             return false;
-        if (!compile_vendored_core(cfg, lib_objects, database))
+        if (!compile_vendored_core(cfg, lib_objects, database, procs))
             return false;
 
         std::vector<fs::path> audio_objects;
         for (const auto& source : find_sources("fuzz", ".cpp"))
         {
             const bool audio = uses_audio(source);
-            if (audio && audio_objects.empty() && !compile_audio(cfg, audio_objects, database))
+            if (audio && audio_objects.empty() && !compile_audio(cfg, audio_objects, database, procs))
                 return false;
             std::vector<fs::path> objects = lib_objects;
             if (audio)
                 objects.insert(objects.end(), audio_objects.begin(), audio_objects.end());
-            if (!compile(cfg, { source }, objects, database))
+            if (!compile(cfg, { source }, objects, database, procs) || !procs.wait_all())
                 return false;
             const fs::path binary = cfg.out_dir() / source.stem();
             if (!link(audio ? with_audio_link(cfg) : cfg, binary, objects))

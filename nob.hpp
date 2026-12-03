@@ -232,13 +232,16 @@ namespace nob
         {
         }
 
-        /// Waits until another process may start; call before starting it.
+        /// Waits until another process may start; call before starting it. Whichever process ends first makes the
+        /// room, so one long compile does not hold back the rest.
         void make_room()
         {
             while (limit_ != 0 && pids_.size() >= limit_)
             {
-                ok_ = wait(pids_.front()) && ok_;
-                pids_.erase(pids_.begin());
+                const auto ended = std::ranges::find(pids_, first_ended());
+                const auto done = ended != pids_.end() ? ended : pids_.begin();
+                ok_ = wait(*done) && ok_;
+                pids_.erase(done);
             }
         }
 
@@ -258,6 +261,24 @@ namespace nob
         }
 
     private:
+        /// A process of ours that has ended, left for `wait` to reap; when none can be told, the oldest.
+        [[nodiscard]] Proc first_ended()
+        {
+#ifdef _WIN32
+            const DWORD count = static_cast<DWORD>(std::min<std::size_t>(pids_.size(), MAXIMUM_WAIT_OBJECTS));
+            const DWORD index = WaitForMultipleObjects(count, pids_.data(), FALSE, INFINITE) - WAIT_OBJECT_0;
+            return index < count ? pids_[index] : pids_.front();
+#else
+            siginfo_t info { };
+            while (waitid(P_ALL, 0, &info, WEXITED | WNOWAIT) < 0)
+            {
+                if (errno != EINTR)
+                    return pids_.front();
+            }
+            return info.si_pid;
+#endif
+        }
+
         std::size_t limit_ = 0;
         std::vector<Proc> pids_;
         bool ok_ = true;

@@ -462,10 +462,11 @@ namespace rct3::ui::screens::info
                     page.controls.push_back(std::move(c));
                 };
                 const i32 trains = static_cast<i32>(ride.trains.size());
-                // Passenger cars, without the links between them.
+                // Passenger cars, without the links between them. A kind of single cars has only its count of them.
                 const i32 cars = ride.cars_per_train > 0 ? *ride.cars_per_train : static_cast<i32>(ride.trains.front().cars.size());
-                number(AttractionControl::Cars, "AttractionVehicleDialogLabelNumCars", cars, f.trains ? f.trains->fewest_cars : cars, f.trains ? f.trains->most_cars : cars);
-                number(AttractionControl::Trains, "AttractionVehicleDialogLabelNumTrains", trains, f.trains ? 1 : trains, f.trains ? f.trains->most_trains : trains);
+                if (!f.single_car)
+                    number(AttractionControl::Cars, "AttractionVehicleDialogLabelNumCars", cars, f.trains ? f.trains->fewest_cars : cars, f.trains ? f.trains->most_cars : cars);
+                number(AttractionControl::Trains, f.single_car ? "AttractionVehicleDialogLabelNumberOfCars" : "AttractionVehicleDialogLabelNumTrains", trains, f.trains ? 1 : trains, f.trains ? f.trains->most_trains : trains);
                 InfoControl kind;
                 kind.id = control_id(AttractionControl::CarKind);
                 kind.name = "Ride_Coaster";

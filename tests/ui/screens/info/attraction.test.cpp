@@ -255,6 +255,20 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
     CHECK_FALSE(trains->enabled);
     CHECK(vehicles.controls.back().id == control_id(AttractionControl::CarKind));
     CHECK_FALSE(vehicles.controls.back().enabled);
+    CHECK(std::ranges::contains(vehicles.controls, control_id(AttractionControl::Cars), &InfoControl::id));
+    // A kind of single cars has no cars to a train: its trains are counted as cars.
+    {
+        StringTable single = s;
+        single.add("AttractionVehicleDialogLabelNumberOfCars", u"Cars");
+        AttractionFacts mice = f;
+        mice.single_car = true;
+        const InfoPage page = attraction_page(AttractionTab::Vehicles, mice, single, { });
+        CHECK_FALSE(std::ranges::contains(page.controls, control_id(AttractionControl::Cars), &InfoControl::id));
+        const auto cars = std::ranges::find(page.controls, control_id(AttractionControl::Trains), &InfoControl::id);
+        REQUIRE(cars != page.controls.end());
+        CHECK(cars->label == u"Cars");
+        CHECK(cars->value == 3);
+    }
 
     // Its mode, greyed, and how it runs down the left; when its trains leave down the right.
     const InfoPage mode = attraction_page(AttractionTab::Mode, f, s, { });

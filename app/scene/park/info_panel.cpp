@@ -297,6 +297,7 @@ namespace rct3::scene::park
                 f.lap_to_go = lap_to_go(fleet);
                 const bool aboard = fleet && std::ranges::any_of(fleet->riders, [](const auto& riders) { return !riders.empty(); });
                 const auto limits = scene.train_limits.find(ref.ride());
+                f.single_car = limits != scene.train_limits.end() && limits->second.most_cars == 1;
                 if (limits != scene.train_limits.end() && f.ride->base.state != save::model::AttractionState::Open && !aboard)
                 {
                     const auto choices = scene.train_choices.find(ref.ride());

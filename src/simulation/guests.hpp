@@ -153,7 +153,15 @@ namespace rct3::simulation
         f32 entry_coupons = 0;
         f32 ride_coupons = 0;
         std::optional<u64> coupon_ride { }; ///< The attraction's saved id (Attraction::saved)
+        bool free_rides = false;            ///< The park charges for entry only: its rides let everyone on free
     };
+
+    /// What a ride charges a guest: its ticket price, or nothing in a park with free rides.
+    [[nodiscard]] inline units::Money ride_price(const entt::registry& r, const Attraction& ride)
+    {
+        const auto* draw = r.ctx().find<Draw>();
+        return draw != nullptr && draw->free_rides ? units::Money { } : ride.price;
+    }
 
     /// A coupon from a marketing campaign that a guest came with: free entry to the park, or with a `ride` a free
     /// ride on it. Given up once used.

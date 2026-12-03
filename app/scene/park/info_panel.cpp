@@ -242,6 +242,7 @@ namespace rct3::scene::park
     ui::screens::info::AttractionFacts facts(const ParkScene& scene, rct3::park::AttractionRef ref)
     {
         ui::screens::info::AttractionFacts f { .guests = scene.people.guests, .refusal = scene.refusal };
+        f.free_rides = scene.park_model.has_finance && scene.park_model.finance.free_rides();
         if (ref.kind == rct3::park::AttractionRef::Kind::Stall)
         {
             if (ref.index < scene.rides.stalls.size())

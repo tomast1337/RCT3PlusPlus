@@ -298,6 +298,12 @@ namespace rct3::ui::screens::info
             add(page, strings, "AttractionFinancesDialogLabel_TotalProfit", money_text(units.currency, a.total_profit + (f.takings ? f.takings->income : units::Money { })));
             if (f.ride == nullptr)
                 return;
+            // A park with free rides has no ticket to price on its rides; its galleries and facilities still charge.
+            if (f.free_rides && (f.ride->kind == save::model::RideKind::Tracked || f.ride->kind == save::model::RideKind::Flat))
+            {
+                page.lines.push_back({ text(strings, "FinancialSummary_FreeRides"), { }, false, "FinancialSummary_FreeRides" });
+                return;
+            }
             page.controls.push_back(price(control_id(AttractionControl::Price), "AttractionFinancesDialogLabel_AdmissionPrice", text(strings, "AttractionFinancesDialogLabel_AdmissionPrice"), f.ride->ticket_price.value, ride ? kMostRidePrice : kMostPrice));
             // The price over the sums, as the player sets it first.
             page.controls_after = 0;

@@ -215,6 +215,8 @@ namespace rct3::ui::screens::info
         /// The carried items and extras the install has, for their names, pictures and extras.
         std::span<const park::CarriedKind> carried { };
         std::span<const park::CarriedKind> carried_extras { };
+        /// The park charges for entry only, so its rides let guests on free.
+        bool free_rides = false;
     };
 
     struct GuestsSuited

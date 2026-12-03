@@ -65,6 +65,7 @@
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
 #include "simulation/import_park.hpp"
+#include "simulation/opinion.hpp"
 #include "simulation/park/campaigns.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/rides.hpp"
@@ -1972,8 +1973,8 @@ namespace rct3::scene::park
                     scene.sim.registry.ctx().erase<simulation::FireworkShow>();
                 const i64 fee = scene.park_model.has_finance ? scene.park_model.finance.entrance_fee : 0;
                 simulation::Draw draw { .entrance_fee = { fee }, .pool_squares = static_cast<u32>(scene.footpaths.pools.size()), .rating = scene.park.rating, .guest_cash = { scene.park_model.has_finance ? scene.park_model.finance.average_guest_cash : 0 }, .guest_bank = { scene.park_model.has_finance ? scene.park_model.finance.average_guest_bank_funds : 0 } };
-                // Running campaigns draw parties of their own, some with coupons, and so does a challenge's publicity as
                 draw.free_rides = scene.park_model.has_finance && scene.park_model.finance.free_rides();
+                // Running campaigns draw parties of their own, some with coupons, and so does a challenge's publicity as
                 // a plain advertising campaign would.
                 if (scene.park.time < scene.park_model.objectives.publicity_until)
                     draw.advertised += simulation::park::campaign_pull(save::model::CampaignKind::Advertising);
@@ -2036,6 +2037,21 @@ namespace rct3::scene::park
                                 if (gallery.watched > 0)
                                     ride->base.satisfaction = static_cast<f32>(gallery.pleased) * units::kPercent / static_cast<f32>(gallery.watched);
                             }
+                    }
+                    // What guests think of each ride and stall goes on its save, for the windows and lists: it starts
+                    // from what the save kept, then follows the guests.
+                    for (const auto [e, a] : scene.sim.registry.view<const simulation::Attraction>().each())
+                    {
+                        if (a.saved == 0 || !scene.sim.registry.any_of<simulation::CycleRide, simulation::Shop>(e))
+                            continue;
+                        const auto ride = std::ranges::find(scene.rides.rides, a.saved, [](const save::model::Ride& r) { return r.base.id; });
+                        const auto stall = std::ranges::find(scene.rides.stalls, a.saved, [](const save::model::Stall& s) { return s.base.id; });
+                        save::model::AttractionCommon* common = ride != scene.rides.rides.end() ? &ride->base : stall != scene.rides.stalls.end() ? &stall->base : nullptr;
+                        if (common == nullptr)
+                            continue;
+                        const auto& opinion = scene.sim.registry.get_or_emplace<simulation::Opinion>(e, simulation::Opinion { .popularity = common->popularity, .satisfaction = common->satisfaction });
+                        common->popularity = opinion.popularity;
+                        common->satisfaction = opinion.satisfaction;
                     }
                 }
                 profiling::section("Guests", [&] {

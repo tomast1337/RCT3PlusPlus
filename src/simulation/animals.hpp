@@ -364,8 +364,10 @@ namespace rct3::simulation
     /// The zoo animals a park was saved with, where they stood, each in the enclosure `enclosure` says its spot is in
     /// and named as `name` makes its saved name in the player's language, with their ages as of the park's calendar
     /// time `now` (in its units), the young's age at growing up, the young the mothers carry, the rest after a birth,
-    /// which were born in the park, and their families.
-    void import_animals(SimWorld& world, std::span<const save::model::ZooAnimal> saved, const std::function<std::optional<i32>(glm::vec2)>& enclosure, const std::function<std::string(const save::model::ZooAnimal&)>& name, f32 now);
+    /// which were born in the park, and their families. Each keeps its adoption fee, its adopters and guests' latest
+    /// thoughts about it, those guests found among `saved_guests` and brought over as `guests` (import_guests's
+    /// answer); one not found keeps only their name.
+    void import_animals(SimWorld& world, std::span<const save::model::ZooAnimal> saved, const std::function<std::optional<i32>(glm::vec2)>& enclosure, const std::function<std::string(const save::model::ZooAnimal&)>& name, f32 now, std::span<const save::model::Guest> saved_guests = { }, std::span<const entt::entity> guests = { });
 
     /// The dung among the litter a park was saved with, lying where it lay, each in the enclosure `enclosure` says
     /// its spot is in; returns how many pieces.

@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <ranges>
 #include <vector>
 
 namespace rct3::simulation
@@ -275,10 +276,23 @@ namespace rct3::simulation
         }
     }
 
-    void import_animals(SimWorld& world, std::span<const save::model::ZooAnimal> saved, const std::function<std::optional<i32>(glm::vec2)>& enclosure, const std::function<std::string(const save::model::ZooAnimal&)>& name, f32 now)
+    void import_animals(SimWorld& world, std::span<const save::model::ZooAnimal> saved, const std::function<std::optional<i32>(glm::vec2)>& enclosure, const std::function<std::string(const save::model::ZooAnimal&)>& name, f32 now, std::span<const save::model::Guest> saved_guests, std::span<const entt::entity> guests)
     {
         // The park keeps times in calendar units.
         const auto months = [](f32 units) { return units::Seconds { units / save::model::GameClock::kUnitsPerMonth * kAnimalMonth.value }; };
+        // A guest the save refers to, and their name, which their thoughts and adoptions keep after they leave.
+        struct Known
+        {
+            entt::entity guest = entt::null;
+            std::string name { };
+        };
+        const auto known = [&](save::model::PeopleRef ref) {
+            const auto at = ref ? std::ranges::find(saved_guests, ref.id, [](const save::model::Guest& g) { return g.person.id; }) : saved_guests.end();
+            if (at == saved_guests.end())
+                return Known { };
+            const auto i = static_cast<usize>(at - saved_guests.begin());
+            return Known { .guest = i < guests.size() ? guests[i] : entt::null, .name = at->person.name };
+        };
         std::vector<entt::entity> placed; // By place in `saved`
         for (const save::model::ZooAnimal& z : saved)
         {
@@ -311,10 +325,23 @@ namespace rct3::simulation
             // born in the park, as no shipped park has either; settle both with a park saved just after a birth.
             animal.rest = months(std::max(0.0f, z.dont_breed_timer));
             animal.origin = (z.flags & 1) != 0 ? AnimalOrigin::Bred : AnimalOrigin::Bought;
-            // shortcut: the fee only; the adopters and the thoughts about it are not read from the park yet, read
-            // them once the save's adopter list is parsed.
-            if (z.adoption_fee != Adoption { }.fee.value && z.adoption_fee > 0)
-                r.emplace<Adoption>(e, Adoption { .fee = { z.adoption_fee }, .due = kAnimalMonth });
+            if ((z.adoption_fee != Adoption { }.fee.value && z.adoption_fee > 0) || !z.adopters.empty())
+            {
+                Adoption adoption { .fee = { z.adoption_fee > 0 ? z.adoption_fee : Adoption { }.fee.value }, .due = kAnimalMonth };
+                for (const save::model::ZooAdopter& a : z.adopters | std::views::take(kAnimalLookRates.adopters))
+                    adoption.adopters.push_back({ .guest = known(a.guest).guest, .name = a.name, .signed_at = { a.fee } });
+                r.emplace<Adoption>(e, std::move(adoption));
+            }
+            // The park keeps them in a ring; ours run newest first, timed back from the run's start.
+            AnimalThoughts thoughts;
+            for (const save::model::Thought& t : z.thoughts)
+                if (!t.empty() && t.time)
+                    thoughts.recent.push_back({ .kind = static_cast<ThoughtKind>(t.id), .guest = known(t.other).name, .time = { -months(std::max(0.0f, now - *t.time)).value }, .variant = static_cast<u32>(t.variant) });
+            std::ranges::stable_sort(thoughts.recent, std::ranges::greater { }, [](const AnimalThought& t) { return t.time.value; });
+            if (thoughts.recent.size() > kAnimalLookRates.kept)
+                thoughts.recent.resize(kAnimalLookRates.kept);
+            if (!thoughts.recent.empty())
+                r.emplace<AnimalThoughts>(e, std::move(thoughts));
             placed.push_back(e);
         }
         // The families, once every animal is in.

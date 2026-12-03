@@ -499,6 +499,16 @@ namespace rct3::save::model
         f32 normal_swim_speed = 0;
     };
 
+    /// A guest who adopted a zoo animal. The park keeps paying adopters on after they leave, so `guest` is often none.
+    struct ZooAdopter
+    {
+        PeopleRef guest { };
+        std::string name { };
+        i32 fee = 0; ///< The adoption fee when they signed up
+    };
+
+    inline constexpr usize kMaxAdopters = 64; ///< Adopters of one animal beyond this are dropped
+
     /// A zoo animal. Its species is not stored as a field; it follows from the referenced entry and visual.
     struct ZooAnimal
     {
@@ -516,6 +526,7 @@ namespace rct3::save::model
         bool in_crate = false;
         bool been_paid_for = false;
         i32 adoption_fee = 0;
+        std::vector<ZooAdopter> adopters { };
         i32 species_hunger = 0;
         i32 species_life_expectancy = 0;
         i32 species_peep_enjoyment = 0;
@@ -536,6 +547,7 @@ namespace rct3::save::model
         /// father of its young; none where the file names none.
         PeopleRef mother { }, father { }, mate { };
         f32 enclosure_health_score = 0;
+        /// Guests' latest thoughts about it, in a ring: `other` is the guest, `about` the animal itself.
         std::array<Thought, kThoughtSlots> thoughts { };
     };
 

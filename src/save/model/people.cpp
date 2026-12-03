@@ -243,6 +243,10 @@ namespace rct3::save::model
             constexpr std::string_view wa_crate = "InCrate";
             constexpr std::string_view wa_paid = "BeenPaidFor";
             constexpr std::string_view wa_fee = "AdoptionFee";
+            constexpr std::string_view wa_adopters = "AdoptionList";
+            constexpr std::string_view adopter_guest = "GuestPtr";
+            constexpr std::string_view adopter_name = "PeepName";
+            constexpr std::string_view adopter_fee = "InitialFee";
             constexpr std::string_view wa_hunger = "SSHunger";
             constexpr std::string_view wa_life = "SSLifeExpectancy";
             constexpr std::string_view wa_enjoyment = "SSPeepEnjoyment";
@@ -1039,6 +1043,16 @@ namespace rct3::save::model
         if (o.class_name != cls::wild_animal)
             return std::nullopt;
         const auto get = [&](std::string_view n) { return o.find(n); };
+        std::vector<ZooAdopter> adopters;
+        if (const std::optional<const Value&> list = get(at::wa_adopters); list && list->kind() == ValueKind::List)
+        {
+            const auto items = list->items();
+            for (usize i = 0; i < items.size() && i < kMaxAdopters; ++i)
+            {
+                std::optional<const Value&> a = items[i];
+                adopters.push_back({ .guest = ref(sub(a, at::adopter_guest), index), .name = str(sub(a, at::adopter_name)), .fee = read_i32(sub(a, at::adopter_fee)) });
+            }
+        }
         return ZooAnimal {
             .id = o.id,
             .name_template = str(get(at::wa_name)),
@@ -1059,6 +1073,7 @@ namespace rct3::save::model
             .in_crate = flag(get(at::wa_crate)),
             .been_paid_for = flag(get(at::wa_paid)),
             .adoption_fee = read_i32(get(at::wa_fee)),
+            .adopters = std::move(adopters),
             .species_hunger = read_i32(get(at::wa_hunger)),
             .species_life_expectancy = read_i32(get(at::wa_life)),
             .species_peep_enjoyment = read_i32(get(at::wa_enjoyment)),

@@ -3,6 +3,7 @@
 
 #include "core/types.hpp"
 #include "save/model/park.hpp"
+#include "simulation/animal_looks.hpp"
 #include "simulation/components.hpp"
 #include "simulation/day_clock.hpp"
 #include "simulation/guests.hpp"
@@ -20,6 +21,7 @@
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace rct3;
@@ -1205,6 +1207,48 @@ TEST_CASE("animals: a park's saved animals come in with their rest after a birth
     const Animal& zed = world.registry.get<Animal>(named("Zed"));
     CHECK(zed.origin == AnimalOrigin::Bought);
     CHECK(zed.mother == entt::null);
+}
+
+TEST_CASE("animals: a park's saved animal comes in with its adopters and guests' latest thoughts about it")
+{
+    SimWorld world;
+    const AnimalGround ground = two_pens();
+    using save::model::PeopleRef;
+    // Guest 20 is still in the park; guest 21 adopted it and left.
+    std::array<save::model::Guest, 1> people { };
+    people[0].person.id = 20;
+    people[0].person.name = "Ann B";
+    const std::array<entt::entity, 1> guests { world.registry.create() };
+    save::model::ZooAnimal zebu { .id = 10, .first_names = "Zack", .is_adult = true, .adoption_fee = 150, .adopters = { { .guest = PeopleRef { 20 }, .name = "Ann B", .fee = 125 }, { .guest = { }, .name = "Cy D", .fee = 100 } }, .species = "zebu" };
+    // A ring of thoughts, its newest in the middle, an empty slot and one by a guest gone.
+    zebu.thoughts[0] = { .about = PeopleRef { 10 }, .other = PeopleRef { 20 }, .id = std::to_underlying(ThoughtKind::SeeAnimal), .time = 700, .variant = 3 };
+    zebu.thoughts[1] = { .about = PeopleRef { 10 }, .other = PeopleRef { 20 }, .id = std::to_underlying(ThoughtKind::AnimalIsBoring), .time = 710, .variant = 4 };
+    zebu.thoughts[2] = { .about = PeopleRef { 10 }, .other = { }, .id = std::to_underlying(ThoughtKind::SeeAnimal), .time = 520, .variant = 5 };
+    const std::array saved { zebu };
+    import_animals(world, saved, ground.enclosure, [](const save::model::ZooAnimal& z) { return z.first_names; }, 720, people, guests);
+    const entt::entity e = world.registry.view<const Animal>().front();
+
+    const auto* adoption = world.registry.try_get<Adoption>(e);
+    REQUIRE(adoption != nullptr);
+    CHECK(adoption->fee.value == 150);
+    REQUIRE(adoption->adopters.size() == 2);
+    CHECK(adoption->adopters[0].guest == guests[0]);
+    CHECK(adoption->adopters[0].name == "Ann B");
+    CHECK(adoption->adopters[0].signed_at.value == 125);
+    CHECK(adoption->adopters[1].guest == entt::null);
+    CHECK(adoption->adopters[1].name == "Cy D");
+
+    const auto* thoughts = world.registry.try_get<AnimalThoughts>(e);
+    REQUIRE(thoughts != nullptr);
+    REQUIRE(thoughts->recent.size() == 3);
+    CHECK(thoughts->recent[0].kind == ThoughtKind::AnimalIsBoring);
+    CHECK(thoughts->recent[0].guest == "Ann B");
+    CHECK(thoughts->recent[0].variant == 4);
+    // Had before the run, by as long as the park's calendar says.
+    CHECK(thoughts->recent[0].time.value == doctest::Approx(-10.0f / save::model::GameClock::kUnitsPerMonth * kAnimalMonth.value));
+    CHECK(thoughts->recent[1].kind == ThoughtKind::SeeAnimal);
+    CHECK(thoughts->recent[1].variant == 3);
+    CHECK(thoughts->recent[2].guest.empty());
 }
 
 TEST_CASE("animals: two animals of an enclosure now and then play together, facing each other, then go their ways")

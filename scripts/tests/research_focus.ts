@@ -8,8 +8,6 @@
 
 export {};
 
-/** The path of the widget named `name` somewhere under `path`. */
-
 await park.open("Campaigns/Base/Gunslinger.dat", { sandbox: false });
 await until(() => ui.find("tools/Paths/Obj_Paths") !== undefined, 1200, "the park");
 await until(() => park.research().left !== null, 1200, "the items left to research");
@@ -18,11 +16,11 @@ park.setResearch(
     Array.from({ length: 12 }, (_, i) => (i === 8 || i === 9 ? 0 : 1)),
 );
 
-// Two months on: each invention has the date it was made.
+// Two months on, a tick after each (see research.ts): each invention has the date it was made.
 const began = park.date();
 for (let month = 0; month < 2; ++month) {
     park.setDate(park.date() + 360);
-    await frames(10);
+    await park.advance(1);
 }
 const after = park.research();
 log("research after two months:", JSON.stringify(after));
@@ -43,7 +41,7 @@ expect(park.focusResearch(chosen), `a focus on ${chosen}`);
 expect(park.research().focus === chosen && park.research().current === chosen, `${chosen} focused and under way`);
 expect(park.focusResearch(null), "the focus ended");
 park.setDate(park.date() + 12);
-await frames(5);
+await park.advance(1);
 log("after the focus ended:", JSON.stringify(park.research()));
 expect(
     park.research().focus === null && park.research().current === dropped,
@@ -122,11 +120,10 @@ await until(() => park.research().left !== null, 1200, "the saved park's items l
 log("research reloaded:", JSON.stringify(park.research()));
 expect(JSON.stringify(park.research()) === before, `research as saved, not ${JSON.stringify(park.research())}`);
 
-// The focused item invented, research goes back to what it replaced.
-await ui.click("bar/Top_Pause");
+// The focused item invented, research goes back to what it replaced. A loaded park plays: no pause to undo.
 for (let i = 0; i < 12 && !park.research().invented.includes(listed); ++i) {
     park.setDate(park.date() + 60);
-    await frames(5);
+    await park.advance(1);
 }
 log("after the focus:", JSON.stringify(park.research()));
 expect(park.research().invented.includes(listed), `${listed} invented`);

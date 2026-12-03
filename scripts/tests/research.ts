@@ -10,8 +10,6 @@
 
 export {};
 
-/** The path of the widget named `name` somewhere under `path`. */
-
 /** The priorities that want only the areas listed (scenery is 8, paths 9), or all but them. */
 function wanting(areas: number[], only: boolean): number[] {
     return Array.from({ length: 12 }, (_, i) => (areas.includes(i) === only ? 1 : 0));
@@ -31,11 +29,12 @@ expect(start.invented.length === 0, "nothing invented yet");
 expect((start.left ?? 0) > 3, `several items left, not ${start.left}`);
 expect(build.offers(start.current!) === false, `${start.current} not offered before it is invented`);
 
-// Three months, each set on by hand: research goes with the calendar.
+// Three months, each set on by hand: research goes with the calendar, at the next tick. Frames alone may run
+// none, and two months set on before one counts as one.
 const cash = park.cash()!;
 for (let month = 0; month < 3; ++month) {
     park.setDate(park.date() + 360);
-    await frames(10);
+    await park.advance(1);
 }
 const after = park.research();
 log("research after three months:", JSON.stringify(after));
@@ -65,7 +64,7 @@ expect(build.offers(after.current!) === false, `${after.current} not offered whi
 park.setResearch(0);
 const stopped = JSON.stringify(park.research());
 park.setDate(park.date() + 360);
-await frames(10);
+await park.advance(1);
 expect(JSON.stringify(park.research()) === stopped, "research standing still without a budget");
 park.setResearch(20000);
 
@@ -172,7 +171,7 @@ for (
     ++i
 ) {
     park.setDate(park.date() + 30);
-    await frames(3);
+    await park.advance(1);
 }
 const invention = park.research().invented.at(-1)!;
 expect(newest()?.key === "Invented_Attraction", `an invention's message the newest, not ${newest()?.key}`);
@@ -250,7 +249,7 @@ expect(
 park.setResearch(20000, wanting([8], true));
 for (let month = 0; month < 2; ++month) {
     park.setDate(park.date() + 360);
-    await frames(10);
+    await park.advance(1);
 }
 const scenery = park.research().invented.filter((symbol) => events.includes(symbol!));
 log("scenery invented:", JSON.stringify(park.research()));
@@ -273,7 +272,7 @@ await park.open("Campaigns/Base/BlankLandscape.dat");
 await until(() => ui.find("tools/Paths/Obj_Paths") !== undefined, 1200, "the sandbox");
 await frames(30);
 park.setDate(park.date() + 360);
-await frames(10);
+await park.advance(1);
 expect(park.research().budget === 0 && park.research().invented.length === 0, "no research in a sandbox");
 expect(
     events.every((symbol) => build.offers(symbol) === true),

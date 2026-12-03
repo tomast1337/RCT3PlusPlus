@@ -139,3 +139,15 @@ const end = tracked(rides.list()[shuttle], "the ride").cars[0];
 camera.look(end, { col: end.col + 8, row: end.row + 14, up: 25 });
 await frames(60);
 await screenshot("shuttle");
+
+// A kind of single cars sets how many cars it runs, with no cars to a train.
+const mouse = await lay("SpinningWild");
+rides.show(mouse);
+await frames(5);
+await ui.click("info/Attraction_Vehicles");
+await frames(5);
+expect(ui.find(`info/body/${kCars}`) === undefined, "no cars per train for single cars");
+await step(mouse, "AttractionVehicleDialogLabelNumberOfCars", true);
+log("single cars:", shown(mouse));
+expect(tracked(rides.list()[mouse], "the ride").trains === 2, "a car more");
+await screenshot("single_cars");

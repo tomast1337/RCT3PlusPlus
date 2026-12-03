@@ -185,6 +185,8 @@ namespace rct3::ui::screens::info
         bool rated_without_lap = false;
         /// Of a tracked ride whose trains can still be changed, how far.
         std::optional<TrainLimits> trains { };
+        /// Of a tracked ride, whether its kind of train is a single car, so it is set by how many cars it runs.
+        bool single_car = false;
         /// String key: why it was last not opened, tested or edited. Shown on its view and state pages.
         std::string_view refusal { };
         /// Of a ride, the tunes it may play, and which it plays: 0 for none, k for music[k - 1].

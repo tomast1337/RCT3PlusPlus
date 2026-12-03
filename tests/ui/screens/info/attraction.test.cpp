@@ -579,6 +579,7 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     s.add("AttractionFinancesDialogLabel_ProjectedRunningCost", u"Upkeep");
     s.add("AttractionFinancesDialogLabel_RunningCost", u"Stall upkeep");
     s.add("AttractionFinancesDialogLabel_Profit", u"Gain");
+    s.add("AttractionFinancesDialogLabel_CostPerInspection", u"Inspection");
     s.add("AttractionCustomersDialogLabel_Customers", u"Riders");
     s.add("AttractionCustomersDialogLabel_TotalCustomers", u"All riders");
     s.add("AttractionCustomersDialogLabel_AgeYears", u"Built");
@@ -615,6 +616,7 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     CHECK(value(page, u"Upkeep") == money(100 * weekly) + u" an hour");
     CHECK(value(page, u"Gain") == kMissingValue);
     CHECK(value(page, u"Profit") == money(10'000));
+    CHECK(value(page, u"Inspection") == kMissingValue); // The park charges nothing for one yet
     page = attraction_page(AttractionTab::Customers, f, s, units);
     CHECK(value(page, u"Built") == kMissingValue);
     CHECK(value(page, u"Favourite of") == u"2");
@@ -644,6 +646,7 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     shop.takings = Takings { .customers_per_hour = 41.6f };
     CHECK(value(attraction_page(AttractionTab::Customers, shop, s, units), u"Riders") == u"42 an hour");
     CHECK(value(attraction_page(AttractionTab::Finances, shop, s, units), u"Stall upkeep") == money(0) + u" an hour");
+    CHECK_FALSE(std::ranges::contains(attraction_page(AttractionTab::Finances, shop, s, units).lines, std::u16string(u"Inspection"), &InfoLine::label));
 }
 
 TEST_CASE("saved messages name tabs by number: a breakdown opens maintenance, a long queue the operating mode")

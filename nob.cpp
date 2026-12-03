@@ -686,8 +686,34 @@ namespace
         Binary& test_binary = binaries.emplace_back(with_audio_link(cfg), cfg.test_binary(), audio_objects);
         Config tests = cfg;
         tests.compile_flags.push_back("-Wno-#warnings"); // doctest includes <ciso646>, which libstdc++ warns is gone in C++20
-        if (!compile(tests, find_sources("tests", ".cpp"), test_binary.objects, database, procs))
-            return false;
+        // tests/precompiled.hpp, parsed once per mode (the sanitizer build makes its own). Without its timestamps
+        // the file has the same bytes after every checkout, so a compiler cache still serves the tests that load it.
+        const fs::path pch = cfg.obj_dir() / "tests_precompiled.pch";
+        if (const std::vector<fs::path> deps = depfile_inputs(pch); !cfg.database_only && (deps.empty() || needs_rebuild(pch, deps)))
+        {
+            Config header = tests;
+            header.compile_flags.insert(header.compile_flags.end(), { "-Xclang", "-fno-pch-timestamp", "-x", "c++-header" });
+            if (!run(compile_cmd(header, "tests/precompiled.hpp", pch)))
+                return false;
+        }
+        Config precompiled = tests;
+        precompiled.compile_flags.insert(precompiled.compile_flags.end(), { "-include-pch", pch.string() });
+        for (const fs::path& source : find_sources("tests", ".cpp"))
+        {
+            // The runner defines doctest's implementation macro before its include, which a precompiled doctest
+            // would come ahead of.
+            if (source == "tests/test_main.cpp")
+            {
+                if (!compile(tests, { source }, test_binary.objects, database, procs))
+                    return false;
+                continue;
+            }
+            // compile_commands.json gets the test without the header, as an editor builds it alone.
+            std::vector<CompileEntry> with_header;
+            if (!compile(precompiled, { source }, test_binary.objects, with_header, procs))
+                return false;
+            database.push_back({ source, compile_cmd(tests, source, object_path(tests, source)).args });
+        }
         if (!procs.wait_all())
             return false;
 #ifdef _WIN32

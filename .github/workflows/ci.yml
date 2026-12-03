@@ -71,6 +71,8 @@ jobs:
           echo "/opt/ccache" >> "$GITHUB_PATH"
           echo "CCACHE_DIR=$PWD/.ccache" >> "$GITHUB_ENV"
           echo "CCACHE_MAXSIZE=400M" >> "$GITHUB_ENV"
+          # The tests load a precompiled header, which ccache caches only when told these differences do not matter.
+          echo "CCACHE_SLOPPINESS=pch_defines,time_macros" >> "$GITHUB_ENV"
 
       - name: Restore the compiler cache
         uses: actions/cache/restore@v4
@@ -174,7 +176,7 @@ jobs:
 
       - name: Test
         run: |
-          export PATH="/opt/ccache:$PATH" CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=400M RCT3PP_FINGERPRINTS=fingerprints.txt
+          export PATH="/opt/ccache:$PATH" CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=400M CCACHE_SLOPPINESS=pch_defines,time_macros RCT3PP_FINGERPRINTS=fingerprints.txt
           ccache --zero-stats
           ./nob test
 

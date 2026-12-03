@@ -6,6 +6,7 @@
 #include "ui/skin/library.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace rct3::ui::screens::park_view
 {

@@ -649,6 +649,7 @@ namespace rct3::scene::park
             usize tube = 0;                                                 ///< Its launcher's firing point
             usize launcher = 0;                                             ///< Of a fountain show's shot, in its display's launchers
             particles::Aim aim { };                                         ///< And that launcher's aim, followed while the show plays
+            usize display = 0;                                              ///< Of a fountain show's shot, its display in the park's
         };
         std::vector<Jet> jets;
         f32 jets_clock = 0;                                 ///< park_clock when the jets last moved

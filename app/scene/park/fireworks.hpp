@@ -2,7 +2,8 @@
 //
 // The park's firework displays (particles/display.hpp), put on as scheduled: on each day of a month a display
 // runs in, once the time of day reaches its start, a message tells the player and the display plays to its
-// music. Each shot sets its firework effect off from its tube of the launcher placed in the park; the effect
+// music. It plays once a day, and displays due at the same time play together, each on its own clock, as a saved
+// park with many displays set for one hour holds them all started. A park saved during a show goes on with it. Each shot sets its firework effect off from its tube of the launcher placed in the park; the effect
 // itself carries the shell up and bursts it. A laser shot shines its beams from its tube for the laser's run, drawn
 // after the world as thin lines of light added to what is behind them. A drawing laser sweeps its one beam over its
 // pictures, and where the beam lands on the ground it leaves a spot of light that fades over a few seconds, so the
@@ -22,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -51,7 +53,8 @@ namespace rct3::scene::park
         /// A laser shot of the display playing, shining.
         struct Shining
         {
-            usize shot = 0; ///< In its display's shots, which carries the laser
+            usize display = 0; ///< In `displays`
+            usize shot = 0;    ///< In its display's shots, which carries the laser
             save::model::PlacedObjectIndex object { };
             usize tube = 0;
             f32 shot_at = 0; ///< park_clock when it was shot
@@ -74,8 +77,8 @@ namespace rct3::scene::park
         };
 
         std::vector<particles::Display> displays;
-        std::vector<u8> was_due; ///< By display: due at the last look, so a day starts it once
-        std::optional<Playing> playing;
+        std::vector<u8> played_today; ///< By display: started today, so a day starts it once
+        std::vector<Playing> playing;
         std::vector<Shining> lasers;
         std::vector<Spot> spots;
         std::vector<glm::vec3> ways;          ///< A laser's beams, filled again for each
@@ -83,22 +86,28 @@ namespace rct3::scene::park
         render::PipelineHandle beams;
     };
 
-    /// The displays the park `file` schedules; none when it holds none or they cannot be read.
-    void load_park_fireworks(render::Device& device, ParkFireworks& fireworks, const save::SaveFile& file);
+    /// The displays the park `file` schedules; none when it holds none or they cannot be read. Each stands in its day
+    /// as `saved` has it, a park the player saved, else as the file does, and one saved playing goes on from there.
+    void load_park_fireworks(render::Device& device, ParkScene& scene, const save::SaveFile& file, std::optional<std::span<const particles::DisplayState>> saved);
+    /// Where each display stands in its day, to save.
+    std::vector<particles::DisplayState> park_display_states(const ParkFireworks& fireworks);
     void destroy_park_fireworks(render::Device& device, ParkFireworks& fireworks);
-    /// Starts display `display` at once, in place of any playing; false when there is no such display.
-    bool start_park_display(ParkScene& scene, usize display);
+    /// Starts display `display` at once, beside any others playing, or again if it plays; false when there is no such
+    /// display. From its beginning a message tells the player; `from` later, as a show a saved park was playing, its
+    /// shots before then are taken as gone off.
+    bool start_park_display(ParkScene& scene, usize display, units::Seconds from = { });
+    /// Stops every display playing.
     void stop_park_display(ParkScene& scene);
-    /// The view of the display playing from `yaw`: its launchers and the sky its shells burst in; none when no
-    /// display plays or none of its launchers stands.
+    /// The view of the displays playing from `yaw`: their launchers and the sky their shells burst in; none when no
+    /// display plays or none of their launchers stands.
     std::optional<rct3::park::ParkCamera> park_display_view(const ParkScene& scene, f32 yaw);
-    /// Where each standing launcher of the display playing fires its first tube from and which way it points now,
-    /// as aimed; none when no display plays.
-    std::vector<rct3::park::object::PlacedEffect> park_display_tubes(const ParkScene& scene);
-    /// A tick of the park's: starts the displays that fall due, and ends the one playing once its time is up, so
-    /// guests watch it for the same ticks however the frames fall.
+    /// Where each standing launcher of display `display` fires its first tube from and which way it points now, as
+    /// aimed; none when it does not play.
+    std::vector<rct3::park::object::PlacedEffect> park_display_tubes(const ParkScene& scene, usize display);
+    /// A tick of the park's: starts the displays that fall due, and ends those playing once their time is up, so
+    /// guests watch them for the same ticks however the frames fall.
     void tick_park_fireworks(ParkScene& scene);
-    /// Moves the display playing on by `park_time`, firing its shots.
+    /// Moves the displays playing on by `park_time`, firing their shots.
     void update_park_fireworks(ParkScene& scene, units::Seconds park_time);
     /// Draws the beams of the lasers shining into the open pass, seen from `eye`.
     void draw_park_lasers(render::Device& device, ParkScene& scene, const glm::mat4& view_projection, glm::vec3 eye);

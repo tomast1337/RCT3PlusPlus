@@ -109,6 +109,14 @@ namespace rct3::particles
         std::optional<Laser> laser { };    ///< Of a laser shot in a park
     };
 
+    /// Where a park's display stands in its day: PlayedToday, and Started with DisplayTime, the seconds it has run.
+    /// A park saved during a show holds it started; several displays may run at once, each on its own clock.
+    struct DisplayState
+    {
+        bool played_today = false;         ///< Started today, so it does not start again before tomorrow
+        std::optional<f32> playing_at { }; ///< Seconds into the show, while it runs
+    };
+
     struct Display
     {
         std::string name { };
@@ -117,6 +125,7 @@ namespace rct3::particles
         i32 start_minutes = 0; ///< Time of day it starts, minutes after midnight
         std::vector<Launcher> launchers { };
         std::vector<Shot> shots { }; ///< Earliest first
+        DisplayState state { };      ///< In a park: as it was saved
     };
 
     enum class DisplayError : u8
@@ -149,6 +158,10 @@ namespace rct3::particles
     /// Whether `display` is due to start in `month` (0-based, as the calendar counts them) at `minutes` after
     /// midnight: a month it runs in, and within the window after its start time.
     [[nodiscard]] bool display_due(const Display& display, i32 month, f32 minutes);
+
+    /// Whether `display` starts now, in `month` at `minutes` after midnight: due, and not played today. `played_today`
+    /// is cleared while the clock is before its start time, as a new day has come by then.
+    [[nodiscard]] bool display_starts(const Display& display, bool& played_today, i32 month, f32 minutes);
 
     /// The aim of `launcher` `seconds` into its display. Between two of its keys it runs straight from the one to the
     /// other; before its first key and after its last it holds that key; without keys it keeps its own aim.

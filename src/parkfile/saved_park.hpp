@@ -53,6 +53,9 @@
 //   "SIMS" v2  SavedSimulation: the run's seed, tick and gameplay rolls, the dice of the attractions, the gates and
 //              the fences, and what the park's books and calendar had taken in of the run. Saves made before it lack it,
 //              and v1 is skipped; their run starts afresh from the seed it is opened with.
+//   "FWKS" v1  std::vector<particles::DisplayState>: by the park's firework display, whether it has played today and how
+//              far into its show it is while it plays. Saves made before it lack it; their displays stand as the
+//              original park has them.
 //   "SNAP" v1  the simulated park whole, as a park file (park_file.hpp): every entity with its components in their
 //              order, the park-wide values and the run, put in place of the park the chunks above make again, so a
 //              load goes on exactly as the run saved would have. Saves made before it lack it; their run is put
@@ -63,6 +66,7 @@
 #include "core/types.hpp"
 #include "park/camera.hpp"
 #include "park/pools/pools.hpp"
+#include "particles/display.hpp"
 #include "random/generator.hpp"
 #include "save/model/park.hpp"
 #include "save/model/people.hpp"
@@ -390,9 +394,10 @@ namespace rct3::parkfile
         std::vector<SavedQueue> queues;                                ///< The queues anyone waits in
         std::vector<SavedRun> runs;                                    ///< Of the rides kept mid-cycle
         bool cheats_used = false;
-        std::vector<save::model::Campaign> campaigns; ///< Those running
-        std::optional<SavedSimulation> simulation;    ///< None in saves made before the run was kept
-        std::vector<std::byte> world;                 ///< The simulated park as a park file; empty in saves made before it was kept
+        std::vector<save::model::Campaign> campaigns;                 ///< Those running
+        std::optional<SavedSimulation> simulation;                    ///< None in saves made before the run was kept
+        std::vector<std::byte> world;                                 ///< The simulated park as a park file; empty in saves made before it was kept
+        std::optional<std::vector<particles::DisplayState>> displays; ///< None in saves made before displays were kept
     };
 
     /// A guest's wallet as their saved page keeps it, each sum held to the page's range.

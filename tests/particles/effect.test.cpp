@@ -183,12 +183,13 @@ namespace
     }
 
     /// A park (no other objects) scheduling one display at 21:00 in the third and fourth months, whose three shots
-    /// name two placed launchers, ids 40 and 41, the first twice; and a show ride's own display, without shots.
+    /// name two placed launchers, ids 40 and 41, the first twice, saved a second and a half into its show; and a show
+    /// ride's own display, without shots.
     std::vector<std::byte> invented_park()
     {
         const Attr shot { "EntriesElement", "struct", 0, { { "Name", "string", 0 }, { "SceneryItemRef", "reference", 8 }, { "SlotIndex", "int32", 4 }, { "Time", "float32", 4 } } };
         const std::vector<std::pair<std::string, std::vector<Attr>>> classes {
-            { "FireworkDisplay", { { "Name", "string", 0 }, { "MusicSelection", "string", 0 }, { "MonthMask", "int32", 4 }, { "StartTimeMinutes", "int32", 4 }, { "Entries", "array", 0, { shot } }, { "ShowController", "reference", 8 } } },
+            { "FireworkDisplay", { { "Name", "string", 0 }, { "MusicSelection", "string", 0 }, { "MonthMask", "int32", 4 }, { "StartTimeMinutes", "int32", 4 }, { "Entries", "array", 0, { shot } }, { "ShowController", "reference", 8 }, { "Started", "bool", 1 }, { "PlayedToday", "bool", 1 }, { "DisplayTime", "float32", 4 } } },
             { "ShowController", { { "Display", "reference", 8 } } },
         };
         Bytes b;
@@ -213,8 +214,8 @@ namespace
         none.put_u32(0);
         b.put_u32(3);
         // The park's own names a show controller the park no longer has.
-        b.put_u32(0).put_u64(1).field(text("Evening Show")).field(text("Tune.wma")).put_u32(0b1100).put_u32(21 * 60).field(shots).put_u64(7);
-        b.put_u32(0).put_u64(2).field(text("Whale Show")).field(text("")).put_u32(0xffff).put_u32(22 * 60).field(none).put_u64(9);
+        b.put_u32(0).put_u64(1).field(text("Evening Show")).field(text("Tune.wma")).put_u32(0b1100).put_u32(21 * 60).field(shots).put_u64(7).put_u8(1).put_u8(1).put_f32(1.5f);
+        b.put_u32(0).put_u64(2).field(text("Whale Show")).field(text("")).put_u32(0xffff).put_u32(22 * 60).field(none).put_u64(9).put_u8(0).put_u8(0).put_f32(0);
         b.put_u32(1).put_u64(9).put_u64(2);
         return b.v;
     }
@@ -395,6 +396,8 @@ TEST_CASE("a park's display fires from the launchers placed in the park; a show 
     CHECK(d.shots[2].effect == "Peony");
     CHECK(d.shots[2].launcher == 0);
     CHECK(d.shots[2].tube == 3);
+    CHECK(d.state.played_today);
+    CHECK(d.state.playing_at == std::optional(1.5f));
 }
 
 TEST_CASE("a display is due on its months only, from its start time for a short while")
@@ -409,6 +412,25 @@ TEST_CASE("a display is due on its months only, from its start time for a short 
         CHECK_FALSE(display_due(d, 1, 21 * 60 + 5));
         CHECK_FALSE(display_due(d, 4, 21 * 60 + 5));
         CHECK_FALSE(display_due(d, -1, 21 * 60 + 5));
+    }
+}
+
+TEST_CASE("a display plays once a day, and again the next day")
+{
+    const Display d { .months = 0b1100, .start_minutes = 21 * 60 };
+    bool played = false;
+    CHECK_FALSE(display_starts(d, played, 2, 20 * 60));
+    CHECK(display_starts(d, played, 2, 21 * 60 + 1));
+    played = true; // It started
+    CHECK_FALSE(display_starts(d, played, 2, 21 * 60 + 2));
+    CHECK_FALSE(display_starts(d, played, 2, 23 * 60));
+    CHECK_FALSE(display_starts(d, played, 2, 6 * 60)); // The next morning
+    CHECK_FALSE(played);
+    CHECK(display_starts(d, played, 2, 21 * 60 + 1));
+    SUBCASE("a park saved after the day's show does not put it on again")
+    {
+        bool saved = true;
+        CHECK_FALSE(display_starts(d, saved, 2, 21 * 60 + 10));
     }
 }
 

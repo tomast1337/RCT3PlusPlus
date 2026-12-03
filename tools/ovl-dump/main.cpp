@@ -619,7 +619,7 @@ namespace
                 std::string line = std::format("  {:<32} cars", name);
                 for (const auto car : item.train->cars)
                     line += std::format(" {}", car.empty() ? std::string_view("-") : car);
-                out.info("{} platform {} rolling {:g} resting {:g} air {:g}", line, item.train->platform.empty() ? std::string_view("-") : item.train->platform, item.train->rolling, item.train->resting, item.train->air);
+                out.info("{} platform {} cars {}..{} (usually {}) rolling {:g} resting {:g} air {:g}", line, item.train->platform.empty() ? std::string_view("-") : item.train->platform, item.train->fewest_cars, item.train->most_cars, item.train->usual_cars, item.train->rolling, item.train->resting, item.train->air);
             }
         }
         if (opt.trr)

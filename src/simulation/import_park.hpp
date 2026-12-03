@@ -265,6 +265,10 @@ namespace rct3::simulation
     /// them) back on it: on a flat ride's turn, or on a train, sending off one that stands at the start. Those
     /// the ride has no room for walk off from its exit. Returns how many it seated. Call after start_guests.
     usize board_saved_riders(SimWorld& world, const save::model::PeopleModel& people, std::span<const entt::entity> guests, const save::model::RideModel& saved, std::span<const entt::entity> rides);
+    /// Puts the guests start_guests set queueing in each station's line in the order the park listed them
+    /// (`guests` by place in `people`, `rides` as import_rides made them), not by where they stand alone; returns
+    /// how many it found in a list. Call after start_guests.
+    usize keep_saved_queue_order(SimWorld& world, const save::model::PeopleModel& people, std::span<const entt::entity> guests, const save::model::RideModel& saved, std::span<const entt::entity> rides);
     /// Puts the guests the park had swimming (`guests` by place in `people`) back in the pool they stand in,
     /// changed already, for the time the park says they had left. Returns how many. Call after start_guests
     /// and import_pools.

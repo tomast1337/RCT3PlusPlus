@@ -1166,6 +1166,7 @@ namespace rct3::scene::park
                     }
                     else
                     {
+                        simulation::keep_saved_queue_order(scene.sim, scene.people, guests, scene.rides, scene.ride_entities);
                         simulation::board_saved_riders(scene.sim, scene.people, guests, scene.rides, scene.ride_entities);
                         simulation::resume_saved_swimmers(scene.sim, scene.people, guests);
                         simulation::import_parties(scene.sim, scene.people, guests);

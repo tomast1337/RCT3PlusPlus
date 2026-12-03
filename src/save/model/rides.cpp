@@ -209,6 +209,7 @@ namespace rct3::save::model
             constexpr std::string_view kQueueLineRef = "QueueLine";
             constexpr std::string_view kQueueTime = "m_queueTimeSecs";
             constexpr std::string_view kQueueSize = "QueueSize";
+            constexpr std::string_view kQueueGuests = "Queue";
 
             // Track
             constexpr std::string_view kFirstSegment = "FirstSegment";
@@ -781,7 +782,9 @@ namespace rct3::save::model
                         .entrance_timer = v[id::kEntranceTimer].number(),
                         .exit_timer = v[id::kExitTimer].number(),
                         .queue_time = units::Seconds { v[id::kQueueTime].number() },
+                        .queue = live_list(v[id::kQueueGuests]),
                     };
+                    std::erase(s.queue, ObjectId { 0 });
                     if (auto q = fetch(v[id::kQueueLineRef].ref(), Role::QueueLine))
                     {
                         s.queue_line = q->id;

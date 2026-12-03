@@ -529,6 +529,7 @@ int main(int argc, char** argv)
             out.info("height gap to saved guests: median {:.3f}, 90% {:.3f}, max {:.3f}", gaps[gaps.size() / 2], gaps[gaps.size() * 9 / 10], gaps.back());
     }
     const usize walking = simulation::start_guests(world);
+    const usize queued = simulation::keep_saved_queue_order(world, *people, guests, *rides, ride_entities);
     const usize seated = simulation::board_saved_riders(world, *people, guests, *rides, ride_entities);
     const usize swimmers = simulation::resume_saved_swimmers(world, *people, guests);
     const usize parties = simulation::import_parties(world, *people, guests);
@@ -621,7 +622,7 @@ int main(int argc, char** argv)
     for (const auto& stall : rides->stalls)
         for (const auto& item : stall.items)
             out.info("stall {} [{}] sells {} ({})", stall.base.name.c_str(), stall.base.symbol.c_str(), item.name.c_str(), item.kind_symbol.c_str());
-    out.info("paths {:d}  shops {:d}  rides {:d} ({:d} untested)  guests walking {:d}  seated {:d}  swimming {:d}  parties {:d}", world.paths.nodes().size(), shops, ride_count, untested, walking, seated, swimmers, parties);
+    out.info("paths {:d}  shops {:d}  rides {:d} ({:d} untested)  guests walking {:d}  queued in the park's order {:d}  seated {:d}  swimming {:d}  parties {:d}", world.paths.nodes().size(), shops, ride_count, untested, walking, queued, seated, swimmers, parties);
     {
         // Groups of path tiles joined to each other, to spot paths the import failed to join.
         const auto& nodes = world.paths.nodes();

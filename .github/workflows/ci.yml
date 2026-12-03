@@ -6,7 +6,9 @@
 #
 # A checkout has no objects, so every run compiles everything. ccache, kept between runs with
 # actions/cache (one cache per job, so the sanitizer flags never share entries), turns that into
-# compiling only what changed. Pull requests read the caches that runs on main saved.
+# compiling only what changed. Pull requests read the caches that runs on main saved. The cache is saved even when
+# a job fails, times out or is cancelled (each run and attempt under a key of its own, the newest restored), so a
+# build cut off half way still leaves the next run what it compiled.
 #
 # Windows builds in MSYS2's CLANG64 (Clang with libc++), as the release workflow's Windows job does
 # (docs/windows.md). That job builds the viewer too, as Windows has no other check of it.
@@ -71,10 +73,10 @@ jobs:
           echo "CCACHE_MAXSIZE=400M" >> "$GITHUB_ENV"
 
       - name: Restore the compiler cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: .ccache
-          key: ccache-${{ matrix.cache }}-${{ github.sha }}
+          key: ccache-${{ matrix.cache }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ccache-${{ matrix.cache }}-
 
       - name: Compiler version
@@ -103,6 +105,13 @@ jobs:
           path: fingerprints.txt
           if-no-files-found: error
           retention-days: 7
+
+      - name: Save the compiler cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.cache }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # ccache as on Linux: copies of ccache.exe named clang++.exe and clang.exe come first on the path (a copy, as
   # MSYS2 symlinks are not real ones for Windows programs), and ccache then runs the next ones, Clang's.
@@ -146,10 +155,10 @@ jobs:
           cp /clang64/bin/ccache.exe /opt/ccache/clang.exe
 
       - name: Restore the compiler cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: .ccache
-          key: ccache-windows-${{ github.sha }}
+          key: ccache-windows-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ccache-windows-
 
       - name: Compiler version
@@ -182,6 +191,13 @@ jobs:
           export PATH="/opt/ccache:/opt/slang/bin:$PATH" CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=400M
           ./nob app
           ccache --show-stats
+
+      - name: Save the compiler cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-windows-${{ github.run_id }}-${{ github.run_attempt }}
 
   # The park the fingerprint test runs, stepped on Linux (libstdc++) and on Windows (libc++), must go the same way
   # to the bit. The first line that differs shows about when the two runs parted.

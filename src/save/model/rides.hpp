@@ -141,7 +141,9 @@ namespace rct3::save::model
         std::optional<units::Seconds> time_since_crash { };      ///< None when it never crashed
         ObjectId placement = 0;                                  ///< World placement record (stalls, flat rides, facilities), 0 if none
         std::optional<PlacementSpot> spot { };                   ///< Where that record puts its object; absent without one
-        u8 facing = 0;                                           ///< Quarter turns, 0..3
+        /// Quarter turns, 0..3. Some saved stalls have it half a turn from their placement's, which is the one
+        /// they are drawn and served by.
+        u8 facing = 0;
         /// Pulled down this session; never stored. It keeps its place so lists by attraction index stay put,
         /// and saving leaves it out.
         bool demolished = false;

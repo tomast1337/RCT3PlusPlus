@@ -267,14 +267,16 @@ TEST_CASE("a tracked ride's base paves its floor, opening onto its doors, and it
     CHECK(floor.links == std::vector { save::model::Tile { 2, 3 }, save::model::Tile { 1, 2 } });
 }
 
-TEST_CASE("a stall paves its footprint and opens onto the side it faces")
+TEST_CASE("a stall paves its footprint and opens onto the side its placement faces")
 {
     save::model::RideModel rides;
     save::model::Stall& stall = rides.stalls.emplace_back();
     stall.base.spot = save::model::PlacementSpot { 7, 4, 4, 0, 0 };
     for (const auto& [facing, front] : { std::pair { 0, std::vector { save::model::Tile { 4, 3 }, save::model::Tile { 5, 3 } } }, { 1, { save::model::Tile { 3, 4 } } }, { 2, { save::model::Tile { 4, 5 }, save::model::Tile { 5, 5 } } }, { 3, { save::model::Tile { 6, 4 } } } })
     {
-        stall.base.facing = static_cast<u8>(facing);
+        // Its placement's turn says the side, whatever its own facing says.
+        stall.base.spot->direction = static_cast<u8>(facing);
+        stall.base.facing = static_cast<u8>((facing + 2) % 4);
         const std::vector<Paving> pavings = ride_pavings(rides, two_wide, nothing);
         REQUIRE(pavings.size() == 1);
         CHECK(pavings[0].tiles.size() == 2);

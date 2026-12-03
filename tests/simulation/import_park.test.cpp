@@ -237,7 +237,8 @@ TEST_CASE("a ride's door joins only the path on the tile behind it, near its hei
 
 TEST_CASE("a stall joins only the path on the tile in front of it, near its height")
 {
-    // Facings 0 to 3 put a stall's front towards -row, -col, +row and +col.
+    // Its placement's turns 0 to 3 put a stall's front towards -row, -col, +row and +col, whatever the stall's own
+    // facing says: some saves have that half a turn off.
     constexpr std::array<std::array<i32, 2>, 4> kFront { { { 0, -1 }, { -1, 0 }, { 0, 1 }, { 1, 0 } } };
     for (u8 facing = 0; facing < 4; ++facing)
     {
@@ -251,8 +252,8 @@ TEST_CASE("a stall joins only the path on the tile in front of it, near its heig
         save::model::RideModel rides;
         save::model::Stall& stall = rides.stalls.emplace_back();
         stall.base.id = 7;
-        stall.base.facing = facing;
-        stall.base.spot = save::model::PlacementSpot { .col = 5, .row = 5 };
+        stall.base.facing = static_cast<u8>((facing + 2) % 4);
+        stall.base.spot = save::model::PlacementSpot { .col = 5, .row = 5, .direction = facing };
         stall.items.push_back({ .price = { 100 }, .name = "Cola" });
         CHECK(simulation::import_stalls(world, rides) == 0);
 

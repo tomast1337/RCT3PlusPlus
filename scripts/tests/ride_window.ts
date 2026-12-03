@@ -194,4 +194,12 @@ await screenshot("facility_Attraction_Finances");
 stalls.show(stall.index);
 await frames(10);
 await every_tab("stall");
+// A stall's takings an hour and its customers, measured as the park takes them: none where the park does not run it.
+await ui.click("info/Attraction_Finances");
+await frames(10);
+for (const key of ["Income", "Profit"])
+    expect(value(`AttractionFinancesDialogLabel_${key}`).includes(hourly), `the stall's ${key} an hour`);
+await ui.click("info/Attraction_Customers");
+await frames(10);
+expect(value("AttractionCustomersDialogLabel_Customers").includes(hourly), "the stall's customers an hour");
 quit(0);

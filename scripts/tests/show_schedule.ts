@@ -22,8 +22,16 @@ log(
 must(shows[0], "a display in the park");
 // A park saved during its displays goes on with them, the lasers still shining that were then.
 const resumed = shows.filter((d) => d.playing);
-log("resumed", resumed.length, "shining", resumed.map((d) => d.shining));
-expect(resumed.length === 0 || resumed.some((d) => d.shining > 0), "a display loaded part way through goes on with its lasers");
+log(
+    "resumed",
+    resumed.length,
+    "shining",
+    resumed.map((d) => d.shining),
+);
+expect(
+    resumed.length === 0 || resumed.some((d) => d.shining > 0),
+    "a display loaded part way through goes on with its lasers",
+);
 const month = Math.floor(park.date() / 360) % 8; // Eight months a year
 const runs = (d: (typeof shows)[number]) => ((d.months >> month) & 1) !== 0;
 const first = must(shows.filter(runs).sort((a, b) => a.start - b.start)[0], "a display that runs this month");

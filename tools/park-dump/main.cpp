@@ -84,6 +84,8 @@ namespace
 int main(int argc, char** argv)
 {
     rct3::logging::configure({ .memory_capacity = 0, .plain = true });
+
+    // 1. Read the arguments: a park file, or a save to import.
     const char* import = nullptr;
     const char* write = nullptr;
     const char* park = nullptr;
@@ -102,6 +104,7 @@ int main(int argc, char** argv)
         return 2;
     }
 
+    // 2. Load the world from either.
     simulation::SimWorld world;
     const char* path = import ? import : park;
     const auto bytes = read_bytes(path);
@@ -132,12 +135,13 @@ int main(int argc, char** argv)
         auto read = parkfile::read_park_file(*bytes);
         if (!read)
         {
-            out.error("{}: {}", path, read.error().c_str());
+            out.error("{}: {}", path, read.error());
             return 1;
         }
         world = std::move(*read);
     }
 
+    // 3. Print it, and write it as a park file when asked.
     out.info("{}", park_json(world).dump(2));
     if (write)
     {

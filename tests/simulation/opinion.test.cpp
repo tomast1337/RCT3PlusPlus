@@ -42,6 +42,25 @@ TEST_CASE("satisfaction follows the latest riders' liking, twice their points he
     CHECK(o.satisfaction == 0);
 }
 
+TEST_CASE("each use of a toilet, first aid or cash machine satisfies fully, and a sale does not")
+{
+    Opinion o { .satisfaction = 60 };
+    used(o);
+    CHECK(o.satisfaction == 62);
+    took(o);
+    CHECK(o.satisfaction == 62);
+
+    Sandbox park;
+    park.path({ 0, 0 }, { 6, 0 });
+    const auto toilet = park.shop("Toilet", Product::Toilet, { 6, 0 }, 20);
+    auto& r = park.world().registry;
+    r.emplace<Opinion>(toilet, Opinion { .popularity = 10, .satisfaction = 10 });
+    park.guest({ 0, 0 }, { .bladder = 0.9f });
+    CHECK(park.run_until([&] { return r.get<Attraction>(toilet).customers == 1; }, 60));
+    CHECK(r.get<Opinion>(toilet).popularity == 13);
+    CHECK(r.get<Opinion>(toilet).satisfaction == 14);
+}
+
 TEST_CASE("a stall grows more popular with each sale, and a ride as guests pay and get off it pleased")
 {
     Sandbox park;

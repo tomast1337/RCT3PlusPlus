@@ -625,21 +625,82 @@ namespace rct3::simulation
                     if (const auto at = std::exchange(train.stalled, std::nullopt); at && attraction.testing)
                         r.get_or_emplace<TrainStalls>(e).found.push_back(track_point(train, *at));
                     // The first train's laps, while tested or open, make the ride's graphs; a test train's on
-                    // unfinished track never comes round. A lap ends at the first station it comes to, so on a
-                    // circuit with more than one, the run on from there back to the start is left out.
-                    const bool lap_end = train.stops.empty() ? round : was_running && standing_at(train) == std::optional<usize> { 1 };
-                    if (t == 0 && ((train.running && train.next_stop == 0) || lap_end))
+                    // unfinished track never comes round. On a circuit with more than one station, each run from one
+                    // station to the next is measured on its own, and the lap's results are their average once the
+                    // train is back at its start. The graphs are those of the first run. While tested every station
+                    // ends a run; while open only one riders get off at does, and the run counts only if it began
+                    // at one riders get on at.
+                    // shortcut: a door counts once a path reaches it, upgrade if a door with no path should count.
+                    const auto at_station = standing_at(train);
+                    const bool arrived = train.stops.empty() ? round : was_running && at_station.has_value();
+                    const usize here = at_station.value_or(0);
+                    const bool every = attraction.testing || train.stops.empty();
+                    const bool way_out = every || (here == 0 ? ride.exit : ride.stops[here - 1].exit).has_value();
+                    const bool way_in = every || entrance_of(r, e, here).has_value();
+                    const bool leg_end = arrived && way_out;
+                    if (t == 0 && arrived && !way_out)
+                        fleet->leg_counts = fleet->leg_counts || way_in;
+                    if (t == 0 && (train.running || arrived))
                         record(fleet->lap, train, dt);
-                    if (t == 0 && lap_end)
+                    if (t == 0 && leg_end && !std::exchange(fleet->leg_counts, way_in))
+                        fleet->lap = { };
+                    else if (t == 0 && leg_end)
                     {
-                        fleet->lap_samples = fleet->lap.speed.size();
-                        fleet->lap_results = lap_results(fleet->lap);
-                        fleet->lap_time = { fleet->lap.under_way };
-                        fleet->lap_done = end_lap(fleet->lap);
+                        const save::model::TestResults leg = lap_results(fleet->lap);
+                        const f32 leg_time = fleet->lap.under_way;
+                        const usize samples = fleet->lap.speed.size();
+                        save::model::RideGraphs graphs = end_lap(fleet->lap);
+                        if (fleet->legs == 0)
+                        {
+                            fleet->first_leg = std::move(graphs);
+                            fleet->leg_samples = samples;
+                        }
+                        // Each run weighs as much as those before it together, over their count.
+                        ++fleet->legs;
+                        const f32 share = 1.0f / static_cast<f32>(fleet->legs);
+                        const auto mix = [&](f32 sum, f32 one) { return sum * (1 - share) + one * share; };
+                        const auto mix_count = [&](i32 sum, i32 one) { return static_cast<i32>(std::round(mix(static_cast<f32>(sum), static_cast<f32>(one)))); };
+                        save::model::TestResults& mean = fleet->legs_mean;
+                        mean.max_speed = mix(mean.max_speed, leg.max_speed);
+                        mean.average_speed = mix(mean.average_speed, leg.average_speed);
+                        mean.ride_time.value = mix(mean.ride_time.value, leg.ride_time.value);
+                        mean.ride_length.value = mix(mean.ride_length.value, leg.ride_length.value);
+                        mean.max_positive_vertical = mix(mean.max_positive_vertical, leg.max_positive_vertical);
+                        mean.max_negative_vertical = mix(mean.max_negative_vertical, leg.max_negative_vertical);
+                        mean.max_lateral = mix(mean.max_lateral, leg.max_lateral);
+                        mean.air_time.value = mix(mean.air_time.value, leg.air_time.value);
+                        mean.drop_count = mix_count(mean.drop_count, leg.drop_count);
+                        mean.highest_drop.value = mix(mean.highest_drop.value, leg.highest_drop.value);
+                        mean.inversion_count = mix_count(mean.inversion_count, leg.inversion_count);
+                        mean.lift_hill_count = mix_count(mean.lift_hill_count, leg.lift_hill_count);
+                        for (usize k = 0; k < mean.corners_flat.size(); ++k)
+                        {
+                            mean.corners_flat[k] = mix_count(mean.corners_flat[k], leg.corners_flat[k]);
+                            mean.corners_banked[k] = mix_count(mean.corners_banked[k], leg.corners_banked[k]);
+                            mean.corners_sloped[k] = mix_count(mean.corners_sloped[k], leg.corners_sloped[k]);
+                        }
+                        for (usize k = 0; k < mean.special_sections.size(); ++k)
+                            mean.special_sections[k] = mix_count(mean.special_sections[k], leg.special_sections[k]);
+                        mean.valid = leg.valid && (fleet->legs == 1 || mean.valid);
+                        fleet->legs_time.value = mix(fleet->legs_time.value, leg_time);
+                    }
+                    if (t == 0 && leg_end && here == 0 && fleet->legs > 0)
+                    {
+                        fleet->lap_samples = fleet->leg_samples;
+                        fleet->lap_results = std::exchange(fleet->legs_mean, { });
+                        fleet->lap_time = std::exchange(fleet->legs_time, { });
+                        fleet->lap_done = std::move(fleet->first_leg);
+                        fleet->legs = 0;
                         ride.untested = false;
                     }
                     if (t == 0 && train.crashed)
+                    {
                         fleet->lap = { };
+                        fleet->legs = 0;
+                        fleet->legs_mean = { };
+                        fleet->legs_time = { };
+                        fleet->leg_counts = true;
+                    }
                     // On a slide's way back to its lift, its riders are let off into the pool and the car goes on empty.
                     if (!fleet->riders[t].empty() && std::ranges::any_of(train.drop_offs, [&](f32 d) { return train.was_at < d && train.at >= d; }))
                         unload(fleet->riders[t], 0, glm::vec3(0.0f), &train);

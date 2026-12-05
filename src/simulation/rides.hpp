@@ -173,6 +173,14 @@ namespace rct3::simulation
         std::optional<save::model::TestResults> lap_results { }; ///< And its test results, likewise
         usize lap_samples = 0;                                   ///< Taken over the first train's last whole lap, before the graphs keep only its end
         units::Seconds lap_time { };                             ///< The first train's last whole lap, its waits on the way left out
+        /// Of the lap under way on a circuit with more than one station: the runs from one station to the next
+        /// done so far, their results and time averaged, and the first run's graphs and samples.
+        usize legs = 0;
+        save::model::TestResults legs_mean { };
+        units::Seconds legs_time { };
+        save::model::RideGraphs first_leg { };
+        usize leg_samples = 0;
+        bool leg_counts = true; ///< The run under way set off from a station riders get on at, or while tested
     };
 
     /// A ride whose trains have crashed, and how long since the last did. A crashed train's cars fly off as

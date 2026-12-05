@@ -53,9 +53,9 @@
 //   "SIMS" v2  SavedSimulation: the run's seed, tick and gameplay rolls, the dice of the attractions, the gates and
 //              the fences, and what the park's books and calendar had taken in of the run. Saves made before it lack it,
 //              and v1 is skipped; their run starts afresh from the seed it is opened with.
-//   "FWKS" v1  std::vector<particles::DisplayState>: by the park's firework display, whether it has played today and how
-//              far into its show it is while it plays. Saves made before it lack it; their displays stand as the
-//              original park has them.
+//   "FWKS" v2  std::vector<particles::DisplayState>: by the park's firework display, whether it has played today,
+//              whether it has told the player it is about to begin, and how far into its show it is while it plays.
+//              Saves made before it lack it, and v1 is skipped; their displays stand as the original park has them.
 //   "SNAP" v1  the simulated park whole, as a park file (park_file.hpp): every entity with its components in their
 //              order, the park-wide values and the run, put in place of the park the chunks above make again, so a
 //              load goes on exactly as the run saved would have. Saves made before it lack it; their run is put

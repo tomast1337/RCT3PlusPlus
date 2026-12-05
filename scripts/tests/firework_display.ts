@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// A firework display the park saved, put on at its time: just before it, nothing goes up; at it, the message
-// tells the player, shells rise from the launchers and burst over them, and guests near it stop to watch. When
+// A firework display the park saved, put on at its time: a little before it a message tells the player, and
+// nothing goes up yet; at it, shells rise from the launchers and burst over them, and guests near it stop to watch. When
 // it is over they walk on. Pictured from below the bursts, at night. Then the Debug tab's buttons start it at
 // once and stop it. Give it a park the game saved with a display scheduled in its current month:
 //

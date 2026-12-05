@@ -189,7 +189,7 @@ namespace
     {
         const Attr shot { "EntriesElement", "struct", 0, { { "Name", "string", 0 }, { "SceneryItemRef", "reference", 8 }, { "SlotIndex", "int32", 4 }, { "Time", "float32", 4 } } };
         const std::vector<std::pair<std::string, std::vector<Attr>>> classes {
-            { "FireworkDisplay", { { "Name", "string", 0 }, { "MusicSelection", "string", 0 }, { "MonthMask", "int32", 4 }, { "StartTimeMinutes", "int32", 4 }, { "Entries", "array", 0, { shot } }, { "ShowController", "reference", 8 }, { "Started", "bool", 1 }, { "PlayedToday", "bool", 1 }, { "DisplayTime", "float32", 4 } } },
+            { "FireworkDisplay", { { "Name", "string", 0 }, { "MusicSelection", "string", 0 }, { "MonthMask", "int32", 4 }, { "StartTimeMinutes", "int32", 4 }, { "Entries", "array", 0, { shot } }, { "ShowController", "reference", 8 }, { "Started", "bool", 1 }, { "PlayedToday", "bool", 1 }, { "PostedMessage", "bool", 1 }, { "DisplayTime", "float32", 4 } } },
             { "ShowController", { { "Display", "reference", 8 } } },
         };
         Bytes b;
@@ -214,8 +214,8 @@ namespace
         none.put_u32(0);
         b.put_u32(3);
         // The park's own names a show controller the park no longer has.
-        b.put_u32(0).put_u64(1).field(text("Evening Show")).field(text("Tune.wma")).put_u32(0b1100).put_u32(21 * 60).field(shots).put_u64(7).put_u8(1).put_u8(1).put_f32(1.5f);
-        b.put_u32(0).put_u64(2).field(text("Whale Show")).field(text("")).put_u32(0xffff).put_u32(22 * 60).field(none).put_u64(9).put_u8(0).put_u8(0).put_f32(0);
+        b.put_u32(0).put_u64(1).field(text("Evening Show")).field(text("Tune.wma")).put_u32(0b1100).put_u32(21 * 60).field(shots).put_u64(7).put_u8(1).put_u8(1).put_u8(1).put_f32(1.5f);
+        b.put_u32(0).put_u64(2).field(text("Whale Show")).field(text("")).put_u32(0xffff).put_u32(22 * 60).field(none).put_u64(9).put_u8(0).put_u8(0).put_u8(0).put_f32(0);
         b.put_u32(1).put_u64(9).put_u64(2);
         return b.v;
     }
@@ -397,6 +397,7 @@ TEST_CASE("a park's display fires from the launchers placed in the park; a show 
     CHECK(d.shots[2].launcher == 0);
     CHECK(d.shots[2].tube == 3);
     CHECK(d.state.played_today);
+    CHECK(d.state.posted_message);
     CHECK(d.state.playing_at == std::optional(1.5f));
 }
 
@@ -431,6 +432,32 @@ TEST_CASE("a display plays once a day, and again the next day")
     {
         bool saved = true;
         CHECK_FALSE(display_starts(d, saved, 2, 21 * 60 + 10));
+    }
+}
+
+TEST_CASE("a display tells the player it is about to begin a little before its start, once each time it plays")
+{
+    const Display d { .months = 0b1100, .start_minutes = 21 * 60 };
+    bool posted = false;
+    CHECK_FALSE(display_announces(d, posted, false, 2, 21 * 60 - kNoticeMinutes - 1));
+    CHECK(display_announces(d, posted, false, 2, 21 * 60 - kNoticeMinutes + 1));
+    CHECK(posted);
+    CHECK_FALSE(display_announces(d, posted, false, 2, 21 * 60 - 1)); // Told already
+    // Playing clears it, so the next day's start is told again; a show past its start is not told of.
+    CHECK_FALSE(display_announces(d, posted, true, 2, 21 * 60 + 1));
+    CHECK_FALSE(posted);
+    CHECK_FALSE(display_announces(d, posted, false, 2, 21 * 60 + 1));
+    CHECK(display_announces(d, posted, false, 2, 21 * 60));
+    SUBCASE("not in a month it does not run in")
+    {
+        bool none = false;
+        CHECK_FALSE(display_announces(d, none, false, 4, 21 * 60 - 1));
+    }
+    SUBCASE("a start just past midnight is told of before it")
+    {
+        const Display early { .months = 0b1100, .start_minutes = 5 };
+        bool told = false;
+        CHECK(display_announces(early, told, false, 2, 24 * 60 - 5));
     }
 }
 

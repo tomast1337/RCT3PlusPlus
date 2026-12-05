@@ -172,6 +172,7 @@ namespace
 
 int main(int argc, char** argv)
 {
+    // 1. Read the arguments.
     std::set<std::string> steps;
     i32 jobs = 4;
     i32 repeat = 2;
@@ -210,7 +211,7 @@ int main(int argc, char** argv)
     }
     fs::create_directories(out_dir);
 
-    // The cgroup this process runs in, when it has memory accounting.
+    // 2. The cgroup this process runs in, when it has memory accounting.
     std::optional<fs::path> cgroup;
     {
         std::istringstream lines(read_file("/proc/self/cgroup"));
@@ -219,10 +220,11 @@ int main(int argc, char** argv)
             if (!line.empty())
                 last = line;
         if (const auto colon = last.find(':', last.find(':') + 1); colon != std::string::npos)
-            if (fs::path path = "/sys/fs/cgroup" + last.substr(colon + 1); fs::exists(path / "memory.stat"))
+            if (fs::path path = std::format("/sys/fs/cgroup{}", last.substr(colon + 1)); fs::exists(path / "memory.stat"))
                 cgroup = path;
     }
 
+    // 3. Start the results, or add to the ones already in --out.
     const std::string j = std::format("-j {}", jobs);
     Json results;
     if (!all && fs::exists(out_dir / "results.json"))
@@ -234,7 +236,7 @@ int main(int argc, char** argv)
         results = { { "jobs", jobs }, { "date", std::format("{:%Y-%m-%d %H:%M}", std::chrono::zoned_time(std::chrono::current_zone(), std::chrono::floor<std::chrono::minutes>(std::chrono::system_clock::now()))) }, { "commit", commit }, { "clean", Json::array() }, { "touch", Json::array() } };
     }
 
-    // 1. Clean builds. The app is also built from clean, so neither profits from the other's objects.
+    // 4. Clean builds. The app is also built from clean, so neither profits from the other's objects.
     for (i32 i = 0; i < (steps.contains("clean") ? repeat : 0); ++i)
         for (const std::string target : { "test", "app" })
         {
@@ -248,7 +250,7 @@ int main(int argc, char** argv)
             save(results, out_dir);
         }
 
-    // 2. One-file rebuilds, from both targets up to date.
+    // 5. One-file rebuilds, from both targets up to date.
     if (steps.contains("touch"))
     {
         results["touch"] = Json::array();
@@ -272,7 +274,7 @@ int main(int argc, char** argv)
     if (!steps.contains("report"))
         return 0;
 
-    // 3. Includes: how many translation units include each own header, directly or not, and each standard header one
+    // 6. Includes: how many translation units include each own header, directly or not, and each standard header one
     //    of our files in the unit names. The .d files leave system headers out, so the standard headers only those pull
     //    in are not counted. Then how many of our files #include each own header by name.
     const auto own_file = [](std::string_view w) { return std::ranges::any_of(kOwnDirs, [&](std::string_view d) { return w.starts_with(d); }); };
@@ -333,7 +335,7 @@ int main(int argc, char** argv)
     const auto standard_sorted = most_common(standard);
     results["includes"] = { { "tus", tus }, { "own", own_sorted }, { "std", standard_sorted }, { "direct", most_common(direct) } };
 
-    // 4. CI: median and range of each job's minutes over the last successful runs.
+    // 7. CI: median and range of each job's minutes over the last successful runs.
     if (ci)
     {
         const Json listed = Json::parse(capture(std::format("gh run list --workflow ci.yml --status success --limit {} --json databaseId", ci_runs), out_dir));
@@ -361,7 +363,7 @@ int main(int argc, char** argv)
         results["ci"] = table;
     }
 
-    // 5. Report.
+    // 8. The report, as Markdown.
     std::map<std::string, usize> best; // target -> index of its fastest clean build
     for (usize i = 0; i < results["clean"].size(); ++i)
     {

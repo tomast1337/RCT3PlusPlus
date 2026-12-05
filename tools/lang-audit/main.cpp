@@ -119,6 +119,7 @@ namespace
 
 int main(int argc, char** argv)
 {
+    // 1. Read the arguments.
     std::optional<std::filesystem::path> game_dir;
     std::optional<std::filesystem::path> report_path;
     for (i32 i = 1; i < argc; ++i)
@@ -134,7 +135,7 @@ int main(int argc, char** argv)
         }
     }
 
-    // Each key with the file it is in.
+    // 2. Our keys, each with the file it is in.
     std::map<std::string, std::string, std::less<>> keys;
     ui::StringTable all;
     const std::string folder = ui::translation_path(ui::kOwnBaseLanguage);
@@ -153,6 +154,7 @@ int main(int argc, char** argv)
         all.merge(*table);
     }
 
+    // 3. The keys the code names, in full or as a prefix.
     const ui::CodeKeys code = ui::scan_code(".");
     if (code.literals.empty())
     {
@@ -160,6 +162,7 @@ int main(int argc, char** argv)
         return 1;
     }
 
+    // 4. The game's own key list and the text names its data holds.
     GameKeys game;
     const auto install = game_dir ? config::game::open_game_install(*game_dir) : config::game::find_game_install(config::Environment::from_process());
     if (install)
@@ -175,44 +178,48 @@ int main(int argc, char** argv)
     else
         std::println("no game install (--game DIR or RCT3PP_GAME_PATH): data and game-only stay empty");
 
-    constexpr std::array<std::string_view, 6> kGroups = { "literal", "prefix", "data", "own-unused", "game-only", "unreached" };
+    // 5. Put each key in the first group that fits, and write its report line.
     std::map<std::string_view, std::map<std::string, i32>> by_group; ///< Group, then the key up to its first '_'
-    std::ofstream report;
-    if (report_path)
-        report.open(*report_path);
-    for (const auto& [key, file] : keys)
     {
-        std::string_view group;
-        std::string where;
-        const std::string folded = lower(key);
-        if (const auto it = code.literals.find(key); it != code.literals.end())
+        std::ofstream report;
+        if (report_path)
+            report.open(*report_path);
+        for (const auto& [key, file] : keys)
         {
-            group = "literal";
-            where = std::format("{}:{}", it->second.file, it->second.line);
+            std::string_view group;
+            std::string where;
+            const std::string folded = lower(key);
+            if (const auto it = code.literals.find(key); it != code.literals.end())
+            {
+                group = "literal";
+                where = std::format("{}:{}", it->second.file, it->second.line);
+            }
+            else if (const auto p = key.starts_with(ui::kOwnKeyPrefix) ? std::nullopt : ui::prefix_of(code, key))
+            {
+                group = "prefix";
+                where = std::format("{} {}:{} {}", p->text, p->place.file, p->place.line, p->note);
+                if (const auto d = game.data.find(folded); d != game.data.end())
+                    where += std::format(" (data: {})", d->second);
+            }
+            else if (const auto d = game.data.find(folded); d != game.data.end())
+            {
+                group = "data";
+                where = d->second;
+            }
+            else if (key.starts_with(ui::kOwnKeyPrefix))
+                group = "own-unused";
+            else if (game.listed.contains(folded))
+                group = "game-only";
+            else
+                group = "unreached";
+            ++by_group[group][key.substr(0, key.find('_'))];
+            if (report)
+                std::println(report, "{}\t{}\t{}\t{}", key, group, file, where);
         }
-        else if (const auto p = key.starts_with(ui::kOwnKeyPrefix) ? std::nullopt : ui::prefix_of(code, key))
-        {
-            group = "prefix";
-            where = std::format("{} {}:{} {}", p->text, p->place.file, p->place.line, p->note);
-            if (const auto d = game.data.find(folded); d != game.data.end())
-                where += std::format(" (data: {})", d->second);
-        }
-        else if (const auto d = game.data.find(folded); d != game.data.end())
-        {
-            group = "data";
-            where = d->second;
-        }
-        else if (key.starts_with(ui::kOwnKeyPrefix))
-            group = "own-unused";
-        else if (game.listed.contains(folded))
-            group = "game-only";
-        else
-            group = "unreached";
-        ++by_group[group][key.substr(0, key.find('_'))];
-        if (report)
-            std::println(report, "{}\t{}\t{}\t{}", key, group, file, where);
     }
 
+    // 6. The summary: each group's size and its most common key heads, then the literals no key matches.
+    constexpr std::array<std::string_view, 6> kGroups = { "literal", "prefix", "data", "own-unused", "game-only", "unreached" };
     std::println("{} keys", keys.size());
     for (const std::string_view group : kGroups)
     {

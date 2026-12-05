@@ -266,7 +266,7 @@ namespace rct3::simulation
         bool held_up = false;             ///< Slowed behind the train in front since it last went faster than its station's speed: its stalls are not told
         bool slowing = false;             ///< Its front came onto the block brake run it is on with the block ahead clear: carried at the run's speed, and let go at it
         std::vector<f32> stalls_told { }; ///< The places it has stalled at, no two close, so a lap is not told again
-        bool launched = false;            ///< Its tail has left the platform since it set off, so it is pushed no more there
+        bool launched = false;            ///< Its tail has left the platform it last set off from, so it is pushed no more there
         units::Radians lean { };          ///< Of a slide's car, it has swung up the trough's wall from the bottom, to its right
         units::TurnRate lean_rate { };    ///< How fast that swing is changing
         // A shuttle's train

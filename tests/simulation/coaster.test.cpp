@@ -104,6 +104,27 @@ TEST_CASE("a launched train reaches its launch speed as its tail leaves the plat
     CHECK(slow.speed < 5);
 }
 
+TEST_CASE("a launched train is launched again from each station it stops at")
+{
+    Coaster c = hill();
+    c.distance = { 0, 10, 40, 50, 100 };
+    c.height = { 0, 0, 0, 0, 0 };
+    c.kinds = { Stretch::Station, Stretch::Plain, Stretch::Station, Stretch::Plain, Stretch::Plain };
+    c.stops = { 40 }; // The second station's end, from the first's
+    c.launch_speed = 20;
+    c.cars = 5;
+    c.running = true;
+    for (i32 i = 0; i < 10000 && c.next_stop == 0; ++i)
+        drive(c, 0.01f);
+    REQUIRE(c.next_stop == 1);
+    CHECK_FALSE(c.running);
+    c.running = true;
+    for (i32 i = 0; i < 10000 && c.travelled < 40 + c.train_length; ++i)
+        drive(c, 0.01f);
+    // As fast as off the first station, rather than creeping off.
+    CHECK(c.speed == doctest::Approx(19.4).epsilon(0.02));
+}
+
 TEST_CASE("a launched car leaves as fast whatever steps it is driven in")
 {
     // One car, a few metres long, launched hard: over in a fraction of a second.

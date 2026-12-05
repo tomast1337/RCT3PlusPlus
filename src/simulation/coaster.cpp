@@ -442,11 +442,13 @@ namespace rct3::simulation
             c.pushed = { };
             c.held = { };
         }
+        // How far it has come from the station it last set off from: any of its stations sends a train off alike.
+        const auto off_platform = [&c] { return c.travelled - (c.next_stop > 0 ? c.stops[c.next_stop - 1] : 0.0f); };
         for (f32 done = 0; seconds - done > 1e-6f;)
         {
             // A launch off the platform is over in a fraction of a second: stepped finely, so how fast the train
             // leaves does not hang on where the steps fall.
-            const bool launching = c.launch_speed && !open && !c.launched && c.travelled < c.train_length;
+            const bool launching = c.launch_speed && !open && !c.launched && off_platform() < c.train_length;
             const f32 dt = std::min(seconds - done, launching ? kLaunchStep.value : kStep.value);
             done += dt;
             if (c.swinging || c.spinning)
@@ -796,8 +798,9 @@ namespace rct3::simulation
             // the same way, over a train's length from where it began. The platform pushes only cars whose middle is
             // on it, so the push ends half a car early and a short train leaves short of the speed; it pushes a
             // little harder than evenly, which makes up some of that.
-            const bool platform = !c.launched && c.travelled < c.train_length;
-            const bool on_platform = platform && c.travelled < c.train_length - c.train_length / static_cast<f32>(2 * std::max(c.cars, 1));
+            const f32 off = off_platform();
+            const bool platform = !c.launched && off < c.train_length;
+            const bool on_platform = platform && off < c.train_length - c.train_length / static_cast<f32>(2 * std::max(c.cars, 1));
             const bool assisted = under == Stretch::Launch || c.kinds[point_at(c, wrap(c, c.at - c.train_length))] == Stretch::Launch;
             f32 target = 0;
             f32 left = c.train_length;
@@ -809,7 +812,7 @@ namespace rct3::simulation
             else if (c.launch_speed && (on_platform || (assisted && c.speed >= 0)))
             {
                 target = *c.launch_speed;
-                left -= platform ? c.travelled : 0;
+                left -= platform ? off : 0;
             }
             // Rolled back onto its launch stretch, it is not launched again: faster than the station's speed, it is
             // slowed the harder the faster and the nearer it is to where it set off, gently at first and hard just
@@ -931,9 +934,9 @@ namespace rct3::simulation
             c.at = wrap(c, c.at + moved);
             c.travelled += moved;
             // Wholly off the platform, the station's tyres no longer push it.
-            if (!c.launched && c.travelled >= c.train_length && !c.launch_speed)
+            if (!c.launched && off_platform() >= c.train_length && !c.launch_speed)
                 c.slow = { };
-            c.launched = c.launched || c.travelled >= c.train_length;
+            c.launched = c.launched || off_platform() >= c.train_length;
             // Its front onto a block brake run with the block ahead clear past the run's end, it slows there; its
             // front off the run's end, it is let go at the run's speed.
             {
@@ -954,6 +957,7 @@ namespace rct3::simulation
                 c.at = wrap(c, c.start + c.travelled);
                 c.speed = 0;
                 c.slow = { };
+                c.launched = false;
                 c.running = false;
                 return false;
             }

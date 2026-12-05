@@ -171,7 +171,7 @@ namespace rct3::simulation
                     // A full pool is not on offer till some leave.
                     if (pool_full(r, door->pool, true))
                         continue;
-                    out.push_back({ e, AttractionKind::Pool, Product::Drink, *a.entrance, a.price.value, 0, 0, Serve::Any, false });
+                    out.push_back({ e, AttractionKind::Pool, Product::Drink, *a.entrance, ride_price(r, a).value, 0, 0, Serve::Any, false });
                 }
                 else if (const auto* gallery = r.try_get<Gallery>(e))
                 {
@@ -179,7 +179,7 @@ namespace rct3::simulation
                     const usize in = watching(r, e);
                     if (in >= gallery->windows)
                         continue;
-                    out.push_back({ e, AttractionKind::Gallery, Product::Drink, *a.entrance, a.price.value, 0, 1, Serve::Any, false, gallery->excitement.value, 0, gallery_worth(*gallery), false, in });
+                    out.push_back({ e, AttractionKind::Gallery, Product::Drink, *a.entrance, ride_price(r, a).value, 0, 1, Serve::Any, false, gallery->excitement.value, 0, gallery_worth(*gallery), false, in });
                 }
             }
             return out;
@@ -1478,7 +1478,8 @@ namespace rct3::simulation
                         r.get<Errand>(g) = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
                         return;
                     }
-                    if (attraction.open && !inspector && attraction.price.value > worth && attraction.price.value <= r.get<Wallet>(g).cash.value)
+                    const units::Money price = ride_price(r, attraction);
+                    if (attraction.open && !inspector && price.value > worth && price.value <= r.get<Wallet>(g).cash.value)
                     {
                         auto& happiness = r.get<Mood>(g).happiness.value;
                         happiness = clamp01(happiness - kTuning.needs.treat.value);
@@ -1486,7 +1487,7 @@ namespace rct3::simulation
                         r.get<Errand>(g) = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
                         return;
                     }
-                    if (!attraction.open || (!inspector && !pay(r, g, attraction.price, &Wallet::spent_rides, park::LedgerLine::PoolTickets)))
+                    if (!attraction.open || (!inspector && !pay(r, g, price, &Wallet::spent_rides, park::LedgerLine::PoolTickets)))
                     {
                         if (attraction.open)
                         {
@@ -1498,7 +1499,7 @@ namespace rct3::simulation
                     }
                     if (!inspector)
                     {
-                        attraction.income.value += attraction.price.value;
+                        attraction.income.value += price.value;
                         ++attraction.customers;
                     }
                     r.get<Errand>(g) = { .kind = ErrandKind::Swimming, .target = arrived[i] };
@@ -1521,14 +1522,15 @@ namespace rct3::simulation
                     r.get<Errand>(g) = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
                     if (!attraction.open || watching(r, arrived[i]) >= gallery->windows)
                         return;
-                    if (!inspector && attraction.price.value > gallery_worth(*gallery).value && attraction.price.value <= r.get<Wallet>(g).cash.value)
+                    const units::Money price = ride_price(r, attraction);
+                    if (!inspector && price.value > gallery_worth(*gallery).value && price.value <= r.get<Wallet>(g).cash.value)
                     {
                         auto& happiness = r.get<Mood>(g).happiness.value;
                         happiness = clamp01(happiness - kTuning.needs.treat.value);
                         think(r, g, ThoughtKind::NotPaying, arrived[i], now);
                         return;
                     }
-                    if (!inspector && !pay(r, g, attraction.price, &Wallet::spent_rides, park::LedgerLine::ViewingGalleryTickets))
+                    if (!inspector && !pay(r, g, price, &Wallet::spent_rides, park::LedgerLine::ViewingGalleryTickets))
                     {
                         think(r, g, ThoughtKind::CantAfford, arrived[i], now);
                         r.get<Wallet>(g).needs_cash = true;
@@ -1536,7 +1538,7 @@ namespace rct3::simulation
                     }
                     if (!inspector)
                     {
-                        attraction.income.value += attraction.price.value;
+                        attraction.income.value += price.value;
                         ++attraction.customers;
                         watch_animals(r, g, arrived[i], now);
                     }

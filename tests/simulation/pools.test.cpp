@@ -213,6 +213,22 @@ TEST_CASE("a guest wishing to swim where no pool is open thinks so")
     CHECK(std::ranges::contains(r.get<Thoughts>(guest).recent, ThoughtKind::NoPools, &Thought::kind));
 }
 
+TEST_CASE("in a park with free rides a guest swims without paying, whatever the ticket")
+{
+    Sandbox park;
+    rct3::park::pools::PoolMap pools = pool_by_path(park);
+    pools.rooms[0].ticket = 5000;
+    import_pools(park.world(), pools);
+    auto& r = park.world().registry;
+    r.ctx().emplace<Draw>(Draw { .free_rides = true });
+    const entt::entity room = room_of(r);
+    const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 100 } });
+    REQUIRE(park.run_until([&] { return r.get<Attraction>(room).customers == 1; }, 60));
+    CHECK(r.get<Wallet>(guest).cash.value == 100);
+    CHECK(r.get<Attraction>(room).income.value == 0);
+    CHECK(r.get<Attraction>(room).price.value == 5000);
+}
+
 TEST_CASE("a guest will not pay more for a pool than it is worth to them")
 {
     Sandbox park;

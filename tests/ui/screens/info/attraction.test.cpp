@@ -683,3 +683,22 @@ TEST_CASE("a distance shows in whole metres, or whole feet in imperial units")
     CHECK(distance_text(12.4f, DistanceUnits::SI) == u"12 m");
     CHECK(distance_text(10.0f, DistanceUnits::Imperial) == u"33 ft");
 }
+
+TEST_CASE("in a park with free rides a ride's and a gallery's finances say so in place of a price, a facility's do not")
+{
+    StringTable s = table();
+    s.add("FinancialSummary_FreeRides", u"Free");
+    save::model::Ride ride;
+    ride.base.symbol = "Spinner:rid";
+    AttractionFacts f { &ride.base, &ride, nullptr };
+    f.free_rides = true;
+    const auto free_line = [&](save::model::RideKind kind) {
+        ride.kind = kind;
+        const InfoPage page = attraction_page(AttractionTab::Finances, f, s, { });
+        return std::ranges::contains(page.lines, std::u16string(u"Free"), &InfoLine::label) && page.controls.empty();
+    };
+    CHECK(free_line(save::model::RideKind::Tracked));
+    CHECK(free_line(save::model::RideKind::Flat));
+    CHECK(free_line(save::model::RideKind::Gallery));
+    CHECK_FALSE(free_line(save::model::RideKind::Special));
+}

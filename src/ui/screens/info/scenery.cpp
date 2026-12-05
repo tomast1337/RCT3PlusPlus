@@ -258,13 +258,19 @@ namespace rct3::ui::screens::info
                     return mark == std::u16string::npos ? money(amount) : words.replace(mark, 1, money(amount));
                 };
                 const auto ticket = static_cast<i32>(std::clamp<i64>(pool.ticket.value, 0, kMostPoolTicket));
-                page.controls.push_back({ .id = kPoolTicketControl, .name = std::string(kTicket), .kind = InfoControlKind::Number, .label = text(kTicket), .value = ticket, .maximum = kMostPoolTicket, .step = kTicketStep, .decimals = 2, .shown = money(ticket) });
-                page.controls_after = 0;
+                if (!pool.free)
+                {
+                    page.controls.push_back({ .id = kPoolTicketControl, .name = std::string(kTicket), .kind = InfoControlKind::Number, .label = text(kTicket), .value = ticket, .maximum = kMostPoolTicket, .step = kTicketStep, .decimals = 2, .shown = money(ticket) });
+                    page.controls_after = 0;
+                }
                 line("AttractionFinancesDialogLabel_Income", per_hour(0));
                 line("AttractionFinancesDialogLabel_CostPerInspection", money(pool.refill.value));
                 line("AttractionFinancesDialogLabel_ProjectedRunningCost", per_hour(0));
                 line("AttractionFinancesDialogLabel_Profit", per_hour(0));
                 line("AttractionFinancesDialogLabel_TotalProfit", money(pool.income.value));
+                // A park with free rides has no ticket to price on its pools.
+                if (pool.free)
+                    page.lines.push_back({ text("FinancialSummary_FreeRides"), { }, false, "FinancialSummary_FreeRides" });
             }
             else if (tab == SceneryTab::RoomThoughts)
             {

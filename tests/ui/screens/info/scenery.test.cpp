@@ -195,6 +195,16 @@ TEST_CASE("a changing room's finances put its ticket price over its sums, in mon
     CHECK(page.lines[4].value == u"$4.50");
 }
 
+TEST_CASE("in a park with free rides a changing room's finances say so in place of its ticket price")
+{
+    StringTable s = table();
+    s.add("FinancialSummary_FreeRides", u"Free");
+    const InfoPage page = scenery_page(SceneryTab::RoomFinances, { .pool = PoolComplexFacts { .ticket = units::Money { 150 }, .free = true } }, s);
+    CHECK(page.controls.empty());
+    REQUIRE(page.lines.size() == 6);
+    CHECK(page.lines[5].label == u"Free");
+}
+
 TEST_CASE("a changing room sets its complex's waves on bars, the machines' times only with a machine there")
 {
     StringTable s = table();

@@ -153,10 +153,10 @@ namespace rct3::simulation
         f32 entry_coupons = 0;
         f32 ride_coupons = 0;
         std::optional<u64> coupon_ride { }; ///< The attraction's saved id (Attraction::saved)
-        bool free_rides = false;            ///< The park charges for entry only: its rides let everyone on free
+        bool free_rides = false;            ///< The park charges for entry only: its rides, pools and galleries let everyone in free
     };
 
-    /// What a ride charges a guest: its ticket price, or nothing in a park with free rides.
+    /// What a ride, pool or viewing gallery charges a guest: its ticket price, or nothing in a park with free rides.
     [[nodiscard]] inline units::Money ride_price(const entt::registry& r, const Attraction& ride)
     {
         const auto* draw = r.ctx().find<Draw>();

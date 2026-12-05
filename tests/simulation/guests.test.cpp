@@ -1418,6 +1418,37 @@ TEST_CASE("an open ride's run counts only from a station riders get on at to one
     CHECK(fleet.lap_results->ride_length.value == doctest::Approx(100).epsilon(0.05));
 }
 
+TEST_CASE("an open ride whose start has no exit runs on through it, averaging every run since it opened")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    const auto ride = park.flat_ride("Railway", { 4, 0 }, 100, { .capacity = 4, .cycle_seconds = 1000 });
+    auto& r = park.world().registry;
+    CycleRide& cycle = r.get<CycleRide>(ride);
+    cycle.entrance_placed = true;
+    cycle.exit = std::nullopt;
+    cycle.stops.push_back({ .entrance_placed = true, .exit_placed = true });               // Doors with no path to them yet
+    r.emplace_or_replace<Departure>(ride, Departure { .max_wait = units::Seconds { 1 } }); // Runs empty
+    Coaster track;
+    track.distance = { 0, 100 };
+    track.height = { 0, 0 };
+    track.kinds = { Stretch::Plain, Stretch::Plain };
+    track.fixed_speed = 10;
+    track.stops = { 40 };
+    r.emplace<Trains>(ride, Trains { { track }, { { } } });
+    // The first run, 40 m to the second station, is told at once; to within the steps it sets off and stops in.
+    REQUIRE(park.run_until([&] { return r.get<Trains>(ride).lap_done.has_value(); }, 15));
+    Trains& fleet = r.get<Trains>(ride);
+    CHECK(fleet.lap_time.value == doctest::Approx(4).epsilon(0.07));
+    REQUIRE(fleet.lap_results);
+    CHECK(fleet.lap_results->ride_length.value == doctest::Approx(40).epsilon(0.1));
+    // The next runs on through the start, 100 m back to the second station: 70 m on average.
+    fleet.lap_done.reset();
+    REQUIRE(park.run_until([&] { return r.get<Trains>(ride).lap_done.has_value(); }, 30));
+    REQUIRE(fleet.lap_results);
+    CHECK(fleet.lap_results->ride_length.value == doctest::Approx(70).epsilon(0.07));
+}
+
 TEST_CASE("on a ride whose first station has no way to the paths, riders get off where they got on")
 {
     Sandbox park;

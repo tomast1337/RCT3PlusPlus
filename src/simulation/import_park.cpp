@@ -336,13 +336,14 @@ namespace rct3::simulation
             return doors;
         }
 
-        /// Of `platforms`, the one with track nearest `station`'s entrance, its points taken by `points`; none
-        /// for a station without one.
+        /// Of `platforms`, the one with track nearest `station`'s entrance, or its exit when it has only that, its
+        /// points taken by `points`; none for a station without doors.
         std::optional<usize> nearest_platform(const PathNetwork& paths, const save::model::Station& station, const auto& platforms, auto points)
         {
-            if (!station.entrance_spot)
+            const auto& door = station.entrance_spot ? station.entrance_spot : station.exit_spot;
+            if (!door)
                 return std::nullopt;
-            const glm::vec2 at = paths.origin + (glm::vec2(station.entrance_spot->col, station.entrance_spot->row) + 0.5f) * paths.tile_size;
+            const glm::vec2 at = paths.origin + (glm::vec2(door->col, door->row) + 0.5f) * paths.tile_size;
             std::optional<usize> best;
             f32 nearest = std::numeric_limits<f32>::max();
             for (usize k = 0; k < platforms.size(); ++k)
@@ -706,7 +707,13 @@ namespace rct3::simulation
                 };
                 for (Stop& stop : cycle->stops)
                     if (stop.saved && *stop.saved < ride->stations.size())
+                    {
                         relink(ride->stations[*stop.saved], stop.entrance, stop.line, stop.exit, !stop.queue.empty());
+                        stop.entrance_placed = ride->stations[*stop.saved].entrance_spot.has_value();
+                        stop.exit_placed = ride->stations[*stop.saved].exit_spot.has_value();
+                    }
+                cycle->entrance_placed = ride->stations.front().entrance_spot.has_value();
+                cycle->exit_placed = ride->stations.front().exit_spot.has_value();
                 relink(r.all_of<WalkThrough>(e) ? walked_doors(*ride) : ride->stations.front(), attraction.entrance, cycle->line, cycle->exit, !cycle->queue.empty());
                 continue;
             }
@@ -1674,6 +1681,8 @@ namespace rct3::simulation
                             if (Stop& stop = others[*run].second; !stop.saved)
                             {
                                 stop.saved = k;
+                                stop.entrance_placed = ride.stations[k].entrance_spot.has_value();
+                                stop.exit_placed = ride.stations[k].exit_spot.has_value();
                                 if (auto station = ride_links(world.paths, ride.stations[k]))
                                 {
                                     stop.entrance = station->entrance;
@@ -1689,6 +1698,11 @@ namespace rct3::simulation
                         cycle.stops.push_back(std::move(stop));
                     }
                 }
+            }
+            if (!ride.stations.empty())
+            {
+                cycle.entrance_placed = ride.stations.front().entrance_spot.has_value();
+                cycle.exit_placed = ride.stations.front().exit_spot.has_value();
             }
             r.emplace<CycleRide>(e, std::move(cycle));
             if (stopping)

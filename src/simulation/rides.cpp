@@ -626,25 +626,27 @@ namespace rct3::simulation
                         r.get_or_emplace<TrainStalls>(e).found.push_back(track_point(train, *at));
                     // The first train's laps, while tested or open, make the ride's graphs; a test train's on
                     // unfinished track never comes round. On a circuit with more than one station, each run from one
-                    // station to the next is measured on its own, and the lap's results are their average once the
-                    // train is back at its start. The graphs are those of the first run. While tested every station
-                    // ends a run; while open only one riders get off at does, and the run counts only if it began
-                    // at one riders get on at.
-                    // shortcut: a door counts once a path reaches it, upgrade if a door with no path should count.
+                    // station to the next is measured on its own, and the lap's results are their average. The graphs
+                    // are those of the first run. While tested every station ends a run; while open only one with an
+                    // exit does, and the run counts only if it began at one with an entrance, a path to its doors or
+                    // not.
                     const auto at_station = standing_at(train);
                     const bool arrived = train.stops.empty() ? round : was_running && at_station.has_value();
                     const usize here = at_station.value_or(0);
                     const bool every = attraction.testing || train.stops.empty();
-                    const bool way_out = every || (here == 0 ? ride.exit : ride.stops[here - 1].exit).has_value();
-                    const bool way_in = every || entrance_of(r, e, here).has_value();
+                    const bool has_exit = here == 0 ? ride.exit_placed || ride.exit : ride.stops[here - 1].exit_placed || ride.stops[here - 1].exit;
+                    const bool has_entrance = (here == 0 ? ride.entrance_placed : ride.stops[here - 1].entrance_placed) || entrance_of(r, e, here);
+                    const bool way_out = every || has_exit;
+                    const bool way_in = every || has_entrance;
                     const bool leg_end = arrived && way_out;
                     if (t == 0 && arrived && !way_out)
                         fleet->leg_counts = fleet->leg_counts || way_in;
                     if (t == 0 && (train.running || arrived))
                         record(fleet->lap, train, dt);
-                    if (t == 0 && leg_end && !std::exchange(fleet->leg_counts, way_in))
+                    const bool counted = t == 0 && leg_end && std::exchange(fleet->leg_counts, way_in);
+                    if (t == 0 && leg_end && !counted)
                         fleet->lap = { };
-                    else if (t == 0 && leg_end)
+                    if (counted)
                     {
                         const save::model::TestResults leg = lap_results(fleet->lap);
                         const f32 leg_time = fleet->lap.under_way;
@@ -684,14 +686,21 @@ namespace rct3::simulation
                         mean.valid = leg.valid && (fleet->legs == 1 || mean.valid);
                         fleet->legs_time.value = mix(fleet->legs_time.value, leg_time);
                     }
-                    if (t == 0 && leg_end && here == 0 && fleet->legs > 0)
+                    // A test's results stand once it is back at its start; an open ride's average is told after
+                    // every run, and begun again only at its start, which a ride whose start has no exit never ends at.
+                    if (counted && (here == 0 || !attraction.testing))
                     {
                         fleet->lap_samples = fleet->leg_samples;
-                        fleet->lap_results = std::exchange(fleet->legs_mean, { });
-                        fleet->lap_time = std::exchange(fleet->legs_time, { });
-                        fleet->lap_done = std::move(fleet->first_leg);
-                        fleet->legs = 0;
+                        fleet->lap_results = fleet->legs_mean;
+                        fleet->lap_time = fleet->legs_time;
+                        fleet->lap_done = fleet->first_leg;
                         ride.untested = false;
+                    }
+                    if (counted && here == 0)
+                    {
+                        fleet->legs = 0;
+                        fleet->legs_mean = { };
+                        fleet->legs_time = { };
                     }
                     if (t == 0 && train.crashed)
                     {

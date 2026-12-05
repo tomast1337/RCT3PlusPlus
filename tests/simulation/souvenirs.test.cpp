@@ -4,12 +4,14 @@
 #include "core/types.hpp"
 #include "parkfile/park_file.hpp"
 #include "simulation/components.hpp"
+#include "simulation/enjoyment.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/sandbox.hpp"
 #include "simulation/stalls.hpp"
 
 #include <doctest/doctest.h>
+#include <vector>
 
 using namespace rct3;
 using namespace rct3::simulation;
@@ -33,43 +35,68 @@ TEST_CASE("a stall's item that is kept, neither eaten nor drunk nor a map, and h
     }
 }
 
-TEST_CASE("a guest with cash to spare buys a souvenir they think worth its price, and keeps it")
+TEST_CASE("guests at a souvenir counter now and then buy one they think worth its price, and keep it")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 4, 0 });
     const auto stall = park.shop("Hats", Product::Souvenir, { 4, 0 }, 400);
     auto& r = park.world().registry;
-    const auto g = park.guest({ 0, 0 }, { .cash = { 2000 } });
-    r.get<Errand>(g) = { ErrandKind::Heading, stall, 0 };
-    REQUIRE(park.run_until([&] { return r.get<Attraction>(stall).customers == 1; }, 60));
-    CHECK(r.get<Souvenirs>(g).bought == 1);
-    CHECK(r.get<Wallet>(g).cash.value == 1600);
-    CHECK(r.get<Wallet>(g).spent_souvenirs.value == 400);
-    CHECK(r.get<Attraction>(stall).income.value == 400);
+    // Happy, and with a few rides behind them, so keen enough that some of them buy.
+    const auto send = [&](i64 cash) {
+        std::vector<entt::entity> guests;
+        for (i32 i = 0; i < 12; ++i)
+        {
+            const auto g = park.guest({ 0, 0 }, { .happiness = 0.9f, .cash = { cash } });
+            r.emplace<Ridden>(g, Ridden { .rides = { r.create(), r.create(), r.create() } });
+            r.get<Errand>(g) = { ErrandKind::Heading, stall, 0 };
+            guests.push_back(g);
+        }
+        return guests;
+    };
+    const auto guests = send(2000);
+    park.run(60);
+    const auto customers = r.get<Attraction>(stall).customers;
+    CHECK(customers > 0);
+    CHECK(customers < 12);
+    for (const auto g : guests)
+    {
+        const bool bought = r.all_of<Souvenirs>(g);
+        CHECK(r.get<Wallet>(g).cash.value == (bought ? 1600 : 2000));
+        CHECK(r.get<Wallet>(g).spent_souvenirs.value == (bought ? 400 : 0));
+    }
+    CHECK(r.get<Attraction>(stall).income.value == 400 * customers);
 
-    SUBCASE("but not one dearer than a souvenir is worth to them")
+    SUBCASE("but none dearer than a souvenir is worth to them")
     {
         r.get<Attraction>(stall).price = units::Money { kSouvenirWorth.value + 100 };
-        const auto h = park.guest({ 0, 0 }, { .cash = { 5000 } });
-        r.get<Errand>(h) = { ErrandKind::Heading, stall, 0 };
-        park.run(30);
-        CHECK(r.get<Attraction>(stall).customers == 1);
-        CHECK_FALSE(r.all_of<Souvenirs>(h));
+        send(5000);
+        park.run(60);
+        CHECK(r.get<Attraction>(stall).customers == customers);
     }
 }
 
-TEST_CASE("the more souvenirs a guest has, the less often they want another, and never short of cash")
+TEST_CASE("a guest is keenest on a souvenir young, happy, after a few rides and with none yet")
 {
-    random::RandomState dice = random::seeded(random::Seed { 7 });
-    usize none = 0, two = 0;
-    for (i32 i = 0; i < 3000; ++i)
-    {
-        none += wants_souvenir(dice, units::Chance { 0.3 }, units::Money { 5000 }, 0) ? 1 : 0;
-        two += wants_souvenir(dice, units::Chance { 0.3 }, units::Money { 5000 }, 2) ? 1 : 0;
-    }
-    CHECK(none > 2 * two);
-    CHECK(two > 0);
-    CHECK_FALSE(wants_souvenir(dice, units::Chance { 1 }, units::Money { 0 }, 0));
+    const units::Share happy { 0.9f }, glum { 0.5f };
+    CHECK(souvenir_keenness(false, happy, 3, 0) == doctest::Approx(1));
+    CHECK(souvenir_keenness(true, happy, 3, 0) == doctest::Approx(0.8));
+    CHECK(souvenir_keenness(false, glum, 3, 0) == doctest::Approx(0.7));
+    CHECK(souvenir_keenness(false, happy, 2, 0) == doctest::Approx(0.5));
+    CHECK(souvenir_keenness(false, happy, 3, 1) == doctest::Approx(0.6));
+    CHECK(souvenir_keenness(false, happy, 3, 2) == doctest::Approx(0.4));
+    CHECK(souvenir_keenness(false, happy, 3, 3) == doctest::Approx(0.2));
+    CHECK(souvenir_keenness(false, happy, 3, 4) == doctest::Approx(0.1));
+    CHECK(souvenir_keenness(false, happy, 3, 200) == doctest::Approx(0.1));
+    CHECK(souvenir_keenness(true, glum, 0, 1) == doctest::Approx(0.8 * 0.7 * 0.5 * 0.6));
+}
+
+TEST_CASE("at a counter a guest weighs each souvenir against buying nothing, which weighs more the more is on offer")
+{
+    CHECK(souvenir_chance(1, 1, 1).value == doctest::Approx(0.5));
+    CHECK(souvenir_chance(0.5f, 1, 1).value == doctest::Approx(1.0 / 3));
+    CHECK(souvenir_chance(1, 2, 3).value == doctest::Approx(0.5));
+    CHECK(souvenir_chance(1, 1, 3).value == doctest::Approx(1.0 / 3));
+    CHECK(souvenir_chance(1, 0, 2).value == 0);
 }
 
 TEST_CASE("the souvenirs a guest bought are read back from the park file")

@@ -455,9 +455,16 @@ namespace rct3::scene::park
             for (const auto [g, swimmer, errand] : r.view<const simulation::Swimmer, const simulation::Errand>().each())
                 people += door != nullptr && r.valid(errand.target) && r.all_of<simulation::PoolDoor>(errand.target) && r.get<simulation::PoolDoor>(errand.target).pool == door->pool;
             const rct3::park::pools::PoolRoom& at = scene.pools.rooms[*room];
-            f.pool = ui::screens::info::PoolComplexFacts {
-                .name = strings::to_utf16(at.complex_name), .number = static_cast<usize>(std::ranges::count(scene.pools.rooms.begin(), scene.pools.rooms.begin() + static_cast<std::ptrdiff_t>(*room) + 1, at.symbol, &rct3::park::pools::PoolRoom::symbol)), .ticket = units::Money { at.ticket }, .free = scene.park_model.has_finance && scene.park_model.finance.free_rides(), .open = at.open, .people = people, .dirt = pool != nullptr ? simulation::dirt_step(*pool) : 0, .fluid = at.fluid, .waves = at.waves, .refill = simulation::kTuning.pools.refill.at(std::min<usize>(at.fluid, 2))
-            };
+            f.pool = ui::screens::info::PoolComplexFacts { .name = strings::to_utf16(at.complex_name),
+                                                           .number = static_cast<usize>(std::ranges::count(scene.pools.rooms.begin(), scene.pools.rooms.begin() + static_cast<std::ptrdiff_t>(*room) + 1, at.symbol, &rct3::park::pools::PoolRoom::symbol)),
+                                                           .ticket = units::Money { at.ticket },
+                                                           .free = scene.park_model.has_finance && scene.park_model.finance.free_rides(),
+                                                           .open = at.open,
+                                                           .people = people,
+                                                           .dirt = pool != nullptr ? simulation::dirt_step(*pool) : 0,
+                                                           .fluid = at.fluid,
+                                                           .waves = at.waves,
+                                                           .refill = simulation::kTuning.pools.refill.at(std::min<usize>(at.fluid, 2)) };
             // The room's takings and upkeep, and what guests thought of it, as the simulation has them.
             if (const auto* attraction = e != entt::null ? r.try_get<simulation::Attraction>(e) : nullptr)
             {

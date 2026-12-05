@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <span>
@@ -56,16 +57,15 @@ int main(int argc, char** argv)
             ++failed;
             continue;
         }
-        std::string name = argv[i];
-        name = name.substr(name.find_last_of('/') + 1);
+        const std::string name = std::filesystem::path(argv[i]).filename().string();
         for (const save::model::Ride& ride : rides->rides)
         {
             const auto& t = ride.stats.last_lap;
             if (ride.kind != save::model::RideKind::Tracked || !ride.assessment.valid || !t || t->max_speed <= 0)
                 continue;
             out.info(
-                "\"{}\",\"{}\",{:g},{:g},{:g},{:g},{:g},{:g},{:g},{:g},{:g},{:g},{:g},{:d},{:g},{:d},{:d}", name.c_str(), ride.base.symbol.c_str(), static_cast<f64>(ride.assessment.excitement), static_cast<f64>(ride.assessment.intensity), static_cast<f64>(ride.assessment.nausea), static_cast<f64>(t->max_speed), static_cast<f64>(t->average_speed), static_cast<f64>(t->ride_time.value), static_cast<f64>(t->ride_length.value), static_cast<f64>(t->max_positive_vertical),
-                static_cast<f64>(t->max_negative_vertical), static_cast<f64>(t->max_lateral), static_cast<f64>(t->air_time.value), t->drop_count, static_cast<f64>(t->highest_drop.value), t->inversion_count, t->lift_hill_count);
+                "\"{}\",\"{}\",{:g},{:g},{:g},{:g},{:g},{:g},{:g},{:g},{:g},{:g},{:g},{:d},{:g},{:d},{:d}", name, ride.base.symbol, static_cast<f64>(ride.assessment.excitement), static_cast<f64>(ride.assessment.intensity), static_cast<f64>(ride.assessment.nausea), static_cast<f64>(t->max_speed), static_cast<f64>(t->average_speed), static_cast<f64>(t->ride_time.value), static_cast<f64>(t->ride_length.value), static_cast<f64>(t->max_positive_vertical), static_cast<f64>(t->max_negative_vertical),
+                static_cast<f64>(t->max_lateral), static_cast<f64>(t->air_time.value), t->drop_count, static_cast<f64>(t->highest_drop.value), t->inversion_count, t->lift_hill_count);
         }
     }
     return failed == argc - 1 ? 1 : 0;

@@ -18,6 +18,7 @@
 // many references resolve to an object in the file.
 // Exit status is 0 when the file parses and its checksum (if any) matches.
 #include "core/types.hpp"
+#include "image/png_encoder.hpp"
 #include "logging/log.hpp"
 #include "particles/display.hpp"
 #include "particles/effect.hpp"
@@ -26,25 +27,31 @@
 #include "save/model/park.hpp"
 #include "save/model/people.hpp"
 #include "save/model/rides.hpp"
+#include "save/model/world.hpp"
 #include "save/save_file.hpp"
 #include "save/value.hpp"
 #include "simulation/park/finance.hpp"
 #include "simulation/park/rating.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <functional>
 #include <iterator>
 #include <map>
+#include <optional>
+#include <set>
 #include <span>
-#include <sstream>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace
@@ -59,10 +66,10 @@ namespace
     using rct3::save::Value;
     using rct3::save::ValueKind;
 
-    void print_value(const Value& v, i32 indent, const char* name)
+    // Each value takes one line, after its indent and its name in a struct.
+    void print_value(const Value& v, usize indent, std::optional<std::string_view> name)
     {
-        // Each value takes one line, after its indent and name.
-        const std::string head = std::string(static_cast<usize>(indent), ' ') + (name ? std::format("{} = ", name) : "");
+        const std::string head = std::format("{}{}", std::string(indent, ' '), name ? std::format("{} = ", *name) : "");
         switch (v.kind())
         {
             case ValueKind::Raw:
@@ -116,10 +123,10 @@ namespace
                 {
                     if (++shown > 8)
                     {
-                        out.info("{}...", std::string(static_cast<usize>(indent + 2), ' '));
+                        out.info("{}...", std::string(indent + 2, ' '));
                         break;
                     }
-                    print_value(item, indent + 2, nullptr);
+                    print_value(item, indent + 2, std::nullopt);
                 }
                 return;
             }
@@ -127,11 +134,8 @@ namespace
             {
                 out.info("{}{{", head);
                 for (usize i = 0; i < v.items().size(); ++i)
-                {
-                    const auto n = std::string(v.names()[i]);
-                    print_value(v.items()[i], indent + 2, n.c_str());
-                }
-                out.info("{}}}", std::string(static_cast<usize>(indent), ' '));
+                    print_value(v.items()[i], indent + 2, v.names()[i]);
+                out.info("{}}}", std::string(indent, ' '));
                 return;
             }
         }
@@ -158,94 +162,17 @@ namespace
             count_refs(item, index, rc);
     }
 
-} // namespace
-
-// ---- world report (--world, --world-png) begin ---------------------------------------------------------------
-#include "save/model/world.hpp"
-
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <map>
-#include <set>
-#include <utility>
-
-namespace
-{
-
-    // Minimal PNG writer: 8-bit grayscale, stored (uncompressed) deflate blocks.
-    u32 png_crc(const u8* d, usize n, u32 crc = 0xffffffffu)
+    // The sweeps over many files are picked by a flag anywhere on the command line.
+    bool has_flag(i32 argc, char** argv, std::string_view flag)
     {
-        for (usize i = 0; i < n; ++i)
-        {
-            crc ^= d[i];
-            for (i32 k = 0; k < 8; ++k)
-                crc = (crc >> 1) ^ (0xedb88320u & (0u - (crc & 1u)));
-        }
-        return crc;
+        return std::any_of(argv + 1, argv + argc, [&](const char* a) { return a == flag; });
     }
 
-    void png_chunk(std::vector<u8>& out, const char* type, const std::vector<u8>& data)
+    // The whole file, or nothing when it cannot be read.
+    std::vector<char> read_file(const char* path)
     {
-        const auto put32 = [&](u32 v) {
-            for (i32 s = 24; s >= 0; s -= 8)
-                out.push_back(static_cast<u8>(v >> s));
-        };
-        put32(static_cast<u32>(data.size()));
-        std::vector<u8> body(type, type + 4);
-        body.insert(body.end(), data.begin(), data.end());
-        out.insert(out.end(), body.begin(), body.end());
-        put32(png_crc(body.data(), body.size()) ^ 0xffffffffu);
-    }
-
-    bool write_gray_png(const char* path, i32 w, i32 h, const std::vector<u8>& pixels)
-    {
-        std::vector<u8> raw;
-        raw.reserve(static_cast<usize>(h) * (static_cast<usize>(w) + 1));
-        for (i32 y = 0; y < h; ++y)
-        {
-            raw.push_back(0); // filter: none
-            raw.insert(raw.end(), pixels.begin() + static_cast<std::ptrdiff_t>(y) * w, pixels.begin() + static_cast<std::ptrdiff_t>(y + 1) * w);
-        }
-        std::vector<u8> z { 0x78, 0x01 };
-        for (usize pos = 0; pos < raw.size() || pos == 0;)
-        {
-            const usize n = std::min<usize>(65535, raw.size() - pos);
-            const bool last = pos + n >= raw.size();
-            z.push_back(last ? 1 : 0);
-            z.push_back(static_cast<u8>(n & 0xff));
-            z.push_back(static_cast<u8>(n >> 8));
-            z.push_back(static_cast<u8>(~n & 0xff));
-            z.push_back(static_cast<u8>((~n >> 8) & 0xff));
-            z.insert(z.end(), raw.begin() + static_cast<std::ptrdiff_t>(pos), raw.begin() + static_cast<std::ptrdiff_t>(pos + n));
-            pos += n;
-            if (last)
-                break;
-        }
-        u32 a = 1, b = 0;
-        for (const u8 c : raw)
-        {
-            a = (a + c) % 65521u;
-            b = (b + a) % 65521u;
-        }
-        const u32 adler = (b << 16) | a;
-        for (i32 s = 24; s >= 0; s -= 8)
-            z.push_back(static_cast<u8>(adler >> s));
-
-        std::vector<u8> out { 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a };
-        std::vector<u8> ihdr;
-        for (const i32 v : { w, h })
-        {
-            for (i32 s = 24; s >= 0; s -= 8)
-                ihdr.push_back(static_cast<u8>(v >> s));
-        }
-        ihdr.insert(ihdr.end(), { 8, 0, 0, 0, 0 });
-        png_chunk(out, "IHDR", ihdr);
-        png_chunk(out, "IDAT", z);
-        png_chunk(out, "IEND", { });
-        std::ofstream f(path, std::ios::binary);
-        f.write(reinterpret_cast<const char*>(out.data()), static_cast<std::streamsize>(out.size()));
-        return static_cast<bool>(f);
+        std::ifstream in(path, std::ios::binary);
+        return { std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
     }
 
     // Prints the world model summary of one save. Returns false when loading fails or issues were found.
@@ -263,6 +190,8 @@ namespace
         const WorldModel& w = *world;
         const TerrainGrid& g = w.terrain;
         out.info("world {}", path);
+
+        // 1. Terrain: size, heights, who owns the land, and the flag bytes.
         if (g.empty())
         {
             out.info("  terrain      none");
@@ -298,61 +227,73 @@ namespace
                 flags += std::format(" {:02x}:{}", static_cast<u32>(v), n);
             out.info("{}", flags);
         }
-        std::string water = std::format("  water        {} bodies, {} triangles, map {}x{}", w.water.bodies.size(), w.water.triangle_count(), w.water.width, w.water.height);
-        for (usize i = 0; i < w.water.bodies.size() && i < 4; ++i)
-            water += std::format(" [level {:g}, {} tris]", static_cast<f64>(w.water.bodies[i].level), w.water.bodies[i].tris.size());
-        out.info("{}", water);
-        if (!w.pool_water.empty())
+
+        // 2. Water: lakes, then pools against the ground under them.
         {
-            // How the pools' surfaces stand against the ground under them, highest corner.
-            std::map<i32, usize> above;
-            for (const PoolWater& p : w.pool_water)
-                if (w.terrain.contains(p.col, p.row))
-                    ++above[p.surface - static_cast<i32>(std::ceil(w.terrain.at(p.col, p.row).max_height()))];
-            std::string pools = std::format("  pools        {} squares of water; surface minus ground:", w.pool_water.size());
-            for (const auto& [d, n] : above)
-                pools += std::format(" {} x{}", d, n);
-            out.info("{}", pools);
-            for (const auto& f : w.waterfalls)
-                out.info("  waterfall    lip ({:g}, {:g}, {:g}) to ({:g}, {:g}, {:g}), lakes {:g} over {:g}", f.lip_left.x, f.lip_left.y, f.lip_left.z, f.lip_right.x, f.lip_right.y, f.lip_right.z, f.top.y, f.bottom.y);
+            std::string water = std::format("  water        {} bodies, {} triangles, map {}x{}", w.water.bodies.size(), w.water.triangle_count(), w.water.width, w.water.height);
+            for (usize i = 0; i < w.water.bodies.size() && i < 4; ++i)
+                water += std::format(" [level {:g}, {} tris]", static_cast<f64>(w.water.bodies[i].level), w.water.bodies[i].tris.size());
+            out.info("{}", water);
+            if (!w.pool_water.empty())
+            {
+                // How the pools' surfaces stand against the ground under them, highest corner.
+                std::map<i32, usize> above;
+                for (const PoolWater& p : w.pool_water)
+                    if (w.terrain.contains(p.col, p.row))
+                        ++above[p.surface - static_cast<i32>(std::ceil(w.terrain.at(p.col, p.row).max_height()))];
+                std::string pools = std::format("  pools        {} squares of water; surface minus ground:", w.pool_water.size());
+                for (const auto& [d, n] : above)
+                    pools += std::format(" {} x{}", d, n);
+                out.info("{}", pools);
+                for (const auto& f : w.waterfalls)
+                    out.info("  waterfall    lip ({:g}, {:g}, {:g}) to ({:g}, {:g}, {:g}), lakes {:g} over {:g}", f.lip_left.x, f.lip_left.y, f.lip_left.z, f.lip_right.x, f.lip_right.y, f.lip_right.z, f.top.y, f.bottom.y);
+            }
         }
 
-        std::array<usize, 4> kinds { };
-        usize with_underground = 0;
-        std::map<std::pair<i32, i32>, usize> per_tile;
-        for (const auto& p : w.paths)
+        // 3. Paths and queues.
         {
-            ++kinds[static_cast<usize>(p.kind)];
-            ++per_tile[{ p.col, p.row }];
-            if (p.elevation && p.elevation->underground)
-                ++with_underground;
+            std::array<usize, 4> kinds { };
+            usize with_underground = 0;
+            std::map<std::pair<i32, i32>, usize> per_tile;
+            for (const auto& p : w.paths)
+            {
+                ++kinds[static_cast<usize>(p.kind)];
+                ++per_tile[{ p.col, p.row }];
+                if (p.elevation && p.elevation->underground)
+                    ++with_underground;
+            }
+            usize stacked = 0;
+            for (const auto& [_, n] : per_tile)
+                stacked += n > 1;
+            out.info(
+                "  paths        {:d} tiles (ground {:d}, flying {:d}, queue {:d}, unknown {:d}), {:d} distinct positions, "
+                "{:d} positions with several, {:d} queue lines, {:d} underground",
+                w.paths.size(), kinds[0], kinds[1], kinds[2], kinds[3], per_tile.size(), stacked, w.queue_lines.size(), with_underground);
         }
-        usize stacked = 0;
-        for (const auto& [_, n] : per_tile)
-            stacked += n > 1;
-        out.info(
-            "  paths        {:d} tiles (ground {:d}, flying {:d}, queue {:d}, unknown {:d}), {:d} distinct positions, "
-            "{:d} positions with several, {:d} queue lines, {:d} underground",
-            w.paths.size(), kinds[0], kinds[1], kinds[2], kinds[3], per_tile.size(), stacked, w.queue_lines.size(), with_underground);
-        usize free_standing = 0, hidden = 0, unset = 0, adjust = 0, named = 0;
-        std::set<std::string> symbols;
-        for (const auto& o : w.objects)
+
+        // 4. Placed scenery.
         {
-            free_standing += o.free_standing();
-            hidden += o.hidden;
-            unset += !o.base_height;
-            adjust += o.height_adjust.has_value();
-            named += !o.symbol.empty();
-            symbols.insert(o.symbol);
+            usize free_standing = 0, hidden = 0, unset = 0, adjust = 0, named = 0;
+            std::set<std::string> symbols;
+            for (const auto& o : w.objects)
+            {
+                free_standing += o.free_standing();
+                hidden += o.hidden;
+                unset += !o.base_height;
+                adjust += o.height_adjust.has_value();
+                named += !o.symbol.empty();
+                symbols.insert(o.symbol);
+            }
+            out.info(
+                "  scenery      {:d} placed (free-standing {:d}, hidden {:d}, height unset {:d}, with adjust {:d}, "
+                "symbol resolved {:d}, {:d} distinct symbols), skirt trees {:d}, blocking blob {:d} bytes",
+                w.objects.size(), free_standing, hidden, unset, adjust, named, symbols.size(), w.skirt_trees.size(), w.blocking_scenery.size());
         }
-        out.info(
-            "  scenery      {:d} placed (free-standing {:d}, hidden {:d}, height unset {:d}, with adjust {:d}, "
-            "symbol resolved {:d}, {:d} distinct symbols), skirt trees {:d}, blocking blob {:d} bytes",
-            w.objects.size(), free_standing, hidden, unset, adjust, named, symbols.size(), w.skirt_trees.size(), w.blocking_scenery.size());
+
+        // 5. Orientation check: paths and scenery sit on bought land, so the (col,row) reading should hit owned
+        //    tiles far more often than the transposed (row,col) reading.
         if (!g.empty())
         {
-            // Orientation check: paths and scenery sit on bought land, so the (col,row) reading should hit owned
-            // tiles far more often than the transposed (row,col) reading.
             usize direct = 0, swapped = 0, total = 0;
             i32 max_col = -1, max_row = -1;
             const auto owned = [&](i32 c, i32 r) { return g.contains(c, r) && g.at(c, r).ownership() == Ownership::Owned; };
@@ -374,6 +315,8 @@ namespace
             }
             out.info("  orientation  paths+scenery on owned tiles: (col,row) {:d}, (row,col) {:d} of {:d}; max col {:d}, max row {:d}", direct, swapped, total, max_col, max_row);
         }
+
+        // 6. Weather, sky, time of day and camera.
         if (w.weather)
         {
             const Weather& k = *w.weather;
@@ -385,12 +328,13 @@ namespace
             out.info("  time         day fraction {:g}, time {:g}", static_cast<f64>(w.time->day_fraction), static_cast<f64>(w.time->time.value));
         if (w.camera)
             out.info("  camera       pos ({:g}, {:g}, {:g}) orientation ({:g}, {:g}, {:g})", static_cast<f64>(w.camera->position.x), static_cast<f64>(w.camera->position.y), static_cast<f64>(w.camera->position.z), static_cast<f64>(w.camera->orientation.x), static_cast<f64>(w.camera->orientation.y), static_cast<f64>(w.camera->orientation.z));
-        bool ok = true;
+
+        // 7. Issues the loader found.
+        const bool ok = w.issues.empty();
         for (const auto& i : w.issues)
-        {
             out.info("  ISSUE        {} x{:d} (first object {:d})", to_string(i.kind), i.count, static_cast<u64>(i.first_object));
-            ok = false;
-        }
+
+        // 8. The height map as a grey picture, three pixels a tile, row 0 at the top.
         if (png_path && !g.empty())
         {
             f32 lo = g.cells[0].corners[0], hi = lo;
@@ -401,17 +345,22 @@ namespace
             }
             const f32 span = hi > lo ? hi - lo : 1.0f;
             constexpr i32 kScale = 3;
-            const i32 pw = g.width * kScale, ph = g.height * kScale;
-            std::vector<u8> px(static_cast<usize>(pw) * static_cast<usize>(ph));
-            for (i32 y = 0; y < ph; ++y)
+            rct3::ovl::texture::RgbaImage picture {
+                .width = static_cast<u32>(g.width * kScale),
+                .height = static_cast<u32>(g.height * kScale),
+                .pixels = std::vector<u8>(static_cast<usize>(g.width * kScale) * static_cast<usize>(g.height * kScale) * 4, 255),
+            };
+            for (u32 y = 0; y < picture.height; ++y)
             {
-                for (i32 x = 0; x < pw; ++x)
+                for (u32 x = 0; x < picture.width; ++x)
                 {
-                    const f32 v = (g.at(x / kScale, y / kScale).corners[0] - lo) / span;
-                    px[static_cast<usize>(y) * static_cast<usize>(pw) + static_cast<usize>(x)] = static_cast<u8>(std::clamp(v, 0.0f, 1.0f) * 255.0f);
+                    const f32 v = (g.at(static_cast<i32>(x) / kScale, static_cast<i32>(y) / kScale).corners[0] - lo) / span;
+                    const auto grey = static_cast<u8>(std::clamp(v, 0.0f, 1.0f) * 255.0f);
+                    u8* pixel = &picture.pixels[(static_cast<usize>(y) * picture.width + x) * 4];
+                    pixel[0] = pixel[1] = pixel[2] = grey;
                 }
             }
-            if (write_gray_png(png_path, pw, ph, px))
+            if (rct3::image::save_png(png_path, picture))
                 out.info("  png          wrote {} (row 0 at the top)", png_path);
             else
                 out.info("  png          cannot write {}", png_path);
@@ -420,21 +369,19 @@ namespace
     }
 
 } // namespace
-// ---- world report end ----------------------------------------------------------------------------------------
 
 int main(int argc, char** argv)
 {
     rct3::logging::configure({ .memory_capacity = 0, .plain = true });
     // `save-dump --effect FILE...`: each particle effect read as the game shows it, or why it could not be.
-    if (std::any_of(argv + 1, argv + argc, [](const char* a) { return std::strcmp(a, "--effect") == 0; }))
+    if (has_flag(argc, argv, "--effect"))
     {
         i32 bad = 0;
         for (i32 i = 1; i < argc; ++i)
         {
             if (std::strncmp(argv[i], "--", 2) == 0)
                 continue;
-            std::ifstream in(argv[i], std::ios::binary);
-            std::vector<char> chars((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            const std::vector<char> chars = read_file(argv[i]);
             const auto effect = rct3::particles::read_effect(std::as_bytes(std::span(chars)));
             if (!effect)
             {
@@ -453,13 +400,13 @@ int main(int argc, char** argv)
                 run.advance(1 / 60.0f);
                 peak = std::max(peak, run.particles().count());
             }
-            out.info("{}: life {:.2f}, {:d} roots, {:d} emitters, {:d} particles, peak {:d} live:{}", argv[i], static_cast<f64>(effect->lifetime), effect->roots.size(), effect->emitters.size(), effect->particles.size(), peak, skins.c_str());
+            out.info("{}: life {:.2f}, {:d} roots, {:d} emitters, {:d} particles, peak {:d} live:{}", argv[i], static_cast<f64>(effect->lifetime), effect->roots.size(), effect->emitters.size(), effect->particles.size(), peak, skins);
         }
         return bad == 0 ? 0 : 1;
     }
 
     // `save-dump --show-effect FILE...`: each laser, water jet or laser drawing file, by its extension.
-    if (std::any_of(argv + 1, argv + argc, [](const char* a) { return std::strcmp(a, "--show-effect") == 0; }))
+    if (has_flag(argc, argv, "--show-effect"))
     {
         const auto points = [](const rct3::particles::Curve& c) {
             std::string text;
@@ -472,8 +419,7 @@ int main(int argc, char** argv)
         {
             if (std::strncmp(argv[i], "--", 2) == 0)
                 continue;
-            std::ifstream in(argv[i], std::ios::binary);
-            std::vector<char> chars((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            const std::vector<char> chars = read_file(argv[i]);
             const auto bytes = std::as_bytes(std::span(chars));
             const std::string path = argv[i];
             const std::string extension = path.substr(std::min(path.rfind('.'), path.size()));
@@ -528,15 +474,14 @@ int main(int argc, char** argv)
     }
 
     // `save-dump --display FILE...`: each firework display, its launchers and when its shots go off.
-    if (std::any_of(argv + 1, argv + argc, [](const char* a) { return std::strcmp(a, "--display") == 0; }))
+    if (has_flag(argc, argv, "--display"))
     {
         i32 bad = 0;
         for (i32 i = 1; i < argc; ++i)
         {
             if (std::strncmp(argv[i], "--", 2) == 0)
                 continue;
-            std::ifstream in(argv[i], std::ios::binary);
-            std::vector<char> chars((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            const std::vector<char> chars = read_file(argv[i]);
             const auto display = rct3::particles::read_display(std::as_bytes(std::span(chars)));
             if (!display)
             {
@@ -552,17 +497,17 @@ int main(int argc, char** argv)
                 lanes = std::max(lanes, shot.lane + 1);
                 tubes = std::max(tubes, shot.tube + 1);
             }
-            out.info("{}: \"{}\" to {}, months {:04x}, at {:02d}:{:02d}, {:d} launchers, {:d} shots over {:.1f} s, {:d} lanes, {:d} tubes", argv[i], display->name.c_str(), display->music_file.c_str(), display->months, display->start_minutes / 60, display->start_minutes % 60, display->launchers.size(), display->shots.size(), display->shots.empty() ? 0.0 : static_cast<f64>(display->shots.back().seconds), lanes, tubes);
+            out.info("{}: \"{}\" to {}, months {:04x}, at {:02d}:{:02d}, {:d} launchers, {:d} shots over {:.1f} s, {:d} lanes, {:d} tubes", argv[i], display->name, display->music_file, display->months, display->start_minutes / 60, display->start_minutes % 60, display->launchers.size(), display->shots.size(), display->shots.empty() ? 0.0 : static_cast<f64>(display->shots.back().seconds), lanes, tubes);
             for (const auto& l : display->launchers)
-                out.info("  launcher {} at {:d},{:d} corner {:d} turned {:d}", l.item.c_str(), l.col, l.row, l.corner, l.direction);
+                out.info("  launcher {} at {:d},{:d} corner {:d} turned {:d}", l.item, l.col, l.row, l.corner, l.direction);
             for (const auto& [name, count] : effects)
-                out.info("  {:4d} {}", count, name.c_str());
+                out.info("  {:4d} {}", count, name);
         }
         return bad == 0 ? 0 : 1;
     }
 
-    // BEGIN park: `save-dump --park [--root INSTALL_DIR] FILE...` prints the decoded park summary and checks.
-    if (std::any_of(argv + 1, argv + argc, [](const char* a) { return std::strcmp(a, "--park") == 0; }))
+    // `save-dump --park [--root INSTALL_DIR] FILE...`: the decoded park summary and checks.
+    if (has_flag(argc, argv, "--park"))
     {
         const char* root = nullptr;
         i32 bad = 0;
@@ -580,8 +525,7 @@ int main(int argc, char** argv)
                 ++i;
                 continue;
             }
-            std::ifstream in(argv[i], std::ios::binary);
-            const std::vector<char> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            const std::vector<char> raw = read_file(argv[i]);
             const auto bytes = std::as_bytes(std::span(raw));
             const auto file = rct3::save::read_save(bytes, { .verify_checksum = false });
             if (!file)
@@ -621,15 +565,15 @@ int main(int argc, char** argv)
             }
             for (const auto& v : rct3::save::model::validate(m))
             {
-                out.info("  VIOLATION  {}", v.c_str());
+                out.info("  VIOLATION  {}", v);
                 ++bad;
             }
         }
         return bad ? 1 : 0;
     }
-    // END park
+
     // `save-dump --rating FILE...`: our park rating model's score for each save, beside the rating it holds.
-    if (std::any_of(argv + 1, argv + argc, [](const char* a) { return std::strcmp(a, "--rating") == 0; }))
+    if (has_flag(argc, argv, "--rating"))
     {
         using namespace rct3::save;
         using namespace rct3::save::model;
@@ -639,8 +583,7 @@ int main(int argc, char** argv)
         {
             if (std::strncmp(argv[i], "--", 2) == 0)
                 continue;
-            std::ifstream in(argv[i], std::ios::binary);
-            const std::vector<char> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            const std::vector<char> raw = read_file(argv[i]);
             const auto file = read_save(std::as_bytes(std::span(raw)), { .verify_checksum = false });
             if (!file)
                 continue;
@@ -657,15 +600,14 @@ int main(int argc, char** argv)
             const f32 saved = *park->park.rating();
             error_sum += std::abs(static_cast<f64>(p.total) - static_cast<f64>(saved));
             ++compared;
-            out.info("{:<44} saved {:4.0f} ours {:4d}  happy {:3d} rides {:3d} up {:3d} guests {:3d} litter {:4d} lost {:4d} awards {:4d} harder {:4d}  ({:d} guests, {:d} rides)", std::string(argv[i]).substr(std::string(argv[i]).find_last_of('/') + 1).c_str(), static_cast<f64>(saved), p.total, p.happiness, p.rides, p.reliability, p.guests, p.litter, p.lost_guests, p.awards, p.harder, input.guests, input.rides.size());
+            out.info("{:<44} saved {:4.0f} ours {:4d}  happy {:3d} rides {:3d} up {:3d} guests {:3d} litter {:4d} lost {:4d} awards {:4d} harder {:4d}  ({:d} guests, {:d} rides)", std::filesystem::path(argv[i]).filename().string(), static_cast<f64>(saved), p.total, p.happiness, p.rides, p.reliability, p.guests, p.litter, p.lost_guests, p.awards, p.harder, input.guests, input.rides.size());
         }
         if (compared > 0)
             out.info("mean difference {:.0f} over {:d} saves", error_sum / static_cast<f64>(compared), compared);
         return 0;
     }
-    // `save-dump --trains FILE...`: every saved train and car, grouped by the state number it holds, with what
-    // the save shows about them in that state, to tell what each number means.
-    if (std::any_of(argv + 1, argv + argc, [](const char* a) { return std::strcmp(a, "--fences") == 0; }))
+    // `save-dump --fences FILE...`: each ride's kind and the fence it has.
+    if (has_flag(argc, argv, "--fences"))
     {
         using namespace rct3::save;
         using namespace rct3::save::model;
@@ -673,8 +615,7 @@ int main(int argc, char** argv)
         {
             if (std::strncmp(argv[i], "--", 2) == 0)
                 continue;
-            std::ifstream in(argv[i], std::ios::binary);
-            const std::vector<char> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            const std::vector<char> raw = read_file(argv[i]);
             const auto file = read_save(std::as_bytes(std::span(raw)), { .verify_checksum = false });
             if (!file)
                 continue;
@@ -687,7 +628,10 @@ int main(int argc, char** argv)
         }
         return 0;
     }
-    if (std::any_of(argv + 1, argv + argc, [](const char* a) { return std::strcmp(a, "--trains") == 0; }))
+
+    // `save-dump --trains FILE...`: every saved train and car, grouped by the state number it holds, with what
+    // the save shows about them in that state, to tell what each number means.
+    if (has_flag(argc, argv, "--trains"))
     {
         using namespace rct3::save;
         using namespace rct3::save::model;
@@ -699,6 +643,18 @@ int main(int argc, char** argv)
             std::map<i32, usize> others; ///< Car states for trains, train states for cars
             std::string last_file;
         };
+        // One train or car seen in a save.
+        struct Sighting
+        {
+            std::string_view file { };
+            f32 speed { };
+            f32 time { };
+            f32 accel { };
+            bool on_platform { };
+            i32 riders { };
+            std::string piece { };
+            i32 other_state { }; ///< The front car's state for a train (-1 without cars), the train's for a car
+        };
         std::map<i32, Seen> trains, cars;
         // The piece's shape without the ride's prefix, e.g. "Station" from "WoodenCoaster_Station".
         const auto shape = [](const std::string& symbol) {
@@ -708,28 +664,29 @@ int main(int argc, char** argv)
                 s.resize(colon);
             return s;
         };
-        const auto note = [](Seen& seen, const std::string& file, f32 speed, f32 time, f32 accel, bool platform, i32 riders, const std::string& piece, i32 other) {
+        const auto note = [](Seen& seen, const Sighting& sighting) {
             ++seen.count;
-            seen.still += std::abs(speed) < 0.01f;
-            seen.platform += platform;
-            seen.riders += riders > 0;
-            seen.speed += std::abs(speed);
-            seen.time += time;
-            seen.accel += accel;
-            ++seen.pieces[piece];
-            ++seen.others[other];
-            if (seen.last_file != file)
+            seen.still += std::abs(sighting.speed) < 0.01f;
+            seen.platform += sighting.on_platform;
+            seen.riders += sighting.riders > 0;
+            seen.speed += std::abs(sighting.speed);
+            seen.time += sighting.time;
+            seen.accel += sighting.accel;
+            ++seen.pieces[sighting.piece];
+            ++seen.others[sighting.other_state];
+            if (seen.last_file != sighting.file)
             {
                 ++seen.files;
-                seen.last_file = file;
+                seen.last_file = sighting.file;
             }
         };
+
+        // 1. Note each train and car under the state number it holds.
         for (i32 i = 1; i < argc; ++i)
         {
             if (std::strncmp(argv[i], "--", 2) == 0)
                 continue;
-            std::ifstream in(argv[i], std::ios::binary);
-            const std::vector<char> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            const std::vector<char> raw = read_file(argv[i]);
             const auto file = read_save(std::as_bytes(std::span(raw)), { .verify_checksum = false });
             if (!file)
                 continue;
@@ -753,15 +710,39 @@ int main(int argc, char** argv)
                     for (const Car& c : t.cars)
                         riders += c.passengers;
                     const TrackPiece* front = piece(t.front_piece);
-                    note(trains[static_cast<i32>(t.state)], argv[i], t.speed.value, t.state_time.value, t.acceleration, front != nullptr && front->platform.has_value(), riders, front ? shape(front->symbol) : "-", t.cars.empty() ? -1 : static_cast<i32>(t.cars.front().state));
+                    note(
+                        trains[static_cast<i32>(t.state)],
+                        {
+                            .file = argv[i],
+                            .speed = t.speed.value,
+                            .time = t.state_time.value,
+                            .accel = t.acceleration,
+                            .on_platform = front != nullptr && front->platform.has_value(),
+                            .riders = riders,
+                            .piece = front ? shape(front->symbol) : "-",
+                            .other_state = t.cars.empty() ? -1 : static_cast<i32>(t.cars.front().state),
+                        });
                     for (const Car& c : t.cars)
                     {
                         const TrackPiece* at = piece(c.front_piece);
-                        note(cars[static_cast<i32>(c.state)], argv[i], c.speed.value, t.state_time.value, t.acceleration, at != nullptr && at->platform.has_value(), c.passengers, at ? shape(at->symbol) : "-", static_cast<i32>(t.state));
+                        note(
+                            cars[static_cast<i32>(c.state)],
+                            {
+                                .file = argv[i],
+                                .speed = c.speed.value,
+                                .time = t.state_time.value,
+                                .accel = t.acceleration,
+                                .on_platform = at != nullptr && at->platform.has_value(),
+                                .riders = c.passengers,
+                                .piece = at ? shape(at->symbol) : "-",
+                                .other_state = static_cast<i32>(t.state),
+                            });
                     }
                 }
             }
         }
+
+        // 2. Each state: how often it was seen, how the trains or cars in it move, and where they stand.
         const auto print = [](const char* what, const char* other, const std::map<i32, Seen>& seen) {
             out.info("{} states", what);
             for (const auto& [state, s] : seen)
@@ -786,9 +767,10 @@ int main(int argc, char** argv)
         print("car", "train states", cars);
         return 0;
     }
+
     // `save-dump --paths FILE...`: the raised paths and queues of the saves, grouped by kind and stored slope,
     // with the pieces that draw them and how their heights stand against each other and the ground.
-    if (std::any_of(argv + 1, argv + argc, [](const char* a) { return std::strcmp(a, "--paths") == 0; }))
+    if (has_flag(argc, argv, "--paths"))
     {
         using namespace rct3::save;
         using namespace rct3::save::model;
@@ -799,12 +781,16 @@ int main(int argc, char** argv)
             std::map<i32, usize> quantised_minus_4base, base_minus_ground, piece_minus_base, direction;
         };
         std::map<std::pair<std::string, i32>, Seen> seen;
+        // PATHS_ALL also prints every queue line, entrance, tile and queue; PATHS_RAW the first few pieces of each group.
+        const bool print_all = std::getenv("PATHS_ALL") != nullptr;
+        const bool print_raw = std::getenv("PATHS_RAW") != nullptr;
+
+        // 1. Group the raised paths of each save by kind and slope.
         for (i32 i = 1; i < argc; ++i)
         {
             if (std::strncmp(argv[i], "--", 2) == 0)
                 continue;
-            std::ifstream in(argv[i], std::ios::binary);
-            const std::vector<char> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            const std::vector<char> raw = read_file(argv[i]);
             const auto file = read_save(std::as_bytes(std::span(raw)), { .verify_checksum = false });
             if (!file)
                 continue;
@@ -815,7 +801,7 @@ int main(int argc, char** argv)
             std::map<u64, const PlacedObject*> objects;
             for (const PlacedObject& o : world->objects)
                 objects[o.id] = &o;
-            if (std::getenv("PATHS_ALL") != nullptr)
+            if (print_all)
             {
                 for (const QueueLine& q : world->queue_lines)
                     out.info("line {} {:d} {:d} {:d} {:d} {:d}", argv[i], static_cast<u64>(q.id), static_cast<u64>(q.head_ref), q.length, static_cast<u64>(q.ride_ref), q.station_index);
@@ -833,22 +819,22 @@ int main(int argc, char** argv)
             }
             for (const PathTile& p : world->paths)
             {
-                if (std::getenv("PATHS_ALL") != nullptr && world->terrain.contains(p.col, p.row))
+                if (print_all && world->terrain.contains(p.col, p.row))
                 {
                     const auto& c = world->terrain.at(p.col, p.row).corners;
                     const auto o = p.elevation ? objects.find(p.elevation->scenery_ref) : objects.end();
-                    out.info("tile {} {}{} {:d} {:d} {:d} {:d} {:d} {:.2f} {:.2f} {:.2f} {:.2f} {} {:d}", argv[i], to_string(p.kind), p.elevation && p.elevation->underground ? "-under" : "", p.elevation ? p.elevation->slope : -1, p.direction, p.col, p.row, p.elevation ? p.elevation->quantised_height : 0, c[0], c[1], c[2], c[3], o != objects.end() ? o->second->symbol.c_str() : "-", o != objects.end() ? o->second->rotation : -1);
+                    out.info("tile {} {}{} {:d} {:d} {:d} {:d} {:d} {:.2f} {:.2f} {:.2f} {:.2f} {} {:d}", argv[i], to_string(p.kind), p.elevation && p.elevation->underground ? "-under" : "", p.elevation ? p.elevation->slope : -1, p.direction, p.col, p.row, p.elevation ? p.elevation->quantised_height : 0, c[0], c[1], c[2], c[3], o != objects.end() ? o->second->symbol : "-", o != objects.end() ? o->second->rotation : -1);
                 }
-                if (std::getenv("PATHS_ALL") != nullptr && p.queue)
+                if (print_all && p.queue)
                 {
                     const auto deck = p.elevation ? objects.find(p.elevation->scenery_ref) : objects.end();
                     if (deck != objects.end())
-                        out.info("qdeck {}|{:d} {:d} {:d} {:d} {:d} {} {:d} {:d}", argv[i], p.elevation->slope, p.direction, p.queue->start_direction, p.queue->end_direction, p.elevation->quantised_height, deck->second->symbol.c_str(), deck->second->rotation, deck->second->base_height.value_or(-999));
+                        out.info("qdeck {}|{:d} {:d} {:d} {:d} {:d} {} {:d} {:d}", argv[i], p.elevation->slope, p.direction, p.queue->start_direction, p.queue->end_direction, p.elevation->quantised_height, deck->second->symbol, deck->second->rotation, deck->second->base_height.value_or(-999));
                 }
-                if (std::getenv("PATHS_ALL") != nullptr && p.queue)
+                if (print_all && p.queue)
                     out.info(
-                        "queue {} {:d} {:d} {:d} {:d} {:d} {:d} {:d} {:d} {} {} {} {:d},{:d},{:d} {:d},{:d},{:d}", argv[i], static_cast<u64>(p.id), p.col, p.row, p.elevation ? p.elevation->quantised_height : 0, p.elevation ? p.elevation->slope : -1, p.queue->start_direction, p.queue->end_direction, static_cast<u64>(p.queue->queue_line_ref), p.surface_name.c_str(), p.queue->fence_symbol.c_str(), p.queue->fence_overlay.c_str(), p.surface_colours ? (*p.surface_colours)[0] : -1,
-                        p.surface_colours ? (*p.surface_colours)[1] : -1, p.surface_colours ? (*p.surface_colours)[2] : -1, p.queue->fence_colours[0], p.queue->fence_colours[1], p.queue->fence_colours[2]);
+                        "queue {} {:d} {:d} {:d} {:d} {:d} {:d} {:d} {:d} {} {} {} {:d},{:d},{:d} {:d},{:d},{:d}", argv[i], static_cast<u64>(p.id), p.col, p.row, p.elevation ? p.elevation->quantised_height : 0, p.elevation ? p.elevation->slope : -1, p.queue->start_direction, p.queue->end_direction, static_cast<u64>(p.queue->queue_line_ref), p.surface_name, p.queue->fence_symbol, p.queue->fence_overlay, p.surface_colours ? (*p.surface_colours)[0] : -1, p.surface_colours ? (*p.surface_colours)[1] : -1,
+                        p.surface_colours ? (*p.surface_colours)[2] : -1, p.queue->fence_colours[0], p.queue->fence_colours[1], p.queue->fence_colours[2]);
                 if (!p.elevation)
                     continue;
                 Seen& s = seen[{ to_string(p.kind), p.elevation->slope }];
@@ -867,42 +853,41 @@ int main(int argc, char** argv)
                     if (const auto at = symbol.find('_'); at != std::string::npos)
                         symbol = symbol.substr(at + 1);
                     ++s.pieces[symbol];
-                    if (std::getenv("PATHS_RAW") != nullptr && s.count <= 4)
+                    if (print_raw && s.count <= 4)
                         out.info(
-                            "raw {} slope {:d} dir {:d} tile {:d},{:d} corners {:.2f} {:.2f} {:.2f} {:.2f} quant {:d} | {} @{} base {:d} rot {:d} adjust {:.2f} absolute {:d} offset {:d}", to_string(p.kind), p.elevation->slope, p.direction, p.col, p.row, world->terrain.at(p.col, p.row).corners[0], world->terrain.at(p.col, p.row).corners[1], world->terrain.at(p.col, p.row).corners[2], world->terrain.at(p.col, p.row).corners[3], quantised, o->second->symbol.c_str(), o->second->overlay.c_str(),
+                            "raw {} slope {:d} dir {:d} tile {:d},{:d} corners {:.2f} {:.2f} {:.2f} {:.2f} quant {:d} | {} @{} base {:d} rot {:d} adjust {:.2f} absolute {:d} offset {:d}", to_string(p.kind), p.elevation->slope, p.direction, p.col, p.row, world->terrain.at(p.col, p.row).corners[0], world->terrain.at(p.col, p.row).corners[1], world->terrain.at(p.col, p.row).corners[2], world->terrain.at(p.col, p.row).corners[3], quantised, o->second->symbol, o->second->overlay,
                             o->second->base_height.value_or(-999), o->second->rotation, o->second->height_adjust.value_or(-9), o->second->force_absolute_height, o->second->height_offset);
                     if (o->second->base_height)
                         ++s.piece_minus_base[*o->second->base_height * 4 - quantised];
                 }
             }
         }
+
+        // 2. Each group, with its most common pieces and height differences.
         const auto top = [](const auto& counts, usize n) {
             std::vector<std::pair<usize, std::string>> sorted;
             for (const auto& [k, c] : counts)
-            {
-                std::ostringstream key;
-                key << k;
-                sorted.emplace_back(c, key.str());
-            }
+                sorted.emplace_back(c, std::format("{}", k));
             std::ranges::sort(sorted, std::greater { });
-            std::string out;
+            std::string listed;
             for (usize i = 0; i < sorted.size() && i < n; ++i)
-                out += std::format(" {} x{}", sorted[i].second, sorted[i].first);
-            return out;
+                listed += std::format(" {} x{}", sorted[i].second, sorted[i].first);
+            return listed;
         };
         for (const auto& [key, s] : seen)
         {
-            out.info("{} slope {:d}: {:d} (underground {:d}, no base {:d})", key.first.c_str(), key.second, s.count, s.underground, s.no_base);
-            out.info("  pieces            {}", top(s.pieces, 8).c_str());
-            out.info("  quantised % 4     {}", top(s.quantised_minus_4base, 6).c_str());
-            out.info("  quantised - 4*grnd{}", top(s.base_minus_ground, 6).c_str());
-            out.info("  4*piece - quant   {}", top(s.piece_minus_base, 6).c_str());
-            out.info("  direction         {}", top(s.direction, 5).c_str());
+            out.info("{} slope {:d}: {:d} (underground {:d}, no base {:d})", key.first, key.second, s.count, s.underground, s.no_base);
+            out.info("  pieces            {}", top(s.pieces, 8));
+            out.info("  quantised % 4     {}", top(s.quantised_minus_4base, 6));
+            out.info("  quantised - 4*grnd{}", top(s.base_minus_ground, 6));
+            out.info("  4*piece - quant   {}", top(s.piece_minus_base, 6));
+            out.info("  direction         {}", top(s.direction, 5));
         }
         return 0;
     }
-    // --- people sweep: save-dump --people PATH... (begin) ---
-    if (argc > 1 && std::any_of(argv + 1, argv + argc, [](const char* a) { return std::strcmp(a, "--people") == 0; }))
+
+    // `save-dump --people FILE...`: the people and animals of each save, with the problems validation finds.
+    if (has_flag(argc, argv, "--people"))
     {
         using namespace rct3::save;
         using namespace rct3::save::model;
@@ -914,8 +899,7 @@ int main(int argc, char** argv)
         {
             if (std::strncmp(argv[i], "--", 2) == 0)
                 continue;
-            std::ifstream in(argv[i], std::ios::binary);
-            const std::vector<char> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            const std::vector<char> raw = read_file(argv[i]);
             const auto file = read_save(std::as_bytes(std::span(raw)), { .verify_checksum = false });
             if (!file)
             {
@@ -938,7 +922,7 @@ int main(int argc, char** argv)
             out.info(
                 "{:<40} guests {:5d} staff {:3d} animals {:5d} zoo {:3d} groups {:5d} holders {:5d} carried {:4d} shop {:4d}"
                 " litter {:5d} issues {:d}",
-                std::string(argv[i]).substr(std::string(argv[i]).find_last_of('/') + 1).c_str(), model->guests.size(), model->staff.size(), model->animals.size(), model->zoo_animals.size(), model->groups.size(), model->holders.size(), model->carried_items.size(), model->shop_items.size(), model->litter.size(), issues.size());
+                std::filesystem::path(argv[i]).filename().string(), model->guests.size(), model->staff.size(), model->animals.size(), model->zoo_animals.size(), model->groups.size(), model->holders.size(), model->carried_items.size(), model->shop_items.size(), model->litter.size(), issues.size());
             for (const auto& s : model->staff)
                 ++kinds[to_string(s.kind)];
             for (const auto& a : model->animals)
@@ -965,21 +949,23 @@ int main(int argc, char** argv)
             " shop {:d} litter {:d}",
             files, failed, total.guests.size(), total.staff.size(), total.animals.size(), total.zoo_animals.size(), total.groups.size(), total.holders.size(), total.carried_items.size(), total.shop_items.size(), total.litter.size());
         for (const auto& [k, n] : kinds)
-            out.info("  kind {:<16} {:d}", k.c_str(), n);
+            out.info("  kind {:<16} {:d}", k, n);
         for (const auto& [k, n] : issue_counts)
-            out.info("  issue {:<30} {:d}", k.c_str(), n);
+            out.info("  issue {:<30} {:d}", k, n);
         return failed ? 1 : 0;
     }
-    // --- people sweep (end) ---
+
+    // Without a sweep flag: the container of one save, and what its flags ask for.
+    // 1. Read the arguments.
     bool classes = false;
     bool objects = false;
     bool check = false;
-    bool world = false;              // world report option
-    const char* world_png = nullptr; // world report option
+    bool world = false;
+    const char* world_png = nullptr;
     const char* value_class = nullptr;
     const char* object_id = nullptr;
     const char* path = nullptr;
-    bool rides = false; // --rides
+    bool rides = false;
     for (i32 i = 1; i < argc; ++i)
     {
         if (std::strcmp(argv[i], "--classes") == 0)
@@ -995,9 +981,9 @@ int main(int argc, char** argv)
         else if (std::strcmp(argv[i], "--object") == 0 && i + 1 < argc)
             object_id = argv[++i];
         else if (std::strcmp(argv[i], "--world") == 0)
-            world = true; // world report option
+            world = true;
         else if (std::strcmp(argv[i], "--world-png") == 0 && i + 1 < argc)
-            world_png = argv[++i]; // world report option
+            world_png = argv[++i];
         else
             path = argv[i];
     }
@@ -1007,6 +993,7 @@ int main(int argc, char** argv)
         return 2;
     }
 
+    // 2. Read the container.
     std::ifstream in(path, std::ios::binary);
     if (!in)
     {
@@ -1023,9 +1010,11 @@ int main(int argc, char** argv)
         return 1;
     }
 
+    // 3. --world and --world-png print the world model instead.
     if (world || world_png)
-        return world_report(*file, path, world_png) ? 0 : 1; // world report option
+        return world_report(*file, path, world_png) ? 0 : 1;
 
+    // 4. The container: size, header, sections and checksum.
     out.info("size           {:d}", raw.size());
     out.info("header         {}", file->has_header ? "yes" : "no");
     if (file->has_header)
@@ -1043,66 +1032,74 @@ int main(int argc, char** argv)
     }
     out.info("classes        {:d}", file->classes.size());
     out.info("objects        {:d}", file->objects.size());
-    bool ok = true;
+    bool ok = true; // False on a checksum mismatch, or objects --check cannot decode
     if (file->has_checksum)
     {
         ok = file->stored_checksum == file->computed_checksum;
         out.info("checksum       stored {:08x} computed {:08x} {}", file->stored_checksum, file->computed_checksum, ok ? "ok" : "MISMATCH");
     }
 
-    std::vector<usize> count(file->classes.size());
-    std::vector<usize> size(file->classes.size());
-    for (const auto& o : file->objects)
+    // 5. The class table and the object list.
     {
-        ++count[o.class_index];
-        size[o.class_index] += o.bytes.size();
-    }
-    if (classes)
-    {
-        out.info("class table");
-        out.info("  {:<4} {:<34} {:<6} {:<8} {}", "idx", "name", "attrs", "objects", "bytes");
-        for (usize i = 0; i < file->classes.size(); ++i)
-        {
-            const auto& c = file->classes[i];
-            out.info("  {:<4} {:<34} {:<6} {:<8} {}", i, c.name, c.attributes.size(), count[i], size[i]);
-        }
-    }
-    if (objects)
-    {
-        out.info("objects");
+        std::vector<usize> count(file->classes.size());
+        std::vector<usize> size(file->classes.size());
         for (const auto& o : file->objects)
         {
-            const auto& name = file->classes[o.class_index].name;
-            out.info("  id {:<10} class {:<4} {:<30} offset {:<9} size {}", o.id, o.class_index, name, o.offset, o.bytes.size());
+            ++count[o.class_index];
+            size[o.class_index] += o.bytes.size();
+        }
+        if (classes)
+        {
+            out.info("class table");
+            out.info("  {:<4} {:<34} {:<6} {:<8} {}", "idx", "name", "attrs", "objects", "bytes");
+            for (usize i = 0; i < file->classes.size(); ++i)
+            {
+                const auto& c = file->classes[i];
+                out.info("  {:<4} {:<34} {:<6} {:<8} {}", i, c.name, c.attributes.size(), count[i], size[i]);
+            }
+        }
+        if (objects)
+        {
+            out.info("objects");
+            for (const auto& o : file->objects)
+            {
+                const auto& name = file->classes[o.class_index].name;
+                out.info("  id {:<10} class {:<4} {:<30} offset {:<9} size {}", o.id, o.class_index, name, o.offset, o.bytes.size());
+            }
         }
     }
 
-    const auto print_object = [&](const rct3::save::Object& o) {
-        const auto decoded = rct3::save::decode_object(*file, o);
-        if (!decoded)
-        {
-            out.info("object {:d}: {}", static_cast<u64>(o.id), rct3::save::to_string(decoded.error()));
-            return;
-        }
-        out.info("object {} class {} ({} values, {} opaque, {} fallbacks)", decoded->id, decoded->class_name, decoded->stats.values, decoded->stats.opaque, decoded->stats.fallbacks);
-        print_value(decoded->fields, 2, nullptr);
-    };
-    if (value_class)
+    // 6. Decoded values of the objects --values and --object pick.
     {
-        for (const auto& o : file->objects)
+        const auto print_object = [&](const rct3::save::Object& o) {
+            const auto decoded = rct3::save::decode_object(*file, o);
+            if (!decoded)
+            {
+                out.info("object {:d}: {}", static_cast<u64>(o.id), rct3::save::to_string(decoded.error()));
+                return;
+            }
+            out.info("object {} class {} ({} values, {} opaque, {} fallbacks)", decoded->id, decoded->class_name, decoded->stats.values, decoded->stats.opaque, decoded->stats.fallbacks);
+            print_value(decoded->fields, 2, std::nullopt);
+        };
+        if (value_class)
         {
-            if (file->classes[o.class_index].name == value_class)
-                print_object(o);
+            for (const auto& o : file->objects)
+            {
+                if (file->classes[o.class_index].name == value_class)
+                    print_object(o);
+            }
+        }
+        if (object_id)
+        {
+            const rct3::save::ObjectIndex index(*file);
+            if (const auto o = index.find(std::strtoull(object_id, nullptr, 10)))
+                print_object(*o);
+            else
+                out.info("no object with id {}", object_id);
         }
     }
-    if (object_id)
-    {
-        const rct3::save::ObjectIndex index(*file);
-        if (const auto o = index.find(std::strtoull(object_id, nullptr, 10)))
-            print_object(*o);
-        else
-            out.info("no object with id {}", object_id);
-    }
+
+    // 7. --check: decode every object and count its references.
     if (check)
     {
         const rct3::save::ObjectIndex index(*file);
@@ -1129,8 +1126,8 @@ int main(int argc, char** argv)
         if (failed || total.fallbacks)
             ok = false;
     }
-    // --- rides: begin ---------------------------------------------------------------------------------
-    // --rides: load the ride model and print one summary line plus validation counters.
+
+    // 8. --rides: the ride model in one summary, its validation counters and a line per ride.
     if (rides)
     {
         const rct3::save::ObjectIndex index(*file);
@@ -1179,6 +1176,5 @@ int main(int argc, char** argv)
             out.info("  ride {:<10d} kind {:d} state {:d} mode {:d} ticket {:d} stations {:d} trains {:d} pieces {:d}{}", static_cast<u64>(r.base.id), static_cast<u32>(r.kind), static_cast<i32>(r.base.state), static_cast<i32>(r.mode), static_cast<i64>(r.ticket_price.value), r.stations.size(), r.trains.size(), r.track ? r.track->pieces.size() : 0, r.track ? (r.track->circuit ? " circuit" : " open") : "");
         }
     }
-    // --- rides: end -----------------------------------------------------------------------------------
     return ok ? 0 : 1;
 }

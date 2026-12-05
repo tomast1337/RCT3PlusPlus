@@ -68,6 +68,8 @@ namespace rct3::simulation
         units::Seconds loading { };          ///< The train standing here has been loading
         std::optional<usize> saved { };      ///< Its place among the saved ride's stations; none till it has doors
         std::vector<glm::vec3> platform { }; ///< Points along its station track
+        bool entrance_placed = false;        ///< An entrance stands here, a path to it or not
+        bool exit_placed = false;            ///< ... an exit
     };
 
     struct CycleRide
@@ -104,6 +106,8 @@ namespace rct3::simulation
         /// Its stations after the first (whose queue, line and exit are those above), in the order its trains
         /// come to them; empty for a ride with one
         std::vector<Stop> stops { };
+        bool entrance_placed = false; ///< As Stop's, of the first station
+        bool exit_placed = false;
     };
 
     /// A ride walked through on foot, as an aquarium: no cars and no cycle. Guests go in one by one at its entrance

@@ -1234,8 +1234,9 @@ namespace rct3::simulation
                 if (!umbrella || !weather.rain || r.all_of<Umbrella>(guest))
                     return true;
             }
-            // At a souvenir counter each weighs what is on offer against buying nothing.
-            if (souvenir && !random::chance(r.get<Dice>(guest).state, souvenir_chance(souvenir_keenness_of(guest), std::max<usize>(static_cast<usize>(std::ranges::count(shop.menu, Product::Souvenir, &Ware::product)), 1), std::max<usize>(shop.menu.size(), 1)).value))
+            // One who came for a souvenir buys one; the rest of the party weigh what is on offer against buying
+            // nothing.
+            if (souvenir && !chose && !random::chance(r.get<Dice>(guest).state, souvenir_chance(souvenir_keenness_of(guest), std::max<usize>(static_cast<usize>(std::ranges::count(shop.menu, Product::Souvenir, &Ware::product)), 1), std::max<usize>(shop.menu.size(), 1)).value))
                 return false;
             if (meal && munching(r, guest))
             {

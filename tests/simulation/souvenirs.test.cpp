@@ -35,28 +35,34 @@ TEST_CASE("a stall's item that is kept, neither eaten nor drunk nor a map, and h
     }
 }
 
-TEST_CASE("guests at a souvenir counter now and then buy one they think worth its price, and keep it")
+TEST_CASE("a guest who came for a souvenir buys one; their party now and then buy one too, if worth its price")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 4, 0 });
     const auto stall = park.shop("Hats", Product::Souvenir, { 4, 0 }, 400);
     auto& r = park.world().registry;
-    // Happy, and with a few rides behind them, so keen enough that some of them buy.
+    // Parties of six led to the stall, happy and with a few rides behind them, so keen enough that some buy.
     const auto send = [&](i64 cash) {
         std::vector<entt::entity> guests;
-        for (i32 i = 0; i < 12; ++i)
+        for (i32 p = 0; p < 2; ++p)
         {
-            const auto g = park.guest({ 0, 0 }, { .happiness = 0.9f, .cash = { cash } });
-            r.emplace<Ridden>(g, Ridden { .rides = { r.create(), r.create(), r.create() } });
-            r.get<Errand>(g) = { ErrandKind::Heading, stall, 0 };
-            guests.push_back(g);
+            std::vector<entt::entity> members;
+            for (i32 i = 0; i < 6; ++i)
+            {
+                const auto g = park.guest({ 0, 0 }, { .happiness = 0.9f, .cash = { cash } });
+                r.emplace<Ridden>(g, Ridden { .rides = { r.create(), r.create(), r.create() } });
+                members.push_back(g);
+            }
+            park.party(members);
+            r.get<Errand>(members.front()) = { ErrandKind::Heading, stall, 0 };
+            guests.insert(guests.end(), members.begin(), members.end());
         }
         return guests;
     };
     const auto guests = send(2000);
     park.run(60);
     const auto customers = r.get<Attraction>(stall).customers;
-    CHECK(customers > 0);
+    CHECK(customers > 2);
     CHECK(customers < 12);
     for (const auto g : guests)
     {
@@ -64,6 +70,7 @@ TEST_CASE("guests at a souvenir counter now and then buy one they think worth it
         CHECK(r.get<Wallet>(g).cash.value == (bought ? 1600 : 2000));
         CHECK(r.get<Wallet>(g).spent_souvenirs.value == (bought ? 400 : 0));
     }
+    CHECK(r.all_of<Souvenirs>(guests.front()));
     CHECK(r.get<Attraction>(stall).income.value == 400 * customers);
 
     SUBCASE("but none dearer than a souvenir is worth to them")

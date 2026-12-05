@@ -74,8 +74,11 @@ context) and pass that down, including to players or actors. Out: containers and
 build and wire objects at runtime, and one globally reachable instance of a context. Construction stays
 visible in code, so you can see where each dependency comes from.
 
-**Structured flow.** Short functions that read top to bottom, explicit branches and loops, no webs of
-callbacks or events. A pipeline is a function that calls its stages in order.
+**Structured flow.** Functions that read top to bottom, explicit branches and loops, no webs of
+callbacks or events. A long function is fine: split it into numbered sections in the order they run, each
+under a short label (`// 2. Read the chunk table.`, plus why when it is not obvious) and in its own `{ }`
+scope, so only what later sections need lives outside. Do not make a helper with one caller just to shorten
+a function. A pipeline is a function that calls its stages in order.
 
 **One topic per file, and the path says what it is.** Folder = domain, file name = what the code does.
 Glance test: from the path alone you can tell what is inside, without opening it. A feature's data and the

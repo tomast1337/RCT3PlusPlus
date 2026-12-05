@@ -785,7 +785,7 @@ TEST_CASE("party members who stay off a ride wait by its exit, and all go on tog
     CHECK(r.get<Attraction>(ride).customers == 1);
 }
 
-TEST_CASE("a party in line rides on one load, held back for the next rather than split")
+TEST_CASE("a party in line boards as far as the seats go, the rest of it on the next load")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 6, 0 });
@@ -802,18 +802,16 @@ TEST_CASE("a party in line rides on one load, held back for the next rather than
         r.get<CycleRide>(ride).queue.push_back(g);
         r.get<Errand>(g) = { ErrandKind::Queueing, ride, 0 };
     }
-    // Three strangers and a seat left: the party waits, and rides the next load together.
+    // Three strangers and a seat left: the first of the party takes it, the other rides the next load.
     CHECK(park.run_until([&] { return r.get<Errand>(strangers[0]).kind == ErrandKind::Riding; }, 10));
-    CHECK(r.get<Errand>(a).kind == ErrandKind::Queueing);
+    CHECK(r.get<Errand>(a).kind == ErrandKind::Riding);
     CHECK(r.get<Errand>(b).kind == ErrandKind::Queueing);
-    CHECK(r.ctx().get<PartyBoarding>().held >= 1);
-    CHECK(park.run_until([&] { return r.get<Errand>(a).kind == ErrandKind::Riding; }, 60));
-    CHECK(r.get<Errand>(b).kind == ErrandKind::Riding);
-    // Off together, glad of it; the strangers rode with none of theirs.
-    CHECK(park.run_until([&] { return r.get<Errand>(a).kind != ErrandKind::Riding; }, 60));
-    for (const auto g : { a, b })
-        CHECK((r.all_of<Thoughts>(g) && std::ranges::contains(r.get<Thoughts>(g).recent, ThoughtKind::RodeTogether, &Thought::kind)));
-    CHECK_FALSE((r.all_of<Thoughts>(strangers[0]) && std::ranges::contains(r.get<Thoughts>(strangers[0]).recent, ThoughtKind::RodeTogether, &Thought::kind)));
+    CHECK(r.ctx().get<PartyBoarding>().split == 1);
+    CHECK(park.run_until([&] { return r.get<Errand>(b).kind == ErrandKind::Riding; }, 60));
+    // Each rode with none of theirs, so neither is glad of riding together.
+    CHECK(park.run_until([&] { return r.get<Errand>(b).kind != ErrandKind::Riding; }, 60));
+    for (const auto g : { a, b, strangers[0] })
+        CHECK_FALSE((r.all_of<Thoughts>(g) && std::ranges::contains(r.get<Thoughts>(g).recent, ThoughtKind::RodeTogether, &Thought::kind)));
 }
 
 TEST_CASE("those waiting for a ride stand in a ring beside its exit, and go on together after")

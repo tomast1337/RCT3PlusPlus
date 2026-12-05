@@ -838,31 +838,16 @@ namespace rct3::simulation
                 if (riders != nullptr && at_front && riders->size() < ride.capacity && !(walk_on && std::ranges::any_of(*riders, at_ticket)))
                 {
                     usize boarding = std::min<usize>(ride.capacity - riders->size(), queue.size());
-                    // A party in line rides on one load: cut through by the seats left, it waits for the next when it
-                    // fits one.
-                    if (boarding < queue.size())
+                    // A party in line boards as far as the seats go, as in the game: one cut through by the seats left
+                    // rides over two loads, the rest of it on the next.
+                    if (boarding > 0 && boarding < queue.size())
                     {
                         const auto party_of = [&](entt::entity g) {
                             const auto* m = r.valid(g) ? r.try_get<Member>(g) : nullptr;
                             return m != nullptr ? m->party : entt::null;
                         };
-                        if (const entt::entity cut = party_of(queue[boarding]); cut != entt::null && boarding > 0 && party_of(queue[boarding - 1]) == cut)
-                        {
-                            usize first = boarding;
-                            while (first > 0 && party_of(queue[first - 1]) == cut)
-                                --first;
-                            usize last = boarding;
-                            while (last < queue.size() && party_of(queue[last]) == cut)
-                                ++last;
-                            auto& count = r.ctx().emplace<PartyBoarding>();
-                            if (last - first <= ride.capacity)
-                            {
-                                boarding = first;
-                                ++count.held;
-                            }
-                            else
-                                ++count.split;
-                        }
+                        if (const entt::entity cut = party_of(queue[boarding]); cut != entt::null && party_of(queue[boarding - 1]) == cut)
+                            ++r.ctx().emplace<PartyBoarding>().split;
                     }
                     if (walk_on)
                         boarding = std::min<usize>(boarding, 1);

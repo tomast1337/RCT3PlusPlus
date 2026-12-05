@@ -1365,7 +1365,7 @@ TEST_CASE("on a ride with two stations, riders get on at either and off at the o
     CHECK(r.get<Attraction>(ride).customers == 2);
 }
 
-TEST_CASE("a test of a ride with two stations ends at the second, its lap only the run there")
+TEST_CASE("a test of a ride with two stations runs round to its start, its results the average of the runs between them")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 4, 0 });
@@ -1382,10 +1382,42 @@ TEST_CASE("a test of a ride with two stations ends at the second, its lap only t
     track.fixed_speed = 10;
     track.stops = { 40 };
     r.emplace<Trains>(ride, Trains { { track }, { { } } });
-    CHECK(park.run_until([&] { return r.get<Trains>(ride).lap_done.has_value(); }, 10));
+    // Not done at the second station: it stops there, and goes on round.
+    CHECK(park.run_until([&] { return r.get<Trains>(ride).trains[0].travelled > 50; }, 10));
+    CHECK_FALSE(r.get<Trains>(ride).lap_done.has_value());
+    CHECK(park.run_until([&] { return r.get<Trains>(ride).lap_done.has_value(); }, 15));
     CHECK_FALSE(r.get<CycleRide>(ride).untested);
-    // Done the moment it came to the second station, not when it came round.
-    CHECK(r.get<Trains>(ride).trains[0].travelled == doctest::Approx(40).epsilon(0.02));
+    const Trains& fleet = r.get<Trains>(ride);
+    CHECK(fleet.trains[0].travelled == 0);
+    // 40 m there and 60 m back at 10 m/s: runs of 4 s and 6 s, 5 s and 50 m on average, to within a step.
+    CHECK(fleet.lap_time.value == doctest::Approx(5).epsilon(0.06));
+    REQUIRE(fleet.lap_results);
+    CHECK(fleet.lap_results->ride_length.value == doctest::Approx(50).epsilon(0.07));
+    CHECK(fleet.lap_results->max_speed == doctest::Approx(10).epsilon(0.02));
+}
+
+TEST_CASE("an open ride's run counts only from a station riders get on at to one they get off at")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 9, 0 });
+    const auto ride = park.flat_ride("Railway", { 1, 0 }, 100, { .capacity = 4, .cycle_seconds = 1000, .exit = glm::ivec2 { 2, 0 } });
+    auto& r = park.world().registry;
+    r.get<CycleRide>(ride).stops.emplace_back(); // A second station with no doors
+    Coaster track;
+    track.distance = { 0, 100 };
+    track.height = { 0, 0 };
+    track.kinds = { Stretch::Plain, Stretch::Plain };
+    track.fixed_speed = 10;
+    track.stops = { 40 };
+    r.emplace<Trains>(ride, Trains { { track }, { { } } });
+    const auto rider = park.guest({ 1, 0 }, { .cash = { 1000 } });
+    r.get<Errand>(rider) = { ErrandKind::Heading, ride, 0 };
+    REQUIRE(park.run_until([&] { return r.get<Trains>(ride).lap_done.has_value(); }, 40));
+    // It stops at the second station but the run goes on through it: one run, the whole way round.
+    const Trains& fleet = r.get<Trains>(ride);
+    CHECK(fleet.lap_time.value == doctest::Approx(10).epsilon(0.05));
+    REQUIRE(fleet.lap_results);
+    CHECK(fleet.lap_results->ride_length.value == doctest::Approx(100).epsilon(0.05));
 }
 
 TEST_CASE("on a ride whose first station has no way to the paths, riders get off where they got on")

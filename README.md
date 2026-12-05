@@ -2,6 +2,15 @@
 
 <p align="center"><img src="assets/icon/panda.svg" alt="rct3++ panda" width="200"></p>
 
+<p align="center">
+  <a href="https://github.com/RCT3PlusPlus/RCT3PlusPlus/actions/workflows/ci.yml"><img src="https://github.com/RCT3PlusPlus/RCT3PlusPlus/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg" alt="License: GPL-3.0-or-later"></a>
+  <img src="https://img.shields.io/badge/C%2B%2B-26-00599C.svg" alt="C++26">
+  <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-lightgrey.svg" alt="Platforms: Linux, Windows">
+  <a href="https://github.com/RCT3PlusPlus/RCT3PlusPlus/commits/main"><img src="https://img.shields.io/github/last-commit/RCT3PlusPlus/RCT3PlusPlus/main.svg" alt="Last commit"></a>
+  <a href="https://github.com/RCT3PlusPlus/RCT3PlusPlus/discussions"><img src="https://img.shields.io/github/discussions/RCT3PlusPlus/RCT3PlusPlus.svg" alt="Discussions"></a>
+</p>
+
 An open-source reimplementation of RollerCoaster Tycoon 3 Complete Edition, in C++26.
 
 rct3++ is a reimplementation, not a decompilation. It reads the game's data, save and scenario files from

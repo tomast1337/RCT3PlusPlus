@@ -1656,7 +1656,9 @@ namespace rct3::simulation
                         runs.back().end = stopping->distance[k + 1];
                 }
                 std::erase_if(runs, [](const Run& run) { return !run.end; });
-                const auto first = runs.size() > 1 && !ride.stations.empty() ? nearest_platform(world.paths, ride.stations.front(), runs, &Run::points) : std::nullopt;
+                // Before any doors are placed (a test of a newly laid track), trains set off from the first station
+                // along the track, and stop at the others all the same.
+                const auto first = runs.size() > 1 ? (ride.stations.empty() ? std::nullopt : nearest_platform(world.paths, ride.stations.front(), runs, &Run::points)).value_or(0) : std::optional<usize> { };
                 if (first)
                 {
                     const f32 start = *runs[*first].end;

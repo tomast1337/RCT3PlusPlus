@@ -412,6 +412,31 @@ TEST_CASE("a coaster tested with no path to its doors runs its train, and takes 
     CHECK(simulation::import_rides(other, rides, { }, coasters)[0] == entt::null);
 }
 
+TEST_CASE("a coaster with two stations tested before its doors are placed sets off from the first and stops at the other")
+{
+    simulation::SimWorld world;
+    save::model::RideModel rides;
+    save::model::Ride& ride = rides.rides.emplace_back();
+    ride.kind = save::model::RideKind::Tracked;
+    ride.base.id = 8;
+    ride.base.state = save::model::AttractionState::Testing;
+    ride.seats.resize(4);
+    ride.trains.emplace_back();
+    ride.stations.emplace_back(); // No entrance yet
+    simulation::Coaster circuit;
+    circuit.distance = { 0, 10, 50, 60, 100 };
+    circuit.height = { 0, 0, 0, 0, 0 };
+    circuit.points = { { 0, 0, 0 }, { 10, 0, 0 }, { 50, 0, 0 }, { 60, 0, 0 }, { 30, 0, 20 } };
+    circuit.kinds = { simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Plain };
+    const std::array<std::optional<simulation::Coaster>, 1> coasters { circuit };
+    const auto added = simulation::import_rides(world, rides, { }, coasters);
+    REQUIRE(world.registry.valid(added[0]));
+    const simulation::Coaster& train = world.registry.get<simulation::Trains>(added[0]).trains.front();
+    CHECK(train.start == doctest::Approx(10));
+    CHECK(train.stops == std::vector<f32> { 50 });
+    CHECK(world.registry.get<simulation::CycleRide>(added[0]).stops.size() == 1);
+}
+
 TEST_CASE("guests the park had queueing stand in its line in the order it listed them, those it did not behind")
 {
     simulation::SimWorld world;

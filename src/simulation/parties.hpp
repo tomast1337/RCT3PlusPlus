@@ -46,11 +46,10 @@ namespace rct3::simulation
         units::Chance single_parent { };
     };
 
-    /// Parties at the rides so far, in the registry's context: those held back from a load to ride together
-    /// on the next, and those too many for one load, split over two.
+    /// Parties at the rides so far, in the registry's context: those cut through by a load's last seat, split
+    /// over two loads.
     struct PartyBoarding
     {
-        u32 held = 0;
         u32 split = 0;
     };
 

@@ -223,7 +223,7 @@ namespace rct3::simulation
         /// something cold to eat or drink, or a ride that splashes them. A party with a map goes for rides more
         /// often; one without now and then goes to buy one, and one with cash to spare a souvenir (souvenirs.hpp). A child never picks a ride not for children, and a party
         /// with `children` seldom does.
-        std::optional<std::pair<entt::entity, std::vector<NodeId>>> choose(const PathNetwork& paths, NodeId at, const std::vector<Offer>& offers, const Needs& needs, const Mood& mood, const Wallet& wallet, Dice& dice, bool rained_on, f32 daring, const Taste& taste, f32 temperature, bool with_map, entt::entity last_ridden, entt::entity favourite, const NameCheats& cheats, bool child, bool children, u8 souvenirs)
+        std::optional<std::pair<entt::entity, std::vector<NodeId>>> choose(const PathNetwork& paths, NodeId at, const std::vector<Offer>& offers, const Needs& needs, const Mood& mood, const Wallet& wallet, Dice& dice, bool rained_on, f32 daring, const Taste& taste, f32 temperature, bool with_map, entt::entity last_ridden, entt::entity favourite, const NameCheats& cheats, bool child, bool children, f32 souvenir_keen)
         {
             struct Want
             {
@@ -276,7 +276,7 @@ namespace rct3::simulation
                 if (auto found = shop(Product::Map, false))
                     return found;
             const bool souvenirs_sold = std::ranges::any_of(offers, [](const Offer& o) { return o.product == Product::Souvenir && o.kind == AttractionKind::Shop; });
-            if (souvenirs_sold && wants_souvenir(dice.state, kSetOutForSouvenir, wallet.cash, souvenirs))
+            if (souvenirs_sold && wallet.cash.value >= kTuning.facilities.low_cash.value && random::chance(dice.state, kSetOutForSouvenir.value * souvenir_keen))
                 if (auto found = shop(Product::Souvenir, false))
                     return found;
             const f64 ride_chance = std::min(1.0, kTuning.needs.ride_chance.value * (with_map ? kTuning.surroundings.map_rides : 1));
@@ -625,6 +625,13 @@ namespace rct3::simulation
         world.cheats.hurry.value = std::max(world.cheats.hurry.value - kTickSeconds, 0.0f);
         const f32 now = static_cast<f32>(world.tick) * kTickSeconds;
 
+        // shortcut: rides counted as the different ones a guest has been on, not every go; upgrade once guests
+        // count each go.
+        const auto souvenir_keenness_of = [&](entt::entity g) {
+            const auto* ridden = r.try_get<Ridden>(g);
+            const auto* held = r.try_get<Souvenirs>(g);
+            return souvenir_keenness(age_of(r, g) == AgeGroup::Adult, r.get<Mood>(g).happiness, ridden != nullptr ? ridden->rides.size() : 0, held != nullptr ? held->bought : u8 { 0 });
+        };
         const auto shops = r.view<const Shop>();
         const bool cash_machine = std::ranges::any_of(shops, [&](entt::entity e) { return shops.get<const Shop>(e).product == Product::CashMachine; });
         // Under cover (roof), or in the shade (roof or trees): on a ride under cover, or on a path tile.
@@ -935,9 +942,7 @@ namespace rct3::simulation
                             auto goal = going_home(r, paths, movers[i], at, dice, night, weather.storm, cash_machine, world.tick);
                             const bool with_map = party_map(r, movers[i]);
                             if (!goal)
-                                goal = choose(
-                                    paths, at, on_offer, want, feel, wallet, dice, weather.rain && !r.all_of<Umbrella>(movers[i]), night && age_of(r, movers[i]) == AgeGroup::Teen ? kTuning.night.daring.value : 0, taste_of(r, movers[i]), weather.temperature.value, with_map, r.all_of<Ridden>(movers[i]) ? r.get<Ridden>(movers[i]).last : entt::null, r.all_of<Favourite>(movers[i]) ? r.get<Favourite>(movers[i]).ride : entt::null, world.cheats, child, children,
-                                    r.all_of<Souvenirs>(movers[i]) ? r.get<Souvenirs>(movers[i]).bought : u8 { 0 });
+                                goal = choose(paths, at, on_offer, want, feel, wallet, dice, weather.rain && !r.all_of<Umbrella>(movers[i]), night && age_of(r, movers[i]) == AgeGroup::Teen ? kTuning.night.daring.value : 0, taste_of(r, movers[i]), weather.temperature.value, with_map, r.all_of<Ridden>(movers[i]) ? r.get<Ridden>(movers[i]).last : entt::null, r.all_of<Favourite>(movers[i]) ? r.get<Favourite>(movers[i]).ride : entt::null, world.cheats, child, children, souvenir_keenness_of(movers[i]));
                             // Off to a ride: whoever holds the party's map looks at it, once every guest has
                             // stepped, as that may be another member.
                             if (goal && with_map && r.all_of<CycleRide>(goal->first))
@@ -1229,8 +1234,8 @@ namespace rct3::simulation
                 if (!umbrella || !weather.rain || r.all_of<Umbrella>(guest))
                     return true;
             }
-            // One along with their party buys a souvenir only now and then.
-            if (souvenir && !chose && !wants_souvenir(r.get<Dice>(guest).state, kSouvenirAlong, wallet.cash, r.all_of<Souvenirs>(guest) ? r.get<Souvenirs>(guest).bought : u8 { 0 }))
+            // At a souvenir counter each weighs what is on offer against buying nothing.
+            if (souvenir && !random::chance(r.get<Dice>(guest).state, souvenir_chance(souvenir_keenness_of(guest), std::max<usize>(static_cast<usize>(std::ranges::count(shop.menu, Product::Souvenir, &Ware::product)), 1), std::max<usize>(shop.menu.size(), 1)).value))
                 return false;
             if (meal && munching(r, guest))
             {

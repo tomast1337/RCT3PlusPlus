@@ -38,4 +38,9 @@ namespace rct3::simulation
         opinion.satisfaction = step(opinion.satisfaction, std::clamp(2.0f * static_cast<f32>(points), 0.0f, units::kPercent), kSatisfactionRiders);
     }
 
+    void used(Opinion& opinion)
+    {
+        opinion.satisfaction = step(opinion.satisfaction, units::kPercent, kSatisfactionRiders);
+    }
+
 } // namespace rct3::simulation

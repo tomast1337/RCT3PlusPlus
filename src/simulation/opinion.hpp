@@ -30,4 +30,8 @@ namespace rct3::simulation
     /// nothing or less satisfies not at all.
     void rode(Opinion& opinion, i32 points);
 
+    /// A guest used a toilet, first aid or cash machine: its satisfaction moves a step towards full, as for a rider
+    /// it suited in every way.
+    void used(Opinion& opinion);
+
 } // namespace rct3::simulation

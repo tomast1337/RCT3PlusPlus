@@ -1310,7 +1310,11 @@ namespace rct3::simulation
             attraction.income.value += price.value;
             ++attraction.customers;
             if (auto* opinion = r.try_get<Opinion>(at))
+            {
                 took(*opinion);
+                if (shop.product == Product::Toilet || shop.product == Product::FirstAid || shop.product == Product::CashMachine)
+                    used(*opinion);
+            }
             if (auto* sales = r.ctx().find<Sales>())
                 sales->sold.push_back({ at, ware });
             // The park pays for the stock each one sold took, its extras with it.

@@ -15,6 +15,7 @@
 #include "ovl/overlay.hpp"
 #include "ovl/sound.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -22,6 +23,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -78,9 +80,10 @@ namespace
 int main(int argc, char** argv)
 {
     rct3::logging::configure({ .memory_capacity = 0, .plain = true });
+
+    // 1. Read the arguments.
     bool use_null = false;
-    bool tone = false;
-    f32 tone_hz = 440.0f;
+    std::optional<f32> tone_hz;
     rct3::audio::PlayParams params;
     std::vector<const char*> positional;
 
@@ -96,10 +99,7 @@ int main(int argc, char** argv)
         else if (a == "--pitch" && i + 1 < argc)
             params.pitch = std::strtof(argv[++i], nullptr);
         else if (a == "--tone" && i + 1 < argc)
-        {
-            tone = true;
             tone_hz = std::strtof(argv[++i], nullptr);
-        }
         else if (!a.starts_with("--"))
             positional.push_back(argv[i]);
         else
@@ -111,12 +111,13 @@ int main(int argc, char** argv)
         return 2;
     }
 
+    // 2. The sound: a tone, or a sound item of the pair. With the path alone, list the items instead.
     SoundBuffer buffer;
-    if (tone)
+    if (tone_hz)
     {
-        if (!positional.empty() || !(tone_hz > 20.0f && tone_hz < 10000.0f))
+        if (!positional.empty() || !(*tone_hz > 20.0f && *tone_hz < 10000.0f))
             return usage(argv[0]);
-        buffer = make_tone(tone_hz);
+        buffer = make_tone(*tone_hz);
     }
     else
     {
@@ -140,26 +141,16 @@ int main(int argc, char** argv)
         {
             for (const auto& item : items)
             {
-                const std::string name(item.name);
                 if (!item.info)
-                    out.info("{:<32} <unreadable>", name.c_str());
+                    out.info("{:<32} <unreadable>", item.name);
                 else
-                    out.info("{:<32} {:d} ch {:d} Hz {:d} bit {:d} bytes", name.c_str(), item.info->channels, item.info->sample_rate, item.info->bits_per_sample, item.info->data_size);
+                    out.info("{:<32} {:d} ch {:d} Hz {:d} bit {:d} bytes", item.name, item.info->channels, item.info->sample_rate, item.info->bits_per_sample, item.info->data_size);
             }
             return 0;
         }
 
-        const std::string_view wanted = positional[1];
-        const rct3::ovl::SoundItem* found = nullptr;
-        for (const auto& item : items)
-        {
-            if (item.name == wanted)
-            {
-                found = &item;
-                break;
-            }
-        }
-        if (found == nullptr || !found->info)
+        const auto found = std::ranges::find(items, std::string_view(positional[1]), &rct3::ovl::SoundItem::name);
+        if (found == items.end() || !found->info)
         {
             out.error("no readable sound item named '{}'", positional[1]);
             return 1;
@@ -173,9 +164,8 @@ int main(int argc, char** argv)
         buffer = std::move(*converted);
     }
 
-    rct3::audio::EngineConfig config;
-    config.backend = use_null ? rct3::audio::Backend::Null : rct3::audio::Backend::Default;
-    auto engine = rct3::audio::AudioEngine::create(config);
+    // 3. Play it, and wait until it is done.
+    auto engine = rct3::audio::AudioEngine::create({ .backend = use_null ? rct3::audio::Backend::Null : rct3::audio::Backend::Default });
     if (!engine)
     {
         out.error("audio: {}", rct3::audio::to_string(engine.error()));

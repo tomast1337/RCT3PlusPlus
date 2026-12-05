@@ -8,6 +8,11 @@
 // never tested is opened instead ("opens untested"), and one rated without a lap passes once the park runs it
 // ("runs, no lap"). A screenshot only of a design that fails.
 //
+// Each lap is set beside the one the design file was saved with. A design saved while it ran open, rather than
+// tested, was measured by the open rule: on a circuit with a station short of a door, its run counts only from a
+// station with an entrance to one with an exit, where a test splits at every station. Of the tested lap's runs put
+// together so, or the test's own average, the one whose length is nearest the saved one is set beside it.
+//
 // The table is the result: the script passes unless it breaks itself, or with --strict unless every design builds
 // and finishes its test. --range A-B runs designs A to B of the list only, counted from 0.
 //
@@ -40,7 +45,9 @@ interface Row {
     ratings: [number, number, number] | null;
     seconds: number;
     parkSeconds: number; // Of the test
-    lapTime: number; // Of the lap the test ran, its waits left out
+    lapTime: number; // Of the lap the test ran, its waits left out, or of the open run when judged by that
+    saved: number; // The lap time the design file holds; 0 for none
+    rule: string; // "test", or "open" when the saved lap is the open run's
 }
 
 const argv = args();
@@ -182,6 +189,35 @@ function piecesAt(p: { col: number; row: number }): string {
     return `tile ${col},${row} ${[...new Set(found)].join("+") || "(no piece)"}`;
 }
 
+/** Sets `row` to the run of a tested lap whose length is nearest `savedLength`: the test's, its runs between
+ * stations averaged, or on a circuit with a station short of a door, one run by the open rule, from a station with
+ * an entrance on to the next with an exit. */
+function judge(
+    legs: { time: number; length: number; exit: boolean; entrance: boolean }[],
+    savedLength: number,
+    row: Row,
+): void {
+    const n = legs.length;
+    if (n < 2 || legs.every((leg) => leg.exit && leg.entrance)) return;
+    let nearest = Math.abs(legs.reduce((sum, leg) => sum + leg.length, 0) / n - savedLength);
+    for (let from = 0; from < n; ++from) {
+        if (!legs[(from + n - 1) % n].entrance) continue; // It sets off from the station the run before ends at
+        let time = 0;
+        let length = 0;
+        for (let k = 0; k < n; ++k) {
+            const leg = legs[(from + k) % n];
+            time += leg.time;
+            length += leg.length;
+            if (leg.exit) break;
+        }
+        if (Math.abs(length - savedLength) < nearest) {
+            nearest = Math.abs(length - savedLength);
+            row.lapTime = time;
+            row.rule = "open";
+        }
+    }
+}
+
 /** Builds and tests design `d`, filling its row. */
 async function run(d: (typeof all)[number], row: Row): Promise<void> {
     if (d.overlay === null) {
@@ -297,6 +333,8 @@ async function run(d: (typeof all)[number], row: Row): Promise<void> {
             // A lap with a stall told on the way is no clean test.
             row.test = park.messages().some((m) => m.key === "RideTestStalled") ? "finished, stalled" : "finished";
             row.lapTime = now.lapTime ?? 0;
+            row.rule = "test";
+            if (d.saved) judge(now.lapLegs ?? [], d.saved.length, row);
             return;
         }
         const trains = now.trainsAt ?? [];
@@ -331,11 +369,11 @@ const ok = (r: Row) =>
 function write(): void {
     const fmt = (v: number) => (v * 10).toFixed(2);
     const lines = [
-        "| # | Design | Kind | Laid | Closed | Test | Park s | Lap s | Where | E | I | N | s |",
-        "|---|--------|------|------|--------|------|--------|-------|-------|---|---|---|---|",
+        "| # | Design | Kind | Laid | Closed | Test | Park s | Lap s | Saved s | Off | Rule | Where | E | I | N | s |",
+        "|---|--------|------|------|--------|------|--------|-------|---------|-----|------|-------|---|---|---|---|",
         ...rows.map(
             (r) =>
-                `| ${r.index} | ${r.design} | ${r.kind} | ${r.laid} | ${r.closed} | ${r.test} | ${r.parkSeconds} | ${r.lapTime.toFixed(1)} | ${r.where} | ${r.ratings ? r.ratings.map(fmt).join(" | ") : " | | "} | ${r.seconds.toFixed(0)} |`,
+                `| ${r.index} | ${r.design} | ${r.kind} | ${r.laid} | ${r.closed} | ${r.test} | ${r.parkSeconds} | ${r.lapTime.toFixed(1)} | ${r.saved ? r.saved.toFixed(1) : ""} | ${r.saved && r.lapTime ? `${(((r.lapTime - r.saved) / r.saved) * 100).toFixed(0)}%` : ""} | ${r.rule} | ${r.where} | ${r.ratings ? r.ratings.map(fmt).join(" | ") : " | | "} | ${r.seconds.toFixed(0)} |`,
         ),
         "",
         `${rows.filter(ok).length} of ${rows.length} built and tested (or opened, for a kind never tested).`,
@@ -358,6 +396,8 @@ for (let i = first; i <= last; ++i) {
         seconds: 0,
         parkSeconds: 0,
         lapTime: 0,
+        saved: d.saved?.time ?? 0,
+        rule: "",
     };
     const since = Date.now();
     trouble = undefined;

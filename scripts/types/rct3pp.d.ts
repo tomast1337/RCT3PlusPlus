@@ -850,8 +850,11 @@ declare namespace build {
           ))
         | undefined;
     /** The install's saved designs, by file, with the symbol and overlay that build.pick() takes for their kind
-     * (overlay null when the install has no ride of that kind); undefined while the lists are still being read. */
-    function designs(): { file: string; symbol: string; overlay: string | null }[] | undefined;
+     * (overlay null when the install has no ride of that kind) and the lap time (seconds) and length (metres) the
+     * file was saved with (null when never measured); undefined while the lists are still being read. */
+    function designs():
+        | { file: string; symbol: string; overlay: string | null; saved: { time: number; length: number } | null }[]
+        | undefined;
     /** Puts the placing tool, the enclosure tool or the pool tool away, as Escape does. */
     function stop(): void;
     /** While an enclosure drag is held: what letting go would cost in hundredths (below 0 when it pays back),
@@ -912,6 +915,10 @@ interface RideRun {
     lapSamples?: number;
     /** On a track: its first train's last whole lap (seconds), the time it stood waiting on the way left out. */
     lapTime?: number;
+    /** On a track with more than one station: the runs of that lap from one station to the next, in order from
+     *  its first station, each with its time (seconds), length (metres) and whether the station it ends at has an
+     *  exit and an entrance. */
+    lapLegs?: { time: number; length: number; exit: boolean; entrance: boolean }[];
     /** On a track: each train's front along the track (metres), its speed along it (m/s), a slide car's
      *  swing up its trough's wall (radians, to its right; null for other trains), each car's swinging part's
      *  angle from rest (radians, front car first; empty where none swings), each car's spinning part's angle

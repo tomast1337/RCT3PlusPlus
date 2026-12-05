@@ -1260,7 +1260,8 @@ namespace rct3::scene
                     continue;
                 const std::string_view kind = std::string_view(d.summary.ride_symbol).substr(0, d.summary.ride_symbol.find(':'));
                 const auto item = std::ranges::find_if(*items, [&](const rct3::park::BuildItem& i) { return i.kind == rct3::park::BuildKind::TrackedRide && strings::equals_ignoring_case(i.symbol, kind); });
-                designs.push_back({ { "file", d.path.filename().string() }, { "symbol", item != items->end() ? item->symbol : std::string(kind) }, { "overlay", item != items->end() ? Json(item->overlay) : Json(nullptr) } });
+                const auto& results = d.summary.results;
+                designs.push_back({ { "file", d.path.filename().string() }, { "symbol", item != items->end() ? item->symbol : std::string(kind) }, { "overlay", item != items->end() ? Json(item->overlay) : Json(nullptr) }, { "saved", results ? Json { { "time", results->ride_time.value }, { "length", results->ride_length.value } } : Json(nullptr) } });
             }
             return designs;
         });
@@ -2122,6 +2123,10 @@ namespace rct3::scene
                         one["moving"] = std::ranges::count_if(fleet->trains, [](const simulation::Coaster& c) { return c.running; });
                         one["lapSamples"] = fleet->lap.speed.size();
                         one["lapTime"] = fleet->lap_time.value;
+                        Json legs = Json::array();
+                        for (const simulation::Trains::Leg& leg : fleet->lap_legs)
+                            legs.push_back({ { "time", leg.time.value }, { "length", leg.length.value }, { "exit", leg.exit }, { "entrance", leg.entrance } });
+                        one["lapLegs"] = std::move(legs);
                         Json at = Json::array();
                         for (usize t = 0; t < fleet->trains.size(); ++t)
                         {

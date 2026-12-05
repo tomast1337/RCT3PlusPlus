@@ -88,7 +88,7 @@ namespace rct3::particles
                 .music_file = text(fields, "MusicSelection"),
                 .months = static_cast<u32>(whole(fields, "MonthMask")),
                 .start_minutes = static_cast<i32>(whole(fields, "StartTimeMinutes")),
-                .state = { .played_today = flag(fields, "PlayedToday"), .playing_at = flag(fields, "Started") ? std::optional(number(fields, "DisplayTime")) : std::nullopt },
+                .state = { .played_today = flag(fields, "PlayedToday"), .posted_message = flag(fields, "PostedMessage"), .playing_at = flag(fields, "Started") ? std::optional(number(fields, "DisplayTime")) : std::nullopt },
             };
         }
 
@@ -306,6 +306,22 @@ namespace rct3::particles
         if (minutes < static_cast<f32>(display.start_minutes))
             played_today = false;
         return !played_today && display_due(display, month, minutes);
+    }
+
+    bool display_announces(const Display& display, bool& posted, bool playing, i32 month, f32 minutes)
+    {
+        if (playing)
+        {
+            posted = false;
+            return false;
+        }
+        const bool in_month = month >= 0 && month < 32 && (display.months >> month & 1u) != 0;
+        f32 before = static_cast<f32>(display.start_minutes) - minutes;
+        if (before < 0)
+            before += 24 * 60; // Tomorrow's
+        const bool announces = !posted && in_month && before < kNoticeMinutes;
+        posted = posted || announces;
+        return announces;
     }
 
     Aim aim_at(const Launcher& launcher, f32 seconds)

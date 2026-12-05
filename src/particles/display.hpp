@@ -109,11 +109,13 @@ namespace rct3::particles
         std::optional<Laser> laser { };    ///< Of a laser shot in a park
     };
 
-    /// Where a park's display stands in its day: PlayedToday, and Started with DisplayTime, the seconds it has run.
+    /// Where a park's display stands in its day: PlayedToday, PostedMessage, and Started with DisplayTime, the seconds
+    /// it has run.
     /// A park saved during a show holds it started; several displays may run at once, each on its own clock.
     struct DisplayState
     {
         bool played_today = false;         ///< Started today, so it does not start again before tomorrow
+        bool posted_message = false;       ///< Told the player it is about to begin, and not started since
         std::optional<f32> playing_at { }; ///< Seconds into the show, while it runs
     };
 
@@ -162,6 +164,15 @@ namespace rct3::particles
     /// Whether `display` starts now, in `month` at `minutes` after midnight: due, and not played today. `played_today`
     /// is cleared while the clock is before its start time, as a new day has come by then.
     [[nodiscard]] bool display_starts(const Display& display, bool& played_today, i32 month, f32 minutes);
+
+    /// Game minutes before its start time in which a display due that day tells the player it is about to begin: a
+    /// hundredth of a day, as in the game.
+    inline constexpr f32 kNoticeMinutes = 14.4f;
+
+    /// Whether `display` tells the player now, in `month` at `minutes` after midnight, that it is about to begin:
+    /// within kNoticeMinutes before its start time and not told yet. `posted` is set when it does, and cleared while
+    /// it is `playing`, so its next start is told of again.
+    [[nodiscard]] bool display_announces(const Display& display, bool& posted, bool playing, i32 month, f32 minutes);
 
     /// The aim of `launcher` `seconds` into its display. Between two of its keys it runs straight from the one to the
     /// other; before its first key and after its last it holds that key; without keys it keeps its own aim.

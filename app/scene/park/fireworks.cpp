@@ -145,10 +145,12 @@ namespace rct3::scene::park
         }
         fireworks.displays = std::move(*displays);
         fireworks.played_today.assign(fireworks.displays.size(), 0);
+        fireworks.posted_message.assign(fireworks.displays.size(), 0);
         for (usize i = 0; i < fireworks.displays.size(); ++i)
         {
             const particles::DisplayState state = saved ? (i < saved->size() ? (*saved)[i] : particles::DisplayState { }) : fireworks.displays[i].state;
             fireworks.played_today[i] = state.played_today ? 1 : 0;
+            fireworks.posted_message[i] = state.posted_message ? 1 : 0;
             if (state.playing_at)
                 (void)start_park_display(scene, i, units::Seconds { *state.playing_at });
         }
@@ -160,7 +162,7 @@ namespace rct3::scene::park
         for (usize i = 0; i < fireworks.displays.size(); ++i)
         {
             const auto p = std::ranges::find(fireworks.playing, i, &ParkFireworks::Playing::display);
-            states.push_back({ .played_today = fireworks.played_today[i] != 0, .playing_at = p != fireworks.playing.end() ? std::optional(p->run.seconds) : std::nullopt });
+            states.push_back({ .played_today = fireworks.played_today[i] != 0, .posted_message = fireworks.posted_message[i] != 0, .playing_at = p != fireworks.playing.end() ? std::optional(p->run.seconds) : std::nullopt });
         }
         return states;
     }
@@ -198,8 +200,6 @@ namespace rct3::scene::park
                     fire(scene, display, shot);
             (void)particles::advance_display(playing.ticked, d, from.value);
         }
-        else
-            simulation::park::post(scene.park.messages, { .text_key = std::string(kDisplayMessage), .subject_name = d.name });
         fireworks.played_today[display] = 1;
         logging::logger("fireworks").info("display {} starts at {:.1f} s, {} shots from {} launchers", d.name, from.value, d.shots.size(), standing);
         return true;
@@ -259,9 +259,16 @@ namespace rct3::scene::park
         const f32 minutes = scene.day_clock.time * kMinutesPerDay;
         for (usize i = 0; i < fireworks.displays.size(); ++i)
         {
+            bool posted = fireworks.posted_message[i] != 0;
+            const bool announces = particles::display_announces(fireworks.displays[i], posted, std::ranges::contains(fireworks.playing, i, &ParkFireworks::Playing::display), scene.park.date.month, minutes);
             bool played = fireworks.played_today[i] != 0;
             const bool starts = particles::display_starts(fireworks.displays[i], played, scene.park.date.month, minutes);
             fireworks.played_today[i] = played ? 1 : 0;
+            // A start the clock came to without passing the time before it, as an always-night park's does from
+            // its morning to its evening, is told of as it begins.
+            if (announces || (starts && !posted))
+                simulation::park::post(scene.park.messages, { .text_key = std::string(kDisplayMessage), .subject_name = fireworks.displays[i].name });
+            fireworks.posted_message[i] = posted || starts ? 1 : 0;
             if (starts)
                 (void)start_park_display(scene, i);
         }

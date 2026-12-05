@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The park's firework displays (particles/display.hpp), put on as scheduled: on each day of a month a display
-// runs in, once the time of day reaches its start, a message tells the player and the display plays to its
-// music. It plays once a day, and displays due at the same time play together, each on its own clock, as a saved
+// runs in, a message tells the player a little before its start time that it is about to begin, and once the time
+// of day reaches its start the display plays to its music. It plays once a day, and displays due at the same time play together, each on its own clock, as a saved
 // park with many displays set for one hour holds them all started. A park saved during a show goes on with it. Each shot sets its firework effect off from its tube of the launcher placed in the park; the effect
 // itself carries the shell up and bursts it. A laser shot shines its beams from its tube for the laser's run, drawn
 // after the world as thin lines of light added to what is behind them. A drawing laser sweeps its one beam over its
@@ -37,7 +37,7 @@ namespace rct3::scene::park
 
     struct ParkScene;
 
-    /// Text key of the message a display starting posts; its icon takes the camera to the show.
+    /// Text key of the message a display about to begin posts; its icon takes the camera to the show once it plays.
     inline constexpr std::string_view kDisplayMessage = "FireworkDisplay_AboutToStart";
 
     struct ParkFireworks
@@ -78,7 +78,8 @@ namespace rct3::scene::park
         };
 
         std::vector<particles::Display> displays;
-        std::vector<u8> played_today; ///< By display: started today, so a day starts it once
+        std::vector<u8> played_today;   ///< By display: started today, so a day starts it once
+        std::vector<u8> posted_message; ///< By display: told the player it is about to begin, and not started since
         std::vector<Playing> playing;
         std::vector<Shining> lasers;
         std::vector<Spot> spots;
@@ -94,8 +95,7 @@ namespace rct3::scene::park
     std::vector<particles::DisplayState> park_display_states(const ParkFireworks& fireworks);
     void destroy_park_fireworks(render::Device& device, ParkFireworks& fireworks);
     /// Starts display `display` at once, beside any others playing, or again if it plays; false when there is no such
-    /// display. From its beginning a message tells the player; `from` later, as a show a saved park was playing, its
-    /// shots before then are taken as gone off.
+    /// display; `from` later, as a show a saved park was playing, its shots before then are taken as gone off.
     bool start_park_display(ParkScene& scene, usize display, units::Seconds from = { });
     /// Stops every display playing.
     void stop_park_display(ParkScene& scene);
@@ -105,7 +105,7 @@ namespace rct3::scene::park
     /// Where each standing launcher of display `display` fires its first tube from and which way it points now, as
     /// aimed; none when it does not play.
     std::vector<rct3::park::object::PlacedEffect> park_display_tubes(const ParkScene& scene, usize display);
-    /// A tick of the park's: starts the displays that fall due, ends those playing once their time is up, and tells
+    /// A tick of the park's: tells the player of the displays about to begin, starts those that fall due, ends those playing once their time is up, and tells
     /// the simulation which play, which ended and the shots they fired this tick (simulation::FireworkShow), so guests
     /// watch them the same however the frames fall.
     void tick_park_fireworks(ParkScene& scene);

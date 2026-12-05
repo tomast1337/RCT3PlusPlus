@@ -757,7 +757,7 @@ namespace rct3::parkfile
             end_chunk(w, at);
         }
         if (park.displays)
-            put_chunk(w, "FWKS", 1, *park.displays);
+            put_chunk(w, "FWKS", 2, *park.displays);
         return w.take();
     }
 
@@ -901,8 +901,10 @@ namespace rct3::parkfile
             }
             if (tag == "FWKS")
             {
-                if (park.displays || version != 1)
+                if (park.displays || version < 1 || version > 2) // 2 adds whether each has told of its start
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
+                if (version < 2)
+                    return { };
                 return get_chunk(tag, body, park.displays.emplace());
             }
             each_chunk(park, [&](std::string_view name, auto& value) {

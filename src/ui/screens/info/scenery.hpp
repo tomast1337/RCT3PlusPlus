@@ -89,6 +89,7 @@ namespace rct3::ui::screens::info
         std::u16string name { }; ///< Empty for the default
         usize number = 1;        ///< Of the room among the park's rooms of its kind, from 1, for its name
         units::Money ticket { };
+        bool free = false; ///< The park has free rides, so the complex charges nothing
         bool open = false;
         i64 people = 0; ///< In the complex
         usize dirt = 0; ///< How dirty its water is, in six steps, cleanest 0

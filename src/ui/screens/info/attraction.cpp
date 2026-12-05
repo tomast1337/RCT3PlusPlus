@@ -297,8 +297,8 @@ namespace rct3::ui::screens::info
             add(page, strings, "AttractionFinancesDialogLabel_TotalProfit", money_text(units.currency, a.total_profit + (f.takings ? f.takings->income : units::Money { })));
             if (f.ride == nullptr)
                 return;
-            // A park with free rides has no ticket to price on its rides; its galleries and facilities still charge.
-            if (f.free_rides && (f.ride->kind == save::model::RideKind::Tracked || f.ride->kind == save::model::RideKind::Flat))
+            // A park with free rides has no ticket to price on its rides and galleries; its facilities still charge.
+            if (f.free_rides && f.ride->kind != save::model::RideKind::Special)
             {
                 page.lines.push_back({ text(strings, "FinancialSummary_FreeRides"), { }, false, "FinancialSummary_FreeRides" });
                 return;

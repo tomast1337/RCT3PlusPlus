@@ -68,10 +68,10 @@ namespace
     // A panel to compare: the size of the picture in units, and how to draw its frame in a look.
     struct PanelCase
     {
-        std::string_view name;
-        f32 width;
-        f32 height;
-        std::function<void(ui::DrawContext&, PanelLook, ui::Rect view)> draw;
+        std::string_view name { };
+        f32 width { };
+        f32 height { };
+        std::function<void(ui::DrawContext&, PanelLook, ui::Rect view)> draw { };
     };
 
     // The round panel in a corner, with a page of lines so the strip shows. Its style picks the look.
@@ -299,17 +299,25 @@ namespace
         usize pixels = 0;
     };
 
+    // How far apart the two looks are, and a picture of where.
+    struct Comparison
+    {
+        Score score { };
+        ovl::texture::RgbaImage diff { };
+    };
+
     bool is_background(const u8* p)
     {
         return p[0] == kBackground.r && p[1] == kBackground.g && p[2] == kBackground.b;
     }
 
-    Score compare(const ovl::texture::RgbaImage& a, const ovl::texture::RgbaImage& b, ovl::texture::RgbaImage& diff)
+    Comparison compare(const ovl::texture::RgbaImage& a, const ovl::texture::RgbaImage& b)
     {
-        Score score;
+        Comparison result { .score = { }, .diff = ui::blank_picture(a.width, a.height, ui::hex("#000000")) };
+        Score& score = result.score;
+        ovl::texture::RgbaImage& diff = result.diff;
         f64 total = 0;
         usize far = 0;
-        diff = ui::blank_picture(a.width, a.height, ui::hex("#000000"));
         for (usize i = 0; i < a.pixels.size(); i += 4)
         {
             const u8* pa = &a.pixels[i];
@@ -336,7 +344,7 @@ namespace
             score.mean = total / static_cast<f64>(score.pixels);
             score.far = static_cast<f64>(far) / static_cast<f64>(score.pixels);
         }
-        return score;
+        return result;
     }
 
     ovl::texture::RgbaImage render(const PanelCase& panel, PanelLook look, const Assets& assets, f32 scale)
@@ -387,10 +395,14 @@ namespace
         return assets;
     }
 
-    bool parse_float(std::string_view text, f32& out)
+    // A number above 0, the whole of `text`.
+    std::optional<f32> parse_positive(std::string_view text)
     {
-        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), out);
-        return error == std::errc { } && end == text.data() + text.size() && out > 0;
+        f32 value = 0;
+        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+        if (error != std::errc { } || end != text.data() + text.size() || value <= 0)
+            return std::nullopt;
+        return value;
     }
 
     i32 usage(const char* argv0)
@@ -404,6 +416,8 @@ namespace
 int main(int argc, char** argv)
 {
     rct3::logging::configure({ .memory_capacity = 0, .plain = true });
+
+    // 1. Read the arguments and check the panels named.
     std::filesystem::path out_dir = "build/panel-look";
     f32 scale = 1;
     f32 threshold = 12;
@@ -419,13 +433,17 @@ int main(int argc, char** argv)
             out_dir = argv[++i];
         else if (arg == "--scale" && has_value)
         {
-            if (!parse_float(argv[++i], scale))
+            const auto value = parse_positive(argv[++i]);
+            if (!value)
                 return usage(argv[0]);
+            scale = *value;
         }
         else if (arg == "--threshold" && has_value)
         {
-            if (!parse_float(argv[++i], threshold))
+            const auto value = parse_positive(argv[++i]);
+            if (!value)
                 return usage(argv[0]);
+            threshold = *value;
         }
         else if (arg == "--game" && has_value)
             game = argv[++i];
@@ -449,26 +467,28 @@ int main(int argc, char** argv)
         }
     }
 
+    // 2. Load the game's skins and make the output folder.
     const auto install = game ? config::game::open_game_install(*game) : config::game::find_game_install(config::Environment::from_process());
     if (!install)
     {
-        out.error("{}", config::game::describe(install.error()).c_str());
+        out.error("{}", config::game::describe(install.error()));
         return 2;
     }
     const auto assets = load_assets(*install);
     if (!assets)
     {
-        out.error("skins: {}", assets.error().c_str());
+        out.error("skins: {}", assets.error());
         return 2;
     }
     std::error_code error;
     std::filesystem::create_directories(out_dir, error);
     if (error)
     {
-        out.error("{}: {}", out_dir.string().c_str(), error.message().c_str());
+        out.error("{}: {}", out_dir.string(), error.message());
         return 2;
     }
 
+    // 3. Draw each panel in both looks, save the three pictures and score the difference.
     bool flagged = false;
     for (const PanelCase& panel : cases)
     {
@@ -476,19 +496,18 @@ int main(int argc, char** argv)
             continue;
         const ovl::texture::RgbaImage texture = render(panel, PanelLook::Texture, *assets, scale);
         const ovl::texture::RgbaImage coded = render(panel, PanelLook::Coded, *assets, scale);
-        ovl::texture::RgbaImage diff;
-        const Score score = compare(texture, coded, diff);
-        const std::string stem = std::string(panel.name);
-        for (const auto& [suffix, picture] : { std::pair { "texture", &texture }, { "coded", &coded }, { "diff", &diff } })
+        const Comparison comparison = compare(texture, coded);
+        const Score& score = comparison.score;
+        for (const auto& [suffix, picture] : { std::pair { "texture", &texture }, { "coded", &coded }, { "diff", &comparison.diff } })
         {
-            const auto path = out_dir / std::format("{}.{}.png", stem, suffix);
+            const auto path = out_dir / std::format("{}.{}.png", panel.name, suffix);
             if (auto saved = image::save_png(path, *picture); !saved)
-                out.error("{}", saved.error().c_str());
+                out.error("{}", saved.error());
         }
         const bool over = score.mean > threshold;
         flagged = flagged || over;
-        out.info("{:<15} score {:6.2f}  far {:5.1f}%  over {:d} px{}", stem.c_str(), score.mean, score.far * 100, score.pixels, over ? "  FLAGGED: keep it on the texture" : "");
+        out.info("{:<15} score {:6.2f}  far {:5.1f}%  over {:d} px{}", panel.name, score.mean, score.far * 100, score.pixels, over ? "  FLAGGED: keep it on the texture" : "");
     }
-    out.info("pictures in {} (game art: do not commit)", out_dir.string().c_str());
+    out.info("pictures in {} (game art: do not commit)", out_dir.string());
     return flagged ? 1 : 0;
 }

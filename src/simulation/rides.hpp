@@ -185,6 +185,16 @@ namespace rct3::simulation
         save::model::RideGraphs first_leg { };
         usize leg_samples = 0;
         bool leg_counts = true; ///< The run under way set off from a station riders get on at, or while tested
+        /// A run from one station to the next, and the doors of the station it ends at.
+        struct Leg
+        {
+            units::Seconds time { };
+            units::Distance length { };
+            bool exit = false;
+            bool entrance = false;
+        };
+        std::vector<Leg> legs_done { }; ///< Of the lap under way
+        std::vector<Leg> lap_legs { };  ///< Of the last lap told
     };
 
     /// A ride whose trains have crashed, and how long since the last did. A crashed train's cars fly off as

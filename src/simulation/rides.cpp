@@ -656,7 +656,9 @@ namespace rct3::simulation
                         {
                             fleet->first_leg = std::move(graphs);
                             fleet->leg_samples = samples;
+                            fleet->legs_done.clear();
                         }
+                        fleet->legs_done.push_back({ .time = { leg_time }, .length = leg.ride_length, .exit = has_exit, .entrance = has_entrance });
                         // Each run weighs as much as those before it together, over their count.
                         ++fleet->legs;
                         const f32 share = 1.0f / static_cast<f32>(fleet->legs);
@@ -693,6 +695,7 @@ namespace rct3::simulation
                         fleet->lap_samples = fleet->leg_samples;
                         fleet->lap_results = fleet->legs_mean;
                         fleet->lap_time = fleet->legs_time;
+                        fleet->lap_legs = fleet->legs_done;
                         fleet->lap_done = fleet->first_leg;
                         ride.untested = false;
                     }

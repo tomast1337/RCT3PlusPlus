@@ -288,11 +288,10 @@ namespace rct3::ui::screens::info
             const bool ride = f.ride != nullptr && f.ride->kind != save::model::RideKind::Special;
             add(page, strings, ride ? "AttractionFinancesDialogLabel_ProjectedRunningCost" : "AttractionFinancesDialogLabel_RunningCost", hourly(running));
             add(page, strings, "AttractionFinancesDialogLabel_Profit", f.takings ? hourly(f.takings->income_per_hour - running) : missing());
-            // shortcut: the park's mechanics inspect without charging the ride, so its cost is unknown; fill it once
-            // an inspection costs something.
-            // The total under a gap, but for a ride, whose inspection line takes the room.
+            // Mechanics inspect a ride for their wages alone, so an inspection costs it nothing. Without that line
+            // the total sits under a gap.
             if (ride)
-                add(page, strings, "AttractionFinancesDialogLabel_CostPerInspection", missing());
+                add(page, strings, "AttractionFinancesDialogLabel_CostPerInspection", money_text(units.currency, units::Money { }));
             else
                 page.lines.push_back({ });
             add(page, strings, "AttractionFinancesDialogLabel_TotalProfit", money_text(units.currency, a.total_profit + (f.takings ? f.takings->income : units::Money { })));

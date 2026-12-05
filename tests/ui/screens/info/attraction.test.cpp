@@ -630,7 +630,7 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     CHECK(value(page, u"Upkeep") == money(100 * weekly) + u" an hour");
     CHECK(value(page, u"Gain") == kMissingValue);
     CHECK(value(page, u"Profit") == money(10'000));
-    CHECK(value(page, u"Inspection") == kMissingValue); // The park charges nothing for one yet
+    CHECK(value(page, u"Inspection") == money(0)); // Mechanics inspect for their wages alone
     page = attraction_page(AttractionTab::Customers, f, s, units);
     CHECK(value(page, u"Built") == kMissingValue);
     CHECK(value(page, u"Favourite of") == u"2");

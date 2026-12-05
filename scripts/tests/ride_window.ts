@@ -93,8 +93,8 @@ await ui.click("info/Attraction_Finances");
 await frames(10);
 for (const key of ["Income", "ProjectedRunningCost", "Profit"])
     expect(value(`AttractionFinancesDialogLabel_${key}`).includes(hourly), `${key} an hour`);
-// The cost of an inspection, which the park does not charge yet.
-expect(value("AttractionFinancesDialogLabel_CostPerInspection") === "?", "the cost per inspection line");
+// The cost of an inspection: nothing, the mechanics' wages pay for it.
+expect(digits(value("AttractionFinancesDialogLabel_CostPerInspection")) === 0, "the cost per inspection line");
 const total = digits(value("AttractionFinancesDialogLabel_TotalProfit"));
 const taken = rides.list()[coaster.index];
 expect(

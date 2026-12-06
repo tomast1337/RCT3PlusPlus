@@ -906,6 +906,9 @@ namespace rct3::scene::park
             train.boost_pull *= train.mass.value / mass.value;
             train.mass = mass;
         }
+        // shortcut: the train's cars all open as the one fitted does, upgrade if a train mixes cars with and without
+        // restraints.
+        train.opening = { model.opening };
         if (rules != nullptr && rules->station_speed)
             train.station_speed = rules->station_speed->value;
         if (rules != nullptr)

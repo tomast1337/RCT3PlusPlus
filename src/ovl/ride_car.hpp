@@ -97,6 +97,10 @@ namespace rct3::ovl
         /// turning to its left and turning to its right (as the car's model has its +X to its right). None where
         /// it has none, as in every car but rowing boats.
         std::array<std::optional<i32>, 3> rowing { };
+        /// Of the visual's animations, by number, the ones its cars stop at a station by: doors opening, restraints
+        /// opening, restraints closing and doors closing. None where it has none: a car without doors or restraints
+        /// lets its riders off at once.
+        std::array<std::optional<i32>, 4> station_motions { };
         /// Every reference in the record, in file order. Besides the visual it holds further "svd" items for
         /// parts of the car, such as seats and wheels.
         std::vector<ItemReference> references;

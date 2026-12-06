@@ -906,9 +906,6 @@ namespace rct3::scene::park
             train.boost_pull *= train.mass.value / mass.value;
             train.mass = mass;
         }
-        // shortcut: the train's cars all open as the one fitted does, upgrade if a train mixes cars with and without
-        // restraints.
-        train.opening = { model.opening };
         if (rules != nullptr && rules->station_speed)
             train.station_speed = rules->station_speed->value;
         if (rules != nullptr)
@@ -948,6 +945,7 @@ namespace rct3::scene::park
             {
                 // Each design weighs as its car's model has it; the first train's cars stand in the order it lists them.
                 simulation::TrainKind kind;
+                std::array<f32, 4> slowest { }; // Of the train's cars, the longest each of their station motions takes
                 auto design = ride.trains.front().cars.begin();
                 for (const usize car : cars)
                 {
@@ -956,13 +954,22 @@ namespace rct3::scene::park
                     design = std::ranges::find_if(design, ride.trains.front().cars.end(), [](const save::model::Car& c) { return c.position_valid && c.design_slot >= 0; });
                     if (design == ride.trains.front().cars.end())
                         break;
-                    if (const auto piece = scene.models.find(rct3::park::object::model_ref(scene.cars[car])); piece != scene.models.end() && static_cast<usize>(design->design_slot) < kind.designs.size())
-                        kind.designs[static_cast<usize>(design->design_slot)] = simulation::CarTraits { .mass = units::Mass { piece->second.mass } };
+                    if (const auto piece = scene.models.find(rct3::park::object::model_ref(scene.cars[car])); piece != scene.models.end())
+                    {
+                        if (static_cast<usize>(design->design_slot) < kind.designs.size())
+                            kind.designs[static_cast<usize>(design->design_slot)] = simulation::CarTraits { .mass = units::Mass { piece->second.mass } };
+                        for (usize i = 0; i < slowest.size(); ++i)
+                            slowest[i] = std::max(slowest[i], piece->second.station_motions[i]);
+                    }
                     ++design;
                 }
                 const units::Mass mass = simulation::train_mass(kind, ride.trains.front());
                 for (simulation::Coaster& train : fleet->trains)
+                {
                     fit_car(train, model->second, mass, ride_index.value < scene.track_rules.size() ? &scene.track_rules[ride_index.value] : nullptr);
+                    train.opening = { slowest[0] + slowest[1] };
+                    train.closing = { slowest[2] + slowest[3] };
+                }
             }
         // Each lift's car carries a train as long as its track, at its kind's speeds, letting it go as steeply as
         // that track points down at the top.

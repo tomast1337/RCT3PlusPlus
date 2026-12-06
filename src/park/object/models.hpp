@@ -338,9 +338,9 @@ namespace rct3::park::object
         /// Of a rowing boat whose rig moves its oars: its motions rowing straight on, turning to its left and to
         /// its right (ovl::RideCar::rowing).
         std::optional<std::array<usize, 3>> rowing;
-        /// Of a ride's car, how long its doors and restraints take to open at a station and to close again before it
-        /// leaves, seconds: its motions for them (ovl::RideCar::station_motions) one after another.
-        f32 opening = 0;
+        /// Of a ride's car, how long its doors take to open at a station, its restraints to open, its restraints to
+        /// close and its doors to close, seconds: its motions for them (ovl::RideCar::station_motions); 0 for none.
+        std::array<f32, 4> station_motions { };
         /// Of a flat ride, the walkways its riders take to and from their seats, model space; empty for most.
         ride::Walkways walkways;
         /// The lamps it carries, from the finest level that marks any (see model_lights.hpp). A lamp on a bone

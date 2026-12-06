@@ -991,7 +991,7 @@ namespace rct3::simulation
                     // A train's cars open their doors and restraints as it stops and close them again before it goes,
                     // tested or not; its loading wait is counted from when they are open.
                     // shortcut: its riders get off and on the moment it stops, upgrade when guests are shown boarding.
-                    const f32 opening = fleet != nullptr ? fleet->trains[*standing[station]].opening.value : 0.0f;
+                    const f32 opening = fleet != nullptr ? fleet->trains[*standing[station]].opening.value + fleet->trains[*standing[station]].closing.value : 0.0f;
                     const bool out_of_wait = fleet == nullptr && rules.max_wait && timer.value >= rules.max_wait->value;
                     bool go = timer.value >= opening && (attraction.testing ? !walking : departs(rules, riders->size(), ride.capacity, timer.value - opening) && (!walking || out_of_wait));
                     // Told to, a ready train waits for one ready at each station beside it told the same; then all go.
@@ -1064,7 +1064,7 @@ namespace rct3::simulation
             // and another is held up behind it (within a centimetre: positions far round a long track lose that much
             // to rounding).
             const auto* leaving = r.try_get<Departure>(e);
-            if (fleet != nullptr && standing[0] && leaving != nullptr && leaving->leave_on_arrival && ride.loading.value >= fleet->trains[*standing[0]].opening.value + (leaving->min_wait ? leaving->min_wait->value : 0.0f) && !fleet->trains[*standing[0]].running && !upkeep.broken && std::ranges::none_of(fleet->riders[*standing[0]], on_their_way))
+            if (fleet != nullptr && standing[0] && leaving != nullptr && leaving->leave_on_arrival && ride.loading.value >= fleet->trains[*standing[0]].opening.value + fleet->trains[*standing[0]].closing.value + (leaving->min_wait ? leaving->min_wait->value : 0.0f) && !fleet->trains[*standing[0]].running && !upkeep.broken && std::ranges::none_of(fleet->riders[*standing[0]], on_their_way))
             {
                 for (usize t = 0; t < fleet->trains.size(); ++t)
                     if (t != *standing[0] && fleet->trains[t].running && room_ahead(fleet->trains, t) < 0.01f)

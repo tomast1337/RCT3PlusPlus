@@ -275,11 +275,11 @@ namespace rct3::simulation
     usize resume_saved_swimmers(SimWorld& world, const save::model::PeopleModel& people, std::span<const entt::entity> guests);
     /// Puts the guests the park had using what stands by its paths (`guests` by place in `people`) back to it:
     /// on a bench, at a view, at a water cannon, round an entertainer (`staff` by place in `people`) whose show
-    /// starts again for them; puts in their hands and pockets the food, drink and empties they carried, telling
+    /// starts again for them, watching a firework display (`displays` the park's, by their object ids); puts in their hands and pockets the food, drink and empties they carried, telling
     /// empties by `kinds`, and a map they carried anywhere; and gives them back their passport's stamps. Returns how
     /// many it put back to a use. Call after start_guests, import_staff,
     /// import_path_items and import_sights.
-    usize resume_saved_uses(SimWorld& world, const save::model::PeopleModel& people, std::span<const entt::entity> guests, std::span<const entt::entity> staff, std::span<const save::model::UsePoint> points, const rct3::park::CarriedKinds& kinds = { });
+    usize resume_saved_uses(SimWorld& world, const save::model::PeopleModel& people, std::span<const entt::entity> guests, std::span<const entt::entity> staff, std::span<const save::model::UsePoint> points, const rct3::park::CarriedKinds& kinds = { }, std::span<const u64> displays = { });
     /// The items among `kinds` a park may give as its passport gift: souvenirs, sold for a price, neither eaten nor
     /// drunk, nor maps.
     [[nodiscard]] std::vector<const rct3::park::CarriedKind*> passport_gifts(const rct3::park::CarriedKinds& kinds);

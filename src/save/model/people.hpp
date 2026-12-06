@@ -346,6 +346,8 @@ namespace rct3::save::model
         std::optional<f32> pool_preference { };
         std::optional<units::Seconds> time_in_pool { }; ///< Still to swim, while in a pool
         std::optional<f32> price_modifier { };          ///< Willingness-to-pay multiplier
+        /// While watching a display: the fireworks, lasers and water jets they have seen go off near them
+        std::array<i32, 3> shots_seen { };
     };
 
     // ----- staff -----

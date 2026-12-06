@@ -1231,7 +1231,11 @@ namespace rct3::scene::park
                     const auto placed_staff = kept != nullptr ? parkfile::place_staff(scene.sim, *kept) : std::vector<entt::entity> { };
                     auto staff = kept != nullptr ? by_look(scene.people.staff.size(), placed_staff, kept->staff) : simulation::import_staff(scene.sim, scene.people);
                     if (kept == nullptr)
-                        simulation::resume_saved_uses(scene.sim, scene.people, guests, staff, world.use_points, scene.carried);
+                    {
+                        std::vector<u64> displays;
+                        std::ranges::transform(scene.fireworks.displays, std::back_inserter(displays), &particles::Display::object);
+                        simulation::resume_saved_uses(scene.sim, scene.people, guests, staff, world.use_points, scene.carried, displays);
+                    }
                     simulation::import_passport_rules(scene.sim, scene.people, world.use_points, scene.carried);
                     if (kept != nullptr && kept->passport)
                         scene.sim.registry.ctx().insert_or_assign(*kept->passport);

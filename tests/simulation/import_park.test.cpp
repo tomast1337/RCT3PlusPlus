@@ -5,6 +5,7 @@
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
 #include "simulation/crowds.hpp"
+#include "simulation/fireworks.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/import_people.hpp"
 #include "simulation/rides.hpp"
@@ -736,6 +737,38 @@ TEST_CASE("a guest the park had heading for a bin puts their empties in it, as m
     const auto& left = r.get<simulation::Carried>(guests[0]);
     CHECK_FALSE(left.held);
     CHECK(left.pocketed == 1);
+}
+
+TEST_CASE("guests the park had watching a display watch on with what they had seen, or are let down")
+{
+    simulation::SimWorld world;
+    const auto tile = world.paths.add({ 2, 1, 0 });
+    const glm::vec3 middle = world.paths.centre(tile);
+    auto& r = world.registry;
+    save::model::PeopleModel people;
+    for (const u64 display : { 700, 999 })
+    {
+        save::model::Guest& g = people.guests.emplace_back();
+        g.in_park = true;
+        g.person.id = people.guests.size();
+        g.person.state = static_cast<save::model::PersonState>(save::model::GuestState::WatchingFireworks);
+        g.person.state_target.id = display;
+        g.person.position = { middle.x, 0, middle.z };
+        g.shots_seen = { 1, 4, 70000 };
+    }
+    const std::array<u64, 2> displays { 600, 700 };
+
+    const auto guests = simulation::import_guests(world, people);
+    simulation::start_guests(world);
+    CHECK(simulation::resume_saved_uses(world, people, guests, { }, { }, { }, displays) == 2);
+    const auto& watching = r.get<simulation::FireworkWatcher>(guests[0]);
+    CHECK(watching.display == 1);
+    CHECK(watching.seen == std::array<u16, 3> { 1, 4, 0xffff });
+    CHECK(r.get<simulation::Linger>(guests[0]).at == simulation::PathItemKind::Sight);
+    // A display the park does not list plays for no one: its watcher is let down once the shows are looked at.
+    CHECK(r.get<simulation::FireworkWatcher>(guests[1]).display == displays.size());
+    simulation::watch_fireworks(world);
+    CHECK(r.get<simulation::FireworkWatcher>(guests[1]).let_down.has_value());
 }
 
 TEST_CASE("passport stamps, the gift and the park's passport rules come back from a saved park")

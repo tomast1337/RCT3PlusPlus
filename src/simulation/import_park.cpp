@@ -17,6 +17,7 @@
 #include "simulation/components.hpp"
 #include "simulation/crowds.hpp"
 #include "simulation/day_clock.hpp"
+#include "simulation/fireworks.hpp"
 #include "simulation/galleries.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
@@ -2173,7 +2174,7 @@ namespace rct3::simulation
         return resumed;
     }
 
-    usize resume_saved_uses(SimWorld& world, const save::model::PeopleModel& people, std::span<const entt::entity> guests, std::span<const entt::entity> staff, std::span<const save::model::UsePoint> points, const rct3::park::CarriedKinds& kinds)
+    usize resume_saved_uses(SimWorld& world, const save::model::PeopleModel& people, std::span<const entt::entity> guests, std::span<const entt::entity> staff, std::span<const save::model::UsePoint> points, const rct3::park::CarriedKinds& kinds, std::span<const u64> displays)
     {
         auto& r = world.registry;
         using save::model::GuestState;
@@ -2315,6 +2316,16 @@ namespace rct3::simulation
                 }
                 const glm::vec3 off = r.get<Pose>(g).position - r.get<Pose>(star).position;
                 r.emplace<Watching>(g, Watching { .star = star, .angle = { math::atan2(off.x, off.z) } });
+                ++resumed;
+            }
+            else if (state == std::to_underlying(GuestState::WatchingFireworks))
+            {
+                // Watching their display on with what they have seen of it; one not playing lets them down.
+                FireworkWatcher watcher { .display = static_cast<u32>(std::ranges::find(displays, saved.person.state_target.id) - displays.begin()) };
+                for (usize sight = 0; sight < watcher.seen.size(); ++sight)
+                    watcher.seen[sight] = static_cast<u16>(std::clamp(saved.shots_seen[sight], 0, 0xffff));
+                r.emplace<Linger>(g, Linger { .at = PathItemKind::Sight, .left = kWatchAtMost });
+                r.emplace<FireworkWatcher>(g, watcher);
                 ++resumed;
             }
         }

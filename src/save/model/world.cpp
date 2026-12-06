@@ -902,6 +902,7 @@ namespace rct3::save::model
         Issues issues;
         Resolver resolver(file, index);
 
+        // 1. The kind of object each class holds; a path class also names its kind of path.
         std::vector<Kind> kinds(file.classes.size(), Kind::None);
         std::vector<std::optional<PathKind>> path_class_kind(file.classes.size());
         for (usize i = 0; i < file.classes.size(); ++i)
@@ -950,241 +951,243 @@ namespace rct3::save::model
             }
         }
 
+        // 2. Read each object of a kind known here; a park holds one of each singleton.
         bool have_terrain = false, have_water = false, have_weather = false, have_sky = false, have_time = false, have_camera = false;
         std::vector<u64> path_scenery; // parallel to m.paths: link id or 0
-
-        const auto singleton = [&](bool& seen, const DecodedObject& o) {
-            if (seen)
-            {
-                issues.add(WorldIssueKind::DuplicateSingleton, o.id);
-                return false;
-            }
-            seen = true;
-            return true;
-        };
-
-        for (const auto& obj : file.objects)
         {
-            const Kind kind = kinds[obj.class_index];
-            if (kind == Kind::None)
-                continue;
-            auto decoded = decode_object(file, obj);
-            if (!decoded)
-                return std::unexpected(decoded.error());
-            const DecodedObject& o = *decoded;
-
-            switch (kind)
-            {
-                case Kind::None:
-                    break;
-                case Kind::Terrain:
+            const auto singleton = [&](bool& seen, const DecodedObject& o) {
+                if (seen)
                 {
-                    if (!singleton(have_terrain, o))
+                    issues.add(WorldIssueKind::DuplicateSingleton, o.id);
+                    return false;
+                }
+                seen = true;
+                return true;
+            };
+
+            for (const auto& obj : file.objects)
+            {
+                const Kind kind = kinds[obj.class_index];
+                if (kind == Kind::None)
+                    continue;
+                auto decoded = decode_object(file, obj);
+                if (!decoded)
+                    return std::unexpected(decoded.error());
+                const DecodedObject& o = *decoded;
+
+                switch (kind)
+                {
+                    case Kind::None:
                         break;
-                    if (const auto blob = get_blob(o.find(names::kTerrainBlob)))
+                    case Kind::Terrain:
                     {
-                        if (auto g = decode_terrain(*blob))
-                            m.terrain = std::move(*g);
-                        else
-                            issues.add(WorldIssueKind::BadTerrainBlob, o.id);
-                    }
-                    else
-                    {
-                        issues.add(WorldIssueKind::BadTerrainBlob, o.id);
-                    }
-                    if (const auto blob = get_blob(o.find(names::kSkirtBlob)))
-                    {
-                        if (auto trees = decode_skirt_trees(*blob))
+                        if (!singleton(have_terrain, o))
+                            break;
+                        if (const auto blob = get_blob(o.find(names::kTerrainBlob)))
                         {
-                            m.skirt_trees.reserve(trees->size());
-                            for (const auto& t : *trees)
+                            if (auto g = decode_terrain(*blob))
+                                m.terrain = std::move(*g);
+                            else
+                                issues.add(WorldIssueKind::BadTerrainBlob, o.id);
+                        }
+                        else
+                        {
+                            issues.add(WorldIssueKind::BadTerrainBlob, o.id);
+                        }
+                        if (const auto blob = get_blob(o.find(names::kSkirtBlob)))
+                        {
+                            if (auto trees = decode_skirt_trees(*blob))
                             {
-                                m.skirt_trees.push_back({ t.scenery_ref, t.position, { } });
+                                m.skirt_trees.reserve(trees->size());
+                                for (const auto& t : *trees)
+                                {
+                                    m.skirt_trees.push_back({ t.scenery_ref, t.position, { } });
+                                }
+                            }
+                            else
+                            {
+                                issues.add(WorldIssueKind::BadSkirtBlob, o.id);
                             }
                         }
-                        else
+                        if (const auto blob = get_blob(o.find(names::kBlockingBlob)))
                         {
-                            issues.add(WorldIssueKind::BadSkirtBlob, o.id);
+                            m.blocking_scenery.assign(blob->begin(), blob->end());
                         }
-                    }
-                    if (const auto blob = get_blob(o.find(names::kBlockingBlob)))
-                    {
-                        m.blocking_scenery.assign(blob->begin(), blob->end());
-                    }
-                    break;
-                }
-                case Kind::Water:
-                {
-                    if (!singleton(have_water, o))
                         break;
-                    if (const auto blob = get_blob(o.find(names::kWaterBlob)))
+                    }
+                    case Kind::Water:
                     {
-                        if (auto w = decode_water(*blob))
-                            m.water = std::move(*w);
+                        if (!singleton(have_water, o))
+                            break;
+                        if (const auto blob = get_blob(o.find(names::kWaterBlob)))
+                        {
+                            if (auto w = decode_water(*blob))
+                                m.water = std::move(*w);
+                            else
+                                issues.add(WorldIssueKind::BadWaterBlob, o.id);
+                        }
                         else
+                        {
                             issues.add(WorldIssueKind::BadWaterBlob, o.id);
-                    }
-                    else
-                    {
-                        issues.add(WorldIssueKind::BadWaterBlob, o.id);
-                    }
-                    break;
-                }
-                case Kind::Path:
-                {
-                    PathTile t = read_path(o, resolver);
-                    const auto expected_kind = path_class_kind[obj.class_index];
-                    if (expected_kind && *expected_kind != t.kind)
-                        issues.add(WorldIssueKind::PathKindMismatch, o.id);
-                    path_scenery.push_back(t.elevation ? t.elevation->scenery_ref : 0);
-                    m.paths.push_back(std::move(t));
-                    break;
-                }
-                case Kind::QueueLine:
-                {
-                    m.queue_lines.push_back(
-                        {
-                            .id = o.id,
-                            .head_ref = get_ref(o.find(names::kQueueHead)).value_or(0),
-                            .length = int_or(o.find(names::kQueueSize)),
-                            .ride_ref = get_ref(o.find(names::kQueueRide)).value_or(0),
-                            .station_index = int_or(o.find(names::kQueueStation)),
-                        });
-                    break;
-                }
-                case Kind::Scenery:
-                    m.objects.push_back(read_scenery(o));
-                    break;
-                case Kind::Bin:
-                {
-                    // Never emptied is stored as a time before the park began.
-                    const auto emptied = get_float(o.find(names::kBinEmptied));
-                    m.use_points.push_back({ .id = o.id, .object_ref = get_ref(o.find(names::kBehaviourOwner)).value_or(0) });
-                    m.bins.push_back(
-                        {
-                            .object_ref = get_ref(o.find(names::kBehaviourOwner)).value_or(0),
-                            .capacity = float_or(o.find(names::kBinCapacity)),
-                            .contents = float_or(o.find(names::kBinContents)),
-                            .last_emptied = emptied && *emptied >= 0 ? emptied : std::nullopt,
-                        });
-                    break;
-                }
-                case Kind::FlowerBed:
-                    m.flower_beds.push_back({ .object_ref = get_ref(o.find(names::kBehaviourOwner)).value_or(0), .water = float_or(o.find(names::kFlowerBedWater), -1) });
-                    break;
-                case Kind::Sign:
-                {
-                    m.signs.push_back(
-                        {
-                            .object_ref = get_ref(o.find(names::kBehaviourOwner)).value_or(0),
-                            .kind = int_or(o.find(names::kSignKind)),
-                            .text = string_or(o.find(names::kSignText)),
-                        });
-                    break;
-                }
-                case Kind::Bench:
-                    if (const auto owner = get_ref(o.find(names::kBehaviourOwner)))
-                    {
-                        m.benches.push_back(*owner);
-                        m.use_points.push_back({ .id = o.id, .object_ref = *owner });
-                    }
-                    break;
-                case Kind::UsePoint:
-                    if (const auto owner = get_ref(o.find(names::kBehaviourOwner)))
-                        m.use_points.push_back({ .id = o.id, .object_ref = *owner, .stamp_colour = get_int(o.find(names::kStampColour)).transform([](i64 c) { return static_cast<i32>(c); }) });
-                    break;
-                case Kind::Weather:
-                    if (singleton(have_weather, o))
-                        m.weather = read_weather(o);
-                    break;
-                case Kind::Sky:
-                    if (singleton(have_sky, o))
-                    {
-                        if (const auto v = get_int(o.find(names::kSkyIndex)))
-                            m.sky_background = static_cast<i32>(*v);
-                    }
-                    break;
-                case Kind::Time:
-                    if (singleton(have_time, o))
-                        m.time = read_time(o);
-                    break;
-                case Kind::Camera:
-                    if (singleton(have_camera, o))
-                    {
-                        m.camera = Camera { point_of(o.find(names::kCameraPos)), point_of(o.find(names::kCameraOr)) };
-                    }
-                    break;
-                case Kind::Pool:
-                    if (get_bool(o.find(names::kPoolPrototype)).value_or(false))
+                        }
                         break;
-                    m.pool_segments.push_back({ .id = o.id, .col = int_or(o.find(names::kPoolCol)), .row = int_or(o.find(names::kPoolRow)), .type = int_or(o.find(names::kPoolType), -1), .surface = int_or(o.find(names::kPoolSurface)), .depth = int_or(o.find(names::kPoolDepth)), .special = int_or(o.find(names::kPoolSpecial)), .side = int_or(o.find(names::kPoolSide)), .flags = int_or(o.find(names::kPoolFlags)), .complex = int_or(o.find(names::kPoolComplexIndex)) });
-                    if (get_bool(o.find(names::kPoolGroundKept)).value_or(false))
-                    {
-                        auto& ground = m.pool_segments.back().ground.emplace();
-                        for (usize i = 0; i < ground.size(); ++i)
-                            ground[i] = static_cast<f32>(int_or(o.find(names::kPoolGround[i])));
                     }
-                    if (m.pool_segments.back().type == 0)
-                        m.pool_water.push_back({ m.pool_segments.back().col, m.pool_segments.back().row, m.pool_segments.back().surface, m.pool_segments.back().depth });
-                    break;
-                case Kind::PoolComplex:
-                    m.pool_complexes.push_back(
-                        { .index = int_or(o.find(names::kComplexIndex)), .ticket = { get_int(o.find(names::kComplexTicket)).value_or(0) }, .name = string_or(o.find(names::kComplexName)), .wave_height = float_or(o.find(names::kComplexWaveHeight), 8), .wave_frequency = { float_or(o.find(names::kComplexWaveFrequency), 6) }, .wave_on = { float_or(o.find(names::kComplexWaveOn), 30) }, .wave_every = { float_or(o.find(names::kComplexWaveEvery), 60) }, .dirt = float_or(o.find(names::kComplexDirt), 0) });
-                    break;
-                case Kind::ChangingRoom:
-                    if (!get_bool(o.find(names::kPoolPrototype)).value_or(false))
-                        m.changing_rooms.push_back(
+                    case Kind::Path:
+                    {
+                        PathTile t = read_path(o, resolver);
+                        const auto expected_kind = path_class_kind[obj.class_index];
+                        if (expected_kind && *expected_kind != t.kind)
+                            issues.add(WorldIssueKind::PathKindMismatch, o.id);
+                        path_scenery.push_back(t.elevation ? t.elevation->scenery_ref : 0);
+                        m.paths.push_back(std::move(t));
+                        break;
+                    }
+                    case Kind::QueueLine:
+                    {
+                        m.queue_lines.push_back(
                             {
-                                .object_ref = get_ref(o.find(names::kRoomScenery)).value_or(0),
-                                .segment = get_ref(o.find(names::kRoomSegment)).value_or(0),
-                                .open = get_int(o.find(names::kRoomState)) == names::kRoomOpen,
-                                .fluid = int_or(o.find(names::kRoomFluid)),
-                                .guests = get_int(o.find(names::kRoomGuests)).value_or(0),
-                                .takings = { get_int(o.find(names::kRoomTakings)).value_or(0) },
-                                // The broken-down bit of every attraction's flags: a mechanic called to inspect sets a
-                                // repair status too, so the status alone does not tell.
-                                .broken = (get_int(o.find(names::kRoomFlags)).value_or(0) & AttractionCommon::kBrokenDown) != 0,
-                                .inspect_every = int_or(o.find(names::kRoomInspectEvery), ChangingRoomState { }.inspect_every),
-                                .since_inspection = core::none_if_negative(units::Seconds { float_or(o.find(names::kRoomSinceInspection), -1) }),
-                                .fluid_left = { std::clamp(float_or(o.find(names::kRoomFluidLeft), 1), 0.0f, 1.0f) },
+                                .id = o.id,
+                                .head_ref = get_ref(o.find(names::kQueueHead)).value_or(0),
+                                .length = int_or(o.find(names::kQueueSize)),
+                                .ride_ref = get_ref(o.find(names::kQueueRide)).value_or(0),
+                                .station_index = int_or(o.find(names::kQueueStation)),
                             });
-                    break;
-                case Kind::Waterfall:
-                    m.waterfalls.push_back(
-                        {
-                            .lip_left = point_of(o.find(names::kWaterfallLipLeft)),
-                            .lip_right = point_of(o.find(names::kWaterfallLipRight)),
-                            .top = point_of(o.find(names::kWaterfallTop)),
-                            .bottom = point_of(o.find(names::kWaterfallBottom)),
-                            .flow = point_of(o.find(names::kWaterfallFlow)),
-                        });
-                    break;
-                case Kind::Enclosures:
-                {
-                    EnclosureMap& e = m.enclosures;
-                    e.cols = std::max(0, int_or(o.find(names::kEnclosureCols)));
-                    e.rows = std::max(0, int_or(o.find(names::kEnclosureRows)));
-                    if (const auto regions = o.find(names::kEnclosureRegions); regions && regions->kind() == ValueKind::List)
-                        for (const Value& r : regions->items())
-                            e.fences.push_back(get_bool(r.field(names::kEnclosureValid)).value_or(false) ? resolver.surface(get_ref(r.field(names::kEnclosureEntry)).value_or(0)) : std::string());
-                    const auto tiles = o.find(names::kEnclosureTiles);
-                    // A grid that does not fit its size is left empty.
-                    if (!tiles || tiles->kind() != ValueKind::List || tiles->items().size() != static_cast<usize>(e.cols) * static_cast<usize>(e.rows))
-                    {
-                        e = { };
                         break;
                     }
-                    e.tiles.reserve(tiles->items().size());
-                    e.wear.reserve(tiles->items().size());
-                    for (const Value& t : tiles->items())
+                    case Kind::Scenery:
+                        m.objects.push_back(read_scenery(o));
+                        break;
+                    case Kind::Bin:
                     {
-                        const auto region = core::none_if_negative(int_or(t.field(names::kEnclosureTileRegion), -1));
-                        // A tile of a place unused, or of none, is outside.
-                        e.tiles.push_back(region && static_cast<usize>(*region) < e.fences.size() && !e.fences[static_cast<usize>(*region)].empty() ? region : std::nullopt);
-                        const i32 wear = int_or(t.field(names::kEnclosureTileWear));
-                        e.wear.push_back(e.tiles.back() && wear >= 0 && wear <= std::to_underlying(FenceWear::Broken) ? static_cast<FenceWear>(wear) : FenceWear::Sound);
+                        // Never emptied is stored as a time before the park began.
+                        const auto emptied = get_float(o.find(names::kBinEmptied));
+                        m.use_points.push_back({ .id = o.id, .object_ref = get_ref(o.find(names::kBehaviourOwner)).value_or(0) });
+                        m.bins.push_back(
+                            {
+                                .object_ref = get_ref(o.find(names::kBehaviourOwner)).value_or(0),
+                                .capacity = float_or(o.find(names::kBinCapacity)),
+                                .contents = float_or(o.find(names::kBinContents)),
+                                .last_emptied = emptied && *emptied >= 0 ? emptied : std::nullopt,
+                            });
+                        break;
                     }
-                    break;
+                    case Kind::FlowerBed:
+                        m.flower_beds.push_back({ .object_ref = get_ref(o.find(names::kBehaviourOwner)).value_or(0), .water = float_or(o.find(names::kFlowerBedWater), -1) });
+                        break;
+                    case Kind::Sign:
+                    {
+                        m.signs.push_back(
+                            {
+                                .object_ref = get_ref(o.find(names::kBehaviourOwner)).value_or(0),
+                                .kind = int_or(o.find(names::kSignKind)),
+                                .text = string_or(o.find(names::kSignText)),
+                            });
+                        break;
+                    }
+                    case Kind::Bench:
+                        if (const auto owner = get_ref(o.find(names::kBehaviourOwner)))
+                        {
+                            m.benches.push_back(*owner);
+                            m.use_points.push_back({ .id = o.id, .object_ref = *owner });
+                        }
+                        break;
+                    case Kind::UsePoint:
+                        if (const auto owner = get_ref(o.find(names::kBehaviourOwner)))
+                            m.use_points.push_back({ .id = o.id, .object_ref = *owner, .stamp_colour = get_int(o.find(names::kStampColour)).transform([](i64 c) { return static_cast<i32>(c); }) });
+                        break;
+                    case Kind::Weather:
+                        if (singleton(have_weather, o))
+                            m.weather = read_weather(o);
+                        break;
+                    case Kind::Sky:
+                        if (singleton(have_sky, o))
+                        {
+                            if (const auto v = get_int(o.find(names::kSkyIndex)))
+                                m.sky_background = static_cast<i32>(*v);
+                        }
+                        break;
+                    case Kind::Time:
+                        if (singleton(have_time, o))
+                            m.time = read_time(o);
+                        break;
+                    case Kind::Camera:
+                        if (singleton(have_camera, o))
+                        {
+                            m.camera = Camera { point_of(o.find(names::kCameraPos)), point_of(o.find(names::kCameraOr)) };
+                        }
+                        break;
+                    case Kind::Pool:
+                        if (get_bool(o.find(names::kPoolPrototype)).value_or(false))
+                            break;
+                        m.pool_segments.push_back({ .id = o.id, .col = int_or(o.find(names::kPoolCol)), .row = int_or(o.find(names::kPoolRow)), .type = int_or(o.find(names::kPoolType), -1), .surface = int_or(o.find(names::kPoolSurface)), .depth = int_or(o.find(names::kPoolDepth)), .special = int_or(o.find(names::kPoolSpecial)), .side = int_or(o.find(names::kPoolSide)), .flags = int_or(o.find(names::kPoolFlags)), .complex = int_or(o.find(names::kPoolComplexIndex)) });
+                        if (get_bool(o.find(names::kPoolGroundKept)).value_or(false))
+                        {
+                            auto& ground = m.pool_segments.back().ground.emplace();
+                            for (usize i = 0; i < ground.size(); ++i)
+                                ground[i] = static_cast<f32>(int_or(o.find(names::kPoolGround[i])));
+                        }
+                        if (m.pool_segments.back().type == 0)
+                            m.pool_water.push_back({ m.pool_segments.back().col, m.pool_segments.back().row, m.pool_segments.back().surface, m.pool_segments.back().depth });
+                        break;
+                    case Kind::PoolComplex:
+                        m.pool_complexes.push_back(
+                            { .index = int_or(o.find(names::kComplexIndex)), .ticket = { get_int(o.find(names::kComplexTicket)).value_or(0) }, .name = string_or(o.find(names::kComplexName)), .wave_height = float_or(o.find(names::kComplexWaveHeight), 8), .wave_frequency = { float_or(o.find(names::kComplexWaveFrequency), 6) }, .wave_on = { float_or(o.find(names::kComplexWaveOn), 30) }, .wave_every = { float_or(o.find(names::kComplexWaveEvery), 60) }, .dirt = float_or(o.find(names::kComplexDirt), 0) });
+                        break;
+                    case Kind::ChangingRoom:
+                        if (!get_bool(o.find(names::kPoolPrototype)).value_or(false))
+                            m.changing_rooms.push_back(
+                                {
+                                    .object_ref = get_ref(o.find(names::kRoomScenery)).value_or(0),
+                                    .segment = get_ref(o.find(names::kRoomSegment)).value_or(0),
+                                    .open = get_int(o.find(names::kRoomState)) == names::kRoomOpen,
+                                    .fluid = int_or(o.find(names::kRoomFluid)),
+                                    .guests = get_int(o.find(names::kRoomGuests)).value_or(0),
+                                    .takings = { get_int(o.find(names::kRoomTakings)).value_or(0) },
+                                    // The broken-down bit of every attraction's flags: a mechanic called to inspect sets a
+                                    // repair status too, so the status alone does not tell.
+                                    .broken = (get_int(o.find(names::kRoomFlags)).value_or(0) & AttractionCommon::kBrokenDown) != 0,
+                                    .inspect_every = int_or(o.find(names::kRoomInspectEvery), ChangingRoomState { }.inspect_every),
+                                    .since_inspection = core::none_if_negative(units::Seconds { float_or(o.find(names::kRoomSinceInspection), -1) }),
+                                    .fluid_left = { std::clamp(float_or(o.find(names::kRoomFluidLeft), 1), 0.0f, 1.0f) },
+                                });
+                        break;
+                    case Kind::Waterfall:
+                        m.waterfalls.push_back(
+                            {
+                                .lip_left = point_of(o.find(names::kWaterfallLipLeft)),
+                                .lip_right = point_of(o.find(names::kWaterfallLipRight)),
+                                .top = point_of(o.find(names::kWaterfallTop)),
+                                .bottom = point_of(o.find(names::kWaterfallBottom)),
+                                .flow = point_of(o.find(names::kWaterfallFlow)),
+                            });
+                        break;
+                    case Kind::Enclosures:
+                    {
+                        EnclosureMap& e = m.enclosures;
+                        e.cols = std::max(0, int_or(o.find(names::kEnclosureCols)));
+                        e.rows = std::max(0, int_or(o.find(names::kEnclosureRows)));
+                        if (const auto regions = o.find(names::kEnclosureRegions); regions && regions->kind() == ValueKind::List)
+                            for (const Value& r : regions->items())
+                                e.fences.push_back(get_bool(r.field(names::kEnclosureValid)).value_or(false) ? resolver.surface(get_ref(r.field(names::kEnclosureEntry)).value_or(0)) : std::string());
+                        const auto tiles = o.find(names::kEnclosureTiles);
+                        // A grid that does not fit its size is left empty.
+                        if (!tiles || tiles->kind() != ValueKind::List || tiles->items().size() != static_cast<usize>(e.cols) * static_cast<usize>(e.rows))
+                        {
+                            e = { };
+                            break;
+                        }
+                        e.tiles.reserve(tiles->items().size());
+                        e.wear.reserve(tiles->items().size());
+                        for (const Value& t : tiles->items())
+                        {
+                            const auto region = core::none_if_negative(int_or(t.field(names::kEnclosureTileRegion), -1));
+                            // A tile of a place unused, or of none, is outside.
+                            e.tiles.push_back(region && static_cast<usize>(*region) < e.fences.size() && !e.fences[static_cast<usize>(*region)].empty() ? region : std::nullopt);
+                            const i32 wear = int_or(t.field(names::kEnclosureTileWear));
+                            e.wear.push_back(e.tiles.back() && wear >= 0 && wear <= std::to_underlying(FenceWear::Broken) ? static_cast<FenceWear>(wear) : FenceWear::Sound);
+                        }
+                        break;
+                    }
                 }
             }
         }
@@ -1192,7 +1195,7 @@ namespace rct3::save::model
         if (!have_terrain)
             issues.add(WorldIssueKind::MissingTerrain);
 
-        // Asset symbols.
+        // 3. Asset symbols.
         for (auto& p : m.objects)
         {
             p.symbol = resolver.symbol(p.definition_ref);
@@ -1210,7 +1213,7 @@ namespace rct3::save::model
             }
         }
 
-        // Validation against the terrain grid.
+        // 4. Heights and water checked against the terrain grid.
         const TerrainGrid& g = m.terrain;
         for (const auto& c : g.cells)
         {
@@ -1247,28 +1250,31 @@ namespace rct3::save::model
             }
         }
 
-        std::unordered_map<u64, std::pair<i32, i32>> placed;
-        placed.reserve(m.objects.size());
-        for (const auto& p : m.objects)
-            placed.emplace(p.id, std::pair { p.col, p.row });
-        for (const auto& p : m.objects)
+        // 5. Placed objects and paths checked against the grid, and raised paths against the scenery under them.
         {
-            if (!g.empty() && !g.contains(p.col, p.row))
-                issues.add(WorldIssueKind::ObjectOutOfRange, p.id);
-        }
-        for (usize i = 0; i < m.paths.size(); ++i)
-        {
-            const auto& t = m.paths[i];
-            if (!g.empty() && !g.contains(t.col, t.row))
-                issues.add(WorldIssueKind::PathTileOutOfRange, t.id);
-            // Only elevated paths are checked: queue pieces carry link ids that mostly do not resolve.
-            if (t.kind == PathKind::Flying && path_scenery[i] != 0)
+            std::unordered_map<u64, std::pair<i32, i32>> placed;
+            placed.reserve(m.objects.size());
+            for (const auto& p : m.objects)
+                placed.emplace(p.id, std::pair { p.col, p.row });
+            for (const auto& p : m.objects)
             {
-                const auto it = placed.find(path_scenery[i]);
-                if (it == placed.end())
-                    issues.add(WorldIssueKind::PathSceneryDangling, t.id);
-                else if (it->second.first != t.col || it->second.second != t.row)
-                    issues.add(WorldIssueKind::PathSceneryMismatch, t.id);
+                if (!g.empty() && !g.contains(p.col, p.row))
+                    issues.add(WorldIssueKind::ObjectOutOfRange, p.id);
+            }
+            for (usize i = 0; i < m.paths.size(); ++i)
+            {
+                const auto& t = m.paths[i];
+                if (!g.empty() && !g.contains(t.col, t.row))
+                    issues.add(WorldIssueKind::PathTileOutOfRange, t.id);
+                // Only elevated paths are checked: queue pieces carry link ids that mostly do not resolve.
+                if (t.kind == PathKind::Flying && path_scenery[i] != 0)
+                {
+                    const auto it = placed.find(path_scenery[i]);
+                    if (it == placed.end())
+                        issues.add(WorldIssueKind::PathSceneryDangling, t.id);
+                    else if (it->second.first != t.col || it->second.second != t.row)
+                        issues.add(WorldIssueKind::PathSceneryMismatch, t.id);
+                }
             }
         }
 

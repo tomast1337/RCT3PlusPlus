@@ -295,6 +295,7 @@ namespace rct3::save::model
             return std::unexpected(DesignError::NoTrack);
         const Track& track = *ride.track;
         const std::vector<TrackPiece>& pieces = track.pieces;
+        // 1. The placed objects by id, and a platform's object by the platform it shows.
         std::unordered_map<u64, const PlacedObject*> by_id;
         std::unordered_map<u64, const PlacedObject*> by_owner; // a platform's object names the platform as its owner
         for (const PlacedObject& o : objects)
@@ -304,7 +305,7 @@ namespace rct3::save::model
                 by_owner.try_emplace(o.owner_ref, &o);
         }
 
-        // ---- 1. Ids: the header first, as the root; the rest in any order, as a reader remaps them ----
+        // 2. Ids: the header first, as the root; the rest in any order, as a reader remaps them.
         u64 next_id = 1;
         const u64 header_id = next_id++, ride_id = next_id++, picture_id = next_id++, stations_id = next_id++, track_id = next_id++;
         std::vector<u64> segment_ids(std::max<usize>(track.segments.size(), 1));
@@ -331,7 +332,7 @@ namespace rct3::save::model
             return at->second;
         };
 
-        // ---- 2. The header ----
+        // 3. The header.
         {
             ObjectBuilder h { .class_name = kHeaderClass, .id = header_id };
             h.integer("Cols", summary.width);
@@ -360,7 +361,7 @@ namespace rct3::save::model
             built.push_back(std::move(h));
         }
 
-        // ---- 3. The ride, as it runs ----
+        // 4. The ride, as it runs.
         {
             ObjectBuilder r { .class_name = "TrackedRideInstance", .id = ride_id };
             const OperatingOptions& o = ride.options;
@@ -397,7 +398,7 @@ namespace rct3::save::model
             built.push_back(std::move(r));
         }
 
-        // ---- 4. The picture ----
+        // 5. The picture.
         {
             ObjectBuilder p { .class_name = kPicture, .id = picture_id };
             std::vector<Value> packed;
@@ -409,7 +410,7 @@ namespace rct3::save::model
             built.push_back(std::move(p));
         }
 
-        // ---- 5. The stations and their doors ----
+        // 6. The stations and their doors.
         {
             ObjectBuilder s { .class_name = "RideStations", .id = stations_id };
             std::vector<Value> list;
@@ -449,112 +450,118 @@ namespace rct3::save::model
             built.push_back(std::move(s));
         }
 
-        // ---- 6. The track, its stretches and its pieces ----
-        // A track saved before it had stretches is one stretch of all its pieces.
-        std::vector<TrackSegment> segments = track.segments;
-        if (segments.empty())
-            segments.push_back({ .first_piece = 0, .piece_count = pieces.size(), .closed = track.circuit });
+        // 7. The track, its stretches and its pieces.
         {
-            ObjectBuilder t { .class_name = "Track", .id = track_id };
-            t.integer("Direction", track.facing);
-            t.reference("FirstSegment", segment_ids.front());
-            t.reference("LastSegment", segment_ids.back());
-            t.boolean("Prototype", true);
-            t.colours("TrackFlexiColours", track.colours);
-            t.reference("TrackedRideInstance", ride_id);
-            built.push_back(std::move(t));
-        }
-        for (usize k = 0; k < segments.size(); ++k)
-        {
-            const TrackSegment& stretch = segments[k];
-            if (stretch.piece_count == 0 || stretch.first_piece + stretch.piece_count > pieces.size())
-                return std::unexpected(DesignError::NoTrack);
-            ObjectBuilder s { .class_name = "TrackSegment", .id = segment_ids[k] };
-            s.integer("Direction", track.facing);
-            s.reference("FirstPiece", piece_ids[stretch.first_piece]);
-            s.reference("LastPiece", piece_ids[stretch.first_piece + stretch.piece_count - 1]);
-            s.reference("NextSegment", k + 1 < segments.size() ? segment_ids[k + 1] : 0);
-            s.reference("PrevSegment", k > 0 ? segment_ids[k - 1] : 0);
-            s.boolean("Prototype", true);
-            s.reference("Track", track_id);
-            built.push_back(std::move(s));
-
-            for (usize i = stretch.first_piece; i < stretch.first_piece + stretch.piece_count; ++i)
+            // A track saved before it had stretches is one stretch of all its pieces.
+            std::vector<TrackSegment> segments = track.segments;
+            if (segments.empty())
+                segments.push_back({ .first_piece = 0, .piece_count = pieces.size(), .closed = track.circuit });
             {
-                const TrackPiece& piece = pieces[i];
-                const auto object = by_id.find(piece.scenery);
-                const auto asset = object != by_id.end() ? entry(*object->second) : std::nullopt;
-                if (!asset)
-                    return std::unexpected(DesignError::NoAsset);
-                // Round its own stretch when that closes on itself, else on into the next and, on a circuit,
-                // from the last back to the first.
-                const usize first = stretch.first_piece, last = stretch.first_piece + stretch.piece_count - 1;
-                const bool round = stretch.closed || (track.circuit && segments.size() == 1);
-                u64 next = 0, prev = 0;
-                if (i < last)
-                    next = piece_ids[i + 1];
-                else if (round)
-                    next = piece_ids[first];
-                else if (k + 1 < segments.size())
-                    next = piece_ids[segments[k + 1].first_piece];
-                else if (track.circuit)
-                    next = piece_ids[segments.front().first_piece];
-                if (i > first)
-                    prev = piece_ids[i - 1];
-                else if (round)
-                    prev = piece_ids[last];
-                else if (k > 0)
-                    prev = piece_ids[segments[k - 1].first_piece + segments[k - 1].piece_count - 1];
-                else if (track.circuit)
-                    prev = piece_ids[segments.back().first_piece + segments.back().piece_count - 1];
+                ObjectBuilder t { .class_name = "Track", .id = track_id };
+                t.integer("Direction", track.facing);
+                t.reference("FirstSegment", segment_ids.front());
+                t.reference("LastSegment", segment_ids.back());
+                t.boolean("Prototype", true);
+                t.colours("TrackFlexiColours", track.colours);
+                t.reference("TrackedRideInstance", ride_id);
+                built.push_back(std::move(t));
+            }
+            for (usize k = 0; k < segments.size(); ++k)
+            {
+                // 1. The stretch.
+                const TrackSegment& stretch = segments[k];
+                if (stretch.piece_count == 0 || stretch.first_piece + stretch.piece_count > pieces.size())
+                    return std::unexpected(DesignError::NoTrack);
+                ObjectBuilder s { .class_name = "TrackSegment", .id = segment_ids[k] };
+                s.integer("Direction", track.facing);
+                s.reference("FirstPiece", piece_ids[stretch.first_piece]);
+                s.reference("LastPiece", piece_ids[stretch.first_piece + stretch.piece_count - 1]);
+                s.reference("NextSegment", k + 1 < segments.size() ? segment_ids[k + 1] : 0);
+                s.reference("PrevSegment", k > 0 ? segment_ids[k - 1] : 0);
+                s.boolean("Prototype", true);
+                s.reference("Track", track_id);
+                built.push_back(std::move(s));
 
-                ObjectBuilder p { .class_name = "TrackPiece", .id = piece_ids[i] };
-                p.text("SYMBOLNAME", piece.symbol);
-                p.reference("SIDDatabaseEntry", *asset);
-                p.placement(piece.tile_x, piece.tile_z, piece.height, piece.direction, piece.corner);
-                p.reference("Next", next);
-                p.reference("Prev", prev);
-                p.reference("Owner", segment_ids[k]);
-                p.reference("Segment", segment_ids[k]);
-                p.boolean("Reversed", piece.reversed);
-                p.number("StartDistance", piece.start_distance.value);
-                p.colours("FlexiColourField", piece.colours);
-                p.integer("BrakeSpeed", piece.brake_speed.value_or(-1));
-                p.integer("HoldingTime", piece.holding_time);
-                p.integer("Speed", piece.speed_class.value_or(-1));
+                // 2. Its pieces.
+                for (usize i = stretch.first_piece; i < stretch.first_piece + stretch.piece_count; ++i)
                 {
-                    std::vector<Value> angles;
-                    for (const f32 a : piece.arm_angles.value_or(std::array<f32, 4> { }))
-                        angles.push_back(Value::make_float(a));
-                    std::vector<Value> arm;
-                    arm.push_back(Value::make_list(std::move(angles)));
-                    arm.push_back(Value::make_bool(piece.arm_angles.has_value()));
-                    p.add({ .name = "RobotArmAngles", .type = "struct", .children = { { .name = "Angles", .type = "array", .children = { ObjectBuilder::float32("Angle") } }, { .name = "Set", .type = "bool", .size = 1 } } }, Value::make_struct({ "Angles", "Set" }, std::move(arm)));
+                    // 1. The piece's asset.
+                    const TrackPiece& piece = pieces[i];
+                    const auto object = by_id.find(piece.scenery);
+                    const auto asset = object != by_id.end() ? entry(*object->second) : std::nullopt;
+                    if (!asset)
+                        return std::unexpected(DesignError::NoAsset);
+                    // 2. The pieces either side of it: round its own stretch when that closes on itself, else on into
+                    // the next and, on a circuit, from the last back to the first.
+                    const usize first = stretch.first_piece, last = stretch.first_piece + stretch.piece_count - 1;
+                    const bool round = stretch.closed || (track.circuit && segments.size() == 1);
+                    u64 next = 0, prev = 0;
+                    if (i < last)
+                        next = piece_ids[i + 1];
+                    else if (round)
+                        next = piece_ids[first];
+                    else if (k + 1 < segments.size())
+                        next = piece_ids[segments[k + 1].first_piece];
+                    else if (track.circuit)
+                        next = piece_ids[segments.front().first_piece];
+                    if (i > first)
+                        prev = piece_ids[i - 1];
+                    else if (round)
+                        prev = piece_ids[last];
+                    else if (k > 0)
+                        prev = piece_ids[segments[k - 1].first_piece + segments[k - 1].piece_count - 1];
+                    else if (track.circuit)
+                        prev = piece_ids[segments.back().first_piece + segments.back().piece_count - 1];
+
+                    // 3. The piece.
+                    ObjectBuilder p { .class_name = "TrackPiece", .id = piece_ids[i] };
+                    p.text("SYMBOLNAME", piece.symbol);
+                    p.reference("SIDDatabaseEntry", *asset);
+                    p.placement(piece.tile_x, piece.tile_z, piece.height, piece.direction, piece.corner);
+                    p.reference("Next", next);
+                    p.reference("Prev", prev);
+                    p.reference("Owner", segment_ids[k]);
+                    p.reference("Segment", segment_ids[k]);
+                    p.boolean("Reversed", piece.reversed);
+                    p.number("StartDistance", piece.start_distance.value);
+                    p.colours("FlexiColourField", piece.colours);
+                    p.integer("BrakeSpeed", piece.brake_speed.value_or(-1));
+                    p.integer("HoldingTime", piece.holding_time);
+                    p.integer("Speed", piece.speed_class.value_or(-1));
+                    {
+                        std::vector<Value> angles;
+                        for (const f32 a : piece.arm_angles.value_or(std::array<f32, 4> { }))
+                            angles.push_back(Value::make_float(a));
+                        std::vector<Value> arm;
+                        arm.push_back(Value::make_list(std::move(angles)));
+                        arm.push_back(Value::make_bool(piece.arm_angles.has_value()));
+                        p.add({ .name = "RobotArmAngles", .type = "struct", .children = { { .name = "Angles", .type = "array", .children = { ObjectBuilder::float32("Angle") } }, { .name = "Set", .type = "bool", .size = 1 } } }, Value::make_struct({ "Angles", "Set" }, std::move(arm)));
+                    }
+                    // 4. A station's platform stands with it, as the object the platform owns shows it.
+                    const auto shown = piece.platform ? by_owner.find(piece.platform->id) : by_owner.end();
+                    const auto platform_asset = shown != by_owner.end() ? entry(*shown->second) : std::nullopt;
+                    if (platform_asset)
+                    {
+                        const TrackPlatform& at = *piece.platform;
+                        ObjectBuilder f { .class_name = "TrackPlatformPiece", .id = next_id++ };
+                        f.integer("Flags", at.flags);
+                        f.colours("FlexiColourField", at.colours);
+                        f.reference("Owner", segment_ids[k]);
+                        f.reference("SIDDatabaseEntry", *platform_asset);
+                        f.placement(at.tile_x, at.tile_z, at.height, at.direction, at.corner);
+                        f.reference("TrackPiece", piece_ids[i]);
+                        p.reference("PlatformPiece", f.id);
+                        built.push_back(std::move(f));
+                    }
+                    else
+                        p.reference("PlatformPiece", 0);
+                    built.push_back(std::move(p));
                 }
-                // A station's platform stands with it, as the object the platform owns shows it.
-                const auto shown = piece.platform ? by_owner.find(piece.platform->id) : by_owner.end();
-                const auto platform_asset = shown != by_owner.end() ? entry(*shown->second) : std::nullopt;
-                if (platform_asset)
-                {
-                    const TrackPlatform& at = *piece.platform;
-                    ObjectBuilder f { .class_name = "TrackPlatformPiece", .id = next_id++ };
-                    f.integer("Flags", at.flags);
-                    f.colours("FlexiColourField", at.colours);
-                    f.reference("Owner", segment_ids[k]);
-                    f.reference("SIDDatabaseEntry", *platform_asset);
-                    f.placement(at.tile_x, at.tile_z, at.height, at.direction, at.corner);
-                    f.reference("TrackPiece", piece_ids[i]);
-                    p.reference("PlatformPiece", f.id);
-                    built.push_back(std::move(f));
-                }
-                else
-                    p.reference("PlatformPiece", 0);
-                built.push_back(std::move(p));
             }
         }
 
-        // ---- 7. The container: one class per kind of object, its layout that of its first, which every other
-        // of its kind shares as they are built alike ----
+        // 8. The container: one class per kind of object, its layout that of its first, which every other of its
+        // kind shares as they are built alike.
         std::vector<Class> classes;
         std::vector<u32> class_of(built.size());
         for (usize i = 0; i < built.size(); ++i)

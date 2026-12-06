@@ -128,6 +128,7 @@ namespace rct3::particles
         std::vector<Launcher> launchers { };
         std::vector<Shot> shots { }; ///< Earliest first
         DisplayState state { };      ///< In a park: as it was saved
+        u64 object = 0;              ///< In a park: its object's id in the save, which its watchers name
     };
 
     enum class DisplayError : u8

@@ -53,6 +53,8 @@ namespace rct3::simulation
     /// The chance a shot stops a guest within reach, shared out among their party: a party of four is as likely to
     /// stop for it as one guest alone.
     inline constexpr units::Share kShotCatch { 0.1f };
+    /// How long a watcher stops at most; longer than any show, so their stop ends with the show, not with this.
+    inline constexpr units::Seconds kWatchAtMost { 600 };
     /// Watchers happier than this cheer as their display ends.
     inline constexpr units::Share kCheerAbove { 0.65f };
     /// How long watchers of a display cut short stand on, the least and the most, before walking on let down.

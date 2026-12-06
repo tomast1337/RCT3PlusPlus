@@ -156,6 +156,9 @@ namespace rct3::save::model
             constexpr std::string_view pool_preference = "PoolPreference";
             constexpr std::string_view time_in_pool = "TimeRemainingInPool";
             constexpr std::string_view price_modifier = "PriceModifier";
+            constexpr std::string_view fireworks_seen = "FireworkCount";
+            constexpr std::string_view lasers_seen = "LaserCount";
+            constexpr std::string_view water_jets_seen = "WaterJetCount";
             // staff
             constexpr std::string_view staff_type_id = "StaffTypeId";
             constexpr std::string_view wage_level = "WageLevel";
@@ -882,6 +885,7 @@ namespace rct3::save::model
             .pool_preference = opt_f32(get(at::pool_preference)),
             .time_in_pool = opt_f32(get(at::time_in_pool)).transform([](f32 s) { return units::Seconds { s }; }),
             .price_modifier = opt_f32(get(at::price_modifier)),
+            .shots_seen = { read_i32(get(at::fireworks_seen)), read_i32(get(at::lasers_seen)), read_i32(get(at::water_jets_seen)) },
         };
     }
 

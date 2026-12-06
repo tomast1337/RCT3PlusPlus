@@ -256,6 +256,7 @@ namespace rct3::particles
                 if (const auto controller = index.find(show->as_reference()); controller && of_class(file, *controller, "ShowController"))
                     continue;
             Display display = display_of(o->fields);
+            display.object = root.id;
             for (const save::Value& entry : list(o->fields, "Entries"))
             {
                 const auto item = entry.field("SceneryItemRef");

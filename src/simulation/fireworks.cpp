@@ -22,9 +22,6 @@ namespace rct3::simulation
 
     namespace
     {
-        /// Longer than any show: a watcher's stop ends with the show, not with this.
-        constexpr units::Seconds kWatchAtMost { 600 };
-
         /// What a watcher thinks of their display: of what they saw most of, fireworks before lasers before water on
         /// a tie; well when it ran to its end, let down when it was cut short.
         ThoughtKind thought_of(const FireworkWatcher& watcher, bool ended)

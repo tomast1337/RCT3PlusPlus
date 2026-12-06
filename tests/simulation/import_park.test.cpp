@@ -437,6 +437,32 @@ TEST_CASE("a coaster with two stations tested before its doors are placed sets o
     CHECK(world.registry.get<simulation::CycleRide>(added[0]).stops.size() == 1);
 }
 
+TEST_CASE("a coaster's second station running round the end of its track stops its trains where the track ends")
+{
+    simulation::SimWorld world;
+    save::model::RideModel rides;
+    save::model::Ride& ride = rides.rides.emplace_back();
+    ride.kind = save::model::RideKind::Tracked;
+    ride.base.id = 10;
+    ride.base.state = save::model::AttractionState::Testing;
+    ride.seats.resize(4);
+    ride.trains.emplace_back();
+    ride.stations.emplace_back(); // No entrance yet
+    simulation::Coaster circuit;
+    circuit.distance = { 0, 10, 40, 60, 90 };
+    circuit.height = { 0, 0, 0, 0, 0 };
+    circuit.points = { { 0, 0, 0 }, { 10, 0, 0 }, { 40, 0, 0 }, { 60, 0, 0 }, { 30, 0, 30 } };
+    // The track's first piece is no station, its last is: that station runs on round the end to the first point.
+    circuit.kinds = { simulation::Stretch::Plain, simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Plain, simulation::Stretch::Station };
+    const std::array<std::optional<simulation::Coaster>, 1> coasters { circuit };
+    const auto added = simulation::import_rides(world, rides, { }, coasters);
+    REQUIRE(world.registry.valid(added[0]));
+    const simulation::Coaster& train = world.registry.get<simulation::Trains>(added[0]).trains.front();
+    CHECK(train.start == doctest::Approx(40));
+    REQUIRE(train.stops.size() == 1);
+    CHECK(train.stops[0] == doctest::Approx(circuit.length() - 40));
+}
+
 TEST_CASE("a coaster's doors count where they stand, a path to them or not, a station with only an exit among them")
 {
     simulation::SimWorld world;

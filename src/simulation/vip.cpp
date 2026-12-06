@@ -74,6 +74,7 @@ namespace rct3::simulation
         entt::registry& r = world.registry;
         const tuning::Vips& tune = kTuning.vips;
         const i32 level = level_playing(set);
+        // 1. Messages naming the VIP, and the rides that count as coasters for them.
         const auto name_of = [&](u8 who) { return around.name ? around.name(who) : std::string { }; };
         const auto tell = [&](std::string_view key, u8 who) { park::post(messages, { .text_key = std::string(key), .subject_name = name_of(who) }); };
         // shortcut: any ride with trains counts as a coaster, as the simulation does not tell coasters from other
@@ -84,6 +85,7 @@ namespace rct3::simulation
                 return std::nullopt;
             return cycle->excitement.value;
         };
+        // 2. Each VIP goal: a visit judged, one begun, or one under way.
         // shortcut: VIP messages name the VIP but have no camera on them, as guests who came in since the park
         // was loaded have no id a message can keep; point them at the VIP once such guests are given one.
         for (save::model::Condition& c : set.conditions)
@@ -91,7 +93,7 @@ namespace rct3::simulation
             if (!c.vip || c.objective_id != 0)
                 continue;
             T& goal = *c.vip;
-            // A VIP who has gone home: the visit is judged.
+            // 1. A VIP who has gone home: the visit is judged.
             const auto here = r.view<Vip>();
             const auto mine = std::ranges::find_if(here, [&](entt::entity e) { return here.get<Vip>(e).goal == c.id; });
             if (mine != here.end() && r.all_of<Left>(*mine))
@@ -113,6 +115,7 @@ namespace rct3::simulation
                 r.remove<Vip>(*mine);
                 continue;
             }
+            // 2. Met already, or not this level's goal.
             if (goal.met)
                 continue;
             if (c.difficulty != level)
@@ -122,6 +125,8 @@ namespace rct3::simulation
                     goal.next_visit += kMonth;
                 continue;
             }
+            // 3. Not here yet: warned of a month and a week ahead, then they come in at the gate with their
+            // bodyguards.
             if (mine == here.end())
             {
                 if (!goal.warned_week && time >= goal.next_visit - kWeek)
@@ -189,7 +194,7 @@ namespace rct3::simulation
                 tell("VIP_ArrivedInPark", goal.who);
                 continue;
             }
-            // In the park: they look round every so often.
+            // 4. In the park: they look round every so often.
             const entt::entity guest = *mine;
             Vip& vip = r.get<Vip>(guest);
             vip.look.value -= game_seconds;
@@ -205,6 +210,7 @@ namespace rct3::simulation
                 if (tolerance > 0)
                     vip.patience.value = std::max(vip.patience.value - share / tolerance, 0.0f);
             };
+            // 5. Litter round them and rides breaking down wear their patience; coasters ridden and a swim count.
             if ((goal.wishes & T::kLitter) != 0)
                 if (const auto* stride = r.try_get<Stride>(guest))
                 {
@@ -223,78 +229,80 @@ namespace rct3::simulation
             }
             if (errand.kind == ErrandKind::Swimming)
                 vip.pool = true;
-            // On to their next stop once free, past those they are done with: a coaster ridden (or as many as they
+            // 6. On to their next stop once free, past those they are done with: a coaster ridden (or as many as they
             // want), a pool swum in, one pulled down. Held up there, they say why, again later, then give it up.
-            const auto done_with = [&](entt::entity stop) {
-                if (!r.valid(stop) || !r.all_of<Attraction>(stop))
-                    return true;
-                if (r.all_of<PoolDoor>(stop))
-                    return vip.pool;
-                return std::ranges::contains(vip.coasters, stop) || std::cmp_greater_equal(vip.coasters.size(), goal.coasters_needed);
-            };
-            while (vip.next_stop < vip.stops.size() && done_with(vip.stops[vip.next_stop]))
             {
-                ++vip.next_stop;
-                vip.snag = VipSnag::None;
-            }
-            // On the way there too: a stop that closes, breaks down or crashes meanwhile stops them.
-            const bool on_way = vip.next_stop < vip.stops.size() && errand.kind == ErrandKind::Heading && errand.target == vip.stops[vip.next_stop];
-            if (vip.next_stop < vip.stops.size() && (errand.kind == ErrandKind::Wandering || on_way))
-            {
-                const entt::entity stop = vip.stops[vip.next_stop];
-                const Attraction& attraction = r.get<Attraction>(stop);
-                Stride& stride = r.get<Stride>(guest);
-                auto walk = !on_way && attraction.entrance ? world.paths.route(stride.to, *attraction.entrance, Walker::Guest, r.get<Wallet>(guest).cash.value) : std::nullopt;
-                const VipSnag snag = crashed(r, stop) ? VipSnag::Crashed : broken(r, stop) ? VipSnag::Broken : !attraction.open ? VipSnag::Closed : !on_way && !walk ? VipSnag::NoWay : VipSnag::None;
-                // What they say, first and again, by VipSnag.
-                constexpr std::array<std::array<std::string_view, 2>, 5> kSay { {
-                    { },
-                    { "VIP_AttractionClosed", "VIP_AttractionClosed2" },
-                    { "VIP_AttractionBroken", "VIP_AttractionBroken2" },
-                    { "VIP_AttractionCrashed", "VIP_AttractionCrashed2" },
-                    { "VIP_CantGetToWaypoint", "VIP_CantGetToWaypoint2" },
-                } };
-                const auto& say = kSay[std::to_underlying(snag)];
-                if (on_way && snag != VipSnag::None)
+                const auto done_with = [&](entt::entity stop) {
+                    if (!r.valid(stop) || !r.all_of<Attraction>(stop))
+                        return true;
+                    if (r.all_of<PoolDoor>(stop))
+                        return vip.pool;
+                    return std::ranges::contains(vip.coasters, stop) || std::cmp_greater_equal(vip.coasters.size(), goal.coasters_needed);
+                };
+                while (vip.next_stop < vip.stops.size() && done_with(vip.stops[vip.next_stop]))
                 {
-                    errand = { ErrandKind::Wandering, entt::null, 0 };
-                    stride.route.clear();
-                }
-                if (snag == VipSnag::None)
-                {
-                    if (walk)
-                    {
-                        errand = { ErrandKind::Heading, stop, 0 };
-                        stride.route = std::move(*walk);
-                    }
-                    vip.snag = VipSnag::None;
-                }
-                else if (snag != vip.snag)
-                {
-                    tell(say[0], vip.who);
-                    vip.snag = snag;
-                    vip.snagged = { };
-                    vip.nagged = false;
-                }
-                else if (vip.snagged.value += tune.look.value; !vip.nagged && vip.snagged.value >= tune.nag.value)
-                {
-                    tell(say[1], vip.who);
-                    vip.snagged = { };
-                    vip.nagged = true;
-                }
-                else if (vip.nagged && vip.snagged.value >= tune.give_up.value)
-                {
-                    tell("VIP_GivenUpTryingToGetToWaypoint", vip.who);
                     ++vip.next_stop;
                     vip.snag = VipSnag::None;
                 }
+                // On the way there too: a stop that closes, breaks down or crashes meanwhile stops them.
+                const bool on_way = vip.next_stop < vip.stops.size() && errand.kind == ErrandKind::Heading && errand.target == vip.stops[vip.next_stop];
+                if (vip.next_stop < vip.stops.size() && (errand.kind == ErrandKind::Wandering || on_way))
+                {
+                    const entt::entity stop = vip.stops[vip.next_stop];
+                    const Attraction& attraction = r.get<Attraction>(stop);
+                    Stride& stride = r.get<Stride>(guest);
+                    auto walk = !on_way && attraction.entrance ? world.paths.route(stride.to, *attraction.entrance, Walker::Guest, r.get<Wallet>(guest).cash.value) : std::nullopt;
+                    const VipSnag snag = crashed(r, stop) ? VipSnag::Crashed : broken(r, stop) ? VipSnag::Broken : !attraction.open ? VipSnag::Closed : !on_way && !walk ? VipSnag::NoWay : VipSnag::None;
+                    // What they say, first and again, by VipSnag.
+                    constexpr std::array<std::array<std::string_view, 2>, 5> kSay { {
+                        { },
+                        { "VIP_AttractionClosed", "VIP_AttractionClosed2" },
+                        { "VIP_AttractionBroken", "VIP_AttractionBroken2" },
+                        { "VIP_AttractionCrashed", "VIP_AttractionCrashed2" },
+                        { "VIP_CantGetToWaypoint", "VIP_CantGetToWaypoint2" },
+                    } };
+                    const auto& say = kSay[std::to_underlying(snag)];
+                    if (on_way && snag != VipSnag::None)
+                    {
+                        errand = { ErrandKind::Wandering, entt::null, 0 };
+                        stride.route.clear();
+                    }
+                    if (snag == VipSnag::None)
+                    {
+                        if (walk)
+                        {
+                            errand = { ErrandKind::Heading, stop, 0 };
+                            stride.route = std::move(*walk);
+                        }
+                        vip.snag = VipSnag::None;
+                    }
+                    else if (snag != vip.snag)
+                    {
+                        tell(say[0], vip.who);
+                        vip.snag = snag;
+                        vip.snagged = { };
+                        vip.nagged = false;
+                    }
+                    else if (vip.snagged.value += tune.look.value; !vip.nagged && vip.snagged.value >= tune.nag.value)
+                    {
+                        tell(say[1], vip.who);
+                        vip.snagged = { };
+                        vip.nagged = true;
+                    }
+                    else if (vip.nagged && vip.snagged.value >= tune.give_up.value)
+                    {
+                        tell("VIP_GivenUpTryingToGetToWaypoint", vip.who);
+                        ++vip.next_stop;
+                        vip.snag = VipSnag::None;
+                    }
+                }
             }
-            // A display that goes up while they are in the park counts, wherever they are.
+            // 7. A display that goes up while they are in the park counts, wherever they are.
             if (r.ctx().contains<FireworkShow>())
                 vip.fireworks = true;
             if ((goal.wishes & T::kThemedArea) != 0 && around.themed && r.all_of<Pose>(guest) && around.themed(r.get<Pose>(guest).position, goal.theme, tune.reach) >= goal.scenery_needed)
                 vip.themed = true;
-            // What they have done so far goes with the goal, for a park saved during the visit.
+            // 8. What they have done so far goes with the goal, for a park saved during the visit.
             goal.seen_fireworks = vip.fireworks;
             goal.seen_scenery = vip.themed;
             goal.been_to_pool = vip.pool;
@@ -304,7 +312,7 @@ namespace rct3::simulation
                     goal.coasters_done.push_back(attraction->saved);
             goal.average_happiness = vip.happiness_sum / static_cast<f32>(vip.looks);
             goal.happiness_known = static_cast<f32>(vip.looks);
-            // Each autograph signed since the last look wears a VIP who minds hunters down a little.
+            // 9. Each autograph signed since the last look wears a VIP who minds hunters down a little.
             if ((goal.wishes & T::kAutographs) != 0)
                 lose(goal.autograph_tolerance, static_cast<f32>(vip.signatures));
             vip.signatures = 0;

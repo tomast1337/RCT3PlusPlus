@@ -616,9 +616,18 @@ namespace rct3::simulation
                         train.launched = false;
                         train.passed = 0;
                         train.push = 0;
+                        train.doors = Doors::Shut;
+                    }
+                    // Shut up again, it goes.
+                    if (train.doors == Doors::Closing && train.doors_for.value >= train.closing.value)
+                    {
+                        train.doors = Doors::Shut;
+                        train.running = true;
                     }
                     const bool was_running = train.running;
-                    const bool round = drive(train, dt, room_ahead(fleet->trains, t), fleet->carriages);
+                    const bool was_moving = train.speed != 0;
+                    // Opened up, it stands where it is till they are shut again, one held short in its station too.
+                    const bool round = drive(train, dt, train.doors == Doors::Shut ? room_ahead(fleet->trains, t) : 0.0f, fleet->carriages);
                     // A stall while the ride is tested is told, once for each place in a test.
                     if (!attraction.testing)
                         train.stalls_told.clear();
@@ -769,18 +778,29 @@ namespace rct3::simulation
                         fly(*train.flight, off_for(train));
                         unload(fleet->riders[t], 0, glm::vec3(0.0f), &train);
                     }
-                    const auto stop = round && !train.splashed ? std::optional<usize> { 0 } : was_running ? standing_at(train) : std::nullopt;
-                    // Held up in a station behind the train ahead, its riders get off where it stands, every car at
-                    // once; it then moves up to load at the station's end.
-                    const auto held = stop ? std::nullopt : held_in_station(train);
-                    if ((stop && (round || *stop > 0)) || (held && !fleet->riders[t].empty()))
+                    // Stopped at a station, or held up in one behind the train ahead with riders to let off there, its
+                    // cars open up: every car's doors, then every car's restraints, the train waiting on its slowest car
+                    // each time. Its riders get off once they are open, every car at once. Held short, it shuts up again
+                    // and moves up to load at the station's end; there it loads open, and shuts up before it goes.
+                    const auto held = at_station ? std::nullopt : held_in_station(train);
+                    const auto off_here = [&](entt::entity g) { return r.valid(g) && (r.get<Errand>(g).off == *held || r.get<Errand>(g).station == *held); };
+                    if (train.doors == Doors::Shut && (at_station || (held && was_moving && std::ranges::any_of(fleet->riders[t], off_here))))
                     {
-                        // Stopped at a station: hands down for getting off.
+                        train.doors = Doors::Opening;
+                        train.doors_for = { };
+                        // Hands down for getting off.
                         for (const entt::entity guest : fleet->riders[t])
                             if (auto* thrill = r.valid(guest) ? r.try_get<Thrill>(guest) : nullptr)
                                 thrill->reaction = RideReaction::Waiting;
+                    }
+                    if (train.doors != Doors::Shut)
+                        train.doors_for.value += dt;
+                    if (train.doors == Doors::Opening && train.doors_for.value >= train.opening.value)
+                    {
                         const f32 end = !held || *held == 0 ? train.start : train.start + train.stops[*held - 1];
-                        unload(fleet->riders[t], stop.value_or(held.value_or(0)), held ? track_point(train, train.at) - track_point(train, end) : glm::vec3(0.0f));
+                        unload(fleet->riders[t], at_station.value_or(held.value_or(0)), held ? track_point(train, train.at) - track_point(train, end) : glm::vec3(0.0f));
+                        train.doors = at_station ? Doors::Open : Doors::Closing;
+                        train.doors_for = { };
                     }
                     // Run off its track, the train's cars fly on as wrecks, throwing out their riders, and the ride
                     // closes. Guests who see it think it a disaster. A ghost's crash is only shown: it is not the
@@ -906,7 +926,7 @@ namespace rct3::simulation
                 units::Seconds& timer = station == 0 ? ride.loading : ride.stops[station - 1].loading;
                 const bool walk_on = station == 0 && ((walks != nullptr && !walks->on.empty()) || through != nullptr);
                 const bool at_front = !queue.empty() && (line.empty() || !r.valid(queue.front()) || r.get<Stride>(queue.front()).along.value < 0.5f);
-                const bool ready = fleet != nullptr ? standing[station].has_value() : ride.phase == RidePhase::Loading;
+                const bool ready = fleet != nullptr ? standing[station] && fleet->trains[*standing[station]].doors == Doors::Open : ride.phase == RidePhase::Loading;
                 auto* riders = !ready ? nullptr : fleet != nullptr ? &fleet->riders[*standing[station]] : &ride.riders;
                 if (riders != nullptr && at_front && riders->size() < ride.capacity && !(walk_on && std::ranges::any_of(*riders, at_ticket)))
                 {
@@ -988,12 +1008,8 @@ namespace rct3::simulation
                     // wait is up: that shuts its gates on them and starts once they sit.
                     const Departure& rules = departure != nullptr ? *departure : Departure { };
                     const bool walking = std::ranges::any_of(*riders, on_their_way);
-                    // A train's cars open their doors and restraints as it stops and close them again before it goes,
-                    // tested or not; its loading wait is counted from when they are open.
-                    // shortcut: its riders get off and on the moment it stops, upgrade when guests are shown boarding.
-                    const f32 opening = fleet != nullptr ? fleet->trains[*standing[station]].opening.value + fleet->trains[*standing[station]].closing.value : 0.0f;
                     const bool out_of_wait = fleet == nullptr && rules.max_wait && timer.value >= rules.max_wait->value;
-                    bool go = timer.value >= opening && (attraction.testing ? !walking : departs(rules, riders->size(), ride.capacity, timer.value - opening) && (!walking || out_of_wait));
+                    bool go = attraction.testing ? !walking : departs(rules, riders->size(), ride.capacity, timer.value) && (!walking || out_of_wait);
                     // Told to, a ready train waits for one ready at each station beside it told the same; then all go.
                     // shortcut: only the stations right beside count, not those beside them in turn; upgrade if a row of
                     // three or more synced stations turns up in a park.
@@ -1017,7 +1033,10 @@ namespace rct3::simulation
                         ride.released = false;
                         depart(static_cast<usize>(std::ranges::count_if(*riders, [&](entt::entity g) { return r.valid(g) && r.get<Errand>(g).station == station; })), timer);
                         if (fleet != nullptr)
-                            fleet->trains[*standing[station]].running = true;
+                        {
+                            fleet->trains[*standing[station]].doors = Doors::Closing;
+                            fleet->trains[*standing[station]].doors_for = { };
+                        }
                         else
                         {
                             // A flat ride loads all at once: no shipped ride model has the animations to turn a step
@@ -1064,12 +1083,13 @@ namespace rct3::simulation
             // and another is held up behind it (within a centimetre: positions far round a long track lose that much
             // to rounding).
             const auto* leaving = r.try_get<Departure>(e);
-            if (fleet != nullptr && standing[0] && leaving != nullptr && leaving->leave_on_arrival && ride.loading.value >= fleet->trains[*standing[0]].opening.value + fleet->trains[*standing[0]].closing.value + (leaving->min_wait ? leaving->min_wait->value : 0.0f) && !fleet->trains[*standing[0]].running && !upkeep.broken && std::ranges::none_of(fleet->riders[*standing[0]], on_their_way))
+            if (fleet != nullptr && standing[0] && leaving != nullptr && leaving->leave_on_arrival && fleet->trains[*standing[0]].doors == Doors::Open && ride.loading.value >= (leaving->min_wait ? leaving->min_wait->value : 0.0f) && !upkeep.broken && std::ranges::none_of(fleet->riders[*standing[0]], on_their_way))
             {
                 for (usize t = 0; t < fleet->trains.size(); ++t)
                     if (t != *standing[0] && fleet->trains[t].running && room_ahead(fleet->trains, t) < 0.01f)
                     {
-                        fleet->trains[*standing[0]].running = true;
+                        fleet->trains[*standing[0]].doors = Doors::Closing;
+                        fleet->trains[*standing[0]].doors_for = { };
                         depart(fleet->riders[*standing[0]].size(), ride.loading);
                     }
             }

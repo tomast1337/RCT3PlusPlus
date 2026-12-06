@@ -169,6 +169,16 @@ namespace rct3::simulation
         f32 hold = 0;  ///< As rct3::park::track::PiecePush::hold
     };
 
+    /// At a station, a train's cars' doors and restraints: opening as it stops, its riders getting off once they are
+    /// open; open while it loads; closing before it goes, or before one held short in its station moves up.
+    enum class Doors : u8
+    {
+        Shut,
+        Opening,
+        Open,
+        Closing,
+    };
+
     struct Coaster
     {
         std::vector<f32> distance;     ///< Along the track to each point, from 0
@@ -193,6 +203,8 @@ namespace rct3::simulation
         units::Seconds opening { };
         /// Before it leaves, how long they take to close again: restraints, then doors.
         units::Seconds closing { };
+        Doors doors = Doors::Shut;
+        units::Seconds doors_for { }; ///< How long its doors have been as they are, while opening or closing
         std::optional<f32> fixed_speed;
         /// In a launch mode, the speed the train is pushed up to by the time its last car leaves the platform,
         /// and on along any launch stretches while it is still slower.

@@ -523,6 +523,90 @@ TEST_CASE("a coaster's train come into a station with a train on its platform st
     CHECK(fleet.trains[1].travelled == 0);
 }
 
+TEST_CASE("a coaster's riders get off once its cars are open, and it leaves once they are shut again")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    const auto ride = park.flat_ride("Looper", { 4, 0 }, 100, { .capacity = 1, .cycle_seconds = 1000 });
+    auto& r = park.world().registry;
+    Coaster train;
+    train.distance = { 0, 50 };
+    train.height = { 0, 0 };
+    train.kinds = { Stretch::Plain, Stretch::Plain };
+    train.fixed_speed = 5; // Round in 10 s
+    train.opening = { 2 };
+    train.closing = { 3 };
+    r.emplace<Trains>(ride, Trains { { train }, { { } } });
+    const auto& fleet = r.get<Trains>(ride);
+    const auto g = park.guest({ 4, 0 }, { .cash = { 1000 } });
+    r.get<Errand>(g) = { ErrandKind::Heading, ride, 0 };
+    CHECK(park.run_until([&] { return fleet.trains[0].running; }, 10));
+    REQUIRE(r.get<Errand>(g).kind == ErrandKind::Riding);
+    // Come round, it opens up with its rider still on, and lets them off once it is open.
+    CHECK(park.run_until([&] { return !fleet.trains[0].running; }, 15));
+    CHECK(fleet.trains[0].doors == Doors::Opening);
+    park.run_seconds(1.5f);
+    CHECK(r.get<Errand>(g).kind == ErrandKind::Riding);
+    CHECK(park.run_until([&] { return r.get<Errand>(g).kind != ErrandKind::Riding; }, 1));
+    CHECK(fleet.trains[0].doors == Doors::Open);
+    // Sent off, it stands while it shuts up, then goes.
+    r.get<Attraction>(ride).open = false;
+    r.get<Attraction>(ride).testing = true;
+    CHECK(park.run_until([&] { return fleet.trains[0].doors == Doors::Closing; }, 1));
+    park.run_seconds(2.5f);
+    CHECK_FALSE(fleet.trains[0].running);
+    CHECK(park.run_until([&] { return fleet.trains[0].running; }, 1));
+    CHECK(fleet.trains[0].doors == Doors::Shut);
+}
+
+TEST_CASE("a coaster's train held up in its station behind another lets its riders off where it stands, shuts up and moves up")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    const auto ride = park.flat_ride("Looper", { 4, 0 }, 100, { .capacity = 1, .cycle_seconds = 1000 });
+    auto& r = park.world().registry;
+    r.get<Attraction>(ride).open = false;
+    // A level circuit, its last 30 m station; one train stands open at its end, the ride closed, with no one to load.
+    Coaster track;
+    track.distance = { 0, 70, 100 };
+    track.height = { 0, 0, 0 };
+    track.kinds = { Stretch::Plain, Stretch::Station, Stretch::Station };
+    track.train_length = 5;
+    track.station_speed = 8;
+    track.opening = { 2 };
+    track.closing = { 3 };
+    Coaster standing = track;
+    standing.doors = Doors::Open;
+    Coaster coming = track;
+    coming.at = 85;
+    coming.travelled = 85;
+    coming.running = true;
+    coming.launched = true;
+    const auto g = park.guest({ 4, 0 }, { .cash = { 1000 } });
+    r.get<Errand>(g) = { ErrandKind::Riding, ride, 0 };
+    r.emplace<Trains>(ride, Trains { { standing, coming }, { { }, { g } } });
+    const auto& fleet = r.get<Trains>(ride);
+    // Stopped behind the standing train, it opens up, its rider still on.
+    CHECK(park.run_until([&] { return fleet.trains[1].at > 90 && fleet.trains[1].speed == 0; }, 3));
+    const f32 held_at = fleet.trains[1].at;
+    CHECK(fleet.trains[1].doors == Doors::Opening);
+    park.run_seconds(1.5f);
+    CHECK(r.get<Errand>(g).kind == ErrandKind::Riding);
+    // Open, its rider gets off there; it shuts up again without moving, and does not open again.
+    CHECK(park.run_until([&] { return r.get<Errand>(g).kind != ErrandKind::Riding; }, 1));
+    CHECK(fleet.trains[1].doors == Doors::Closing);
+    CHECK(park.run_until([&] { return fleet.trains[1].doors == Doors::Shut; }, 3.5f));
+    park.run_seconds(2);
+    CHECK(fleet.trains[1].doors == Doors::Shut);
+    CHECK(fleet.trains[1].at == held_at);
+    // Once the standing train has shut up and gone, it moves up to the platform's end and opens up there.
+    r.get<Attraction>(ride).testing = true;
+    CHECK(park.run_until([&] { return fleet.trains[0].running; }, 4));
+    CHECK(park.run_until([&] { return !fleet.trains[1].running; }, 8));
+    CHECK(fleet.trains[1].travelled == 0);
+    CHECK(fleet.trains[1].doors != Doors::Shut);
+}
+
 TEST_CASE("a coaster's trains run on their own, each waiting behind the one in front")
 {
     Sandbox park;

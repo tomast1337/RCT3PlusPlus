@@ -105,7 +105,7 @@ namespace rct3::simulation
             return;
         const auto staff_view = r.view<Staff, Stride, Pose, Dice>();
 
-        // Crowds: guests stopped round an entertainer's show or a VIP (see crowds.hpp).
+        // 1. Crowds: guests stopped round an entertainer's show or a VIP (see crowds.hpp).
         const auto flat = [](glm::vec3 v) { return glm::vec2 { v.x, v.z }; };
         // Guests walking free within `reach` of `star` (alone, or leading their party), each with their party.
         const auto free_near = [&](entt::entity star, f32 reach) {
@@ -168,7 +168,7 @@ namespace rct3::simulation
                     r.remove<Watching>(g);
         };
 
-        // Entertainers: a show under way goes on, drawing guests in, till its moves are through or they are
+        // 2. Entertainers: a show under way goes on, drawing guests in, till its moves are through or they are
         // picked up.
         for (const entt::entity e : sorted(r.view<Staff, Show, Dice>()))
         {
@@ -197,7 +197,7 @@ namespace rct3::simulation
             show.moves.clear();
             show.gap = kTuning.shows.gap;
         }
-        // A free one, now and then, puts on a show when they find guests near and feel like it.
+        // 3. A free one, now and then, puts on a show when they find guests near and feel like it.
         for (const entt::entity e : sorted(staff_view))
         {
             auto [staff, stride, pose, dice] = staff_view.get(e);
@@ -215,7 +215,7 @@ namespace rct3::simulation
             staff.busy.value = dt;
         }
 
-        // VIPs: now and then fans gather round them, and they sign for those near enough, one at a time.
+        // 4. VIPs: now and then fans gather round them, and they sign for those near enough, one at a time.
         for (const entt::entity v : sorted(r.view<Vip, const Pose, Dice>(entt::exclude<Left>)))
         {
             Vip& vip = r.get<Vip>(v);
@@ -254,7 +254,7 @@ namespace rct3::simulation
             }
         }
 
-        // Those watching step to their place round the star and face them; a fan gives up after a while.
+        // 5. Those watching step to their place round the star and face them; a fan gives up after a while.
         for (auto [v, vip] : r.view<Vip>().each())
             vip.fans = 0;
         const auto watchers = r.view<Watching, Stride, Pose>();
@@ -262,6 +262,7 @@ namespace rct3::simulation
         for (const entt::entity g : listed)
         {
             auto [watching, stride, pose] = watchers.get(g);
+            // 1. The star gone, the show over, or tired of waiting: they walk on.
             watching.waited.value += dt;
             const bool gone = !r.valid(watching.star) || r.any_of<Left>(watching.star) || !r.all_of<Pose>(watching.star);
             const auto* vip = gone ? nullptr : r.try_get<Vip>(watching.star);
@@ -272,7 +273,7 @@ namespace rct3::simulation
                 r.remove<Watching>(g);
                 continue;
             }
-            // A fan too far off walks after the VIP over the paths, to the tile they are on now; the walk is
+            // 2. A fan too far off walks after the VIP over the paths, to the tile they are on now; the walk is
             // planned again whenever the VIP moves to another tile. No way there: they give up.
             watching.chasing = watching.autograph && apart > kTuning.fans.close.value;
             if (watching.chasing)
@@ -293,6 +294,7 @@ namespace rct3::simulation
                 }
                 continue;
             }
+            // 3. Their spot in the ring round the star.
             if (watching.autograph)
             {
                 stride.route.clear();
@@ -316,7 +318,7 @@ namespace rct3::simulation
                         spot = kept;
                     }
                 }
-            // Both ends of their step shifted alike, so they stand on the spot and walk on from there after,
+            // 4. Both ends of their step shifted alike, so they stand on the spot and walk on from there after,
             // drifting back across the path over their next step.
             const glm::vec2 middle = glm::mix(flat(paths.centre(stride.from)), flat(paths.centre(stride.to)), stride.progress.value);
             const glm::vec2 lane = spot - middle;

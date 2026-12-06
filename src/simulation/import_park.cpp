@@ -1663,6 +1663,18 @@ namespace rct3::simulation
                     if (k + 1 < kinds.size() && kinds[k + 1] != Stretch::Station)
                         runs.back().end = stopping->distance[k + 1];
                 }
+                // A run reaching the end of the track goes on round its start: into the run there, if one starts
+                // there, or else it ends where the track does.
+                if (!runs.empty() && !runs.back().end)
+                {
+                    if (runs.size() > 1 && kinds.front() == Stretch::Station)
+                    {
+                        runs.front().points.insert(runs.front().points.begin(), runs.back().points.begin(), runs.back().points.end());
+                        runs.pop_back();
+                    }
+                    else
+                        runs.back().end = stopping->length();
+                }
                 std::erase_if(runs, [](const Run& run) { return !run.end; });
                 // Before any doors are placed (a test of a newly laid track), trains set off from the first station
                 // along the track, and stop at the others all the same.

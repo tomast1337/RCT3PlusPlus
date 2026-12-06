@@ -217,8 +217,9 @@ namespace rct3::simulation
         std::vector<glm::vec3> found { };
     };
 
-    /// Keeps a train this far behind the back of the one in front, metres; our own figure.
-    inline constexpr f32 kBlockGap = 4.0f;
+    /// Keeps a train this far behind the back of the one in front, metres: a train catching up stops dead there, in
+    /// a station too, where it waits behind the one ahead.
+    inline constexpr f32 kBlockGap = 0.5f;
 
     /// The clear track ahead of train `t` of `trains`, up to kBlockGap short of the back of the nearest
     /// train in front; endless for a lone train.

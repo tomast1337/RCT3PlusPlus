@@ -485,6 +485,44 @@ TEST_CASE("a coaster's riders get off when its train comes round, not after the 
     CHECK_FALSE(r.get<Trains>(ride).trains[0].running);
 }
 
+TEST_CASE("a coaster's train come into a station with a train on its platform stops behind it, and moves up once it goes")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    const auto ride = park.flat_ride("Looper", { 4, 0 }, 100, { .capacity = 1, .cycle_seconds = 1000 });
+    auto& r = park.world().registry;
+    r.get<Attraction>(ride).open = false;
+    r.get<Attraction>(ride).testing = true;
+    // A level circuit, its last 30 m station; its trains stop at its end, which is its start.
+    Coaster track;
+    track.distance = { 0, 70, 100 };
+    track.height = { 0, 0, 0 };
+    track.kinds = { Stretch::Plain, Stretch::Station, Stretch::Station };
+    track.train_length = 5;
+    track.station_speed = 8;
+    track.opening = { 4 };
+    // One standing at the end of the platform, its doors opening; one come onto the platform behind it.
+    Coaster standing = track;
+    Coaster coming = track;
+    coming.at = 85;
+    coming.travelled = 85;
+    coming.running = true;
+    coming.launched = true;
+    r.emplace<Trains>(ride, Trains { { standing, coming }, { { }, { } } });
+    const auto& fleet = r.get<Trains>(ride);
+    // It stops dead just behind the standing train's back, and waits there.
+    park.run_seconds(3);
+    CHECK(fleet.trains[1].running);
+    CHECK(fleet.trains[1].speed == 0);
+    CHECK(fleet.trains[1].at == doctest::Approx(100 - 5 - kBlockGap).epsilon(0.001));
+    // The standing train goes once its doors and restraints have opened and closed again.
+    CHECK_FALSE(fleet.trains[0].running);
+    CHECK(park.run_until([&] { return fleet.trains[0].running; }, 2));
+    // The other moves up to the platform's end, taking a few seconds over the last metres.
+    CHECK(park.run_until([&] { return !fleet.trains[1].running; }, 6));
+    CHECK(fleet.trains[1].travelled == 0);
+}
+
 TEST_CASE("a coaster's trains run on their own, each waiting behind the one in front")
 {
     Sandbox park;

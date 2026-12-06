@@ -38,7 +38,7 @@ namespace rct3::simulation
         constexpr units::Pace kStationCreep { 0.5f };      ///< An arriving train is brought the last of the way in at. Chosen by eye
         constexpr units::Distance kStationRamp { 4 };      ///< Over its last this, a train rolling back into the station slows in step with the room left. Approximation: a reverse coaster coming home, watched in the original game
         constexpr f32 kStationLeast = 0.2f;                ///< Of the station's speed, the least it is slowed to on that ramp. Approximation, likewise
-        constexpr units::Acceleration kStationTyres { 4 }; ///< The station's tyres speed up a train slower than the station's speed by. Chosen by eye
+        constexpr units::Acceleration kStationTyres { 4 }; ///< The station's tyres speed up a train slower than the station's speed by. Measured: a train in the original game moving up 3 m behind another in a little over a second
         constexpr units::Pace kSlideLeave { 1 };           ///< A pool slide's car is eased off its platform at. Measured: a car setting off in a saved park
         constexpr units::Acceleration kSlideEase { 4 };    ///< It is eased up to that by. Chosen by eye
         constexpr units::Pace kWadeSpeed { 2.9f };         ///< A slide's car is carried through the pool at on its way back to its lift. Measured: a car of a tested slide in the original game
@@ -671,9 +671,10 @@ namespace rct3::simulation
                         const f32 stop = again ? std::numeric_limits<f32>::infinity() : c.next_stop < c.stops.size() ? c.stops[c.next_stop] : c.length();
                         const f32 most = std::max(std::sqrt(2 * kStationBrake.value * std::max(stop - c.travelled, 0.0f)), kStationCreep.value);
                         // The tyres speed up a slower train rather than set it at their speed at once, hard enough
-                        // that one setting off has the station's speed by the time its tail is off the platform.
+                        // that one setting off has the station's speed by the time its tail is off the platform. One
+                        // come in, moving up behind the train ahead, they speed up gently.
                         const f32 least = std::min(c.station_speed, most);
-                        const f32 tyres = std::max(kStationTyres.value, c.station_speed * c.station_speed / (2 * std::max(c.train_length, 1.0f)));
+                        const f32 tyres = c.launched ? kStationTyres.value : std::max(kStationTyres.value, c.station_speed * c.station_speed / (2 * std::max(c.train_length, 1.0f)));
                         c.speed = std::min(c.speed < least ? std::min(c.speed + tyres * dt, least) : c.speed, most);
                     }
                 }

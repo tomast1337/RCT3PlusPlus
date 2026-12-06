@@ -71,6 +71,10 @@ namespace rct3::ovl
                 car.axles = { record->ref(0xC4, "svd"), record->ref(0xC8, "svd") };
                 for (usize i = 0; i < car.rowing.size(); ++i)
                     car.rowing[i] = core::none_if_negative(record->read_i32(0x7C + 4 * i));
+                // The words for the doors opening and closing are at bytes 108 and 116, the restraints' at 92 and 100.
+                constexpr std::array<usize, 4> kStationMotions { 0x6C, 0x5C, 0x64, 0x74 };
+                for (usize i = 0; i < car.station_motions.size(); ++i)
+                    car.station_motions[i] = core::none_if_negative(record->read_i32(kStationMotions[i]));
                 // Byte 9, which later cars set to 2 or more, says which of the fields below they have.
                 const u32 later = (car.kind >> 8) & 0xFF;
                 car.spin_stops = later >= 2 ? std::max(record->read_u32(0x104), 1u) : 1;

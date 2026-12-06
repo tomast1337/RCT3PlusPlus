@@ -1004,6 +1004,9 @@ namespace rct3::park::object
                 return std::nullopt;
             ObjectModel pieces;
             add_levels(pieces, *piece, file->first);
+            // The car's animations are those of its first piece that lists any: its body's, or else its moving part's.
+            if (model.animation_seconds.empty())
+                model.animation_seconds = pieces.animation_seconds;
             for (ModelLight light : pieces.lights)
             {
                 light.position = glm::vec3(place * glm::vec4(light.position, 1.0f));
@@ -1238,6 +1241,9 @@ namespace rct3::park::object
         }
         if (model.rig && std::ranges::all_of(car->rowing, [&](std::optional<i32> m) { return m && std::cmp_less(*m, model.rig->motions.size()); }))
             model.rowing = { static_cast<usize>(*car->rowing[0]), static_cast<usize>(*car->rowing[1]), static_cast<usize>(*car->rowing[2]) };
+        for (const std::optional<i32> m : car->station_motions)
+            if (m && std::cmp_less(*m, model.animation_seconds.size()))
+                model.opening += model.animation_seconds[static_cast<usize>(*m)];
         constexpr u8 kRideSeating = 35; ///< The seating number that leaves it to the ride
         if (const auto seating = static_cast<u8>(car->kind & 0xff); seating != kRideSeating)
             model.seating = seating;

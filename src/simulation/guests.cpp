@@ -1654,7 +1654,7 @@ namespace rct3::simulation
         entt::registry& r = world.registry;
         const PathNetwork& paths = world.paths;
         constexpr f32 dt = kTickSeconds;
-        // Guests outside the park with nowhere to go (just loaded, or put down there by the player) go on to the
+        // 1. Guests outside the park with nowhere to go (just loaded, or put down there by the player) go on to the
         // gate to come in, or off to the nearest spawn point. With no way there they count as in the park.
         for (const entt::entity g : sorted(r.view<const Outside, Errand, Stride>()))
         {
@@ -1685,8 +1685,8 @@ namespace rct3::simulation
             stride.route = std::move(goal->second);
         }
 
-        // Parties come families by day, mostly teens after dark, appearing at one of the park's spawn points
-        // to walk to the gate; at the gate itself where no spawn point has a way there.
+        // 2. How often parties come: families by day, mostly teens after dark, appearing at one of the park's spawn
+        // points to walk to the gate; at the gate itself where no spawn point has a way there.
         f64 arrivals = arrivals_per_second(weather);
         if (const auto* draw = r.ctx().find<Draw>(); draw != nullptr && !r.view<const ParkGate>().empty())
         {
@@ -1697,8 +1697,8 @@ namespace rct3::simulation
             const f64 fill = guests < ideal ? std::max(1.0, ideal / (kTuning.arrivals.fill.value * kTuning.arrivals.rate.value)) : 1.0;
             arrivals *= fill * drawn(*draw, guests, ideal, fair_entrance_fee(world)) * (1 + draw->advertised);
         }
-        // The park draws its parties as a whole, however many gates it has; each heads for the open gate
-        // nearest the spawn point it appears at.
+        // 3. The open gates. The park draws its parties as a whole, however many gates it has; each heads for the
+        // open gate nearest the spawn point it appears at.
         const auto gates = sorted(r.view<const ParkGate>());
         std::vector<entt::entity> open;
         std::vector<NodeId> entries;
@@ -1708,6 +1708,7 @@ namespace rct3::simulation
                 open.push_back(gate);
                 entries.push_back(r.get<ParkGate>(gate).node);
             }
+        // 4. Now and then a party comes, at a spawn point or the gate.
         if (!gates.empty())
         {
             // The roll is kept on the first gate's dice, so a park with one gate draws as it always did.

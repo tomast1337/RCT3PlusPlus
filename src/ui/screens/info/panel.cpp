@@ -213,6 +213,7 @@ namespace rct3::ui::screens::info
 
     void InfoPanel::show_page(const InfoPage& page)
     {
+        // 1. Clear the last page.
         if (painting_page_)
             close_palette();
         // A menu shown again keeps where it was scrolled to.
@@ -227,6 +228,8 @@ namespace rct3::ui::screens::info
         value_icons_.clear();
         control_rows_.clear();
         measured_ = false;
+
+        // 2. What the page is drawn on, and its title.
         paper_ = !page.bare && (!page.lines.empty() || !page.note.empty() || !page.stamps.empty() || !page.graph.empty() || !page.controls.empty());
         // Toggles with pictures, a task's, sit on the stripes as lines do.
         striped_ = !page.lines.empty() || std::ranges::any_of(page.controls, [](const InfoControl& c) { return c.kind == InfoControlKind::Tick && !c.icon.empty(); });
@@ -239,11 +242,15 @@ namespace rct3::ui::screens::info
             return l;
         };
         title_->text = page.title;
+
+        // 3. The heading.
         if (!page.heading.empty())
         {
             line("heading", page.heading, 0, info_panel::kPageWidth, font::FontRole::Small);
             y += info_panel::kLineHeight;
         }
+
+        // 4. The sections: a list to pick from, or their names across the page.
         if (page.sections.size() > 1 && page.section_list)
         {
             widgets::Dropdown& d = body_->add<widgets::Dropdown>("sections", style_.dropdown);
@@ -277,6 +284,9 @@ namespace rct3::ui::screens::info
             }
             y += info_panel::kSectionHeight + 2;
         }
+
+        // 5. The lines, a row each, or two half lines side by side; drawn below, some before the controls and the
+        // rest after them.
         const auto lines = [&](usize from, usize to) {
             bool right = false; // Whether the row has a half line on its left, waiting for one on its right
             for (usize i = from; i < to; ++i)
@@ -338,7 +348,8 @@ namespace rct3::ui::screens::info
                 y += info_panel::kLineHeight;
             }
         };
-        // A passport's stamps, each where it fell on the page, across the page clear of the ring's tabs.
+
+        // 6. A passport's stamps, each where it fell on the page, across the page clear of the ring's tabs.
         if (!page.stamps.empty())
         {
             const f32 across = info_panel::kPageWidth - info_panel::kRingReach - info_panel::kStampSize;
@@ -352,8 +363,12 @@ namespace rct3::ui::screens::info
             }
             y += info_panel::kStampPage;
         }
+
+        // 7. The lines before the controls.
         const usize split = std::min(page.controls_after.value_or(page.lines.size()), page.lines.size());
         lines(0, split);
+
+        // 8. The graph.
         if (!page.graph.empty())
         {
             widgets::LinePlot& plot = body_->add<widgets::LinePlot>("graph");
@@ -408,10 +423,12 @@ namespace rct3::ui::screens::info
             else
                 y += info_panel::kLineHeight / 2; // Room for the lowest number's lower half
         }
-        // The controls go in rows under the rest, down the page's left or, for those that ask, down its right half.
+
+        // 9. The controls go in rows under the rest, down the page's left or, for those that ask, down its right half.
         std::array<f32, 2> bottom { y, y };
         for (usize i = 0; i < page.controls.size(); ++i)
         {
+            // 1. Its row, and its label.
             const InfoControl& c = page.controls[i];
             const auto column = static_cast<usize>(std::clamp(c.column, 0, 1));
             const bool big = c.kind == InfoControlKind::Paint || !c.icon.empty();
@@ -430,6 +447,8 @@ namespace rct3::ui::screens::info
                 label.style.colour = *c.colour;
             if (c.series)
                 label.style.colour = series_colour(*c.series);
+
+            // 2. Its widget, by kind.
             const std::string name = keyed_name(c.name, c.name.empty() ? "control" : "", i);
             Widget* w = nullptr;
             switch (c.kind)
@@ -513,6 +532,8 @@ namespace rct3::ui::screens::info
                     break;
                 }
             }
+
+            // 3. Whether it can be used, the number it shows in words, and kept.
             if (w != nullptr)
             {
                 w->enabled = c.enabled;
@@ -530,8 +551,12 @@ namespace rct3::ui::screens::info
             control_rows_.push_back({ &label, column, top, height, shown });
         }
         y = std::max(bottom[0], bottom[1]);
+
+        // 10. The lines after the controls.
         if (split < page.lines.size())
             lines(split, page.lines.size());
+
+        // 11. A stall's menu.
         if (page.menu)
         {
             menu_ = &body_->add<StallMenu>("StallMenu", style_.menu, *page.menu);
@@ -548,8 +573,10 @@ namespace rct3::ui::screens::info
                 controls_.emplace_back(std::move(c), pot);
             }
         }
+
+        // 12. The page's size and scroll. Shown again, as it is as the park runs, the page stays where it was
+        // scrolled to while it still reaches.
         page_width_ = page.width > 0 ? page.width : info_panel::kPageWidth;
-        // Shown again, as it is as the park runs, the page stays where it was scrolled to while it still reaches.
         bar_->content = y;
         bar_->visible = info_panel::kBodyView;
         bar_->clamp();

@@ -925,8 +925,10 @@ interface RideRun {
      *  from facing ahead (radians, front car first; empty where none spins), its length, and the
      *  station it stands at (0 the first, k the k-th stop after it), null while under way; the station it
      *  is held up in behind the train ahead, short of its end, numbered alike, or null; and the riders
-     *  still in its seats. On a lift's car, how far it has come up the lift and how far its front is along
-     *  the car's track (metres); else null. */
+     *  still in its seats; its cars' doors and restraints, shut while it runs, opening as it stops at a
+     *  station (its riders get off once they are open), open while it loads, closing before it goes. On a
+     *  lift's car, how far it has come up the lift and how far its front is along the car's track (metres);
+     *  else null. */
     trainsAt?: {
         front: number;
         speed: number;
@@ -937,6 +939,7 @@ interface RideRun {
         station: number | null;
         held: number | null;
         riders: number;
+        doors: "shut" | "opening" | "open" | "closing";
         lift: {
             phase: "Boarding" | "Engaging" | "Rising" | "AtTop" | "Releasing" | "Leaving";
             aboard: number;

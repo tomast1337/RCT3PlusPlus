@@ -689,6 +689,7 @@ namespace rct3::park::object
             level.distance = lod.distance;
             if (lod.mesh_type == static_cast<u32>(ovl::LodMeshType::StaticShape))
             {
+                // 1. A fixed shape, and the named points on it.
                 const ovl::StaticShape* shape = add_static(level, lod.static_shape, visual_path);
                 if (shape == nullptr)
                     continue;
@@ -727,6 +728,7 @@ namespace rct3::park::object
             }
             else if (lod.mesh_type == static_cast<u32>(ovl::LodMeshType::BoneShape))
             {
+                // 2. A shape on bones: its places, its rig and motions, and its parts by bone.
                 const auto file = files_->holding(tagged(lod.bone_shape, kBoneTag), visual_path);
                 const ovl::BoneShape* shape = file ? bone_in(*file->second, lod.bone_shape) : nullptr;
                 if (shape == nullptr)
@@ -826,6 +828,7 @@ namespace rct3::park::object
             }
             else if (lod.mesh_type == static_cast<u32>(ovl::LodMeshType::Billboard))
             {
+                // 3. A flat picture.
                 if (lod.width <= 0 || lod.height <= 0)
                     continue;
                 Billboard board;
@@ -843,6 +846,7 @@ namespace rct3::park::object
             {
                 continue;
             }
+            // 4. The level kept.
             model.levels.push_back(std::move(level));
         }
     }
@@ -980,6 +984,7 @@ namespace rct3::park::object
 
     std::optional<ObjectModel> ModelLoader::load_car(std::string_view train, std::string_view overlay, usize slot)
     {
+        // 1. The train, its car in the slot, and the car's look.
         const std::string hint = index_.overlay(overlay).value_or(std::string(overlay));
         const auto train_file = files_->holding(tagged(train, kTrainTag), hint);
         const ovl::RideTrain* found = train_file ? train_in(*train_file->second, train) : nullptr;
@@ -993,6 +998,8 @@ namespace rct3::park::object
         const ovl::SceneryVisual* visual = visual_file ? visual_in(*visual_file->second, car->visual) : nullptr;
         if (visual == nullptr)
             return std::nullopt;
+
+        // 2. The car's own levels, and how to add its other pieces and find their bones.
         ObjectModel model;
         add_levels(model, *visual, visual_file->first);
         // The car's other pieces, each drawn at a place on it: `name`'s levels added to the car's, finest to
@@ -1058,7 +1065,7 @@ namespace rct3::park::object
         };
         const glm::mat4 rest { 1.0f };
 
-        // The part that spins or swings on the car, at rest (car_part_rest), each piece's origin standing in for a
+        // 3. The part that spins or swings on the car, at rest (car_part_rest), each piece's origin standing in for a
         // pivot it lacks. Riders sit in it where it has the seats.
         const glm::mat4 car_pivot = bone_of(car->visual, "pivot").value_or(rest);
         const glm::vec3 pivot { car_pivot[3] };
@@ -1084,25 +1091,30 @@ namespace rct3::park::object
         }
         const CarPartRest part_rest = car_part_rest(moves, car_pivot, part_pivot);
         const glm::mat4& part_place = part_rest.place;
-        std::vector<usize> parts_before;
-        for (const ModelLevel& level : model.levels)
-            parts_before.push_back(level.parts.size());
-        if (const auto part = add(car->part, part_place))
+
+        // 4. The moving part, with the seats it has; drawn moving on its bone when it moves.
         {
-            if (model.seat_places.empty())
-                for (const glm::mat4& seat : part->seat_places)
-                    model.seat_places.push_back(part_place * seat);
-            model.seats = std::max(model.seats, part->seats);
-            if (part_rest.moving)
+            std::vector<usize> parts_before;
+            for (const ModelLevel& level : model.levels)
+                parts_before.push_back(level.parts.size());
+            if (const auto part = add(car->part, part_place))
             {
-                model.car_part = part_rest.moving;
-                parts_before.resize(model.levels.size());
-                for (usize i = 0; i < model.levels.size(); ++i)
-                    for (usize k = parts_before[i]; k < model.levels[i].parts.size(); ++k)
-                        model.levels[i].parts[k].bone = 0;
+                if (model.seat_places.empty())
+                    for (const glm::mat4& seat : part->seat_places)
+                        model.seat_places.push_back(part_place * seat);
+                model.seats = std::max(model.seats, part->seats);
+                if (part_rest.moving)
+                {
+                    model.car_part = part_rest.moving;
+                    parts_before.resize(model.levels.size());
+                    for (usize i = 0; i < model.levels.size(); ++i)
+                        for (usize k = parts_before[i]; k < model.levels[i].parts.size(); ++k)
+                            model.levels[i].parts[k].bone = 0;
+                }
             }
         }
-        // A car seating no one so far has its seats in a further piece, such as a sky swinger's seat hanging under
+
+        // 5. A car seating no one so far has its seats in a further piece, such as a sky swinger's seat hanging under
         // its arm: each piece with seats the car names besides those above, lined up on the car by its pivot too.
         if (model.seats == 0)
             for (const ovl::ItemReference& ref : car->references)
@@ -1126,7 +1138,7 @@ namespace rct3::park::object
                 }
             }
 
-        // Axles on the car's axle bones, and wheels on its wheel bones or else on their axle's ends. Only where a
+        // 6. Axles on the car's axle bones, and wheels on its wheel bones or else on their axle's ends. Only where a
         // bone is counts: each piece keeps the car's way round however its bone is turned, but a wheel whose car
         // marks it turned is turned half round, as where one side's wheels serve the other side too. A piece with
         // no place to go is left off.
@@ -1148,77 +1160,89 @@ namespace rct3::park::object
             if (place)
                 add(car->wheels[i], car->wheels_turned[i] ? at(*place) * math::rotation(glm::pi<f32>(), { 0, 1, 0 }) : at(*place));
         }
-        const auto car_front = bone_of(car->visual, "carfront"), car_rear = bone_of(car->visual, "carrear");
-        if (car_front && car_rear)
+
+        // 7. How the car sits on the track: by its bones, or a link without them by its shape.
         {
-            // By axle: on an axle piece, the middle of the wheel bones that piece has, else the axle's own place;
-            // without one, the middle of the car's wheel bones for that axle.
-            CarPoints points { .front = glm::vec3((*car_front)[3]), .rear = glm::vec3((*car_rear)[3]), .link = slot == kLinkSlot };
-            for (usize i = 0; i < points.wheels.size(); ++i)
+            const auto car_front = bone_of(car->visual, "carfront"), car_rear = bone_of(car->visual, "carrear");
+            if (car_front && car_rear)
             {
-                glm::vec3 sum { 0.0f };
-                i32 found = 0;
-                const auto count = [&](std::string_view piece, std::string_view bone, const glm::mat4& place) {
-                    if (const auto wheel = bone_of(piece, bone))
+                // By axle: on an axle piece, the middle of the wheel bones that piece has, else the axle's own place;
+                // without one, the middle of the car's wheel bones for that axle.
+                CarPoints points { .front = glm::vec3((*car_front)[3]), .rear = glm::vec3((*car_rear)[3]), .link = slot == kLinkSlot };
+                for (usize i = 0; i < points.wheels.size(); ++i)
+                {
+                    glm::vec3 sum { 0.0f };
+                    i32 found = 0;
+                    const auto count = [&](std::string_view piece, std::string_view bone, const glm::mat4& place) {
+                        if (const auto wheel = bone_of(piece, bone))
+                        {
+                            sum += glm::vec3(place * (*wheel)[3]);
+                            ++found;
+                        }
+                    };
+                    if (axles[i])
                     {
-                        sum += glm::vec3(place * (*wheel)[3]);
-                        ++found;
+                        for (const std::string_view bone : kWheelBones)
+                            count(car->axles[i], bone, *axles[i]);
+                        for (const std::string_view bone : kAxleEnds)
+                            count(car->axles[i], bone, *axles[i]);
+                        if (found == 0)
+                        {
+                            sum = glm::vec3((*axles[i])[3]);
+                            found = 1;
+                        }
                     }
+                    else
+                        for (usize k = 2 * i; k < 2 * i + 2; ++k)
+                            count(car->visual, kWheelBones[k], glm::mat4(1.0f));
+                    if (found > 0)
+                        points.wheels[i] = sum / static_cast<f32>(found);
+                }
+                // Where the cars couple on: the part's bones first, at its place on the car, as a bobsleigh's sled hangs
+                // well under the track its car follows; else the car's own.
+                const auto link_point = [&](std::string_view bone) -> std::optional<glm::vec3> {
+                    if (const auto on_part = bone_of(car->part, bone))
+                        return glm::vec3(part_place * (*on_part)[3]);
+                    return bone_of(car->visual, bone).transform([](const glm::mat4& m) { return glm::vec3(m[3]); });
                 };
-                if (axles[i])
-                {
-                    for (const std::string_view bone : kWheelBones)
-                        count(car->axles[i], bone, *axles[i]);
-                    for (const std::string_view bone : kAxleEnds)
-                        count(car->axles[i], bone, *axles[i]);
-                    if (found == 0)
-                    {
-                        sum = glm::vec3((*axles[i])[3]);
-                        found = 1;
-                    }
-                }
-                else
-                    for (usize k = 2 * i; k < 2 * i + 2; ++k)
-                        count(car->visual, kWheelBones[k], glm::mat4(1.0f));
-                if (found > 0)
-                    points.wheels[i] = sum / static_cast<f32>(found);
+                points.link_front = link_point("linkfront");
+                points.link_rear = link_point("linkrear");
+                model.car_fit = fit_car(points);
             }
-            // Where the cars couple on: the part's bones first, at its place on the car, as a bobsleigh's sled hangs
-            // well under the track its car follows; else the car's own.
-            const auto link_point = [&](std::string_view bone) -> std::optional<glm::vec3> {
-                if (const auto on_part = bone_of(car->part, bone))
-                    return glm::vec3(part_place * (*on_part)[3]);
-                return bone_of(car->visual, bone).transform([](const glm::mat4& m) { return glm::vec3(m[3]); });
-            };
-            points.link_front = link_point("linkfront");
-            points.link_rear = link_point("linkrear");
-            model.car_fit = fit_car(points);
+            else if (slot == kLinkSlot && !model.levels.empty())
+            {
+                // A link without bones at its ends reaches as far as its finest shape does, front to back.
+                f32 low = std::numeric_limits<f32>::max(), high = std::numeric_limits<f32>::lowest();
+                for (const ModelPart& part : model.levels.front().parts)
+                    for (const ModelVertex& vertex : part.vertices)
+                    {
+                        low = std::min(low, vertex.position.z);
+                        high = std::max(high, vertex.position.z);
+                    }
+                if (low <= high)
+                    model.car_fit = CarFit { .length = high - low, .front_wheels = 0, .rear_wheels = high - low, .on_track = { 0, 0, (low + high) / 2 }, .link_front = 0, .link_rear = high - low, .link_height = 0, .link = true };
+            }
         }
-        else if (slot == kLinkSlot && !model.levels.empty())
-        {
-            // A link without bones at its ends reaches as far as its finest shape does, front to back.
-            f32 low = std::numeric_limits<f32>::max(), high = std::numeric_limits<f32>::lowest();
-            for (const ModelPart& part : model.levels.front().parts)
-                for (const ModelVertex& vertex : part.vertices)
-                {
-                    low = std::min(low, vertex.position.z);
-                    high = std::max(high, vertex.position.z);
-                }
-            if (low <= high)
-                model.car_fit = CarFit { .length = high - low, .front_wheels = 0, .rear_wheels = high - low, .on_track = { 0, 0, (low + high) / 2 }, .link_front = 0, .link_rear = high - low, .link_height = 0, .link = true };
-        }
+
+        // 8. The line the train carries its riders along, between its two splines.
         if (const ovl::Spline *left = spline_in(*train_file->second, std::format("{}L_spline", train)), *right = spline_in(*train_file->second, std::format("{}R_spline", train)); left != nullptr && right != nullptr)
             if (const auto line = track::middle_line(*left, *right))
             {
                 model.carried = line->path;
                 model.carried_ups = line->ups;
             }
-        // A car whose riders sit in its moving part, as a tub turning on its base, has its cameras on that part.
-        const bool eyes_on_part = !bone_of(car->visual, "camerafront") && !bone_of(car->visual, "camerarear") && bone_of(car->part, "camerafront");
-        const auto eye = [&](std::string_view bone) { return eyes_on_part ? bone_of(car->part, bone).transform([&](const glm::mat4& m) { return part_place * m; }) : bone_of(car->visual, bone); };
-        const std::optional<glm::mat4> front = eye("camerafront");
-        model.ride_eyes = { eye("nosecamera").or_else([&] { return front; }), front, eye("camerarear") };
-        model.ride_eyes_on_part = eyes_on_part && model.car_part;
+
+        // 9. The riders' cameras. A car whose riders sit in its moving part, as a tub turning on its base, has its
+        // cameras on that part.
+        {
+            const bool eyes_on_part = !bone_of(car->visual, "camerafront") && !bone_of(car->visual, "camerarear") && bone_of(car->part, "camerafront");
+            const auto eye = [&](std::string_view bone) { return eyes_on_part ? bone_of(car->part, bone).transform([&](const glm::mat4& m) { return part_place * m; }) : bone_of(car->visual, bone); };
+            const std::optional<glm::mat4> front = eye("camerafront");
+            model.ride_eyes = { eye("nosecamera").or_else([&] { return front; }), front, eye("camerarear") };
+            model.ride_eyes_on_part = eyes_on_part && model.car_part;
+        }
+
+        // 10. How it moves, from the train and the car.
         model.ride_look = found->camera;
         model.boat_handling = found->boat;
         model.mass = car->mass;
@@ -1229,6 +1253,8 @@ namespace rct3::park::object
         model.swing_pivot = pivot.y;
         model.swing_arm = car->part.empty() ? pivot.y : part_pivot.y;
         model.stand_in = bone_of(car->visual, "dummy") || bone_of(car->part, "dummy");
+
+        // 11. Where it splashes, by strength.
         constexpr std::array<std::string_view, 3> kStrengths { "low", "med", "high" };
         for (u8 strength = 0; strength < kStrengths.size(); ++strength)
         {
@@ -1239,6 +1265,8 @@ namespace rct3::park::object
                 if (const auto splash = bone_of(car->visual, std::format("watersplash{}{:02}", kStrengths[strength], n)))
                     model.splash_points.push_back({ .position = glm::vec3((*splash)[3]), .strength = strength });
         }
+
+        // 12. Its rowing motions, the time its doors take to open, and its seating.
         if (model.rig && std::ranges::all_of(car->rowing, [&](std::optional<i32> m) { return m && std::cmp_less(*m, model.rig->motions.size()); }))
             model.rowing = { static_cast<usize>(*car->rowing[0]), static_cast<usize>(*car->rowing[1]), static_cast<usize>(*car->rowing[2]) };
         for (const std::optional<i32> m : car->station_motions)

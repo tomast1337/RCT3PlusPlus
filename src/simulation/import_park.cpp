@@ -745,47 +745,49 @@ namespace rct3::simulation
         entt::registry& r = world.registry;
         const PathNetwork& paths = world.paths;
         const auto middle = [&](i32 col, i32 row, f32 height) { return glm::vec3 { paths.origin.x + (static_cast<f32>(col) + 0.5f) * paths.tile_size, height * paths.level_height, paths.origin.y + (static_cast<f32>(row) + 0.5f) * paths.tile_size }; };
-        // Each square's complex, found by spreading from square to square side by side, at any level.
-        std::multimap<std::pair<i32, i32>, const rct3::park::pools::PoolSquare*> squares;
-        for (const rct3::park::pools::PoolSquare& s : pools.squares)
-            squares.emplace(std::pair { s.col, s.row }, &s);
+        // 1. Each square's complex, found by spreading from square to square side by side, at any level.
         std::map<const rct3::park::pools::PoolSquare*, usize> complex_of;
         std::vector<SwimPool> complexes;
         std::vector<std::vector<rct3::park::pools::PoolSquare>> members; // By complex
-        for (const rct3::park::pools::PoolSquare& first : pools.squares)
         {
-            if (!complex_of.try_emplace(&first, complexes.size()).second)
-                continue;
-            SwimPool& complex = complexes.emplace_back();
-            auto& member = members.emplace_back();
-            for (std::vector<const rct3::park::pools::PoolSquare*> todo { &first }; !todo.empty();)
+            std::multimap<std::pair<i32, i32>, const rct3::park::pools::PoolSquare*> squares;
+            for (const rct3::park::pools::PoolSquare& s : pools.squares)
+                squares.emplace(std::pair { s.col, s.row }, &s);
+            for (const rct3::park::pools::PoolSquare& first : pools.squares)
             {
-                const rct3::park::pools::PoolSquare& s = *todo.back();
-                todo.pop_back();
-                member.push_back(s);
-                if (s.kind == rct3::park::pools::PoolKind::Water)
+                if (!complex_of.try_emplace(&first, complexes.size()).second)
+                    continue;
+                SwimPool& complex = complexes.emplace_back();
+                auto& member = members.emplace_back();
+                for (std::vector<const rct3::park::pools::PoolSquare*> todo { &first }; !todo.empty();)
                 {
-                    complex.water.push_back(middle(s.col, s.row, static_cast<f32>(s.surface) + rct3::park::kPoolBrim));
-                    auto& open = complex.open.emplace_back();
-                    for (usize i = 0; i < open.size(); ++i)
+                    const rct3::park::pools::PoolSquare& s = *todo.back();
+                    todo.pop_back();
+                    member.push_back(s);
+                    if (s.kind == rct3::park::pools::PoolKind::Water)
                     {
-                        const auto mark = [](usize step) { return (static_cast<f32>(step) + 0.5f) / static_cast<f32>(kOpenSteps) - 0.5f; };
-                        open[i] = rct3::park::pools::pool_water_at(pools, s, mark(i % kOpenSteps), mark(i / kOpenSteps));
+                        complex.water.push_back(middle(s.col, s.row, static_cast<f32>(s.surface) + rct3::park::kPoolBrim));
+                        auto& open = complex.open.emplace_back();
+                        for (usize i = 0; i < open.size(); ++i)
+                        {
+                            const auto mark = [](usize step) { return (static_cast<f32>(step) + 0.5f) / static_cast<f32>(kOpenSteps) - 0.5f; };
+                            open[i] = rct3::park::pools::pool_water_at(pools, s, mark(i % kOpenSteps), mark(i / kOpenSteps));
+                        }
                     }
+                    else if (s.kind == rct3::park::pools::PoolKind::Jacuzzi)
+                        complex.spa.push_back(middle(s.col, s.row, static_cast<f32>(s.surface) + kTuning.pools.spa_water));
+                    else if (s.kind == rct3::park::pools::PoolKind::Tile || s.kind == rct3::park::pools::PoolKind::Path) // Not a diving board's, a slope or stairs
+                        complex.paved.push_back(middle(s.col, s.row, static_cast<f32>(s.surface)) + glm::vec3 { 0, kTuning.pools.deck.value, 0 });
+                    else if (s.kind == rct3::park::pools::PoolKind::PathStairs) // At their top, where a station beside them joins them
+                        complex.steps.push_back(middle(s.col, s.row, static_cast<f32>(s.surface + rct3::park::pools::kPathStairsRise)) + glm::vec3 { 0, kTuning.pools.deck.value, 0 });
+                    for (const rct3::park::Side side : rct3::park::kSides)
+                        for (auto [it, end] = squares.equal_range({ s.col + side.step()[0], s.row + side.step()[1] }); it != end; ++it)
+                            if (complex_of.try_emplace(it->second, complexes.size() - 1).second)
+                                todo.push_back(it->second);
                 }
-                else if (s.kind == rct3::park::pools::PoolKind::Jacuzzi)
-                    complex.spa.push_back(middle(s.col, s.row, static_cast<f32>(s.surface) + kTuning.pools.spa_water));
-                else if (s.kind == rct3::park::pools::PoolKind::Tile || s.kind == rct3::park::pools::PoolKind::Path) // Not a diving board's, a slope or stairs
-                    complex.paved.push_back(middle(s.col, s.row, static_cast<f32>(s.surface)) + glm::vec3 { 0, kTuning.pools.deck.value, 0 });
-                else if (s.kind == rct3::park::pools::PoolKind::PathStairs) // At their top, where a station beside them joins them
-                    complex.steps.push_back(middle(s.col, s.row, static_cast<f32>(s.surface + rct3::park::pools::kPathStairsRise)) + glm::vec3 { 0, kTuning.pools.deck.value, 0 });
-                for (const rct3::park::Side side : rct3::park::kSides)
-                    for (auto [it, end] = squares.equal_range({ s.col + side.step()[0], s.row + side.step()[1] }); it != end; ++it)
-                        if (complex_of.try_emplace(it->second, complexes.size() - 1).second)
-                            todo.push_back(it->second);
             }
         }
-        // Swimmers lie on loungers, stand under showers and stand by the other extras a while.
+        // 2. Swimmers lie on loungers, stand under showers and stand by the other extras a while.
         for (const auto& extras : { std::span(pools.extras), scenery })
             for (const rct3::park::pools::PoolExtra& extra : extras)
                 if (const auto square = pools.at(extra.col, extra.row); square && square->kind == rct3::park::pools::PoolKind::Tile && extra.fit.step > 0)
@@ -815,7 +817,7 @@ namespace rct3::simulation
                     else
                         complex.boards.push_back({ .foot = foot, .heading = { math::atan2(-back.x, -back.z) }, .levels = { foot.y + kTuning.dives.small_board }, .reach = { kTuning.dives.behind.value + kTuning.dives.small_reach } });
                 }
-        // A high diving board's ladder rises at the back of its tower, which stands at the front of its square; its
+        // 3. A high diving board's ladder rises at the back of its tower, which stands at the front of its square; its
         // boards, one a level, reach out over the water it faces.
         for (const rct3::park::pools::PoolSquare& s : pools.squares)
             if (s.kind == rct3::park::pools::PoolKind::HighDive)
@@ -827,7 +829,7 @@ namespace rct3::simulation
                     board.levels.push_back(static_cast<f32>(s.surface + 2 + rct3::park::pools::kBoardLevel * level) * paths.level_height + kTuning.dives.board_top.value);
                 complexes[complex_of.at(&s)].boards.push_back(std::move(board));
             }
-        // The squares as swimmers go from one to the next. Two meet across a side where both are at the same height
+        // 4. The squares as swimmers go from one to the next. Two meet across a side where both are at the same height
         // there: paving, the coping round water and the water itself at the square's surface, a slope or steps at
         // its foot on the side it is entered by going up and at its top on the other. Railings stand where none
         // meets, so nobody goes off the paving, nor up or down but by a ramp or staircase.
@@ -873,6 +875,7 @@ namespace rct3::simulation
                     walks.back().joins.push_back({ .to = walks.size() - 2, .via = { walks.back().at, foot } });
                 }
             }
+        // 5. Joined across the sides where they meet.
         for (const auto& [tile, a] : meets)
             for (const rct3::park::Side side : rct3::park::kSides)
                 for (auto [it, end] = meets.equal_range({ tile.first + side.step()[0], tile.second + side.step()[1] }); it != end; ++it)
@@ -884,7 +887,7 @@ namespace rct3::simulation
                         const glm::vec3 meet = middle(tile.first, tile.second, swim ? height + rct3::park::kPoolBrim : height) + glm::vec3 { static_cast<f32>(side.step()[0]), 0, static_cast<f32>(side.step()[1]) } * (paths.tile_size / 2) + (swim ? glm::vec3 { 0.0f } : deck);
                         walks[a.walk].joins.push_back({ .to = b.walk, .via = { meet } });
                     }
-        // A ramp climbs from its foot on its square to its side, where the square it meets is as much higher.
+        // 6. A ramp climbs from its foot on its square to its side, where the square it meets is as much higher.
         for (const auto& extras : { std::span(pools.extras), scenery })
             for (const rct3::park::pools::PoolExtra& extra : extras)
                 if (const auto square = pools.at(extra.col, extra.row); square && square->kind == rct3::park::pools::PoolKind::Tile && extra.fit.step > 0)
@@ -910,11 +913,14 @@ namespace rct3::simulation
                     walks[*low].joins.push_back({ .to = *high, .via = { foot, brow } });
                     walks[*high].joins.push_back({ .to = *low, .via = { brow, foot } });
                 }
-        std::vector<rct3::park::pools::PoolExtra> all_extras(pools.extras.begin(), pools.extras.end());
-        all_extras.append_range(scenery);
-        for (usize c = 0; c < complexes.size(); ++c)
-            complexes[c].tally = rct3::park::pools::pool_tally(members[c], all_extras);
-        // The rooms there were, by tile, and the complexes they opened on.
+        // 7. What each complex holds.
+        {
+            std::vector<rct3::park::pools::PoolExtra> all_extras(pools.extras.begin(), pools.extras.end());
+            all_extras.append_range(scenery);
+            for (usize c = 0; c < complexes.size(); ++c)
+                complexes[c].tally = rct3::park::pools::pool_tally(members[c], all_extras);
+        }
+        // 8. The rooms there were, by tile, and the complexes they opened on.
         std::map<std::pair<i32, i32>, entt::entity> rooms;
         for (const auto [e, door] : r.view<const PoolDoor>().each())
             rooms.emplace(std::pair { door.col, door.row }, e);
@@ -969,7 +975,7 @@ namespace rct3::simulation
                 attraction.open = false;
             r.emplace_or_replace<PoolDoor>(e, PoolDoor { .pool = pool, .col = room.col, .row = room.row, .room = middle(room.col, room.row, surface), .poolside = middle(square->col, square->row, surface) + glm::vec3 { 0, kTuning.pools.deck.value, 0 } });
         }
-        // A complex kept keeps its dirt; a new one takes what its rooms were saved with.
+        // 9. A complex kept keeps its dirt; a new one takes what its rooms were saved with.
         for (usize c = 0; c < complexes.size(); ++c)
             if (pool_entities[c] != entt::null)
             {
@@ -979,6 +985,7 @@ namespace rct3::simulation
                     complexes[c].dirt = { std::clamp(saved_dirt[c] / (static_cast<f32>(complexes[c].water.size()) * kTuning.pools.saved_dirt), 0.0f, 1.0f) };
                 r.emplace_or_replace<SwimPool>(pool_entities[c], std::move(complexes[c]));
             }
+        // 10. Rooms and complexes no longer in the park go.
         for (const auto& [tile, e] : rooms)
             if (!std::ranges::contains(kept, e))
                 pull_down(world, e);

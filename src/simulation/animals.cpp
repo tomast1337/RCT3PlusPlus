@@ -378,6 +378,8 @@ namespace rct3::simulation
     {
         auto& r = world.registry;
         const f32 now = static_cast<f32>(world.tick) * kTickSeconds;
+
+        // 1. What the rest needs: the park's inspector, the houses with their clocks, and the dung in each enclosure.
         // The park's inspector, who tells the player what is wrong; null when it has none.
         const auto workers = r.view<const Staff>();
         const auto inspecting = std::ranges::find_if(workers, [&](entt::entity w) { return workers.get<const Staff>(w).role == StaffRole::Inspector; });
@@ -414,7 +416,7 @@ namespace rct3::simulation
             count_in(dung.enclosure, 1);
         const auto dung_over = [&](std::optional<i32> enclosure) { return enclosure && static_cast<usize>(*enclosure) < dung_in.size() ? dung_in[static_cast<usize>(*enclosure)] : 0; };
 
-        // People on open ground, off the paths, run from the nearest dangerous animal near them, awake and out of its
+        // 2. People on open ground, off the paths, run from the nearest dangerous animal near them, awake and out of its
         // crate, that stands where they do: in their enclosure, or loose outside every one. How near it frightens
         // them goes by its danger, and once running they keep on further.
         // shortcut: a guest runs on their last seconds when the animal is darted; keep the animal they flee to stop at once if it shows.
@@ -437,303 +439,310 @@ namespace rct3::simulation
             }
         }
 
-        // The animals.
+        // 3. The animals.
         std::vector<std::pair<glm::vec3, std::optional<i32>>> dropped; // Dung left this step, and its enclosure
         std::vector<entt::entity> killed;                              // By predators this step
         std::vector<entt::entity> mothers;                             // Giving birth to a young one this step
-        const auto hunters = r.view<Hunter>();
-        const auto animals = r.view<Animal, Pose, Dice>();
-        for (auto [e, animal, pose, dice] : animals.each())
         {
-            if (r.all_of<Held>(e))
-                continue; // Its crate hangs from the pointer, which places it
-            pose.was = pose.position;
-            pose.was_heading = pose.heading;
-            if (animal.job == AnimalJob::Crated && animal.flying.value > 0)
+            const auto hunters = r.view<Hunter>();
+            const auto animals = r.view<Animal, Pose, Dice>();
+            for (auto [e, animal, pose, dice] : animals.each())
             {
-                animal.flying.value = std::max(animal.flying.value - dt.value, 0.0f);
-                continue;
-            }
-            if (animal.job == AnimalJob::Crated)
-            {
-                animal.busy.value -= dt.value;
-                if (animal.busy.value <= 0)
-                    animal.job = AnimalJob::Idle;
-                continue;
-            }
-            // Darted: asleep where it fell, then in the crate that came round it, waiting for the player's hand.
-            if (animal.job == AnimalJob::Tranquilised || animal.job == AnimalJob::AwaitingPickup)
-            {
-                animal.busy.value = std::max(animal.busy.value - dt.value, 0.0f);
-                if (animal.job == AnimalJob::Tranquilised && animal.busy.value <= 0)
+                // 1. Held, crated or darted, it does nothing more.
+                if (r.all_of<Held>(e))
+                    continue; // Its crate hangs from the pointer, which places it
+                pose.was = pose.position;
+                pose.was_heading = pose.heading;
+                if (animal.job == AnimalJob::Crated && animal.flying.value > 0)
                 {
-                    animal.job = AnimalJob::AwaitingPickup;
-                    animal.busy = kRates.crate_fade;
+                    animal.flying.value = std::max(animal.flying.value - dt.value, 0.0f);
+                    continue;
                 }
-                continue;
-            }
-            // Where it stands decides its enclosure; in none, it is out.
-            const std::optional<i32> standing = ground.enclosure ? ground.enclosure({ pose.position.x, pose.position.z }) : animal.enclosure;
-            if (!standing && !animal.escaped)
-                park::post(messages, { .text_key = std::string(kAnimalEscaped), .subject_name = animal.name });
-            animal.escaped = !standing;
-            animal.enclosure = standing;
-            rise(animal.hunger, dt, hungry_after(r, e));
-            rise(animal.thirst, dt, kRates.thirsty);
-            if (animal.job != AnimalJob::Sleeping)
-                rise(animal.tiredness, dt, kRates.sleepy);
-            const auto company = std::ranges::count_if(animals, [&](entt::entity o) {
-                const Animal& other = animals.get<Animal>(o);
-                return o != e && other.enclosure == animal.enclosure && other.species == animal.species && other.job != AnimalJob::Crated;
-            });
-            if (company >= wanted_company(r, e))
-                animal.loneliness.value = std::max(0.0f, animal.loneliness.value - dt.value / kRates.lonely.value);
-            else
-                rise(animal.loneliness, dt, kRates.lonely);
-            animal.dung_in.value -= dt.value;
-            if (animal.dung_in.value <= 0 && !animal.escaped)
-            {
-                animal.dung_in = kRates.dung;
-                dropped.emplace_back(pose.position, animal.enclosure);
-            }
-            // Health sinks while something ails it, and otherwise mends as far as its habitat and company let it.
-            const bool ailing = animal.hunger.value >= 1 || animal.thirst.value >= 1 || dung_over(animal.enclosure) > 0;
-            const f32 most = most_health(r, e).value;
-            if (ailing || animal.health.value > most)
-                animal.health.value = std::max(ailing ? 0.0f : most, animal.health.value - dt.value / kRates.sickening.value);
-            else
-                animal.health.value = std::min(most, animal.health.value + dt.value / kRates.mending.value);
-
-            // A grown predator after its kind, at rest or strolling in its enclosure, gives chase once it is seen
-            // near enough; prey seen first by the predator is chased from nearer, below.
-            const auto preys_on = [&](const Hunter& hunter, const Animal& prey) { return std::ranges::any_of(hunter.prey, [&](const std::string& p) { return strings::equals_ignoring_case(p, prey.species); }); };
-            const auto ready_to_hunt = [&](const Animal& a) { return a.adult && !a.escaped && (a.job == AnimalJob::Strolling || (a.job == AnimalJob::Idle && a.busy.value <= 0)); };
-            const auto chased = [&](entt::entity prey) { return std::ranges::any_of(hunters, [&](entt::entity h) { return hunters.get<Hunter>(h).quarry == prey; }); };
-            const bool on_walkable = !ground.walkable || ground.walkable({ pose.position.x, pose.position.z });
-            if (!animal.escaped && on_walkable && (animal.job == AnimalJob::Idle || animal.job == AnimalJob::Strolling) && !chased(e) && !std::ranges::contains(killed, e))
-                for (const entt::entity h : hunters)
+                if (animal.job == AnimalJob::Crated)
                 {
-                    Hunter& hunter = hunters.get<Hunter>(h);
-                    const Animal* predator = h != e ? r.try_get<Animal>(h) : nullptr;
-                    if (hunter.quarry == entt::null && predator != nullptr && predator->enclosure == animal.enclosure && ready_to_hunt(*predator) && preys_on(hunter, animal) && glm::distance(r.get<Pose>(h).position, pose.position) <= kRates.flee_reach.value)
-                    {
-                        hunter.quarry = e;
-                        animal.job = AnimalJob::Idle; // Off what it was doing, to run
-                        break;
-                    }
-                }
-            // Running from a predator after it, to the spot of a few in its enclosure farthest from it.
-            const auto chaser = std::ranges::find_if(hunters, [&](entt::entity h) { return hunters.get<Hunter>(h).quarry == e; });
-            if (chaser != hunters.end())
-            {
-                const bool arrived = animal.job == AnimalJob::Strolling && walk_towards(pose, animal.goal, kRates.flee_pace, dt, ground, Footing::Walkable);
-                if (animal.job != AnimalJob::Strolling || arrived)
-                {
-                    const glm::vec3 from = r.get<Pose>(*chaser).position;
-                    const glm::vec2 away = glm::vec2(pose.position.x - from.x, pose.position.z - from.z);
-                    const glm::vec2 here { pose.position.x, pose.position.z };
-                    const glm::vec2 straight_on = here + (glm::length(away) > 0 ? glm::normalize(away) : glm::vec2(1, 0)) * kRates.roam.value;
-                    // Straight on only while that stays in its enclosure on ground it walks; never out of it.
-                    const bool stays_in = (!ground.enclosure || ground.enclosure(straight_on) == animal.enclosure) && (!ground.walkable || ground.walkable(straight_on));
-                    glm::vec2 best = stays_in ? straight_on : here;
-                    for (i32 i = 0; ground.somewhere && i < kRates.stroll_tries; ++i)
-                        if (const auto spot = ground.somewhere(animal.enclosure, dice.state); spot && (i == 0 || glm::distance(*spot, { from.x, from.z }) > glm::distance(best, { from.x, from.z })))
-                            best = *spot;
-                    animal.job = AnimalJob::Strolling;
-                    animal.goal = { best.x, 0.0f, best.y };
-                }
-                continue;
-            }
-            // A grown predator goes after the nearest of its prey in reach in its enclosure, hungry or not, and once
-            // it catches it, eats it. One loaded from a save waits for its species to name its prey, keeping its chase.
-            if (Hunter* hunter = r.try_get<Hunter>(e); hunter != nullptr && !hunter->prey.empty() && !animal.escaped)
-            {
-                const auto huntable = [&](entt::entity o) {
-                    const Animal* other = r.valid(o) ? r.try_get<Animal>(o) : nullptr;
-                    return other != nullptr && other->enclosure == animal.enclosure && other->job != AnimalJob::Crated && !other->escaped && !std::ranges::contains(killed, o) && preys_on(*hunter, *other);
-                };
-                if (!huntable(hunter->quarry))
-                    hunter->quarry = entt::null;
-                if (hunter->quarry == entt::null && ready_to_hunt(animal))
-                {
-                    for (const auto [o, other, at] : r.view<const Animal, const Pose>().each())
-                        if (huntable(o) && !chased(o) && (!ground.walkable || ground.walkable({ at.position.x, at.position.z })) && glm::distance(at.position, pose.position) <= kRates.hunt_reach.value && (hunter->quarry == entt::null || glm::distance(at.position, pose.position) < glm::distance(r.get<Pose>(hunter->quarry).position, pose.position)))
-                            hunter->quarry = o;
-                    if (hunter->quarry != entt::null)
-                        r.get<Animal>(hunter->quarry).job = AnimalJob::Idle; // Off what it was doing, to run
-                }
-                if (hunter->quarry != entt::null)
-                {
-                    animal.job = AnimalJob::Strolling;
-                    animal.goal = r.get<Pose>(hunter->quarry).position;
-                    walk_towards(pose, animal.goal, kRates.chase_pace, dt, ground, Footing::Walkable);
-                    if (glm::distance(pose.position, animal.goal) <= kRates.pounce.value)
-                    {
-                        killed.push_back(hunter->quarry);
-                        hunter->quarry = entt::null;
-                        animal.hunger = { };
+                    animal.busy.value -= dt.value;
+                    if (animal.busy.value <= 0)
                         animal.job = AnimalJob::Idle;
-                        animal.busy = kRates.eating;
+                    continue;
+                }
+                // Darted: asleep where it fell, then in the crate that came round it, waiting for the player's hand.
+                if (animal.job == AnimalJob::Tranquilised || animal.job == AnimalJob::AwaitingPickup)
+                {
+                    animal.busy.value = std::max(animal.busy.value - dt.value, 0.0f);
+                    if (animal.job == AnimalJob::Tranquilised && animal.busy.value <= 0)
+                    {
+                        animal.job = AnimalJob::AwaitingPickup;
+                        animal.busy = kRates.crate_fade;
                     }
                     continue;
                 }
-            }
 
-            const entt::entity home = house_for(e, animal.enclosure, pose.position);
-            AnimalHouse* house = home != entt::null ? &houses.get<AnimalHouse>(home) : nullptr;
-            switch (animal.job)
-            {
-                case AnimalJob::Crated:
-                case AnimalJob::Tranquilised: // Never here: darted ones stand still, above
-                case AnimalJob::AwaitingPickup:
-                    break;
-                case AnimalJob::Idle:
-                    animal.busy.value -= dt.value;
-                    if (animal.busy.value > 0)
-                        break;
-                    // Due, she sets off for a house to give birth, or once she has found none often enough gives
-                    // birth where she stands.
-                    if (animal.due && animal.due->value <= 0)
+                // 2. Where it stands decides its enclosure; in none, it is out. Its needs grow, and its health follows them.
+                const std::optional<i32> standing = ground.enclosure ? ground.enclosure({ pose.position.x, pose.position.z }) : animal.enclosure;
+                if (!standing && !animal.escaped)
+                    park::post(messages, { .text_key = std::string(kAnimalEscaped), .subject_name = animal.name });
+                animal.escaped = !standing;
+                animal.enclosure = standing;
+                rise(animal.hunger, dt, hungry_after(r, e));
+                rise(animal.thirst, dt, kRates.thirsty);
+                if (animal.job != AnimalJob::Sleeping)
+                    rise(animal.tiredness, dt, kRates.sleepy);
+                const auto company = std::ranges::count_if(animals, [&](entt::entity o) {
+                    const Animal& other = animals.get<Animal>(o);
+                    return o != e && other.enclosure == animal.enclosure && other.species == animal.species && other.job != AnimalJob::Crated;
+                });
+                if (company >= wanted_company(r, e))
+                    animal.loneliness.value = std::max(0.0f, animal.loneliness.value - dt.value / kRates.lonely.value);
+                else
+                    rise(animal.loneliness, dt, kRates.lonely);
+                animal.dung_in.value -= dt.value;
+                if (animal.dung_in.value <= 0 && !animal.escaped)
+                {
+                    animal.dung_in = kRates.dung;
+                    dropped.emplace_back(pose.position, animal.enclosure);
+                }
+                // Health sinks while something ails it, and otherwise mends as far as its habitat and company let it.
+                const bool ailing = animal.hunger.value >= 1 || animal.thirst.value >= 1 || dung_over(animal.enclosure) > 0;
+                const f32 most = most_health(r, e).value;
+                if (ailing || animal.health.value > most)
+                    animal.health.value = std::max(ailing ? 0.0f : most, animal.health.value - dt.value / kRates.sickening.value);
+                else
+                    animal.health.value = std::min(most, animal.health.value + dt.value / kRates.mending.value);
+
+                // 3. A grown predator after its kind, at rest or strolling in its enclosure, gives chase once it is seen
+                // near enough; prey seen first by the predator is chased from nearer, below.
+                const auto preys_on = [&](const Hunter& hunter, const Animal& prey) { return std::ranges::any_of(hunter.prey, [&](const std::string& p) { return strings::equals_ignoring_case(p, prey.species); }); };
+                const auto ready_to_hunt = [&](const Animal& a) { return a.adult && !a.escaped && (a.job == AnimalJob::Strolling || (a.job == AnimalJob::Idle && a.busy.value <= 0)); };
+                const auto chased = [&](entt::entity prey) { return std::ranges::any_of(hunters, [&](entt::entity h) { return hunters.get<Hunter>(h).quarry == prey; }); };
+                const bool on_walkable = !ground.walkable || ground.walkable({ pose.position.x, pose.position.z });
+                if (!animal.escaped && on_walkable && (animal.job == AnimalJob::Idle || animal.job == AnimalJob::Strolling) && !chased(e) && !std::ranges::contains(killed, e))
+                    for (const entt::entity h : hunters)
                     {
-                        if (animal.missed_house < kRates.missed_houses && house == nullptr)
+                        Hunter& hunter = hunters.get<Hunter>(h);
+                        const Animal* predator = h != e ? r.try_get<Animal>(h) : nullptr;
+                        if (hunter.quarry == entt::null && predator != nullptr && predator->enclosure == animal.enclosure && ready_to_hunt(*predator) && preys_on(hunter, animal) && glm::distance(r.get<Pose>(h).position, pose.position) <= kRates.flee_reach.value)
                         {
-                            ++animal.missed_house;
-                            animal.busy = kRates.birth_tries;
+                            hunter.quarry = e;
+                            animal.job = AnimalJob::Idle; // Off what it was doing, to run
                             break;
                         }
-                        if (animal.missed_house < kRates.missed_houses && animal.missed_house % kRates.birth_reminder == 0)
-                        {
-                            park::post(messages, { .text_key = std::string(kAnimalAboutToGiveBirth), .subject_name = animal.name });
-                            animal.missed_house = 0;
-                        }
-                        animal.job = AnimalJob::Birthing;
-                        animal.goal = animal.missed_house < kRates.missed_houses ? house->troughs : pose.position;
-                        animal.busy = kRates.birth_gap;
-                        break;
                     }
-                    if (house != nullptr && animal.hunger.value >= kRates.wants.value && house->food.value <= 0 && ++animal.empty_troughs >= kRates.empty_tries)
+                // 4. Running from a predator after it, to the spot of a few in its enclosure farthest from it.
+                const auto chaser = std::ranges::find_if(hunters, [&](entt::entity h) { return hunters.get<Hunter>(h).quarry == e; });
+                if (chaser != hunters.end())
+                {
+                    const bool arrived = animal.job == AnimalJob::Strolling && walk_towards(pose, animal.goal, kRates.flee_pace, dt, ground, Footing::Walkable);
+                    if (animal.job != AnimalJob::Strolling || arrived)
                     {
-                        animal.empty_troughs = 0;
-                        if (inspector != entt::null)
-                            tell(r, inspector, Finding::TroughsEmpty, e, now);
+                        const glm::vec3 from = r.get<Pose>(*chaser).position;
+                        const glm::vec2 away = glm::vec2(pose.position.x - from.x, pose.position.z - from.z);
+                        const glm::vec2 here { pose.position.x, pose.position.z };
+                        const glm::vec2 straight_on = here + (glm::length(away) > 0 ? glm::normalize(away) : glm::vec2(1, 0)) * kRates.roam.value;
+                        // Straight on only while that stays in its enclosure on ground it walks; never out of it.
+                        const bool stays_in = (!ground.enclosure || ground.enclosure(straight_on) == animal.enclosure) && (!ground.walkable || ground.walkable(straight_on));
+                        glm::vec2 best = stays_in ? straight_on : here;
+                        for (i32 i = 0; ground.somewhere && i < kRates.stroll_tries; ++i)
+                            if (const auto spot = ground.somewhere(animal.enclosure, dice.state); spot && (i == 0 || glm::distance(*spot, { from.x, from.z }) > glm::distance(best, { from.x, from.z })))
+                                best = *spot;
+                        animal.job = AnimalJob::Strolling;
+                        animal.goal = { best.x, 0.0f, best.y };
                     }
-                    if (house != nullptr && (animal.hunger.value >= kRates.wants.value || animal.thirst.value >= kRates.wants.value) && (house->food.value > 0 || house->water.value > 0) && welcome_at(r, ground, e, home, inspector, now))
+                    continue;
+                }
+                // 5. A grown predator goes after the nearest of its prey in reach in its enclosure, hungry or not, and once
+                // it catches it, eats it. One loaded from a save waits for its species to name its prey, keeping its chase.
+                if (Hunter* hunter = r.try_get<Hunter>(e); hunter != nullptr && !hunter->prey.empty() && !animal.escaped)
+                {
+                    const auto huntable = [&](entt::entity o) {
+                        const Animal* other = r.valid(o) ? r.try_get<Animal>(o) : nullptr;
+                        return other != nullptr && other->enclosure == animal.enclosure && other->job != AnimalJob::Crated && !other->escaped && !std::ranges::contains(killed, o) && preys_on(*hunter, *other);
+                    };
+                    if (!huntable(hunter->quarry))
+                        hunter->quarry = entt::null;
+                    if (hunter->quarry == entt::null && ready_to_hunt(animal))
                     {
-                        animal.job = AnimalJob::Feeding;
-                        animal.goal = house->troughs;
-                        animal.busy = kRates.eating;
+                        for (const auto [o, other, at] : r.view<const Animal, const Pose>().each())
+                            if (huntable(o) && !chased(o) && (!ground.walkable || ground.walkable({ at.position.x, at.position.z })) && glm::distance(at.position, pose.position) <= kRates.hunt_reach.value && (hunter->quarry == entt::null || glm::distance(at.position, pose.position) < glm::distance(r.get<Pose>(hunter->quarry).position, pose.position)))
+                                hunter->quarry = o;
+                        if (hunter->quarry != entt::null)
+                            r.get<Animal>(hunter->quarry).job = AnimalJob::Idle; // Off what it was doing, to run
                     }
-                    else if (house != nullptr && animal.tiredness.value >= kRates.wants.value)
-                    {
-                        animal.job = AnimalJob::Sleeping;
-                        animal.goal = house->troughs;
-                        animal.busy = kRates.sleeping;
-                    }
-                    else if (const entt::entity other = !animal.escaped && random::chance(dice.state, kRates.play_chance.value) ? playmate(r, e, animal, pose.position) : entt::null; other != entt::null)
-                    {
-                        // Off to play beside the other, which waits where it stands.
-                        Animal& them = r.get<Animal>(other);
-                        const glm::vec3 there = r.get<const Pose>(other).position;
-                        const glm::vec3 apart = pose.position - there;
-                        const f32 far = glm::length(glm::vec2(apart.x, apart.z));
-                        // Beside it on this side, or where it stands when that is past the fence.
-                        const glm::vec3 beside = far > 0 ? there + apart * (kRates.play_apart.value / far) : pose.position;
-                        animal.goal = !ground.enclosure || ground.enclosure({ beside.x, beside.z }) == animal.enclosure ? beside : pose.position;
-                        animal.job = them.job = AnimalJob::Playing;
-                        animal.busy = them.busy = kRates.playing;
-                        animal.partner = other;
-                        them.partner = e;
-                        them.goal = there;
-                    }
-                    else if (const auto spot = animal.escaped ? std::optional(roam_spot(pose.position, dice.state)) : beside_mother(r, ground, animal, dice.state).or_else([&] { return stroll_spot(r, ground, animal.enclosure, dice.state); }))
+                    if (hunter->quarry != entt::null)
                     {
                         animal.job = AnimalJob::Strolling;
-                        animal.goal = *spot;
+                        animal.goal = r.get<Pose>(hunter->quarry).position;
+                        walk_towards(pose, animal.goal, kRates.chase_pace, dt, ground, Footing::Walkable);
+                        if (glm::distance(pose.position, animal.goal) <= kRates.pounce.value)
+                        {
+                            killed.push_back(hunter->quarry);
+                            hunter->quarry = entt::null;
+                            animal.hunger = { };
+                            animal.job = AnimalJob::Idle;
+                            animal.busy = kRates.eating;
+                        }
+                        continue;
                     }
-                    else
-                        animal.busy = kRates.idle;
-                    break;
-                case AnimalJob::Strolling:
-                    if (const f32 off = std::remainder(math::atan2(animal.goal.x - pose.position.x, animal.goal.z - pose.position.z) - pose.heading.value, 2 * std::numbers::pi_v<f32>); std::abs(off) > kRates.facing_slack.value && glm::vec2(animal.goal.x, animal.goal.z) != glm::vec2(pose.position.x, pose.position.z))
-                        pose.heading.value += std::copysign(std::min(std::abs(off), kRates.turning.value * dt.value), off);
-                    else if (walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable))
-                    {
-                        animal.job = AnimalJob::Idle;
-                        animal.busy.value = idle_seconds(dice.state);
-                    }
-                    break;
-                case AnimalJob::Feeding:
-                case AnimalJob::Sleeping:
-                    if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable))
-                        break;
-                    animal.busy.value -= dt.value;
-                    if (animal.busy.value > 0)
-                        break;
-                    if (animal.job == AnimalJob::Sleeping)
-                        animal.tiredness = { };
-                    else if (house != nullptr)
-                    {
-                        // What the troughs hold goes as far as it goes.
-                        const auto take = [&](units::Share& trough, units::Share& need) {
-                            const f32 had = trough.value;
-                            trough.value = std::max(0.0f, trough.value - kRates.meal.value);
-                            if (had > 0)
-                                need = { };
-                        };
-                        take(house->food, animal.hunger);
-                        if (animal.hunger.value == 0)
-                            animal.empty_troughs = 0;
-                        take(house->water, animal.thirst);
-                    }
-                    animal.job = AnimalJob::Idle;
-                    animal.busy.value = std::max(idle_seconds(dice.state), kRates.getting_up.value);
-                    break;
-                case AnimalJob::Playing:
+                }
+
+                // 6. Its job: idle, strolling, feeding, sleeping, playing or giving birth.
+                const entt::entity home = house_for(e, animal.enclosure, pose.position);
+                AnimalHouse* house = home != entt::null ? &houses.get<AnimalHouse>(home) : nullptr;
+                switch (animal.job)
                 {
-                    if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground))
+                    case AnimalJob::Crated:
+                    case AnimalJob::Tranquilised: // Never here: darted ones stand still, above
+                    case AnimalJob::AwaitingPickup:
                         break;
-                    const Animal* them = r.valid(animal.partner) ? r.try_get<Animal>(animal.partner) : nullptr;
-                    if (them == nullptr || them->job != AnimalJob::Playing || them->partner != e)
+                    case AnimalJob::Idle:
+                        animal.busy.value -= dt.value;
+                        if (animal.busy.value > 0)
+                            break;
+                        // Due, she sets off for a house to give birth, or once she has found none often enough gives
+                        // birth where she stands.
+                        if (animal.due && animal.due->value <= 0)
+                        {
+                            if (animal.missed_house < kRates.missed_houses && house == nullptr)
+                            {
+                                ++animal.missed_house;
+                                animal.busy = kRates.birth_tries;
+                                break;
+                            }
+                            if (animal.missed_house < kRates.missed_houses && animal.missed_house % kRates.birth_reminder == 0)
+                            {
+                                park::post(messages, { .text_key = std::string(kAnimalAboutToGiveBirth), .subject_name = animal.name });
+                                animal.missed_house = 0;
+                            }
+                            animal.job = AnimalJob::Birthing;
+                            animal.goal = animal.missed_house < kRates.missed_houses ? house->troughs : pose.position;
+                            animal.busy = kRates.birth_gap;
+                            break;
+                        }
+                        if (house != nullptr && animal.hunger.value >= kRates.wants.value && house->food.value <= 0 && ++animal.empty_troughs >= kRates.empty_tries)
+                        {
+                            animal.empty_troughs = 0;
+                            if (inspector != entt::null)
+                                tell(r, inspector, Finding::TroughsEmpty, e, now);
+                        }
+                        if (house != nullptr && (animal.hunger.value >= kRates.wants.value || animal.thirst.value >= kRates.wants.value) && (house->food.value > 0 || house->water.value > 0) && welcome_at(r, ground, e, home, inspector, now))
+                        {
+                            animal.job = AnimalJob::Feeding;
+                            animal.goal = house->troughs;
+                            animal.busy = kRates.eating;
+                        }
+                        else if (house != nullptr && animal.tiredness.value >= kRates.wants.value)
+                        {
+                            animal.job = AnimalJob::Sleeping;
+                            animal.goal = house->troughs;
+                            animal.busy = kRates.sleeping;
+                        }
+                        else if (const entt::entity other = !animal.escaped && random::chance(dice.state, kRates.play_chance.value) ? playmate(r, e, animal, pose.position) : entt::null; other != entt::null)
+                        {
+                            // Off to play beside the other, which waits where it stands.
+                            Animal& them = r.get<Animal>(other);
+                            const glm::vec3 there = r.get<const Pose>(other).position;
+                            const glm::vec3 apart = pose.position - there;
+                            const f32 far = glm::length(glm::vec2(apart.x, apart.z));
+                            // Beside it on this side, or where it stands when that is past the fence.
+                            const glm::vec3 beside = far > 0 ? there + apart * (kRates.play_apart.value / far) : pose.position;
+                            animal.goal = !ground.enclosure || ground.enclosure({ beside.x, beside.z }) == animal.enclosure ? beside : pose.position;
+                            animal.job = them.job = AnimalJob::Playing;
+                            animal.busy = them.busy = kRates.playing;
+                            animal.partner = other;
+                            them.partner = e;
+                            them.goal = there;
+                        }
+                        else if (const auto spot = animal.escaped ? std::optional(roam_spot(pose.position, dice.state)) : beside_mother(r, ground, animal, dice.state).or_else([&] { return stroll_spot(r, ground, animal.enclosure, dice.state); }))
+                        {
+                            animal.job = AnimalJob::Strolling;
+                            animal.goal = *spot;
+                        }
+                        else
+                            animal.busy = kRates.idle;
+                        break;
+                    case AnimalJob::Strolling:
+                        if (const f32 off = std::remainder(math::atan2(animal.goal.x - pose.position.x, animal.goal.z - pose.position.z) - pose.heading.value, 2 * std::numbers::pi_v<f32>); std::abs(off) > kRates.facing_slack.value && glm::vec2(animal.goal.x, animal.goal.z) != glm::vec2(pose.position.x, pose.position.z))
+                            pose.heading.value += std::copysign(std::min(std::abs(off), kRates.turning.value * dt.value), off);
+                        else if (walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable))
+                        {
+                            animal.job = AnimalJob::Idle;
+                            animal.busy.value = idle_seconds(dice.state);
+                        }
+                        break;
+                    case AnimalJob::Feeding:
+                    case AnimalJob::Sleeping:
+                        if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable))
+                            break;
+                        animal.busy.value -= dt.value;
+                        if (animal.busy.value > 0)
+                            break;
+                        if (animal.job == AnimalJob::Sleeping)
+                            animal.tiredness = { };
+                        else if (house != nullptr)
+                        {
+                            // What the troughs hold goes as far as it goes.
+                            const auto take = [&](units::Share& trough, units::Share& need) {
+                                const f32 had = trough.value;
+                                trough.value = std::max(0.0f, trough.value - kRates.meal.value);
+                                if (had > 0)
+                                    need = { };
+                            };
+                            take(house->food, animal.hunger);
+                            if (animal.hunger.value == 0)
+                                animal.empty_troughs = 0;
+                            take(house->water, animal.thirst);
+                        }
+                        animal.job = AnimalJob::Idle;
+                        animal.busy.value = std::max(idle_seconds(dice.state), kRates.getting_up.value);
+                        break;
+                    case AnimalJob::Playing:
                     {
+                        if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground))
+                            break;
+                        const Animal* them = r.valid(animal.partner) ? r.try_get<Animal>(animal.partner) : nullptr;
+                        if (them == nullptr || them->job != AnimalJob::Playing || them->partner != e)
+                        {
+                            animal.job = AnimalJob::Idle;
+                            animal.partner = entt::null;
+                            animal.busy.value = idle_seconds(dice.state);
+                            break;
+                        }
+                        // Facing each other, they play once both stand.
+                        const Pose& their = r.get<const Pose>(animal.partner);
+                        if (glm::distance(glm::vec2(their.position.x, their.position.z), glm::vec2(them->goal.x, them->goal.z)) > 0)
+                            break;
+                        pose.heading.value = math::atan2(their.position.x - pose.position.x, their.position.z - pose.position.z);
+                        animal.busy.value -= dt.value;
+                        if (animal.busy.value > 0)
+                            break;
                         animal.job = AnimalJob::Idle;
                         animal.partner = entt::null;
                         animal.busy.value = idle_seconds(dice.state);
                         break;
                     }
-                    // Facing each other, they play once both stand.
-                    const Pose& their = r.get<const Pose>(animal.partner);
-                    if (glm::distance(glm::vec2(their.position.x, their.position.z), glm::vec2(them->goal.x, them->goal.z)) > 0)
+                    case AnimalJob::PlayingWithToy:
+                        // The toy (step_toys) keeps `goal` on itself and ends the play; a pressing need ends it sooner.
+                        if (std::max({ animal.hunger.value, animal.thirst.value, animal.tiredness.value }) >= kRates.wants.value)
+                        {
+                            animal.job = AnimalJob::Idle;
+                            animal.busy = { };
+                        }
+                        else if (glm::distance(glm::vec2(pose.position.x, pose.position.z), glm::vec2(animal.goal.x, animal.goal.z)) > kToyRates.touch.value)
+                            walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable);
                         break;
-                    pose.heading.value = math::atan2(their.position.x - pose.position.x, their.position.z - pose.position.z);
-                    animal.busy.value -= dt.value;
-                    if (animal.busy.value > 0)
+                    case AnimalJob::Birthing:
+                        if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground))
+                            break;
+                        animal.busy.value -= dt.value;
+                        if (animal.busy.value > 0)
+                            break;
+                        animal.busy.value += kRates.birth_gap.value;
+                        mothers.push_back(e);
                         break;
-                    animal.job = AnimalJob::Idle;
-                    animal.partner = entt::null;
-                    animal.busy.value = idle_seconds(dice.state);
-                    break;
                 }
-                case AnimalJob::PlayingWithToy:
-                    // The toy (step_toys) keeps `goal` on itself and ends the play; a pressing need ends it sooner.
-                    if (std::max({ animal.hunger.value, animal.thirst.value, animal.tiredness.value }) >= kRates.wants.value)
-                    {
-                        animal.job = AnimalJob::Idle;
-                        animal.busy = { };
-                    }
-                    else if (glm::distance(glm::vec2(pose.position.x, pose.position.z), glm::vec2(animal.goal.x, animal.goal.z)) > kToyRates.touch.value)
-                        walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable);
-                    break;
-                case AnimalJob::Birthing:
-                    if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground))
-                        break;
-                    animal.busy.value -= dt.value;
-                    if (animal.busy.value > 0)
-                        break;
-                    animal.busy.value += kRates.birth_gap.value;
-                    mothers.push_back(e);
-                    break;
             }
         }
+
+        // 4. The dung dropped and the prey killed this step.
         for (const auto& [at, enclosure] : dropped)
         {
             const entt::entity d = r.create();
@@ -754,65 +763,71 @@ namespace rct3::simulation
             r.emplace<Pose>(body, Pose { .position = fell.position, .heading = fell.heading, .was = fell.position, .was_heading = fell.heading });
             r.destroy(prey);
         }
-        // Bodies sink slowly into the ground, step by step, and are gone once under it.
-        std::vector<entt::entity> cleared;
-        for (auto [c, carcass] : r.view<Carcass>().each())
+        // 5. Bodies sink slowly into the ground, step by step, and are gone once under it.
         {
-            carcass.left.value -= dt.value;
-            const f32 age = kRates.carcass.value - carcass.left.value;
-            carcass.sunk.value = std::floor(age / kRates.sinking.value) * kRates.sinking.value / kRates.carcass.value * kRates.sunk.value;
-            if (carcass.left.value <= 0)
-                cleared.push_back(c);
+            std::vector<entt::entity> cleared;
+            for (auto [c, carcass] : r.view<Carcass>().each())
+            {
+                carcass.left.value -= dt.value;
+                const f32 age = kRates.carcass.value - carcass.left.value;
+                carcass.sunk.value = std::floor(age / kRates.sinking.value) * kRates.sinking.value / kRates.carcass.value * kRates.sunk.value;
+                if (carcass.left.value <= 0)
+                    cleared.push_back(c);
+            }
+            r.destroy(cleared.begin(), cleared.end());
         }
-        r.destroy(cleared.begin(), cleared.end());
 
-        // Breeding. Now and then an adult male out of his crate tries for a mate in his enclosure.
-        const auto content = [](const Animal& a) { return std::min(a.health.value, 1 - std::max({ a.hunger.value, a.thirst.value, a.loneliness.value })); };
-        usize changed = 0;
-        for (auto [e, animal, dice] : r.view<Animal, Dice>().each())
+        // 6. Growing up, and breeding. Now and then an adult male out of his crate tries for a mate in his enclosure.
+        usize changed = 0; // Animals grown up or born, this step
         {
-            animal.rest.value = std::max(0.0f, animal.rest.value - dt.value);
-            animal.age.value += dt.value;
-            if (!animal.adult && animal.grows_up && animal.age.value >= animal.grows_up->value)
+            const auto content = [](const Animal& a) { return std::min(a.health.value, 1 - std::max({ a.hunger.value, a.thirst.value, a.loneliness.value })); };
+            for (auto [e, animal, dice] : r.view<Animal, Dice>().each())
             {
-                animal.adult = true;
-                park::post(messages, { .text_key = std::string(kAnimalGrownUp), .subject_name = animal.name });
-                ++changed;
-            }
-            if (animal.due)
-                animal.due->value = std::max(0.0f, animal.due->value - dt.value);
-            if (!animal.adult || !animal.male || animal.job == AnimalJob::Crated || !animal.enclosure || animal.rest.value > 0 || !ground.breeding || !random::chance(dice.state, dt.value / kRates.courting.value))
-                continue;
-            const std::optional<AnimalBreeding> facts = ground.breeding(animal.species);
-            if (!facts || content(animal) < facts->contentment.value)
-                continue;
-            if (ground.tiles)
-            {
-                i32 left = ground.tiles(*animal.enclosure);
-                for (const auto [o, other] : r.view<const Animal>().each())
-                    if (other.enclosure == animal.enclosure)
-                        left -= other.species == animal.species ? facts->room : ground.breeding(other.species).value_or(AnimalBreeding { }).room;
-                if (left < facts->room)
+                animal.rest.value = std::max(0.0f, animal.rest.value - dt.value);
+                animal.age.value += dt.value;
+                if (!animal.adult && animal.grows_up && animal.age.value >= animal.grows_up->value)
+                {
+                    animal.adult = true;
+                    park::post(messages, { .text_key = std::string(kAnimalGrownUp), .subject_name = animal.name });
+                    ++changed;
+                }
+                if (animal.due)
+                    animal.due->value = std::max(0.0f, animal.due->value - dt.value);
+                if (!animal.adult || !animal.male || animal.job == AnimalJob::Crated || !animal.enclosure || animal.rest.value > 0 || !ground.breeding || !random::chance(dice.state, dt.value / kRates.courting.value))
                     continue;
-            }
-            const auto willing = [&](const Animal& her) { return her.adult && !her.male && her.species == animal.species && her.enclosure == animal.enclosure && her.job != AnimalJob::Crated && !her.due && her.rest.value <= 0 && content(her) >= facts->contentment.value; };
-            const auto females = r.view<Animal>();
-            const auto count = std::ranges::count_if(females, [&](entt::entity f) { return willing(females.get<Animal>(f)); });
-            if (count == 0)
-                continue;
-            for (auto pick = random::below(dice.state, static_cast<u64>(count)); const entt::entity f : females)
-            {
-                Animal& her = females.get<Animal>(f);
-                if (!willing(her) || pick-- > 0)
+                const std::optional<AnimalBreeding> facts = ground.breeding(animal.species);
+                if (!facts || content(animal) < facts->contentment.value)
                     continue;
-                // About the species' average: one fewer, as many or one more, and never none.
-                her.litter = std::max(1, facts->litter - 1 + static_cast<i32>(random::below(dice.state, 3)));
-                her.due = facts->pregnancy;
-                her.mate = e;
-                park::post(messages, { .text_key = std::string(kAnimalPregnant), .subject_name = her.name });
-                break;
+                if (ground.tiles)
+                {
+                    i32 left = ground.tiles(*animal.enclosure);
+                    for (const auto [o, other] : r.view<const Animal>().each())
+                        if (other.enclosure == animal.enclosure)
+                            left -= other.species == animal.species ? facts->room : ground.breeding(other.species).value_or(AnimalBreeding { }).room;
+                    if (left < facts->room)
+                        continue;
+                }
+                const auto willing = [&](const Animal& her) { return her.adult && !her.male && her.species == animal.species && her.enclosure == animal.enclosure && her.job != AnimalJob::Crated && !her.due && her.rest.value <= 0 && content(her) >= facts->contentment.value; };
+                const auto females = r.view<Animal>();
+                const auto count = std::ranges::count_if(females, [&](entt::entity f) { return willing(females.get<Animal>(f)); });
+                if (count == 0)
+                    continue;
+                for (auto pick = random::below(dice.state, static_cast<u64>(count)); const entt::entity f : females)
+                {
+                    Animal& her = females.get<Animal>(f);
+                    if (!willing(her) || pick-- > 0)
+                        continue;
+                    // About the species' average: one fewer, as many or one more, and never none.
+                    her.litter = std::max(1, facts->litter - 1 + static_cast<i32>(random::below(dice.state, 3)));
+                    her.due = facts->pregnancy;
+                    her.mate = e;
+                    park::post(messages, { .text_key = std::string(kAnimalPregnant), .subject_name = her.name });
+                    break;
+                }
             }
         }
+
+        // 7. The young born this step, one to each mother.
         for (const entt::entity m : mothers)
         {
             const Animal mother = r.get<Animal>(m);
@@ -859,7 +874,7 @@ namespace rct3::simulation
             her.rest = ground.breeding ? ground.breeding(her.species).value_or(AnimalBreeding { }).rest : units::Seconds { };
         }
 
-        // The keepers. Each keeps to the enclosure of their house and fills the troughs of any house in it, as
+        // 8. The keepers. Each keeps to the enclosure of their house and fills the troughs of any house in it, as
         // their tasks and patrol allow.
         const auto due = [&](const AnimalHouse& h) { return h.since_fed.value >= kRates.feeding.at(std::to_underlying(h.schedule)).value || h.food.value <= kRates.refill.value || h.water.value <= kRates.refill.value; };
         const auto tasked = [&](entt::entity k, i32 task) {
@@ -979,7 +994,7 @@ namespace rct3::simulation
             }
         }
 
-        // What the inspector finds: a house due a filling that no keeper of its enclosure is set to fill, or whose
+        // 9. What the inspector finds: a house due a filling that no keeper of its enclosure is set to fill, or whose
         // keepers' patrols all leave it out; and an enclosure with more dung than its animals put up with, told once
         // at its first house. shortcut: the game's inspector finds the dung at an enclosure's viewing gallery, which
         // parks here do not have yet; it is told of from afar while their task is on.

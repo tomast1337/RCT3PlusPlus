@@ -188,9 +188,11 @@ namespace rct3::simulation
         f32 water_hold = 1;
         f32 lift_speed = 2;
         f32 station_speed = 2;
-        /// Stopped at a station, how long its cars' doors and restraints take to open and close again before it can
-        /// leave; nothing for cars without them.
+        /// Stopped at a station, how long its cars take to open up: every car's doors, then every car's restraints,
+        /// each waiting on the slowest car; nothing for cars without them.
         units::Seconds opening { };
+        /// Before it leaves, how long they take to close again: restraints, then doors.
+        units::Seconds closing { };
         std::optional<f32> fixed_speed;
         /// In a launch mode, the speed the train is pushed up to by the time its last car leaves the platform,
         /// and on along any launch stretches while it is still slower.

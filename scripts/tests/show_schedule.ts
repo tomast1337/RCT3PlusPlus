@@ -3,7 +3,8 @@
 // The park's displays on their schedule: before their start time none plays; at it, every display due then
 // starts together, each on its own clock; guests near the shots stop to watch, a party at a time; when a display ends
 // its watchers walk on thinking of what they saw most of. A display does not start again the same day, and does the
-// next. A park saved during a show goes on with it. Give it a park the game saved with displays (one with several set for one hour shows them together):
+// next. A park saved during a show goes on with it, and guests it saved watching one watch on, or walk on let down
+// when it no longer plays. Give it a park the game saved with displays (one with several set for one hour shows them together):
 //
 //   ./nob script scripts/tests/show_schedule.ts -- --no-intro --no-audio --seed 1 --park PARK
 
@@ -32,11 +33,24 @@ expect(
     resumed.length === 0 || resumed.some((d) => d.shining > 0),
     "a display loaded part way through goes on with its lasers",
 );
+// Guests the park saved watching a display stand on watching it; when it is not playing they walk on let down a
+// few seconds later.
+const watching = () =>
+    people.list().filter((p) => !p.staff && "state" in p && (p as WalkedPerson).lingering === "sight").length;
+const kBad = [37, 186, 188]; // Boring fireworks, lasers bad, water show bad, as guests' windows number them
+const letDown = () => people.list().filter((p) => !p.staff && p.thoughts.some((t) => kBad.includes(t))).length;
+const savedWatching = watching();
+log("saved watching", savedWatching);
+if (savedWatching > 0 && resumed.length === 0) {
+    const thoughtBefore = letDown();
+    await park.advance(12);
+    log("watching then", watching(), "let down", thoughtBefore, "then", letDown());
+    expect(watching() < savedWatching && letDown() > thoughtBefore, "saved watchers of no show walk on let down");
+}
+
 const month = Math.floor(park.date() / 360) % 8; // Eight months a year
 const runs = (d: (typeof shows)[number]) => ((d.months >> month) & 1) !== 0;
-const first = must(shows.filter(runs).sort((a, b) => a.start - b.start)[0], "a display that runs this month");
-const together = shows.filter((d) => runs(d) && d.start === first.start).length;
-log("first start", first.start, "min, displays starting then", together);
+must(shows.find(runs), "a display that runs this month");
 
 // The park kept at night, so the clock comes round to the evening displays; past midnight, so none has played
 // today yet.
@@ -50,13 +64,16 @@ expect(
     "none before its time",
 );
 expect(unplayed(), "a new day lets them play again");
-const watching = () =>
-    people.list().filter((p) => !p.staff && "state" in p && (p as WalkedPerson).lingering === "sight").length;
 const before = watching();
 
 await park.advanceUntil(() => park.displays().some((d) => d.playing), 600, "the first display starting");
+const startedAt = park.dayClock().time;
 await park.advance(1);
 const playing = park.displays().filter((d) => d.playing);
+// The first the night comes to; an always-night park's evening starts at 22:00, so earlier ones wait for it.
+const first = must(playing[0], "the display started");
+const together = shows.filter((d) => runs(d) && d.start === first.start).length;
+log("first start", first.start, "min, displays starting then", together);
 log(
     "playing together",
     playing.length,
@@ -107,8 +124,8 @@ const thought = people.list().filter((p) => !p.staff && p.thoughts.some((t) => k
 log("watching after", watching(), "good thoughts", thought);
 expect(thought > 0, "watchers think well of the show");
 
-// Not again the same day, still within its start window.
-park.setTime((first.start + 5) / (24 * 60));
+// Not again the same day, still within its start window: the time it started, which the night keeps.
+park.setTime(startedAt);
 await park.advance(2);
 expect(!park.displays()[shortest].playing && park.displays()[shortest].played, "a display plays once a day");
 // The next day it does again.

@@ -332,11 +332,11 @@ int main(int argc, char** argv)
         }
         const auto views = folders | std::ranges::to<std::vector<std::string_view>>();
         park::AssetIndex assets = park::AssetIndex::scan(install->root(), views);
-        if (car_places) // Trains' files, for their cars' models
-            for (const save::model::Ride& ride : rides->rides)
-                for (const save::model::Train& train : ride.trains)
-                    if (const auto train_file = install->find(std::format("{}.common.ovl", train.overlay_path)))
-                        (void)assets.add_file(*train_file);
+        // Trains' files, for their cars' models
+        for (const save::model::Ride& ride : rides->rides)
+            for (const save::model::Train& train : ride.trains)
+                if (const auto train_file = install->find(std::format("{}.common.ovl", train.overlay_path)))
+                    (void)assets.add_file(*train_file);
         std::set<std::string, std::less<>> tried_files;
         for (auto missing = assets.missing_references(); !missing.empty(); missing = assets.missing_references())
         {
@@ -485,6 +485,25 @@ int main(int argc, char** argv)
                 }
             }
             coasters[ride_index] = simulation::coaster_of(*course, ride);
+            // Its cars open and close at a station as their files have them, the train waiting on its slowest car.
+            if (coasters[ride_index] && !ride.trains.empty())
+            {
+                const save::model::Train& train = ride.trains.front();
+                const std::string name = train.symbol.ends_with(":rit") ? train.symbol.substr(0, train.symbol.size() - 4) : train.symbol;
+                std::array<f32, 4> slowest { };
+                for (const save::model::Car& car : train.cars)
+                {
+                    if (car.design_slot < 0)
+                        continue;
+                    auto [model, added] = models.try_emplace(std::format("{}#{}", name, car.design_slot));
+                    if (added)
+                        model->second = loader.load_car(name, train.overlay_path, static_cast<usize>(car.design_slot));
+                    for (usize i = 0; model->second && i < slowest.size(); ++i)
+                        slowest[i] = std::max(slowest[i], model->second->station_motions[i]);
+                }
+                coasters[ride_index]->opening = { slowest[0] + slowest[1] };
+                coasters[ride_index]->closing = { slowest[2] + slowest[3] };
+            }
             courses[ride_index] = *course;
             const auto lap = coasters[ride_index] ? simulation::lap_seconds(*coasters[ride_index]) : std::nullopt;
             if (ride.stats.last_lap)

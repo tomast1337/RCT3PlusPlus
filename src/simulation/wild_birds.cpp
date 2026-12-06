@@ -204,7 +204,7 @@ namespace rct3::simulation
         auto& r = world.registry;
         WildBirds& state = birds_of(world);
 
-        // ----- 1. birds come in -----
+        // 1. Birds come in.
         if (state.automatic)
         {
             i32 flocks = 0, gulls = 0;
@@ -228,24 +228,26 @@ namespace rct3::simulation
             }
         }
 
-        // ----- 2. guests close by frighten birds on the ground and water -----
+        // 2. Guests close by frighten birds on the ground and water.
         std::vector<glm::vec2> guests;
         for (const auto [g, visitor, pose] : r.view<const Visitor, const Pose>(entt::exclude<Left>).each())
             guests.push_back(flat(pose.position));
         const auto frightened = [&](glm::vec3 at, f32 reach) { return std::ranges::any_of(guests, [&](glm::vec2 g) { return glm::distance(g, flat(at)) < reach; }); };
 
-        // ----- 3. each bird, in the order they came -----
+        // 3. Each bird, in the order they came.
         std::vector<entt::entity> gone;
         for (const entt::entity e : sorted(r.view<const WildBird>()))
         {
             WildBird& bird = r.get<WildBird>(e);
             Pose& pose = r.get<Pose>(e);
+            // 1. Its flock's leader; one whose leader is gone leads itself.
             WildBird* lead = bird.leader != e && r.valid(bird.leader) ? r.try_get<WildBird>(bird.leader) : nullptr;
             if (lead == nullptr)
                 bird.leader = e;
             const Pose* lead_pose = lead != nullptr ? &r.get<Pose>(bird.leader) : nullptr;
             const bool duck = bird.kind == BirdKind::Duck;
 
+            // 2. On with what it is doing.
             switch (bird.job)
             {
                 case BirdJob::Flying:
@@ -402,6 +404,7 @@ namespace rct3::simulation
                 }
             }
         }
+        // 4. Those that flew off are gone.
         for (const entt::entity e : gone)
             r.destroy(e);
     }

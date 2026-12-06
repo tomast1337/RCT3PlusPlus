@@ -50,8 +50,9 @@ namespace rct3::simulation::staff
             const auto found = litter_at.find(node);
             return found != litter_at.end() ? found->second.size() : 0;
         };
+        const auto guests_near = [&](glm::vec3 at) { return std::ranges::any_of(r.view<const Visitor, const Pose>(entt::exclude<Left>).each(), [&](const auto& v) { return glm::distance(std::get<2>(v).position, at) <= kTuning.shows.reach.value; }); };
 
-        // Staff are paid as each week ends, a quarter of their monthly wage, those at a post as well as those who walk.
+        // 1. Pay the staff as each week ends, a quarter of their monthly wage, those at a post as well as those who walk.
         // shortcut: the payroll's week runs from when the park was opened, not from the calendar's week; count from
         // the calendar if the day wages go out ever shows.
         {
@@ -61,8 +62,8 @@ namespace rct3::simulation::staff
                 for (const auto [e, staff] : r.view<const Staff>().each())
                     payroll.paid.value += staff.wage.value / 4;
         }
-        const auto guests_near = [&](glm::vec3 at) { return std::ranges::any_of(r.view<const Visitor, const Pose>(entt::exclude<Left>).each(), [&](const auto& v) { return glm::distance(std::get<2>(v).position, at) <= kTuning.shows.reach.value; }); };
-        // Vendors stay at their post and lifeguards in their chair, at work while guests are near; keepers in their
+
+        // 2. Vendors stay at their post and lifeguards in their chair, at work while guests are near; keepers in their
         // enclosure, at work while at a job. Content or not as other staff are; keepers may quit, the others never do.
         for (const auto [e, staff, pose] : r.view<Staff, const Pose>(entt::exclude<Stride>).each())
         {
@@ -92,8 +93,9 @@ namespace rct3::simulation::staff
         if (paths.nodes().empty())
             return;
         const auto staff_view = r.view<Staff, Stride, Pose, Dice>();
-        // Flower beds dry out; a claim on one lasts while its handyman is there to water it.
         const auto beds = r.view<FlowerBed>();
+
+        // 3. Flower beds dry out; a claim on one lasts while its handyman is there to water it.
         for (const auto [b, bed] : beds.each())
         {
             bed.water = std::max(bed.water - bed.capacity * dt / kTuning.handymen.dry.value, 0.0f);
@@ -101,104 +103,108 @@ namespace rct3::simulation::staff
                 bed.handyman = entt::null;
         }
 
-        // Free mechanics: the nearest by the paths goes to a broken ride, else to one due an inspection.
+        // 4. Free mechanics: the nearest by the paths goes to a broken ride, else to one due an inspection.
         // A pool ride has no doors: it is seen to from the path door of a changing room of its complex, the
         // mechanic going no further in.
-        const auto spots = [&](entt::entity ride) {
-            const auto* cycle = r.try_get<CycleRide>(ride);
-            const std::optional<NodeId> exit = cycle != nullptr ? cycle->exit : std::nullopt;
-            if (const std::optional<NodeId> at = exit.or_else([&] { return r.get<Attraction>(ride).entrance; }); at || r.all_of<PoolDoor>(ride))
-                return at ? std::vector { *at } : std::vector<NodeId> { };
-            std::vector<NodeId> rooms;
-            if (const auto pool = pool_ride_pool(world, ride))
-                for (const entt::entity door : sorted(r.view<const PoolDoor, const Attraction>()))
-                    if (r.get<PoolDoor>(door).pool == *pool && r.get<Attraction>(door).entrance)
-                        rooms.push_back(*r.get<Attraction>(door).entrance);
-            return rooms;
-        };
-        std::vector<entt::entity> free;
-        for (const entt::entity e : sorted(staff_view))
         {
-            const auto [staff, stride] = staff_view.get<Staff, Stride>(e);
-            if (staff.role == StaffRole::Mechanic && staff.ride == entt::null && !r.all_of<FenceMending>(e) && stride.to.value < paths.nodes().size())
-                free.push_back(e);
-        }
-        // What a mechanic could not be sent to is told by the park's inspector, if it has one.
-        const auto inspectors = r.view<const Staff, const Rounds>();
-        const auto inspector = std::ranges::find_if(inspectors, [&](entt::entity i) { return inspectors.get<const Staff>(i).role == StaffRole::Inspector; });
-        const auto send = [&](entt::entity ride, Upkeep& upkeep, i32 task, entt::entity only = entt::null) {
-            // Those whose patrol takes the ride in, the nearest first, then the nearest without one; one with
-            // a patrol keeps to it.
-            const auto patrolled = [&](entt::entity m) {
-                const auto* patrol = r.try_get<Patrol>(m);
-                return patrol != nullptr && !patrol->tiles.empty();
+            const auto spots = [&](entt::entity ride) {
+                const auto* cycle = r.try_get<CycleRide>(ride);
+                const std::optional<NodeId> exit = cycle != nullptr ? cycle->exit : std::nullopt;
+                if (const std::optional<NodeId> at = exit.or_else([&] { return r.get<Attraction>(ride).entrance; }); at || r.all_of<PoolDoor>(ride))
+                    return at ? std::vector { *at } : std::vector<NodeId> { };
+                std::vector<NodeId> rooms;
+                if (const auto pool = pool_ride_pool(world, ride))
+                    for (const entt::entity door : sorted(r.view<const PoolDoor, const Attraction>()))
+                        if (r.get<PoolDoor>(door).pool == *pool && r.get<Attraction>(door).entrance)
+                            rooms.push_back(*r.get<Attraction>(door).entrance);
+                return rooms;
             };
-            const auto at = spots(ride);
-            const auto ours = [&](entt::entity m, NodeId spot) { return patrolled(m) && r.get<Patrol>(m).covers(paths.nodes()[spot.value].tile); };
-            std::optional<std::vector<NodeId>> best;
-            auto who = free.end();
-            bool best_ours = false;
-            bool asked = false;    // Any free to do it
-            bool zoned_out = true; // Every one of them by their patrol
-            for (auto m = free.begin(); m != free.end(); ++m)
+            std::vector<entt::entity> free;
+            for (const entt::entity e : sorted(staff_view))
             {
-                if ((r.get<Staff>(*m).tasks & task) == 0 || (only != entt::null && *m != only))
-                    continue; // Told not to, or not theirs
-                asked = true;
-                zoned_out = zoned_out && patrolled(*m) && std::ranges::none_of(at, [&](NodeId spot) { return ours(*m, spot); });
-                for (const NodeId spot : at)
+                const auto [staff, stride] = staff_view.get<Staff, Stride>(e);
+                if (staff.role == StaffRole::Mechanic && staff.ride == entt::null && !r.all_of<FenceMending>(e) && stride.to.value < paths.nodes().size())
+                    free.push_back(e);
+            }
+            // What a mechanic could not be sent to is told by the park's inspector, if it has one.
+            const auto inspectors = r.view<const Staff, const Rounds>();
+            const auto inspector = std::ranges::find_if(inspectors, [&](entt::entity i) { return inspectors.get<const Staff>(i).role == StaffRole::Inspector; });
+            const auto send = [&](entt::entity ride, Upkeep& upkeep, i32 task, entt::entity only = entt::null) {
+                // Those whose patrol takes the ride in, the nearest first, then the nearest without one; one with
+                // a patrol keeps to it.
+                const auto patrolled = [&](entt::entity m) {
+                    const auto* patrol = r.try_get<Patrol>(m);
+                    return patrol != nullptr && !patrol->tiles.empty();
+                };
+                const auto at = spots(ride);
+                const auto ours = [&](entt::entity m, NodeId spot) { return patrolled(m) && r.get<Patrol>(m).covers(paths.nodes()[spot.value].tile); };
+                std::optional<std::vector<NodeId>> best;
+                auto who = free.end();
+                bool best_ours = false;
+                bool asked = false;    // Any free to do it
+                bool zoned_out = true; // Every one of them by their patrol
+                for (auto m = free.begin(); m != free.end(); ++m)
                 {
-                    if (patrolled(*m) && !ours(*m, spot))
-                        continue;
-                    if (auto way = paths.route(r.get<Stride>(*m).to, spot, Walker::Staff); way && (!best || std::pair(!ours(*m, spot), way->size()) < std::pair(!best_ours, best->size())))
+                    if ((r.get<Staff>(*m).tasks & task) == 0 || (only != entt::null && *m != only))
+                        continue; // Told not to, or not theirs
+                    asked = true;
+                    zoned_out = zoned_out && patrolled(*m) && std::ranges::none_of(at, [&](NodeId spot) { return ours(*m, spot); });
+                    for (const NodeId spot : at)
                     {
-                        best = std::move(way);
-                        best_ours = ours(*m, spot);
-                        who = m;
+                        if (patrolled(*m) && !ours(*m, spot))
+                            continue;
+                        if (auto way = paths.route(r.get<Stride>(*m).to, spot, Walker::Staff); way && (!best || std::pair(!ours(*m, spot), way->size()) < std::pair(!best_ours, best->size())))
+                        {
+                            best = std::move(way);
+                            best_ours = ours(*m, spot);
+                            who = m;
+                        }
                     }
                 }
-            }
-            if (who == free.end())
+                if (who == free.end())
+                {
+                    if (asked && !at.empty() && inspector != inspectors.end())
+                        tell(r, *inspector, zoned_out ? Finding::BadZones : Finding::NoMechanicCanReach, ride, now);
+                    return;
+                }
+                r.get<Staff>(*who).ride = ride;
+                r.get<Stride>(*who).route = std::move(*best);
+                upkeep.mechanic = *who;
+                free.erase(who);
+            };
+            const auto due_inspection = [](const Upkeep& upkeep) { return upkeep.called || (upkeep.inspect_every && upkeep.since_inspection.value_or(units::Seconds { }) >= *upkeep.inspect_every); };
+            // A mechanic with a list goes, once free, to the next ride on it that still needs them.
+            for (const entt::entity m : sorted(r.view<Jobs>()))
             {
-                if (asked && !at.empty() && inspector != inspectors.end())
-                    tell(r, *inspector, zoned_out ? Finding::BadZones : Finding::NoMechanicCanReach, ride, now);
-                return;
+                auto& list = r.get<Jobs>(m).rides;
+                while (std::ranges::contains(free, m) && !list.empty())
+                {
+                    const entt::entity ride = list.front();
+                    list.erase(list.begin());
+                    if (auto* upkeep = r.valid(ride) ? r.try_get<Upkeep>(ride) : nullptr; upkeep != nullptr && upkeep->mechanic == entt::null && (upkeep->broken || due_inspection(*upkeep)))
+                        send(ride, *upkeep, upkeep->broken ? kFixRidesTask : kInspectRidesTask, m);
+                }
+                if (list.empty())
+                    r.remove<Jobs>(m);
             }
-            r.get<Staff>(*who).ride = ride;
-            r.get<Stride>(*who).route = std::move(*best);
-            upkeep.mechanic = *who;
-            free.erase(who);
-        };
-        const auto due_inspection = [](const Upkeep& upkeep) { return upkeep.called || (upkeep.inspect_every && upkeep.since_inspection.value_or(units::Seconds { }) >= *upkeep.inspect_every); };
-        // A mechanic with a list goes, once free, to the next ride on it that still needs them.
-        for (const entt::entity m : sorted(r.view<Jobs>()))
-        {
-            auto& list = r.get<Jobs>(m).rides;
-            while (std::ranges::contains(free, m) && !list.empty())
-            {
-                const entt::entity ride = list.front();
-                list.erase(list.begin());
-                if (auto* upkeep = r.valid(ride) ? r.try_get<Upkeep>(ride) : nullptr; upkeep != nullptr && upkeep->mechanic == entt::null && (upkeep->broken || due_inspection(*upkeep)))
-                    send(ride, *upkeep, upkeep->broken ? kFixRidesTask : kInspectRidesTask, m);
-            }
-            if (list.empty())
-                r.remove<Jobs>(m);
+            const auto listed = [&](entt::entity ride) { return std::ranges::any_of(r.view<const Jobs>(), [&](entt::entity m) { return std::ranges::contains(r.get<const Jobs>(m).rides, ride); }); };
+            const auto rides = sorted(r.view<const Upkeep, const Attraction>()); // Rides, and pools' changing rooms
+            for (const bool broken : { true, false })
+                for (const entt::entity ride : rides)
+                {
+                    auto& upkeep = r.get<Upkeep>(ride);
+                    const bool due = broken ? upkeep.broken : due_inspection(upkeep);
+                    if (!free.empty() && due && upkeep.mechanic == entt::null && !listed(ride))
+                        send(ride, upkeep, broken ? kFixRidesTask : kInspectRidesTask);
+                }
         }
-        const auto listed = [&](entt::entity ride) { return std::ranges::any_of(r.view<const Jobs>(), [&](entt::entity m) { return std::ranges::contains(r.get<const Jobs>(m).rides, ride); }); };
-        const auto rides = sorted(r.view<const Upkeep, const Attraction>()); // Rides, and pools' changing rooms
-        for (const bool broken : { true, false })
-            for (const entt::entity ride : rides)
-            {
-                auto& upkeep = r.get<Upkeep>(ride);
-                const bool due = broken ? upkeep.broken : due_inspection(upkeep);
-                if (!free.empty() && due && upkeep.mechanic == entt::null && !listed(ride))
-                    send(ride, upkeep, broken ? kFixRidesTask : kInspectRidesTask);
-            }
 
+        // 5. Each worker on the paths, in entity order.
         for (const entt::entity e : sorted(staff_view))
         {
             auto [staff, stride, pose, dice] = staff_view.get(e);
-            // An inspector on a visit walks, queues and rides as a guest (above); let go, back on their rounds.
+            // 1. An inspector on a visit walks, queues and rides as a guest (above); let go, back on their rounds.
+            // Those off the paths are left be.
             if (r.all_of<Needs>(e))
             {
                 if (r.get<Errand>(e).kind != ErrandKind::Wandering)
@@ -209,7 +215,7 @@ namespace rct3::simulation::staff
             }
             if (stride.from.value >= paths.nodes().size() || stride.to.value >= paths.nodes().size())
                 continue;
-            // Their path taken up from under them: off the job in hand, they stand lost a while, then make
+            // 2. Their path taken up from under them: off the job in hand, they stand lost a while, then make
             // straight for the nearest path.
             if (paths.nodes()[stride.from.value].removed && stride.to == stride.from)
             {
@@ -230,6 +236,8 @@ namespace rct3::simulation::staff
                 }
                 continue;
             }
+
+            // 3. How they feel about their work, and what they think of it now and then.
             Rounds* rounds = staff.role == StaffRole::Inspector ? &r.get_or_emplace<Rounds>(e) : nullptr;
             if (rounds != nullptr)
                 rounds->gap.value -= dt;
@@ -255,6 +263,8 @@ namespace rct3::simulation::staff
                 staff.busy.value = staff.job_length.value = staff::kRestSeconds;
                 staff.job = StaffJob::Rest;
             }
+
+            // 4. At a job, or resting, until its time is up.
             if (staff.busy.value > 0)
             {
                 staff.busy.value = std::max(staff.busy.value - dt, 0.0f);
@@ -284,6 +294,8 @@ namespace rct3::simulation::staff
                 }
                 continue;
             }
+
+            // 5. Along their step; at its end they stand on `at`, come from `came`, with `left` of the way still to walk.
             f32 left = 0;
             if (stride.from != stride.to)
             {
@@ -298,6 +310,8 @@ namespace rct3::simulation::staff
             }
             const NodeId came = stride.from;
             const NodeId at = stride.to;
+
+            // 6. What their patrol and tasks let them do on this tile.
             const Patrol* patrol = r.try_get<Patrol>(e);
             if (patrol != nullptr && patrol->tiles.empty())
                 patrol = nullptr; // On a zone not painted yet: the whole park
@@ -367,7 +381,8 @@ namespace rct3::simulation::staff
             };
             stride.from = at;
             stride.lane_from = stride.lane_to;
-            // A free inspector takes their next task. For a kind of attraction, the first in the park's order
+
+            // 7. A free inspector takes their next task. For a kind of attraction, the first in the park's order
             // that is open, has a way to its entrance and was not looked at lately: a stall's prices they judge
             // as they set off, against what guests pay for each thing today, then they visit it as a guest.
             // For staff, the first worker they can reach, whom they go after and watch.
@@ -509,6 +524,9 @@ namespace rct3::simulation::staff
                 if (visiting)
                     continue;
             }
+
+            // 8. Where they go next: after a worker they watch, to a ride or fence, at a job here, on watch, to a
+            // dry bed, back to their patrol, or wandering.
             if (rounds != nullptr && rounds->watching != entt::null)
             {
                 // After a worker along the paths, then a while beside them; what they saw told as they go back to
@@ -648,10 +666,13 @@ namespace rct3::simulation::staff
                 stride.progress.value = 0;
                 stride.lane_to = next != at ? new_lane(dice, stride.lane_from) : stride.lane_from;
             }
+
+            // 9. On into the next step.
             walk_on(paths, stride, left);
             place(paths, stride, pose);
         }
-        // They walk after everyone else has turned this tick; those let go face as they are put down.
+
+        // 6. They walk after everyone else has turned this tick; those let go face as they are put down.
         for (const entt::entity e : staff_view)
             if (!r.any_of<Held, Dropped>(e))
                 face_moved(staff_view.get<Pose>(e), dt);

@@ -81,7 +81,9 @@ namespace rct3::ui::screens::management
     void ManagementWindow::show_page(const ManagementPage& shown)
     {
         page_age_ = { };
-        // The fan goes with the buttons, and comes back beside the same button if it is still there.
+
+        // 1. Clear the last page. The fan goes with the buttons, and comes back beside the same button if it is still
+        // there.
         const std::optional<usize> choosing = choosing_;
         close_choices();
         while (!lines_->children().empty())
@@ -91,134 +93,139 @@ namespace rct3::ui::screens::management
         marks_.clear();
         ranges_.clear();
 
-        f32 y = 0;
-        const auto label = [&](std::string name, const std::u16string& text, Placement placement, Color colour, Align align = Align::Start) {
-            widgets::Label& l = lines_->add<widgets::Label>(std::move(name), text, font::FontRole::Small);
-            l.placement = placement;
-            l.style.colour = colour;
-            l.style.horizontal = align;
-        };
-        bool right = false; // Whether the row has a half line on its left, waiting for one on its right
-        for (usize i = 0; i < shown.lines.size(); ++i)
+        // 2. The lines, a row each, or two half lines side by side.
+        f32 y = 0; // Down the page, past what is placed so far
         {
-            const info::InfoLine& l = shown.lines[i];
-            if (l.half)
+            const auto label = [&](std::string name, const std::u16string& text, Placement placement, Color colour, Align align = Align::Start) {
+                widgets::Label& l = lines_->add<widgets::Label>(std::move(name), text, font::FontRole::Small);
+                l.placement = placement;
+                l.style.colour = colour;
+                l.style.horizontal = align;
+            };
+            bool right = false; // Whether the row has a half line on its left, waiting for one on its right
+            for (usize i = 0; i < shown.lines.size(); ++i)
             {
-                const f32 x0 = right ? 0.5f : 0;
-                label(info::keyed_name(l.name, "label", i), l.label, { { x0, 0, x0 + 0.5f, 0 }, { right ? style_.pair_gap / 2 : 0, y, -style_.pair_gap / 2 - 60, y + style_.line_height } }, style_.text_colour);
-                label(info::keyed_name(l.name, "value", i), l.value, { { x0 + 0.5f, 0, x0 + 0.5f, 0 }, { -style_.pair_gap / 2 - 60, y, -style_.pair_gap / 2, y + style_.line_height } }, style_.text_colour, Align::End);
+                const info::InfoLine& l = shown.lines[i];
+                if (l.half)
+                {
+                    const f32 x0 = right ? 0.5f : 0;
+                    label(info::keyed_name(l.name, "label", i), l.label, { { x0, 0, x0 + 0.5f, 0 }, { right ? style_.pair_gap / 2 : 0, y, -style_.pair_gap / 2 - 60, y + style_.line_height } }, style_.text_colour);
+                    label(info::keyed_name(l.name, "value", i), l.value, { { x0 + 0.5f, 0, x0 + 0.5f, 0 }, { -style_.pair_gap / 2 - 60, y, -style_.pair_gap / 2, y + style_.line_height } }, style_.text_colour, Align::End);
+                    if (right)
+                        y += style_.line_height;
+                    right = !right;
+                    continue;
+                }
                 if (right)
+                {
                     y += style_.line_height;
-                right = !right;
-                continue;
+                    right = false;
+                }
+                if (l.value.empty())
+                {
+                    // A heading over the lines below it, with a little room above unless it starts the page.
+                    if (y > 0 && !l.plain)
+                        y += style_.gap / 2;
+                    label(info::keyed_name(l.name, "label", i), l.label, band(0, 1, y, style_.line_height), l.plain ? style_.text_colour : style_.heading_colour);
+                }
+                else
+                {
+                    label(info::keyed_name(l.name, "label", i), l.label, band(0, style_.value_column, y, style_.line_height), style_.text_colour);
+                    Placement value = band(style_.value_column, 1, y, style_.line_height);
+                    if (l.bar)
+                    {
+                        // The value after its bar.
+                        const Placement bar = { { style_.value_column, 0, style_.value_column, 0 }, { 0, y + 1, style_.bar_width, y + style_.line_height - 1 } };
+                        auto& back = lines_->add<widgets::Panel>(info::keyed_name(l.name, "bar", i), std::string { });
+                        back.placement = bar;
+                        back.colour = style_.bar_back;
+                        auto& filled = lines_->add<widgets::Panel>(info::keyed_name(l.name, "filled", i), std::string { });
+                        filled.placement = bar;
+                        filled.placement.offsets.x1 = std::round(style_.bar_width * std::clamp(*l.bar, 0.0f, 1.0f));
+                        filled.colour = l.bar_colour;
+                        value.offsets.x0 = style_.bar_width + style_.gap;
+                    }
+                    label(info::keyed_name(l.name, "value", i), l.value, value, style_.text_colour);
+                }
+                y += style_.line_height;
             }
             if (right)
-            {
                 y += style_.line_height;
-                right = false;
-            }
-            if (l.value.empty())
-            {
-                // A heading over the lines below it, with a little room above unless it starts the page.
-                if (y > 0 && !l.plain)
-                    y += style_.gap / 2;
-                label(info::keyed_name(l.name, "label", i), l.label, band(0, 1, y, style_.line_height), l.plain ? style_.text_colour : style_.heading_colour);
-            }
-            else
-            {
-                label(info::keyed_name(l.name, "label", i), l.label, band(0, style_.value_column, y, style_.line_height), style_.text_colour);
-                Placement value = band(style_.value_column, 1, y, style_.line_height);
-                if (l.bar)
-                {
-                    // The value after its bar.
-                    const Placement bar = { { style_.value_column, 0, style_.value_column, 0 }, { 0, y + 1, style_.bar_width, y + style_.line_height - 1 } };
-                    auto& back = lines_->add<widgets::Panel>(info::keyed_name(l.name, "bar", i), std::string { });
-                    back.placement = bar;
-                    back.colour = style_.bar_back;
-                    auto& filled = lines_->add<widgets::Panel>(info::keyed_name(l.name, "filled", i), std::string { });
-                    filled.placement = bar;
-                    filled.placement.offsets.x1 = std::round(style_.bar_width * std::clamp(*l.bar, 0.0f, 1.0f));
-                    filled.colour = l.bar_colour;
-                    value.offsets.x0 = style_.bar_width + style_.gap;
-                }
-                label(info::keyed_name(l.name, "value", i), l.value, value, style_.text_colour);
-            }
-            y += style_.line_height;
         }
-        if (right)
-            y += style_.line_height;
 
-        // The controls, a row each. The widgets stay while the controls are the same ones, so a drag goes on.
-        const bool same = std::ranges::equal(shown.controls, controls_, [](const info::InfoControl& a, const Control& b) { return a.id == b.control.id && a.kind == b.control.kind; });
-        // Over the whole page, an empty box would take the wheel from the graph under it.
-        controls_box_->visible = !shown.controls.empty();
-        if (!same)
+        // 3. The controls, a row each. The widgets stay while the controls are the same ones, so a drag goes on.
         {
-            while (!controls_box_->children().empty())
-                (void)controls_box_->remove(*controls_box_->children().back());
-            controls_.clear();
-            for (usize i = 0; i < shown.controls.size(); ++i)
+            const bool same = std::ranges::equal(shown.controls, controls_, [](const info::InfoControl& a, const Control& b) { return a.id == b.control.id && a.kind == b.control.kind; });
+            // Over the whole page, an empty box would take the wheel from the graph under it.
+            controls_box_->visible = !shown.controls.empty();
+            if (!same)
+            {
+                while (!controls_box_->children().empty())
+                    (void)controls_box_->remove(*controls_box_->children().back());
+                controls_.clear();
+                for (usize i = 0; i < shown.controls.size(); ++i)
+                {
+                    const info::InfoControl& c = shown.controls[i];
+                    Control made { .control = c };
+                    made.label = &controls_box_->add<widgets::Label>(info::keyed_name(c.name, "label", i), std::u16string { }, font::FontRole::Small);
+                    const std::string name = info::keyed_name(c.name, c.name.empty() ? "control" : "", i);
+                    if (c.kind == info::InfoControlKind::Number)
+                    {
+                        auto& n = controls_box_->add<widgets::Spinner>(name, style_.spinner);
+                        n.field().visible = false;
+                        made.widget = &n;
+                    }
+                    else if (c.kind == info::InfoControlKind::Bar)
+                    {
+                        made.widget = &controls_box_->add<widgets::Slider>(name, style_.bar);
+                    }
+                    if (made.widget != nullptr)
+                        made.shown = &controls_box_->add<widgets::Label>(info::keyed_name(c.name, "value", i), std::u16string { }, font::FontRole::Small);
+                    controls_.push_back(made);
+                }
+            }
+            for (usize i = 0; i < controls_.size(); ++i)
             {
                 const info::InfoControl& c = shown.controls[i];
-                Control made { .control = c };
-                made.label = &controls_box_->add<widgets::Label>(info::keyed_name(c.name, "label", i), std::u16string { }, font::FontRole::Small);
-                const std::string name = info::keyed_name(c.name, c.name.empty() ? "control" : "", i);
-                if (c.kind == info::InfoControlKind::Number)
+                Control& at = controls_[i];
+                at.control = c;
+                const bool words = at.widget == nullptr;
+                if (words && y > 0)
+                    y += style_.gap / 2;
+                at.label->text = c.label;
+                at.label->style.colour = words ? style_.heading_colour : style_.text_colour;
+                at.label->tooltip = c.help;
+                at.label->placement = band(0, words ? 1 : style_.value_column, y, style_.line_height);
+                if (!words)
                 {
-                    auto& n = controls_box_->add<widgets::Spinner>(name, style_.spinner);
-                    n.field().visible = false;
-                    made.widget = &n;
+                    // The arrows or the bar in the value column, the value in words after them.
+                    const f32 width = c.kind == info::InfoControlKind::Number ? style_.spinner.arrow_width : style_.bar_width;
+                    at.widget->placement = { { style_.value_column, 0, style_.value_column, 0 }, { 0, y, width, y + style_.line_height } };
+                    at.widget->enabled = c.enabled;
+                    at.widget->tooltip = c.help;
+                    if (auto* n = dynamic_cast<widgets::Spinner*>(at.widget))
+                    {
+                        n->minimum = c.minimum;
+                        n->maximum = c.maximum;
+                        n->step = c.step;
+                        n->set_value(c.value);
+                    }
+                    else if (auto* b = dynamic_cast<widgets::Slider*>(at.widget))
+                    {
+                        b->minimum = static_cast<f32>(c.minimum);
+                        b->maximum = static_cast<f32>(c.maximum);
+                        b->step = static_cast<f32>(c.step);
+                        b->set_value(static_cast<f32>(c.value));
+                    }
+                    at.shown->text = c.shown;
+                    at.shown->style.colour = style_.text_colour;
+                    at.shown->placement = { { style_.value_column, 0, 1, 0 }, { width + style_.gap, y, 0, y + style_.line_height } };
                 }
-                else if (c.kind == info::InfoControlKind::Bar)
-                {
-                    made.widget = &controls_box_->add<widgets::Slider>(name, style_.bar);
-                }
-                if (made.widget != nullptr)
-                    made.shown = &controls_box_->add<widgets::Label>(info::keyed_name(c.name, "value", i), std::u16string { }, font::FontRole::Small);
-                controls_.push_back(made);
+                y += style_.line_height;
             }
-        }
-        for (usize i = 0; i < controls_.size(); ++i)
-        {
-            const info::InfoControl& c = shown.controls[i];
-            Control& at = controls_[i];
-            at.control = c;
-            const bool words = at.widget == nullptr;
-            if (words && y > 0)
-                y += style_.gap / 2;
-            at.label->text = c.label;
-            at.label->style.colour = words ? style_.heading_colour : style_.text_colour;
-            at.label->tooltip = c.help;
-            at.label->placement = band(0, words ? 1 : style_.value_column, y, style_.line_height);
-            if (!words)
-            {
-                // The arrows or the bar in the value column, the value in words after them.
-                const f32 width = c.kind == info::InfoControlKind::Number ? style_.spinner.arrow_width : style_.bar_width;
-                at.widget->placement = { { style_.value_column, 0, style_.value_column, 0 }, { 0, y, width, y + style_.line_height } };
-                at.widget->enabled = c.enabled;
-                at.widget->tooltip = c.help;
-                if (auto* n = dynamic_cast<widgets::Spinner*>(at.widget))
-                {
-                    n->minimum = c.minimum;
-                    n->maximum = c.maximum;
-                    n->step = c.step;
-                    n->set_value(c.value);
-                }
-                else if (auto* b = dynamic_cast<widgets::Slider*>(at.widget))
-                {
-                    b->minimum = static_cast<f32>(c.minimum);
-                    b->maximum = static_cast<f32>(c.maximum);
-                    b->step = static_cast<f32>(c.step);
-                    b->set_value(static_cast<f32>(c.value));
-                }
-                at.shown->text = c.shown;
-                at.shown->style.colour = style_.text_colour;
-                at.shown->placement = { { style_.value_column, 0, 1, 0 }, { width + style_.gap, y, 0, y + style_.line_height } };
-            }
-            y += style_.line_height;
         }
 
-        // Room the buttons take from the page's bottom.
+        // 4. The graph. Room the buttons take from the page's bottom, kept clear by the graph and the table.
         f32 bottom = 0;
         for (const ManagementButton& b : shown.buttons)
             bottom = std::max(bottom, (b.text.empty() ? style_.icon_button_size : style_.button_height) + style_.gap);
@@ -308,6 +315,8 @@ namespace rct3::ui::screens::management
             if (!fill)
                 y = under + 1 + names;
         }
+
+        // 5. The note.
         if (!shown.note.empty())
         {
             if (y > 0)
@@ -319,6 +328,7 @@ namespace rct3::ui::screens::management
             y += style_.line_height * 2;
         }
 
+        // 6. The buttons, from the left along the bottom.
         if (!shown.buttons.empty())
         {
             f32 x = 0;
@@ -342,7 +352,7 @@ namespace rct3::ui::screens::management
                 open_choices(*choosing);
         }
 
-        // The lines' widget covers the whole page so its buttons can sit at the bottom; the table goes over the
+        // 7. The table. The lines' widget covers the whole page so its buttons can sit at the bottom; the table goes over the
         // rest.
         lines_->placement = fill();
         const bool has_table = !shown.columns.empty();

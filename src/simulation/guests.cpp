@@ -619,6 +619,8 @@ namespace rct3::simulation
     {
         entt::registry& r = world.registry;
         const PathNetwork& paths = world.paths;
+
+        // 1. What the rest needs: the tick's time, the hurry cheat run down, the cash machines, cover and shade.
         // shortcut: what counts in steps (rests, huddles, timers) runs at full speed in slow motion; upgrade if
         // slow motion is ever more than a look.
         const f32 dt = kTickSeconds / current_guest_slowdown(world);
@@ -653,7 +655,7 @@ namespace rct3::simulation
         const bool sun = weather.sunny && weather.temperature.value >= kTuning.weather.hot.value;
 
         phase.emplace("Needs");
-        // 1. Needs and moods.
+        // 2. Needs and moods.
         {
             const f32 thirst = 1 + kTuning.weather.heat_per_degree.value * std::max(weather.temperature.value - kTuning.weather.hot.value, 0.0f);
             const f32 hunger = 1 + kTuning.weather.heat_per_degree.value * std::max(kTuning.weather.cold.value - weather.temperature.value, 0.0f);
@@ -699,10 +701,12 @@ namespace rct3::simulation
             });
         }
 
+        // 3. Gestures shown long enough end.
         for (auto [g, gesture] : r.view<Gesture>().each())
             if ((gesture.left.value -= dt) <= 0)
                 r.remove<Gesture>(g);
-        // Set on edge by a cheat, guests on foot now and then stop to look round behind them, sure they are
+
+        // 4. Set on edge by a cheat, guests on foot now and then stop to look round behind them, sure they are
         // watched; or, in the other, to take a photo.
         // shortcut: anyone takes photos, as guests carry no cameras yet; only those with one once they do.
         world.cheats.nervous.value = std::max(world.cheats.nervous.value - kTickSeconds, 0.0f);
@@ -720,6 +724,8 @@ namespace rct3::simulation
                     think(r, g, ThoughtKind::Watched, entt::null, now);
             }
         }
+
+        // 5. Glances end, and everyone posed adds the way they moved last tick to how far they walked.
         for (auto [g, glance] : r.view<Glance>().each())
             if ((glance.left.value -= dt) <= 0)
                 r.remove<Glance>(g);
@@ -731,7 +737,7 @@ namespace rct3::simulation
         }
 
         phase.emplace("Walking");
-        // Now and then, each open, working ride with more than one station becomes a set of links between them,
+        // 6. Now and then, each open, working ride with more than one station becomes a set of links between them,
         // as long as the wait at the station boarded at, the ride on to the other and getting through both,
         // walked at an adult's pace. Its ticket is the toll.
         if (world.tick % ticks(kTuning.transport.refresh.value) == 0)
@@ -777,258 +783,268 @@ namespace rct3::simulation
                 }
             }
         }
-        // 2. Walking and deciding. Arrivals are noted per guest and dealt with after.
-        const std::vector<Offer> on_offer = offers(r);
-        // Footpath tiles under cover and in the shade, where guests go out of the rain or the sun.
-        std::vector<NodeId> covers;
-        std::vector<NodeId> shades;
-        for (u32 k = 0; k < paths.nodes().size(); ++k)
-        {
-            const PathNode& node = paths.nodes()[k];
-            if (node.queue || node.removed)
-                continue;
-            if (node.covered)
-                covers.push_back(NodeId { k });
-            if (node.shaded)
-                shades.push_back(NodeId { k });
-        }
-        // Tiles with a whole bench that has a seat free, where worn-out guests go to sit.
-        std::vector<NodeId>& free_benches = world.buffers.free_benches;
-        std::vector<entt::entity>& sat_on = world.buffers.sat_on;
-        free_benches.clear();
-        sat_on.clear();
-        for (const auto [g, linger] : r.view<const Linger>().each())
-            if (linger.at == PathItemKind::Bench)
-                sat_on.push_back(linger.bench);
-        std::ranges::sort(sat_on);
-        for (const auto [e, item] : r.view<const PathItem>().each())
-            if (item.kind == PathItemKind::Bench && !item.broken && std::ranges::equal_range(sat_on, e).size() < item.seats)
-                free_benches.push_back(item.node);
+
+        // 7. Walking and deciding. Arrivals are noted per guest and dealt with after.
         const auto movers_view = r.view<Errand, Stride, Pose, Dice, const Needs, const Mood, const Wallet>();
         const auto movers = sorted(movers_view);
         std::vector<entt::entity> arrived(movers.size(), entt::null);
-        // Of those off to a ride with a map: the guest, whose party's map holder then looks at it.
-        std::vector<entt::entity>& map_readers = world.buffers.map_readers;
-        map_readers.assign(movers.size(), entt::null);
         // Of those come to a station to ride on across the park: the rest of their way, from its exit.
         std::vector<std::vector<NodeId>> crossing(movers.size());
-        if (!paths.nodes().empty())
         {
-            share(workers, movers.size(), [&](usize begin, usize end) {
-                for (usize i = begin; i < end; ++i)
-                {
-                    auto [errand, stride, pose, dice, needs, mood, wallet] = movers_view.get(movers[i]);
-                    stride.fresh = false;
-                    // Served at a counter; a party member's turn there ends with the party (5.).
-                    if (errand.kind == ErrandKind::Buying && !r.all_of<Member>(movers[i]) && (errand.rest == 0 || --errand.rest == 0))
-                        errand = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
-                    if (errand.kind != ErrandKind::Wandering && errand.kind != ErrandKind::Heading && errand.kind != ErrandKind::Waiting)
-                        continue;
-                    if (stride.from.value >= paths.nodes().size() || stride.to.value >= paths.nodes().size())
-                        continue; // Off the paths; nothing to walk on
-                    if (const auto* watching = r.try_get<Watching>(movers[i]); r.any_of<Linger, Gesture>(movers[i]) || (watching != nullptr && !watching->chasing))
-                        continue; // Sitting, watching or showing how they feel
-                    if (const auto* vip = r.try_get<Vip>(movers[i]); vip != nullptr && vip->fans > 0 && !vip->leaving)
-                        continue; // A VIP stops for the fans round them
-                    if (errand.rest > 0)
-                        --errand.rest;
-                    // A leader is the only one to write their party, so this is safe beside the other guests.
-                    const auto* member = r.try_get<Member>(movers[i]);
-                    Party* party = member != nullptr && r.get<Party>(member->party).leader == movers[i] ? &r.get<Party>(member->party) : nullptr;
-                    if (party != nullptr && party->huddle > 0 && errand.kind == ErrandKind::Wandering)
+            const std::vector<Offer> on_offer = offers(r);
+            // Footpath tiles under cover and in the shade, where guests go out of the rain or the sun.
+            std::vector<NodeId> covers;
+            std::vector<NodeId> shades;
+            for (u32 k = 0; k < paths.nodes().size(); ++k)
+            {
+                const PathNode& node = paths.nodes()[k];
+                if (node.queue || node.removed)
+                    continue;
+                if (node.covered)
+                    covers.push_back(NodeId { k });
+                if (node.shaded)
+                    shades.push_back(NodeId { k });
+            }
+            // Tiles with a whole bench that has a seat free, where worn-out guests go to sit.
+            std::vector<NodeId>& free_benches = world.buffers.free_benches;
+            std::vector<entt::entity>& sat_on = world.buffers.sat_on;
+            free_benches.clear();
+            sat_on.clear();
+            for (const auto [g, linger] : r.view<const Linger>().each())
+                if (linger.at == PathItemKind::Bench)
+                    sat_on.push_back(linger.bench);
+            std::ranges::sort(sat_on);
+            for (const auto [e, item] : r.view<const PathItem>().each())
+                if (item.kind == PathItemKind::Bench && !item.broken && std::ranges::equal_range(sat_on, e).size() < item.seats)
+                    free_benches.push_back(item.node);
+            // Of those off to a ride with a map: the guest, whose party's map holder then looks at it.
+            std::vector<entt::entity>& map_readers = world.buffers.map_readers;
+            map_readers.assign(movers.size(), entt::null);
+            if (!paths.nodes().empty())
+            {
+                share(workers, movers.size(), [&](usize begin, usize end) {
+                    for (usize i = begin; i < end; ++i)
                     {
-                        --party->huddle;
-                        continue; // Standing with the others
-                    }
+                        auto [errand, stride, pose, dice, needs, mood, wallet] = movers_view.get(movers[i]);
+                        // 1. Those not walking this tick stop here: busy elsewhere, off the paths, sitting, watching, showing how
+                        // they feel, among fans, or standing with their party.
+                        stride.fresh = false;
+                        // Served at a counter; a party member's turn there ends with the party (step_parties).
+                        if (errand.kind == ErrandKind::Buying && !r.all_of<Member>(movers[i]) && (errand.rest == 0 || --errand.rest == 0))
+                            errand = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
+                        if (errand.kind != ErrandKind::Wandering && errand.kind != ErrandKind::Heading && errand.kind != ErrandKind::Waiting)
+                            continue;
+                        if (stride.from.value >= paths.nodes().size() || stride.to.value >= paths.nodes().size())
+                            continue; // Off the paths; nothing to walk on
+                        if (const auto* watching = r.try_get<Watching>(movers[i]); r.any_of<Linger, Gesture>(movers[i]) || (watching != nullptr && !watching->chasing))
+                            continue; // Sitting, watching or showing how they feel
+                        if (const auto* vip = r.try_get<Vip>(movers[i]); vip != nullptr && vip->fans > 0 && !vip->leaving)
+                            continue; // A VIP stops for the fans round them
+                        if (errand.rest > 0)
+                            --errand.rest;
+                        // A leader is the only one to write their party, so this is safe beside the other guests.
+                        const auto* member = r.try_get<Member>(movers[i]);
+                        Party* party = member != nullptr && r.get<Party>(member->party).leader == movers[i] ? &r.get<Party>(member->party) : nullptr;
+                        if (party != nullptr && party->huddle > 0 && errand.kind == ErrandKind::Wandering)
+                        {
+                            --party->huddle;
+                            continue; // Standing with the others
+                        }
 
-                    f32 left = 0;
-                    if (stride.from != stride.to)
-                    {
-                        const f32 length = step_length(paths, stride);
-                        stride.progress.value += length > 0 ? gait_pace(stride.speed, mood.energy, stride.gait).value * dt / length : 1;
-                        left = (stride.progress.value - 1) * length;
-                    }
-                    if (stride.progress.value < 1)
-                    {
-                        place(paths, stride, pose);
-                        continue;
-                    }
+                        // 2. A tick's walk along their step; short of its end, that is all.
+                        f32 left = 0;
+                        if (stride.from != stride.to)
+                        {
+                            const f32 length = step_length(paths, stride);
+                            stride.progress.value += length > 0 ? gait_pace(stride.speed, mood.energy, stride.gait).value * dt / length : 1;
+                            left = (stride.progress.value - 1) * length;
+                        }
+                        if (stride.progress.value < 1)
+                        {
+                            place(paths, stride, pose);
+                            continue;
+                        }
 
-                    // At the tile `to`.
-                    const NodeId came = stride.from;
-                    const NodeId at = stride.to;
-                    stride.from = at;
-                    stride.progress.value = 0;
-                    stride.fresh = true;
-                    if (const auto* visitor = r.try_get<Visitor>(movers[i]))
-                        stride.gait = pick_gait(visitor->age, mood, needs, dice.state);
-                    stride.lane_from = stride.lane_to;
-                    bool ringed = false;
-                    const auto link = stride.route.empty() ? std::nullopt : paths.link_between(at, stride.route.front());
-                    if (link && r.valid(entt::entity { link->owner }) && r.all_of<CycleRide>(entt::entity { link->owner }))
-                    {
-                        arrived[i] = entt::entity { link->owner };
-                        crossing[i] = std::move(stride.route);
-                        stride.route.clear();
-                        stride.to = at;
-                        stride.progress.value = 1;
-                    }
-                    else if (!stride.route.empty())
-                    {
-                        stride.to = stride.route.front();
-                        stride.route.erase(stride.route.begin());
-                        // Waiting for the others: in a ring with them round the middle of the party's own tile.
-                        if (stride.route.empty() && errand.kind == ErrandKind::Waiting)
+                        // 3. At the tile `to`: a new step starts there.
+                        const NodeId came = stride.from;
+                        const NodeId at = stride.to;
+                        stride.from = at;
+                        stride.progress.value = 0;
+                        stride.fresh = true;
+                        if (const auto* visitor = r.try_get<Visitor>(movers[i]))
+                            stride.gait = pick_gait(visitor->age, mood, needs, dice.state);
+                        stride.lane_from = stride.lane_to;
+                        bool ringed = false;
+
+                        // 4. Where next: across the park on a ride, on along their way, there, or wandering on (now and then
+                        // choosing somewhere to go).
+                        if (const auto link = stride.route.empty() ? std::nullopt : paths.link_between(at, stride.route.front()); link && r.valid(entt::entity { link->owner }) && r.all_of<CycleRide>(entt::entity { link->owner }))
                         {
-                            const auto [place, of] = place_in_party(r, movers[i]);
-                            // Each party's ring turned its own way, so two parties a crowd leaves on one tile do
-                            // not stand in each other's places. The golden angle keeps parties one after another
-                            // far apart in turn.
-                            constexpr units::Radians kGoldenAngle { 2.39996f };
-                            const auto* waits_with = r.try_get<Member>(movers[i]);
-                            const f32 turn = waits_with != nullptr ? std::fmod(static_cast<f32>(entt::to_entity(waits_with->party)) * kGoldenAngle.value, 2 * glm::pi<f32>()) : 0.0f;
-                            stride.lane_to = ring_lane(place, of, { turn });
-                            ringed = true;
+                            arrived[i] = entt::entity { link->owner };
+                            crossing[i] = std::move(stride.route);
+                            stride.route.clear();
+                            stride.to = at;
+                            stride.progress.value = 1;
                         }
-                        // The last step to a stall: up to its counter; to a gallery: up to its window.
-                        if (const auto* shop = stride.route.empty() && errand.kind == ErrandKind::Heading ? r.try_get<Shop>(errand.target) : nullptr)
-                        {
-                            stride.lane_to = counter_lane(shop->counter, movers[i]);
-                            ringed = true;
-                        }
-                        else if (const auto* gallery = stride.route.empty() && errand.kind == ErrandKind::Heading ? r.try_get<Gallery>(errand.target) : nullptr)
-                        {
-                            stride.lane_to = counter_lane(gallery->window, movers[i]);
-                            ringed = true;
-                        }
-                    }
-                    else if (errand.kind != ErrandKind::Wandering)
-                    {
-                        if (errand.kind == ErrandKind::Heading)
-                            arrived[i] = errand.target;
-                        stride.to = at;
-                        stride.progress.value = 1;
-                        // Standing in the ring, facing its middle.
-                        if (errand.kind == ErrandKind::Waiting && glm::length(stride.lane_from) > 0.01f)
-                            pose.heading.value = math::atan2(-stride.lane_from.x, -stride.lane_from.y);
-                    }
-                    else
-                    {
-                        if (errand.rest == 0)
-                        {
-                            errand.rest = ticks(kTuning.needs.idle.value);
-                            // A party goes where its neediest member needs to; whoever is sickest decides on rides.
-                            Needs want = needs;
-                            Mood feel = mood;
-                            const bool child = age_of(r, movers[i]) == AgeGroup::Child;
-                            bool children = child;
-                            if (const auto* member = r.try_get<Member>(movers[i]))
-                            {
-                                for (const entt::entity m : r.get<Party>(member->party).members)
-                                {
-                                    children = children || age_of(r, m) == AgeGroup::Child;
-                                    const Needs& n = r.get<Needs>(m);
-                                    want = { std::max(want.hunger.value, n.hunger.value), std::max(want.thirst.value, n.thirst.value), std::max(want.bladder.value, n.bladder.value), std::max(want.swim.value, n.swim.value) };
-                                    feel.nausea.value = std::max(feel.nausea.value, r.get<Mood>(m).nausea.value);
-                                    feel.tolerance.value = std::min(feel.tolerance.value, r.get<Mood>(m).tolerance.value);
-                                    feel.wet.value = std::max(feel.wet.value, r.get<Mood>(m).wet.value);
-                                    feel.heat.value = std::max(feel.heat.value, r.get<Mood>(m).heat.value);
-                                    feel.energy.value = std::min(feel.energy.value, r.get<Mood>(m).energy.value);
-                                }
-                            }
-                            // Not more to eat or drink while still at what they have.
-                            if (munching(r, movers[i]))
-                                want.hunger.value = want.thirst.value = 0;
-                            auto goal = going_home(r, paths, movers[i], at, dice, night, weather.storm, cash_machine, world.tick);
-                            const bool with_map = party_map(r, movers[i]);
-                            if (!goal)
-                                goal = choose(paths, at, on_offer, want, feel, wallet, dice, weather.rain && !r.all_of<Umbrella>(movers[i]), night && age_of(r, movers[i]) == AgeGroup::Teen ? kTuning.night.daring.value : 0, taste_of(r, movers[i]), weather.temperature.value, with_map, r.all_of<Ridden>(movers[i]) ? r.get<Ridden>(movers[i]).last : entt::null, r.all_of<Favourite>(movers[i]) ? r.get<Favourite>(movers[i]).ride : entt::null, world.cheats, child, children, souvenir_keenness_of(movers[i]));
-                            // Off to a ride: whoever holds the party's map looks at it, once every guest has
-                            // stepped, as that may be another member.
-                            if (goal && with_map && r.all_of<CycleRide>(goal->first))
-                                map_readers[i] = movers[i];
-                            // Nowhere to go: out of the rain under the nearest roof (in a storm even with an
-                            // umbrella), or out of the sun into the nearest shade.
-                            const bool rained_on = weather.rain && (!r.all_of<Umbrella>(movers[i]) || weather.storm);
-                            const bool sweltering = sun && feel.heat.value >= kTuning.needs.want.value;
-                            if (!goal && (rained_on ? !paths.nodes()[at.value].covered : sweltering && !paths.nodes()[at.value].shaded))
-                                if (auto refuge = paths.route_nearest(at, rained_on ? covers : shades); refuge && !refuge->walk.empty())
-                                    stride.route = std::move(refuge->walk);
-                            // Nowhere to go and worn out: to a free bench not far off, to sit down on.
-                            if (!goal && stride.route.empty() && !rained_on && !sweltering && !free_benches.empty() && feel.energy.value < kTuning.facilities.tired.value)
-                                if (auto bench = paths.route_nearest(at, free_benches); bench && !bench->walk.empty() && static_cast<f32>(bench->walk.size()) <= kTuning.facilities.bench_reach.value)
-                                    stride.route = std::move(bench->walk);
-                            if (goal)
-                            {
-                                errand = { ErrandKind::Heading, goal->first, 0 };
-                                stride.route = std::move(goal->second);
-                                if (stride.route.empty())
-                                {
-                                    arrived[i] = errand.target;
-                                    stride.to = at;
-                                    stride.progress.value = 1;
-                                }
-                                else
-                                {
-                                    stride.to = stride.route.front();
-                                    stride.route.erase(stride.route.begin());
-                                }
-                            }
-                        }
-                        // Staying under cover while it rains, or in the shade until cooled.
-                        const bool refuge = (weather.rain && (!r.all_of<Umbrella>(movers[i]) || weather.storm) && paths.nodes()[at.value].covered) || (sun && mood.heat.value >= kTuning.needs.want.value / 2 && paths.nodes()[at.value].shaded);
-                        if (errand.kind == ErrandKind::Wandering && !stride.route.empty())
+                        else if (!stride.route.empty())
                         {
                             stride.to = stride.route.front();
                             stride.route.erase(stride.route.begin());
+                            // Waiting for the others: in a ring with them round the middle of the party's own tile.
+                            if (stride.route.empty() && errand.kind == ErrandKind::Waiting)
+                            {
+                                const auto [place, of] = place_in_party(r, movers[i]);
+                                // Each party's ring turned its own way, so two parties a crowd leaves on one tile do
+                                // not stand in each other's places. The golden angle keeps parties one after another
+                                // far apart in turn.
+                                constexpr units::Radians kGoldenAngle { 2.39996f };
+                                const auto* waits_with = r.try_get<Member>(movers[i]);
+                                const f32 turn = waits_with != nullptr ? std::fmod(static_cast<f32>(entt::to_entity(waits_with->party)) * kGoldenAngle.value, 2 * glm::pi<f32>()) : 0.0f;
+                                stride.lane_to = ring_lane(place, of, { turn });
+                                ringed = true;
+                            }
+                            // The last step to a stall: up to its counter; to a gallery: up to its window.
+                            if (const auto* shop = stride.route.empty() && errand.kind == ErrandKind::Heading ? r.try_get<Shop>(errand.target) : nullptr)
+                            {
+                                stride.lane_to = counter_lane(shop->counter, movers[i]);
+                                ringed = true;
+                            }
+                            else if (const auto* gallery = stride.route.empty() && errand.kind == ErrandKind::Heading ? r.try_get<Gallery>(errand.target) : nullptr)
+                            {
+                                stride.lane_to = counter_lane(gallery->window, movers[i]);
+                                ringed = true;
+                            }
                         }
-                        else if (errand.kind == ErrandKind::Wandering && refuge)
+                        else if (errand.kind != ErrandKind::Wandering)
                         {
+                            if (errand.kind == ErrandKind::Heading)
+                                arrived[i] = errand.target;
                             stride.to = at;
                             stride.progress.value = 1;
+                            // Standing in the ring, facing its middle.
+                            if (errand.kind == ErrandKind::Waiting && glm::length(stride.lane_from) > 0.01f)
+                                pose.heading.value = math::atan2(-stride.lane_from.x, -stride.lane_from.y);
                         }
-                        else if (errand.kind == ErrandKind::Wandering && party != nullptr && errand.rest == ticks(kTuning.needs.idle.value) && (world.parties_huddle_often || random::chance(dice.state, kTuning.walking.huddle_chance.value)))
+                        else
                         {
-                            party->huddle = ticks(static_cast<f32>(random::between(dice.state, f64 { kTuning.walking.shortest_huddle.value }, f64 { kTuning.walking.longest_huddle.value })));
-                            stride.to = at;
-                            stride.progress.value = 1;
+                            if (errand.rest == 0)
+                            {
+                                errand.rest = ticks(kTuning.needs.idle.value);
+                                // A party goes where its neediest member needs to; whoever is sickest decides on rides.
+                                Needs want = needs;
+                                Mood feel = mood;
+                                const bool child = age_of(r, movers[i]) == AgeGroup::Child;
+                                bool children = child;
+                                if (const auto* member = r.try_get<Member>(movers[i]))
+                                {
+                                    for (const entt::entity m : r.get<Party>(member->party).members)
+                                    {
+                                        children = children || age_of(r, m) == AgeGroup::Child;
+                                        const Needs& n = r.get<Needs>(m);
+                                        want = { std::max(want.hunger.value, n.hunger.value), std::max(want.thirst.value, n.thirst.value), std::max(want.bladder.value, n.bladder.value), std::max(want.swim.value, n.swim.value) };
+                                        feel.nausea.value = std::max(feel.nausea.value, r.get<Mood>(m).nausea.value);
+                                        feel.tolerance.value = std::min(feel.tolerance.value, r.get<Mood>(m).tolerance.value);
+                                        feel.wet.value = std::max(feel.wet.value, r.get<Mood>(m).wet.value);
+                                        feel.heat.value = std::max(feel.heat.value, r.get<Mood>(m).heat.value);
+                                        feel.energy.value = std::min(feel.energy.value, r.get<Mood>(m).energy.value);
+                                    }
+                                }
+                                // Not more to eat or drink while still at what they have.
+                                if (munching(r, movers[i]))
+                                    want.hunger.value = want.thirst.value = 0;
+                                auto goal = going_home(r, paths, movers[i], at, dice, night, weather.storm, cash_machine, world.tick);
+                                const bool with_map = party_map(r, movers[i]);
+                                if (!goal)
+                                    goal = choose(paths, at, on_offer, want, feel, wallet, dice, weather.rain && !r.all_of<Umbrella>(movers[i]), night && age_of(r, movers[i]) == AgeGroup::Teen ? kTuning.night.daring.value : 0, taste_of(r, movers[i]), weather.temperature.value, with_map, r.all_of<Ridden>(movers[i]) ? r.get<Ridden>(movers[i]).last : entt::null, r.all_of<Favourite>(movers[i]) ? r.get<Favourite>(movers[i]).ride : entt::null, world.cheats, child, children, souvenir_keenness_of(movers[i]));
+                                // Off to a ride: whoever holds the party's map looks at it, once every guest has
+                                // stepped, as that may be another member.
+                                if (goal && with_map && r.all_of<CycleRide>(goal->first))
+                                    map_readers[i] = movers[i];
+                                // Nowhere to go: out of the rain under the nearest roof (in a storm even with an
+                                // umbrella), or out of the sun into the nearest shade.
+                                const bool rained_on = weather.rain && (!r.all_of<Umbrella>(movers[i]) || weather.storm);
+                                const bool sweltering = sun && feel.heat.value >= kTuning.needs.want.value;
+                                if (!goal && (rained_on ? !paths.nodes()[at.value].covered : sweltering && !paths.nodes()[at.value].shaded))
+                                    if (auto refuge = paths.route_nearest(at, rained_on ? covers : shades); refuge && !refuge->walk.empty())
+                                        stride.route = std::move(refuge->walk);
+                                // Nowhere to go and worn out: to a free bench not far off, to sit down on.
+                                if (!goal && stride.route.empty() && !rained_on && !sweltering && !free_benches.empty() && feel.energy.value < kTuning.facilities.tired.value)
+                                    if (auto bench = paths.route_nearest(at, free_benches); bench && !bench->walk.empty() && static_cast<f32>(bench->walk.size()) <= kTuning.facilities.bench_reach.value)
+                                        stride.route = std::move(bench->walk);
+                                if (goal)
+                                {
+                                    errand = { ErrandKind::Heading, goal->first, 0 };
+                                    stride.route = std::move(goal->second);
+                                    if (stride.route.empty())
+                                    {
+                                        arrived[i] = errand.target;
+                                        stride.to = at;
+                                        stride.progress.value = 1;
+                                    }
+                                    else
+                                    {
+                                        stride.to = stride.route.front();
+                                        stride.route.erase(stride.route.begin());
+                                    }
+                                }
+                            }
+                            // Staying under cover while it rains, or in the shade until cooled.
+                            const bool refuge = (weather.rain && (!r.all_of<Umbrella>(movers[i]) || weather.storm) && paths.nodes()[at.value].covered) || (sun && mood.heat.value >= kTuning.needs.want.value / 2 && paths.nodes()[at.value].shaded);
+                            if (errand.kind == ErrandKind::Wandering && !stride.route.empty())
+                            {
+                                stride.to = stride.route.front();
+                                stride.route.erase(stride.route.begin());
+                            }
+                            else if (errand.kind == ErrandKind::Wandering && refuge)
+                            {
+                                stride.to = at;
+                                stride.progress.value = 1;
+                            }
+                            else if (errand.kind == ErrandKind::Wandering && party != nullptr && errand.rest == ticks(kTuning.needs.idle.value) && (world.parties_huddle_often || random::chance(dice.state, kTuning.walking.huddle_chance.value)))
+                            {
+                                party->huddle = ticks(static_cast<f32>(random::between(dice.state, f64 { kTuning.walking.shortest_huddle.value }, f64 { kTuning.walking.longest_huddle.value })));
+                                stride.to = at;
+                                stride.progress.value = 1;
+                            }
+                            else if (errand.kind == ErrandKind::Wandering)
+                                stride.to = wander(paths, at, came, dice, Walker::Guest);
                         }
-                        else if (errand.kind == ErrandKind::Wandering)
-                            stride.to = wander(paths, at, came, dice, Walker::Guest);
-                    }
-                    if (stride.to == at)
-                        stride.lane_to = stride.lane_from;
-                    else if (!ringed)
-                    {
-                        stride.lane_to = new_lane(dice, stride.lane_from, party_slot(r, movers[i]));
-                        // Turning on the next tile: across its inside corner, not out round its middle.
-                        if (!stride.route.empty())
+
+                        // 5. The lane for the next step, then the rest of the tick's walk along it.
+                        if (stride.to == at)
+                            stride.lane_to = stride.lane_from;
+                        else if (!ringed)
                         {
-                            const glm::vec3 in = paths.centre(stride.to) - paths.centre(at);
-                            const glm::vec3 out = paths.centre(stride.route.front()) - paths.centre(stride.to);
-                            const glm::vec2 inside = glm::vec2(out.x, out.z) / std::max(glm::length(glm::vec2(out.x, out.z)), 0.001f) - glm::vec2(in.x, in.z) / std::max(glm::length(glm::vec2(in.x, in.z)), 0.001f);
-                            if (glm::length(inside) > 0.5f)
-                                stride.lane_to = glm::clamp(stride.lane_to + glm::normalize(inside) * kTuning.walking.corner_cut.value, -kLaneReach, kLaneReach);
+                            stride.lane_to = new_lane(dice, stride.lane_from, party_slot(r, movers[i]));
+                            // Turning on the next tile: across its inside corner, not out round its middle.
+                            if (!stride.route.empty())
+                            {
+                                const glm::vec3 in = paths.centre(stride.to) - paths.centre(at);
+                                const glm::vec3 out = paths.centre(stride.route.front()) - paths.centre(stride.to);
+                                const glm::vec2 inside = glm::vec2(out.x, out.z) / std::max(glm::length(glm::vec2(out.x, out.z)), 0.001f) - glm::vec2(in.x, in.z) / std::max(glm::length(glm::vec2(in.x, in.z)), 0.001f);
+                                if (glm::length(inside) > 0.5f)
+                                    stride.lane_to = glm::clamp(stride.lane_to + glm::normalize(inside) * kTuning.walking.corner_cut.value, -kLaneReach, kLaneReach);
+                            }
                         }
+                        walk_on(paths, stride, left);
+                        place(paths, stride, pose);
                     }
-                    walk_on(paths, stride, left);
-                    place(paths, stride, pose);
+                });
+                // In entity order, on one thread: these change guests other than the one stepped.
+                for (const entt::entity reader : map_readers)
+                {
+                    if (reader == entt::null)
+                        continue;
+                    const auto* member = r.try_get<Member>(reader);
+                    for (const entt::entity m : member != nullptr && r.valid(member->party) ? std::span<const entt::entity>(r.get<Party>(member->party).members) : std::span<const entt::entity>(&reader, 1))
+                        if (r.all_of<ParkMap>(m))
+                            r.emplace_or_replace<Gesture>(m, Gesture { .kind = GestureKind::LookMap, .left = kTuning.gestures.shown });
                 }
-            });
-            // In entity order, on one thread: these change guests other than the one stepped.
-            for (const entt::entity reader : map_readers)
-            {
-                if (reader == entt::null)
-                    continue;
-                const auto* member = r.try_get<Member>(reader);
-                for (const entt::entity m : member != nullptr && r.valid(member->party) ? std::span<const entt::entity>(r.get<Party>(member->party).members) : std::span<const entt::entity>(&reader, 1))
-                    if (r.all_of<ParkMap>(m))
-                        r.emplace_or_replace<Gesture>(m, Gesture { .kind = GestureKind::LookMap, .left = kTuning.gestures.shown });
             }
         }
 
         phase.emplace("Followers");
-        // Followers take their leader's step, each in their own place round the party's middle.
+        // 8. Followers take their leader's step, each in their own place round the party's middle.
         {
             const auto view = r.view<Errand, Stride, Pose, const Member>();
             const auto followers = sorted(view);
@@ -1036,6 +1052,7 @@ namespace rct3::simulation
                 for (usize i = begin; i < end; ++i)
                 {
                     auto [errand, stride, pose, member] = view.get(followers[i]);
+                    // 1. Those not following, or busy, stay; in a huddle they step to their place in its ring.
                     if (errand.kind != ErrandKind::Following)
                         continue;
                     stride.fresh = false;
@@ -1066,7 +1083,7 @@ namespace rct3::simulation
                         stride.lane_from = stride.lane_to = glm::vec2(pose.position.x - middle.x, pose.position.z - middle.z);
                         continue;
                     }
-                    // A tick's walk, hurrying to make up ground: on through tiles until it is spent or they are level
+                    // 2. A tick's walk, hurrying to make up ground: on through tiles until it is spent or they are level
                     // with the leader, never passing them. A tile or more behind they run; else they keep the
                     // leader's step, running when the leader does.
                     const bool behind = stride.to != lead.to && stride.to != lead.from;
@@ -1119,7 +1136,7 @@ namespace rct3::simulation
         }
 
         phase.emplace("Spacing");
-        // People walking the paths near one another step apart, a little at a time, and keep to the right so two
+        // 9. People walking the paths near one another step apart, a little at a time, and keep to the right so two
         // meeting head on go round each other. Only those in the same or a neighbouring cell of a grid as fine as
         // the space each keeps are compared. Those sitting, watching, showing how they feel or standing with their
         // party stand still. The grid is a checkerboard: each tick only those in cells of one colour step, twice as
@@ -1201,6 +1218,7 @@ namespace rct3::simulation
             });
         }
 
+        // 10. Those walking, and staff, face the way they moved.
         for (const auto [e, stride, pose] : r.view<const Stride, Pose>().each())
         {
             const auto* errand = r.try_get<Errand>(e);
@@ -1209,7 +1227,7 @@ namespace rct3::simulation
         }
 
         phase.emplace("Arrivals");
-        // 3. Arrivals, in entity order. A leader's followers arrive with them.
+        // 11. Arrivals, in entity order. A leader's followers arrive with them.
         // Whether `guest` bought something at stall `at`, from their own cash: a party pays together only for rides.
         const auto buy = [&](entt::entity guest, entt::entity at, const Shop& shop, bool chose) {
             auto& attraction = r.get<Attraction>(at);
@@ -1379,6 +1397,7 @@ namespace rct3::simulation
         };
         for (usize i = 0; i < movers.size(); ++i)
         {
+            // 1. Who arrived, and the followers who arrive with them.
             if (arrived[i] == entt::null || !r.valid(arrived[i]))
                 continue;
             const entt::entity guest = movers[i];
@@ -1390,7 +1409,7 @@ namespace rct3::simulation
                         followers.push_back(m);
             }
             auto& errand = r.get<Errand>(guest);
-            // Come from a spawn point to the gate: in, paying, or, at a closed gate or short of the fee, back the way
+            // 2. Come from a spawn point to the gate: in, paying, or, at a closed gate or short of the fee, back the way
             // they came. With no way back they go home there, as those leaving do.
             if (const auto* outside = r.try_get<Outside>(guest); outside != nullptr && outside->way == Outside::Way::In && r.all_of<ParkGate>(arrived[i]))
             {
@@ -1417,11 +1436,12 @@ namespace rct3::simulation
                     continue;
                 }
             }
+            // 3. What they came to: a stall, the way out, a pool, a gallery or a ride.
             if (auto* shop = r.try_get<Shop>(arrived[i]))
             {
                 errand = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
                 // Those who bought stand at the counter a moment, facing the stall, and pay; at a toilet or first
-                // aid the longer the more they needed it. The rest of a party waits nearby (5.).
+                // aid the longer the more they needed it. The rest of a party waits nearby (step_parties).
                 const auto need = [&](entt::entity m) { return r.all_of<Staff>(m) ? 0.0f : shop->product == Product::Toilet ? r.get<Needs>(m).bladder.value : shop->product == Product::FirstAid ? r.get<Mood>(m).nausea.value : 0.0f; };
                 const auto served = [&](entt::entity m, f32 needed) {
                     const units::Seconds turn { std::max(kTuning.facilities.served.value, needed * kTuning.facilities.relief.value) };
@@ -1468,7 +1488,7 @@ namespace rct3::simulation
             else if (r.all_of<PoolDoor>(arrived[i]))
             {
                 // Each pays at the door and goes in to change, at no more than the complex is worth to them, its
-                // slides too; those of the party who would rather not wait (5.).
+                // slides too; those of the party who would rather not wait (step_parties).
                 const entt::entity pool = r.get<PoolDoor>(arrived[i]).pool;
                 const auto slides = static_cast<usize>(std::ranges::count_if(r.view<const Trains>(), [&](entt::entity e) { return pool_ride_pool(world, e) == pool; }));
                 // And lazy rivers with a station joined to it.
@@ -1519,7 +1539,7 @@ namespace rct3::simulation
             else if (const auto* gallery = r.try_get<Gallery>(arrived[i]))
             {
                 // Each pays at the window, at no more than the animals are worth to them, and watches a while there,
-                // facing the enclosure; those finding every window taken go on (5.).
+                // facing the enclosure; those finding every window taken go on (step_parties).
                 // shortcut: watchers stand at the window from the path, not inside on the gallery's walkway; upgrade
                 // when the galleries' walkways are read.
                 const auto watch = [&](entt::entity g) {
@@ -1605,7 +1625,7 @@ namespace rct3::simulation
                     errand = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
                     continue;
                 }
-                // In at the far end of the line, with those of the party who want to come; the rest wait (phase 5).
+                // In at the far end of the line, with those of the party who want to come; the rest wait (step_parties).
                 // Each stands to the other side of the line's middle from the guest ahead.
                 const auto join = [&](entt::entity g) {
                     const f32 ahead = queue.empty() || !r.valid(queue.back()) ? 0 : r.get<Stride>(queue.back()).side.value;

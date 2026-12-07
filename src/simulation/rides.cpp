@@ -239,7 +239,7 @@ namespace rct3::simulation
         const f32 now = static_cast<f32>(world.tick) * kTickSeconds;
 
         phase.emplace("Rides");
-        // 4. Rides, in entity order: queues shuffle forward, riders get off, the next ones board.
+        // Rides, in entity order: queues shuffle forward, riders get off, the next ones board.
         for (const entt::entity e : sorted(r.view<CycleRide>()))
         {
             auto& ride = r.get<CycleRide>(e);
@@ -247,6 +247,8 @@ namespace rct3::simulation
             auto& upkeep = r.get_or_emplace<Upkeep>(e);
             if (!r.all_of<Dice>(e))
                 r.emplace<Dice>(e, dice_for(world, e));
+
+            // 1. The time since its last inspection, and its downtime sampled.
             if (!upkeep.broken)
                 upkeep.since_inspection = units::Seconds { upkeep.since_inspection.value_or(units::Seconds { }).value + dt };
             if ((upkeep.sample_clock.value += dt) >= kDowntimeSampleSeconds)
@@ -264,6 +266,7 @@ namespace rct3::simulation
             // go up and down it on their own (climb_slides).
             if (r.any_of<River, ClimbSlide>(e))
                 continue;
+
             // Out of the queue at the station's entrance; a swimmer out of a pool slide's swims on from where they stand.
             const auto leave_queue = [&](entt::entity guest, std::optional<NodeId> entrance) {
                 Errand& errand = r.get<Errand>(guest);
@@ -271,7 +274,8 @@ namespace rct3::simulation
                 if (errand.kind != ErrandKind::Swimming)
                     stop_at(paths, *entrance, r.get<Stride>(guest), r.get<Pose>(guest));
             };
-            // Each station's queue in turn.
+
+            // 2. Each station's queue in turn: long waits noted, the unhappy giving up, the rest shuffling forward.
             for (usize station = 0; station <= ride.stops.size(); ++station)
             {
                 auto& queue = station == 0 ? ride.queue : ride.stops[station - 1].queue;
@@ -356,6 +360,8 @@ namespace rct3::simulation
                     }
                 }
             }
+
+            // How riders get off and how the ride departs, used by the steps below.
             const auto* walks = r.try_get<RideWalks>(e);
             const auto* through = r.try_get<WalkThrough>(e);
             // Those getting off at `station`: where they meant to, or back where they got on.
@@ -504,7 +510,8 @@ namespace rct3::simulation
                 usize seat = 0;
                 std::erase_if(riders, [&](entt::entity) { return off[seat++]; });
             };
-            // Riders an hour over the time since the last departure, smoothed over the last few.
+
+            // 3. The time since the last departure runs on. Departing, riders an hour over it, smoothed over the last few.
             if (ride.since_departure)
                 ride.since_departure->value += dt;
             const auto depart = [&](usize riding, units::Seconds& timer) {
@@ -538,7 +545,8 @@ namespace rct3::simulation
                     attraction.open = false;
                 }
             };
-            // The wrecks of crashed trains fly on and blow up, knocking over the guests on foot beside them. The
+
+            // 4. The wrecks of crashed trains fly on and blow up, knocking over the guests on foot beside them. The
             // park remembers the last crash a while.
             const auto& crashes = kTuning.crashes;
             auto* wrecks = r.try_get<Wrecks>(e);
@@ -574,7 +582,8 @@ namespace rct3::simulation
                         cars.clear();
                 }
             }
-            // A cycle ends when the ride's time is up, or a train has come round.
+
+            // 5. Trains run, or the ride's cycle does. A cycle ends when the ride's time is up, or a train has come round.
             auto* fleet = r.try_get<Trains>(e);
             std::vector<std::optional<usize>> standing(1 + ride.stops.size()); // The train standing at each station, ready to load
             if (fleet != nullptr)
@@ -584,6 +593,7 @@ namespace rct3::simulation
                 for (usize t = 0; t < fleet->trains.size(); ++t)
                 {
                     Coaster& train = fleet->trains[t];
+                    // 1. Where it was as the step began; halted by an emergency stop, it stays there.
                     train.was_at = train.at;
                     for (Swing& swing : train.swings)
                         swing.was = swing.angle;
@@ -591,7 +601,8 @@ namespace rct3::simulation
                         spin.was = spin.angle;
                     if (upkeep.broken && upkeep.kind == Breakdown::EmergencyStop)
                         continue; // Halted on the track till fixed
-                    // A crashed train is off the track till its wrecks are gone, and back in the station once the
+
+                    // 2. A crashed train is off the track till its wrecks are gone, and back in the station once the
                     // ride is opened or tested again.
                     // Off a pool slide's end, it is back at the station once nothing stands at its start there.
                     // shortcut: it is back the moment its start is clear, as if carried there; upgrade if a park
@@ -618,7 +629,8 @@ namespace rct3::simulation
                         train.push = 0;
                         train.doors = Doors::Shut;
                     }
-                    // Shut up again, it goes.
+
+                    // 3. Shut up again, it goes.
                     if (train.doors == Doors::Closing && train.doors_for.value >= train.closing.value)
                     {
                         train.doors = Doors::Shut;
@@ -628,104 +640,110 @@ namespace rct3::simulation
                     const bool was_moving = train.speed != 0;
                     // Opened up, it stands where it is till they are shut again, one held short in its station too.
                     const bool round = drive(train, dt, train.doors == Doors::Shut ? room_ahead(fleet->trains, t) : 0.0f, fleet->carriages);
-                    // A stall while the ride is tested is told, once for each place in a test.
+
+                    // 4. A stall while the ride is tested is told, once for each place in a test.
                     if (!attraction.testing)
                         train.stalls_told.clear();
                     if (const auto at = std::exchange(train.stalled, std::nullopt); at && attraction.testing)
                         r.get_or_emplace<TrainStalls>(e).found.push_back(track_point(train, *at));
-                    // The first train's laps, while tested or open, make the ride's graphs; a test train's on
+
+                    // 5. The first train's laps, while tested or open, make the ride's graphs; a test train's on
                     // unfinished track never comes round. On a circuit with more than one station, each run from one
                     // station to the next is measured on its own, and the lap's results are their average. The graphs
                     // are those of the first run. While tested every station ends a run; while open only one with an
                     // exit does, and the run counts only if it began at one with an entrance, a path to its doors or
                     // not.
                     const auto at_station = standing_at(train);
-                    const bool arrived = train.stops.empty() ? round : was_running && at_station.has_value();
-                    const usize here = at_station.value_or(0);
-                    const bool every = attraction.testing || train.stops.empty();
-                    const bool has_exit = here == 0 ? ride.exit_placed || ride.exit : ride.stops[here - 1].exit_placed || ride.stops[here - 1].exit;
-                    const bool has_entrance = (here == 0 ? ride.entrance_placed : ride.stops[here - 1].entrance_placed) || entrance_of(r, e, here);
-                    const bool way_out = every || has_exit;
-                    const bool way_in = every || has_entrance;
-                    const bool leg_end = arrived && way_out;
-                    if (t == 0 && arrived && !way_out)
-                        fleet->leg_counts = fleet->leg_counts || way_in;
-                    if (t == 0 && (train.running || arrived))
-                        record(fleet->lap, train, dt);
-                    const bool counted = t == 0 && leg_end && std::exchange(fleet->leg_counts, way_in);
-                    if (t == 0 && leg_end && !counted)
-                        fleet->lap = { };
-                    if (counted)
                     {
-                        const save::model::TestResults leg = lap_results(fleet->lap);
-                        const f32 leg_time = fleet->lap.under_way;
-                        const usize samples = fleet->lap.speed.size();
-                        save::model::RideGraphs graphs = end_lap(fleet->lap);
-                        if (fleet->legs == 0)
+                        const bool arrived = train.stops.empty() ? round : was_running && at_station.has_value();
+                        const usize here = at_station.value_or(0);
+                        const bool every = attraction.testing || train.stops.empty();
+                        const bool has_exit = here == 0 ? ride.exit_placed || ride.exit : ride.stops[here - 1].exit_placed || ride.stops[here - 1].exit;
+                        const bool has_entrance = (here == 0 ? ride.entrance_placed : ride.stops[here - 1].entrance_placed) || entrance_of(r, e, here);
+                        const bool way_out = every || has_exit;
+                        const bool way_in = every || has_entrance;
+                        const bool leg_end = arrived && way_out;
+                        if (t == 0 && arrived && !way_out)
+                            fleet->leg_counts = fleet->leg_counts || way_in;
+                        if (t == 0 && (train.running || arrived))
+                            record(fleet->lap, train, dt);
+                        const bool counted = t == 0 && leg_end && std::exchange(fleet->leg_counts, way_in);
+                        if (t == 0 && leg_end && !counted)
+                            fleet->lap = { };
+                        if (counted)
                         {
-                            fleet->first_leg = std::move(graphs);
-                            fleet->leg_samples = samples;
-                            fleet->legs_done.clear();
+                            const save::model::TestResults leg = lap_results(fleet->lap);
+                            const f32 leg_time = fleet->lap.under_way;
+                            const usize samples = fleet->lap.speed.size();
+                            save::model::RideGraphs graphs = end_lap(fleet->lap);
+                            if (fleet->legs == 0)
+                            {
+                                fleet->first_leg = std::move(graphs);
+                                fleet->leg_samples = samples;
+                                fleet->legs_done.clear();
+                            }
+                            fleet->legs_done.push_back({ .time = { leg_time }, .length = leg.ride_length, .exit = has_exit, .entrance = has_entrance });
+                            // Each run weighs as much as those before it together, over their count.
+                            ++fleet->legs;
+                            const f32 share = 1.0f / static_cast<f32>(fleet->legs);
+                            const auto mix = [&](f32 sum, f32 one) { return sum * (1 - share) + one * share; };
+                            const auto mix_count = [&](i32 sum, i32 one) { return static_cast<i32>(std::round(mix(static_cast<f32>(sum), static_cast<f32>(one)))); };
+                            save::model::TestResults& mean = fleet->legs_mean;
+                            mean.max_speed = mix(mean.max_speed, leg.max_speed);
+                            mean.average_speed = mix(mean.average_speed, leg.average_speed);
+                            mean.ride_time.value = mix(mean.ride_time.value, leg.ride_time.value);
+                            mean.ride_length.value = mix(mean.ride_length.value, leg.ride_length.value);
+                            mean.max_positive_vertical = mix(mean.max_positive_vertical, leg.max_positive_vertical);
+                            mean.max_negative_vertical = mix(mean.max_negative_vertical, leg.max_negative_vertical);
+                            mean.max_lateral = mix(mean.max_lateral, leg.max_lateral);
+                            mean.air_time.value = mix(mean.air_time.value, leg.air_time.value);
+                            mean.drop_count = mix_count(mean.drop_count, leg.drop_count);
+                            mean.highest_drop.value = mix(mean.highest_drop.value, leg.highest_drop.value);
+                            mean.inversion_count = mix_count(mean.inversion_count, leg.inversion_count);
+                            mean.lift_hill_count = mix_count(mean.lift_hill_count, leg.lift_hill_count);
+                            for (usize k = 0; k < mean.corners_flat.size(); ++k)
+                            {
+                                mean.corners_flat[k] = mix_count(mean.corners_flat[k], leg.corners_flat[k]);
+                                mean.corners_banked[k] = mix_count(mean.corners_banked[k], leg.corners_banked[k]);
+                                mean.corners_sloped[k] = mix_count(mean.corners_sloped[k], leg.corners_sloped[k]);
+                            }
+                            for (usize k = 0; k < mean.special_sections.size(); ++k)
+                                mean.special_sections[k] = mix_count(mean.special_sections[k], leg.special_sections[k]);
+                            mean.valid = leg.valid && (fleet->legs == 1 || mean.valid);
+                            fleet->legs_time.value = mix(fleet->legs_time.value, leg_time);
                         }
-                        fleet->legs_done.push_back({ .time = { leg_time }, .length = leg.ride_length, .exit = has_exit, .entrance = has_entrance });
-                        // Each run weighs as much as those before it together, over their count.
-                        ++fleet->legs;
-                        const f32 share = 1.0f / static_cast<f32>(fleet->legs);
-                        const auto mix = [&](f32 sum, f32 one) { return sum * (1 - share) + one * share; };
-                        const auto mix_count = [&](i32 sum, i32 one) { return static_cast<i32>(std::round(mix(static_cast<f32>(sum), static_cast<f32>(one)))); };
-                        save::model::TestResults& mean = fleet->legs_mean;
-                        mean.max_speed = mix(mean.max_speed, leg.max_speed);
-                        mean.average_speed = mix(mean.average_speed, leg.average_speed);
-                        mean.ride_time.value = mix(mean.ride_time.value, leg.ride_time.value);
-                        mean.ride_length.value = mix(mean.ride_length.value, leg.ride_length.value);
-                        mean.max_positive_vertical = mix(mean.max_positive_vertical, leg.max_positive_vertical);
-                        mean.max_negative_vertical = mix(mean.max_negative_vertical, leg.max_negative_vertical);
-                        mean.max_lateral = mix(mean.max_lateral, leg.max_lateral);
-                        mean.air_time.value = mix(mean.air_time.value, leg.air_time.value);
-                        mean.drop_count = mix_count(mean.drop_count, leg.drop_count);
-                        mean.highest_drop.value = mix(mean.highest_drop.value, leg.highest_drop.value);
-                        mean.inversion_count = mix_count(mean.inversion_count, leg.inversion_count);
-                        mean.lift_hill_count = mix_count(mean.lift_hill_count, leg.lift_hill_count);
-                        for (usize k = 0; k < mean.corners_flat.size(); ++k)
+                        // A test's results stand once it is back at its start; an open ride's average is told after
+                        // every run, and begun again only at its start, which a ride whose start has no exit never ends at.
+                        if (counted && (here == 0 || !attraction.testing))
                         {
-                            mean.corners_flat[k] = mix_count(mean.corners_flat[k], leg.corners_flat[k]);
-                            mean.corners_banked[k] = mix_count(mean.corners_banked[k], leg.corners_banked[k]);
-                            mean.corners_sloped[k] = mix_count(mean.corners_sloped[k], leg.corners_sloped[k]);
+                            fleet->lap_samples = fleet->leg_samples;
+                            fleet->lap_results = fleet->legs_mean;
+                            fleet->lap_time = fleet->legs_time;
+                            fleet->lap_legs = fleet->legs_done;
+                            fleet->lap_done = fleet->first_leg;
+                            ride.untested = false;
                         }
-                        for (usize k = 0; k < mean.special_sections.size(); ++k)
-                            mean.special_sections[k] = mix_count(mean.special_sections[k], leg.special_sections[k]);
-                        mean.valid = leg.valid && (fleet->legs == 1 || mean.valid);
-                        fleet->legs_time.value = mix(fleet->legs_time.value, leg_time);
+                        if (counted && here == 0)
+                        {
+                            fleet->legs = 0;
+                            fleet->legs_mean = { };
+                            fleet->legs_time = { };
+                        }
+                        if (t == 0 && train.crashed)
+                        {
+                            fleet->lap = { };
+                            fleet->legs = 0;
+                            fleet->legs_mean = { };
+                            fleet->legs_time = { };
+                            fleet->leg_counts = true;
+                        }
                     }
-                    // A test's results stand once it is back at its start; an open ride's average is told after
-                    // every run, and begun again only at its start, which a ride whose start has no exit never ends at.
-                    if (counted && (here == 0 || !attraction.testing))
-                    {
-                        fleet->lap_samples = fleet->leg_samples;
-                        fleet->lap_results = fleet->legs_mean;
-                        fleet->lap_time = fleet->legs_time;
-                        fleet->lap_legs = fleet->legs_done;
-                        fleet->lap_done = fleet->first_leg;
-                        ride.untested = false;
-                    }
-                    if (counted && here == 0)
-                    {
-                        fleet->legs = 0;
-                        fleet->legs_mean = { };
-                        fleet->legs_time = { };
-                    }
-                    if (t == 0 && train.crashed)
-                    {
-                        fleet->lap = { };
-                        fleet->legs = 0;
-                        fleet->legs_mean = { };
-                        fleet->legs_time = { };
-                        fleet->leg_counts = true;
-                    }
-                    // On a slide's way back to its lift, its riders are let off into the pool and the car goes on empty.
+
+                    // 6. On a slide's way back to its lift, its riders are let off into the pool and the car goes on empty.
                     if (!fleet->riders[t].empty() && std::ranges::any_of(train.drop_offs, [&](f32 d) { return train.was_at < d && train.at >= d; }))
                         unload(fleet->riders[t], 0, glm::vec3(0.0f), &train);
-                    // Its riders react to the ride, seated in its cars front to back.
+
+                    // 7. Its riders react to the ride, seated in its cars front to back.
                     if (const auto& riders = fleet->riders[t]; !riders.empty() && !train.crashed)
                     {
                         enum : u64
@@ -751,10 +769,11 @@ namespace rct3::simulation
                             thrill.reaction = react(thrill.reaction, feel, run, mood->happiness, over, leanings, seat < per_car ? CarPlace::Front : CarPlace::Behind, r.get<Dice>(guest).state, dt);
                         }
                     }
+
+                    // 8. Run off a pool slide's end, its car flies on as fast as it went, down onto the pool's water
+                    // under the end, or the ground with no pool there.
                     if (round && train.splashed)
                     {
-                        // Its car flies on as fast as it went, down onto the pool's water under the end, or the
-                        // ground with no pool there.
                         const glm::vec3 at = track_point(train, train.at);
                         const auto door = pool_door_at(world, at);
                         const auto* pool = door ? r.try_get<SwimPool>(r.get<PoolDoor>(*door).pool) : nullptr;
@@ -778,31 +797,35 @@ namespace rct3::simulation
                         fly(*train.flight, off_for(train));
                         unload(fleet->riders[t], 0, glm::vec3(0.0f), &train);
                     }
-                    // Stopped at a station, or held up in one behind the train ahead with riders to let off there, its
+
+                    // 9. Stopped at a station, or held up in one behind the train ahead with riders to let off there, its
                     // cars open up: every car's doors, then every car's restraints, the train waiting on its slowest car
                     // each time. Its riders get off once they are open, every car at once. Held short, it shuts up again
                     // and moves up to load at the station's end; there it loads open, and shuts up before it goes.
-                    const auto held = at_station ? std::nullopt : held_in_station(train);
-                    const auto off_here = [&](entt::entity g) { return r.valid(g) && (r.get<Errand>(g).off == *held || r.get<Errand>(g).station == *held); };
-                    if (train.doors == Doors::Shut && (at_station || (held && was_moving && std::ranges::any_of(fleet->riders[t], off_here))))
                     {
-                        train.doors = Doors::Opening;
-                        train.doors_for = { };
-                        // Hands down for getting off.
-                        for (const entt::entity guest : fleet->riders[t])
-                            if (auto* thrill = r.valid(guest) ? r.try_get<Thrill>(guest) : nullptr)
-                                thrill->reaction = RideReaction::Waiting;
+                        const auto held = at_station ? std::nullopt : held_in_station(train);
+                        const auto off_here = [&](entt::entity g) { return r.valid(g) && (r.get<Errand>(g).off == *held || r.get<Errand>(g).station == *held); };
+                        if (train.doors == Doors::Shut && (at_station || (held && was_moving && std::ranges::any_of(fleet->riders[t], off_here))))
+                        {
+                            train.doors = Doors::Opening;
+                            train.doors_for = { };
+                            // Hands down for getting off.
+                            for (const entt::entity guest : fleet->riders[t])
+                                if (auto* thrill = r.valid(guest) ? r.try_get<Thrill>(guest) : nullptr)
+                                    thrill->reaction = RideReaction::Waiting;
+                        }
+                        if (train.doors != Doors::Shut)
+                            train.doors_for.value += dt;
+                        if (train.doors == Doors::Opening && train.doors_for.value >= train.opening.value)
+                        {
+                            const f32 end = !held || *held == 0 ? train.start : train.start + train.stops[*held - 1];
+                            unload(fleet->riders[t], at_station.value_or(held.value_or(0)), held ? track_point(train, train.at) - track_point(train, end) : glm::vec3(0.0f));
+                            train.doors = at_station ? Doors::Open : Doors::Closing;
+                            train.doors_for = { };
+                        }
                     }
-                    if (train.doors != Doors::Shut)
-                        train.doors_for.value += dt;
-                    if (train.doors == Doors::Opening && train.doors_for.value >= train.opening.value)
-                    {
-                        const f32 end = !held || *held == 0 ? train.start : train.start + train.stops[*held - 1];
-                        unload(fleet->riders[t], at_station.value_or(held.value_or(0)), held ? track_point(train, train.at) - track_point(train, end) : glm::vec3(0.0f));
-                        train.doors = at_station ? Doors::Open : Doors::Closing;
-                        train.doors_for = { };
-                    }
-                    // Run off its track, the train's cars fly on as wrecks, throwing out their riders, and the ride
+
+                    // 10. Run off its track, the train's cars fly on as wrecks, throwing out their riders, and the ride
                     // closes. Guests who see it think it a disaster. A ghost's crash is only shown: it is not the
                     // park's, and closes nothing.
                     if (train.crashed)
@@ -846,6 +869,8 @@ namespace rct3::simulation
                         attraction.open = false;
                         attraction.testing = false;
                     }
+
+                    // 11. The first train standing at a station is the one there to load.
                     if (const auto stop = standing_at(train); stop && *stop < standing.size() && !standing[*stop])
                         standing[*stop] = t;
                 }
@@ -904,6 +929,7 @@ namespace rct3::simulation
                     if (boats->launched == 0 || glm::distance(boats->boats[boats->launched - 1].at, boats->dock.leave) > kTuning.boats.clear_of_dock.value)
                         cast_off(boats->boats[boats->launched++], boats->dock, boats->roams, boats->calls);
             }
+
             // On a ride with ways on, riders walk to their seats one by one past the ticket spot, the next
             // stepping up once the one ahead has handed over their ticket.
             const auto on_their_way = [&](entt::entity g) {
@@ -914,7 +940,8 @@ namespace rct3::simulation
                 const auto* walk = r.valid(g) ? r.try_get<RideWalk>(g) : nullptr;
                 return on_their_way(g) && (walk->next == 0 || walk->pause.value > 0);
             };
-            // Loads once the first in line has reached the front, as many as there are seats left, and leaves when
+
+            // 6. Loads once the first in line has reached the front, as many as there are seats left, and leaves when
             // its departure settings say.
             // shortcut: the rest of a load boards from wherever they stand in the line, upgrade when guests are shown boarding.
             // On a ride whose trains stop at more than one station, each station's in turn, riders only walking on at
@@ -928,6 +955,7 @@ namespace rct3::simulation
                 const bool at_front = !queue.empty() && (line.empty() || !r.valid(queue.front()) || r.get<Stride>(queue.front()).along.value < 0.5f);
                 const bool ready = fleet != nullptr ? standing[station] && fleet->trains[*standing[station]].doors == Doors::Open : ride.phase == RidePhase::Loading;
                 auto* riders = !ready ? nullptr : fleet != nullptr ? &fleet->riders[*standing[station]] : &ride.riders;
+                // 1. Board: each pays, or rides free, and walks to their seat where the ride has ways on.
                 if (riders != nullptr && at_front && riders->size() < ride.capacity && !(walk_on && std::ranges::any_of(*riders, at_ticket)))
                 {
                     usize boarding = std::min<usize>(ride.capacity - riders->size(), queue.size());
@@ -1000,7 +1028,8 @@ namespace rct3::simulation
                     }
                     queue.erase(queue.begin(), queue.begin() + static_cast<std::ptrdiff_t>(boarding));
                 }
-                // A walk-through never leaves: each walks out on their own.
+
+                // 2. Leave, or wait on. A walk-through never leaves: each walks out on their own.
                 if (riders != nullptr && !upkeep.broken && through == nullptr)
                 {
                     const auto* departure = r.try_get<Departure>(e);
@@ -1050,6 +1079,8 @@ namespace rct3::simulation
                         timer.value += dt;
                 }
             }
+
+            // 7. Each station's queue thins in the rain, and empties while the ride is broken.
             for (usize station = 0; station <= ride.stops.size(); ++station)
             {
                 auto& queue = station == 0 ? ride.queue : ride.stops[station - 1].queue;
@@ -1079,7 +1110,8 @@ namespace rct3::simulation
                     queue.clear();
                 }
             }
-            // When the player asks, a train standing at the start goes, empty if need be, once it has waited its least
+
+            // 8. When the player asks, a train standing at the start goes, empty if need be, once it has waited its least
             // and another is held up behind it (within a centimetre: positions far round a long track lose that much
             // to rounding).
             const auto* leaving = r.try_get<Departure>(e);

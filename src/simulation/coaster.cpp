@@ -386,6 +386,7 @@ namespace rct3::simulation
 
     bool drive(Coaster& c, f32 seconds, f32 room, std::span<Carriage> carriages)
     {
+        // 1. Not running, or with no track to run on, it stands.
         if (!c.running || c.distance.size() < 2 || c.length() <= 0)
         {
             c.rolled_from.reset(); // Set down at its start again by its owner, it has not rolled back from where it was
@@ -394,6 +395,7 @@ namespace rct3::simulation
                 swing_cars(c, std::min(left, kStep.value), Going::Standing);
             return false;
         }
+
         // How far on round the track `to` is from `from`.
         const auto ahead_of = [&](f32 from, f32 to) { return std::fmod(std::fmod(to - from, c.length()) + c.length(), c.length()); };
         // A lift with a car of its own: one known, and long enough to carry a train.
@@ -405,13 +407,16 @@ namespace rct3::simulation
             room -= by;
             c.at = to;
         };
+
+        // 2. How far it was aboard a lift's car. Short of a lift whose car is away, it waits for the car to be back down.
         if (c.lifted)
             c.lifted->was_aboard = c.lifted->aboard;
-        // Short of a lift whose car is away, it waits for the car to be back down.
         if (!c.lifted && c.shuttle == Shuttle::None)
             for (usize l = 0; l < c.lifts.size(); ++l)
                 if (carried(l) && carriages[l].state != CarriageState::Waiting)
                     room = std::min(room, ahead_of(c.at, c.lifts[l].entry));
+
+        // 3. A shuttle's push on each pass; set off, it gets its first.
         const bool open = c.shuttle != Shuttle::None;
         const bool tower = c.shuttle == Shuttle::Tower || c.shuttle == Shuttle::Drop;
         const auto station_at = [&](f32 d) { return c.kinds[point_at(c, wrap(c, d))] == Stretch::Station; };
@@ -442,18 +447,21 @@ namespace rct3::simulation
             c.pushed = { };
             c.held = { };
         }
+
+        // 4. The run, step by step, till the time is spent or it stops.
         // How far it has come from the station it last set off from: any of its stations sends a train off alike.
         const auto off_platform = [&c] { return c.travelled - (c.next_stop > 0 ? c.stops[c.next_stop - 1] : 0.0f); };
         for (f32 done = 0; seconds - done > 1e-6f;)
         {
-            // A launch off the platform is over in a fraction of a second: stepped finely, so how fast the train
-            // leaves does not hang on where the steps fall.
+            // 1. The step, and its cars' parts swing. A launch off the platform is over in a fraction of a second:
+            // stepped finely, so how fast the train leaves does not hang on where the steps fall.
             const bool launching = c.launch_speed && !open && !c.launched && off_platform() < c.train_length;
             const f32 dt = std::min(seconds - done, launching ? kLaunchStep.value : kStep.value);
             done += dt;
             if (c.swinging || c.spinning)
                 swing_cars(c, dt, Going::Moving);
-            // On a lift: rolled to a stop on its car's track, carried up, held at the top for the block ahead, then
+
+            // 2. On a lift: rolled to a stop on its car's track, carried up, held at the top for the block ahead, then
             // let go to roll off under gravity, till its front is off the car's track and the track takes it.
             if (c.lifted && c.lifted->lift < c.lifts.size() && carried(c.lifted->lift))
             {
@@ -530,6 +538,8 @@ namespace rct3::simulation
                 if (held)
                     continue;
             }
+
+            // 3. What it is on, and whether it stalled.
             const Stretch under = c.kinds[point_at(c, c.at)];
             const bool chained = on_chain(c);
             // Its last time in, a shuttle's train is taken by the station's tyres as soon as either end is on it.
@@ -567,6 +577,9 @@ namespace rct3::simulation
                 stall_at(*c.rolled_from);
                 c.rolled_from = -std::numeric_limits<f32>::infinity(); // Told for this roll back, none more till it stops
             }
+
+            // 4. Its speed: set, or from the slope, the pushes and the losses, then the station, chains, brakes and
+            // boosters.
             if (c.fixed_speed)
                 c.speed = *c.fixed_speed;
             else
@@ -794,47 +807,52 @@ namespace rct3::simulation
                     continue;
                 }
             }
-            // Launched: pushed just hard enough to reach the speed as its tail clears the platform it stood on,
+
+            // 5. Launched: pushed just hard enough to reach the speed as its tail clears the platform it stood on,
             // and on a launch stretch past it as hard as the push from a standing start. A shuttle's push is sized
             // the same way, over a train's length from where it began. The platform pushes only cars whose middle is
             // on it, so the push ends half a car early and a short train leaves short of the speed; it pushes a
             // little harder than evenly, which makes up some of that.
-            const f32 off = off_platform();
-            const bool platform = !c.launched && off < c.train_length;
-            const bool on_platform = platform && off < c.train_length - c.train_length / static_cast<f32>(2 * std::max(c.cars, 1));
-            const bool assisted = under == Stretch::Launch || c.kinds[point_at(c, wrap(c, c.at - c.train_length))] == Stretch::Launch;
-            f32 target = 0;
-            f32 left = c.train_length;
-            if (open)
             {
-                target = c.push;
-                left -= c.pushed.value;
+                const f32 off = off_platform();
+                const bool platform = !c.launched && off < c.train_length;
+                const bool on_platform = platform && off < c.train_length - c.train_length / static_cast<f32>(2 * std::max(c.cars, 1));
+                const bool assisted = under == Stretch::Launch || c.kinds[point_at(c, wrap(c, c.at - c.train_length))] == Stretch::Launch;
+                f32 target = 0;
+                f32 left = c.train_length;
+                if (open)
+                {
+                    target = c.push;
+                    left -= c.pushed.value;
+                }
+                else if (c.launch_speed && (on_platform || (assisted && c.speed >= 0)))
+                {
+                    target = *c.launch_speed;
+                    left -= platform ? off : 0;
+                }
+                // Rolled back onto its launch stretch, it is not launched again: faster than the station's speed, it is
+                // slowed the harder the faster and the nearer it is to where it set off, gently at first and hard just
+                // before the station. Held to a cap, raised only as far as it takes to be down to the station's speed
+                // where the station's last metres begin, so a short stretch does not hand it over too fast. Slower, it
+                // rolls on.
+                else if (c.launch_speed && assisted && c.speed < -c.station_speed && !c.fixed_speed)
+                {
+                    const f32 full = *c.launch_speed;
+                    const f32 hold = kRollBackHold * std::max(full * full - c.speed * c.speed, 0.0f) / (2 * std::max(c.travelled, kLaunchLeast.value));
+                    const f32 needed = (c.speed * c.speed - c.station_speed * c.station_speed) / (2 * std::max(c.travelled - kStationRamp.value, kLaunchLeast.value));
+                    c.speed = std::min(c.speed + std::min(hold, std::max(kRollBackMost.value, needed)) * dt, -c.station_speed);
+                }
+                const f32 way = target < 0 ? -1.0f : 1.0f;
+                if (target != 0 && !c.fixed_speed && c.speed * way < std::abs(target))
+                {
+                    const f32 along = c.speed * way;
+                    const f32 from = open || platform ? std::max(along, 0.0f) * std::max(along, 0.0f) : 0.0f;
+                    const f32 harder = !open && on_platform ? kLaunchHarder : 1.0f;
+                    c.speed = way * std::min(along + harder * (target * target - from) / (2 * std::max(left, kLaunchLeast.value)) * dt, std::abs(target));
+                }
             }
-            else if (c.launch_speed && (on_platform || (assisted && c.speed >= 0)))
-            {
-                target = *c.launch_speed;
-                left -= platform ? off : 0;
-            }
-            // Rolled back onto its launch stretch, it is not launched again: faster than the station's speed, it is
-            // slowed the harder the faster and the nearer it is to where it set off, gently at first and hard just
-            // before the station. Held to a cap, raised only as far as it takes to be down to the station's speed
-            // where the station's last metres begin, so a short stretch does not hand it over too fast. Slower, it
-            // rolls on.
-            else if (c.launch_speed && assisted && c.speed < -c.station_speed && !c.fixed_speed)
-            {
-                const f32 full = *c.launch_speed;
-                const f32 hold = kRollBackHold * std::max(full * full - c.speed * c.speed, 0.0f) / (2 * std::max(c.travelled, kLaunchLeast.value));
-                const f32 needed = (c.speed * c.speed - c.station_speed * c.station_speed) / (2 * std::max(c.travelled - kStationRamp.value, kLaunchLeast.value));
-                c.speed = std::min(c.speed + std::min(hold, std::max(kRollBackMost.value, needed)) * dt, -c.station_speed);
-            }
-            const f32 way = target < 0 ? -1.0f : 1.0f;
-            if (target != 0 && !c.fixed_speed && c.speed * way < std::abs(target))
-            {
-                const f32 along = c.speed * way;
-                const f32 from = open || platform ? std::max(along, 0.0f) * std::max(along, 0.0f) : 0.0f;
-                const f32 harder = !open && on_platform ? kLaunchHarder : 1.0f;
-                c.speed = way * std::min(along + harder * (target * target - from) / (2 * std::max(left, kLaunchLeast.value)) * dt, std::abs(target));
-            }
+
+            // 6. How far it moves this step, no further than the room ahead.
             // shortcut: with other trains on the track a train never rolls back, as if held by anti-rollback
             // dogs everywhere, so it cannot run into the one behind; upgrade when the train behind gives room too.
             if (std::isfinite(room))
@@ -850,7 +868,8 @@ namespace rct3::simulation
                 c.held_up = true;
             }
             room -= moved;
-            // A slide's car swings in its trough as a weight hung from the middle of the swing: gravity, less the
+
+            // 7. A slide's car swings in its trough as a weight hung from the middle of the swing: gravity, less the
             // share of the turn's pull its car file gives, swings it on along its arc; the wall's friction holds it,
             // enough to stop a slow swing dead; the swing dies down and drifts back to the middle. Swung out past the
             // rails of an open trough, it flies out and crashes, going as fast as it left; a tube holds it in.
@@ -885,7 +904,8 @@ namespace rct3::simulation
                     return false;
                 }
             }
-            // Run off either end of its track, the train crashes there, going as fast as it left.
+
+            // 8. Run off either end of its track, the train crashes there, going as fast as it left.
             if (two_ends(c))
             {
                 const f32 to = c.at + moved;
@@ -902,6 +922,8 @@ namespace rct3::simulation
                     return splash;
                 }
             }
+
+            // 9. A shuttle's train moves on, through its station on each pass, till its last ends where it set off.
             if (open)
             {
                 const f32 from = c.at;
@@ -931,6 +953,8 @@ namespace rct3::simulation
                 }
                 continue;
             }
+
+            // 10. Any other train moves on round its track.
             const f32 before = c.at;
             c.at = wrap(c, c.at + moved);
             c.travelled += moved;
@@ -951,7 +975,8 @@ namespace rct3::simulation
                 const bool clear = room > (end + 1 < c.distance.size() ? c.distance[end + 1] : c.length()) - c.at;
                 c.slowing = on_run && moved > 0 && (c.slowing || (c.kinds[was] != Stretch::BlockBrake && clear));
             }
-            // At another station, it stops there to let riders off and on.
+
+            // 11. Where it got to. At another station, it stops there to let riders off and on.
             if (c.next_stop < c.stops.size() && c.travelled >= c.stops[c.next_stop] - kArrived)
             {
                 c.travelled = c.stops[c.next_stop++];
@@ -989,7 +1014,8 @@ namespace rct3::simulation
                 c.next_stop = 0;
                 return true;
             }
-            // Off a lift's car's track with its last car, the car goes back down for the next train.
+
+            // 12. Off a lift's car's track with its last car, the car goes back down for the next train.
             if (c.lifted && (c.lifted->aboard.value += moved) - c.train_length >= c.lifts[c.lifted->lift].carried.value)
             {
                 carriages[c.lifted->lift].state = CarriageState::Lowering;

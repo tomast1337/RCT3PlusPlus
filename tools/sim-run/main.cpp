@@ -620,7 +620,7 @@ int main(int argc, char** argv)
     if (whole_day)
         day.window = { };
 
-    // 10. With --patrol, each handyman and mechanic patrols the tiles round where they start.
+    // 10. With --patrol, each handyman and mechanic patrols the tiles round where they start, in place of any patrol from the save.
     usize patrolled = 0;
     if (patrol)
         for (const auto [e, member, stride] : world.registry.view<const simulation::Staff, const simulation::Stride>().each())
@@ -632,7 +632,7 @@ int main(int argc, char** argv)
             for (i32 col = -4; col <= 4; ++col)
                 for (i32 row = -4; row <= 4; ++row)
                     area.tiles.emplace_back(at.col + col, at.row + row);
-            world.registry.emplace<simulation::staff::Patrol>(e, std::move(area));
+            world.registry.emplace_or_replace<simulation::staff::Patrol>(e, std::move(area));
             ++patrolled;
         }
 

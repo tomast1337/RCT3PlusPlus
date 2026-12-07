@@ -518,9 +518,15 @@ namespace rct3::ui::screens::info
         std::optional<usize> painting_;
         usize painting_pot_ = 0;
         std::optional<InfoPaint> paint_now_;
-        /// The page's controls, with their widgets; the colours are out for a page's pots when painting_page_ is
-        /// set (the control) instead of painting_.
-        std::vector<std::pair<InfoControl, Widget*>> controls_;
+        /// A control of the page, with its widget.
+        struct PageControl
+        {
+            InfoControl control { };
+            Widget* widget = nullptr;
+        };
+        /// The page's controls; the colours are out for a page's pots when painting_page_ is set (the control)
+        /// instead of painting_.
+        std::vector<PageControl> controls_;
         std::optional<usize> painting_page_;
         std::optional<InfoChange> change_now_;
         StallMenu* menu_ = nullptr;

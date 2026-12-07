@@ -161,7 +161,7 @@ namespace rct3::ui::screens::info
         if (painting_ && *painting_ < paints_.size() && paints_[*painting_] != nullptr)
             paints_[*painting_]->held.reset();
         if (painting_page_ && *painting_page_ < controls_.size())
-            static_cast<widgets::PaintButton*>(controls_[*painting_page_].second)->held.reset();
+            static_cast<widgets::PaintButton*>(controls_[*painting_page_].widget)->held.reset();
         painting_.reset();
         painting_page_.reset();
     }
@@ -170,7 +170,7 @@ namespace rct3::ui::screens::info
     {
         close_palette();
         close_choices();
-        auto& pots = *static_cast<widgets::PaintButton*>(controls_[control].second);
+        auto& pots = *static_cast<widgets::PaintButton*>(controls_[control].widget);
         palette_ = &add<widgets::ColourPalette>("palette", style_.palette, style_.palette_count, style_.palette_columns, pots.colours.at(pot));
         pots.held = pot;
         painting_page_ = control;
@@ -399,9 +399,10 @@ namespace rct3::ui::screens::info
                 if (t.label.empty())
                     continue;
                 // Kept inside the plot, clear of the numbers up its left.
-                const f32 x = left + std::clamp(widgets::plot_x(t.back, plot.span(), plot_width), 20.0f, plot_width - 20);
+                constexpr f32 kWordWidth = 40;
+                const f32 x = left + std::clamp(widgets::plot_x(t.back, plot.span(), plot_width), kWordWidth / 2, plot_width - kWordWidth / 2);
                 widgets::Label& word = line(std::format("mark{}", i), t.label, 0, 0, font::FontRole::Tiny);
-                word.placement = top_left(x - 20, y + plot_height - info_panel::kLineHeight, 40, info_panel::kLineHeight);
+                word.placement = top_left(x - kWordWidth / 2, y + plot_height - info_panel::kLineHeight, kWordWidth, info_panel::kLineHeight);
                 word.style.horizontal = Align::Centre;
                 word.style.vertical = Align::End;
             }
@@ -547,7 +548,7 @@ namespace rct3::ui::screens::info
                 shown = &line(keyed_name(c.name, "value", i), c.shown, 0, 0, font::FontRole::Small);
                 shown->style.vertical = Align::Centre;
             }
-            controls_.emplace_back(c, w);
+            controls_.push_back({ .control = c, .widget = w });
             control_rows_.push_back({ &label, column, top, height, shown });
         }
         y = std::max(bottom[0], bottom[1]);
@@ -570,7 +571,7 @@ namespace rct3::ui::screens::info
                 c.id = page.menu->ids[std::to_underlying(MenuAction::Colour)] + static_cast<i32>(line);
                 c.kind = InfoControlKind::Paint;
                 c.paints = pot->colours;
-                controls_.emplace_back(std::move(c), pot);
+                controls_.push_back({ .control = std::move(c), .widget = pot });
             }
         }
 
@@ -605,8 +606,8 @@ namespace rct3::ui::screens::info
             aligned[0] = std::max(aligned[0], needs(r.label->text));
         // The menu's pots, after the page's controls, are its own to place.
         for (usize i = 0; i < control_rows_.size(); ++i)
-            if (starts_row(controls_[i].first))
-                aligned[control_rows_[i].column] = std::max(aligned[control_rows_[i].column], needs(controls_[i].first.label));
+            if (starts_row(controls_[i].control))
+                aligned[control_rows_[i].column] = std::max(aligned[control_rows_[i].column], needs(controls_[i].control.label));
         for (Widget* face : value_icons_)
         {
             face->placement.offsets.x0 = aligned[0];
@@ -708,8 +709,8 @@ namespace rct3::ui::screens::info
 
     std::optional<Widget&> InfoPanel::control(i32 id) const
     {
-        const auto found = std::ranges::find_if(controls_, [&](const auto& c) { return c.first.id == id; });
-        return found == controls_.end() ? std::nullopt : core::maybe(found->second);
+        const auto found = std::ranges::find_if(controls_, [&](const auto& c) { return c.control.id == id; });
+        return found == controls_.end() ? std::nullopt : core::maybe(found->widget);
     }
 
     void InfoPanel::read_controls()
@@ -843,7 +844,7 @@ namespace rct3::ui::screens::info
         {
             // Above the strip, over its pots.
             const Point size = widgets::ColourPalette::size(style_.palette, palette_->count(), style_.palette_columns);
-            const Rect pots = controls_[*painting_page_].second->rect();
+            const Rect pots = controls_[*painting_page_].widget->rect();
             const f32 m = info_panel::kScreenMargin;
             const f32 x = std::clamp((pots.x0 + pots.x1) / 2 - r.x0 - size.x / 2, m, std::max(m, r.width() - m - size.x));
             const f32 y = std::clamp(strip().y0 - r.y0 - info_panel::kPaletteGap - size.y, m, std::max(m, r.height() - m - size.y));
@@ -948,9 +949,9 @@ namespace rct3::ui::screens::info
         {
             if (const auto colour = palette_->take_pick())
             {
-                auto& pots = *static_cast<widgets::PaintButton*>(controls_[*painting_page_].second);
+                auto& pots = *static_cast<widgets::PaintButton*>(controls_[*painting_page_].widget);
                 pots.colours.at(painting_pot_) = *colour;
-                change_now_ = InfoChange { controls_[*painting_page_].first.id, static_cast<i32>(*colour), painting_pot_, { } };
+                change_now_ = InfoChange { controls_[*painting_page_].control.id, static_cast<i32>(*colour), painting_pot_, { } };
                 close_palette();
             }
         }

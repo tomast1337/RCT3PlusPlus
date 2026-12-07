@@ -401,19 +401,25 @@ namespace rct3::simulation::staff
                 // With the food and drink, whatever many of the guests want most.
                 if (task == kRefreshmentsTask)
                 {
-                    std::array<usize, 4> wanting { }; // Hungry, thirsty, tired, bursting
+                    struct Wanting
+                    {
+                        Finding finding;
+                        usize guests = 0;
+                    };
+                    std::array<Wanting, 4> wanting { { { .finding = Finding::Hungry }, { .finding = Finding::Thirsty }, { .finding = Finding::Tired }, { .finding = Finding::Bursting } } };
+                    auto& [hungry, thirsty, tired, bursting] = wanting;
                     usize guests = 0;
                     for (const auto [g, needs, mood, visitor] : r.view<const Needs, const Mood, const Visitor>(entt::exclude<Left>).each())
                     {
                         ++guests;
-                        wanting[0] += needs.hunger.value >= kTuning.needs.want.value ? 1 : 0;
-                        wanting[1] += needs.thirst.value >= kTuning.needs.want.value ? 1 : 0;
-                        wanting[2] += mood.energy.value < kTuning.facilities.tired.value ? 1 : 0;
-                        wanting[3] += needs.bladder.value >= kTuning.needs.want.value ? 1 : 0;
+                        hungry.guests += needs.hunger.value >= kTuning.needs.want.value ? 1 : 0;
+                        thirsty.guests += needs.thirst.value >= kTuning.needs.want.value ? 1 : 0;
+                        tired.guests += mood.energy.value < kTuning.facilities.tired.value ? 1 : 0;
+                        bursting.guests += needs.bladder.value >= kTuning.needs.want.value ? 1 : 0;
                     }
-                    const auto most = std::ranges::max_element(wanting);
-                    if (static_cast<f32>(*most) > kTuning.inspector.crowd.value * static_cast<f32>(guests) && std::ranges::count(wanting, *most) == 1)
-                        tell(r, e, static_cast<Finding>(std::to_underlying(Finding::Hungry) + (most - wanting.begin())), entt::null, now);
+                    const auto most = std::ranges::max_element(wanting, { }, &Wanting::guests);
+                    if (static_cast<f32>(most->guests) > kTuning.inspector.crowd.value * static_cast<f32>(guests) && std::ranges::count(wanting, most->guests, &Wanting::guests) == 1)
+                        tell(r, e, most->finding, entt::null, now);
                 }
                 // With the rides, whether many of the attractions that can break are broken down.
                 if (task == kTrackedRidesTask || task == kFlatRidesTask)

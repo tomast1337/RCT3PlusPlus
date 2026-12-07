@@ -324,9 +324,10 @@ namespace rct3::save::model
             const auto [at, added] = entries.try_emplace({ o.symbol, overlay_path(o.overlay) }, next_id);
             if (added)
             {
+                const auto& [symbol, overlay] = at->first;
                 ObjectBuilder e { .class_name = "SIDDatabaseEntry", .id = next_id++ };
-                e.text("OVERLAYFILENAME", at->first.second);
-                e.text("SYMBOLNAME", at->first.first);
+                e.text("OVERLAYFILENAME", overlay);
+                e.text("SYMBOLNAME", symbol);
                 built.push_back(std::move(e));
             }
             return at->second;

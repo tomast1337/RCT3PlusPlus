@@ -191,6 +191,12 @@ namespace rct3::save::model
 
         constexpr usize kTerrainHeader = 18;
         constexpr usize kTerrainTailSlack = 8;
+        // A terrain cell takes 24 bytes in most parks, 20 in some; the flags byte sits at a different offset in each.
+        constexpr usize kTerrainCellLong = 24;
+        constexpr usize kTerrainCellShort = 20;
+        // Skirt trees: a u32 count, then per tree its scenery reference (u64) and position (three f32).
+        constexpr usize kSkirtTreeCount = 4;
+        constexpr usize kSkirtTreeSize = 20;
 
     } // namespace
 
@@ -410,9 +416,9 @@ namespace rct3::save::model
         const usize n = w * h; // at most kMaxTerrainCells
         const usize avail = blob.size() - kTerrainHeader;
         const auto fits = [&](usize stride) { return avail >= n * stride && avail - n * stride <= kTerrainTailSlack; };
-        if (!fits(24) && !fits(20))
-            return std::unexpected(avail < n * 24 ? Error::Truncated : Error::ImplausibleCount);
-        const usize stride = fits(24) ? 24 : 20;
+        if (!fits(kTerrainCellLong) && !fits(kTerrainCellShort))
+            return std::unexpected(avail < n * kTerrainCellLong ? Error::Truncated : Error::ImplausibleCount);
+        const usize stride = fits(kTerrainCellLong) ? kTerrainCellLong : kTerrainCellShort;
 
         TerrainGrid g {
             .width = static_cast<i32>(w),
@@ -421,7 +427,7 @@ namespace rct3::save::model
             .origin_z = origin_z,
             .tile_size_x = tile_size_x,
             .tile_size_z = tile_size_z,
-            .layout = stride == 24 ? TerrainCellLayout::Cell24 : TerrainCellLayout::Cell20,
+            .layout = stride == kTerrainCellLong ? TerrainCellLayout::Cell24 : TerrainCellLayout::Cell20,
             .trailing_bytes = avail - n * stride,
         };
         g.cells.reserve(n);
@@ -433,7 +439,7 @@ namespace rct3::save::model
                     .corners = { rd_f32(blob, at), rd_f32(blob, at + 4), rd_f32(blob, at + 8), rd_f32(blob, at + 12) },
                     .surface = rd_u8(blob, at + 16),
                     .cliff_style = rd_u8(blob, at + 17),
-                    .flags = stride == 24 ? rd_u8(blob, at + 20) : static_cast<u8>(rd_u8(blob, at + 19) & 0x0f),
+                    .flags = stride == kTerrainCellLong ? rd_u8(blob, at + 20) : static_cast<u8>(rd_u8(blob, at + 19) & 0x0f),
                 });
         }
         return g;
@@ -492,17 +498,17 @@ namespace rct3::save::model
 
     std::expected<std::vector<RawSkirtTree>, Error> decode_skirt_trees(std::span<const std::byte> blob)
     {
-        if (blob.size() < 4)
+        if (blob.size() < kSkirtTreeCount)
             return std::unexpected(Error::Truncated);
         const u32 count = rd_u32(blob, 0);
-        if (count > (blob.size() - 4) / 20)
+        if (count > (blob.size() - kSkirtTreeCount) / kSkirtTreeSize)
             return std::unexpected(Error::ImplausibleCount);
-        if (blob.size() != 4 + static_cast<usize>(count) * 20)
+        if (blob.size() != kSkirtTreeCount + static_cast<usize>(count) * kSkirtTreeSize)
             return std::unexpected(Error::TrailingData);
         std::vector<RawSkirtTree> out(count);
         for (u32 i = 0; i < count; ++i)
         {
-            const usize at = 4 + static_cast<usize>(i) * 20;
+            const usize at = kSkirtTreeCount + static_cast<usize>(i) * kSkirtTreeSize;
             out[i].scenery_ref = rd_u64(blob, at);
             out[i].position = { rd_f32(blob, at + 8), rd_f32(blob, at + 12), rd_f32(blob, at + 16) };
         }
@@ -1130,9 +1136,19 @@ namespace rct3::save::model
                             m.pool_water.push_back({ m.pool_segments.back().col, m.pool_segments.back().row, m.pool_segments.back().surface, m.pool_segments.back().depth });
                         break;
                     case Kind::PoolComplex:
+                    {
+                        const PoolComplexState missing { };
                         m.pool_complexes.push_back(
-                            { .index = int_or(o.find(names::kComplexIndex)), .ticket = { get_int(o.find(names::kComplexTicket)).value_or(0) }, .name = string_or(o.find(names::kComplexName)), .wave_height = float_or(o.find(names::kComplexWaveHeight), 8), .wave_frequency = { float_or(o.find(names::kComplexWaveFrequency), 6) }, .wave_on = { float_or(o.find(names::kComplexWaveOn), 30) }, .wave_every = { float_or(o.find(names::kComplexWaveEvery), 60) }, .dirt = float_or(o.find(names::kComplexDirt), 0) });
+                            { .index = int_or(o.find(names::kComplexIndex)),
+                              .ticket = { get_int(o.find(names::kComplexTicket)).value_or(0) },
+                              .name = string_or(o.find(names::kComplexName)),
+                              .wave_height = float_or(o.find(names::kComplexWaveHeight), missing.wave_height),
+                              .wave_frequency = { float_or(o.find(names::kComplexWaveFrequency), missing.wave_frequency.value) },
+                              .wave_on = { float_or(o.find(names::kComplexWaveOn), missing.wave_on.value) },
+                              .wave_every = { float_or(o.find(names::kComplexWaveEvery), missing.wave_every.value) },
+                              .dirt = float_or(o.find(names::kComplexDirt), 0) });
                         break;
+                    }
                     case Kind::ChangingRoom:
                         if (!get_bool(o.find(names::kPoolPrototype)).value_or(false))
                             m.changing_rooms.push_back(
@@ -1252,10 +1268,15 @@ namespace rct3::save::model
 
         // 5. Placed objects and paths checked against the grid, and raised paths against the scenery under them.
         {
-            std::unordered_map<u64, std::pair<i32, i32>> placed;
+            struct Cell
+            {
+                i32 col = 0;
+                i32 row = 0;
+            };
+            std::unordered_map<u64, Cell> placed;
             placed.reserve(m.objects.size());
             for (const auto& p : m.objects)
-                placed.emplace(p.id, std::pair { p.col, p.row });
+                placed.emplace(p.id, Cell { .col = p.col, .row = p.row });
             for (const auto& p : m.objects)
             {
                 if (!g.empty() && !g.contains(p.col, p.row))
@@ -1272,7 +1293,7 @@ namespace rct3::save::model
                     const auto it = placed.find(path_scenery[i]);
                     if (it == placed.end())
                         issues.add(WorldIssueKind::PathSceneryDangling, t.id);
-                    else if (it->second.first != t.col || it->second.second != t.row)
+                    else if (it->second.col != t.col || it->second.row != t.row)
                         issues.add(WorldIssueKind::PathSceneryMismatch, t.id);
                 }
             }

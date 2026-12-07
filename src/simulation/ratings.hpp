@@ -34,10 +34,13 @@ namespace rct3::simulation
         f32 nausea = 0;
     };
 
-    /// A rating as a park keeps it, about 0 to 10, as the share of a guest's taste the simulation weighs it by.
+    /// The top of the scale a park keeps a ride's ratings on, and the player sees them on.
+    inline constexpr f32 kRatingTop = 10;
+
+    /// A rating as a park keeps it, about 0 to `kRatingTop`, as the share of a guest's taste the simulation weighs it by.
     [[nodiscard]] constexpr f32 rating_share(f32 saved)
     {
-        return std::clamp(saved / 10.0f, 0.0f, 1.0f);
+        return std::clamp(saved / kRatingTop, 0.0f, 1.0f);
     }
 
     /// What the model reads off a test run, in the order of `kRatingFeatures`.

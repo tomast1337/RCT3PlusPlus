@@ -434,12 +434,17 @@ namespace rct3::simulation
                             continue;
                         }
                         // The first free seat of a whole bench on their tile.
-                        const auto seat = [&]() -> std::optional<std::pair<entt::entity, u8>> {
+                        struct Seat
+                        {
+                            entt::entity bench { entt::null };
+                            u8 place = 0;
+                        };
+                        const auto seat = [&]() -> std::optional<Seat> {
                             for (const entt::entity i : items(here))
                                 if (const auto& item = r.get<PathItem>(i); item.kind == PathItemKind::Bench && !item.broken)
                                     for (u8 s = 0; s < item.seats; ++s)
                                         if (!sitter(i, s))
-                                            return std::pair { i, s };
+                                            return Seat { .bench = i, .place = s };
                             return std::nullopt;
                         };
                         // Worn out, sick, or with something to eat or drink in hand.
@@ -447,7 +452,7 @@ namespace rct3::simulation
                         if (worn_out || mood.nausea.value >= kTuning.needs.want.value || munching(r, g))
                             if (const auto free = seat(); free && (worn_out || random::chance(dice.state, kTuning.facilities.sit_chance.value)))
                             {
-                                r.emplace<Linger>(g, Linger { .at = PathItemKind::Bench, .left = kTuning.facilities.sit, .bench = free->first, .seat = free->second });
+                                r.emplace<Linger>(g, Linger { .at = PathItemKind::Bench, .left = kTuning.facilities.sit, .bench = free->bench, .seat = free->place });
                                 continue;
                             }
                         // Most walk past an effect or animatronic, taking it in as scenery; a view is worth a stop.

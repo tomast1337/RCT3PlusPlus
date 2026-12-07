@@ -125,7 +125,13 @@ namespace rct3::simulation
         };
         // `guest` and their party stop to watch `star`, each on their own side of them. A fan goes alone, the
         // party following them.
-        const auto draw_in = [&](entt::entity star, entt::entity guest, bool autograph) {
+        enum class Comes : u8
+        {
+            ToWatch,
+            ForAutograph,
+        };
+        const auto draw_in = [&](entt::entity star, entt::entity guest, Comes comes) {
+            const bool autograph = comes == Comes::ForAutograph;
             const auto* member = r.try_get<Member>(guest);
             const std::vector<entt::entity> who = member != nullptr && !autograph ? r.get<Party>(member->party).members : std::vector { guest };
             const glm::vec2 off = flat(r.get<Pose>(guest).position) - flat(r.get<Pose>(star).position);
@@ -187,7 +193,7 @@ namespace rct3::simulation
                     const auto* member = r.try_get<Member>(g);
                     const auto many = member != nullptr ? r.get<Party>(member->party).members.size() : 1;
                     if (random::chance(r.get<Dice>(e).state, kTuning.shows.join.value * dt / static_cast<f64>(many)))
-                        draw_in(e, g, false);
+                        draw_in(e, g, Comes::ToWatch);
                 }
                 continue;
             }
@@ -231,7 +237,7 @@ namespace rct3::simulation
                     const auto many = member != nullptr ? r.get<Party>(member->party).members.size() : 1;
                     const auto* got = r.try_get<Autographs>(g);
                     if ((got == nullptr || !std::ranges::contains(got->from, v)) && random::chance(dice, kTuning.fans.keen.value / static_cast<f64>(many)))
-                        draw_in(v, g, true);
+                        draw_in(v, g, Comes::ForAutograph);
                 }
             }
             if (r.all_of<Gesture>(v) || r.any_of<Held, Dropped>(v))

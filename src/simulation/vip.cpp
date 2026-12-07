@@ -6,6 +6,7 @@
 #include "simulation/fireworks.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/objectives.hpp"
+#include "simulation/ratings.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/swimming.hpp"
 #include "simulation/systems.hpp"
@@ -81,7 +82,7 @@ namespace rct3::simulation
         // tracked rides, but a pool's slides do not; tell them apart once it keeps a ride's kind.
         const auto coaster = [&](entt::entity ride, const T& goal) -> std::optional<f32> {
             const auto* cycle = r.try_get<CycleRide>(ride);
-            if (cycle == nullptr || !r.all_of<Trains, Attraction>(ride) || pool_ride_pool(world, ride) || cycle->excitement.value * 10.0f < goal.min_excitement)
+            if (cycle == nullptr || !r.all_of<Trains, Attraction>(ride) || pool_ride_pool(world, ride) || cycle->excitement.value * kRatingTop < goal.min_excitement)
                 return std::nullopt;
             return cycle->excitement.value;
         };
@@ -146,10 +147,11 @@ namespace rct3::simulation
                     continue; // The park has no gate yet; they come once it does
                 const entt::entity gate = *gates.begin();
                 // Celebrities 2 and 3 are women, as their models are. Their bodyguards walk with them as their party.
+                constexpr std::array<u8, 2> kWomen { 2, 3 };
                 constexpr i32 kMostGuards = 7; ///< Chosen by eye: a party of eight at most keeps the walk together
                 const i32 guards = std::clamp(goal.guards, 0, kMostGuards);
                 std::vector<Newcomer> who(static_cast<usize>(guards) + 1, Newcomer { AgeGroup::Adult, false });
-                who.front().is_female = goal.who == 2 || goal.who == 3;
+                who.front().is_female = std::ranges::contains(kWomen, goal.who);
                 const NodeId at = gates.get<const ParkGate>(gate).node;
                 const std::vector<entt::entity> party = admit_guests(world, gates.get<Dice>(gate).state, at, who, kTuning.parties.middle);
                 const entt::entity guest = party.front();
@@ -157,13 +159,18 @@ namespace rct3::simulation
                 for (const entt::entity guard : party | std::views::drop(1))
                     r.emplace<Bodyguard>(guard, guest);
                 // Their stops: the coasters they want, most exciting first, then the pool nearest the gate.
-                std::vector<std::pair<f32, entt::entity>> coasters;
+                struct CoasterStop
+                {
+                    f32 excitement = 0;
+                    entt::entity ride { entt::null };
+                };
+                std::vector<CoasterStop> coasters;
                 if ((goal.wishes & T::kCoasters) != 0)
                     for (const entt::entity ride : sorted(r.view<const CycleRide>()))
                         if (const auto excitement = coaster(ride, goal))
-                            coasters.emplace_back(*excitement, ride);
-                std::ranges::stable_sort(coasters, std::greater { }, &std::pair<f32, entt::entity>::first);
-                std::vector<entt::entity> stops { std::from_range, coasters | std::views::values };
+                            coasters.push_back({ .excitement = *excitement, .ride = ride });
+                std::ranges::stable_sort(coasters, std::greater { }, &CoasterStop::excitement);
+                std::vector<entt::entity> stops { std::from_range, coasters | std::views::transform(&CoasterStop::ride) };
                 if ((goal.wishes & T::kPool) != 0)
                 {
                     std::vector<entt::entity> doors;

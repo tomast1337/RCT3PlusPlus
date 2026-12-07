@@ -5,6 +5,7 @@
 #include "math/portable.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/systems.hpp"
+#include "units/units.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -24,6 +25,14 @@ namespace rct3::simulation
         constexpr f32 kGullWait = 4.0f;
         /// This much litter makes a gull sure to come down at some of it. Chosen by eye.
         constexpr f32 kLitterSure = 6.0f;
+        /// How many colourings a bird's picture comes in.
+        constexpr u64 kPalettes = 4;
+        /// How far apart a flock of gulls comes in. Chosen by eye.
+        constexpr units::Distance kGullSpread { 3 };
+        /// How near its place beside the leader a duck flies in step with it. Chosen by eye.
+        constexpr units::Distance kInPlace { 1 };
+        /// How near the spot it paddles to a duck picks the next. Chosen by eye.
+        constexpr units::Distance kPaddledThere { 0.3f };
 
         glm::vec2 flat(glm::vec3 p)
         {
@@ -165,7 +174,7 @@ namespace rct3::simulation
             const f32 rank = static_cast<f32>((i + 1) / 2);
             const glm::vec2 slot { (i % 2 == 1 ? -1.0f : 1.0f) * rank * kRates.side.value, rank * kRates.behind.value };
             const glm::vec2 at = flat(start) + right_of(heading) * slot.x - forward_of(heading) * slot.y;
-            const entt::entity e = make_bird(world, { .kind = BirdKind::Duck, .palette = static_cast<u8>(random::below(state.dice, 4)), .goal = goal, .leader = leader, .slot = slot }, { at.x, start.y, at.y }, heading);
+            const entt::entity e = make_bird(world, { .kind = BirdKind::Duck, .palette = static_cast<u8>(random::below(state.dice, kPalettes)), .goal = goal, .leader = leader, .slot = slot }, { at.x, start.y, at.y }, heading);
             if (leader == entt::null)
             {
                 leader = e;
@@ -181,9 +190,9 @@ namespace rct3::simulation
         const glm::vec3 start = outside(ground, random_angle(state.dice));
         for (usize i = 0; i < count; ++i)
         {
-            WildBird bird { .kind = BirdKind::Gull, .palette = static_cast<u8>(random::below(state.dice, 4)) };
+            WildBird bird { .kind = BirdKind::Gull, .palette = static_cast<u8>(random::below(state.dice, kPalettes)) };
             choose_gull_goal(world, ground, state.dice, bird);
-            const glm::vec2 at = flat(start) + in_disc(state.dice, 3.0f);
+            const glm::vec2 at = flat(start) + in_disc(state.dice, kGullSpread.value);
             const f32 heading = heading_towards(at, flat(bird.goal), 0.0f);
             const entt::entity e = make_bird(world, bird, { at.x, start.y, at.y }, heading);
             world.registry.get<WildBird>(e).leader = e;
@@ -268,7 +277,7 @@ namespace rct3::simulation
                     }
                     const glm::vec2 goal = flat(bird.goal);
                     const f32 heading = pose.heading.value;
-                    const bool near_place = lead_pose != nullptr && lead->job == BirdJob::Flying && glm::distance(flat(pose.position), aim) < 1.0f;
+                    const bool near_place = lead_pose != nullptr && lead->job == BirdJob::Flying && glm::distance(flat(pose.position), aim) < kInPlace.value;
                     move_towards(pose, aim, pace, dt.value);
                     if (near_place)
                         pose.heading.value = lead_pose->heading.value;
@@ -363,7 +372,7 @@ namespace rct3::simulation
                     if (!duck)
                         break;
                     // Paddling about: the leader a few steps at a time, the rest near it, always over water.
-                    if (glm::distance(flat(pose.position), flat(bird.goal)) < 0.3f || !over_water(ground, flat(bird.goal)))
+                    if (glm::distance(flat(pose.position), flat(bird.goal)) < kPaddledThere.value || !over_water(ground, flat(bird.goal)))
                     {
                         const glm::vec2 about = flat(lead != nullptr ? lead_pose->position : pose.position);
                         const f32 reach = lead != nullptr ? kRates.huddle.value : kRates.wander.value;

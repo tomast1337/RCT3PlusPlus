@@ -287,7 +287,8 @@ namespace rct3::simulation
 
     usize dirt_step(const SwimPool& pool)
     {
-        return std::min(static_cast<usize>(pool.dirt.value * 6), usize { 5 });
+        constexpr usize kSteps = 6; ///< As the pool's window names them
+        return std::min(static_cast<usize>(pool.dirt.value * static_cast<f32>(kSteps)), kSteps - 1);
     }
 
     bool open_water(const SwimPool& pool, usize square, glm::vec3 at, f32 tile)
@@ -1020,7 +1021,12 @@ namespace rct3::simulation
             // shortcut: the platform's deck is taken to be level with that paving, as slides' platforms are laid;
             // upgrade with the platform's own deck height should one stand higher or lower.
             {
-                std::vector<std::pair<entt::entity, glm::vec3>> slides;
+                struct Slide
+                {
+                    entt::entity ride { entt::null };
+                    glm::vec3 on { };
+                };
+                std::vector<Slide> slides;
                 for (const entt::entity s : sorted(r.view<const Trains, const Attraction, const CycleRide>()))
                 {
                     const Coaster& train = r.get<Trains>(s).trains.front();
@@ -1052,7 +1058,7 @@ namespace rct3::simulation
                         if (const auto join = pool_beside(world, station, kTuning.pools.slide_deck * paths.level_height))
                             on = join->square;
                     }
-                    slides.emplace_back(s, on);
+                    slides.push_back({ .ride = s, .on = on });
                 }
                 // And over to the foot of a slide climbed on foot that starts and ends in its water.
                 for (const entt::entity s : sorted(r.view<const ClimbSlide, const Attraction>()))
@@ -1060,7 +1066,7 @@ namespace rct3::simulation
                     const auto* upkeep = r.try_get<Upkeep>(s);
                     const auto& ways = r.get<ClimbSlide>(s).ways;
                     if (r.get<Attraction>(s).open && (upkeep == nullptr || !upkeep->broken) && pool_door_at(world, ways.front().course.points.front()) == errand.target)
-                        slides.emplace_back(s, ways.front().course.points.front());
+                        slides.push_back({ .ride = s, .on = ways.front().course.points.front() });
                 }
                 // And over to the square joining a lazy river's station to the complex, to float round it.
                 for (const entt::entity s : sorted(r.view<const River, const Attraction>()))
@@ -1070,14 +1076,16 @@ namespace rct3::simulation
                         for (const River::Station& station : r.get<River>(s).stations)
                             if (station.pool == door->pool)
                             {
-                                slides.emplace_back(s, station.square);
+                                slides.push_back({ .ride = s, .on = station.square });
                                 break;
                             }
                 }
-                std::erase_if(slides, [&](const auto& slide) { return !reach(slide.second); });
+                std::erase_if(slides, [&](const auto& slide) { return !reach(slide.on); });
                 if (!slides.empty() && random::chance(dice, kTuning.pools.slide.value))
                 {
-                    std::tie(swimmer.slide, swimmer.goal) = slides[random::below(dice, slides.size())];
+                    const Slide& picked = slides[random::below(dice, slides.size())];
+                    swimmer.slide = picked.ride;
+                    swimmer.goal = picked.on;
                     swimmer.to_spa = false;
                     continue;
                 }

@@ -440,9 +440,14 @@ namespace rct3::simulation
         }
 
         // 3. The animals.
-        std::vector<std::pair<glm::vec3, std::optional<i32>>> dropped; // Dung left this step, and its enclosure
-        std::vector<entt::entity> killed;                              // By predators this step
-        std::vector<entt::entity> mothers;                             // Giving birth to a young one this step
+        struct DroppedDung
+        {
+            glm::vec3 at { };
+            std::optional<i32> enclosure { };
+        };
+        std::vector<DroppedDung> dropped;  // Left this step
+        std::vector<entt::entity> killed;  // By predators this step
+        std::vector<entt::entity> mothers; // Giving birth to a young one this step
         {
             const auto hunters = r.view<Hunter>();
             const auto animals = r.view<Animal, Pose, Dice>();
@@ -499,7 +504,7 @@ namespace rct3::simulation
                 if (animal.dung_in.value <= 0 && !animal.escaped)
                 {
                     animal.dung_in = kRates.dung;
-                    dropped.emplace_back(pose.position, animal.enclosure);
+                    dropped.push_back({ .at = pose.position, .enclosure = animal.enclosure });
                 }
                 // Health sinks while something ails it, and otherwise mends as far as its habitat and company let it.
                 const bool ailing = animal.hunger.value >= 1 || animal.thirst.value >= 1 || dung_over(animal.enclosure) > 0;

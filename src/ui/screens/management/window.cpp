@@ -22,6 +22,10 @@ namespace rct3::ui::screens::management
         /// Words under a graph's marks, at most; the rest are left out, evenly. Chosen by eye: a year of months
         /// fits the window without the words running into each other.
         constexpr usize kMostMarkWords = 8;
+        /// A half line's value, at the right end of its half.
+        constexpr f32 kHalfValueWidth = 60;
+        /// A word under a graph's mark, centred on it.
+        constexpr f32 kMarkWordWidth = 60;
 
         Placement band(f32 x0, f32 x1, f32 y, f32 height)
         {
@@ -109,8 +113,8 @@ namespace rct3::ui::screens::management
                 if (l.half)
                 {
                     const f32 x0 = right ? 0.5f : 0;
-                    label(info::keyed_name(l.name, "label", i), l.label, { { x0, 0, x0 + 0.5f, 0 }, { right ? style_.pair_gap / 2 : 0, y, -style_.pair_gap / 2 - 60, y + style_.line_height } }, style_.text_colour);
-                    label(info::keyed_name(l.name, "value", i), l.value, { { x0 + 0.5f, 0, x0 + 0.5f, 0 }, { -style_.pair_gap / 2 - 60, y, -style_.pair_gap / 2, y + style_.line_height } }, style_.text_colour, Align::End);
+                    label(info::keyed_name(l.name, "label", i), l.label, { { x0, 0, x0 + 0.5f, 0 }, { right ? style_.pair_gap / 2 : 0, y, -style_.pair_gap / 2 - kHalfValueWidth, y + style_.line_height } }, style_.text_colour);
+                    label(info::keyed_name(l.name, "value", i), l.value, { { x0 + 0.5f, 0, x0 + 0.5f, 0 }, { -style_.pair_gap / 2 - kHalfValueWidth, y, -style_.pair_gap / 2, y + style_.line_height } }, style_.text_colour, Align::End);
                     if (right)
                         y += style_.line_height;
                     right = !right;
@@ -282,7 +286,7 @@ namespace rct3::ui::screens::management
             plot_ = &plot;
             for (usize k = 0; k < axis_.size(); ++k)
             {
-                const auto [anchor, offset] = down(static_cast<f32>(k) / 4);
+                const auto [anchor, offset] = down(static_cast<f32>(k) / static_cast<f32>(axis_.size() - 1));
                 widgets::Label& number = lines_->add<widgets::Label>(std::format("axis{}", k), std::u16string { }, font::FontRole::Tiny);
                 number.placement = { { 0, anchor, 0, anchor }, { 0, offset - style_.line_height / 2, style_.axis_width - style_.gap / 2, offset + style_.line_height / 2 } };
                 number.style.colour = style_.text_colour;
@@ -471,7 +475,7 @@ namespace rct3::ui::screens::management
             const f32 x = style_.axis_width * (1 - across);
             widgets::Label& word = lines_->add<widgets::Label>(std::format("mark{}", k), t.label, font::FontRole::Tiny);
             const auto [anchor, top] = marks_top_;
-            word.placement = { { across, anchor, across, anchor }, { x - 30, top, x + 30, top + style_.line_height } };
+            word.placement = { { across, anchor, across, anchor }, { x - kMarkWordWidth / 2, top, x + kMarkWordWidth / 2, top + style_.line_height } };
             word.style.colour = style_.text_colour;
             word.style.horizontal = Align::Centre;
             marks_.push_back(&word);

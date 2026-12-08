@@ -97,6 +97,9 @@ namespace rct3::scene::park::frame
     /// Left and right clicks on the park: they open windows, place, delete and draw waves.
     void click_park(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, ui::screens::info::InfoPanel* info);
 
+    /// The track building panel follows the pointer and the keys.
+    void update_track_tool(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, units::Seconds elapsed);
+
     // The window of a ride, a stall, a person, an animal or a piece of scenery.
 
     /// The window follows what it shows, and the park's pointer closes its colours and paints a patrol area.
@@ -125,5 +128,26 @@ namespace rct3::scene::park::frame
 
     /// One tick of the park: its calendar, research, ratings, goals and, while it runs, its simulation.
     [[nodiscard]] TickNews run_park_tick(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const simulation::AnimalGround* animal_ground, const simulation::BirdGround* birds);
+
+    // The world shown.
+
+    /// Pools' railings and the round view follow what changed, and the objects in view are built for the eye.
+    /// Returns the eye.
+    [[nodiscard]] glm::vec3 refresh_view_and_objects(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, units::Seconds elapsed);
+
+    /// The scene's clocks, fireworks, particles, water and lens move on, and the graphics options are taken in.
+    void advance_park_effects(render::Device* device, ParkScene* scene, const config::game::GameOptions* options, glm::vec3 viewer, units::Seconds elapsed);
+
+    /// The people, the zoo animals and the wild birds placed for the frame.
+    void place_people_and_animals(render::Device* device, ParkScene* scene, glm::vec3 viewer, units::Seconds elapsed);
+
+    /// The sky and the light as the day clock shows them, with a look that is fading out over them.
+    void show_time_of_day(ParkScene* scene, glm::vec3 viewer);
+
+    /// The enclosures' fences, gates and walkable tiles built again once stale.
+    void refresh_enclosures(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets);
+
+    /// What is drawn over the park: the view lines, height and highlight labels, money floating up, and the map.
+    void update_overlays(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, units::Seconds elapsed);
 
 } // namespace rct3::scene::park::frame

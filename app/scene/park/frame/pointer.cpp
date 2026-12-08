@@ -420,4 +420,13 @@ namespace rct3::scene::park::frame
         }
     }
 
+    void update_track_tool(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, units::Seconds elapsed)
+    {
+        const ui::Desktop& desktop = *scene->desktop;
+        profiling::section("TrackBuilding", [&] {
+            const ui::Rect screen = desktop.root().rect();
+            track::update_track_building(*device, *scene, *assets, options->choice(config::game::GameOption::Currency), info_units(*assets, *options).distance, pointer.position, { screen.width(), screen.height() }, { .over_interface = over, .shift = input->shift }, input->commands, elapsed);
+        });
+    }
+
 } // namespace rct3::scene::park::frame

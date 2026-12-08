@@ -54,12 +54,12 @@ namespace rct3::scene
         }
 
         /// The body `animal` (an Animal, or the Carcass of one) is drawn with, by age and sex.
-        template<typename AnimalOrBody> ovl::animal::AnimalAge age_of(const AnimalOrBody& animal)
+        template<typename AnimalOrBody> ovl::animal::AnimalAge age_of(const AnimalOrBody* animal)
         {
             using enum ovl::animal::AnimalAge;
-            if (animal.adult)
-                return animal.male ? AdultMale : AdultFemale;
-            return animal.male ? YoungMale : YoungFemale;
+            if (animal->adult)
+                return animal->male ? AdultMale : AdultFemale;
+            return animal->male ? YoungMale : YoungFemale;
         }
 
         /// What `animal` (`e`) is doing as its motions show it, standing at `pose`.
@@ -144,7 +144,7 @@ namespace rct3::scene
         if (drawn.library)
         {
             for (const auto [e, animal] : scene->sim.registry.view<const simulation::Animal>().each())
-                (void)drawn.library->body(animal.species, age_of(animal));
+                (void)drawn.library->body(animal.species, age_of(&animal));
             drawn.library->close_files();
             upload_new_pictures(device, scene);
         }
@@ -180,7 +180,7 @@ namespace rct3::scene
             // A darted animal still shows asleep while its crate fades in round it.
             const bool waiting = animal.job == simulation::AnimalJob::AwaitingPickup;
             const bool fading_in = waiting && animal.busy.value > 0;
-            const auto body = animal.job == simulation::AnimalJob::Crated || (waiting && !fading_in) || !drawn.library ? std::nullopt : drawn.library->body(animal.species, age_of(animal));
+            const auto body = animal.job == simulation::AnimalJob::Crated || (waiting && !fading_in) || !drawn.library ? std::nullopt : drawn.library->body(animal.species, age_of(&animal));
             if (!body || fading_in)
             {
                 // shortcut: the helicopter hangs still and draws no rope; animate its rotor and draw the rope once
@@ -238,7 +238,7 @@ namespace rct3::scene
         // ground. A species with no motion for lying down is drawn on its side.
         for (const auto [c, carcass, pose] : r.view<const simulation::Carcass, const simulation::Pose>().each())
         {
-            const auto body = drawn.library ? drawn.library->body(carcass.species, age_of(carcass)) : std::nullopt;
+            const auto body = drawn.library ? drawn.library->body(carcass.species, age_of(&carcass)) : std::nullopt;
             if (!body)
                 continue;
             const glm::vec3 at = pose.position - glm::vec3(0.0f, carcass.sunk.value, 0.0f);

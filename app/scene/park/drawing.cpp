@@ -71,7 +71,7 @@ namespace rct3::scene::park
         }
 
         /// Draws `mesh` from the frame's memory (upload_once), each batch with `pipeline_of(batch)`, none leaving it out.
-        void draw_transient(render::Device* device, const ParkScene* scene, std::optional<std::vector<FrameUpload>&> uploads, const rct3::park::object::ObjectMesh* mesh, const ui::UiTextures* textures, glm::mat4 transform, const render::SceneLight* light, auto&& pipeline_of, auto&& address_of)
+        void draw_transient(render::Device* device, render::TextureHandle blank, std::optional<std::vector<FrameUpload>&> uploads, const rct3::park::object::ObjectMesh* mesh, const ui::UiTextures* textures, glm::mat4 transform, const render::SceneLight* light, auto&& pipeline_of, auto&& address_of)
         {
             if (mesh->indices.empty())
                 return;
@@ -91,7 +91,7 @@ namespace rct3::scene::park
                 draw.first = batch.first;
                 draw.count = batch.count;
                 draw.transform = transform;
-                draw.texture = texture != textures->end() ? texture->second.handle : scene->blank;
+                draw.texture = texture != textures->end() ? texture->second.handle : blank;
                 draw.filter = render::Filter::Linear;
                 draw.address = address_of(batch);
                 draw.light = *light;
@@ -134,11 +134,11 @@ namespace rct3::scene::park
             {
                 const profiling::Scope zone("Sky");
                 // The dome reads one column of its picture, so it must not wrap into the next.
-                draw_transient(device, scene, scene->frame_uploads, &scene->sky_mesh, &scene->sky_textures, transform, light, [&](const rct3::park::object::ObjectBatch&) { return scene->sky_pipeline; }, [&](const rct3::park::object::ObjectBatch& b) { return b.texture == scene->sky.dome.texture ? render::AddressMode::Clamp : render::AddressMode::Repeat; });
+                draw_transient(device, scene->blank, scene->frame_uploads, &scene->sky_mesh, &scene->sky_textures, transform, light, [&](const rct3::park::object::ObjectBatch&) { return scene->sky_pipeline; }, [&](const rct3::park::object::ObjectBatch& b) { return b.texture == scene->sky.dome.texture ? render::AddressMode::Clamp : render::AddressMode::Repeat; });
             }
             // Before the ground, writing depth, so land reaching beyond the ring stays hidden behind it.
             if (parts.background)
-                profiling::section("Mountains", [&] { draw_transient(device, scene, scene->frame_uploads, &scene->mountains, &scene->sky_textures, transform, light, [&](const rct3::park::object::ObjectBatch&) { return scene->cutout_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; }); });
+                profiling::section("Mountains", [&] { draw_transient(device, scene->blank, scene->frame_uploads, &scene->mountains, &scene->sky_textures, transform, light, [&](const rct3::park::object::ObjectBatch&) { return scene->cutout_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; }); });
             const auto pipeline_for = [&](bool crossing, rct3::park::object::PartBlend blend, std::string_view texture = { }) {
                 if (texture == rct3::park::object::kChromePicture && blend != rct3::park::object::PartBlend::DepthOnly)
                     return crossing ? scene->crossing_chrome_pipeline : scene->chrome_pipeline;
@@ -246,7 +246,7 @@ namespace rct3::scene::park
             if (scene->show_scenery && parts.scenery && still)
                 profiling::section("Objects", [&] {
                     draw_objects(std::nullopt);
-                    draw_transient(device, scene, scene->frame_uploads, &scene->fresh_objects, &scene->object_textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
+                    draw_transient(device, scene->blank, scene->frame_uploads, &scene->fresh_objects, &scene->object_textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
                 });
             if (scene->show_scenery && parts.scenery && still)
                 profiling::section("Billboards", [&] {
@@ -265,38 +265,38 @@ namespace rct3::scene::park
                                 crossing_vertices(&scene->crossing_scratch, shown->billboards.mesh.vertices, shown->bands);
                                 upload_once(device, scene->frame_uploads, &shown->billboards.mesh, std::as_bytes(std::span(scene->crossing_scratch)));
                             }
-                            draw_transient(device, scene, scene->frame_uploads, &shown->billboards.mesh, &scene->object_textures, transform, light, [&](const rct3::park::object::ObjectBatch& b) { return sided(pipeline_for(crossing, b.blend), b); }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
+                            draw_transient(device, scene->blank, scene->frame_uploads, &shown->billboards.mesh, &scene->object_textures, transform, light, [&](const rct3::park::object::ObjectBatch& b) { return sided(pipeline_for(crossing, b.blend), b); }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
                         }
                     }
                 });
             if (scene->show_people && parts.people && parts.guests && moving)
                 profiling::section("People", [&] {
-                    draw_transient(device, scene, scene->frame_uploads, &scene->still_people, &scene->people_textures, transform, light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
-                    draw_transient(device, scene, scene->frame_uploads, &scene->moving_people, &scene->people_textures, transform, light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
+                    draw_transient(device, scene->blank, scene->frame_uploads, &scene->still_people, &scene->people_textures, transform, light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
+                    draw_transient(device, scene->blank, scene->frame_uploads, &scene->moving_people, &scene->people_textures, transform, light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
                     if (scene->simulate)
-                        draw_transient(device, scene, scene->frame_uploads, &scene->riders.mesh, &scene->people_textures, transform, light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
+                        draw_transient(device, scene->blank, scene->frame_uploads, &scene->riders.mesh, &scene->people_textures, transform, light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
                 });
             if (parts.animals && moving)
-                profiling::section("ZooAnimals", [&] { draw_transient(device, scene, scene->frame_uploads, &scene->drawn_animals.mesh, &scene->drawn_animals.textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; }); });
+                profiling::section("ZooAnimals", [&] { draw_transient(device, scene->blank, scene->frame_uploads, &scene->drawn_animals.mesh, &scene->drawn_animals.textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; }); });
             if (parts.people && moving)
-                profiling::section("WildBirds", [&] { draw_transient(device, scene, scene->frame_uploads, &scene->drawn_birds.mesh, &scene->drawn_birds.textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; }); });
+                profiling::section("WildBirds", [&] { draw_transient(device, scene->blank, scene->frame_uploads, &scene->drawn_birds.mesh, &scene->drawn_birds.textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; }); });
             if (scene->show_scenery && parts.scenery && still)
                 profiling::section("LedSigns", [&] { draw_led_signs(device, scene, transform, light); });
             if (scene->show_scenery && parts.scenery && moving)
                 profiling::section("Cars", [&] {
-                    draw_transient(device, scene, scene->frame_uploads, &scene->car_meshes.mesh, &scene->object_textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
+                    draw_transient(device, scene->blank, scene->frame_uploads, &scene->car_meshes.mesh, &scene->object_textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
                     for (const ParkScene::BonedCar& boned : scene->boned_cars)
-                        draw_transient(device, scene, scene->frame_uploads, &boned.mesh.mesh, &scene->object_textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
+                        draw_transient(device, scene->blank, scene->frame_uploads, &boned.mesh.mesh, &scene->object_textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
                 });
             if (scene->show_scenery && parts.scenery && still && !scene->drawn_animals.crates.mesh.indices.empty())
                 profiling::section("Crates", [&] {
                     const auto crate_pipeline = [&](const rct3::park::object::ObjectBatch& b) { return scene->drawn_animals.crates_fading && b.blend != rct3::park::object::PartBlend::DepthOnly ? sided(scene->see_through_pipeline, b) : object_pipeline(b); };
-                    draw_transient(device, scene, scene->frame_uploads, &scene->drawn_animals.crates.mesh, &scene->object_textures, transform, light, crate_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
+                    draw_transient(device, scene->blank, scene->frame_uploads, &scene->drawn_animals.crates.mesh, &scene->object_textures, transform, light, crate_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
                 });
             const auto draw_rides = [&](auto&& pipeline_of) {
                 for (const ParkScene::BonedRide& boned : scene->boned_rides)
                     if ((boned.ride != entt::null && !boned.gate) || maybe_in_view(transform, glm::vec3(boned.placed[3]), boned.reach))
-                        draw_transient(device, scene, scene->frame_uploads, &boned.mesh.mesh, &scene->object_textures, transform, light, pipeline_of, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
+                        draw_transient(device, scene->blank, scene->frame_uploads, &boned.mesh.mesh, &scene->object_textures, transform, light, pipeline_of, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
             };
             if (moving)
                 profiling::section("Rides", [&] { draw_rides(object_pipeline); });
@@ -304,10 +304,10 @@ namespace rct3::scene::park
             if (scene->show_scenery && parts.scenery && parts.water)
                 profiling::section("DepthOnly", [&] {
                     draw_objects(rct3::park::object::PartBlend::DepthOnly);
-                    draw_transient(device, scene, scene->frame_uploads, &scene->fresh_objects, &scene->object_textures, transform, light, depth_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
-                    draw_transient(device, scene, scene->frame_uploads, &scene->car_meshes.mesh, &scene->object_textures, transform, light, depth_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
+                    draw_transient(device, scene->blank, scene->frame_uploads, &scene->fresh_objects, &scene->object_textures, transform, light, depth_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
+                    draw_transient(device, scene->blank, scene->frame_uploads, &scene->car_meshes.mesh, &scene->object_textures, transform, light, depth_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
                     for (const ParkScene::BonedCar& boned : scene->boned_cars)
-                        draw_transient(device, scene, scene->frame_uploads, &boned.mesh.mesh, &scene->object_textures, transform, light, depth_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
+                        draw_transient(device, scene->blank, scene->frame_uploads, &boned.mesh.mesh, &scene->object_textures, transform, light, depth_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
                     draw_rides(depth_pipeline);
                 });
             if (parts.water)
@@ -525,7 +525,7 @@ namespace rct3::scene::park
 
         /// Draws into the round view of `panel`, by `draw` given the view's transform: into `target`, made again
         /// when the view's size in pixels (`pixels`) changes, cleared to `back`.
-        template<typename Panel, typename Draw> void draw_view(render::Device* device, ParkScene* scene, Panel& panel, render::TextureHandle* target, u32* pixels, std::string_view label, render::Color back, Draw&& draw)
+        template<typename Panel, typename Draw> void draw_view(render::Device* device, ParkScene* scene, Panel* panel, render::TextureHandle* target, u32* pixels, std::string_view label, render::Color back, Draw&& draw)
         {
             const f32 scale = scale_for(device, scene);
             const auto wanted = static_cast<u32>(std::lround(ui::screens::info::info_panel::kView * scale));
@@ -559,7 +559,7 @@ namespace rct3::scene::park
             render::PassDesc rest;
             rest.clear = false;
             device->begin_pass(rest);
-            panel.show_view(ui::texture_id(*target));
+            panel->show_view(ui::texture_id(*target));
         }
 
         constexpr render::Color kPeopleViewBack = render::hex("#f2f2f2"); ///< Near white behind people shown alone
@@ -594,7 +594,7 @@ namespace rct3::scene::park
             constexpr f32 kNoon = 0.5f; ///< Of a day from midnight
             const rct3::park::Daylight noon = rct3::park::daylight(kNoon);
             const render::SceneLight light { .sun_direction = noon.sun_direction, .sun = noon.sun, .sky = noon.sky, .ground = noon.ground };
-            draw_transient(device, scene, std::nullopt, &mesh, &scene->people_textures, rct3::park::view_projection(camera, 1), &light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
+            draw_transient(device, scene->blank, std::nullopt, &mesh, &scene->people_textures, rct3::park::view_projection(camera, 1), &light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
         }
 
         /// Draws the first photo waiting into the photo target and asks for its pixels, for the app to save.
@@ -625,7 +625,7 @@ namespace rct3::scene::park
             if (scene->show_people)
             {
                 const rct3::park::object::ObjectMesh people = photo_people(scene, eye, transform);
-                draw_transient(device, scene, std::nullopt, &people, &scene->people_textures, transform, &scene->light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
+                draw_transient(device, scene->blank, std::nullopt, &people, &scene->people_textures, transform, &scene->light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
             }
             device->end_pass();
             if (device->read_screen(scene->photo_target))
@@ -720,15 +720,15 @@ namespace rct3::scene::park
             // A person, or a party, stands alone; anything else is seen where it is in the park.
             const std::array person { scene->shown_person.value_or(0) };
             const std::span<const usize> alone = scene->shown_person ? std::span<const usize>(person) : std::span<const usize>(scene->shown_party);
-            profiling::section("InfoView", [&] { draw_view(device, scene, *info, &scene->view_target, &scene->view_pixels, "attraction view", !alone.empty() ? kPeopleViewBack : scene->horizon, [&] { !alone.empty() ? draw_people_alone(device, scene, alone) : draw_world(device, scene, rct3::park::view_projection(scene->view_camera, 1), &scene->light, { .eye = rct3::park::eye(scene->view_camera) }); }); });
+            profiling::section("InfoView", [&] { draw_view(device, scene, &*info, &scene->view_target, &scene->view_pixels, "attraction view", !alone.empty() ? kPeopleViewBack : scene->horizon, [&] { !alone.empty() ? draw_people_alone(device, scene, alone) : draw_world(device, scene, rct3::park::view_projection(scene->view_camera, 1), &scene->light, { .eye = rct3::park::eye(scene->view_camera) }); }); });
         }
         // The item being placed, alone on the disc's grey, lit as the park is.
         // shortcut: its see-through parts are drawn in the mesh's order, not after the rest; sort them if a
         // preview shows a part hidden behind glass.
         if (auto pools = scene->desktop->root().find_as<ui::screens::build::PoolPanel>("pool_panel"); pools && pools->showing() && scene->pooling.item && !scene->pooling.preview.indices.empty())
-            draw_view(device, scene, *pools, &scene->pooling.preview_target, &scene->pooling.preview_pixels, "pool view", render::hex("#7f7f7f"), [&] { draw_ghost_mesh(device, scene, &scene->pooling.preview, rct3::park::view_projection(scene->pooling.preview_camera, 1), &scene->light, true); });
+            draw_view(device, scene, &*pools, &scene->pooling.preview_target, &scene->pooling.preview_pixels, "pool view", render::hex("#7f7f7f"), [&] { draw_ghost_mesh(device, scene, &scene->pooling.preview, rct3::park::view_projection(scene->pooling.preview_camera, 1), &scene->light, true); });
         if (auto placing = scene->desktop->root().find_as<ui::screens::info::InfoPanel>(kPlacingName); placing && placing->showing() && !scene->placing.preview_mesh.indices.empty())
-            profiling::section("PlacingView", [&] { draw_view(device, scene, *placing, &scene->placing.preview_target, &scene->placing.preview_pixels, "placing view", render::hex("#7f7f7f"), [&] { draw_ghost_mesh(device, scene, &(scene->placing.preview_bones.empty() ? scene->placing.preview_mesh : scene->placing.preview_moving.mesh), rct3::park::view_projection(scene->placing.preview_camera, 1), &scene->light, true); }); });
+            profiling::section("PlacingView", [&] { draw_view(device, scene, &*placing, &scene->placing.preview_target, &scene->placing.preview_pixels, "placing view", render::hex("#7f7f7f"), [&] { draw_ghost_mesh(device, scene, &(scene->placing.preview_bones.empty() ? scene->placing.preview_mesh : scene->placing.preview_moving.mesh), rct3::park::view_projection(scene->placing.preview_camera, 1), &scene->light, true); }); });
         if (!scene->photos.empty() && !scene->photo_reading)
             profiling::section("Photo", [&] { draw_photo(device, scene); });
         // Below a 3D render scale of 1 the 3D view draws into the top-left share of its part of the screen, then is

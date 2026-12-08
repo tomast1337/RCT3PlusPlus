@@ -123,9 +123,9 @@ namespace rct3::scene
                 l.rumble = kRumbleQuiet;
         }
 
-        void end_stroke(park::ParkScene* scene)
+        void end_stroke(LandTools* land)
         {
-            LandTools& l = scene->land;
+            LandTools& l = *land;
             l.rumble.reset();
             l.cost_at.reset();
             l.start.reset();
@@ -134,9 +134,9 @@ namespace rct3::scene
         /// Shapes a copy of the ground `from` with `shape` (which returns what it moved) again until what stands on it lets
         /// every tile it moved go, holding those it refuses for the rest of the stroke. Nothing when a tile refused
         /// still moved.
-        template<typename Shape> std::optional<std::pair<save::model::TerrainGrid, f32>> try_shape(park::ParkScene* scene, const save::model::TerrainGrid* from, Shape&& shape)
+        template<typename Shape> std::optional<std::pair<save::model::TerrainGrid, f32>> try_shape(LandTools* land, const save::model::TerrainGrid* from, Shape&& shape)
         {
-            LandTools& l = scene->land;
+            LandTools& l = *land;
             for (;;)
             {
                 save::model::TerrainGrid trial = *from;
@@ -235,7 +235,7 @@ namespace rct3::scene
             if (!height || *height - l.press_height == l.amount)
                 return;
             const f32 amount = *height - l.press_height;
-            auto trial = try_shape(scene, &scene->grid, [&](save::model::TerrainGrid& g) { return rct3::park::shape_tiles(g, l.stroke, kTileShapings[l.tile_tool / 2], amount, [&](save::model::Tile t) { return shapeable(scene, t); }); });
+            auto trial = try_shape(&scene->land, &scene->grid, [&](save::model::TerrainGrid& g) { return rct3::park::shape_tiles(g, l.stroke, kTileShapings[l.tile_tool / 2], amount, [&](save::model::Tile t) { return shapeable(scene, t); }); });
             if (!trial)
                 return;
             l.amount = amount;
@@ -342,7 +342,7 @@ namespace rct3::scene
                     for (i32 c = std::max(static_cast<i32>(std::floor(spot->x - reach)) - 1, 0); c <= std::min(static_cast<i32>(std::ceil(spot->x + reach)), width - 1); ++c)
                         l.before.corners[static_cast<usize>(r) * static_cast<usize>(width) + static_cast<usize>(c)] = scene->grid.at(c, r).corners;
                 const f32 amount = static_cast<f32>(l.spray_speed) * rct3::park::ground::kSprayRate * std::min(elapsed, kLongestStep).value;
-                auto trial = try_shape(scene, &scene->grid, [&](save::model::TerrainGrid& g) { return rct3::park::ground::shape_ground(g, l.before, *l.shape, *spot, reach, l.along, amount, l.passes); });
+                auto trial = try_shape(&scene->land, &scene->grid, [&](save::model::TerrainGrid& g) { return rct3::park::ground::shape_ground(g, l.before, *l.shape, *spot, reach, l.along, amount, l.passes); });
                 if (!trial)
                     return;
                 l.amount += trial->second;
@@ -356,7 +356,7 @@ namespace rct3::scene
             if (amount == l.amount)
                 return;
             const auto shaped = [&](save::model::TerrainGrid& g) { return rct3::park::ground::shape_ground(g, l.before, *l.shape, l.middle, reach, l.along, amount, l.passes); };
-            auto trial = try_shape(scene, &scene->grid, shaped);
+            auto trial = try_shape(&scene->land, &scene->grid, shaped);
             // Short of cash, the step goes as far as the cash pays for, the ground paid for corner by corner as it moves now.
             const f32 allowance = static_cast<f32>(std::max<i64>(scene->park.cash.value_or(units::Money { }).value - 1, 0)) / rct3::park::ground::kShapeCost;
             for (i32 tries = 0; tries < 8 && trial && scene->park.cash && moved_since(&scene->grid, &trial->first) > allowance; ++tries)
@@ -364,7 +364,7 @@ namespace rct3::scene
                 if (tries == 0)
                     simulation::park::cannot_pay(scene->park);
                 amount = l.amount + (amount - l.amount) * std::min(0.95f, allowance / moved_since(&scene->grid, &trial->first));
-                trial = try_shape(scene, &scene->grid, shaped);
+                trial = try_shape(&scene->land, &scene->grid, shaped);
             }
             if (!trial)
                 return;
@@ -400,7 +400,7 @@ namespace rct3::scene
                 const f32 share = std::max(std::abs(at.y - l.press_y) - rct3::park::ground::kDragDeadZone.value, 0.0f) * rct3::park::ground::kSmoothDragRate;
                 if (share == l.amount || !l.start)
                     return;
-                auto trial = try_shape(scene, &*l.start, [&](save::model::TerrainGrid& g) { return rct3::park::ground::smooth_ground(g, tool.tool, l.middle, reach, share, std::numeric_limits<f32>::infinity(), l.target, 1, free); });
+                auto trial = try_shape(&scene->land, &*l.start, [&](save::model::TerrainGrid& g) { return rct3::park::ground::smooth_ground(g, tool.tool, l.middle, reach, share, std::numeric_limits<f32>::infinity(), l.target, 1, free); });
                 if (!trial)
                     return;
                 l.amount = share;
@@ -414,7 +414,7 @@ namespace rct3::scene
                 l.target = rct3::park::ground::mean_height(scene->grid, *spot, 1);
             const f32 most = static_cast<f32>(l.spray_speed) * rct3::park::ground::kSprayRate * rct3::park::ground::kSmoothSprayShare * std::min(elapsed, kLongestStep).value;
             const u64 seed = ++l.passes;
-            auto trial = try_shape(scene, &scene->grid, [&](save::model::TerrainGrid& g) { return rct3::park::ground::smooth_ground(g, tool.tool, *spot, reach, 1, most, l.target, seed, free); });
+            auto trial = try_shape(&scene->land, &scene->grid, [&](save::model::TerrainGrid& g) { return rct3::park::ground::smooth_ground(g, tool.tool, *spot, reach, 1, most, l.target, seed, free); });
             if (!trial || trial->second <= 0)
                 return;
             l.amount += trial->second;
@@ -664,7 +664,7 @@ namespace rct3::scene
         if (auto panel = panel_of(scene))
             panel->hide();
         l.tool = LandTools::Tool::None;
-        end_stroke(scene);
+        end_stroke(&scene->land);
         l.tile.reset();
         l.holds = { };
         l.before = { };
@@ -804,7 +804,7 @@ namespace rct3::scene
         }
         if (l.tool == LandTools::Tool::None || !input.down)
         {
-            end_stroke(scene);
+            end_stroke(&scene->land);
             l.tile.reset();
             // Which way the pointer goes over the ground, read again each time it has gone a little way.
             if (l.tool != LandTools::Tool::Shape || !l.shape || input.over_interface)

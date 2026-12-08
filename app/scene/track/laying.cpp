@@ -142,10 +142,10 @@ namespace rct3::scene::track
     {
 
         /// The catalogue's piece the ride's track ends with, laid as it is.
-        std::optional<rct3::park::track::LaidPiece> last_piece(const park::ParkScene* scene, const TrackBuilding* b)
+        std::optional<rct3::park::track::LaidPiece> last_piece(const save::model::RideModel* rides, const TrackBuilding* b)
         {
             const rct3::park::track::PieceCatalogue* c = catalogue(b);
-            const save::model::Ride& ride = scene->rides.rides.at(b->ride->value);
+            const save::model::Ride& ride = rides->rides.at(b->ride->value);
             if (c == nullptr || !ride.track || ride.track->pieces.empty())
                 return std::nullopt;
             const save::model::TrackPiece& last = ride.track->pieces.back();
@@ -156,10 +156,10 @@ namespace rct3::scene::track
         }
 
         /// The colours a new track starts in, as its kind's file sets them.
-        save::model::RideColours starting_colours(const park::ParkScene* scene, const TrackBuilding* b)
+        save::model::RideColours starting_colours(const std::vector<rct3::park::track::TrackRules>* track_rules, const TrackBuilding* b)
         {
             const rct3::park::track::PieceCatalogue* c = catalogue(b);
-            const rct3::park::track::TrackRules rules = b->ride->value < scene->track_rules.size() ? scene->track_rules[b->ride->value] : rct3::park::track::TrackRules { };
+            const rct3::park::track::TrackRules rules = b->ride->value < track_rules->size() ? (*track_rules)[b->ride->value] : rct3::park::track::TrackRules { };
             return c != nullptr ? rct3::park::track::starting_colours(rules, c->pieces) : save::model::RideColours { };
         }
 
@@ -168,7 +168,7 @@ namespace rct3::scene::track
     save::model::RideColours next_colours(const park::ParkScene* scene, const TrackBuilding* b)
     {
         const save::model::Ride& ride = scene->rides.rides.at(b->ride->value);
-        return b->colours.value_or(ride.track && !ride.track->pieces.empty() ? ride.track->pieces.back().colours : starting_colours(scene, b));
+        return b->colours.value_or(ride.track && !ride.track->pieces.empty() ? ride.track->pieces.back().colours : starting_colours(&scene->track_rules, b));
     }
 
     std::optional<std::span<const std::string>> platform_names(TrackBuilding* b, std::string_view overlay, const config::game::GameInstall* install)
@@ -225,13 +225,13 @@ namespace rct3::scene::track
             rct3::park::track::LaidPiece laid;
         };
 
-        std::optional<BuiltPiece> built_piece(const park::ParkScene* scene, const rct3::park::track::PieceCatalogue* c, const save::model::TrackPiece* piece)
+        std::optional<BuiltPiece> built_piece(const std::vector<save::model::PlacedObject>* objects, const rct3::park::track::PieceCatalogue* c, const save::model::TrackPiece* piece)
         {
-            const auto object = std::ranges::find(scene->objects, piece->scenery, &save::model::PlacedObject::id);
+            const auto object = std::ranges::find(*objects, piece->scenery, &save::model::PlacedObject::id);
             const auto laid = laid_piece(c, piece);
-            if (object == scene->objects.end() || !laid)
+            if (object == objects->end() || !laid)
                 return std::nullopt;
-            return BuiltPiece { save::model::PlacedObjectIndex { static_cast<usize>(object - scene->objects.begin()) }, *laid };
+            return BuiltPiece { save::model::PlacedObjectIndex { static_cast<usize>(object - objects->begin()) }, *laid };
         }
 
     } // namespace
@@ -371,8 +371,8 @@ namespace rct3::scene::track
         if (const auto around = b->selected && c != nullptr && !starting ? rct3::park::track::piece_neighbours(*ride.track, *b->selected) : std::nullopt)
         {
             // NOLINTNEXTLINE(clang-analyzer-core.NonNullParamChecker): `c` is checked in the condition above; the analyzer loses track of it
-            const auto before = built_piece(scene, c, &ride.track->pieces[around->before]);
-            const auto after = built_piece(scene, c, &ride.track->pieces[around->after]);
+            const auto before = built_piece(&scene->objects, c, &ride.track->pieces[around->before]);
+            const auto after = built_piece(&scene->objects, c, &ride.track->pieces[around->after]);
             b->tip.reset();
             if (before && after)
             {
@@ -385,7 +385,7 @@ namespace rct3::scene::track
             b->selected.reset();
         if (c == nullptr || (starting ? !b->aim : !b->tip) || (!starting && rules.one_piece))
             return;
-        b->candidates = between ? std::move(*between) : starting ? rct3::park::track::starting_pieces(c->pieces) : rct3::park::track::pieces_after(c->pieces, b->tip->end, last_piece(scene, b));
+        b->candidates = between ? std::move(*between) : starting ? rct3::park::track::starting_pieces(c->pieces) : rct3::park::track::pieces_after(c->pieces, b->tip->end, last_piece(&scene->rides, b));
         // A ride built back from its station goes on from where its first piece starts: pieces laid backwards
         // from there, then kept in the track's own direction.
         // shortcut: the way follows the ride's file, never the player, upgrade with a forward and backward button.
@@ -629,7 +629,7 @@ namespace rct3::scene::track
         const save::model::Ride& ride = scene->rides.rides.at(b->ride->value);
         if (c == nullptr || !b->ghost || b->off_water || b->clashes || !b->picked || !ride.track)
             return;
-        const auto over = b->selected ? built_piece(scene, c, &ride.track->pieces.at(*b->selected)) : std::nullopt;
+        const auto over = b->selected ? built_piece(&scene->objects, c, &ride.track->pieces.at(*b->selected)) : std::nullopt;
         if (b->selected && !over)
             return;
         if (over && over->laid == *b->picked)
@@ -760,7 +760,7 @@ namespace rct3::scene::track
     {
         const rct3::park::track::PieceCatalogue* c = catalogue(b);
         const save::model::Ride& ride = scene->rides.rides.at(b->ride->value);
-        const auto last = last_piece(scene, b);
+        const auto last = last_piece(&scene->rides, b);
         if (b->completing)
         {
             b->completing.reset();

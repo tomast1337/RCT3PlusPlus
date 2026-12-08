@@ -57,11 +57,11 @@ namespace rct3::scene
 
         /// What `symbol` costs, as the build lists price it; nothing until they are read or for one they lack.
         /// shortcut: found by its symbol alone; match the overlay too once items of two overlays share a symbol.
-        units::Money price_of(const park::ParkScene* scene, std::string_view symbol)
+        units::Money price_of(const BuildMenus* build, std::string_view symbol)
         {
-            if (!items_loaded(&scene->build))
+            if (!items_loaded(build))
                 return { };
-            const auto& items = scene->build.items.get();
+            const auto& items = build->items.get();
             const auto item = std::ranges::find(items, symbol, &rct3::park::BuildItem::symbol);
             return item == items.end() ? units::Money { } : item->price;
         }
@@ -268,7 +268,7 @@ namespace rct3::scene
         const rct3::park::StructureProblem problem = rct3::park::structure_problem(*t.structure, *t.pointed_tile, t.turn, t.ghost_items, scene->models, t.solids, scene->footpaths.paths, scene->grid);
         t.cost = { };
         for (const save::model::PlacedObject& o : t.ghost_items)
-            t.cost += price_of(scene, o.symbol);
+            t.cost += price_of(&scene->build, o.symbol);
         const bool affordable = !scene->park.cash || *scene->park.cash >= t.cost;
         if (!moved && problem == t.problem && affordable == t.affordable && !t.ghost_mesh.vertices.empty())
             return;

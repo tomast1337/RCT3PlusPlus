@@ -132,11 +132,9 @@ namespace rct3::scene::park
         constexpr f32 kFocusZoomOut = 2;               ///< A message's camera looks from this many times the round view's distance (ours)
         constexpr f32 kFocusClosest = 20;              ///< But no closer, so a small stall shows with what is round it (ours)
         // Values for photos at photo spots.
-        constexpr units::Radians kPhotoPitch { 0.15f }; ///< Down: near eye level
-        constexpr f32 kPhotoClosest = 3;                ///< Of the eye from the party
-        constexpr f32 kPhotoPersonTall = 1.8f;          ///< Framed from the feet up to this high
-        /// Of the pointer between pressing and letting go, in interface units, beyond which it is no click.
-        constexpr f32 kClickSlack = 4;
+        constexpr units::Radians kPhotoPitch { 0.15f };           ///< Down: near eye level
+        constexpr f32 kPhotoClosest = 3;                          ///< Of the eye from the party
+        constexpr f32 kPhotoPersonTall = 1.8f;                    ///< Framed from the feet up to this high
         constexpr i32 kFahrenheit = 1;                            ///< The temperature units option's choice for Fahrenheit
         constexpr std::string_view kTapeFence = "KeepClearFence"; ///< Closes a broken ride off until it is fixed
         constexpr std::string_view kTapeFenceOverlay = "Style\\Vanilla\\style";
@@ -145,9 +143,6 @@ namespace rct3::scene::park
         constexpr std::string_view kNo = "SMB_Label_No";
         constexpr std::string_view kPrizeName = "prize_won"; ///< The box telling a prize won, one at a time
         constexpr std::string_view kChallengeName = "challenge_offered";
-        constexpr glm::vec4 kDeleteMarkColour { 1.0f, 0.35f, 0.3f, 0.9f };
-
-        constexpr units::Seconds kHoverPickInterval { 0.1f }; ///< Between looks at what is under the pointer, for its look
 
         /// The sky and the light as the day clock shows them, with a look that is fading out over them.
         void show_time_of_day(ParkScene& scene, glm::vec3 viewer)
@@ -183,87 +178,6 @@ namespace rct3::scene::park
 
     namespace
     {
-        /// Whether the object is one of the park's entrances, which a click opens the park's window on.
-        bool park_entrance(const ParkScene& scene, const save::model::PlacedObject& o)
-        {
-            const auto model = scene.models.find(rct3::park::object::model_ref(o));
-            return !o.hidden && model != scene.models.end() && model->second.category == std::to_underlying(rct3::park::ItemCategory::ParkEntrance);
-        }
-
-        /// What putting a broken path item back new costs: the price of the object it stands as.
-        units::Money replace_price(const ParkScene& scene, u64 object)
-        {
-            const auto o = std::ranges::find(scene.objects, object, &save::model::PlacedObject::id);
-            const auto model = o != scene.objects.end() ? scene.models.find(rct3::park::object::model_ref(*o)) : scene.models.end();
-            return { model != scene.models.end() ? model->second.price : 0 };
-        }
-
-        /// The build lists' item that the park's content entry `id` names, by its place in them; none before they
-        /// are read or when they lack it.
-        std::optional<usize> content_item(const ParkScene& scene, u64 id)
-        {
-            const auto entry = std::ranges::find(scene.park_model.content.entries, id, &save::model::AssetRequirement::id);
-            if (entry == scene.park_model.content.entries.end())
-                return std::nullopt;
-            const auto catalogue = loaded_items(&scene.build);
-            const auto item = std::ranges::find_if(catalogue, [&](const rct3::park::BuildItem& b) { return strings::equals_ignoring_case(b.symbol, entry->symbol) && strings::equals_ignoring_case(b.overlay, entry->overlay_stem); });
-            return item != catalogue.end() ? std::optional(static_cast<usize>(item - catalogue.begin())) : std::nullopt;
-        }
-
-        /// The string key of the name of the park's content entry `id`, as its build list or path style names it;
-        /// empty when neither is known.
-        std::string_view content_name(const ParkScene& scene, u64 id)
-        {
-            if (const auto item = content_item(scene, id))
-                return loaded_items(&scene.build)[*item].name_text;
-            const auto entry = std::ranges::find(scene.park_model.content.entries, id, &save::model::AssetRequirement::id);
-            if (entry == scene.park_model.content.entries.end() || (entry->kind != save::model::AssetKind::PathType && entry->kind != save::model::AssetKind::QueueType))
-                return { };
-            const auto style = std::ranges::find_if(scene.footpaths.styles, [&](const rct3::park::path::PathStyle& s) { return s.queue == (entry->kind == save::model::AssetKind::QueueType) && strings::equals_ignoring_case(s.name, entry->symbol); });
-            return style != scene.footpaths.styles.end() ? std::string_view(style->name_text) : std::string_view { };
-        }
-
-        ui::screens::management::ManagementFacts management_facts(const ParkScene& scene)
-        {
-            const auto broken = simulation::replacement(scene.sim, [&](u64 object) { return replace_price(scene, object); });
-            return {
-                .park = &scene.park_model,
-                .state = &scene.park,
-                .people = &scene.people,
-                .rides = &scene.rides,
-                .broken_items = broken.items,
-                .replace_cost = broken.cost,
-                .goals = scene.goal_readings,
-                .animal_houses = !scene.sim.registry.view<simulation::AnimalHouse>().empty(),
-                .staff_looks = scene.staff_looks,
-                .zero_time = scene.park.zero_time,
-                .research = &scene.research,
-                .research_left = scene.research_items ? std::optional(std::span<const simulation::ResearchItem>(*scene.research_items)) : std::nullopt,
-                .research_name = [&scene](u64 id) { return content_name(scene, id); },
-                .species_name =
-                    [&scene](std::string_view species) {
-                        const auto catalogue = loaded_items(&scene.build);
-                        const auto item = std::ranges::find_if(catalogue, [&](const rct3::park::BuildItem& b) { return b.kind == rct3::park::BuildKind::Animal && strings::equals_ignoring_case(b.symbol, species); });
-                        return item != catalogue.end() ? std::string_view(item->group_text) : std::string_view { };
-                    },
-                .theme_title =
-                    [&scene](i32 theme) {
-                        const auto catalogue = loaded_items(&scene.build);
-                        const auto item = std::ranges::find_if(catalogue, [&](const rct3::park::BuildItem& b) { return b.style_index == theme && !b.style_title.empty(); });
-                        return item != catalogue.end() ? strings::to_utf16(item->style_title) : std::u16string { };
-                    },
-                .takings =
-                    [&scene](u64 id) {
-                        ui::screens::management::AttractionTakings t;
-                        for (const auto [e, a] : scene.sim.registry.view<simulation::Attraction>().each())
-                            if (id != 0 && a.saved == id)
-                                t = { .income = t.income + a.income, .customers = t.customers + a.customers };
-                        return t;
-                    },
-                .campaign = scene.campaign,
-            };
-        }
-
         /// Marks the simulated rides and stalls that do not fit the scenery round them, for the park's inspector.
         // shortcut: judged as the park opens and each month, so a ride or stall placed since waits till then; judge
         // on placing too if players notice.
@@ -284,82 +198,6 @@ namespace rct3::scene::park
             if (const auto stall = std::ranges::find(scene.rides.stalls, id, [](const save::model::Stall& s) { return s.base.id; }); stall != scene.rides.stalls.end())
                 return rct3::park::AttractionRef { Kind::Stall, static_cast<usize>(stall - scene.rides.stalls.begin()) };
             return std::nullopt;
-        }
-
-        /// What the pointer is on: an attraction, a person of the shown people, a prop of the objects or a zoo
-        /// animal, in its crate or out.
-        struct Picked
-        {
-            std::optional<rct3::park::AttractionRef> attraction;
-            std::optional<usize> person;
-            std::optional<save::model::PlacedObjectIndex> prop;
-            std::optional<entt::entity> animal;
-        };
-
-        /// What is under the pointer at `at`, in interface units on a screen of `size`: the nearest of an
-        /// attraction, a prop and a person.
-        Picked picked_at(const ParkScene& scene, ui::Point at, ui::Point size)
-        {
-            if (size.x <= 0 || size.y <= 0)
-                return { };
-            const glm::vec2 ndc { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y };
-            const rct3::park::Ray ray = rct3::park::view_ray(scene.camera, size.x / size.y, ndc);
-            // What is hidden cannot be clicked.
-            if (scene.pick_boxes_of != scene.objects.size())
-                place_objects(scene);
-            const auto object = rct3::park::object::pick_object(ray, scene.pick_boxes, scene.grid, [&](usize i) {
-                const save::model::PlacedObject& o = scene.objects[i];
-                return scene.show_scenery && !o.hidden && (scene.attractions.contains(o.id) || o.fixture || clickable_prop(scene, o) || park_entrance(scene, o));
-            });
-            std::vector<glm::mat4> placements;
-            if (scene.show_people)
-            {
-                placements.reserve(scene.shown_people.size());
-                for (const ShownPerson& p : scene.shown_people)
-                    placements.push_back(scene.simulate && p.guest != entt::null ? glm::translate(glm::mat4(1.0f), standing_at(scene, p)) : p.pose.world);
-            }
-            const auto person = rct3::park::object::pick_person(ray, placements, scene.grid);
-            // An animal is hit in the box round its body at rest, a crate in about the crate's.
-            std::optional<entt::entity> animal;
-            f32 animal_distance = rct3::park::object::ground_hit(ray, scene.grid).value_or(rct3::park::kFar);
-            const auto hit_animal = [&](entt::entity e, const glm::mat4& world, glm::vec3 low, glm::vec3 high) {
-                const glm::mat4 back = glm::inverse(world);
-                const rct3::park::Ray local { glm::vec3(back * glm::vec4(ray.origin, 1.0f)), glm::vec3(back * glm::vec4(ray.direction, 0.0f)) };
-                if (const auto t = rct3::park::object::box_hit(local, low, high); t && *t < animal_distance)
-                {
-                    animal_distance = *t;
-                    animal = e;
-                }
-            };
-            if (scene.show_scenery)
-            {
-                const DrawnAnimals& drawn = scene.drawn_animals;
-                for (usize i = 0; i < drawn.placed.size() && i < drawn.placed_animals.size(); ++i)
-                    hit_animal(drawn.placed_animals[i], drawn.placed[i].world, drawn.placed[i].body->low, drawn.placed[i].body->high);
-                constexpr glm::vec3 kCrateHalf { 0.8f, 1.6f, 0.8f };
-                for (const entt::entity e : drawn.crated)
-                    if (const auto* pose = scene.sim.registry.try_get<simulation::Pose>(e))
-                        hit_animal(e, glm::translate(glm::mat4(1.0f), pose->position), { -kCrateHalf.x, 0, -kCrateHalf.z }, kCrateHalf);
-                // A toy, in about its size; it opens its own window as an animal does.
-                constexpr glm::vec3 kToyHalf { 0.5f, 0.8f, 0.5f };
-                for (const auto [e, toy, pose] : scene.sim.registry.view<const simulation::Toy, const simulation::Pose>().each())
-                    hit_animal(e, glm::translate(glm::mat4(1.0f), pose.position), { -kToyHalf.x, 0, -kToyHalf.z }, kToyHalf);
-            }
-            // Scenery's boxes are loose round its models, so an animal seen through one takes the click; only a
-            // nearer attraction or person keeps it.
-            const bool attraction_first = object && object->distance < animal_distance && scene.attractions.contains(scene.objects[object->index].id);
-            if (animal && (!person || animal_distance < person->distance) && !attraction_first)
-                return { .animal = animal };
-            if (person && (!object || person->distance < object->distance))
-                return { .attraction = std::nullopt, .person = person->index, .prop = std::nullopt };
-            // A fence the park built takes the click and does nothing with it, as in the game; a changing room
-            // opens its panel.
-            if (!object || (scene.objects[object->index].fixture && !pool_room(scene, scene.objects[object->index])))
-                return { };
-            const auto owner = scene.attractions.find(scene.objects[object->index].id);
-            if (owner != scene.attractions.end())
-                return { .attraction = owner->second, .person = std::nullopt, .prop = std::nullopt };
-            return { .attraction = std::nullopt, .person = std::nullopt, .prop = save::model::PlacedObjectIndex { object->index } };
         }
 
         /// The people as the map draws them.
@@ -485,588 +323,17 @@ namespace rct3::scene::park
         frame::fly_darts(&scene, elapsed);
         frame::move_view(&scene, &input, over, &options, elapsed);
         auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName);
-        // What a click would open, for the pointer's look; not looked at every frame, as picking walks the park.
-        scene.since_hover_pick += elapsed;
-        if (over || !pointer.present || !info || scene.turning || scene.dragging)
-            scene.hover_pickable = false;
-        else if (scene.since_hover_pick >= kHoverPickInterval)
-        {
-            const profiling::Scope zone("HoverPick");
-            const ui::Rect screen = desktop.root().rect();
-            const Picked picked = picked_at(scene, pointer.position, { screen.width(), screen.height() });
-            scene.hover_pickable = picked.person || picked.attraction || picked.prop || picked.animal;
-            scene.since_hover_pick = { };
-        }
+        frame::pick_hover(&scene, pointer, over, info, elapsed);
         if (info)
         {
             const profiling::Scope zone("InfoPanel");
-            mark_train(scene, *info);
-            // A double click on a ride's round view rides along on it, as the ride camera key does; on an
-            // animal's, AnimalCam goes with it.
-            const bool view_double = info->take_view_double_click() && !scene.riding_along();
-            if (view_double && scene.shown && scene.shown->kind == rct3::park::AttractionRef::Kind::Ride)
-                ride_cam(scene, assets, scene.shown->ride());
-            else if (view_double && scene.shown_animal)
-                ride_animal(scene, assets, *scene.shown_animal, AnimalEye::Follow);
-            // Pressing the park puts open colours away without picking.
-            if ((pointer.down || input.right) && !over && info->painting())
-                info->close_palette();
-            // A stroke paints the patrol area while the left button is held over the park; its page shows the area
-            // again when the stroke ends.
-            const ui::Rect view = desktop.root().rect();
-            if (paint_patrol(scene, pointer.position, { view.width(), view.height() }, pointer.down && !input.right && !input.middle && (scene.patrol_stroke || !over)))
-                show_info_page(scene, *info, assets, options);
-            // A toy's window goes once the toy wears through, and shows it again as it wears or is played with.
-            if (scene.shown_animal && !scene.sim.registry.valid(*scene.shown_animal))
-                frame::hide_info(&scene);
-            else if (const auto* toy = scene.shown_animal ? scene.sim.registry.try_get<simulation::Toy>(*scene.shown_animal) : nullptr)
-                if (toy->condition.value != scene.shown_toy.condition.value || (toy->player != entt::null) != scene.shown_toy.played_with)
-                    show_info_page(scene, *info, assets, options);
-            // An animal's window shows what it does again once it goes into or out of its crate, or gets out, and
-            // shows guests' thoughts about it and its adopters as they change.
-            if (const auto* shown = scene.shown_animal ? scene.sim.registry.try_get<simulation::Animal>(*scene.shown_animal) : nullptr)
-                if (scene.shown_animal_doing != animal_doing(scene.sim.registry, *scene.shown_animal, *shown))
-                    show_info_page(scene, *info, assets, options);
-            // A person picked up hangs over what the pointer is on; a right click puts them back.
-            hold_person(scene, pointer.position, { view.width(), view.height() }, input.right && !over ? Hold::GiveBack : Hold::Carry);
-            // A stroke over the ground while the path panel shows its controls lays paths on every tile it spans.
-            const bool going = !scene.footpaths.brush.empty() || scene.footpaths.slope_press.has_value();
-            footpath_drag(scene, pointer.position, { view.width(), view.height() }, { .down = pointer.down && !input.middle && (going || !over), .over_interface = over, .shift = input.shift, .control = input.control, .cancel = input.right });
-            // The tools below work with the left button alone.
-            const ToolInput tool_input { .down = pointer.down && !input.right && !input.middle, .over_interface = over, .shift = input.shift };
-            update_ride_looks(device, scene, assets);
-            update_ride_placing(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input, input.commands);
-            update_land_tools(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input, elapsed);
-            update_enclosing(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input);
-            update_pooling(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input, typing(scene) ? std::span<const ui::PlayCommand> { } : std::span(input.commands));
-            // The area delete tool marks the tiles a drag spans; its panel clears them or deletes what stands there.
-            DeleteTools& deleting = scene.deleting;
-            const bool area = deleting.tool == DeleteTools::Tool::Area;
-            const auto tile = area && !over ? ground_tile(scene, pointer.position, { view.width(), view.height() }) : std::nullopt;
-            if (area && pointer.down && !input.right && !input.middle && (deleting.dragging || tile))
-            {
-                if (!deleting.dragging)
-                    deleting.corner = tile;
-                deleting.dragging = true;
-                if (tile)
-                    deleting.other = tile;
-            }
-            else
-                deleting.dragging = false;
-            if (auto panel = desktop.root().find_as<ui::screens::build::DeleteAreaPanel>(kDeleteAreaName); panel && area)
-            {
-                panel->set_marked(deleting.corner.has_value());
-                const auto asked = panel->take_action();
-                if (asked == ui::screens::build::DeleteAreaAction::Delete && deleting.corner && deleting.other)
-                    delete_area(scene, assets, *deleting.corner, *deleting.other);
-                if (asked)
-                {
-                    deleting.corner.reset();
-                    deleting.other.reset();
-                }
-            }
-            std::optional<std::array<i32, 4>> marks;
-            if (area && deleting.corner && deleting.other)
-                marks = std::array { std::min(deleting.corner->col, deleting.other->col), std::min(deleting.corner->row, deleting.other->row), std::max(deleting.corner->col, deleting.other->col), std::max(deleting.corner->row, deleting.other->row) };
-            else if (tile)
-                marks = std::array { tile->col, tile->row, tile->col, tile->row };
-            if (marks != deleting.drawn)
-            {
-                rct3::park::TerrainMesh mesh;
-                if (marks)
-                    rct3::park::tile_marks(mesh, scene.grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, kDeleteMarkColour);
-                set_view_lines(device, scene.delete_marks, mesh);
-                deleting.drawn = marks;
-            }
-            update_structure_tools(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input, input.commands);
-            // What the delete menu's tool takes at `at`: an attraction is asked about first; a changing room, a prop
-            // or a path goes at once, and the tool stays out.
-            const auto delete_under = [&](ui::Point at, ui::Point size) {
-                const Picked picked = picked_at(scene, at, size);
-                if (picked.attraction)
-                    ask_demolish(scene, *assets.strings, assets.palette, { *picked.attraction });
-                else if (const auto room = picked.prop ? pool_room(scene, scene.objects[picked.prop->value]) : std::nullopt)
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::RemovePoolRoom { .room = { scene.pools.rooms[*room].col, scene.pools.rooms[*room].row } });
-                else if (picked.prop)
-                    ask_delete_props(scene, std::span(&*picked.prop, 1));
-                else if (const auto path = footpath_at(scene, at, size))
-                    remove_footpaths(scene, assets, std::span(&*path, 1));
-                // What was taken stays among the objects, hidden: the tools out see its room free again.
-                scene.placing.solids_of.reset();
-                scene.footpaths.solids_of.reset();
-            };
-            // A click is the left button pressed and let go over the park without the pointer going far.
-            if (pointer.down && !scene.press && !over && !input.right && !input.middle)
-            {
-                scene.press = pointer.position;
-                scene.stroke.clear();
-            }
-            // While pressed, the pointer's way over a pool's water, for the waves it may draw there.
-            if (pointer.down && scene.press && view.width() > 0 && view.height() > 0)
-            {
-                const glm::vec2 ndc { 2 * pointer.position.x / view.width() - 1, 1 - 2 * pointer.position.y / view.height() };
-                const rct3::park::Ray ray = rct3::park::view_ray(scene.camera, view.width() / view.height(), ndc);
-                if (const auto hit = rct3::park::water::water_hit(ray, scene.water.surface))
-                    if (const glm::vec3 at = ray.origin + ray.direction * *hit; rct3::park::pools::on_pool_water(scene.pools, scene.grid, { at.x, at.z }))
-                        scene.stroke.push_back({ at.x, at.z, scene.clock });
-            }
-            if (!pointer.down && scene.press)
-            {
-                const ui::Point from = *std::exchange(scene.press, std::nullopt);
-                const bool still = std::abs(pointer.position.x - from.x) <= kClickSlack && std::abs(pointer.position.y - from.y) <= kClickSlack;
-                const ui::Rect screen = desktop.root().rect();
-                // While the path panel shows its controls, a click on the ground picks where the path starts.
-                // While painting a patrol area, the left button paints and does not pick.
-                if (scene.holding)
-                    hold_person(scene, pointer.position, { screen.width(), screen.height() }, still && !over ? Hold::PutDown : Hold::Carry);
-                else if (painting_patrol(scene) || land_tool(scene) || scene.deleting.tool == DeleteTools::Tool::Area || scene.structures.tool == StructureTools::Tool::Grab || scene.enclosing.item || scene.pooling.item)
-                    ;
-                else if (!still && scene.deleting.tool == DeleteTools::Tool::None && scene.structures.tool == StructureTools::Tool::None && !ride_placing(scene) && !scene.building.ride)
-                {
-                    // With no tool out, a line or a circle drawn on a pool's water makes waves or a whirlpool there.
-                    if (auto wave = rct3::park::pools::drawn_wave(scene.pools, scene.grid, scene.stroke, scene.park_clock))
-                    {
-                        constexpr usize kMostDrawn = rct3::park::pools::kMaxPoolWaves / 2; ///< Chosen by eye: the rest are the machines'
-                        if (scene.drawn_waves.size() >= kMostDrawn)
-                            scene.drawn_waves.erase(scene.drawn_waves.begin());
-                        scene.drawn_waves.push_back(*wave);
-                    }
-                }
-                else if (still && !over && scene.deleting.tool == DeleteTools::Tool::One)
-                    delete_under(pointer.position, { screen.width(), screen.height() });
-                else if (still && !over && (structure_tools_click(scene) || ride_placing_click(device, scene, assets) || track::track_building_click(scene, assets, pointer.position, { screen.width(), screen.height() })))
-                    ;
-                else if (still && !over && !footpath_click(scene, pointer.position, { screen.width(), screen.height() }, input.control) && !footpath_panel_open(scene) && !scene.building.ride)
-                {
-                    // Not with the path panel or track building out: a click they did not take would open a window
-                    // in their place and put them away.
-                    const Picked picked = picked_at(scene, pointer.position, { screen.width(), screen.height() });
-                    // A crate is opened by a click on it, with no window, and one round a darted animal is picked up
-                    // to carry home; an animal out of it opens its window.
-                    const auto* clicked = picked.animal ? scene.sim.registry.try_get<simulation::Animal>(*picked.animal) : nullptr;
-                    if (clicked != nullptr && clicked->job == simulation::AnimalJob::Crated)
-                        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::OpenCrate { .animal = *picked.animal });
-                    else if (clicked != nullptr && clicked->job == simulation::AnimalJob::AwaitingPickup)
-                        (void)pick_up_animal(scene, *picked.animal);
-                    else if (picked.animal)
-                        open_animal(scene, *info, *picked.animal, assets, options);
-                    else if (picked.person)
-                        open_person(scene, *info, *picked.person, assets, options);
-                    else if (picked.attraction)
-                        open_info(scene, *info, *picked.attraction, assets, options);
-                    else if (picked.prop)
-                    {
-                        // An entrance opens the park's window, and its own panel too on the park's land.
-                        const save::model::PlacedObject& o = scene.objects[picked.prop->value];
-                        if (park_entrance(scene, o))
-                            open_management_window(desktop, ui::screens::management::ManagementTopic::ParkOperations, 0, management_facts(scene), *assets.strings, assets.palette, info_units(assets, options));
-                        // A changing room's window opens on the tab last open in one.
-                        if (pool_room(scene, o))
-                            open_prop(scene, *info, *picked.prop, assets, options, scene.room_tab.value_or(ui::screens::info::SceneryTab::RoomDetails));
-                        else if (clickable_prop(scene, o))
-                            open_prop(scene, *info, *picked.prop, assets, options);
-                    }
-                    else
-                        ripple_at(scene, pointer.position, { screen.width(), screen.height() });
-                }
-            }
-            if (input.right || input.middle)
-                scene.press.reset();
-            // A right click deletes what is under the pointer with the tools that build or place things one by one, as
-            // the delete menu's tools do, and with the structure and land tools; the tool stays out. Escape puts
-            // any away.
-            if (input.right && !scene.right_press && !over)
-                scene.right_press = pointer.position;
-            else if (!input.right && scene.right_press)
-            {
-                const ui::Point from = *std::exchange(scene.right_press, std::nullopt);
-                const ui::Rect screen = desktop.root().rect();
-                // Only a still click: a right drag moves the camera and leaves the tool out, as in the game.
-                const bool still = std::abs(pointer.position.x - from.x) <= kClickSlack && std::abs(pointer.position.y - from.y) <= kClickSlack;
-                if (!still)
-                    ;
-                else if (scene.pooling.item)
-                {
-                    // A pool tool takes up the pool square pointed at first.
-                    if (!over && !delete_pool_square(scene, pointer.position, { screen.width(), screen.height() }))
-                        delete_under(pointer.position, { screen.width(), screen.height() });
-                }
-                else if (ride_placing(scene) || scene.deleting.tool != DeleteTools::Tool::None || scene.enclosing.item || scene.structures.tool != StructureTools::Tool::None)
-                {
-                    if (!over)
-                        delete_under(pointer.position, { screen.width(), screen.height() });
-                }
-                else if (land_tool(scene))
-                {
-                    // A waterfall pointed at goes first.
-                    if (!over && !delete_waterfall(scene, pointer.position, { screen.width(), screen.height() }))
-                        delete_under(pointer.position, { screen.width(), screen.height() });
-                }
-                else if (!over)
-                    (void)footpath_sell(scene, pointer.position, { screen.width(), screen.height() });
-            }
-            // An attraction's page follows the running park. Any page shows again once a crash closed its ride.
-            scene.since_info_page += elapsed;
-            if (scene.shown && std::exchange(scene.shown_closed, false))
-            {
-                scene.since_info_page = { };
-                show_info_page(scene, *info, assets, options);
-            }
-            else if (scene.shown && scene.simulate && scene.since_info_page >= kLivePageInterval)
-            {
-                scene.since_info_page = { };
-                follow_info_page(scene, *info, assets, options);
-            }
-            const auto action = info->take_action();
-            if (action && scene.shown_prop && *action < scene.prop_tabs.size() && scene.prop_tabs[*action] == ui::screens::info::SceneryTab::Destroy)
-            {
-                // Pulled down and paid for, as in the game; the panel goes with it (show_changed_scenery).
-                ask_delete_props(scene, std::span(&*scene.shown_prop, 1));
-            }
-            // Moving a prop or placing more of it puts the other tools away, as a pick from a list does, and the panel.
-            if (action && scene.shown_prop && *action < scene.prop_tabs.size() && (scene.prop_tabs[*action] == ui::screens::info::SceneryTab::Move || scene.prop_tabs[*action] == ui::screens::info::SceneryTab::Copy))
-            {
-                if (start_picked_placing(scene, *scene.shown_prop, scene.prop_tabs[*action] == ui::screens::info::SceneryTab::Move ? Pick::Move : Pick::Copy))
-                {
-                    stop_enclosing(scene);
-                    stop_pooling(scene);
-                    track::close_track_building(scene);
-                    close_footpath_panel(scene);
-                    stop_land_tools(scene);
-                    stop_deleting(scene);
-                    stop_structure_tools(scene);
-                    scene.shown_prop.reset();
-                    info->hide();
-                }
-            }
-            // A changing room's construction tab opens the pool panel, to build on at its complex.
-            if (action && scene.shown_prop && *action < scene.prop_tabs.size() && scene.prop_tabs[*action] == ui::screens::info::SceneryTab::RoomConstruction)
-                if (const auto pools = scene.desktop->root().find_as<ui::screens::build::PoolPanel>("pool_panel"); !pools || !pools->showing())
-                    toggle_pool_panel(device, scene, assets, info_units(assets, options).currency);
-            if (action && scene.shown_person && *action < scene.person_tabs.size() && scene.person_tabs[*action] == ui::screens::info::PersonTab::Party)
-                open_party(scene, *info, *scene.shown_person, assets, options);
-            if (action && scene.shown && *action < scene.shown_tabs.size() && scene.shown_tabs[*action] == ui::screens::info::AttractionTab::Construction)
-                scene.construct_requested = *scene.shown;
-            // The fence, entrance and exit buttons each open a panel of looks beside the window.
-            const auto look_of = [](const ui::screens::info::InfoChange& c) -> std::optional<LookOf> {
-                using enum ui::screens::info::AttractionControl;
-                if (c.id == ui::screens::info::control_id(Fence))
-                    return LookOf::Fence;
-                if (c.id == ui::screens::info::control_id(Entrance))
-                    return LookOf::Entrance;
-                if (c.id == ui::screens::info::control_id(Exit))
-                    return LookOf::Exit;
-                return std::nullopt;
-            };
-            // A tracked ride's entrance or exit goes beside its station, a flat ride's round its ground, placed as its
-            // kind's item has it; a flat ride takes its own item, whose size it stands on.
-            const auto start_door = [&](save::model::RideIndex ride, bool exit) {
-                const auto items = loaded_items(&scene.build);
-                std::string overlay = scene.rides.rides.at(ride.value).base.overlay_path;
-                std::ranges::replace(overlay, '\\', '/');
-                // A theme's flat rides share its overlay; the symbol, before its type tag, tells them apart.
-                const std::string_view symbol = scene.rides.rides[ride.value].base.symbol;
-                const std::string_view name = symbol.substr(0, symbol.find(':'));
-                const auto in_overlay = [&](const rct3::park::BuildItem& i) { return !i.entrance.empty() && strings::equals_ignoring_case(i.overlay, overlay); };
-                auto kind = std::ranges::find_if(items, [&](const rct3::park::BuildItem& i) { return in_overlay(i) && strings::equals_ignoring_case(i.symbol, name); });
-                if (kind == items.end())
-                    kind = std::ranges::find_if(items, in_overlay);
-                const auto any = std::ranges::find_if(items, [](const rct3::park::BuildItem& i) { return !i.entrance.empty(); });
-                const auto item = kind != items.end() || scene.rides.rides[ride.value].kind == save::model::RideKind::Flat ? kind : any;
-                if (item == items.end())
-                    return false;
-                // In the look the ride's doors have, where a theme gives it.
-                rct3::park::BuildItem doors = *item;
-                const std::vector<save::model::Station>& stations = scene.rides.rides[ride.value].stations;
-                for (const bool exits : { false, true })
-                {
-                    const u64 id = stations.empty() ? 0 : exits ? stations.front().exit : stations.front().entrance;
-                    const auto placed = id == 0 ? scene.objects.end() : std::ranges::find(scene.objects, id, &save::model::PlacedObject::id);
-                    if (placed == scene.objects.end())
-                        continue;
-                    const std::vector<rct3::park::ride::DoorStyle> styles = rct3::park::ride::door_styles(items);
-                    if (const auto style = rct3::park::ride::style_of(styles, placed->symbol, placed->overlay, exits ? rct3::park::ride::DoorEnd::Exit : rct3::park::ride::DoorEnd::Entrance))
-                    {
-                        const rct3::park::ride::DoorStyle& own = styles[*style];
-                        doors.entrance = own.symbol;
-                        doors.exit = own.exit_symbol;
-                        doors.door_overlay = own.overlay;
-                        doors.entrance_icon = own.icon;
-                        doors.exit_icon = own.exit_icon;
-                        break;
-                    }
-                }
-                return start_door_placing(scene, ride, doors, track::station_pieces(scene, ride, assets), exit);
-            };
-            // A closed circuit goes on to its doors, the entrance first, while its window shows, as in the game.
-            if (const auto ride = std::exchange(scene.doors_requested, std::nullopt); ride && ride->value < scene.rides.rides.size())
-            {
-                const auto& stations = scene.rides.rides[ride->value].stations;
-                const bool entrance = !stations.empty() && stations.front().entrance_spot.has_value();
-                if ((!entrance || stations.front().exit_spot == std::nullopt) && start_door(*ride, entrance))
-                {
-                    stop_land_tools(scene);
-                    scene.ride_looks.ride = *ride;
-                }
-            }
-            // Pressed again, a button puts its panel away; another opens its own in its place. A door's starts
-            // placing one too.
-            if (const auto change = info->take_change(); change && scene.shown && scene.shown->kind == rct3::park::AttractionRef::Kind::Ride && look_of(*change))
-            {
-                const save::model::RideIndex ride = scene.shown->ride();
-                const LookOf of = *look_of(*change);
-                const bool again = scene.ride_looks.ride == ride && scene.ride_looks.of == of;
-                frame::put_tools_away(&scene);
-                if (!again)
-                {
-                    scene.ride_looks.ride = ride;
-                    scene.ride_looks.of = of;
-                    if (of != LookOf::Fence)
-                        (void)start_door(ride, of == LookOf::Exit);
-                }
-                scene.info_after_actions = true;
-            }
-            else if (change && scene.shown && change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Demolish))
-                ask_demolish(scene, *assets.strings, assets.palette, { *scene.shown });
-            else if (change && scene.shown && scene.shown->kind == rct3::park::AttractionRef::Kind::Ride && change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::SaveDesign))
-                scene.designs.asked = scene.shown->ride();
-            // A pool ride's join button opens the pool panel on its paths page, the window staying, as in the game.
-            else if (change && scene.shown && change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::JoinPool))
-                toggle_pool_panel(device, scene, assets, info_units(assets, options).currency, ui::screens::build::PoolPage::Paths);
-            else if (change && scene.shown)
-            {
-                change_attraction(scene, *info, *scene.shown, *change, assets, options);
-                // Longer trains fit fewer times round the track, so the page shows the new limits; a new name, once
-                // applied, and the graph's series show.
-                scene.info_after_actions = scene.info_after_actions || change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Name);
-                if (change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Trains) || change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Cars) || change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::CarKind) || (change->id >= ui::screens::info::control_id(ui::screens::info::AttractionControl::SpeedSeries) && change->id <= ui::screens::info::control_id(ui::screens::info::AttractionControl::LateralSeries)))
-                    show_info_page(scene, *info, assets, options);
-            }
-            else if (change && scene.shown_prop && (change->id == ui::screens::info::kPassportStampsControl || change->id == ui::screens::info::kPassportGiftControl) && scene.sim.registry.ctx().contains<simulation::PassportRules>())
-            {
-                // The rules are the park's, whichever post's window sets them.
-                const auto gifts = simulation::passport_gifts(scene.carried);
-                if (change->id == ui::screens::info::kPassportStampsControl)
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetPassportRules { .stamps = static_cast<u32>(std::clamp<i32>(change->value, 1, static_cast<i32>(simulation::kTuning.surroundings.most_stamps))) });
-                else if (change->value >= 0 && std::cmp_less(change->value, gifts.size()))
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetPassportRules { .gift = gifts[static_cast<usize>(change->value)]->symbol });
-                scene.info_after_actions = true;
-            }
-            else if (const entt::entity home = change && scene.shown_prop ? animal_house_of(scene, scene.objects[scene.shown_prop->value]) : entt::null; home != entt::null)
-            {
-                const auto& house = scene.sim.registry.get<const simulation::AnimalHouse>(home);
-                if (change->id == ui::screens::info::kHouseLocateControl)
-                    scene.camera.target = house.troughs;
-                else if (change->id == ui::screens::info::kHouseCallKeeperControl)
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::CallKeeper { .house = house.object });
-                else if (change->id == ui::screens::info::kHouseScheduleControl && change->value >= 0 && change->value <= std::to_underlying(simulation::FeedingSchedule::Often))
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::FeedAnimals { .house = house.object, .schedule = static_cast<simulation::FeedingSchedule>(change->value) });
-            }
-            else if (const auto room = change && scene.shown_prop ? pool_room(scene, scene.objects[scene.shown_prop->value]) : std::nullopt)
-            {
-                const save::model::PlacedObject& o = scene.objects[scene.shown_prop->value];
-                const save::model::Tile at { scene.pools.rooms[*room].col, scene.pools.rooms[*room].row };
-                // The whole complex is opened or closed, takes the ticket price, the name and the wave settings, all
-                // its rooms alike; each room is inspected on its own, as each ride is. The window shows the change
-                // once it applies.
-                using simulation::actions::PoolEdit;
-                namespace info_ids = ui::screens::info;
-                constexpr std::array<std::pair<i32, PoolEdit>, 9> kEdits { { { info_ids::kPoolTicketControl, PoolEdit::Ticket },
-                                                                             { info_ids::kPoolFluidControl, PoolEdit::Fluid },
-                                                                             { info_ids::kPoolWaveHeightControl, PoolEdit::WaveHeight },
-                                                                             { info_ids::kPoolWaveLengthControl, PoolEdit::WaveLength },
-                                                                             { info_ids::kPoolWaveOnControl, PoolEdit::WaveOn },
-                                                                             { info_ids::kPoolWaveEveryControl, PoolEdit::WaveEvery },
-                                                                             { info_ids::kPoolNameControl, PoolEdit::Name },
-                                                                             { info_ids::kPoolMechanicControl, PoolEdit::Mechanic },
-                                                                             { info_ids::kPoolInspectionControl, PoolEdit::Inspection } } };
-                const auto edit = std::ranges::find(kEdits, change->id, &std::pair<i32, PoolEdit>::first);
-                if (change->id == ui::screens::info::kPoolDeleteRoomControl)
-                {
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::RemovePoolRoom { .room = at });
-                    scene.shown_prop.reset();
-                    info->hide();
-                }
-                else if (change->id == ui::screens::info::kPoolDeleteComplexControl)
-                    ask_sell_pool_complex(scene, *assets.strings, assets.palette, *room);
-                else if (change->id == ui::screens::info::kPoolLocateControl)
-                {
-                    const auto model = scene.models.find(rct3::park::object::model_ref(o));
-                    scene.camera.target = glm::vec3(rct3::park::object::placed_transform(o, model == scene.models.end() ? nullptr : &model->second, scene.grid, scene.fitted)[3]);
-                }
-                else if (edit != kEdits.end())
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::ChangePoolComplex { .room = at, .edit = edit->second, .value = change->value, .text = strings::to_utf8(change->text) });
-                else
-                    open_prop(scene, *info, *scene.shown_prop, assets, options, scene.prop_tab);
-            }
-            else if (change && scene.shown_animal && scene.sim.registry.valid(*scene.shown_animal) && scene.sim.registry.all_of<simulation::Toy>(*scene.shown_animal))
-            {
-                if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Locate))
-                    scene.camera.target = scene.sim.registry.get<simulation::Pose>(*scene.shown_animal).position;
-                else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Remove))
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::RemoveToy { .toy = *scene.shown_animal });
-            }
-            else if (change && scene.shown_animal && scene.sim.registry.valid(*scene.shown_animal) && scene.sim.registry.all_of<simulation::Animal>(*scene.shown_animal))
-            {
-                // A blank name keeps the old one, as a person's does.
-                if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Name))
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::RenameAnimal { .animal = *scene.shown_animal, .name = strings::to_utf8(change->text) });
-                else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Locate))
-                    scene.camera.target = scene.sim.registry.get<simulation::Pose>(*scene.shown_animal).position;
-                else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Camera))
-                    ride_animal(scene, assets, *scene.shown_animal, AnimalEye::Follow);
-                else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Release))
-                    ask_release(scene, *assets.strings, assets.palette, *scene.shown_animal);
-                else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Sell))
-                    ask_sell_animal(scene, assets, info_units(assets, options).currency, *scene.shown_animal);
-                else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Move))
-                    (void)pick_up_animal(scene, *scene.shown_animal); // Its window shows it in its crate on the next frame
-                else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Fee))
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetAdoptionFee { .animal = *scene.shown_animal, .fee = { change->value } });
-            }
-            else if (change && !scene.shown_party.empty())
-            {
-                if (const auto member = static_cast<usize>(change->id); member < scene.shown_party.size())
-                    open_person(scene, *info, scene.shown_party[member], assets, options);
-            }
-            else if (change && scene.shown_person)
-            {
-                if (change->id == ui::screens::info::person_control(ui::screens::info::PersonControl::PickUp))
-                {
-                    // Only those walking in the park; riders are left be.
-                    if (!pick_up_person(scene, *scene.shown_person) && (scene.shown_people[*scene.shown_person].guest == entt::null || scene.sim.registry.all_of<simulation::Left>(scene.shown_people[*scene.shown_person].guest)))
-                        simulation::park::post(scene.park.messages, { .text_key = "Pincer_NotOwned" });
-                }
-                else if (const ShownPerson& p = scene.shown_people[*scene.shown_person]; change->id == ui::screens::info::person_control(ui::screens::info::PersonControl::Sack) && p.staff && p.saved < scene.people.staff.size())
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::FireStaff { .worker = scene.people.staff[p.saved].person.id });
-                else if (change_person(scene, *scene.shown_person, *change))
-                {
-                    show_info_page(scene, *info, assets, options);
-                    if (change->id == ui::screens::info::person_control(ui::screens::info::PersonControl::Name))
-                        name_cheats(scene, assets, options, *scene.shown_person, change->text);
-                }
-            }
-            const auto paint = info->take_paint();
-            if (paint && scene.shown_person)
-                paint_person(scene, *scene.shown_person, paint->pot, paint->colour);
-            if (paint && scene.shown_prop)
-            {
-                // Pot k paints the k-th slot the prop takes; free, as in the game.
-                const std::vector<usize> slots = ui::screens::info::scenery_paint_slots(prop_facts(scene, *scene.shown_prop, *assets.strings));
-                if (paint->pot < slots.size())
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PaintObject { .object = scene.objects[scene.shown_prop->value].id, .slot = slots[paint->pot], .colour = static_cast<i32>(paint->colour) });
-            }
-            if (const auto tab = info->take_picked(); tab && scene.shown_prop)
-            {
-                if (*tab < scene.prop_tabs.size())
-                {
-                    scene.prop_tab = scene.prop_tabs[*tab];
-                    if (pool_room(scene, scene.objects[scene.shown_prop->value]))
-                        scene.room_tab = scene.prop_tab;
-                    show_info_page(scene, *info, assets, options);
-                }
-            }
-            else if (tab && scene.shown_animal)
-            {
-                if (*tab < ui::screens::info::kAnimalTabs.size())
-                {
-                    scene.animal_tab = ui::screens::info::kAnimalTabs[*tab].tab;
-                    show_info_page(scene, *info, assets, options);
-                }
-            }
-            else if (tab && !scene.shown_party.empty())
-            {
-                if (*tab < ui::screens::info::kPartyTabs.size())
-                {
-                    scene.party_tab = ui::screens::info::kPartyTabs[*tab].tab;
-                    show_info_page(scene, *info, assets, options);
-                }
-            }
-            else if (tab && scene.shown_person)
-            {
-                if (*tab < scene.person_tabs.size())
-                {
-                    scene.person_tab = scene.person_tabs[*tab];
-                    show_info_page(scene, *info, assets, options);
-                }
-            }
-            else if (tab && *tab < scene.shown_tabs.size())
-            {
-                scene.info_tab = scene.shown_tabs[*tab];
-                scene.info_section = 0;
-                show_info_page(scene, *info, assets, options);
-            }
-            if (const auto section = info->take_section())
-            {
-                scene.info_section = *section;
-                show_info_page(scene, *info, assets, options);
-            }
-            const auto choice = info->take_choice();
-            if (const auto room = choice && scene.shown_prop ? pool_room(scene, scene.objects[scene.shown_prop->value]) : std::nullopt)
-            {
-                // The whole complex opened or closed, all its rooms alike; then shown again for the flag's new look, once
-                // the change applies.
-                const std::vector<ui::screens::info::StateChoice> states = ui::screens::info::state_choices(ui::screens::info::AttractionKind::Stall);
-                if (choice->choice < states.size())
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::ChangePoolComplex { .room = { scene.pools.rooms[*room].col, scene.pools.rooms[*room].row }, .edit = simulation::actions::PoolEdit::Open, .value = states[choice->choice].state == save::model::AttractionState::Open ? 1 : 0 });
-                open_prop(scene, *info, *scene.shown_prop, assets, options, scene.prop_tab);
-            }
-            if (choice && scene.shown)
-            {
-                // Put in the state picked, then shown again for the state tab's new look.
-                const ui::screens::info::AttractionFacts f = facts(scene, *scene.shown);
-                const std::vector<ui::screens::info::StateChoice> states = state_choices(scene, *scene.shown);
-                if (save::model::AttractionCommon* common = attraction_common(scene, *scene.shown); common != nullptr && choice->choice < states.size())
-                {
-                    const save::model::AttractionState state = states[choice->choice].state;
-                    scene.refusal.clear();
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetAttractionState { .attraction = common->id, .state = state });
-                    scene.info_after_actions = true;
-                    open_info(scene, *info, *scene.shown, assets, options);
-                }
-            }
-            if (info->take_closed())
-            {
-                scene.shown.reset();
-                scene.shown_person.reset();
-                scene.shown_prop.reset();
-                scene.shown_animal.reset();
-                scene.shown_party.clear();
-            }
+            frame::follow_info_window(&scene, &assets, &options, &input, pointer, over, &*info);
+            frame::use_park_tools(&device, &scene, &assets, &input, pointer, over, elapsed);
+            frame::click_park(&device, &scene, &assets, &options, &input, pointer, over, &*info);
+            frame::info_window_actions(&device, &scene, &assets, &options, &*info, elapsed);
+            frame::info_window_picks(&scene, &assets, &options, &*info);
         }
-        if (const auto asked = std::exchange(scene.rename_requested, std::nullopt); asked && change_person(scene, asked->first, ui::screens::info::InfoChange { .id = ui::screens::info::person_control(ui::screens::info::PersonControl::Name), .text = asked->second }))
-            name_cheats(scene, assets, options, asked->first, asked->second);
-        if (const auto asked = std::exchange(scene.info_requested, std::nullopt); asked && info)
-            open_info(scene, *info, *asked, assets, options);
-        if (const auto asked = std::exchange(scene.person_requested, std::nullopt); asked && info && *asked < scene.shown_people.size())
-            open_person(scene, *info, *asked, assets, options);
-        if (const auto asked = std::exchange(scene.animal_requested, std::nullopt); asked && info)
-            open_animal(scene, *info, *asked, assets, options);
-        if (const auto asked = std::exchange(scene.prop_requested, std::nullopt); asked && info)
-            if (const auto found = std::ranges::find(scene.objects, *asked, &save::model::PlacedObject::id); found != scene.objects.end())
-                open_prop(scene, *info, save::model::PlacedObjectIndex { static_cast<usize>(found - scene.objects.begin()) }, assets, options);
-        // The Construction tab has no page: it opens the panel that builds the ride's track. One asked for as the
-        // last was closed waits until that has gone.
-        const auto old_panel = scene.desktop->root().find("placing/body/construction");
-        if (const auto asked = old_panel && old_panel->closing() ? std::nullopt : std::exchange(scene.construct_requested, std::nullopt); asked && asked->kind == rct3::park::AttractionRef::Kind::Ride)
-        {
-            // An open ride's track stays as it is; testing or closed, it may be changed.
-            if (asked->index < scene.rides.rides.size() && scene.rides.rides[asked->index].base.state == save::model::AttractionState::Open)
-            {
-                scene.refusal = "CannotEditTrackedRideWhileOpen";
-                if (info && scene.shown)
-                    open_info(scene, *info, *scene.shown, assets, options);
-            }
-            else if (const auto overlay = track::ride_track_overlay(scene, asked->ride()))
-            {
-                if (track::open_track_building(scene, asked->ride(), *overlay, assets))
-                {
-                    close_footpath_panel(scene); // One tool panel at the bottom left at a time
-                    stop_land_tools(scene);
-                    stop_deleting(scene);
-                }
-            }
-        }
+        frame::open_requested(&scene, &assets, &options, info);
         profiling::section("TrackBuilding", [&] {
             const ui::Rect screen = desktop.root().rect();
             track::update_track_building(device, scene, assets, options.choice(config::game::GameOption::Currency), info_units(assets, options).distance, pointer.position, { screen.width(), screen.height() }, { .over_interface = over, .shift = input.shift }, input.commands, elapsed);
@@ -1155,11 +422,11 @@ namespace rct3::scene::park
             if (const auto mode = bar->take_day_mode())
                 simulation::actions::ask(scene.actions, scene.sim, simulation::actions::SetDayMode { .mode = *mode });
             if (bar->objective_button().take_click())
-                open_management_window(desktop, ui::screens::management::ManagementTopic::Objectives, 0, management_facts(scene), *assets.strings, assets.palette, info_units(assets, options));
+                open_management_window(desktop, ui::screens::management::ManagementTopic::Objectives, 0, frame::management_facts(&scene), *assets.strings, assets.palette, info_units(assets, options));
             if (bar->take_finances())
-                open_management_window(desktop, ui::screens::management::ManagementTopic::Finances, 0, management_facts(scene), *assets.strings, assets.palette, info_units(assets, options));
+                open_management_window(desktop, ui::screens::management::ManagementTopic::Finances, 0, frame::management_facts(&scene), *assets.strings, assets.palette, info_units(assets, options));
             if (bar->rating_button().take_click())
-                open_management_window(desktop, ui::screens::management::ManagementTopic::ParkOperations, ui::screens::management::kRatingTab, management_facts(scene), *assets.strings, assets.palette, info_units(assets, options));
+                open_management_window(desktop, ui::screens::management::ManagementTopic::ParkOperations, ui::screens::management::kRatingTab, frame::management_facts(&scene), *assets.strings, assets.palette, info_units(assets, options));
             if (const std::vector<entt::entity> loose = loose_animals(scene); bar->escaped_button().take_click() && !loose.empty())
                 ride_animal(scene, assets, loose.front(), AnimalEye::DartCam);
         }
@@ -1446,10 +713,10 @@ namespace rct3::scene::park
                             continue;
                         entry->invented = true;
                         using save::model::AssetKind;
-                        const auto item = content_item(scene, entry->id);
+                        const auto item = frame::content_item(&scene, entry->id);
                         const std::string_view key = entry->kind == AssetKind::Scenery ? simulation::kInventedSceneryKey : entry->kind == AssetKind::PathType ? simulation::kInventedPathKey : entry->kind == AssetKind::QueueType ? simulation::kInventedQueueKey : simulation::kInventedKey;
                         // Named as its build list names it.
-                        const std::u16string_view name = assets.strings->get_ignoring_case(content_name(scene, entry->id));
+                        const std::u16string_view name = assets.strings->get_ignoring_case(frame::content_name(&scene, entry->id));
                         simulation::park::post(scene.park.messages, { .text_key = std::string(key), .subject_name = name.empty() ? entry->symbol : strings::to_utf8(name), .build_item = item });
                     }
                     if (scene.research.invented.size() != had)
@@ -1458,7 +725,7 @@ namespace rct3::scene::park
                     scene.build.researching = std::nullopt;
                     if (const auto progress = simulation::research_progress(scene.research, *scene.research_items))
                     {
-                        if (const auto item = content_item(scene, progress->id))
+                        if (const auto item = frame::content_item(&scene, progress->id))
                             scene.build.researching = std::pair { *item, progress->done };
                     }
                 }
@@ -2339,7 +1606,7 @@ namespace rct3::scene::park
             if (const auto show = message != scene.park.messages.list.end() && message->text_key == kDisplayMessage ? park_display_view(scene, scene.camera.yaw) : std::nullopt)
                 scene.camera = *show;
             else if (message != scene.park.messages.list.end() && message->award)
-                open_management_window(desktop, ui::screens::management::ManagementTopic::ParkOperations, ui::screens::management::kAwardsTab, management_facts(scene), *assets.strings, assets.palette, info_units(assets, options));
+                open_management_window(desktop, ui::screens::management::ManagementTopic::ParkOperations, ui::screens::management::kAwardsTab, frame::management_facts(&scene), *assets.strings, assets.palette, info_units(assets, options));
             // An invention's opens its build list with it marked, from the menu item that opens that list.
             else if (const auto tools = desktop.root().find_as<ui::screens::park_view::ToolRow>(kToolsName); message != scene.park.messages.list.end() && message->build_item && *message->build_item < items.size() && tools)
             {
@@ -2511,7 +1778,7 @@ namespace rct3::scene::park
                     scene.window_requests.push_back(*item);
                 }
                 else if (const auto topic = ui::screens::management::management_topic(*item))
-                    toggle_management_window(desktop, *topic, management_facts(scene), *assets.strings, assets.palette, info_units(assets, options));
+                    toggle_management_window(desktop, *topic, frame::management_facts(&scene), *assets.strings, assets.palette, info_units(assets, options));
                 else
                     open_build_list(scene.build, desktop.root(), *item, tools->item(*item), *tools, *assets.strings, assets.palette, ui::currency(*assets.strings, options.choice(config::game::GameOption::Currency)));
             }
@@ -2709,7 +1976,7 @@ namespace rct3::scene::park
                 look.patrol_tiles = patrol->tiles.size();
             look.painting_patrol = p.guest != entt::null && p.guest == shown_staff(scene) && scene.painting_patrol;
         }
-        const ui::screens::management::ManagementFacts facts = management_facts(scene);
+        const ui::screens::management::ManagementFacts facts = frame::management_facts(&scene);
         const ManagementAsks asks = update_management_windows(desktop, facts, *assets.strings, info_units(assets, options));
         if (asks.activated_row && info)
             open_row(scene, *info, *asks.activated_row, assets, options);
@@ -2780,7 +2047,7 @@ namespace rct3::scene::park
         {
             std::vector<usize> entrances;
             for (usize i = 0; i < scene.objects.size(); ++i)
-                if (park_entrance(scene, scene.objects[i]))
+                if (frame::park_entrance(&scene, scene.objects[i]))
                     entrances.push_back(i);
             if (!entrances.empty())
             {

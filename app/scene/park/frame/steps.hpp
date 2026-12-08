@@ -26,6 +26,20 @@ namespace rct3::scene::park::frame
     /// being placed stay out with `keep_doors`.
     void put_tools_away(ParkScene* scene, bool keep_doors = false);
 
+    /// Whether the object is one of the park's entrances, which a click opens the park's window on.
+    [[nodiscard]] bool park_entrance(const ParkScene* scene, const save::model::PlacedObject& o);
+
+    /// The build lists' item that the park's content entry `id` names, by its place in them; none before they
+    /// are read or when they lack it.
+    [[nodiscard]] std::optional<usize> content_item(const ParkScene* scene, u64 id);
+
+    /// The string key of the name of the park's content entry `id`, as its build list or path style names it;
+    /// empty when neither is known.
+    [[nodiscard]] std::string_view content_name(const ParkScene* scene, u64 id);
+
+    /// What the management windows show of the park. Its lookups borrow `scene`.
+    [[nodiscard]] ui::screens::management::ManagementFacts management_facts(const ParkScene* scene);
+
     // Input.
 
     /// `given` with the commands dropped that would start something a tutorial step did not ask for; moving the
@@ -60,5 +74,31 @@ namespace rct3::scene::park::frame
 
     /// The game's commands bound to keys: pausing and the ride camera's.
     void play_commands(ParkScene* scene, ui::InterfaceAssets* assets, const ParkInput* input);
+
+    // The pointer over the park.
+
+    /// Looks now and then at what a click would open, for the pointer's look.
+    void pick_hover(ParkScene* scene, ui::PointerState pointer, bool over, std::optional<ui::screens::info::InfoPanel&> info, units::Seconds elapsed);
+
+    /// The tools out follow the pointer: a person held, path strokes, placing, the land, pool and enclosure
+    /// tools, the area delete tool and the structure tools.
+    void use_park_tools(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const ParkInput* input, ui::PointerState pointer, bool over, units::Seconds elapsed);
+
+    /// Left and right clicks on the park: they open windows, place, delete and draw waves.
+    void click_park(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, ui::screens::info::InfoPanel* info);
+
+    // The window of a ride, a stall, a person, an animal or a piece of scenery.
+
+    /// The window follows what it shows, and the park's pointer closes its colours and paints a patrol area.
+    void follow_info_window(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, ui::screens::info::InfoPanel* info);
+
+    /// What the window's tabs and controls asked.
+    void info_window_actions(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::info::InfoPanel* info, units::Seconds elapsed);
+
+    /// The colours, tabs, sections and states picked in the window, and its closing.
+    void info_window_picks(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::info::InfoPanel* info);
+
+    /// Opens the windows and the track building other parts of the scene asked for.
+    void open_requested(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info);
 
 } // namespace rct3::scene::park::frame

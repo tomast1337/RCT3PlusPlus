@@ -722,7 +722,7 @@ namespace rct3::parkfile
         if (shows)
             put_chunk(w, "SHOW", 1, *park.shows);
         if (park.goals)
-            put_chunk(w, "GOAL", 1, *park.goals);
+            put_chunk(w, "GOAL", 2, *park.goals);
         if (park.research)
             put_chunk(w, "RSCH", 2, *park.research);
         if (!park.broken_items.empty())
@@ -794,8 +794,11 @@ namespace rct3::parkfile
             }
             if (tag == "GOAL")
             {
-                if (park.goals || version != 1)
+                if (park.goals || version == 0 || version > 2) // 2 adds what a VIP wants of a zoo
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
+                // A park saved before has its goals start again from the original park.
+                if (version == 1)
+                    return { };
                 return get_chunk(tag, body, park.goals.emplace());
             }
             if (tag == "RSCH")

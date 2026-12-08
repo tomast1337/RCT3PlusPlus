@@ -406,6 +406,13 @@ namespace rct3::save::model
         std::vector<u64> coasters_done { }; ///< The park file's ids of the different coasters they rode
         f32 average_happiness = 0;
         f32 happiness_known = 0; ///< How many looks round the average is over
+
+        i32 galleries_needed = 0;            ///< kGalleries: how many different viewing galleries they want to watch at
+        f32 min_gallery_excitement = 0;      ///< kGalleries: how exciting the file says each should be, as rides are rated
+        std::vector<u64> galleries_done { }; ///< The park file's ids of the different galleries they watched at
+        f32 dung_tolerance = 0;              ///< kDung: larger takes more dung about them
+        std::string species { };             ///< kAnimals: the symbol of the species they want to see
+        bool seen_animals = false;           ///< kAnimals: they have seen it on this visit
     };
 
     /// What an items-bought goal counts: sales of one item, anywhere or at one kind of stall, or every sale at that

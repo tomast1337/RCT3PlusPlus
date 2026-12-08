@@ -276,7 +276,7 @@ namespace rct3::simulation
 
     /// One tick of the guests: needs and moods, walking, followers keeping to their leader, spacing out on the
     /// paths and in queues, and arriving where they headed. Times each phase on `phase`.
-    void step_guests(SimWorld& world, std::optional<Workers&> workers, const Weather& weather, bool night, std::optional<profiling::Scope>& phase);
+    void step_guests(SimWorld* world, std::optional<Workers&> workers, Weather weather, bool night, std::optional<profiling::Scope>* phase);
 
     /// One tick at the park's gates, in `weather`: guests outside with nowhere to go walk to the gate to come in,
     /// or off to the nearest spawn point; new parties come, families by day and mostly teens after dark, at a

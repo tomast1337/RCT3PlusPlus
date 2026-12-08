@@ -19,7 +19,7 @@ Suggested messages:
 
 - C++26, built with `nob` (`nob.cpp`, no external build system), GPL-3.0-or-later. Put `// SPDX-License-Identifier: GPL-3.0-or-later` at the top of
   every source file.
-- Write to a C++23 baseline and use C++26 features only where Clang 23+ on libstdc++ 16+ supports them (GCC is the standard library only, not a compiler here). Nullable references are `std::optional<T&>`, not `T*`; raw pointers stay only at third-party edges (EnTT, C libraries).
+- Write to a C++23 baseline and use C++26 features only where Clang 23+ on libstdc++ 16+ supports them (GCC is the standard library only, not a compiler here). Nullable references are `std::optional<T&>`, not `T*`; raw pointers stay only at third-party edges (EnTT, C libraries) and for borrowed arguments (see Code style).
 - Bootstrap once with `clang++ -std=c++26 -o nob nob.cpp`, then `./nob test` builds and runs the tests.
   New `.cpp` files under `src/`, `tools/<name>/main.cpp` and `tests/` are picked up automatically.
 - Tests use [doctest](third_party/doctest/). Put them in `tests/<mirror of the src path>/<topic>.test.cpp`,
@@ -133,6 +133,9 @@ behaviour identical: `sim-run` output must not change.
   range, never trusts a count without checking it against the bytes left.
 - No exceptions for expected failures such as truncated or unsupported files.
 - Match the surrounding code's naming and comment density. Comments say why, not what.
+- Borrowed arguments are pointers, not `&` references: `T*` when the function changes the thing, `const T*` when it
+  only reads it, so the call shows `&x`; null is not a valid argument. Small values (ids, enums, numbers, units,
+  `std::string_view`, `std::span`) go by value. Range-for, lambdas given to algorithms, and copy/move members keep `&`.
 - Warnings are on (`-Wall -Wextra -Wpedantic`). Do not leave new ones.
 - Build text with `std::format`, not by joining strings with `+`:
   `std::format("cannot read {}: {}", path.string(), ec.message())`, not `"cannot read " + path.string() + ...`.

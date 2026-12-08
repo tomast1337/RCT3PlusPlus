@@ -22,10 +22,12 @@
 #include "ui/string_table.hpp"
 #include "ui/widget.hpp"
 
+#include <chrono>
 #include <filesystem>
 #include <future>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -57,6 +59,18 @@ namespace rct3::scene
         bool kinds_named = false;                            ///< Whether the strings know each kind's name by its symbol
         std::optional<std::pair<usize, f32>> researching;    ///< The item under research, by its index, and how far it has got
     };
+
+    /// Whether the install's items have been read, without waiting for them.
+    [[nodiscard]] inline bool items_loaded(const BuildMenus& menus)
+    {
+        return menus.items.valid() && menus.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+    }
+
+    /// The install's items once read; none before.
+    [[nodiscard]] inline std::span<const rct3::park::BuildItem> loaded_items(const BuildMenus& menus)
+    {
+        return items_loaded(menus) ? std::span(menus.items.get()) : std::span<const rct3::park::BuildItem> { };
+    }
 
     /// Starts reading the install's items. `content`: what the park records of the items it offers, if
     /// it was read.

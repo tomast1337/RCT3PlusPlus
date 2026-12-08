@@ -28,9 +28,7 @@
 
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <cmath>
-#include <future>
 #include <glm/gtc/matrix_transform.hpp>
 #include <set>
 #include <utility>
@@ -58,7 +56,7 @@ namespace rct3::scene
         rct3::park::FencePrice fence_price(const park::ParkScene& scene, std::string_view fence)
         {
             const auto& items = scene.build.items;
-            if (items.valid() && items.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+            if (items_loaded(scene.build))
                 for (const rct3::park::BuildItem& i : items.get())
                     if (i.kind == rct3::park::BuildKind::EnclosureFence && i.symbol == fence)
                         return { .build = i.price, .refund = i.refund };

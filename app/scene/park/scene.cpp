@@ -206,9 +206,9 @@ namespace rct3::scene::park
         std::optional<usize> content_item(const ParkScene& scene, u64 id)
         {
             const auto entry = std::ranges::find(scene.park_model.content.entries, id, &save::model::AssetRequirement::id);
-            if (entry == scene.park_model.content.entries.end() || !scene.build.items.valid() || scene.build.items.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+            if (entry == scene.park_model.content.entries.end())
                 return std::nullopt;
-            const std::vector<rct3::park::BuildItem>& catalogue = scene.build.items.get();
+            const auto catalogue = loaded_items(scene.build);
             const auto item = std::ranges::find_if(catalogue, [&](const rct3::park::BuildItem& b) { return strings::equals_ignoring_case(b.symbol, entry->symbol) && strings::equals_ignoring_case(b.overlay, entry->overlay_stem); });
             return item != catalogue.end() ? std::optional(static_cast<usize>(item - catalogue.begin())) : std::nullopt;
         }
@@ -218,7 +218,7 @@ namespace rct3::scene::park
         std::string_view content_name(const ParkScene& scene, u64 id)
         {
             if (const auto item = content_item(scene, id))
-                return scene.build.items.get()[*item].name_text;
+                return loaded_items(scene.build)[*item].name_text;
             const auto entry = std::ranges::find(scene.park_model.content.entries, id, &save::model::AssetRequirement::id);
             if (entry == scene.park_model.content.entries.end() || (entry->kind != save::model::AssetKind::PathType && entry->kind != save::model::AssetKind::QueueType))
                 return { };
@@ -245,17 +245,13 @@ namespace rct3::scene::park
                 .research_name = [&scene](u64 id) { return content_name(scene, id); },
                 .species_name =
                     [&scene](std::string_view species) {
-                        if (!scene.build.items.valid() || scene.build.items.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
-                            return std::string_view { };
-                        const std::vector<rct3::park::BuildItem>& catalogue = scene.build.items.get();
+                        const auto catalogue = loaded_items(scene.build);
                         const auto item = std::ranges::find_if(catalogue, [&](const rct3::park::BuildItem& b) { return b.kind == rct3::park::BuildKind::Animal && strings::equals_ignoring_case(b.symbol, species); });
                         return item != catalogue.end() ? std::string_view(item->group_text) : std::string_view { };
                     },
                 .theme_title =
                     [&scene](i32 theme) {
-                        if (!scene.build.items.valid() || scene.build.items.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
-                            return std::u16string { };
-                        const std::vector<rct3::park::BuildItem>& catalogue = scene.build.items.get();
+                        const auto catalogue = loaded_items(scene.build);
                         const auto item = std::ranges::find_if(catalogue, [&](const rct3::park::BuildItem& b) { return b.style_index == theme && !b.style_title.empty(); });
                         return item != catalogue.end() ? strings::to_utf16(item->style_title) : std::u16string { };
                     },
@@ -468,7 +464,7 @@ namespace rct3::scene::park
     {
         static const std::vector<rct3::park::BuildItem> kNothingListed;
         static const std::vector<std::string> kNoTricks;
-        const bool listed = scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+        const bool listed = items_loaded(scene.build);
         return { .sim = scene.sim,
                  .park = scene.park,
                  .model = scene.park_model,
@@ -966,7 +962,7 @@ namespace rct3::scene::park
             // A tracked ride's entrance or exit goes beside its station, a flat ride's round its ground, placed as its
             // kind's item has it; a flat ride takes its own item, whose size it stands on.
             const auto start_door = [&](save::model::RideIndex ride, bool exit) {
-                const auto items = scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready ? std::span(scene.build.items.get()) : std::span<const rct3::park::BuildItem> { };
+                const auto items = loaded_items(scene.build);
                 std::string overlay = scene.rides.rides.at(ride.value).base.overlay_path;
                 std::ranges::replace(overlay, '\\', '/');
                 // A theme's flat rides share its overlay; the symbol, before its type tag, tells them apart.
@@ -1509,7 +1505,7 @@ namespace rct3::scene::park
                     return std::nullopt;
                 },
                 .breeding = [&](std::string_view species) -> std::optional<simulation::AnimalBreeding> {
-                    if (!scene.build.items.valid() || scene.build.items.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+                    if (!items_loaded(scene.build))
                         return std::nullopt;
                     for (const rct3::park::BuildItem& item : scene.build.items.get())
                         if (item.kind == rct3::park::BuildKind::Animal && item.breeding && strings::equals_ignoring_case(item.symbol, species))
@@ -1531,7 +1527,7 @@ namespace rct3::scene::park
             // How strong a species or a fence is, from the build lists once they are read.
             const auto strength = [&scene](std::string_view symbol) {
                 const auto& items = scene.build.items;
-                if (!items.valid() || items.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+                if (!items_loaded(scene.build))
                     return 0.0f;
                 const auto found = std::ranges::find_if(items.get(), [&](const rct3::park::BuildItem& i) { return (i.kind == rct3::park::BuildKind::EnclosureFence || i.kind == rct3::park::BuildKind::Animal) && i.symbol == symbol; });
                 return found != items.get().end() ? found->strength : 0.0f;
@@ -1581,7 +1577,7 @@ namespace rct3::scene::park
                 // One lifeguard sits in each lifeguard chair, come with it and gone with it, as the game has them.
                 // shortcut: a sacked lifeguard's chair gets a new one when the chairs next change; match the game once
                 // what it does with the empty chair is known.
-                if (scene.chairs_changed && scene.anchors.size() == scene.objects.size() && scene.places.transforms.size() == scene.objects.size() && scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+                if (scene.chairs_changed && scene.anchors.size() == scene.objects.size() && scene.places.transforms.size() == scene.objects.size() && items_loaded(scene.build))
                 {
                     scene.chairs_changed = false;
                     std::unordered_set<std::string_view> chair_symbols;
@@ -1652,7 +1648,7 @@ namespace rct3::scene::park
                 simulation::advance_weather(scene.park, scene.park.time - before, scene.sim.gameplay, options.flag(config::game::GameOption::DisableWeather));
                 // Research, once the build lists say what each item is. It goes by the calendar, so that a calendar set
                 // on by hand takes research with it.
-                if (scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+                if (items_loaded(scene.build))
                 {
                     const std::vector<rct3::park::BuildItem>& catalogue = scene.build.items.get();
                     if (!scene.research_items)
@@ -1788,13 +1784,12 @@ namespace rct3::scene::park
                         f.crashed = static_cast<i32>(std::ranges::count_if(scene.rides.rides, [](const save::model::Ride& ride) { return ride.base.time_since_crash.has_value(); }));
                         f.coaster_dangers = scene.park_model.awards.dangerous_coaster_events.value_or(0);
                         f.pool_dangers = scene.park_model.awards.dangerous_pool_events.value_or(0);
-                        const bool listed = scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
-                        if (listed)
+                        if (items_loaded(scene.build))
                         {
                             f.themed = simulation::themed_attractions(scene.rides, scene.objects, scene.build.items.get());
                             judge_themes(scene);
                         }
-                        const std::span<const rct3::park::BuildItem> catalogue = listed ? std::span<const rct3::park::BuildItem>(scene.build.items.get()) : std::span<const rct3::park::BuildItem> { };
+                        const std::span<const rct3::park::BuildItem> catalogue = loaded_items(scene.build);
                         for (const auto [e, animal] : r.view<const simulation::Animal>().each())
                         {
                             if (animal.job == simulation::AnimalJob::Crated)
@@ -1855,7 +1850,7 @@ namespace rct3::scene::park
                     save::model::ObjectiveSet& goals = scene.park_model.objectives;
                     const auto running = std::ranges::find(goals.challenges, save::model::ChallengeState::Running, &save::model::Challenge::state);
                     std::vector<i32> themed;
-                    if (running != goals.challenges.end() && std::ranges::any_of(goals.conditions, [&](const save::model::Condition& c) { return c.theme && c.challenge == running->challenge_id; }) && scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+                    if (running != goals.challenges.end() && std::ranges::any_of(goals.conditions, [&](const save::model::Condition& c) { return c.theme && c.challenge == running->challenge_id; }) && items_loaded(scene.build))
                     {
                         const std::map<std::string, i32, std::less<>> by_name = simulation::themed_attractions(scene.rides, scene.objects, scene.build.items.get());
                         for (const rct3::park::BuildItem& item : scene.build.items.get())
@@ -2070,7 +2065,7 @@ namespace rct3::scene::park
                 // The scenario's VIPs: told of, let in, looking round and judging the park as they go.
                 std::map<std::string_view, i32, std::less<>> theme_of; // Of each themed item, by symbol
                 const auto themed = [&](glm::vec3 at, i32 theme, i32 reach) {
-                    if (theme_of.empty() && scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+                    if (theme_of.empty() && items_loaded(scene.build))
                         for (const rct3::park::BuildItem& item : scene.build.items.get())
                             if (item.style_index)
                                 theme_of.try_emplace(item.symbol, *item.style_index);
@@ -2112,13 +2107,13 @@ namespace rct3::scene::park
                     for (; scene.vandalism_warnings_seen < vandalism->warnings; ++scene.vandalism_warnings_seen)
                         simulation::park::post(scene.park.messages, { .text_key = "Thought_PI_Park_Vandalism1" });
                 }
-                if (!scene.themes_judged && scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+                if (!scene.themes_judged && items_loaded(scene.build))
                     judge_themes(scene);
                 // The animals the park came with, given their species' care once the build lists say it; those kept
                 // in our save have theirs. shortcut: each animal's appetite and sociability are drawn afresh rather
                 // than read from the original park; read them if players see animals change on loading. Every
                 // meat-eater, kept in our save or not, learns its prey from its species, and every animal its danger.
-                if (!scene.animals_cared && scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+                if (!scene.animals_cared && items_loaded(scene.build))
                 {
                     auto& r = scene.sim.registry;
                     for (const auto [e, animal] : r.view<const simulation::Animal>().each())
@@ -2208,7 +2203,7 @@ namespace rct3::scene::park
                         else if (const auto* house = r.valid(at) ? r.try_get<simulation::AnimalHouse>(at) : nullptr)
                         {
                             const auto placed = std::ranges::find(scene.objects, house->object, &save::model::PlacedObject::id);
-                            if (placed != scene.objects.end() && scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+                            if (placed != scene.objects.end() && items_loaded(scene.build))
                                 if (const auto item = std::ranges::find(scene.build.items.get(), placed->symbol, &rct3::park::BuildItem::symbol); item != scene.build.items.get().end())
                                     message.subject_name = strings::to_utf8(assets.strings->get(item->name_text));
                         }
@@ -2527,7 +2522,7 @@ namespace rct3::scene::park
             std::vector<ui::screens::park_view::DrawerMessage> shown = ui::screens::park_view::drawer_messages(scene.park.messages, *assets.strings, messages->style());
             // A message about an attraction shows the attraction's own icon, the one it has in the build lists, and
             // the camera when it has none.
-            const auto items = scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready ? std::span(scene.build.items.get()) : std::span<const rct3::park::BuildItem> { };
+            const auto items = loaded_items(scene.build);
             for (usize i = 0; i < shown.size(); ++i)
             {
                 // An invention shows the item's icon and leads to it in its build list.
@@ -2742,7 +2737,7 @@ namespace rct3::scene::park
             }
             // A ride's window names it after its kind, looked up by the kind's symbol; some kinds' files give their
             // name under another key, so once the items are read each such kind's name is kept under its symbol too.
-            if (!scene.build.kinds_named && scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+            if (!scene.build.kinds_named && items_loaded(scene.build))
             {
                 scene.build.kinds_named = true;
                 for (const rct3::park::BuildItem& item : scene.build.items.get())

@@ -9,8 +9,6 @@
 #include "ui/screens/info/panel.hpp"
 #include "ui/widgets/question_box.hpp"
 
-#include <chrono>
-#include <future>
 #include <string>
 #include <vector>
 
@@ -28,10 +26,8 @@ namespace rct3::scene::park
     std::optional<units::Money> animal_buy_price(const ParkScene& scene, const simulation::Animal& animal)
     {
         using ovl::animal::AnimalAge;
-        if (!scene.build.items.valid() || scene.build.items.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
-            return std::nullopt;
         const AnimalAge age = animal.adult ? (animal.male ? AnimalAge::AdultMale : AnimalAge::AdultFemale) : (animal.male ? AnimalAge::YoungMale : AnimalAge::YoungFemale);
-        for (const rct3::park::BuildItem& item : scene.build.items.get())
+        for (const rct3::park::BuildItem& item : loaded_items(scene.build))
             if (item.kind == rct3::park::BuildKind::Animal && item.age == age && strings::equals_ignoring_case(item.symbol, animal.species))
                 return item.price;
         return std::nullopt;
@@ -40,7 +36,9 @@ namespace rct3::scene::park
     void ask_sell_animal(ParkScene& scene, const ui::InterfaceAssets& assets, const ui::Currency& currency, entt::entity animal)
     {
         const auto* sold = scene.sim.registry.valid(animal) ? scene.sim.registry.try_get<simulation::Animal>(animal) : nullptr;
-        const std::optional<units::Money> price = sold != nullptr ? animal_buy_price(scene, *sold) : std::nullopt;
+        if (sold == nullptr)
+            return;
+        const std::optional<units::Money> price = animal_buy_price(scene, *sold);
         if (!price || sold->job == simulation::AnimalJob::Crated || scene.desktop->root().find(kSellAnimalName))
             return;
         std::u16string text(assets.strings->get(kSellText));

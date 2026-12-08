@@ -43,11 +43,9 @@
 #include "ui/screens/info/scenery.hpp"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <format>
-#include <future>
 #include <numbers>
 #include <tuple>
 #include <unordered_map>
@@ -360,7 +358,7 @@ namespace rct3::scene
 
     std::optional<const rct3::park::BuildItem&> listed_scenery(const park::ParkScene& scene, const save::model::PlacedObject& object)
     {
-        if (!scene.build.items.valid() || scene.build.items.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+        if (!items_loaded(scene.build))
             return std::nullopt;
         const std::string overlay = slashes(object.overlay);
         for (const rct3::park::BuildItem& item : scene.build.items.get())

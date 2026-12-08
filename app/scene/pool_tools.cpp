@@ -24,7 +24,6 @@
 
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <ranges>
@@ -61,7 +60,7 @@ namespace rct3::scene
         {
             Offered out;
             const auto& items = scene.build.items;
-            if (!items.valid() || items.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+            if (!items_loaded(scene.build))
                 return out;
             const rct3::park::BuildItem* spa = nullptr;
             const rct3::park::BuildItem* dive = nullptr;
@@ -114,7 +113,7 @@ namespace rct3::scene
                 const auto& from = p->page == ui::screens::build::PoolPage::Extras ? offer.extras : p->page == ui::screens::build::PoolPage::Paths ? offer.stairs : offer.rooms;
                 item = p->choice < from.size() ? from[p->choice] : nullptr;
             }
-            else if (const auto& items = scene.build.items; items.valid() && items.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+            else if (const auto& items = scene.build.items; items_loaded(scene.build))
             {
                 // The paths page's tool lays the piece of the slope chosen.
                 const rct3::park::PathSlope slope = scene.pooling.trail.slope;
@@ -748,7 +747,7 @@ namespace rct3::scene
         const auto tile = spot ? std::optional(save::model::Tile { static_cast<i32>(std::floor(spot->x)), static_cast<i32>(std::floor(spot->y)) }) : std::nullopt;
         const auto top = tile ? scene.pools.at(tile->col, tile->row) : std::nullopt;
         const auto& items = scene.build.items;
-        const bool ready = items.valid() && items.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+        const bool ready = items_loaded(scene.build);
         const auto type = ready ? std::ranges::find_if(items.get(), [](const rct3::park::BuildItem& i) { return i.overlay == rct3::park::kPoolOverlay && i.pool_prices.size() == 18; }) : decltype(items.get().end()) { };
         if (!top || !ready || type == items.get().end())
             return false;

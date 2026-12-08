@@ -19,9 +19,7 @@
 
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <format>
-#include <future>
 #include <iterator>
 #include <ranges>
 #include <tuple>
@@ -55,7 +53,7 @@ namespace rct3::scene
         const bool placing_door = looks.ride && p.item && (p.step == RidePlacing::Step::Entrance || p.step == RidePlacing::Step::Exit) && p.placed == rct3::park::AttractionRef::of(*looks.ride);
         if (placing_door)
             looks.of = p.step == RidePlacing::Step::Exit ? LookOf::Exit : LookOf::Entrance;
-        const bool items_ready = scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+        const bool items_ready = items_loaded(scene.build);
         const bool closed = panel && !looks.shown.empty() && panel->take_closed();
         if (closed && placing_door)
             stop_ride_placing(scene);

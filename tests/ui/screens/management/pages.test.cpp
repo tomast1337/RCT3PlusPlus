@@ -592,7 +592,7 @@ TEST_CASE("without challenges the window says there are none")
     CHECK(page.rows.empty());
 }
 
-TEST_CASE("the challenges window shows the one running: its time left, its goals and what it asks and gives")
+TEST_CASE("the challenges window shows the one running: its time left, its goals as the objectives window does, and what it asks and gives")
 {
     StringTable s = test_strings();
     s.add("ChallengeWindow_CurrentChallenge", u"Current:");
@@ -608,15 +608,19 @@ TEST_CASE("the challenges window shows the one running: its time left, its goals
     s.add("ChallengePrize_PublicityHuge", u"Huge publicity");
     s.add("Made_Up_Title", u"Snacks");
     s.add("Made_Up_Text", u"Sell %AMOUNT1% snacks.");
+    s.add("ObjectiveCondition_AtAnyTime", u"At any time.");
     save::model::ParkModel park;
     park.objectives.challenges = { { .name_key = "made_up_title", .description_key = "Made_Up_Text", .challenge_id = 4, .state = save::model::ChallengeState::Running, .prize_cash = 1000, .prize_publicity = 4, .time_limit = 30, .time_remaining = 2.5f * simulation::kChallengeDay } };
     park.objectives.conditions = { { .kind = save::model::ConditionKind::ItemsBought, .value = 25, .challenge = 4 } };
-    const std::vector<simulation::GoalReading> goals { { .now = 7 } };
+    const std::vector<simulation::GoalReading> goals { { .now = 7, .met = true } };
     const ManagementPage page = management_page(ManagementTopic::Challenges, 0, { .park = &park, .goals = goals }, s, kUnits);
     CHECK(value_of(page, u"Current:") == u"Snacks"); // Its key found whatever its case
     CHECK(value_of(page, u"Limit:") == u"30 days");
     CHECK(value_of(page, u"Left:") == u"3 days");
-    CHECK(value_of(page, u"Items bought") == u"7 / 25");
+    // The goal reads as on the objectives window, without its line on when it is checked: the time limit says.
+    CHECK(value_of(page, u"Items bought: 25") == u"Met now");
+    CHECK(value_of(page, u"Now") == u"7");
+    CHECK(std::ranges::none_of(page.lines, [](const info::InfoLine& l) { return l.label == u"At any time."; }));
     CHECK(page.note == u"Snacks\nSell 25 snacks.\n\nPrizes:\n- Cash (" + money(1000) + u")\n- Huge publicity");
     CHECK(challenge_prizes_text(park.objectives.challenges[0], PrizesTold::Won, s, kUnits).starts_with(u"Rewards:\n- Cash"));
     // Over, it is no longer shown.

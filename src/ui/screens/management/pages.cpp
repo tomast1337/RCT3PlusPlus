@@ -898,54 +898,58 @@ namespace rct3::ui::screens::management
             return c.value && c.kind != save::model::ConditionKind::RepayLoan ? goal_figure(&c, *c.value, &units) : std::u16string(kDash);
         }
 
-        void objectives(ManagementPage& page, usize difficulty, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
+        /// A goal's lines, on the objectives page and the challenges page alike: what is asked with whether it has
+        /// been met, then what counts and when it is checked, then where the park stands on it now.
+        void goal_lines(ManagementPage* page, const save::model::Condition* c, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
-            if (f.park == nullptr)
+            const GoalNames names { .species = f->species_name, .theme = f->theme_title, .zero_time = f->zero_time };
+            const GoalText goal = goal_text(c, strings, units, &names);
+            // A goal the simulation cannot judge yet says so, rather than looking merely unmet.
+            const usize place = static_cast<usize>(c - f->park->objectives.conditions.data());
+            const std::optional<simulation::GoalReading> reading = place < f->goals.size() ? std::optional(f->goals[place]) : std::nullopt;
+            std::u16string met(kDash);
+            if (c->completed)
+                met = text(*strings, "Objectives_Completed");
+            else if (!simulation::judged(c->kind))
+                met = text(*strings, kNotSimulated);
+            else if (reading)
+                met = text(*strings, reading->met ? kGoalMet : kGoalNotMet);
+            const std::string key(simulation::condition_name(c->kind));
+            page->lines.push_back({ .label = goal.asked, .value = std::move(met), .name = key });
+            for (const std::u16string& detail : goal.details)
+                page->lines.push_back({ .label = detail, .plain = true });
+            // Where the park stands on it now, and how long a goal that must hold has held so far.
+            if (c->completed || !reading)
+                return;
+            if (reading->now)
+                page->lines.push_back({ text(*strings, kGoalNow), goal_figure(c, *reading->now, units) });
+            if (c->months_to_hold > 0 && f->state != nullptr && reading->met)
+                page->lines.push_back({ text(*strings, kGoalHeld), ascii(std::format("{:.1f}", simulation::months_held(*c, f->state->time))) });
+        }
+
+        void objectives(ManagementPage* page, usize difficulty, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
+        {
+            if (f->park == nullptr)
             {
-                page.note = text(strings, kNotRead);
+                page->note = text(*strings, kNotRead);
                 return;
             }
-            const save::model::ObjectiveSet& set = f.park->objectives;
+            const save::model::ObjectiveSet& set = f->park->objectives;
             const auto level = static_cast<i32>(difficulty);
             const auto objective = std::ranges::find_if(set.objectives, [&](const save::model::Objective& o) { return o.difficulty == level && o.objective_id == 0; });
             std::u16string state(kDash);
             if (objective != set.objectives.end() && objective->success)
-                state = text(strings, "Objectives_Completed");
-            page.lines.push_back({ text(strings, "AttractionListDialogParameterStatus"), state, false, "AttractionListDialogParameterStatus" });
+                state = text(*strings, "Objectives_Completed");
+            page->lines.push_back({ text(*strings, "AttractionListDialogParameterStatus"), state, false, "AttractionListDialogParameterStatus" });
             const bool prize = objective != set.objectives.end() && objective->prize_id > 0 && objective->prize_id < simulation::kApprenticePrize;
-            page.lines.push_back({ text(strings, "Objectives_Prize"), prize ? text(strings, simulation::prize_name(objective->prize_id)) : std::u16string(kDash), false, "Objectives_Prize" });
+            page->lines.push_back({ text(*strings, "Objectives_Prize"), prize ? text(*strings, simulation::prize_name(objective->prize_id)) : std::u16string(kDash), false, "Objectives_Prize" });
             const std::vector<const save::model::Condition*> conditions = set.conditions_for(level, 0);
             if (conditions.empty())
-                page.note = text(strings, kNotRead);
-            const GoalNames names { .species = f.species_name, .theme = f.theme_title, .zero_time = f.zero_time };
+                page->note = text(*strings, kNotRead);
             for (const save::model::Condition* c : conditions)
-            {
-                // What is asked with whether it has been met, then what counts and when it is checked.
-                const GoalText goal = goal_text(c, &strings, &units, &names);
-                // A goal the simulation cannot judge yet says so, rather than looking merely unmet.
-                const usize place = static_cast<usize>(c - set.conditions.data());
-                const std::optional<simulation::GoalReading> reading = place < f.goals.size() ? std::optional(f.goals[place]) : std::nullopt;
-                std::u16string met(kDash);
-                if (c->completed)
-                    met = text(strings, "Objectives_Completed");
-                else if (!simulation::judged(c->kind))
-                    met = text(strings, kNotSimulated);
-                else if (reading)
-                    met = text(strings, reading->met ? kGoalMet : kGoalNotMet);
-                const std::string key(simulation::condition_name(c->kind));
-                page.lines.push_back({ .label = goal.asked, .value = std::move(met), .name = key });
-                for (const std::u16string& detail : goal.details)
-                    page.lines.push_back({ .label = detail, .plain = true });
-                // Where the park stands on it now, and how long a goal that must hold has held so far.
-                if (c->completed || !reading)
-                    continue;
-                if (reading->now)
-                    page.lines.push_back({ text(strings, kGoalNow), goal_figure(c, *reading->now, &units) });
-                if (c->months_to_hold > 0 && f.state != nullptr && reading->met)
-                    page.lines.push_back({ text(strings, kGoalHeld), ascii(std::format("{:.1f}", simulation::months_held(*c, f.state->time))) });
-            }
-            if (const std::u16string goal = text(strings, f.park->park.objective_text); !goal.empty() && page.note.empty())
-                page.note = goal;
+                goal_lines(page, c, f, strings, units);
+            if (const std::u16string goal = text(*strings, f->park->park.objective_text); !goal.empty() && page->note.empty())
+                page->note = goal;
         }
 
         // ----- research -----
@@ -1053,35 +1057,29 @@ namespace rct3::ui::screens::management
             return shown;
         }
 
-        void challenges(ManagementPage& page, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
+        void challenges(ManagementPage* page, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
-            if (f.park == nullptr)
+            if (f->park == nullptr)
             {
-                page.note = text(strings, kNotRead);
+                page->note = text(*strings, kNotRead);
                 return;
             }
-            // The challenge running, how long it has left, and where each of its goals stands.
-            const save::model::ObjectiveSet& set = f.park->objectives;
+            // The challenge running, how long it has left, and each of its goals as the objectives page shows one.
+            const save::model::ObjectiveSet& set = f->park->objectives;
             const auto running = std::ranges::find(set.challenges, save::model::ChallengeState::Running, &save::model::Challenge::state);
             if (running == set.challenges.end())
             {
-                page.note = text(strings, "ChallengeWindow_NoChallenge");
+                page->note = text(*strings, "ChallengeWindow_NoChallenge");
                 return;
             }
             const save::model::Challenge& c = *running;
-            page.lines.push_back({ text(strings, "ChallengeWindow_CurrentChallenge"), challenge_key_text(strings, c.name_key), false, "ChallengeWindow_CurrentChallenge" });
-            page.lines.push_back({ text(strings, "ChallengeWindow_TimeLimit"), days(std::lround(c.time_limit), strings), false, "ChallengeWindow_TimeLimit" });
-            page.lines.push_back({ text(strings, "ChallengeWindow_TimeRemaining"), days(std::max<i64>(0, static_cast<i64>(std::ceil(c.time_remaining / simulation::kChallengeDay))), strings), false, "ChallengeWindow_TimeRemaining" });
-            for (usize i = 0; i < set.conditions.size(); ++i)
-            {
-                const save::model::Condition& g = set.conditions[i];
-                if (g.challenge != c.challenge_id)
-                    continue;
-                const std::string_view key = simulation::condition_name(g.kind);
-                const std::optional<i64> now = i < f.goals.size() ? f.goals[i].now : std::nullopt;
-                page.lines.push_back({ key.empty() ? std::u16string(kDash) : text(strings, key), (now ? goal_figure(&g, *now, &units) : std::u16string(kDash)) + u" / " + condition_target(g, units), false, std::string(key) });
-            }
-            page.note = challenge_text(set, static_cast<usize>(running - set.challenges.begin()), strings, units);
+            page->lines.push_back({ text(*strings, "ChallengeWindow_CurrentChallenge"), challenge_key_text(*strings, c.name_key), false, "ChallengeWindow_CurrentChallenge" });
+            page->lines.push_back({ text(*strings, "ChallengeWindow_TimeLimit"), days(std::lround(c.time_limit), *strings), false, "ChallengeWindow_TimeLimit" });
+            page->lines.push_back({ text(*strings, "ChallengeWindow_TimeRemaining"), days(std::max<i64>(0, static_cast<i64>(std::ceil(c.time_remaining / simulation::kChallengeDay))), *strings), false, "ChallengeWindow_TimeRemaining" });
+            for (const save::model::Condition& g : set.conditions)
+                if (g.challenge == c.challenge_id)
+                    goal_lines(page, &g, f, strings, units);
+            page->note = challenge_text(set, static_cast<usize>(running - set.challenges.begin()), *strings, *units);
         }
     } // namespace
 
@@ -1330,14 +1328,14 @@ namespace rct3::ui::screens::management
                 attraction_list(page, static_cast<AttractionListTab>(std::min<usize>(tab, 3)), facts, strings, units);
                 break;
             case ManagementTopic::Objectives:
-                objectives(page, std::min<usize>(tab, 2), facts, strings, units);
+                objectives(&page, std::min<usize>(tab, 2), &facts, &strings, &units);
                 break;
             case ManagementTopic::Research:
                 research(page, tab, facts, strings, units);
                 break;
             case ManagementTopic::Challenges:
             case ManagementTopic::Count_:
-                challenges(page, facts, strings, units);
+                challenges(&page, &facts, &strings, &units);
                 break;
         }
         return page;

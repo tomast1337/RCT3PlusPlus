@@ -129,10 +129,9 @@ namespace rct3::scene
         /// The install's flat rides, once read; none until then.
         std::optional<std::span<const rct3::park::BuildItem>> build_items(const park::ParkScene& park)
         {
-            const auto& items = park.build.items;
-            if (!items.valid() || items.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+            if (!items_loaded(park.build))
                 return std::nullopt;
-            return std::span(items.get());
+            return loaded_items(park.build);
         }
 
         Json spot_json(const std::optional<save::model::PlacementSpot>& spot)
@@ -1770,8 +1769,7 @@ namespace rct3::scene
             park::ParkScene& park = park_of(park_);
             if (!a.at(0).is_string() || !a.at(1).is_object())
                 throw std::invalid_argument("animals.placeToy takes a toy's symbol from the build lists and a tile { col, row }");
-            const bool listed = park.build.items.valid() && park.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
-            const auto items = listed ? std::span<const rct3::park::BuildItem>(park.build.items.get()) : std::span<const rct3::park::BuildItem> { };
+            const auto items = loaded_items(park.build);
             const auto item = std::ranges::find_if(items, [&](const rct3::park::BuildItem& i) { return i.kind == rct3::park::BuildKind::AnimalToy && i.symbol == a[0].get<std::string>(); });
             if (item == items.end())
                 return nullptr;

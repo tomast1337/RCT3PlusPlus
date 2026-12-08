@@ -19,7 +19,6 @@
 #include "ui/screens/build/delete_area.hpp"
 
 #include <algorithm>
-#include <chrono>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
@@ -60,7 +59,7 @@ namespace rct3::scene
         /// shortcut: found by its symbol alone; match the overlay too once items of two overlays share a symbol.
         units::Money price_of(const park::ParkScene& scene, std::string_view symbol)
         {
-            if (!scene.build.items.valid() || scene.build.items.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+            if (!items_loaded(scene.build))
                 return { };
             const auto& items = scene.build.items.get();
             const auto item = std::ranges::find(items, symbol, &rct3::park::BuildItem::symbol);

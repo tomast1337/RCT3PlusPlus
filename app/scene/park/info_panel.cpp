@@ -32,9 +32,7 @@
 #include "ui/game_style.hpp"
 
 #include <algorithm>
-#include <chrono>
 #include <cstdint>
-#include <future>
 #include <ranges>
 #include <span>
 #include <string>
@@ -83,7 +81,7 @@ namespace rct3::scene::park
         const rct3::park::BuildItem* stall_kind(const ParkScene& scene, std::string_view symbol, std::string_view overlay)
         {
             const auto& items = scene.build.items;
-            if (!items.valid() || items.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+            if (!items_loaded(scene.build))
                 return nullptr;
             // Saves keep overlays with either kind of slash.
             const auto same_overlay = [](std::string_view x, std::string_view y) { return std::ranges::equal(x, y, [](char p, char q) { return strings::ascii_lower(p == '\\' ? '/' : p) == strings::ascii_lower(q == '\\' ? '/' : q); }); };
@@ -103,7 +101,7 @@ namespace rct3::scene::park
         {
             std::vector<const rct3::park::BuildItem*> out;
             const auto& items = scene.build.items;
-            if (!items.valid() || items.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+            if (!items_loaded(scene.build))
                 return out;
             for (const rct3::park::BuildItem& i : items.get())
                 if (i.stall && !i.goods.empty() && scene.build.offer.offers(i))
@@ -426,8 +424,7 @@ namespace rct3::scene::park
             f.house.emplace();
             const auto& r = scene.sim.registry;
             f.house->schedule = r.get<simulation::AnimalHouse>(home).schedule;
-            const bool listed = scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
-            for (const rct3::park::BuildItem& item : listed ? std::span<const rct3::park::BuildItem>(scene.build.items.get()) : std::span<const rct3::park::BuildItem> { })
+            for (const rct3::park::BuildItem& item : loaded_items(scene.build))
                 if (item.kind == rct3::park::BuildKind::Animal && strings::equals_ignoring_case(item.needs, o.symbol) && !std::ranges::contains(f.house->species, std::string_view(item.group_text)))
                     f.house->species.push_back(item.group_text);
             for (const auto [k, duty] : r.view<const simulation::KeeperDuty>().each())
@@ -529,7 +526,7 @@ namespace rct3::scene::park
         else if (const auto* toy = scene.shown_animal && scene.sim.registry.valid(*scene.shown_animal) ? scene.sim.registry.try_get<simulation::Toy>(*scene.shown_animal) : nullptr)
         {
             ui::screens::info::ToyFacts f { .condition = toy->condition, .played_with = toy->player != entt::null };
-            if (scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+            if (items_loaded(scene.build))
                 for (const rct3::park::BuildItem& item : scene.build.items.get())
                     if (item.kind == rct3::park::BuildKind::AnimalToy && item.symbol == toy->symbol)
                         f.name_text = item.name_text;
@@ -556,8 +553,7 @@ namespace rct3::scene::park
                 }
                 // The kind's facts, from its own animal in the catalogue: each kind lists its adult male, adult
                 // female, young male and young female in turn.
-                const bool listed = scene.build.items.valid() && scene.build.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
-                const std::span<const rct3::park::BuildItem> catalogue = listed ? std::span<const rct3::park::BuildItem>(scene.build.items.get()) : std::span<const rct3::park::BuildItem> { };
+                const std::span<const rct3::park::BuildItem> catalogue = loaded_items(scene.build);
                 usize nth = (animal->adult ? 0 : 2) + (animal->male ? 0 : 1);
                 for (const rct3::park::BuildItem& item : catalogue)
                 {

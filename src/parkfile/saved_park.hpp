@@ -23,8 +23,8 @@
 //   "QSGN" v1  std::vector<save::model::ObjectId>: the rides whose queues have no signs, by id. Only when there are any.
 //   "SHOW" v1  std::vector<save::model::RideShow>: the show rides' shows. Only when there are any; without it, the
 //              shows are read again from the original park.
-//   "GOAL" v1  SavedGoals: how far the scenario's goals have got. Only for parks that set goals; without it,
-//              they start again from the original park.
+//   "GOAL" v2  SavedGoals: how far the scenario's goals have got. Only for parks that set goals; without it,
+//              they start again from the original park; v1 is skipped.
 //   "RSCH" v2  simulation::Research: how far research has got and what it has invented, when, and the focus.
 //              Saves made before it lack it, and v1 is skipped; their research starts again from the original park.
 //   "BRKN" v1  std::vector<std::uint64_t>: the path items vandals have broken, by object id. Only when there

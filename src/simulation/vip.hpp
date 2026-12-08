@@ -4,12 +4,12 @@
 // Guests of honour (VIPs). Some scenario goals send a celebrity on a visit: the player is told a month and a
 // week ahead, the VIP comes in at the gate on the day with their bodyguards, stays the months the goal says and
 // then heads home. They come with stops in mind, what they want to see: the coasters exciting enough, most
-// exciting first, then a pool. They walk to each in turn, the bodyguards beside them; when one is closed, broken
+// exciting first, then viewing galleries likewise, then a pool. They walk to each in turn, the bodyguards beside them; when one is closed, broken
 // down or crashed, or there is no way to it, they complain, complain again a while later, and in the end give
 // it up for the next. Between stops and after the last they go round as other guests do.
-// While in the park they look round now and then: litter on their path and time on a broken or crashed ride
-// wear their patience down, a happy mood builds it back, and they tick off what they came to see (different
-// exciting coasters, fireworks, a themed area). The visit went well when they leave with patience left and
+// While in the park they look round now and then: litter on their path, dung about them and time on a broken or
+// crashed ride wear their patience down, a happy mood builds it back, and they tick off what they came to see
+// (different exciting coasters, viewing galleries, fireworks, a themed area, a species out in sight). The visit went well when they leave with patience left and
 // everything seen; the goal is then met for good. A visit that went badly is tried again some months on.
 // What they have done so far is kept with the goal: a park saved during a visit has the VIP come back in on loading
 // with what they had already seen.
@@ -56,15 +56,17 @@ namespace rct3::simulation
         f32 happiness_sum = 0;   ///< Over their looks, for their average
         u32 looks = 0;
         bool leaving = false;
-        units::Seconds poll { };             ///< Until they next look for fans about them
-        u32 fans = 0;                        ///< Gathered round them for an autograph now
-        u32 signatures = 0;                  ///< Autographs given since their last look round
-        bool pool = false;                   ///< Swam in a pool
-        std::vector<entt::entity> stops { }; ///< What they came to see, in turn: coasters, a pool's changing room
-        usize next_stop = 0;                 ///< Of stops, where they go next
-        VipSnag snag = VipSnag::None;        ///< What holds them up at it
-        units::Seconds snagged { };          ///< How long it has since they last said so
-        bool nagged = false;                 ///< Said so again already
+        units::Seconds poll { };                 ///< Until they next look for fans about them
+        u32 fans = 0;                            ///< Gathered round them for an autograph now
+        u32 signatures = 0;                      ///< Autographs given since their last look round
+        bool pool = false;                       ///< Swam in a pool
+        std::vector<entt::entity> stops { };     ///< What they came to see, in turn: coasters, a pool's changing room
+        usize next_stop = 0;                     ///< Of stops, where they go next
+        VipSnag snag = VipSnag::None;            ///< What holds them up at it
+        units::Seconds snagged { };              ///< How long it has since they last said so
+        bool nagged = false;                     ///< Said so again already
+        std::vector<entt::entity> galleries { }; ///< Different viewing galleries they watched at
+        bool animals = false;                    ///< Saw the species they came for
     };
 
     /// One of a VIP's bodyguards, who walk with them in their party.
@@ -76,8 +78,8 @@ namespace rct3::simulation
     /// Text key of celebrity `who`'s name; empty for a number with none.
     [[nodiscard]] std::string_view vip_name_key(u8 who) noexcept;
 
-    /// How much of what `vip` came to see they have seen, 0..1: each coaster wanted counts once, as do
-    /// fireworks and a themed area. With nothing to see, how happy they are.
+    /// How much of what `vip` came to see they have seen, 0..1: each coaster and gallery wanted counts once, as do
+    /// fireworks, a themed area, a pool and the species they came for. With nothing to see, how happy they are.
     [[nodiscard]] f32 vip_opinion(const Vip& vip, const save::model::VipTarget& target, f32 happiness);
 
     /// What the park round a VIP holds that the simulation does not know itself.

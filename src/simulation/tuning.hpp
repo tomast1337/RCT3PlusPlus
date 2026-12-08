@@ -571,13 +571,15 @@ namespace rct3::simulation::tuning
     /// against come from the scenario.
     struct Vips
     {
-        units::Seconds look { 4 };     ///< Between their looks round the park
-        units::Share cheer { 0.025f }; ///< Their patience grows by this share of their happiness at each look
-        i32 heap = 3;                  ///< Pieces of litter by them from which on it counts in full
-        units::Share few { 0.4f };     ///< What less litter than a heap counts for
-        i32 reach = 3;                 ///< Tiles round them they see a themed area in
-        units::Seconds nag { 40 };     ///< Chosen by eye: held up this long at a stop, they say so again
-        units::Seconds give_up { 80 }; ///< Chosen by eye: held up this long after saying so again, they go on to the next
+        units::Seconds look { 4 };        ///< Between their looks round the park
+        units::Share cheer { 0.025f };    ///< Their patience grows by this share of their happiness at each look
+        i32 heap = 3;                     ///< Pieces of litter by them from which on it counts in full
+        units::Share few { 0.4f };        ///< What less litter than a heap counts for
+        i32 reach = 3;                    ///< Tiles round them they see a themed area in
+        units::Distance dung_reach { 5 }; ///< Chosen by eye: dung this close to them counts, a few steps either way
+        units::Distance sight { 12 };     ///< Chosen by eye: an animal this close they see, across a fence or from a gallery
+        units::Seconds nag { 40 };        ///< Chosen by eye: held up this long at a stop, they say so again
+        units::Seconds give_up { 80 };    ///< Chosen by eye: held up this long after saying so again, they go on to the next
     };
 
     /// Entertainers' shows and the crowds round them.

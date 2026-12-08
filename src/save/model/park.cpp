@@ -201,6 +201,12 @@ namespace rct3::save::model
             constexpr std::string_view kVipCoastersDone = "CoastersDone";
             constexpr std::string_view kVipAverageHappiness = "AverageHappiness";
             constexpr std::string_view kVipHappinessKnown = "HappinessKnown";
+            constexpr std::string_view kVipGalleries = "VGsNeeded";
+            constexpr std::string_view kVipGalleryExcitement = "MinVGExcitment";
+            constexpr std::string_view kVipGalleriesDone = "VGsDone";
+            constexpr std::string_view kVipDung = "DungTolerance";
+            constexpr std::string_view kVipSpecies = "AnimalSpeciesSysName";
+            constexpr std::string_view kVipAnimalsSeen = "AnimalsSeen";
             constexpr std::string_view kItemsItem = "Item";
             constexpr std::string_view kItemsStall = "Stall";
             constexpr std::string_view kItemsCounts = "ItemsBoughtMode";
@@ -700,11 +706,22 @@ namespace rct3::save::model
                     .been_to_pool = bool_of(o.find(kVipBeenToPool), false),
                     .average_happiness = float_of(o.find(kVipAverageHappiness), 0.0f),
                     .happiness_known = float_of(o.find(kVipHappinessKnown), 0.0f),
+                    .galleries_needed = i32_of(o.find(kVipGalleries), 0),
+                    .min_gallery_excitement = float_of(o.find(kVipGalleryExcitement), 0.0f),
+                    .dung_tolerance = float_of(o.find(kVipDung), 0.0f),
+                    .species = string_of(o.find(kVipSpecies)),
                 };
             if (const auto done = o.find(kVipCoastersDone); c.vip && done && done->kind() == ValueKind::List)
                 for (const auto& ride : done->items())
                     if (const auto id = ref_of(ride, index))
                         c.vip->coasters_done.push_back(*id);
+            if (const auto done = o.find(kVipGalleriesDone); c.vip && done && done->kind() == ValueKind::List)
+                for (const auto& gallery : done->items())
+                    if (const auto id = ref_of(gallery, index))
+                        c.vip->galleries_done.push_back(*id);
+            // The animals they saw are kept as a list of them; any there means they have seen the species.
+            if (const auto seen = o.find(kVipAnimalsSeen); c.vip && seen && seen->kind() == ValueKind::List)
+                c.vip->seen_animals = std::ranges::any_of(seen->items(), [&](const auto& animal) { return ref_of(animal, index).has_value(); });
             if (c.kind == ConditionKind::ItemsBought)
             {
                 // The item and stall are named by their kinds' entries.

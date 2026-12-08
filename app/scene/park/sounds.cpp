@@ -125,7 +125,8 @@ namespace rct3::scene::park
                 logging::logger("audio").warning("no park sounds from {}: {}", file, ovl::to_string(overlay.error()));
                 return { };
             }
-            return sounds_named(ovl::read_sounds(*overlay, overlay->common()), names);
+            const std::vector<ovl::SoundItem> items = ovl::read_sounds(*overlay, overlay->common());
+            return sounds_named(&items, names);
         }
 
         audio::VoiceHandle play_any(audio::AudioEngine* engine, std::span<const audio::SoundBuffer> sounds, std::minstd_rand* random, audio::PlayParams params)
@@ -182,11 +183,11 @@ namespace rct3::scene::park
         {
             const auto& items = s.pack_sounds.front();
             for (usize i = 0; i < kScreams.size(); ++i)
-                s.screams[i] = sounds_named(items, kScreams[i]);
+                s.screams[i] = sounds_named(&items, kScreams[i]);
             // Chosen by eye: a small splash off a small board, a bigger one off a high board.
             constexpr std::array<std::array<std::string_view, 1>, 2> kDives { { { "Splash2Sml" }, { "SplashMedium1" } } };
             for (usize i = 0; i < kDives.size(); ++i)
-                s.dives[i] = sounds_named(items, kDives[i]);
+                s.dives[i] = sounds_named(&items, kDives[i]);
         }
         constexpr std::array<std::string_view, 4> kExplosions { "CoasterExplosion01", "CoasterExplosion02", "CoasterExplosion03", "CoasterExplosion04" };
         s.explosions = main(kExplosions);
@@ -219,7 +220,7 @@ namespace rct3::scene::park
             for (usize sound = 0; sound < audio::kTrackSounds; ++sound)
             {
                 const std::string_view name = audio::name_of(static_cast<audio::TrackSound>(sound));
-                if (auto found = sounds_named(items, std::span(&name, 1)); !found.empty())
+                if (auto found = sounds_named(&items, std::span(&name, 1)); !found.empty())
                     s.track_sounds[set][sound] = std::move(found.front());
             }
         }

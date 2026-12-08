@@ -149,11 +149,11 @@ namespace rct3::scene
     public:
         /// Reads and starts the script at `file`, reporting into the folder `report` when given, with its own
         /// arguments `args` and the clipboard of `window`; empty with the reason logged when it cannot be read.
-        [[nodiscard]] static std::unique_ptr<ScriptHost> start(const std::filesystem::path& file, std::optional<std::filesystem::path> report, std::vector<std::string> args, platform::Window& window);
+        [[nodiscard]] static std::unique_ptr<ScriptHost> start(const std::filesystem::path* file, std::optional<std::filesystem::path> report, std::vector<std::string> args, platform::Window* window);
 
         /// Moves the script on a frame, seeing `park` (none while no park is open) and the front end `front`
         /// drawn by `device`.
-        void tick(render::Device& device, park::ParkScene* park, FrontEndScene* front);
+        void tick(render::Device* device, park::ParkScene* park, FrontEndScene* front);
 
         /// The pointer the script holds, in the game view's pixels, and whether its button is down; none
         /// until the script first moves it.
@@ -168,7 +168,7 @@ namespace rct3::scene
             bool control = false;
             f32 wheel = 0; ///< Notches turned this frame, positive away from the user
         };
-        [[nodiscard]] std::optional<Pointer> pointer(const render::Device& device) const;
+        [[nodiscard]] std::optional<Pointer> pointer(const render::Device* device) const;
         struct CareerRequest
         {
             i32 game = 0;
@@ -195,7 +195,7 @@ namespace rct3::scene
             return std::exchange(advance_, 0.0f);
         }
         /// Stops the script, as failed with `why`.
-        void fail(const std::string& why);
+        void fail(std::string_view why);
         /// Once for each screenshot asked for: the file to write it to, or an empty path for the user's
         /// screenshots folder.
         [[nodiscard]] std::optional<std::filesystem::path> take_screenshot();
@@ -232,7 +232,7 @@ namespace rct3::scene
             recording_ = started;
         }
         /// What the recording wrote, once it ended.
-        void recorded(const video::RecordResult& result);
+        void recorded(const video::RecordResult* result);
         /// The exit code once the script asked to quit, finished or failed.
         [[nodiscard]] std::optional<i32> quit() const
         {
@@ -245,7 +245,7 @@ namespace rct3::scene
         /// The interface shown, the park's or else the front end's, and its scale.
         [[nodiscard]] std::optional<std::pair<ui::Widget&, f32>> shown_root() const;
         /// To the log, and to the report's when there is one.
-        void write(const std::string& line, bool error);
+        void write(std::string_view line, bool error);
 
         scripting::ScriptEngine engine_;
         std::optional<glm::vec2> at_; ///< Share of the view

@@ -2020,8 +2020,8 @@ namespace rct3::scene::park
         destroy_park_fireworks(device, &scene->fireworks);
         destroy_park_rain(device, &scene->rain);
         destroy_park_occlusion(device, &scene->occlusion);
-        destroy_save_browser(*device, scene->saves);
-        destroy_save_browser(*device, scene->structures.browser);
+        destroy_save_browser(device, &scene->saves);
+        destroy_save_browser(device, &scene->structures.browser);
         for (const GroundChunk& chunk : scene->ground_chunks)
         {
             for (const render::BufferHandle b : { chunk.vertices, chunk.indices })

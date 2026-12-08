@@ -55,8 +55,8 @@ namespace rct3::scene
     /// Follows `dialog` (none when no window is open): lists the folder of `game`, ours and the game's (none in a
     /// career), whenever `opened` changes, reads the next file and carries out the window's requests, saving with
     /// `write`. Returns the file picked to load.
-    [[nodiscard]] std::optional<std::filesystem::path> update_save_browser(render::Device& device, SaveBrowser& browser, std::optional<ui::screens::dialogs::FileDialog&> dialog, usize opened, const ParkGame& game, const SaveWriter& write = nullptr);
+    [[nodiscard]] std::optional<std::filesystem::path> update_save_browser(render::Device* device, SaveBrowser* browser, std::optional<ui::screens::dialogs::FileDialog&> dialog, usize opened, const ParkGame* game, const SaveWriter& write = nullptr);
 
-    void destroy_save_browser(render::Device& device, SaveBrowser& browser);
+    void destroy_save_browser(render::Device* device, SaveBrowser* browser);
 
 } // namespace rct3::scene

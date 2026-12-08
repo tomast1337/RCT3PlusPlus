@@ -118,13 +118,13 @@ namespace
         std::fprintf(out, "usage: rct3pp [--renderer vulkan|opengl|software|null] [--headless] [--no-vsync] [--no-intro] [--scale auto|N] [--language NAME] [--widget-demo] [--no-audio] [--audio] [--park FILE] [--no-simulate] [--script FILE] [--left-out-box] [--seed N] [--frames N] [--seconds N] [--max-fps N] [--record FILE] [--record-seconds N] [--record-fps N] [--record-playback-fps N] [--profile FILE] [--write-settings] [--version] [--help] [-- SCRIPT ARGS...]\n");
     }
 
-    void print_help(const std::optional<rct3::config::UserData>& data)
+    void print_help(const std::optional<rct3::config::UserData>* data)
     {
         print_usage(stdout);
-        std::printf("\nthe user's data (%s):\n", data ? data->root().string().c_str() : "no folder known");
+        std::printf("\nthe user's data (%s):\n", *data ? (*data)->root().string().c_str() : "no folder known");
         for (const auto& folder : rct3::config::user_folders_table())
             std::printf("  %-20s %.*s\n", std::format("{}/", folder.name).c_str(), static_cast<int>(folder.description.size()), folder.description.data()); // c-api
-        std::printf("\nsettings (%s):\n", data ? data->file(rct3::config::UserFile::Settings).string().c_str() : "not kept");
+        std::printf("\nsettings (%s):\n", *data ? (*data)->file(rct3::config::UserFile::Settings).string().c_str() : "not kept");
         for (const auto& setting : rct3::config::settings_table())
             std::printf("  %-20.*s %.*s\n", static_cast<int>(setting.name.size()), setting.name.data(), static_cast<int>(setting.description.size()), setting.description.data()); // c-api
         std::printf("\nenvironment:\n");
@@ -149,12 +149,12 @@ namespace
         return click || key;
     }
 
-    void draw_profiler(const rct3::render::Device& device)
+    void draw_profiler(const rct3::render::Device* device)
     {
-        const rct3::render::FrameStats stats = device.stats();
+        const rct3::render::FrameStats stats = device->stats();
         ImGui::Text("%.1f fps", static_cast<f64>(ImGui::GetIO().Framerate));
-        ImGui::Text("%s on %s: %u passes, %u draws, %llu primitives", std::string(rct3::render::backend_name(device.backend())).c_str(), std::string(device.device_name()).c_str(), stats.passes, stats.draws, static_cast<unsigned long long>(stats.primitives)); // c-api
-        ImGui::Text("%llu bytes of per-frame vertex data", static_cast<unsigned long long>(stats.transient_bytes));                                                                                                                                                // c-api
+        ImGui::Text("%s on %s: %u passes, %u draws, %llu primitives", std::string(rct3::render::backend_name(device->backend())).c_str(), std::string(device->device_name()).c_str(), stats.passes, stats.draws, static_cast<unsigned long long>(stats.primitives)); // c-api
+        ImGui::Text("%llu bytes of per-frame vertex data", static_cast<unsigned long long>(stats.transient_bytes));                                                                                                                                                  // c-api
         // The graph shows the picked scope's recent frames; clicking a row picks another.
         static std::string graphed = "[Main] Frame";
         const std::vector<rct3::profiling::ScopeStats> scopes = rct3::profiling::stats();
@@ -251,26 +251,26 @@ namespace
     }
 
     // Switches for looking into the park while it runs.
-    void draw_park_debug(rct3::scene::park::ParkScene& park)
+    void draw_park_debug(rct3::scene::park::ParkScene* park)
     {
-        ImGui::Checkbox("Wireframe", &park.wireframe);
-        ImGui::Checkbox("Free camera", &park.free_camera);
+        ImGui::Checkbox("Wireframe", &park->wireframe);
+        ImGui::Checkbox("Free camera", &park->free_camera);
         ImGui::SetItemTooltip("No tilt, zoom or map limits, and the camera leaves the ground");
-        ImGui::SliderFloat("Haze", &park.haze_rate, 0.0f, 0.003f, "%.5f");
-        if (ImGui::Checkbox("Show level blending", &park.tint_crossing))
+        ImGui::SliderFloat("Haze", &park->haze_rate, 0.0f, 0.003f, "%.5f");
+        if (ImGui::Checkbox("Show level blending", &park->tint_crossing))
         {
-            park.levels = { }; // The crossing objects are built again with or without the tint
-            park.since_rebuild = rct3::scene::park::kObjectRebuildInterval;
+            park->levels = { }; // The crossing objects are built again with or without the tint
+            park->since_rebuild = rct3::scene::park::kObjectRebuildInterval;
         }
         ImGui::SetItemTooltip("Objects blending between two levels of detail show the finer level blue, the coarser red");
-        if (ImGui::Checkbox("Simulate guests", &park.simulate))
+        if (ImGui::Checkbox("Simulate guests", &park->simulate))
         {
-            park.people_levels.clear(); // The still people are built again without or with the simulated ones
-            park.since_people_levels = rct3::scene::park::kObjectRebuildInterval;
+            park->people_levels.clear(); // The still people are built again without or with the simulated ones
+            park->since_people_levels = rct3::scene::park::kObjectRebuildInterval;
         }
         ImGui::SetItemTooltip("Guests walk the paths and visit shops; the park as saved is left as it was");
-        ImGui::Text("Simulation tick %llu", static_cast<unsigned long long>(park.sim.tick)); // c-api
-        const rct3::park::ParkCamera& c = park.camera;
+        ImGui::Text("Simulation tick %llu", static_cast<unsigned long long>(park->sim.tick)); // c-api
+        const rct3::park::ParkCamera& c = park->camera;
         ImGui::Text("Target %.1f %.1f %.1f", static_cast<f64>(c.target.x), static_cast<f64>(c.target.y), static_cast<f64>(c.target.z));
         ImGui::Text("Yaw %.2f, pitch %.2f, distance %.1f", static_cast<f64>(c.yaw), static_cast<f64>(c.pitch), static_cast<f64>(c.distance));
     }
@@ -347,10 +347,10 @@ namespace
     };
     WidgetInspector g_inspector;
 
-    std::string widget_flags(const rct3::ui::Widget& w)
+    std::string widget_flags(const rct3::ui::Widget* w)
     {
         std::string flags;
-        for (const auto& [on, tag] : { std::pair { !w.visible, " hidden" }, { !w.enabled, " disabled" }, { w.takes_pointer(), " pointer" }, { w.hovered(), " hovered" }, { w.pressed(), " pressed" }, { w.focused(), " focused" }, { w.modal, " modal" }, { w.popup, " popup" } })
+        for (const auto& [on, tag] : { std::pair { !w->visible, " hidden" }, { !w->enabled, " disabled" }, { w->takes_pointer(), " pointer" }, { w->hovered(), " hovered" }, { w->pressed(), " pressed" }, { w->focused(), " focused" }, { w->modal, " modal" }, { w->popup, " popup" } })
         {
             if (on)
                 flags += tag;
@@ -358,23 +358,23 @@ namespace
         return flags;
     }
 
-    std::string widget_label(const rct3::ui::Widget& w)
+    std::string widget_label(const rct3::ui::Widget* w)
     {
-        const rct3::ui::Rect r = rct3::ui::covered_bounds(w);
-        return std::format("{} \"{}\"  {:.0f},{:.0f}  {:.0f}x{:.0f}{}", rct3::ui::type_name(w), w.name(), r.x0, r.y0, r.width(), r.height(), widget_flags(w));
+        const rct3::ui::Rect r = rct3::ui::covered_bounds(*w);
+        return std::format("{} \"{}\"  {:.0f},{:.0f}  {:.0f}x{:.0f}{}", rct3::ui::type_name(*w), w->name(), r.x0, r.y0, r.width(), r.height(), widget_flags(w));
     }
 
-    void pick_widget(const rct3::ui::Desktop& desktop, const rct3::render::ScreenView& view, const rct3::platform::Window::Pointer& p)
+    void pick_widget(const rct3::ui::Desktop* desktop, const rct3::render::ScreenView* view, rct3::platform::Window::Pointer p)
     {
         WidgetInspector& in = g_inspector;
-        const rct3::ui::Rect root = desktop.root().rect();
-        in.scale = root.width() > 0 ? static_cast<f32>(view.size.width) / root.width() : 1;
-        const f32 x = p.x - static_cast<f32>(view.x);
-        const f32 y = p.y - static_cast<f32>(view.y);
+        const rct3::ui::Rect root = desktop->root().rect();
+        in.scale = root.width() > 0 ? static_cast<f32>(view->size.width) / root.width() : 1;
+        const f32 x = p.x - static_cast<f32>(view->x);
+        const f32 y = p.y - static_cast<f32>(view->y);
         const rct3::ui::Widget* before = in.picked;
-        if (!ImGui::GetIO().KeyCtrl && p.inside && x >= 0 && y >= 0 && x < static_cast<f32>(view.size.width) && y < static_cast<f32>(view.size.height))
-            in.picked = rct3::core::as_pointer(rct3::ui::widget_at(desktop.root(), { x / in.scale, y / in.scale }));
-        if (!rct3::ui::in_tree(desktop.root(), in.picked)) // Gone since: a window closed, or another screen
+        if (!ImGui::GetIO().KeyCtrl && p.inside && x >= 0 && y >= 0 && x < static_cast<f32>(view->size.width) && y < static_cast<f32>(view->size.height))
+            in.picked = rct3::core::as_pointer(rct3::ui::widget_at(desktop->root(), { x / in.scale, y / in.scale }));
+        if (!rct3::ui::in_tree(desktop->root(), in.picked)) // Gone since: a window closed, or another screen
             in.picked = nullptr;
         in.newly_picked = in.picked != before;
         in.outlined = in.picked;
@@ -404,55 +404,55 @@ namespace
             chain.insert(chain.begin(), w);
         for (usize depth = 0; depth < chain.size(); ++depth)
         {
-            ImGui::Text("%*s%s", static_cast<int>(depth * 2), "", widget_label(*chain[depth]).c_str()); // c-api
+            ImGui::Text("%*s%s", static_cast<int>(depth * 2), "", widget_label(chain[depth]).c_str()); // c-api
             if (ImGui::IsItemHovered())
                 in.outlined = chain[depth];
         }
     }
 
-    void draw_widget_node(const rct3::ui::Widget& w)
+    void draw_widget_node(const rct3::ui::Widget* w)
     {
         WidgetInspector& in = g_inspector;
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
-        if (w.children().empty())
+        if (w->children().empty())
             flags |= ImGuiTreeNodeFlags_Leaf;
-        if (&w == in.picked)
+        if (w == in.picked)
             flags |= ImGuiTreeNodeFlags_Selected;
-        if (in.newly_picked && in.picked != nullptr && &w != in.picked && rct3::ui::in_tree(w, in.picked))
+        if (in.newly_picked && in.picked != nullptr && w != in.picked && rct3::ui::in_tree(*w, in.picked))
             ImGui::SetNextItemOpen(true);
-        if (!w.visible)
+        if (!w->visible)
             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-        const bool open = ImGui::TreeNodeEx(&w, flags, "%s", widget_label(w).c_str());
-        if (!w.visible)
+        const bool open = ImGui::TreeNodeEx(w, flags, "%s", widget_label(w).c_str());
+        if (!w->visible)
             ImGui::PopStyleColor();
         if (ImGui::IsItemHovered())
-            in.outlined = &w;
+            in.outlined = w;
         if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
-            in.picked = &w;
-        if (in.newly_picked && &w == in.picked)
+            in.picked = w;
+        if (in.newly_picked && w == in.picked)
             ImGui::SetScrollHereY();
         if (!open)
             return;
-        for (const auto& c : w.children())
-            draw_widget_node(*c);
+        for (const auto& c : w->children())
+            draw_widget_node(&*c);
         ImGui::TreePop();
     }
 
     // Every widget of the interface; a click picks one for the inspector.
-    void draw_widget_tree(const rct3::ui::Desktop& desktop)
+    void draw_widget_tree(const rct3::ui::Desktop* desktop)
     {
         ImGui::SetNextItemOpen(true, ImGuiCond_Once);
-        draw_widget_node(desktop.root());
+        draw_widget_node(&desktop->root());
     }
 
-    void draw_widget_outline(const rct3::render::ScreenView& view)
+    void draw_widget_outline(const rct3::render::ScreenView* view)
     {
         const WidgetInspector& in = g_inspector;
         if (in.outlined == nullptr)
             return;
         const ImVec2 to_ui = ImGui::GetIO().DisplayFramebufferScale;
         const f32 scale = in.scale;
-        const auto corner = [&](f32 cx, f32 cy) { return ImVec2 { (static_cast<f32>(view.x) + cx * scale) / to_ui.x, (static_cast<f32>(view.y) + cy * scale) / to_ui.y }; };
+        const auto corner = [&](f32 cx, f32 cy) { return ImVec2 { (static_cast<f32>(view->x) + cx * scale) / to_ui.x, (static_cast<f32>(view->y) + cy * scale) / to_ui.y }; };
         ImDrawList& draw = *ImGui::GetForegroundDrawList();
         // The nearest holder smaller than the screen; full-screen frames and the desktop would only outline the game.
         // The widget itself is outlined where it stops the pointer, so panels spanning the screen show their parts.
@@ -710,7 +710,7 @@ int main(int argc, char** argv)
         }
         else if (std::strcmp(argv[i], "--help") == 0)
         {
-            print_help(data);
+            print_help(&data);
             return 0;
         }
         else
@@ -828,7 +828,7 @@ int main(int argc, char** argv)
     log.info("rendering with {} on {}", render::backend_name(backend), device->device_name());
     const std::vector<u32> sample_levels = device->sample_levels();
 
-    auto ui_demo = rct3::scene::create_ui_demo(*device);
+    auto ui_demo = rct3::scene::create_ui_demo(&*device);
     if (!ui_demo)
     {
         log.critical("ui demo: {}", ui_demo.error());
@@ -902,7 +902,7 @@ int main(int argc, char** argv)
             else
                 keep = false; // The front end reports it; not written over
         }
-        menu_audio = rct3::scene::start_menu_audio(*audio, *install, audio_options, std::random_device { }());
+        menu_audio = rct3::scene::start_menu_audio(&*audio, &*install, &audio_options, std::random_device { }());
         // The menu music's cycle moved on.
         if (keep)
         {
@@ -912,7 +912,7 @@ int main(int argc, char** argv)
     };
     if (install)
     {
-        auto created = rct3::scene::create_startup_screen(*device, *install, { });
+        auto created = rct3::scene::create_startup_screen(&*device, &*install, { });
         if (created)
         {
             startup = std::move(*created);
@@ -946,7 +946,7 @@ int main(int argc, char** argv)
         const auto fallback_font = env.path(config::EnvVar::FallbackFont).value_or(rct3::scene::kDefaultFallbackFont);
         if (widget_demo)
         {
-            auto loaded = rct3::scene::create_widget_demo(*device, *install, language, fallback_font);
+            auto loaded = rct3::scene::create_widget_demo(&*device, &*install, &language, &fallback_font);
             if (loaded)
             {
                 widgets = std::move(*loaded);
@@ -981,7 +981,7 @@ int main(int argc, char** argv)
             setup.picture_folders.push_back(data->folder(config::UserFolder::Screenshots));
         setup.picture_seed = std::random_device { }();
         setup.reload = reload;
-        auto loaded = rct3::scene::create_front_end_scene(*device, *install, std::move(setup));
+        auto loaded = rct3::scene::create_front_end_scene(&*device, &*install, std::move(setup));
         if (loaded)
         {
             front = std::move(*loaded);
@@ -1019,7 +1019,7 @@ int main(int argc, char** argv)
         }
     };
     const auto follow_front_end = [&] {
-        const auto requests = rct3::scene::take_front_end_requests(*front);
+        const auto requests = rct3::scene::take_front_end_requests(&*front);
         apply_requests(requests);
         if (requests.park)
         {
@@ -1030,7 +1030,7 @@ int main(int argc, char** argv)
         {
             settings.set(config::Setting::Language, *requests.language);
             save_settings();
-            rct3::scene::destroy_front_end_scene(*device, *front);
+            rct3::scene::destroy_front_end_scene(&*device, &*front);
             front.reset();
             load_widgets(true);
         }
@@ -1048,7 +1048,7 @@ int main(int argc, char** argv)
         const auto report = [&](rct3::scene::park::ParkLoadStage stage) {
             window->poll_events();
             if (audio && menu_audio)
-                rct3::scene::update_menu_audio(*audio, *menu_audio, front->live->options, { }, false, 0);
+                rct3::scene::update_menu_audio(&*audio, &*menu_audio, &front->live->options, { }, false, 0);
             if (stage == shown)
                 return;
             const f64 now = window->time();
@@ -1113,7 +1113,7 @@ int main(int argc, char** argv)
     std::unique_ptr<rct3::scene::ScriptHost> script;
     if (script_file)
     {
-        script = rct3::scene::ScriptHost::start(*script_file, script_report, std::move(script_args), *window);
+        script = rct3::scene::ScriptHost::start(&*script_file, script_report, std::move(script_args), &*window);
         if (!script)
             return 1;
     }
@@ -1178,7 +1178,7 @@ int main(int argc, char** argv)
         if (park)
             rct3::simulation::park::post(park->park.messages, { .text_key = result.problem ? "Rct3pp_RecordingStopped" : "Rct3pp_RecordingSaved", .subject_name = result.problem ? *result.problem : result.path.filename().string() });
         if (script)
-            script->recorded(result);
+            script->recorded(&result);
     };
     try
     {
@@ -1190,7 +1190,7 @@ int main(int argc, char** argv)
         const auto game_pointer = [&] {
             auto p = window->pointer();
             // A script plays in place of the real pointer once it has moved its own.
-            if (const auto held = script ? script->pointer(*device) : std::nullopt)
+            if (const auto held = script ? script->pointer(&*device) : std::nullopt)
             {
                 p = { };
                 p.x = held->x;
@@ -1240,11 +1240,11 @@ int main(int argc, char** argv)
                     // A script waits out the window taking the size its recording asked for, so the frames it counts are all recorded.
                     if (script && record_resize_frames == 0)
                     {
-                        script->tick(*device, phase == Phase::Running && park ? &*park : nullptr, phase == Phase::Running && front ? &*front : nullptr);
+                        script->tick(&*device, phase == Phase::Running && park ? &*park : nullptr, phase == Phase::Running && front ? &*front : nullptr);
                         // Asked for before the front end is up, it waits for it.
                         if (const auto wanted = phase == Phase::Running && front ? script->take_career() : std::nullopt)
                         {
-                            if (!install || !rct3::scene::start_career_scenario(front->careers, *front->live->front, wanted->game, wanted->scenario, *front->assets.strings, *install))
+                            if (!install || !rct3::scene::start_career_scenario(&front->careers, &*front->live->front, wanted->game, wanted->scenario, &*front->assets.strings, &*install))
                                 script->fail(std::format("career.start: scenario {} of game {} cannot be started", wanted->scenario, wanted->game));
                         }
                         if (const auto wanted = script->take_park())
@@ -1294,7 +1294,7 @@ int main(int argc, char** argv)
                         if (startup->sequence.finished())
                         {
                             if (audio)
-                                rct3::scene::stop_startup_sound(*startup, *audio);
+                                rct3::scene::stop_startup_sound(&*startup, &*audio);
                             phase = Phase::Loading;
                         }
                     }
@@ -1304,7 +1304,7 @@ int main(int argc, char** argv)
                     if (script)
                         std::ranges::move(script->take_keys(), std::back_inserter(keys.presses));
                     std::vector<rct3::ui::PlayCommand> play_commands;
-                    const bool binding = (front && rct3::scene::front_end_waiting_for_keys(*front)) || (park && rct3::scene::park::park_waiting_for_keys(&*park));
+                    const bool binding = (front && rct3::scene::front_end_waiting_for_keys(&*front)) || (park && rct3::scene::park::park_waiting_for_keys(&*park));
                     if (!binding)
                     {
                         auto translated = key_map.translate(keys);
@@ -1335,10 +1335,10 @@ int main(int argc, char** argv)
                         const render::ScreenView view = dock_developer_windows();
                         const auto scaled = [&](u32 n) { return static_cast<u32>(std::lround(static_cast<f32>(n) * device->render_scale())); };
                         device->set_view(render::ScreenView { scaled(view.x), scaled(view.y), { scaled(view.size.width), scaled(view.size.height) } });
-                        developer_window("Profiler", [&] { draw_profiler(*device); });
+                        developer_window("Profiler", [&] { draw_profiler(&*device); });
                         developer_window("Log", draw_log);
                         if (park)
-                            developer_window("Park", [&] { draw_park_debug(*park); });
+                            developer_window("Park", [&] { draw_park_debug(&*park); });
                         // The editor and the Debug tab change the park, so they are cheats: shut while the player has
                         // cheats off. The rest only look.
                         if (park && front && front->live->options.flag(config::game::GameOption::Cheats))
@@ -1354,10 +1354,10 @@ int main(int argc, char** argv)
                         }
                         if (const rct3::ui::Desktop* desktop = park ? park->desktop.get() : widgets ? &widgets->desktop : front ? &front->live->desktop : nullptr)
                         {
-                            pick_widget(*desktop, view, window->pointer());
+                            pick_widget(desktop, &view, window->pointer());
                             developer_window("Interface", draw_ui_inspector);
-                            developer_window("Widgets", [&] { draw_widget_tree(*desktop); });
-                            draw_widget_outline(view);
+                            developer_window("Widgets", [&] { draw_widget_tree(desktop); });
+                            draw_widget_outline(&view);
                         }
                     }
                     if (phase == Phase::Running && park && front)
@@ -1416,7 +1416,7 @@ int main(int argc, char** argv)
                         const auto view = park->riding_along() ? rct3::audio::ParkView::Riding : rct3::audio::ParkView::Overhead;
                         const f32 music_level = rct3::audio::park_music_level(rct3::park::eye(park->camera).y - park->camera.target.y, view);
                         if (audio && menu_audio)
-                            prof::section("Audio", [&] { rct3::scene::update_menu_audio(*audio, *menu_audio, front->live->options, sounds, true, music_level); });
+                            prof::section("Audio", [&] { rct3::scene::update_menu_audio(&*audio, &*menu_audio, &front->live->options, sounds, true, music_level); });
                         if (audio && park_sounds)
                             prof::section("ParkSounds", [&] { rct3::scene::park::update_park_sounds(&*audio, &*park_sounds, &*park, elapsed); });
                         if (script && park_sounds)
@@ -1456,21 +1456,21 @@ int main(int argc, char** argv)
                         std::vector<rct3::ui::InterfaceSound> sounds;
                         if (widgets)
                         {
-                            rct3::scene::update_widget_demo(*device, *widgets, pointer, keyboard, elapsed);
+                            rct3::scene::update_widget_demo(&*device, &*widgets, &pointer, &keyboard, elapsed);
                             if (const auto copied = widgets->desktop.take_clipboard())
                                 window->set_clipboard(*copied);
                             sounds = widgets->desktop.take_sounds();
                         }
                         else
                         {
-                            prof::section("FrontEnd", [&] { rct3::scene::update_front_end_scene(*device, *front, pointer, keyboard, elapsed); });
+                            prof::section("FrontEnd", [&] { rct3::scene::update_front_end_scene(&*device, &*front, &pointer, &keyboard, elapsed); });
                             if (const auto copied = front->live->desktop.take_clipboard())
                                 window->set_clipboard(*copied);
                             sounds = front->live->desktop.take_sounds();
                             prof::section("FollowFrontEnd", [&] { follow_front_end(); });
                         }
                         if (audio && menu_audio)
-                            prof::section("Audio", [&] { rct3::scene::update_menu_audio(*audio, *menu_audio, front ? front->live->options : audio_options, sounds); });
+                            prof::section("Audio", [&] { rct3::scene::update_menu_audio(&*audio, &*menu_audio, &(front ? front->live->options : audio_options), sounds); });
                     }
                     // The system's pointer for what it is over or doing: the developer windows' while they have
                     // it, else the park's or the interface's. The game draws none of its own.
@@ -1498,21 +1498,21 @@ int main(int argc, char** argv)
                     }
                     prof::section("BeginFrame", [&] { device->begin_frame(); });
                     if (phase == Phase::Intro)
-                        rct3::scene::update_startup_movie(*device, *startup, audio ? &*audio : nullptr);
+                        rct3::scene::update_startup_movie(&*device, &*startup, audio ? &*audio : nullptr);
                     device->begin_pass({ .clear_color = park ? rct3::scene::park::park_background(&*park) : kBackground });
                     if (phase == Phase::Intro)
                     {
-                        rct3::scene::draw_startup_logo(*device, *startup);
+                        rct3::scene::draw_startup_logo(&*device, &*startup);
                     }
                     else if (phase == Phase::Loading)
                     {
-                        rct3::scene::draw_loading_screen(*device, *startup);
+                        rct3::scene::draw_loading_screen(&*device, &*startup);
                     }
                     else
                     {
                         const prof::Scope zone("Scene");
                         if (widgets)
-                            rct3::scene::draw_widget_demo(*device, *widgets);
+                            rct3::scene::draw_widget_demo(&*device, &*widgets);
                         else if (park && front)
                             rct3::scene::park::draw_park_scene(&*device, &*park, &front->assets, !screenshot || !script_shot.empty(), scales.world);
                         else if (park_to_load && front)
@@ -1523,9 +1523,9 @@ int main(int argc, char** argv)
                             rct3::scene::park::draw_park_loading(&*device, &front->assets, &front->list, rct3::scene::park::ParkLoadStage::ReadFile, park_log_from);
                         }
                         else if (front)
-                            rct3::scene::draw_front_end_scene(*device, *front);
+                            rct3::scene::draw_front_end_scene(&*device, &*front);
                         else
-                            rct3::scene::draw_ui_demo(*device, *ui_demo, now);
+                            rct3::scene::draw_ui_demo(&*device, &*ui_demo, now);
                     }
                     prof::section("DeveloperUi", [&] { device->draw_ui(); });
                     // A photo drawn this frame takes the one read the device has; a screenshot waits a frame.
@@ -1587,7 +1587,7 @@ int main(int argc, char** argv)
                     if (phase == Phase::Loading)
                     {
                         load_widgets(false);
-                        rct3::scene::destroy_startup_screen(*device, *startup);
+                        rct3::scene::destroy_startup_screen(&*device, &*startup);
                         startup.reset();
                         phase = Phase::Running;
                     }
@@ -1617,15 +1617,15 @@ int main(int argc, char** argv)
     }
 
     if (audio && menu_audio)
-        rct3::scene::stop_menu_audio(*audio, *menu_audio);
+        rct3::scene::stop_menu_audio(&*audio, &*menu_audio);
     if (startup)
     {
         if (audio)
-            rct3::scene::stop_startup_sound(*startup, *audio);
-        rct3::scene::destroy_startup_screen(*device, *startup);
+            rct3::scene::stop_startup_sound(&*startup, &*audio);
+        rct3::scene::destroy_startup_screen(&*device, &*startup);
     }
     if (widgets)
-        rct3::scene::destroy_widget_demo(*device, *widgets);
+        rct3::scene::destroy_widget_demo(&*device, &*widgets);
     if (park)
     {
         if (front)
@@ -1633,8 +1633,8 @@ int main(int argc, char** argv)
         rct3::scene::park::destroy_park_scene(&*device, &*park);
     }
     if (front)
-        rct3::scene::destroy_front_end_scene(*device, *front);
-    rct3::scene::destroy_ui_demo(*device, *ui_demo);
+        rct3::scene::destroy_front_end_scene(&*device, &*front);
+    rct3::scene::destroy_ui_demo(&*device, &*ui_demo);
     device->shutdown();
     return status;
 }

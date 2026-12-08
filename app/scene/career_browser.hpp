@@ -49,12 +49,12 @@ namespace rct3::scene
         bool played = false;                       ///< A park was started from the map, which is out of date when back
     };
 
-    void update_career_browser(render::Device& device, CareerBrowser& browser, ui::screens::front::FrontEnd& front, const ui::StringTable& strings, const config::game::GameInstall& install);
+    void update_career_browser(render::Device* device, CareerBrowser* browser, ui::screens::front::FrontEnd* front, const ui::StringTable* strings, const config::game::GameInstall* install);
 
     /// Starts scenario `index` of the first career of game `pack`, made when there is none, as its map's New
     /// does, the map shown under the park. False when the scenario is not there or not open.
-    bool start_career_scenario(CareerBrowser& browser, ui::screens::front::FrontEnd& front, i32 pack, usize index, const ui::StringTable& strings, const config::game::GameInstall& install);
+    bool start_career_scenario(CareerBrowser* browser, ui::screens::front::FrontEnd* front, i32 pack, usize index, const ui::StringTable* strings, const config::game::GameInstall* install);
 
-    void destroy_career_browser(render::Device& device, CareerBrowser& browser);
+    void destroy_career_browser(render::Device* device, CareerBrowser* browser);
 
 } // namespace rct3::scene

@@ -23,11 +23,11 @@ namespace rct3::scene
         ui::DrawList list;
     };
 
-    [[nodiscard]] std::expected<UiDemo, std::string> create_ui_demo(render::Device& device);
+    [[nodiscard]] std::expected<UiDemo, std::string> create_ui_demo(render::Device* device);
 
     /// Rebuilds the demo's draw list and records it into the current pass. `seconds` drives the animation.
-    void draw_ui_demo(render::Device& device, UiDemo& demo, f64 seconds);
+    void draw_ui_demo(render::Device* device, UiDemo* demo, f64 seconds);
 
-    void destroy_ui_demo(render::Device& device, UiDemo& demo);
+    void destroy_ui_demo(render::Device* device, UiDemo* demo);
 
 } // namespace rct3::scene

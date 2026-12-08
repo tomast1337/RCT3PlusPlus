@@ -18,9 +18,9 @@ namespace rct3::scene
         constexpr u32 kSkinSize = 32;
         using SkinPixels = std::array<std::byte, render::texture_bytes(kSkinSize, kSkinSize, render::TextureFormat::Rgba8)>;
 
-        void put(SkinPixels& pixels, u32 x, u32 y, ui::Color c)
+        void put(SkinPixels* pixels, u32 x, u32 y, ui::Color c)
         {
-            std::byte* p = &pixels[(y * kSkinSize + x) * 4];
+            std::byte* p = &(*pixels)[(y * kSkinSize + x) * 4];
             p[0] = std::byte { c.r };
             p[1] = std::byte { c.g };
             p[2] = std::byte { c.b };
@@ -36,7 +36,7 @@ namespace rct3::scene
                 {
                     const u32 edge = std::min({ x, y, 15 - x, 15 - y });
                     const ui::Color c = edge == 0 ? ui::hex("#14181e") : edge == 1 ? ui::hex("#96aac8") : edge < 4 ? ui::hex("#465a78") : ui::hex("#28303cd7");
-                    put(pixels, x, y, c);
+                    put(&pixels, x, y, c);
                 }
             }
             for (u32 y = 16; y < 24; ++y)
@@ -46,7 +46,7 @@ namespace rct3::scene
                     const bool rim = x == 0 || x == 15 || y == 16 || y == 23;
                     const bool cap = x < 3 || x > 12;
                     const auto shade = static_cast<u8>(255 - (y - 16) * 12);
-                    put(pixels, x, y, rim ? ui::hex("#1e1e1e") : cap ? ui::Color { shade, shade, shade, 255 } : ui::Color { shade, shade, 220, 255 });
+                    put(&pixels, x, y, rim ? ui::hex("#1e1e1e") : cap ? ui::Color { shade, shade, shade, 255 } : ui::Color { shade, shade, 220, 255 });
                 }
             }
             return pixels;
@@ -57,37 +57,37 @@ namespace rct3::scene
 
     } // namespace
 
-    std::expected<UiDemo, std::string> create_ui_demo(render::Device& device)
+    std::expected<UiDemo, std::string> create_ui_demo(render::Device* device)
     {
         UiDemo demo;
-        auto renderer = ui::create_ui_renderer(device);
+        auto renderer = ui::create_ui_renderer(*device);
         if (!renderer)
             return std::unexpected(renderer.error());
         demo.renderer = *renderer;
 
         const SkinPixels pixels = make_skins();
-        auto skins = device.create_texture({ kSkinSize, kSkinSize, render::TextureFormat::Rgba8, pixels, "demo skins" });
+        auto skins = device->create_texture({ kSkinSize, kSkinSize, render::TextureFormat::Rgba8, pixels, "demo skins" });
         if (!skins)
         {
-            destroy_ui_demo(device, demo);
+            destroy_ui_demo(device, &demo);
             return std::unexpected(skins.error());
         }
         demo.skins = *skins;
         return demo;
     }
 
-    void draw_ui_demo(render::Device& device, UiDemo& demo, f64 seconds)
+    void draw_ui_demo(render::Device* device, UiDemo* demo, f64 seconds)
     {
         static const ui::skin::SkinLayout window_skin = *ui::skin::skin_layout(kWindowSkin);
         static const ui::skin::SkinLayout button_skin = *ui::skin::skin_layout(kButtonSkin);
-        const ui::TextureId skins = ui::texture_id(demo.skins);
+        const ui::TextureId skins = ui::texture_id(demo->skins);
         const auto t = static_cast<f32>(seconds);
         constexpr auto kSize = static_cast<f32>(kSkinSize);
 
-        ui::DrawList& list = demo.list;
+        ui::DrawList& list = demo->list;
         list.clear();
 
-        const render::Extent extent = device.extent();
+        const render::Extent extent = device->extent();
         const f32 width = 320.0f + 60.0f * std::sin(t * 0.7f);
         const ui::Rect window { 24, static_cast<f32>(extent.height) - 300.0f, 24 + width, static_cast<f32>(extent.height) - 24.0f };
         ui::skin::draw_skin(list, window_skin, window, skins, kSize, kSize);
@@ -119,14 +119,14 @@ namespace rct3::scene
             ui::skin::draw_skin(list, button_skin, { x, window.y1 - 40, x + button_width, window.y1 - 14 }, skins, kSize, kSize, kTints[i]);
         }
 
-        ui::render_draw_list(device, demo.renderer, list);
+        ui::render_draw_list(*device, demo->renderer, list);
     }
 
-    void destroy_ui_demo(render::Device& device, UiDemo& demo)
+    void destroy_ui_demo(render::Device* device, UiDemo* demo)
     {
-        device.destroy_texture(demo.skins);
-        ui::destroy_ui_renderer(device, demo.renderer);
-        demo = { };
+        device->destroy_texture(demo->skins);
+        ui::destroy_ui_renderer(*device, demo->renderer);
+        *demo = { };
     }
 
 } // namespace rct3::scene

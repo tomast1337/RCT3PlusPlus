@@ -35,6 +35,7 @@
 #include "scene/park/debug_tab.hpp"
 #include "scene/park/deleting.hpp"
 #include "scene/park/footpaths.hpp"
+#include "scene/park/frame/steps.hpp"
 #include "scene/park/ground.hpp"
 #include "scene/park/holding.hpp"
 #include "scene/park/info_panel.hpp"
@@ -182,10 +183,6 @@ namespace rct3::scene::park
 
     namespace
     {
-
-        constexpr f32 kRidePullPerNotch = 0.5f; ///< Of the ride camera's pull back, per wheel notch
-        constexpr f32 kRidePullMost = 3;        ///< The most it pulls back, which is squared into metres
-
         /// Whether the object is one of the park's entrances, which a click opens the park's window on.
         bool park_entrance(const ParkScene& scene, const save::model::PlacedObject& o)
         {
@@ -393,41 +390,6 @@ namespace rct3::scene::park
             return { intake, income };
         }
 
-        /// Whether a tool's panel is out at the bottom of the screen. A ride's doors are placed with none.
-        bool tool_panel_out(const ParkScene& scene)
-        {
-            const bool placing = scene.placing.item && (scene.placing.step == RidePlacing::Step::Ride || scene.placing.step == RidePlacing::Step::Scenery);
-            const bool land = scene.land.tool == LandTools::Tool::Shape || scene.land.tool == LandTools::Tool::Paint || scene.land.tool == LandTools::Tool::Buy;
-            return scene.building.ride || placing || land || footpath_panel_open(scene) || pool_panel_open(scene) || scene.deleting.tool == DeleteTools::Tool::Area || scene.structures.tool != StructureTools::Tool::None;
-        }
-
-        /// Puts the window of a ride, a stall, a person or a piece of scenery away.
-        void hide_info(ParkScene& scene)
-        {
-            if (auto info = scene.desktop->root().find_as<ui::screens::info::InfoPanel>(kInfoName); info && info->visible)
-                info->hide();
-            scene.shown.reset();
-            scene.shown_person.reset();
-            scene.shown_prop.reset();
-            scene.shown_animal.reset();
-            scene.shown_party.clear();
-        }
-
-        /// One panel at a time at the bottom of the screen: puts the tool out away, with its panel. A ride's doors
-        /// being placed stay out with `keep_doors`.
-        void put_tools_away(ParkScene& scene, bool keep_doors = false)
-        {
-            track::close_track_building(scene);
-            if (!keep_doors || scene.placing.step == RidePlacing::Step::Ride || scene.placing.step == RidePlacing::Step::Scenery)
-                stop_ride_placing(scene);
-            close_footpath_panel(scene);
-            stop_land_tools(scene);
-            stop_deleting(scene);
-            stop_structure_tools(scene);
-            stop_pooling(scene);
-            stop_enclosing(scene);
-            scene.ride_looks.ride.reset();
-        }
     } // namespace
 
     save::model::AttractionCommon* attraction_common(ParkScene& scene, rct3::park::AttractionRef ref)
@@ -511,180 +473,17 @@ namespace rct3::scene::park
 
     void update_park_scene(render::Device& device, ParkScene& scene, ui::InterfaceAssets& assets, const config::game::GameOptions& options, const ParkInput& given_input, const ui::KeyboardState& keyboard, units::Seconds elapsed)
     {
-        // While a tutorial step limits the controls, keys that would start something it did not ask for are
-        // dropped; moving the camera, pausing, closing and leaving stay.
-        ParkInput limited_input;
-        if (scene.desktop->limit)
-        {
-            limited_input = given_input;
-            std::erase_if(limited_input.commands, [](ui::PlayCommand c) {
-                using enum ui::PlayCommand;
-                return std::ranges::contains(std::array { NextCoasterCamType, NextRideCamera, PreviousRideCamera, NextRide, PreviousRide, ToggleRideCamera, FlattenTerrainSmooth, FlattenTerrain, UndoPlacing }, c);
-            });
-        }
+        const ParkInput limited_input = scene.desktop->limit ? frame::tutorial_input(&given_input) : ParkInput { };
         const ParkInput& input = scene.desktop->limit ? limited_input : given_input;
-        // The ground is built before the models that give the rides' and stalls' paving its size are read.
-        if (scene.footpaths.pavings_stale)
-            profiling::section("Ground", [&] { rebuild_ground(device, scene, assets); });
-        profiling::section("LedSigns", [&] { update_led_signs(device, scene, assets); });
-        const f32 scale = scale_for(device, scene);
-        const render::Extent extent = device.extent();
+        const f32 scale = frame::lay_out_interface(&device, &scene, &assets);
         ui::Desktop& desktop = *scene.desktop;
-        desktop.layout({ 0, 0, static_cast<f32>(extent.width) / scale, static_cast<f32>(extent.height) / scale });
-
-        // Escape closes what is on top, one thing a press: a person held is put down and a ride left; then the window
-        // on top (an item list empties its search first), the open menu, a path trail going on, the tool out with
-        // its panel, and the window of a ride or a person. With nothing left it asks to leave, as the guide's quit
-        // does, and with that question open it answers it. A window being typed in takes the key itself.
-        const bool asking = desktop.root().find(kQuestionName).has_value();
-        ui::KeyboardState keys = keyboard;
-        const auto is_escape = [](const ui::KeyPress& k) { return k.key == ui::Key::Escape; };
-        if (!asking && std::ranges::any_of(keys.presses, is_escape))
-        {
-            const auto window_of = [&](ui::Widget* w) {
-                while (w != nullptr && w->parent() != nullptr && w->parent() != &desktop.root())
-                    w = w->parent();
-                return w != nullptr && w->name() != kGuideName ? dynamic_cast<ui::widgets::Window*>(w) : nullptr;
-            };
-            ui::widgets::Window* top = nullptr;
-            const auto children = desktop.root().children();
-            for (auto it = children.rbegin(); it != children.rend() && top == nullptr; ++it)
-                if (auto* window = window_of(it->get()); window != nullptr && window->visible && !window->closing())
-                    top = window;
-            const auto focus = desktop.keyboard_focus();
-            auto tools = desktop.root().find_as<ui::screens::park_view::ToolRow>(kToolsName);
-            const bool tool_out = ride_placing(scene) || scene.building.ride || scene.structures.tool != StructureTools::Tool::None || scene.deleting.tool != DeleteTools::Tool::None || scene.pooling.item || scene.enclosing.item || land_tool(scene) || tool_panel_out(scene);
-            bool taken = true;
-            if (scene.holding)
-                hold_person(scene, { }, { }, Hold::GiveBack);
-            else if (scene.riding_along())
-                stop_riding(scene);
-            else if (focus && window_of(&*focus) != nullptr)
-                taken = false; // Left in for the window typed in
-            else if (top != nullptr)
-                top->on_key({ .key = ui::Key::Escape });
-            else if (tools && tools->open_menu())
-                tools->close_menu();
-            else if (drop_footpath_trail(scene))
-                ;
-            else if (tool_out)
-                put_tools_away(scene);
-            else if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName); info && info->visible)
-                hide_info(scene);
-            else
-                ask_leave(scene, *assets.strings, assets.palette);
-            if (taken)
-                std::erase_if(keys.presses, is_escape);
-        }
-
-        // A stall's window shows what it sells by name and picture once those are read.
-        if (!scene.carried_read && scene.shown && scene.shown->kind == rct3::park::AttractionRef::Kind::Stall)
-        {
-            load_carried(device, scene, assets);
-            if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName))
-                show_info_page(scene, *info, assets, options);
-        }
-
-        ui::PointerState pointer = input.pointer;
-        pointer.position = { pointer.position.x / scale, pointer.position.y / scale };
-        scene.current_fonts = &ui::fonts_for(device, assets, desktop.root().rect().width());
-        const bool over_interface = profiling::section("Interface", [&] { return desktop.update(pointer, keys, { elapsed, scene.current_fonts }); });
-        if (auto guide = desktop.root().find_as<ui::screens::tutorial::TutorialGuide>(kGuideName))
-        {
-            // What the player built: objects, and each ride's track pieces.
-            usize built = scene.objects.size();
-            for (const save::model::Ride& r : scene.rides.rides)
-                built += r.track ? r.track->pieces.size() : 0;
-            guide->lead(desktop, built);
-            // The usual view: the normal mode, looking half way down.
-            if (guide->take_normal_camera())
-            {
-                scene.tutorial_camera = true;
-                scene.camera.pitch = glm::quarter_pi<f32>();
-            }
-        }
-        else
-            desktop.limit.reset();
+        const ui::KeyboardState keys = frame::take_escape(&scene, &assets, &keyboard);
+        const auto [pointer, over_interface] = frame::update_interface(&device, &scene, &assets, &options, &input, &keys, scale, elapsed);
         // Riding along, the park takes no clicks: the whole screen counts as interface.
         const bool over = over_interface || scene.riding_along();
-        if (auto panel = scene.riding_along() ? desktop.root().find_as<ui::screens::park_view::RideCameraPanel>(kRideCameraName) : std::nullopt)
-        {
-            const glm::vec2 moved(input.pointer.position.x - scene.last_pointer.x, input.pointer.position.y - scene.last_pointer.y);
-            panel->pointer_moved(glm::length(moved) / scale);
-            // Dragging over the view looks round from the seat, the way the pointer goes; a drag begun on the panel
-            // does not. In the DartCam the pointer aims the sights instead, the farther from the middle of the view
-            // the farther off the animal, and holding the right button narrows them.
-            const bool dartcam = scene.riding_animal && scene.animal_eye == AnimalEye::DartCam;
-            const glm::vec2 screen(desktop.root().rect().width() * scale, desktop.root().rect().height() * scale);
-            const f32 pitch = options.flag(config::game::GameOption::InvertRideCameraY) ? -1.0f : 1.0f;
-            if (!input.pointer.down)
-                scene.ride_dragging = false;
-            else if (!over_interface && !scene.ride_dragging)
-            {
-                scene.ride_dragging = true;
-                // A click over the DartCam's view fires a dart where its sights are.
-                if (dartcam && scene.seat)
-                {
-                    scene.darts.push_back({ .at = glm::vec3((*scene.seat)[3]), .velocity = glm::normalize(glm::vec3((*scene.seat)[2])) * kDartSpeed.value, .left = kDartLife });
-                    ++scene.darts_fired;
-                }
-            }
-            else if (scene.ride_dragging && !dartcam)
-                scene.ride_turn = rct3::park::look_round_limited(scene.ride_turn + glm::vec2(-moved.x / screen.x, -pitch * moved.y / screen.y) * rct3::park::kRideLookPerScreen);
-            if (dartcam && screen.x > 0 && screen.y > 0)
-            {
-                const glm::vec2 off = (glm::vec2(input.pointer.position.x, input.pointer.position.y) - screen / 2.0f) / (screen / 2.0f);
-                scene.ride_turn = glm::clamp(glm::vec2(-off.x, -pitch * off.y), -1.0f, 1.0f) * kDartCamAim.value;
-                scene.dartcam_zoom = std::clamp(scene.dartcam_zoom + (input.right ? 1.0f : -1.0f) * elapsed.value / kDartCamZooming.value, 0.0f, 1.0f);
-            }
-            if (!over_interface)
-                scene.ride_pull = std::clamp(scene.ride_pull - input.pointer.wheel.y * kRidePullPerNotch, 0.0f, kRidePullMost);
-            scene.last_pointer = input.pointer.position;
-            // The DartCam's animal once in a crate or home again: on to the next loose one, else back.
-            if (const std::vector<entt::entity> loose = dartcam ? loose_animals(scene) : std::vector<entt::entity> { }; dartcam && !std::ranges::contains(loose, *scene.riding_animal) && !loose.empty() && std::ranges::contains(scene.drawn_animals.placed_animals, loose.front()))
-                ride_animal(scene, assets, loose.front(), AnimalEye::DartCam);
-            else if ((dartcam && !std::ranges::contains(loose, *scene.riding_animal)) || (scene.riding_person && *scene.riding_person >= scene.shown_people.size()) || (scene.riding_animal && !std::ranges::contains(scene.drawn_animals.placed_animals, *scene.riding_animal)))
-                stop_riding(scene);
-            if (const auto action = panel->take_action())
-                ride_action(scene, assets, *action);
-        }
-        // Darts fly on, falling a little, till they strike the ground or a loose animal, which falls asleep; one
-        // that strikes nothing is gone after a while. Only loose animals take a dart; others it passes by.
-        if (!scene.darts.empty())
-        {
-            const std::vector<entt::entity> loose = loose_animals(scene);
-            const DrawnAnimals& drawn = scene.drawn_animals;
-            std::erase_if(scene.darts, [&](Dart& dart) {
-                const glm::vec3 from = dart.at;
-                dart.velocity.y -= kDartFall * elapsed.value;
-                dart.at += dart.velocity * elapsed.value;
-                const f32 length = glm::distance(from, dart.at);
-                const rct3::park::Ray ray { from, length > 0 ? (dart.at - from) / length : glm::vec3(0, -1, 0) };
-                f32 nearest = scene.grid.height_at(dart.at.x, dart.at.z).value_or(-rct3::park::kFar) >= dart.at.y ? length : length + 1;
-                std::optional<entt::entity> struck;
-                for (usize i = 0; i < drawn.placed.size() && i < drawn.placed_animals.size(); ++i)
-                {
-                    if (!std::ranges::contains(loose, drawn.placed_animals[i]))
-                        continue;
-                    const glm::mat4 back = glm::inverse(drawn.placed[i].world);
-                    const rct3::park::Ray local { glm::vec3(back * glm::vec4(ray.origin, 1.0f)), glm::vec3(back * glm::vec4(ray.direction, 0.0f)) };
-                    if (const auto t = rct3::park::object::box_hit(local, drawn.placed[i].body->low, drawn.placed[i].body->high); t && *t <= nearest)
-                    {
-                        nearest = *t;
-                        struck = drawn.placed_animals[i];
-                    }
-                }
-                if (nearest > length)
-                    return (dart.left -= elapsed).value <= 0;
-                fire_park_particles(scene.particles, "Dust", ray.origin + ray.direction * nearest, glm::vec3(0, 1, 0));
-                if (struck)
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::TranquiliseAnimal { .animal = *struck });
-                return true;
-            });
-        }
-        if (!scene.riding_along())
-            profiling::section("Camera", [&] { move_camera(scene, input, over, options, elapsed); });
-        scene.zooming = input.zoom_in_key == input.zoom_out_key ? 0 : (input.zoom_in_key ? 1 : -1);
+        frame::ride_along_input(&scene, &assets, &options, &input, scale, over_interface, elapsed);
+        frame::fly_darts(&scene, elapsed);
+        frame::move_view(&scene, &input, over, &options, elapsed);
         auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName);
         // What a click would open, for the pointer's look; not looked at every frame, as picking walks the park.
         scene.since_hover_pick += elapsed;
@@ -719,7 +518,7 @@ namespace rct3::scene::park
                 show_info_page(scene, *info, assets, options);
             // A toy's window goes once the toy wears through, and shows it again as it wears or is played with.
             if (scene.shown_animal && !scene.sim.registry.valid(*scene.shown_animal))
-                hide_info(scene);
+                frame::hide_info(&scene);
             else if (const auto* toy = scene.shown_animal ? scene.sim.registry.try_get<simulation::Toy>(*scene.shown_animal) : nullptr)
                 if (toy->condition.value != scene.shown_toy.condition.value || (toy->player != entt::null) != scene.shown_toy.played_with)
                     show_info_page(scene, *info, assets, options);
@@ -1017,7 +816,7 @@ namespace rct3::scene::park
                 const save::model::RideIndex ride = scene.shown->ride();
                 const LookOf of = *look_of(*change);
                 const bool again = scene.ride_looks.ride == ride && scene.ride_looks.of == of;
-                put_tools_away(scene);
+                frame::put_tools_away(&scene);
                 if (!again)
                 {
                     scene.ride_looks.ride = ride;
@@ -1364,26 +1163,7 @@ namespace rct3::scene::park
             if (const std::vector<entt::entity> loose = loose_animals(scene); bar->escaped_button().take_click() && !loose.empty())
                 ride_animal(scene, assets, loose.front(), AnimalEye::DartCam);
         }
-        for (const ui::PlayCommand c : input.commands)
-        {
-            if (c == ui::PlayCommand::TogglePause)
-                simulation::actions::ask(scene.actions, scene.sim, simulation::actions::TogglePause { });
-            // The ride camera key leaves, or rides along on the ride whose window is open.
-            else if (c == ui::PlayCommand::ToggleRideCamera && scene.riding_along())
-                stop_riding(scene);
-            else if (c == ui::PlayCommand::ToggleRideCamera && scene.shown && scene.shown->kind == rct3::park::AttractionRef::Kind::Ride)
-                ride_cam(scene, assets, scene.shown->ride());
-            else if (c == ui::PlayCommand::NextRideCamera)
-                ride_action(scene, assets, ui::screens::park_view::RideCameraAction::NextCamera);
-            else if (c == ui::PlayCommand::PreviousRideCamera)
-                ride_action(scene, assets, ui::screens::park_view::RideCameraAction::PreviousCamera);
-            else if (c == ui::PlayCommand::NextRide)
-                ride_action(scene, assets, ui::screens::park_view::RideCameraAction::NextTrain);
-            else if (c == ui::PlayCommand::PreviousRide)
-                ride_action(scene, assets, ui::screens::park_view::RideCameraAction::PreviousTrain);
-            else if (c == ui::PlayCommand::NextCoasterCamType)
-                ride_action(scene, assets, ui::screens::park_view::RideCameraAction::ChangeType);
-        }
+        frame::play_commands(&scene, &assets, &input);
         profiling::section("Simulation", [&] {
             // The park runs at the speed picked, and stops while paused: its day and calendar, its messages' ages and
             // its simulation all go by its ticks, so a park plays the same however its frames fall.
@@ -2618,8 +2398,8 @@ namespace rct3::scene::park
                 close_build_list(desktop.root());
                 if (menu && *menu != ui::screens::park_view::ParkTool::View)
                 {
-                    put_tools_away(scene);
-                    hide_info(scene);
+                    frame::put_tools_away(&scene);
+                    frame::hide_info(&scene);
                 }
                 scene.menu_shown = menu;
             }
@@ -2628,8 +2408,8 @@ namespace rct3::scene::park
                 ask_leave(scene, *assets.strings, assets.palette);
             else if (pressed == ui::screens::park_view::ParkTool::Map)
             {
-                put_tools_away(scene);
-                hide_info(scene);
+                frame::put_tools_away(&scene);
+                frame::hide_info(&scene);
                 toggle_park_map(scene.map, desktop, *assets.strings, assets.palette);
             }
             else if (pressed == ui::screens::park_view::ParkTool::Paths)
@@ -2726,8 +2506,8 @@ namespace rct3::scene::park
                 }
                 else if (*item == ui::screens::park_view::ToolItem::Options || *item == ui::screens::park_view::ToolItem::About || *item == ui::screens::park_view::ToolItem::Save || *item == ui::screens::park_view::ToolItem::Load)
                 {
-                    put_tools_away(scene);
-                    hide_info(scene);
+                    frame::put_tools_away(&scene);
+                    frame::hide_info(&scene);
                     scene.window_requests.push_back(*item);
                 }
                 else if (const auto topic = ui::screens::management::management_topic(*item))
@@ -2820,12 +2600,12 @@ namespace rct3::scene::park
         // one that opens puts the other away. The doors of a ride just placed go on being placed beside its window.
         if (info)
         {
-            if (info->visible && tool_panel_out(scene))
+            if (info->visible && frame::tool_panel_out(&scene))
             {
                 if (scene.info_shown)
-                    hide_info(scene);
+                    frame::hide_info(&scene);
                 else
-                    put_tools_away(scene, true);
+                    frame::put_tools_away(&scene, true);
             }
             scene.info_shown = info->visible;
         }

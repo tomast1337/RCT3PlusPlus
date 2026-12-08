@@ -241,7 +241,7 @@ namespace rct3::scene::park::frame
             }
         }
         if (asks.buy_land || asks.buy_rights)
-            buy_land_tool(*scene, asks.buy_rights ? rct3::park::LandBuy::Rights : rct3::park::LandBuy::Land, *assets);
+            buy_land_tool(scene, asks.buy_rights ? rct3::park::LandBuy::Rights : rct3::park::LandBuy::Land, assets);
         if (asks.borrow)
             simulation::actions::ask(scene->actions, scene->sim, simulation::actions::LoanStep { .move = *asks.borrow ? simulation::park::LoanMove::Borrow : simulation::park::LoanMove::Repay });
         if (asks.loan)

@@ -281,7 +281,7 @@ namespace rct3::scene::park
             if (parts.people && moving)
                 profiling::section("WildBirds", [&] { draw_transient(device, scene, scene->frame_uploads, &scene->drawn_birds.mesh, &scene->drawn_birds.textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; }); });
             if (scene->show_scenery && parts.scenery && still)
-                profiling::section("LedSigns", [&] { draw_led_signs(*device, *scene, transform, *light); });
+                profiling::section("LedSigns", [&] { draw_led_signs(device, scene, transform, light); });
             if (scene->show_scenery && parts.scenery && moving)
                 profiling::section("Cars", [&] {
                     draw_transient(device, scene, scene->frame_uploads, &scene->car_meshes.mesh, &scene->object_textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Repeat; });
@@ -375,9 +375,9 @@ namespace rct3::scene::park
             {
                 track::draw_track_ghost(device, scene, transform, light);
                 draw_raised_footpath_ghost(device, scene, transform, light);
-                draw_ride_placing_ghost(*device, *scene, transform, *light);
-                draw_structure_ghost(*device, *scene, transform, *light);
-                draw_pool_ghost(*device, *scene, transform, *light);
+                draw_ride_placing_ghost(device, scene, transform, light);
+                draw_structure_ghost(device, scene, transform, light);
+                draw_pool_ghost(device, scene, transform, light);
             }
             // Last, so what it hides is drawn first and shows through it.
             if (parts.terrain && parts.faded_ground)
@@ -713,7 +713,7 @@ namespace rct3::scene::park
                     jets.push_back(&jet.water);
                 rct3::park::water::jet_mesh(jets, rct3::park::eye(scene->camera, scene->seat), scene->park_clock, mesh);
             });
-        profiling::section("LedSigns", [&] { roll_led_signs(*device, *scene); });
+        profiling::section("LedSigns", [&] { roll_led_signs(device, scene); });
         // A person shows alone on a light ground, turning as the build list's pieces do; the rest in the park.
         if (auto info = scene->desktop->root().find_as<ui::screens::info::InfoPanel>(kInfoName); info && (scene->shown || scene->shown_person || scene->shown_prop || scene->shown_animal || !scene->shown_party.empty()))
         {
@@ -726,9 +726,9 @@ namespace rct3::scene::park
         // shortcut: its see-through parts are drawn in the mesh's order, not after the rest; sort them if a
         // preview shows a part hidden behind glass.
         if (auto pools = scene->desktop->root().find_as<ui::screens::build::PoolPanel>("pool_panel"); pools && pools->showing() && scene->pooling.item && !scene->pooling.preview.indices.empty())
-            draw_view(device, scene, *pools, &scene->pooling.preview_target, &scene->pooling.preview_pixels, "pool view", render::hex("#7f7f7f"), [&] { draw_ghost_mesh(*device, *scene, scene->pooling.preview, rct3::park::view_projection(scene->pooling.preview_camera, 1), scene->light, true); });
+            draw_view(device, scene, *pools, &scene->pooling.preview_target, &scene->pooling.preview_pixels, "pool view", render::hex("#7f7f7f"), [&] { draw_ghost_mesh(device, scene, &scene->pooling.preview, rct3::park::view_projection(scene->pooling.preview_camera, 1), &scene->light, true); });
         if (auto placing = scene->desktop->root().find_as<ui::screens::info::InfoPanel>(kPlacingName); placing && placing->showing() && !scene->placing.preview_mesh.indices.empty())
-            profiling::section("PlacingView", [&] { draw_view(device, scene, *placing, &scene->placing.preview_target, &scene->placing.preview_pixels, "placing view", render::hex("#7f7f7f"), [&] { draw_ghost_mesh(*device, *scene, scene->placing.preview_bones.empty() ? scene->placing.preview_mesh : scene->placing.preview_moving.mesh, rct3::park::view_projection(scene->placing.preview_camera, 1), scene->light, true); }); });
+            profiling::section("PlacingView", [&] { draw_view(device, scene, *placing, &scene->placing.preview_target, &scene->placing.preview_pixels, "placing view", render::hex("#7f7f7f"), [&] { draw_ghost_mesh(device, scene, &(scene->placing.preview_bones.empty() ? scene->placing.preview_mesh : scene->placing.preview_moving.mesh), rct3::park::view_projection(scene->placing.preview_camera, 1), &scene->light, true); }); });
         if (!scene->photos.empty() && !scene->photo_reading)
             profiling::section("Photo", [&] { draw_photo(device, scene); });
         // Below a 3D render scale of 1 the 3D view draws into the top-left share of its part of the screen, then is

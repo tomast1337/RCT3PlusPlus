@@ -111,15 +111,15 @@ namespace rct3::scene::park::frame
         // Moving a prop or placing more of it puts the other tools away, as a pick from a list does, and the panel.
         if (action && scene->shown_prop && *action < scene->prop_tabs.size() && (scene->prop_tabs[*action] == ui::screens::info::SceneryTab::Move || scene->prop_tabs[*action] == ui::screens::info::SceneryTab::Copy))
         {
-            if (start_picked_placing(*scene, *scene->shown_prop, scene->prop_tabs[*action] == ui::screens::info::SceneryTab::Move ? Pick::Move : Pick::Copy))
+            if (start_picked_placing(scene, *scene->shown_prop, scene->prop_tabs[*action] == ui::screens::info::SceneryTab::Move ? Pick::Move : Pick::Copy))
             {
-                stop_enclosing(*scene);
-                stop_pooling(*scene);
+                stop_enclosing(scene);
+                stop_pooling(scene);
                 track::close_track_building(scene);
                 close_footpath_panel(scene);
-                stop_land_tools(*scene);
+                stop_land_tools(scene);
                 stop_deleting(scene);
-                stop_structure_tools(*scene);
+                stop_structure_tools(scene);
                 scene->shown_prop.reset();
                 info->hide();
             }
@@ -127,7 +127,10 @@ namespace rct3::scene::park::frame
         // A changing room's construction tab opens the pool panel, to build on at its complex.
         if (action && scene->shown_prop && *action < scene->prop_tabs.size() && scene->prop_tabs[*action] == ui::screens::info::SceneryTab::RoomConstruction)
             if (const auto pools = scene->desktop->root().find_as<ui::screens::build::PoolPanel>("pool_panel"); !pools || !pools->showing())
-                toggle_pool_panel(*device, *scene, *assets, info_units(assets, options).currency);
+            {
+                const ui::screens::info::InfoUnits units = info_units(assets, options);
+                toggle_pool_panel(device, scene, assets, &units.currency);
+            }
         if (action && scene->shown_person && *action < scene->person_tabs.size() && scene->person_tabs[*action] == ui::screens::info::PersonTab::Party)
             open_party(scene, info, *scene->shown_person, assets, options);
         if (action && scene->shown && *action < scene->shown_tabs.size() && scene->shown_tabs[*action] == ui::screens::info::AttractionTab::Construction)
@@ -181,7 +184,7 @@ namespace rct3::scene::park::frame
                     break;
                 }
             }
-            return start_door_placing(*scene, ride, doors, track::station_pieces(scene, ride, assets), exit);
+            return start_door_placing(scene, ride, &doors, track::station_pieces(scene, ride, assets), exit);
         };
         // A closed circuit goes on to its doors, the entrance first, while its window shows, as in the game.
         if (const auto ride = std::exchange(scene->doors_requested, std::nullopt); ride && ride->value < scene->rides.rides.size())
@@ -190,7 +193,7 @@ namespace rct3::scene::park::frame
             const bool entrance = !stations.empty() && stations.front().entrance_spot.has_value();
             if ((!entrance || stations.front().exit_spot == std::nullopt) && start_door(*ride, entrance))
             {
-                stop_land_tools(*scene);
+                stop_land_tools(scene);
                 scene->ride_looks.ride = *ride;
             }
         }
@@ -217,7 +220,10 @@ namespace rct3::scene::park::frame
             scene->designs.asked = scene->shown->ride();
         // A pool ride's join button opens the pool panel on its paths page, the window staying, as in the game.
         else if (change && scene->shown && change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::JoinPool))
-            toggle_pool_panel(*device, *scene, *assets, info_units(assets, options).currency, ui::screens::build::PoolPage::Paths);
+        {
+            const ui::screens::info::InfoUnits units = info_units(assets, options);
+            toggle_pool_panel(device, scene, assets, &units.currency, ui::screens::build::PoolPage::Paths);
+        }
         else if (change && scene->shown)
         {
             change_attraction(scene, info, *scene->shown, &*change, assets, options);
@@ -461,7 +467,7 @@ namespace rct3::scene::park::frame
                 if (track::open_track_building(scene, asked->ride(), *overlay, assets))
                 {
                     close_footpath_panel(scene); // One tool panel at the bottom left at a time
-                    stop_land_tools(*scene);
+                    stop_land_tools(scene);
                     stop_deleting(scene);
                 }
             }

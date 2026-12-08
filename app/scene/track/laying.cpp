@@ -300,7 +300,7 @@ namespace rct3::scene::track
         bool off_water(park::ParkScene* scene, TrackBuilding* b, const ui::InterfaceAssets* assets, save::model::PlacedObject o)
         {
             o.overlay = b->overlay;
-            if (!load_object_model(*scene, b->models, *assets, o))
+            if (!load_object_model(scene, &b->models, assets, &o))
                 return false;
             const auto model = scene->models.find(rct3::park::object::model_ref(o));
             if (model == scene->models.end() || !model->second.water_only)
@@ -441,7 +441,7 @@ namespace rct3::scene::track
             on.overlay = b->overlay;
             // A piece that goes only on water floats on it, not on the lake's floor.
             const auto surface = rct3::park::water::water_surface(scene->footpaths.water.bodies, *b->aim);
-            if (const auto model = load_object_model(*scene, b->models, *assets, on) ? scene->models.find(rct3::park::object::model_ref(on)) : scene->models.end(); surface && model != scene->models.end() && model->second.water_only)
+            if (const auto model = load_object_model(scene, &b->models, assets, &on) ? scene->models.find(rct3::park::object::model_ref(on)) : scene->models.end(); surface && model != scene->models.end() && model->second.water_only)
             {
                 on.base_height = *surface;
                 on.force_absolute_height = true;
@@ -471,7 +471,7 @@ namespace rct3::scene::track
         o.overlay = b->overlay;
         const save::model::RideColours paint = next_colours(scene, b);
         o.colours = { paint[0], paint[1], paint[2] };
-        if (!load_object_model(*scene, b->models, *assets, o))
+        if (!load_object_model(scene, &b->models, assets, &o))
             return;
         b->off_water = off_water(scene, b, assets, o);
         // A design shows whole with its doors, and may be laid only whole: any piece or door that may not stand,
@@ -481,7 +481,7 @@ namespace rct3::scene::track
         for (usize i = 1; starting && i < b->design.size(); ++i)
         {
             auto placed = design_piece(c, b->design, i, &o, &scene->grid);
-            if (!placed || !load_object_model(*scene, b->models, *assets, placed->object))
+            if (!placed || !load_object_model(scene, &b->models, assets, &placed->object))
             {
                 whole = false;
                 break;
@@ -496,7 +496,7 @@ namespace rct3::scene::track
             for (const TrackBuilding::DesignDoor& door : b->design_doors)
             {
                 save::model::PlacedObject d = moved_door(door.object, &b->design.front(), &to);
-                whole = whole && load_object_model(*scene, b->models, *assets, d);
+                whole = whole && load_object_model(scene, &b->models, assets, &d);
                 shown.push_back(std::move(d));
             }
         }
@@ -563,7 +563,7 @@ namespace rct3::scene::track
                 save::model::PlacedObject platform = o;
                 platform.overlay = kit->overlay;
                 platform.symbol = *name;
-                if (load_object_model(*scene, b->models, *assets, platform))
+                if (load_object_model(scene, &b->models, assets, &platform))
                 {
                     b->ghost_platform = platform.symbol;
                     shown.push_back(std::move(platform));
@@ -575,7 +575,7 @@ namespace rct3::scene::track
         {
             for (save::model::PlacedObject& piece : park::supports_under(scene, shown, sets))
             {
-                if (load_object_model(*scene, b->models, *assets, piece))
+                if (load_object_model(scene, &b->models, assets, &piece))
                     shown.push_back(std::move(piece));
             }
         }
@@ -596,14 +596,14 @@ namespace rct3::scene::track
         const auto objects = object_indices(scene);
         for (const save::model::TrackPiece& p : ride.track->pieces)
             if (const auto found = objects.find(p.scenery); found != objects.end() && !scene->models.contains(rct3::park::object::model_key(scene->objects[found->second.value])))
-                (void)load_object_model(*scene, scene->building.models, *assets, scene->objects[found->second.value]);
+                (void)load_object_model(scene, &scene->building.models, assets, &scene->objects[found->second.value]);
         // shortcut: the simulation keeps running the trains on the course the park loaded with, upgrade when
         // a changed track is taken into the running park.
         if (index.value < scene->courses.size())
             scene->courses[index.value] = rct3::park::track::track_course(ride, scene->objects, scene->models, scene->grid, scene->fitted, [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) { return rct3::park::track::shape_named(*c, p.symbol); });
         // A safari ride's track turns the fences it crosses into gates.
         if (index.value < scene->track_rules.size() && scene->track_rules[index.value].crosses_enclosures && !scene->enclosures.tiles.empty())
-            enclosures_changed(*scene, *assets);
+            enclosures_changed(scene, assets);
     }
 
     void step_on(park::ParkScene* scene, TrackBuilding* b, const ui::InterfaceAssets* assets)
@@ -643,7 +643,7 @@ namespace rct3::scene::track
         {
             save::model::PlacedObject half = b->ghost->object;
             half.symbol = other->record.item;
-            (void)load_object_model(*scene, b->models, *assets, half);
+            (void)load_object_model(scene, &b->models, assets, &half);
         }
         simulation::actions::ask(scene->actions, scene->sim, simulation::actions::LayTrackPiece { .ride = ride.base.id, .laid = laid_now(b, &shape, &b->ghost->object), .over = over ? std::optional(ride.track->pieces[*b->selected].id) : std::nullopt, .backward = b->backward, .split = b->split, .smooth_cuts = b->smooth_cuts, .charge = charge });
     }
@@ -681,7 +681,7 @@ namespace rct3::scene::track
                 scene->footpaths.pavings_stale = true;
             if (laid.by == simulation::actions::TrackLaid::By::Way)
                 logging::logger("park").info("track finished with {} pieces", laid.objects.size());
-            objects_changed(*scene);
+            objects_changed(scene);
             track_changed(scene, index, assets);
             if (laid.closed)
                 scene->doors_requested = index;
@@ -733,9 +733,9 @@ namespace rct3::scene::track
                         platforms.insert(piece.platform->id);
         for (save::model::PlacedObject& o : platforms.empty() ? std::span<save::model::PlacedObject> { } : std::span(scene->objects))
             if (platforms.contains(o.owner_ref) && o.id != o.owner_ref && !o.hidden && !scene->models.contains(rct3::park::object::model_key(o)))
-                (void)load_object_model(*scene, scene->building.models, *assets, o);
+                (void)load_object_model(scene, &scene->building.models, assets, &o);
         if (!platforms.empty())
-            objects_changed(*scene);
+            objects_changed(scene);
         changed.track_laid.clear();
         changed.track_changed.clear();
         changed.replatformed_rides.clear();
@@ -748,7 +748,7 @@ namespace rct3::scene::track
         {
             save::model::PlacedObject o = p.object;
             o.overlay = b->overlay;
-            if (load_object_model(*scene, b->models, *assets, o))
+            if (load_object_model(scene, &b->models, assets, &o))
                 shown.push_back(std::move(o));
         }
         b->ghost_mesh = rct3::park::object::object_mesh(shown, scene->models, scene->grid);
@@ -794,7 +794,7 @@ namespace rct3::scene::track
         {
             save::model::PlacedObject o = p.object;
             o.overlay = b->overlay;
-            if (!load_object_model(*scene, b->models, *assets, o))
+            if (!load_object_model(scene, &b->models, assets, &o))
                 break;
             cost += piece_price(scene, *b->ride, &c->pieces[p.piece.index], &o);
             b->picked = p.piece;

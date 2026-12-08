@@ -803,9 +803,9 @@ namespace rct3::scene::park::frame
                 // shortcut: a ride with no fence of its own stays unfenced while broken; add panels for it if
                 // such rides turn up outside old saves.
                 const auto fence = scene->ride_fence_pieces.find(ride.base.id);
-                if (fence == scene->ride_fence_pieces.end() || fence->second.empty() || (!look.symbol.empty() && !load_object_model(*scene, scene->placing.models, *assets, look)))
+                if (fence == scene->ride_fence_pieces.end() || fence->second.empty() || (!look.symbol.empty() && !load_object_model(scene, &scene->placing.models, assets, &look)))
                     continue;
-                wait_for_build(*scene);
+                wait_for_build(scene);
                 for (save::model::PlacedObject& panel : scene->objects)
                 {
                     if (!std::ranges::contains(fence->second, panel.id))
@@ -816,7 +816,7 @@ namespace rct3::scene::park::frame
                     panel.symbol = look.symbol;
                     panel.overlay = look.overlay;
                 }
-                objects_changed(*scene);
+                objects_changed(scene);
             }
         }
 

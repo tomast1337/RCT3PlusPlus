@@ -30,12 +30,12 @@ namespace rct3::scene
     };
 
     /// Reads the birds' models from `install` and uploads their pictures.
-    void load_wild_birds(render::Device& device, park::ParkScene& scene, const config::game::GameInstall& install);
+    void load_wild_birds(render::Device* device, park::ParkScene* scene, const config::game::GameInstall* install);
 
     /// Poses the birds as they are now, at the park's clock.
-    void place_wild_birds(park::ParkScene& scene);
+    void place_wild_birds(park::ParkScene* scene);
 
     /// What the birds fly and swim over in `scene`.
-    [[nodiscard]] simulation::BirdGround bird_ground(const park::ParkScene& scene);
+    [[nodiscard]] simulation::BirdGround bird_ground(const park::ParkScene* scene);
 
 } // namespace rct3::scene

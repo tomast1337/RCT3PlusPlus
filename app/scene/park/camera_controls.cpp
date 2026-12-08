@@ -69,7 +69,7 @@ namespace rct3::scene::park
             if (!options->flag(config::game::GameOption::CameraIgnoresScenery) && scene->show_scenery)
             {
                 if (scene->pick_boxes_of != scene->objects.size())
-                    place_objects(*scene);
+                    place_objects(scene);
                 if (const auto object = rct3::park::object::pick_object(ray, scene->pick_boxes, scene->grid, [&](usize i) { return !scene->objects[i].hidden; }))
                     hit = object->distance;
             }

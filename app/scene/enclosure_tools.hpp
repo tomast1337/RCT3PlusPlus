@@ -33,28 +33,28 @@ namespace rct3::scene
 
     /// Takes out the fence tool for `item` when it is an enclosure fence or the delete tool, or the tool putting
     /// down an animal of the animal list; false otherwise.
-    bool start_enclosing(park::ParkScene& scene, const rct3::park::BuildItem& item);
+    bool start_enclosing(park::ParkScene* scene, const rct3::park::BuildItem* item);
 
     /// Puts the fence tool away.
-    void stop_enclosing(park::ParkScene& scene);
+    void stop_enclosing(park::ParkScene* scene);
 
     /// Marks the tiles under a drag at `at`, in a view of `size`, while `input.down`; works on them when it ends.
-    void update_enclosing(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, ui::Point at, ui::Point size, ToolInput input);
+    void update_enclosing(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets, ui::Point at, ui::Point size, ToolInput input);
 
     /// Shows what the zoo's actions changed (simulation::actions::ZooChanged): animals bought and their money, the
     /// enclosures redrawn, keepers' huts, windows of animals gone closed and the player told, the person or crate
     /// picked up held under the pointer and let go of once set down.
-    void show_changed_zoo(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
+    void show_changed_zoo(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets);
 
     /// The sides of the enclosures' tiles the safari rides' tracks cross, as rct3::park::mark_crossings marks them.
-    [[nodiscard]] std::vector<u8> fence_crossings(const park::ParkScene& scene);
+    [[nodiscard]] std::vector<u8> fence_crossings(const park::ParkScene* scene);
 
     /// Builds the enclosures' fences again after they changed, or a safari ride's track did.
     /// shortcut: the old panels stay hidden among the objects; drop them when objects can be taken out.
-    void enclosures_changed(park::ParkScene& scene, const ui::InterfaceAssets& assets);
+    void enclosures_changed(park::ParkScene* scene, const ui::InterfaceAssets* assets);
 
     /// Picks up the wear of the enclosures' fences, for their panels to be drawn as worn as they are. Returns whether
     /// any panel looks different now.
-    bool fence_wear_changed(park::ParkScene& scene);
+    bool fence_wear_changed(park::ParkScene* scene);
 
 } // namespace rct3::scene

@@ -127,9 +127,9 @@ namespace rct3::scene::park
             // Wild birds are only to be looked at: they roll on the looks' dice, nothing is saved of them and no
             // guest heeds them, so they come and go at once on this machine alone.
             case DebugTool::AddDucks:
-                return simulation::add_ducks(scene->sim, bird_ground(*scene), kDebugFlock);
+                return simulation::add_ducks(scene->sim, bird_ground(scene), kDebugFlock);
             case DebugTool::AddGulls:
-                return simulation::add_gulls(scene->sim, bird_ground(*scene), kDebugGulls);
+                return simulation::add_gulls(scene->sim, bird_ground(scene), kDebugGulls);
             case DebugTool::RemoveWildBirds:
                 return simulation::remove_wild_birds(scene->sim);
             case DebugTool::RebuildWaterfalls:
@@ -198,9 +198,9 @@ namespace rct3::scene::park
     {
         simulation::actions::Changed& changed = scene->actions.changed;
         if (std::exchange(changed.land_owned, false))
-            land_owned_changed(*device, *scene, *assets);
-        if (std::exchange(changed.fences_worn, false) && fence_wear_changed(*scene))
-            objects_changed(*scene);
+            land_owned_changed(device, scene, assets);
+        if (std::exchange(changed.fences_worn, false) && fence_wear_changed(scene))
+            objects_changed(scene);
         if (std::exchange(changed.invented, false))
         {
             scene->build.offer = rct3::park::BuildOffer(scene->park_model.content);

@@ -150,7 +150,7 @@ namespace rct3::scene::park
                 s.name = path.stem().string();
                 return parkfile::write_structure_file(s);
             }))
-            (void)start_structure_placing(*park, *picked, front->assets);
+            (void)start_structure_placing(park, &*picked, &front->assets);
         if (const auto ride = std::exchange(park->designs.asked, std::nullopt); ride && ride->value < park->rides.rides.size())
             open_design_files(park, front, *ride);
         const ParkGame designs { .folder = config::UserFolder::Coasters };

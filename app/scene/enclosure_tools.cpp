@@ -40,9 +40,9 @@ namespace rct3::scene
     {
         constexpr glm::vec4 kMarkColour { 0.45f, 0.9f, 0.4f, 0.9f };
         constexpr glm::vec4 kRefusedColour { 1.0f, 0.35f, 0.3f, 0.9f };
-        bool deleting(const park::EnclosureTool& t)
+        bool deleting(const park::EnclosureTool* t)
         {
-            return t.item && t.item->symbol == rct3::park::kEnclosureDelete;
+            return t->item && t->item->symbol == rct3::park::kEnclosureDelete;
         }
 
         /// The area marked, as its least and greatest column and row.
@@ -53,10 +53,10 @@ namespace rct3::scene
 
         /// What a length of fence `fence` costs and pays back, as the enclosure list prices it; nothing until
         /// the list is read.
-        rct3::park::FencePrice fence_price(const park::ParkScene& scene, std::string_view fence)
+        rct3::park::FencePrice fence_price(const park::ParkScene* scene, std::string_view fence)
         {
-            const auto& items = scene.build.items;
-            if (items_loaded(&scene.build))
+            const auto& items = scene->build.items;
+            if (items_loaded(&scene->build))
                 for (const rct3::park::BuildItem& i : items.get())
                     if (i.kind == rct3::park::BuildKind::EnclosureFence && i.symbol == fence)
                         return { .build = i.price, .refund = i.refund };
@@ -64,59 +64,59 @@ namespace rct3::scene
         }
 
         /// What letting go of the drag now would do, worked out again only once the area marked changes.
-        const park::EnclosureTool::Marked& marked_now(park::ParkScene& scene)
+        const park::EnclosureTool::Marked& marked_now(park::ParkScene* scene)
         {
-            park::EnclosureTool& t = scene.enclosing;
+            park::EnclosureTool& t = scene->enclosing;
             const auto area = marked(*t.corner, *t.other);
             if (t.marked && t.marked->area == area)
                 return *t.marked;
-            save::model::EnclosureMap map = scene.enclosures;
-            const auto free = [&](save::model::Tile at) { return scene.grid.contains(at.col, at.row) && !t.kept[static_cast<usize>(at.row * scene.grid.width + at.col)]; };
-            if (deleting(t))
+            save::model::EnclosureMap map = scene->enclosures;
+            const auto free = [&](save::model::Tile at) { return scene->grid.contains(at.col, at.row) && !t.kept[static_cast<usize>(at.row * scene->grid.width + at.col)]; };
+            if (deleting(&t))
                 rct3::park::unenclose(map, *t.corner, *t.other, free);
             else
-                (void)rct3::park::enclose(map, scene.grid, *t.corner, *t.other, t.item->symbol, free);
+                (void)rct3::park::enclose(map, scene->grid, *t.corner, *t.other, t.item->symbol, free);
             const auto price = [&](std::string_view fence) { return fence_price(scene, fence); };
-            const units::Money cost = rct3::park::fence_cost(scene.enclosures, map, price);
+            const units::Money cost = rct3::park::fence_cost(scene->enclosures, map, price);
             return t.marked.emplace(park::EnclosureTool::Marked { .area = area, .enclosures = std::move(map), .cost = cost });
         }
 
         /// Whether the park can pay `cost`.
-        bool affordable(const park::ParkScene& scene, units::Money cost)
+        bool affordable(const park::ParkScene* scene, units::Money cost)
         {
-            return !scene.park.cash || *scene.park.cash >= cost;
+            return !scene->park.cash || *scene->park.cash >= cost;
         }
 
         /// Whether an animal may come down on `tile`: on the park's own land. Outside every enclosure it gets out as
         /// its crate opens.
-        bool crate_allowed(const park::ParkScene& scene, save::model::Tile tile)
+        bool crate_allowed(const park::ParkScene* scene, save::model::Tile tile)
         {
-            return scene.grid.contains(tile.col, tile.row) && rct3::park::owned_outright(scene.grid.at(tile.col, tile.row));
+            return scene->grid.contains(tile.col, tile.row) && rct3::park::owned_outright(scene->grid.at(tile.col, tile.row));
         }
     } // namespace
 
-    bool start_enclosing(park::ParkScene& scene, const rct3::park::BuildItem& item)
+    bool start_enclosing(park::ParkScene* scene, const rct3::park::BuildItem* item)
     {
-        if (item.kind != rct3::park::BuildKind::EnclosureFence && item.kind != rct3::park::BuildKind::Animal && item.kind != rct3::park::BuildKind::AnimalToy)
+        if (item->kind != rct3::park::BuildKind::EnclosureFence && item->kind != rct3::park::BuildKind::Animal && item->kind != rct3::park::BuildKind::AnimalToy)
             return false;
-        scene.enclosing.item = item;
-        scene.enclosing.corner.reset();
-        scene.enclosing.other.reset();
+        scene->enclosing.item = *item;
+        scene->enclosing.corner.reset();
+        scene->enclosing.other.reset();
         return true;
     }
 
-    void stop_enclosing(park::ParkScene& scene)
+    void stop_enclosing(park::ParkScene* scene)
     {
-        scene.enclosing = park::EnclosureTool { .drawn = scene.enclosing.drawn }; // The marks go on the next frame
+        scene->enclosing = park::EnclosureTool { .drawn = scene->enclosing.drawn }; // The marks go on the next frame
     }
 
-    void update_enclosing(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, ui::Point at, ui::Point size, ToolInput input)
+    void update_enclosing(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets, ui::Point at, ui::Point size, ToolInput input)
     {
-        park::EnclosureTool& t = scene.enclosing;
+        park::EnclosureTool& t = scene->enclosing;
         // An animal or a toy goes on the one tile clicked.
         const bool toy = t.item && t.item->kind == rct3::park::BuildKind::AnimalToy;
         const bool animal = t.item && (t.item->kind == rct3::park::BuildKind::Animal || toy);
-        const auto allowed = [&](save::model::Tile at) { return toy ? scene.grid.contains(at.col, at.row) && scene.enclosures.at(at.col, at.row).has_value() : crate_allowed(scene, at); };
+        const auto allowed = [&](save::model::Tile at) { return toy ? scene->grid.contains(at.col, at.row) && scene->enclosures.at(at.col, at.row).has_value() : crate_allowed(scene, at); };
         const auto tile = t.item && !input.over_interface ? ground_tile(scene, at, size) : std::nullopt;
         if (t.item && input.down && (t.corner || tile))
         {
@@ -124,7 +124,7 @@ namespace rct3::scene
             {
                 t.corner = tile;
                 if (!animal)
-                    t.kept = simulation::actions::enclosure_kept_tiles(park::action_world(&scene), t.item->symbol);
+                    t.kept = simulation::actions::enclosure_kept_tiles(park::action_world(scene), t.item->symbol);
             }
             if (tile)
                 t.other = tile;
@@ -134,17 +134,17 @@ namespace rct3::scene
             // Let go: the animal comes down in its crate when paid for, and the tool stays out for the next. It is
             // named at random among the first names its kind may have.
             if (toy && allowed(*t.other))
-                simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceToy { .symbol = t.item->symbol, .overlay = t.item->overlay, .at = *t.other });
+                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PlaceToy { .symbol = t.item->symbol, .overlay = t.item->overlay, .at = *t.other });
             else if (allowed(*t.other))
-                simulation::actions::ask(scene.actions, scene.sim, simulation::actions::BuyAnimal { .symbol = t.item->symbol, .overlay = t.item->overlay, .age = t.item->age, .at = *t.other, .rescued = scene.build.animals.rescued, .names = ui::animal_name_choices(*assets.strings, t.item->symbol, t.item->age), .plain_name = strings::to_utf8(ui::species_word(*assets.strings, t.item->symbol)) });
+                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::BuyAnimal { .symbol = t.item->symbol, .overlay = t.item->overlay, .age = t.item->age, .at = *t.other, .rescued = scene->build.animals.rescued, .names = ui::animal_name_choices(*assets->strings, t.item->symbol, t.item->age), .plain_name = strings::to_utf8(ui::species_word(*assets->strings, t.item->symbol)) });
             t.corner.reset();
             t.other.reset();
         }
         else if (t.corner && t.other)
         {
             // Let go: the tiles go in or out, the fence put up paid for and the fence taken down paid back.
-            if (marked_now(scene).enclosures.tiles != scene.enclosures.tiles)
-                simulation::actions::ask(scene.actions, scene.sim, simulation::actions::Enclose { .fence = t.item->symbol, .from = *t.corner, .to = *t.other });
+            if (marked_now(scene).enclosures.tiles != scene->enclosures.tiles)
+                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::Enclose { .fence = t.item->symbol, .from = *t.corner, .to = *t.other });
             t.corner.reset();
             t.other.reset();
             t.marked.reset();
@@ -168,131 +168,130 @@ namespace rct3::scene
         {
             rct3::park::TerrainMesh mesh;
             if (animal && marks)
-                rct3::park::tile_marks(mesh, scene.grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, allowed({ (*marks)[0], (*marks)[1] }) && affordable(scene, scene.enclosing.item->price) ? kMarkColour : kRefusedColour);
+                rct3::park::tile_marks(mesh, scene->grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, allowed({ (*marks)[0], (*marks)[1] }) && affordable(scene, scene->enclosing.item->price) ? kMarkColour : kRefusedColour);
             else if (dragging)
             {
                 const park::EnclosureTool::Marked& m = marked_now(scene);
                 const glm::vec4 colour = affordable(scene, m.cost) ? kMarkColour : kRefusedColour;
                 for (i32 row = m.area[1]; row <= m.area[3]; ++row)
                     for (i32 col = m.area[0]; col <= m.area[2]; ++col)
-                        if (m.enclosures.at(col, row).has_value() != scene.enclosures.at(col, row).has_value())
-                            rct3::park::tile_marks(mesh, scene.grid, col, row, col, row, rct3::park::TilePart::Whole, colour);
+                        if (m.enclosures.at(col, row).has_value() != scene->enclosures.at(col, row).has_value())
+                            rct3::park::tile_marks(mesh, scene->grid, col, row, col, row, rct3::park::TilePart::Whole, colour);
             }
             else if (marks)
-                rct3::park::tile_marks(mesh, scene.grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, kMarkColour);
-            park::set_view_lines(&device, &scene.enclosure_marks, &mesh);
+                rct3::park::tile_marks(mesh, scene->grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, kMarkColour);
+            park::set_view_lines(device, &scene->enclosure_marks, &mesh);
             t.drawn = marks;
         }
     }
 
-    void show_changed_zoo(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets)
+    void show_changed_zoo(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets)
     {
         using By = simulation::actions::ZooChanged::By;
         constexpr std::string_view kSoldText = "SellAnimalSoldMessage";
         constexpr std::string_view kReleased = "ReleaseAnimalReleasedMessage";
-        std::vector<simulation::actions::ZooChanged>& changed = scene.actions.changed.zoo;
+        std::vector<simulation::actions::ZooChanged>& changed = scene->actions.changed.zoo;
         bool animals = false;
         for (const simulation::actions::ZooChanged& done : changed)
         {
             // An animal gone closes its window.
-            if ((done.by == By::Sold || done.by == By::Released) && scene.shown_animal == done.who)
+            if ((done.by == By::Sold || done.by == By::Released) && scene->shown_animal == done.who)
             {
-                if (auto info = scene.desktop->root().find_as<ui::screens::info::InfoPanel>(park::kInfoName))
+                if (auto info = scene->desktop->root().find_as<ui::screens::info::InfoPanel>(park::kInfoName))
                     info->hide();
-                scene.shown_animal.reset();
+                scene->shown_animal.reset();
             }
             if (done.by == By::Toy)
-                park::float_money(&scene, done.at, -done.cost);
-            else if (done.by == By::ToyGone && scene.shown_animal == done.who)
+                park::float_money(scene, done.at, -done.cost);
+            else if (done.by == By::ToyGone && scene->shown_animal == done.who)
             {
-                if (auto info = scene.desktop->root().find_as<ui::screens::info::InfoPanel>(park::kInfoName))
+                if (auto info = scene->desktop->root().find_as<ui::screens::info::InfoPanel>(park::kInfoName))
                     info->hide();
-                scene.shown_animal.reset();
+                scene->shown_animal.reset();
             }
             else if (done.by == By::Bought)
             {
-                park::float_money(&scene, done.at, -done.cost);
+                park::float_money(scene, done.at, -done.cost);
                 animals = true;
             }
             else if (done.by == By::Enclosed)
             {
-                park::float_money(&scene, done.at, -done.cost);
+                park::float_money(scene, done.at, -done.cost);
                 enclosures_changed(scene, assets);
             }
             else if (done.by == By::Housed && done.hut != 0)
                 objects_changed(scene);
             else if (done.by == By::Sold)
-                scene.challenge_notes.emplace_back(assets.strings->get(kSoldText));
+                scene->challenge_notes.emplace_back(assets->strings->get(kSoldText));
             else if (done.by == By::Released)
-                scene.prizes.emplace_back(kReleased);
+                scene->prizes.emplace_back(kReleased);
             else if (done.by == By::Darted)
-                ++scene.darts_hit;
-            else if (done.by == By::Renamed && scene.shown_animal == done.who)
-                scene.info_after_actions = true;
-            else if (done.by == By::PickedUp && !scene.holding)
-                scene.holding = park::HeldPerson { .who = done.who, .from = done.at };
-            else if (done.by == By::SetDown && scene.holding && scene.holding->who == done.who)
-                scene.holding.reset();
+                ++scene->darts_hit;
+            else if (done.by == By::Renamed && scene->shown_animal == done.who)
+                scene->info_after_actions = true;
+            else if (done.by == By::PickedUp && !scene->holding)
+                scene->holding = park::HeldPerson { .who = done.who, .from = done.at };
+            else if (done.by == By::SetDown && scene->holding && scene->holding->who == done.who)
+                scene->holding.reset();
         }
         changed.clear();
         if (!animals)
             return;
         // A crate comes down from a helicopter, and darts may be fired at what gets out.
-        (void)load_object_model(scene, scene.placing.models, assets, animal_crate());
-        (void)load_object_model(scene, scene.placing.models, assets, animal_helicopter());
-        (void)load_object_model(scene, scene.placing.models, assets, animal_dart());
+        for (const save::model::PlacedObject& o : { animal_crate(), animal_helicopter(), animal_dart() })
+            (void)load_object_model(scene, &scene->placing.models, assets, &o);
         animals_changed(device, scene);
     }
 
-    std::vector<u8> fence_crossings(const park::ParkScene& scene)
+    std::vector<u8> fence_crossings(const park::ParkScene* scene)
     {
         std::vector<u8> crossed;
-        for (usize i = 0; i < scene.rides.rides.size() && i < scene.courses.size() && i < scene.track_rules.size(); ++i)
-            if (scene.track_rules[i].crosses_enclosures && !scene.rides.rides[i].base.demolished && scene.courses[i])
-                rct3::park::mark_crossings(crossed, scene.enclosures, scene.grid, scene.courses[i]->points);
+        for (usize i = 0; i < scene->rides.rides.size() && i < scene->courses.size() && i < scene->track_rules.size(); ++i)
+            if (scene->track_rules[i].crosses_enclosures && !scene->rides.rides[i].base.demolished && scene->courses[i])
+                rct3::park::mark_crossings(crossed, scene->enclosures, scene->grid, scene->courses[i]->points);
         return crossed;
     }
 
-    void enclosures_changed(park::ParkScene& scene, const ui::InterfaceAssets& assets)
+    void enclosures_changed(park::ParkScene* scene, const ui::InterfaceAssets* assets)
     {
         wait_for_build(scene);
-        for (save::model::PlacedObject& o : scene.objects)
-            if (std::ranges::contains(scene.enclosure_panels, o.id))
+        for (save::model::PlacedObject& o : scene->objects)
+            if (std::ranges::contains(scene->enclosure_panels, o.id))
                 o.hidden = true;
-        scene.enclosure_panels.clear();
-        rct3::park::BoundaryFence fence = rct3::park::enclosure_fences(scene.enclosures, scene.grid, fence_crossings(scene), save::model::last_look_id(scene.objects));
+        scene->enclosure_panels.clear();
+        rct3::park::BoundaryFence fence = rct3::park::enclosure_fences(scene->enclosures, scene->grid, fence_crossings(scene), save::model::last_look_id(scene->objects));
         for (save::model::PlacedObject& panel : fence.pieces)
         {
-            if (!load_object_model(scene, scene.placing.models, assets, panel))
+            if (!load_object_model(scene, &scene->placing.models, assets, &panel))
                 continue;
-            panel.colours = scene.models.at(rct3::park::object::model_key(panel)).default_colours;
-            scene.enclosure_panels.push_back(panel.id);
-            scene.objects.push_back(std::move(panel));
+            panel.colours = scene->models.at(rct3::park::object::model_key(panel)).default_colours;
+            scene->enclosure_panels.push_back(panel.id);
+            scene->objects.push_back(std::move(panel));
         }
-        scene.leans.merge(fence.leans);
-        scene.stepped_panels = std::move(fence.stepped);
-        scene.gates_stale = true;
+        scene->leans.merge(fence.leans);
+        scene->stepped_panels = std::move(fence.stepped);
+        scene->gates_stale = true;
         (void)fence_wear_changed(scene);
         objects_changed(scene);
         // Enclosures joined or cut in two may have moved to other places in the map: the houses and dung take
         // the place of the ground under them now. The animals do so as they next move.
-        const save::model::TerrainGrid& g = scene.grid;
-        const auto under = [&](f32 x, f32 z) { return scene.enclosures.at(static_cast<i32>(std::floor((x - g.origin_x) / g.tile_size_x)), static_cast<i32>(std::floor((z - g.origin_z) / g.tile_size_z))); };
-        auto& r = scene.sim.registry;
+        const save::model::TerrainGrid& g = scene->grid;
+        const auto under = [&](f32 x, f32 z) { return scene->enclosures.at(static_cast<i32>(std::floor((x - g.origin_x) / g.tile_size_x)), static_cast<i32>(std::floor((z - g.origin_z) / g.tile_size_z))); };
+        auto& r = scene->sim.registry;
         for (const auto [e, house] : r.view<simulation::AnimalHouse>().each())
             house.enclosure = under((house.low.x + house.high.x) / 2, (house.low.y + house.high.y) / 2);
         for (const auto [e, dung, pose] : r.view<simulation::Dung, const simulation::Pose>().each())
             dung.enclosure = under(pose.position.x, pose.position.z);
     }
 
-    bool fence_wear_changed(park::ParkScene& scene)
+    bool fence_wear_changed(park::ParkScene* scene)
     {
         rct3::park::object::Broken broken;
         rct3::park::object::Broken damaged;
-        const std::set<u64> panels(scene.enclosure_panels.begin(), scene.enclosure_panels.end());
-        for (const save::model::PlacedObject& o : scene.objects)
+        const std::set<u64> panels(scene->enclosure_panels.begin(), scene->enclosure_panels.end());
+        for (const save::model::PlacedObject& o : scene->objects)
             if (!o.hidden && panels.contains(o.id))
-                switch (rct3::park::piece_wear(scene.enclosures, o))
+                switch (rct3::park::piece_wear(scene->enclosures, o))
                 {
                     case save::model::FenceWear::Damaged:
                         damaged.insert(o.id);
@@ -303,10 +302,10 @@ namespace rct3::scene
                     case save::model::FenceWear::Sound:
                         break;
                 }
-        if (broken == scene.broken_panels && damaged == scene.damaged_panels)
+        if (broken == scene->broken_panels && damaged == scene->damaged_panels)
             return false;
-        scene.broken_panels = std::move(broken);
-        scene.damaged_panels = std::move(damaged);
+        scene->broken_panels = std::move(broken);
+        scene->damaged_panels = std::move(damaged);
         return true;
     }
 

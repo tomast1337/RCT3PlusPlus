@@ -160,31 +160,31 @@ namespace rct3::scene
     };
 
     /// Picks `tool` from the land menu, or puts it away when it is already out.
-    void toggle_land_tool(park::ParkScene& scene, LandTools::Tool tool, const ui::InterfaceAssets& assets);
+    void toggle_land_tool(park::ParkScene* scene, LandTools::Tool tool, const ui::InterfaceAssets* assets);
     /// Takes out the tool that buys `what` of the land on sale, opening the panel on it.
-    void buy_land_tool(park::ParkScene& scene, rct3::park::LandBuy what, const ui::InterfaceAssets& assets);
-    void stop_land_tools(park::ParkScene& scene);
+    void buy_land_tool(park::ParkScene* scene, rct3::park::LandBuy what, const ui::InterfaceAssets* assets);
+    void stop_land_tools(park::ParkScene* scene);
 
     /// The fence round the park's land built again, and the staff kept to that land, after it changed.
-    void land_owned_changed(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
+    void land_owned_changed(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets);
 
     /// Takes the lake holding `tile` away, its waterfalls with it, putting back the ground they cut.
-    void remove_lake(park::ParkScene& scene, save::model::Tile tile);
+    void remove_lake(park::ParkScene* scene, save::model::Tile tile);
 
     /// Takes away the waterfalls pouring from `tops`, putting back the ground they cut.
-    void remove_falls(park::ParkScene& scene, std::span<const save::model::WorldPoint3> tops);
-    [[nodiscard]] bool land_tool(const park::ParkScene& scene);
+    void remove_falls(park::ParkScene* scene, std::span<const save::model::WorldPoint3> tops);
+    [[nodiscard]] bool land_tool(const park::ParkScene* scene);
 
     /// A right click at `at` (of a view `size`) with the waterfall tool out: deletes the waterfall there; whether
     /// there was one.
-    bool delete_waterfall(park::ParkScene& scene, ui::Point at, ui::Point size);
+    bool delete_waterfall(park::ParkScene* scene, ui::Point at, ui::Point size);
 
     /// Shows the ground and water the actions changed (simulation::actions::Changed::ground) as they are now, with
     /// what each cost floating up.
-    void show_changed_ground(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
+    void show_changed_ground(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets);
 
     /// Each frame: follows the pointer at `at` (of a view `size`, not over the interface) while the left
     /// button is down.
-    void update_land_tools(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, ui::Point at, ui::Point size, ToolInput input, units::Seconds elapsed);
+    void update_land_tools(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets, ui::Point at, ui::Point size, ToolInput input, units::Seconds elapsed);
 
 } // namespace rct3::scene

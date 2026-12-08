@@ -1346,20 +1346,20 @@ namespace rct3::scene
                 park.build.asked_designs = a.size() > 2 && a[2] == "designs";
             }
             // One tool out at a time, as a pick from a list has it.
-            if (start_pooling(park, *found))
+            if (start_pooling(&park, &*found))
             {
-                stop_enclosing(park);
-                stop_ride_placing(park);
+                stop_enclosing(&park);
+                stop_ride_placing(&park);
                 return true;
             }
-            stop_pooling(park);
-            if (start_enclosing(park, *found))
+            stop_pooling(&park);
+            if (start_enclosing(&park, &*found))
             {
-                stop_ride_placing(park);
+                stop_ride_placing(&park);
                 return true;
             }
-            stop_enclosing(park);
-            return found->kind == rct3::park::BuildKind::TrackedRide || start_ride_placing(park, *found);
+            stop_enclosing(&park);
+            return found->kind == rct3::park::BuildKind::TrackedRide || start_ride_placing(&park, &*found);
         });
         engine_.define("build.construction", [this](const Json&) -> Json {
             const track::TrackBuilding& b = park_of(park_).building;
@@ -1404,9 +1404,9 @@ namespace rct3::scene
                      { "split", std::to_underlying(b.split) } };
         });
         engine_.define("build.stop", [this](const Json&) {
-            stop_ride_placing(park_of(park_));
-            stop_enclosing(park_of(park_));
-            stop_pooling(park_of(park_));
+            stop_ride_placing(&park_of(park_));
+            stop_enclosing(&park_of(park_));
+            stop_pooling(&park_of(park_));
             return Json(nullptr);
         });
         engine_.define("rides.setState", [this](const Json& a) {
@@ -1933,7 +1933,7 @@ namespace rct3::scene
             constexpr std::array<std::string_view, 4> kSteps { "ride", "entrance", "exit", "scenery" };
             constexpr std::array<std::string_view, 9> kProblems { "none", "not owned", "path", "blocked", "off water", "under water", "off path", "off enclosure", "into ground" };
             constexpr std::array<std::string_view, 3> kFlattens { "off", "sharp", "smooth" };
-            Json placing { { "step", kSteps.at(static_cast<usize>(p.step)) }, { "problem", kProblems.at(static_cast<usize>(p.problem)) }, { "affordable", p.affordable }, { "flatten", kFlattens.at(static_cast<usize>(p.flatten)) }, { "levelling", p.levelling_cost.value }, { "price", p.item->price.value }, { "run", p.drag ? p.drag->fitting.size() : 0 }, { "scatter", std::to_underlying(p.scatter) }, { "ghost", !p.ghost_mesh.vertices.empty() }, { "arrow", !stall_arrow(park_of(park_)).vertices.empty() } };
+            Json placing { { "step", kSteps.at(static_cast<usize>(p.step)) }, { "problem", kProblems.at(static_cast<usize>(p.problem)) }, { "affordable", p.affordable }, { "flatten", kFlattens.at(static_cast<usize>(p.flatten)) }, { "levelling", p.levelling_cost.value }, { "price", p.item->price.value }, { "run", p.drag ? p.drag->fitting.size() : 0 }, { "scatter", std::to_underlying(p.scatter) }, { "ghost", !p.ghost_mesh.vertices.empty() }, { "arrow", !stall_arrow(&park_of(park_)).vertices.empty() } };
             if (p.site)
                 placing["site"] = { { "col", p.site->col }, { "row", p.site->row }, { "turns", p.site->turn.value }, { "height", p.site->height } };
             return placing;

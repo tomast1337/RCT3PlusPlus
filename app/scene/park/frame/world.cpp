@@ -80,8 +80,8 @@ namespace rct3::scene::park::frame
     glm::vec3 refresh_view_and_objects(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, units::Seconds elapsed)
     {
         // A slide built up to a pool, or taken away, opens or closes its railing there.
-        if (!scene->pools.squares.empty() && pool_openings(*scene) != scene->pool_openings)
-            pools_changed(*device, *scene, *assets);
+        if (!scene->pools.squares.empty() && pool_openings(scene) != scene->pool_openings)
+            pools_changed(device, scene, assets);
         scene->view_camera.yaw += kViewTurn.value * elapsed.value;
         if (scene->shown_person && *scene->shown_person < scene->shown_people.size())
             scene->view_camera = person_view(scene, *scene->shown_person, scene->view_camera.yaw);
@@ -162,8 +162,8 @@ namespace rct3::scene::park::frame
     void place_people_and_animals(render::Device* device, ParkScene* scene, glm::vec3 viewer, units::Seconds elapsed)
     {
         profiling::section("People", [&] { refresh_people(scene, viewer, rct3::park::view_projection(scene->camera, aspect(device), scene->seat, scene->seat_across), elapsed); });
-        profiling::section("ZooAnimals", [&] { place_animals(*scene, viewer); });
-        profiling::section("WildBirds", [&] { place_wild_birds(*scene); });
+        profiling::section("ZooAnimals", [&] { place_animals(scene, viewer); });
+        profiling::section("WildBirds", [&] { place_wild_birds(scene); });
     }
 
     void show_time_of_day(ParkScene* scene, glm::vec3 viewer)
@@ -202,7 +202,7 @@ namespace rct3::scene::park::frame
         // shortcut: a swinging gate stands upright where the ground leans; lean it as the fixed pieces do if gates
         // on slopes show it.
         if (std::exchange(scene->fences_stale, false))
-            enclosures_changed(*scene, *assets);
+            enclosures_changed(scene, assets);
         // Which enclosure tiles animals may walk on, from what stands in the enclosures: their own houses and toys
         // are walked into, and a safari ride's track is walked over where it lies low.
         if (std::exchange(scene->walk_stale, false) && !scene->enclosures.tiles.empty())

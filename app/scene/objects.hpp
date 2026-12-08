@@ -52,20 +52,20 @@ namespace rct3::scene
     [[nodiscard]] std::string slashes(std::string path);
 
     /// Makes sure the model of `object` is loaded, reading it through its overlay's own index kept in `cache`.
-    bool load_object_model(park::ParkScene& scene, std::map<std::string, TrackModels, std::less<>>& cache, const ui::InterfaceAssets& assets, const save::model::PlacedObject& object);
+    bool load_object_model(park::ParkScene* scene, std::map<std::string, TrackModels, std::less<>>* cache, const ui::InterfaceAssets* assets, const save::model::PlacedObject* object);
 
     /// Hands the scene's objects to the mesh builder again after a change, once a build reading them is done.
-    void objects_changed(park::ParkScene& scene);
+    void objects_changed(park::ParkScene* scene);
 
     /// Puts `pieces` in the place of the objects `ids` names, which then names the pieces. A piece the same as
     /// one standing keeps it, with its id and its place among the objects; the others take the places of those
     /// that went, so the objects after them do not move. Whether any object changed.
-    bool replace_fixtures(park::ParkScene& scene, std::vector<u64>& ids, std::vector<save::model::PlacedObject> pieces);
+    bool replace_fixtures(park::ParkScene* scene, std::vector<u64>* ids, std::vector<save::model::PlacedObject> pieces);
 
     /// Brings the objects' places and pick boxes up to date, working out again only the objects that changed.
-    void place_objects(const park::ParkScene& scene);
+    void place_objects(const park::ParkScene* scene);
 
     /// Waits for a mesh build that is reading the objects, before they change.
-    void wait_for_build(park::ParkScene& scene);
+    void wait_for_build(park::ParkScene* scene);
 
 } // namespace rct3::scene

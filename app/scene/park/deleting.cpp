@@ -53,7 +53,7 @@ namespace rct3::scene::park
         const bool ride = ref.kind == rct3::park::AttractionRef::Kind::Ride;
         if (ride && scene->building.ride == ref.ride())
             track::close_track_building(scene);
-        stop_ride_placing(*scene);
+        stop_ride_placing(scene);
         // A tracked ride is worth its pieces, as its track's file prices them.
         if (const auto overlay = ride ? track::ride_track_overlay(scene, ref.ride()) : std::nullopt)
             (void)track::load_catalogue(&scene->building, &*overlay, assets);
@@ -102,7 +102,7 @@ namespace rct3::scene::park
                     scene->ride_entities[ref.index] = entt::null;
                 rejoin_queues(scene, assets, ref.ride());
                 if (ref.index < scene->track_rules.size() && scene->track_rules[ref.index].crosses_enclosures && !scene->enclosures.tiles.empty())
-                    enclosures_changed(*scene, *assets); // Its gates close up
+                    enclosures_changed(scene, assets); // Its gates close up
             }
             if (at)
                 float_money(scene, *at, gone.back);
@@ -118,7 +118,7 @@ namespace rct3::scene::park
             scene->since_rebuild = kObjectRebuildInterval;
             scene->supports.stale = true;
             refresh_pavings(scene);
-            objects_changed(*scene);
+            objects_changed(scene);
         }
         changed.demolished.clear();
     }

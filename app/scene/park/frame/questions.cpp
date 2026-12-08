@@ -86,12 +86,12 @@ namespace rct3::scene::park::frame
         {
             if (const auto answer = question->take_answer(); answer && *answer == 0)
                 if (const auto tile = std::exchange(scene->land.lake_asked, std::nullopt))
-                    remove_lake(*scene, *tile);
+                    remove_lake(scene, *tile);
         }
         if (auto question = desktop.root().find_as<ui::widgets::QuestionBox>(kFloodName))
         {
             if (const auto answer = question->take_answer(); answer && *answer == 0)
-                remove_falls(*scene, std::exchange(scene->land.falls_asked, { }));
+                remove_falls(scene, std::exchange(scene->land.falls_asked, { }));
         }
         if (auto question = desktop.root().find_as<ui::widgets::QuestionBox>(kReleaseName))
         {

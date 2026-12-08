@@ -84,7 +84,7 @@ namespace rct3::scene::park::frame
             const rct3::park::Ray ray = rct3::park::view_ray(scene->camera, size.x / size.y, ndc);
             // What is hidden cannot be clicked.
             if (scene->pick_boxes_of != scene->objects.size())
-                place_objects(*scene);
+                place_objects(scene);
             const auto object = rct3::park::object::pick_object(ray, scene->pick_boxes, scene->grid, [&](usize i) {
                 const save::model::PlacedObject& o = scene->objects[i];
                 return scene->show_scenery && !o.hidden && (scene->attractions.contains(o.id) || o.fixture || clickable_prop(scene, &o) || park_entrance(&scene->models, &o));
@@ -176,15 +176,15 @@ namespace rct3::scene::park::frame
         footpath_drag(scene, pointer.position, { view.width(), view.height() }, { .down = pointer.down && !input->middle && (going || !over), .over_interface = over, .shift = input->shift, .control = input->control, .cancel = input->right });
         // The tools below work with the left button alone.
         const ToolInput tool_input { .down = pointer.down && !input->right && !input->middle, .over_interface = over, .shift = input->shift };
-        update_ride_looks(*device, *scene, *assets);
-        update_ride_placing(*device, *scene, *assets, pointer.position, { view.width(), view.height() }, tool_input, input->commands);
-        update_land_tools(*device, *scene, *assets, pointer.position, { view.width(), view.height() }, tool_input, elapsed);
-        update_enclosing(*device, *scene, *assets, pointer.position, { view.width(), view.height() }, tool_input);
-        update_pooling(*device, *scene, *assets, pointer.position, { view.width(), view.height() }, tool_input, typing(scene) ? std::span<const ui::PlayCommand> { } : std::span(input->commands));
+        update_ride_looks(device, scene, assets);
+        update_ride_placing(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input, input->commands);
+        update_land_tools(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input, elapsed);
+        update_enclosing(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input);
+        update_pooling(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input, typing(scene) ? std::span<const ui::PlayCommand> { } : std::span(input->commands));
         // The area delete tool marks the tiles a drag spans; its panel clears them or deletes what stands there.
         DeleteTools& deleting = scene->deleting;
         const bool area = deleting.tool == DeleteTools::Tool::Area;
-        const auto tile = area && !over ? ground_tile(*scene, pointer.position, { view.width(), view.height() }) : std::nullopt;
+        const auto tile = area && !over ? ground_tile(scene, pointer.position, { view.width(), view.height() }) : std::nullopt;
         if (area && pointer.down && !input->right && !input->middle && (deleting.dragging || tile))
         {
             if (!deleting.dragging)
@@ -220,7 +220,7 @@ namespace rct3::scene::park::frame
             set_view_lines(device, &scene->delete_marks, &mesh);
             deleting.drawn = marks;
         }
-        update_structure_tools(*device, *scene, *assets, pointer.position, { view.width(), view.height() }, tool_input, input->commands);
+        update_structure_tools(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input, input->commands);
     }
 
     void click_park(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, ui::screens::info::InfoPanel* info)
@@ -267,9 +267,9 @@ namespace rct3::scene::park::frame
             // While painting a patrol area, the left button paints and does not pick.
             if (scene->holding)
                 hold_person(scene, pointer.position, { screen.width(), screen.height() }, still && !over ? Hold::PutDown : Hold::Carry);
-            else if (painting_patrol(scene) || land_tool(*scene) || scene->deleting.tool == DeleteTools::Tool::Area || scene->structures.tool == StructureTools::Tool::Grab || scene->enclosing.item || scene->pooling.item)
+            else if (painting_patrol(scene) || land_tool(scene) || scene->deleting.tool == DeleteTools::Tool::Area || scene->structures.tool == StructureTools::Tool::Grab || scene->enclosing.item || scene->pooling.item)
                 ;
-            else if (!still && scene->deleting.tool == DeleteTools::Tool::None && scene->structures.tool == StructureTools::Tool::None && !ride_placing(*scene) && !scene->building.ride)
+            else if (!still && scene->deleting.tool == DeleteTools::Tool::None && scene->structures.tool == StructureTools::Tool::None && !ride_placing(scene) && !scene->building.ride)
             {
                 // With no tool out, a line or a circle drawn on a pool's water makes waves or a whirlpool there.
                 if (auto wave = rct3::park::pools::drawn_wave(scene->pools, scene->grid, scene->stroke, scene->park_clock))
@@ -282,7 +282,7 @@ namespace rct3::scene::park::frame
             }
             else if (still && !over && scene->deleting.tool == DeleteTools::Tool::One)
                 delete_under(pointer.position, { screen.width(), screen.height() });
-            else if (still && !over && (structure_tools_click(*scene) || ride_placing_click(*device, *scene, *assets) || track::track_building_click(scene, assets, pointer.position, { screen.width(), screen.height() })))
+            else if (still && !over && (structure_tools_click(scene) || ride_placing_click(device, scene, assets) || track::track_building_click(scene, assets, pointer.position, { screen.width(), screen.height() })))
                 ;
             else if (still && !over && !footpath_click(scene, pointer.position, { screen.width(), screen.height() }, input->control) && !footpath_panel_open(scene) && !scene->building.ride)
             {
@@ -340,18 +340,18 @@ namespace rct3::scene::park::frame
             else if (scene->pooling.item)
             {
                 // A pool tool takes up the pool square pointed at first.
-                if (!over && !delete_pool_square(*scene, pointer.position, { screen.width(), screen.height() }))
+                if (!over && !delete_pool_square(scene, pointer.position, { screen.width(), screen.height() }))
                     delete_under(pointer.position, { screen.width(), screen.height() });
             }
-            else if (ride_placing(*scene) || scene->deleting.tool != DeleteTools::Tool::None || scene->enclosing.item || scene->structures.tool != StructureTools::Tool::None)
+            else if (ride_placing(scene) || scene->deleting.tool != DeleteTools::Tool::None || scene->enclosing.item || scene->structures.tool != StructureTools::Tool::None)
             {
                 if (!over)
                     delete_under(pointer.position, { screen.width(), screen.height() });
             }
-            else if (land_tool(*scene))
+            else if (land_tool(scene))
             {
                 // A waterfall pointed at goes first.
-                if (!over && !delete_waterfall(*scene, pointer.position, { screen.width(), screen.height() }))
+                if (!over && !delete_waterfall(scene, pointer.position, { screen.width(), screen.height() }))
                     delete_under(pointer.position, { screen.width(), screen.height() });
             }
             else if (!over)

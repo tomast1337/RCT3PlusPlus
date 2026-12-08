@@ -245,7 +245,7 @@ namespace rct3::scene::park
                             save::model::PlacedObject turned = *shown;
                             turned.symbol = symbol;
                             turned.rotation = turn.value;
-                            if (load_object_model(*scene, f.models, *assets, turned))
+                            if (load_object_model(scene, &f.models, assets, &turned))
                             {
                                 *shown = std::move(turned);
                                 changed = true;
@@ -257,12 +257,12 @@ namespace rct3::scene::park
                 deck.fixture = true;
                 // Scaffold tops beside it end at the same height; a hair over them keeps the two from flickering.
                 deck.height_adjust = 0.02f;
-                if (!load_object_model(*scene, f.models, *assets, deck))
+                if (!load_object_model(scene, &f.models, assets, &deck))
                     continue;
                 decks.push_back(std::move(deck));
             }
-            if (replace_fixtures(*scene, f.paving_decks, std::move(decks)) || changed)
-                objects_changed(*scene);
+            if (replace_fixtures(scene, &f.paving_decks, std::move(decks)) || changed)
+                objects_changed(scene);
         }
         f.pavings_stale = false;
         // The fences round the park and the enclosures lean with the ground as it is now.
@@ -284,7 +284,7 @@ namespace rct3::scene::park
             }
             if (!leaning.empty())
             {
-                wait_for_build(*scene); // The build beside the frame reads the leans
+                wait_for_build(scene); // The build beside the frame reads the leans
                 for (const auto& [panel, lean] : leaning)
                 {
                     if (lean == glm::vec2(0.0f))
@@ -296,7 +296,7 @@ namespace rct3::scene::park
         });
         scene->walk_stale = true;
         if (enclosure_reshaped)
-            enclosures_changed(*scene, *assets);
+            enclosures_changed(scene, assets);
         // The ground is built in chunks, and only those the change reaches are built again: with the tile
         // round it, as the ground's shading, the walls between tiles and the paths' edges look at their neighbours.
         const i32 across = (scene->grid.width + kGroundChunk - 1) / kGroundChunk;

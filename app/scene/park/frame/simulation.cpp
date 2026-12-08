@@ -82,18 +82,18 @@ namespace rct3::scene::park::frame
             const ui::Desktop& desktop = *scene->desktop;
             // Attractions built and pulled down change the objects the build beside the frame reads.
             if (!scene->actions.waiting.empty())
-                wait_for_build(*scene);
-            read_pool_ride_platforms(*scene, *assets);
+                wait_for_build(scene);
+            read_pool_ride_platforms(scene, assets);
             simulation::actions::apply_due(scene->actions, *action_world);
             show_changed_people(scene);
-            show_changed_looks(*device, *scene, *assets);
-            show_changed_scenery(*device, *scene, *assets);
+            show_changed_looks(device, scene, assets);
+            show_changed_scenery(device, scene, assets);
             show_changed_paths(device, scene, assets);
-            show_changed_ground(*device, *scene, *assets);
+            show_changed_ground(device, scene, assets);
             track::show_changed_trains(device, scene, assets);
             show_changed_park(device, scene, assets);
-            show_changed_pools(*device, *scene, *assets);
-            show_changed_zoo(*device, *scene, *assets);
+            show_changed_pools(device, scene, assets);
+            show_changed_zoo(device, scene, assets);
             // Tracked rides put to test or opened: their trains made ready, as the game does, and run round a whole
             // circuit, a shuttle's track, or an unfinished one to its end, where they crash. While the panel builds an
             // unfinished track, a test of it runs a ghost instead (scene/track/building.hpp); closing the panel readies it again.
@@ -125,11 +125,11 @@ namespace rct3::scene::park::frame
                 if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName); info && scene->shown == rct3::park::AttractionRef::of(ride))
                     show_info_page(scene, &*info, assets, options);
             }
-            show_changed_attractions(*device, *scene, *assets);
+            show_changed_attractions(device, scene, assets);
             show_changed_demolished(scene, assets);
             track::show_changed_track(scene, assets);
             // Rides, stalls and facilities placed join the paths on the tick a path reaches them, on every machine alike.
-            join_placed_rides(*device, *scene, *assets);
+            join_placed_rides(device, scene, assets);
         }
 
         /// The pools, what crashed trains' wrecks fly into, and the lifeguards in their chairs, taken in again when
@@ -162,7 +162,7 @@ namespace rct3::scene::park::frame
                     .struck =
                         [scene](glm::vec3 p) {
                             if (scene->pick_boxes_of != scene->objects.size())
-                                place_objects(*scene);
+                                place_objects(scene);
                             return std::ranges::any_of(scene->pick_boxes, [&](const rct3::park::object::PickBox& box) {
                                 if (glm::any(glm::lessThan(p, box.park_low)) || glm::any(glm::greaterThan(p, box.park_high)))
                                     return false;
@@ -249,7 +249,7 @@ namespace rct3::scene::park::frame
             if (broken != scene->broken_objects)
             {
                 scene->broken_objects = std::move(broken);
-                objects_changed(*scene);
+                objects_changed(scene);
             }
             // Photos of the player's guests at photo spots: from in front of them, framing their party.
             if (auto* photos = scene->sim.registry.ctx().find<simulation::Photos>())
@@ -420,7 +420,7 @@ namespace rct3::scene::park::frame
                     return ui::new_animal_name(*assets->strings, young.species, young.male ? ovl::animal::AnimalAge::YoungMale : ovl::animal::AnimalAge::YoungFemale, scene->looks);
                 },
         };
-        const simulation::BirdGround birds = bird_ground(*scene);
+        const simulation::BirdGround birds = bird_ground(scene);
         bool fences_worn = false;
         usize born = 0;
         if (scene->simulate)
@@ -432,10 +432,10 @@ namespace rct3::scene::park::frame
             born += news.born;
             fences_worn = news.fences_worn || fences_worn;
         }
-        if (fences_worn && fence_wear_changed(*scene))
-            objects_changed(*scene);
+        if (fences_worn && fence_wear_changed(scene))
+            objects_changed(scene);
         if (born > 0)
-            animals_changed(*device, *scene);
+            animals_changed(device, scene);
         if (scene->simulate)
             show_simulated_state(scene, assets, options);
         profiling::section("Cars", [&] { place_cars(scene, viewer, rct3::park::view_projection(scene->camera, aspect(device), scene->seat, scene->seat_across), elapsed, options, &*assets->strings); });

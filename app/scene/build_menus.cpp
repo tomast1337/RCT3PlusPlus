@@ -30,57 +30,57 @@ namespace rct3::scene
         constexpr std::string_view kDesignExtension = ".trk";
 
         /// The kind a design's ride symbol names, as the build lists name it ("Giga" of "Giga:trr").
-        std::string_view design_kind(const DesignFile& design)
+        std::string_view design_kind(const DesignFile* design)
         {
-            const std::string_view symbol = design.summary.ride_symbol;
+            const std::string_view symbol = design->summary.ride_symbol;
             return symbol.substr(0, symbol.find(':'));
         }
 
     } // namespace
 
-    BuildMenus start_build_menus(const config::game::GameInstall& install, const save::model::RequiredContent* content)
+    BuildMenus start_build_menus(const config::game::GameInstall* install, const save::model::RequiredContent* content)
     {
         BuildMenus menus;
-        menus.items = std::async(std::launch::async, [root = install.root()] { return rct3::park::read_build_catalogue(root); }).share();
+        menus.items = std::async(std::launch::async, [root = install->root()] { return rct3::park::read_build_catalogue(root); }).share();
         if (content != nullptr)
             menus.offer = rct3::park::BuildOffer(*content);
         return menus;
     }
 
-    void start_design_scan(BuildMenus& menus, std::vector<std::filesystem::path> folders)
+    void start_design_scan(BuildMenus* menus, std::vector<std::filesystem::path> folders)
     {
-        menus.designs = std::async(std::launch::async, [folders = std::move(folders)] {
-                            std::vector<DesignFile> designs;
-                            for (const std::filesystem::path& folder : folders)
-                            {
-                                const usize first = designs.size();
-                                std::error_code error;
-                                for (auto it = std::filesystem::directory_iterator(folder, error); !error && it != std::filesystem::directory_iterator(); it.increment(error))
-                                {
-                                    if (!strings::equals_ignoring_case(it->path().extension().string(), kDesignExtension))
-                                        continue;
-                                    std::ifstream in(it->path(), std::ios::binary);
-                                    const std::vector<char> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-                                    auto summary = save::model::read_design_summary(std::as_bytes(std::span(raw)));
-                                    if (!summary)
-                                    {
-                                        logging::logger("park").info("design {}: {}", it->path().filename().string(), save::model::to_string(summary.error()));
-                                        continue;
-                                    }
-                                    summary->picture = { }; // Read again for the one shown, rather than kept for every design
-                                    designs.push_back({ it->path(), std::move(*summary) });
-                                }
-                                std::ranges::sort(designs.begin() + static_cast<std::ptrdiff_t>(first), designs.end(), { }, &DesignFile::path);
-                            }
-                            return designs;
-                        }).share();
+        menus->designs = std::async(std::launch::async, [folders = std::move(folders)] {
+                             std::vector<DesignFile> designs;
+                             for (const std::filesystem::path& folder : folders)
+                             {
+                                 const usize first = designs.size();
+                                 std::error_code error;
+                                 for (auto it = std::filesystem::directory_iterator(folder, error); !error && it != std::filesystem::directory_iterator(); it.increment(error))
+                                 {
+                                     if (!strings::equals_ignoring_case(it->path().extension().string(), kDesignExtension))
+                                         continue;
+                                     std::ifstream in(it->path(), std::ios::binary);
+                                     const std::vector<char> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+                                     auto summary = save::model::read_design_summary(std::as_bytes(std::span(raw)));
+                                     if (!summary)
+                                     {
+                                         logging::logger("park").info("design {}: {}", it->path().filename().string(), save::model::to_string(summary.error()));
+                                         continue;
+                                     }
+                                     summary->picture = { }; // Read again for the one shown, rather than kept for every design
+                                     designs.push_back({ it->path(), std::move(*summary) });
+                                 }
+                                 std::ranges::sort(designs.begin() + static_cast<std::ptrdiff_t>(first), designs.end(), { }, &DesignFile::path);
+                             }
+                             return designs;
+                         }).share();
     }
 
-    std::vector<DesignFile> designs_for(const BuildMenus& menus, std::string_view symbol)
+    std::vector<DesignFile> designs_for(const BuildMenus* menus, std::string_view symbol)
     {
         std::vector<DesignFile> found;
-        for (const DesignFile& d : menus.designs.valid() ? menus.designs.get() : std::vector<DesignFile> { })
-            if (strings::equals_ignoring_case(design_kind(d), symbol))
+        for (const DesignFile& d : menus->designs.valid() ? menus->designs.get() : std::vector<DesignFile> { })
+            if (strings::equals_ignoring_case(design_kind(&d), symbol))
                 found.push_back(d);
         return found;
     }
@@ -88,87 +88,87 @@ namespace rct3::scene
     namespace
     {
         /// Widens `into` to take in every shown button under `w`; the groups holding them span the screen.
-        void take_in_shown(const ui::Widget& w, ui::Rect& into)
+        void take_in_shown(const ui::Widget* w, ui::Rect* into)
         {
-            if (!w.visible)
+            if (!w->visible)
                 return;
-            if (w.children().empty())
+            if (w->children().empty())
             {
-                const ui::Rect& r = w.rect();
-                into = { std::min(into.x0, r.x0), std::min(into.y0, r.y0), std::max(into.x1, r.x1), std::max(into.y1, r.y1) };
+                const ui::Rect& r = w->rect();
+                *into = { std::min(into->x0, r.x0), std::min(into->y0, r.y0), std::max(into->x1, r.x1), std::max(into->y1, r.y1) };
             }
-            for (const auto& child : w.children())
-                take_in_shown(*child, into);
+            for (const auto& child : w->children())
+                take_in_shown(&*child, into);
         }
     } // namespace
 
-    bool open_build_list(BuildMenus& menus, ui::Widget& root, ui::screens::park_view::ToolItem item, const ui::Widget& button, const ui::Widget& bar, const ui::StringTable& strings, const ui::Palette& palette, const ui::Currency& currency, std::optional<usize> marked)
+    bool open_build_list(BuildMenus* menus, ui::Widget* root, ui::screens::park_view::ToolItem item, const ui::Widget* button, const ui::Widget* bar, const ui::StringTable* strings, const ui::Palette* palette, const ui::Currency* currency, std::optional<usize> marked)
     {
         const auto list = ui::screens::build::build_list(item);
-        if (!list || !menus.items.valid())
+        if (!list || !menus->items.valid())
             return false;
         close_build_list(root);
         // How many saved designs each tracked ride kind has, once they are read.
         std::map<std::string, usize, strings::LessIgnoringCase> design_counts;
-        if (menus.designs.valid() && menus.designs.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
-            for (const DesignFile& d : menus.designs.get())
-                ++design_counts[std::string(design_kind(d))];
-        auto rows = ui::screens::build::picker_rows(*list, menus.items.get(), menus.offer, strings, currency, design_counts, menus.researching, menus.animals);
-        const auto* menu_button = dynamic_cast<const ui::widgets::Button*>(&button);
-        auto& picker = root.add<ui::screens::build::BuildPicker>(std::string(kListName), skins::build_picker_style(palette), strings, button.tooltip, menu_button != nullptr ? menu_button->icon : std::string { }, std::move(rows), ui::screens::build::has_theme_filters(*list) ? ui::screens::build::picker_themes(menus.items.get()) : std::vector<ui::screens::build::PickerTheme> { });
-        picker.kinds_off = menus.kinds_off;
-        picker.styles_off = menus.styles_off;
-        picker.packs_only = menus.packs_only;
-        if (!menus.offer.known())
-            picker.note = std::u16string(strings.get(kAllShown));
+        if (menus->designs.valid() && menus->designs.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+            for (const DesignFile& d : menus->designs.get())
+                ++design_counts[std::string(design_kind(&d))];
+        auto rows = ui::screens::build::picker_rows(*list, menus->items.get(), menus->offer, *strings, *currency, design_counts, menus->researching, menus->animals);
+        const auto* menu_button = dynamic_cast<const ui::widgets::Button*>(button);
+        auto& picker = root->add<ui::screens::build::BuildPicker>(std::string(kListName), skins::build_picker_style(*palette), *strings, button->tooltip, menu_button != nullptr ? menu_button->icon : std::string { }, std::move(rows), ui::screens::build::has_theme_filters(*list) ? ui::screens::build::picker_themes(menus->items.get()) : std::vector<ui::screens::build::PickerTheme> { });
+        picker.kinds_off = menus->kinds_off;
+        picker.styles_off = menus->styles_off;
+        picker.packs_only = menus->packs_only;
+        if (!menus->offer.known())
+            picker.note = std::u16string(strings->get(kAllShown));
         if (marked)
             picker.show_item(*marked);
         // Above the tool bar and its open menu, so it hides none of their buttons, and in the middle of them;
         // layout keeps it on the screen.
-        const ui::Rect& r = root.rect();
-        ui::Rect shown = button.rect();
-        take_in_shown(bar, shown);
-        const ui::Point size = menus.size.value_or(ui::Point { ui::screens::build::build_picker::kWidth, ui::screens::build::build_picker::kHeight });
+        const ui::Rect& r = root->rect();
+        ui::Rect shown = button->rect();
+        take_in_shown(bar, &shown);
+        const ui::Point size = menus->size.value_or(ui::Point { ui::screens::build::build_picker::kWidth, ui::screens::build::build_picker::kHeight });
         const f32 x = (shown.x0 + shown.x1) / 2 - size.x / 2 - r.x0;
         const f32 y = shown.y0 - ui::screens::build::build_picker::kGap - size.y - r.y0;
         picker.placement = ui::top_left(x, y, size.x, size.y);
         return true;
     }
 
-    void close_build_list(ui::Widget& root)
+    void close_build_list(ui::Widget* root)
     {
-        if (auto open = root.find(kListName))
-            root.remove(*open);
+        if (auto open = root->find(kListName))
+            root->remove(*open);
     }
 
-    bool build_list_open(const ui::Widget& root)
+    bool build_list_open(const ui::Widget* root)
     {
-        return root.find(kListName).has_value();
+        return root->find(kListName).has_value();
     }
 
-    std::optional<rct3::park::BuildItem> update_build_menus(BuildMenus& menus, ui::Widget& root, std::optional<units::Money> cash)
+    std::optional<rct3::park::BuildItem> update_build_menus(BuildMenus* menus, ui::Widget* root, std::optional<units::Money> cash)
     {
-        if (menus.asked)
+        if (menus->asked)
         {
-            menus.offer_designs = std::exchange(menus.asked_designs, false);
-            return std::exchange(menus.asked, std::nullopt);
+            menus->offer_designs = std::exchange(menus->asked_designs, false);
+            return std::exchange(menus->asked, std::nullopt);
         }
-        auto picker = root.find_as<ui::screens::build::BuildPicker>(kListName);
+        auto picker = root->find_as<ui::screens::build::BuildPicker>(kListName);
         if (!picker)
             return std::nullopt;
         picker->cash = cash;
-        menus.kinds_off = picker->kinds_off;
-        menus.styles_off = picker->styles_off;
-        menus.packs_only = picker->packs_only;
+        menus->kinds_off = picker->kinds_off;
+        menus->styles_off = picker->styles_off;
+        menus->packs_only = picker->packs_only;
         const ui::Rect& o = picker->placement.offsets;
-        menus.size = ui::Point { o.x1 - o.x0, o.y1 - o.y0 };
-        if (const auto picked = picker->take_picked(); picked && menus.items.valid())
+        menus->size = ui::Point { o.x1 - o.x0, o.y1 - o.y0 };
+        if (const auto picked = picker->take_picked(); picked && menus->items.valid())
         {
-            const auto& items = menus.items.get();
+            const auto& items = menus->items.get();
             if (*picked < items.size())
             {
                 logging::logger("ui").info("picked {} from {}", items[*picked].symbol, items[*picked].overlay);
-                menus.offer_designs = true;
+                menus->offer_designs = true;
                 return items[*picked];
             }
         }

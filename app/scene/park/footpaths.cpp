@@ -276,7 +276,7 @@ namespace rct3::scene::park
             f.raised_ghost = rct3::park::object::object_mesh(decks, scene->models, scene->grid);
             for (rct3::park::GroundVertex& v : f.raised_ghost.vertices)
                 v.colour *= kRefusedTint;
-            ghost_textures(*device, *scene, f.raised_ghost);
+            ghost_textures(device, scene, &f.raised_ghost);
         }
 
         /// The route shown as it would be laid: its ground pieces over the ground, its raised ones as their decks
@@ -312,19 +312,19 @@ namespace rct3::scene::park
             std::vector<save::model::PlacedObject> shown;
             for (const usize i : raised)
                 shown.push_back(rct3::park::path::deck_object(style, with[i], with, scene->grid, with[i].elevation->scenery_ref));
-            std::erase_if(shown, [&](const save::model::PlacedObject& o) { return !load_object_model(*scene, f.models, *assets, o); });
+            std::erase_if(shown, [&](const save::model::PlacedObject& o) { return !load_object_model(scene, &f.models, assets, &o); });
             if (const rct3::park::support::SupportSets* sets = support_sets(scene, assets); sets != nullptr && !shown.empty())
             {
                 for (save::model::PlacedObject& o : supports_under(scene, shown, sets))
                 {
-                    if (load_object_model(*scene, f.models, *assets, o))
+                    if (load_object_model(scene, &f.models, assets, &o))
                         shown.push_back(std::move(o));
                 }
             }
             f.raised_ghost = rct3::park::object::object_mesh(shown, scene->models, scene->grid);
             for (rct3::park::GroundVertex& v : f.raised_ghost.vertices)
                 v.colour *= tint;
-            ghost_textures(*device, *scene, f.raised_ghost);
+            ghost_textures(device, scene, &f.raised_ghost);
         }
 
         /// The next piece faint, as it will look once laid: its deck and supports when raised, the ground's
@@ -407,21 +407,21 @@ namespace rct3::scene::park
                 if (next.symbol != now->symbol || next.rotation != now->rotation)
                     shown.push_back(std::move(next));
             }
-            std::erase_if(shown, [&](const save::model::PlacedObject& o) { return !load_object_model(*scene, f.models, *assets, o); });
+            std::erase_if(shown, [&](const save::model::PlacedObject& o) { return !load_object_model(scene, &f.models, assets, &o); });
             if (shown.empty() || shown.front().owner_ref != id)
                 return;
             if (const rct3::park::support::SupportSets* sets = support_sets(scene, assets))
             {
                 for (save::model::PlacedObject& o : supports_under(scene, std::span(&shown.front(), 1), sets))
                 {
-                    if (load_object_model(*scene, f.models, *assets, o))
+                    if (load_object_model(scene, &f.models, assets, &o))
                         shown.push_back(std::move(o));
                 }
             }
             f.raised_ghost = rct3::park::object::object_mesh(shown, scene->models, scene->grid);
             for (rct3::park::GroundVertex& v : f.raised_ghost.vertices)
                 v.colour *= tint;
-            ghost_textures(*device, *scene, f.raised_ghost);
+            ghost_textures(device, scene, &f.raised_ghost);
         }
 
         /// Loads the models of the pieces raised paths are drawn with, on the tiles from `low` to `high` and beside them.
@@ -430,7 +430,7 @@ namespace rct3::scene::park
             for (const save::model::PlacedObject& o : scene->objects)
             {
                 if (o.col >= low.col - 1 && o.col <= high.col + 1 && o.row >= low.row - 1 && o.row <= high.row + 1 && !o.hidden && !o.overlay.empty())
-                    (void)load_object_model(*scene, scene->footpaths.models, *assets, o);
+                    (void)load_object_model(scene, &scene->footpaths.models, assets, &o);
             }
         }
 
@@ -472,7 +472,7 @@ namespace rct3::scene::park
                 rct3::park::QueueFences fences = rct3::park::queue_fences(std::span(&*tile, 1), scene->grid, save::model::last_look_id(scene->objects));
                 for (save::model::PlacedObject& o : fences.pieces)
                 {
-                    if (!load_object_model(*scene, f.models, *assets, o))
+                    if (!load_object_model(scene, &f.models, assets, &o))
                         continue;
                     if (const auto lean = fences.leans.find(o.id); lean != fences.leans.end())
                         scene->leans[o.id] = lean->second;
@@ -592,7 +592,7 @@ namespace rct3::scene::park
     {
         scene->footpaths.walls = rct3::park::edge_walls(scene->objects, scene->models, scene->grid);
         refresh_around(scene, assets, tile);
-        objects_changed(*scene);
+        objects_changed(scene);
         rebuild_ground(device, scene, assets, rct3::park::TileRect { tile.col, tile.row, tile.col + 1, tile.row + 1 });
     }
 
@@ -1284,7 +1284,7 @@ namespace rct3::scene::park
         }
         changed.laid_paths.clear();
         changed.taken_paths.clear();
-        objects_changed(*scene);
+        objects_changed(scene);
         if (everywhere)
             rebuild_ground(device, scene, assets);
         else if (ground)
@@ -1345,7 +1345,7 @@ namespace rct3::scene::park
         if (!repainted.empty())
         {
             rail(scene, assets, repainted);
-            objects_changed(*scene);
+            objects_changed(scene);
         }
         if (railed.empty())
             return;
@@ -1359,7 +1359,7 @@ namespace rct3::scene::park
         }
         sim_paths(scene, changed, { });
         scene->led_signs.stale = true;
-        objects_changed(*scene);
+        objects_changed(scene);
     }
 
     bool drop_footpath_trail(ParkScene* scene)
@@ -1433,7 +1433,7 @@ namespace rct3::scene::park
 
     void draw_raised_footpath_ghost(render::Device* device, const ParkScene* scene, glm::mat4 transform, const render::SceneLight* light)
     {
-        draw_ghost_mesh(*device, *scene, scene->footpaths.raised_ghost, transform, *light);
+        draw_ghost_mesh(device, scene, &scene->footpaths.raised_ghost, transform, light);
     }
 
 } // namespace rct3::scene::park

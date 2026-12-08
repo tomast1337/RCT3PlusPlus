@@ -74,27 +74,27 @@ namespace rct3::scene
 
     /// Starts reading the install's items. `content`: what the park records of the items it offers, if
     /// it was read.
-    [[nodiscard]] BuildMenus start_build_menus(const config::game::GameInstall& install, const save::model::RequiredContent* content);
+    [[nodiscard]] BuildMenus start_build_menus(const config::game::GameInstall* install, const save::model::RequiredContent* content);
 
     /// Starts reading the saved designs in `folders`, in their order; those that do not read are left out.
-    void start_design_scan(BuildMenus& menus, std::vector<std::filesystem::path> folders);
+    void start_design_scan(BuildMenus* menus, std::vector<std::filesystem::path> folders);
 
     /// The saved designs for the tracked ride kind `symbol` (as the build lists name it), waiting for them to
     /// be read; none when no reading was started.
-    [[nodiscard]] std::vector<DesignFile> designs_for(const BuildMenus& menus, std::string_view symbol);
+    [[nodiscard]] std::vector<DesignFile> designs_for(const BuildMenus* menus, std::string_view symbol);
 
     /// Opens the list of `item` above `bar`, the tool bar, in the middle of its shown buttons, in place of any
     /// list open before, titled with the help of `button`, the menu button that asked for it, with the item
     /// numbered `marked` among the items marked (BuildPicker::show_item). False for an item that has no list.
-    bool open_build_list(BuildMenus& menus, ui::Widget& root, ui::screens::park_view::ToolItem item, const ui::Widget& button, const ui::Widget& bar, const ui::StringTable& strings, const ui::Palette& palette, const ui::Currency& currency, std::optional<usize> marked = std::nullopt);
+    bool open_build_list(BuildMenus* menus, ui::Widget* root, ui::screens::park_view::ToolItem item, const ui::Widget* button, const ui::Widget* bar, const ui::StringTable* strings, const ui::Palette* palette, const ui::Currency* currency, std::optional<usize> marked = std::nullopt);
 
     /// Closes the open list, if one is.
-    void close_build_list(ui::Widget& root);
+    void close_build_list(ui::Widget* root);
 
-    [[nodiscard]] bool build_list_open(const ui::Widget& root);
+    [[nodiscard]] bool build_list_open(const ui::Widget* root);
 
     /// Each frame: keeps what the open list changed and shades its items dearer than `cash`; returns the item
     /// picked in it, if one was.
-    [[nodiscard]] std::optional<rct3::park::BuildItem> update_build_menus(BuildMenus& menus, ui::Widget& root, std::optional<units::Money> cash);
+    [[nodiscard]] std::optional<rct3::park::BuildItem> update_build_menus(BuildMenus* menus, ui::Widget* root, std::optional<units::Money> cash);
 
 } // namespace rct3::scene

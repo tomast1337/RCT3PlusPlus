@@ -59,7 +59,7 @@ namespace rct3::scene
     };
 
     /// Finds the animals' models in `install`, to read as animals come.
-    void load_zoo_animals(park::ParkScene& scene, const config::game::GameInstall& install);
+    void load_zoo_animals(park::ParkScene* scene, const config::game::GameInstall* install);
 
     /// The crate animals come in, as an object to load the model of.
     [[nodiscard]] save::model::PlacedObject animal_crate();
@@ -72,10 +72,10 @@ namespace rct3::scene
 
     /// Reads the models of animals that came since and uploads their pictures, and the crate's; the crate's
     /// model must be loaded.
-    void animals_changed(render::Device& device, park::ParkScene& scene);
+    void animals_changed(render::Device* device, park::ParkScene* scene);
 
     /// Poses the animals and their crates as they are now, at the park's clock, each animal at the level of detail
     /// its distance from `eye` calls for.
-    void place_animals(park::ParkScene& scene, const glm::vec3& eye);
+    void place_animals(park::ParkScene* scene, glm::vec3 eye);
 
 } // namespace rct3::scene

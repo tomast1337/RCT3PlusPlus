@@ -126,7 +126,7 @@ namespace rct3::scene::park
         diff_zone.reset();
         // The time waited for the objects' mesh build in hand is not the supports'.
         const auto waited = std::chrono::steady_clock::now();
-        profiling::section("Wait", [&] { wait_for_build(*scene); });
+        profiling::section("Wait", [&] { wait_for_build(scene); });
         started += std::chrono::steady_clock::now() - waited;
         // The old pieces go. Their places in the objects are kept for new ones, so no other object moves.
         std::vector<usize> spare;
@@ -145,12 +145,12 @@ namespace rct3::scene::park
                 spare.push_back(i);
         }
         const u64 last = save::model::last_look_id(scene->objects);
-        place_objects(*scene); // Their models, kept
+        place_objects(scene); // Their models, kept
         rct3::park::support::BuiltSupports built = profiling::section("Columns", [&] { return rct3::park::support::support_columns(scene->objects, scene->models, scene->footpaths.paths, scene->grid, *sets, last, supports_passed(scene), tiles, scene->places.models); });
         for (usize i = 0; i < built.pieces.size(); ++i)
         {
             save::model::PlacedObject& piece = built.pieces[i];
-            if (!load_object_model(*scene, scene->footpaths.models, *assets, piece))
+            if (!load_object_model(scene, &scene->footpaths.models, assets, &piece))
                 continue;
             scene->columns.emplace(piece.id, built.of[i].tile);
             if (const auto fit = built.fitted.find(piece.id); fit != built.fitted.end())
@@ -163,7 +163,7 @@ namespace rct3::scene::park
                 spare.pop_back();
             }
         }
-        objects_changed(*scene);
+        objects_changed(scene);
         w.stale = false; // That was only the supports
         logging::logger("park").debug("supports on {} tiles built again in {} us", tiles.size(), std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - started).count());
     }

@@ -1068,8 +1068,8 @@ namespace rct3::scene::park
                     if (g.person.id == 0 || !person_ids.insert(g.person.id).second)
                         person_ids.insert(g.person.id = simulation::actions::new_person_id(scene->people));
                 load_people_models(device, scene, install, seed);
-                load_zoo_animals(*scene, *install);
-                load_wild_birds(*device, *scene, *install);
+                load_zoo_animals(scene, install);
+                load_wild_birds(device, scene, install);
                 profiling::section("Simulation", [&] {
                     scene->sim.ratings = *ratings;
                     simulation::import_paths(scene->sim, world->paths, scene->grid);
@@ -1310,7 +1310,7 @@ namespace rct3::scene::park
                     {
                         const std::array<save::model::PlacedObject, 2> shapes { animal_crate(), animal_dart() };
                         load_models(install, shapes, false, &scene->models, &scene->pictures);
-                        animals_changed(*device, *scene);
+                        animals_changed(device, scene);
                     }
                     if (*saved && (*saved)->simulation)
                     {
@@ -1762,7 +1762,7 @@ namespace rct3::scene::park
             scene.leans.merge(enclosed.leans);
             scene.stepped_panels = std::move(enclosed.stepped);
             scene.gates_stale = true;
-            scene.pool_openings = pool_openings(scene);
+            scene.pool_openings = pool_openings(&scene);
             for (save::model::PlacedObject& piece : rct3::park::pools::pool_objects(scene.pools, rct3::park::kPoolOverlay, largest_id(), scene.pool_openings))
             {
                 scene.pool_pieces.push_back(piece.id);
@@ -1776,7 +1776,7 @@ namespace rct3::scene::park
                     built[i].colours = found->second.default_colours;
             }
             scene.objects.insert(scene.objects.end(), std::make_move_iterator(built.begin()), std::make_move_iterator(built.end()));
-            (void)fence_wear_changed(scene);
+            (void)fence_wear_changed(&scene);
             add_ride_cars(device, &scene, install, save::model::RideIndex { 0 }, scene.rides.rides.size());
             log.info("{} ride cars, {} on arms, {} vertices{}", scene.cars.size(), scene.arm_cars.size(), scene.car_meshes.own.size(), scene.car_lamps ? ", some with lamps" : "");
             refresh_pavings(&scene);
@@ -1805,7 +1805,7 @@ namespace rct3::scene::park
                                             });
             scene.blend_band = options->get(config::game::GameOption::DetailBlendBand);
             scene.level_scales = level_scales(options);
-            place_objects(scene);
+            place_objects(&scene);
             std::ranges::transform(scene.places.transforms, std::back_inserter(scene.anchors), [](const glm::mat4& m) { return glm::vec3(m[3]); });
             scene.lamps = rct3::park::object::object_lamps(scene.objects, scene.models, scene.grid, scene.fitted, scene.places.transforms, scene.places.models);
             log.info("{} lamps", scene.lamps.size());
@@ -1875,7 +1875,7 @@ namespace rct3::scene::park
         {
             const auto& model = park_model;
             scene.park = simulation::park::park_state(model ? &*model : nullptr, *world);
-            scene.build = start_build_menus(*install, model ? &model->content : nullptr);
+            scene.build = start_build_menus(install, model ? &model->content : nullptr);
             if (model)
             {
                 scene.park_model = *model;
@@ -1973,7 +1973,7 @@ namespace rct3::scene::park
         for (usize k = 0; k < scene.objects.size(); ++k)
             animate_scenery(device, &scene, save::model::PlacedObjectIndex { k });
         start_simulation(device, &scene, install, &*file, &index, &saved, &*world, &park_model, strings, seed, ratings);
-        scene.fences_stale = !fence_crossings(scene).empty(); // The safari tracks' courses are known now
+        scene.fences_stale = !fence_crossings(&scene).empty(); // The safari tracks' courses are known now
 
         // ── 10. Tutorial, map and summary ──
         {
@@ -2011,7 +2011,7 @@ namespace rct3::scene::park
         finish_builds(scene);
         destroy_park_water(device, &scene->water);
         destroy_park_waterfalls(device, &scene->waterfalls);
-        destroy_led_signs(*device, scene->led_signs);
+        destroy_led_signs(device, &scene->led_signs);
         destroy_park_glow(device, &scene->glow);
         destroy_park_lens(device, &scene->lens);
         if (scene->small_world)

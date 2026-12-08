@@ -19,7 +19,7 @@ namespace rct3::scene
     }
 
     /// Paints and uploads the pictures of `ghost` the scene does not have yet.
-    void ghost_textures(render::Device& device, park::ParkScene& scene, const rct3::park::object::ObjectMesh& ghost);
+    void ghost_textures(render::Device* device, park::ParkScene* scene, const rct3::park::object::ObjectMesh* ghost);
 
     /// Ghosts' tints: bluish where the piece can be built, red where it cannot.
     inline constexpr glm::vec4 kGhostTint { 0.45f, 0.75f, 1.0f, 0.7f };
@@ -30,6 +30,6 @@ namespace rct3::scene
     [[nodiscard]] render::SceneLight ghost_light(render::SceneLight light, f32 clock);
     /// Draws `mesh` see-through with `transform` and `light`; `solid`, as a built object is drawn instead, for a
     /// picture of it alone.
-    void draw_ghost_mesh(render::Device& device, const park::ParkScene& scene, const rct3::park::object::ObjectMesh& mesh, const glm::mat4& transform, const render::SceneLight& light, bool solid = false);
+    void draw_ghost_mesh(render::Device* device, const park::ParkScene* scene, const rct3::park::object::ObjectMesh* mesh, glm::mat4 transform, const render::SceneLight* light, bool solid = false);
 
 } // namespace rct3::scene

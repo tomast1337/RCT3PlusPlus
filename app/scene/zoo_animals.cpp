@@ -37,17 +37,17 @@ namespace rct3::scene
         constexpr units::Distance kRopeLength { 12 };
 
         /// Uploads the pictures of the bodies read since the last upload.
-        void upload_new_pictures(render::Device& device, park::ParkScene& scene)
+        void upload_new_pictures(render::Device* device, park::ParkScene* scene)
         {
-            DrawnAnimals& drawn = scene.drawn_animals;
+            DrawnAnimals& drawn = scene->drawn_animals;
             rct3::park::ground::GroundImages fresh;
             for (const auto& [key, picture] : drawn.library->pictures())
                 if (!drawn.textures.contains(key))
                     fresh.emplace(key, picture);
             if (fresh.empty())
                 return;
-            park::fit_texture_detail(&scene, &fresh);
-            if (auto uploaded = ui::upload_textures(device, fresh))
+            park::fit_texture_detail(scene, &fresh);
+            if (auto uploaded = ui::upload_textures(*device, fresh))
                 drawn.textures.merge(*uploaded);
             else
                 logging::logger("park").warning("animal pictures: {}", uploaded.error());
@@ -63,52 +63,52 @@ namespace rct3::scene
         }
 
         /// What `animal` (`e`) is doing as its motions show it, standing at `pose`.
-        rct3::park::AnimalActivity activity_of(const entt::registry& r, entt::entity e, const simulation::Animal& animal, const simulation::Pose& pose)
+        rct3::park::AnimalActivity activity_of(const entt::registry* r, entt::entity e, const simulation::Animal* animal, const simulation::Pose* pose)
         {
             using simulation::AnimalJob;
             using enum rct3::park::AnimalActivity;
             // A predator after its prey, and the prey, go faster than any animal walks.
-            if (glm::distance(pose.position, pose.was) > simulation::kAnimalRates.animal_pace.value * simulation::kTickSeconds * kRunningOver)
+            if (glm::distance(pose->position, pose->was) > simulation::kAnimalRates.animal_pace.value * simulation::kTickSeconds * kRunningOver)
             {
-                const auto* hunter = r.try_get<simulation::Hunter>(e);
-                const bool near_prey = hunter != nullptr && r.valid(hunter->quarry) && glm::distance(r.get<simulation::Pose>(hunter->quarry).position, pose.position) <= kLeapReach.value;
+                const auto* hunter = r->try_get<simulation::Hunter>(e);
+                const bool near_prey = hunter != nullptr && r->valid(hunter->quarry) && glm::distance(r->get<simulation::Pose>(hunter->quarry).position, pose->position) <= kLeapReach.value;
                 return near_prey ? Leaping : Running;
             }
-            if (pose.position != pose.was)
+            if (pose->position != pose->was)
                 return Walking;
             // Turning on the spot to set off: the step by what is left to turn, as the game picks it.
-            if (animal.job == AnimalJob::Strolling && pose.heading.value != pose.was_heading.value)
+            if (animal->job == AnimalJob::Strolling && pose->heading.value != pose->was_heading.value)
             {
-                const f32 left = std::remainder(math::atan2(animal.goal.x - pose.position.x, animal.goal.z - pose.position.z) - pose.heading.value, 2 * std::numbers::pi_v<f32>);
+                const f32 left = std::remainder(math::atan2(animal->goal.x - pose->position.x, animal->goal.z - pose->position.z) - pose->heading.value, 2 * std::numbers::pi_v<f32>);
                 const i32 step = std::abs(left) < std::numbers::pi_v<f32> / 4 ? 0 : std::abs(left) < std::numbers::pi_v<f32> / 2 ? 1 : 2;
                 return static_cast<rct3::park::AnimalActivity>(std::to_underlying(left > 0 ? TurningLeft20 : TurningRight20) + step);
             }
-            if (animal.job == AnimalJob::Feeding)
-                return animal.hunger.value >= animal.thirst.value ? Eating : Drinking;
+            if (animal->job == AnimalJob::Feeding)
+                return animal->hunger.value >= animal->thirst.value ? Eating : Drinking;
             // A darted animal lies down as one going to sleep does, then sleeps.
-            if (animal.job == AnimalJob::Sleeping || animal.job == AnimalJob::Tranquilised || animal.job == AnimalJob::AwaitingPickup)
+            if (animal->job == AnimalJob::Sleeping || animal->job == AnimalJob::Tranquilised || animal->job == AnimalJob::AwaitingPickup)
                 return Sleeping;
             // At play once its time together runs; the one that sought the other plays the first half.
-            if (animal.job == AnimalJob::Playing && animal.busy.value < simulation::kAnimalRates.playing.value && r.valid(animal.partner))
-                return animal.partner > e ? PlayingFirst : PlayingSecond;
+            if (animal->job == AnimalJob::Playing && animal->busy.value < simulation::kAnimalRates.playing.value && r->valid(animal->partner))
+                return animal->partner > e ? PlayingFirst : PlayingSecond;
             // At its toy: biting an ice block as it eats, hitting any other.
-            if (animal.job == AnimalJob::PlayingWithToy)
-                for (const auto [t, toy] : r.view<const simulation::Toy>().each())
+            if (animal->job == AnimalJob::PlayingWithToy)
+                for (const auto [t, toy] : r->view<const simulation::Toy>().each())
                     if (toy.player == e)
                         return simulation::edible(toy) ? Eating : HittingToy;
             return Standing;
         }
     } // namespace
 
-    void load_zoo_animals(park::ParkScene& scene, const config::game::GameInstall& install)
+    void load_zoo_animals(park::ParkScene* scene, const config::game::GameInstall* install)
     {
         constexpr std::string_view kAnimalFolder = "WildAnimals";
-        const auto folder = install.find(kAnimalFolder);
+        const auto folder = install->find(kAnimalFolder);
         if (!folder)
             return;
         const std::string name = folder->filename().string();
         const std::array<std::string_view, 1> folders { name };
-        scene.drawn_animals.library.emplace(install.root(), folders);
+        scene->drawn_animals.library.emplace(install->root(), folders);
     }
 
     save::model::PlacedObject animal_crate()
@@ -135,28 +135,28 @@ namespace rct3::scene
         return dart;
     }
 
-    void animals_changed(render::Device& device, park::ParkScene& scene)
+    void animals_changed(render::Device* device, park::ParkScene* scene)
     {
-        DrawnAnimals& drawn = scene.drawn_animals;
+        DrawnAnimals& drawn = scene->drawn_animals;
         for (save::model::PlacedObject shape : { animal_crate(), animal_helicopter(), animal_dart() })
-            if (scene.models.contains(rct3::park::object::model_key(shape)))
-                park::add_textures(&device, &scene, rct3::park::moving_meshes(std::span(&shape, 1), scene.models, scene.grid).mesh.batches);
+            if (scene->models.contains(rct3::park::object::model_key(shape)))
+                park::add_textures(device, scene, rct3::park::moving_meshes(std::span(&shape, 1), scene->models, scene->grid).mesh.batches);
         if (drawn.library)
         {
-            for (const auto [e, animal] : scene.sim.registry.view<const simulation::Animal>().each())
+            for (const auto [e, animal] : scene->sim.registry.view<const simulation::Animal>().each())
                 (void)drawn.library->body(animal.species, age_of(animal));
             drawn.library->close_files();
             upload_new_pictures(device, scene);
         }
         drawn.crated.clear();
         drawn.crates = { };
-        place_animals(scene, rct3::park::eye(scene.camera, scene.seat));
+        place_animals(scene, rct3::park::eye(scene->camera, scene->seat));
     }
 
-    void place_animals(park::ParkScene& scene, const glm::vec3& eye)
+    void place_animals(park::ParkScene* scene, glm::vec3 eye)
     {
-        DrawnAnimals& drawn = scene.drawn_animals;
-        const auto& r = scene.sim.registry;
+        DrawnAnimals& drawn = scene->drawn_animals;
+        const auto& r = scene->sim.registry;
         drawn.placed.clear();
         drawn.placed_animals.clear();
         drawn.calls.clear();
@@ -169,13 +169,13 @@ namespace rct3::scene
         std::vector<glm::mat4> helicopter_places;
         const save::model::PlacedObject crate = animal_crate();
         const save::model::PlacedObject helicopter = animal_helicopter();
-        const bool helicopters = scene.models.contains(rct3::park::object::model_key(helicopter));
+        const bool helicopters = scene->models.contains(rct3::park::object::model_key(helicopter));
         const save::model::PlacedObject dart = animal_dart();
-        const usize darts = scene.models.contains(rct3::park::object::model_key(dart)) ? scene.darts.size() : 0;
+        const usize darts = scene->models.contains(rct3::park::object::model_key(dart)) ? scene->darts.size() : 0;
         for (const auto [e, animal, pose] : r.view<const simulation::Animal, const simulation::Pose>().each())
         {
-            simulation::Pose at = simulation::between_steps(pose, scene.sim_time / simulation::kTickSeconds);
-            at.position = park::held_at(&scene, e).value_or(at.position); // A crate carried hangs under the pointer
+            simulation::Pose at = simulation::between_steps(pose, scene->sim_time / simulation::kTickSeconds);
+            at.position = park::held_at(scene, e).value_or(at.position); // A crate carried hangs under the pointer
             const glm::mat4 world = glm::rotate(glm::translate(glm::mat4(1.0f), at.position), at.heading.value, glm::vec3(0.0f, 1.0f, 0.0f));
             // A darted animal still shows asleep while its crate fades in round it.
             const bool waiting = animal.job == simulation::AnimalJob::AwaitingPickup;
@@ -201,13 +201,13 @@ namespace rct3::scene
             // A newcomer's motion starts a little after the one before's, so they do not move as one.
             const auto found = was.find(e);
             const bool fresh = found == was.end();
-            rct3::park::AnimalMotionState& state = drawn.motions[e] = fresh ? rct3::park::AnimalMotionState { .started = scene.park_clock - static_cast<f32>(entt::to_entity(e)) * kMotionSpread } : found->second;
+            rct3::park::AnimalMotionState& state = drawn.motions[e] = fresh ? rct3::park::AnimalMotionState { .started = scene->park_clock - static_cast<f32>(entt::to_entity(e)) * kMotionSpread } : found->second;
             const bool clicked = drawn.clicked == e;
             if (clicked)
                 drawn.clicked.reset();
-            const bool cue = rct3::park::step_motion(state, *body, activity_of(r, e, animal, pose), animal.health.value < rct3::park::kSickHealth, clicked, scene.park_clock, drawn.dice);
+            const bool cue = rct3::park::step_motion(state, *body, activity_of(&r, e, &animal, &pose), animal.health.value < rct3::park::kSickHealth, clicked, scene->park_clock, drawn.dice);
             drawn.placed.push_back({ .body = &*body, .world = world });
-            rct3::park::pose_motion(drawn.placed.back(), state, scene.park_clock);
+            rct3::park::pose_motion(drawn.placed.back(), state, scene->park_clock);
             drawn.placed_animals.push_back(e);
             // One of the sounds it makes with the motion, as it starts or comes round.
             // shortcut: a sound's delay into its motion is left out, as every animal's is nought.
@@ -229,7 +229,7 @@ namespace rct3::scene
             shapes.insert(shapes.end(), darts, dart);
             for (usize i = 0; i < shapes.size(); ++i)
                 shapes[i].id = i + 1;
-            drawn.crates = scene.models.contains(rct3::park::object::model_key(crate)) ? rct3::park::moving_meshes(shapes, scene.models, scene.grid) : rct3::park::MovingMeshes { };
+            drawn.crates = scene->models.contains(rct3::park::object::model_key(crate)) ? rct3::park::moving_meshes(shapes, scene->models, scene->grid) : rct3::park::MovingMeshes { };
             drawn.crated = std::move(crated);
             drawn.flown = std::move(flown);
             drawn.darts = darts;
@@ -258,7 +258,7 @@ namespace rct3::scene
         // Each dart where it flies, pointing the way it goes, its model's length along z.
         for (usize i = 0; i < darts; ++i)
         {
-            const park::Dart& flying = scene.darts[i];
+            const park::Dart& flying = scene->darts[i];
             const f32 speed = glm::length(flying.velocity);
             const f32 down = speed > 0 ? std::asin(std::clamp(-flying.velocity.y / speed, -1.0f, 1.0f)) : 0.0f;
             const glm::mat4 heading = glm::rotate(glm::translate(glm::mat4(1.0f), flying.at), std::atan2(flying.velocity.x, flying.velocity.z), glm::vec3(0.0f, 1.0f, 0.0f));
@@ -276,7 +276,7 @@ namespace rct3::scene
         // drawn, though it is still placed, to be clicked and followed.
         // shortcut: every animal near enough is posed on the frame's thread, every frame; fine for the few dozen a
         // zoo holds, move to a worker once parks hold more.
-        const rct3::park::object::LevelScale scale = scene.level_scales[static_cast<usize>(rct3::park::DetailKind::Animals)];
+        const rct3::park::object::LevelScale scale = scene->level_scales[static_cast<usize>(rct3::park::DetailKind::Animals)];
         std::vector<rct3::park::PlacedAnimal> near;
         for (rct3::park::PlacedAnimal& animal : drawn.placed)
             if (const auto level = rct3::park::animal_level(glm::distance(eye, glm::vec3(animal.world[3])), scale))

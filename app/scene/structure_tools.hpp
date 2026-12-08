@@ -78,18 +78,18 @@ namespace rct3::scene
     };
 
     /// Takes out the tool, or puts it away when it is out.
-    void toggle_structure_tool(park::ParkScene& scene, StructureTools::Tool tool, const ui::InterfaceAssets& assets);
-    void stop_structure_tools(park::ParkScene& scene);
+    void toggle_structure_tool(park::ParkScene* scene, StructureTools::Tool tool, const ui::InterfaceAssets* assets);
+    void stop_structure_tools(park::ParkScene* scene);
     /// Starts placing the structure in `file`, ours or the original game's; false when it does not read.
-    bool start_structure_placing(park::ParkScene& scene, const std::filesystem::path& file, const ui::InterfaceAssets& assets);
+    bool start_structure_placing(park::ParkScene* scene, const std::filesystem::path* file, const ui::InterfaceAssets* assets);
 
     /// Each frame, after the area delete tool: the pointer at `at` (of a view `size`), the buttons and keys held,
     /// the game's `commands`, and the panels.
-    void update_structure_tools(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, ui::Point at, ui::Point size, ToolInput input, std::span<const ui::PlayCommand> commands);
+    void update_structure_tools(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets, ui::Point at, ui::Point size, ToolInput input, std::span<const ui::PlayCommand> commands);
 
     /// A click on the park: asks for the structure placed to be built. False when no structure is being placed.
-    bool structure_tools_click(park::ParkScene& scene);
+    bool structure_tools_click(park::ParkScene* scene);
 
-    void draw_structure_ghost(render::Device& device, const park::ParkScene& scene, const glm::mat4& transform, const render::SceneLight& light);
+    void draw_structure_ghost(render::Device* device, const park::ParkScene* scene, glm::mat4 transform, const render::SceneLight* light);
 
 } // namespace rct3::scene

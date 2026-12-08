@@ -62,7 +62,7 @@ namespace rct3::scene::park::frame
         // The ground is built before the models that give the rides' and stalls' paving its size are read.
         if (scene->footpaths.pavings_stale)
             profiling::section("Ground", [&] { rebuild_ground(device, scene, assets); });
-        profiling::section("LedSigns", [&] { update_led_signs(*device, *scene, *assets); });
+        profiling::section("LedSigns", [&] { update_led_signs(device, scene, assets); });
         const f32 scale = scale_for(device, scene);
         const render::Extent extent = device->extent();
         ui::Desktop& desktop = *scene->desktop;
@@ -94,7 +94,7 @@ namespace rct3::scene::park::frame
                     top = window;
             const auto focus = desktop.keyboard_focus();
             auto tools = desktop.root().find_as<ui::screens::park_view::ToolRow>(kToolsName);
-            const bool tool_out = ride_placing(*scene) || scene->building.ride || scene->structures.tool != StructureTools::Tool::None || scene->deleting.tool != DeleteTools::Tool::None || scene->pooling.item || scene->enclosing.item || land_tool(*scene) || tool_panel_out(scene);
+            const bool tool_out = ride_placing(scene) || scene->building.ride || scene->structures.tool != StructureTools::Tool::None || scene->deleting.tool != DeleteTools::Tool::None || scene->pooling.item || scene->enclosing.item || land_tool(scene) || tool_panel_out(scene);
             bool taken = true;
             if (scene->holding)
                 hold_person(scene, { }, { }, Hold::GiveBack);

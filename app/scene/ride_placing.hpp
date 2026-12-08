@@ -161,65 +161,65 @@ namespace rct3::scene
     };
 
     /// The point of the ground under `at`, in a view of `size`, in tile units: column and row with fractions.
-    [[nodiscard]] std::optional<glm::vec2> ground_spot(const park::ParkScene& scene, ui::Point at, ui::Point size);
+    [[nodiscard]] std::optional<glm::vec2> ground_spot(const park::ParkScene* scene, ui::Point at, ui::Point size);
     /// The highest id the park's objects, rides and stalls use; a new one takes the next.
-    [[nodiscard]] u64 last_id(const park::ParkScene& scene);
+    [[nodiscard]] u64 last_id(const park::ParkScene* scene);
     /// The tile of the ground under `at`, in a view of `size`.
-    [[nodiscard]] std::optional<save::model::Tile> ground_tile(const park::ParkScene& scene, ui::Point at, ui::Point size);
+    [[nodiscard]] std::optional<save::model::Tile> ground_tile(const park::ParkScene* scene, ui::Point at, ui::Point size);
 
     /// The height of something raised or sunk with Shift, the pointer's ray now being `ray`: its `height` when
     /// Shift went down with the pointer meeting the park at `at`, moved as far as the ray has moved up or down an
     /// upright plane through `at`, square to the view. Nothing while the view looks straight down.
-    [[nodiscard]] std::optional<i32> lifted_height(const rct3::park::Ray& ray, glm::vec3 at, i32 height);
+    [[nodiscard]] std::optional<i32> lifted_height(const rct3::park::Ray* ray, glm::vec3 at, i32 height);
 
     /// Starts placing `item`, in place of anything being placed before. Items other than rides placed
     /// whole, stalls and scenery are left alone; false for those.
-    bool start_ride_placing(park::ParkScene& scene, const rct3::park::BuildItem& item);
+    bool start_ride_placing(park::ParkScene* scene, const rct3::park::BuildItem* item);
 
     /// Starts placing the entrance, or the `exit`, of the ride `ride` as `item` (the ride's) has it: of a tracked
     /// ride beside its `stations`, of a placed flat ride (no stations) round its ground; one placed before moves.
     /// False without stations on a tracked ride or a door in the item.
-    bool start_door_placing(park::ParkScene& scene, save::model::RideIndex ride, const rct3::park::BuildItem& item, std::vector<save::model::TrackPiece> stations, bool exit);
+    bool start_door_placing(park::ParkScene* scene, save::model::RideIndex ride, const rct3::park::BuildItem* item, std::vector<save::model::TrackPiece> stations, bool exit);
     /// Draws again what the actions applied changed of the park's looks (simulation::actions::Changed), and empties
     /// those lists.
-    void show_changed_looks(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
+    void show_changed_looks(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets);
     /// Draws again the scenery the actions applied put down, moved or took away (simulation::actions::Changed), with
     /// the walls paths do not join across, carries the placing tool on (its undo, a moved prop's end) and empties
     /// those lists.
-    void show_changed_scenery(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
+    void show_changed_scenery(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets);
     /// Draws again what the actions applied built (simulation::actions::Changed): attractions set down, with their
     /// fences, and the doors placed for them; carries the placing tool on to a ride's doors, or puts it away and
     /// opens the attraction's window; and empties those lists.
-    void show_changed_attractions(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
+    void show_changed_attractions(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets);
     /// Has the simulation run the rides placed here whose entrances now have a path behind them, and the stalls and
     /// facilities placed here that now face one. Done as the park's actions apply, on the tick they apply at.
-    void join_placed_rides(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
+    void join_placed_rides(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets);
 
     /// The scenery of the build lists that `object` was placed from; none until the lists are read, or when they hold
     /// no such item.
-    [[nodiscard]] std::optional<const rct3::park::BuildItem&> listed_scenery(const park::ParkScene& scene, const save::model::PlacedObject& object);
+    [[nodiscard]] std::optional<const rct3::park::BuildItem&> listed_scenery(const park::ParkScene* scene, const save::model::PlacedObject* object);
 
     /// Starts placing another of the prop `index`'s item, turned as the prop is and in its colours; or, to
     /// `Pick::Move`, the prop itself, which leaves where it stood once set down. False when the build lists hold no
     /// such scenery.
-    bool start_picked_placing(park::ParkScene& scene, save::model::PlacedObjectIndex index, Pick pick);
+    bool start_picked_placing(park::ParkScene* scene, save::model::PlacedObjectIndex index, Pick pick);
 
-    void stop_ride_placing(park::ParkScene& scene);
+    void stop_ride_placing(park::ParkScene* scene);
 
-    [[nodiscard]] bool ride_placing(const park::ParkScene& scene);
+    [[nodiscard]] bool ride_placing(const park::ParkScene* scene);
 
     /// Each frame: follows the pointer at `at` (of a view `size`, not over the interface), the game's
     /// `commands` and the placing panel, and has the simulation take on the rides placed here as their entrances
     /// join the paths. Shift held raises and lowers scenery.
-    void update_ride_placing(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, ui::Point at, ui::Point size, ToolInput input, std::span<const ui::PlayCommand> commands);
+    void update_ride_placing(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets, ui::Point at, ui::Point size, ToolInput input, std::span<const ui::PlayCommand> commands);
 
     /// A click on the park while placing: places what the ghost shows. False when not placing.
-    bool ride_placing_click(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
+    bool ride_placing_click(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets);
 
     /// The arrow a stall being placed shows on the side it serves from (see park/build_arrows.hpp); empty while
     /// no stall's ghost shows.
-    [[nodiscard]] rct3::park::TerrainMesh stall_arrow(const park::ParkScene& scene);
+    [[nodiscard]] rct3::park::TerrainMesh stall_arrow(const park::ParkScene* scene);
 
-    void draw_ride_placing_ghost(render::Device& device, const park::ParkScene& scene, const glm::mat4& transform, const render::SceneLight& light);
+    void draw_ride_placing_ghost(render::Device* device, const park::ParkScene* scene, glm::mat4 transform, const render::SceneLight* light);
 
 } // namespace rct3::scene

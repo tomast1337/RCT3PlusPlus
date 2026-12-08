@@ -50,6 +50,6 @@ namespace rct3::scene
 
     /// Keeps the panel in step with the ride and takes the player's picks; before the ride placing's own update,
     /// which lends it the panel during the door steps.
-    void update_ride_looks(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets);
+    void update_ride_looks(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets);
 
 } // namespace rct3::scene

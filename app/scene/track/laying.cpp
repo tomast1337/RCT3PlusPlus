@@ -674,9 +674,9 @@ namespace rct3::scene::track
             if (!removed)
                 ++scene->built;
             if (laid.at && laid.cost != units::Money { })
-                park::float_money(*scene, *laid.at, -laid.cost);
+                park::float_money(scene, *laid.at, -laid.cost);
             if (laid.at && laid.back != units::Money { })
-                park::float_money(*scene, *laid.at, laid.back);
+                park::float_money(scene, *laid.at, laid.back);
             if (laid.reground)
                 scene->footpaths.pavings_stale = true;
             if (laid.by == simulation::actions::TrackLaid::By::Way)

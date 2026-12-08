@@ -170,7 +170,7 @@ namespace rct3::scene::park::frame
         ui::Desktop& desktop = *scene->desktop;
         const ui::Rect view = desktop.root().rect();
         // A person picked up hangs over what the pointer is on; a right click puts them back.
-        hold_person(*scene, pointer.position, { view.width(), view.height() }, input->right && !over ? Hold::GiveBack : Hold::Carry);
+        hold_person(scene, pointer.position, { view.width(), view.height() }, input->right && !over ? Hold::GiveBack : Hold::Carry);
         // A stroke over the ground while the path panel shows its controls lays paths on every tile it spans.
         const bool going = !scene->footpaths.brush.empty() || scene->footpaths.slope_press.has_value();
         footpath_drag(*scene, pointer.position, { view.width(), view.height() }, { .down = pointer.down && !input->middle && (going || !over), .over_interface = over, .shift = input->shift, .control = input->control, .cancel = input->right });
@@ -217,7 +217,7 @@ namespace rct3::scene::park::frame
             rct3::park::TerrainMesh mesh;
             if (marks)
                 rct3::park::tile_marks(mesh, scene->grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, kDeleteMarkColour);
-            set_view_lines(*device, scene->delete_marks, mesh);
+            set_view_lines(device, &scene->delete_marks, &mesh);
             deleting.drawn = marks;
         }
         update_structure_tools(*device, *scene, *assets, pointer.position, { view.width(), view.height() }, tool_input, input->commands);
@@ -266,8 +266,8 @@ namespace rct3::scene::park::frame
             // While the path panel shows its controls, a click on the ground picks where the path starts.
             // While painting a patrol area, the left button paints and does not pick.
             if (scene->holding)
-                hold_person(*scene, pointer.position, { screen.width(), screen.height() }, still && !over ? Hold::PutDown : Hold::Carry);
-            else if (painting_patrol(*scene) || land_tool(*scene) || scene->deleting.tool == DeleteTools::Tool::Area || scene->structures.tool == StructureTools::Tool::Grab || scene->enclosing.item || scene->pooling.item)
+                hold_person(scene, pointer.position, { screen.width(), screen.height() }, still && !over ? Hold::PutDown : Hold::Carry);
+            else if (painting_patrol(scene) || land_tool(*scene) || scene->deleting.tool == DeleteTools::Tool::Area || scene->structures.tool == StructureTools::Tool::Grab || scene->enclosing.item || scene->pooling.item)
                 ;
             else if (!still && scene->deleting.tool == DeleteTools::Tool::None && scene->structures.tool == StructureTools::Tool::None && !ride_placing(*scene) && !scene->building.ride)
             {
@@ -295,7 +295,7 @@ namespace rct3::scene::park::frame
                 if (clicked != nullptr && clicked->job == simulation::AnimalJob::Crated)
                     simulation::actions::ask(scene->actions, scene->sim, simulation::actions::OpenCrate { .animal = *picked.animal });
                 else if (clicked != nullptr && clicked->job == simulation::AnimalJob::AwaitingPickup)
-                    (void)pick_up_animal(*scene, *picked.animal);
+                    (void)pick_up_animal(scene, *picked.animal);
                 else if (picked.animal)
                     open_animal(*scene, *info, *picked.animal, *assets, *options);
                 else if (picked.person)

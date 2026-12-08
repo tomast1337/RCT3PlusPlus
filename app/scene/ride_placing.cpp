@@ -917,7 +917,7 @@ namespace rct3::scene
                 if (const auto i = index_of(id))
                 {
                     const save::model::PlacedObject& o = scene.objects[i->value];
-                    first = first.value_or(park::tile_point(scene.grid, { o.col, o.row }));
+                    first = first.value_or(park::tile_point(&scene.grid, { o.col, o.row }));
                     last = spot_of(o);
                     park::change_object(&device, &scene, *i, [](save::model::PlacedObject&) { }); // Its bones let it go
                     if (scene.shown_prop == *i)
@@ -928,9 +928,9 @@ namespace rct3::scene
                     }
                 }
             if (taken.by == simulation::actions::TakenScenery::By::Deleted && first)
-                park::float_money(scene, *first, -taken.paid, true);
+                park::float_money(&scene, *first, -taken.paid, true);
             else if (taken.by == simulation::actions::TakenScenery::By::TakenBack && last)
-                park::float_money(scene, *last, -taken.paid);
+                park::float_money(&scene, *last, -taken.paid);
         }
         // What was taken stays among the objects, hidden: the tools out see its room free again.
         if (!changed.taken_scenery.empty())
@@ -972,9 +972,9 @@ namespace rct3::scene
                 for (const u64 id : put.objects)
                     if (const auto i = index_of(id))
                         if (const auto model = scene.models.find(rct3::park::object::model_ref(scene.objects[i->value])); model != scene.models.end())
-                            park::float_money(scene, spot_of(scene.objects[i->value]), -units::Money { model->second.price });
+                            park::float_money(&scene, spot_of(scene.objects[i->value]), -units::Money { model->second.price });
             if (put.by == simulation::actions::PutScenery::By::Structure)
-                park::float_money(scene, spot_of(placed), -put.cost);
+                park::float_money(&scene, spot_of(placed), -put.cost);
             logging::logger("park").info("{} {} ({} items) at {},{} height {}", put.by == simulation::actions::PutScenery::By::Move ? "moved" : "placed", placed.symbol, put.objects.size(), placed.col, placed.row, placed.base_height.value_or(0));
             if (put.by == simulation::actions::PutScenery::By::Move && p.moving)
                 stop_ride_placing(scene);
@@ -1016,7 +1016,7 @@ namespace rct3::scene
             ++scene.built;
             scene.attractions[spot.object] = ref;
             objects_changed(scene);
-            park::float_money(scene, site_point(scene, site), -built.cost);
+            park::float_money(&scene, site_point(scene, site), -built.cost);
             logging::logger("park").info("placed {} at {},{} height {}", base->symbol, spot.col, spot.row, spot.height);
             // Its window opens at once: a stall's or a facility's as the tool goes away, a ride's while its doors are placed.
             scene.info_requested = ref;

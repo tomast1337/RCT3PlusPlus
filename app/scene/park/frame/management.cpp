@@ -156,7 +156,7 @@ namespace rct3::scene::park::frame
             look.colours = { p.pose.look.colours.at(ui::screens::info::kUpperPalette), p.pose.look.colours.at(ui::screens::info::kUpperPalette + 1) };
             if (const auto* patrol = scene->sim.registry.valid(p.guest) ? scene->sim.registry.try_get<simulation::staff::Patrol>(p.guest) : nullptr)
                 look.patrol_tiles = patrol->tiles.size();
-            look.painting_patrol = p.guest != entt::null && p.guest == shown_staff(*scene) && scene->painting_patrol;
+            look.painting_patrol = p.guest != entt::null && p.guest == shown_staff(scene) && scene->painting_patrol;
         }
         const ui::screens::management::ManagementFacts facts = management_facts(scene);
         const ManagementAsks asks = update_management_windows(desktop, facts, *assets->strings, info_units(*assets, *options));
@@ -196,7 +196,7 @@ namespace rct3::scene::park::frame
             scene->camera = rct3::park::on_ground(scene->camera, scene->grid);
         }
         if (const auto paint = asks.staff.paint; paint && shown_worker(paint->staff))
-            paint_person(*scene, *shown_worker(paint->staff), paint->pot, paint->colour);
+            paint_person(scene, *shown_worker(paint->staff), paint->pot, paint->colour);
         if (const auto change = asks.staff.change; change && shown_worker(change->staff))
         {
             const usize who = *shown_worker(change->staff);
@@ -207,7 +207,7 @@ namespace rct3::scene::park::frame
                 // The info panel's changes go to the worker it shows; this one is shown for the change alone,
                 // unless the patrol button opened their panel for painting.
                 const auto kept = std::exchange(scene->shown_person, who);
-                const bool changed = change_person(*scene, who, change->what);
+                const bool changed = change_person(scene, who, &change->what);
                 if (change->what.id != ui::screens::info::person_control(ui::screens::info::PersonControl::PatrolPaint))
                     scene->shown_person = kept;
                 if (changed && info && scene->shown_person == who)

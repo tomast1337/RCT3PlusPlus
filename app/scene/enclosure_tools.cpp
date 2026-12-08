@@ -180,7 +180,7 @@ namespace rct3::scene
             }
             else if (marks)
                 rct3::park::tile_marks(mesh, scene.grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, kMarkColour);
-            park::set_view_lines(device, scene.enclosure_marks, mesh);
+            park::set_view_lines(&device, &scene.enclosure_marks, &mesh);
             t.drawn = marks;
         }
     }
@@ -202,7 +202,7 @@ namespace rct3::scene
                 scene.shown_animal.reset();
             }
             if (done.by == By::Toy)
-                park::float_money(scene, done.at, -done.cost);
+                park::float_money(&scene, done.at, -done.cost);
             else if (done.by == By::ToyGone && scene.shown_animal == done.who)
             {
                 if (auto info = scene.desktop->root().find_as<ui::screens::info::InfoPanel>(park::kInfoName))
@@ -211,12 +211,12 @@ namespace rct3::scene
             }
             else if (done.by == By::Bought)
             {
-                park::float_money(scene, done.at, -done.cost);
+                park::float_money(&scene, done.at, -done.cost);
                 animals = true;
             }
             else if (done.by == By::Enclosed)
             {
-                park::float_money(scene, done.at, -done.cost);
+                park::float_money(&scene, done.at, -done.cost);
                 enclosures_changed(scene, assets);
             }
             else if (done.by == By::Housed && done.hut != 0)

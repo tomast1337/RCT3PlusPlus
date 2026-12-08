@@ -15,6 +15,6 @@ namespace rct3::scene::park
 
     /// Moves the camera by this frame's input over `elapsed`. With the pointer `over_interface`, its wheel and
     /// the screen's edges leave the camera be, and no drag begins.
-    void move_camera(ParkScene& scene, const ParkInput& input, bool over_interface, const config::game::GameOptions& options, units::Seconds elapsed);
+    void move_camera(ParkScene* scene, const ParkInput* input, bool over_interface, const config::game::GameOptions* options, units::Seconds elapsed);
 
 } // namespace rct3::scene::park

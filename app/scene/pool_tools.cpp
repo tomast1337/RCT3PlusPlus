@@ -259,7 +259,7 @@ namespace rct3::scene
                 for (const auto& [tile, corners] : std::views::reverse(dug))
                     scene.grid.at(tile.col, tile.row).corners = corners;
             }
-            park::set_view_lines(device, scene.pool_marks, mesh);
+            park::set_view_lines(&device, &scene.pool_marks, &mesh);
             scene.pooling.drawn = marks;
             scene.pooling.drawn_look = look;
         }
@@ -791,7 +791,7 @@ namespace rct3::scene
             if (done.by == By::Drag || done.by == By::Trail || done.by == By::TakenUp)
                 scene.supports.stale = true;
             if (done.cost != units::Money { })
-                park::float_money(scene, park::tile_point(scene.grid, done.to), -done.cost);
+                park::float_money(&scene, park::tile_point(&scene.grid, done.to), -done.cost);
             // The work shown before and now, with the walls and railings round each.
             if (done.by == By::Drag || done.by == By::Trail || done.by == By::TakenUp)
             {

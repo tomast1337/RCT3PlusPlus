@@ -33,10 +33,10 @@ namespace rct3::scene::park
 
     /// Asks to pick up the shown person `shown` (of ParkScene::shown_people); they are held once it applies. False
     /// when they cannot be picked up now: not walking in the park, or on a ride.
-    bool pick_up_person(ParkScene& scene, usize shown);
+    bool pick_up_person(ParkScene* scene, usize shown);
 
     /// Asks to lift `animal` into its crate (simulation::lift_animal). False when it cannot be lifted now.
-    bool pick_up_animal(ParkScene& scene, entt::entity animal);
+    bool pick_up_animal(ParkScene* scene, entt::entity animal);
 
     /// What to do with the person held this frame.
     enum class Hold
@@ -48,10 +48,10 @@ namespace rct3::scene::park
 
     /// Where `who`, held by the player, hangs under the pointer; none before the pointer has been anywhere, or for
     /// someone not held.
-    [[nodiscard]] std::optional<glm::vec3> held_at(const ParkScene& scene, entt::entity who);
+    [[nodiscard]] std::optional<glm::vec3> held_at(const ParkScene* scene, entt::entity who);
 
     /// Hangs the held person over what is under the pointer at `at` (interface units, on a view `size`
     /// across), then does `hold` with them. Returns whether someone is held, so a click goes to nothing else.
-    bool hold_person(ParkScene& scene, ui::Point at, ui::Point size, Hold hold);
+    bool hold_person(ParkScene* scene, ui::Point at, ui::Point size, Hold hold);
 
 } // namespace rct3::scene::park

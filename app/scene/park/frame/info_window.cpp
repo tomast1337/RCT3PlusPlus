@@ -64,16 +64,16 @@ namespace rct3::scene::park::frame
         // animal's, AnimalCam goes with it.
         const bool view_double = info->take_view_double_click() && !scene->riding_along();
         if (view_double && scene->shown && scene->shown->kind == rct3::park::AttractionRef::Kind::Ride)
-            ride_cam(*scene, *assets, scene->shown->ride());
+            ride_cam(scene, assets, scene->shown->ride());
         else if (view_double && scene->shown_animal)
-            ride_animal(*scene, *assets, *scene->shown_animal, AnimalEye::Follow);
+            ride_animal(scene, assets, *scene->shown_animal, AnimalEye::Follow);
         // Pressing the park puts open colours away without picking.
         if ((pointer.down || input->right) && !over && info->painting())
             info->close_palette();
         // A stroke paints the patrol area while the left button is held over the park; its page shows the area
         // again when the stroke ends.
         const ui::Rect view = desktop.root().rect();
-        if (paint_patrol(*scene, pointer.position, { view.width(), view.height() }, pointer.down && !input->right && !input->middle && (scene->patrol_stroke || !over)))
+        if (paint_patrol(scene, pointer.position, { view.width(), view.height() }, pointer.down && !input->right && !input->middle && (scene->patrol_stroke || !over)))
             show_info_page(*scene, *info, *assets, *options);
         // A toy's window goes once the toy wears through, and shows it again as it wears or is played with.
         if (scene->shown_animal && !scene->sim.registry.valid(*scene->shown_animal))
@@ -299,13 +299,13 @@ namespace rct3::scene::park::frame
             else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Locate))
                 scene->camera.target = scene->sim.registry.get<simulation::Pose>(*scene->shown_animal).position;
             else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Camera))
-                ride_animal(*scene, *assets, *scene->shown_animal, AnimalEye::Follow);
+                ride_animal(scene, assets, *scene->shown_animal, AnimalEye::Follow);
             else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Release))
                 ask_release(*scene, *assets->strings, assets->palette, *scene->shown_animal);
             else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Sell))
                 ask_sell_animal(*scene, *assets, info_units(*assets, *options).currency, *scene->shown_animal);
             else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Move))
-                (void)pick_up_animal(*scene, *scene->shown_animal); // Its window shows it in its crate on the next frame
+                (void)pick_up_animal(scene, *scene->shown_animal); // Its window shows it in its crate on the next frame
             else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Fee))
                 simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetAdoptionFee { .animal = *scene->shown_animal, .fee = { change->value } });
         }
@@ -319,16 +319,16 @@ namespace rct3::scene::park::frame
             if (change->id == ui::screens::info::person_control(ui::screens::info::PersonControl::PickUp))
             {
                 // Only those walking in the park; riders are left be.
-                if (!pick_up_person(*scene, *scene->shown_person) && (scene->shown_people[*scene->shown_person].guest == entt::null || scene->sim.registry.all_of<simulation::Left>(scene->shown_people[*scene->shown_person].guest)))
+                if (!pick_up_person(scene, *scene->shown_person) && (scene->shown_people[*scene->shown_person].guest == entt::null || scene->sim.registry.all_of<simulation::Left>(scene->shown_people[*scene->shown_person].guest)))
                     simulation::park::post(scene->park.messages, { .text_key = "Pincer_NotOwned" });
             }
             else if (const ShownPerson& p = scene->shown_people[*scene->shown_person]; change->id == ui::screens::info::person_control(ui::screens::info::PersonControl::Sack) && p.staff && p.saved < scene->people.staff.size())
                 simulation::actions::ask(scene->actions, scene->sim, simulation::actions::FireStaff { .worker = scene->people.staff[p.saved].person.id });
-            else if (change_person(*scene, *scene->shown_person, *change))
+            else if (change_person(scene, *scene->shown_person, &*change))
             {
                 show_info_page(*scene, *info, *assets, *options);
                 if (change->id == ui::screens::info::person_control(ui::screens::info::PersonControl::Name))
-                    name_cheats(*scene, *assets, *options, *scene->shown_person, change->text);
+                    name_cheats(scene, assets, options, *scene->shown_person, change->text);
             }
         }
     }
@@ -337,7 +337,7 @@ namespace rct3::scene::park::frame
     {
         const auto paint = info->take_paint();
         if (paint && scene->shown_person)
-            paint_person(*scene, *scene->shown_person, paint->pot, paint->colour);
+            paint_person(scene, *scene->shown_person, paint->pot, paint->colour);
         if (paint && scene->shown_prop)
         {
             // Pot k paints the k-th slot the prop takes; free, as in the game.
@@ -426,8 +426,12 @@ namespace rct3::scene::park::frame
 
     void open_requested(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info)
     {
-        if (const auto asked = std::exchange(scene->rename_requested, std::nullopt); asked && change_person(*scene, asked->first, ui::screens::info::InfoChange { .id = ui::screens::info::person_control(ui::screens::info::PersonControl::Name), .text = asked->second }))
-            name_cheats(*scene, *assets, *options, asked->first, asked->second);
+        if (const auto asked = std::exchange(scene->rename_requested, std::nullopt))
+        {
+            const ui::screens::info::InfoChange rename { .id = ui::screens::info::person_control(ui::screens::info::PersonControl::Name), .text = asked->second };
+            if (change_person(scene, asked->first, &rename))
+                name_cheats(scene, assets, options, asked->first, asked->second);
+        }
         if (const auto asked = std::exchange(scene->info_requested, std::nullopt); asked && info)
             open_info(*scene, *info, *asked, *assets, *options);
         if (const auto asked = std::exchange(scene->person_requested, std::nullopt); asked && info && *asked < scene->shown_people.size())

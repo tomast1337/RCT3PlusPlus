@@ -216,7 +216,7 @@ namespace rct3::scene::park
                 const ShownPerson& shown = scene->shown_people[i];
                 if ((*levels)[i] == rct3::park::object::kNotDrawn || ((simulate && shown.guest != entt::null) || !shown.walking) != moving)
                     continue;
-                std::optional<rct3::park::person::PlacedPerson> pose = pose_person(*scene, i, clock, simulate);
+                std::optional<rct3::park::person::PlacedPerson> pose = pose_person(scene, i, clock, simulate);
                 if (!pose || (moving && !maybe_in_view(view, glm::vec3(pose->world[3]))))
                     continue;
                 pose->level = static_cast<usize>((*levels)[i]);
@@ -224,7 +224,7 @@ namespace rct3::scene::park
                 // A lazy river rider's ring round them at the water line, turning with them. The ring slide's riders
                 // sit lying back, which a rider treading water does not fit, so they tread water in it. One with a
                 // float of their own rides that instead.
-                if (scene->swim_ring && shown.guest != entt::null && scene->sim.registry.all_of<simulation::Floating>(shown.guest) && !own_float(*scene->person_models, *pose))
+                if (scene->swim_ring && shown.guest != entt::null && scene->sim.registry.all_of<simulation::Floating>(shown.guest) && !own_float(&*scene->person_models, &*pose))
                     placed.push_back({ .world = pose->world, .held = &*scene->swim_ring });
             }
             // Litter and sick lying on the paths, with what moves: each piece somewhere about its tile, turned its
@@ -279,7 +279,7 @@ namespace rct3::scene::park
                 const auto seat = seat_of(scene, shown.guest);
                 if (!seat)
                     continue;
-                rct3::park::person::PlacedPerson pose = dressed(shown);
+                rct3::park::person::PlacedPerson pose = dressed(&shown);
                 pose.level = static_cast<usize>(scene->people_levels[i]);
                 pose.time = shown.saved_time + scene->park_clock * shown.speed;
                 pose.world = seat->place;
@@ -657,7 +657,7 @@ namespace rct3::scene::park
     glm::mat4 person_place(const ParkScene* scene, const ShownPerson* shown)
     {
         if (scene->simulate && shown->guest != entt::null)
-            if (const auto seat = seat_place(scene, shown->guest).or_else([&] { return bench_seat(*scene, shown->guest); }))
+            if (const auto seat = seat_place(scene, shown->guest).or_else([&] { return bench_seat(scene, shown->guest); }))
                 return *seat;
         if (scene->simulate && shown->guest != entt::null)
         {
@@ -1174,7 +1174,7 @@ namespace rct3::scene::park
             const auto seat = seat_place(scene, shown.guest);
             if (!seat || !maybe_in_view(view, glm::vec3((*seat)[3])))
                 continue;
-            rct3::park::person::PlacedPerson pose = dressed(shown);
+            rct3::park::person::PlacedPerson pose = dressed(&shown);
             pose.level = static_cast<usize>(levels[i]);
             pose.time = shown.saved_time + scene->park_clock * shown.speed;
             pose.world = *seat;
@@ -1328,7 +1328,7 @@ namespace rct3::scene::park
                     if (const auto at = found.find(post); at != found.end() && !at->second->hidden)
                         served.insert(post);
                     else
-                        fire(*scene, i);
+                        fire(scene, i);
                 }
                 i32 number = 0;
                 for (const save::model::Staff& s : scene->people.staff)

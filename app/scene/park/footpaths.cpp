@@ -1237,8 +1237,8 @@ namespace rct3::scene::park
                     continue;
                 }
                 f.last_height = p.piece.end;
-                const glm::vec3 at = tile_point(scene.grid, p.piece.spot);
-                float_money(scene, { at.x, static_cast<f32>(std::max(p.piece.start, p.piece.end)), at.z }, -p.cost);
+                const glm::vec3 at = tile_point(&scene.grid, p.piece.spot);
+                float_money(&scene, { at.x, static_cast<f32>(std::max(p.piece.start, p.piece.end)), at.z }, -p.cost);
                 // A ground queue's picture follows its open sides, which laying the next tile changes.
                 if (p.piece.ground || p.piece.cut || p.piece.tunnel || laid.trail.queue)
                     redraw(rct3::park::TileRect { p.piece.spot.col, p.piece.spot.row, p.piece.spot.col + 1, p.piece.spot.row + 1 }.grown(1));
@@ -1250,7 +1250,7 @@ namespace rct3::scene::park
             }
             if (!stroke.empty())
             {
-                float_money(scene, tile_point(scene.grid, laid.pieces.back().piece.spot), -stroke_cost);
+                float_money(&scene, tile_point(&scene.grid, laid.pieces.back().piece.spot), -stroke_cost);
                 f.stroke = std::move(stroke);
             }
             rail(scene, assets, laid.railed);
@@ -1265,10 +1265,10 @@ namespace rct3::scene::park
             for (const auto& [p, back] : taken.paths)
             {
                 ids.push_back(p.id);
-                glm::vec3 at = tile_point(scene.grid, { p.col, p.row });
+                glm::vec3 at = tile_point(&scene.grid, { p.col, p.row });
                 if (p.elevation && !rct3::park::ground::is_ground_queue(p))
                     at.y = static_cast<f32>(p.elevation->quantised_height);
-                float_money(scene, at, back + std::exchange(also, units::Money { }));
+                float_money(&scene, at, back + std::exchange(also, units::Money { }));
                 hide(scene, f.railings[p.id]);
                 f.railings.erase(p.id);
                 load_decks(scene, assets, { p.col, p.row }, { p.col, p.row });

@@ -97,9 +97,9 @@ namespace rct3::scene::park::frame
             const bool tool_out = ride_placing(*scene) || scene->building.ride || scene->structures.tool != StructureTools::Tool::None || scene->deleting.tool != DeleteTools::Tool::None || scene->pooling.item || scene->enclosing.item || land_tool(*scene) || tool_panel_out(scene);
             bool taken = true;
             if (scene->holding)
-                hold_person(*scene, { }, { }, Hold::GiveBack);
+                hold_person(scene, { }, { }, Hold::GiveBack);
             else if (scene->riding_along())
-                stop_riding(*scene);
+                stop_riding(scene);
             else if (focus && window_of(&*focus) != nullptr)
                 taken = false; // Left in for the window typed in
             else if (top != nullptr)
@@ -191,12 +191,12 @@ namespace rct3::scene::park::frame
                 scene->ride_pull = std::clamp(scene->ride_pull - input->pointer.wheel.y * kRidePullPerNotch, 0.0f, kRidePullMost);
             scene->last_pointer = input->pointer.position;
             // The DartCam's animal once in a crate or home again: on to the next loose one, else back.
-            if (const std::vector<entt::entity> loose = dartcam ? loose_animals(*scene) : std::vector<entt::entity> { }; dartcam && !std::ranges::contains(loose, *scene->riding_animal) && !loose.empty() && std::ranges::contains(scene->drawn_animals.placed_animals, loose.front()))
-                ride_animal(*scene, *assets, loose.front(), AnimalEye::DartCam);
+            if (const std::vector<entt::entity> loose = dartcam ? loose_animals(scene) : std::vector<entt::entity> { }; dartcam && !std::ranges::contains(loose, *scene->riding_animal) && !loose.empty() && std::ranges::contains(scene->drawn_animals.placed_animals, loose.front()))
+                ride_animal(scene, assets, loose.front(), AnimalEye::DartCam);
             else if ((dartcam && !std::ranges::contains(loose, *scene->riding_animal)) || (scene->riding_person && *scene->riding_person >= scene->shown_people.size()) || (scene->riding_animal && !std::ranges::contains(scene->drawn_animals.placed_animals, *scene->riding_animal)))
-                stop_riding(*scene);
+                stop_riding(scene);
             if (const auto action = panel->take_action())
-                ride_action(*scene, *assets, *action);
+                ride_action(scene, assets, *action);
         }
     }
 
@@ -206,7 +206,7 @@ namespace rct3::scene::park::frame
         // that strikes nothing is gone after a while. Only loose animals take a dart; others it passes by.
         if (!scene->darts.empty())
         {
-            const std::vector<entt::entity> loose = loose_animals(*scene);
+            const std::vector<entt::entity> loose = loose_animals(scene);
             const DrawnAnimals& drawn = scene->drawn_animals;
             std::erase_if(scene->darts, [&](Dart& dart) {
                 const glm::vec3 from = dart.at;
@@ -241,7 +241,7 @@ namespace rct3::scene::park::frame
     void move_view(ParkScene* scene, const ParkInput* input, bool over, const config::game::GameOptions* options, units::Seconds elapsed)
     {
         if (!scene->riding_along())
-            profiling::section("Camera", [&] { move_camera(*scene, *input, over, *options, elapsed); });
+            profiling::section("Camera", [&] { move_camera(scene, input, over, options, elapsed); });
         scene->zooming = input->zoom_in_key == input->zoom_out_key ? 0 : (input->zoom_in_key ? 1 : -1);
     }
 
@@ -253,19 +253,19 @@ namespace rct3::scene::park::frame
                 simulation::actions::ask(scene->actions, scene->sim, simulation::actions::TogglePause { });
             // The ride camera key leaves, or rides along on the ride whose window is open.
             else if (c == ui::PlayCommand::ToggleRideCamera && scene->riding_along())
-                stop_riding(*scene);
+                stop_riding(scene);
             else if (c == ui::PlayCommand::ToggleRideCamera && scene->shown && scene->shown->kind == rct3::park::AttractionRef::Kind::Ride)
-                ride_cam(*scene, *assets, scene->shown->ride());
+                ride_cam(scene, assets, scene->shown->ride());
             else if (c == ui::PlayCommand::NextRideCamera)
-                ride_action(*scene, *assets, ui::screens::park_view::RideCameraAction::NextCamera);
+                ride_action(scene, assets, ui::screens::park_view::RideCameraAction::NextCamera);
             else if (c == ui::PlayCommand::PreviousRideCamera)
-                ride_action(*scene, *assets, ui::screens::park_view::RideCameraAction::PreviousCamera);
+                ride_action(scene, assets, ui::screens::park_view::RideCameraAction::PreviousCamera);
             else if (c == ui::PlayCommand::NextRide)
-                ride_action(*scene, *assets, ui::screens::park_view::RideCameraAction::NextTrain);
+                ride_action(scene, assets, ui::screens::park_view::RideCameraAction::NextTrain);
             else if (c == ui::PlayCommand::PreviousRide)
-                ride_action(*scene, *assets, ui::screens::park_view::RideCameraAction::PreviousTrain);
+                ride_action(scene, assets, ui::screens::park_view::RideCameraAction::PreviousTrain);
             else if (c == ui::PlayCommand::NextCoasterCamType)
-                ride_action(*scene, *assets, ui::screens::park_view::RideCameraAction::ChangeType);
+                ride_action(scene, assets, ui::screens::park_view::RideCameraAction::ChangeType);
         }
     }
 

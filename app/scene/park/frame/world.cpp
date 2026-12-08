@@ -1,30 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "save/model/world.hpp"
 
-#include "career/career_file.hpp"
-#include "config/game/saves.hpp"
-#include "core/hash.hpp"
-#include "core/maybe.hpp"
 #include "core/types.hpp"
-#include "logging/log.hpp"
-#include "ovl/overlay.hpp"
 #include "park/animal_walk.hpp"
 #include "park/chain_lifts.hpp"
 #include "park/daylight.hpp"
-#include "park/edge_walls.hpp"
-#include "park/enclosures.hpp"
-#include "park/item_category.hpp"
 #include "park/object/models.hpp"
-#include "park/object/pick.hpp"
-#include "park/object/placement.hpp"
-#include "park/person/motions.hpp"
-#include "park/ride/placement.hpp"
 #include "park/sky/look.hpp"
-#include "park/tile_shaping.hpp"
-#include "parkfile/park_file.hpp"
-#include "parkfile/saved_park.hpp"
 #include "profiling/profiler.hpp"
-#include "save/model/park.hpp"
 #include "save/model/people.hpp"
 #include "save/model/rides.hpp"
 #include "scene/enclosure_tools.hpp"
@@ -38,7 +21,6 @@
 #include "scene/park/ground.hpp"
 #include "scene/park/holding.hpp"
 #include "scene/park/info_panel.hpp"
-#include "scene/park/management.hpp"
 #include "scene/park/map_view.hpp"
 #include "scene/park/patrol.hpp"
 #include "scene/park/people.hpp"
@@ -50,72 +32,26 @@
 #include "scene/park/water.hpp"
 #include "scene/pool_tools.hpp"
 #include "scene/track/building.hpp"
-#include "scene/track/laying.hpp"
 #include "scene/track/trains.hpp"
 #include "scene/zoo_animals.hpp"
-#include "simulation/animals.hpp"
-#include "simulation/awards.hpp"
-#include "simulation/boat.hpp"
 #include "simulation/challenges.hpp"
-#include "simulation/components.hpp"
-#include "simulation/enjoyment.hpp"
 #include "simulation/fence_wear.hpp"
-#include "simulation/fireworks.hpp"
-#include "simulation/galleries.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
-#include "simulation/import_park.hpp"
-#include "simulation/opinion.hpp"
-#include "simulation/park/campaigns.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/rides.hpp"
-#include "simulation/staff/care.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/stalls.hpp"
 #include "simulation/swimming.hpp"
-#include "simulation/systems.hpp"
-#include "simulation/toys.hpp"
-#include "simulation/tuning.hpp"
-#include "simulation/vip.hpp"
 #include "simulation/weather_cycle.hpp"
-#include "strings/ascii.hpp"
-#include "strings/unicode.hpp"
-#include "ui/animal_names.hpp"
-#include "ui/extra_skins.hpp"
-#include "ui/game_style.hpp"
-#include "ui/language.hpp"
-#include "ui/screens/build/delete_area.hpp"
-#include "ui/screens/build/pools.hpp"
 #include "ui/screens/info/attraction.hpp"
-#include "ui/screens/park_view/messages.hpp"
-#include "ui/screens/park_view/ride_camera.hpp"
-#include "ui/screens/park_view/tool_menus.hpp"
-#include "ui/screens/park_view/tool_row.hpp"
-#include "ui/screens/tutorial/guide.hpp"
-#include "ui/string_format.hpp"
-#include "ui/thought_text.hpp"
-#include "ui/widgets/edit_box.hpp"
-#include "ui/widgets/label.hpp"
-#include "ui/widgets/question_box.hpp"
 #include "units/units.hpp"
 
 #include <algorithm>
-#include <array>
-#include <chrono>
 #include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <filesystem>
-#include <format>
-#include <fstream>
-#include <future>
-#include <map>
-#include <set>
 #include <span>
 #include <string>
 #include <string_view>
-#include <tuple>
-#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -128,13 +64,13 @@ namespace rct3::scene::park::frame
         constexpr units::TurnRate kViewTurn { 0.15f }; ///< The round view turns round its attraction at
 
         /// The people as the map draws them.
-        rct3::park::MapPeople map_people(const ParkScene* scene)
+        rct3::park::MapPeople map_people(std::span<const ShownPerson> shown_people, const simulation::SimWorld* sim)
         {
             rct3::park::MapPeople shown;
-            shown.people.reserve(scene->shown_people.size());
-            for (const ShownPerson& p : scene->shown_people)
+            shown.people.reserve(shown_people.size());
+            for (const ShownPerson& p : shown_people)
                 shown.people.push_back({ { p.pose.world[3].x, p.pose.world[3].z }, p.staff });
-            for (const auto [_, patrol] : scene->sim.registry.view<const simulation::staff::Patrol>().each())
+            for (const auto [_, patrol] : sim->registry.view<const simulation::staff::Patrol>().each())
                 shown.patrol_tiles.insert(shown.patrol_tiles.end(), patrol.tiles.begin(), patrol.tiles.end());
             return shown;
         }
@@ -349,7 +285,7 @@ namespace rct3::scene::park::frame
             const ui::Rect view = desktop.root().rect();
             money->floats = money_floats(*scene, { view.width(), view.height() }, ui::currency(*assets->strings, options->choice(config::game::GameOption::Currency)), elapsed);
         }
-        if (const auto picked = update_park_map(*device, scene->map, desktop, scene->grid, scene->camera, aspect(*device), [&] { return map_people(scene); }, elapsed))
+        if (const auto picked = update_park_map(*device, scene->map, desktop, scene->grid, scene->camera, aspect(*device), [&] { return map_people(scene->shown_people, &scene->sim); }, elapsed))
         {
             scene->camera.target = { picked->x, scene->camera.target.y, picked->y };
             scene->camera = rct3::park::on_ground(scene->camera, scene->grid);

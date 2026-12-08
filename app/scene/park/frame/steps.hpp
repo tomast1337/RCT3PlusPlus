@@ -29,23 +29,23 @@ namespace rct3::scene::park::frame
     void put_tools_away(ParkScene* scene, bool keep_doors = false);
 
     /// Whether the object is one of the park's entrances, which a click opens the park's window on.
-    [[nodiscard]] bool park_entrance(const ParkScene* scene, const save::model::PlacedObject& o);
+    [[nodiscard]] bool park_entrance(const rct3::park::object::ObjectModels* models, const save::model::PlacedObject& o);
 
     /// The build lists' item that the park's content entry `id` names, by its place in them; none before they
     /// are read or when they lack it.
-    [[nodiscard]] std::optional<usize> content_item(const ParkScene* scene, u64 id);
+    [[nodiscard]] std::optional<usize> content_item(const save::model::ParkModel* park_model, const BuildMenus* build, u64 id);
 
     /// The string key of the name of the park's content entry `id`, as its build list or path style names it;
     /// empty when neither is known.
-    [[nodiscard]] std::string_view content_name(const ParkScene* scene, u64 id);
+    [[nodiscard]] std::string_view content_name(const save::model::ParkModel* park_model, const BuildMenus* build, const ParkFootpaths* footpaths, u64 id);
 
     /// The attraction whose saved id is `id`, as messages name their subject.
-    [[nodiscard]] std::optional<rct3::park::AttractionRef> attraction_with(const ParkScene* scene, u64 id);
+    [[nodiscard]] std::optional<rct3::park::AttractionRef> attraction_with(const save::model::RideModel* rides, u64 id);
 
     /// The running totals the weekly graphs are counted from: guests come in at the gates and what the
     /// attractions have taken, both since the park was opened, as the simulation counts them. Where money
     /// never runs out the park books nothing, so its takings count nought.
-    [[nodiscard]] std::pair<i64, i64> week_totals(const ParkScene* scene);
+    [[nodiscard]] std::pair<i64, i64> week_totals(const simulation::park::ParkState* park, const simulation::SimWorld* sim);
 
     /// What the management windows show of the park. Its lookups borrow `scene`.
     [[nodiscard]] ui::screens::management::ManagementFacts management_facts(const ParkScene* scene);

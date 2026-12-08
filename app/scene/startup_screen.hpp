@@ -51,22 +51,22 @@ namespace rct3::scene
     };
 
     /// Loads the banner logos (the game's logo among them, for the loading screen) and the logo movies.
-    [[nodiscard]] std::expected<StartupScreen, std::string> create_startup_screen(render::Device& device, const config::game::GameInstall& install, const ui::StartupOptions& options);
+    [[nodiscard]] std::expected<StartupScreen, std::string> create_startup_screen(render::Device* device, const config::game::GameInstall* install, ui::StartupOptions options);
 
     /// Brings the current logo's movie, if it is one, to its time: its picture into its texture and its
     /// sound into `audio` (none: silent); a movie's sound stops once its step is over. Call between
     /// begin_frame and the pass draw_startup_logo records into.
-    void update_startup_movie(render::Device& device, StartupScreen& screen, audio::AudioEngine* audio);
+    void update_startup_movie(render::Device* device, StartupScreen* screen, audio::AudioEngine* audio);
 
     /// Stops any movie's sound, as when the logos are skipped.
-    void stop_startup_sound(StartupScreen& screen, audio::AudioEngine& audio);
+    void stop_startup_sound(StartupScreen* screen, audio::AudioEngine* audio);
 
     /// Records the current logo into the current pass. Call while `screen.sequence` is not finished.
-    void draw_startup_logo(render::Device& device, StartupScreen& screen);
+    void draw_startup_logo(render::Device* device, StartupScreen* screen);
 
     /// Records the loading screen into the current pass.
-    void draw_loading_screen(render::Device& device, StartupScreen& screen);
+    void draw_loading_screen(render::Device* device, StartupScreen* screen);
 
-    void destroy_startup_screen(render::Device& device, StartupScreen& screen);
+    void destroy_startup_screen(render::Device* device, StartupScreen* screen);
 
 } // namespace rct3::scene

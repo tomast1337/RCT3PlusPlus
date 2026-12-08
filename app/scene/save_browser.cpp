@@ -27,39 +27,39 @@ namespace rct3::scene
 
         constexpr std::string_view kDesignExtension = ".trk";
 
-        std::string lower_extension(const fs::path& path)
+        std::string lower_extension(const fs::path* path)
         {
-            std::string extension = path.extension().string();
+            std::string extension = path->extension().string();
             std::ranges::transform(extension, extension.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
             return extension;
         }
 
-        bool is_save(const fs::directory_entry& entry)
+        bool is_save(const fs::directory_entry* entry)
         {
             std::error_code error;
-            if (!entry.is_regular_file(error))
+            if (!entry->is_regular_file(error))
                 return false;
-            const std::string extension = lower_extension(entry.path());
+            const std::string extension = lower_extension(&entry->path());
             return extension == ".dat" || extension == ".park" || extension == kDesignExtension;
         }
 
-        void free_pictures(render::Device& device, SaveBrowser& browser)
+        void free_pictures(render::Device* device, SaveBrowser* browser)
         {
-            for (const auto& picture : browser.pictures)
-                device.destroy_texture(picture);
-            browser.pictures.clear();
+            for (const auto& picture : browser->pictures)
+                device->destroy_texture(picture);
+            browser->pictures.clear();
         }
 
         /// The saves in `folder`, by name.
-        std::vector<fs::path> saves_in(const fs::path& folder)
+        std::vector<fs::path> saves_in(const fs::path* folder)
         {
             std::vector<fs::path> files;
-            if (folder.empty())
+            if (folder->empty())
                 return files;
             std::error_code error;
-            for (const auto& entry : fs::directory_iterator(folder, error))
+            for (const auto& entry : fs::directory_iterator(*folder, error))
             {
-                if (is_save(entry))
+                if (is_save(&entry))
                     files.push_back(entry.path());
             }
             std::ranges::sort(files, [](const fs::path& a, const fs::path& b) { return a.filename().u16string() < b.filename().u16string(); });
@@ -68,46 +68,46 @@ namespace rct3::scene
 
         /// Lists the folders again, ours and then the game's, and hands the names to the window, which starts
         /// reading again.
-        void list(render::Device& device, SaveBrowser& browser, ui::screens::dialogs::FileDialog& dialog, const fs::path& game_folder)
+        void list(render::Device* device, SaveBrowser* browser, ui::screens::dialogs::FileDialog* dialog, const fs::path* game_folder)
         {
             free_pictures(device, browser);
-            browser.next_file = 0;
-            browser.files = saves_in(browser.folder);
-            browser.kept.assign(browser.files.size(), false);
+            browser->next_file = 0;
+            browser->files = saves_in(&browser->folder);
+            browser->kept.assign(browser->files.size(), false);
             for (auto& file : saves_in(game_folder))
             {
-                browser.files.push_back(std::move(file));
-                browser.kept.push_back(true);
+                browser->files.push_back(std::move(file));
+                browser->kept.push_back(true);
             }
             std::vector<std::u16string> names;
-            for (const auto& file : browser.files)
+            for (const auto& file : browser->files)
                 names.push_back(file.filename().u16string());
-            dialog.set_files(std::move(names), browser.kept);
+            dialog->set_files(std::move(names), browser->kept);
         }
 
         /// The game's folder for ours, if there is one.
-        fs::path game_folder(const SaveBrowser& browser, const ParkGame& game)
+        fs::path game_folder(const SaveBrowser* browser, const ParkGame* game)
         {
-            const auto name = config::game::game_saves_folder(game.folder);
-            if (!browser.game_saves || !name || !game.games.empty())
+            const auto name = config::game::game_saves_folder(game->folder);
+            if (!browser->game_saves || !name || !game->games.empty())
                 return { };
-            return *browser.game_saves / *name;
+            return *browser->game_saves / *name;
         }
 
         /// Our file of that name; never one of the game's.
-        std::optional<fs::path> ours(const SaveBrowser& browser, std::u16string_view name)
+        std::optional<fs::path> ours(const SaveBrowser* browser, std::u16string_view name)
         {
-            for (usize i = 0; i < browser.files.size(); ++i)
+            for (usize i = 0; i < browser->files.size(); ++i)
             {
-                if (!browser.kept[i] && browser.files[i].filename().u16string() == name)
-                    return browser.files[i];
+                if (!browser->kept[i] && browser->files[i].filename().u16string() == name)
+                    return browser->files[i];
             }
             return std::nullopt;
         }
 
-        std::optional<std::vector<std::byte>> read_bytes(const fs::path& path)
+        std::optional<std::vector<std::byte>> read_bytes(const fs::path* path)
         {
-            std::ifstream in(path, std::ios::binary);
+            std::ifstream in(*path, std::ios::binary);
             if (!in)
                 return std::nullopt;
             std::vector<char> chars { std::istreambuf_iterator<char>(in), { } };
@@ -116,16 +116,16 @@ namespace rct3::scene
             return bytes;
         }
 
-        void read_next(render::Device& device, SaveBrowser& browser, ui::screens::dialogs::FileDialog& dialog)
+        void read_next(render::Device* device, SaveBrowser* browser, ui::screens::dialogs::FileDialog* dialog)
         {
-            if (browser.next_file >= browser.files.size())
+            if (browser->next_file >= browser->files.size())
                 return;
-            const usize index = browser.next_file++;
-            const fs::path& path = browser.files[index];
+            const usize index = browser->next_file++;
+            const fs::path& path = browser->files[index];
             std::optional<save::SaveSummary> summary;
             // shortcut: a design's row shows its file name only, as a structure's does; give it its picture and
             // its ratings once the window has lines for them.
-            if (const auto bytes = lower_extension(path) == kDesignExtension ? std::nullopt : read_bytes(path))
+            if (const auto bytes = lower_extension(&path) == kDesignExtension ? std::nullopt : read_bytes(&path))
             {
                 if (parkfile::is_park_file(*bytes))
                 {
@@ -143,50 +143,50 @@ namespace rct3::scene
             if (summary && !summary->preview.empty())
             {
                 const std::string label = path.filename().string();
-                auto texture = device.create_texture({ save::kPreviewWidth, save::kPreviewHeight, render::TextureFormat::Rgba8, std::as_bytes(std::span(summary->preview)), label });
+                auto texture = device->create_texture({ save::kPreviewWidth, save::kPreviewHeight, render::TextureFormat::Rgba8, std::as_bytes(std::span(summary->preview)), label });
                 if (texture)
                 {
-                    browser.pictures.push_back(*texture);
+                    browser->pictures.push_back(*texture);
                     picture = ui::texture_id(*texture);
                 }
                 else
                     logging::logger("ui").warning("saves: {}: {}", label, texture.error());
             }
-            dialog.set_summary(index, summary, picture);
+            dialog->set_summary(index, summary, picture);
         }
 
         /// Writes beside the file and then puts it in place, so a failed write leaves the old save whole.
-        void write_save(const fs::path& path, const std::vector<std::byte>& bytes)
+        void write_save(const fs::path* path, const std::vector<std::byte>* bytes)
         {
             const auto log = logging::logger("ui");
-            if (bytes.empty())
+            if (bytes->empty())
             {
-                log.warning("saves: nothing to write to {}", path.filename().string());
+                log.warning("saves: nothing to write to {}", path->filename().string());
                 return;
             }
-            fs::path written = path;
+            fs::path written = *path;
             written += ".new";
             {
                 std::ofstream out(written, std::ios::binary | std::ios::trunc);
-                out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+                out.write(reinterpret_cast<const char*>(bytes->data()), static_cast<std::streamsize>(bytes->size()));
                 if (!out)
                 {
-                    log.warning("saves: writing {} failed", path.filename().string());
+                    log.warning("saves: writing {} failed", path->filename().string());
                     return;
                 }
             }
             std::error_code error;
-            fs::rename(written, path, error);
+            fs::rename(written, *path, error);
             if (error)
-                log.warning("saves: writing {}: {}", path.filename().string(), error.message());
+                log.warning("saves: writing {}: {}", path->filename().string(), error.message());
             else
-                log.info("saves: saved {} ({} bytes)", path.filename().string(), bytes.size());
+                log.info("saves: saved {} ({} bytes)", path->filename().string(), bytes->size());
         }
 
-        void carry_out(render::Device& device, SaveBrowser& browser, ui::screens::dialogs::FileDialog& dialog, const fs::path& game_folder)
+        void carry_out(render::Device* device, SaveBrowser* browser, ui::screens::dialogs::FileDialog* dialog, const fs::path* game_folder)
         {
             const auto log = logging::logger("ui");
-            if (const auto file = dialog.take_delete())
+            if (const auto file = dialog->take_delete())
             {
                 std::error_code error;
                 const auto path = ours(browser, *file);
@@ -194,10 +194,10 @@ namespace rct3::scene
                     log.warning("saves: deleting {}: {}", strings::to_utf8(*file), error ? error.message() : "not one of ours");
                 list(device, browser, dialog, game_folder);
             }
-            if (const auto rename = dialog.take_rename())
+            if (const auto rename = dialog->take_rename())
             {
                 const auto from = ours(browser, rename->from);
-                const fs::path to = browser.folder / rename->to;
+                const fs::path to = browser->folder / rename->to;
                 std::error_code error;
                 const bool taken = !from || (fs::exists(to, error) && !fs::equivalent(*from, to, error));
                 if (!taken)
@@ -205,7 +205,7 @@ namespace rct3::scene
                 if (taken || error)
                 {
                     log.warning("saves: renaming {}: {}", strings::to_utf8(rename->from), taken ? "the name is taken" : error.message());
-                    dialog.rename_failed();
+                    dialog->rename_failed();
                 }
                 else
                     list(device, browser, dialog, game_folder);
@@ -214,62 +214,63 @@ namespace rct3::scene
 
     } // namespace
 
-    std::optional<fs::path> update_save_browser(render::Device& device, SaveBrowser& browser, std::optional<ui::screens::dialogs::FileDialog&> dialog, usize opened, const ParkGame& game, const SaveWriter& write)
+    std::optional<fs::path> update_save_browser(render::Device* device, SaveBrowser* browser, std::optional<ui::screens::dialogs::FileDialog&> dialog, usize opened, const ParkGame* game, const SaveWriter& write)
     {
         if (!dialog)
         {
             free_pictures(device, browser);
-            browser.files.clear();
-            browser.kept.clear();
+            browser->files.clear();
+            browser->kept.clear();
             return std::nullopt;
         }
         const fs::path game_saves = game_folder(browser, game);
-        if (browser.opened != opened)
+        if (browser->opened != opened)
         {
-            browser.opened = opened;
-            browser.folder.clear();
+            browser->opened = opened;
+            browser->folder.clear();
             std::error_code error;
-            if (!game.games.empty())
+            if (!game->games.empty())
             {
-                fs::create_directories(game.games, error);
+                fs::create_directories(game->games, error);
                 if (error)
-                    logging::logger("ui").warning("saves: {}: {}", game.games.string(), error.message());
+                    logging::logger("ui").warning("saves: {}: {}", game->games.string(), error.message());
                 else
-                    browser.folder = game.games;
+                    browser->folder = game->games;
             }
-            else if (browser.data)
+            else if (browser->data)
             {
-                if (auto made = browser.data->make_folder(game.folder))
-                    browser.folder = std::move(*made);
+                if (auto made = browser->data->make_folder(game->folder))
+                    browser->folder = std::move(*made);
                 else
                     logging::logger("ui").warning("saves: {}", made.error());
             }
-            dialog->set_can_save(write != nullptr && !browser.folder.empty());
-            list(device, browser, *dialog, game_saves);
+            dialog->set_can_save(write != nullptr && !browser->folder.empty());
+            list(device, browser, &*dialog, &game_saves);
         }
         if (const auto name = dialog->take_open())
         {
             const auto picked = dialog->selected();
-            if (dialog->mode() == ui::screens::dialogs::FileDialogMode::Load && picked && *picked < browser.files.size())
-                return browser.files[*picked];
-            if (dialog->mode() == ui::screens::dialogs::FileDialogMode::Save && write && !browser.folder.empty())
+            if (dialog->mode() == ui::screens::dialogs::FileDialogMode::Load && picked && *picked < browser->files.size())
+                return browser->files[*picked];
+            if (dialog->mode() == ui::screens::dialogs::FileDialogMode::Save && write && !browser->folder.empty())
             {
-                const fs::path path = browser.folder / *name;
-                write_save(path, write(path));
+                const fs::path path = browser->folder / *name;
+                const std::vector<std::byte> bytes = write(path);
+                write_save(&path, &bytes);
             }
             return std::nullopt;
         }
-        carry_out(device, browser, *dialog, game_saves);
-        read_next(device, browser, *dialog);
+        carry_out(device, browser, &*dialog, &game_saves);
+        read_next(device, browser, &*dialog);
         return std::nullopt;
     }
 
-    void destroy_save_browser(render::Device& device, SaveBrowser& browser)
+    void destroy_save_browser(render::Device* device, SaveBrowser* browser)
     {
         free_pictures(device, browser);
-        browser.files.clear();
-        browser.kept.clear();
-        browser.next_file = 0;
+        browser->files.clear();
+        browser->kept.clear();
+        browser->next_file = 0;
     }
 
 } // namespace rct3::scene

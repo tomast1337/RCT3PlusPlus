@@ -145,7 +145,7 @@ namespace rct3::scene::park
         if (const auto mode = std::exchange(park->structures.asked, std::nullopt))
             open_structure_files(park, front, *mode);
         const ParkGame structures { .folder = config::UserFolder::Structures };
-        if (const auto picked = update_save_browser(*device, park->structures.browser, structure_dialog(park), park->structures.windows_opened, structures, [park](const std::filesystem::path& path) {
+        if (const auto picked = update_save_browser(device, &park->structures.browser, structure_dialog(park), park->structures.windows_opened, &structures, [park](const std::filesystem::path& path) {
                 save::model::Structure s = park->structures.structure.value_or(save::model::Structure { });
                 s.name = path.stem().string();
                 return parkfile::write_structure_file(s);
@@ -154,7 +154,7 @@ namespace rct3::scene::park
         if (const auto ride = std::exchange(park->designs.asked, std::nullopt); ride && ride->value < park->rides.rides.size())
             open_design_files(park, front, *ride);
         const ParkGame designs { .folder = config::UserFolder::Coasters };
-        (void)update_save_browser(*device, park->designs.browser, design_dialog(park), park->designs.windows_opened, designs, [&](const std::filesystem::path&) {
+        (void)update_save_browser(device, &park->designs.browser, design_dialog(park), park->designs.windows_opened, &designs, [&](const std::filesystem::path&) {
             const auto ride = park->designs.ride;
             std::vector<std::byte> bytes = ride && ride->value < park->rides.rides.size() ? track::ride_design_file(park, *ride, &front->assets) : std::vector<std::byte> { };
             // The build lists read the designs again, the new one among them.
@@ -185,7 +185,7 @@ namespace rct3::scene::park
         if (auto question = park->desktop->root().find_as<ui::widgets::QuestionBox>(kLoadQuestionName))
             if (const auto answer = question->take_answer(); answer && *answer < 2)
                 open_files(park, front, *answer == 0 ? ui::screens::dialogs::FileDialogMode::Save : ui::screens::dialogs::FileDialogMode::Load);
-        if (auto picked = update_save_browser(*device, park->saves, file_dialog(park), park->file_windows_opened, park->game, [park](const std::filesystem::path& path) {
+        if (auto picked = update_save_browser(device, &park->saves, file_dialog(park), park->file_windows_opened, &park->game, [park](const std::filesystem::path& path) {
                 // Saved again, it is offered under this name.
                 park->file = path;
                 // In a career, the game the scenario resumes from.
@@ -207,13 +207,13 @@ namespace rct3::scene::park
         if (const auto follow = std::exchange(park->footpaths.follow_changed, std::nullopt))
         {
             front->live->options.set(config::game::GameOption::PathCameraFollow, *follow ? 1.0f : 0.0f);
-            save_front_end_options(*front);
+            save_front_end_options(front);
         }
         if (!park->options)
             return;
         park->options->update();
         if (park->options->take_closed())
-            save_front_end_options(*front);
+            save_front_end_options(front);
     }
 
     FrontEndRequests take_park_window_requests(ParkScene* park, FrontEndScene* front)
@@ -247,14 +247,14 @@ namespace rct3::scene::park
 
     void close_park_windows(render::Device* device, ParkScene* park, FrontEndScene* front)
     {
-        destroy_save_browser(*device, park->saves);
-        destroy_save_browser(*device, park->structures.browser);
-        destroy_save_browser(*device, park->designs.browser);
+        destroy_save_browser(device, &park->saves);
+        destroy_save_browser(device, &park->structures.browser);
+        destroy_save_browser(device, &park->designs.browser);
         if (!park->options)
             return;
         park->options->close();
         if (park->options->take_closed())
-            save_front_end_options(*front);
+            save_front_end_options(front);
         park->options.reset();
     }
 

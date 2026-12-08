@@ -21,12 +21,12 @@ namespace rct3::scene
     {
 
         // The window in logical units, after choosing the scale.
-        ui::Rect begin(render::Device& device, ui::DrawList& list, std::optional<f32> chosen)
+        ui::Rect begin(render::Device* device, ui::DrawList* list, std::optional<f32> chosen)
         {
-            const render::Extent extent = device.extent();
-            list.clear();
-            list.set_scale(ui::interface_scale(static_cast<f32>(extent.height), chosen, device.render_scale()));
-            return { 0, 0, static_cast<f32>(extent.width) / list.scale(), static_cast<f32>(extent.height) / list.scale() };
+            const render::Extent extent = device->extent();
+            list->clear();
+            list->set_scale(ui::interface_scale(static_cast<f32>(extent.height), chosen, device->render_scale()));
+            return { 0, 0, static_cast<f32>(extent.width) / list->scale(), static_cast<f32>(extent.height) / list->scale() };
         }
 
         // The movies a logo may have, best first: only the first release has them.
@@ -41,14 +41,14 @@ namespace rct3::scene
         };
 
         // A movie that cannot be read is left out: its logo's picture shows instead, if the install has one.
-        void load_movies(render::Device& device, const config::game::GameInstall& install, StartupScreen& screen)
+        void load_movies(render::Device* device, const config::game::GameInstall* install, StartupScreen* screen)
         {
             for (const MovieChoice& choice : kMovies)
                 for (const std::string_view name : choice.files)
                 {
                     if (name.empty())
                         break;
-                    const auto file = install.find(name);
+                    const auto file = install->find(name);
                     if (!file)
                         continue;
                     auto movie = video::wmv::WmvMovie::open(*file);
@@ -58,50 +58,50 @@ namespace rct3::scene
                         continue;
                     }
                     const std::vector<std::byte> white(static_cast<usize>(movie->width()) * movie->height() * 4, std::byte { 255 });
-                    auto texture = device.create_texture({ movie->width(), movie->height(), render::TextureFormat::Rgba8, white, name });
+                    auto texture = device->create_texture({ movie->width(), movie->height(), render::TextureFormat::Rgba8, white, name });
                     if (!texture)
                     {
                         logging::logger("startup").warning("startup movie: {}: {}", name, texture.error());
                         continue;
                     }
                     const ui::UiTexture picture { *texture, static_cast<f32>(movie->width()), static_cast<f32>(movie->height()) };
-                    screen.movies.emplace(std::string(choice.logo), StartupMovie { std::move(*movie), *file, picture, std::nullopt });
+                    screen->movies.emplace(std::string(choice.logo), StartupMovie { std::move(*movie), *file, picture, std::nullopt });
                     break;
                 }
         }
 
-        std::expected<void, std::string> load(render::Device& device, const config::game::GameInstall& install, StartupScreen& screen)
+        std::expected<void, std::string> load(render::Device* device, const config::game::GameInstall* install, StartupScreen* screen)
         {
-            const auto banner = install.find(ui::screens::loading_screen::kLogoFile);
+            const auto banner = install->find(ui::screens::loading_screen::kLogoFile);
             if (!banner)
                 return std::unexpected(std::format("{} not found", ui::screens::loading_screen::kLogoFile));
             auto images = ui::load_image_set(*banner);
             if (!images)
                 return std::unexpected(std::format("banner: {}", images.error()));
-            auto logos = ui::upload_textures(device, *images);
+            auto logos = ui::upload_textures(*device, *images);
             if (!logos)
                 return std::unexpected(logos.error());
-            screen.logos = std::move(*logos);
+            screen->logos = std::move(*logos);
 
             return { };
         }
 
     } // namespace
 
-    std::expected<StartupScreen, std::string> create_startup_screen(render::Device& device, const config::game::GameInstall& install, const ui::StartupOptions& options)
+    std::expected<StartupScreen, std::string> create_startup_screen(render::Device* device, const config::game::GameInstall* install, ui::StartupOptions options)
     {
         StartupScreen screen;
-        auto renderer = ui::create_ui_renderer(device);
+        auto renderer = ui::create_ui_renderer(*device);
         if (!renderer)
             return std::unexpected(renderer.error());
         screen.renderer = *renderer;
-        if (auto loaded = load(device, install, screen); !loaded)
+        if (auto loaded = load(device, install, &screen); !loaded)
         {
-            destroy_startup_screen(device, screen);
+            destroy_startup_screen(device, &screen);
             return std::unexpected(loaded.error());
         }
 
-        load_movies(device, install, screen);
+        load_movies(device, install, &screen);
 
         // Steps whose logo is missing are left out rather than shown blank. A movie's step lasts as long as
         // the movie, its last second the step's fade out.
@@ -120,10 +120,10 @@ namespace rct3::scene
         return screen;
     }
 
-    void update_startup_movie(render::Device& device, StartupScreen& screen, audio::AudioEngine* audio)
+    void update_startup_movie(render::Device* device, StartupScreen* screen, audio::AudioEngine* audio)
     {
-        const auto frame = screen.sequence.frame();
-        for (auto& [logo, m] : screen.movies)
+        const auto frame = screen->sequence.frame();
+        for (auto& [logo, m] : screen->movies)
         {
             const bool current = frame && frame->image == logo;
             if (!current)
@@ -134,7 +134,7 @@ namespace rct3::scene
                 continue;
             }
             if (m.movie.advance(frame->time.value))
-                device.update_texture(m.picture.handle, std::as_bytes(m.movie.picture()));
+                device->update_texture(m.picture.handle, std::as_bytes(m.movie.picture()));
             if (!audio)
                 continue;
             if (!m.sounded)
@@ -153,26 +153,26 @@ namespace rct3::scene
         }
     }
 
-    void stop_startup_sound(StartupScreen& screen, audio::AudioEngine& audio)
+    void stop_startup_sound(StartupScreen* screen, audio::AudioEngine* audio)
     {
-        for (auto& [_, m] : screen.movies)
+        for (auto& [_, m] : screen->movies)
         {
             if (m.sound)
-                m.sound->stop(audio);
+                m.sound->stop(*audio);
             m.sound.reset();
         }
     }
 
-    void draw_startup_logo(render::Device& device, StartupScreen& screen)
+    void draw_startup_logo(render::Device* device, StartupScreen* screen)
     {
-        const ui::Rect view = begin(device, screen.list, screen.scale);
-        screen.list.fill(view, ui::kWhite);
-        if (const auto frame = screen.sequence.frame())
+        const ui::Rect view = begin(device, &screen->list, screen->scale);
+        screen->list.fill(view, ui::kWhite);
+        if (const auto frame = screen->sequence.frame())
         {
             // A movie plays as it is: it fades in and out on its own.
-            const auto movie = screen.movies.find(frame->image);
-            const auto logo = screen.logos.find(frame->image);
-            const ui::UiTexture* shown = movie != screen.movies.end() ? &movie->second.picture : logo != screen.logos.end() ? &logo->second : nullptr;
+            const auto movie = screen->movies.find(frame->image);
+            const auto logo = screen->logos.find(frame->image);
+            const ui::UiTexture* shown = movie != screen->movies.end() ? &movie->second.picture : logo != screen->logos.end() ? &logo->second : nullptr;
             if (shown)
             {
                 const f32 fit = std::min(view.width() / shown->width, view.height() / shown->height);
@@ -180,35 +180,35 @@ namespace rct3::scene
                 const f32 h = shown->height * fit;
                 const f32 x = std::round((view.width() - w) / 2);
                 const f32 y = std::round((view.height() - h) / 2);
-                const f32 opacity = movie != screen.movies.end() ? 1.0f : frame->opacity;
+                const f32 opacity = movie != screen->movies.end() ? 1.0f : frame->opacity;
                 const auto alpha = static_cast<u8>(std::lround(opacity * 255));
-                screen.list.image({ x, y, x + w, y + h }, ui::texture_id(shown->handle), { 0, 0, 1, 1 }, { 255, 255, 255, alpha });
+                screen->list.image({ x, y, x + w, y + h }, ui::texture_id(shown->handle), { 0, 0, 1, 1 }, { 255, 255, 255, alpha });
             }
         }
-        ui::render_draw_list(device, screen.renderer, screen.list);
+        ui::render_draw_list(*device, screen->renderer, screen->list);
     }
 
-    void draw_loading_screen(render::Device& device, StartupScreen& screen)
+    void draw_loading_screen(render::Device* device, StartupScreen* screen)
     {
         // In pixels, like the park's loading screen. Only the logo: the strings and fonts are what is loading.
         namespace loading = ui::screens::loading_screen;
-        const render::Extent extent = device.extent();
-        screen.list.clear();
-        screen.list.set_scale(1);
+        const render::Extent extent = device->extent();
+        screen->list.clear();
+        screen->list.set_scale(1);
         loading::Look look;
-        if (const auto logo = screen.logos.find(loading::kLogo); logo != screen.logos.end())
+        if (const auto logo = screen->logos.find(loading::kLogo); logo != screen->logos.end())
             look.logo = loading::Picture { ui::texture_id(logo->second.handle), logo->second.width, logo->second.height };
-        loading::draw(screen.list, { 0, 0, static_cast<f32>(extent.width), static_cast<f32>(extent.height) }, look, { });
-        ui::render_draw_list(device, screen.renderer, screen.list);
+        loading::draw(screen->list, { 0, 0, static_cast<f32>(extent.width), static_cast<f32>(extent.height) }, look, { });
+        ui::render_draw_list(*device, screen->renderer, screen->list);
     }
 
-    void destroy_startup_screen(render::Device& device, StartupScreen& screen)
+    void destroy_startup_screen(render::Device* device, StartupScreen* screen)
     {
-        for (auto& [_, m] : screen.movies)
-            device.destroy_texture(m.picture.handle);
-        ui::destroy_textures(device, screen.logos);
-        ui::destroy_ui_renderer(device, screen.renderer);
-        screen = { };
+        for (auto& [_, m] : screen->movies)
+            device->destroy_texture(m.picture.handle);
+        ui::destroy_textures(*device, screen->logos);
+        ui::destroy_ui_renderer(*device, screen->renderer);
+        *screen = { };
     }
 
 } // namespace rct3::scene

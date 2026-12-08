@@ -85,27 +85,27 @@ namespace rct3::scene
         ParkGame game;                             ///< What that park is played as
     };
 
-    [[nodiscard]] std::expected<FrontEndScene, std::string> create_front_end_scene(render::Device& device, const config::game::GameInstall& install, FrontEndSceneSetup setup);
+    [[nodiscard]] std::expected<FrontEndScene, std::string> create_front_end_scene(render::Device* device, const config::game::GameInstall* install, FrontEndSceneSetup setup);
 
     /// Lays out for the device's size and routes the pointer, given in framebuffer pixels, and the keys.
     /// Returns whether the interface has the pointer.
-    bool update_front_end_scene(render::Device& device, FrontEndScene& scene, const ui::PointerState& pointer_pixels, const ui::KeyboardState& keyboard, units::Seconds elapsed);
+    bool update_front_end_scene(render::Device* device, FrontEndScene* scene, const ui::PointerState* pointer_pixels, const ui::KeyboardState* keyboard, units::Seconds elapsed);
 
     /// The interface's scale on the device.
-    [[nodiscard]] f32 front_end_scale(const render::Device& device, const FrontEndScene& scene);
+    [[nodiscard]] f32 front_end_scale(const render::Device* device, const FrontEndScene* scene);
 
     /// What the user asked for since the last call.
-    [[nodiscard]] FrontEndRequests take_front_end_requests(FrontEndScene& scene);
+    [[nodiscard]] FrontEndRequests take_front_end_requests(FrontEndScene* scene);
 
     /// True while the interface waits for a key combination, which should then do nothing else.
-    [[nodiscard]] bool front_end_waiting_for_keys(const FrontEndScene& scene);
+    [[nodiscard]] bool front_end_waiting_for_keys(const FrontEndScene* scene);
 
     /// Writes the options to the options file, if there is one.
-    void save_front_end_options(const FrontEndScene& scene);
+    void save_front_end_options(const FrontEndScene* scene);
 
-    void draw_front_end_scene(render::Device& device, FrontEndScene& scene);
+    void draw_front_end_scene(render::Device* device, FrontEndScene* scene);
 
     /// Saves the options if their window is still open, and frees the scene.
-    void destroy_front_end_scene(render::Device& device, FrontEndScene& scene);
+    void destroy_front_end_scene(render::Device* device, FrontEndScene* scene);
 
 } // namespace rct3::scene

@@ -217,7 +217,7 @@ namespace rct3::scene
             if (scene.building.ride == index && course && !course->closed)
                 if (const auto runs = simulation::coaster_of(*course, ride); runs && runs->shuttle == simulation::Shuttle::None)
                     return false;
-            track::stand_trains(scene, index);
+            track::stand_trains(&scene, index);
             const std::array coaster { course ? simulation::coaster_of(*course, ride) : std::nullopt };
             save::model::RideModel one;
             one.rides.push_back(ride);
@@ -245,7 +245,7 @@ namespace rct3::scene
             park::seat_flat_ride(device, scene, index);
             if (assets.install && ride.kind == save::model::RideKind::Tracked)
                 park::replace_ride_cars(device, scene, *assets.install, index);
-            track::ready_boats(scene, index);
+            track::ready_boats(&scene, index);
             logging::logger("park").info("{} joins the paths", ride.base.name);
             return true;
         });
@@ -1000,7 +1000,7 @@ namespace rct3::scene
             using Kind = simulation::actions::BuiltAttraction::Kind;
             if (built.kind == Kind::TrackedRide)
             {
-                track::show_new_tracked_ride(scene, assets, built.attraction);
+                track::show_new_tracked_ride(&scene, &assets, built.attraction);
                 continue;
             }
             const auto stall = built.kind == Kind::Stall ? simulation::actions::stall_of(scene.rides, built.attraction) : std::nullopt;
@@ -1139,7 +1139,7 @@ namespace rct3::scene
             const usize station = p.stations.empty() || p.base ? 0 : rct3::park::ride::door_station(p.stations, ride.stations, *p.door);
             // Its station's platforms, which show steps down to the door, are built as it is placed.
             if (ride.kind != save::model::RideKind::Flat)
-                (void)track::read_platforms(scene, save::model::RideIndex { p.placed.index }, assets);
+                (void)track::read_platforms(&scene, save::model::RideIndex { p.placed.index }, &assets);
             simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PlaceRideDoor { .ride = ride.base.id, .door = { .col = p.door->col, .row = p.door->row, .turn = p.door->turn, .height = p.site->height }, .exit = p.step == RidePlacing::Step::Exit, .station = station, .symbol = o->symbol, .overlay = o->overlay });
             p.door.reset();
             p.ghost_mesh = { };

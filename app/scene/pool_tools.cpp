@@ -763,7 +763,7 @@ namespace rct3::scene
             return;
         for (usize ride = 0; ride < scene.rides.rides.size() && ride < scene.track_rules.size(); ++ride)
             if (scene.track_rules[ride].pool_ride && !scene.rides.rides[ride].base.demolished)
-                (void)track::read_platforms(scene, save::model::RideIndex { ride }, assets);
+                (void)track::read_platforms(&scene, save::model::RideIndex { ride }, &assets);
     }
 
     void show_changed_pools(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets)

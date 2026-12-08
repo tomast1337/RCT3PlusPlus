@@ -68,7 +68,7 @@ namespace rct3::scene::park::frame
 
     void put_tools_away(ParkScene* scene, bool keep_doors)
     {
-        track::close_track_building(*scene);
+        track::close_track_building(scene);
         if (!keep_doors || scene->placing.step == RidePlacing::Step::Ride || scene->placing.step == RidePlacing::Step::Scenery)
             stop_ride_placing(*scene);
         close_footpath_panel(*scene);
@@ -109,7 +109,7 @@ namespace rct3::scene::park::frame
             else if (pressed == ui::screens::park_view::ParkTool::Paths)
             {
                 tools->close_menu();
-                track::close_track_building(*scene); // One tool panel at the bottom left at a time
+                track::close_track_building(scene); // One tool panel at the bottom left at a time
                 stop_ride_placing(*scene);
                 stop_land_tools(*scene);
                 stop_deleting(*scene);
@@ -121,7 +121,7 @@ namespace rct3::scene::park::frame
             {
                 if (*item == ui::screens::park_view::ToolItem::ShapeGround || *item == ui::screens::park_view::ToolItem::PaintGround || *item == ui::screens::park_view::ToolItem::Water || *item == ui::screens::park_view::ToolItem::Waterfalls)
                 {
-                    track::close_track_building(*scene);
+                    track::close_track_building(scene);
                     stop_ride_placing(*scene);
                     close_footpath_panel(*scene);
                     stop_deleting(*scene);
@@ -132,7 +132,7 @@ namespace rct3::scene::park::frame
                 }
                 else if (*item == ui::screens::park_view::ToolItem::DeleteOne || *item == ui::screens::park_view::ToolItem::DeleteArea)
                 {
-                    track::close_track_building(*scene);
+                    track::close_track_building(scene);
                     stop_ride_placing(*scene);
                     close_footpath_panel(*scene);
                     stop_land_tools(*scene);
@@ -148,7 +148,7 @@ namespace rct3::scene::park::frame
                 }
                 else if (*item == ui::screens::park_view::ToolItem::StructureGrab || *item == ui::screens::park_view::ToolItem::StructureList)
                 {
-                    track::close_track_building(*scene);
+                    track::close_track_building(scene);
                     stop_ride_placing(*scene);
                     close_footpath_panel(*scene);
                     stop_land_tools(*scene);
@@ -159,7 +159,7 @@ namespace rct3::scene::park::frame
                 else if (*item == ui::screens::park_view::ToolItem::Pools)
                 {
                     // The pools button opens the pool panel, as in the game, not a list.
-                    track::close_track_building(*scene);
+                    track::close_track_building(scene);
                     stop_ride_placing(*scene);
                     close_footpath_panel(*scene);
                     stop_land_tools(*scene);
@@ -242,7 +242,7 @@ namespace rct3::scene::park::frame
                 {
                     stop_enclosing(*scene);
                     stop_ride_placing(*scene);
-                    track::close_track_building(*scene);
+                    track::close_track_building(scene);
                     close_footpath_panel(*scene);
                     stop_land_tools(*scene);
                     stop_deleting(*scene);
@@ -252,7 +252,7 @@ namespace rct3::scene::park::frame
                 {
                     stop_pooling(*scene);
                     stop_ride_placing(*scene);
-                    track::close_track_building(*scene);
+                    track::close_track_building(scene);
                     close_footpath_panel(*scene);
                     stop_land_tools(*scene);
                     stop_deleting(*scene);
@@ -262,14 +262,14 @@ namespace rct3::scene::park::frame
                 {
                     stop_enclosing(*scene);
                     stop_pooling(*scene);
-                    track::close_track_building(*scene);
+                    track::close_track_building(scene);
                     close_footpath_panel(*scene);
                     stop_land_tools(*scene);
                     stop_deleting(*scene);
                     stop_structure_tools(*scene);
                     building = picked->kind != rct3::park::BuildKind::Scenery;
                 }
-                else if (track::new_tracked_ride(*scene, *picked, *assets))
+                else if (track::new_tracked_ride(scene, &*picked, assets))
                 {
                     stop_enclosing(*scene);
                     stop_pooling(*scene);

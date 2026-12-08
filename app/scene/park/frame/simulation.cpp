@@ -90,7 +90,7 @@ namespace rct3::scene::park::frame
             show_changed_scenery(*device, *scene, *assets);
             show_changed_paths(*device, *scene, *assets);
             show_changed_ground(*device, *scene, *assets);
-            track::show_changed_trains(*device, *scene, *assets);
+            track::show_changed_trains(device, scene, assets);
             show_changed_park(*device, *scene, *assets);
             show_changed_pools(*device, *scene, *assets);
             show_changed_zoo(*device, *scene, *assets);
@@ -117,8 +117,8 @@ namespace rct3::scene::park::frame
                 const bool trains = r.mode != save::model::OperatingMode::LazyRiver && (coaster || boats);
                 if (trains)
                 {
-                    track::ready_trains(*scene, *assets->install, ride);
-                    track::ask_trains(*scene, *assets->install, ride, r.train_count.value_or(0), r.cars_per_train.value_or(0));
+                    track::ready_trains(scene, &*assets->install, ride);
+                    track::ask_trains(scene, &*assets->install, ride, r.train_count.value_or(0), r.cars_per_train.value_or(0));
                 }
                 if (std::vector<save::model::RideIndex>& joining = trains ? scene->readied : scene->placing.unjoined; !ghosted && (ride.value >= scene->ride_entities.size() || scene->ride_entities[ride.value] == entt::null) && !std::ranges::contains(joining, ride))
                     joining.push_back(ride);
@@ -127,7 +127,7 @@ namespace rct3::scene::park::frame
             }
             show_changed_attractions(*device, *scene, *assets);
             show_changed_demolished(*scene, *assets);
-            track::show_changed_track(*scene, *assets);
+            track::show_changed_track(scene, assets);
             // Rides, stalls and facilities placed join the paths on the tick a path reaches them, on every machine alike.
             join_placed_rides(*device, *scene, *assets);
         }
@@ -328,7 +328,7 @@ namespace rct3::scene::park::frame
             for (usize i = 0; i < scene->ride_entities.size() && i < scene->rides.rides.size(); ++i)
                 if (auto* stalls = scene->ride_entities[i] != entt::null ? scene->sim.registry.try_get<simulation::TrainStalls>(scene->ride_entities[i]) : nullptr)
                     for (const glm::vec3& at : std::exchange(stalls->found, { }))
-                        track::tell_stall(*scene, *assets, scene->rides.rides[i], at);
+                        track::tell_stall(scene, assets, &scene->rides.rides[i], at);
         }
 
     } // namespace

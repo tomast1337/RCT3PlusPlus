@@ -760,7 +760,7 @@ namespace rct3::scene::park
         {
             const auto& lift = r < scene.track_rules.size() ? scene.track_rules[r].lift_car : std::nullopt;
             const auto& course = r < scene.courses.size() ? scene.courses[r] : std::nullopt;
-            const auto file = lift && course && !course->lifts.empty() ? track::train_file(install, lift->train) : std::nullopt;
+            const auto file = lift && course && !course->lifts.empty() ? track::train_file(&install, lift->train) : std::nullopt;
             if (!file)
                 continue;
             std::string path = std::filesystem::relative(*file, install.root()).generic_string();
@@ -1130,7 +1130,7 @@ namespace rct3::scene::park
                     simulation::bar_children(scene.sim, scene.ride_entities, simulation::ride_flags(scene.rides, [&](std::string_view path) { return install.find(path); }));
                     for (const auto kind : simulation::ride_kinds(scene.rides, [&](std::string_view path) { return install.find(path); }))
                         scene.ride_groups.push_back(kind ? simulation::ride_group(*kind) : simulation::RideGroup::Other);
-                    simulation::import_boats(scene.sim, scene.rides, scene.ride_entities, scene.courses, scene.grid, world.water.bodies, track::boat_obstacles(scene));
+                    simulation::import_boats(scene.sim, scene.rides, scene.ride_entities, scene.courses, scene.grid, world.water.bodies, track::boat_obstacles(&scene));
                     // Each kind of boat handles as its train sets it.
                     for (usize k = 0; k < scene.cars.size(); ++k)
                         if (const usize ride = scene.car_spots[k].ride.value; ride < scene.ride_entities.size() && scene.ride_entities[ride] != entt::null)

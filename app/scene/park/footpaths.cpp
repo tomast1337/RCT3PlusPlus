@@ -486,7 +486,7 @@ namespace rct3::scene::park
         /// rides find their way in.
         void sim_paths(ParkScene& scene, std::span<const save::model::PathTile> laid, std::span<const save::model::PathTile> gone)
         {
-            simulation::change_paths(scene.sim, laid, gone, scene.grid, scene.rides, scene.pools, scene.scenery_pool_extras, scene.footpaths.water.bodies, track::boat_obstacles(scene));
+            simulation::change_paths(scene.sim, laid, gone, scene.grid, scene.rides, scene.pools, scene.scenery_pool_extras, scene.footpaths.water.bodies, track::boat_obstacles(&scene));
         }
 
         /// Asks for `action`, the panel telling at once when the park cannot pay for it; once applied it shows

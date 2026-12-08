@@ -215,56 +215,56 @@ namespace rct3::scene::track
 
     /// Adds a new tracked ride of `item` (a ride built piece by piece) to the park, closed and without pieces, and
     /// opens the construction panel on it. False when its pieces cannot be found.
-    bool new_tracked_ride(park::ParkScene& scene, const rct3::park::BuildItem& item, const ui::InterfaceAssets& assets);
+    bool new_tracked_ride(park::ParkScene* scene, const rct3::park::BuildItem* item, const ui::InterfaceAssets* assets);
     /// Carries on from a design laid on the ride kept at `index` as LayDesign asked (`laid`): its trains fitted, then
     /// on to its window and its doors as a ride set down.
-    void show_design_laid(park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::RideIndex index, const simulation::actions::TrackLaid& laid);
+    void show_design_laid(park::ParkScene* scene, const ui::InterfaceAssets* assets, save::model::RideIndex index, const simulation::actions::TrackLaid* laid);
     /// Opens the tracked ride saved as `id`, begun as new_tracked_ride asked, for building, with its trains and rules.
-    void show_new_tracked_ride(park::ParkScene& scene, const ui::InterfaceAssets& assets, save::model::ObjectId id);
+    void show_new_tracked_ride(park::ParkScene* scene, const ui::InterfaceAssets* assets, save::model::ObjectId id);
 
     /// Opens the construction panel on the tracked ride `ride`, its pieces coming from
     /// the track overlay `overlay` (as a park names it). False when the ride has no track or the overlay
     /// cannot be read. The selection windows open new rides through this.
-    bool open_track_building(park::ParkScene& scene, save::model::RideIndex ride, std::string overlay, const ui::InterfaceAssets& assets);
+    bool open_track_building(park::ParkScene* scene, save::model::RideIndex ride, std::string overlay, const ui::InterfaceAssets* assets);
 
     /// Reads what the park's actions build the tracked ride `ride`'s platforms from: its track's pieces and its
     /// platform type's. Whether both are read.
-    bool read_platforms(park::ParkScene& scene, save::model::RideIndex ride, const ui::InterfaceAssets& assets);
+    bool read_platforms(park::ParkScene* scene, save::model::RideIndex ride, const ui::InterfaceAssets* assets);
 
     /// A click on the park at `at`, in interface units on a screen of `size`, while a ride is built. With no
     /// pieces yet, lays its first piece where the ghost shows it. Otherwise a click on one of its pieces picks
     /// it to build over, stepping on toward the end of it nearer the click; one at the track's open end goes
     /// back to building there. False, doing nothing, at other times.
-    bool track_building_click(park::ParkScene& scene, const ui::InterfaceAssets& assets, ui::Point at, ui::Point size);
+    bool track_building_click(park::ParkScene* scene, const ui::InterfaceAssets* assets, ui::Point at, ui::Point size);
 
     /// Closes the construction panel and leaves the building idle.
-    void close_track_building(park::ParkScene& scene);
+    void close_track_building(park::ParkScene* scene);
 
     /// The track overlay of the ride's built pieces, if it has any.
-    [[nodiscard]] std::optional<std::string> ride_track_overlay(const park::ParkScene& scene, save::model::RideIndex ride);
+    [[nodiscard]] std::optional<std::string> ride_track_overlay(const park::ParkScene* scene, save::model::RideIndex ride);
 
     /// What a piece of `shape`, standing as `object` (its model loaded), costs to lay on ride `ride`: more raised
     /// over the ground on a ride whose kind charges for height. Taking it away pays back from the same price.
-    [[nodiscard]] units::Money piece_price(const park::ParkScene& scene, save::model::RideIndex ride, const rct3::park::track::PieceShape& shape, const save::model::PlacedObject& object);
+    [[nodiscard]] units::Money piece_price(const park::ParkScene* scene, save::model::RideIndex ride, const rct3::park::track::PieceShape* shape, const save::model::PlacedObject* object);
 
     /// What ride `ride`'s track pieces cost to lay; nothing when its pieces cannot be read.
-    [[nodiscard]] units::Money track_cost(park::ParkScene& scene, save::model::RideIndex ride, const ui::InterfaceAssets& assets);
+    [[nodiscard]] units::Money track_cost(park::ParkScene* scene, save::model::RideIndex ride, const ui::InterfaceAssets* assets);
 
     /// The station pieces of the ride's track, which its entrance and exit stand beside.
-    [[nodiscard]] std::vector<save::model::TrackPiece> station_pieces(park::ParkScene& scene, save::model::RideIndex ride, const ui::InterfaceAssets& assets);
+    [[nodiscard]] std::vector<save::model::TrackPiece> station_pieces(park::ParkScene* scene, save::model::RideIndex ride, const ui::InterfaceAssets* assets);
 
     /// Handles the panel's events, and for a track with no pieces the pointer at `at` on a view of `size` (over
     /// the interface or not), the turn commands and Shift, held to raise or sink the first piece. Call once per
     /// update after the interface, `elapsed` after the last.
-    void update_track_building(render::Device& device, park::ParkScene& scene, const ui::InterfaceAssets& assets, i32 currency, ui::screens::info::DistanceUnits units, ui::Point at, ui::Point size, ToolInput input, std::span<const ui::PlayCommand> commands, units::Seconds elapsed);
+    void update_track_building(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets, i32 currency, ui::screens::info::DistanceUnits units, ui::Point at, ui::Point size, ToolInput input, std::span<const ui::PlayCommand> commands, units::Seconds elapsed);
 
     /// Posts the message that a test train of `ride` stalled at `at`, a point of its track: clicking it looks there.
-    void tell_stall(park::ParkScene& scene, const ui::InterfaceAssets& assets, const save::model::Ride& ride, glm::vec3 at);
+    void tell_stall(park::ParkScene* scene, const ui::InterfaceAssets* assets, const save::model::Ride* ride, glm::vec3 at);
 
     /// The arrows where the picked piece starts and ends (see park/build_arrows.hpp); empty while no piece is.
-    [[nodiscard]] rct3::park::TerrainMesh track_arrows(const park::ParkScene& scene);
+    [[nodiscard]] rct3::park::TerrainMesh track_arrows(const park::ParkScene* scene);
 
     /// Draws the ghost of the picked piece and its arrows, and any test train, with `transform` and `light`.
-    void draw_track_ghost(render::Device& device, const park::ParkScene& scene, const glm::mat4& transform, const render::SceneLight& light);
+    void draw_track_ghost(render::Device* device, const park::ParkScene* scene, const glm::mat4* transform, const render::SceneLight* light);
 
 } // namespace rct3::scene::track

@@ -464,13 +464,13 @@ namespace rct3::scene::park
     };
 
     /// What `animal`'s window shows of the animal `a` that changes as the park runs.
-    [[nodiscard]] inline AnimalDoing animal_doing(const entt::registry& r, entt::entity animal, const simulation::Animal& a)
+    [[nodiscard]] inline AnimalDoing animal_doing(const entt::registry* r, entt::entity animal, const simulation::Animal* a)
     {
-        const auto* thoughts = r.try_get<simulation::AnimalThoughts>(animal);
-        const auto* adoption = r.try_get<simulation::Adoption>(animal);
+        const auto* thoughts = r->try_get<simulation::AnimalThoughts>(animal);
+        const auto* adoption = r->try_get<simulation::Adoption>(animal);
         return {
-            .crated = a.job == simulation::AnimalJob::Crated,
-            .escaped = a.escaped,
+            .crated = a->job == simulation::AnimalJob::Crated,
+            .escaped = a->escaped,
             .thought_at = thoughts != nullptr && !thoughts->recent.empty() ? thoughts->recent.front().time.value : 0,
             .adopters = adoption != nullptr ? adoption->adopters.size() : 0,
             .fee = adoption != nullptr ? adoption->fee.value : simulation::Adoption { }.fee.value,
@@ -1055,49 +1055,49 @@ namespace rct3::scene::park
 
     /// Loads the park file at `path`, its objects as the game options ask. The strings must outlive the scene.
     /// Its random numbers come from `seed`: the same park and seed give the same park.
-    [[nodiscard]] std::expected<ParkScene, std::string> create_park_scene(render::Device& device, const config::game::GameInstall& install, const ui::StringTable& strings, const ui::Palette& palette, const config::game::GameOptions& options, const std::filesystem::path& path, random::Seed seed, const simulation::RatingModel& ratings, const ParkLoadReport& report = { });
+    [[nodiscard]] std::expected<ParkScene, std::string> create_park_scene(render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const ParkLoadReport& report = { });
 
     /// The parts of `scene` actions read and change, lent for applying them.
-    [[nodiscard]] simulation::actions::World action_world(ParkScene& scene);
+    [[nodiscard]] simulation::actions::World action_world(ParkScene* scene);
 
     void update_park_scene(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, const ui::KeyboardState* keyboard, units::Seconds elapsed);
 
     /// True once the player has confirmed leaving.
-    [[nodiscard]] bool take_park_leave(ParkScene& scene);
+    [[nodiscard]] bool take_park_leave(ParkScene* scene);
 
     /// True once after new messages came into the park's message drawer.
-    [[nodiscard]] bool take_park_alert(ParkScene& scene);
+    [[nodiscard]] bool take_park_alert(ParkScene* scene);
 
     /// The pointer's look over the park this frame (ui/park_cursor.hpp).
-    [[nodiscard]] ui::CursorKind park_scene_cursor(const ParkScene& scene);
+    [[nodiscard]] ui::CursorKind park_scene_cursor(const ParkScene* scene);
 
     /// Device pixels to each unit of the park's interface.
-    [[nodiscard]] f32 park_interface_scale(const render::Device& device, const ParkScene& scene);
+    [[nodiscard]] f32 park_interface_scale(const render::Device* device, const ParkScene* scene);
 
     /// Starts a ripple on the water under `at`, in interface units on a screen of `size`, if water is there. True
     /// if it did.
-    bool ripple_at(ParkScene& scene, ui::Point at, ui::Point size);
+    bool ripple_at(ParkScene* scene, ui::Point at, ui::Point size);
 
     /// Each kind's detail and draw distance, from the graphics options.
-    [[nodiscard]] rct3::park::object::LevelScales level_scales(const config::game::GameOptions& options);
+    [[nodiscard]] rct3::park::object::LevelScales level_scales(const config::game::GameOptions* options);
 
     /// The colour to clear to before drawing the park.
-    [[nodiscard]] render::Color park_background(const ParkScene& scene);
+    [[nodiscard]] render::Color park_background(const ParkScene* scene);
 
     /// Draws the park, then its interface over it unless `interface` is false (a screenshot of the park alone). The
     /// 3D view draws at `world_scale` of the screen's sides (ui::split_render_scale), stretched over the screen.
-    void draw_park_scene(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, bool interface, f32 world_scale);
+    void draw_park_scene(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, bool interface, f32 world_scale);
 
     /// The park as it stands, in our own format (see parkfile/saved_park.hpp): the original park it started
     /// from and the player's changes. Guests, staff and the simulation are not kept.
-    [[nodiscard]] std::vector<std::byte> save_park(const ParkScene& scene);
+    [[nodiscard]] std::vector<std::byte> save_park(const ParkScene* scene);
 
     /// Whether a box of the park's interface has the keyboard, or selected text to copy, so keys are not the game's.
-    [[nodiscard]] bool typing(const ParkScene& scene);
+    [[nodiscard]] bool typing(const ParkScene* scene);
 
     /// Has the simulated flat ride `ride` seat its riders on the object that has the
     /// seats, as flat_ride_timings finds it. Nothing for other rides, or one the simulation does not run.
-    void seat_flat_ride(render::Device& device, ParkScene& scene, save::model::RideIndex ride);
+    void seat_flat_ride(render::Device* device, ParkScene* scene, save::model::RideIndex ride);
 
     /// Which of a ride's cars add_ride_cars adds.
     enum class RideCarsAdded : u8
@@ -1108,54 +1108,54 @@ namespace rct3::scene::park
 
     /// Adds the cars of `count` rides from `from` on to the scene, where the park keeps them; cars
     /// without a kept place are left out.
-    void add_ride_cars(render::Device& device, ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex from, usize count, RideCarsAdded added = RideCarsAdded::TrainsAndLifts);
+    void add_ride_cars(render::Device* device, ParkScene* scene, const config::game::GameInstall* install, save::model::RideIndex from, usize count, RideCarsAdded added = RideCarsAdded::TrainsAndLifts);
 
-    void drop_ride_cars(ParkScene& scene, save::model::RideIndex ride);
+    void drop_ride_cars(ParkScene* scene, save::model::RideIndex ride);
 
     /// Has the scene's cars of ride `ride` be its trains' cars as they are now: those it had
     /// go and its trains' cars are added where they stand, boarded as board_tracked_ride boards them.
-    void replace_ride_cars(render::Device& device, ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex ride);
+    void replace_ride_cars(render::Device* device, ParkScene* scene, const config::game::GameInstall* install, save::model::RideIndex ride);
 
     /// Has `train`, of cars of `model` weighing `mass` in all, swing in a pool slide's trough as the car does (not at
     /// all for a car that does not) and, on a pool slide, be held back as its train's file has it.
-    void fit_car(simulation::Coaster& train, const rct3::park::object::ObjectModel& model, units::Mass mass, const rct3::park::track::TrackRules* rules);
+    void fit_car(simulation::Coaster* train, const rct3::park::object::ObjectModel* model, units::Mass mass, const rct3::park::track::TrackRules* rules);
 
     /// Loads the models of `cars` the scene does not have yet, and their pictures.
-    void load_car_models(ParkScene& scene, const config::game::GameInstall& install, const rct3::park::ride::RideCars& cars);
+    void load_car_models(ParkScene* scene, const config::game::GameInstall* install, const rct3::park::ride::RideCars* cars);
 
     /// Has the simulated tracked ride `ride` carry riders in its scene cars, boarding its
     /// first train at the station. Nothing for a ride the simulation does not run.
-    void board_tracked_ride(render::Device& device, ParkScene& scene, const config::game::GameInstall& install, save::model::RideIndex ride);
+    void board_tracked_ride(render::Device* device, ParkScene* scene, const config::game::GameInstall* install, save::model::RideIndex ride);
 
     /// Has `object` move on its own when its model has bones and it is scenery of no attraction,
     /// as animatronics are.
-    void animate_scenery(render::Device& device, ParkScene& scene, save::model::PlacedObjectIndex object);
+    void animate_scenery(render::Device* device, ParkScene* scene, save::model::PlacedObjectIndex object);
 
     /// The part every attraction has of `ref`, the ride's or the stall's; nothing when the park has no such one.
-    [[nodiscard]] save::model::AttractionCommon* attraction_common(ParkScene& scene, rct3::park::AttractionRef ref);
+    [[nodiscard]] save::model::AttractionCommon* attraction_common(ParkScene* scene, rct3::park::AttractionRef ref);
 
     /// Whether the object is a prop the panel can tell about: one of the park's own.
-    [[nodiscard]] bool clickable_prop(const ParkScene& scene, const save::model::PlacedObject& o);
+    [[nodiscard]] bool clickable_prop(const ParkScene* scene, const save::model::PlacedObject* o);
     /// Changes the object `index` by `change`. The objects' meshes are built beside the frame from the
     /// objects, so the build in hand is dropped first and another started with the change.
-    template<typename Change> void change_object(render::Device& device, ParkScene& scene, save::model::PlacedObjectIndex index, Change&& change)
+    template<typename Change> void change_object(render::Device* device, ParkScene* scene, save::model::PlacedObjectIndex index, Change&& change)
     {
-        if (index.value >= scene.objects.size())
+        if (index.value >= scene->objects.size())
             return;
-        if (scene.object_build.valid())
-            (void)scene.object_build.get();
-        change(scene.objects[index.value]);
+        if (scene->object_build.valid())
+            (void)scene->object_build.get();
+        change(scene->objects[index.value]);
         // Scenery its bones move is built again, in its new colours or not at all.
-        if (const auto boned = std::ranges::find_if(scene.boned_rides, [&](const ParkScene::BonedRide& b) { return b.object == index && b.ride == entt::null; }); boned != scene.boned_rides.end())
+        if (const auto boned = std::ranges::find_if(scene->boned_rides, [&](const ParkScene::BonedRide& b) { return b.object == index && b.ride == entt::null; }); boned != scene->boned_rides.end())
         {
-            scene.boned_rides.erase(boned);
+            scene->boned_rides.erase(boned);
             animate_scenery(device, scene, index);
         }
-        scene.levels = { };
-        scene.since_rebuild = kObjectRebuildInterval;
-        scene.supports.stale = true;
+        scene->levels = { };
+        scene->since_rebuild = kObjectRebuildInterval;
+        scene->supports.stale = true;
     }
 
-    void destroy_park_scene(render::Device& device, ParkScene& scene);
+    void destroy_park_scene(render::Device* device, ParkScene* scene);
 
 } // namespace rct3::scene::park

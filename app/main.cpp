@@ -1057,11 +1057,11 @@ int main(int argc, char** argv)
             shown = stage;
             device->begin_frame();
             device->begin_pass({ .clear_color = kBackground });
-            rct3::scene::park::draw_park_loading(*device, front->assets, front->list, stage, log_from);
+            rct3::scene::park::draw_park_loading(&*device, &front->assets, &front->list, stage, log_from);
             device->end_pass();
             device->end_frame();
         };
-        auto loaded = rct3::scene::park::create_park_scene(*device, *install, *front->assets.strings, front->assets.palette, front->live->options, path, seed.value_or(rct3::random::fresh_seed()), ride_ratings, report);
+        auto loaded = rct3::scene::park::create_park_scene(&*device, &*install, &*front->assets.strings, &front->assets.palette, &front->live->options, &path, seed.value_or(rct3::random::fresh_seed()), &ride_ratings, report);
         const f64 now = window->time();
         if (loaded)
         {
@@ -1372,7 +1372,7 @@ int main(int argc, char** argv)
                         input.middle = p.middle && input.pointer.present;
                         input.shift = p.shift;
                         input.control = p.control;
-                        if (!ImGui::GetIO().WantCaptureKeyboard && !rct3::scene::park::typing(*park))
+                        if (!ImGui::GetIO().WantCaptureKeyboard && !rct3::scene::park::typing(&*park))
                         {
                             // On the keys the player bound to the game's camera commands, unless they are being bound
                             // or typed into a box.
@@ -1411,7 +1411,7 @@ int main(int argc, char** argv)
                         if (const auto copied = park->desktop->take_clipboard())
                             window->set_clipboard(*copied);
                         auto sounds = park->desktop->take_sounds();
-                        if (rct3::scene::park::take_park_alert(*park))
+                        if (rct3::scene::park::take_park_alert(&*park))
                             sounds.push_back(rct3::ui::InterfaceSound::Message);
                         const auto view = park->riding_along() ? rct3::audio::ParkView::Riding : rct3::audio::ParkView::Overhead;
                         const f32 music_level = rct3::audio::park_music_level(rct3::park::eye(park->camera).y - park->camera.target.y, view);
@@ -1428,12 +1428,12 @@ int main(int argc, char** argv)
                         }
                         // Leaving, or loading another park in its place (asked for here or by a script): its loading
                         // screen shows next.
-                        const bool leave = rct3::scene::park::take_park_leave(*park);
+                        const bool leave = rct3::scene::park::take_park_leave(&*park);
                         if (leave || park_requests.park || park_to_load)
                         {
                             const prof::Scope zone("LeavePark");
                             rct3::scene::park::close_park_windows(*device, *park, *front);
-                            rct3::scene::park::destroy_park_scene(*device, *park);
+                            rct3::scene::park::destroy_park_scene(&*device, &*park);
                             park.reset();
                             if (audio && park_sounds)
                                 rct3::scene::park::stop_park_sounds(*audio, *park_sounds);
@@ -1478,7 +1478,7 @@ int main(int argc, char** argv)
                     if (ImGui::GetIO().WantCaptureMouse)
                         cursor = rct3::platform::Window::developer_cursor();
                     else if (phase == Phase::Running && park && front)
-                        cursor = rct3::scene::park::park_scene_cursor(*park);
+                        cursor = rct3::scene::park::park_scene_cursor(&*park);
                     else if (phase == Phase::Running && widgets)
                         cursor = widgets->desktop.cursor().value_or(cursor);
                     else if (phase == Phase::Running && front)
@@ -1499,7 +1499,7 @@ int main(int argc, char** argv)
                     prof::section("BeginFrame", [&] { device->begin_frame(); });
                     if (phase == Phase::Intro)
                         rct3::scene::update_startup_movie(*device, *startup, audio ? &*audio : nullptr);
-                    device->begin_pass({ .clear_color = park ? rct3::scene::park::park_background(*park) : kBackground });
+                    device->begin_pass({ .clear_color = park ? rct3::scene::park::park_background(&*park) : kBackground });
                     if (phase == Phase::Intro)
                     {
                         rct3::scene::draw_startup_logo(*device, *startup);
@@ -1514,13 +1514,13 @@ int main(int argc, char** argv)
                         if (widgets)
                             rct3::scene::draw_widget_demo(*device, *widgets);
                         else if (park && front)
-                            rct3::scene::park::draw_park_scene(*device, *park, front->assets, !screenshot || !script_shot.empty(), scales.world);
+                            rct3::scene::park::draw_park_scene(&*device, &*park, &front->assets, !screenshot || !script_shot.empty(), scales.world);
                         else if (park_to_load && front)
                         {
                             // Warnings from here on are this load's.
                             if (park_log_from == 0)
                                 park_log_from = rct3::logging::global().latest_sequence();
-                            rct3::scene::park::draw_park_loading(*device, front->assets, front->list, rct3::scene::park::ParkLoadStage::ReadFile, park_log_from);
+                            rct3::scene::park::draw_park_loading(&*device, &front->assets, &front->list, rct3::scene::park::ParkLoadStage::ReadFile, park_log_from);
                         }
                         else if (front)
                             rct3::scene::draw_front_end_scene(*device, *front);
@@ -1630,7 +1630,7 @@ int main(int argc, char** argv)
     {
         if (front)
             rct3::scene::park::close_park_windows(*device, *park, *front);
-        rct3::scene::park::destroy_park_scene(*device, *park);
+        rct3::scene::park::destroy_park_scene(&*device, &*park);
     }
     if (front)
         rct3::scene::destroy_front_end_scene(*device, *front);

@@ -493,7 +493,7 @@ namespace rct3::scene::park
         /// (show_changed_paths).
         void ask_paths(ParkScene& scene, const ui::InterfaceAssets& assets, simulation::actions::Action action)
         {
-            const simulation::actions::Outcome checked = simulation::actions::check(action_world(scene), action);
+            const simulation::actions::Outcome checked = simulation::actions::check(action_world(&scene), action);
             if (!checked && checked.error() == simulation::actions::Refusal::CannotAfford)
                 scene.footpaths.notice = std::u16string(assets.strings->get(kNoMoney));
             simulation::actions::ask(scene.actions, scene.sim, std::move(action));

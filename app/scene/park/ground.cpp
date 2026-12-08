@@ -85,7 +85,7 @@ namespace rct3::scene::park
         {
             if (images.empty())
                 return;
-            fit_texture_detail(scene, images);
+            fit_texture_detail(&scene, &images);
             if (scene.relief_maps)
                 rct3::park::add_relief_maps(images);
             auto uploaded = ui::upload_textures(device, images);

@@ -531,7 +531,7 @@ namespace rct3::scene
                 panel.colours = colours;
                 scene.fence_panels.push_back(panel.id);
                 scene.objects.push_back(std::move(panel));
-                park::animate_scenery(device, scene, save::model::PlacedObjectIndex { scene.objects.size() - 1 });
+                park::animate_scenery(&device, &scene, save::model::PlacedObjectIndex { scene.objects.size() - 1 });
             }
             scene.leans.merge(fence.leans);
         }

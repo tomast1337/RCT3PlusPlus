@@ -81,7 +81,7 @@ namespace rct3::scene::park
         usize flat_views(const ParkScene& scene, save::model::RideIndex ride, FlatEye eye)
         {
             usize count = 0;
-            while (flat_view(scene, ride, eye, count))
+            while (flat_view(&scene, ride, eye, count))
                 ++count;
             return count;
         }
@@ -91,7 +91,7 @@ namespace rct3::scene::park
         {
             std::vector<save::model::RideIndex> rides;
             for (save::model::RideIndex ride { }; ride.value < scene.rides.rides.size(); ++ride.value)
-                if (!scene.rides.rides[ride.value].base.demolished && (flat_view(scene, ride, FlatEye::Seat, 0) || flat_view(scene, ride, FlatEye::Fixed, 0)))
+                if (!scene.rides.rides[ride.value].base.demolished && (flat_view(&scene, ride, FlatEye::Seat, 0) || flat_view(&scene, ride, FlatEye::Fixed, 0)))
                     rides.push_back(ride);
             return rides;
         }
@@ -172,7 +172,7 @@ namespace rct3::scene::park
     {
         std::vector<usize> seats;
         for (usize i = 0; i < scene.cars.size() && i < scene.car_spots.size() && !scene.rides.rides.at(ride.value).base.demolished; ++i)
-            if (scene.car_spots[i].ride == ride && ride_eye(scene, i, eye))
+            if (scene.car_spots[i].ride == ride && ride_eye(&scene, i, eye))
                 seats.push_back(i);
         return seats;
     }
@@ -249,9 +249,9 @@ namespace rct3::scene::park
 
     void ride_cam(ParkScene& scene, const ui::InterfaceAssets& assets, save::model::RideIndex ride)
     {
-        if (flat_view(scene, ride, FlatEye::Seat, 0) || flat_view(scene, ride, FlatEye::Fixed, 0))
+        if (flat_view(&scene, ride, FlatEye::Seat, 0) || flat_view(&scene, ride, FlatEye::Fixed, 0))
         {
-            ride_flat(scene, assets, ride, flat_view(scene, ride, FlatEye::Seat, 0) ? FlatEye::Seat : FlatEye::Fixed, 0);
+            ride_flat(scene, assets, ride, flat_view(&scene, ride, FlatEye::Seat, 0) ? FlatEye::Seat : FlatEye::Fixed, 0);
             return;
         }
         const entt::entity e = ride.value < scene.ride_entities.size() ? scene.ride_entities[ride.value] : entt::null;
@@ -318,7 +318,7 @@ namespace rct3::scene::park
             else if (const auto at = std::ranges::find(rides, ride); (action == PreviousTrain || action == NextTrain) && at != rides.end())
             {
                 const save::model::RideIndex to = rides[step(static_cast<usize>(at - rides.begin()), rides.size())];
-                ride_flat(scene, assets, to, flat_view(scene, to, FlatEye::Seat, 0) ? FlatEye::Seat : FlatEye::Fixed, 0);
+                ride_flat(scene, assets, to, flat_view(&scene, to, FlatEye::Seat, 0) ? FlatEye::Seat : FlatEye::Fixed, 0);
             }
             return;
         }

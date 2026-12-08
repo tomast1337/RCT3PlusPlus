@@ -104,7 +104,7 @@ namespace rct3::scene::park::frame
                 const auto coaster = course ? simulation::coaster_of(*course, r) : std::nullopt;
                 // Laid but not run, its lift towers' cars stand at their feet all the same.
                 if (assets->install && r.base.state == save::model::AttractionState::Closed && course && !course->lifts.empty() && ride.value < scene->track_rules.size() && scene->track_rules[ride.value].lift_car && std::ranges::none_of(scene->car_spots, [&](const rct3::park::ride::CarSpot& s) { return s.ride == ride; }))
-                    add_ride_cars(*device, *scene, *assets->install, ride, 1, RideCarsAdded::LiftsOnly);
+                    add_ride_cars(device, scene, &*assets->install, ride, 1, RideCarsAdded::LiftsOnly);
                 // Boats sail off a dock that is only station, which no train could run round.
                 const bool boats = (r.mode == save::model::OperatingMode::Boat || r.mode == save::model::OperatingMode::WaterTransport) && course && std::ranges::contains(course->kinds, rct3::park::track::CourseKind::Station);
                 const bool on_foot = course && (!course->climbs.empty() || r.mode == save::model::OperatingMode::Aquarium);
@@ -344,7 +344,7 @@ namespace rct3::scene::park::frame
             scene->object_build.wait(); // The build beside the frame reads the objects actions change
         if (!scene->actions.waiting.empty() && scene->people_build.valid())
             scene->people_build.wait(); // And the people, who follow the ground
-        simulation::actions::World action_world = park::action_world(*scene);
+        simulation::actions::World action_world = park::action_world(scene);
         apply_park_actions(device, scene, assets, options, &action_world);
         if (!scene->actions.told.empty())
             scene->refusal = scene->actions.told.back();
@@ -438,7 +438,7 @@ namespace rct3::scene::park::frame
             animals_changed(*device, *scene);
         if (scene->simulate)
             show_simulated_state(scene, assets, options);
-        profiling::section("Cars", [&] { place_cars(*scene, viewer, rct3::park::view_projection(scene->camera, aspect(*device), scene->seat, scene->seat_across), elapsed, *options, *assets->strings); });
+        profiling::section("Cars", [&] { place_cars(scene, viewer, rct3::park::view_projection(scene->camera, aspect(device), scene->seat, scene->seat_across), elapsed, options, &*assets->strings); });
     }
 
 } // namespace rct3::scene::park::frame

@@ -270,7 +270,7 @@ namespace rct3::scene::park
             f.ride = &scene.rides.rides[ref.index];
             f.common = &f.ride->base;
             f.queue_signs = !scene.led_signs.hidden.contains(f.ride->base.id);
-            f.seats = flat_view(scene, ref.ride(), FlatEye::Seat, 0) || flat_view(scene, ref.ride(), FlatEye::Fixed, 0);
+            f.seats = flat_view(&scene, ref.ride(), FlatEye::Seat, 0) || flat_view(&scene, ref.ride(), FlatEye::Fixed, 0);
             f.music = scene.tune_labels;
             f.tune = audio::tune_of(f.ride->music, scene.tunes);
             f.low_friction = scene.low_friction.contains(f.ride->base.id);
@@ -542,7 +542,7 @@ namespace rct3::scene::park
             if (animal != nullptr)
             {
                 f.animal = *animal;
-                scene.shown_animal_doing = animal_doing(r, *scene.shown_animal, *animal);
+                scene.shown_animal_doing = animal_doing(&r, *scene.shown_animal, animal);
                 if (const auto* thoughts = r.try_get<simulation::AnimalThoughts>(*scene.shown_animal))
                     f.thoughts = thoughts->recent;
                 if (const auto* adoption = r.try_get<simulation::Adoption>(*scene.shown_animal))

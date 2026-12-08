@@ -46,7 +46,7 @@ namespace rct3::scene
                     fresh.emplace(key, picture);
             if (fresh.empty())
                 return;
-            park::fit_texture_detail(scene, fresh);
+            park::fit_texture_detail(&scene, &fresh);
             if (auto uploaded = ui::upload_textures(device, fresh))
                 drawn.textures.merge(*uploaded);
             else
@@ -140,7 +140,7 @@ namespace rct3::scene
         DrawnAnimals& drawn = scene.drawn_animals;
         for (save::model::PlacedObject shape : { animal_crate(), animal_helicopter(), animal_dart() })
             if (scene.models.contains(rct3::park::object::model_key(shape)))
-                park::add_textures(device, scene, rct3::park::moving_meshes(std::span(&shape, 1), scene.models, scene.grid).mesh.batches);
+                park::add_textures(&device, &scene, rct3::park::moving_meshes(std::span(&shape, 1), scene.models, scene.grid).mesh.batches);
         if (drawn.library)
         {
             for (const auto [e, animal] : scene.sim.registry.view<const simulation::Animal>().each())

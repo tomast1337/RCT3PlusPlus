@@ -201,7 +201,7 @@ namespace rct3::scene::park
                         !changed)
                         logging::logger("ui").warning("careers: {}", changed.error());
                 }
-                return save_park(park);
+                return save_park(&park);
             }))
             park.park_to_load = std::move(picked);
         if (const auto follow = std::exchange(park.footpaths.follow_changed, std::nullopt))

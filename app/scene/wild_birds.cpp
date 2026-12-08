@@ -63,7 +63,7 @@ namespace rct3::scene
                 images.emplace((*model)->picture_key, (*model)->picture);
         if (images.empty())
             return;
-        park::fit_texture_detail(scene, images);
+        park::fit_texture_detail(&scene, &images);
         if (auto uploaded = ui::upload_textures(device, images))
             drawn.textures.merge(*uploaded);
         else

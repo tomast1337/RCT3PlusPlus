@@ -47,7 +47,7 @@ namespace rct3::scene::park
 
     void demolish(ParkScene& scene, const ui::InterfaceAssets& assets, rct3::park::AttractionRef ref)
     {
-        const save::model::AttractionCommon* base = attraction_common(scene, ref);
+        const save::model::AttractionCommon* base = attraction_common(&scene, ref);
         if (base == nullptr || base->demolished)
             return;
         const bool ride = ref.kind == rct3::park::AttractionRef::Kind::Ride;
@@ -97,7 +97,7 @@ namespace rct3::scene::park
             }
             if (!gone.stall)
             {
-                drop_ride_cars(scene, ref.ride());
+                drop_ride_cars(&scene, ref.ride());
                 if (ref.index < scene.ride_entities.size())
                     scene.ride_entities[ref.index] = entt::null;
                 rejoin_queues(scene, assets, ref.ride());
@@ -138,7 +138,7 @@ namespace rct3::scene::park
                 if (!std::ranges::contains(attractions, owner->second))
                     attractions.push_back(owner->second);
             }
-            else if (clickable_prop(scene, o))
+            else if (clickable_prop(&scene, &o))
                 props.emplace_back(i);
         }
         std::vector<u64> paths;

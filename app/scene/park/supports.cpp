@@ -80,7 +80,7 @@ namespace rct3::scene::park
         SupportWatch& w = scene.supports;
         // Not while the objects' mesh build reads them: they are looked at once it is done, and no new build
         // starts while they are stale (refresh_objects), so the frame does not wait for one.
-        if (!w.stale || (scene.object_build.valid() && !ready(scene.object_build)))
+        if (!w.stale || (scene.object_build.valid() && !ready(&scene.object_build)))
             return;
         w.stale = false;
         auto started = std::chrono::steady_clock::now();

@@ -87,14 +87,14 @@ namespace rct3::scene::park::frame
                 place_objects(*scene);
             const auto object = rct3::park::object::pick_object(ray, scene->pick_boxes, scene->grid, [&](usize i) {
                 const save::model::PlacedObject& o = scene->objects[i];
-                return scene->show_scenery && !o.hidden && (scene->attractions.contains(o.id) || o.fixture || clickable_prop(*scene, o) || park_entrance(&scene->models, &o));
+                return scene->show_scenery && !o.hidden && (scene->attractions.contains(o.id) || o.fixture || clickable_prop(scene, &o) || park_entrance(&scene->models, &o));
             });
             std::vector<glm::mat4> placements;
             if (scene->show_people)
             {
                 placements.reserve(scene->shown_people.size());
                 for (const ShownPerson& p : scene->shown_people)
-                    placements.push_back(scene->simulate && p.guest != entt::null ? glm::translate(glm::mat4(1.0f), standing_at(*scene, p)) : p.pose.world);
+                    placements.push_back(scene->simulate && p.guest != entt::null ? glm::translate(glm::mat4(1.0f), standing_at(scene, &p)) : p.pose.world);
             }
             const auto person = rct3::park::object::pick_person(ray, placements, scene->grid);
             // An animal is hit in the box round its body at rest, a crate in about the crate's.
@@ -180,7 +180,7 @@ namespace rct3::scene::park::frame
         update_ride_placing(*device, *scene, *assets, pointer.position, { view.width(), view.height() }, tool_input, input->commands);
         update_land_tools(*device, *scene, *assets, pointer.position, { view.width(), view.height() }, tool_input, elapsed);
         update_enclosing(*device, *scene, *assets, pointer.position, { view.width(), view.height() }, tool_input);
-        update_pooling(*device, *scene, *assets, pointer.position, { view.width(), view.height() }, tool_input, typing(*scene) ? std::span<const ui::PlayCommand> { } : std::span(input->commands));
+        update_pooling(*device, *scene, *assets, pointer.position, { view.width(), view.height() }, tool_input, typing(scene) ? std::span<const ui::PlayCommand> { } : std::span(input->commands));
         // The area delete tool marks the tiles a drag spans; its panel clears them or deletes what stands there.
         DeleteTools& deleting = scene->deleting;
         const bool area = deleting.tool == DeleteTools::Tool::Area;
@@ -311,11 +311,11 @@ namespace rct3::scene::park::frame
                     // A changing room's window opens on the tab last open in one.
                     if (pool_room(*scene, o))
                         open_prop(*scene, *info, *picked.prop, *assets, *options, scene->room_tab.value_or(ui::screens::info::SceneryTab::RoomDetails));
-                    else if (clickable_prop(*scene, o))
+                    else if (clickable_prop(scene, &o))
                         open_prop(*scene, *info, *picked.prop, *assets, *options);
                 }
                 else
-                    ripple_at(*scene, pointer.position, { screen.width(), screen.height() });
+                    ripple_at(scene, pointer.position, { screen.width(), screen.height() });
             }
         }
         if (input->right || input->middle)

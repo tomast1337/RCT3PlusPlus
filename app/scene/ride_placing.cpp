@@ -242,9 +242,9 @@ namespace rct3::scene
                 simulation::bar_children(scene.sim, added, simulation::ride_flags(one, [&](std::string_view path) { return assets.install->find(path); }));
             if (const auto show = std::ranges::find(scene.shows, ride.base.id, &save::model::RideShow::ride); show != scene.shows.end())
                 park::stage_show(scene, *show);
-            park::seat_flat_ride(device, scene, index);
+            park::seat_flat_ride(&device, &scene, index);
             if (assets.install && ride.kind == save::model::RideKind::Tracked)
-                park::replace_ride_cars(device, scene, *assets.install, index);
+                park::replace_ride_cars(&device, &scene, &*assets.install, index);
             track::ready_boats(&scene, index);
             logging::logger("park").info("{} joins the paths", ride.base.name);
             return true;
@@ -419,7 +419,7 @@ namespace rct3::scene
             panel->hide();
         if (!p.item)
             return;
-        if (whole && !park::typing(scene))
+        if (whole && !park::typing(&scene))
         {
             for (const ui::PlayCommand c : commands)
             {
@@ -877,7 +877,7 @@ namespace rct3::scene
         simulation::actions::Changed& changed = scene.actions.changed;
         for (const u64 id : changed.painted_objects)
             if (const auto o = std::ranges::find(scene.objects, id, &save::model::PlacedObject::id); o != scene.objects.end())
-                park::change_object(device, scene, save::model::PlacedObjectIndex { static_cast<usize>(o - scene.objects.begin()) }, [](save::model::PlacedObject&) { });
+                park::change_object(&device, &scene, save::model::PlacedObjectIndex { static_cast<usize>(o - scene.objects.begin()) }, [](save::model::PlacedObject&) { });
         // New doors are placed again, and the fence round them, painted as it is.
         for (const save::model::ObjectId id : changed.redoored_rides)
             if (const auto ride = simulation::actions::ride_of(scene.rides, id))
@@ -919,7 +919,7 @@ namespace rct3::scene
                     const save::model::PlacedObject& o = scene.objects[i->value];
                     first = first.value_or(park::tile_point(scene.grid, { o.col, o.row }));
                     last = spot_of(o);
-                    park::change_object(device, scene, *i, [](save::model::PlacedObject&) { }); // Its bones let it go
+                    park::change_object(&device, &scene, *i, [](save::model::PlacedObject&) { }); // Its bones let it go
                     if (scene.shown_prop == *i)
                     {
                         scene.shown_prop.reset();
@@ -947,7 +947,7 @@ namespace rct3::scene
                 continue;
             ++scene.built;
             for (usize i = from->value; i < from->value + put.objects.size() && i < scene.objects.size(); ++i)
-                park::animate_scenery(device, scene, save::model::PlacedObjectIndex { i });
+                park::animate_scenery(&device, &scene, save::model::PlacedObjectIndex { i });
             const save::model::PlacedObject placed = scene.objects[from->value];
             const bool item = put.by == simulation::actions::PutScenery::By::Item;
             if (item && p.item && p.item->kind == rct3::park::BuildKind::Scenery)
@@ -994,7 +994,7 @@ namespace rct3::scene
         RidePlacing& p = scene.placing;
         // The placing tool still out on what was placed carries on from it.
         const auto placing = [&](rct3::park::BuildKind kind) { return p.item && p.item->kind == kind && p.step == RidePlacing::Step::Ride; };
-        const simulation::actions::World world = park::action_world(scene);
+        const simulation::actions::World world = park::action_world(&scene);
         for (const simulation::actions::BuiltAttraction& built : changed.built_attractions)
         {
             using Kind = simulation::actions::BuiltAttraction::Kind;
@@ -1023,7 +1023,7 @@ namespace rct3::scene
             if (built.kind == Kind::Stall)
             {
                 if (const auto o = std::ranges::find(scene.objects, spot.object, &save::model::PlacedObject::id); o != scene.objects.end())
-                    park::animate_scenery(device, scene, save::model::PlacedObjectIndex { static_cast<usize>(o - scene.objects.begin()) });
+                    park::animate_scenery(&device, &scene, save::model::PlacedObjectIndex { static_cast<usize>(o - scene.objects.begin()) });
                 if (placing(rct3::park::BuildKind::Shop))
                     stop_ride_placing(scene);
             }

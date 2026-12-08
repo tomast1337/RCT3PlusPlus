@@ -178,7 +178,7 @@ namespace rct3::scene
             if (step.cuts.empty())
                 return;
             if (!scene.land.cost_at)
-                scene.land.cost_at = park::tile_point(scene.grid, tile);
+                scene.land.cost_at = park::tile_point(&scene.grid, tile);
             simulation::actions::ask(scene.actions, scene.sim, std::move(step));
         }
 
@@ -309,7 +309,7 @@ namespace rct3::scene
             if (marked == l.marked && (scene.land_marks.count > 0) == !marked.empty())
                 return;
             l.marked = std::move(marked);
-            park::set_view_lines(device, scene.land_marks, mesh);
+            park::set_view_lines(&device, &scene.land_marks, &mesh);
         }
 
         void brush_shape(park::ParkScene& scene, ui::Point at, ui::Point size, bool over, units::Seconds elapsed)
@@ -714,10 +714,10 @@ namespace rct3::scene
         bool seated = false;
         for (const simulation::actions::GroundChanged& c : changed)
         {
-            const auto at = park::tile_point(scene.grid, { (c.first.col + c.last.col) / 2, (c.first.row + c.last.row) / 2 });
+            const auto at = park::tile_point(&scene.grid, { (c.first.col + c.last.col) / 2, (c.first.row + c.last.row) / 2 });
             if (c.by == simulation::actions::GroundChanged::By::Bought)
             {
-                park::float_money(scene, at, -c.cost); // The fence round the land follows (Changed::land_owned)
+                park::float_money(&scene, at, -c.cost); // The fence round the land follows (Changed::land_owned)
                 continue;
             }
             // A stroke shows one sum, where it first paid, that grows while the stroke goes and floats away once it stops.
@@ -726,7 +726,7 @@ namespace rct3::scene
                 const glm::vec3 sum_at = l.cost_at.value_or(at);
                 const auto sum = std::ranges::find_if(scene.money, [&](const park::FloatingMoney& m) { return m.at == sum_at && m.amount < units::Money { }; });
                 if (sum == scene.money.end())
-                    park::float_money(scene, sum_at, -c.cost);
+                    park::float_money(&scene, sum_at, -c.cost);
                 else
                 {
                     sum->amount -= c.cost;

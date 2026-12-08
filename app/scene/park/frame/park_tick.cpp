@@ -625,7 +625,7 @@ namespace rct3::scene::park::frame
                         const auto i = static_cast<usize>(shown - scene->shown_people.begin());
                         if (auto panel = scene->desktop->root().find_as<ui::screens::info::InfoPanel>(kInfoName); panel && scene->shown_person == i)
                             panel->hide();
-                        fire(*scene, i);
+                        fire(scene, i);
                     }
             }
         }

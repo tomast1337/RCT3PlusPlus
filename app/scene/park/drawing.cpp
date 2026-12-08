@@ -226,10 +226,10 @@ namespace rct3::scene::park
             if (parts.terrain && scene.show_ground && still)
                 profiling::section("Ground", [&] {
                     draw_ground(scene.ground_pipeline, [&](const rct3::park::GroundBatch& batch) { return !parts.faded_ground || !earth(batch); });
-                    draw_view_lines(device, scene, transform, light);
+                    draw_view_lines(&device, &scene, transform, &light);
                     if (parts.ghosts)
                         draw_footpath_ghost(device, scene, transform, light);
-                    draw_patrol(device, scene, transform, light);
+                    draw_patrol(&device, &scene, transform, &light);
                 });
             // Only the chunks the view reaches: for a shadow map, those in the sun's box round the camera, so ones
             // out of the camera's view still cast into it.
@@ -579,7 +579,7 @@ namespace rct3::scene::park
                 if (shown[k] >= scene.shown_people.size())
                     continue;
                 // Seated on a ride they stand idle instead.
-                rct3::park::person::PlacedPerson pose = pose_person(scene, shown[k], scene.people_clock, scene.simulate).value_or(rct3::park::person::PlacedPerson { .look = scene.shown_people[shown[k]].pose.look, .motion = rct3::park::person::motion::kIdle, .time = scene.clock });
+                rct3::park::person::PlacedPerson pose = pose_person(&scene, shown[k], scene.people_clock, scene.simulate).value_or(rct3::park::person::PlacedPerson { .look = scene.shown_people[shown[k]].pose.look, .motion = rct3::park::person::motion::kIdle, .time = scene.clock });
                 pose.level = 0;
                 pose.world = glm::translate(glm::mat4(1.0f), glm::vec3(first + kGap * static_cast<f32>(k), 0, 0));
                 placed.push_back(pose);

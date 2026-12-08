@@ -85,7 +85,7 @@ namespace rct3::scene::park::frame
                 wait_for_build(*scene);
             read_pool_ride_platforms(*scene, *assets);
             simulation::actions::apply_due(scene->actions, *action_world);
-            show_changed_people(*scene);
+            show_changed_people(scene);
             show_changed_looks(*device, *scene, *assets);
             show_changed_scenery(*device, *scene, *assets);
             show_changed_paths(*device, *scene, *assets);
@@ -216,7 +216,7 @@ namespace rct3::scene::park::frame
                         const auto i = static_cast<usize>(shown - scene->shown_people.begin());
                         if (auto panel = scene->desktop->root().find_as<ui::screens::info::InfoPanel>(kInfoName); panel && scene->shown_person == i)
                             panel->hide();
-                        fire(*scene, i);
+                        fire(scene, i);
                     }
                     else
                         r.destroy(e);

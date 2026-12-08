@@ -257,11 +257,11 @@ namespace rct3::scene::park::frame
     void update_overlays(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, units::Seconds elapsed)
     {
         ui::Desktop& desktop = *scene->desktop;
-        update_view_lines(*device, *scene);
+        update_view_lines(device, scene);
         if (auto heights = desktop.root().find_as<ui::widgets::WorldLabels>(kHeightsName))
         {
             const ui::Rect view = desktop.root().rect();
-            heights->labels = height_labels(*scene, { view.width(), view.height() }, info_units(*assets, *options).distance);
+            heights->labels = height_labels(scene, { view.width(), view.height() }, info_units(*assets, *options).distance);
             // While the park bar's highlights are on, the people the player picked have their name and what
             // they are doing floating over them.
             if (const auto bar = desktop.root().find_as<ui::screens::park_view::ParkBar>(kBarName); bar && bar->highlights() && view.width() > 0 && view.height() > 0)
@@ -283,7 +283,8 @@ namespace rct3::scene::park::frame
         if (auto money = desktop.root().find_as<ui::widgets::MoneyFloaters>(kMoneyName))
         {
             const ui::Rect view = desktop.root().rect();
-            money->floats = money_floats(*scene, { view.width(), view.height() }, ui::currency(*assets->strings, options->choice(config::game::GameOption::Currency)), elapsed);
+            const ui::Currency currency = ui::currency(*assets->strings, options->choice(config::game::GameOption::Currency));
+            money->floats = money_floats(scene, { view.width(), view.height() }, &currency, elapsed);
         }
         if (const auto picked = update_park_map(*device, scene->map, desktop, scene->grid, scene->camera, aspect(device), [&] { return map_people(scene->shown_people, &scene->sim); }, elapsed))
         {

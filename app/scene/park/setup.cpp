@@ -1269,13 +1269,13 @@ namespace rct3::scene::park
                         for (const save::model::PlacedObject& o : scene->objects)
                         {
                             // The park keeps two records of each house, alike but for their ids.
-                            if (o.overlay != kShelters || o.symbol == kHut || std::ranges::any_of(houses, [&](const simulation::AnimalHouse& h) { return h.troughs == tile_point(g, { o.col, o.row }); }))
+                            if (o.overlay != kShelters || o.symbol == kHut || std::ranges::any_of(houses, [&](const simulation::AnimalHouse& h) { return h.troughs == tile_point(&g, { o.col, o.row }); }))
                                 continue;
                             const auto model = scene->models.find(rct3::park::object::model_key(o));
                             std::array<i32, 2> span = model != scene->models.end() ? model->second.squares : std::array<i32, 2> { 1, 1 };
                             if (o.rotation % 2 != 0)
                                 std::swap(span[0], span[1]);
-                            const glm::vec3 middle = tile_point(g, { o.col, o.row });
+                            const glm::vec3 middle = tile_point(&g, { o.col, o.row });
                             const glm::vec2 half { static_cast<f32>(span[0]) * g.tile_size_x / 2, static_cast<f32>(span[1]) * g.tile_size_z / 2 };
                             simulation::AnimalHouse house { .object = o.id, .enclosure = enclosure_at({ middle.x, middle.z }), .troughs = middle, .low = glm::vec2 { middle.x, middle.z } - half, .high = glm::vec2 { middle.x, middle.z } + half };
                             const auto hut = std::ranges::min_element(scene->objects, { }, [&](const save::model::PlacedObject& h) { return h.symbol == kHut ? std::abs(h.col - o.col) + std::abs(h.row - o.row) : std::numeric_limits<i32>::max(); });
@@ -1300,7 +1300,7 @@ namespace rct3::scene::park
                             const auto hut = std::ranges::find(scene->objects, house.hut, &save::model::PlacedObject::id);
                             simulation::HouseCare care { .kind = placed != scene->objects.end() ? placed->symbol : std::string { } };
                             if (house.hut != 0 && hut != scene->objects.end())
-                                care.hut = tile_point(g, { hut->col, hut->row });
+                                care.hut = tile_point(&g, { hut->col, hut->row });
                             scene->sim.registry.emplace<simulation::HouseCare>(e, std::move(care));
                         }
                         simulation::import_animals(scene->sim, scene->people.zoo_animals, enclosure_at, [&](const save::model::ZooAnimal& z) { return ui::saved_animal_name(*strings, z); }, *park_model ? (*park_model)->clock.time : 0.0f, scene->people.guests, guests);
@@ -2044,7 +2044,7 @@ namespace rct3::scene::park
             device->destroy_pipeline(p);
         scene->front_only.clear();
         destroy_park_map(*device, scene->map);
-        drop_view_lines(*device, *scene);
+        drop_view_lines(device, scene);
         ui::destroy_textures(*device, scene->ground_textures);
         ui::destroy_textures(*device, scene->object_textures);
         ui::destroy_textures(*device, scene->people_textures);

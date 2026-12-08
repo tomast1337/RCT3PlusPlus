@@ -76,7 +76,7 @@ namespace rct3::scene::park
             for (const u64 id : gone.objects)
                 if (const auto o = std::ranges::find(scene.objects, id, &save::model::PlacedObject::id); o != scene.objects.end())
                 {
-                    at = at.value_or(tile_point(scene.grid, { o->col, o->row }));
+                    at = at.value_or(tile_point(&scene.grid, { o->col, o->row }));
                     const usize i = static_cast<usize>(o - scene.objects.begin());
                     std::erase_if(scene.boned_rides, [&](const ParkScene::BonedRide& b) { return b.object.value == i; });
                     scene.attractions.erase(id);
@@ -105,7 +105,7 @@ namespace rct3::scene::park
                     enclosures_changed(scene, assets); // Its gates close up
             }
             if (at)
-                float_money(scene, *at, gone.back);
+                float_money(&scene, *at, gone.back);
             if (scene.shown == ref)
             {
                 scene.shown.reset();

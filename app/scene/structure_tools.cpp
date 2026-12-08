@@ -206,7 +206,7 @@ namespace rct3::scene
             rct3::park::TerrainMesh mesh;
             for (const save::model::Tile m : marked_tiles(t, scene.grid))
                 rct3::park::tile_marks(mesh, scene.grid, m.col, m.row, m.col, m.row, rct3::park::TilePart::Whole, kMarkColour);
-            park::set_view_lines(device, scene.delete_marks, mesh);
+            park::set_view_lines(&device, &scene.delete_marks, &mesh);
             t.marks_changed = false;
         }
         if (t.tool != StructureTools::Tool::Place || !t.structure)

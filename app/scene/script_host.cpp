@@ -1585,7 +1585,7 @@ namespace rct3::scene
                     const auto* floating = r.try_get<simulation::Floating>(p.guest);
                     const auto* climbing = r.try_get<simulation::Climbing>(p.guest);
                     // Seated, in their seat; held, where they are drawn, under the pointer
-                    const glm::vec3 at = (errand != nullptr && errand->kind == simulation::ErrandKind::Riding && floating == nullptr && climbing == nullptr) || sitting != nullptr ? standing : park::held_at(park, p.guest).value_or(r.get<simulation::Pose>(p.guest).position);
+                    const glm::vec3 at = (errand != nullptr && errand->kind == simulation::ErrandKind::Riding && floating == nullptr && climbing == nullptr) || sitting != nullptr ? standing : park::held_at(&park, p.guest).value_or(r.get<simulation::Pose>(p.guest).position);
                     person["col"] = (at.x - park.grid.origin_x) / park.grid.tile_size_x;
                     person["row"] = (at.z - park.grid.origin_z) / park.grid.tile_size_z;
                     person["up"] = at.y;
@@ -1711,7 +1711,7 @@ namespace rct3::scene
             Json out = Json::array();
             for (const auto [e, animal, pose] : park.sim.registry.view<const simulation::Animal, const simulation::Pose>().each())
             {
-                const glm::vec3 at = park::held_at(park, e).value_or(pose.position); // Held, where it is drawn
+                const glm::vec3 at = park::held_at(&park, e).value_or(pose.position); // Held, where it is drawn
                 const Json tile { { "col", g.tile_size_x > 0 ? (at.x - g.origin_x) / g.tile_size_x : 0 }, { "row", g.tile_size_z > 0 ? (at.z - g.origin_z) / g.tile_size_z : 0 } };
                 const auto* hunter = park.sim.registry.try_get<simulation::Hunter>(e);
                 // The motion it is drawn in, by slot; empty in its crate or before it is drawn.
@@ -1853,7 +1853,7 @@ namespace rct3::scene
             const save::model::Tile t { a[1].at("col").get<i32>(), a[1].at("row").get<i32>() };
             if (!park.grid.contains(t.col, t.row) || !rct3::park::owned_outright(park.grid.at(t.col, t.row)) || !apply_now(park, simulation::actions::PickUp { .who = e }))
                 return Json(false);
-            return Json(apply_now(park, simulation::actions::SetDown { .who = e, .at = park::tile_point(park.grid, t) }).has_value());
+            return Json(apply_now(park, simulation::actions::SetDown { .who = e, .at = park::tile_point(&park.grid, t) }).has_value());
         });
         engine_.define("animals.shown", [this](const Json&) -> Json {
             const park::ParkScene& park = park_of(park_);

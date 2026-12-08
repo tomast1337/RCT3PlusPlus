@@ -130,7 +130,7 @@ namespace rct3::scene::park
             }
             else if (!p.staff && p.saved < scene.people.guests.size())
                 f.guest = &scene.people.guests[p.saved];
-            if (const entt::entity e = shown_staff(scene); e != entt::null)
+            if (const entt::entity e = shown_staff(&scene); e != entt::null)
             {
                 const auto* patrol = scene.sim.registry.try_get<simulation::staff::Patrol>(e);
                 f.patrol_tiles = patrol != nullptr ? patrol->tiles.size() : 0;
@@ -867,7 +867,7 @@ namespace rct3::scene::park
                 scene.camera.target = sum / static_cast<f32>(count);
         }
         else if (change.id == ui::screens::info::control_id(RideCam) && ride != nullptr)
-            ride_cam(scene, assets, ref.ride());
+            ride_cam(&scene, &assets, ref.ride());
         else if (stall != nullptr)
         {
             using simulation::actions::StallEdit;

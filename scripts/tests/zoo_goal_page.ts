@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // A Wild! scenario with a goal on a species' animals: the objectives window names the species and says whether
-// bought animals count or only those bred in the park. Screenshot: the window on that goal's level.
+// bought animals count or only those bred in the park (a line under it). Screenshot: the window on that goal's level.
 //
 //   ./nob script scripts/tests/zoo_goal_page.ts -- --no-intro --no-audio --seed 1
 
@@ -30,15 +30,12 @@ await ui.click("tools/Management/Man_Objectives");
 await until(() => ui.find(kWindow) !== undefined, 120, "the objectives window");
 await frames(10);
 await screenshot("goal_on_species");
-const species = must(
-    ui.find(must(under(kWindow, "NumAnimalsOfSpeciesConditionSetup_Classification_value"), "the species line")),
-    "species shown",
+// The goal's line names the species between brackets after the goal: "Animals (species): N".
+const asked = must(
+    ui.find(must(under(kWindow, "ObjectiveCondition_NumAnimalsOfSpecies_label"), "the goal's line")),
+    "goal shown",
 );
-log("species", species.text);
-expect(species.text !== "-", `${found.species} named`);
-expect(
-    (under(kWindow, "NumAnimalsOfSpeciesCondition_CountBredAnimals_label") ??
-        under(kWindow, "NumAnimalsOfSpeciesCondition_CountBoughtBredAnimals_label")) !== undefined,
-    `the goal on ${found.species} says which animals count`,
-);
+const text = must(asked.text, "the goal's words");
+log("goal", text);
+expect(/\(.+\)/.test(text), `${found.species} named`);
 quit(0);

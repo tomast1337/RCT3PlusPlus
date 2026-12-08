@@ -458,8 +458,8 @@ TEST_CASE("an objective's condition says how long it must hold")
     c.value = 800;
     park.objectives.conditions = { c };
     const ManagementPage page = management_page(ManagementTopic::Objectives, 1, { .park = &park }, s, kUnits);
-    CHECK(value_of(page, u"Guests in park") == u"800");
-    CHECK(value_of(page, u"Held for 5 months.") == u"-");
+    CHECK(value_of(page, u"Guests in park: 800") == u"-");
+    CHECK(std::ranges::find(page.lines, u"Held for 5 months.", &InfoLine::label)->plain);
     CHECK(management_page(ManagementTopic::Objectives, 0, { .park = &park }, s, kUnits).lines.size() == 2);
 }
 
@@ -478,7 +478,7 @@ TEST_CASE("an objective's condition shows where the park stands on it and how lo
     state.time = 1.5f * save::model::GameClock::kUnitsPerMonth;
     const std::array goals { simulation::GoalReading { .now = 900, .met = true } };
     const ManagementPage page = management_page(ManagementTopic::Objectives, 0, { .park = &park, .state = &state, .goals = goals }, s, kUnits);
-    CHECK(value_of(page, u"Held for 5 months.") == u"Met now");
+    CHECK(value_of(page, u"Guests in park: 800") == u"Met now");
     CHECK(value_of(page, u"Now") == u"900");
     CHECK(value_of(page, u"Held so far") == u"1.5");
 }
@@ -486,7 +486,7 @@ TEST_CASE("an objective's condition shows where the park stands on it and how lo
 TEST_CASE("an animals-of-species goal names its species and whether only bred animals count")
 {
     StringTable s = test_strings();
-    s.add("NumAnimalsOfSpeciesConditionSetup_Classification", u"Kind");
+    s.add("ObjectiveCondition_NumAnimalsOfSpecies", u"Animals");
     s.add("NumAnimalsOfSpeciesCondition_CountBredAnimals", u"Bred only");
     s.add("NumAnimalsOfSpeciesCondition_CountBoughtBredAnimals", u"Any will do");
     s.add("MadeUpBeast", u"Made-up beast");
@@ -494,14 +494,14 @@ TEST_CASE("an animals-of-species goal names its species and whether only bred an
     park.objectives.conditions = { { .kind = save::model::ConditionKind::AnimalsOfSpecies, .value = 6, .animals = save::model::AnimalTarget { .species = "beast", .bought_count = false } } };
     const auto name = [](std::string_view species) { return species == "beast" ? std::string_view("MadeUpBeast") : std::string_view { }; };
     ManagementPage page = management_page(ManagementTopic::Objectives, 0, { .park = &park, .species_name = name }, s, kUnits);
-    CHECK(value_of(page, u"Kind") == u"Made-up beast");
+    CHECK(value_of(page, u"Animals (Made-up beast): 6").has_value());
     CHECK(value_of(page, u"Bred only").has_value());
     CHECK(std::ranges::find(page.lines, u"Bred only", &InfoLine::label)->plain);
     CHECK_FALSE(value_of(page, u"Any will do").has_value());
     park.objectives.conditions[0].animals->bought_count = true;
     park.objectives.conditions[0].animals->species = "unknown";
     page = management_page(ManagementTopic::Objectives, 0, { .park = &park, .species_name = name }, s, kUnits);
-    CHECK(value_of(page, u"Kind") == u"-");
+    CHECK(value_of(page, u"Animals: 6").has_value());
     CHECK(value_of(page, u"Any will do").has_value());
 }
 
@@ -511,7 +511,7 @@ TEST_CASE("an objective's condition the simulation cannot judge says so")
     save::model::ParkModel park;
     park.objectives.conditions = { { .kind = save::model::ConditionKind::Other } };
     const ManagementPage page = management_page(ManagementTopic::Objectives, 0, { .park = &park }, s, kUnits);
-    CHECK(value_of(page, u"At any time.") == u"Not simulated yet");
+    CHECK(value_of(page, u"-") == u"Not simulated yet");
 }
 
 TEST_CASE("the research window sets the budget and a priority an area")

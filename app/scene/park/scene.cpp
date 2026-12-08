@@ -251,6 +251,14 @@ namespace rct3::scene::park
                         const auto item = std::ranges::find_if(catalogue, [&](const rct3::park::BuildItem& b) { return b.kind == rct3::park::BuildKind::Animal && strings::equals_ignoring_case(b.symbol, species); });
                         return item != catalogue.end() ? std::string_view(item->group_text) : std::string_view { };
                     },
+                .theme_title =
+                    [&scene](i32 theme) {
+                        if (!scene.build.items.valid() || scene.build.items.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+                            return std::u16string { };
+                        const std::vector<rct3::park::BuildItem>& catalogue = scene.build.items.get();
+                        const auto item = std::ranges::find_if(catalogue, [&](const rct3::park::BuildItem& b) { return b.style_index == theme && !b.style_title.empty(); });
+                        return item != catalogue.end() ? strings::to_utf16(item->style_title) : std::u16string { };
+                    },
                 .takings =
                     [&scene](u64 id) {
                         ui::screens::management::AttractionTakings t;

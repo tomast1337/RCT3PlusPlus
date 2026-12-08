@@ -10,6 +10,7 @@
 #include "strings/unicode.hpp"
 #include "ui/save_text.hpp"
 #include "ui/screens/info/person.hpp"
+#include "ui/screens/management/goal_text.hpp"
 #include "ui/screens/park_view/top_bar.hpp"
 #include "ui/thought_text.hpp"
 #include "units/units.hpp"
@@ -892,59 +893,9 @@ namespace rct3::ui::screens::management
 
         // ----- objectives -----
 
-        /// Figure `v` of a goal like `c`, in the units its target is kept in.
-        std::u16string goal_figure(const save::model::Condition& c, i64 v, const info::InfoUnits& units)
-        {
-            switch (c.kind)
-            {
-                case save::model::ConditionKind::RepayLoan:
-                case save::model::ConditionKind::ParkValue:
-                case save::model::ConditionKind::RideIncome:
-                case save::model::ConditionKind::ShopProfit:
-                case save::model::ConditionKind::PoolIncome:
-                case save::model::ConditionKind::AnimalSalesProfit:
-                case save::model::ConditionKind::GalleryIncome:
-                    return money(units, units::Money { v });
-                case save::model::ConditionKind::Coaster:
-                case save::model::ConditionKind::ParkGuests:
-                case save::model::ConditionKind::ParkRating:
-                case save::model::ConditionKind::ItemsBought:
-                case save::model::ConditionKind::PoolGuests:
-                case save::model::ConditionKind::AnimalsOfSpecies:
-                case save::model::ConditionKind::GalleryVisitors:
-                case save::model::ConditionKind::AnimalsReleased:
-                case save::model::ConditionKind::AnimalHealth:
-                case save::model::ConditionKind::Dung:
-                case save::model::ConditionKind::ViewingGalleries:
-                case save::model::ConditionKind::ThemedAttractions:
-                case save::model::ConditionKind::SceneryItems:
-                case save::model::ConditionKind::EscapedAnimals:
-                    return whole(v);
-                default:
-                    return std::u16string(kDash);
-            }
-        }
-
         std::u16string condition_target(const save::model::Condition& c, const info::InfoUnits& units)
         {
             return c.value && c.kind != save::model::ConditionKind::RepayLoan ? goal_figure(c, *c.value, units) : std::u16string(kDash);
-        }
-
-        std::u16string held_for(const save::model::Condition& c, const StringTable& strings)
-        {
-            switch (c.months_to_hold)
-            {
-                case 0:
-                    return text(strings, "ObjectiveCondition_AtAnyTime");
-                case 1:
-                    return text(strings, "ObjectiveCondition_For1Month");
-                case 2:
-                    return text(strings, "ObjectiveCondition_For2Months");
-                case 3:
-                    return text(strings, "ObjectiveCondition_For3Months");
-                default:
-                    return text(strings, "ObjectiveCondition_ForManyMonths0") + ascii(std::format(" {} ", c.months_to_hold)) + text(strings, "ObjectiveCondition_ForManyMonths1");
-            }
         }
 
         void objectives(ManagementPage& page, usize difficulty, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
@@ -966,19 +917,11 @@ namespace rct3::ui::screens::management
             const std::vector<const save::model::Condition*> conditions = set.conditions_for(level, 0);
             if (conditions.empty())
                 page.note = text(strings, kNotRead);
+            const GoalNames names { .species = f.species_name, .theme = f.theme_title, .zero_time = f.zero_time };
             for (const save::model::Condition* c : conditions)
             {
-                // The condition and its target, then how long it must hold and whether it has been met.
-                const std::string_view key = simulation::condition_name(c->kind);
-                page.lines.push_back({ key.empty() ? std::u16string(kDash) : text(strings, key), condition_target(*c, units), false, std::string(key) });
-                // Which species, and whether only animals born in the park count.
-                if (c->kind == save::model::ConditionKind::AnimalsOfSpecies && c->animals)
-                {
-                    const std::string_view species = f.species_name ? f.species_name(c->animals->species) : std::string_view { };
-                    page.lines.push_back({ text(strings, "NumAnimalsOfSpeciesConditionSetup_Classification"), species.empty() ? std::u16string(kDash) : std::u16string(strings.get_ignoring_case(species)), false, "NumAnimalsOfSpeciesConditionSetup_Classification" });
-                    const std::string_view rule = c->animals->bought_count ? "NumAnimalsOfSpeciesCondition_CountBoughtBredAnimals" : "NumAnimalsOfSpeciesCondition_CountBredAnimals";
-                    page.lines.push_back({ .label = text(strings, rule), .name = std::string(rule), .plain = true });
-                }
+                // What is asked with whether it has been met, then what counts and when it is checked.
+                const GoalText goal = goal_text(*c, strings, units, names);
                 // A goal the simulation cannot judge yet says so, rather than looking merely unmet.
                 const usize place = static_cast<usize>(c - set.conditions.data());
                 const std::optional<simulation::GoalReading> reading = place < f.goals.size() ? std::optional(f.goals[place]) : std::nullopt;
@@ -989,7 +932,10 @@ namespace rct3::ui::screens::management
                     met = text(strings, kNotSimulated);
                 else if (reading)
                     met = text(strings, reading->met ? kGoalMet : kGoalNotMet);
-                page.lines.push_back({ held_for(*c, strings), met });
+                const std::string key(simulation::condition_name(c->kind));
+                page.lines.push_back({ .label = goal.asked, .value = std::move(met), .name = key });
+                for (const std::u16string& detail : goal.details)
+                    page.lines.push_back({ .label = detail, .plain = true });
                 // Where the park stands on it now, and how long a goal that must hold has held so far.
                 if (c->completed || !reading)
                     continue;

@@ -111,6 +111,8 @@ namespace rct3::ui::screens::management
         std::function<std::string_view(u64)> research_name { };
         /// The string key of the name of an animal species, by its symbol; empty when unknown.
         std::function<std::string_view(std::string_view)> species_name { };
+        /// The shown title of a theme, by the build catalogue's number for it; empty when unknown.
+        std::function<std::u16string(i32)> theme_title { };
         /// The item picked on the research window's list of what may come next.
         std::optional<u64> research_pick { };
         /// The line the finances ledger shows in its last column (kLedgerLineControl).

@@ -222,7 +222,7 @@ namespace rct3::scene::park::frame
         {
             std::vector<usize> entrances;
             for (usize i = 0; i < scene->objects.size(); ++i)
-                if (park_entrance(&scene->models, scene->objects[i]))
+                if (park_entrance(&scene->models, &scene->objects[i]))
                     entrances.push_back(i);
             if (!entrances.empty())
             {

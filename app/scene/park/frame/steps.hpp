@@ -29,7 +29,7 @@ namespace rct3::scene::park::frame
     void put_tools_away(ParkScene* scene, bool keep_doors = false);
 
     /// Whether the object is one of the park's entrances, which a click opens the park's window on.
-    [[nodiscard]] bool park_entrance(const rct3::park::object::ObjectModels* models, const save::model::PlacedObject& o);
+    [[nodiscard]] bool park_entrance(const rct3::park::object::ObjectModels* models, const save::model::PlacedObject* o);
 
     /// The build lists' item that the park's content entry `id` names, by its place in them; none before they
     /// are read or when they lack it.

@@ -87,7 +87,7 @@ namespace rct3::scene::park::frame
                 place_objects(*scene);
             const auto object = rct3::park::object::pick_object(ray, scene->pick_boxes, scene->grid, [&](usize i) {
                 const save::model::PlacedObject& o = scene->objects[i];
-                return scene->show_scenery && !o.hidden && (scene->attractions.contains(o.id) || o.fixture || clickable_prop(*scene, o) || park_entrance(&scene->models, o));
+                return scene->show_scenery && !o.hidden && (scene->attractions.contains(o.id) || o.fixture || clickable_prop(*scene, o) || park_entrance(&scene->models, &o));
             });
             std::vector<glm::mat4> placements;
             if (scene->show_people)
@@ -142,10 +142,10 @@ namespace rct3::scene::park::frame
 
     } // namespace
 
-    bool park_entrance(const rct3::park::object::ObjectModels* models, const save::model::PlacedObject& o)
+    bool park_entrance(const rct3::park::object::ObjectModels* models, const save::model::PlacedObject* o)
     {
-        const auto model = models->find(rct3::park::object::model_ref(o));
-        return !o.hidden && model != models->end() && model->second.category == std::to_underlying(rct3::park::ItemCategory::ParkEntrance);
+        const auto model = models->find(rct3::park::object::model_ref(*o));
+        return !o->hidden && model != models->end() && model->second.category == std::to_underlying(rct3::park::ItemCategory::ParkEntrance);
     }
 
     void pick_hover(ParkScene* scene, ui::PointerState pointer, bool over, std::optional<ui::screens::info::InfoPanel&> info, units::Seconds elapsed)
@@ -306,7 +306,7 @@ namespace rct3::scene::park::frame
                 {
                     // An entrance opens the park's window, and its own panel too on the park's land.
                     const save::model::PlacedObject& o = scene->objects[picked.prop->value];
-                    if (park_entrance(&scene->models, o))
+                    if (park_entrance(&scene->models, &o))
                         open_management_window(desktop, ui::screens::management::ManagementTopic::ParkOperations, 0, management_facts(scene), *assets->strings, assets->palette, info_units(*assets, *options));
                     // A changing room's window opens on the tab last open in one.
                     if (pool_room(*scene, o))

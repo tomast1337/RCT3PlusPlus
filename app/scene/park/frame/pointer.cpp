@@ -132,7 +132,7 @@ namespace rct3::scene::park::frame
                 return { .attraction = std::nullopt, .person = person->index, .prop = std::nullopt };
             // A fence the park built takes the click and does nothing with it, as in the game; a changing room
             // opens its panel.
-            if (!object || (scene->objects[object->index].fixture && !pool_room(*scene, scene->objects[object->index])))
+            if (!object || (scene->objects[object->index].fixture && !pool_room(scene, &scene->objects[object->index])))
                 return { };
             const auto owner = scene->attractions.find(scene->objects[object->index].id);
             if (owner != scene->attractions.end())
@@ -173,7 +173,7 @@ namespace rct3::scene::park::frame
         hold_person(scene, pointer.position, { view.width(), view.height() }, input->right && !over ? Hold::GiveBack : Hold::Carry);
         // A stroke over the ground while the path panel shows its controls lays paths on every tile it spans.
         const bool going = !scene->footpaths.brush.empty() || scene->footpaths.slope_press.has_value();
-        footpath_drag(*scene, pointer.position, { view.width(), view.height() }, { .down = pointer.down && !input->middle && (going || !over), .over_interface = over, .shift = input->shift, .control = input->control, .cancel = input->right });
+        footpath_drag(scene, pointer.position, { view.width(), view.height() }, { .down = pointer.down && !input->middle && (going || !over), .over_interface = over, .shift = input->shift, .control = input->control, .cancel = input->right });
         // The tools below work with the left button alone.
         const ToolInput tool_input { .down = pointer.down && !input->right && !input->middle, .over_interface = over, .shift = input->shift };
         update_ride_looks(*device, *scene, *assets);
@@ -200,7 +200,7 @@ namespace rct3::scene::park::frame
             panel->set_marked(deleting.corner.has_value());
             const auto asked = panel->take_action();
             if (asked == ui::screens::build::DeleteAreaAction::Delete && deleting.corner && deleting.other)
-                delete_area(*scene, *assets, *deleting.corner, *deleting.other);
+                delete_area(scene, assets, *deleting.corner, *deleting.other);
             if (asked)
             {
                 deleting.corner.reset();
@@ -232,13 +232,13 @@ namespace rct3::scene::park::frame
         const auto delete_under = [&](ui::Point at, ui::Point size) {
             const Picked picked = picked_at(scene, at, size);
             if (picked.attraction)
-                ask_demolish(*scene, *assets->strings, assets->palette, { *picked.attraction });
-            else if (const auto room = picked.prop ? pool_room(*scene, scene->objects[picked.prop->value]) : std::nullopt)
+                ask_demolish(scene, &*assets->strings, &assets->palette, { *picked.attraction });
+            else if (const auto room = picked.prop ? pool_room(scene, &scene->objects[picked.prop->value]) : std::nullopt)
                 simulation::actions::ask(scene->actions, scene->sim, simulation::actions::RemovePoolRoom { .room = { scene->pools.rooms[*room].col, scene->pools.rooms[*room].row } });
             else if (picked.prop)
-                ask_delete_props(*scene, std::span(&*picked.prop, 1));
-            else if (const auto path = footpath_at(*scene, at, size))
-                remove_footpaths(*scene, *assets, std::span(&*path, 1));
+                ask_delete_props(scene, std::span(&*picked.prop, 1));
+            else if (const auto path = footpath_at(scene, at, size))
+                remove_footpaths(scene, assets, std::span(&*path, 1));
             // What was taken stays among the objects, hidden: the tools out see its room free again.
             scene->placing.solids_of.reset();
             scene->footpaths.solids_of.reset();
@@ -284,7 +284,7 @@ namespace rct3::scene::park::frame
                 delete_under(pointer.position, { screen.width(), screen.height() });
             else if (still && !over && (structure_tools_click(*scene) || ride_placing_click(*device, *scene, *assets) || track::track_building_click(scene, assets, pointer.position, { screen.width(), screen.height() })))
                 ;
-            else if (still && !over && !footpath_click(*scene, pointer.position, { screen.width(), screen.height() }, input->control) && !footpath_panel_open(*scene) && !scene->building.ride)
+            else if (still && !over && !footpath_click(scene, pointer.position, { screen.width(), screen.height() }, input->control) && !footpath_panel_open(scene) && !scene->building.ride)
             {
                 // Not with the path panel or track building out: a click they did not take would open a window
                 // in their place and put them away.
@@ -297,22 +297,26 @@ namespace rct3::scene::park::frame
                 else if (clicked != nullptr && clicked->job == simulation::AnimalJob::AwaitingPickup)
                     (void)pick_up_animal(scene, *picked.animal);
                 else if (picked.animal)
-                    open_animal(*scene, *info, *picked.animal, *assets, *options);
+                    open_animal(scene, info, *picked.animal, assets, options);
                 else if (picked.person)
-                    open_person(*scene, *info, *picked.person, *assets, *options);
+                    open_person(scene, info, *picked.person, assets, options);
                 else if (picked.attraction)
-                    open_info(*scene, *info, *picked.attraction, *assets, *options);
+                    open_info(scene, info, *picked.attraction, assets, options);
                 else if (picked.prop)
                 {
                     // An entrance opens the park's window, and its own panel too on the park's land.
                     const save::model::PlacedObject& o = scene->objects[picked.prop->value];
                     if (park_entrance(&scene->models, &o))
-                        open_management_window(desktop, ui::screens::management::ManagementTopic::ParkOperations, 0, management_facts(scene), *assets->strings, assets->palette, info_units(*assets, *options));
+                    {
+                        const ui::screens::management::ManagementFacts facts = management_facts(scene);
+                        const ui::screens::info::InfoUnits units = info_units(assets, options);
+                        open_management_window(&desktop, ui::screens::management::ManagementTopic::ParkOperations, 0, &facts, &*assets->strings, &assets->palette, &units);
+                    }
                     // A changing room's window opens on the tab last open in one.
-                    if (pool_room(*scene, o))
-                        open_prop(*scene, *info, *picked.prop, *assets, *options, scene->room_tab.value_or(ui::screens::info::SceneryTab::RoomDetails));
+                    if (pool_room(scene, &o))
+                        open_prop(scene, info, *picked.prop, assets, options, scene->room_tab.value_or(ui::screens::info::SceneryTab::RoomDetails));
                     else if (clickable_prop(scene, &o))
-                        open_prop(*scene, *info, *picked.prop, *assets, *options);
+                        open_prop(scene, info, *picked.prop, assets, options);
                 }
                 else
                     ripple_at(scene, pointer.position, { screen.width(), screen.height() });
@@ -351,7 +355,7 @@ namespace rct3::scene::park::frame
                     delete_under(pointer.position, { screen.width(), screen.height() });
             }
             else if (!over)
-                (void)footpath_sell(*scene, pointer.position, { screen.width(), screen.height() });
+                (void)footpath_sell(scene, pointer.position, { screen.width(), screen.height() });
         }
     }
 
@@ -360,7 +364,7 @@ namespace rct3::scene::park::frame
         const ui::Desktop& desktop = *scene->desktop;
         profiling::section("TrackBuilding", [&] {
             const ui::Rect screen = desktop.root().rect();
-            track::update_track_building(device, scene, assets, options->choice(config::game::GameOption::Currency), info_units(*assets, *options).distance, pointer.position, { screen.width(), screen.height() }, { .over_interface = over, .shift = input->shift }, input->commands, elapsed);
+            track::update_track_building(device, scene, assets, options->choice(config::game::GameOption::Currency), info_units(assets, options).distance, pointer.position, { screen.width(), screen.height() }, { .over_interface = over, .shift = input->shift }, input->commands, elapsed);
         });
     }
 

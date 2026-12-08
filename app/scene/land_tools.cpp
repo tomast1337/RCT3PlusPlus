@@ -464,7 +464,7 @@ namespace rct3::scene
                 // only once the player said so.
                 const auto on_lake = [&](const save::model::WorldPoint3& p) { return rct3::park::water::holds(*lake, { static_cast<i32>(std::floor((p.x - g.origin_x) / g.tile_size_x)), static_cast<i32>(std::floor((p.z - g.origin_z) / g.tile_size_z)) }); };
                 if (allowed(*l.tile) && std::ranges::any_of(scene.footpaths.waterfalls, [&](const save::model::Waterfall& f) { return on_lake(f.top) || on_lake(f.bottom); }))
-                    return park::ask_remove_lake(scene, *assets.strings, assets.palette, *l.tile);
+                    return park::ask_remove_lake(&scene, &*assets.strings, &assets.palette, *l.tile);
                 return remove_lake(scene, *l.tile);
             }
             if (auto poured = rct3::park::water::pour_water(scene.footpaths.water, g, *l.tile, height, allowed))
@@ -477,7 +477,7 @@ namespace rct3::scene
                     std::vector<save::model::WorldPoint3> tops;
                     for (const usize i : flooded)
                         tops.push_back(falls[i].top);
-                    return park::ask_flood_falls(scene, *assets.strings, assets.palette, std::move(tops));
+                    return park::ask_flood_falls(&scene, &*assets.strings, &assets.palette, std::move(tops));
                 }
             }
             simulation::actions::ask(scene.actions, scene.sim, simulation::actions::PourWater { .tile = *l.tile, .level = height });
@@ -746,7 +746,7 @@ namespace rct3::scene
         const bool redraw = everywhere || touched;
         changed.clear();
         if (redraw)
-            park::rebuild_ground(device, scene, assets, everywhere ? std::nullopt : touched);
+            park::rebuild_ground(&device, &scene, &assets, everywhere ? std::nullopt : touched);
         // Items standing on the ground are drawn at its new height once built again.
         if (seated)
         {

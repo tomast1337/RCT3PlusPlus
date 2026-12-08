@@ -23,12 +23,12 @@ namespace rct3::scene::park
 {
 
     /// Opens the window of `topic`, or closes it when it is open: the menu item works as a switch.
-    void toggle_management_window(ui::Desktop& desktop, ui::screens::management::ManagementTopic topic, const ui::screens::management::ManagementFacts& facts, const ui::StringTable& strings, const ui::Palette& palette, const ui::screens::info::InfoUnits& units);
+    void toggle_management_window(ui::Desktop* desktop, ui::screens::management::ManagementTopic topic, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::Palette* palette, const ui::screens::info::InfoUnits* units);
 
     /// Opens the window of `topic` at tab `tab`, or turns the open one to it.
-    void open_management_window(ui::Desktop& desktop, ui::screens::management::ManagementTopic topic, usize tab, const ui::screens::management::ManagementFacts& facts, const ui::StringTable& strings, const ui::Palette& palette, const ui::screens::info::InfoUnits& units);
+    void open_management_window(ui::Desktop* desktop, ui::screens::management::ManagementTopic topic, usize tab, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::Palette* palette, const ui::screens::info::InfoUnits* units);
 
-    [[nodiscard]] bool management_window_open(const ui::Desktop& desktop);
+    [[nodiscard]] bool management_window_open(const ui::Desktop* desktop);
 
     /// What the player asked of the management windows this frame.
     struct ManagementAsks
@@ -59,6 +59,6 @@ namespace rct3::scene::park
 
     /// Writes the open windows' pages again where the player picked a tab or where it is time to, and returns
     /// what the player asked.
-    [[nodiscard]] ManagementAsks update_management_windows(ui::Desktop& desktop, const ui::screens::management::ManagementFacts& facts, const ui::StringTable& strings, const ui::screens::info::InfoUnits& units);
+    [[nodiscard]] ManagementAsks update_management_windows(ui::Desktop* desktop, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::screens::info::InfoUnits* units);
 
 } // namespace rct3::scene::park

@@ -22,50 +22,50 @@ namespace rct3::scene::park
             return std::string(ui::screens::management::management_layout(topic).title);
         }
 
-        std::optional<ui::screens::management::ManagementWindow&> find_window(const ui::Desktop& desktop, ui::screens::management::ManagementTopic topic)
+        std::optional<ui::screens::management::ManagementWindow&> find_window(const ui::Desktop* desktop, ui::screens::management::ManagementTopic topic)
         {
-            return core::maybe(dynamic_cast<ui::screens::management::ManagementWindow*>(core::as_pointer(desktop.root().find(window_name(topic)))));
+            return core::maybe(dynamic_cast<ui::screens::management::ManagementWindow*>(core::as_pointer(desktop->root().find(window_name(topic)))));
         }
 
         /// The staff window, which keeps a list of its own rather than tabs of pages.
-        std::optional<ui::screens::management::StaffRoster&> find_roster(const ui::Desktop& desktop)
+        std::optional<ui::screens::management::StaffRoster&> find_roster(const ui::Desktop* desktop)
         {
-            return core::maybe(dynamic_cast<ui::screens::management::StaffRoster*>(core::as_pointer(desktop.root().find(window_name(ui::screens::management::ManagementTopic::Staff)))));
+            return core::maybe(dynamic_cast<ui::screens::management::StaffRoster*>(core::as_pointer(desktop->root().find(window_name(ui::screens::management::ManagementTopic::Staff)))));
         }
 
         /// The research item of the row picked on the research window's list of what may come next.
-        std::optional<u64> research_pick(const ui::screens::management::ManagementWindow& window, const ui::screens::management::ManagementFacts& facts)
+        std::optional<u64> research_pick(const ui::screens::management::ManagementWindow* window, const ui::screens::management::ManagementFacts* facts)
         {
-            const auto row = window.picked_row();
-            if (!row || facts.park == nullptr || window.tab() != ui::screens::management::kComingTab)
+            const auto row = window->picked_row();
+            if (!row || facts->park == nullptr || window->tab() != ui::screens::management::kComingTab)
                 return std::nullopt;
             const usize at = ui::screens::management::management_row(*row).index;
-            return at < facts.park->content.entries.size() ? std::optional(facts.park->content.entries[at].id) : std::nullopt;
+            return at < facts->park->content.entries.size() ? std::optional(facts->park->content.entries[at].id) : std::nullopt;
         }
 
         /// `facts` with what the window's own controls hold.
-        ui::screens::management::ManagementFacts shown_facts(const ui::screens::management::ManagementWindow& window, ui::screens::management::ManagementTopic topic, const ui::screens::management::ManagementFacts& facts)
+        ui::screens::management::ManagementFacts shown_facts(const ui::screens::management::ManagementWindow* window, ui::screens::management::ManagementTopic topic, const ui::screens::management::ManagementFacts* facts)
         {
-            ui::screens::management::ManagementFacts shown = facts;
+            ui::screens::management::ManagementFacts shown = *facts;
             if (topic == ui::screens::management::ManagementTopic::Research)
                 shown.research_pick = research_pick(window, facts);
             if (topic == ui::screens::management::ManagementTopic::Finances)
-                shown.ledger_line = static_cast<usize>(std::max(0, window.control_value(ui::screens::management::kLedgerLineControl).value_or(0)));
-            if (topic == ui::screens::management::ManagementTopic::ParkOperations && window.tab() == ui::screens::management::kCampaignsTab)
+                shown.ledger_line = static_cast<usize>(std::max(0, window->control_value(ui::screens::management::kLedgerLineControl).value_or(0)));
+            if (topic == ui::screens::management::ManagementTopic::ParkOperations && window->tab() == ui::screens::management::kCampaignsTab)
             {
-                shown.campaign.weeks = window.control_value(ui::screens::management::kCampaignWeeksControl).value_or(shown.campaign.weeks);
-                shown.campaign.ride = static_cast<usize>(std::max(0, window.control_value(ui::screens::management::kCampaignRideControl).value_or(0)));
+                shown.campaign.weeks = window->control_value(ui::screens::management::kCampaignWeeksControl).value_or(shown.campaign.weeks);
+                shown.campaign.ride = static_cast<usize>(std::max(0, window->control_value(ui::screens::management::kCampaignRideControl).value_or(0)));
             }
             return shown;
         }
 
-        void show(ui::screens::management::ManagementWindow& window, ui::screens::management::ManagementTopic topic, const ui::screens::management::ManagementFacts& facts, const ui::StringTable& strings, const ui::screens::info::InfoUnits& units)
+        void show(ui::screens::management::ManagementWindow* window, ui::screens::management::ManagementTopic topic, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::screens::info::InfoUnits* units)
         {
-            window.show_page(ui::screens::management::management_page(topic, window.tab(), shown_facts(window, topic, facts), strings, units));
+            window->show_page(ui::screens::management::management_page(topic, window->tab(), shown_facts(window, topic, facts), *strings, *units));
         }
     } // namespace
 
-    void toggle_management_window(ui::Desktop& desktop, ui::screens::management::ManagementTopic topic, const ui::screens::management::ManagementFacts& facts, const ui::StringTable& strings, const ui::Palette& palette, const ui::screens::info::InfoUnits& units)
+    void toggle_management_window(ui::Desktop* desktop, ui::screens::management::ManagementTopic topic, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::Palette* palette, const ui::screens::info::InfoUnits* units)
     {
         if (auto open = find_window(desktop, topic))
         {
@@ -80,12 +80,12 @@ namespace rct3::scene::park
         open_management_window(desktop, topic, 0, facts, strings, palette, units);
     }
 
-    void open_management_window(ui::Desktop& desktop, ui::screens::management::ManagementTopic topic, usize tab, const ui::screens::management::ManagementFacts& facts, const ui::StringTable& strings, const ui::Palette& palette, const ui::screens::info::InfoUnits& units)
+    void open_management_window(ui::Desktop* desktop, ui::screens::management::ManagementTopic topic, usize tab, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::Palette* palette, const ui::screens::info::InfoUnits* units)
     {
         if (auto open = find_window(desktop, topic))
         {
             open->open_tab(tab);
-            show(*open, topic, facts, strings, units);
+            show(&*open, topic, facts, strings, units);
             return;
         }
         const ui::screens::management::ManagementLayout layout = ui::screens::management::management_layout(topic);
@@ -93,19 +93,19 @@ namespace rct3::scene::park
         {
             if (find_roster(desktop))
                 return;
-            auto& roster = desktop.root().add<ui::screens::management::StaffRoster>(window_name(topic), ui::game_skins::staff_roster_style(palette), strings, layout.width, layout.height);
-            roster.title = strings.get(layout.title);
+            auto& roster = desktop->root().add<ui::screens::management::StaffRoster>(window_name(topic), ui::game_skins::staff_roster_style(*palette), *strings, layout.width, layout.height);
+            roster.title = strings->get(layout.title);
             roster.icon = layout.icon;
-            roster.show(facts, strings, units);
+            roster.show(*facts, *strings, *units);
             return;
         }
-        auto& window = desktop.root().add<ui::screens::management::ManagementWindow>(window_name(topic), ui::game_skins::management_window_style(palette), layout.width, layout.height, ui::screens::management::management_tabs(topic, strings, units), tab);
-        window.title = strings.get(layout.title);
+        auto& window = desktop->root().add<ui::screens::management::ManagementWindow>(window_name(topic), ui::game_skins::management_window_style(*palette), layout.width, layout.height, ui::screens::management::management_tabs(topic, *strings, *units), tab);
+        window.title = strings->get(layout.title);
         window.icon = layout.icon;
-        show(window, topic, facts, strings, units);
+        show(&window, topic, facts, strings, units);
     }
 
-    bool management_window_open(const ui::Desktop& desktop)
+    bool management_window_open(const ui::Desktop* desktop)
     {
         for (usize t = 0; t < ui::screens::management::kManagementTopicCount; ++t)
         {
@@ -115,7 +115,7 @@ namespace rct3::scene::park
         return find_roster(desktop).has_value();
     }
 
-    ManagementAsks update_management_windows(ui::Desktop& desktop, const ui::screens::management::ManagementFacts& facts, const ui::StringTable& strings, const ui::screens::info::InfoUnits& units)
+    ManagementAsks update_management_windows(ui::Desktop* desktop, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::screens::info::InfoUnits* units)
     {
         ManagementAsks asks;
         for (usize t = 0; t < ui::screens::management::kManagementTopicCount; ++t)
@@ -127,7 +127,7 @@ namespace rct3::scene::park
             const bool picked = window->take_tab().has_value();
             // The research window's focus button names the cost of the row picked.
             if (picked || window->page_age() >= kRefresh || (topic == ui::screens::management::ManagementTopic::Research && window->picked_row_changed()))
-                show(*window, topic, facts, strings, units);
+                show(&*window, topic, facts, strings, units);
             const bool park_page = topic == ui::screens::management::ManagementTopic::ParkOperations && window->tab() == 0;
             const auto button = window->take_button();
             if (button && park_page)
@@ -139,7 +139,7 @@ namespace rct3::scene::park
             }
             if (button && topic == ui::screens::management::ManagementTopic::Finances && window->tab() == 0 && (*button == ui::screens::management::kBorrowButton || *button == ui::screens::management::kRepayButton))
                 asks.borrow = *button == ui::screens::management::kBorrowButton;
-            if (button && topic == ui::screens::management::ManagementTopic::Finances && ui::screens::management::finance_page(window->tab(), units.original_finances) == ui::screens::management::FinancePage::Ledger)
+            if (button && topic == ui::screens::management::ManagementTopic::Finances && ui::screens::management::finance_page(window->tab(), units->original_finances) == ui::screens::management::FinancePage::Ledger)
                 asks.export_ledger = *button == ui::screens::management::kExportLedgerButton;
             // The campaigns tab: a kind picked to set up, a campaign started, or the setup changed.
             const bool campaigns = topic == ui::screens::management::ManagementTopic::ParkOperations && window->tab() == ui::screens::management::kCampaignsTab;
@@ -150,7 +150,7 @@ namespace rct3::scene::park
             }
             if (button && campaigns && *button == ui::screens::management::kStartCampaignButton)
             {
-                asks.start_campaign = ui::screens::management::campaign_order(shown_facts(*window, topic, facts));
+                asks.start_campaign = ui::screens::management::campaign_order(shown_facts(&*window, topic, facts));
                 window->age_page();
             }
             const auto choice = window->take_choice();
@@ -159,14 +159,14 @@ namespace rct3::scene::park
             if (choice && topic == ui::screens::management::ManagementTopic::Attractions && choice->button == ui::screens::management::kOpenCloseAllButton && choice->choice < ui::screens::management::kOpenCloseAllStates.size())
             {
                 asks.state_all = ui::screens::management::kOpenCloseAllStates[choice->choice];
-                for (const ui::widgets::TableRow& r : ui::screens::management::management_page(topic, window->tab(), facts, strings, units).rows)
+                for (const ui::widgets::TableRow& r : ui::screens::management::management_page(topic, window->tab(), *facts, *strings, *units).rows)
                     asks.listed.push_back(ui::screens::management::management_row(r.id));
             }
             if (button && topic == ui::screens::management::ManagementTopic::Research && window->tab() == ui::screens::management::kComingTab)
             {
                 if (*button == ui::screens::management::kFocusButton)
                 {
-                    if (const auto pick = research_pick(*window, facts))
+                    if (const auto pick = research_pick(&*window, facts))
                         asks.research_focus.emplace(*pick);
                 }
                 else if (*button == ui::screens::management::kUnfocusButton)
@@ -174,9 +174,9 @@ namespace rct3::scene::park
             }
             const auto change = window->take_change();
             // The ledger's line picked shows at once; the loan once it has moved, on the next update.
-            const ui::screens::management::FinancePage finance = ui::screens::management::finance_page(window->tab(), units.original_finances);
+            const ui::screens::management::FinancePage finance = ui::screens::management::finance_page(window->tab(), units->original_finances);
             if (change && ((topic == ui::screens::management::ManagementTopic::Finances && finance == ui::screens::management::FinancePage::Ledger) || campaigns))
-                show(*window, topic, facts, strings, units);
+                show(&*window, topic, facts, strings, units);
             if (change && topic == ui::screens::management::ManagementTopic::Finances && finance == ui::screens::management::FinancePage::Loan && change->id == ui::screens::management::kLoanControl)
             {
                 asks.loan = units::Money { change->value };
@@ -195,7 +195,7 @@ namespace rct3::scene::park
         if (auto roster = find_roster(desktop); roster && !roster->closing())
         {
             if (roster->page_age() >= kRefresh)
-                roster->show(facts, strings, units);
+                roster->show(*facts, *strings, *units);
             asks.staff = roster->take_asks();
         }
         return asks;

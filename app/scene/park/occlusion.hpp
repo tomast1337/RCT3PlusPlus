@@ -33,7 +33,7 @@ namespace rct3::scene::park
 
     /// Darkens the screen as drawn so far, seen through `view_projection`, of which `projection` is the part
     /// after the eye. Call between passes of the screen; leaves a screen pass open.
-    void draw_park_occlusion(render::Device& device, ParkOcclusion& occlusion, const glm::mat4& view_projection, const glm::mat4& projection);
-    void destroy_park_occlusion(render::Device& device, ParkOcclusion& occlusion);
+    void draw_park_occlusion(render::Device* device, ParkOcclusion* occlusion, glm::mat4 view_projection, glm::mat4 projection);
+    void destroy_park_occlusion(render::Device* device, ParkOcclusion* occlusion);
 
 } // namespace rct3::scene::park

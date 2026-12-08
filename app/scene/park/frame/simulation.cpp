@@ -88,10 +88,10 @@ namespace rct3::scene::park::frame
             show_changed_people(scene);
             show_changed_looks(*device, *scene, *assets);
             show_changed_scenery(*device, *scene, *assets);
-            show_changed_paths(*device, *scene, *assets);
+            show_changed_paths(device, scene, assets);
             show_changed_ground(*device, *scene, *assets);
             track::show_changed_trains(device, scene, assets);
-            show_changed_park(*device, *scene, *assets);
+            show_changed_park(device, scene, assets);
             show_changed_pools(*device, *scene, *assets);
             show_changed_zoo(*device, *scene, *assets);
             // Tracked rides put to test or opened: their trains made ready, as the game does, and run round a whole
@@ -123,10 +123,10 @@ namespace rct3::scene::park::frame
                 if (std::vector<save::model::RideIndex>& joining = trains ? scene->readied : scene->placing.unjoined; !ghosted && (ride.value >= scene->ride_entities.size() || scene->ride_entities[ride.value] == entt::null) && !std::ranges::contains(joining, ride))
                     joining.push_back(ride);
                 if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName); info && scene->shown == rct3::park::AttractionRef::of(ride))
-                    show_info_page(*scene, *info, *assets, *options);
+                    show_info_page(scene, &*info, assets, options);
             }
             show_changed_attractions(*device, *scene, *assets);
-            show_changed_demolished(*scene, *assets);
+            show_changed_demolished(scene, assets);
             track::show_changed_track(scene, assets);
             // Rides, stalls and facilities placed join the paths on the tick a path reaches them, on every machine alike.
             join_placed_rides(*device, *scene, *assets);
@@ -352,10 +352,10 @@ namespace rct3::scene::park::frame
         scene->prizes.append_range(std::exchange(scene->actions.boxed, { }));
         if (std::exchange(scene->info_after_actions, false))
             if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName))
-                show_info_page(*scene, *info, *assets, *options);
+                show_info_page(scene, &*info, assets, options);
         if (std::exchange(scene->prop_after_actions, false) && scene->shown_prop)
             if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName))
-                open_prop(*scene, *info, *scene->shown_prop, *assets, *options, scene->prop_tab);
+                open_prop(scene, &*info, *scene->shown_prop, assets, options, scene->prop_tab);
         const f32 frame_seconds = elapsed.value * simulation::time_factor(scene->park.speed);
         scene->thunder = rct3::park::advance_weather_look(scene->weather_look, scene->park.weather, scene->park.speed.paused ? 0.0f : elapsed.value, scene->weather_dice);
         if (scene->rain_strength)

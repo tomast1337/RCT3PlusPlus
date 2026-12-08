@@ -45,12 +45,12 @@ namespace rct3::scene::park
     };
 
     /// Picks `guest` in the editor, filling its rename box, and brings the editor to the front.
-    void pick_guest(ParkScene& scene, entt::entity guest);
+    void pick_guest(ParkScene* scene, entt::entity guest);
 
     /// Draws the editor's tabs into the current developer window; the words of thoughts from `strings`.
-    void draw_developer_editor(ParkScene& scene, const ui::StringTable& strings);
+    void draw_developer_editor(ParkScene* scene, const ui::StringTable* strings);
 
     /// Marks the picked guest over the game drawn in `view` (framebuffer pixels) while the editor shows.
-    void mark_picked_guest(const ParkScene& scene, const render::ScreenView& view);
+    void mark_picked_guest(const ParkScene* scene, const render::ScreenView* view);
 
 } // namespace rct3::scene::park

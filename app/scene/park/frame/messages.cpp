@@ -105,10 +105,14 @@ namespace rct3::scene::park::frame
             const auto serial = messages->take_clicked();
             const auto message = serial ? std::ranges::find(scene->park.messages.list, *serial, &simulation::park::ParkMessage::serial) : scene->park.messages.list.end();
             // An award's icon opens the park's awards, as the game does.
-            if (const auto show = message != scene->park.messages.list.end() && message->text_key == kDisplayMessage ? park_display_view(*scene, scene->camera.yaw) : std::nullopt)
+            if (const auto show = message != scene->park.messages.list.end() && message->text_key == kDisplayMessage ? park_display_view(scene, scene->camera.yaw) : std::nullopt)
                 scene->camera = *show;
             else if (message != scene->park.messages.list.end() && message->award)
-                open_management_window(desktop, ui::screens::management::ManagementTopic::ParkOperations, ui::screens::management::kAwardsTab, management_facts(scene), *assets->strings, assets->palette, info_units(*assets, *options));
+            {
+                const ui::screens::management::ManagementFacts facts = management_facts(scene);
+                const ui::screens::info::InfoUnits units = info_units(assets, options);
+                open_management_window(&desktop, ui::screens::management::ManagementTopic::ParkOperations, ui::screens::management::kAwardsTab, &facts, &*assets->strings, &assets->palette, &units);
+            }
             // An invention's opens its build list with it marked, from the menu item that opens that list.
             else if (const auto tools = desktop.root().find_as<ui::screens::park_view::ToolRow>(kToolsName); message != scene->park.messages.list.end() && message->build_item && *message->build_item < items.size() && tools)
             {
@@ -130,7 +134,7 @@ namespace rct3::scene::park::frame
             else if (const auto ref = message != scene->park.messages.list.end() && message->subject ? attraction_with(&scene->rides, *message->subject) : std::nullopt; ref && info)
             {
                 // At the tab the message names; one the attraction lacks opens its view.
-                open_info(*scene, *info, *ref, *assets, *options, ui::screens::info::message_tab(message->panel.value_or(-1)));
+                open_info(scene, &*info, *ref, assets, options, ui::screens::info::message_tab(message->panel.value_or(-1)));
                 // The middle of the whole attraction, the same on every click, as in the game.
                 const glm::vec3 at = scene->view_camera.target;
                 // Close enough to make it out, never further out than the player was.

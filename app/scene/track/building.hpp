@@ -265,6 +265,6 @@ namespace rct3::scene::track
     [[nodiscard]] rct3::park::TerrainMesh track_arrows(const park::ParkScene* scene);
 
     /// Draws the ghost of the picked piece and its arrows, and any test train, with `transform` and `light`.
-    void draw_track_ghost(render::Device* device, const park::ParkScene* scene, const glm::mat4* transform, const render::SceneLight* light);
+    void draw_track_ghost(render::Device* device, const park::ParkScene* scene, glm::mat4 transform, const render::SceneLight* light);
 
 } // namespace rct3::scene::track

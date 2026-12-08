@@ -69,9 +69,9 @@ namespace rct3::scene::park
         };
         static_assert(kLayerTexts.size() == rct3::park::kMapLayerCount);
 
-        std::u16string text(const ui::StringTable& strings, std::string_view key, std::u16string_view own)
+        std::u16string text(const ui::StringTable* strings, std::string_view key, std::u16string_view own)
         {
-            const std::u16string_view found = key.empty() ? std::u16string_view { } : strings.get(key);
+            const std::u16string_view found = key.empty() ? std::u16string_view { } : strings->get(key);
             return std::u16string(found.empty() ? own : found);
         }
 
@@ -80,10 +80,10 @@ namespace rct3::scene::park
             return { c.r, c.g, c.b, c.a };
         }
 
-        ui::screens::map::MapPanelStyle panel_style(const ui::Palette& palette)
+        ui::screens::map::MapPanelStyle panel_style(const ui::Palette* palette)
         {
             ui::screens::map::MapPanelStyle s;
-            s.window = ui::game_skins::window_style(palette);
+            s.window = ui::game_skins::window_style(*palette);
             return s;
         }
 
@@ -97,14 +97,14 @@ namespace rct3::scene::park
         class AttractionTypes
         {
         public:
-            explicit AttractionTypes(const config::game::GameInstall& install)
-                : install_(install)
+            explicit AttractionTypes(const config::game::GameInstall* install)
+                : install_(*install)
             {
             }
 
-            std::optional<u32> of(const save::model::AttractionCommon& a, bool stall)
+            std::optional<u32> of(const save::model::AttractionCommon* a, bool stall)
             {
-                const std::string key = std::format("{}|{}", a.overlay_path, a.symbol);
+                const std::string key = std::format("{}|{}", a->overlay_path, a->symbol);
                 if (const auto known = types_.find(key); known != types_.end())
                     return known->second;
                 const std::optional<u32> type = read(a, stall);
@@ -113,12 +113,12 @@ namespace rct3::scene::park
             }
 
         private:
-            std::optional<u32> read(const save::model::AttractionCommon& a, bool stall)
+            std::optional<u32> read(const save::model::AttractionCommon* a, bool stall)
             {
-                const ovl::Overlay* overlay = open(a.overlay_path);
+                const ovl::Overlay* overlay = open(&a->overlay_path);
                 if (overlay == nullptr)
                     return std::nullopt;
-                const std::string_view name = bare(a.symbol);
+                const std::string_view name = bare(a->symbol);
                 for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
                 {
                     if (!part)
@@ -143,17 +143,17 @@ namespace rct3::scene::park
                 return std::nullopt;
             }
 
-            const ovl::Overlay* open(const std::string& path)
+            const ovl::Overlay* open(const std::string* path)
             {
-                if (const auto known = overlays_.find(path); known != overlays_.end())
+                if (const auto known = overlays_.find(*path); known != overlays_.end())
                     return known->second.get();
                 std::unique_ptr<ovl::Overlay> overlay;
-                if (const auto file = install_.find(std::format("{}.common.ovl", path)))
+                if (const auto file = install_.find(std::format("{}.common.ovl", *path)))
                 {
                     if (auto loaded = ovl::Overlay::load(*file))
                         overlay = std::make_unique<ovl::Overlay>(std::move(*loaded));
                 }
-                return overlays_.emplace(path, std::move(overlay)).first->second.get();
+                return overlays_.emplace(*path, std::move(overlay)).first->second.get();
             }
 
             const config::game::GameInstall& install_;
@@ -163,19 +163,19 @@ namespace rct3::scene::park
 
         /// The ground the camera sees, as map points round it: where the lines through the view's corners
         /// meet the level of the point it looks at, cut off towards the horizon.
-        std::vector<ui::Point> seen_ground(const rct3::park::ParkCamera& camera, f32 aspect, const rct3::park::MapFrame& frame)
+        std::vector<ui::Point> seen_ground(const rct3::park::ParkCamera* camera, f32 aspect, const rct3::park::MapFrame* frame)
         {
-            const glm::vec3 eye = rct3::park::eye(camera);
-            const f32 farthest = kFarthestSeen * camera.distance;
+            const glm::vec3 eye = rct3::park::eye(*camera);
+            const f32 farthest = kFarthestSeen * camera->distance;
             std::vector<ui::Point> corners;
             for (const glm::vec2 at : { glm::vec2 { -1, -1 }, glm::vec2 { 1, -1 }, glm::vec2 { 1, 1 }, glm::vec2 { -1, 1 } })
             {
-                const rct3::park::Ray ray = rct3::park::view_ray(camera, aspect, at);
+                const rct3::park::Ray ray = rct3::park::view_ray(*camera, aspect, at);
                 glm::vec2 ground { ray.direction.x, ray.direction.z };
                 const glm::vec2 from { eye.x, eye.z };
                 if (ray.direction.y < -1e-4f)
                 {
-                    const f32 t = (camera.target.y - ray.origin.y) / ray.direction.y;
+                    const f32 t = (camera->target.y - ray.origin.y) / ray.direction.y;
                     ground = glm::vec2 { ray.origin.x + ray.direction.x * t, ray.origin.z + ray.direction.z * t } - from;
                 }
                 const f32 length = glm::length(ground);
@@ -183,20 +183,20 @@ namespace rct3::scene::park
                     continue;
                 if (length > farthest || ray.direction.y >= -1e-4f)
                     ground *= farthest / length;
-                const glm::vec2 m = rct3::park::to_map(frame, from + ground);
+                const glm::vec2 m = rct3::park::to_map(*frame, from + ground);
                 corners.push_back({ m.x, m.y });
             }
             return corners;
         }
 
         /// The mean colour of each surface's picture, by the surface's index.
-        std::vector<std::optional<rct3::park::MapRgba>> surface_colours(const rct3::park::ground::GroundImages& images)
+        std::vector<std::optional<rct3::park::MapRgba>> surface_colours(const rct3::park::ground::GroundImages* images)
         {
             std::vector<std::optional<rct3::park::MapRgba>> colours;
             for (usize index = 0; index <= std::numeric_limits<u8>::max(); ++index)
             {
-                const auto image = images.find(rct3::park::ground::ground_key(rct3::park::GroundPaint::Surface, static_cast<u8>(index)));
-                if (image == images.end() || image->second.pixels.empty())
+                const auto image = images->find(rct3::park::ground::ground_key(rct3::park::GroundPaint::Surface, static_cast<u8>(index)));
+                if (image == images->end() || image->second.pixels.empty())
                 {
                     colours.emplace_back();
                     continue;
@@ -222,32 +222,32 @@ namespace rct3::scene::park
             return colours;
         }
 
-        void replace(render::Device& device, render::TextureHandle& texture, const rct3::park::MapPicture& picture, std::string_view label)
+        void replace(render::Device* device, render::TextureHandle* texture, const rct3::park::MapPicture* picture, std::string_view label)
         {
-            if (texture)
-                device.destroy_texture(texture);
-            texture = { };
-            if (picture.rgba.empty())
+            if (*texture)
+                device->destroy_texture(*texture);
+            *texture = { };
+            if (picture->rgba.empty())
                 return;
-            const auto bytes = std::as_bytes(std::span(picture.rgba));
-            auto made = device.create_texture({ static_cast<u32>(picture.width), static_cast<u32>(picture.height), render::TextureFormat::Rgba8, bytes, label });
+            const auto bytes = std::as_bytes(std::span(picture->rgba));
+            auto made = device->create_texture({ static_cast<u32>(picture->width), static_cast<u32>(picture->height), render::TextureFormat::Rgba8, bytes, label });
             if (made)
-                texture = *made;
+                *texture = *made;
             else
                 logging::logger("map").warning("{}: {}", label, made.error());
         }
 
     } // namespace
 
-    ParkMap park_map(const save::model::TerrainGrid& grid, std::span<const save::model::PathTile> paths, const save::model::WaterLayer& water, std::span<const save::model::PlacedObject> objects, const rct3::park::object::ObjectModels& models, const rct3::park::object::Fitted& fitted, const rct3::park::AttractionObjects& attractions, const save::model::RideModel& rides, const rct3::park::ground::GroundImages& images, const config::game::GameInstall& install)
+    ParkMap park_map(const save::model::TerrainGrid* grid, std::span<const save::model::PathTile> paths, const save::model::WaterLayer* water, std::span<const save::model::PlacedObject> objects, const rct3::park::object::ObjectModels* models, const rct3::park::object::Fitted* fitted, const rct3::park::AttractionObjects* attractions, const save::model::RideModel* rides, const rct3::park::ground::GroundImages* images, const config::game::GameInstall* install)
     {
         const profiling::Scope zone("Map");
         ParkMap map;
-        map.features = rct3::park::map_features(grid, paths, water);
+        map.features = rct3::park::map_features(*grid, paths, *water);
         AttractionTypes types(install);
         const auto layer_of = [&](const save::model::PlacedObject& o) -> std::optional<rct3::park::MapLayer> {
-            const auto owner = attractions.find(o.id);
-            if (owner == attractions.end())
+            const auto owner = attractions->find(o.id);
+            if (owner == attractions->end())
             {
                 // What the park builds under paths and track is not scenery the player placed.
                 if (o.overlay == rct3::park::support::kSupportOverlay)
@@ -255,13 +255,13 @@ namespace rct3::scene::park
                 return rct3::park::MapLayer::Scenery;
             }
             const rct3::park::AttractionRef& ref = owner->second;
-            if (ref.kind == rct3::park::AttractionRef::Kind::Stall && ref.index < rides.stalls.size())
-                return rct3::park::attraction_layer(types.of(rides.stalls[ref.index].base, true));
-            if (ref.kind == rct3::park::AttractionRef::Kind::Ride && ref.index < rides.rides.size() && rides.rides[ref.index].kind == save::model::RideKind::Special)
-                return rct3::park::attraction_layer(types.of(rides.rides[ref.index].base, false));
+            if (ref.kind == rct3::park::AttractionRef::Kind::Stall && ref.index < rides->stalls.size())
+                return rct3::park::attraction_layer(types.of(&rides->stalls[ref.index].base, true));
+            if (ref.kind == rct3::park::AttractionRef::Kind::Ride && ref.index < rides->rides.size() && rides->rides[ref.index].kind == save::model::RideKind::Special)
+                return rct3::park::attraction_layer(types.of(&rides->rides[ref.index].base, false));
             return rct3::park::MapLayer::Rides;
         };
-        map.features.shapes = rct3::park::map_shapes(objects, models, grid, fitted, layer_of);
+        map.features.shapes = rct3::park::map_shapes(objects, *models, *grid, *fitted, layer_of);
         map.features.surfaces = surface_colours(images);
         std::array<usize, rct3::park::kMapLayerCount> counts { };
         for (const rct3::park::MapShape& shape : map.features.shapes)
@@ -272,9 +272,9 @@ namespace rct3::scene::park
         return map;
     }
 
-    void toggle_park_map(ParkMap& map, ui::Desktop& desktop, const ui::StringTable& strings, const ui::Palette& palette)
+    void toggle_park_map(ParkMap* map, ui::Desktop* desktop, const ui::StringTable* strings, const ui::Palette* palette)
     {
-        if (auto open = desktop.root().find(kMapName))
+        if (auto open = desktop->root().find(kMapName))
         {
             open->close();
             return;
@@ -283,67 +283,69 @@ namespace rct3::scene::park
         for (const LayerText& t : kLayerTexts)
         {
             const bool dots = t.layer >= rct3::park::MapLayer::Food && t.layer != rct3::park::MapLayer::Patrols;
-            entries.push_back({ text(strings, t.key, t.own), colour(rct3::park::map_layer_colour(t.layer)), rct3::park::shows(map.layers, t.layer), t.starts_group, dots, std::string(t.key) });
+            entries.push_back({ text(strings, t.key, t.own), colour(rct3::park::map_layer_colour(t.layer)), rct3::park::shows(map->layers, t.layer), t.starts_group, dots, std::string(t.key) });
         }
-        auto& panel = desktop.root().add<ui::screens::map::MapPanel>(std::string(kMapName), panel_style(palette), text(strings, kTitleKey, u"Map"), std::move(entries));
+        auto& panel = desktop->root().add<ui::screens::map::MapPanel>(std::string(kMapName), panel_style(palette), text(strings, kTitleKey, u"Map"), std::move(entries));
         panel.icon = kMapIcon;
-        map.stale = true;
-        map.since_people.reset();
+        map->stale = true;
+        map->since_people.reset();
     }
 
-    std::optional<glm::vec2> update_park_map(render::Device& device, ParkMap& map, ui::Desktop& desktop, const save::model::TerrainGrid& grid, const rct3::park::ParkCamera& camera, f32 aspect, const std::function<rct3::park::MapPeople()>& people, units::Seconds elapsed)
+    std::optional<glm::vec2> update_park_map(render::Device* device, ParkMap* map, ui::Desktop* desktop, const save::model::TerrainGrid* grid, const rct3::park::ParkCamera* camera, f32 aspect, const std::function<rct3::park::MapPeople()>& people, units::Seconds elapsed)
     {
-        auto panel = desktop.root().find_as<ui::screens::map::MapPanel>(kMapName);
-        if (!panel || panel->closing() || grid.empty())
+        auto panel = desktop->root().find_as<ui::screens::map::MapPanel>(kMapName);
+        if (!panel || panel->closing() || grid->empty())
             return std::nullopt;
 
         if (panel->take_change())
         {
             for (usize i = 0; i < kLayerTexts.size(); ++i)
-                map.layers.set(static_cast<usize>(kLayerTexts[i].layer), panel->shown(i));
-            map.stale = true;
-            map.since_people.reset();
+                map->layers.set(static_cast<usize>(kLayerTexts[i].layer), panel->shown(i));
+            map->stale = true;
+            map->since_people.reset();
         }
-        if (!map.ground)
-            map.ground = profiling::section("MapGround", [&] { return rct3::park::map_ground(grid, map.features, rct3::park::map_scale(grid)); });
-        if (map.stale)
+        if (!map->ground)
+            map->ground = profiling::section("MapGround", [&] { return rct3::park::map_ground(*grid, map->features, rct3::park::map_scale(*grid)); });
+        if (map->stale)
         {
-            replace(device, map.picture, profiling::section("MapCompose", [&] { return rct3::park::compose_map(*map.ground, grid, map.features, map.layers); }), "park map");
-            map.stale = false;
+            const rct3::park::MapPicture composed = profiling::section("MapCompose", [&] { return rct3::park::compose_map(*map->ground, *grid, map->features, map->layers); });
+            replace(device, &map->picture, &composed, "park map");
+            map->stale = false;
         }
-        if (map.since_people)
-            *map.since_people += elapsed;
-        if (!map.since_people || *map.since_people >= kPeopleInterval)
+        if (map->since_people)
+            *map->since_people += elapsed;
+        if (!map->since_people || *map->since_people >= kPeopleInterval)
         {
             const rct3::park::MapPeople shown = people();
-            replace(device, map.people, rct3::park::people_picture(grid, map.ground->scale, shown.people, map.layers, shown.patrol_tiles), "park map people");
-            map.since_people = units::Seconds { };
+            const rct3::park::MapPicture pictured = rct3::park::people_picture(*grid, map->ground->scale, shown.people, map->layers, shown.patrol_tiles);
+            replace(device, &map->people, &pictured, "park map people");
+            map->since_people = units::Seconds { };
         }
 
-        const rct3::park::MapFrame frame = rct3::park::map_frame(grid);
+        const rct3::park::MapFrame frame = rct3::park::map_frame(*grid);
         ui::screens::map::MapCanvas& canvas = panel->canvas();
-        canvas.picture = ui::texture_id(map.picture);
-        canvas.people = ui::texture_id(map.people);
+        canvas.picture = ui::texture_id(map->picture);
+        canvas.people = ui::texture_id(map->people);
         canvas.aspect = frame.width / frame.depth;
-        const glm::vec2 target = rct3::park::to_map(frame, { camera.target.x, camera.target.z });
+        const glm::vec2 target = rct3::park::to_map(frame, { camera->target.x, camera->target.z });
         canvas.camera.target = { target.x, target.y };
         // The way the camera looks, on the map: east is right, north is up.
-        canvas.camera.facing = { std::sin(camera.yaw) / frame.width, -std::cos(camera.yaw) / frame.depth };
-        canvas.camera.sees = seen_ground(camera, aspect, frame);
+        canvas.camera.facing = { std::sin(camera->yaw) / frame.width, -std::cos(camera->yaw) / frame.depth };
+        canvas.camera.sees = seen_ground(camera, aspect, &frame);
 
         if (const auto pick = canvas.take_pick())
             return rct3::park::to_park(frame, { pick->x, pick->y });
         return std::nullopt;
     }
 
-    void destroy_park_map(render::Device& device, ParkMap& map)
+    void destroy_park_map(render::Device* device, ParkMap* map)
     {
-        if (map.picture)
-            device.destroy_texture(map.picture);
-        if (map.people)
-            device.destroy_texture(map.people);
-        map.picture = { };
-        map.people = { };
+        if (map->picture)
+            device->destroy_texture(map->picture);
+        if (map->people)
+            device->destroy_texture(map->people);
+        map->picture = { };
+        map->people = { };
     }
 
 } // namespace rct3::scene::park

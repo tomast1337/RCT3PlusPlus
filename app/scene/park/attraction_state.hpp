@@ -22,13 +22,13 @@ namespace rct3::scene::park
 
     /// Why attraction `ref` cannot be put in `state`, as a string key: a ride by its track and doors, a stall when
     /// its menu is empty; nothing when it can.
-    [[nodiscard]] std::optional<std::string> state_refusal(const ParkScene& scene, rct3::park::AttractionRef ref, save::model::AttractionState state);
+    [[nodiscard]] std::optional<std::string> state_refusal(const ParkScene* scene, rct3::park::AttractionRef ref, save::model::AttractionState state);
     /// The states the open-or-close tab of `ref` offers, in the order its choices fan out.
-    [[nodiscard]] std::vector<ui::screens::info::StateChoice> state_choices(const ParkScene& scene, rct3::park::AttractionRef ref);
+    [[nodiscard]] std::vector<ui::screens::info::StateChoice> state_choices(const ParkScene* scene, rct3::park::AttractionRef ref);
     /// Those choices as the tab fans them: each greyed, with why as its help, when `state_refusal` refuses it.
-    [[nodiscard]] std::vector<ui::screens::info::InfoChoice> state_fan(const ParkScene& scene, rct3::park::AttractionRef ref, const ui::StringTable& strings);
+    [[nodiscard]] std::vector<ui::screens::info::InfoChoice> state_fan(const ParkScene* scene, rct3::park::AttractionRef ref, const ui::StringTable* strings);
 
     /// Has the running show ride that `show` is for put it on from its next go.
-    void stage_show(ParkScene& scene, const save::model::RideShow& show);
+    void stage_show(ParkScene* scene, const save::model::RideShow* show);
 
 } // namespace rct3::scene::park

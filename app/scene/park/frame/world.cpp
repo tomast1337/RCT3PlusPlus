@@ -84,9 +84,9 @@ namespace rct3::scene::park::frame
             pools_changed(*device, *scene, *assets);
         scene->view_camera.yaw += kViewTurn.value * elapsed.value;
         if (scene->shown_person && *scene->shown_person < scene->shown_people.size())
-            scene->view_camera = person_view(*scene, *scene->shown_person, scene->view_camera.yaw);
+            scene->view_camera = person_view(scene, *scene->shown_person, scene->view_camera.yaw);
         if (scene->shown_animal)
-            scene->view_camera = animal_view(*scene, *scene->shown_animal, scene->view_camera.yaw);
+            scene->view_camera = animal_view(scene, *scene->shown_animal, scene->view_camera.yaw);
         const glm::vec3 viewer = rct3::park::eye(scene->camera, scene->seat);
         profiling::section("Objects", [&] { refresh_objects(device, scene, viewer, elapsed); });
         if (scene->billboards_eye != viewer)
@@ -109,12 +109,12 @@ namespace rct3::scene::park::frame
         scene->chain_shifts.resize(scene->rides.rides.size());
         for (usize i = 0; i < scene->chain_shifts.size(); ++i)
             scene->chain_shifts[i] = rct3::park::chain_shift(scene->chain_shifts[i], scene->rides.rides[i].options.lift_speed.value, park_time.value);
-        update_park_fireworks(*scene, park_time);
-        advance_park_particles(scene->particles, park_time, viewer, static_cast<usize>(options->get(config::game::GameOption::ParticleBudget)));
+        update_park_fireworks(scene, park_time);
+        advance_park_particles(&scene->particles, park_time, viewer, static_cast<usize>(options->get(config::game::GameOption::ParticleBudget)));
         // The software backend draws no screen-wide effects (glow, shafts in the air, occlusion, drops on the lens)
         // and no mirrored scene: its water mirrors only the sky's colour.
         const bool software = device->backend() == render::Backend::Software;
-        scene->water.look = water_look(*options);
+        scene->water.look = water_look(options);
         scene->water.look.reflection = scene->water.look.reflection && !software;
         scene->shadows = options->choice(config::game::GameOption::Shadows);
         // Nor a second shadow map to blend: its shadows step with the sun.
@@ -128,9 +128,9 @@ namespace rct3::scene::park::frame
         if (const auto detail = static_cast<rct3::park::WaterfallDetail>(options->choice(config::game::GameOption::WaterfallDetail)); detail != scene->waterfalls.detail)
         {
             scene->waterfalls.detail = detail;
-            refresh_park_waterfalls(*device, scene->waterfalls, scene->footpaths.waterfalls, scene->water.surface);
+            refresh_park_waterfalls(device, &scene->waterfalls, scene->footpaths.waterfalls, &scene->water.surface);
         }
-        advance_park_water(scene->water, park_time);
+        advance_park_water(&scene->water, park_time);
         rct3::park::pools::drop_spent_waves(scene->drawn_waves, scene->park_clock);
         rct3::park::pools::drop_spent_waves(scene->rings, scene->park_clock);
         scene->water.pool_waves = scene->machine_waves;
@@ -155,7 +155,7 @@ namespace rct3::scene::park::frame
                 .car_splashes = splashes,
             };
             // As the game has it, drops are drawn only where refraction is.
-            advance_park_lens(scene->lens, around, options->flag(config::game::GameOption::WaterDroplets) && options->flag(config::game::GameOption::Refraction) && !software, elapsed);
+            advance_park_lens(&scene->lens, &around, options->flag(config::game::GameOption::WaterDroplets) && options->flag(config::game::GameOption::Refraction) && !software, elapsed);
         });
     }
 
@@ -261,7 +261,7 @@ namespace rct3::scene::park::frame
         if (auto heights = desktop.root().find_as<ui::widgets::WorldLabels>(kHeightsName))
         {
             const ui::Rect view = desktop.root().rect();
-            heights->labels = height_labels(scene, { view.width(), view.height() }, info_units(*assets, *options).distance);
+            heights->labels = height_labels(scene, { view.width(), view.height() }, info_units(assets, options).distance);
             // While the park bar's highlights are on, the people the player picked have their name and what
             // they are doing floating over them.
             if (const auto bar = desktop.root().find_as<ui::screens::park_view::ParkBar>(kBarName); bar && bar->highlights() && view.width() > 0 && view.height() > 0)
@@ -286,7 +286,7 @@ namespace rct3::scene::park::frame
             const ui::Currency currency = ui::currency(*assets->strings, options->choice(config::game::GameOption::Currency));
             money->floats = money_floats(scene, { view.width(), view.height() }, &currency, elapsed);
         }
-        if (const auto picked = update_park_map(*device, scene->map, desktop, scene->grid, scene->camera, aspect(device), [&] { return map_people(scene->shown_people, &scene->sim); }, elapsed))
+        if (const auto picked = update_park_map(device, &scene->map, &desktop, &scene->grid, &scene->camera, aspect(device), [&] { return map_people(scene->shown_people, &scene->sim); }, elapsed))
         {
             scene->camera.target = { picked->x, scene->camera.target.y, picked->y };
             scene->camera = rct3::park::on_ground(scene->camera, scene->grid);

@@ -28,22 +28,22 @@ namespace rct3::scene::park
     inline constexpr std::string_view kReleaseName = "release_question";
 
     /// Asks whether to leave the park.
-    void ask_leave(ParkScene& scene, const ui::StringTable& strings, const ui::Palette& palette);
+    void ask_leave(ParkScene* scene, const ui::StringTable* strings, const ui::Palette* palette);
 
     /// Asks whether to pull `refs` down, naming them; the answer comes back in the park's update.
-    void ask_demolish(ParkScene& scene, const ui::StringTable& strings, const ui::Palette& palette, std::vector<rct3::park::AttractionRef> refs);
+    void ask_demolish(ParkScene* scene, const ui::StringTable* strings, const ui::Palette* palette, std::vector<rct3::park::AttractionRef> refs);
 
     /// Asks whether to sell the pool complex the changing room `room` opens on.
-    void ask_sell_pool_complex(ParkScene& scene, const ui::StringTable& strings, const ui::Palette& palette, usize room);
+    void ask_sell_pool_complex(ParkScene* scene, const ui::StringTable* strings, const ui::Palette* palette, usize room);
 
     /// Asks whether to remove the lake holding `tile`, which has waterfalls that go with it.
-    void ask_remove_lake(ParkScene& scene, const ui::StringTable& strings, const ui::Palette& palette, save::model::Tile tile);
+    void ask_remove_lake(ParkScene* scene, const ui::StringTable* strings, const ui::Palette* palette, save::model::Tile tile);
 
     /// Asks whether the waterfalls pouring from `tops` should go, which water about to be poured would flood.
-    void ask_flood_falls(ParkScene& scene, const ui::StringTable& strings, const ui::Palette& palette, std::vector<save::model::WorldPoint3> tops);
+    void ask_flood_falls(ParkScene* scene, const ui::StringTable* strings, const ui::Palette* palette, std::vector<save::model::WorldPoint3> tops);
 
     /// Asks whether to set `animal` free in the wild; one that may not go (simulation::may_release) is refused
     /// instead, the player told why.
-    void ask_release(ParkScene& scene, const ui::StringTable& strings, const ui::Palette& palette, entt::entity animal);
+    void ask_release(ParkScene* scene, const ui::StringTable* strings, const ui::Palette* palette, entt::entity animal);
 
 } // namespace rct3::scene::park

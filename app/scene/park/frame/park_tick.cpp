@@ -102,7 +102,7 @@ namespace rct3::scene::park::frame
                 const std::vector<rct3::park::BuildItem>& catalogue = scene->build.items.get();
                 if (!scene->research_items)
                 {
-                    read_path_styles(scene->footpaths, *assets);
+                    read_path_styles(&scene->footpaths, assets);
                     scene->research_items = simulation::research_items(scene->park_model.content, catalogue, scene->footpaths.styles);
                 }
                 const usize had = scene->research.invented.size();
@@ -410,7 +410,7 @@ namespace rct3::scene::park::frame
                     const save::model::Challenge& c = goals.challenges[*met];
                     simulation::give_challenge_prizes(scene->park, scene->park_model.finance, scene->ledger_month, scene->research, goals, c);
                     const std::u16string_view done = assets->strings->get_ignoring_case(c.completion_key);
-                    scene->challenge_notes.push_back(std::u16string(done.empty() ? assets->strings->get("Challenge_DefaultCompletionText") : done) + u"\n\n" + ui::screens::management::challenge_prizes_text(c, ui::screens::management::PrizesTold::Won, *assets->strings, info_units(*assets, *options)));
+                    scene->challenge_notes.push_back(std::u16string(done.empty() ? assets->strings->get("Challenge_DefaultCompletionText") : done) + u"\n\n" + ui::screens::management::challenge_prizes_text(c, ui::screens::management::PrizesTold::Won, *assets->strings, info_units(assets, options)));
                     simulation::park::post(scene->park.messages, { .text_key = "Challenge_DefaultCompletionText" });
                 }
             }
@@ -702,7 +702,7 @@ namespace rct3::scene::park::frame
                             scene->wrecks_blown.erase(key);
                         else if (wreck.state == simulation::WreckState::Burning && scene->wrecks_blown.insert(key).second)
                             for (const std::string_view effect : { "CoasterExplosion", "CoasterSmoke" })
-                                fire_park_particles(scene->particles, effect, wreck.at, glm::vec3(0, 1, 0));
+                                fire_park_particles(&scene->particles, effect, wreck.at, glm::vec3(0, 1, 0));
                     }
                 auto& [crashes, dangers, injured] = scene->crashes_seen[scene->ride_entities[i]];
                 if (wrecks->crashes == crashes)
@@ -782,7 +782,7 @@ namespace rct3::scene::park::frame
                     scene->broken_rides.erase(told);
                 // Its window, if open, shows it broken down or mended.
                 if (auto panel = scene->desktop->root().find_as<ui::screens::info::InfoPanel>(kInfoName); panel && panel->visible && scene->shown && scene->shown == attraction_with(&scene->rides, attraction.saved))
-                    show_info_page(*scene, *panel, *assets, *options);
+                    show_info_page(scene, &*panel, assets, options);
                 if (stall)
                 {
                     tell(!upkeep.broken ? "RideFixedMessage" : cash ? "CashMachineBrokenMessage" : "FoodStallBrokenMessage");
@@ -849,7 +849,7 @@ namespace rct3::scene::park::frame
             close_park_week(scene);
         check_park_goals(scene, assets, options);
         simulation::park::age(scene->park.messages, game_seconds);
-        tick_park_fireworks(*scene);
+        tick_park_fireworks(scene);
         if (!scene->simulate)
             return { };
         set_guest_draw(scene);

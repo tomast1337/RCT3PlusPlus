@@ -22,9 +22,9 @@ namespace rct3::scene::park
 
     /// What one of `animal`'s kind (its species, age and sex) costs to buy, from the build catalogue; nothing
     /// before the catalogue is read, or for a kind it does not list.
-    [[nodiscard]] std::optional<units::Money> animal_buy_price(const ParkScene& scene, const simulation::Animal& animal);
+    [[nodiscard]] std::optional<units::Money> animal_buy_price(const ParkScene* scene, const simulation::Animal* animal);
 
     /// Asks whether to sell `animal`, naming what it fetches; the answer comes back in the park's update.
-    void ask_sell_animal(ParkScene& scene, const ui::InterfaceAssets& assets, const ui::Currency& currency, entt::entity animal);
+    void ask_sell_animal(ParkScene* scene, const ui::InterfaceAssets* assets, const ui::Currency* currency, entt::entity animal);
 
 } // namespace rct3::scene::park

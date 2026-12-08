@@ -571,9 +571,9 @@ namespace rct3::scene::track
             }
         }
         // Ghost track is held up as built track is, its supports ghosts too.
-        if (const rct3::park::support::SupportSets* sets = park::support_sets(*scene, *assets))
+        if (const rct3::park::support::SupportSets* sets = park::support_sets(scene, assets))
         {
-            for (save::model::PlacedObject& piece : park::supports_under(*scene, shown, *sets))
+            for (save::model::PlacedObject& piece : park::supports_under(scene, shown, sets))
             {
                 if (load_object_model(*scene, b->models, *assets, piece))
                     shown.push_back(std::move(piece));

@@ -60,17 +60,17 @@ namespace rct3::scene::park
 
     /// Loads the particle sprites of the install at `root`, with numbers from `random`. Logs and leaves the library
     /// out when the install has no particle sprites; nothing is shown then.
-    void load_park_particles(render::Device& device, ParkParticles& particles, const std::filesystem::path& root, random::RandomState random);
+    void load_park_particles(render::Device* device, ParkParticles* particles, const std::filesystem::path* root, random::RandomState random);
     /// Starts the effects `effects` name, in place of any running.
-    void show_park_particles(ParkParticles& particles, std::span<const rct3::park::object::PlacedEffect> effects);
+    void show_park_particles(ParkParticles* particles, std::span<const rct3::park::object::PlacedEffect> effects);
     /// Sets off the effect `effect` once at `position`, pointing along `up`, `scale` times its size: how far its
     /// particles go and how big they are drawn. False when there is no such effect.
-    bool fire_park_particles(ParkParticles& particles, std::string_view effect, glm::vec3 position, glm::vec3 up, f32 scale = 1);
+    bool fire_park_particles(ParkParticles* particles, std::string_view effect, glm::vec3 position, glm::vec3 up, f32 scale = 1);
     /// Moves time on for the effects near enough `eye` to be seen, nearest first, until `budget` particles are
     /// alive; the rest wait and are not drawn. Gathers the sounds they began in `heard`, in place of the last.
-    void advance_park_particles(ParkParticles& particles, units::Seconds elapsed, glm::vec3 eye, usize budget);
+    void advance_park_particles(ParkParticles* particles, units::Seconds elapsed, glm::vec3 eye, usize budget);
     /// Draws them into the open pass, lit by `light` (smoke dims at night; fire does not).
-    void draw_park_particles(render::Device& device, const ParkParticles& particles, const glm::mat4& view_projection, glm::vec3 eye, glm::vec3 target, const render::SceneLight& light);
-    void destroy_park_particles(render::Device& device, ParkParticles& particles);
+    void draw_park_particles(render::Device* device, const ParkParticles* particles, glm::mat4 view_projection, glm::vec3 eye, glm::vec3 target, const render::SceneLight* light);
+    void destroy_park_particles(render::Device* device, ParkParticles* particles);
 
 } // namespace rct3::scene::park

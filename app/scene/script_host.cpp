@@ -770,7 +770,7 @@ namespace rct3::scene
             if (named == park::kDebugToolNames.end() || front_ == nullptr)
                 throw std::invalid_argument("debug.use takes the name of a Debug tab tool, such as \"add_money\", and an amount, with a park open");
             const auto tool = static_cast<park::DebugTool>(named - park::kDebugToolNames.begin());
-            return Json(park::use_debug_tool(*device_, park_of(park_), front_->assets, tool, a.size() > 1 ? static_cast<i64>(number(a, 1)) : 0));
+            return Json(park::use_debug_tool(device_, &park_of(park_), &front_->assets, tool, a.size() > 1 ? static_cast<i64>(number(a, 1)) : 0));
         });
         engine_.define("park.dryFlowerBeds", [this](const Json&) -> Json {
             // Test hook: changes the park at once, as no player could.
@@ -857,7 +857,7 @@ namespace rct3::scene
                     const glm::vec3 c = running->centre;
                     out.back()["centre"] = { { "col", (c.x - g.origin_x) / g.tile_size_x }, { "row", (c.z - g.origin_z) / g.tile_size_z } };
                     Json tubes = Json::array();
-                    for (const rct3::park::object::PlacedEffect& t : park::park_display_tubes(park_of(park_), i))
+                    for (const rct3::park::object::PlacedEffect& t : park::park_display_tubes(&park_of(park_), i))
                         tubes.push_back({ { "col", (t.position.x - g.origin_x) / g.tile_size_x }, { "row", (t.position.z - g.origin_z) / g.tile_size_z }, { "up", t.position.y }, { "way", { t.axes[1].x, t.axes[1].y, t.axes[1].z } } });
                     out.back()["tubes"] = tubes;
                     // The middle of the pictures drawing lasers leave, to look at.
@@ -901,12 +901,12 @@ namespace rct3::scene
         engine_.define("park.startDisplay", [this](const Json& a) {
             if (front_ == nullptr)
                 throw std::runtime_error("no park is open");
-            return Json(park::use_debug_tool(*device_, park_of(park_), front_->assets, park::DebugTool::StartDisplay, a.empty() ? 0 : a[0].get<i64>()) > 0);
+            return Json(park::use_debug_tool(device_, &park_of(park_), &front_->assets, park::DebugTool::StartDisplay, a.empty() ? 0 : a[0].get<i64>()) > 0);
         });
         engine_.define("park.stopDisplay", [this](const Json&) {
             if (front_ == nullptr)
                 throw std::runtime_error("no park is open");
-            (void)park::use_debug_tool(*device_, park_of(park_), front_->assets, park::DebugTool::StopDisplay, 0);
+            (void)park::use_debug_tool(device_, &park_of(park_), &front_->assets, park::DebugTool::StopDisplay, 0);
             return Json();
         });
         engine_.define("park.date", [this](const Json&) { return Json(park_of(park_).park.time); });
@@ -1138,7 +1138,7 @@ namespace rct3::scene
             const save::model::TerrainGrid& g = grid_of(park_);
             if (a.empty() || !a[0].is_object() || !a[0].contains("effect"))
                 return Json(false);
-            return Json(park::fire_park_particles(park_->particles, a[0]["effect"].get<std::string>(), world_point(g, a[0]), glm::vec3(0, 1, 0)));
+            return Json(park::fire_park_particles(&park_->particles, a[0]["effect"].get<std::string>(), world_point(g, a[0]), glm::vec3(0, 1, 0)));
         });
         engine_.define("map.paths", [this](const Json&) {
             grid_of(park_);
@@ -1494,7 +1494,7 @@ namespace rct3::scene
             const bool walked = a.at(0).is_number_unsigned() && a[0].get<usize>() < park.shown_people.size() && !park.shown_people[a[0].get<usize>()].staff && park.sim.registry.valid(park.shown_people[a[0].get<usize>()].guest);
             if (!walked)
                 throw std::invalid_argument("editor.pick takes the place in people.list() of a guest the simulation walks");
-            park::pick_guest(park, park.shown_people[a[0].get<usize>()].guest);
+            park::pick_guest(&park, park.shown_people[a[0].get<usize>()].guest);
             return Json(nullptr);
         });
         engine_.define("editor.guest", [this](const Json&) -> Json {
@@ -1840,7 +1840,7 @@ namespace rct3::scene
             const entt::entity e = a.at(0).is_number_unsigned() ? entt::entity { a[0].get<entt::id_type>() } : entt::null;
             if (!park.sim.registry.valid(e) || !park.sim.registry.all_of<simulation::Animal>(e))
                 throw std::invalid_argument("animals.sell takes an animal's id from animals.list()");
-            const auto price = park::animal_buy_price(park, park.sim.registry.get<simulation::Animal>(e));
+            const auto price = park::animal_buy_price(&park, &park.sim.registry.get<simulation::Animal>(e));
             const units::Money got = price ? simulation::sale_price(*price, park.sim.registry.get<simulation::Animal>(e).health) : units::Money { };
             return apply_now(park, simulation::actions::SellAnimal { .animal = e }) ? Json(got.value) : Json(nullptr);
         });
@@ -1891,7 +1891,7 @@ namespace rct3::scene
         });
         engine_.define("animals.shownHouse", [this](const Json&) -> Json {
             const park::ParkScene& park = park_of(park_);
-            const entt::entity home = park.shown_prop && park.shown_prop->value < park.objects.size() ? park::animal_house_of(park, park.objects[park.shown_prop->value]) : entt::null;
+            const entt::entity home = park.shown_prop && park.shown_prop->value < park.objects.size() ? park::animal_house_of(&park, &park.objects[park.shown_prop->value]) : entt::null;
             if (home == entt::null)
                 return nullptr;
             using enum ui::screens::info::SceneryTab;

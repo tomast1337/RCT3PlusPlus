@@ -1,30 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "career/career_file.hpp"
-#include "config/game/saves.hpp"
-#include "core/hash.hpp"
-#include "core/maybe.hpp"
 #include "core/types.hpp"
-#include "logging/log.hpp"
-#include "ovl/overlay.hpp"
-#include "park/animal_walk.hpp"
-#include "park/chain_lifts.hpp"
-#include "park/daylight.hpp"
-#include "park/edge_walls.hpp"
-#include "park/enclosures.hpp"
 #include "park/item_category.hpp"
 #include "park/object/models.hpp"
 #include "park/object/pick.hpp"
-#include "park/object/placement.hpp"
-#include "park/person/motions.hpp"
-#include "park/ride/placement.hpp"
-#include "park/sky/look.hpp"
 #include "park/tile_shaping.hpp"
-#include "parkfile/park_file.hpp"
-#include "parkfile/saved_park.hpp"
 #include "profiling/profiler.hpp"
-#include "save/model/park.hpp"
-#include "save/model/people.hpp"
-#include "save/model/rides.hpp"
 #include "save/model/world.hpp"
 #include "scene/enclosure_tools.hpp"
 #include "scene/park/animal_sale.hpp"
@@ -38,7 +18,6 @@
 #include "scene/park/holding.hpp"
 #include "scene/park/info_panel.hpp"
 #include "scene/park/management.hpp"
-#include "scene/park/map_view.hpp"
 #include "scene/park/patrol.hpp"
 #include "scene/park/people.hpp"
 #include "scene/park/questions.hpp"
@@ -49,73 +28,29 @@
 #include "scene/park/water.hpp"
 #include "scene/pool_tools.hpp"
 #include "scene/track/building.hpp"
-#include "scene/track/laying.hpp"
 #include "scene/track/trains.hpp"
 #include "scene/zoo_animals.hpp"
 #include "simulation/animals.hpp"
-#include "simulation/awards.hpp"
-#include "simulation/boat.hpp"
-#include "simulation/challenges.hpp"
 #include "simulation/components.hpp"
-#include "simulation/enjoyment.hpp"
 #include "simulation/fence_wear.hpp"
-#include "simulation/fireworks.hpp"
-#include "simulation/galleries.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
-#include "simulation/import_park.hpp"
-#include "simulation/opinion.hpp"
-#include "simulation/park/campaigns.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/rides.hpp"
-#include "simulation/staff/care.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/stalls.hpp"
 #include "simulation/swimming.hpp"
 #include "simulation/systems.hpp"
 #include "simulation/toys.hpp"
-#include "simulation/tuning.hpp"
-#include "simulation/vip.hpp"
-#include "simulation/weather_cycle.hpp"
-#include "strings/ascii.hpp"
-#include "strings/unicode.hpp"
-#include "ui/animal_names.hpp"
-#include "ui/extra_skins.hpp"
-#include "ui/game_style.hpp"
-#include "ui/language.hpp"
 #include "ui/screens/build/delete_area.hpp"
-#include "ui/screens/build/pools.hpp"
 #include "ui/screens/info/attraction.hpp"
-#include "ui/screens/park_view/messages.hpp"
-#include "ui/screens/park_view/ride_camera.hpp"
-#include "ui/screens/park_view/tool_menus.hpp"
-#include "ui/screens/park_view/tool_row.hpp"
-#include "ui/screens/tutorial/guide.hpp"
-#include "ui/string_format.hpp"
-#include "ui/thought_text.hpp"
-#include "ui/widgets/edit_box.hpp"
-#include "ui/widgets/label.hpp"
-#include "ui/widgets/question_box.hpp"
 #include "units/units.hpp"
 
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <filesystem>
-#include <format>
-#include <fstream>
-#include <future>
-#include <map>
-#include <set>
 #include <span>
-#include <string>
 #include <string_view>
-#include <tuple>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 
 namespace rct3::scene::park::frame
@@ -152,7 +87,7 @@ namespace rct3::scene::park::frame
                 place_objects(*scene);
             const auto object = rct3::park::object::pick_object(ray, scene->pick_boxes, scene->grid, [&](usize i) {
                 const save::model::PlacedObject& o = scene->objects[i];
-                return scene->show_scenery && !o.hidden && (scene->attractions.contains(o.id) || o.fixture || clickable_prop(*scene, o) || park_entrance(scene, o));
+                return scene->show_scenery && !o.hidden && (scene->attractions.contains(o.id) || o.fixture || clickable_prop(*scene, o) || park_entrance(&scene->models, o));
             });
             std::vector<glm::mat4> placements;
             if (scene->show_people)
@@ -207,10 +142,10 @@ namespace rct3::scene::park::frame
 
     } // namespace
 
-    bool park_entrance(const ParkScene* scene, const save::model::PlacedObject& o)
+    bool park_entrance(const rct3::park::object::ObjectModels* models, const save::model::PlacedObject& o)
     {
-        const auto model = scene->models.find(rct3::park::object::model_ref(o));
-        return !o.hidden && model != scene->models.end() && model->second.category == std::to_underlying(rct3::park::ItemCategory::ParkEntrance);
+        const auto model = models->find(rct3::park::object::model_ref(o));
+        return !o.hidden && model != models->end() && model->second.category == std::to_underlying(rct3::park::ItemCategory::ParkEntrance);
     }
 
     void pick_hover(ParkScene* scene, ui::PointerState pointer, bool over, std::optional<ui::screens::info::InfoPanel&> info, units::Seconds elapsed)
@@ -371,7 +306,7 @@ namespace rct3::scene::park::frame
                 {
                     // An entrance opens the park's window, and its own panel too on the park's land.
                     const save::model::PlacedObject& o = scene->objects[picked.prop->value];
-                    if (park_entrance(scene, o))
+                    if (park_entrance(&scene->models, o))
                         open_management_window(desktop, ui::screens::management::ManagementTopic::ParkOperations, 0, management_facts(scene), *assets->strings, assets->palette, info_units(*assets, *options));
                     // A changing room's window opens on the tab last open in one.
                     if (pool_room(*scene, o))

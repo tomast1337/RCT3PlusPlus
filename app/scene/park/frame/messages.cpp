@@ -1,33 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/park_view/messages.hpp"
 
-#include "career/career_file.hpp"
-#include "config/game/saves.hpp"
-#include "core/hash.hpp"
-#include "core/maybe.hpp"
 #include "core/types.hpp"
-#include "logging/log.hpp"
-#include "ovl/overlay.hpp"
-#include "park/animal_walk.hpp"
-#include "park/chain_lifts.hpp"
-#include "park/daylight.hpp"
-#include "park/edge_walls.hpp"
-#include "park/enclosures.hpp"
-#include "park/item_category.hpp"
-#include "park/object/models.hpp"
-#include "park/object/pick.hpp"
-#include "park/object/placement.hpp"
-#include "park/person/motions.hpp"
-#include "park/ride/placement.hpp"
-#include "park/sky/look.hpp"
-#include "park/tile_shaping.hpp"
-#include "parkfile/park_file.hpp"
-#include "parkfile/saved_park.hpp"
-#include "profiling/profiler.hpp"
-#include "save/model/park.hpp"
-#include "save/model/people.hpp"
 #include "save/model/rides.hpp"
-#include "save/model/world.hpp"
 #include "scene/enclosure_tools.hpp"
 #include "scene/park/animal_sale.hpp"
 #include "scene/park/attraction_state.hpp"
@@ -40,83 +15,28 @@
 #include "scene/park/holding.hpp"
 #include "scene/park/info_panel.hpp"
 #include "scene/park/management.hpp"
-#include "scene/park/map_view.hpp"
 #include "scene/park/patrol.hpp"
 #include "scene/park/people.hpp"
 #include "scene/park/questions.hpp"
-#include "scene/park/refresh.hpp"
 #include "scene/park/ride_camera.hpp"
 #include "scene/park/setup.hpp"
 #include "scene/park/view.hpp"
-#include "scene/park/water.hpp"
 #include "scene/pool_tools.hpp"
 #include "scene/track/building.hpp"
-#include "scene/track/laying.hpp"
 #include "scene/track/trains.hpp"
 #include "scene/zoo_animals.hpp"
-#include "simulation/animals.hpp"
-#include "simulation/awards.hpp"
-#include "simulation/boat.hpp"
 #include "simulation/challenges.hpp"
-#include "simulation/components.hpp"
-#include "simulation/enjoyment.hpp"
-#include "simulation/fence_wear.hpp"
-#include "simulation/fireworks.hpp"
-#include "simulation/galleries.hpp"
-#include "simulation/guests.hpp"
-#include "simulation/holding.hpp"
-#include "simulation/import_park.hpp"
-#include "simulation/opinion.hpp"
-#include "simulation/park/campaigns.hpp"
-#include "simulation/parties.hpp"
-#include "simulation/rides.hpp"
-#include "simulation/staff/care.hpp"
-#include "simulation/staff/patrol.hpp"
-#include "simulation/stalls.hpp"
-#include "simulation/swimming.hpp"
-#include "simulation/systems.hpp"
-#include "simulation/toys.hpp"
-#include "simulation/tuning.hpp"
-#include "simulation/vip.hpp"
 #include "simulation/weather_cycle.hpp"
 #include "strings/ascii.hpp"
-#include "strings/unicode.hpp"
-#include "ui/animal_names.hpp"
-#include "ui/extra_skins.hpp"
-#include "ui/game_style.hpp"
-#include "ui/language.hpp"
-#include "ui/screens/build/delete_area.hpp"
-#include "ui/screens/build/pools.hpp"
 #include "ui/screens/info/attraction.hpp"
-#include "ui/screens/park_view/ride_camera.hpp"
 #include "ui/screens/park_view/tool_menus.hpp"
 #include "ui/screens/park_view/tool_row.hpp"
-#include "ui/screens/tutorial/guide.hpp"
-#include "ui/string_format.hpp"
-#include "ui/thought_text.hpp"
-#include "ui/widgets/edit_box.hpp"
-#include "ui/widgets/label.hpp"
-#include "ui/widgets/question_box.hpp"
-#include "units/units.hpp"
 
 #include <algorithm>
-#include <array>
-#include <chrono>
 #include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <filesystem>
-#include <format>
-#include <fstream>
-#include <future>
-#include <map>
-#include <set>
 #include <span>
 #include <string>
 #include <string_view>
-#include <tuple>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 
 namespace rct3::scene::park::frame
@@ -129,6 +49,16 @@ namespace rct3::scene::park::frame
         constexpr f32 kFocusClosest = 20; ///< But no closer, so a small stall shows with what is round it (ours)
 
     } // namespace
+
+    std::optional<rct3::park::AttractionRef> attraction_with(const save::model::RideModel* rides, u64 id)
+    {
+        using Kind = rct3::park::AttractionRef::Kind;
+        if (const auto ride = std::ranges::find(rides->rides, id, [](const save::model::Ride& r) { return r.base.id; }); ride != rides->rides.end())
+            return rct3::park::AttractionRef { Kind::Ride, static_cast<usize>(ride - rides->rides.begin()) };
+        if (const auto stall = std::ranges::find(rides->stalls, id, [](const save::model::Stall& s) { return s.base.id; }); stall != rides->stalls.end())
+            return rct3::park::AttractionRef { Kind::Stall, static_cast<usize>(stall - rides->stalls.begin()) };
+        return std::nullopt;
+    }
 
     void follow_message_drawer(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info)
     {
@@ -160,7 +90,7 @@ namespace rct3::scene::park::frame
                     continue;
                 }
                 const auto& subject = scene->park.messages.list[i].subject;
-                const auto ref = subject ? attraction_with(scene, *subject) : std::nullopt;
+                const auto ref = subject ? attraction_with(&scene->rides, *subject) : std::nullopt;
                 if (!ref)
                     continue;
                 std::string overlay = ref->kind == rct3::park::AttractionRef::Kind::Stall ? scene->rides.stalls[ref->index].base.overlay_path : scene->rides.rides[ref->index].base.overlay_path;
@@ -197,7 +127,7 @@ namespace rct3::scene::park::frame
                 scene->camera = rct3::park::on_ground(scene->camera, scene->grid);
             }
             // An attraction's takes the view to it and opens the info panel on it.
-            else if (const auto ref = message != scene->park.messages.list.end() && message->subject ? attraction_with(scene, *message->subject) : std::nullopt; ref && info)
+            else if (const auto ref = message != scene->park.messages.list.end() && message->subject ? attraction_with(&scene->rides, *message->subject) : std::nullopt; ref && info)
             {
                 // At the tab the message names; one the attraction lacks opens its view.
                 open_info(*scene, *info, *ref, *assets, *options, ui::screens::info::message_tab(message->panel.value_or(-1)));

@@ -8,6 +8,8 @@
 #include "core/types.hpp"
 #include "render/device.hpp"
 #include "scene/park/scene.hpp"
+#include "simulation/animals.hpp"
+#include "simulation/wild_birds.hpp"
 #include "ui/interface_assets.hpp"
 #include "units/units.hpp"
 
@@ -36,6 +38,14 @@ namespace rct3::scene::park::frame
     /// The string key of the name of the park's content entry `id`, as its build list or path style names it;
     /// empty when neither is known.
     [[nodiscard]] std::string_view content_name(const ParkScene* scene, u64 id);
+
+    /// The attraction whose saved id is `id`, as messages name their subject.
+    [[nodiscard]] std::optional<rct3::park::AttractionRef> attraction_with(const ParkScene* scene, u64 id);
+
+    /// The running totals the weekly graphs are counted from: guests come in at the gates and what the
+    /// attractions have taken, both since the park was opened, as the simulation counts them. Where money
+    /// never runs out the park books nothing, so its takings count nought.
+    [[nodiscard]] std::pair<i64, i64> week_totals(const ParkScene* scene);
 
     /// What the management windows show of the park. Its lookups borrow `scene`.
     [[nodiscard]] ui::screens::management::ManagementFacts management_facts(const ParkScene* scene);
@@ -100,5 +110,20 @@ namespace rct3::scene::park::frame
 
     /// Opens the windows and the track building other parts of the scene asked for.
     void open_requested(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info);
+
+    // The simulation.
+
+    /// Applies what the player asked and runs the park's ticks for the frame's time, then shows what they changed.
+    void run_simulation(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, glm::vec3 viewer, units::Seconds elapsed);
+
+    /// What a tick of the park's simulation brought that the frame acts on once its ticks have run.
+    struct TickNews
+    {
+        usize born = 0;           ///< Animals born
+        bool fences_worn = false; ///< An enclosure fence wore to its next look
+    };
+
+    /// One tick of the park: its calendar, research, ratings, goals and, while it runs, its simulation.
+    [[nodiscard]] TickNews run_park_tick(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const simulation::AnimalGround* animal_ground, const simulation::BirdGround* birds);
 
 } // namespace rct3::scene::park::frame

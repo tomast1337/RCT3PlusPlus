@@ -230,7 +230,18 @@ namespace rct3::ui::screens::management
                 if (wants(T::kDung))
                     out.details.push_back(labelled(strings->get("VIP_DungTolerance"), band(strings, vip.dung_tolerance, { 10, 20, 30 })));
                 if (wants(T::kAnimals))
-                    out.details.push_back(labelled(strings->get("VIP_SeeAnimals"), names->species ? strings->get_ignoring_case(names->species(vip.species)) : std::u16string_view { }));
+                {
+                    // The species, then how many of it the park has now.
+                    std::u16string in_park;
+                    if (names->animals_in_park)
+                    {
+                        in_park = strings->get("VIP_SeeAnimalsCurrent");
+                        constexpr std::u16string_view kCount = u"%LEVELCURRENT%";
+                        if (const auto at = in_park.find(kCount); at != std::u16string::npos)
+                            in_park.replace(at, kCount.size(), ascii(std::format("{}", names->animals_in_park(vip.species))));
+                    }
+                    out.details.push_back(spaced({ labelled(strings->get("VIP_SeeAnimals"), names->species ? strings->get_ignoring_case(names->species(vip.species)) : std::u16string_view { }), in_park }));
+                }
                 if (wants(T::kGalleries))
                     visits(vip.galleries_needed, { "VIPCondition_WantsToVisit1ViewingGallery", "VIPCondition_WantsToVisit2ViewingGalleries", "VIPCondition_WantsToVisit3ViewingGalleries", "VIPCondition_WantsToVisitXViewingGalleries" }, vip.min_gallery_excitement);
                 return out;

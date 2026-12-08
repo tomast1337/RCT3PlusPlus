@@ -53,6 +53,7 @@ namespace
         s.add("VIPCondition_WantsToVisit1ViewingGallery", u"One gallery,");
         s.add("VIP_DungTolerance", u"Dung");
         s.add("VIP_SeeAnimals", u"Beasts");
+        s.add("VIP_SeeAnimalsCurrent", u"(here: %LEVELCURRENT%)");
         s.add("Beast_Name", u"Made-up beast");
         s.add("RideRating0", u"Low");
         s.add("RideRating1", u"Medium");
@@ -138,6 +139,9 @@ TEST_CASE("a VIP goal names who comes, when, what they want and what they put up
         c.vip = VipTarget { .wishes = VipTarget::kDung | VipTarget::kAnimals | VipTarget::kGalleries, .who = 2, .met = true, .galleries_needed = 1, .min_gallery_excitement = 2, .dung_tolerance = 15, .species = "beast" };
         const GoalNames zoo { .species = [](std::string_view species) { return species == "beast" ? std::string_view("Beast_Name") : std::string_view { }; } };
         CHECK(goal_text(&c, &s, &kUnits, &zoo).details == std::vector<std::u16string> { u"Dung: Medium", u"Beasts: Made-up beast", u"One gallery,", u"thrilling to 2.00" });
+        // With the park's animals known, how many of the species it has.
+        const GoalNames counted { .species = zoo.species, .animals_in_park = [](std::string_view species) { return species == "beast" ? i64 { 3 } : i64 { 0 }; } };
+        CHECK(goal_text(&c, &s, &kUnits, &counted).details.at(1) == u"Beasts: Made-up beast (here: 3)");
     }
 }
 

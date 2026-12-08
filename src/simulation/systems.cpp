@@ -639,7 +639,7 @@ namespace rct3::simulation
         const bool night = is_night(time_of_day(r));
 
         // Guests: their needs, walking, following, spacing out and arriving (simulation/guests.cpp).
-        step_guests(world, workers, weather, night, phase);
+        step_guests(&world, workers, weather, night, &phase);
 
         // Stalls and cash machines wear and break down (simulation/stalls.cpp).
         step_stalls(world, phase);

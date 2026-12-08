@@ -78,10 +78,10 @@ namespace rct3::scene::park
         }
 
         /// The kind of stall named by `symbol` (as `<name>:sta`) and `overlay` in the build lists, once they are read.
-        const rct3::park::BuildItem* stall_kind(const ParkScene* scene, std::string_view symbol, std::string_view overlay)
+        const rct3::park::BuildItem* stall_kind(const BuildMenus* build, std::string_view symbol, std::string_view overlay)
         {
-            const auto& items = scene->build.items;
-            if (!items_loaded(&scene->build))
+            const auto& items = build->items;
+            if (!items_loaded(build))
                 return nullptr;
             // Saves keep overlays with either kind of slash.
             const auto same_overlay = [](std::string_view x, std::string_view y) { return std::ranges::equal(x, y, [](char p, char q) { return strings::ascii_lower(p == '\\' ? '/' : p) == strings::ascii_lower(q == '\\' ? '/' : q); }); };
@@ -92,19 +92,19 @@ namespace rct3::scene::park
         /// The kind `stall` sells as: its own, or a custom stall's pick.
         const rct3::park::BuildItem* selling_kind(const ParkScene* scene, const save::model::Stall* stall)
         {
-            return stall->sells_as.empty() ? stall_kind(scene, stall->base.symbol, stall->base.overlay_path) : stall_kind(scene, stall->sells_as, stall->sells_as_overlay);
+            return stall->sells_as.empty() ? stall_kind(&scene->build, stall->base.symbol, stall->base.overlay_path) : stall_kind(&scene->build, stall->sells_as, stall->sells_as_overlay);
         }
 
         /// The kinds of stall a custom stall may sell as: those the park offers that sell something, by name.
         // shortcut: in the order of their name keys, not of the names shown; upgrade if the two differ much.
-        std::vector<const rct3::park::BuildItem*> stall_kinds(const ParkScene* scene)
+        std::vector<const rct3::park::BuildItem*> stall_kinds(const BuildMenus* build)
         {
             std::vector<const rct3::park::BuildItem*> out;
-            const auto& items = scene->build.items;
-            if (!items_loaded(&scene->build))
+            const auto& items = build->items;
+            if (!items_loaded(build))
                 return out;
             for (const rct3::park::BuildItem& i : items.get())
-                if (i.stall && !i.goods.empty() && scene->build.offer.offers(i))
+                if (i.stall && !i.goods.empty() && build->offer.offers(i))
                     out.push_back(&i);
             std::ranges::stable_sort(out, [](const rct3::park::BuildItem* a, const rct3::park::BuildItem* b) { return std::ranges::lexicographical_compare(a->name_text, b->name_text, { }, strings::ascii_lower, strings::ascii_lower); });
             return out;
@@ -251,10 +251,10 @@ namespace rct3::scene::park
                     for (const rct3::park::BuildItem::Goods& g : kind->goods)
                         f.offers.push_back(std::format("{}:cid", g.item));
                 // A custom stall's own kind sells nothing; it sells as another kind the player picks.
-                if (const rct3::park::BuildItem* own = stall_kind(scene, f.stall->base.symbol, f.stall->base.overlay_path); own != nullptr && own->goods.empty())
+                if (const rct3::park::BuildItem* own = stall_kind(&scene->build, f.stall->base.symbol, f.stall->base.overlay_path); own != nullptr && own->goods.empty())
                 {
                     const rct3::park::BuildItem* now = f.stall->sells_as.empty() ? nullptr : selling_kind(scene, f.stall);
-                    for (const rct3::park::BuildItem* kind : stall_kinds(scene))
+                    for (const rct3::park::BuildItem* kind : stall_kinds(&scene->build))
                     {
                         if (kind == now)
                             f.sells_as = f.stall_kinds.size();
@@ -876,7 +876,7 @@ namespace rct3::scene::park
                 edit.edit = StallEdit::Sync;
             else if (change->id == ui::screens::info::control_id(SellsAs))
             {
-                const std::vector<const rct3::park::BuildItem*> kinds = stall_kinds(scene);
+                const std::vector<const rct3::park::BuildItem*> kinds = stall_kinds(&scene->build);
                 if (change->value < 1 || std::cmp_greater(change->value, kinds.size()))
                     return;
                 const rct3::park::BuildItem& kind = *kinds[static_cast<usize>(change->value - 1)];

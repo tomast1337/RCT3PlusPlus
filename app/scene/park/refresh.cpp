@@ -598,12 +598,12 @@ namespace rct3::scene::park
         }
 
         /// The band and side of each of `owners`' vertices: `side` 0 for objects drawn whole.
-        std::vector<std::pair<glm::vec4, glm::vec2>> crossing_bands(const ParkScene* scene, const rct3::park::object::LevelPlan* plan, std::span<const u32> owners, f32 side)
+        std::vector<std::pair<glm::vec4, glm::vec2>> crossing_bands(const std::vector<glm::vec3>* anchors, const rct3::park::object::LevelPlan* plan, std::span<const u32> owners, f32 side)
         {
             std::vector<std::pair<glm::vec4, glm::vec2>> out;
             out.reserve(owners.size());
             for (const u32 o : owners)
-                out.push_back({ glm::vec4(scene->anchors[o], plan->bands[o].x), glm::vec2(plan->bands[o].y, side) });
+                out.push_back({ glm::vec4((*anchors)[o], plan->bands[o].x), glm::vec2(plan->bands[o].y, side) });
             return out;
         }
 
@@ -617,7 +617,7 @@ namespace rct3::scene::park
             }
             *shown = { .batches = shapes.mesh.batches, .billboards = std::move(shapes.billboards) };
             if (side != 0)
-                shown->bands = crossing_bands(scene, plan, shown->billboards.mesh.owners, side);
+                shown->bands = crossing_bands(&scene->anchors, plan, shown->billboards.mesh.owners, side);
             profiling::section("Textures", [&] {
                 add_textures(device, scene, shapes.mesh.batches);
                 add_textures(device, scene, shown->billboards.mesh.batches);
@@ -627,7 +627,7 @@ namespace rct3::scene::park
             const profiling::Scope zone("Upload");
             std::vector<CrossingVertex> crossing;
             if (side != 0)
-                crossing_vertices(&crossing, shapes.mesh.vertices, crossing_bands(scene, plan, shapes.mesh.owners, side));
+                crossing_vertices(&crossing, shapes.mesh.vertices, crossing_bands(&scene->anchors, plan, shapes.mesh.owners, side));
             auto vertices = side != 0 ? upload(device, render::BufferUsage::Vertex, &crossing, "crossing object vertices") : upload(device, render::BufferUsage::Vertex, &shapes.mesh.vertices, "object vertices");
             auto indices = upload(device, render::BufferUsage::Index, &shapes.mesh.indices, "object indices");
             if (!vertices || !indices)

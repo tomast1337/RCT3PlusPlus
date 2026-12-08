@@ -53,10 +53,10 @@ namespace rct3::scene
 
         /// What a length of fence `fence` costs and pays back, as the enclosure list prices it; nothing until
         /// the list is read.
-        rct3::park::FencePrice fence_price(const park::ParkScene* scene, std::string_view fence)
+        rct3::park::FencePrice fence_price(const BuildMenus* build, std::string_view fence)
         {
-            const auto& items = scene->build.items;
-            if (items_loaded(&scene->build))
+            const auto& items = build->items;
+            if (items_loaded(build))
                 for (const rct3::park::BuildItem& i : items.get())
                     if (i.kind == rct3::park::BuildKind::EnclosureFence && i.symbol == fence)
                         return { .build = i.price, .refund = i.refund };
@@ -76,7 +76,7 @@ namespace rct3::scene
                 rct3::park::unenclose(map, *t.corner, *t.other, free);
             else
                 (void)rct3::park::enclose(map, scene->grid, *t.corner, *t.other, t.item->symbol, free);
-            const auto price = [&](std::string_view fence) { return fence_price(scene, fence); };
+            const auto price = [&](std::string_view fence) { return fence_price(&scene->build, fence); };
             const units::Money cost = rct3::park::fence_cost(scene->enclosures, map, price);
             return t.marked.emplace(park::EnclosureTool::Marked { .area = area, .enclosures = std::move(map), .cost = cost });
         }
@@ -89,9 +89,9 @@ namespace rct3::scene
 
         /// Whether an animal may come down on `tile`: on the park's own land. Outside every enclosure it gets out as
         /// its crate opens.
-        bool crate_allowed(const park::ParkScene* scene, save::model::Tile tile)
+        bool crate_allowed(const save::model::TerrainGrid* grid, save::model::Tile tile)
         {
-            return scene->grid.contains(tile.col, tile.row) && rct3::park::owned_outright(scene->grid.at(tile.col, tile.row));
+            return grid->contains(tile.col, tile.row) && rct3::park::owned_outright(grid->at(tile.col, tile.row));
         }
     } // namespace
 
@@ -116,7 +116,7 @@ namespace rct3::scene
         // An animal or a toy goes on the one tile clicked.
         const bool toy = t.item && t.item->kind == rct3::park::BuildKind::AnimalToy;
         const bool animal = t.item && (t.item->kind == rct3::park::BuildKind::Animal || toy);
-        const auto allowed = [&](save::model::Tile at) { return toy ? scene->grid.contains(at.col, at.row) && scene->enclosures.at(at.col, at.row).has_value() : crate_allowed(scene, at); };
+        const auto allowed = [&](save::model::Tile at) { return toy ? scene->grid.contains(at.col, at.row) && scene->enclosures.at(at.col, at.row).has_value() : crate_allowed(&scene->grid, at); };
         const auto tile = t.item && !input.over_interface ? ground_tile(scene, at, size) : std::nullopt;
         if (t.item && input.down && (t.corner || tile))
         {

@@ -61,7 +61,7 @@ namespace rct3::scene::park
 
         using PathHeights = std::map<std::pair<i32, i32>, f32>; ///< Of the highest path on each tile with paths
 
-        void add_area(rct3::park::TerrainMesh* mesh, const ParkScene* scene, const PathHeights* heights, const simulation::staff::Patrol* patrol, glm::vec4 colour)
+        void add_area(rct3::park::TerrainMesh* mesh, const save::model::TerrainGrid* grid, const PathHeights* heights, const simulation::staff::Patrol* patrol, glm::vec4 colour)
         {
             for (const glm::ivec2 tile : patrol->tiles)
             {
@@ -71,9 +71,9 @@ namespace rct3::scene::park
                 const auto first = static_cast<u32>(mesh->vertices.size());
                 for (const glm::vec2 corner : { glm::vec2 { 0, 0 }, glm::vec2 { 1, 0 }, glm::vec2 { 1, 1 }, glm::vec2 { 0, 1 } })
                 {
-                    const f32 x = scene->grid.origin_x + (static_cast<f32>(tile.x) + corner.x) * scene->grid.tile_size_x;
-                    const f32 z = scene->grid.origin_z + (static_cast<f32>(tile.y) + corner.y) * scene->grid.tile_size_z;
-                    const f32 y = std::max(scene->grid.height_at(x, z).value_or(0.0f), path) + kPatrolLift;
+                    const f32 x = grid->origin_x + (static_cast<f32>(tile.x) + corner.x) * grid->tile_size_x;
+                    const f32 z = grid->origin_z + (static_cast<f32>(tile.y) + corner.y) * grid->tile_size_z;
+                    const f32 y = std::max(grid->height_at(x, z).value_or(0.0f), path) + kPatrolLift;
                     mesh->vertices.push_back({ .position = { x, y, z }, .colour = colour, .normal = { 0, 1, 0 } });
                 }
                 for (const u32 i : { 0u, 2u, 1u, 0u, 3u, 2u })
@@ -143,9 +143,9 @@ namespace rct3::scene::park
         const auto& r = scene->sim.registry;
         for (const auto [e, staff, patrol] : r.view<const simulation::Staff, const simulation::staff::Patrol>().each())
             if (e != shown)
-                add_area(&mesh, scene, &heights, &patrol, glm::vec4(role_colour(staff.role), kOthersAlpha));
+                add_area(&mesh, &scene->grid, &heights, &patrol, glm::vec4(role_colour(staff.role), kOthersAlpha));
         if (const auto* patrol = r.try_get<simulation::staff::Patrol>(shown))
-            add_area(&mesh, scene, &heights, patrol, glm::vec4(role_colour(r.get<simulation::Staff>(shown).role), kShownAlpha));
+            add_area(&mesh, &scene->grid, &heights, patrol, glm::vec4(role_colour(r.get<simulation::Staff>(shown).role), kShownAlpha));
         if (mesh.indices.empty())
             return;
         const auto vertices = device->allocate_transient(std::as_bytes(std::span(mesh.vertices)));

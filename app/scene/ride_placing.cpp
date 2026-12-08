@@ -109,9 +109,9 @@ namespace rct3::scene
         constexpr std::array<std::string_view, 3> kScatterHelp { "Rct3pp_ScatterOff", "Rct3pp_ScatterDense", "Rct3pp_ScatterSparse" };
 
         /// The rules scenery is placed by: a sandbox's or a park's.
-        rct3::park::FitRules fit_rules(const park::ParkScene* scene)
+        rct3::park::FitRules fit_rules(const ParkGame* game)
         {
-            return scene->game.sandbox ? rct3::park::FitRules::Sandbox : rct3::park::FitRules::Park;
+            return game->sandbox ? rct3::park::FitRules::Sandbox : rct3::park::FitRules::Park;
         }
 
         /// The object the ghost shows: the ride, or the entrance or exit pointed at.
@@ -271,9 +271,9 @@ namespace rct3::scene
     namespace
     {
         /// The middle of `site` at its height, where what it cost floats up from.
-        glm::vec3 site_point(const park::ParkScene* scene, rct3::park::ride::RideSite site)
+        glm::vec3 site_point(const save::model::TerrainGrid* grid, rct3::park::ride::RideSite site)
         {
-            const save::model::TerrainGrid& g = scene->grid;
+            const save::model::TerrainGrid& g = *grid;
             return { g.world_x(site.col) + static_cast<f32>(site.span[0]) * g.tile_size_x / 2, static_cast<f32>(site.height), g.world_z(site.row) + static_cast<f32>(site.span[1]) * g.tile_size_z / 2 };
         }
 
@@ -564,7 +564,7 @@ namespace rct3::scene
             }
             const std::span<const save::model::PlacedObject> standing = p.moving ? std::span<const save::model::PlacedObject>(without_moved) : std::span<const save::model::PlacedObject>(scene->objects);
             p.solids = rct3::park::path::solid_tiles(standing, scene->models, scene->grid);
-            p.scenery_room = rct3::park::scenery_room(standing, scene->models, scene->grid, fit_rules(scene));
+            p.scenery_room = rct3::park::scenery_room(standing, scene->models, scene->grid, fit_rules(&scene->game));
             p.holds = rct3::park::ground::ground_holds(scene->objects, scene->models, scene->footpaths.paths, scene->grid);
             p.solids_of = scene->objects.size();
         }
@@ -676,7 +676,7 @@ namespace rct3::scene
                 p.ground = spot->raised ? rct3::park::ride::ride_site({ spot->tile.col, spot->tile.row }, squares, { }, scene->grid).height : spot->height;
                 p.absolute = spot->raised;
                 const save::model::PlacedObject o = *ghost_object(&p);
-                p.problem = fit_rules(scene) == rct3::park::FitRules::Park && !rct3::park::object::on_owned_land(o, squares, scene->grid) ? rct3::park::ride::SiteProblem::NotOwned : spot->refused || rct3::park::path::furniture_taken(scene->objects, scene->models, o, positioning) ? rct3::park::ride::SiteProblem::Blocked : rct3::park::ride::SiteProblem::None;
+                p.problem = fit_rules(&scene->game) == rct3::park::FitRules::Park && !rct3::park::object::on_owned_land(o, squares, scene->grid) ? rct3::park::ride::SiteProblem::NotOwned : spot->refused || rct3::park::path::furniture_taken(scene->objects, scene->models, o, positioning) ? rct3::park::ride::SiteProblem::Blocked : rct3::park::ride::SiteProblem::None;
                 p.affordable = !scene->park.cash || *scene->park.cash >= p.item->price;
                 show_ghost();
                 return;
@@ -709,7 +709,7 @@ namespace rct3::scene
             }
             const auto problem = [&] {
                 const save::model::PlacedObject o = *ghost_object(&p);
-                const rct3::park::ride::SiteProblem fit = rct3::park::scenery_problem(std::span(&o, 1), scene->models, p.scenery_room, scene->footpaths.paths, scene->grid, fit_rules(scene));
+                const rct3::park::ride::SiteProblem fit = rct3::park::scenery_problem(std::span(&o, 1), scene->models, p.scenery_room, scene->footpaths.paths, scene->grid, fit_rules(&scene->game));
                 if (fit != rct3::park::ride::SiteProblem::NotOwned && p.item->kind == rct3::park::BuildKind::Shelter && !rct3::park::enclosure_under(scene->enclosures, { p.site->col, p.site->row }, p.site->span))
                     return rct3::park::ride::SiteProblem::OffEnclosure;
                 return fit;
@@ -733,7 +733,7 @@ namespace rct3::scene
             }
             p.affordable = !scene->park.cash || *scene->park.cash >= p.item->price;
             const bool runs = p.item->kind == rct3::park::BuildKind::Scenery && !p.moving && !p.absolute && !input.shift && !input.over_interface;
-            const auto fits = [&](const save::model::PlacedObject& o) { return rct3::park::scenery_problem(std::span(&o, 1), scene->models, p.scenery_room, scene->footpaths.paths, scene->grid, fit_rules(scene)) == rct3::park::ride::SiteProblem::None; };
+            const auto fits = [&](const save::model::PlacedObject& o) { return rct3::park::scenery_problem(std::span(&o, 1), scene->models, p.scenery_room, scene->footpaths.paths, scene->grid, fit_rules(&scene->game)) == rct3::park::ride::SiteProblem::None; };
             // While the button is held the scatter brush puts an item a frame at a random spot round the pointer, in
             // a random turn, where it fits.
             if (p.scatter != rct3::park::Scatter::Off && runs && input.down && hit)
@@ -908,7 +908,7 @@ namespace rct3::scene
             const auto o = std::ranges::find(scene->objects, id, &save::model::PlacedObject::id);
             return o != scene->objects.end() ? std::optional(save::model::PlacedObjectIndex { static_cast<usize>(o - scene->objects.begin()) }) : std::nullopt;
         };
-        const auto spot_of = [&](const save::model::PlacedObject& o) { return site_point(scene, { o.col, o.row, 0, o.base_height.value_or(0), { 1, 1 } }); };
+        const auto spot_of = [&](const save::model::PlacedObject& o) { return site_point(&scene->grid, { o.col, o.row, 0, o.base_height.value_or(0), { 1, 1 } }); };
         for (const simulation::actions::TakenScenery& taken : changed.taken_scenery)
         {
             std::optional<glm::vec3> first;
@@ -1016,7 +1016,7 @@ namespace rct3::scene
             ++scene->built;
             scene->attractions[spot.object] = ref;
             objects_changed(scene);
-            park::float_money(scene, site_point(scene, site), -built.cost);
+            park::float_money(scene, site_point(&scene->grid, site), -built.cost);
             logging::logger("park").info("placed {} at {},{} height {}", base->symbol, spot.col, spot.row, spot.height);
             // Its window opens at once: a stall's or a facility's as the tool goes away, a ride's while its doors are placed.
             scene->info_requested = ref;

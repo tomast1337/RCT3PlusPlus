@@ -127,11 +127,11 @@ namespace rct3::scene
         }
 
         /// The install's flat rides, once read; none until then.
-        std::optional<std::span<const rct3::park::BuildItem>> build_items(const park::ParkScene* park)
+        std::optional<std::span<const rct3::park::BuildItem>> build_items(const BuildMenus* build)
         {
-            if (!items_loaded(&park->build))
+            if (!items_loaded(build))
                 return std::nullopt;
-            return loaded_items(&park->build);
+            return loaded_items(build);
         }
 
         Json spot_json(std::optional<save::model::PlacementSpot> spot)
@@ -1231,14 +1231,14 @@ namespace rct3::scene
             if (a.size() != 1 || !a[0].is_string())
                 throw std::invalid_argument("build.offers takes an item's symbol");
             const park::ParkScene& scene = park_of(park_);
-            const auto items = build_items(&scene);
+            const auto items = build_items(&scene.build);
             if (!items)
                 return nullptr;
             const std::string symbol = a[0].get<std::string>();
             return std::ranges::any_of(*items, [&](const rct3::park::BuildItem& item) { return item.symbol == symbol && scene.build.offer.offers(item); });
         });
         engine_.define("build.flatRides", [this](const Json&) -> Json {
-            const auto items = build_items(&park_of(park_));
+            const auto items = build_items(&park_of(park_).build);
             if (!items)
                 return nullptr;
             Json rides = Json::array();
@@ -1249,7 +1249,7 @@ namespace rct3::scene
         });
         engine_.define("build.designs", [this](const Json&) -> Json {
             const park::ParkScene& park = park_of(park_);
-            const auto items = build_items(&park);
+            const auto items = build_items(&park.build);
             if (!items || !park.build.designs.valid() || park.build.designs.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
                 return nullptr;
             Json designs = Json::array();
@@ -1266,7 +1266,7 @@ namespace rct3::scene
             return designs;
         });
         engine_.define("build.facilities", [this](const Json&) -> Json {
-            const auto items = build_items(&park_of(park_));
+            const auto items = build_items(&park_of(park_).build);
             if (!items)
                 return nullptr;
             Json facilities = Json::array();
@@ -1281,7 +1281,7 @@ namespace rct3::scene
             return facilities;
         });
         engine_.define("build.stalls", [this](const Json&) -> Json {
-            const auto items = build_items(&park_of(park_));
+            const auto items = build_items(&park_of(park_).build);
             if (!items)
                 return nullptr;
             Json stalls = Json::array();
@@ -1331,7 +1331,7 @@ namespace rct3::scene
             if (a.size() < 2 || !a[0].is_string() || !a[1].is_string())
                 throw std::invalid_argument("build.pick takes an overlay, a symbol and, for a tracked ride, \"designs\" to offer its saved designs, or for an animal its age and sex (\"adult male\", \"young female\" and so on)");
             park::ParkScene& park = park_of(park_);
-            const auto items = build_items(&park);
+            const auto items = build_items(&park.build);
             if (!items)
                 return false;
             using ovl::animal::AnimalAge;

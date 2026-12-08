@@ -39,14 +39,14 @@ namespace rct3::scene::park
         constexpr units::Seconds kSpotLife { 3 }; ///< Chosen by eye: how long a spot glows, so a whole picture shows at once
 
         /// Where launcher `launcher` of the display stands, by its place in the park's objects; none once it is gone.
-        std::optional<usize> launcher_object(const ParkScene* scene, const particles::Launcher* launcher)
+        std::optional<usize> launcher_object(const std::vector<save::model::PlacedObject>* objects, const particles::Launcher* launcher)
         {
             if (!launcher->placed)
                 return std::nullopt;
-            const auto o = std::ranges::find(scene->objects, *launcher->placed, &save::model::PlacedObject::id);
-            if (o == scene->objects.end())
+            const auto o = std::ranges::find(*objects, *launcher->placed, &save::model::PlacedObject::id);
+            if (o == objects->end())
                 return std::nullopt;
-            return static_cast<usize>(o - scene->objects.begin());
+            return static_cast<usize>(o - objects->begin());
         }
 
         glm::mat4 object_place(const ParkScene* scene, usize i)
@@ -90,7 +90,7 @@ namespace rct3::scene::park
         void fire(ParkScene* scene, usize which, const particles::Shot* shot)
         {
             const particles::Display& display = scene->fireworks.displays[which];
-            const auto i = launcher_object(scene, &display.launchers[shot->launcher]);
+            const auto i = launcher_object(&scene->objects, &display.launchers[shot->launcher]);
             if (!i)
                 return;
             const auto tube = static_cast<usize>(std::max(shot->tube, 0));
@@ -185,7 +185,7 @@ namespace rct3::scene::park
         glm::vec3 sum { 0.0f };
         usize standing = 0;
         for (const particles::Launcher& l : d.launchers)
-            if (const auto i = launcher_object(scene, &l))
+            if (const auto i = launcher_object(&scene->objects, &l))
             {
                 sum += glm::vec3(object_place(scene, *i)[3]);
                 ++standing;
@@ -210,7 +210,7 @@ namespace rct3::scene::park
         std::vector<glm::vec3> points;
         for (const ParkFireworks::Playing& p : scene->fireworks.playing)
             for (const particles::Launcher& l : scene->fireworks.displays[p.display].launchers)
-                if (const auto i = launcher_object(scene, &l))
+                if (const auto i = launcher_object(&scene->objects, &l))
                 {
                     const glm::vec3 at = object_place(scene, *i)[3];
                     points.push_back(at);
@@ -227,7 +227,7 @@ namespace rct3::scene::park
         if (!std::ranges::contains(scene->fireworks.playing, display, &ParkFireworks::Playing::display))
             return tubes;
         for (const particles::Launcher& l : scene->fireworks.displays[display].launchers)
-            if (const auto i = launcher_object(scene, &l))
+            if (const auto i = launcher_object(&scene->objects, &l))
                 tubes.push_back(tube_of(scene, *i, 0, particles::aim_at(l, run_seconds(&scene->fireworks, display))));
         return tubes;
     }
@@ -278,7 +278,7 @@ namespace rct3::scene::park
             const particles::Display& d = fireworks.displays[p.display];
             show->playing.push_back(static_cast<u32>(p.display));
             for (const particles::Shot& shot : particles::advance_display(p.ticked, d, simulation::kTickSeconds))
-                if (const auto i = launcher_object(scene, &d.launchers[shot.launcher]))
+                if (const auto i = launcher_object(&scene->objects, &d.launchers[shot.launcher]))
                     show->shots.push_back({ .at = glm::vec3(object_place(scene, *i)[3]), .sight = kSights.at(std::to_underlying(shot.kind)), .display = static_cast<u32>(p.display) });
         }
         if (show->playing.empty() && show->ended.empty())

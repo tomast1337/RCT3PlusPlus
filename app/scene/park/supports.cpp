@@ -27,9 +27,9 @@ namespace rct3::scene::park
     namespace
     {
 
-        SupportWatch::Seen seen(const ParkScene* scene, const save::model::PlacedObject* o)
+        SupportWatch::Seen seen(const rct3::park::object::ObjectModels* models, const save::model::PlacedObject* o)
         {
-            return { o->symbol, o->overlay, o->col, o->row, o->rotation, o->base_height, o->hidden, o->support_set, rct3::park::support::support_tiles(*o, scene->models) };
+            return { o->symbol, o->overlay, o->col, o->row, o->rotation, o->base_height, o->hidden, o->support_set, rct3::park::support::support_tiles(*o, *models) };
         }
 
         bool same(const SupportWatch::Seen* s, const save::model::PlacedObject* o)
@@ -68,7 +68,7 @@ namespace rct3::scene::park
         for (const save::model::PlacedObject& o : scene->objects)
         {
             if (o.overlay != rct3::park::support::kSupportOverlay)
-                w.objects.insert_or_assign(o.id, seen(scene, &o));
+                w.objects.insert_or_assign(o.id, seen(&scene->models, &o));
         }
         w.ground_paths = ground_paths(scene);
         w.ground = ground(&scene->grid);
@@ -100,7 +100,7 @@ namespace rct3::scene::park
                 now.insert(w.objects.extract(before));
                 continue;
             }
-            SupportWatch::Seen s = seen(scene, &o);
+            SupportWatch::Seen s = seen(&scene->models, &o);
             tiles.insert(s.tiles.begin(), s.tiles.end());
             if (before != w.objects.end())
                 tiles.insert(before->second.tiles.begin(), before->second.tiles.end());

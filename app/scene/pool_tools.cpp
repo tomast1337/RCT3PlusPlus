@@ -56,11 +56,11 @@ namespace rct3::scene
 
         /// What the pool panel offers; nothing while the build items are still being read. An extra that changes
         /// the level at its side is a ramp, offered with the ways up rather than the extras, as in the game.
-        Offered offered(const park::ParkScene* scene)
+        Offered offered(const BuildMenus* build)
         {
             Offered out;
-            const auto& items = scene->build.items;
-            if (!items_loaded(&scene->build))
+            const auto& items = build->items;
+            if (!items_loaded(build))
                 return out;
             const rct3::park::BuildItem* spa = nullptr;
             const rct3::park::BuildItem* dive = nullptr;
@@ -106,7 +106,7 @@ namespace rct3::scene
                 scene->show_grid = scene->pooling.grid = e.grid;
             if (!panel->take_change())
                 return;
-            const Offered offer = offered(scene);
+            const Offered offer = offered(&scene->build);
             const rct3::park::BuildItem* item = nullptr;
             if (const auto p = panel->placing())
             {
@@ -449,7 +449,7 @@ namespace rct3::scene
             (void)ui::add_extra_skins(*device, *assets, kIconFiles);
             panel = scene->desktop->root().add<ui::screens::build::PoolPanel>(std::string(kPanelName), ui::game_skins::pool_panel_style(assets->palette), *assets->strings);
         }
-        const Offered offer = offered(scene);
+        const Offered offer = offered(&scene->build);
         // Each choice's help is its name, and its price where it has one.
         const auto choices = [&](const std::vector<const rct3::park::BuildItem*>& items) {
             std::vector<ui::screens::build::PoolChoice> out;

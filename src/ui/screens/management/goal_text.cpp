@@ -52,10 +52,10 @@ namespace rct3::ui::screens::management
             return out + u" " + std::u16string(value);
         }
 
-        std::u16string date(const StringTable& strings, f32 when, f32 zero_time)
+        std::u16string date(const StringTable* strings, f32 when, f32 zero_time)
         {
             const save::model::CalendarDate d = save::model::GameClock::date_at(when, zero_time);
-            return date_text(strings, d.day, d.month, static_cast<i32>(d.year + 1));
+            return date_text(*strings, d.day, d.month, static_cast<i32>(d.year + 1));
         }
 
         /// Text key `key` with the first `%CLASS%` in it replaced by `kind`.
@@ -71,120 +71,28 @@ namespace rct3::ui::screens::management
         /// How many rides of the kind (coasters or water slides) a goal asks for: its own wording for one to
         /// three, else a count between two halves. `prefix` is the start of the keys, `%CLASS%` standing for the
         /// kind.
-        std::u16string ride_count(const StringTable& strings, std::string_view prefix, std::string_view kind, i32 n)
+        std::u16string ride_count(const StringTable* strings, std::string_view prefix, std::string_view kind, i32 n)
         {
             if (n >= 1 && n <= 3)
-                return std::u16string(strings.get(with_class(std::format("{}{}%CLASS%", prefix, n), kind)));
-            return spaced({ strings.get(with_class(std::format("{}Many%CLASS%0", prefix), kind)), ascii(std::format("{}", n)), strings.get(with_class(std::format("{}Many%CLASS%1", prefix), kind)) });
-        }
-
-        /// When a scenario goal is checked: at any time, or held for some months, and from its date when it has one.
-        std::u16string when_checked(const Condition& c, const StringTable& strings, f32 zero_time)
-        {
-            const bool dated = c.has(save::model::ConditionFlag::HasDeadline);
-            std::u16string held;
-            switch (c.months_to_hold)
-            {
-                case 0:
-                    if (dated)
-                        return date(strings, c.next_check_time, zero_time);
-                    return std::u16string(strings.get("ObjectiveCondition_AtAnyTime"));
-                case 1:
-                    held = strings.get("ObjectiveCondition_For1Month");
-                    break;
-                case 2:
-                    held = strings.get("ObjectiveCondition_For2Months");
-                    break;
-                case 3:
-                    held = strings.get("ObjectiveCondition_For3Months");
-                    break;
-                default:
-                    held = spaced({ strings.get("ObjectiveCondition_ForManyMonths0"), ascii(std::format("{}", c.months_to_hold)), strings.get("ObjectiveCondition_ForManyMonths1") });
-                    break;
-            }
-            if (!dated)
-                return held;
-            return spaced({ held, std::u16string(strings.get("ObjectiveCondition_TestedFrom0")) + date(strings, c.next_check_time, zero_time) + std::u16string(strings.get("ObjectiveCondition_TestedFrom1")) });
-        }
-
-        /// A coaster goal's figure in the units the player reads it in.
-        std::u16string coaster_figure(const save::model::CoasterTarget& t, const info::InfoUnits& units)
-        {
-            switch (t.flags & save::model::CoasterTarget::kFigure)
-            {
-                case 3:  // Length
-                case 8:  // Height span
-                case 11: // Highest drop
-                    return info::distance_text(t.value, units.distance);
-                case 4:
-                case 5:
-                case 6:
-                    return ascii(std::format("{:.2f} g", t.value));
-                case 7:
-                    return ascii(std::format("{:.1f} ", t.value * info::speed_scale(units.distance))) + std::u16string(info::speed_unit(units.distance));
-                case 9:
-                    return ascii(std::format("{:.1f} s", t.value));
-                case 10:
-                    return ascii(std::format("{:.0f}", t.value));
-                default:
-                    return ascii(std::format("{:.2f}", t.value));
-            }
+                return std::u16string(strings->get(with_class(std::format("{}{}%CLASS%", prefix, n), kind)));
+            return spaced({ strings->get(with_class(std::format("{}Many%CLASS%0", prefix), kind)), ascii(std::format("{}", n)), strings->get(with_class(std::format("{}Many%CLASS%1", prefix), kind)) });
         }
 
         /// A VIP's tolerance or target as one of the ride rating words, low to very high. The bands are chosen to
         /// spread the values the campaign files hold over the four words.
-        std::u16string band(const StringTable& strings, f32 value, std::array<f32, 3> upper)
+        std::u16string band(const StringTable* strings, f32 value, std::array<f32, 3> upper)
         {
             constexpr std::array<std::string_view, 4> kWords = { "RideRating0", "RideRating1", "RideRating2", "RideRating3" };
             usize word = 0;
             while (word < upper.size() && value >= upper[word])
                 ++word;
-            return std::u16string(strings.get(kWords[word]));
-        }
-
-        void vip_lines(GoalText& out, const save::model::VipTarget& vip, const StringTable& strings, const GoalNames& names)
-        {
-            using T = save::model::VipTarget;
-            const auto wants = [&](u32 wish) { return (vip.wishes & wish) != 0; };
-            if (!vip.met)
-                out.details.push_back(spaced({ strings.get("VIPCondition_Arrives"), date(strings, vip.next_visit, names.zero_time) }));
-            // What they want to see first, then what they put up with, each in a fixed order.
-            if (wants(T::kPool))
-                out.details.emplace_back(strings.get("VIPCondition_WantsToVisitPool"));
-            if (wants(T::kFireworks))
-                out.details.emplace_back(strings.get("VIPCondition_WantsToVisitFireworks"));
-            if (wants(T::kThemedArea))
-                out.details.push_back(spaced({ strings.get("VIPCondition_WantsToVisitThemedArea"), names.theme ? names.theme(vip.theme) : std::u16string { } }));
-            // How many of a kind of ride they want to visit, its own wording for one to three, and how exciting each.
-            const auto visits = [&](i32 n, std::array<std::string_view, 4> keys, f32 excitement) {
-                std::u16string visit(strings.get(n >= 1 && n <= 3 ? keys[static_cast<usize>(n - 1)] : keys[3]));
-                if (const auto at = visit.find(u"%d"); at != std::u16string::npos)
-                    visit.replace(at, 2, ascii(std::format("{}", n)));
-                out.details.push_back(std::move(visit));
-                out.details.push_back(spaced({ strings.get("VIPCondition_WithExcitementRatingOf"), ascii(std::format("{:.2f}", excitement)) }));
-            };
-            if (wants(T::kCoasters))
-                visits(vip.coasters_needed, { "VIPCondition_WantsToVisit1Rollercoaster", "VIPCondition_WantsToVisit2Rollercoasters", "VIPCondition_WantsToVisit3Rollercoasters", "VIPCondition_WantsToVisitXRollercoasters" }, vip.min_excitement);
-            if (wants(T::kLitter))
-                out.details.push_back(labelled(strings.get("VIP_LitterTolerance"), band(strings, vip.litter_tolerance, { 10, 20, 30 })));
-            if (wants(T::kBreakdowns))
-                out.details.push_back(labelled(strings.get("VIP_BreakdownTolerance"), band(strings, vip.breakdown_tolerance, { 3, 5, 7 })));
-            if (wants(T::kAutographs))
-                out.details.push_back(labelled(strings.get("VIP_AutographTolerance"), band(strings, vip.autograph_tolerance, { 150, 300, 500 })));
-            if (wants(T::kHappiness))
-                out.details.push_back(labelled(strings.get("VIP_TargetHappiness"), band(strings, vip.target_happiness, { 0.25f, 0.5f, 0.75f })));
-            if (wants(T::kDung))
-                out.details.push_back(labelled(strings.get("VIP_DungTolerance"), band(strings, vip.dung_tolerance, { 10, 20, 30 })));
-            if (wants(T::kAnimals))
-                out.details.push_back(labelled(strings.get("VIP_SeeAnimals"), names.species ? strings.get_ignoring_case(names.species(vip.species)) : std::u16string_view { }));
-            if (wants(T::kGalleries))
-                visits(vip.galleries_needed, { "VIPCondition_WantsToVisit1ViewingGallery", "VIPCondition_WantsToVisit2ViewingGalleries", "VIPCondition_WantsToVisit3ViewingGalleries", "VIPCondition_WantsToVisitXViewingGalleries" }, vip.min_gallery_excitement);
+            return std::u16string(strings->get(kWords[word]));
         }
     } // namespace
 
-    std::u16string goal_figure(const Condition& c, i64 v, const info::InfoUnits& units)
+    std::u16string goal_figure(const Condition* c, i64 v, const info::InfoUnits* units)
     {
-        switch (c.kind)
+        switch (c->kind)
         {
             case ConditionKind::RepayLoan:
             case ConditionKind::ParkValue:
@@ -193,7 +101,7 @@ namespace rct3::ui::screens::management
             case ConditionKind::PoolIncome:
             case ConditionKind::AnimalSalesProfit:
             case ConditionKind::GalleryIncome:
-                return money_text(units.currency, units::Money { v });
+                return money_text(units->currency, units::Money { v });
             case ConditionKind::AnimalHealth:
                 return ascii(std::format("{}%", v));
             case ConditionKind::Coaster:
@@ -215,37 +123,66 @@ namespace rct3::ui::screens::management
         }
     }
 
-    GoalText goal_text(const Condition& c, const StringTable& strings, const info::InfoUnits& units, const GoalNames& names)
+    GoalText goal_text(const Condition* c, const StringTable* strings, const info::InfoUnits* units, const GoalNames* names)
     {
         GoalText out;
-        const std::u16string name(strings.get(simulation::condition_name(c.kind)));
-        const std::u16string target = c.value ? goal_figure(c, *c.value, units) : u"-";
+        const std::u16string name(strings->get(simulation::condition_name(c->kind)));
+        const std::u16string target = c->value ? goal_figure(c, *c->value, units) : u"-";
         // What the goal counts, named between brackets after its name.
         const auto naming = [&](std::u16string_view what) { return what.empty() ? name : std::u16string(name) + u" (" + std::u16string(what) + u")"; };
-        const auto species = [&]() { return c.animals && names.species ? std::u16string(strings.get_ignoring_case(names.species(c.animals->species))) : std::u16string { }; };
-        switch (c.kind)
+        const auto species = [&]() { return c->animals && names->species ? std::u16string(strings->get_ignoring_case(names->species(c->animals->species))) : std::u16string { }; };
+        switch (c->kind)
         {
             case ConditionKind::RepayLoan:
                 out.asked = name;
                 break;
             case ConditionKind::Coaster:
             {
-                if (!c.coaster)
+                if (!c->coaster)
                 {
                     out.asked = name;
                     break;
                 }
-                // The figure, at least or at most, then how many rides of which kind must reach it.
-                const save::model::CoasterTarget& t = *c.coaster;
-                constexpr std::array<std::string_view, 12> kFigures = { "AssessedExcitement", "AssessedIntensity", "AssessedNausea", "RideTestLength", "RideTestMaxNegativeVerticalG", "RideTestMaxPositiveVerticalG", "RideTestMaxLateralG", "RideTestMaxSpeed", "Altitude", "AirTime", "Inversions", "HighestDropHeight" };
-                const usize figure = t.flags & save::model::CoasterTarget::kFigure;
-                const bool at_most = (t.flags & save::model::CoasterTarget::kAtMost) != 0;
-                const std::u16string_view figure_name = figure < kFigures.size() ? strings.get(std::format("CoasterCondition_{}{}", kFigures[figure], at_most ? "LT" : "GT")) : std::u16string_view { };
-                out.asked = labelled(figure_name.empty() ? std::u16string_view(name) : figure_name, coaster_figure(t, units));
+                const save::model::CoasterTarget& t = *c->coaster;
+                // 1. The figure, at least or at most, in the units the player reads it in.
+                {
+                    constexpr std::array<std::string_view, 12> kFigures = { "AssessedExcitement", "AssessedIntensity", "AssessedNausea", "RideTestLength", "RideTestMaxNegativeVerticalG", "RideTestMaxPositiveVerticalG", "RideTestMaxLateralG", "RideTestMaxSpeed", "Altitude", "AirTime", "Inversions", "HighestDropHeight" };
+                    const usize figure = t.flags & save::model::CoasterTarget::kFigure;
+                    const bool at_most = (t.flags & save::model::CoasterTarget::kAtMost) != 0;
+                    const std::u16string_view figure_name = figure < kFigures.size() ? strings->get(std::format("CoasterCondition_{}{}", kFigures[figure], at_most ? "LT" : "GT")) : std::u16string_view { };
+                    std::u16string value;
+                    switch (figure)
+                    {
+                        case 3:  // Length
+                        case 8:  // Height span
+                        case 11: // Highest drop
+                            value = info::distance_text(t.value, units->distance);
+                            break;
+                        case 4:
+                        case 5:
+                        case 6:
+                            value = ascii(std::format("{:.2f} g", t.value));
+                            break;
+                        case 7:
+                            value = ascii(std::format("{:.1f} ", t.value * info::speed_scale(units->distance))) + std::u16string(info::speed_unit(units->distance));
+                            break;
+                        case 9:
+                            value = ascii(std::format("{:.1f} s", t.value));
+                            break;
+                        case 10:
+                            value = ascii(std::format("{:.0f}", t.value));
+                            break;
+                        default:
+                            value = ascii(std::format("{:.2f}", t.value));
+                            break;
+                    }
+                    out.asked = labelled(figure_name.empty() ? std::u16string_view(name) : figure_name, value);
+                }
+                // 2. How many rides of which kind must reach it.
                 const std::string_view kind = (t.flags & save::model::CoasterTarget::kPoolSlides) != 0 ? "Flumes" : "Coasters";
                 if ((t.flags & save::model::CoasterTarget::kEveryRide) != 0)
                 {
-                    out.details.emplace_back(strings.get(with_class("CoasterCondition_All%CLASS%", kind)));
+                    out.details.emplace_back(strings->get(with_class("CoasterCondition_All%CLASS%", kind)));
                     if (t.rides > 0)
                         out.details.push_back(ride_count(strings, "CoasterCondition_ParkMustHaveAtLeast", kind, t.rides));
                 }
@@ -255,16 +192,53 @@ namespace rct3::ui::screens::management
             }
             case ConditionKind::Vip:
             {
-                const std::u16string_view who = c.vip ? strings.get(simulation::vip_name_key(c.vip->who)) : std::u16string_view { };
+                const std::u16string_view who = c->vip ? strings->get(simulation::vip_name_key(c->vip->who)) : std::u16string_view { };
                 out.asked = naming(who);
-                if (c.vip)
-                    vip_lines(out, *c.vip, strings, names);
+                if (!c->vip)
+                    return out;
+                using T = save::model::VipTarget;
+                const T& vip = *c->vip;
+                const auto wants = [&](u32 wish) { return (vip.wishes & wish) != 0; };
+                // 1. When they come, unless a visit has gone well already.
+                if (!vip.met)
+                    out.details.push_back(spaced({ strings->get("VIPCondition_Arrives"), date(strings, vip.next_visit, names->zero_time) }));
+                // 2. What they want to see, then what they put up with, each in a fixed order.
+                // How many of a kind of ride they want to visit, its own wording for one to three, and how exciting each.
+                const auto visits = [&](i32 n, std::array<std::string_view, 4> keys, f32 excitement) {
+                    std::u16string visit(strings->get(n >= 1 && n <= 3 ? keys[static_cast<usize>(n - 1)] : keys[3]));
+                    if (const auto at = visit.find(u"%d"); at != std::u16string::npos)
+                        visit.replace(at, 2, ascii(std::format("{}", n)));
+                    out.details.push_back(std::move(visit));
+                    out.details.push_back(spaced({ strings->get("VIPCondition_WithExcitementRatingOf"), ascii(std::format("{:.2f}", excitement)) }));
+                };
+                if (wants(T::kPool))
+                    out.details.emplace_back(strings->get("VIPCondition_WantsToVisitPool"));
+                if (wants(T::kFireworks))
+                    out.details.emplace_back(strings->get("VIPCondition_WantsToVisitFireworks"));
+                if (wants(T::kThemedArea))
+                    out.details.push_back(spaced({ strings->get("VIPCondition_WantsToVisitThemedArea"), names->theme ? names->theme(vip.theme) : std::u16string { } }));
+                if (wants(T::kCoasters))
+                    visits(vip.coasters_needed, { "VIPCondition_WantsToVisit1Rollercoaster", "VIPCondition_WantsToVisit2Rollercoasters", "VIPCondition_WantsToVisit3Rollercoasters", "VIPCondition_WantsToVisitXRollercoasters" }, vip.min_excitement);
+                if (wants(T::kLitter))
+                    out.details.push_back(labelled(strings->get("VIP_LitterTolerance"), band(strings, vip.litter_tolerance, { 10, 20, 30 })));
+                if (wants(T::kBreakdowns))
+                    out.details.push_back(labelled(strings->get("VIP_BreakdownTolerance"), band(strings, vip.breakdown_tolerance, { 3, 5, 7 })));
+                if (wants(T::kAutographs))
+                    out.details.push_back(labelled(strings->get("VIP_AutographTolerance"), band(strings, vip.autograph_tolerance, { 150, 300, 500 })));
+                if (wants(T::kHappiness))
+                    out.details.push_back(labelled(strings->get("VIP_TargetHappiness"), band(strings, vip.target_happiness, { 0.25f, 0.5f, 0.75f })));
+                if (wants(T::kDung))
+                    out.details.push_back(labelled(strings->get("VIP_DungTolerance"), band(strings, vip.dung_tolerance, { 10, 20, 30 })));
+                if (wants(T::kAnimals))
+                    out.details.push_back(labelled(strings->get("VIP_SeeAnimals"), names->species ? strings->get_ignoring_case(names->species(vip.species)) : std::u16string_view { }));
+                if (wants(T::kGalleries))
+                    visits(vip.galleries_needed, { "VIPCondition_WantsToVisit1ViewingGallery", "VIPCondition_WantsToVisit2ViewingGalleries", "VIPCondition_WantsToVisit3ViewingGalleries", "VIPCondition_WantsToVisitXViewingGalleries" }, vip.min_gallery_excitement);
                 return out;
             }
             case ConditionKind::AnimalsOfSpecies:
                 out.asked = labelled(naming(species()), target);
-                if (c.animals)
-                    out.details.emplace_back(strings.get(c.animals->bought_count ? "NumAnimalsOfSpeciesCondition_CountBoughtBredAnimals" : "NumAnimalsOfSpeciesCondition_CountBredAnimals"));
+                if (c->animals)
+                    out.details.emplace_back(strings->get(c->animals->bought_count ? "NumAnimalsOfSpeciesCondition_CountBoughtBredAnimals" : "NumAnimalsOfSpeciesCondition_CountBredAnimals"));
                 break;
             case ConditionKind::AnimalSalesProfit:
             case ConditionKind::AnimalsReleased:
@@ -273,19 +247,44 @@ namespace rct3::ui::screens::management
             case ConditionKind::SceneryItems:
             {
                 constexpr std::array<std::string_view, 3> kPlants = { "ObjectFilter_TT_Scenery_Tree", "ObjectFilter_TT_Scenery_Shrub", "ObjectFilter_TT_Scenery_Flower" };
-                const bool known = c.classification && *c.classification >= 0 && std::cmp_less(*c.classification, kPlants.size());
-                out.asked = labelled(naming(known ? strings.get(kPlants[static_cast<usize>(*c.classification)]) : std::u16string_view { }), target);
+                const bool known = c->classification && *c->classification >= 0 && std::cmp_less(*c->classification, kPlants.size());
+                out.asked = labelled(naming(known ? strings->get(kPlants[static_cast<usize>(*c->classification)]) : std::u16string_view { }), target);
                 break;
             }
             case ConditionKind::ThemedAttractions:
-                out.asked = labelled(naming(c.theme && names.theme ? names.theme(*c.theme) : std::u16string { }), target);
+                out.asked = labelled(naming(c->theme && names->theme ? names->theme(*c->theme) : std::u16string { }), target);
                 break;
             default:
                 out.asked = name.empty() ? std::u16string(u"-") : labelled(name, target);
                 break;
         }
-        if (!c.challenge)
-            out.details.push_back(when_checked(c, strings, names.zero_time));
+        // When a scenario's own goal is checked: at any time, or held for some months, and from its date when it
+        // has one.
+        if (c->challenge)
+            return out;
+        const bool dated = c->has(save::model::ConditionFlag::HasDeadline);
+        std::u16string held;
+        switch (c->months_to_hold)
+        {
+            case 0:
+                out.details.push_back(dated ? date(strings, c->next_check_time, names->zero_time) : std::u16string(strings->get("ObjectiveCondition_AtAnyTime")));
+                return out;
+            case 1:
+                held = strings->get("ObjectiveCondition_For1Month");
+                break;
+            case 2:
+                held = strings->get("ObjectiveCondition_For2Months");
+                break;
+            case 3:
+                held = strings->get("ObjectiveCondition_For3Months");
+                break;
+            default:
+                held = spaced({ strings->get("ObjectiveCondition_ForManyMonths0"), ascii(std::format("{}", c->months_to_hold)), strings->get("ObjectiveCondition_ForManyMonths1") });
+                break;
+        }
+        if (dated)
+            held = spaced({ held, std::u16string(strings->get("ObjectiveCondition_TestedFrom0")) + date(strings, c->next_check_time, names->zero_time) + std::u16string(strings->get("ObjectiveCondition_TestedFrom1")) });
+        out.details.push_back(std::move(held));
         return out;
     }
 

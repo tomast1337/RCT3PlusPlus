@@ -61,15 +61,15 @@ namespace rct3::scene
     };
 
     /// Whether the install's items have been read, without waiting for them.
-    [[nodiscard]] inline bool items_loaded(const BuildMenus& menus)
+    [[nodiscard]] inline bool items_loaded(const BuildMenus* menus)
     {
-        return menus.items.valid() && menus.items.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+        return menus->items.valid() && menus->items.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
     }
 
     /// The install's items once read; none before.
-    [[nodiscard]] inline std::span<const rct3::park::BuildItem> loaded_items(const BuildMenus& menus)
+    [[nodiscard]] inline std::span<const rct3::park::BuildItem> loaded_items(const BuildMenus* menus)
     {
-        return items_loaded(menus) ? std::span(menus.items.get()) : std::span<const rct3::park::BuildItem> { };
+        return items_loaded(menus) ? std::span(menus->items.get()) : std::span<const rct3::park::BuildItem> { };
     }
 
     /// Starts reading the install's items. `content`: what the park records of the items it offers, if

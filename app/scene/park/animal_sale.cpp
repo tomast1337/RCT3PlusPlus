@@ -27,7 +27,7 @@ namespace rct3::scene::park
     {
         using ovl::animal::AnimalAge;
         const AnimalAge age = animal.adult ? (animal.male ? AnimalAge::AdultMale : AnimalAge::AdultFemale) : (animal.male ? AnimalAge::YoungMale : AnimalAge::YoungFemale);
-        for (const rct3::park::BuildItem& item : loaded_items(scene.build))
+        for (const rct3::park::BuildItem& item : loaded_items(&scene.build))
             if (item.kind == rct3::park::BuildKind::Animal && item.age == age && strings::equals_ignoring_case(item.symbol, animal.species))
                 return item.price;
         return std::nullopt;

@@ -895,7 +895,7 @@ namespace rct3::ui::screens::management
 
         std::u16string condition_target(const save::model::Condition& c, const info::InfoUnits& units)
         {
-            return c.value && c.kind != save::model::ConditionKind::RepayLoan ? goal_figure(c, *c.value, units) : std::u16string(kDash);
+            return c.value && c.kind != save::model::ConditionKind::RepayLoan ? goal_figure(&c, *c.value, &units) : std::u16string(kDash);
         }
 
         void objectives(ManagementPage& page, usize difficulty, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
@@ -921,7 +921,7 @@ namespace rct3::ui::screens::management
             for (const save::model::Condition* c : conditions)
             {
                 // What is asked with whether it has been met, then what counts and when it is checked.
-                const GoalText goal = goal_text(*c, strings, units, names);
+                const GoalText goal = goal_text(c, &strings, &units, &names);
                 // A goal the simulation cannot judge yet says so, rather than looking merely unmet.
                 const usize place = static_cast<usize>(c - set.conditions.data());
                 const std::optional<simulation::GoalReading> reading = place < f.goals.size() ? std::optional(f.goals[place]) : std::nullopt;
@@ -940,7 +940,7 @@ namespace rct3::ui::screens::management
                 if (c->completed || !reading)
                     continue;
                 if (reading->now)
-                    page.lines.push_back({ text(strings, kGoalNow), goal_figure(*c, *reading->now, units) });
+                    page.lines.push_back({ text(strings, kGoalNow), goal_figure(c, *reading->now, &units) });
                 if (c->months_to_hold > 0 && f.state != nullptr && reading->met)
                     page.lines.push_back({ text(strings, kGoalHeld), ascii(std::format("{:.1f}", simulation::months_held(*c, f.state->time))) });
             }
@@ -1079,7 +1079,7 @@ namespace rct3::ui::screens::management
                     continue;
                 const std::string_view key = simulation::condition_name(g.kind);
                 const std::optional<i64> now = i < f.goals.size() ? f.goals[i].now : std::nullopt;
-                page.lines.push_back({ key.empty() ? std::u16string(kDash) : text(strings, key), (now ? goal_figure(g, *now, units) : std::u16string(kDash)) + u" / " + condition_target(g, units), false, std::string(key) });
+                page.lines.push_back({ key.empty() ? std::u16string(kDash) : text(strings, key), (now ? goal_figure(&g, *now, &units) : std::u16string(kDash)) + u" / " + condition_target(g, units), false, std::string(key) });
             }
             page.note = challenge_text(set, static_cast<usize>(running - set.challenges.begin()), strings, units);
         }

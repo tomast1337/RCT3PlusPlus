@@ -59,7 +59,7 @@ namespace rct3::scene
         /// shortcut: found by its symbol alone; match the overlay too once items of two overlays share a symbol.
         units::Money price_of(const park::ParkScene& scene, std::string_view symbol)
         {
-            if (!items_loaded(scene.build))
+            if (!items_loaded(&scene.build))
                 return { };
             const auto& items = scene.build.items.get();
             const auto item = std::ranges::find(items, symbol, &rct3::park::BuildItem::symbol);

@@ -133,3 +133,74 @@ TEST_CASE("without its car known, a lift tower pulls a train up as a chain does"
     CHECK_FALSE(c.running);
     CHECK(t < 60);
 }
+
+namespace
+{
+    /// A 100 m circuit: a 10 m station, 10 m level, then a rotating tower's cap: 20 m of chain, 16 m of it straight
+    /// up to where the cap holds a train, then 20 m down and level back home.
+    Coaster tower_cap()
+    {
+        Coaster c;
+        c.distance = { 0, 10, 20, 36, 40, 60, 100 };
+        c.height = { 0, 0, 0, 16, 18, 0, 0 };
+        c.kinds = { Stretch::Station, Stretch::Plain, Stretch::Chain, Stretch::Chain, Stretch::Plain, Stretch::Plain, Stretch::Plain };
+        c.caps = { { .from = 20, .stop = 36, .hold = { 3 } } };
+        c.lift_speed = 3;
+        c.station_speed = 2;
+        c.train_length = 4;
+        c.start = 10;
+        c.at = 10;
+        return c;
+    }
+} // namespace
+
+TEST_CASE("a rotating tower's cap slows a fast train to a crawl up to where it holds it")
+{
+    Coaster c = tower_cap();
+    std::vector<Carriage> cars;
+    c.running = true;
+    c.at = 20;
+    c.travelled = 10;
+    c.speed = 8;
+    drive(c, 0.1f, kOpen, cars);
+    CHECK(c.speed < 8);
+    drive_until(c, cars, [&] { return c.at > 30; });
+    CHECK(c.speed == doctest::Approx(2.5f));
+    drive_until(c, cars, [&] { return c.speed == 0; }, 10);
+    CHECK(c.at == doctest::Approx(36));
+}
+
+TEST_CASE("a rotating tower's cap holds a train standing for its time and the block ahead, then its chain takes it on")
+{
+    Coaster c = tower_cap();
+    std::vector<Carriage> cars;
+    c.running = true;
+    c.at = 30;
+    c.travelled = 20;
+    c.speed = 2.5f;
+    drive_until(c, cars, [&] { return c.speed == 0; }, 10);
+    REQUIRE(c.at == doctest::Approx(36));
+    // Held past its time while the block beyond the chain's end is taken.
+    drive_until(c, cars, [] { return false; }, 5, 2);
+    CHECK(c.speed == 0);
+    CHECK(c.at == doctest::Approx(36));
+    // Clear, it is let go standing and the chain pulls it on at the lift's speed.
+    drive(c, 0.1f, kOpen, cars);
+    CHECK(c.speed == doctest::Approx(3));
+    CHECK(c.at > 36);
+    CHECK(c.at < 36.2f);
+}
+
+TEST_CASE("a rotating tower's cap holds a train no shorter than its set time")
+{
+    Coaster c = tower_cap();
+    std::vector<Carriage> cars;
+    c.running = true;
+    c.at = 35;
+    c.travelled = 25;
+    c.speed = 2.5f;
+    // A metre at the crawl, then its 3 s.
+    const f32 took = drive_until(c, cars, [&] { return c.at > 36.1f; }, 10);
+    CHECK(took >= 3.4f);
+    CHECK(took < 3.7f);
+}

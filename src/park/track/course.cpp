@@ -99,14 +99,15 @@ namespace rct3::park::track
                 const glm::mat4 to_world = object::placed_transform(object, model != models.end() ? &model->second : nullptr, grid, fitted);
                 CourseKind kind = shape->use == PieceUse::Station ? CourseKind::Station : (shape->toggles & toggle_bit(PieceToggle::Chain)) != 0 ? CourseKind::Chain : CourseKind::Plain;
                 const u32 role = shape->record.role;
-                if (kind == CourseKind::Chain && role >= kRoleTowerFirst && role <= kRoleTowerLast)
+                const bool tower_cap = role >= kRoleTowerCapFirst && role <= kRoleTowerLast;
+                if (kind == CourseKind::Chain && role >= kRoleTowerFirst && role < kRoleTowerCapFirst && piece.reversed)
                     kind = CourseKind::Plain;
                 if (kind == CourseKind::Plain && role >= kRoleSpiralLiftFirst && role <= kRoleSpiralLiftLast)
                     kind = CourseKind::Chain;
                 if ((shape->record.flags & kPieceCableLift) != 0)
                     kind = CourseKind::Cable;
                 // shortcut: holding pieces in a row make one block, not one each, split them when a ride has them so
-                else if ((shape->record.flags & kPieceHolds) != 0)
+                else if ((shape->record.flags & kPieceHolds) != 0 && !tower_cap)
                     kind = CourseKind::BlockBrake;
                 else if ((shape->record.flags & kPieceLift) != 0)
                     kind = CourseKind::Lift;
@@ -185,6 +186,19 @@ namespace rct3::park::track
                 }
                 if (wade_from)
                     course.wades.push_back({ *wade_from, course.length() });
+                // A cap holds a train where its straight climb ends: past the last step that goes all but straight up
+                // (a tenth across, chosen by eye). Its chain runs over its first half.
+                if (tower_cap)
+                {
+                    const usize first = course.distance.size() - path.size();
+                    const f32 start = course.distance[first];
+                    usize top = first;
+                    while (top + 1 < course.points.size() && glm::length(glm::vec2(course.points[top + 1].x - course.points[top].x, course.points[top + 1].z - course.points[top].z)) < 0.1f * glm::distance(course.points[top + 1], course.points[top]))
+                        ++top;
+                    course.caps.push_back({ .from = start, .stop = course.distance[top], .hold = { static_cast<f32>(piece.holding_time) } });
+                    for (usize k = first; k < course.kinds.size(); ++k)
+                        course.kinds[k] = kind == CourseKind::Chain && course.distance[k] - start < (course.length() - start) / 2 ? CourseKind::Chain : CourseKind::Plain;
+                }
                 // A push's span turns round with its piece. The water holds cars back only where it runs level: pieces
                 // climb in whole steps, so a centimetre tells (chosen by eye).
                 auto& pushes = course.pushes.emplace_back();

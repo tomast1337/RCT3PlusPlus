@@ -103,6 +103,24 @@ namespace rct3::simulation
         units::Seconds paused { };      ///< In a pause before the car sets off or lets it go
     };
 
+    /// A rotating tower's cap on a coaster's track: a train comes onto it at `from` and is eased up to `stop`, where
+    /// it is held while the cap turns, then let go standing for the chain over the cap's first half to take on.
+    /// Distances are along the track.
+    struct TowerCap
+    {
+        f32 from = 0;
+        f32 stop = 0;
+        units::Seconds hold { }; ///< The least it is held, as the player set it
+    };
+
+    /// A train on a rotating tower's cap, from its front coming onto it till its front is past where it was held.
+    struct CapStay
+    {
+        usize cap = 0; ///< Of Coaster::caps
+        units::Seconds held { };
+        bool let_go = false;
+    };
+
     /// How a train on a track with two ends runs back and forth through its station.
     enum class Shuttle : u8
     {
@@ -299,6 +317,8 @@ namespace rct3::simulation
         std::optional<Flight> flight; ///< Of a car run off the end of a pool slide, till it is gone
         std::vector<Lift> lifts { };  ///< Its track's lift towers, in order along it
         std::optional<LiftRide> lifted { };
+        std::vector<TowerCap> caps { }; ///< Its track's rotating towers' caps, in order along it
+        std::optional<CapStay> capped { };
 
         [[nodiscard]] f32 length() const
         {

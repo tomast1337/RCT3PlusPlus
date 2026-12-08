@@ -84,7 +84,7 @@ namespace rct3::scene::park::frame
         // An animal's window shows what it does again once it goes into or out of its crate, or gets out, and
         // shows guests' thoughts about it and its adopters as they change.
         if (const auto* shown = scene->shown_animal ? scene->sim.registry.try_get<simulation::Animal>(*scene->shown_animal) : nullptr)
-            if (scene->shown_animal_doing != animal_doing(scene->sim.registry, *scene->shown_animal, *shown))
+            if (scene->shown_animal_doing != animal_doing(&scene->sim.registry, *scene->shown_animal, shown))
                 show_info_page(*scene, *info, *assets, *options);
     }
 
@@ -405,7 +405,7 @@ namespace rct3::scene::park::frame
             // Put in the state picked, then shown again for the state tab's new look.
             const ui::screens::info::AttractionFacts f = facts(*scene, *scene->shown);
             const std::vector<ui::screens::info::StateChoice> states = state_choices(*scene, *scene->shown);
-            if (save::model::AttractionCommon* common = attraction_common(*scene, *scene->shown); common != nullptr && choice->choice < states.size())
+            if (save::model::AttractionCommon* common = attraction_common(scene, *scene->shown); common != nullptr && choice->choice < states.size())
             {
                 const save::model::AttractionState state = states[choice->choice].state;
                 scene->refusal.clear();

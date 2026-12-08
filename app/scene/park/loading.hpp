@@ -27,11 +27,11 @@ namespace rct3::scene::park
     [[nodiscard]] std::string_view park_load_name(ParkLoadStage stage);
 
     /// Adds the game's logo to `assets`' textures, for the loading screen; without it the screen has none.
-    void add_loading_logo(render::Device& device, const config::game::GameInstall& install, ui::InterfaceAssets& assets);
+    void add_loading_logo(render::Device* device, const config::game::GameInstall* install, ui::InterfaceAssets* assets);
 
     /// Records the loading screen with `stage` under way into the current pass, over the whole target. Its
     /// detail comes from the log's entries after `log_from` (logging::global().latest_sequence() when the
     /// load began).
-    void draw_park_loading(render::Device& device, ui::InterfaceAssets& assets, ui::DrawList& list, ParkLoadStage stage, u64 log_from);
+    void draw_park_loading(render::Device* device, ui::InterfaceAssets* assets, ui::DrawList* list, ParkLoadStage stage, u64 log_from);
 
 } // namespace rct3::scene::park

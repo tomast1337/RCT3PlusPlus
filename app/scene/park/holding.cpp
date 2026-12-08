@@ -29,7 +29,7 @@ namespace rct3::scene::park
         if (shown >= scene.shown_people.size())
             return false;
         const simulation::actions::PickUp up { .who = scene.shown_people[shown].guest };
-        if (!simulation::actions::check(action_world(scene), up))
+        if (!simulation::actions::check(action_world(&scene), up))
             return false;
         simulation::actions::ask(scene.actions, scene.sim, up);
         return true;
@@ -38,7 +38,7 @@ namespace rct3::scene::park
     bool pick_up_animal(ParkScene& scene, entt::entity animal)
     {
         const simulation::actions::PickUp up { .who = animal };
-        if (scene.holding || !simulation::actions::check(action_world(scene), up))
+        if (scene.holding || !simulation::actions::check(action_world(&scene), up))
             return false;
         simulation::actions::ask(scene.actions, scene.sim, up);
         return true;

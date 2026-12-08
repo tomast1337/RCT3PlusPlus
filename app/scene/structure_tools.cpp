@@ -214,7 +214,7 @@ namespace rct3::scene
 
         auto panel = scene.desktop->root().find_as<ui::screens::build::DeleteAreaPanel>(kPlaceName);
         bool turned = panel && panel->take_action() == ui::screens::build::DeleteAreaAction::Clear;
-        if (!park::typing(scene))
+        if (!park::typing(&scene))
             for (const ui::PlayCommand c : commands)
             {
                 if (c == ui::PlayCommand::TurnItemRight)

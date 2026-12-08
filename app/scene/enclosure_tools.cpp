@@ -124,7 +124,7 @@ namespace rct3::scene
             {
                 t.corner = tile;
                 if (!animal)
-                    t.kept = simulation::actions::enclosure_kept_tiles(park::action_world(scene), t.item->symbol);
+                    t.kept = simulation::actions::enclosure_kept_tiles(park::action_world(&scene), t.item->symbol);
             }
             if (tile)
                 t.other = tile;

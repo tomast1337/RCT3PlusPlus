@@ -76,7 +76,7 @@ namespace rct3::scene::track
             rct3::park::AssetIndex found = rct3::park::AssetIndex::scan(install->root(), { });
             if (const auto file = install->find(std::format("{}.common.ovl", path)))
                 (void)found.add_file(*file);
-            park::add_referenced(found, *install); // Links between cars are often in files of their own
+            park::add_referenced(&found, install); // Links between cars are often in files of their own
             const auto& course = index.value < scene->courses.size() ? scene->courses[index.value] : std::nullopt;
             const auto& lift = index.value < scene->track_rules.size() ? scene->track_rules[index.value].lift_car : std::nullopt;
             const auto lift_file = lift && course && !course->lifts.empty() ? train_file(install, lift->train) : std::nullopt;
@@ -218,7 +218,7 @@ namespace rct3::scene::track
                                   });
             ui::screens::info::TrainLimits& limits = scene->train_limits[index];
             limits = { .fewest_cars = kind->second.fewest_cars, .most_cars = kind->second.most_cars, .usual_cars = kind->second.usual_cars, .most_trains = limits.most_trains };
-            park::replace_ride_cars(*device, *scene, *assets->install, index);
+            park::replace_ride_cars(device, scene, &*assets->install, index);
             // Boats all go back to the dock, as many as the ride now has.
             const entt::entity e = index.value < scene->ride_entities.size() ? scene->ride_entities[index.value] : entt::null;
             if (e != entt::null && scene->sim.registry.all_of<simulation::Boats>(e))

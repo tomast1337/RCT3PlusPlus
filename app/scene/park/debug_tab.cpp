@@ -111,7 +111,7 @@ namespace rct3::scene::park
         if (const auto action = developer_tool(tool))
         {
             // At once, as a script expects to see it.
-            simulation::actions::World world = action_world(scene);
+            simulation::actions::World world = action_world(&scene);
             const simulation::actions::UseDeveloperTool used { .tool = *action, .amount = amount };
             const bool playing = !scene.fireworks.playing.empty();
             const usize changed = simulation::actions::check(world, used) ? simulation::actions::apply(world, used) : 0;

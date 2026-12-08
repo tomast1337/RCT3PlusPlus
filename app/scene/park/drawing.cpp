@@ -187,7 +187,7 @@ namespace rct3::scene::park
                     draw.filter = render::Filter::Linear;
                     draw.address = render::AddressMode::Repeat;
                     draw.light = light;
-                    draw.extra_textures[1] = relief_of(textures, batch.texture);
+                    draw.extra_textures[1] = relief_of(&textures, batch.texture);
                     draw.v_shift = batch.texture == rct3::park::water::kFlowPicture ? rct3::park::water::flow_scroll(scene.park_clock, batch.chain) : rct3::park::chain_scroll(scene.chain_shifts, batch.chain);
                     device.draw(draw);
                 }
@@ -218,7 +218,7 @@ namespace rct3::scene::park
                         draw.light = light;
                         draw.light.cut_clear = !earth(batch); // The grass round a path's shape stays clear of its depth
                         draw.extra_textures[0] = scene.variation;
-                        draw.extra_textures[1] = relief_of(scene.ground_textures, rct3::park::ground::ground_key(batch.paint, batch.index));
+                        draw.extra_textures[1] = relief_of(&scene.ground_textures, rct3::park::ground::ground_key(batch.paint, batch.index));
                         device.draw(draw);
                     }
                 }
@@ -262,7 +262,7 @@ namespace rct3::scene::park
                             // few in bands, upgrade to a second vertex stream if many trees cross at once.
                             if (!shown->billboards.mesh.indices.empty() && !std::ranges::contains(scene.frame_uploads, &shown->billboards.mesh, &FrameUpload::mesh))
                             {
-                                crossing_vertices(scene.crossing_scratch, shown->billboards.mesh.vertices, shown->bands);
+                                crossing_vertices(&scene.crossing_scratch, shown->billboards.mesh.vertices, shown->bands);
                                 upload_once(device, scene.frame_uploads, shown->billboards.mesh, std::as_bytes(std::span(scene.crossing_scratch)));
                             }
                             draw_transient(device, scene, scene.frame_uploads, shown->billboards.mesh, scene.object_textures, transform, light, [&](const rct3::park::object::ObjectBatch& b) { return sided(pipeline_for(crossing, b.blend), b); }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
@@ -527,7 +527,7 @@ namespace rct3::scene::park
         /// when the view's size in pixels (`pixels`) changes, cleared to `back`.
         template<typename Panel, typename Draw> void draw_view(render::Device& device, ParkScene& scene, Panel& panel, render::TextureHandle& target, u32& pixels, std::string_view label, render::Color back, Draw&& draw)
         {
-            const f32 scale = scale_for(device, scene);
+            const f32 scale = scale_for(&device, &scene);
             const auto wanted = static_cast<u32>(std::lround(ui::screens::info::info_panel::kView * scale));
             if (target && pixels != wanted)
             {
@@ -624,7 +624,7 @@ namespace rct3::scene::park
             draw_world(device, scene, transform, scene.light, { .guests = false, .eye = eye });
             if (scene.show_people)
             {
-                const rct3::park::object::ObjectMesh people = photo_people(scene, eye, transform);
+                const rct3::park::object::ObjectMesh people = photo_people(&scene, eye, transform);
                 draw_transient(device, scene, std::nullopt, people, scene.people_textures, transform, scene.light, [&](const rct3::park::object::ObjectBatch&) { return scene.object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
             }
             device.end_pass();
@@ -637,48 +637,48 @@ namespace rct3::scene::park
 
     } // namespace
 
-    f32 park_interface_scale(const render::Device& device, const ParkScene& scene)
+    f32 park_interface_scale(const render::Device* device, const ParkScene* scene)
     {
         return scale_for(device, scene);
     }
 
-    void draw_park_scene(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, bool interface, f32 world_scale)
+    void draw_park_scene(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, bool interface, f32 world_scale)
     {
-        scene.frame_uploads.clear();
+        scene->frame_uploads.clear();
         // The ripples on the still water of objects (fountain basins, rct3::park::kWaterPicture) move on to now.
-        if (const auto texture = scene.object_textures.find(rct3::park::object::kWaterPicture); texture != scene.object_textures.end())
+        if (const auto texture = scene->object_textures.find(rct3::park::object::kWaterPicture); texture != scene->object_textures.end())
         {
             constexpr f32 kRate = 12; ///< Chosen by eye: pictures a second, smooth enough for slow ripples
-            if (const auto frame = static_cast<u32>(scene.park_clock * kRate); frame != scene.ripple_frame)
+            if (const auto frame = static_cast<u32>(scene->park_clock * kRate); frame != scene->ripple_frame)
             {
-                scene.ripple_frame = frame;
+                scene->ripple_frame = frame;
                 const rct3::park::PaletteImage picture = rct3::park::object::water_picture(static_cast<f32>(frame) / kRate);
                 // Halved as it was when first uploaded, to fit the texture.
-                const ovl::texture::RgbaImage rippled = ovl::texture::halved(rct3::park::paint(picture, { }), ovl::texture::texture_halvings(scene.texture_detail, picture.width, picture.height));
-                device.end_pass();
-                device.update_texture(texture->second.handle, std::as_bytes(std::span(rippled.pixels)));
+                const ovl::texture::RgbaImage rippled = ovl::texture::halved(rct3::park::paint(picture, { }), ovl::texture::texture_halvings(scene->texture_detail, picture.width, picture.height));
+                device->end_pass();
+                device->update_texture(texture->second.handle, std::as_bytes(std::span(rippled.pixels)));
                 render::PassDesc back;
                 back.clear = false;
-                device.begin_pass(back);
+                device->begin_pass(back);
             }
         }
         // Off each pool slide's open end its water falls, from its lip onto the water or ground below; the
         // spray and rings it makes are set off with the cars' splashes (scene/park/refresh.cpp).
         // shortcut: found again only when the park's count of objects changes, upgrade if a moved end piece keeps
         // its old pour.
-        if (scene.pours_found != scene.objects.size())
+        if (scene->pours_found != scene->objects.size())
         {
-            scene.pours_found = scene.objects.size();
-            scene.slide_pours.clear();
-            scene.pours_next = 0;
+            scene->pours_found = scene->objects.size();
+            scene->slide_pours.clear();
+            scene->pours_next = 0;
             constexpr units::Pace kPourSpeed { 1.5f }; ///< The water leaves the lip at. Chosen by eye
-            for (const save::model::PlacedObject& o : scene.objects)
+            for (const save::model::PlacedObject& o : scene->objects)
             {
-                const auto model = scene.models.find(rct3::park::object::model_ref(o));
-                if (o.hidden || model == scene.models.end() || !model->second.pour)
+                const auto model = scene->models.find(rct3::park::object::model_ref(o));
+                if (o.hidden || model == scene->models.end() || !model->second.pour)
                     continue;
                 const rct3::park::object::SlidePour& pour = *model->second.pour;
-                const glm::mat4 place = rct3::park::object::placed_transform(o, &model->second, scene.grid, scene.fitted);
+                const glm::mat4 place = rct3::park::object::placed_transform(o, &model->second, scene->grid, scene->fitted);
                 const glm::vec3 left(place * glm::vec4(pour.left, 1));
                 const glm::vec3 right(place * glm::vec4(pour.right, 1));
                 const glm::vec3 way(place * glm::vec4(pour.way, 0));
@@ -688,9 +688,9 @@ namespace rct3::scene::park
                 const glm::vec2 flow = glm::normalize(level);
                 const glm::vec3 lip = (left + right) / 2.0f;
                 // Down onto the water under the lip, or the ground with none there.
-                f32 below = scene.grid.height_at(lip.x, lip.z).value_or(lip.y);
+                f32 below = scene->grid.height_at(lip.x, lip.z).value_or(lip.y);
                 for (f32 y = lip.y; y > below - 1; y -= 0.25f)
-                    if (const auto water = rct3::park::water::water_above(scene.water.surface, { lip.x, y, lip.z }))
+                    if (const auto water = rct3::park::water::water_above(scene->water.surface, { lip.x, y, lip.z }))
                     {
                         below = water->level;
                         break;
@@ -698,80 +698,80 @@ namespace rct3::scene::park
                 if (below >= lip.y)
                     continue;
                 const f32 throw_out = kPourSpeed.value * std::sqrt(2 * (lip.y - below) / units::kGravity.value);
-                scene.slide_pours.push_back({ .left = left, .right = right, .landing = { lip.x + flow.x * throw_out, below, lip.z + flow.y * throw_out }, .water = below > scene.grid.height_at(lip.x, lip.z).value_or(below) });
+                scene->slide_pours.push_back({ .left = left, .right = right, .landing = { lip.x + flow.x * throw_out, below, lip.z + flow.y * throw_out }, .water = below > scene->grid.height_at(lip.x, lip.z).value_or(below) });
             }
         }
-        if (!scene.jets.empty() || !scene.jet_mesh.indices.empty())
+        if (!scene->jets.empty() || !scene->jet_mesh.indices.empty())
             profiling::section("Jets", [&] {
-                rct3::park::object::ObjectMesh& mesh = scene.jet_mesh;
+                rct3::park::object::ObjectMesh& mesh = scene->jet_mesh;
                 mesh.vertices.clear();
                 mesh.indices.clear();
                 mesh.batches.clear();
                 mesh.owners.clear();
                 std::vector<const rct3::park::water::WaterJet*> jets;
-                for (const ParkScene::Jet& jet : scene.jets)
+                for (const ParkScene::Jet& jet : scene->jets)
                     jets.push_back(&jet.water);
-                rct3::park::water::jet_mesh(jets, rct3::park::eye(scene.camera, scene.seat), scene.park_clock, mesh);
+                rct3::park::water::jet_mesh(jets, rct3::park::eye(scene->camera, scene->seat), scene->park_clock, mesh);
             });
-        profiling::section("LedSigns", [&] { roll_led_signs(device, scene); });
+        profiling::section("LedSigns", [&] { roll_led_signs(*device, *scene); });
         // A person shows alone on a light ground, turning as the build list's pieces do; the rest in the park.
-        if (auto info = scene.desktop->root().find_as<ui::screens::info::InfoPanel>(kInfoName); info && (scene.shown || scene.shown_person || scene.shown_prop || scene.shown_animal || !scene.shown_party.empty()))
+        if (auto info = scene->desktop->root().find_as<ui::screens::info::InfoPanel>(kInfoName); info && (scene->shown || scene->shown_person || scene->shown_prop || scene->shown_animal || !scene->shown_party.empty()))
         {
             // A person, or a party, stands alone; anything else is seen where it is in the park.
-            const std::array person { scene.shown_person.value_or(0) };
-            const std::span<const usize> alone = scene.shown_person ? std::span<const usize>(person) : std::span<const usize>(scene.shown_party);
-            profiling::section("InfoView", [&] { draw_view(device, scene, *info, scene.view_target, scene.view_pixels, "attraction view", !alone.empty() ? kPeopleViewBack : scene.horizon, [&] { !alone.empty() ? draw_people_alone(device, scene, alone) : draw_world(device, scene, rct3::park::view_projection(scene.view_camera, 1), scene.light, { .eye = rct3::park::eye(scene.view_camera) }); }); });
+            const std::array person { scene->shown_person.value_or(0) };
+            const std::span<const usize> alone = scene->shown_person ? std::span<const usize>(person) : std::span<const usize>(scene->shown_party);
+            profiling::section("InfoView", [&] { draw_view(*device, *scene, *info, scene->view_target, scene->view_pixels, "attraction view", !alone.empty() ? kPeopleViewBack : scene->horizon, [&] { !alone.empty() ? draw_people_alone(*device, *scene, alone) : draw_world(*device, *scene, rct3::park::view_projection(scene->view_camera, 1), scene->light, { .eye = rct3::park::eye(scene->view_camera) }); }); });
         }
         // The item being placed, alone on the disc's grey, lit as the park is.
         // shortcut: its see-through parts are drawn in the mesh's order, not after the rest; sort them if a
         // preview shows a part hidden behind glass.
-        if (auto pools = scene.desktop->root().find_as<ui::screens::build::PoolPanel>("pool_panel"); pools && pools->showing() && scene.pooling.item && !scene.pooling.preview.indices.empty())
-            draw_view(device, scene, *pools, scene.pooling.preview_target, scene.pooling.preview_pixels, "pool view", render::hex("#7f7f7f"), [&] { draw_ghost_mesh(device, scene, scene.pooling.preview, rct3::park::view_projection(scene.pooling.preview_camera, 1), scene.light, true); });
-        if (auto placing = scene.desktop->root().find_as<ui::screens::info::InfoPanel>(kPlacingName); placing && placing->showing() && !scene.placing.preview_mesh.indices.empty())
-            profiling::section("PlacingView", [&] { draw_view(device, scene, *placing, scene.placing.preview_target, scene.placing.preview_pixels, "placing view", render::hex("#7f7f7f"), [&] { draw_ghost_mesh(device, scene, scene.placing.preview_bones.empty() ? scene.placing.preview_mesh : scene.placing.preview_moving.mesh, rct3::park::view_projection(scene.placing.preview_camera, 1), scene.light, true); }); });
-        if (!scene.photos.empty() && !scene.photo_reading)
-            profiling::section("Photo", [&] { draw_photo(device, scene); });
+        if (auto pools = scene->desktop->root().find_as<ui::screens::build::PoolPanel>("pool_panel"); pools && pools->showing() && scene->pooling.item && !scene->pooling.preview.indices.empty())
+            draw_view(*device, *scene, *pools, scene->pooling.preview_target, scene->pooling.preview_pixels, "pool view", render::hex("#7f7f7f"), [&] { draw_ghost_mesh(*device, *scene, scene->pooling.preview, rct3::park::view_projection(scene->pooling.preview_camera, 1), scene->light, true); });
+        if (auto placing = scene->desktop->root().find_as<ui::screens::info::InfoPanel>(kPlacingName); placing && placing->showing() && !scene->placing.preview_mesh.indices.empty())
+            profiling::section("PlacingView", [&] { draw_view(*device, *scene, *placing, scene->placing.preview_target, scene->placing.preview_pixels, "placing view", render::hex("#7f7f7f"), [&] { draw_ghost_mesh(*device, *scene, scene->placing.preview_bones.empty() ? scene->placing.preview_mesh : scene->placing.preview_moving.mesh, rct3::park::view_projection(scene->placing.preview_camera, 1), scene->light, true); }); });
+        if (!scene->photos.empty() && !scene->photo_reading)
+            profiling::section("Photo", [&] { draw_photo(*device, *scene); });
         // Below a 3D render scale of 1 the 3D view draws into the top-left share of its part of the screen, then is
         // stretched over that part before the interface draws, at the screen's own pixels.
-        const std::optional<render::ScreenView> whole_view = device.view();
+        const std::optional<render::ScreenView> whole_view = device->view();
         const bool small = world_scale < 1;
         if (small)
         {
-            const render::ScreenView area = whole_view.value_or(render::ScreenView { .size = device.screen_extent() });
-            device.end_pass();
-            device.set_view(render::ScreenView { area.x, area.y, { ui::scaled_pixels(area.size.width, world_scale), ui::scaled_pixels(area.size.height, world_scale) } });
+            const render::ScreenView area = whole_view.value_or(render::ScreenView { .size = device->screen_extent() });
+            device->end_pass();
+            device->set_view(render::ScreenView { area.x, area.y, { ui::scaled_pixels(area.size.width, world_scale), ui::scaled_pixels(area.size.height, world_scale) } });
             render::PassDesc back;
             back.clear = false;
-            device.begin_pass(back);
+            device->begin_pass(back);
         }
-        const glm::mat4 view_projection = rct3::park::view_projection(scene.camera, aspect(device), scene.seat, scene.seat_across);
-        const glm::vec3 eye = rct3::park::eye(scene.camera, scene.seat);
-        profiling::section("Shadows", [&] { draw_shadow_map(device, scene); });
+        const glm::mat4 view_projection = rct3::park::view_projection(scene->camera, aspect(device), scene->seat, scene->seat_across);
+        const glm::vec3 eye = rct3::park::eye(scene->camera, scene->seat);
+        profiling::section("Shadows", [&] { draw_shadow_map(*device, *scene); });
         profiling::section("Lamps", [&] {
             // Lamps come on as the sky darkens, packed again when the strength has moved enough to see.
-            scene.light.lamps = { };
+            scene->light.lamps = { };
             constexpr f32 kLampStrength = 0.75f; // Path lamps light their pools without washing them white
-            const f32 strength = scene.darkness * kLampStrength;
+            const f32 strength = scene->darkness * kLampStrength;
             // Glowing effects set off once (firework bursts, explosions) light what is round them as their sparks
             // do: bright as they burst, fading as the sparks fade and die.
             constexpr usize kMostBursts = 8;               // Most lit at once, the brightest: each lights many cells
             constexpr f32 kBurstLight = 0.002f;            // Chosen by eye: a big burst's thousand sparks light the ground under it like a lamp
             constexpr units::Distance kBurstReach { 120 }; // Chosen by eye: from the highest shells, down to the ground and paths round the launchers
-            std::vector<rct3::park::Lamp>& bursts = scene.bursts;
+            std::vector<rct3::park::Lamp>& bursts = scene->bursts;
             bursts.clear();
-            if (scene.darkness >= 0.01f)
-                for (const ParkParticles::Shown& shown : scene.particles.fired)
+            if (scene->darkness >= 0.01f)
+                for (const ParkParticles::Shown& shown : scene->particles.fired)
                     if (shown.awake)
                         if (const particles::Glow glow = particles::glow(shown.run.effect(), shown.run.particles(), shown.sprites); glm::length(glow.colour) > 0)
-                            bursts.push_back({ .position = glow.position, .radius = kBurstReach.value, .colour = glow.colour * kBurstLight * scene.darkness });
+                            bursts.push_back({ .position = glow.position, .radius = kBurstReach.value, .colour = glow.colour * kBurstLight * scene->darkness });
             rct3::park::keep_brightest(bursts, kMostBursts);
-            if (strength < 0.01f || (scene.lamps.empty() && !scene.car_lamps && bursts.empty()))
+            if (strength < 0.01f || (scene->lamps.empty() && !scene->car_lamps && bursts.empty()))
                 return;
-            if (scene.lamps_due || scene.car_lamps || !bursts.empty() || !scene.lamp_strength || std::abs(strength - *scene.lamp_strength) > 0.01f)
+            if (scene->lamps_due || scene->car_lamps || !bursts.empty() || !scene->lamp_strength || std::abs(strength - *scene->lamp_strength) > 0.01f)
             {
-                std::vector<rct3::park::Lamp> lamps = scene.lamps;
-                if (scene.car_lamps)
-                    std::ranges::copy(rct3::park::object::object_lamps(scene.cars, scene.models, scene.grid, { }, scene.car_places), std::back_inserter(lamps));
+                std::vector<rct3::park::Lamp> lamps = scene->lamps;
+                if (scene->car_lamps)
+                    std::ranges::copy(rct3::park::object::object_lamps(scene->cars, scene->models, scene->grid, { }, scene->car_places), std::back_inserter(lamps));
                 for (rct3::park::Lamp& l : lamps)
                     l.colour *= strength;
                 // After the lamps, so a cell crowded with lamps keeps them all and leaves the bursts out there.
@@ -782,103 +782,103 @@ namespace rct3::scene::park
                 rct3::park::LampTexels texels = rct3::park::lamp_texels(lamps, kCell);
                 // A texture with rows to spare is kept and the rest padded, so bursts moving the grid each frame
                 // do not make a new one each frame.
-                if (scene.lamp_texture && scene.lamp_rows < texels.rows)
+                if (scene->lamp_texture && scene->lamp_rows < texels.rows)
                 {
-                    device.destroy_texture(scene.lamp_texture);
-                    scene.lamp_texture = { };
+                    device->destroy_texture(scene->lamp_texture);
+                    scene->lamp_texture = { };
                 }
-                if (scene.lamp_texture)
-                    texels.values.resize(usize { scene.lamp_rows } * rct3::park::kLampTexelsAcross * 4, -1.0f);
+                if (scene->lamp_texture)
+                    texels.values.resize(usize { scene->lamp_rows } * rct3::park::kLampTexelsAcross * 4, -1.0f);
                 const auto bytes = std::as_bytes(std::span(texels.values));
-                if (!scene.lamp_texture)
+                if (!scene->lamp_texture)
                 {
-                    auto made = device.create_texture({ .width = rct3::park::kLampTexelsAcross, .height = texels.rows, .format = render::TextureFormat::Rgba32Float, .pixels = bytes, .label = "lamps" });
+                    auto made = device->create_texture({ .width = rct3::park::kLampTexelsAcross, .height = texels.rows, .format = render::TextureFormat::Rgba32Float, .pixels = bytes, .label = "lamps" });
                     if (!made)
                         return;
-                    scene.lamp_texture = *made;
-                    scene.lamp_rows = texels.rows;
+                    scene->lamp_texture = *made;
+                    scene->lamp_rows = texels.rows;
                 }
                 else
                 {
-                    device.end_pass();
-                    device.update_texture(scene.lamp_texture, bytes);
+                    device->end_pass();
+                    device->update_texture(scene->lamp_texture, bytes);
                     render::PassDesc back;
                     back.clear = false;
-                    device.begin_pass(back);
+                    device->begin_pass(back);
                 }
                 // Packed again next frame while bursts glow, and once more as the last fades.
-                scene.lamps_due = !bursts.empty();
-                scene.lamp_strength = strength;
+                scene->lamps_due = !bursts.empty();
+                scene->lamp_strength = strength;
             }
-            scene.light.lamps = scene.lamp_texture;
+            scene->light.lamps = scene->lamp_texture;
         });
         profiling::section("Reflections", [&] {
-            const WaterLook& look = scene.water.look;
+            const WaterLook& look = scene->water.look;
             // Seen from the eye mirrored in the water's level, as the transform mirrors the world.
-            prepare_park_water(device, scene.water, view_projection, eye, scene.horizon, [&](const glm::mat4& transform, f32 level) {
-                draw_world(device, scene, transform, scene.light, { .background = look.reflect_background, .terrain = look.reflect_terrain, .scenery = look.reflect_scenery, .people = look.reflect_people, .animals = look.reflect_animals, .water = false, .mirrored = true, .eye = { eye.x, 2 * level - eye.y, eye.z } });
+            prepare_park_water(*device, scene->water, view_projection, eye, scene->horizon, [&](const glm::mat4& transform, f32 level) {
+                draw_world(*device, *scene, transform, scene->light, { .background = look.reflect_background, .terrain = look.reflect_terrain, .scenery = look.reflect_scenery, .people = look.reflect_people, .animals = look.reflect_animals, .water = false, .mirrored = true, .eye = { eye.x, 2 * level - eye.y, eye.z } });
                 // Bursts and fire shine in the water too.
-                draw_park_particles(device, scene.particles, transform, { eye.x, 2 * level - eye.y, eye.z }, { scene.camera.target.x, 2 * level - scene.camera.target.y, scene.camera.target.z }, scene.light);
-                draw_park_lasers(device, scene, transform, { eye.x, 2 * level - eye.y, eye.z });
+                draw_park_particles(*device, scene->particles, transform, { eye.x, 2 * level - eye.y, eye.z }, { scene->camera.target.x, 2 * level - scene->camera.target.y, scene->camera.target.z }, scene->light);
+                draw_park_lasers(*device, *scene, transform, { eye.x, 2 * level - eye.y, eye.z });
             });
         });
         profiling::section("World", [&] {
-            device.set_wireframe(scene.wireframe);
-            draw_world(device, scene, view_projection, scene.light, { .shaded_water = true, .ghosts = true, .faded_ground = ground_faded(scene), .eye = eye });
-            device.set_wireframe(false);
+            device->set_wireframe(scene->wireframe);
+            draw_world(*device, *scene, view_projection, scene->light, { .shaded_water = true, .ghosts = true, .faded_ground = ground_faded(*scene), .eye = eye });
+            device->set_wireframe(false);
         });
-        if (scene.ambient_occlusion)
-            profiling::section("Occlusion", [&] { draw_park_occlusion(device, scene.occlusion, view_projection, rct3::park::projection(aspect(device), scene.seat, scene.seat_across)); });
+        if (scene->ambient_occlusion)
+            profiling::section("Occlusion", [&] { draw_park_occlusion(*device, scene->occlusion, view_projection, rct3::park::projection(aspect(device), scene->seat, scene->seat_across)); });
         else
-            scene.occlusion.before = false;
-        if (scene.show_scenery)
+            scene->occlusion.before = false;
+        if (scene->show_scenery)
         {
-            profiling::section("Particles", [&] { draw_park_particles(device, scene.particles, view_projection, eye, scene.camera.target, scene.light); });
-            profiling::section("Lasers", [&] { draw_park_lasers(device, scene, view_projection, eye); });
+            profiling::section("Particles", [&] { draw_park_particles(*device, scene->particles, view_projection, eye, scene->camera.target, scene->light); });
+            profiling::section("Lasers", [&] { draw_park_lasers(*device, *scene, view_projection, eye); });
         }
-        if (scene.weather_look.rain > 0 && !scene.water.eye_in)
+        if (scene->weather_look.rain > 0 && !scene->water.eye_in)
         {
-            const f32 lit = std::max({ scene.light.sky.r, scene.light.sky.g, scene.light.sky.b });
-            profiling::section("Rain", [&] { draw_park_rain(device, scene.rain, { .view_projection = view_projection, .eye = eye, .amount = scene.weather_look.rain, .wind = scene.park.wind, .seconds = scene.clock, .light = lit }); });
+            const f32 lit = std::max({ scene->light.sky.r, scene->light.sky.g, scene->light.sky.b });
+            profiling::section("Rain", [&] { draw_park_rain(*device, scene->rain, { .view_projection = view_projection, .eye = eye, .amount = scene->weather_look.rain, .wind = scene->park.wind, .seconds = scene->clock, .light = lit }); });
         }
         LightShafts shafts;
-        if (scene.light_shafts)
+        if (scene->light_shafts)
         {
             // How strong the shafts are at most. They fade in as the sun rises, and read as far into
             // the air as the shadow map reaches, beyond which nothing shadows it.
             constexpr f32 kShaftStrength = 0.22f;
-            const f32 risen = glm::smoothstep(0.0f, 0.1f, glm::normalize(scene.light.sun_direction).y);
-            shafts = { .from_clip = glm::inverse(view_projection), .light = scene.light, .reach = rct3::park::shadow_radius(scene.camera.distance), .strength = kShaftStrength * risen };
+            const f32 risen = glm::smoothstep(0.0f, 0.1f, glm::normalize(scene->light.sun_direction).y);
+            shafts = { .from_clip = glm::inverse(view_projection), .light = scene->light, .reach = rct3::park::shadow_radius(scene->camera.distance), .strength = kShaftStrength * risen };
         }
-        if (scene.bloom || shafts.strength > 0.0f)
-            profiling::section("Glow", [&] { draw_park_glow(device, scene.glow, scene.bloom, shafts); });
-        if (!scene.lens.water.drops.empty())
-            profiling::section("LensDrops", [&] { draw_park_lens(device, scene.lens); });
+        if (scene->bloom || shafts.strength > 0.0f)
+            profiling::section("Glow", [&] { draw_park_glow(*device, scene->glow, scene->bloom, shafts); });
+        if (!scene->lens.water.drops.empty())
+            profiling::section("LensDrops", [&] { draw_park_lens(*device, scene->lens); });
 
         if (small)
             profiling::section("Stretch", [&] {
-                const render::Extent size = device.extent();
-                if (scene.small_world && (scene.small_world_size.width != size.width || scene.small_world_size.height != size.height))
+                const render::Extent size = device->extent();
+                if (scene->small_world && (scene->small_world_size.width != size.width || scene->small_world_size.height != size.height))
                 {
-                    device.destroy_texture(scene.small_world);
-                    scene.small_world = { };
+                    device->destroy_texture(scene->small_world);
+                    scene->small_world = { };
                 }
                 // The screen is copied only into targets whose depth can be read.
-                if (!scene.small_world)
-                    if (auto made = device.create_texture({ .width = size.width, .height = size.height, .label = "small 3D view", .target = true, .readable_depth = true }))
+                if (!scene->small_world)
+                    if (auto made = device->create_texture({ .width = size.width, .height = size.height, .label = "small 3D view", .target = true, .readable_depth = true }))
                     {
-                        scene.small_world = *made;
-                        scene.small_world_size = size;
+                        scene->small_world = *made;
+                        scene->small_world_size = size;
                     }
-                device.end_pass();
-                const bool copied = scene.small_world && device.copy_screen(scene.small_world);
-                device.set_view(whole_view);
+                device->end_pass();
+                const bool copied = scene->small_world && device->copy_screen(scene->small_world);
+                device->set_view(whole_view);
                 render::PassDesc back;
                 back.clear = false;
-                device.begin_pass(back);
+                device->begin_pass(back);
                 if (!copied)
                     return;
-                const render::Extent screen = device.extent();
+                const render::Extent screen = device->extent();
                 const f32 w = static_cast<f32>(screen.width);
                 const f32 h = static_cast<f32>(screen.height);
                 constexpr std::array<u8, 4> kWhite { 255, 255, 255, 255 };
@@ -890,27 +890,27 @@ namespace rct3::scene::park
                     { w, h, kWhite, 1, 1 },
                     { 0, h, kWhite, 0, 1 },
                 } };
-                const auto vertices = device.allocate_transient(std::as_bytes(std::span(corners)));
+                const auto vertices = device->allocate_transient(std::as_bytes(std::span(corners)));
                 if (!vertices)
                     return;
                 render::DrawCommand stretch;
-                stretch.pipeline = assets.renderer.opaque;
+                stretch.pipeline = assets->renderer.opaque;
                 stretch.vertices = *vertices;
                 stretch.count = static_cast<u32>(corners.size());
                 stretch.transform = glm::ortho(0.0f, w, h, 0.0f, -1.0f, 1.0f);
-                stretch.texture = scene.small_world;
-                stretch.filter = device.smooth_scaling() ? render::Filter::Linear : render::Filter::Nearest;
-                device.draw(stretch);
+                stretch.texture = scene->small_world;
+                stretch.filter = device->smooth_scaling() ? render::Filter::Linear : render::Filter::Nearest;
+                device->draw(stretch);
             });
-        if (!interface || !scene.show_interface)
+        if (!interface || !scene->show_interface)
             return;
         const profiling::Scope zone("Interface");
-        scene.list.clear();
-        scene.list.set_scale(scale_for(device, scene));
+        scene->list.clear();
+        scene->list.set_scale(scale_for(device, scene));
         static const ui::font::FontSet kNoFonts;
-        ui::DrawContext context { scene.list, assets.skins, scene.current_fonts != nullptr ? *scene.current_fonts : kNoFonts, assets.palette };
-        scene.desktop->draw(context);
-        ui::render_draw_list(device, assets.renderer, scene.list);
+        ui::DrawContext context { scene->list, assets->skins, scene->current_fonts != nullptr ? *scene->current_fonts : kNoFonts, assets->palette };
+        scene->desktop->draw(context);
+        ui::render_draw_list(*device, assets->renderer, scene->list);
     }
 
 } // namespace rct3::scene::park

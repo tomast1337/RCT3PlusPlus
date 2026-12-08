@@ -150,7 +150,7 @@ namespace rct3::scene::park
     void fire(ParkScene& scene, usize shown)
     {
         // Not the player's doing, but the park's own as it runs, so it is done at once rather than queued.
-        simulation::actions::World world = action_world(scene);
+        simulation::actions::World world = action_world(&scene);
         (void)simulation::actions::apply(world, simulation::actions::Action { simulation::actions::FireStaff { .worker = scene.people.staff.at(scene.shown_people.at(shown).saved).person.id } });
         show_changed_people(scene);
     }

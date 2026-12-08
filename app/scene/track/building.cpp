@@ -408,7 +408,7 @@ namespace rct3::scene::track
     {
         if (const auto overlay = ride_track_overlay(scene, ride))
             (void)load_catalogue(&scene->building, &*overlay, assets);
-        return simulation::actions::track_cost(park::action_world(*scene), ride);
+        return simulation::actions::track_cost(park::action_world(scene), ride);
     }
 
     void tell_stall(park::ParkScene* scene, const ui::InterfaceAssets* assets, const save::model::Ride* ride, glm::vec3 at)
@@ -1213,14 +1213,14 @@ namespace rct3::scene::track
                 train->speed = train->splash_out ? 0 : train->station_speed; // Sent off by the station, as the park sends a train; a slide's car is eased off
                 rct3::park::track::stand_train(*course, ghost.trains.front(), scene->car_fits.at(*b.ride), train->start);
                 const rct3::park::ride::RideCars cars = rct3::park::ride::ride_cars(std::span(&ghost, 1), 0);
-                park::load_car_models(*scene, *assets->install, cars);
+                park::load_car_models(scene, &*assets->install, &cars);
                 if (const auto model = cars.pieces.empty() ? scene->models.end() : scene->models.find(rct3::park::object::model_ref(cars.pieces.front())); model != scene->models.end())
                 {
                     simulation::TrainKind kind;
                     for (usize i = 0; i < cars.pieces.size(); ++i)
                         if (const auto piece = scene->models.find(rct3::park::object::model_ref(cars.pieces[i])); piece != scene->models.end() && cars.designs[i].slot < kind.designs.size())
                             kind.designs[cars.designs[i].slot] = simulation::CarTraits { .mass = units::Mass { piece->second.mass } };
-                    park::fit_car(*train, model->second, simulation::train_mass(kind, ghost.trains.front()), b.ride->value < scene->track_rules.size() ? &scene->track_rules[b.ride->value] : nullptr);
+                    park::fit_car(&*train, &model->second, simulation::train_mass(kind, ghost.trains.front()), b.ride->value < scene->track_rules.size() ? &scene->track_rules[b.ride->value] : nullptr);
                 }
                 TrackBuilding::GhostTrain& t = b.test.emplace(TrackBuilding::GhostTrain { .train = *train, .spots = cars.spots, .stood_at = ghost.trains.front().distance.value });
                 for (const save::model::PlacedObject& car : cars.pieces)

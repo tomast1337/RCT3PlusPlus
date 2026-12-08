@@ -49,7 +49,7 @@ namespace rct3::scene
 
         FrontEndScene scene;
         scene.assets = std::move(*assets);
-        park::add_loading_logo(device, install, scene.assets);
+        park::add_loading_logo(&device, &install, &scene.assets);
         scene.slideshow.show.set_pictures(ui::slideshow_pictures(setup.picture_folders, setup.picture_seed));
         scene.picture_folders = std::move(setup.picture_folders);
         scene.picture_seed = setup.picture_seed;

@@ -243,7 +243,7 @@ namespace rct3::scene::track
             return;
         // Asked only where it may be done, so the player is not told of a side with nothing to build on.
         const simulation::actions::SetTrackSplit split { .ride = scene->rides.rides.at(b->ride->value).base.id, .state = state };
-        if (simulation::actions::check(park::action_world(*scene), split))
+        if (simulation::actions::check(park::action_world(scene), split))
             simulation::actions::ask(scene->actions, scene->sim, split);
     }
 

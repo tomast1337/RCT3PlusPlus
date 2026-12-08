@@ -88,7 +88,7 @@ namespace rct3::scene::park::frame
         if (scene->shown_animal)
             scene->view_camera = animal_view(*scene, *scene->shown_animal, scene->view_camera.yaw);
         const glm::vec3 viewer = rct3::park::eye(scene->camera, scene->seat);
-        profiling::section("Objects", [&] { refresh_objects(*device, *scene, viewer, elapsed); });
+        profiling::section("Objects", [&] { refresh_objects(device, scene, viewer, elapsed); });
         if (scene->billboards_eye != viewer)
         {
             const profiling::Scope zone("Billboards");
@@ -120,7 +120,7 @@ namespace rct3::scene::park::frame
         // Nor a second shadow map to blend: its shadows step with the sun.
         scene->blend_shadows = options->flag(config::game::GameOption::BlendShadows) && !software;
         scene->blend_band = options->get(config::game::GameOption::DetailBlendBand);
-        scene->level_scales = level_scales(*options);
+        scene->level_scales = level_scales(options);
         scene->bloom = options->flag(config::game::GameOption::Bloom) && !software;
         scene->light_shafts = options->flag(config::game::GameOption::LightShafts) && !software;
         scene->ambient_occlusion = options->flag(config::game::GameOption::AmbientOcclusion) && !software;
@@ -143,9 +143,9 @@ namespace rct3::scene::park::frame
             if (scene->riding && *scene->riding < scene->car_waters.size())
                 splashes = std::pair { *scene->riding, scene->car_waters[*scene->riding].splashes };
             const LensSurroundings around {
-                .view_projection = rct3::park::view_projection(scene->camera, aspect(*device), scene->seat, scene->seat_across),
+                .view_projection = rct3::park::view_projection(scene->camera, aspect(device), scene->seat, scene->seat_across),
                 .eye = viewer,
-                .aspect = aspect(*device),
+                .aspect = aspect(device),
                 .under_water = scene->water.eye_in.has_value(),
                 .rain = w == WeatherType::LightRain  ? 1
                     : w == WeatherType::HeavyRain    ? 2
@@ -161,7 +161,7 @@ namespace rct3::scene::park::frame
 
     void place_people_and_animals(render::Device* device, ParkScene* scene, glm::vec3 viewer, units::Seconds elapsed)
     {
-        profiling::section("People", [&] { refresh_people(*scene, viewer, rct3::park::view_projection(scene->camera, aspect(*device), scene->seat, scene->seat_across), elapsed); });
+        profiling::section("People", [&] { refresh_people(scene, viewer, rct3::park::view_projection(scene->camera, aspect(device), scene->seat, scene->seat_across), elapsed); });
         profiling::section("ZooAnimals", [&] { place_animals(*scene, viewer); });
         profiling::section("WildBirds", [&] { place_wild_birds(*scene); });
     }
@@ -247,7 +247,7 @@ namespace rct3::scene::park::frame
                 boned.first_seat = scene->seat_carriers.size();
                 boned.reach = scene->grid.tile_size_x;
                 boned.gate = { shut, open, open, shut };
-                add_textures(*device, *scene, boned.mesh.mesh.batches);
+                add_textures(device, scene, boned.mesh.mesh.batches);
             }
             scene->levels = { };
             scene->since_rebuild = kObjectRebuildInterval;
@@ -285,7 +285,7 @@ namespace rct3::scene::park::frame
             const ui::Rect view = desktop.root().rect();
             money->floats = money_floats(*scene, { view.width(), view.height() }, ui::currency(*assets->strings, options->choice(config::game::GameOption::Currency)), elapsed);
         }
-        if (const auto picked = update_park_map(*device, scene->map, desktop, scene->grid, scene->camera, aspect(*device), [&] { return map_people(scene->shown_people, &scene->sim); }, elapsed))
+        if (const auto picked = update_park_map(*device, scene->map, desktop, scene->grid, scene->camera, aspect(device), [&] { return map_people(scene->shown_people, &scene->sim); }, elapsed))
         {
             scene->camera.target = { picked->x, scene->camera.target.y, picked->y };
             scene->camera = rct3::park::on_ground(scene->camera, scene->grid);

@@ -144,7 +144,7 @@ namespace rct3::scene
         simulation::actions::Outcome apply_now(park::ParkScene& park, const simulation::actions::Action& action)
         {
             const bool cheated = park.park.cheats_used;
-            simulation::actions::World world = park::action_world(park);
+            simulation::actions::World world = park::action_world(&park);
             const simulation::actions::Outcome done = simulation::actions::apply(world, action);
             park.park.cheats_used = cheated;
             return done;
@@ -1540,7 +1540,7 @@ namespace rct3::scene
             {
                 const park::ShownPerson& p = park.shown_people[i];
                 const save::model::Person* saved = p.staff ? (p.saved < park.people.staff.size() ? &park.people.staff[p.saved].person : nullptr) : (p.saved < park.people.guests.size() ? &park.people.guests[p.saved].person : nullptr);
-                const glm::vec3 standing = park::standing_at(park, p);
+                const glm::vec3 standing = park::standing_at(&park, &p);
                 const save::model::TerrainGrid& g = park.grid;
                 const Json tile = g.tile_size_x > 0 && g.tile_size_z > 0 ? Json { { "col", (standing.x - g.origin_x) / g.tile_size_x }, { "row", (standing.z - g.origin_z) / g.tile_size_z } } : Json(nullptr);
                 Json person { { "index", i }, { "name", saved != nullptr ? saved->name : std::string { } }, { "staff", p.staff }, { "at", tile } };
@@ -2279,7 +2279,7 @@ namespace rct3::scene
         if (device_ == nullptr)
             return std::nullopt;
         if (park_ != nullptr)
-            return std::pair<ui::Widget&, f32> { park_->desktop->root(), park::park_interface_scale(*device_, *park_) };
+            return std::pair<ui::Widget&, f32> { park_->desktop->root(), park::park_interface_scale(device_, park_) };
         if (front_ != nullptr)
             return std::pair<ui::Widget&, f32> { front_->live->desktop.root(), front_end_scale(*device_, *front_) };
         return std::nullopt;

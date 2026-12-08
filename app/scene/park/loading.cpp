@@ -54,11 +54,11 @@ namespace rct3::scene::park
         return { };
     }
 
-    void add_loading_logo(render::Device& device, const config::game::GameInstall& install, ui::InterfaceAssets& assets)
+    void add_loading_logo(render::Device* device, const config::game::GameInstall* install, ui::InterfaceAssets* assets)
     {
         namespace loading = ui::screens::loading_screen;
         const auto log = logging::logger("ui");
-        const auto path = install.find(loading::kLogoFile);
+        const auto path = install->find(loading::kLogoFile);
         auto images = path ? ui::load_image_set(*path) : std::unexpected(std::string("not found"));
         if (!images)
         {
@@ -72,38 +72,38 @@ namespace rct3::scene::park
             log.warning("loading screen logo: no {} in {}", loading::kLogo, loading::kLogoFile);
             return;
         }
-        auto uploaded = ui::upload_textures(device, *images);
+        auto uploaded = ui::upload_textures(*device, *images);
         if (!uploaded)
         {
             log.warning("loading screen logo: {}", uploaded.error());
             return;
         }
-        assets.textures.merge(*uploaded);
-        ui::destroy_textures(device, *uploaded); // Left over only where the name was taken already
+        assets->textures.merge(*uploaded);
+        ui::destroy_textures(*device, *uploaded); // Left over only where the name was taken already
     }
 
-    void draw_park_loading(render::Device& device, ui::InterfaceAssets& assets, ui::DrawList& list, ParkLoadStage stage, u64 log_from)
+    void draw_park_loading(render::Device* device, ui::InterfaceAssets* assets, ui::DrawList* list, ParkLoadStage stage, u64 log_from)
     {
         namespace loading = ui::screens::loading_screen;
-        const render::Extent extent = device.extent();
+        const render::Extent extent = device->extent();
         const ui::Rect screen { 0, 0, static_cast<f32>(extent.width), static_cast<f32>(extent.height) };
-        list.clear();
+        list->clear();
         // In pixels: the column is sized from the window, and text keeps its font's size, as in the game's menus.
-        list.set_scale(1);
-        const ui::font::FontSet& fonts = ui::fonts_for(device, assets, screen.width());
+        list->set_scale(1);
+        const ui::font::FontSet& fonts = ui::fonts_for(*device, *assets, screen.width());
         loading::Look look {
             .heading_font = core::as_pointer(fonts.get(ui::font::FontRole::Large)),
             .stage_font = core::as_pointer(fonts.get(ui::font::FontRole::Medium)),
             .detail_font = core::as_pointer(fonts.get(ui::font::FontRole::Small)),
         };
-        if (const auto logo = assets.textures.find(loading::kLogo); logo != assets.textures.end())
+        if (const auto logo = assets->textures.find(loading::kLogo); logo != assets->textures.end())
             look.logo = loading::Picture { ui::texture_id(logo->second.handle), logo->second.width, logo->second.height };
 
         std::array<loading::Stage, kParkLoadStages> stages;
         for (usize i = 0; i < kStages.size(); ++i)
         {
             const auto at = static_cast<usize>(stage);
-            stages[i] = { assets.strings->get(park_load_text(kStages[i])), i < at ? loading::StageState::Done : i == at ? loading::StageState::Current : loading::StageState::Waiting };
+            stages[i] = { assets->strings->get(park_load_text(kStages[i])), i < at ? loading::StageState::Done : i == at ? loading::StageState::Current : loading::StageState::Waiting };
         }
 
         // The park's last word, and how many warnings loading has given.
@@ -117,11 +117,11 @@ namespace rct3::scene::park
                 detail = strings::to_utf16(entry.message);
         }
         const std::array<ui::FormatArg, 1> count { { { u"count", strings::to_utf16(std::to_string(warnings)) } } };
-        const std::u16string warning = warnings == 0 ? std::u16string { } : ui::format_string(assets.strings->get("Rct3pp_LoadingWarnings"), count);
+        const std::u16string warning = warnings == 0 ? std::u16string { } : ui::format_string(assets->strings->get("Rct3pp_LoadingWarnings"), count);
 
         const f32 progress = loading::stage_progress(static_cast<usize>(stage), kParkLoadStages);
-        loading::draw(list, screen, look, { assets.strings->get(loading::kHeadingText), stages, detail, warning, progress });
-        ui::render_draw_list(device, assets.renderer, list);
+        loading::draw(*list, screen, look, { assets->strings->get(loading::kHeadingText), stages, detail, warning, progress });
+        ui::render_draw_list(*device, assets->renderer, *list);
     }
 
 } // namespace rct3::scene::park

@@ -902,7 +902,7 @@ namespace rct3::ui::screens::management
         /// been met, then what counts and when it is checked, then where the park stands on it now.
         void goal_lines(ManagementPage* page, const save::model::Condition* c, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
-            const GoalNames names { .species = f->species_name, .theme = f->theme_title, .zero_time = f->zero_time };
+            const GoalNames names { .species = f->species_name, .theme = f->theme_title, .animals_in_park = f->animals_in_park, .zero_time = f->zero_time };
             const GoalText goal = goal_text(c, strings, units, &names);
             // A goal the simulation cannot judge yet says so, rather than looking merely unmet.
             const usize place = static_cast<usize>(c - f->park->objectives.conditions.data());

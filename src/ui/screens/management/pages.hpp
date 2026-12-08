@@ -113,6 +113,8 @@ namespace rct3::ui::screens::management
         std::function<std::string_view(std::string_view)> species_name { };
         /// The shown title of a theme, by the build catalogue's number for it; empty when unknown.
         std::function<std::u16string(i32)> theme_title { };
+        /// How many animals of a species are in the park, by its symbol.
+        std::function<i64(std::string_view)> animals_in_park { };
         /// The item picked on the research window's list of what may come next.
         std::optional<u64> research_pick { };
         /// The line the finances ledger shows in its last column (kLedgerLineControl).

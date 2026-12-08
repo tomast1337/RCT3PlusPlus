@@ -124,6 +124,13 @@ namespace rct3::scene::park::frame
                     const auto item = std::ranges::find_if(catalogue, [&](const rct3::park::BuildItem& b) { return b.style_index == theme && !b.style_title.empty(); });
                     return item != catalogue.end() ? strings::to_utf16(item->style_title) : std::u16string { };
                 },
+            .animals_in_park =
+                [scene](std::string_view species) {
+                    i64 n = 0;
+                    for (const auto [e, animal] : scene->sim.registry.view<const simulation::Animal>().each())
+                        n += strings::equals_ignoring_case(animal.species, species) ? 1 : 0;
+                    return n;
+                },
             .takings =
                 [scene](u64 id) {
                     ui::screens::management::AttractionTakings t;

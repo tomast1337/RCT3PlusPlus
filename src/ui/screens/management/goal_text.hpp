@@ -26,6 +26,8 @@ namespace rct3::ui::screens::management
         std::function<std::string_view(std::string_view)> species { };
         /// The shown title of a theme, by the build catalogue's number for it; empty when unknown.
         std::function<std::u16string(i32)> theme { };
+        /// How many animals of a species are in the park, by its symbol; none given leaves the count out.
+        std::function<i64(std::string_view)> animals_in_park { };
         f32 zero_time = 0; ///< Where the park's calendar starts, for dates
     };
 

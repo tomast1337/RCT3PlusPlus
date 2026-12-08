@@ -69,7 +69,7 @@ namespace rct3::simulation::guests
             const bool meal = shop->product == Product::Food || shop->product == Product::Drink;
             const bool souvenir = shop->product == Product::Souvenir;
             // Where maps are sold, a party with none buys one, whatever else it came for.
-            if (const auto map = std::ranges::find(shop->menu, Product::Map, &Ware::product); map != shop->menu.end() && attraction.open && !party_map(r, guest) && wallet.cash.value >= map->price.value && pay(r, guest, map->price, &Wallet::spent_souvenirs, park::LedgerLine::ShopSales))
+            if (const auto map = std::ranges::find(shop->menu, Product::Map, &Ware::product); map != shop->menu.end() && attraction.open && !party_map(&r, guest) && wallet.cash.value >= map->price.value && pay(r, guest, map->price, &Wallet::spent_souvenirs, park::LedgerLine::ShopSales))
             {
                 r.emplace<ParkMap>(guest);
                 attraction.income.value += map->price.value;
@@ -255,7 +255,7 @@ namespace rct3::simulation::guests
                 std::vector<entt::entity> party { guest };
                 party.append_range(followers);
                 const bool shut = r.get<ParkGate>(arrived[i]).closed;
-                if (!shut && pay_entry(r, party))
+                if (!shut && pay_entry(&r, party))
                 {
                     for (const entt::entity m : party)
                         r.remove<Outside>(m);
@@ -268,7 +268,7 @@ namespace rct3::simulation::guests
                     if (shut) // Not counted in, as those who cannot pay are not
                         --r.ctx().get<Turnstile>().in[std::to_underlying(r.get<Visitor>(m).age)];
                 }
-                if (auto off = way_off(r, paths, r.get<ParkGate>(arrived[i]).node))
+                if (auto off = way_off(&r, &paths, r.get<ParkGate>(arrived[i]).node))
                 {
                     errand = { ErrandKind::Heading, off->target, 0 };
                     r.get<Stride>(guest).route = std::move(off->walk);
@@ -338,7 +338,7 @@ namespace rct3::simulation::guests
                     auto& attraction = r.get<Attraction>(arrived[i]);
                     const bool inspector = r.all_of<Staff>(g);
                     // Those who set out for it together may find it full.
-                    if (pool_full(r, pool, Counting::InIt))
+                    if (pool_full(&r, pool, Counting::InIt))
                     {
                         r.get<Errand>(g) = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
                         return;

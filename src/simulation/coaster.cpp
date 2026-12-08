@@ -45,6 +45,7 @@ namespace rct3::simulation
         constexpr units::Acceleration kWadeDrag { 40 };    ///< The water slows a faster car by, down to that. Measured likewise: 13 m/s down to 3 in 2 m
         constexpr units::Acceleration kJetPull { 15 };     ///< Booster jets push a car over them by. Chosen by eye
         constexpr f32 kBlockBrakeEnd = 2;                  ///< Chosen by eye: a block brake run's last piece grips a car this many times harder, so a fast train is down to the run's speed by its end
+        constexpr units::Pace kCapCrawl { 2.5f };          ///< A train is eased up a rotating tower's cap at, slowed to it if faster. Chosen: a slow, steady climb
         constexpr units::Seconds kLiftPause { 2 };         ///< A lift's car stands before it sets off, and before it lets its train go
         constexpr units::Distance kBoardShort { 0.5f };    ///< Short of the far end of a lift car's track, a train boarding it stops. Chosen by eye
         constexpr units::Distance kLiftEase { 2 };         ///< Within this of either end of its climb, a lift's car goes the slower the nearer it is to that end
@@ -853,6 +854,40 @@ namespace rct3::simulation
             }
 
             // 6. How far it moves this step, no further than the room ahead.
+            // Up a rotating tower's cap it is eased to where the cap holds it, slowed to the crawl if faster, and held
+            // there standing, not under way, till its time is up and the block ahead is clear; let go standing, it is
+            // the cap's chain that takes it on.
+            for (usize k = 0; k < c.caps.size(); ++k)
+            {
+                const TowerCap& cap = c.caps[k];
+                const bool here = c.capped && c.capped->cap == k;
+                if (c.at < cap.from || c.at > cap.stop + kArrived)
+                {
+                    if (here)
+                        c.capped.reset();
+                    continue;
+                }
+                if (!here)
+                    c.capped = CapStay { .cap = k };
+                if (c.capped->let_go)
+                    break;
+                if (c.at < cap.stop - kArrived)
+                {
+                    c.speed = std::max(c.speed - c.brake_pull * dt, kCapCrawl.value);
+                    room = std::min(room, cap.stop - c.at);
+                    break;
+                }
+                // The block ahead is clear when its room reaches past the end of the stretch it stands on.
+                usize end = point_at(c, c.at);
+                while (end + 2 < c.distance.size() && c.kinds[end + 1] == c.kinds[end])
+                    ++end;
+                c.speed = 0;
+                c.capped->held.value += dt;
+                c.capped->let_go = c.capped->held >= cap.hold && room > c.distance[end + 1] - c.at + kArrived;
+                break;
+            }
+            if (c.capped && c.capped->held.value > 0 && !c.capped->let_go)
+                continue;
             // shortcut: with other trains on the track a train never rolls back, as if held by anti-rollback
             // dogs everywhere, so it cannot run into the one behind; upgrade when the train behind gives room too.
             if (std::isfinite(room))

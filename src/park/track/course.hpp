@@ -11,6 +11,7 @@
 #include "park/pools/pools.hpp"
 #include "park/track/pieces.hpp"
 #include "save/model/rides.hpp"
+#include "units/units.hpp"
 
 #include <array>
 #include <cstdint>
@@ -45,6 +46,15 @@ namespace rct3::park::track
         f32 to = 0;    ///< The end of the tower's top
     };
 
+    /// A rotating tower's cap along a course: a train comes onto it at `from`, climbs to `stop`, the top of the
+    /// cap's straight climb, and is held there while the cap turns, for `hold` seconds at least.
+    struct CapRun
+    {
+        f32 from = 0;
+        f32 stop = 0;
+        units::Seconds hold { };
+    };
+
     struct TrackCourse
     {
         std::vector<glm::vec3> points;
@@ -71,6 +81,7 @@ namespace rct3::park::track
         /// water: from where its path first falls below the height its piece starts at, to that piece's end.
         std::vector<std::array<f32, 2>> wades { };
         std::vector<LiftRun> lifts { };           ///< Its lift towers, in order along it
+        std::vector<CapRun> caps { };             ///< Its rotating towers' caps, in order along it
         std::vector<glm::vec3> photo_cameras { }; ///< Where the cameras of its photo sections stand, which photograph the riders going by
         [[nodiscard]] f32 length() const
         {

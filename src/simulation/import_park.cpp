@@ -1126,6 +1126,8 @@ namespace rct3::simulation
         // till those are known.
         for (const rct3::park::track::LiftRun& run : course.lifts)
             c.lifts.push_back({ .entry = run.entry, .from = run.from, .to = run.to });
+        for (const rct3::park::track::CapRun& cap : course.caps)
+            c.caps.push_back({ .from = cap.from, .stop = cap.stop, .hold = cap.hold });
         // A brake or block brake with no speed of its own, under 1 m/s, slows to the ride's for its kind.
         // shortcut: a booster with no speed of its own pushes up to the lift speed, upgrade when the speed a newly
         // built booster gets is known.

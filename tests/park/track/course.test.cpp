@@ -339,7 +339,7 @@ TEST_CASE("a piece is as long along the course as the mean of its rails, and car
     check_near({ train.cars[0].position[0], train.cars[0].position[1], train.cars[0].position[2] }, (start + end) / 2.0f);
 }
 
-TEST_CASE("holding pieces end blocks, lift tops are lift, a tower's chain-marked pieces are no lift and a spiral lift is chain")
+TEST_CASE("holding pieces end blocks, lift tops are lift, a tower's chain-marked base is chain and a spiral lift is chain")
 {
     save::model::TerrainGrid grid;
     grid.width = 8;
@@ -383,8 +383,54 @@ TEST_CASE("holding pieces end blocks, lift tops are lift, a tower's chain-marked
     };
     CHECK(kind_of(0) == park::track::CourseKind::BlockBrake);
     CHECK(kind_of(1) == park::track::CourseKind::Lift);
-    CHECK(kind_of(2) == park::track::CourseKind::Plain);
+    CHECK(kind_of(2) == park::track::CourseKind::Chain);
     CHECK(kind_of(3) == park::track::CourseKind::Chain);
+}
+
+TEST_CASE("a rotating tower's base laid reversed has no chain; its cap holds a train at the top of its straight climb, a chain over its first half")
+{
+    save::model::TerrainGrid grid;
+    grid.width = 8;
+    grid.height = 8;
+    grid.tile_size_x = 4;
+    grid.tile_size_z = 4;
+    grid.cells.resize(64);
+    park::track::PieceShape base;
+    base.line.path = { { 0, 0, 0 }, { 0, 4, 0 } };
+    base.toggles = park::track::toggle_bit(park::track::PieceToggle::Chain);
+    base.record.role = park::track::kRoleTowerFirst;
+    // A cap 10 m straight up, 4 m over and 10 m back down.
+    park::track::PieceShape cap = base;
+    cap.line.path = { { 0, 4, 0 }, { 0, 9, 0 }, { 0, 14, 0 }, { 4, 14, 0 }, { 4, 9, 0 }, { 4, 4, 0 } };
+    cap.record.role = park::track::kRoleTowerCapFirst;
+    cap.record.flags = park::track::kPieceHolds;
+    save::model::Ride ride;
+    auto& track = ride.track.emplace();
+    std::vector<save::model::PlacedObject> objects;
+    for (u64 i = 0; i < 3; ++i)
+    {
+        save::model::PlacedObject& o = objects.emplace_back();
+        o.id = 100 + i;
+        o.force_absolute_height = true;
+        save::model::TrackPiece& piece = track.pieces.emplace_back();
+        piece.symbol = i == 1 ? "Cap" : "Base";
+        piece.reversed = i == 2;
+        piece.holding_time = 3;
+        piece.scenery = o.id;
+    }
+    track.segments = { { .first_piece = 0, .piece_count = 3 } };
+    const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Cap" ? cap : base; };
+    const auto course = park::track::track_course(ride, objects, { }, grid, { }, shape_of);
+    REQUIRE(course);
+    REQUIRE(course->caps.size() == 1);
+    CHECK(course->caps[0].from == doctest::Approx(4));
+    CHECK(course->caps[0].stop == doctest::Approx(14));
+    CHECK(course->caps[0].hold.value == doctest::Approx(3));
+    const auto kind_at = [&](f32 d) { return course->kinds[static_cast<usize>(std::ranges::upper_bound(course->distance, d) - course->distance.begin() - 1)]; };
+    CHECK(kind_at(2) == park::track::CourseKind::Chain);
+    CHECK(kind_at(10) == park::track::CourseKind::Chain);
+    CHECK(kind_at(20) == park::track::CourseKind::Plain);
+    CHECK(kind_at(30) == park::track::CourseKind::Plain);
 }
 
 TEST_CASE("a lift tower's foot, middle and top make one lift run, its foot keeping the start of the car's rails")

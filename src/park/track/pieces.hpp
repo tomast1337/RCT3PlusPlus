@@ -68,8 +68,10 @@ namespace rct3::park::track
     /// Roles of a spiral lift hill's pieces (foot, middles, top): a lift, though not marked as chain
     inline constexpr u32 kRoleSpiralLiftFirst = 74;
     inline constexpr u32 kRoleSpiralLiftLast = 76;
-    /// Roles of a rotating tower's pieces (base, shaft, caps): marked as chain, though nothing pulls a train up them
+    /// Roles of a rotating tower's pieces: its base and shaft, a chain up them unless laid reversed, then its caps,
+    /// which hold a train at the top of their straight climb while they turn, a chain over their first half
     inline constexpr u32 kRoleTowerFirst = 91;
+    inline constexpr u32 kRoleTowerCapFirst = 93;
     inline constexpr u32 kRoleTowerLast = 95;
     inline constexpr u32 kPieceChain = 0x2;
     inline constexpr u32 kPieceEnclosed = 0x8;      ///< A tube or tunnel round the track

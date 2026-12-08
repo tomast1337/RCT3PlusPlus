@@ -151,70 +151,70 @@ namespace rct3::scene::park
 
     /// Reads the install's path and queue styles into `f` once, for the panel, for paying back paths taken away and
     /// for research.
-    void read_path_styles(ParkFootpaths& f, const ui::InterfaceAssets& assets);
+    void read_path_styles(ParkFootpaths* f, const ui::InterfaceAssets* assets);
 
     /// Opens the path panel, or closes it when it is open.
-    void toggle_footpath_panel(render::Device& device, ParkScene& scene, ui::InterfaceAssets& assets, const config::game::GameOptions& options);
+    void toggle_footpath_panel(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options);
 
     /// Closes the path panel if it is open.
-    void close_footpath_panel(ParkScene& scene);
-    [[nodiscard]] bool footpath_panel_open(const ParkScene& scene);
+    void close_footpath_panel(ParkScene* scene);
+    [[nodiscard]] bool footpath_panel_open(const ParkScene* scene);
 
     /// Shows the paths round `tile` as a fence or wall put up or taken down on its edge leaves them, once the
     /// scene's objects show it (the walks guests take changed with the park).
-    void wall_changed(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, save::model::Tile tile);
+    void wall_changed(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, save::model::Tile tile);
 
     /// Acts on what the player did in the panel since the last frame, and shows the result.
-    void update_footpaths(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, const config::game::GameOptions& options);
+    void update_footpaths(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options);
 
     /// Whether a click on the park at `at` (interface units, on a view `size` across) went to the path panel:
     /// while it shows its controls, a click on the ground picks where the path starts.
     /// `control`: Control is held, so the trail starts at the last piece's height.
-    bool footpath_click(ParkScene& scene, ui::Point at, ui::Point size, bool control);
+    bool footpath_click(ParkScene* scene, ui::Point at, ui::Point size, bool control);
 
     /// With the panel's camera follow on, glides the camera over `elapsed` towards the next piece each
     /// time the trail goes on; the player moving the camera stops it until the next piece.
-    void follow_footpaths(ParkScene& scene, units::Seconds elapsed);
+    void follow_footpaths(ParkScene* scene, units::Seconds elapsed);
 
     /// A right click while the path panel shows its controls lets go of the trail's arrow, or with no trail
     /// going on sells the path under the pointer, as in the game. Whether it did either.
-    bool footpath_sell(ParkScene& scene, ui::Point at, ui::Point size);
+    bool footpath_sell(ParkScene* scene, ui::Point at, ui::Point size);
 
     /// The path under the pointer at `at`, in interface units on a screen of `size`, by its id.
-    [[nodiscard]] std::optional<u64> footpath_at(const ParkScene& scene, ui::Point at, ui::Point size);
+    [[nodiscard]] std::optional<u64> footpath_at(const ParkScene* scene, ui::Point at, ui::Point size);
 
     /// Asks for paths `ids` to be taken away, paying back what laying them cost, as selling them from the path panel
     /// does, with the bins, benches, signs and the like on the tiles they leave bare.
-    void remove_footpaths(ParkScene& scene, const ui::InterfaceAssets& assets, std::span<const u64> ids);
+    void remove_footpaths(ParkScene* scene, const ui::InterfaceAssets* assets, std::span<const u64> ids);
 
     /// Shows the paths actions laid and took away (simulation::actions::Changed): their pieces, railings and ground
     /// built again, the money floating up, and the trail going on from them or backing up over them.
-    void show_changed_paths(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets);
+    void show_changed_paths(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets);
 
     /// Joins the queues laid behind ride `ride`'s entrances to their stations' lines, as a queue laid there after
     /// the entrance joins; when the ride is demolished, its lines go back to plain queues instead.
-    void rejoin_queues(ParkScene& scene, const ui::InterfaceAssets& assets, save::model::RideIndex ride);
+    void rejoin_queues(ParkScene* scene, const ui::InterfaceAssets* assets, save::model::RideIndex ride);
 
     /// Lets go of the trail going on, so its arrow stops showing. Whether there was one.
-    bool drop_footpath_trail(ParkScene& scene);
+    bool drop_footpath_trail(ParkScene* scene);
 
     /// Follows the pointer over the park at `at` (over the interface or not): strokes while the left button is
     /// down, slope drags on an arrow, and the path edge or door pointed at; `input.cancel` calls a stroke or drag
     /// off. Shift and Control held raise and sink the trail's first piece.
-    void footpath_drag(ParkScene& scene, ui::Point at, ui::Point size, ToolInput input);
+    void footpath_drag(ParkScene* scene, ui::Point at, ui::Point size, ToolInput input);
 
     /// Draws the next piece over the ground.
     /// Whether the ground is drawn see-through, switched in the view menu or while building into a tunnel. Then
     /// the pointer picks paths through it, as the game's pick does when its ground is see-through.
-    [[nodiscard]] bool ground_faded(const ParkScene& scene);
+    [[nodiscard]] bool ground_faded(const ParkScene* scene);
 
-    void draw_footpath_ghost(render::Device& device, const ParkScene& scene, const glm::mat4& transform, const render::SceneLight& light);
+    void draw_footpath_ghost(render::Device* device, const ParkScene* scene, glm::mat4 transform, const render::SceneLight* light);
 
     /// Draws a building arrow (see park/build_arrows.hpp) with ground picture `picture`, or with none when the
     /// scene lacks it, steadily and in its own colours.
-    void draw_build_arrow(render::Device& device, const ParkScene& scene, const rct3::park::TerrainMesh& arrow, std::string_view picture, const glm::mat4& transform);
+    void draw_build_arrow(render::Device* device, const ParkScene* scene, const rct3::park::TerrainMesh* arrow, std::string_view picture, glm::mat4 transform);
 
     /// Draws the next piece see-through when it is raised.
-    void draw_raised_footpath_ghost(render::Device& device, const ParkScene& scene, const glm::mat4& transform, const render::SceneLight& light);
+    void draw_raised_footpath_ghost(render::Device* device, const ParkScene* scene, glm::mat4 transform, const render::SceneLight* light);
 
 } // namespace rct3::scene::park

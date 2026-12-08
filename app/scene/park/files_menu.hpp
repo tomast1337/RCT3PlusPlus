@@ -18,16 +18,16 @@ namespace rct3::scene::park
 {
 
     /// Opens the windows the park asked for and gathers what the user picked. Call after updating the park.
-    void update_park_windows(render::Device& device, ParkScene& park, FrontEndScene& front);
+    void update_park_windows(render::Device* device, ParkScene* park, FrontEndScene* front);
 
     /// What the windows over the park want done to the window or the program, as the front end's requests.
-    [[nodiscard]] FrontEndRequests take_park_window_requests(ParkScene& park, FrontEndScene& front);
+    [[nodiscard]] FrontEndRequests take_park_window_requests(ParkScene* park, FrontEndScene* front);
 
     /// True while the options window over the park waits for keys, which should then do nothing else.
-    [[nodiscard]] bool park_waiting_for_keys(const ParkScene& park);
+    [[nodiscard]] bool park_waiting_for_keys(const ParkScene* park);
 
     /// Closes the options window if it is open and saves the options, and frees the save window's pictures;
     /// before the park goes.
-    void close_park_windows(render::Device& device, ParkScene& park, FrontEndScene& front);
+    void close_park_windows(render::Device* device, ParkScene* park, FrontEndScene* front);
 
 } // namespace rct3::scene::park

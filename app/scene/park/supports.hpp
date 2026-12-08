@@ -54,20 +54,20 @@ namespace rct3::scene::park
     };
 
     /// Remembers how the park stands now, its supports just built.
-    void watch_supports(ParkScene& scene);
+    void watch_supports(ParkScene* scene);
 
     /// Builds the supports again where the park changed, when it may have.
-    void refresh_supports(ParkScene& scene, const ui::InterfaceAssets& assets);
+    void refresh_supports(ParkScene* scene, const ui::InterfaceAssets* assets);
 
     /// The supports' pieces, read when first needed; none when the install has none.
-    const rct3::park::support::SupportSets* support_sets(ParkScene& scene, const ui::InterfaceAssets& assets);
+    const rct3::park::support::SupportSets* support_sets(ParkScene* scene, const ui::InterfaceAssets* assets);
 
     /// What columns pass by as if it were not there: the rides' station platforms and the paving off the ground.
-    [[nodiscard]] std::unordered_set<u64> supports_passed(const ParkScene& scene);
+    [[nodiscard]] std::unordered_set<u64> supports_passed(const ParkScene* scene);
 
     /// The support pieces that would hold up `ghosts`, were they added to the scene's objects.
     /// shortcut: the columns of what is there already stay as they are under a ghost; show them changed too if
     /// the difference shows.
-    [[nodiscard]] std::vector<save::model::PlacedObject> supports_under(const ParkScene& scene, std::span<const save::model::PlacedObject> ghosts, const rct3::park::support::SupportSets& sets);
+    [[nodiscard]] std::vector<save::model::PlacedObject> supports_under(const ParkScene* scene, std::span<const save::model::PlacedObject> ghosts, const rct3::park::support::SupportSets* sets);
 
 } // namespace rct3::scene::park

@@ -45,83 +45,83 @@ namespace rct3::scene::park
 
     } // namespace
 
-    void ask_leave(ParkScene& scene, const ui::StringTable& strings, const ui::Palette& palette)
+    void ask_leave(ParkScene* scene, const ui::StringTable* strings, const ui::Palette* palette)
     {
-        if (scene.desktop->root().find(kQuestionName))
+        if (scene->desktop->root().find(kQuestionName))
             return;
-        const ui::widgets::QuestionBoxStyle style = skins::question_box_style(palette);
+        const ui::widgets::QuestionBoxStyle style = skins::question_box_style(*palette);
         // The question names where leaving goes: out of the tutorial, back to the career screen or to the main menu.
-        const std::string_view text = scene.desktop->root().find(kGuideName) ? kLeaveTutorialText : (scene.game.career.empty() ? kLeaveText : kLeaveCareerText);
-        scene.desktop->root().add<ui::widgets::QuestionBox>(std::string(kQuestionName), style, std::u16string(strings.get(text)), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(strings.get(kYes)), style.confirm_icon }, { std::u16string(strings.get(kNo)), style.cancel_icon } });
+        const std::string_view text = scene->desktop->root().find(kGuideName) ? kLeaveTutorialText : (scene->game.career.empty() ? kLeaveText : kLeaveCareerText);
+        scene->desktop->root().add<ui::widgets::QuestionBox>(std::string(kQuestionName), style, std::u16string(strings->get(text)), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(strings->get(kYes)), style.confirm_icon }, { std::u16string(strings->get(kNo)), style.cancel_icon } });
     }
 
-    void ask_demolish(ParkScene& scene, const ui::StringTable& strings, const ui::Palette& palette, std::vector<rct3::park::AttractionRef> refs)
+    void ask_demolish(ParkScene* scene, const ui::StringTable* strings, const ui::Palette* palette, std::vector<rct3::park::AttractionRef> refs)
     {
-        if (refs.empty() || scene.desktop->root().find(kDemolishName))
+        if (refs.empty() || scene->desktop->root().find(kDemolishName))
             return;
         std::u16string names;
         for (const rct3::park::AttractionRef ref : refs)
         {
-            const save::model::AttractionCommon& a = ref.kind == rct3::park::AttractionRef::Kind::Stall ? scene.rides.stalls.at(ref.index).base : scene.rides.rides.at(ref.index).base;
-            names += (names.empty() ? u"" : u", ") + ui::screens::info::attraction_name(a, strings);
+            const save::model::AttractionCommon& a = ref.kind == rct3::park::AttractionRef::Kind::Stall ? scene->rides.stalls.at(ref.index).base : scene->rides.rides.at(ref.index).base;
+            names += (names.empty() ? u"" : u", ") + ui::screens::info::attraction_name(a, *strings);
         }
-        std::u16string text(strings.get(kDemolishText));
+        std::u16string text(strings->get(kDemolishText));
         if (const auto at = text.find(u"%NAME%"); at != std::u16string::npos)
             text.replace(at, 6, names);
-        const ui::widgets::QuestionBoxStyle style = skins::question_box_style(palette);
-        auto& box = scene.desktop->root().add<ui::widgets::QuestionBox>(std::string(kDemolishName), style, std::move(text), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(strings.get(kYes)), style.confirm_icon }, { std::u16string(strings.get(kNo)), style.cancel_icon } });
-        box.title = std::u16string(strings.get(kDemolishTitle));
-        scene.demolish_asked = std::move(refs);
+        const ui::widgets::QuestionBoxStyle style = skins::question_box_style(*palette);
+        auto& box = scene->desktop->root().add<ui::widgets::QuestionBox>(std::string(kDemolishName), style, std::move(text), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(strings->get(kYes)), style.confirm_icon }, { std::u16string(strings->get(kNo)), style.cancel_icon } });
+        box.title = std::u16string(strings->get(kDemolishTitle));
+        scene->demolish_asked = std::move(refs);
     }
 
-    void ask_sell_pool_complex(ParkScene& scene, const ui::StringTable& strings, const ui::Palette& palette, usize room)
+    void ask_sell_pool_complex(ParkScene* scene, const ui::StringTable* strings, const ui::Palette* palette, usize room)
     {
-        if (scene.desktop->root().find(kSellPoolName))
+        if (scene->desktop->root().find(kSellPoolName))
             return;
-        const std::string& named = scene.pools.rooms.at(room).complex_name;
-        std::u16string text(strings.get(kSellPoolText));
+        const std::string& named = scene->pools.rooms.at(room).complex_name;
+        std::u16string text(strings->get(kSellPoolText));
         if (const auto at = text.find(kSellPoolMark); at != std::u16string::npos)
-            text.replace(at, kSellPoolMark.size(), named.empty() ? std::u16string(strings.get(kPoolDefaultName)) : strings::to_utf16(named));
+            text.replace(at, kSellPoolMark.size(), named.empty() ? std::u16string(strings->get(kPoolDefaultName)) : strings::to_utf16(named));
         // It names the room asked from as well.
         if (const auto at = text.find(u"%NAME%"); at != std::u16string::npos)
-            text.replace(at, 6, ui::screens::info::scenery_name({ .symbol = scene.pools.rooms.at(room).symbol }, strings));
-        const ui::widgets::QuestionBoxStyle style = skins::question_box_style(palette);
-        auto& box = scene.desktop->root().add<ui::widgets::QuestionBox>(std::string(kSellPoolName), style, std::move(text), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(strings.get(kYes)), style.confirm_icon }, { std::u16string(strings.get(kNo)), style.cancel_icon } });
-        box.title = std::u16string(strings.get(kSellPoolTitle));
-        scene.pool_complex_asked = room;
+            text.replace(at, 6, ui::screens::info::scenery_name({ .symbol = scene->pools.rooms.at(room).symbol }, *strings));
+        const ui::widgets::QuestionBoxStyle style = skins::question_box_style(*palette);
+        auto& box = scene->desktop->root().add<ui::widgets::QuestionBox>(std::string(kSellPoolName), style, std::move(text), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(strings->get(kYes)), style.confirm_icon }, { std::u16string(strings->get(kNo)), style.cancel_icon } });
+        box.title = std::u16string(strings->get(kSellPoolTitle));
+        scene->pool_complex_asked = room;
     }
 
-    void ask_remove_lake(ParkScene& scene, const ui::StringTable& strings, const ui::Palette& palette, save::model::Tile tile)
+    void ask_remove_lake(ParkScene* scene, const ui::StringTable* strings, const ui::Palette* palette, save::model::Tile tile)
     {
-        if (scene.desktop->root().find(kLakeName))
+        if (scene->desktop->root().find(kLakeName))
             return;
-        const ui::widgets::QuestionBoxStyle style = skins::question_box_style(palette);
-        scene.desktop->root().add<ui::widgets::QuestionBox>(std::string(kLakeName), style, std::u16string(strings.get(kRemoveLakeText)), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(strings.get(kYes)), style.confirm_icon }, { std::u16string(strings.get(kNo)), style.cancel_icon } });
-        scene.land.lake_asked = tile;
+        const ui::widgets::QuestionBoxStyle style = skins::question_box_style(*palette);
+        scene->desktop->root().add<ui::widgets::QuestionBox>(std::string(kLakeName), style, std::u16string(strings->get(kRemoveLakeText)), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(strings->get(kYes)), style.confirm_icon }, { std::u16string(strings->get(kNo)), style.cancel_icon } });
+        scene->land.lake_asked = tile;
     }
 
-    void ask_flood_falls(ParkScene& scene, const ui::StringTable& strings, const ui::Palette& palette, std::vector<save::model::WorldPoint3> tops)
+    void ask_flood_falls(ParkScene* scene, const ui::StringTable* strings, const ui::Palette* palette, std::vector<save::model::WorldPoint3> tops)
     {
-        if (scene.desktop->root().find(kFloodName))
+        if (scene->desktop->root().find(kFloodName))
             return;
-        const ui::widgets::QuestionBoxStyle style = skins::question_box_style(palette);
-        scene.desktop->root().add<ui::widgets::QuestionBox>(std::string(kFloodName), style, std::u16string(strings.get(kFloodFallsText)), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(strings.get(kYes)), style.confirm_icon }, { std::u16string(strings.get(kNo)), style.cancel_icon } });
-        scene.land.falls_asked = std::move(tops);
+        const ui::widgets::QuestionBoxStyle style = skins::question_box_style(*palette);
+        scene->desktop->root().add<ui::widgets::QuestionBox>(std::string(kFloodName), style, std::u16string(strings->get(kFloodFallsText)), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(strings->get(kYes)), style.confirm_icon }, { std::u16string(strings->get(kNo)), style.cancel_icon } });
+        scene->land.falls_asked = std::move(tops);
     }
 
-    void ask_release(ParkScene& scene, const ui::StringTable& strings, const ui::Palette& palette, entt::entity animal)
+    void ask_release(ParkScene* scene, const ui::StringTable* strings, const ui::Palette* palette, entt::entity animal)
     {
-        const auto* a = scene.sim.registry.valid(animal) ? scene.sim.registry.try_get<simulation::Animal>(animal) : nullptr;
-        if (a == nullptr || scene.desktop->root().find(kReleaseName))
+        const auto* a = scene->sim.registry.valid(animal) ? scene->sim.registry.try_get<simulation::Animal>(animal) : nullptr;
+        if (a == nullptr || scene->desktop->root().find(kReleaseName))
             return;
         if (!simulation::may_release(*a))
         {
-            scene.prizes.emplace_back(kReleaseRefused);
+            scene->prizes.emplace_back(kReleaseRefused);
             return;
         }
-        const ui::widgets::QuestionBoxStyle style = skins::question_box_style(palette);
-        scene.desktop->root().add<ui::widgets::QuestionBox>(std::string(kReleaseName), style, std::u16string(strings.get(kReleaseText)), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(strings.get(kYes)), style.confirm_icon }, { std::u16string(strings.get(kNo)), style.cancel_icon } });
-        scene.release_asked = animal;
+        const ui::widgets::QuestionBoxStyle style = skins::question_box_style(*palette);
+        scene->desktop->root().add<ui::widgets::QuestionBox>(std::string(kReleaseName), style, std::u16string(strings->get(kReleaseText)), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(strings->get(kYes)), style.confirm_icon }, { std::u16string(strings->get(kNo)), style.cancel_icon } });
+        scene->release_asked = animal;
     }
 
 } // namespace rct3::scene::park

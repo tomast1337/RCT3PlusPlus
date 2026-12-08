@@ -61,7 +61,7 @@ namespace rct3::scene::park::frame
     {
         // The ground is built before the models that give the rides' and stalls' paving its size are read.
         if (scene->footpaths.pavings_stale)
-            profiling::section("Ground", [&] { rebuild_ground(*device, *scene, *assets); });
+            profiling::section("Ground", [&] { rebuild_ground(device, scene, assets); });
         profiling::section("LedSigns", [&] { update_led_signs(*device, *scene, *assets); });
         const f32 scale = scale_for(device, scene);
         const render::Extent extent = device->extent();
@@ -106,14 +106,14 @@ namespace rct3::scene::park::frame
                 top->on_key({ .key = ui::Key::Escape });
             else if (tools && tools->open_menu())
                 tools->close_menu();
-            else if (drop_footpath_trail(*scene))
+            else if (drop_footpath_trail(scene))
                 ;
             else if (tool_out)
                 put_tools_away(scene);
             else if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName); info && info->visible)
                 hide_info(scene);
             else
-                ask_leave(*scene, *assets->strings, assets->palette);
+                ask_leave(scene, &*assets->strings, &assets->palette);
             if (taken)
                 std::erase_if(keys.presses, is_escape);
         }
@@ -126,9 +126,9 @@ namespace rct3::scene::park::frame
         // A stall's window shows what it sells by name and picture once those are read.
         if (!scene->carried_read && scene->shown && scene->shown->kind == rct3::park::AttractionRef::Kind::Stall)
         {
-            load_carried(*device, *scene, *assets);
+            load_carried(device, scene, assets);
             if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName))
-                show_info_page(*scene, *info, *assets, *options);
+                show_info_page(scene, &*info, assets, options);
         }
 
         ui::PointerState pointer = input->pointer;
@@ -230,7 +230,7 @@ namespace rct3::scene::park::frame
                 }
                 if (nearest > length)
                     return (dart.left -= elapsed).value <= 0;
-                fire_park_particles(scene->particles, "Dust", ray.origin + ray.direction * nearest, glm::vec3(0, 1, 0));
+                fire_park_particles(&scene->particles, "Dust", ray.origin + ray.direction * nearest, glm::vec3(0, 1, 0));
                 if (struck)
                     simulation::actions::ask(scene->actions, scene->sim, simulation::actions::TranquiliseAnimal { .animal = *struck });
                 return true;

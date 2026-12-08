@@ -484,7 +484,7 @@ namespace rct3::scene::park
                             for (i32 s = 0; s < 3; ++s)
                             {
                                 const f32 round = scene->park_clock * kSplashTurn.value + static_cast<f32>(s) * kSplashApart.value;
-                                fire_park_particles(scene->particles, kCannonSplash, *land + (s == 0 ? glm::vec3(0) : glm::vec3(std::cos(round), 0, std::sin(round)) * kSplashWide), glm::vec3(0, 1, 0));
+                                fire_park_particles(&scene->particles, kCannonSplash, *land + (s == 0 ? glm::vec3(0) : glm::vec3(std::cos(round), 0, std::sin(round)) * kSplashWide), glm::vec3(0, 1, 0));
                             }
                             jet->splashed = scene->park_clock;
                         }
@@ -731,8 +731,8 @@ namespace rct3::scene::park
         std::erase_if(scene->splashdowns, [&](const std::pair<f32, glm::vec3>& down) {
             if (down.first > scene->park_clock)
                 return false;
-            fire_park_particles(scene->particles, kFoam, down.second, glm::vec3(0, 1, 0));
-            fire_park_particles(scene->particles, kSplashEffects[0], down.second, glm::vec3(0, 1, 0), kSprayScale);
+            fire_park_particles(&scene->particles, kFoam, down.second, glm::vec3(0, 1, 0));
+            fire_park_particles(&scene->particles, kSplashEffects[0], down.second, glm::vec3(0, 1, 0), kSprayScale);
             start_rings(scene, down.second, kDownRings);
             return true;
         });
@@ -752,12 +752,12 @@ namespace rct3::scene::park
                 // Spread as hash noise of the clock: no state to keep, and different for each end.
                 const auto noise = [&](f32 salt) { return glm::fract(std::sin(scene->park_clock * 12.9898f + static_cast<f32>(k) * 78.233f + salt) * 43758.547f); };
                 const glm::vec3 lip = glm::mix(pour.left, pour.right, noise(1.0f));
-                fire_park_particles(scene->particles, "rswaterspray", lip, glm::normalize(pour.landing - lip), kPourSpray);
+                fire_park_particles(&scene->particles, "rswaterspray", lip, glm::normalize(pour.landing - lip), kPourSpray);
                 const glm::vec3 at = pour.landing + glm::vec3(noise(2.0f) - 0.5f, 0.0f, noise(3.0f) - 0.5f) * (2 * kPourScatter);
                 if (pour.water)
                     start_rings(scene, at, kPourRings);
                 else
-                    fire_park_particles(scene->particles, "rswaterspray", at, glm::vec3(0, 1, 0), kPourSplash);
+                    fire_park_particles(&scene->particles, "rswaterspray", at, glm::vec3(0, 1, 0), kPourSplash);
             }
         }
         scene->car_waters.resize(scene->cars.size());
@@ -905,7 +905,7 @@ namespace rct3::scene::park
                     const rct3::park::CarSplash splash = rct3::park::car_splash(scene->car_waters[i], course, spot.front_wheels + moved[i], in_water, velocity, seconds);
                     for (const rct3::park::object::SplashPoint& point : model->second.splash_points)
                         if (point.wake ? splash.wake : splash.splash)
-                            fire_park_particles(scene->particles, point.wake ? kWakeEffect : kSplashEffects[std::min<usize>(point.strength, 2)], glm::vec3(place * glm::vec4(point.position, 1.0f)), glm::vec3(place[1]));
+                            fire_park_particles(&scene->particles, point.wake ? kWakeEffect : kSplashEffects[std::min<usize>(point.strength, 2)], glm::vec3(place * glm::vec4(point.position, 1.0f)), glm::vec3(place[1]));
                     // Past a photo section, a train's first car with seats has its riders photographed by the
                     // section's camera as it comes up to it, close enough that their faces show.
                     const glm::vec3 was(scene->car_places[i][3]);
@@ -1426,7 +1426,7 @@ namespace rct3::scene::park
                 const bool changing = swimmer != nullptr && swimmer->changing.value > 0;
                 const bool swimwear = simulation::in_swimwear(r, shown.guest);
                 if (swimwear != shown.swimwear && !changing && !shown.changing && i < scene->people_levels.size() && scene->people_levels[i] != rct3::park::object::kNotDrawn)
-                    fire_park_particles(scene->particles, kChangePuff, r.get<simulation::Pose>(shown.guest).position + glm::vec3 { 0, kPuffHeight, 0 }, glm::vec3 { 0, 1, 0 });
+                    fire_park_particles(&scene->particles, kChangePuff, r.get<simulation::Pose>(shown.guest).position + glm::vec3 { 0, kPuffHeight, 0 }, glm::vec3 { 0, 1, 0 });
                 shown.swimwear = swimwear;
                 shown.changing = changing;
                 // Into or out of the water, but for a dive; a diver going under throws up a little spray, and rings
@@ -1444,7 +1444,7 @@ namespace rct3::scene::park
                     constexpr f32 kSmallSpray = 0.35f;             ///< Chosen by eye: its size off a small board
                     constexpr f32 kHighSpray = 0.6f;               ///< Chosen by eye: and off a high one
                     constexpr f32 kSmallRings = 0.6f;              ///< Chosen by eye: rings' strength off a small board; full off a high one
-                    fire_park_particles(scene->particles, kSpray, at, glm::vec3 { 0, 1, 0 }, high ? kHighSpray : kSmallSpray);
+                    fire_park_particles(&scene->particles, kSpray, at, glm::vec3 { 0, 1, 0 }, high ? kHighSpray : kSmallSpray);
                     start_rings(scene, at, high ? 1.0f : kSmallRings);
                 }
                 if (swimmer->edge == simulation::PoolEdge::DiveIn && shown.edge != simulation::PoolEdge::DiveIn)
@@ -1468,7 +1468,7 @@ namespace rct3::scene::park
                 bodies.push_back(e);
                 if (!std::ranges::contains(scene->bodies_seen, e) && simulation::kAnimalRates.carcass.value - carcass.left.value < kFreshBody)
                     for (const std::string_view burst : kKillBursts)
-                        fire_park_particles(scene->particles, burst, pose.position, glm::vec3 { 0, 1, 0 });
+                        fire_park_particles(&scene->particles, burst, pose.position, glm::vec3 { 0, 1, 0 });
             }
             scene->bodies_seen = std::move(bodies);
         }

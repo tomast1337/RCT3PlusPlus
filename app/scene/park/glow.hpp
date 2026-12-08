@@ -47,7 +47,7 @@ namespace rct3::scene::park
 
     /// Glows the screen as drawn so far, with the bloom, the light shafts or both. Call between passes of the
     /// screen; leaves a screen pass open.
-    void draw_park_glow(render::Device& device, ParkGlow& glow, bool bloom, const LightShafts& shafts);
-    void destroy_park_glow(render::Device& device, ParkGlow& glow);
+    void draw_park_glow(render::Device* device, ParkGlow* glow, bool bloom, const LightShafts* shafts);
+    void destroy_park_glow(render::Device* device, ParkGlow* glow);
 
 } // namespace rct3::scene::park

@@ -52,7 +52,7 @@ namespace rct3::scene::park::frame
     {
         const bool placing = scene->placing.item && (scene->placing.step == RidePlacing::Step::Ride || scene->placing.step == RidePlacing::Step::Scenery);
         const bool land = scene->land.tool == LandTools::Tool::Shape || scene->land.tool == LandTools::Tool::Paint || scene->land.tool == LandTools::Tool::Buy;
-        return scene->building.ride || placing || land || footpath_panel_open(*scene) || pool_panel_open(*scene) || scene->deleting.tool == DeleteTools::Tool::Area || scene->structures.tool != StructureTools::Tool::None;
+        return scene->building.ride || placing || land || footpath_panel_open(scene) || pool_panel_open(*scene) || scene->deleting.tool == DeleteTools::Tool::Area || scene->structures.tool != StructureTools::Tool::None;
     }
 
     void hide_info(ParkScene* scene)
@@ -71,9 +71,9 @@ namespace rct3::scene::park::frame
         track::close_track_building(scene);
         if (!keep_doors || scene->placing.step == RidePlacing::Step::Ride || scene->placing.step == RidePlacing::Step::Scenery)
             stop_ride_placing(*scene);
-        close_footpath_panel(*scene);
+        close_footpath_panel(scene);
         stop_land_tools(*scene);
-        stop_deleting(*scene);
+        stop_deleting(scene);
         stop_structure_tools(*scene);
         stop_pooling(*scene);
         stop_enclosing(*scene);
@@ -99,12 +99,12 @@ namespace rct3::scene::park::frame
             }
             const std::optional<ui::screens::park_view::ParkTool> pressed = tools->take_pressed();
             if (pressed == ui::screens::park_view::ParkTool::Leave)
-                ask_leave(*scene, *assets->strings, assets->palette);
+                ask_leave(scene, &*assets->strings, &assets->palette);
             else if (pressed == ui::screens::park_view::ParkTool::Map)
             {
                 put_tools_away(scene);
                 hide_info(scene);
-                toggle_park_map(scene->map, desktop, *assets->strings, assets->palette);
+                toggle_park_map(&scene->map, &desktop, &*assets->strings, &assets->palette);
             }
             else if (pressed == ui::screens::park_view::ParkTool::Paths)
             {
@@ -112,10 +112,10 @@ namespace rct3::scene::park::frame
                 track::close_track_building(scene); // One tool panel at the bottom left at a time
                 stop_ride_placing(*scene);
                 stop_land_tools(*scene);
-                stop_deleting(*scene);
+                stop_deleting(scene);
                 stop_structure_tools(*scene);
                 stop_pooling(*scene);
-                toggle_footpath_panel(*device, *scene, *assets, *options);
+                toggle_footpath_panel(device, scene, assets, options);
             }
             if (const auto item = tools->take_item())
             {
@@ -123,8 +123,8 @@ namespace rct3::scene::park::frame
                 {
                     track::close_track_building(scene);
                     stop_ride_placing(*scene);
-                    close_footpath_panel(*scene);
-                    stop_deleting(*scene);
+                    close_footpath_panel(scene);
+                    stop_deleting(scene);
                     stop_structure_tools(*scene);
                     stop_pooling(*scene);
                     using enum LandTools::Tool;
@@ -134,13 +134,13 @@ namespace rct3::scene::park::frame
                 {
                     track::close_track_building(scene);
                     stop_ride_placing(*scene);
-                    close_footpath_panel(*scene);
+                    close_footpath_panel(scene);
                     stop_land_tools(*scene);
                     stop_structure_tools(*scene);
                     stop_pooling(*scene);
                     const auto tool = *item == ui::screens::park_view::ToolItem::DeleteOne ? DeleteTools::Tool::One : DeleteTools::Tool::Area;
                     const bool out = scene->deleting.tool == tool;
-                    stop_deleting(*scene);
+                    stop_deleting(scene);
                     if (!out)
                         scene->deleting.tool = tool;
                     if (!out && tool == DeleteTools::Tool::Area)
@@ -150,9 +150,9 @@ namespace rct3::scene::park::frame
                 {
                     track::close_track_building(scene);
                     stop_ride_placing(*scene);
-                    close_footpath_panel(*scene);
+                    close_footpath_panel(scene);
                     stop_land_tools(*scene);
-                    stop_deleting(*scene);
+                    stop_deleting(scene);
                     stop_pooling(*scene);
                     toggle_structure_tool(*scene, *item == ui::screens::park_view::ToolItem::StructureGrab ? StructureTools::Tool::Grab : StructureTools::Tool::Place, *assets);
                 }
@@ -161,9 +161,9 @@ namespace rct3::scene::park::frame
                     // The pools button opens the pool panel, as in the game, not a list.
                     track::close_track_building(scene);
                     stop_ride_placing(*scene);
-                    close_footpath_panel(*scene);
+                    close_footpath_panel(scene);
                     stop_land_tools(*scene);
-                    stop_deleting(*scene);
+                    stop_deleting(scene);
                     stop_structure_tools(*scene);
                     stop_enclosing(*scene);
                     close_build_list(desktop.root());
@@ -205,7 +205,11 @@ namespace rct3::scene::park::frame
                     scene->window_requests.push_back(*item);
                 }
                 else if (const auto topic = ui::screens::management::management_topic(*item))
-                    toggle_management_window(desktop, *topic, management_facts(scene), *assets->strings, assets->palette, info_units(*assets, *options));
+                {
+                    const ui::screens::management::ManagementFacts facts = management_facts(scene);
+                    const ui::screens::info::InfoUnits units = info_units(assets, options);
+                    toggle_management_window(&desktop, *topic, &facts, &*assets->strings, &assets->palette, &units);
+                }
                 else
                     open_build_list(scene->build, desktop.root(), *item, tools->item(*item), *tools, *assets->strings, assets->palette, ui::currency(*assets->strings, options->choice(config::game::GameOption::Currency)));
             }
@@ -222,7 +226,7 @@ namespace rct3::scene::park::frame
                 }
                 // A ride's window opened before then named it from the kind's name it could not yet find.
                 if (info && info->visible)
-                    show_info_page(*scene, *info, *assets, *options);
+                    show_info_page(scene, &*info, assets, options);
             }
             // The saved designs are read once the folders are known: the player's own, in our folder and in the
             // game's, then the install's.
@@ -243,9 +247,9 @@ namespace rct3::scene::park::frame
                     stop_enclosing(*scene);
                     stop_ride_placing(*scene);
                     track::close_track_building(scene);
-                    close_footpath_panel(*scene);
+                    close_footpath_panel(scene);
                     stop_land_tools(*scene);
-                    stop_deleting(*scene);
+                    stop_deleting(scene);
                     stop_structure_tools(*scene);
                 }
                 else if (start_enclosing(*scene, *picked))
@@ -253,9 +257,9 @@ namespace rct3::scene::park::frame
                     stop_pooling(*scene);
                     stop_ride_placing(*scene);
                     track::close_track_building(scene);
-                    close_footpath_panel(*scene);
+                    close_footpath_panel(scene);
                     stop_land_tools(*scene);
-                    stop_deleting(*scene);
+                    stop_deleting(scene);
                     stop_structure_tools(*scene);
                 }
                 else if (start_ride_placing(*scene, *picked))
@@ -263,9 +267,9 @@ namespace rct3::scene::park::frame
                     stop_enclosing(*scene);
                     stop_pooling(*scene);
                     track::close_track_building(scene);
-                    close_footpath_panel(*scene);
+                    close_footpath_panel(scene);
                     stop_land_tools(*scene);
-                    stop_deleting(*scene);
+                    stop_deleting(scene);
                     stop_structure_tools(*scene);
                     building = picked->kind != rct3::park::BuildKind::Scenery;
                 }
@@ -274,9 +278,9 @@ namespace rct3::scene::park::frame
                     stop_enclosing(*scene);
                     stop_pooling(*scene);
                     stop_ride_placing(*scene);
-                    close_footpath_panel(*scene);
+                    close_footpath_panel(scene);
                     stop_land_tools(*scene);
-                    stop_deleting(*scene);
+                    stop_deleting(scene);
                     stop_structure_tools(*scene);
                     building = true;
                 }

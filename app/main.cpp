@@ -1068,7 +1068,7 @@ int main(int argc, char** argv)
             log.info("park loading: {} took {:.2f} s; loaded in {:.2f} s", rct3::scene::park::park_load_name(shown), now - stage_started, now - started);
             park = std::move(*loaded);
             if (audio)
-                park_sounds = rct3::scene::park::load_park_sounds(*install, std::random_device { }());
+                park_sounds = rct3::scene::park::load_park_sounds(&*install, std::random_device { }());
             park->simulate = simulate;
             park->scale = scale;
             if (script_file && !left_out_box)
@@ -1304,7 +1304,7 @@ int main(int argc, char** argv)
                     if (script)
                         std::ranges::move(script->take_keys(), std::back_inserter(keys.presses));
                     std::vector<rct3::ui::PlayCommand> play_commands;
-                    const bool binding = (front && rct3::scene::front_end_waiting_for_keys(*front)) || (park && rct3::scene::park::park_waiting_for_keys(*park));
+                    const bool binding = (front && rct3::scene::front_end_waiting_for_keys(*front)) || (park && rct3::scene::park::park_waiting_for_keys(&*park));
                     if (!binding)
                     {
                         auto translated = key_map.translate(keys);
@@ -1346,11 +1346,11 @@ int main(int argc, char** argv)
                             // A guest picked from elsewhere (a script) brings the editor in front of the windows docked with it.
                             if (std::exchange(park->editor.focus, false))
                                 ImGui::SetNextWindowFocus();
-                            developer_window("Editor", [&] { rct3::scene::park::draw_developer_editor(*park, *front->assets.strings); });
-                            rct3::scene::park::mark_picked_guest(*park, view);
+                            developer_window("Editor", [&] { rct3::scene::park::draw_developer_editor(&*park, &*front->assets.strings); });
+                            rct3::scene::park::mark_picked_guest(&*park, &view);
                             if (std::exchange(park->debug_tab_asked, false))
                                 ImGui::SetNextWindowFocus();
-                            developer_window("Debug", [&] { rct3::scene::park::draw_debug_tab(*device, *park, front->assets); });
+                            developer_window("Debug", [&] { rct3::scene::park::draw_debug_tab(&*device, &*park, &front->assets); });
                         }
                         if (const rct3::ui::Desktop* desktop = park ? park->desktop.get() : widgets ? &widgets->desktop : front ? &front->live->desktop : nullptr)
                         {
@@ -1405,8 +1405,8 @@ int main(int argc, char** argv)
                                 rct3::scene::park::update_park_scene(&*device, &*park, &front->assets, &front->live->options, &still, &no_keys, rct3::units::Seconds { std::min(left, rct3::simulation::kTickSeconds) / rct3::simulation::time_factor(park->park.speed) });
                         }
                         prof::section("Park", [&] { rct3::scene::park::update_park_scene(&*device, &*park, &front->assets, &front->live->options, &input, ImGui::GetIO().WantCaptureKeyboard ? &no_keys : &keys, elapsed); });
-                        rct3::scene::park::update_park_windows(*device, *park, *front);
-                        auto park_requests = rct3::scene::park::take_park_window_requests(*park, *front);
+                        rct3::scene::park::update_park_windows(&*device, &*park, &*front);
+                        auto park_requests = rct3::scene::park::take_park_window_requests(&*park, &*front);
                         apply_requests(park_requests);
                         if (const auto copied = park->desktop->take_clipboard())
                             window->set_clipboard(*copied);
@@ -1418,7 +1418,7 @@ int main(int argc, char** argv)
                         if (audio && menu_audio)
                             prof::section("Audio", [&] { rct3::scene::update_menu_audio(*audio, *menu_audio, front->live->options, sounds, true, music_level); });
                         if (audio && park_sounds)
-                            prof::section("ParkSounds", [&] { rct3::scene::park::update_park_sounds(*audio, *park_sounds, *park, elapsed); });
+                            prof::section("ParkSounds", [&] { rct3::scene::park::update_park_sounds(&*audio, &*park_sounds, &*park, elapsed); });
                         if (script && park_sounds)
                         {
                             std::vector<rct3::scene::ScriptHost::HeardMusic> heard;
@@ -1432,11 +1432,11 @@ int main(int argc, char** argv)
                         if (leave || park_requests.park || park_to_load)
                         {
                             const prof::Scope zone("LeavePark");
-                            rct3::scene::park::close_park_windows(*device, *park, *front);
+                            rct3::scene::park::close_park_windows(&*device, &*park, &*front);
                             rct3::scene::park::destroy_park_scene(&*device, &*park);
                             park.reset();
                             if (audio && park_sounds)
-                                rct3::scene::park::stop_park_sounds(*audio, *park_sounds);
+                                rct3::scene::park::stop_park_sounds(&*audio, &*park_sounds);
                             park_sounds.reset();
                             if (park_requests.park)
                             {
@@ -1629,7 +1629,7 @@ int main(int argc, char** argv)
     if (park)
     {
         if (front)
-            rct3::scene::park::close_park_windows(*device, *park, *front);
+            rct3::scene::park::close_park_windows(&*device, &*park, &*front);
         rct3::scene::park::destroy_park_scene(&*device, &*park);
     }
     if (front)

@@ -732,8 +732,8 @@ namespace rct3::scene
         std::vector<save::model::PoolWater>& water = scene.footpaths.pools;
         water.resize(scene.saved_pool_water);
         std::ranges::copy(rct3::park::pools::pool_water(scene.pools), std::back_inserter(water));
-        park::refresh_pavings(scene); // The changing rooms pave their floors
-        park::rebuild_ground(device, scene, assets, touched);
+        park::refresh_pavings(&scene); // The changing rooms pave their floors
+        park::rebuild_ground(&device, &scene, &assets, touched);
     }
 
     bool delete_pool_square(park::ParkScene& scene, ui::Point at, ui::Point size)
@@ -845,7 +845,7 @@ namespace rct3::scene
         if (scene.pooling.item && !scene.pooling.ghost.vertices.empty())
             draw_ghost_mesh(device, scene, scene.pooling.ghost, transform, light);
         if (scene.pooling.item && !scene.pooling.arrow.vertices.empty() && scene.ground_textures.contains(rct3::park::ground::kPathArrowPicture))
-            park::draw_build_arrow(device, scene, scene.pooling.arrow, rct3::park::ground::kPathArrowPicture, transform);
+            park::draw_build_arrow(&device, &scene, &scene.pooling.arrow, rct3::park::ground::kPathArrowPicture, transform);
     }
 
 } // namespace rct3::scene

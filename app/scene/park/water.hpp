@@ -54,7 +54,7 @@ namespace rct3::scene::park
         bool reflect_animals = false;
     };
 
-    [[nodiscard]] WaterLook water_look(const config::game::GameOptions& options);
+    [[nodiscard]] WaterLook water_look(const config::game::GameOptions* options);
 
     struct ParkWater
     {
@@ -78,26 +78,26 @@ namespace rct3::scene::park
     };
 
     /// Makes the water's buffers, pictures and pipelines. `layout` is that of rct3::park::GroundVertex.
-    [[nodiscard]] std::expected<void, std::string> create_park_water(render::Device& device, ParkWater& water, std::span<const rct3::park::WaterVertex> mesh, const render::VertexLayout& layout);
+    [[nodiscard]] std::expected<void, std::string> create_park_water(render::Device* device, ParkWater* water, std::span<const rct3::park::WaterVertex> mesh, const render::VertexLayout* layout);
     /// Puts the water's surface in place of the one it had, as the ground changed.
-    [[nodiscard]] std::expected<void, std::string> replace_park_water(render::Device& device, ParkWater& water, std::span<const rct3::park::WaterVertex> mesh);
-    void destroy_park_water(render::Device& device, ParkWater& water);
+    [[nodiscard]] std::expected<void, std::string> replace_park_water(render::Device* device, ParkWater* water, std::span<const rct3::park::WaterVertex> mesh);
+    void destroy_park_water(render::Device* device, ParkWater* water);
 
     /// Ages the ripples.
-    void advance_park_water(ParkWater& water, units::Seconds elapsed);
+    void advance_park_water(ParkWater* water, units::Seconds elapsed);
 
     /// Starts a ripple where `ray` meets the water, unless the ground is in front of it. True if it did.
-    bool ripple_park_water(ParkWater& water, const rct3::park::Ray& ray, const save::model::TerrainGrid& grid);
+    bool ripple_park_water(ParkWater* water, rct3::park::Ray ray, const save::model::TerrainGrid* grid);
 
     /// Draws the world mirrored by the transform given in the water at the level given, without its water.
     using MirroredDraw = std::function<void(const glm::mat4& transform, f32 level)>;
 
     /// Call inside the screen pass before anything of the world is drawn; it ends the pass and begins it again
     /// keeping what was drawn.
-    void prepare_park_water(render::Device& device, ParkWater& water, const glm::mat4& view_projection, glm::vec3 eye, render::Color sky, const MirroredDraw& mirrored);
+    void prepare_park_water(render::Device* device, ParkWater* water, glm::mat4 view_projection, glm::vec3 eye, render::Color sky, const MirroredDraw& mirrored);
 
     /// Call inside the screen pass after the opaque world, before what is see-through. With `shaded` false
     /// (the info panel's view, or no water shader) it draws the simple surface only.
-    void draw_park_water(render::Device& device, ParkWater& water, const glm::mat4& transform, const render::SceneLight& light, glm::vec3 eye, f32 time, bool shaded);
+    void draw_park_water(render::Device* device, ParkWater* water, glm::mat4 transform, const render::SceneLight* light, glm::vec3 eye, f32 time, bool shaded);
 
 } // namespace rct3::scene::park

@@ -159,9 +159,10 @@ namespace rct3::scene::park::frame
             look.painting_patrol = p.guest != entt::null && p.guest == shown_staff(scene) && scene->painting_patrol;
         }
         const ui::screens::management::ManagementFacts facts = management_facts(scene);
-        const ManagementAsks asks = update_management_windows(desktop, facts, *assets->strings, info_units(*assets, *options));
+        const ui::screens::info::InfoUnits units = info_units(assets, options);
+        const ManagementAsks asks = update_management_windows(&desktop, &facts, &*assets->strings, &units);
         if (asks.activated_row && info)
-            open_row(*scene, *info, *asks.activated_row, *assets, *options);
+            open_row(scene, &*info, *asks.activated_row, assets, options);
         if (asks.export_ledger && scene->saves.data)
         {
             // A new file each time, beside those written before.
@@ -188,7 +189,7 @@ namespace rct3::scene::park::frame
         if (asks.staff.change && asks.staff.change->what.id == ui::screens::info::person_control(ui::screens::info::PersonControl::PatrolPaint))
             scene->person_tab = ui::screens::info::PersonTab::General;
         if (const auto who = asks.staff.open ? shown_worker(*asks.staff.open) : std::nullopt; who && info)
-            open_person(*scene, *info, *who, *assets, *options);
+            open_person(scene, &*info, *who, assets, options);
         if (const auto who = asks.staff.centre ? shown_worker(*asks.staff.centre) : std::nullopt)
         {
             const glm::vec3 at = scene->shown_people[*who].pose.world[3];
@@ -211,7 +212,7 @@ namespace rct3::scene::park::frame
                 if (change->what.id != ui::screens::info::person_control(ui::screens::info::PersonControl::PatrolPaint))
                     scene->shown_person = kept;
                 if (changed && info && scene->shown_person == who)
-                    show_info_page(*scene, *info, *assets, *options);
+                    show_info_page(scene, &*info, assets, options);
             }
         }
         // Each listed ride that may take the state takes it; the others stay as they are.

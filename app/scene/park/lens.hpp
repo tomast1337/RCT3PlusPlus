@@ -65,9 +65,9 @@ namespace rct3::scene::park
     };
 
     /// Wets the lens as `around` says and moves its water on by `elapsed`; all water goes when `on` is false.
-    void advance_park_lens(ParkLens& lens, const LensSurroundings& around, bool on, units::Seconds elapsed);
+    void advance_park_lens(ParkLens* lens, const LensSurroundings* around, bool on, units::Seconds elapsed);
     /// Draws the water on the lens over the screen. Call between passes of the screen; leaves a screen pass open.
-    void draw_park_lens(render::Device& device, ParkLens& lens);
-    void destroy_park_lens(render::Device& device, ParkLens& lens);
+    void draw_park_lens(render::Device* device, ParkLens* lens);
+    void destroy_park_lens(render::Device* device, ParkLens* lens);
 
 } // namespace rct3::scene::park

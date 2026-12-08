@@ -72,13 +72,13 @@ namespace rct3::scene::park
     /// off, or which of the park's firework displays to start. Returns how many things it changed: tiles, inventions,
     /// guests, rides, animals, birds, pieces, fence panels worn, falls or jets, scenarios opened or stall items renamed, or 1 for money
     /// added, designs unlocked, a display started or stopped or a switch turned.
-    usize use_debug_tool(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets, DebugTool tool, i64 amount);
+    usize use_debug_tool(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, DebugTool tool, i64 amount);
 
     /// After actions applied: builds again what developer actions changed of the park, as their flags in the
     /// action queue's record say, and lowers the flags.
-    void show_changed_park(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets);
+    void show_changed_park(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets);
 
     /// The tab's contents, drawn into the developer window open now.
-    void draw_debug_tab(render::Device& device, ParkScene& scene, const ui::InterfaceAssets& assets);
+    void draw_debug_tab(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets);
 
 } // namespace rct3::scene::park

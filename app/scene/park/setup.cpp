@@ -1139,7 +1139,7 @@ namespace rct3::scene::park
                                     boats->handling = model->second.boat_handling;
                     simulation::link_stations(scene->sim, scene->ride_entities, scene->courses, scene->grid);
                     for (const save::model::RideShow& show : scene->shows)
-                        stage_show(*scene, show);
+                        stage_show(scene, &show);
                     // Each kind's rules read once, before their trains are boarded, however many of its rides the park has.
                     std::map<std::pair<std::string, std::string>, rct3::park::track::TrackRules> kinds;
                     for (const save::model::Ride& ride : scene->rides.rides)
@@ -1535,11 +1535,11 @@ namespace rct3::scene::park
             scene.footpaths.waterfalls = saved && saved->waterfalls ? *saved->waterfalls : world->waterfalls;
             scene.enclosures = saved && saved->animals ? saved->animals->enclosures : world->enclosures;
             scene.footpaths.pictured = paths.styles;
-            if (auto water = create_park_water(*device, scene.water, { }, ground_layout); !water)
+            if (auto water = create_park_water(device, &scene.water, { }, &ground_layout); !water)
                 return fail(water.error());
             // Their mesh is built with the ground's water, on the first frame.
             scene.waterfalls.detail = static_cast<rct3::park::WaterfallDetail>(options->choice(config::game::GameOption::WaterfallDetail));
-            create_park_waterfalls(*device, scene.waterfalls, ground_layout);
+            create_park_waterfalls(device, &scene.waterfalls, &ground_layout);
             auto ground = device->create_pipeline({ .shader = render::Shader::Lit, .layout = ground_layout, .blend = render::BlendMode::Alpha, .label = "ground" });
             if (!ground)
                 return fail(ground.error());
@@ -1705,7 +1705,7 @@ namespace rct3::scene::park
                     }
                     load_models(install, sized, false, &scene.models, &scene.pictures);
                     const auto started = std::chrono::steady_clock::now();
-                    rct3::park::support::BuiltSupports columns = rct3::park::support::support_columns(scene.objects, scene.models, world->paths, scene.grid, *sets, largest_id(), supports_passed(scene));
+                    rct3::park::support::BuiltSupports columns = rct3::park::support::support_columns(scene.objects, scene.models, world->paths, scene.grid, *sets, largest_id(), supports_passed(&scene));
                     log.info("supports built in {} us", std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - started).count());
                     for (usize i = 0; i < columns.pieces.size(); ++i)
                         scene.columns.emplace(columns.pieces[i].id, columns.of[i].tile);
@@ -1779,7 +1779,7 @@ namespace rct3::scene::park
             (void)fence_wear_changed(scene);
             add_ride_cars(device, &scene, install, save::model::RideIndex { 0 }, scene.rides.rides.size());
             log.info("{} ride cars, {} on arms, {} vertices{}", scene.cars.size(), scene.arm_cars.size(), scene.car_meshes.own.size(), scene.car_lamps ? ", some with lamps" : "");
-            refresh_pavings(scene);
+            refresh_pavings(&scene);
             if (options->flag(config::game::GameOption::OffMapTrees))
             {
                 scene.off_map_stream = random::stream(seed, random::RandomStream::Scenery);
@@ -1809,8 +1809,8 @@ namespace rct3::scene::park
             std::ranges::transform(scene.places.transforms, std::back_inserter(scene.anchors), [](const glm::mat4& m) { return glm::vec3(m[3]); });
             scene.lamps = rct3::park::object::object_lamps(scene.objects, scene.models, scene.grid, scene.fitted, scene.places.transforms, scene.places.models);
             log.info("{} lamps", scene.lamps.size());
-            load_park_particles(*device, scene.particles, install->root(), random::stream(seed, random::RandomStream::Particles));
-            load_park_rain(*device, scene.rain, *install);
+            load_park_particles(device, &scene.particles, &install->root(), random::stream(seed, random::RandomStream::Particles));
+            load_park_rain(device, &scene.rain, install);
             // The tunes are the music files the install has, by name.
             std::error_code missing;
             for (const auto& file : std::filesystem::directory_iterator(install->root() / "Music", missing))
@@ -1819,8 +1819,8 @@ namespace rct3::scene::park
             // Listed style by style, as the music folder's list of styles gives them.
             const auto styles = config::read_text_file(install->root() / "Music" / "MusicGenre.txt");
             scene.tune_labels = audio::order_by_style(scene.tunes, styles && *styles ? **styles : std::string { });
-            load_park_fireworks(*device, scene, *file, saved && saved->displays ? std::optional<std::span<const particles::DisplayState>>(*saved->displays) : std::nullopt);
-            show_park_particles(scene.particles, rct3::park::object::object_effects(scene.objects, scene.models, scene.grid, scene.fitted, scene.places.transforms, scene.places.models));
+            load_park_fireworks(device, &scene, &*file, saved && saved->displays ? std::optional<std::span<const particles::DisplayState>>(*saved->displays) : std::nullopt);
+            show_park_particles(&scene.particles, rct3::park::object::object_effects(scene.objects, scene.models, scene.grid, scene.fitted, scene.places.transforms, scene.places.models));
             const render::VertexLayout crossing_layout { sizeof(CrossingVertex), kCrossingAttributes };
             for (auto [pipeline, desc] : { std::pair { &scene.object_pipeline, render::PipelineDesc { .shader = render::Shader::Lit, .layout = ground_layout, .label = "objects" } }, std::pair { &scene.cutout_pipeline, render::PipelineDesc { .shader = render::Shader::LitCutout, .layout = ground_layout, .label = "object cut-outs" } },
                                            std::pair { &scene.see_through_pipeline, render::PipelineDesc { .shader = render::Shader::Lit, .layout = ground_layout, .blend = render::BlendMode::Alpha, .depth_write = false, .label = "see-through objects" } }, std::pair { &scene.crossing_pipeline, render::PipelineDesc { .shader = render::Shader::LitCrossing, .layout = crossing_layout, .label = "crossing objects" } },
@@ -1983,13 +1983,13 @@ namespace rct3::scene::park
             else if (*tutorial)
                 scene.desktop->root().add<ui::screens::tutorial::TutorialGuide>(std::string(kGuideName), skins::tutorial_guide_style(*palette), *strings, std::move(**tutorial));
             scene.desktop->tooltip_style = skins::tooltip_style(*palette);
-            scene.map = park_map(scene.grid, world->paths, world->water, scene.objects, scene.models, scene.fitted, scene.attractions, scene.rides, images, *install);
+            scene.map = park_map(&scene.grid, world->paths, &world->water, scene.objects, &scene.models, &scene.fitted, &scene.attractions, &scene.rides, &images, install);
             log.info("{}: {} by {} tiles", path->filename().string(), scene.grid.width, scene.grid.height);
             const auto drawn = std::ranges::count_if(scene.levels.steady, [](i8 l) { return l != rct3::park::object::kNotDrawn; }) + std::ranges::count_if(scene.levels.finer, [](i8 l) { return l != rct3::park::object::kNotDrawn; });
             const auto modelled = std::ranges::count_if(scene.objects, [&](const save::model::PlacedObject& o) { return !o.hidden && scene.models.contains(rct3::park::object::model_key(o)); });
             const auto shown = std::ranges::count_if(scene.objects, [](const save::model::PlacedObject& o) { return !o.hidden; });
             log.info("{} objects in view, {} without a model, {} models, {} pictures", drawn, shown - modelled, scene.models.size(), scene.object_textures.size());
-            watch_supports(scene);
+            watch_supports(&scene);
         }
         if (reads)
         {
@@ -2009,17 +2009,17 @@ namespace rct3::scene::park
     void destroy_park_scene(render::Device* device, ParkScene* scene)
     {
         finish_builds(scene);
-        destroy_park_water(*device, scene->water);
-        destroy_park_waterfalls(*device, scene->waterfalls);
+        destroy_park_water(device, &scene->water);
+        destroy_park_waterfalls(device, &scene->waterfalls);
         destroy_led_signs(*device, scene->led_signs);
-        destroy_park_glow(*device, scene->glow);
-        destroy_park_lens(*device, scene->lens);
+        destroy_park_glow(device, &scene->glow);
+        destroy_park_lens(device, &scene->lens);
         if (scene->small_world)
             device->destroy_texture(scene->small_world);
-        destroy_park_particles(*device, scene->particles);
-        destroy_park_fireworks(*device, scene->fireworks);
-        destroy_park_rain(*device, scene->rain);
-        destroy_park_occlusion(*device, scene->occlusion);
+        destroy_park_particles(device, &scene->particles);
+        destroy_park_fireworks(device, &scene->fireworks);
+        destroy_park_rain(device, &scene->rain);
+        destroy_park_occlusion(device, &scene->occlusion);
         destroy_save_browser(*device, scene->saves);
         destroy_save_browser(*device, scene->structures.browser);
         for (const GroundChunk& chunk : scene->ground_chunks)
@@ -2043,7 +2043,7 @@ namespace rct3::scene::park
         for (const auto& [_, p] : scene->front_only)
             device->destroy_pipeline(p);
         scene->front_only.clear();
-        destroy_park_map(*device, scene->map);
+        destroy_park_map(device, &scene->map);
         drop_view_lines(device, scene);
         ui::destroy_textures(*device, scene->ground_textures);
         ui::destroy_textures(*device, scene->object_textures);

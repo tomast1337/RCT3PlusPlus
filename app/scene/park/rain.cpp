@@ -49,15 +49,15 @@ namespace rct3::scene::park
         }
 
         /// A share between 0 and 1 from the drop's number, the same every frame.
-        f32 share(u64& state)
+        f32 share(u64* state)
         {
-            return static_cast<f32>(random::split_mix(state) >> 40) / static_cast<f32>(1ull << 24);
+            return static_cast<f32>(random::split_mix(*state) >> 40) / static_cast<f32>(1ull << 24);
         }
     } // namespace
 
-    void load_park_rain(render::Device& device, ParkRain& rain, const config::game::GameInstall& install)
+    void load_park_rain(render::Device* device, ParkRain* rain, const config::game::GameInstall* install)
     {
-        const auto file = install.find(kRainFile);
+        const auto file = install->find(kRainFile);
         if (!file)
             return;
         const auto image = rct3::park::water::load_flow_picture(*file, kRainTexture);
@@ -66,29 +66,29 @@ namespace rct3::scene::park
             logging::logger("weather").warning("no rain: {}", image.error());
             return;
         }
-        if (auto texture = device.create_texture({ .width = image->width, .height = image->height, .pixels = std::as_bytes(std::span(image->pixels)), .label = "rain" }))
-            rain.streak = *texture;
+        if (auto texture = device->create_texture({ .width = image->width, .height = image->height, .pixels = std::as_bytes(std::span(image->pixels)), .label = "rain" }))
+            rain->streak = *texture;
         const render::VertexLayout layout { sizeof(Corner), kAttributes };
-        if (auto made = device.create_pipeline({ .shader = render::Shader::Textured, .layout = layout, .blend = render::BlendMode::Alpha, .depth_write = false, .label = "rain" }))
-            rain.pipeline = *made;
+        if (auto made = device->create_pipeline({ .shader = render::Shader::Textured, .layout = layout, .blend = render::BlendMode::Alpha, .depth_write = false, .label = "rain" }))
+            rain->pipeline = *made;
     }
 
-    void draw_park_rain(render::Device& device, ParkRain& rain, const RainView& view)
+    void draw_park_rain(render::Device* device, ParkRain* rain, RainView view)
     {
         const auto count = static_cast<usize>(std::clamp(view.amount, 0.0f, 1.0f) * static_cast<f32>(kMostDrops));
-        if (!rain.streak || !rain.pipeline || count == 0)
+        if (!rain->streak || !rain->pipeline || count == 0)
             return;
         const glm::vec3 velocity = kWindWay * (view.wind * kLean.value) + glm::vec3(0.0f, -kFall.value, 0.0f);
         const glm::vec3 along = glm::normalize(velocity);
         const glm::vec3 moved = velocity * view.seconds;
         const glm::vec3 corner = view.eye - glm::vec3(kAcross.value, kHigh.value, kAcross.value) / 2.0f;
         const f32 shade = std::clamp(view.light, 0.15f, 1.0f);
-        std::vector<Corner>& corners = rain.corners;
+        std::vector<Corner>& corners = rain->corners;
         corners.clear();
         for (usize i = 0; i < count; ++i)
         {
             u64 state = i;
-            const glm::vec3 start { share(state) * kAcross.value, share(state) * kHigh.value, share(state) * kAcross.value };
+            const glm::vec3 start { share(&state) * kAcross.value, share(&state) * kHigh.value, share(&state) * kAcross.value };
             // Each drop keeps its place in the world, wrapped into the box about the eye.
             const glm::vec3 p = corner + glm::vec3(wrapped(start.x + moved.x - corner.x, kAcross.value), wrapped(start.y + moved.y - corner.y, kHigh.value), wrapped(start.z + moved.z - corner.z, kAcross.value));
             const glm::vec3 to_eye = view.eye - p;
@@ -108,26 +108,26 @@ namespace rct3::scene::park
             const Corner d { p - side, colour, { 0, 0 } };
             corners.insert(corners.end(), { a, b, c, a, c, d });
         }
-        const auto vertices = device.allocate_transient(std::as_bytes(std::span(corners)));
+        const auto vertices = device->allocate_transient(std::as_bytes(std::span(corners)));
         if (!vertices || corners.empty())
             return;
         render::DrawCommand draw;
-        draw.pipeline = rain.pipeline;
+        draw.pipeline = rain->pipeline;
         draw.vertices = *vertices;
         draw.count = static_cast<u32>(corners.size());
         draw.transform = view.view_projection;
-        draw.texture = rain.streak;
+        draw.texture = rain->streak;
         draw.filter = render::Filter::Linear;
-        device.draw(draw);
+        device->draw(draw);
     }
 
-    void destroy_park_rain(render::Device& device, ParkRain& rain)
+    void destroy_park_rain(render::Device* device, ParkRain* rain)
     {
-        if (rain.pipeline)
-            device.destroy_pipeline(rain.pipeline);
-        if (rain.streak)
-            device.destroy_texture(rain.streak);
-        rain = { };
+        if (rain->pipeline)
+            device->destroy_pipeline(rain->pipeline);
+        if (rain->streak)
+            device->destroy_texture(rain->streak);
+        *rain = { };
     }
 
 } // namespace rct3::scene::park

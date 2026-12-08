@@ -93,7 +93,7 @@ namespace rct3::scene::park
         if (size.x <= 0 || size.y <= 0)
             return false;
         const glm::vec2 ndc { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y };
-        return ripple_park_water(scene->water, rct3::park::view_ray(scene->camera, size.x / size.y, ndc), scene->grid);
+        return ripple_park_water(&scene->water, rct3::park::view_ray(scene->camera, size.x / size.y, ndc), &scene->grid);
     }
 
     simulation::actions::World action_world(ParkScene* scene)
@@ -190,9 +190,9 @@ namespace rct3::scene::park
         frame::refresh_enclosures(device, scene, assets);
         frame::update_overlays(device, scene, assets, options, elapsed);
         frame::follow_management_windows(scene, assets, options, info);
-        profiling::section("Footpaths", [&] { update_footpaths(*device, *scene, *assets, *options); });
-        profiling::section("Supports", [&] { refresh_supports(*scene, *assets); });
-        follow_footpaths(*scene, elapsed);
+        profiling::section("Footpaths", [&] { update_footpaths(device, scene, assets, options); });
+        profiling::section("Supports", [&] { refresh_supports(scene, assets); });
+        follow_footpaths(scene, elapsed);
         frame::answer_questions(scene, assets);
         frame::show_prize_boxes(scene, assets, options);
     }
@@ -337,7 +337,7 @@ namespace rct3::scene::park
         saved.queues = parkfile::keep_queues(scene->sim);
         saved.runs = parkfile::keep_runs(scene->sim);
         saved.campaigns = scene->park_model.campaigns;
-        saved.displays = park_display_states(scene->fireworks);
+        saved.displays = park_display_states(&scene->fireworks);
         saved.litter = parkfile::keep_litter(scene->sim);
         saved.no_queue_signs.assign(scene->led_signs.hidden.begin(), scene->led_signs.hidden.end());
         saved.shows = scene->shows;

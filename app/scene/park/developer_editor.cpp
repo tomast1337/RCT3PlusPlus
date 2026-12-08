@@ -33,53 +33,53 @@ namespace rct3::scene::park
         constexpr std::array<std::string_view, 3> kAges { "child", "teen", "adult" };
         constexpr i32 kMinutesPerDay = 24 * 60;
 
-        std::string guest_name(const entt::registry& r, entt::entity guest)
+        std::string guest_name(const entt::registry* r, entt::entity guest)
         {
-            const std::string& name = r.get<const simulation::Visitor>(guest).name;
+            const std::string& name = r->get<const simulation::Visitor>(guest).name;
             return name.empty() ? std::format("Guest {}", entt::to_integral(guest)) : name;
         }
 
-        std::string_view attraction_name(const entt::registry& r, entt::entity e)
+        std::string_view attraction_name(const entt::registry* r, entt::entity e)
         {
-            if (!r.valid(e))
+            if (!r->valid(e))
                 return "";
-            if (const auto* a = r.try_get<const simulation::Attraction>(e))
+            if (const auto* a = r->try_get<const simulation::Attraction>(e))
                 return a->name;
-            return r.all_of<simulation::ParkGate>(e) ? "the gate" : r.all_of<simulation::GuestSpawn>(e) ? "the road out" : "";
+            return r->all_of<simulation::ParkGate>(e) ? "the gate" : r->all_of<simulation::GuestSpawn>(e) ? "the road out" : "";
         }
 
-        std::string doing(const entt::registry& r, entt::entity guest)
+        std::string doing(const entt::registry* r, entt::entity guest)
         {
-            const auto* errand = r.try_get<const simulation::Errand>(guest);
+            const auto* errand = r->try_get<const simulation::Errand>(guest);
             if (errand == nullptr)
-                return r.all_of<simulation::Held>(guest) ? "held by the player" : "off the paths";
+                return r->all_of<simulation::Held>(guest) ? "held by the player" : "off the paths";
             const std::string_view at = attraction_name(r, errand->target);
             return at.empty() ? std::string(kErrands[std::to_underlying(errand->kind)]) : std::format("{} {}", kErrands[std::to_underlying(errand->kind)], at);
         }
 
         /// Money as an input box in currency units; true when changed.
-        bool money_input(const char* label, units::Money& money)
+        bool money_input(const char* label, units::Money* money)
         {
-            f64 units = static_cast<f64>(money.value) / 100;
+            f64 units = static_cast<f64>(money->value) / 100;
             if (!ImGui::InputDouble(label, &units, 1, 100, "%.2f", ImGuiInputTextFlags_EnterReturnsTrue))
                 return false;
-            money.value = std::llround(units * 100);
+            money->value = std::llround(units * 100);
             return true;
         }
 
         /// Asks the park to change the guest picked in the editor; a change counts as a cheat used there, but for
         /// their name.
-        void edit(ParkScene& scene, simulation::actions::EditGuest change)
+        void edit(ParkScene* scene, simulation::actions::EditGuest change)
         {
-            change.guest = scene.editor.guest;
-            simulation::actions::ask(scene.actions, scene.sim, std::move(change));
+            change.guest = scene->editor.guest;
+            simulation::actions::ask(scene->actions, scene->sim, std::move(change));
         }
 
         /// A level's slider and its hold switch.
-        void level_row(ParkScene& scene, simulation::GuestLevel level)
+        void level_row(ParkScene* scene, simulation::GuestLevel level)
         {
-            const entt::registry& r = scene.sim.registry;
-            const entt::entity guest = scene.editor.guest;
+            const entt::registry& r = scene->sim.registry;
+            const entt::entity guest = scene->editor.guest;
             const auto now = simulation::level_of(r, guest, level);
             if (!now)
                 return;
@@ -97,16 +97,16 @@ namespace rct3::scene::park
             ImGui::PopID();
         }
 
-        void draw_guest_list(ParkScene& scene)
+        void draw_guest_list(ParkScene* scene)
         {
-            DeveloperEditor& ed = scene.editor;
-            auto& r = scene.sim.registry;
+            DeveloperEditor& ed = scene->editor;
+            auto& r = scene->sim.registry;
             ImGui::SetNextItemWidth(-1);
             ImGui::InputTextWithHint("##search", "Search by name", ed.search.data(), ed.search.size());
             const std::u16string wanted = strings::search_folded(strings::to_utf16(ed.search.data()));
             ed.rows.clear();
             for (const entt::entity e : r.view<const simulation::Visitor, const simulation::Mood>(entt::exclude<simulation::Left>))
-                if (wanted.empty() || strings::search_folded(strings::to_utf16(guest_name(r, e))).contains(wanted))
+                if (wanted.empty() || strings::search_folded(strings::to_utf16(guest_name(&r, e))).contains(wanted))
                     ed.rows.push_back(e);
             enum Column : i32
             {
@@ -142,11 +142,11 @@ namespace rct3::scene::park
                     switch (column)
                     {
                         case Name:
-                            return guest_name(r, a) < guest_name(r, b);
+                            return guest_name(&r, a) < guest_name(&r, b);
                         case Age:
                             return r.get<simulation::Visitor>(a).age < r.get<simulation::Visitor>(b).age;
                         case Doing:
-                            return doing(r, a) < doing(r, b);
+                            return doing(&r, a) < doing(&r, b);
                         case Happiness:
                             return level(a, simulation::GuestLevel::Happiness) < level(b, simulation::GuestLevel::Happiness);
                         case Energy:
@@ -173,13 +173,13 @@ namespace rct3::scene::park
                     ImGui::TableNextRow();
                     ImGui::TableNextColumn();
                     ImGui::PushID(static_cast<int>(entt::to_integral(e))); // c-api
-                    if (ImGui::Selectable(guest_name(r, e).c_str(), e == ed.guest, ImGuiSelectableFlags_SpanAllColumns))
+                    if (ImGui::Selectable(guest_name(&r, e).c_str(), e == ed.guest, ImGuiSelectableFlags_SpanAllColumns))
                         pick_guest(scene, e);
                     ImGui::PopID();
                     ImGui::TableNextColumn();
                     ImGui::TextUnformatted(kAges[std::to_underlying(r.get<simulation::Visitor>(e).age)].data());
                     ImGui::TableNextColumn();
-                    ImGui::TextUnformatted(doing(r, e).c_str());
+                    ImGui::TextUnformatted(doing(&r, e).c_str());
                     for (const auto level : { simulation::GuestLevel::Happiness, simulation::GuestLevel::Energy, simulation::GuestLevel::Nausea, simulation::GuestLevel::Hunger, simulation::GuestLevel::Thirst })
                     {
                         ImGui::TableNextColumn();
@@ -192,10 +192,10 @@ namespace rct3::scene::park
             ImGui::EndTable();
         }
 
-        void draw_guest_page(ParkScene& scene, const ui::StringTable& strings)
+        void draw_guest_page(ParkScene* scene, const ui::StringTable* strings)
         {
-            DeveloperEditor& ed = scene.editor;
-            auto& r = scene.sim.registry;
+            DeveloperEditor& ed = scene->editor;
+            auto& r = scene->sim.registry;
             const entt::entity guest = ed.guest;
             if (!r.valid(guest) || !r.all_of<simulation::Visitor>(guest))
             {
@@ -204,10 +204,10 @@ namespace rct3::scene::park
             }
             const simulation::Visitor& visitor = r.get<simulation::Visitor>(guest);
             const ShownPerson* shown = nullptr;
-            for (const ShownPerson& p : scene.shown_people)
+            for (const ShownPerson& p : scene->shown_people)
                 if (!p.staff && p.guest == guest)
                     shown = &p;
-            const save::model::Guest* page = shown != nullptr && shown->saved < scene.people.guests.size() ? &scene.people.guests[shown->saved] : nullptr;
+            const save::model::Guest* page = shown != nullptr && shown->saved < scene->people.guests.size() ? &scene->people.guests[shown->saved] : nullptr;
             const bool gone = r.all_of<simulation::Left>(guest);
 
             if (ImGui::CollapsingHeader("Overview", ImGuiTreeNodeFlags_DefaultOpen))
@@ -220,11 +220,11 @@ namespace rct3::scene::park
                     // The simulation's name is saved; the page's is what the game's windows show.
                     edit(scene, { .text = ed.name.data() });
                     if (page != nullptr)
-                        simulation::actions::ask(scene.actions, scene.sim, simulation::actions::ChangeGuest { .guest = page->person.id, .text = ed.name.data() });
+                        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::ChangeGuest { .guest = page->person.id, .text = ed.name.data() });
                 }
                 ImGui::SameLine();
                 if (ImGui::Button("Look at") && r.all_of<simulation::Pose>(guest))
-                    scene.camera.target = r.get<simulation::Pose>(guest).position;
+                    scene->camera.target = r.get<simulation::Pose>(guest).position;
                 ImGui::Text("%s %s%s%s", visitor.female ? "female" : "male", kAges[std::to_underlying(visitor.age)].data(), visitor.avatar ? ", the player's own" : "", gone ? ", gone home" : "");
                 if (const auto* member = r.try_get<simulation::Member>(guest); member != nullptr && r.valid(member->party))
                 {
@@ -233,13 +233,13 @@ namespace rct3::scene::park
                 }
                 else
                     ImGui::TextUnformatted("On their own");
-                ImGui::Text("Doing: %s", doing(r, guest).c_str());
+                ImGui::Text("Doing: %s", doing(&r, guest).c_str());
                 if (const auto* pose = r.try_get<simulation::Pose>(guest))
                 {
-                    const save::model::TerrainGrid& g = scene.grid;
+                    const save::model::TerrainGrid& g = scene->grid;
                     ImGui::Text("At tile %.0f, %.0f", std::floor((pose->position.x - g.origin_x) / g.tile_size_x), std::floor((pose->position.z - g.origin_z) / g.tile_size_z));
                 }
-                const f32 hours = static_cast<f32>(scene.sim.tick - std::min(scene.sim.tick, visitor.arrived)) * simulation::kTickSeconds / simulation::kSecondsPerHour;
+                const f32 hours = static_cast<f32>(scene->sim.tick - std::min(scene->sim.tick, visitor.arrived)) * simulation::kTickSeconds / simulation::kSecondsPerHour;
                 ImGui::Text("In the park %.1f hours (since the park was opened here)", static_cast<f64>(hours));
                 if (page != nullptr)
                     ImGui::Text("Rides %d, food %d, drinks %d, souvenirs %d (as their page keeps them)", page->counters.rides, page->counters.food_items, page->counters.drinks, page->counters.souvenirs);
@@ -266,10 +266,10 @@ namespace rct3::scene::park
                     units::Money cash = wallet->cash;
                     units::Money bank = wallet->bank;
                     ImGui::SetNextItemWidth(160);
-                    if (money_input("Cash", cash))
+                    if (money_input("Cash", &cash))
                         edit(scene, { .edit = GuestEdit::Cash, .amount = cash.value });
                     ImGui::SetNextItemWidth(160);
-                    if (money_input("Bank", bank))
+                    if (money_input("Bank", &bank))
                         edit(scene, { .edit = GuestEdit::Bank, .amount = bank.value });
                     const auto at = [](units::Money m) { return static_cast<f64>(m.value) / 100; };
                     ImGui::Text("Spent %.2f: entry %.2f, rides %.2f, food %.2f, drink %.2f, souvenirs %.2f", at(wallet->spent), at(wallet->spent_entry), at(wallet->spent_rides), at(wallet->spent_food), at(wallet->spent_drink), at(wallet->spent_souvenirs));
@@ -297,10 +297,10 @@ namespace rct3::scene::park
                 if (const auto* stride = r.try_get<simulation::Stride>(guest))
                 {
                     const auto tile = [&](simulation::NodeId n) {
-                        if (n.value >= scene.sim.paths.nodes().size())
+                        if (n.value >= scene->sim.paths.nodes().size())
                             return std::string("off the paths");
-                        const glm::vec3 c = scene.sim.paths.centre(n);
-                        return std::format("{:.0f},{:.0f}", std::floor((c.x - scene.grid.origin_x) / scene.grid.tile_size_x), std::floor((c.z - scene.grid.origin_z) / scene.grid.tile_size_z));
+                        const glm::vec3 c = scene->sim.paths.centre(n);
+                        return std::format("{:.0f},{:.0f}", std::floor((c.x - scene->grid.origin_x) / scene->grid.tile_size_x), std::floor((c.z - scene->grid.origin_z) / scene->grid.tile_size_z));
                     };
                     ImGui::Text("Stepping from %s to %s, %zu tiles left after", tile(stride->from).c_str(), tile(stride->to).c_str(), stride->route.size());
                     std::string walk;
@@ -326,7 +326,7 @@ namespace rct3::scene::park
 
                 if (ed.thoughts.empty())
                     for (i32 id = 1; id < 256; ++id)
-                        if (const std::u16string words = ui::thought_text(strings, id, 0, u"..."); !words.empty())
+                        if (const std::u16string words = ui::thought_text(*strings, id, 0, u"..."); !words.empty())
                             ed.thoughts.push_back({ .id = id, .text = std::format("{}: {}", id, strings::to_utf8(words)) });
                 const auto thought = std::ranges::find(ed.thoughts, ed.thought, &DeveloperEditor::ThoughtText::id);
                 ImGui::SetNextItemWidth(260);
@@ -342,7 +342,7 @@ namespace rct3::scene::park
                     edit(scene, { .edit = GuestEdit::Think, .amount = ed.thought });
 
                 ImGui::SetNextItemWidth(260);
-                if (ImGui::BeginCombo("##send", r.valid(ed.send_to) ? std::string(attraction_name(r, ed.send_to)).c_str() : "a ride or shop"))
+                if (ImGui::BeginCombo("##send", r.valid(ed.send_to) ? std::string(attraction_name(&r, ed.send_to)).c_str() : "a ride or shop"))
                 {
                     for (const auto [e, attraction] : r.view<const simulation::Attraction>().each())
                         if (attraction.entrance)
@@ -361,15 +361,15 @@ namespace rct3::scene::park
             }
         }
 
-        void draw_park_values(ParkScene& scene)
+        void draw_park_values(ParkScene* scene)
         {
-            DeveloperEditor& ed = scene.editor;
-            simulation::park::ParkState& park = scene.park;
-            auto& r = scene.sim.registry;
+            DeveloperEditor& ed = scene->editor;
+            simulation::park::ParkState& park = scene->park;
+            auto& r = scene->sim.registry;
 
             ImGui::SeparatorText("Live values");
             using simulation::actions::SetParkValues;
-            const auto set = [&](const SetParkValues& values) { simulation::actions::ask(scene.actions, scene.sim, values); };
+            const auto set = [&](const SetParkValues& values) { simulation::actions::ask(scene->actions, scene->sim, values); };
             f32 rating = park.rating.value_or(0);
             if (ImGui::SliderFloat("Rating", &rating, 0, 1, "%.3f"))
                 set({ .rating = rating });
@@ -379,22 +379,22 @@ namespace rct3::scene::park
                 units::Money cash = *park.cash;
                 units::Money loan = park.loan;
                 ImGui::SetNextItemWidth(160);
-                if (money_input("Cash", cash))
+                if (money_input("Cash", &cash))
                     set({ .cash = cash });
                 ImGui::SetNextItemWidth(160);
-                if (money_input("Loan", loan))
+                if (money_input("Loan", &loan))
                     set({ .loan = loan });
             }
             else
                 ImGui::TextDisabled("Money never runs out in this park");
-            if (scene.park_model.has_finance)
+            if (scene->park_model.has_finance)
             {
-                units::Money fee { scene.park_model.finance.entrance_fee };
+                units::Money fee { scene->park_model.finance.entrance_fee };
                 ImGui::SetNextItemWidth(160);
-                if (money_input("Entrance fee", fee))
+                if (money_input("Entrance fee", &fee))
                     set({ .entrance_fee = fee });
             }
-            std::array<i32, 2> hours { static_cast<i32>(std::lround(scene.day_clock.park_hours.open * kMinutesPerDay)), static_cast<i32>(std::lround(scene.day_clock.park_hours.close * kMinutesPerDay)) };
+            std::array<i32, 2> hours { static_cast<i32>(std::lround(scene->day_clock.park_hours.open * kMinutesPerDay)), static_cast<i32>(std::lround(scene->day_clock.park_hours.close * kMinutesPerDay)) };
             ImGui::SetNextItemWidth(160);
             if (ImGui::SliderInt2("Opening hours (minutes)", hours.data(), 0, kMinutesPerDay))
                 set({ .hours = std::pair { hours[0], hours[1] } });
@@ -402,7 +402,7 @@ namespace rct3::scene::park
             {
                 ImGui::PushID(static_cast<int>(entt::to_integral(e))); // c-api
                 if (bool closed = gate.closed; ImGui::Checkbox("Gate closed", &closed))
-                    simulation::actions::ask(scene.actions, scene.sim, simulation::actions::CloseGate { .gate = e, .closed = closed });
+                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::CloseGate { .gate = e, .closed = closed });
                 ImGui::PopID();
             }
 
@@ -412,7 +412,7 @@ namespace rct3::scene::park
             ed.groups = std::clamp(ed.groups, 1, 500);
             ImGui::SameLine();
             using simulation::actions::DeveloperTool;
-            const auto use = [&](DeveloperTool tool, i64 amount) { simulation::actions::ask(scene.actions, scene.sim, simulation::actions::UseDeveloperTool { .tool = tool, .amount = amount }); };
+            const auto use = [&](DeveloperTool tool, i64 amount) { simulation::actions::ask(scene->actions, scene->sim, simulation::actions::UseDeveloperTool { .tool = tool, .amount = amount }); };
             if (ImGui::Button("Let groups in at the gate"))
                 use(DeveloperTool::AdmitParties, ed.groups);
             ImGui::SetItemTooltip("Free of the entrance fee");
@@ -429,19 +429,19 @@ namespace rct3::scene::park
 
     } // namespace
 
-    void pick_guest(ParkScene& scene, entt::entity guest)
+    void pick_guest(ParkScene* scene, entt::entity guest)
     {
-        DeveloperEditor& ed = scene.editor;
+        DeveloperEditor& ed = scene->editor;
         ed.guest = guest;
         ed.focus = true;
         ed.name = { };
-        if (const auto* visitor = scene.sim.registry.valid(guest) ? scene.sim.registry.try_get<simulation::Visitor>(guest) : nullptr)
+        if (const auto* visitor = scene->sim.registry.valid(guest) ? scene->sim.registry.try_get<simulation::Visitor>(guest) : nullptr)
             visitor->name.copy(ed.name.data(), std::min(visitor->name.size(), ed.name.size() - 1));
     }
 
-    void draw_developer_editor(ParkScene& scene, const ui::StringTable& strings)
+    void draw_developer_editor(ParkScene* scene, const ui::StringTable* strings)
     {
-        scene.editor.shown = true;
+        scene->editor.shown = true;
         if (!ImGui::BeginTabBar("editor"))
             return;
         if (ImGui::BeginTabItem("Guests"))
@@ -461,18 +461,18 @@ namespace rct3::scene::park
         ImGui::EndTabBar();
     }
 
-    void mark_picked_guest(const ParkScene& scene, const render::ScreenView& view)
+    void mark_picked_guest(const ParkScene* scene, const render::ScreenView* view)
     {
-        const auto& r = scene.sim.registry;
-        if (!scene.editor.shown || !r.valid(scene.editor.guest) || !r.all_of<simulation::Pose>(scene.editor.guest) || view.size.width == 0 || view.size.height == 0)
+        const auto& r = scene->sim.registry;
+        if (!scene->editor.shown || !r.valid(scene->editor.guest) || !r.all_of<simulation::Pose>(scene->editor.guest) || view->size.width == 0 || view->size.height == 0)
             return;
         constexpr f32 kOverHead = 2.2f; ///< World units over their feet the marker points down at, chosen by eye
-        const glm::vec3 feet = r.get<simulation::Pose>(scene.editor.guest).position;
-        const glm::vec4 clip = rct3::park::view_projection(scene.camera, static_cast<f32>(view.size.width) / static_cast<f32>(view.size.height)) * glm::vec4(feet + glm::vec3(0, kOverHead, 0), 1);
+        const glm::vec3 feet = r.get<simulation::Pose>(scene->editor.guest).position;
+        const glm::vec4 clip = rct3::park::view_projection(scene->camera, static_cast<f32>(view->size.width) / static_cast<f32>(view->size.height)) * glm::vec4(feet + glm::vec3(0, kOverHead, 0), 1);
         if (clip.w <= 0)
             return;
         const ImVec2 to_ui = ImGui::GetIO().DisplayFramebufferScale;
-        const ImVec2 at { (static_cast<f32>(view.x) + (clip.x / clip.w + 1) / 2 * static_cast<f32>(view.size.width)) / to_ui.x, (static_cast<f32>(view.y) + (1 - clip.y / clip.w) / 2 * static_cast<f32>(view.size.height)) / to_ui.y };
+        const ImVec2 at { (static_cast<f32>(view->x) + (clip.x / clip.w + 1) / 2 * static_cast<f32>(view->size.width)) / to_ui.x, (static_cast<f32>(view->y) + (1 - clip.y / clip.w) / 2 * static_cast<f32>(view->size.height)) / to_ui.y };
         ImDrawList& draw = *ImGui::GetForegroundDrawList();
         draw.AddTriangleFilled({ at.x - 9, at.y - 16 }, { at.x + 9, at.y - 16 }, at, IM_COL32(255, 200, 40, 230));
         draw.AddTriangle({ at.x - 9, at.y - 16 }, { at.x + 9, at.y - 16 }, at, IM_COL32(20, 20, 20, 255), 1.5f);

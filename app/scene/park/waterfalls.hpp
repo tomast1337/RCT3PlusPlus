@@ -41,13 +41,13 @@ namespace rct3::scene::park
 
     /// Makes the falls' pipeline; without the shader on the device they are not drawn, which is no failure.
     /// `layout` is that of rct3::park::GroundVertex.
-    void create_park_waterfalls(render::Device& device, ParkWaterfalls& falls, const render::VertexLayout& layout);
+    void create_park_waterfalls(render::Device* device, ParkWaterfalls* falls, const render::VertexLayout* layout);
     /// Builds the falls' mesh again for `park_falls` pouring between the lakes of `lakes`, at `falls.detail`.
-    void refresh_park_waterfalls(render::Device& device, ParkWaterfalls& falls, std::span<const save::model::Waterfall> park_falls, const rct3::park::water::WaterSurface& lakes);
+    void refresh_park_waterfalls(render::Device* device, ParkWaterfalls* falls, std::span<const save::model::Waterfall> park_falls, const rct3::park::water::WaterSurface* lakes);
     /// Draws them into the open pass through `transform`, seen from `eye` (mirrored with the transform, in a
     /// reflection), lit by `light`, at `time` of the park's clock; the wave picture and the scene behind are
     /// `water`'s.
-    void draw_park_waterfalls(render::Device& device, const ParkWaterfalls& falls, const ParkWater& water, const glm::mat4& transform, const render::SceneLight& light, glm::vec3 eye, f32 time, FallsSeen seen);
-    void destroy_park_waterfalls(render::Device& device, ParkWaterfalls& falls);
+    void draw_park_waterfalls(render::Device* device, const ParkWaterfalls* falls, const ParkWater* water, glm::mat4 transform, const render::SceneLight* light, glm::vec3 eye, f32 time, FallsSeen seen);
+    void destroy_park_waterfalls(render::Device* device, ParkWaterfalls* falls);
 
 } // namespace rct3::scene::park

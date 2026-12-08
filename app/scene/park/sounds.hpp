@@ -141,9 +141,9 @@ namespace rct3::scene::park
         std::set<std::string, strings::LessIgnoringCase> broken_tracks;         ///< That would not play, not tried again
     };
 
-    [[nodiscard]] ParkSounds load_park_sounds(const config::game::GameInstall& install, u32 seed);
+    [[nodiscard]] ParkSounds load_park_sounds(const config::game::GameInstall* install, u32 seed);
     /// Plays what is heard in `scene` now, `elapsed` after the last update.
-    void update_park_sounds(audio::AudioEngine& engine, ParkSounds& sounds, const ParkScene& scene, units::Seconds elapsed);
-    void stop_park_sounds(audio::AudioEngine& engine, ParkSounds& sounds);
+    void update_park_sounds(audio::AudioEngine* engine, ParkSounds* sounds, const ParkScene* scene, units::Seconds elapsed);
+    void stop_park_sounds(audio::AudioEngine* engine, ParkSounds* sounds);
 
 } // namespace rct3::scene::park

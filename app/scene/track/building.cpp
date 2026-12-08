@@ -918,7 +918,7 @@ namespace rct3::scene::track
             b.tabs_for.reset();
         }
         const rct3::park::AttractionRef ref = rct3::park::AttractionRef::of(*b.ride);
-        const std::vector<ui::screens::info::StateChoice> states = park::state_choices(*scene, ref);
+        const std::vector<ui::screens::info::StateChoice> states = park::state_choices(scene, ref);
         if (const auto choice = placing->take_choice(); choice && choice->tab == State && choice->choice < states.size())
         {
             scene->refusal.clear();
@@ -1036,7 +1036,7 @@ namespace rct3::scene::track
             tabs[Colour].icon = "Attraction_Colour";
             tabs[Colour].help = assets->strings->get("Scenery_SetFlexiColours");
             tabs[Colour].paints = { colours.begin(), colours.end() };
-            tabs[State].choices = park::state_fan(*scene, ref, *assets->strings);
+            tabs[State].choices = park::state_fan(scene, ref, &*assets->strings);
             for (const auto& [tab, name, lit] : { std::tuple { Smooth, "Smooth", b.smooth_cuts }, std::tuple { Sharp, "Sharp", !b.smooth_cuts } })
             {
                 tabs[tab].icon = std::format("TerrainFlattener_{}{}", name, lit ? "On" : "Off");
@@ -1258,7 +1258,7 @@ namespace rct3::scene::track
             for (simulation::Wreck& wreck : t.wrecks)
                 if (simulation::fly(wreck, elapsed.value, around) == simulation::WreckEvent::BlewUp)
                     for (const std::string_view effect : { "CoasterExplosion", "CoasterSmoke" })
-                        park::fire_park_particles(scene->particles, effect, wreck.at, glm::vec3(0, 1, 0));
+                        park::fire_park_particles(&scene->particles, effect, wreck.at, glm::vec3(0, 1, 0));
             // Its wrecks gone, or stuck a while short of the end, it is back at the station and sets off again.
             const bool gone = t.train.crashed && std::ranges::all_of(t.wrecks, [](const simulation::Wreck& w) { return w.state == simulation::WreckState::Gone; });
             if (gone || (!t.train.crashed && !t.train.running && !t.train.flight && (t.waited += elapsed) >= kTestWait))
@@ -1469,15 +1469,16 @@ namespace rct3::scene::track
         return rct3::park::track_arrows(*b.tip, b.ghost->next, !b.backward);
     }
 
-    void draw_track_ghost(render::Device* device, const park::ParkScene* scene, const glm::mat4* transform, const render::SceneLight* light)
+    void draw_track_ghost(render::Device* device, const park::ParkScene* scene, glm::mat4 transform, const render::SceneLight* light)
     {
         if (scene->building.ride)
         {
-            draw_ghost_mesh(*device, *scene, scene->building.ghost_mesh, *transform, *light);
-            park::draw_build_arrow(*device, *scene, track_arrows(scene), { }, *transform);
+            draw_ghost_mesh(*device, *scene, scene->building.ghost_mesh, transform, *light);
+            const rct3::park::TerrainMesh arrows = track_arrows(scene);
+            park::draw_build_arrow(device, scene, &arrows, { }, transform);
         }
         if (scene->building.test)
-            draw_ghost_mesh(*device, *scene, scene->building.test->meshes.mesh, *transform, *light);
+            draw_ghost_mesh(*device, *scene, scene->building.test->meshes.mesh, transform, *light);
     }
 
     std::vector<save::model::TrackPiece> station_pieces(park::ParkScene* scene, save::model::RideIndex ride, const ui::InterfaceAssets* assets)

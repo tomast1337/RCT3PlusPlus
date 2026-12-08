@@ -241,7 +241,7 @@ namespace rct3::scene
             if (assets.install)
                 simulation::bar_children(scene.sim, added, simulation::ride_flags(one, [&](std::string_view path) { return assets.install->find(path); }));
             if (const auto show = std::ranges::find(scene.shows, ride.base.id, &save::model::RideShow::ride); show != scene.shows.end())
-                park::stage_show(scene, *show);
+                park::stage_show(&scene, &*show);
             park::seat_flat_ride(&device, &scene, index);
             if (assets.install && ride.kind == save::model::RideKind::Tracked)
                 park::replace_ride_cars(&device, &scene, &*assets.install, index);
@@ -574,9 +574,9 @@ namespace rct3::scene
             if (!o || o->symbol.empty() || !load_object_model(scene, p.models, assets, *o))
                 return;
             std::vector<save::model::PlacedObject> shown { *o };
-            if (const rct3::park::support::SupportSets* sets = park::support_sets(scene, assets))
+            if (const rct3::park::support::SupportSets* sets = park::support_sets(&scene, &assets))
             {
-                for (save::model::PlacedObject& piece : park::supports_under(scene, shown, *sets))
+                for (save::model::PlacedObject& piece : park::supports_under(&scene, shown, sets))
                 {
                     if (load_object_model(scene, p.models, assets, piece))
                         shown.push_back(std::move(piece));
@@ -891,7 +891,7 @@ namespace rct3::scene
             {
                 wait_for_build(scene);
                 fence_ride(scene, assets, *ride);
-                park::rejoin_queues(scene, assets, save::model::RideIndex { static_cast<usize>(&*ride - scene.rides.rides.data()) });
+                park::rejoin_queues(&scene, &assets, save::model::RideIndex { static_cast<usize>(&*ride - scene.rides.rides.data()) });
             }
         changed.painted_objects.clear();
         changed.redoored_rides.clear();
@@ -980,7 +980,7 @@ namespace rct3::scene
                 stop_ride_placing(scene);
         }
         for (const save::model::Tile tile : changed.walled_tiles)
-            park::wall_changed(device, scene, assets, tile);
+            park::wall_changed(&device, &scene, &assets, tile);
         changed.taken_scenery.clear();
         changed.put_scenery.clear();
         changed.walled_tiles.clear();
@@ -1044,8 +1044,8 @@ namespace rct3::scene
                     p.ghost_mesh = { };
                 }
             }
-            park::refresh_pavings(scene);
-            park::rebuild_ground(device, scene, assets);
+            park::refresh_pavings(&scene);
+            park::rebuild_ground(&device, &scene, &assets);
         }
         for (const simulation::actions::PlacedDoor& placed : changed.placed_doors)
         {
@@ -1063,7 +1063,7 @@ namespace rct3::scene
             logging::logger("park").info("placed the {} of {} at {},{}", placed.exit ? "exit" : "entrance", ride->base.name, spot->col, spot->row);
             const bool tracked = ride->kind != save::model::RideKind::Flat;
             fence_ride(scene, assets, *ride);
-            park::rejoin_queues(scene, assets, index);
+            park::rejoin_queues(&scene, &assets, index);
             // A ride with both doors joins the paths (join_placed_rides); one the park runs finds its moved door from them.
             if (station.entrance_spot && station.exit_spot && !std::ranges::contains(p.unjoined, index))
                 p.unjoined.push_back(index);
@@ -1083,8 +1083,8 @@ namespace rct3::scene
                 p.door.reset();
                 p.ghost_mesh = { };
             }
-            park::refresh_pavings(scene);
-            park::rebuild_ground(device, scene, assets);
+            park::refresh_pavings(&scene);
+            park::rebuild_ground(&device, &scene, &assets);
         }
         changed.built_attractions.clear();
         changed.placed_doors.clear();
@@ -1168,7 +1168,8 @@ namespace rct3::scene
     {
         if (scene.placing.item && !scene.placing.ghost_mesh.vertices.empty())
             draw_ghost_mesh(device, scene, scene.placing.ghost_mesh, transform, light);
-        park::draw_build_arrow(device, scene, stall_arrow(scene), rct3::park::ground::kStallArrowPicture, transform);
+        const rct3::park::TerrainMesh arrow = stall_arrow(scene);
+        park::draw_build_arrow(&device, &scene, &arrow, rct3::park::ground::kStallArrowPicture, transform);
     }
 
 } // namespace rct3::scene

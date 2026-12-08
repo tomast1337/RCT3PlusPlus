@@ -115,7 +115,7 @@ namespace rct3::scene::park::frame
             {
                 stop_enclosing(*scene);
                 stop_pooling(*scene);
-                track::close_track_building(*scene);
+                track::close_track_building(scene);
                 close_footpath_panel(*scene);
                 stop_land_tools(*scene);
                 stop_deleting(*scene);
@@ -181,7 +181,7 @@ namespace rct3::scene::park::frame
                     break;
                 }
             }
-            return start_door_placing(*scene, ride, doors, track::station_pieces(*scene, ride, *assets), exit);
+            return start_door_placing(*scene, ride, doors, track::station_pieces(scene, ride, assets), exit);
         };
         // A closed circuit goes on to its doors, the entrance first, while its window shows, as in the game.
         if (const auto ride = std::exchange(scene->doors_requested, std::nullopt); ride && ride->value < scene->rides.rides.size())
@@ -449,9 +449,9 @@ namespace rct3::scene::park::frame
                 if (info && scene->shown)
                     open_info(*scene, *info, *scene->shown, *assets, *options);
             }
-            else if (const auto overlay = track::ride_track_overlay(*scene, asked->ride()))
+            else if (const auto overlay = track::ride_track_overlay(scene, asked->ride()))
             {
-                if (track::open_track_building(*scene, asked->ride(), *overlay, *assets))
+                if (track::open_track_building(scene, asked->ride(), *overlay, assets))
                 {
                     close_footpath_panel(*scene); // One tool panel at the bottom left at a time
                     stop_land_tools(*scene);

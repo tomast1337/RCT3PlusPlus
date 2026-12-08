@@ -52,11 +52,11 @@ namespace rct3::scene::park
             return;
         const bool ride = ref.kind == rct3::park::AttractionRef::Kind::Ride;
         if (ride && scene.building.ride == ref.ride())
-            track::close_track_building(scene);
+            track::close_track_building(&scene);
         stop_ride_placing(scene);
         // A tracked ride is worth its pieces, as its track's file prices them.
-        if (const auto overlay = ride ? track::ride_track_overlay(scene, ref.ride()) : std::nullopt)
-            (void)track::load_catalogue(scene.building, *overlay, assets);
+        if (const auto overlay = ride ? track::ride_track_overlay(&scene, ref.ride()) : std::nullopt)
+            (void)track::load_catalogue(&scene.building, &*overlay, &assets);
         simulation::actions::ask(scene.actions, scene.sim, simulation::actions::DemolishAttraction { .attraction = base->id, .stall = !ride });
     }
 

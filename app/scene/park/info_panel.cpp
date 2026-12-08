@@ -594,7 +594,7 @@ namespace rct3::scene::park
         {
             // A tracked ride's train limits are read the first time its window shows them.
             if (scene.shown->kind == rct3::park::AttractionRef::Kind::Ride && assets.install)
-                track::ready_trains(scene, *assets.install, scene.shown->ride());
+                track::ready_trains(&scene, &*assets.install, scene.shown->ride());
             panel.show_page(ui::screens::info::attraction_page(scene.info_tab, facts(scene, *scene.shown), *assets.strings, info_units(assets, options), scene.info_section));
         }
     }
@@ -938,7 +938,7 @@ namespace rct3::scene::park
         else if ((change.id == ui::screens::info::control_id(Trains) || change.id == ui::screens::info::control_id(Cars)) && scene.train_limits.contains(ref.ride()) && ride->base.state != save::model::AttractionState::Open && assets.install)
         {
             const bool trains = change.id == ui::screens::info::control_id(Trains);
-            track::ask_trains(scene, *assets.install, ref.ride(), trains ? change.value : ride->train_count.value_or(0), trains ? ride->cars_per_train.value_or(0) : change.value);
+            track::ask_trains(&scene, &*assets.install, ref.ride(), trains ? change.value : ride->train_count.value_or(0), trains ? ride->cars_per_train.value_or(0) : change.value);
         }
         else if (change.id == ui::screens::info::control_id(CarKind) && scene.train_limits.contains(ref.ride()) && ride->base.state != save::model::AttractionState::Open && assets.install && !ride->trains.empty())
         {
@@ -948,7 +948,7 @@ namespace rct3::scene::park
             const std::string_view now = symbol.substr(0, symbol.find(':'));
             const auto at = std::ranges::find_if(choices, [&](const std::string& c) { return strings::equals_ignoring_case(c, now); });
             if (choices.size() > 1)
-                (void)track::ask_train_kind(scene, *assets.install, ref.ride(), choices[at == choices.end() ? 0 : static_cast<usize>(at - choices.begin() + 1) % choices.size()]);
+                (void)track::ask_train_kind(&scene, &*assets.install, ref.ride(), choices[at == choices.end() ? 0 : static_cast<usize>(at - choices.begin() + 1) % choices.size()]);
         }
         else if (change.id == ui::screens::info::control_id(Circuits))
             set_ride(simulation::actions::RideSetting::Circuits, change.value);

@@ -282,7 +282,7 @@ namespace rct3::scene::park::frame
             }
             else if (still && !over && scene->deleting.tool == DeleteTools::Tool::One)
                 delete_under(pointer.position, { screen.width(), screen.height() });
-            else if (still && !over && (structure_tools_click(*scene) || ride_placing_click(*device, *scene, *assets) || track::track_building_click(*scene, *assets, pointer.position, { screen.width(), screen.height() })))
+            else if (still && !over && (structure_tools_click(*scene) || ride_placing_click(*device, *scene, *assets) || track::track_building_click(scene, assets, pointer.position, { screen.width(), screen.height() })))
                 ;
             else if (still && !over && !footpath_click(*scene, pointer.position, { screen.width(), screen.height() }, input->control) && !footpath_panel_open(*scene) && !scene->building.ride)
             {
@@ -360,7 +360,7 @@ namespace rct3::scene::park::frame
         const ui::Desktop& desktop = *scene->desktop;
         profiling::section("TrackBuilding", [&] {
             const ui::Rect screen = desktop.root().rect();
-            track::update_track_building(*device, *scene, *assets, options->choice(config::game::GameOption::Currency), info_units(*assets, *options).distance, pointer.position, { screen.width(), screen.height() }, { .over_interface = over, .shift = input->shift }, input->commands, elapsed);
+            track::update_track_building(device, scene, assets, options->choice(config::game::GameOption::Currency), info_units(*assets, *options).distance, pointer.position, { screen.width(), screen.height() }, { .over_interface = over, .shift = input->shift }, input->commands, elapsed);
         });
     }
 

@@ -135,7 +135,7 @@ namespace rct3::scene::park
             ++park.designs.windows_opened;
             auto& dialog = root.add<ui::screens::dialogs::FileDialog>(std::string(kDesignFilesName), skins::file_dialog_style(front.assets.palette), *front.assets.strings, ui::screens::dialogs::FileDialogMode::Save, front.assets.fonts.language == ui::kDefaultLanguage);
             dialog.set_save_extension(u".trk");
-            dialog.set_file_name(track::design_file_name(park.rides.rides.at(ride.value), *front.assets.strings));
+            dialog.set_file_name(track::design_file_name(&park.rides.rides.at(ride.value), &*front.assets.strings));
         }
 
     } // namespace
@@ -156,7 +156,7 @@ namespace rct3::scene::park
         const ParkGame designs { .folder = config::UserFolder::Coasters };
         (void)update_save_browser(device, park.designs.browser, design_dialog(park), park.designs.windows_opened, designs, [&](const std::filesystem::path&) {
             const auto ride = park.designs.ride;
-            std::vector<std::byte> bytes = ride && ride->value < park.rides.rides.size() ? track::ride_design_file(park, *ride, front.assets) : std::vector<std::byte> { };
+            std::vector<std::byte> bytes = ride && ride->value < park.rides.rides.size() ? track::ride_design_file(&park, *ride, &front.assets) : std::vector<std::byte> { };
             // The build lists read the designs again, the new one among them.
             if (!bytes.empty())
                 park.build.designs = { };

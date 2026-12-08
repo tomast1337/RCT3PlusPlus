@@ -373,7 +373,7 @@ namespace rct3::scene::park
                 profiling::section("SeeThrough", [&] { draw_objects(rct3::park::object::PartBlend::Blended); });
             if (parts.ghosts)
             {
-                track::draw_track_ghost(device, scene, transform, light);
+                track::draw_track_ghost(&device, &scene, &transform, &light);
                 draw_raised_footpath_ghost(device, scene, transform, light);
                 draw_ride_placing_ghost(device, scene, transform, light);
                 draw_structure_ghost(device, scene, transform, light);

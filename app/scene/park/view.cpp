@@ -94,7 +94,7 @@ namespace rct3::scene::park
         if (scene.building.heights && scene.building.ride)
         {
             rct3::park::TerrainMesh ticks;
-            for (const rct3::park::HeightMark& m : rct3::park::height_marks(track::track_end_points(scene, scene.building), scene.grid))
+            for (const rct3::park::HeightMark& m : rct3::park::height_marks(track::track_end_points(&scene, &scene.building), scene.grid))
                 rct3::park::height_tick(ticks, m, kTickColour, kTickWidth);
             set_view_lines(device, scene.height_ticks, ticks);
         }
@@ -273,7 +273,7 @@ namespace rct3::scene::park
         // The ride under construction: the height over the ground at each end of each piece, and of the ghost.
         if (built)
         {
-            for (const rct3::park::HeightMark& m : rct3::park::height_marks(track::track_end_points(scene, scene.building), g))
+            for (const rct3::park::HeightMark& m : rct3::park::height_marks(track::track_end_points(&scene, &scene.building), g))
                 add(m.at, ui::screens::info::distance_text(m.above, units));
         }
         std::ranges::sort(found, std::greater { }, &std::pair<f32, ui::widgets::WorldLabel>::first);

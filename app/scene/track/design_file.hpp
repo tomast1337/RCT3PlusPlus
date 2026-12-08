@@ -27,10 +27,10 @@ namespace rct3::scene::track
 
     /// The file name, without its extension, that a design of `ride` is offered: "[Kind]Name", the kind its
     /// symbol names and the name its window shows.
-    [[nodiscard]] std::u16string design_file_name(const save::model::Ride& ride, const ui::StringTable& strings);
+    [[nodiscard]] std::u16string design_file_name(const save::model::Ride* ride, const ui::StringTable* strings);
 
     /// The design file of `ride` as it stands in the park; empty when it cannot be written (no track, or a
     /// piece that names no asset), which is logged.
-    [[nodiscard]] std::vector<std::byte> ride_design_file(park::ParkScene& scene, save::model::RideIndex ride, const ui::InterfaceAssets& assets);
+    [[nodiscard]] std::vector<std::byte> ride_design_file(park::ParkScene* scene, save::model::RideIndex ride, const ui::InterfaceAssets* assets);
 
 } // namespace rct3::scene::track

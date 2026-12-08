@@ -44,50 +44,50 @@ namespace rct3::simulation
 {
     namespace guests
     {
-        std::optional<Destination> way_off(const entt::registry& r, const PathNetwork& paths, NodeId from)
+        std::optional<Destination> way_off(const entt::registry* r, const PathNetwork* paths, NodeId from)
         {
             std::vector<entt::entity> spawns;
             std::vector<NodeId> nodes;
-            for (const auto [e, spawn] : r.view<const GuestSpawn>().each())
+            for (const auto [e, spawn] : r->view<const GuestSpawn>().each())
             {
                 spawns.push_back(e);
                 nodes.push_back(spawn.node);
             }
-            auto found = nodes.empty() ? std::nullopt : paths.route_nearest(from, nodes);
+            auto found = nodes.empty() ? std::nullopt : paths->route_nearest(from, nodes);
             if (!found)
                 return std::nullopt;
             return Destination { .target = spawns[found->target], .walk = std::move(found->walk) };
         }
 
-        bool pay_entry(entt::registry& r, std::span<const entt::entity> party)
+        bool pay_entry(entt::registry* r, std::span<const entt::entity> party)
         {
-            const units::Money fee = r.ctx().contains<Draw>() ? r.ctx().get<Draw>().entrance_fee : units::Money { };
+            const units::Money fee = r->ctx().contains<Draw>() ? r->ctx().get<Draw>().entrance_fee : units::Money { };
             if (fee.value <= 0)
                 return true;
             const auto free = [&](entt::entity m) {
-                const auto* coupon = r.try_get<Coupon>(m);
+                const auto* coupon = r->try_get<Coupon>(m);
                 return coupon != nullptr && !coupon->ride;
             };
             const auto paying = std::ranges::count_if(party, [&](entt::entity m) { return !free(m); });
-            if (std::ranges::fold_left(party, i64 { 0 }, [&](i64 sum, entt::entity m) { return sum + r.get<Wallet>(m).cash.value; }) >= fee.value * static_cast<i64>(paying))
+            if (std::ranges::fold_left(party, i64 { 0 }, [&](i64 sum, entt::entity m) { return sum + r->get<Wallet>(m).cash.value; }) >= fee.value * static_cast<i64>(paying))
             {
                 for (const entt::entity m : party)
                     if (free(m))
                     {
-                        r.remove<Coupon>(m);
-                        ++r.ctx().emplace<CouponsUsed>().entries;
+                        r->remove<Coupon>(m);
+                        ++r->ctx().emplace<CouponsUsed>().entries;
                     }
                     else
-                        pay(r, m, fee, &Wallet::spent_entry, park::LedgerLine::ParkEntranceTickets);
+                        pay(*r, m, fee, &Wallet::spent_entry, park::LedgerLine::ParkEntranceTickets);
                 return true;
             }
             for (const entt::entity m : party)
-                --r.ctx().get<Turnstile>().in[std::to_underlying(r.get<Visitor>(m).age)];
-            ++r.ctx().emplace<Turnstile>().turned_away;
+                --r->ctx().get<Turnstile>().in[std::to_underlying(r->get<Visitor>(m).age)];
+            ++r->ctx().emplace<Turnstile>().turned_away;
             return false;
         }
 
-        void share(std::optional<Workers&> workers, usize count, const std::function<void(usize, usize)>& body)
+        void share(std::optional<Workers&> workers, usize count, std::function<void(usize, usize)> body)
         {
             if (workers)
                 workers->for_ranges(count, body);
@@ -95,25 +95,25 @@ namespace rct3::simulation
                 body(0, count);
         }
 
-        bool party_map(const entt::registry& r, entt::entity guest)
+        bool party_map(const entt::registry* r, entt::entity guest)
         {
-            if (r.all_of<ParkMap>(guest))
+            if (r->all_of<ParkMap>(guest))
                 return true;
-            const auto* member = r.try_get<Member>(guest);
-            return member != nullptr && r.valid(member->party) && std::ranges::any_of(r.get<Party>(member->party).members, [&](entt::entity m) { return r.all_of<ParkMap>(m); });
+            const auto* member = r->try_get<Member>(guest);
+            return member != nullptr && r->valid(member->party) && std::ranges::any_of(r->get<Party>(member->party).members, [&](entt::entity m) { return r->all_of<ParkMap>(m); });
         }
 
-        bool pool_full(const entt::registry& r, entt::entity pool, Counting counting)
+        bool pool_full(const entt::registry* r, entt::entity pool, Counting counting)
         {
-            const auto* water = r.valid(pool) ? r.try_get<SwimPool>(pool) : nullptr;
+            const auto* water = r->valid(pool) ? r->try_get<SwimPool>(pool) : nullptr;
             if (water == nullptr)
                 return false;
             usize n = 0;
-            for (const auto [e, errand] : r.view<const Errand>().each())
+            for (const auto [e, errand] : r->view<const Errand>().each())
             {
-                const auto* swimmer = r.try_get<Swimmer>(e);
+                const auto* swimmer = r->try_get<Swimmer>(e);
                 const entt::entity room = errand.kind == ErrandKind::Swimming || (counting == Counting::AndOnTheWay && errand.kind == ErrandKind::Heading) ? errand.target : swimmer != nullptr ? swimmer->room : entt::null;
-                n += r.valid(room) && r.all_of<PoolDoor>(room) && r.get<PoolDoor>(room).pool == pool;
+                n += r->valid(room) && r->all_of<PoolDoor>(room) && r->get<PoolDoor>(room).pool == pool;
             }
             return static_cast<f32>(n) >= kTuning.pools.crowd * static_cast<f32>(water->water.size());
         }
@@ -417,7 +417,7 @@ namespace rct3::simulation
                 continue;
             std::optional<guests::Destination> goal;
             if (r.get<Outside>(g).way != Outside::Way::In)
-                goal = guests::way_off(r, paths, stride.to);
+                goal = guests::way_off(&r, &paths, stride.to);
             else
                 for (const auto [gate, at_gate] : r.view<const ParkGate>().each())
                     if (auto walk = paths.route(stride.to, at_gate.node))
@@ -501,7 +501,7 @@ namespace rct3::simulation
                 return;
             }
             // At the gate they pay at once; a party that cannot is gone again.
-            if (guests::pay_entry(r, party))
+            if (guests::pay_entry(&r, party))
                 return;
             if (const auto* member = r.try_get<Member>(party.front()))
                 r.destroy(member->party);

@@ -100,7 +100,7 @@ namespace rct3::simulation::guests
                     }
                     // Towards their place round the party's middle, which the leader's lane gives.
                     if (stride.to != stride.from)
-                        stride.lane_to = lane_towards(stride.lane_from, lead.lane_to - party_slot(r, party.leader) + party_slot(r, followers[i]));
+                        stride.lane_to = lane_towards(stride.lane_from, lead.lane_to - party_slot(&r, party.leader) + party_slot(&r, followers[i]));
                     if (stride.from == stride.to)
                         break;
                 }

@@ -78,7 +78,7 @@ namespace rct3::simulation::guests
                 else if (const auto* door = r.try_get<PoolDoor>(e))
                 {
                     // A full pool is not on offer till some leave.
-                    if (pool_full(r, door->pool, Counting::AndOnTheWay))
+                    if (pool_full(&r, door->pool, Counting::AndOnTheWay))
                         continue;
                     out.push_back({ .entity = e, .kind = AttractionKind::Pool, .product = Product::Drink, .entrance = *a.entrance, .price = ride_price(r, a), .intensity = 0, .cover = 0, .serve = Serve::Any, .splash = false });
                 }
@@ -318,7 +318,7 @@ namespace rct3::simulation::guests
             for (const auto [gate, at_gate] : r.view<const ParkGate>().each())
                 if (auto walk = paths.route(at, at_gate.node, Walker::Guest, r.get<Wallet>(guest).cash.value))
                 {
-                    if (auto off = way_off(r, paths, at_gate.node))
+                    if (auto off = way_off(&r, &paths, at_gate.node))
                     {
                         walk->append_range(off->walk);
                         return Destination { .target = off->target, .walk = std::move(*walk) };
@@ -329,9 +329,9 @@ namespace rct3::simulation::guests
         }
     } // namespace
 
-    glm::vec2 party_slot(const entt::registry& r, entt::entity guest)
+    glm::vec2 party_slot(const entt::registry* r, entt::entity guest)
     {
-        const auto [place, of] = place_in_party(r, guest);
+        const auto [place, of] = place_in_party(*r, guest);
         return of > 1 ? ring_lane(place, of) : glm::vec2 { 0.0f };
     }
 
@@ -566,7 +566,7 @@ namespace rct3::simulation::guests
                             if (munching(r, movers[i]))
                                 want.hunger.value = want.thirst.value = 0;
                             auto goal = going_home(r, paths, movers[i], at, dice, night, weather.storm, cash_machine, world->tick);
-                            const bool with_map = party_map(r, movers[i]);
+                            const bool with_map = party_map(&r, movers[i]);
                             if (!goal)
                                 goal = choose(
                                     paths, at, on_offer, want, feel, wallet, dice, taste_of(r, movers[i]), world->cheats,
@@ -640,7 +640,7 @@ namespace rct3::simulation::guests
                         stride.lane_to = stride.lane_from;
                     else if (!ringed)
                     {
-                        stride.lane_to = new_lane(dice, stride.lane_from, party_slot(r, movers[i]));
+                        stride.lane_to = new_lane(dice, stride.lane_from, party_slot(&r, movers[i]));
                         // Turning on the next tile: across its inside corner, not out round its middle.
                         if (!stride.route.empty())
                         {

@@ -36,17 +36,17 @@ namespace rct3::simulation::guests
     };
 
     /// The nearest spawn point a guest on path node `from` can walk to, and the way there; none without one.
-    std::optional<Destination> way_off(const entt::registry& r, const PathNetwork& paths, NodeId from);
+    std::optional<Destination> way_off(const entt::registry* r, const PathNetwork* paths, NodeId from);
 
     /// Each of `party` pays the entrance fee, the party making up what one is short of, but for those with a
     /// coupon for free entry, who give it up. False, with nothing paid, when together they cannot pay for all of
     /// them: they are turned away, and no longer counted in.
-    bool pay_entry(entt::registry& r, std::span<const entt::entity> party);
+    bool pay_entry(entt::registry* r, std::span<const entt::entity> party);
 
-    void share(std::optional<Workers&> workers, usize count, const std::function<void(usize, usize)>& body);
+    void share(std::optional<Workers&> workers, usize count, std::function<void(usize, usize)> body);
 
     /// Whether the guest, or anyone in their party, carries a park map.
-    bool party_map(const entt::registry& r, entt::entity guest);
+    bool party_map(const entt::registry* r, entt::entity guest);
 
     /// Whom a pool's crowd counts besides those already in it.
     enum class Counting : u8
@@ -57,7 +57,7 @@ namespace rct3::simulation::guests
 
     /// Whether `pool` has as many guests as it takes: those changing, swimming or on its rides, by the room they
     /// came in at or swim on from, and with `Counting::AndOnTheWay` those walking to one of its rooms.
-    bool pool_full(const entt::registry& r, entt::entity pool, Counting counting);
+    bool pool_full(const entt::registry* r, entt::entity pool, Counting counting);
 
     /// The lane next after `was` on the way to `want`, at most a lane's drift across, so walkers never cut
     /// sharply over the path.
@@ -65,7 +65,7 @@ namespace rct3::simulation::guests
 
     /// Where a guest walks off their party's middle: their place in a ring, so no two members walk in one
     /// another. Nowhere off it for a guest on their own.
-    glm::vec2 party_slot(const entt::registry& r, entt::entity guest);
+    glm::vec2 party_slot(const entt::registry* r, entt::entity guest);
 
     /// Where on its entrance tile `guest` stands at a stall's counter, or a gallery's window, `counter` that way
     /// (Shop::counter, Gallery::window): at the tile's edge towards it, at one of a few places along it, by who

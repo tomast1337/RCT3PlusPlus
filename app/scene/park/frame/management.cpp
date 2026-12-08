@@ -197,4 +197,121 @@ namespace rct3::scene::park::frame
         };
     }
 
+    void follow_management_windows(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info)
+    {
+        ui::Desktop& desktop = *scene->desktop;
+        // What the staff window shows of each worker that the save does not hold: their clothes and patrol.
+        scene->staff_looks.assign(scene->people.staff.size(), { });
+        for (const ShownPerson& p : scene->shown_people)
+        {
+            if (!p.staff || p.saved >= scene->staff_looks.size())
+                continue;
+            ui::screens::management::StaffLook& look = scene->staff_looks[p.saved];
+            look.colours = { p.pose.look.colours.at(ui::screens::info::kUpperPalette), p.pose.look.colours.at(ui::screens::info::kUpperPalette + 1) };
+            if (const auto* patrol = scene->sim.registry.valid(p.guest) ? scene->sim.registry.try_get<simulation::staff::Patrol>(p.guest) : nullptr)
+                look.patrol_tiles = patrol->tiles.size();
+            look.painting_patrol = p.guest != entt::null && p.guest == shown_staff(*scene) && scene->painting_patrol;
+        }
+        const ui::screens::management::ManagementFacts facts = management_facts(scene);
+        const ManagementAsks asks = update_management_windows(desktop, facts, *assets->strings, info_units(*assets, *options));
+        if (asks.activated_row && info)
+            open_row(*scene, *info, *asks.activated_row, *assets, *options);
+        if (asks.export_ledger && scene->saves.data)
+        {
+            // A new file each time, beside those written before.
+            auto folder = scene->saves.data->make_folder(config::UserFolder::Exports);
+            std::filesystem::path path;
+            for (i32 n = 1; folder && (path.empty() || std::filesystem::exists(path)); ++n)
+                path = *folder / std::format("ledger_{}.csv", n);
+            std::ofstream out(path, std::ios::binary | std::ios::trunc);
+            out << ui::screens::management::ledger_csv(facts, *assets->strings);
+            if (folder && out)
+                simulation::park::post(scene->park.messages, { .text_key = "Rct3pp_Finance_Exported", .subject_name = path.string() });
+            else
+                logging::logger("ui").warning("ledger: writing {} failed", folder ? path.string() : folder.error());
+        }
+        // A worker hired is handed to the pointer once the park takes them on (show_changed_people).
+        if (asks.staff.hire)
+            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::HireStaff { .kind = *asks.staff.hire });
+        // The staff window names workers by their place in the park's staff; the scene by the person shown.
+        const auto shown_worker = [&](usize staff) -> std::optional<usize> {
+            const auto p = std::ranges::find_if(scene->shown_people, [&](const ShownPerson& p) { return p.staff && p.saved == staff; });
+            return p != scene->shown_people.end() ? std::optional(static_cast<usize>(p - scene->shown_people.begin())) : std::nullopt;
+        };
+        // A worker's patrol button in the list opens their details, where painting their area is done.
+        if (asks.staff.change && asks.staff.change->what.id == ui::screens::info::person_control(ui::screens::info::PersonControl::PatrolPaint))
+            scene->person_tab = ui::screens::info::PersonTab::General;
+        if (const auto who = asks.staff.open ? shown_worker(*asks.staff.open) : std::nullopt; who && info)
+            open_person(*scene, *info, *who, *assets, *options);
+        if (const auto who = asks.staff.centre ? shown_worker(*asks.staff.centre) : std::nullopt)
+        {
+            const glm::vec3 at = scene->shown_people[*who].pose.world[3];
+            scene->camera.target = { at.x, scene->camera.target.y, at.z };
+            scene->camera = rct3::park::on_ground(scene->camera, scene->grid);
+        }
+        if (const auto paint = asks.staff.paint; paint && shown_worker(paint->staff))
+            paint_person(*scene, *shown_worker(paint->staff), paint->pot, paint->colour);
+        if (const auto change = asks.staff.change; change && shown_worker(change->staff))
+        {
+            const usize who = *shown_worker(change->staff);
+            if (change->what.id == ui::screens::info::person_control(ui::screens::info::PersonControl::Sack))
+                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::FireStaff { .worker = scene->people.staff.at(change->staff).person.id });
+            else
+            {
+                // The info panel's changes go to the worker it shows; this one is shown for the change alone,
+                // unless the patrol button opened their panel for painting.
+                const auto kept = std::exchange(scene->shown_person, who);
+                const bool changed = change_person(*scene, who, change->what);
+                if (change->what.id != ui::screens::info::person_control(ui::screens::info::PersonControl::PatrolPaint))
+                    scene->shown_person = kept;
+                if (changed && info && scene->shown_person == who)
+                    show_info_page(*scene, *info, *assets, *options);
+            }
+        }
+        // Each listed ride that may take the state takes it; the others stay as they are.
+        for (const ui::screens::management::ManagementRow& r : asks.listed)
+        {
+            if (r.kind == ui::screens::management::ManagementRow::Kind::Ride && r.index < scene->rides.rides.size())
+                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetAttractionState { .attraction = scene->rides.rides[r.index].base.id, .state = *asks.state_all, .tell = false });
+            else if (r.kind == ui::screens::management::ManagementRow::Kind::Stall && r.index < scene->rides.stalls.size())
+                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetAttractionState { .attraction = scene->rides.stalls[r.index].base.id, .state = *asks.state_all, .tell = false });
+        }
+        if (asks.park_open)
+            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::OpenPark { .open = *asks.park_open });
+        // Each press goes to the next entrance, round to the first.
+        if (asks.centre_entrance)
+        {
+            std::vector<usize> entrances;
+            for (usize i = 0; i < scene->objects.size(); ++i)
+                if (park_entrance(scene, scene->objects[i]))
+                    entrances.push_back(i);
+            if (!entrances.empty())
+            {
+                const save::model::PlacedObject& o = scene->objects[entrances[scene->entrance_centred++ % entrances.size()]];
+                const glm::vec2 middle = rct3::park::object::footprint_middle(o, scene->models.at(rct3::park::object::model_key(o)).squares);
+                scene->camera.target = { scene->grid.origin_x + middle.x * scene->grid.tile_size_x, scene->camera.target.y, scene->grid.origin_z + middle.y * scene->grid.tile_size_z };
+                scene->camera = rct3::park::on_ground(scene->camera, scene->grid);
+            }
+        }
+        if (asks.buy_land || asks.buy_rights)
+            buy_land_tool(*scene, asks.buy_rights ? rct3::park::LandBuy::Rights : rct3::park::LandBuy::Land, *assets);
+        if (asks.borrow)
+            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::LoanStep { .move = *asks.borrow ? simulation::park::LoanMove::Borrow : simulation::park::LoanMove::Repay });
+        if (asks.loan)
+            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetLoan { .to = *asks.loan });
+        if (asks.research_budget)
+            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetResearchBudget { .per_month = *asks.research_budget });
+        if (asks.campaign_kind)
+            scene->campaign.kind = *asks.campaign_kind;
+        if (asks.start_campaign)
+            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::StartCampaign { .order = *asks.start_campaign });
+        if (asks.research_focus)
+            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::FocusResearch { .item = *asks.research_focus });
+        if (const auto& p = asks.research_priority)
+            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetResearchPriority { .area = p->first, .weight = p->second });
+        // Every broken path item back new at once, at the full price of each: the dear way, a handyman's the free one.
+        if (asks.replace_broken && facts.broken_items > 0)
+            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::ReplaceBrokenItems { });
+    }
+
 } // namespace rct3::scene::park::frame

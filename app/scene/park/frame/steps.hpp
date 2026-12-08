@@ -150,4 +150,31 @@ namespace rct3::scene::park::frame
     /// What is drawn over the park: the view lines, height and highlight labels, money floating up, and the map.
     void update_overlays(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, units::Seconds elapsed);
 
+    // The screens over the park.
+
+    /// What the player asked of the bar at the top: pausing, the speed, the options and the save.
+    void follow_park_bar(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::park_view::ParkBar* bar);
+
+    /// The bar shows the park's cash, guests, rating, date and weather.
+    void show_park_bar(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::park_view::ParkBar* bar);
+
+    /// The messages' drawer: new messages shown, and the one clicked looked at.
+    void follow_message_drawer(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info);
+
+    /// The row of tools at the bottom and the panels it opens.
+    void follow_tool_row(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info);
+
+    /// The window of a ride, a stall, a person or a piece of scenery shares its place with the tools' panels: the one
+    /// that opens puts the other away.
+    void share_bottom_panels(ParkScene* scene, std::optional<ui::screens::info::InfoPanel&> info);
+
+    /// The staff, finance, research and park windows: what they show and what the player asked in them.
+    void follow_management_windows(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info);
+
+    /// The questions put to the player, answered.
+    void answer_questions(ParkScene* scene, ui::InterfaceAssets* assets);
+
+    /// Prizes won and challenges offered, told in a box each.
+    void show_prize_boxes(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options);
+
 } // namespace rct3::scene::park::frame

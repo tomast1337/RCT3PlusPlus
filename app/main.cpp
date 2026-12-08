@@ -1402,9 +1402,9 @@ int main(int argc, char** argv)
                             still.pointer.wheel = { };
                             still.commands.clear();
                             for (f32 left = ahead; left > 0 && rct3::simulation::time_factor(park->park.speed) > 0; left -= rct3::simulation::kTickSeconds)
-                                rct3::scene::park::update_park_scene(*device, *park, front->assets, front->live->options, still, no_keys, rct3::units::Seconds { std::min(left, rct3::simulation::kTickSeconds) / rct3::simulation::time_factor(park->park.speed) });
+                                rct3::scene::park::update_park_scene(&*device, &*park, &front->assets, &front->live->options, &still, &no_keys, rct3::units::Seconds { std::min(left, rct3::simulation::kTickSeconds) / rct3::simulation::time_factor(park->park.speed) });
                         }
-                        prof::section("Park", [&] { rct3::scene::park::update_park_scene(*device, *park, front->assets, front->live->options, input, ImGui::GetIO().WantCaptureKeyboard ? no_keys : keys, elapsed); });
+                        prof::section("Park", [&] { rct3::scene::park::update_park_scene(&*device, &*park, &front->assets, &front->live->options, &input, ImGui::GetIO().WantCaptureKeyboard ? &no_keys : &keys, elapsed); });
                         rct3::scene::park::update_park_windows(*device, *park, *front);
                         auto park_requests = rct3::scene::park::take_park_window_requests(*park, *front);
                         apply_requests(park_requests);

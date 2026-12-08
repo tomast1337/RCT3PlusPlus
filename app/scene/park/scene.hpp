@@ -1060,7 +1060,7 @@ namespace rct3::scene::park
     /// The parts of `scene` actions read and change, lent for applying them.
     [[nodiscard]] simulation::actions::World action_world(ParkScene& scene);
 
-    void update_park_scene(render::Device& device, ParkScene& scene, ui::InterfaceAssets& assets, const config::game::GameOptions& options, const ParkInput& input, const ui::KeyboardState& keyboard, units::Seconds elapsed);
+    void update_park_scene(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, const ui::KeyboardState* keyboard, units::Seconds elapsed);
 
     /// True once the player has confirmed leaving.
     [[nodiscard]] bool take_park_leave(ParkScene& scene);

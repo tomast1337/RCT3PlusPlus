@@ -56,7 +56,7 @@ namespace rct3::scene
         rct3::park::FencePrice fence_price(const park::ParkScene& scene, std::string_view fence)
         {
             const auto& items = scene.build.items;
-            if (items_loaded(scene.build))
+            if (items_loaded(&scene.build))
                 for (const rct3::park::BuildItem& i : items.get())
                     if (i.kind == rct3::park::BuildKind::EnclosureFence && i.symbol == fence)
                         return { .build = i.price, .refund = i.refund };

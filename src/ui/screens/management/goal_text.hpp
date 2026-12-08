@@ -36,9 +36,9 @@ namespace rct3::ui::screens::management
         std::vector<std::u16string> details { };
     };
 
-    [[nodiscard]] GoalText goal_text(const save::model::Condition& c, const StringTable& strings, const info::InfoUnits& units, const GoalNames& names);
+    [[nodiscard]] GoalText goal_text(const save::model::Condition* c, const StringTable* strings, const info::InfoUnits* units, const GoalNames* names);
 
     /// Figure `v` of a goal like `c`, in the units its target is kept in.
-    [[nodiscard]] std::u16string goal_figure(const save::model::Condition& c, i64 v, const info::InfoUnits& units);
+    [[nodiscard]] std::u16string goal_figure(const save::model::Condition* c, i64 v, const info::InfoUnits* units);
 
 } // namespace rct3::ui::screens::management

@@ -17,6 +17,7 @@ using save::model::ConditionKind;
 namespace
 {
     const info::InfoUnits kUnits;
+    const GoalNames kNoNames;
 
     StringTable test_strings()
     {
@@ -66,7 +67,7 @@ TEST_CASE("a goal reads as what is asked with its target, then when it is checke
 {
     const StringTable s = test_strings();
     Condition c { .kind = ConditionKind::ParkGuests, .value = 750 };
-    GoalText t = goal_text(c, s, kUnits, { });
+    GoalText t = goal_text(&c, &s, &kUnits, &kNoNames);
     CHECK(t.asked == u"Guests: 750");
     REQUIRE(t.details.size() == 1);
     CHECK(t.details[0] == u"Whenever.");
@@ -74,29 +75,30 @@ TEST_CASE("a goal reads as what is asked with its target, then when it is checke
     SUBCASE("held for some months")
     {
         c.months_to_hold = 2;
-        CHECK(goal_text(c, s, kUnits, { }).details[0] == u"Two months running.");
+        CHECK(goal_text(&c, &s, &kUnits, &kNoNames).details[0] == u"Two months running.");
         c.months_to_hold = 7;
-        CHECK(goal_text(c, s, kUnits, { }).details[0] == u"Held 7 months on end.");
+        CHECK(goal_text(&c, &s, &kUnits, &kNoNames).details[0] == u"Held 7 months on end.");
     }
     SUBCASE("from a date")
     {
         c.months_to_hold = 2;
         c.consistency_flags = std::to_underlying(save::model::ConditionFlag::HasDeadline);
         c.next_check_time = save::model::GameClock::kUnitsPerYear + 2 * save::model::GameClock::kUnitsPerMonth;
-        CHECK(goal_text(c, s, kUnits, { }).details[0] == u"Two months running. Looked at on 1 Mon3, Yr 2!");
+        CHECK(goal_text(&c, &s, &kUnits, &kNoNames).details[0] == u"Two months running. Looked at on 1 Mon3, Yr 2!");
         c.months_to_hold = 0;
-        CHECK(goal_text(c, s, kUnits, { }).details[0] == u"1 Mon3, Yr 2");
+        CHECK(goal_text(&c, &s, &kUnits, &kNoNames).details[0] == u"1 Mon3, Yr 2");
     }
     SUBCASE("money, and a loan to repay without a target")
     {
         const Condition income { .kind = ConditionKind::RideIncome, .value = 12345 };
-        CHECK(goal_text(income, s, kUnits, { }).asked == u"Ride money: " + money_text(kUnits.currency, units::Money { 12345 }));
-        CHECK(goal_text({ .kind = ConditionKind::RepayLoan }, s, kUnits, { }).asked == u"Pay off");
+        CHECK(goal_text(&income, &s, &kUnits, &kNoNames).asked == u"Ride money: " + money_text(kUnits.currency, units::Money { 12345 }));
+        const Condition loan { .kind = ConditionKind::RepayLoan };
+        CHECK(goal_text(&loan, &s, &kUnits, &kNoNames).asked == u"Pay off");
     }
     SUBCASE("a challenge's goal has no line on when")
     {
         c.challenge = 3;
-        CHECK(goal_text(c, s, kUnits, { }).details.empty());
+        CHECK(goal_text(&c, &s, &kUnits, &kNoNames).details.empty());
     }
 }
 
@@ -105,15 +107,15 @@ TEST_CASE("a coaster goal names its figure and how many rides of which kind must
     const StringTable s = test_strings();
     using save::model::CoasterTarget;
     Condition c { .kind = ConditionKind::Coaster, .coaster = CoasterTarget { .value = 6.5f, .flags = 0, .rides = 1 } };
-    GoalText t = goal_text(c, s, kUnits, { });
+    GoalText t = goal_text(&c, &s, &kUnits, &kNoNames);
     CHECK(t.asked == u"Thrill at least: 6.50");
     CHECK(t.details == std::vector<std::u16string> { u"A coaster." });
 
     c.coaster->rides = 4;
-    CHECK(goal_text(c, s, kUnits, { }).details == std::vector<std::u16string> { u"4 coasters." });
+    CHECK(goal_text(&c, &s, &kUnits, &kNoNames).details == std::vector<std::u16string> { u"4 coasters." });
 
     c.coaster = CoasterTarget { .value = 300, .flags = 3 | CoasterTarget::kAtMost | CoasterTarget::kEveryRide | CoasterTarget::kPoolSlides, .rides = 2 };
-    t = goal_text(c, s, kUnits, { });
+    t = goal_text(&c, &s, &kUnits, &kNoNames);
     CHECK(t.asked == u"Length at most: 300 m");
     CHECK(t.details == std::vector<std::u16string> { u"Every slide.", u"Two slides or more." });
 }
@@ -124,18 +126,18 @@ TEST_CASE("a VIP goal names who comes, when, what they want and what they put up
     using save::model::VipTarget;
     Condition c { .kind = ConditionKind::Vip, .vip = VipTarget { .wishes = VipTarget::kCoasters | VipTarget::kThemedArea | VipTarget::kLitter | VipTarget::kAutographs, .who = 2, .next_visit = save::model::GameClock::kUnitsPerYear + 2 * save::model::GameClock::kUnitsPerMonth, .coasters_needed = 4, .min_excitement = 5.5f, .theme = 7, .litter_tolerance = 2, .autograph_tolerance = 900 } };
     const GoalNames names { .theme = [](i32 theme) { return theme == 7 ? std::u16string(u"Spooky") : std::u16string { }; } };
-    GoalText t = goal_text(c, s, kUnits, names);
+    GoalText t = goal_text(&c, &s, &kUnits, &names);
     CHECK(t.asked == u"Guest of honour (A Singer)");
     CHECK(t.details == std::vector<std::u16string> { u"Comes: 1 Mon3, Yr 2", u"Sees a theme: Spooky", u"Rides 4 coasters,", u"thrilling to 5.50", u"Litter: Low", u"Fans: Very high" });
 
     c.vip->met = true;
-    CHECK(goal_text(c, s, kUnits, names).details.front() == u"Sees a theme: Spooky");
+    CHECK(goal_text(&c, &s, &kUnits, &names).details.front() == u"Sees a theme: Spooky");
 
     SUBCASE("a zoo's VIP: dung, a species and galleries")
     {
         c.vip = VipTarget { .wishes = VipTarget::kDung | VipTarget::kAnimals | VipTarget::kGalleries, .who = 2, .met = true, .galleries_needed = 1, .min_gallery_excitement = 2, .dung_tolerance = 15, .species = "beast" };
         const GoalNames zoo { .species = [](std::string_view species) { return species == "beast" ? std::string_view("Beast_Name") : std::string_view { }; } };
-        CHECK(goal_text(c, s, kUnits, zoo).details == std::vector<std::u16string> { u"Dung: Medium", u"Beasts: Made-up beast", u"One gallery,", u"thrilling to 2.00" });
+        CHECK(goal_text(&c, &s, &kUnits, &zoo).details == std::vector<std::u16string> { u"Dung: Medium", u"Beasts: Made-up beast", u"One gallery,", u"thrilling to 2.00" });
     }
 }
 
@@ -143,7 +145,7 @@ TEST_CASE("a goal on things of one kind names the kind")
 {
     const StringTable s = test_strings();
     const Condition flowers { .kind = ConditionKind::SceneryItems, .value = 40, .classification = 2 };
-    CHECK(goal_text(flowers, s, kUnits, { }).asked == u"Plants (Blooms): 40");
+    CHECK(goal_text(&flowers, &s, &kUnits, &kNoNames).asked == u"Plants (Blooms): 40");
     const Condition unknown { .kind = ConditionKind::SceneryItems, .value = 40, .classification = 9 };
-    CHECK(goal_text(unknown, s, kUnits, { }).asked == u"Plants: 40");
+    CHECK(goal_text(&unknown, &s, &kUnits, &kNoNames).asked == u"Plants: 40");
 }

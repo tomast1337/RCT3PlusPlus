@@ -539,7 +539,7 @@ namespace rct3::simulation
         // Its surface: the ground's own corners under a path on the ground, a ramp from the height of the edge behind
         // it to that of the edge it faces, else flat.
         std::array<f32, 4> corners { height, height, height, height };
-        if ((rct3::park::ground::is_ground_queue(path) || (!path.elevation && path.kind == save::model::PathKind::Ground)) && grid.contains(path.col, path.row))
+        if ((rct3::park::ground::is_ground_queue(&path) || (!path.elevation && path.kind == save::model::PathKind::Ground)) && grid.contains(path.col, path.row))
             corners = grid.at(path.col, path.row).corners;
         else if (path.elevation && rct3::park::ground::path_rise(path.elevation->slope) > 0)
         {
@@ -547,7 +547,7 @@ namespace rct3::simulation
             if (const auto ahead = rct3::park::path::stored_heading(path.direction))
             {
                 const rct3::park::Side behind = ahead->opposite();
-                if (const auto up = rct3::park::path::edge_height(path, grid, *ahead), down = rct3::park::path::edge_height(path, grid, behind); up && down)
+                if (const auto up = rct3::park::path::edge_height(&path, &grid, *ahead), down = rct3::park::path::edge_height(&path, &grid, behind); up && down)
                     for (const rct3::park::Side side : { *ahead, behind })
                         for (const usize k : rct3::park::path::edge_corners(side))
                             corners[k] = side == *ahead ? *up : *down;
@@ -559,7 +559,7 @@ namespace rct3::simulation
         {
             open = 0;
             for (const rct3::park::Side side : rct3::park::kSides)
-                if (rct3::park::path::edge_height(path, grid, side))
+                if (rct3::park::path::edge_height(&path, &grid, side))
                     open |= static_cast<u8>(1U << simulation::network_side(side));
         }
         world.paths.set_corners(id, corners, open);
@@ -618,7 +618,7 @@ namespace rct3::simulation
         const auto inside = [&](i32 col, i32 row) { return col >= first.col && col <= last.col && row >= first.row && row <= last.row; };
         for (const save::model::PathTile& p : paths)
         {
-            if (!inside(p.col, p.row) || !(rct3::park::ground::is_ground_queue(p) || (!p.elevation && p.kind == save::model::PathKind::Ground)))
+            if (!inside(p.col, p.row) || !(rct3::park::ground::is_ground_queue(&p) || (!p.elevation && p.kind == save::model::PathKind::Ground)))
                 continue;
             const auto node = world.paths.find(node_spot(world.paths, p, was).first);
             if (!node)
@@ -771,7 +771,7 @@ namespace rct3::simulation
                         for (usize i = 0; i < open.size(); ++i)
                         {
                             const auto mark = [](usize step) { return (static_cast<f32>(step) + 0.5f) / static_cast<f32>(kOpenSteps) - 0.5f; };
-                            open[i] = rct3::park::pools::pool_water_at(pools, s, mark(i % kOpenSteps), mark(i / kOpenSteps));
+                            open[i] = rct3::park::pools::pool_water_at(&pools, &s, mark(i % kOpenSteps), mark(i / kOpenSteps));
                         }
                     }
                     else if (s.kind == rct3::park::pools::PoolKind::Jacuzzi)
@@ -1754,7 +1754,7 @@ namespace rct3::simulation
                 continue;
             any = true;
             const glm::vec3 leave = course->points.back();
-            const glm::vec3 heading = rct3::park::track::course_direction(*course, course->length());
+            const glm::vec3 heading = rct3::park::track::course_direction(&*course, course->length());
             Boats boats { .dock = { .leave = { leave.x, leave.z }, .heading = { heading.x, heading.z }, .enter = { course->points.front().x, course->points.front().z } } };
             boats.roams = ride.mode == save::model::OperatingMode::Boat;
             if (ride.options.fixed_speed > units::Pace { })

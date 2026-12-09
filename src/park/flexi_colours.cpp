@@ -89,7 +89,7 @@ namespace rct3::park
         return { mix(c.r), mix(c.g), mix(c.b) };
     }
 
-    FlexiColours flexi_colours(const std::array<i32, kFlexiSlotCount>& stored)
+    FlexiColours flexi_colours(std::array<i32, kFlexiSlotCount> stored)
     {
         FlexiColours out { };
         for (usize k = 0; k < kFlexiSlotCount; ++k)
@@ -120,27 +120,27 @@ namespace rct3::park
         return kSchemes[hash % kSchemes.size()];
     }
 
-    std::optional<PaletteImage> palette_image(const ovl::FlexiFrame& frame, u32 slots)
+    std::optional<PaletteImage> palette_image(const ovl::FlexiFrame* frame, u32 slots)
     {
-        const usize count = static_cast<usize>(frame.width) * frame.height;
-        if (count == 0 || frame.width > ovl::texture::kMaxImageSide || frame.height > ovl::texture::kMaxImageSide || frame.palette.size() < ovl::kFlexiPaletteSize || frame.pixels.size() < count || (frame.alpha && frame.alpha->size() < count))
+        const usize count = static_cast<usize>(frame->width) * frame->height;
+        if (count == 0 || frame->width > ovl::texture::kMaxImageSide || frame->height > ovl::texture::kMaxImageSide || frame->palette.size() < ovl::kFlexiPaletteSize || frame->pixels.size() < count || (frame->alpha && frame->alpha->size() < count))
             return std::nullopt;
         PaletteImage image;
-        image.width = frame.width;
-        image.height = frame.height;
+        image.width = frame->width;
+        image.height = frame->height;
         image.slots = slots & 7u;
         for (usize i = 0; i < image.palette.size(); ++i)
         {
             // Stored blue, green, red, unused.
-            const auto at = [&](usize k) { return std::to_integer<u8>(frame.palette[i * 4 + k]); };
+            const auto at = [&](usize k) { return std::to_integer<u8>(frame->palette[i * 4 + k]); };
             image.palette[i] = { at(2), at(1), at(0) };
         }
         image.indices.resize(count);
-        std::ranges::transform(frame.pixels.first(count), image.indices.begin(), [](std::byte b) { return std::to_integer<u8>(b); });
-        if (frame.alpha)
+        std::ranges::transform(frame->pixels.first(count), image.indices.begin(), [](std::byte b) { return std::to_integer<u8>(b); });
+        if (frame->alpha)
         {
             image.alpha.resize(count);
-            std::ranges::transform(frame.alpha->first(count), image.alpha.begin(), [](std::byte b) { return std::to_integer<u8>(b); });
+            std::ranges::transform(frame->alpha->first(count), image.alpha.begin(), [](std::byte b) { return std::to_integer<u8>(b); });
         }
         return image;
     }
@@ -155,27 +155,27 @@ namespace rct3::park
         return colours;
     }
 
-    ovl::texture::RgbaImage paint(const PaletteImage& image, FlexiColours colours)
+    ovl::texture::RgbaImage paint(const PaletteImage* image, FlexiColours colours)
     {
-        std::array<Rgb, 256> palette = image.palette;
+        std::array<Rgb, 256> palette = image->palette;
         for (usize k = 0; k < kFlexiSlotCount; ++k)
         {
-            if ((image.slots & (1u << k)) == 0)
+            if ((image->slots & (1u << k)) == 0)
                 continue;
             for (usize s = 0; s < kFlexiShades; ++s)
                 palette[1 + k * kFlexiShades + s] = flexi_shade(colours[k], s);
         }
         ovl::texture::RgbaImage out;
-        out.width = image.width;
-        out.height = image.height;
-        out.pixels.resize(image.indices.size() * 4);
-        for (usize i = 0; i < image.indices.size(); ++i)
+        out.width = image->width;
+        out.height = image->height;
+        out.pixels.resize(image->indices.size() * 4);
+        for (usize i = 0; i < image->indices.size(); ++i)
         {
-            const Rgb c = palette[image.indices[i]];
+            const Rgb c = palette[image->indices[i]];
             out.pixels[i * 4 + 0] = c.r;
             out.pixels[i * 4 + 1] = c.g;
             out.pixels[i * 4 + 2] = c.b;
-            out.pixels[i * 4 + 3] = image.alpha.empty() ? 255 : image.alpha[i];
+            out.pixels[i * 4 + 3] = image->alpha.empty() ? 255 : image->alpha[i];
         }
         return out;
     }

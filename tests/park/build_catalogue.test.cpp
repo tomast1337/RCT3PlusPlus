@@ -64,7 +64,7 @@ TEST_CASE("a stall is offered in its shop list")
     bytes.resize(0x30, std::byte { 0 });
     const auto overlay = make_record_overlay(1, pool, "Fizz:sta", bytes, { { 4, "FizzName:txt" }, { 0xC, "FizzIcon:gsi" } });
     std::vector<BuildItem> items;
-    add_build_items(overlay, "Style/Made/Style", items);
+    add_build_items(&overlay, "Style/Made/Style", &items);
     REQUIRE(items.size() == 1);
     CHECK(items[0].list == BuildList::DrinkShops);
     CHECK(items[0].kind == BuildKind::Shop);
@@ -88,7 +88,7 @@ TEST_CASE("a park offers what it made available and invented")
         return r;
     };
     content.entries = { entry("Style/Made/style", "Fizz", true, true, false), entry("Style/Made/style", "Later", true, false, false), entry("Style/Made/style", "Gone", true, true, true) };
-    const BuildOffer offer(content);
+    const BuildOffer offer(&content);
     CHECK(offer.known());
     const auto item = [](std::string symbol) {
         BuildItem i;
@@ -96,16 +96,23 @@ TEST_CASE("a park offers what it made available and invented")
         i.symbol = std::move(symbol);
         return i;
     };
-    CHECK(offer.offers(item("Fizz")));
-    CHECK(offer.offers(item("fizz")));
-    CHECK_FALSE(offer.offers(item("Later")));
-    CHECK_FALSE(offer.offers(item("Gone")));
-    CHECK(offer.offers(item("Unlisted")));                          // Added later, as the expansions' items are to older parks
-    CHECK(offer.state(item("Later")) == BuildOffer::State::Hidden); // Only attractions are invented
+    const auto build_item = item("Fizz");
+    CHECK(offer.offers(&build_item));
+    const auto build_item_2 = item("fizz");
+    CHECK(offer.offers(&build_item_2));
+    const auto build_item_3 = item("Later");
+    CHECK_FALSE(offer.offers(&build_item_3));
+    const auto build_item_4 = item("Gone");
+    CHECK_FALSE(offer.offers(&build_item_4));
+    const auto build_item_5 = item("Later");
+    const auto build_item_7 = item("Unlisted");
+    CHECK(offer.offers(&build_item_7));                             // Added later, as the expansions' items are to older parks
+    CHECK(offer.state(&build_item_5) == BuildOffer::State::Hidden); // Only attractions are invented
 
     const BuildOffer open;
     CHECK_FALSE(open.known());
-    CHECK(open.offers(item("Unlisted")));
+    const auto build_item_6 = item("Unlisted");
+    CHECK(open.offers(&build_item_6));
 }
 
 TEST_CASE("an attraction made available but not invented is locked, and an entry listed twice takes the most")
@@ -122,17 +129,21 @@ TEST_CASE("an attraction made available but not invented is locked, and an entry
         return r;
     };
     content.entries = { entry("Later", false, false), entry("Secret", false, true), entry("Twice", false, false), entry("Twice", true, false) };
-    const BuildOffer offer(content);
+    const BuildOffer offer(&content);
     const auto item = [](std::string symbol) {
         BuildItem i;
         i.overlay = "Style/Made/Style";
         i.symbol = std::move(symbol);
         return i;
     };
-    CHECK(offer.state(item("Later")) == BuildOffer::State::Locked);
-    CHECK_FALSE(offer.offers(item("Later")));
-    CHECK(offer.state(item("Secret")) == BuildOffer::State::Hidden);
-    CHECK(offer.state(item("Twice")) == BuildOffer::State::Offered);
+    const auto build_item = item("Later");
+    CHECK(offer.state(&build_item) == BuildOffer::State::Locked);
+    const auto build_item_2 = item("Later");
+    CHECK_FALSE(offer.offers(&build_item_2));
+    const auto build_item_3 = item("Secret");
+    CHECK(offer.state(&build_item_3) == BuildOffer::State::Hidden);
+    const auto build_item_4 = item("Twice");
+    CHECK(offer.state(&build_item_4) == BuildOffer::State::Offered);
 }
 
 TEST_CASE("a species gives an animal item for each animal, under the species")
@@ -153,7 +164,7 @@ TEST_CASE("a species gives an animal item for each animal, under the species")
     std::copy(price.begin(), price.end(), bytes.begin() + 0x40 + 0x14);
     const auto overlay = make_record_overlay(5, pool, "wombat:was", bytes, { { 8, "WombatName:txt" }, { 0x10, "WombatIcon:gsi" }, { 0x40 + 0x1C, "BigWombat:txt" } });
     std::vector<BuildItem> items;
-    add_build_items(overlay, "Wild/Animals", items);
+    add_build_items(&overlay, "Wild/Animals", &items);
     REQUIRE(items.size() == 1);
     const BuildItem& a = items[0];
     CHECK(a.list == BuildList::Animals);
@@ -180,7 +191,7 @@ TEST_CASE("a park offers the species it unlocked, and every fence, shelter and t
     shut.symbol = "koala";
     shut.unlocked = false;
     content.entries = { open, shut };
-    const BuildOffer offer(content);
+    const BuildOffer offer(&content);
     const auto item = [](BuildKind kind, std::string symbol) {
         BuildItem i;
         i.kind = kind;
@@ -188,13 +199,20 @@ TEST_CASE("a park offers the species it unlocked, and every fence, shelter and t
         i.symbol = std::move(symbol);
         return i;
     };
-    CHECK(offer.offers(item(BuildKind::Animal, "Wombat")));
-    CHECK_FALSE(offer.offers(item(BuildKind::Animal, "koala")));
-    CHECK(offer.offers(item(BuildKind::EnclosureFence, "Rope")));
-    CHECK(offer.offers(item(BuildKind::Shelter, "Den")));
-    CHECK(offer.offers(item(BuildKind::AnimalToy, "Hoop")));
+    const auto build_item = item(BuildKind::Animal, "Wombat");
+    CHECK(offer.offers(&build_item));
+    const auto build_item_2 = item(BuildKind::Animal, "koala");
+    CHECK_FALSE(offer.offers(&build_item_2));
+    const auto build_item_3 = item(BuildKind::EnclosureFence, "Rope");
+    CHECK(offer.offers(&build_item_3));
+    const auto build_item_4 = item(BuildKind::Shelter, "Den");
+    CHECK(offer.offers(&build_item_4));
+    const auto build_item_5 = item(BuildKind::AnimalToy, "Hoop");
+    CHECK(offer.offers(&build_item_5));
     // A park that records no species offers them all.
-    CHECK(BuildOffer(rct3::save::model::RequiredContent { }).offers(item(BuildKind::Animal, "koala")));
+    const auto build_item_6 = item(BuildKind::Animal, "koala");
+    const rct3::save::model::RequiredContent required_content;
+    CHECK(BuildOffer(&required_content).offers(&build_item_6));
 }
 
 TEST_CASE("a park offers scenery by its kind: what research invents once invented, the rest when available")
@@ -215,30 +233,31 @@ TEST_CASE("a park offers scenery by its kind: what research invents once invente
     const BuildItem support = item("Column", 12, 1000); // not put up for its looks
     const BuildItem named = item("Statue", 7, 1500, true);
     const BuildItem sign = item("Sign", 32, 1800);
-    CHECK(rct3::park::researchable(bench));
-    CHECK_FALSE(rct3::park::researchable(gate));
-    CHECK_FALSE(rct3::park::researchable(support));
-    CHECK_FALSE(rct3::park::researchable(named));
+    CHECK(rct3::park::researchable(&bench));
+    CHECK_FALSE(rct3::park::researchable(&gate));
+    CHECK_FALSE(rct3::park::researchable(&support));
+    CHECK_FALSE(rct3::park::researchable(&named));
 
     rct3::save::model::RequiredContent content;
     for (const BuildItem* i : { &bench, &gate, &support, &named })
         content.entries.push_back({ .kind = AssetKind::Scenery, .overlay_stem = i->overlay, .symbol = i->symbol, .available = true });
     // Invented and hidden, as the game's fireworks are in every park: hidden says nothing.
     content.entries.push_back({ .kind = AssetKind::Scenery, .overlay_stem = sign.overlay, .symbol = sign.symbol, .available = true, .hidden = true, .invented = true });
-    const BuildOffer offer(content);
-    CHECK(offer.state(bench) == BuildOffer::State::Locked);
-    CHECK(offer.offers(gate));
-    CHECK(offer.offers(support));
-    CHECK(offer.offers(named));
-    CHECK(offer.offers(sign));
-    CHECK(offer.offers(item("Unlisted", 7, 1500)));
+    const BuildOffer offer(&content);
+    CHECK(offer.state(&bench) == BuildOffer::State::Locked);
+    CHECK(offer.offers(&gate));
+    CHECK(offer.offers(&support));
+    CHECK(offer.offers(&named));
+    CHECK(offer.offers(&sign));
+    const auto build_item = item("Unlisted", 7, 1500);
+    CHECK(offer.offers(&build_item));
 
     content.entries[0].invented = true;
-    CHECK(BuildOffer(content).offers(bench));
+    CHECK(BuildOffer(&content).offers(&bench));
     content.entries[0].available = false;
     content.entries[2].available = false;
-    CHECK(BuildOffer(content).state(bench) == BuildOffer::State::Hidden);
-    CHECK(BuildOffer(content).state(support) == BuildOffer::State::Hidden);
+    CHECK(BuildOffer(&content).state(&bench) == BuildOffer::State::Hidden);
+    CHECK(BuildOffer(&content).state(&support) == BuildOffer::State::Hidden);
 }
 
 TEST_CASE("a park offers path styles it invented, and the plain ones when available")
@@ -249,7 +268,7 @@ TEST_CASE("a park offers path styles it invented, and the plain ones when availa
     content.entries.push_back({ .kind = AssetKind::PathType, .symbol = "Plain", .available = true });
     content.entries.push_back({ .kind = AssetKind::QueueType, .symbol = "Gold", .available = true, .invented = true });
     content.entries.push_back({ .kind = AssetKind::PathType, .symbol = "Dirt", .available = false, .invented = true });
-    const BuildOffer offer(content);
+    const BuildOffer offer(&content);
     CHECK_FALSE(offer.offers_path("tarmac", false));
     CHECK(offer.offers_path("Plain", true));
     CHECK(offer.offers_path("Gold", false));
@@ -266,7 +285,7 @@ TEST_CASE("items of an overlay that gives only its theme's number take the theme
     items[1].style_index = 3;
     items[2].style_index = 5;
     std::vector<BuildItem> named = items;
-    name_styles(named);
+    name_styles(&named);
     CHECK(named[1].style == "Moon");
     CHECK(named[1].style_title == "Lunar");
     CHECK(named[2].style.empty());
@@ -284,8 +303,12 @@ TEST_CASE("a park offering one list of rides hides the other rides and shops, no
         i.list = list;
         return i;
     };
-    CHECK(offer.state(item(BuildList::Coasters)) == BuildOffer::State::Offered);
-    CHECK(offer.state(item(BuildList::ThrillRides)) == BuildOffer::State::Hidden);
-    CHECK(offer.state(item(BuildList::FoodShops)) == BuildOffer::State::Hidden);
-    CHECK(offer.state(item(BuildList::Trees)) == BuildOffer::State::Offered);
+    const auto build_item = item(BuildList::Coasters);
+    CHECK(offer.state(&build_item) == BuildOffer::State::Offered);
+    const auto build_item_2 = item(BuildList::ThrillRides);
+    CHECK(offer.state(&build_item_2) == BuildOffer::State::Hidden);
+    const auto build_item_3 = item(BuildList::FoodShops);
+    CHECK(offer.state(&build_item_3) == BuildOffer::State::Hidden);
+    const auto build_item_4 = item(BuildList::Trees);
+    CHECK(offer.state(&build_item_4) == BuildOffer::State::Offered);
 }

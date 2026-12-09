@@ -73,7 +73,7 @@ namespace rct3::simulation::actions
                 stall.items.insert(stall.items.begin() + std::clamp<std::ptrdiff_t>(action.value, 0, std::ssize(stall.items)), action.items.front());
                 break;
             case MoveItem:
-                rct3::park::ride::move_item(stall, action.item, static_cast<usize>(std::max(action.value, 0)));
+                rct3::park::ride::move_item(&stall, action.item, static_cast<usize>(std::max(action.value, 0)));
                 break;
             case ItemExtras:
                 stall.items[action.item].extras = static_cast<u32>(action.value);
@@ -94,14 +94,14 @@ namespace rct3::simulation::actions
         for (usize i = 0; i < world.rides.stalls.size(); ++i)
         {
             save::model::Stall& s = world.rides.stalls[i];
-            if (i != index && !(stall.sync && rct3::park::ride::same_kind(s, stall)))
+            if (i != index && !(stall.sync && rct3::park::ride::same_kind(&s, &stall)))
                 continue;
             // shortcut: a stall left with nothing to sell closes; the game's way with it is not known,
             // upgrade once it is.
             if (s.items.empty() && s.base.state == save::model::AttractionState::Open)
                 put_in_state(world.sim, s.base, save::model::AttractionState::Closed);
             // An item put on brings the extras it takes.
-            rct3::park::ride::offer_extras(s, world.carried.items);
+            rct3::park::ride::offer_extras(&s, world.carried.items);
             restock(world.sim, s, world.carried);
             // One that had nothing to sell was never joined to the paths; it is once it has.
             bool joined = false;

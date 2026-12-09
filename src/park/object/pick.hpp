@@ -21,10 +21,10 @@ namespace rct3::park::object
 {
 
     /// How far along `ray` it first meets the ground, if it does within `reach`.
-    [[nodiscard]] std::optional<f32> ground_hit(const Ray& ray, const save::model::TerrainGrid& grid, f32 reach = kFar);
+    [[nodiscard]] std::optional<f32> ground_hit(Ray ray, const save::model::TerrainGrid* grid, f32 reach = kFar);
 
     /// How far along `ray` it first enters the box from `low` to `high`, if it does.
-    [[nodiscard]] std::optional<f32> box_hit(const Ray& ray, glm::vec3 low, glm::vec3 high);
+    [[nodiscard]] std::optional<f32> box_hit(Ray ray, glm::vec3 low, glm::vec3 high);
 
     /// One of several things a line of sight passes through, and how far along it.
     struct PickHit
@@ -50,25 +50,25 @@ namespace rct3::park::object
     };
 
     /// The boxes of those of `objects` that have a model with a shape, by rising object index.
-    [[nodiscard]] std::vector<PickBox> pick_boxes(std::span<const save::model::PlacedObject> objects, const ObjectModels& models, const save::model::TerrainGrid& grid, const Fitted& fitted);
+    [[nodiscard]] std::vector<PickBox> pick_boxes(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, const Fitted* fitted);
 
     /// Brings `boxes`, by rising object index, up to date with `places`: the objects in `changed` (by index,
     /// rising) get theirs worked out again, if their model has a shape, and the others keep the ones they had.
-    void update_pick_boxes(std::vector<PickBox>& boxes, const ObjectPlaces& places, std::span<const usize> changed);
+    void update_pick_boxes(std::vector<PickBox>* boxes, const ObjectPlaces* places, std::span<const usize> changed);
 
     /// The nearest of `boxes` for whose object `wanted` holds (by index) that `ray` passes through before it
     /// reaches the ground.
-    [[nodiscard]] std::optional<PickHit> pick_object(const Ray& ray, std::span<const PickBox> boxes, const save::model::TerrainGrid& grid, const std::function<bool(usize)>& wanted);
+    [[nodiscard]] std::optional<PickHit> pick_object(Ray ray, std::span<const PickBox> boxes, const save::model::TerrainGrid* grid, const std::function<bool(usize)>& wanted);
 
     /// The nearest object among `objects` for which `wanted` holds that `ray` passes through before it reaches
     /// the ground.
-    [[nodiscard]] std::optional<PickHit> pick_object(const Ray& ray, std::span<const save::model::PlacedObject> objects, const ObjectModels& models, const save::model::TerrainGrid& grid, const Fitted& fitted, const std::function<bool(const save::model::PlacedObject&)>& wanted);
+    [[nodiscard]] std::optional<PickHit> pick_object(Ray ray, std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, const Fitted* fitted, const std::function<bool(const save::model::PlacedObject&)>& wanted);
 
     /// The corners of the box `object` is hit in, in the park; none when it has no model.
-    [[nodiscard]] std::vector<glm::vec3> object_corners(const save::model::PlacedObject& object, const ObjectModels& models, const save::model::TerrainGrid& grid, const Fitted& fitted);
+    [[nodiscard]] std::vector<glm::vec3> object_corners(const save::model::PlacedObject* object, const ObjectModels* models, const save::model::TerrainGrid* grid, const Fitted* fitted);
 
     /// The nearest of the people placed in the park by `placements` (each from their own space) that `ray`
     /// passes through before it reaches the ground.
-    [[nodiscard]] std::optional<PickHit> pick_person(const Ray& ray, std::span<const glm::mat4> placements, const save::model::TerrainGrid& grid);
+    [[nodiscard]] std::optional<PickHit> pick_person(Ray ray, std::span<const glm::mat4> placements, const save::model::TerrainGrid* grid);
 
 } // namespace rct3::park::object

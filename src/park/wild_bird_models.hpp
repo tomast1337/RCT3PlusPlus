@@ -57,10 +57,10 @@ namespace rct3::park
 
     /// Reads the bird in the overlay `overlay` (a stem, or either of its files) whose finest mesh is named
     /// `mesh`, with the picture `picture`. Nothing when either is missing.
-    [[nodiscard]] std::optional<BirdModel> read_bird_model(const std::filesystem::path& overlay, std::string_view mesh, std::string_view picture);
+    [[nodiscard]] std::optional<BirdModel> read_bird_model(const std::filesystem::path* overlay, std::string_view mesh, std::string_view picture);
 
     /// How long `motion` takes, 0 when the model has none.
-    [[nodiscard]] f32 motion_seconds(const BirdModel& model, BirdMotion motion);
+    [[nodiscard]] f32 motion_seconds(const BirdModel* model, BirdMotion motion);
 
     struct PlacedBird
     {

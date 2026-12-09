@@ -75,10 +75,10 @@ TEST_CASE("a line meets a box where it enters it, and misses a box beside it")
 TEST_CASE("a line looking down meets the ground at its height, and nothing off the map")
 {
     const save::model::TerrainGrid g = flat(3);
-    REQUIRE(ground_hit(down_at(6, 6), g));
-    CHECK(*ground_hit(down_at(6, 6), g) == doctest::Approx(47).epsilon(0.001));
-    CHECK_FALSE(ground_hit(down_at(-20, 6), g));
-    CHECK_FALSE(ground_hit({ { 6, 50, 6 }, { 0, 1, 0 } }, g));
+    REQUIRE(ground_hit(down_at(6, 6), &g));
+    CHECK(*ground_hit(down_at(6, 6), &g) == doctest::Approx(47).epsilon(0.001));
+    CHECK_FALSE(ground_hit(down_at(-20, 6), &g));
+    CHECK_FALSE(ground_hit({ { 6, 50, 6 }, { 0, 1, 0 } }, &g));
 }
 
 TEST_CASE("the nearest wanted object on the line is picked")
@@ -88,13 +88,14 @@ TEST_CASE("the nearest wanted object on the line is picked")
     models.emplace("Things/Things|Cube", cube());
     const std::vector<save::model::PlacedObject> objects { placed_object(1, 0), placed_object(2, 1) };
     // Tile 1's middle is at x 6.
-    CHECK(index_of(pick_object(down_at(6, 2), objects, models, g, { }, any)) == 1u);
-    CHECK(index_of(pick_object(down_at(2, 2), objects, models, g, { }, any)) == 0u);
-    CHECK_FALSE(pick_object(down_at(13, 13), objects, models, g, { }, any));
+    const Fitted fitted;
+    CHECK(index_of(pick_object(down_at(6, 2), objects, &models, &g, &fitted, any)) == 1u);
+    CHECK(index_of(pick_object(down_at(2, 2), objects, &models, &g, &fitted, any)) == 0u);
+    CHECK_FALSE(pick_object(down_at(13, 13), objects, &models, &g, &fitted, any));
     // Looking along the row, the nearer one hides the farther.
     const Ray along { { -10, 1, 2 }, { 1, 0, 0 } };
-    CHECK(index_of(pick_object(along, objects, models, g, { }, any)) == 0u);
-    CHECK(index_of(pick_object(along, objects, models, g, { }, [](const save::model::PlacedObject& o) { return o.id == 2; })) == 1u);
+    CHECK(index_of(pick_object(along, objects, &models, &g, &fitted, any)) == 0u);
+    CHECK(index_of(pick_object(along, objects, &models, &g, &fitted, [](const save::model::PlacedObject& o) { return o.id == 2; })) == 1u);
 }
 
 TEST_CASE("ground in front hides an object, and a fitted object is found where it was fitted")
@@ -106,28 +107,31 @@ TEST_CASE("ground in front hides an object, and a fitted object is found where i
     // A hill on tile 0 stands between the line and the object.
     g.cells[0].corners = { 10, 10, 10, 10 };
     const Ray along { { -10, 1, 2 }, { 1, 0, 0 } };
-    CHECK_FALSE(pick_object(along, objects, models, g, { }, any));
+    const Fitted fitted_2;
+    CHECK_FALSE(pick_object(along, objects, &models, &g, &fitted_2, any));
 
     const Fitted fitted { { 1, glm::translate(glm::mat4(1.0f), glm::vec3(10, 0, 10)) } };
-    CHECK(index_of(pick_object(down_at(10, 10), objects, models, flat(0), fitted, any)) == 0u);
-    CHECK_FALSE(pick_object(down_at(6, 2), objects, models, flat(0), fitted, any));
+    const auto terrain_grid_2 = flat(0);
+    CHECK(index_of(pick_object(down_at(10, 10), objects, &models, &terrain_grid_2, &fitted, any)) == 0u);
+    const auto terrain_grid = flat(0);
+    CHECK_FALSE(pick_object(down_at(6, 2), objects, &models, &terrain_grid, &fitted, any));
 }
 
 TEST_CASE("the nearest person on the line is picked, unless the ground is in front")
 {
     const save::model::TerrainGrid g = flat(0);
     const std::vector<glm::mat4> people { glm::translate(glm::mat4(1.0f), glm::vec3(2, 0, 2)), glm::translate(glm::mat4(1.0f), glm::vec3(6, 0, 2)) };
-    CHECK(index_of(pick_person(down_at(6, 2), people, g)) == 1u);
-    CHECK_FALSE(pick_person(down_at(10, 10), people, g));
+    CHECK(index_of(pick_person(down_at(6, 2), people, &g)) == 1u);
+    CHECK_FALSE(pick_person(down_at(10, 10), people, &g));
     // Looking along the row at head height, the nearer one hides the farther; the hit is where the box starts.
-    const auto along = pick_person({ { -10, 1.5f, 2 }, { 1, 0, 0 } }, people, g);
+    const auto along = pick_person({ { -10, 1.5f, 2 }, { 1, 0, 0 } }, people, &g);
     CHECK(index_of(along) == 0u);
     CHECK(along.transform([](const PickHit& h) { return h.distance; }).value_or(-1) == doctest::Approx(12 - 0.4f));
     // Above their heads, nobody.
-    CHECK_FALSE(pick_person({ { -10, 2.5f, 2 }, { 1, 0, 0 } }, people, g));
+    CHECK_FALSE(pick_person({ { -10, 2.5f, 2 }, { 1, 0, 0 } }, people, &g));
     save::model::TerrainGrid hill = g;
     hill.cells[0].corners = { 10, 10, 10, 10 };
-    CHECK_FALSE(pick_person({ { -10, 1.5f, 2 }, { 1, 0, 0 } }, people, hill));
+    CHECK_FALSE(pick_person({ { -10, 1.5f, 2 }, { 1, 0, 0 } }, people, &hill));
 }
 
 TEST_CASE("kept places and boxes are worked out again only for the objects that changed")
@@ -141,8 +145,9 @@ TEST_CASE("kept places and boxes are worked out again only for the objects that 
     ObjectPlaces places;
     std::vector<PickBox> boxes;
     const auto update = [&] {
-        const std::vector<usize> changed = update_places(places, objects, models, g, { });
-        update_pick_boxes(boxes, places, changed);
+        const Fitted fitted;
+        const std::vector<usize> changed = update_places(&places, objects, &models, &g, &fitted);
+        update_pick_boxes(&boxes, &places, changed);
         return changed;
     };
     CHECK(update() == std::vector<usize> { 0, 1, 2 });
@@ -152,8 +157,8 @@ TEST_CASE("kept places and boxes are worked out again only for the objects that 
     objects[1].col = 3;
     CHECK(update() == std::vector<usize> { 1 });
     const auto wanted = [](usize) { return true; };
-    CHECK(index_of(pick_object(down_at(14, 2), boxes, g, wanted)) == 1u);
-    CHECK_FALSE(pick_object(down_at(6, 2), boxes, g, wanted));
+    CHECK(index_of(pick_object(down_at(14, 2), boxes, &g, wanted)) == 1u);
+    CHECK_FALSE(pick_object(down_at(6, 2), boxes, &g, wanted));
 
     // A model loaded later is found for the object that had none.
     models.emplace("Things/Things|Rock", cube());
@@ -170,5 +175,5 @@ TEST_CASE("kept places and boxes are worked out again only for the objects that 
     CHECK(update() == std::vector<usize> { 0, 1 });
     REQUIRE(boxes.size() == 2);
     CHECK(boxes[1].object_index == 1);
-    CHECK(index_of(pick_object(down_at(14, 2), boxes, g, wanted)) == 0u);
+    CHECK(index_of(pick_object(down_at(14, 2), boxes, &g, wanted)) == 0u);
 }

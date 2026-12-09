@@ -37,16 +37,16 @@ TEST_CASE("a bone carries the bones hung from it, between its keys")
     turn.rotations[1] = { { 0, 2 }, { { 0, 0, 0 }, { 0, std::numbers::pi_v<f32> / 2, 0 } } };
     rig.motions = { turn };
 
-    const auto standing = bone_moves(rig, 0, 0);
+    const auto standing = bone_moves(&rig, 0, 0);
     CHECK(near(glm::vec3(standing[0] * glm::vec4(1, 0, 0, 1)), { 1, 0, 0 }));
     // Halfway, an eighth of a turn: the hung bone has swung from +x towards -z, and its up stays up.
     const f32 r = std::numbers::sqrt2_v<f32> / 2;
-    const auto halfway = bone_moves(rig, 0, 1);
+    const auto halfway = bone_moves(&rig, 0, 1);
     CHECK(near(glm::vec3(halfway[0] * glm::vec4(1, 0, 0, 1)), { r, 0, -r }));
     CHECK(near(glm::vec3(halfway[0] * glm::vec4(1, 1, 0, 1)), { r, 1, -r }));
     // Past its last key a motion holds it; one the rig lacks leaves it standing.
-    CHECK(near(glm::vec3(bone_moves(rig, 0, 5)[0] * glm::vec4(1, 0, 0, 1)), { 0, 0, -1 }));
-    CHECK(near(glm::vec3(bone_moves(rig, 3, 1)[0] * glm::vec4(1, 0, 0, 1)), { 1, 0, 0 }));
+    CHECK(near(glm::vec3(bone_moves(&rig, 0, 5)[0] * glm::vec4(1, 0, 0, 1)), { 0, 0, -1 }));
+    CHECK(near(glm::vec3(bone_moves(&rig, 3, 1)[0] * glm::vec4(1, 0, 0, 1)), { 1, 0, 0 }));
 }
 
 TEST_CASE("a flat ride starts, runs round and stops within its ride, and stands between rides")

@@ -91,7 +91,7 @@ namespace rct3::scene::park
         /// The price of `piece` in `style`, dearer the higher it is raised.
         units::Money piece_price(const rct3::park::path::PathStyle* style, const rct3::park::NextPiece* piece, const save::model::TerrainGrid* grid)
         {
-            return rct3::park::piece_price(*piece, *grid, style->piece_cost);
+            return rct3::park::piece_price(*piece, grid, style->piece_cost);
         }
 
         bool offered(const rct3::park::BuildOffer* offer, const rct3::park::path::PathStyle* style)
@@ -158,7 +158,7 @@ namespace rct3::scene::park
                         area.push_back(t);
                 }
             }
-            rct3::park::path::DragPlan plan = rct3::park::path::plan_drag(area, scene->grid, f.paths, f.solids);
+            rct3::park::path::DragPlan plan = rct3::park::path::plan_drag(area, &scene->grid, f.paths, f.solids);
             if (!f.brush.empty())
                 return plan;
             return plan.lay.empty() ? std::nullopt : std::optional(std::move(plan));
@@ -179,9 +179,9 @@ namespace rct3::scene::park
             const units::Money cost = next_cost(&f.styles[*f.style]);
             // shortcut: routes are one tile wide whatever the brush size; widen them once raised runs beside each
             // other can be checked lane by lane.
-            if (auto route = rct3::park::path::find_route(f.builder, *f.route_goal, scene->grid, f.paths, cost, f.route_goal_height, f.solids, f.straight))
+            if (auto route = rct3::park::path::find_route(&f.builder, *f.route_goal, &scene->grid, f.paths, cost, f.route_goal_height, f.solids, f.straight))
                 return { std::move(route), false };
-            auto through = rct3::park::path::find_route(f.builder, *f.route_goal, scene->grid, f.paths, cost, f.route_goal_height, std::nullopt, f.straight);
+            auto through = rct3::park::path::find_route(&f.builder, *f.route_goal, &scene->grid, f.paths, cost, f.route_goal_height, std::nullopt, f.straight);
             const bool blocked = through.has_value();
             return { std::move(through), blocked };
         }
@@ -189,7 +189,7 @@ namespace rct3::scene::park
         units::Money route_cost(const ParkScene* scene, const std::vector<rct3::park::path::RouteStep>* route)
         {
             const ParkFootpaths& f = scene->footpaths;
-            return rct3::park::path::route_price(*route, f.builder, scene->grid, f.paths, next_cost(&f.styles[*f.style]));
+            return rct3::park::path::route_price(*route, &f.builder, &scene->grid, f.paths, next_cost(&f.styles[*f.style]));
         }
 
         u64 unused_id(const ParkScene* scene)
@@ -222,13 +222,13 @@ namespace rct3::scene::park
         /// the new tiles and the neighbours whose edges they change, as the ground will draw them.
         rct3::park::TerrainMesh ground_ghost(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, std::span<const save::model::PathTile> with, std::span<const save::model::Tile> spots, glm::vec4 tint)
         {
-            const std::vector<rct3::park::ground::PavedTile> laid = rct3::park::ground::lay_pavings(with, scene->footpaths.pavings, scene->grid);
+            const std::vector<rct3::park::ground::PavedTile> laid = rct3::park::ground::lay_pavings(with, scene->footpaths.pavings, &scene->grid);
             std::vector<save::model::PathTile> paved(with.begin(), with.end());
             for (const rct3::park::ground::PavedTile& t : laid)
                 paved.push_back(t.path);
-            rct3::park::ground::GroundPathMap map = rct3::park::ground::ground_path_map(paved, scene->grid);
+            rct3::park::ground::GroundPathMap map = rct3::park::ground::ground_path_map(paved, &scene->grid);
             map.walls = scene->footpaths.walls;
-            rct3::park::ground::seal_pavings(map, laid, scene->footpaths.pavings);
+            rct3::park::ground::seal_pavings(&map, laid, scene->footpaths.pavings);
             picture_styles(device, scene, assets, &map.styles);
             // Built only round the spots: only_tiles keeps them and those beside them.
             std::optional<rct3::park::TileRect> area;
@@ -239,11 +239,12 @@ namespace rct3::scene::park
             }
             if (!area)
                 return { };
-            rct3::park::TerrainMesh mesh = rct3::park::ground::ground_path_mesh(map, scene->grid, area);
-            rct3::park::ground::GroundQueues queues = rct3::park::ground::ground_queues(paved, scene->grid, area);
+            rct3::park::TerrainMesh mesh = rct3::park::ground::ground_path_mesh(&map, &scene->grid, area);
+            rct3::park::ground::GroundQueues queues = rct3::park::ground::ground_queues(paved, &scene->grid, area);
             picture_queues(device, scene, assets, &queues.paintings);
-            rct3::park::add_ground(mesh, queues.mesh);
-            rct3::park::TerrainMesh ghost = rct3::park::only_tiles(mesh, scene->grid, around(&scene->grid, spots));
+            rct3::park::add_ground(&mesh, &queues.mesh);
+            const auto vector_2 = around(&scene->grid, spots);
+            rct3::park::TerrainMesh ghost = rct3::park::only_tiles(&mesh, &scene->grid, &vector_2);
             for (rct3::park::GroundVertex& v : ghost.vertices)
             {
                 v.colour = tint;
@@ -264,7 +265,7 @@ namespace rct3::scene::park
             {
                 if (!std::ranges::contains(f.remove_marked, p.id) && p.id != f.remove_hover)
                     continue;
-                if (!p.elevation || rct3::park::ground::is_ground_queue(p))
+                if (!p.elevation || rct3::park::ground::is_ground_queue(&p))
                 {
                     ground.push_back(p);
                     spots.push_back({ p.col, p.row });
@@ -273,7 +274,7 @@ namespace rct3::scene::park
                     decks.push_back(*deck);
             }
             f.ghost = ground_ghost(device, scene, assets, ground, spots, kRefusedTint);
-            f.raised_ghost = rct3::park::object::object_mesh(decks, scene->models, scene->grid);
+            f.raised_ghost = rct3::park::object::object_mesh(decks, &scene->models, &scene->grid);
             for (rct3::park::GroundVertex& v : f.raised_ghost.vertices)
                 v.colour *= kRefusedTint;
             ghost_textures(device, scene, &f.raised_ghost);
@@ -296,7 +297,7 @@ namespace rct3::scene::park
             {
                 trial.heading = step.heading;
                 trial.slope = step.slope;
-                if (!rct3::park::lay_path(trial, with, step.piece, style.name, id, step.piece.ground ? 0 : id + 1))
+                if (!rct3::park::lay_path(&trial, &with, step.piece, style.name, id, step.piece.ground ? 0 : id + 1))
                     continue;
                 if (style.queue)
                     with.back().surface_colours = std::array<i32, 3> { };
@@ -311,7 +312,7 @@ namespace rct3::scene::park
             // not shown; show them once routes are laid often enough to need it.
             std::vector<save::model::PlacedObject> shown;
             for (const usize i : raised)
-                shown.push_back(rct3::park::path::deck_object(style, with[i], with, scene->grid, with[i].elevation->scenery_ref));
+                shown.push_back(rct3::park::path::deck_object(&style, &with[i], with, &scene->grid, with[i].elevation->scenery_ref));
             std::erase_if(shown, [&](const save::model::PlacedObject& o) { return !load_object_model(scene, &f.models, assets, &o); });
             if (const rct3::park::support::SupportSets* sets = support_sets(scene, assets); sets != nullptr && !shown.empty())
             {
@@ -321,7 +322,7 @@ namespace rct3::scene::park
                         shown.push_back(std::move(o));
                 }
             }
-            f.raised_ghost = rct3::park::object::object_mesh(shown, scene->models, scene->grid);
+            f.raised_ghost = rct3::park::object::object_mesh(shown, &scene->models, &scene->grid);
             for (rct3::park::GroundVertex& v : f.raised_ghost.vertices)
                 v.colour *= tint;
             ghost_textures(device, scene, &f.raised_ghost);
@@ -335,14 +336,14 @@ namespace rct3::scene::park
             // Pointing at a path's edge shows what would go on from there instead of the trail's next piece.
             const rct3::park::FootpathBuilder& b = f.hover ? *f.hover : f.builder;
             if (f.hover)
-                allowed = rct3::park::lay_problem(b, scene->grid, f.paths, f.solids) == rct3::park::LayProblem::None;
+                allowed = rct3::park::lay_problem(&b, &scene->grid, f.paths, f.solids) == rct3::park::LayProblem::None;
             f.ghost = { };
             f.raised_ghost = { };
             f.arrow = { };
             f.under_ground = false;
-            if (const auto next = rct3::park::next_piece(b, scene->grid); next && f.brush.empty())
+            if (const auto next = rct3::park::next_piece(&b, &scene->grid); next && f.brush.empty())
             {
-                f.arrow = rct3::park::heading_arrow(*next, b.heading, scene->grid);
+                f.arrow = rct3::park::heading_arrow(*next, b.heading, &scene->grid);
                 for (rct3::park::GroundVertex& v : f.arrow.vertices)
                 {
                     v.colour = allowed ? glm::vec4(1.0f) : kRefusedTint;
@@ -369,7 +370,7 @@ namespace rct3::scene::park
                 route_ghost(device, scene, assets);
                 return;
             }
-            const auto piece = rct3::park::next_piece(b, scene->grid);
+            const auto piece = rct3::park::next_piece(&b, &scene->grid);
             f.under_ground = piece && piece->tunnel;
             if (!piece || !f.style || *f.style >= f.styles.size())
                 return;
@@ -378,7 +379,7 @@ namespace rct3::scene::park
             std::vector<save::model::PathTile> with = f.paths;
             rct3::park::FootpathBuilder trial = b;
             const u64 id = unused_id(scene);
-            (void)rct3::park::lay_path(trial, with, *piece, style.name, id, piece->ground ? 0 : id + 1);
+            (void)rct3::park::lay_path(&trial, &with, *piece, style.name, id, piece->ground ? 0 : id + 1);
             if (with.size() == f.paths.size())
                 return; // The same piece is already there
             if (style.queue)
@@ -386,7 +387,7 @@ namespace rct3::scene::park
             // Joined as laying it would, so its ends and the queues beside turn as they will; a path joins no ride, so
             // only a queue needs the rides, which are a copy here.
             save::model::RideModel rides = style.queue ? scene->rides : save::model::RideModel { };
-            (void)rct3::park::join_laid(rides, with, scene->grid, *piece, id + 2);
+            (void)rct3::park::join_laid(&rides, &with, &scene->grid, *piece, id + 2);
             if (piece->ground)
             {
                 f.ghost = ground_ghost(device, scene, assets, with, std::span(&piece->spot, 1), tint);
@@ -394,16 +395,16 @@ namespace rct3::scene::park
             }
 
             // The new deck, the decks beside it that take another piece, and the supports under the new one.
-            std::vector<save::model::PlacedObject> shown { rct3::park::path::deck_object(style, with.back(), with, scene->grid, id + 1) };
+            std::vector<save::model::PlacedObject> shown { rct3::park::path::deck_object(&style, &with.back(), with, &scene->grid, id + 1) };
             for (const save::model::PathTile& p : std::span(with).first(with.size() - 1))
             {
-                if (!p.elevation || rct3::park::ground::is_ground_queue(p) || std::abs(p.col - piece->spot.col) > 1 || std::abs(p.row - piece->spot.row) > 1)
+                if (!p.elevation || rct3::park::ground::is_ground_queue(&p) || std::abs(p.col - piece->spot.col) > 1 || std::abs(p.row - piece->spot.row) > 1)
                     continue;
-                const auto own = rct3::park::path::laid_style(f.styles, p);
+                const auto own = rct3::park::path::laid_style(f.styles, &p);
                 const auto now = std::ranges::find(scene->objects, p.elevation->scenery_ref, &save::model::PlacedObject::id);
                 if (!own || now == scene->objects.end() || now->hidden)
                     continue;
-                save::model::PlacedObject next = rct3::park::path::deck_object(*own, p, with, scene->grid, 0);
+                save::model::PlacedObject next = rct3::park::path::deck_object(&*own, &p, with, &scene->grid, 0);
                 if (next.symbol != now->symbol || next.rotation != now->rotation)
                     shown.push_back(std::move(next));
             }
@@ -418,7 +419,7 @@ namespace rct3::scene::park
                         shown.push_back(std::move(o));
                 }
             }
-            f.raised_ghost = rct3::park::object::object_mesh(shown, scene->models, scene->grid);
+            f.raised_ghost = rct3::park::object::object_mesh(shown, &scene->models, &scene->grid);
             for (rct3::park::GroundVertex& v : f.raised_ghost.vertices)
                 v.colour *= tint;
             ghost_textures(device, scene, &f.raised_ghost);
@@ -438,7 +439,7 @@ namespace rct3::scene::park
         void refresh_area(ParkScene* scene, const ui::InterfaceAssets* assets, save::model::Tile low, save::model::Tile high)
         {
             ParkFootpaths& f = scene->footpaths;
-            if (rct3::park::path::refresh_decks(f.paths, scene->objects, scene->grid, f.styles, low.col - 1, low.row - 1, high.col + 1, high.row + 1, f.walls) != 0)
+            if (rct3::park::path::refresh_decks(f.paths, &scene->objects, &scene->grid, f.styles, low.col - 1, low.row - 1, high.col + 1, high.row + 1, f.walls) != 0)
                 load_decks(scene, assets, low, high);
         }
 
@@ -469,7 +470,7 @@ namespace rct3::scene::park
                 std::vector<u64>& railings = f.railings[id];
                 hide(scene, railings);
                 railings.clear();
-                rct3::park::QueueFences fences = rct3::park::queue_fences(std::span(&*tile, 1), scene->grid, save::model::last_look_id(scene->objects));
+                rct3::park::QueueFences fences = rct3::park::queue_fences(std::span(&*tile, 1), &scene->grid, save::model::last_look_id(scene->objects));
                 for (save::model::PlacedObject& o : fences.pieces)
                 {
                     if (!load_object_model(scene, &f.models, assets, &o))
@@ -509,7 +510,7 @@ namespace rct3::scene::park
             {
                 // A click where no path can lie picks where the trail starts instead, as raised paths may.
                 if (brush.size() == 1)
-                    rct3::park::start_at(f.builder, brush.front());
+                    rct3::park::start_at(&f.builder, brush.front());
                 return;
             }
             const std::string& style = f.styles[*f.style].name;
@@ -524,8 +525,8 @@ namespace rct3::scene::park
                 }
                 const auto there = rct3::park::ground_path_at(f.paths, last);
                 const save::model::PathTile path = there ? f.paths[*there] : rct3::park::ground_path(last, style, 0);
-                if ((!there && !std::ranges::contains(plan->lay, last)) || !rct3::park::path::start_from_edge(f.builder, path, scene->grid, f.builder.heading))
-                    rct3::park::start_at(f.builder, last);
+                if ((!there && !std::ranges::contains(plan->lay, last)) || !rct3::park::path::start_from_edge(&f.builder, &path, &scene->grid, f.builder.heading))
+                    rct3::park::start_at(&f.builder, last);
             }
             ask_paths(scene, assets, simulation::actions::PaintPaths { .area = plan->lay, .style = style });
         }
@@ -534,9 +535,9 @@ namespace rct3::scene::park
         void lay(ParkScene* scene, const ui::InterfaceAssets* assets)
         {
             ParkFootpaths& f = scene->footpaths;
-            if (rct3::park::lay_problem(f.builder, scene->grid, f.paths, f.solids) != rct3::park::LayProblem::None)
+            if (rct3::park::lay_problem(&f.builder, &scene->grid, f.paths, f.solids) != rct3::park::LayProblem::None)
                 return;
-            const rct3::park::NextPiece piece = *rct3::park::next_piece(f.builder, scene->grid);
+            const rct3::park::NextPiece piece = *rct3::park::next_piece(&f.builder, &scene->grid);
             ask_paths(scene, assets, simulation::actions::LayPath { .trail = f.builder, .style = f.styles[*f.style].name, .steps = { { .heading = f.builder.heading, .slope = f.builder.slope, .piece = piece } } });
         }
 
@@ -590,7 +591,7 @@ namespace rct3::scene::park
 
     void wall_changed(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, save::model::Tile tile)
     {
-        scene->footpaths.walls = rct3::park::edge_walls(scene->objects, scene->models, scene->grid);
+        scene->footpaths.walls = rct3::park::edge_walls(scene->objects, &scene->models, &scene->grid);
         refresh_around(scene, assets, tile);
         objects_changed(scene);
         rebuild_ground(device, scene, assets, rct3::park::TileRect { tile.col, tile.row, tile.col + 1, tile.row + 1 });
@@ -604,7 +605,7 @@ namespace rct3::scene::park
         {
             if (const auto found = assets->install->find(folder))
             {
-                std::vector<rct3::park::path::PathStyle> more = rct3::park::path::folder_path_styles(*found);
+                std::vector<rct3::park::path::PathStyle> more = rct3::park::path::folder_path_styles(&*found);
                 f->styles.insert(f->styles.end(), std::make_move_iterator(more.begin()), std::make_move_iterator(more.end()));
             }
         }
@@ -755,7 +756,7 @@ namespace rct3::scene::park
         if (const auto control = panel->take_control(); control && *control < rct3::park::kPathControlCount)
         {
             f.notice.clear();
-            const rct3::park::PathStep step = rct3::park::press(f.builder, static_cast<rct3::park::PathControl>(*control));
+            const rct3::park::PathStep step = rct3::park::press(&f.builder, static_cast<rct3::park::PathControl>(*control));
             if (step == rct3::park::PathStep::Lay)
                 lay(scene, assets);
             else if (step == rct3::park::PathStep::Remove)
@@ -766,7 +767,7 @@ namespace rct3::scene::park
                     ids = std::exchange(f.stroke, { });
                 else
                     for (usize n = std::max<usize>(std::exchange(f.route_laid, 0), 1); n > 0; --n)
-                        if (const auto laid = rct3::park::step_back(f.builder))
+                        if (const auto laid = rct3::park::step_back(&f.builder))
                             ids.push_back(*laid);
                 if (!ids.empty())
                     simulation::actions::ask(scene->actions, scene->sim, simulation::actions::RemovePaths { .paths = std::move(ids) });
@@ -778,11 +779,11 @@ namespace rct3::scene::park
         // those once objects can move while the path panel is open.
         if (f.solids_of != scene->objects.size())
         {
-            f.solids = rct3::park::path::solid_tiles(scene->objects, scene->models, scene->grid);
+            f.solids = rct3::park::path::solid_tiles(scene->objects, &scene->models, &scene->grid);
             f.solids_of = scene->objects.size();
         }
-        const rct3::park::LayProblem problem = rct3::park::lay_problem(f.builder, scene->grid, f.paths, f.solids);
-        if (const auto next = rct3::park::next_piece(f.builder, scene->grid); panel->following() && next && next->spot != f.followed)
+        const rct3::park::LayProblem problem = rct3::park::lay_problem(&f.builder, &scene->grid, f.paths, f.solids);
+        if (const auto next = rct3::park::next_piece(&f.builder, &scene->grid); panel->following() && next && next->spot != f.followed)
         {
             f.followed = next->spot;
             f.camera_goal = glm::vec3 { scene->grid.world_x(next->spot.col) + scene->grid.tile_size_x / 2, static_cast<f32>(next->start), scene->grid.world_z(next->spot.row) + scene->grid.tile_size_z / 2 };
@@ -793,12 +794,12 @@ namespace rct3::scene::park
         // picked for the first piece.
         std::array<bool, ui::screens::build::kFootpathControls> usable { };
         if (f.builder.start)
-            usable = rct3::park::fitting_controls(f.builder, scene->grid, f.paths, f.solids);
+            usable = rct3::park::fitting_controls(&f.builder, &scene->grid, f.paths, f.solids);
         else
         {
             usable.fill(true);
-            usable.at(static_cast<usize>(rct3::park::PathControl::TurnLeft)) = rct3::park::can_turn(f.builder);
-            usable.at(static_cast<usize>(rct3::park::PathControl::TurnRight)) = rct3::park::can_turn(f.builder);
+            usable.at(static_cast<usize>(rct3::park::PathControl::TurnLeft)) = rct3::park::can_turn(&f.builder);
+            usable.at(static_cast<usize>(rct3::park::PathControl::TurnRight)) = rct3::park::can_turn(&f.builder);
             usable.at(static_cast<usize>(rct3::park::PathControl::Straight)) = problem == rct3::park::LayProblem::None;
         }
         usable.at(static_cast<usize>(rct3::park::PathControl::Remove)) = !f.builder.trail.empty() || !f.stroke.empty() || f.route_laid > 0;
@@ -823,7 +824,7 @@ namespace rct3::scene::park
             status = std::u16string(assets->strings->get(kNoRoute));
         else if (status.empty() && f.style && *f.style < f.styles.size())
         {
-            const auto piece = rct3::park::next_piece(f.builder, scene->grid);
+            const auto piece = rct3::park::next_piece(&f.builder, &scene->grid);
             const units::Money cost = piece ? piece_price(&f.styles[*f.style], &*piece, &scene->grid) : next_cost(&f.styles[*f.style]);
             status = name_of(assets, &f.styles[*f.style]) + u"  " + ui::money_text(&currency, cost);
         }
@@ -845,7 +846,7 @@ namespace rct3::scene::park
             if (!panel || !panel->showing() || panel->page() != ui::screens::build::FootpathPage::Controls || size.x <= 0 || size.y <= 0)
                 return std::nullopt;
             const glm::vec2 ndc { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y };
-            return rct3::park::view_ray(scene->camera, size.x / size.y, ndc);
+            return rct3::park::view_ray(&scene->camera, size.x / size.y, ndc);
         }
 
         /// The tile of the ground under `at` while the path panel shows its controls.
@@ -855,7 +856,7 @@ namespace rct3::scene::park
             if (!ray_at)
                 return std::nullopt;
             const rct3::park::Ray& ray = *ray_at;
-            const auto distance = rct3::park::object::ground_hit(ray, scene->grid);
+            const auto distance = rct3::park::object::ground_hit(ray, &scene->grid);
             if (!distance)
                 return std::nullopt;
             const glm::vec3 hit = ray.origin + ray.direction * *distance;
@@ -870,13 +871,13 @@ namespace rct3::scene::park
         void begin_trail(ParkScene* scene, save::model::Tile tile, bool control)
         {
             ParkFootpaths& f = scene->footpaths;
-            rct3::park::start_at(f.builder, tile);
+            rct3::park::start_at(&f.builder, tile);
             if (control)
                 f.builder.start_height = f.last_height;
             // A queue begun behind a ride's entrance, at its height, goes away from it, so it leads guests there.
-            if (const auto first = rct3::park::next_piece(f.builder, scene->grid); first && chosen_queue(&f))
+            if (const auto first = rct3::park::next_piece(&f.builder, &scene->grid); first && chosen_queue(&f))
             {
-                if (const auto entrance = rct3::park::entrance_beside(scene->rides, tile, first->start))
+                if (const auto entrance = rct3::park::entrance_beside(&scene->rides, tile, first->start))
                     f.builder.heading = entrance->side.opposite();
             }
             f.notice.clear();
@@ -936,7 +937,7 @@ namespace rct3::scene::park
                 return;
             }
             const auto ray = input.over_interface ? std::nullopt : controls_ray(scene, at, size);
-            const auto under = ray ? rct3::park::path::path_under(*ray, f.paths, scene->grid, ground_faded(scene)) : std::nullopt;
+            const auto under = ray ? rct3::park::path::path_under(*ray, f.paths, &scene->grid, ground_faded(scene)) : std::nullopt;
             const auto id = under ? std::optional(f.paths[under->path_index].id) : std::nullopt;
             if (id != f.remove_hover)
             {
@@ -961,19 +962,19 @@ namespace rct3::scene::park
             if (!f.lift && ray)
             {
                 const auto tile = controls_tile(scene, at, size);
-                const auto distance = rct3::park::object::ground_hit(*ray, scene->grid);
+                const auto distance = rct3::park::object::ground_hit(*ray, &scene->grid);
                 if (tile && distance)
                 {
                     // A trail going on is picked up at its next piece, wherever the pointer is: after a lifted
                     // piece the pointer is far above the ground it points at. Without one a trail begins.
                     if (!f.builder.start)
                         begin_trail(scene, *tile, input.control);
-                    else if (const auto next = rct3::park::next_piece(f.builder, scene->grid))
+                    else if (const auto next = rct3::park::next_piece(&f.builder, &scene->grid))
                     {
-                        rct3::park::start_at(f.builder, next->spot);
+                        rct3::park::start_at(&f.builder, next->spot);
                         f.builder.start_height = next->start;
                     }
-                    if (const auto first = rct3::park::next_piece(f.builder, scene->grid))
+                    if (const auto first = rct3::park::next_piece(&f.builder, &scene->grid))
                     {
                         f.lift = ParkFootpaths::Lift { ray->origin + ray->direction * *distance, first->start };
                         f.hover.reset();
@@ -1018,15 +1019,15 @@ namespace rct3::scene::park
             std::optional<i32> height;
             if (const auto ray = input.over_interface ? std::nullopt : controls_ray(scene, at, size))
             {
-                if (const auto under = rct3::park::path::path_under(*ray, f.paths, scene->grid, ground_faded(scene)))
+                if (const auto under = rct3::park::path::path_under(*ray, f.paths, &scene->grid, ground_faded(scene)))
                 {
                     const save::model::PathTile& p = f.paths[under->path_index];
                     tile = save::model::Tile { p.col, p.row };
-                    if (p.elevation && !rct3::park::ground::is_ground_queue(p))
+                    if (p.elevation && !rct3::park::ground::is_ground_queue(&p))
                         height = p.elevation->quantised_height;
                 }
             }
-            const bool on_arrow = tile && tile == rct3::park::next_spot(f.builder);
+            const bool on_arrow = tile && tile == rct3::park::next_spot(&f.builder);
             if (input.cancel)
             {
                 f.route_press = false;
@@ -1079,12 +1080,12 @@ namespace rct3::scene::park
             if (const auto ray = input.over_interface || held ? std::nullopt : controls_ray(scene, at, size))
             {
                 const std::vector<save::model::PlacementSpot> doors = ride_doors(&scene->rides);
-                if (const auto d = rct3::park::path::door_under(*ray, doors, scene->grid, ground_faded(scene)))
+                if (const auto d = rct3::park::path::door_under(*ray, doors, &scene->grid, ground_faded(scene)))
                 {
                     const save::model::PlacementSpot& spot = doors[*d];
                     door = std::array<i32, 4> { spot.col, spot.row, spot.height, spot.direction };
                 }
-                else if (const auto under = rct3::park::path::path_under(*ray, f.paths, scene->grid, ground_faded(scene)); under && under->side)
+                else if (const auto under = rct3::park::path::path_under(*ray, f.paths, &scene->grid, ground_faded(scene)); under && under->side)
                     edge = std::pair { under->path_index, *under->side };
             }
             if (edge != f.hover_edge || door != f.hover_door)
@@ -1093,11 +1094,12 @@ namespace rct3::scene::park
                 f.hover_door = door;
                 f.hover.reset();
                 rct3::park::FootpathBuilder b = f.builder;
-                if (edge && rct3::park::path::start_from_edge(b, f.paths[edge->first], scene->grid, edge->second))
+                if (edge && rct3::park::path::start_from_edge(&b, &f.paths[edge->first], &scene->grid, edge->second))
                     f.hover = std::move(b);
                 else if (door)
                 {
-                    rct3::park::path::start_from_door(b, save::model::PlacementSpot { .col = (*door)[0], .row = (*door)[1], .height = (*door)[2], .direction = static_cast<u8>((*door)[3]) });
+                    const save::model::PlacementSpot placement_spot { .col = (*door)[0], .row = (*door)[1], .height = (*door)[2], .direction = static_cast<u8>((*door)[3]) };
+                    rct3::park::path::start_from_door(&b, &placement_spot);
                     f.hover = std::move(b);
                 }
                 f.dirty = true;
@@ -1115,7 +1117,7 @@ namespace rct3::scene::park
         if (f.brush.empty())
         {
             // Pressing on an arrow: at a path's edge, or over the trail's next piece.
-            const bool on_next = f.builder.start && tile && tile == rct3::park::next_spot(f.builder);
+            const bool on_next = f.builder.start && tile && tile == rct3::park::next_spot(&f.builder);
             if (f.hover || on_next)
             {
                 if (f.hover)
@@ -1179,7 +1181,7 @@ namespace rct3::scene::park
         if (drop_footpath_trail(scene))
             return true;
         const auto ray = controls_ray(scene, at, size);
-        const auto under = ray ? rct3::park::path::path_under(*ray, f.paths, scene->grid, ground_faded(scene)) : std::nullopt;
+        const auto under = ray ? rct3::park::path::path_under(*ray, f.paths, &scene->grid, ground_faded(scene)) : std::nullopt;
         if (!under)
             return false;
         f.sell = f.paths[under->path_index].id;
@@ -1191,7 +1193,7 @@ namespace rct3::scene::park
         if (size.x <= 0 || size.y <= 0)
             return std::nullopt;
         const glm::vec2 ndc { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y };
-        const auto under = rct3::park::path::path_under(rct3::park::view_ray(scene->camera, size.x / size.y, ndc), scene->footpaths.paths, scene->grid, ground_faded(scene));
+        const auto under = rct3::park::path::path_under(rct3::park::view_ray(&scene->camera, size.x / size.y, ndc), scene->footpaths.paths, &scene->grid, ground_faded(scene));
         return under ? std::optional(scene->footpaths.paths[under->path_index].id) : std::nullopt;
     }
 
@@ -1267,16 +1269,16 @@ namespace rct3::scene::park
             {
                 ids.push_back(p.id);
                 glm::vec3 at = tile_point(&scene->grid, { p.col, p.row });
-                if (p.elevation && !rct3::park::ground::is_ground_queue(p))
+                if (p.elevation && !rct3::park::ground::is_ground_queue(&p))
                     at.y = static_cast<f32>(p.elevation->quantised_height);
                 float_money(scene, at, back + std::exchange(also, units::Money { }));
                 hide(scene, f.railings[p.id]);
                 f.railings.erase(p.id);
                 load_decks(scene, assets, { p.col, p.row }, { p.col, p.row });
-                if (!p.elevation || rct3::park::ground::is_ground_queue(p) || p.elevation->underground)
+                if (!p.elevation || rct3::park::ground::is_ground_queue(&p) || p.elevation->underground)
                     redraw(rct3::park::TileRect { p.col, p.row, p.col + 1, p.row + 1 });
             }
-            rct3::park::back_up(f.builder, ids);
+            rct3::park::back_up(&f.builder, ids);
             // Indices into the paths may point at what is gone; the objects taken leave their room free.
             f.hover.reset();
             f.hover_edge.reset();
@@ -1333,7 +1335,7 @@ namespace rct3::scene::park
                 station.queue_line = 0;
                 station.queue_tiles = 0;
             }
-            else if (const auto line = rct3::park::join_queue_behind(scene->rides, f.paths, scene->grid, ride, s, unused_id(scene)))
+            else if (const auto line = rct3::park::join_queue_behind(&scene->rides, &f.paths, &scene->grid, ride, s, unused_id(scene)))
             {
                 logging::logger("park").info("queue joins ride {} on line {}", ride.value, *line);
                 for (const save::model::PathTile& p : f.paths)

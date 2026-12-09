@@ -21,6 +21,6 @@ namespace rct3::park
     using MapLayerOf = std::function<std::optional<MapLayer>(const save::model::PlacedObject&)>;
 
     /// The shapes of the objects of `objects` that are not hidden and that `layer_of` puts on the map.
-    [[nodiscard]] std::vector<MapShape> map_shapes(std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, const save::model::TerrainGrid& grid, const object::Fitted& fitted, const MapLayerOf& layer_of);
+    [[nodiscard]] std::vector<MapShape> map_shapes(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid, const object::Fitted* fitted, const MapLayerOf& layer_of);
 
 } // namespace rct3::park

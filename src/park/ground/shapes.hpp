@@ -68,11 +68,11 @@ namespace rct3::park::ground
     };
 
     /// The grid's ground as it is, its corner points held where `free` refuses a tile touching them.
-    [[nodiscard]] GroundBefore ground_before(const save::model::TerrainGrid& grid, const std::function<bool(save::model::Tile)>& free);
+    [[nodiscard]] GroundBefore ground_before(const save::model::TerrainGrid* grid, const std::function<bool(save::model::Tile)>& free);
 
     /// A stroke `amount` units high (down when negative) of `shape`, centred on `middle` with `reach` tiles,
     /// over the heights `before`, rough by the draws `seed` picks. Returns the sum of how far every corner of
     /// every tile moved from where it stood.
-    f32 shape_ground(save::model::TerrainGrid& grid, const GroundBefore& before, GroundShape shape, glm::vec2 middle, f32 reach, glm::vec2 along, f32 amount, u64 seed);
+    f32 shape_ground(save::model::TerrainGrid* grid, const GroundBefore* before, GroundShape shape, glm::vec2 middle, f32 reach, glm::vec2 along, f32 amount, u64 seed);
 
 } // namespace rct3::park::ground

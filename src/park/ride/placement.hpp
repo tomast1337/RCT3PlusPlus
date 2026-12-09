@@ -47,16 +47,16 @@ namespace rct3::park::ride
     /// The same for a new stall, among the park's `stalls`.
     [[nodiscard]] std::string numbered_name(std::span<const save::model::Stall> stalls, std::string_view symbol);
     /// Whether two stalls are of one kind, as synchronising goes by: a custom stall is of the kind it sells as.
-    [[nodiscard]] bool same_kind(const save::model::Stall& a, const save::model::Stall& b);
+    [[nodiscard]] bool same_kind(const save::model::Stall* a, const save::model::Stall* b);
     /// Gives every other stall of the kind of `stalls[from]` its menu, as its synchronise tick does: the same
     /// items in the same order at the same prices, names, colours and extras, and the same level of each extra
     /// both offer. An item a stall already sold keeps its takings.
     void copy_menu(std::span<save::model::Stall> stalls, usize from);
     /// Adds to `stall`'s extras each one an item on its menu can take and it does not offer yet, at the usual
     /// amount, by the item kinds of `items` (of carried items, as CarriedKinds holds them).
-    void offer_extras(save::model::Stall& stall, std::span<const CarriedKind> items);
+    void offer_extras(save::model::Stall* stall, std::span<const CarriedKind> items);
     /// Moves item `from` of `stall`'s menu to place `to` among the others, the last place when past them.
-    void move_item(save::model::Stall& stall, usize from, usize to);
+    void move_item(save::model::Stall* stall, usize from, usize to);
 
     /// The tricks a show ride of kind `kind` (its symbol without the tag, as "KillerWhaleShow") knows: of
     /// `names` (every show trick the game names, as "WhaleShowAnimTrick1" or "LionShowFireHoop"), those whose
@@ -80,17 +80,17 @@ namespace rct3::park::ride
 
     /// Where a show is `into` seconds after it began: its tricks come one after another in their order, each for its
     /// length; none once the last is over.
-    [[nodiscard]] std::optional<ShowMoment> show_moment(const save::model::RideShow& show, f32 into);
+    [[nodiscard]] std::optional<ShowMoment> show_moment(const save::model::RideShow* show, f32 into);
 
     /// What the performers of `show` do, by `animations` (the ride model's) and their lengths `seconds`: while a
     /// show runs (`into` seconds into it) its tricks in order, and else their idle (the show's first trick, or the
     /// animation called a loop) `idle` seconds on, round and round; after the last trick the idle runs on from
     /// there. None when the model has no animation for it.
-    [[nodiscard]] std::optional<MotionAt> show_motion(const save::model::RideShow& show, std::span<const std::string> animations, std::span<const f32> seconds, std::optional<f32> into, f32 idle);
+    [[nodiscard]] std::optional<MotionAt> show_motion(const save::model::RideShow* show, std::span<const std::string> animations, std::span<const f32> seconds, std::optional<f32> into, f32 idle);
 
     /// The site of a ride of `squares` (along its own X and Z) turned `turn`, centred on `tile`, at the mean
     /// height of the corners of the tiles it covers, to the nearest whole unit.
-    [[nodiscard]] RideSite ride_site(save::model::Tile tile, std::array<i32, 2> squares, ModelTurn turn, const save::model::TerrainGrid& grid);
+    [[nodiscard]] RideSite ride_site(save::model::Tile tile, std::array<i32, 2> squares, ModelTurn turn, const save::model::TerrainGrid* grid);
 
     enum class SiteProblem : u8
     {
@@ -108,14 +108,14 @@ namespace rct3::park::ride
     /// What keeps a ride from `site` for the water of `bodies`, if anything: one `water_only` needs water under
     /// every tile, others none over their base. Any depth of water will do: the parks shipped with the game hold
     /// their water shows in deep lakes, and nothing in their files asks for more.
-    [[nodiscard]] SiteProblem water_problem(const RideSite& site, bool water_only, std::span<const save::model::WaterBody> bodies);
+    [[nodiscard]] SiteProblem water_problem(const RideSite* site, bool water_only, std::span<const save::model::WaterBody> bodies);
 
     /// What keeps a ride from `site`, if anything.
-    [[nodiscard]] SiteProblem site_problem(const RideSite& site, const save::model::TerrainGrid& grid, std::span<const save::model::PathTile> paths, const path::SolidTiles& solids);
+    [[nodiscard]] SiteProblem site_problem(const RideSite* site, const save::model::TerrainGrid* grid, std::span<const save::model::PathTile> paths, const path::SolidTiles* solids);
 
     /// What keeps a ride standing over the ground as it is, without levelling it, from `site`: the ground of a
     /// tile rising over its base.
-    [[nodiscard]] SiteProblem ground_problem(const RideSite& site, const save::model::TerrainGrid& grid);
+    [[nodiscard]] SiteProblem ground_problem(const RideSite* site, const save::model::TerrainGrid* grid);
 
     /// How the ground under a ride being placed is levelled for it: not at all, the ride raised to stand clear of
     /// it; sharply, only the footprint's own tiles, leaving cliffs round it; or smoothly, the tiles round it
@@ -128,24 +128,24 @@ namespace rct3::park::ride
     };
 
     /// The whole-unit height a ride on `site` stands clear of the ground at: its footprint's highest corner.
-    [[nodiscard]] i32 clear_height(const RideSite& site, const save::model::TerrainGrid& grid);
+    [[nodiscard]] i32 clear_height(const RideSite* site, const save::model::TerrainGrid* grid);
 
     /// The ground under `site` levelled to its height, as the tiles that change: the footprint's own tiles, each
     /// corner at the height, and, levelling smoothly, the tiles round it, those of their corners on the
     /// footprint's edge at the height and the rest as they are.
-    [[nodiscard]] ground::GroundCuts levelled_ground(const RideSite& site, Flatten flatten, const save::model::TerrainGrid& grid);
+    [[nodiscard]] ground::GroundCuts levelled_ground(const RideSite* site, Flatten flatten, const save::model::TerrainGrid* grid);
 
     /// Levels the ground under `site` to its height.
-    void level_ground(save::model::TerrainGrid& grid, const RideSite& site);
+    void level_ground(save::model::TerrainGrid* grid, const RideSite* site);
 
     /// The whole-unit height one step of the shape ground tool takes a tile to: a sloped tile is flattened to
     /// its highest corner going `up` (its lowest going down), a flat one moves one unit.
-    [[nodiscard]] i32 shaped_height(const save::model::TerrainCell& cell, bool up);
+    [[nodiscard]] i32 shaped_height(const save::model::TerrainCell* cell, bool up);
 
     /// The turn of the object a placement record holds, which the record keeps as a bare number.
-    [[nodiscard]] constexpr ModelTurn spot_turn(const save::model::PlacementSpot& spot) noexcept
+    [[nodiscard]] constexpr ModelTurn spot_turn(const save::model::PlacementSpot* spot) noexcept
     {
-        return ModelTurn::from(spot.direction);
+        return ModelTurn::from(spot->direction);
     }
 
     /// The side of its tile a stall turned `turn` serves from: a quarter turn back from the side its model's +X
@@ -157,7 +157,7 @@ namespace rct3::park::ride
 
     /// The side of a ride door's tile away from the ride: paths and queues join the door only from the tile beyond
     /// it.
-    [[nodiscard]] constexpr Side door_back(const save::model::PlacementSpot& door) noexcept
+    [[nodiscard]] constexpr Side door_back(const save::model::PlacementSpot* door) noexcept
     {
         return object::faced_side(spot_turn(door)).opposite();
     }
@@ -172,16 +172,16 @@ namespace rct3::park::ride
         i32 height = 0; ///< Whole units; set for a tracked ride's, a flat ride's stand at the ride's
 
         /// The door a placement record holds.
-        [[nodiscard]] static constexpr DoorSpot of(const save::model::PlacementSpot& spot) noexcept
+        [[nodiscard]] static constexpr DoorSpot of(const save::model::PlacementSpot* spot) noexcept
         {
-            return { spot.col, spot.row, spot_turn(spot), spot.height };
+            return { spot->col, spot->row, spot_turn(spot), spot->height };
         }
         friend bool operator==(const DoorSpot&, const DoorSpot&) = default;
     };
 
     /// The tile across the rim of `site` nearest to the tile `col`, `row`, facing the ride. Never a corner
     /// tile, which touches the footprint only diagonally.
-    [[nodiscard]] DoorSpot door_spot(const RideSite& site, save::model::Tile tile);
+    [[nodiscard]] DoorSpot door_spot(const RideSite* site, save::model::Tile tile);
 
     /// The tile beside one of `stations` (a tracked ride's station pieces) nearest to `tile`, across a side its
     /// track does not run through, facing the piece; nothing without stations.
@@ -191,7 +191,7 @@ namespace rct3::park::ride
     /// in track order), belongs to: the one that has a door beside the same run of station pieces, else the first
     /// without doors, else a new one after the last (its index is the count). A run reaching the end of a circuit
     /// goes on from its start. The first station given a door stays the first, where trains set off.
-    [[nodiscard]] usize door_station(std::span<const save::model::TrackPiece> stations, std::span<const save::model::Station> saved, const DoorSpot& door);
+    [[nodiscard]] usize door_station(std::span<const save::model::TrackPiece> stations, std::span<const save::model::Station> saved, DoorSpot door);
 
     /// Where a station piece stands, as the name of its platform piece tells.
     struct PlatformPlace
@@ -212,9 +212,9 @@ namespace rct3::park::ride
     /// with no piece before it, "trackEnd", "trackStartEnd"), and "_L" or "_R" on side by side tracks. Without that
     /// piece, the first there is of the name without the track's part, without the station's part, or without
     /// both; then the same as a "middle". Nothing when none of them is there.
-    [[nodiscard]] std::optional<std::string_view> platform_symbol(std::string_view type, const save::model::TrackPiece& piece, const PlatformPlace& place, std::span<const DoorSpot> doors, std::span<const std::string> names);
+    [[nodiscard]] std::optional<std::string_view> platform_symbol(std::string_view type, const save::model::TrackPiece* piece, const PlatformPlace* place, std::span<const DoorSpot> doors, std::span<const std::string> names);
 
     /// What keeps an entrance or exit from `door`, if anything. `taken`: a door already placed for the ride.
-    [[nodiscard]] SiteProblem door_problem(const RideSite& site, const DoorSpot& door, std::optional<DoorSpot> taken, const save::model::TerrainGrid& grid, std::span<const save::model::PathTile> paths, const path::SolidTiles& solids);
+    [[nodiscard]] SiteProblem door_problem(const RideSite* site, DoorSpot door, std::optional<DoorSpot> taken, const save::model::TerrainGrid* grid, std::span<const save::model::PathTile> paths, const path::SolidTiles* solids);
 
 } // namespace rct3::park::ride

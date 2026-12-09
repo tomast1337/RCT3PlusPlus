@@ -22,15 +22,15 @@ namespace rct3::park::track
     namespace
     {
         /// The stretch `distance` falls in, and the distance taken back inside the course.
-        std::pair<usize, f32> stretch_at(const TrackCourse& course, f32 distance)
+        std::pair<usize, f32> stretch_at(const TrackCourse* course, f32 distance)
         {
-            const f32 length = course.length();
-            if (course.closed && length > 0)
+            const f32 length = course->length();
+            if (course->closed && length > 0)
                 distance = std::fmod(std::fmod(distance, length) + length, length);
             distance = std::clamp(distance, 0.0f, length);
-            const auto after = std::ranges::upper_bound(course.distance, distance);
-            const auto i = static_cast<usize>(std::max<std::ptrdiff_t>(after - course.distance.begin() - 1, 0));
-            return { std::min(i, course.points.size() - 1), distance };
+            const auto after = std::ranges::upper_bound(course->distance, distance);
+            const auto i = static_cast<usize>(std::max<std::ptrdiff_t>(after - course->distance.begin() - 1, 0));
+            return { std::min(i, course->points.size() - 1), distance };
         }
 
         struct BlockEnd
@@ -41,31 +41,31 @@ namespace rct3::park::track
 
         /// Where `course`'s blocks end: each run of station, lift or block brake (not plain brakes or launches)
         /// where it gives way to other track.
-        std::vector<BlockEnd> block_ends(const TrackCourse& course)
+        std::vector<BlockEnd> block_ends(const TrackCourse* course)
         {
             std::vector<BlockEnd> ends;
-            if (course.kinds.size() < 2)
+            if (course->kinds.size() < 2)
                 return ends;
             const auto ends_block = [](CourseKind k) { return k != CourseKind::Plain && k != CourseKind::Launch && k != CourseKind::Brake && k != CourseKind::Booster; };
-            const usize last = course.kinds.size() - 1; // The last kind is past the track's end
+            const usize last = course->kinds.size() - 1; // The last kind is past the track's end
             for (usize i = 0; i < last; ++i)
             {
-                const CourseKind next = i + 1 < last ? course.kinds[i + 1] : course.kinds.front();
-                if (ends_block(course.kinds[i]) && next != course.kinds[i])
-                    ends.push_back({ .at = course.distance[i + 1], .station = course.kinds[i] == CourseKind::Station });
+                const CourseKind next = i + 1 < last ? course->kinds[i + 1] : course->kinds.front();
+                if (ends_block(course->kinds[i]) && next != course->kinds[i])
+                    ends.push_back({ .at = course->distance[i + 1], .station = course->kinds[i] == CourseKind::Station });
             }
             return ends;
         }
     } // namespace
 
-    std::optional<TrackCourse> track_course(const save::model::Ride& ride, std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, const save::model::TerrainGrid& grid, const object::Fitted& fitted, const PieceShapeOf& shape_of)
+    std::optional<TrackCourse> track_course(const save::model::Ride* ride, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid, const object::Fitted* fitted, const PieceShapeOf& shape_of)
     {
-        if (!ride.track || ride.track->pieces.empty())
+        if (!ride->track || ride->track->pieces.empty())
             return std::nullopt;
         std::unordered_map<u64, const save::model::PlacedObject*> by_id;
         for (const save::model::PlacedObject& o : objects)
             by_id.emplace(o.id, &o);
-        const auto& segments = ride.track->segments;
+        const auto& segments = ride->track->segments;
         // A track in one stretch runs along all its pieces; one in several, along each stretch on its own.
         std::optional<TrackCourse> first;
         std::optional<TrackCourse> stopping;
@@ -74,13 +74,13 @@ namespace rct3::park::track
         {
             const bool whole = segments.size() <= 1;
             const usize from = whole ? 0 : segments[s].first_piece;
-            const usize to = whole ? ride.track->pieces.size() : std::min(from + segments[s].piece_count, ride.track->pieces.size());
+            const usize to = whole ? ride->track->pieces.size() : std::min(from + segments[s].piece_count, ride->track->pieces.size());
             if (from >= to)
                 continue;
             TrackCourse course;
             course.first_piece = from;
             bool whole_stretch = true;
-            for (const save::model::TrackPiece& piece : std::span(ride.track->pieces).subspan(from, to - from))
+            for (const save::model::TrackPiece& piece : std::span(ride->track->pieces).subspan(from, to - from))
             {
                 const auto found = by_id.find(piece.scenery);
                 if (found == by_id.end())
@@ -95,8 +95,8 @@ namespace rct3::park::track
                     whole_stretch = false;
                     break;
                 }
-                const auto model = models.find(object::model_ref(object));
-                const glm::mat4 to_world = object::placed_transform(object, model != models.end() ? &model->second : nullptr, grid, fitted);
+                const auto model = models->find(object::model_ref(&object));
+                const glm::mat4 to_world = object::placed_transform(&object, model != models->end() ? &model->second : nullptr, grid, *fitted);
                 CourseKind kind = shape->use == PieceUse::Station ? CourseKind::Station : (shape->toggles & toggle_bit(PieceToggle::Chain)) != 0 ? CourseKind::Chain : CourseKind::Plain;
                 const u32 role = shape->record.role;
                 const bool tower_cap = role >= kRoleTowerCapFirst && role <= kRoleTowerLast;
@@ -128,7 +128,7 @@ namespace rct3::park::track
                 // on its right and a little up (chosen by eye).
                 if (role == kRolePhoto)
                 {
-                    const bool own = model != models.end() && !model->second.view_places.empty();
+                    const bool own = model != models->end() && !model->second.view_places.empty();
                     const glm::vec3 camera = own ? glm::vec3(model->second.view_places.front()[3]) : shape->line.path[shape->line.path.size() / 2] + glm::vec3(0, 1, 2);
                     course.photo_cameras.push_back(glm::vec3(to_world * glm::vec4(camera, 1.0f)));
                 }
@@ -155,12 +155,12 @@ namespace rct3::park::track
                     course.brake_speeds.back() = brake_speed;
                 }
                 course.piece_starts.push_back(course.length());
-                const bool water = (shape->record.flags & kPieceWater) != 0 || (model != models.end() && model->second.flows);
+                const bool water = (shape->record.flags & kPieceWater) != 0 || (model != models->end() && model->second.flows);
                 course.wet.push_back(water && (shape->record.flags & kPieceEnclosed) == 0);
                 course.covered.push_back((shape->record.flags & kPieceEnclosed) != 0);
                 course.water.push_back(shape->record.water);
                 course.steady.push_back(shape->record.role >= kRoleSlideToLiftFirst && shape->record.role <= kRoleSlideToLiftLast);
-                std::ranges::copy(piece_pool_openings(object, shape->record), std::back_inserter(course.pool_openings));
+                std::ranges::copy(piece_pool_openings(&object, &shape->record), std::back_inserter(course.pool_openings));
                 if (shape->record.drop_off)
                     course.drop_offs.push_back(course.length() + *shape->record.drop_off);
                 const f32 top = glm::vec3(to_world * glm::vec4(path.front(), 1.0f)).y;
@@ -228,7 +228,7 @@ namespace rct3::park::track
                 return std::nullopt;
             if (!whole_stretch)
                 continue;
-            course.closed = whole ? ride.track->circuit : segments[s].closed;
+            course.closed = whole ? ride->track->circuit : segments[s].closed;
             // shortcut: trains run only on the first stretch with a station, the others stand empty, so a ride of two
             // tracks side by side runs on one of them; upgrade when a ride's trains are kept by stretch.
             if (std::ranges::contains(course.kinds, CourseKind::Station) && !course.points.empty())
@@ -247,14 +247,14 @@ namespace rct3::park::track
         return stopping;
     }
 
-    std::vector<f32> station_runs(const TrackCourse& course)
+    std::vector<f32> station_runs(const TrackCourse* course)
     {
         std::vector<f32> runs;
         bool in_run = false;
-        for (usize k = 0; k + 1 < course.points.size(); ++k)
+        for (usize k = 0; k + 1 < course->points.size(); ++k)
         {
-            const f32 stretch = course.distance[k + 1] - course.distance[k];
-            if (course.kinds[k] != CourseKind::Station)
+            const f32 stretch = course->distance[k + 1] - course->distance[k];
+            if (course->kinds[k] != CourseKind::Station)
                 in_run = false;
             else if (in_run)
                 runs.back() += stretch;
@@ -265,8 +265,8 @@ namespace rct3::park::track
             }
         }
         // A run that reaches the end of a closed course and one from its start are the same run.
-        const bool starts_in_run = !course.kinds.empty() && course.kinds.front() == CourseKind::Station;
-        if (course.closed && in_run && starts_in_run && runs.size() > 1)
+        const bool starts_in_run = !course->kinds.empty() && course->kinds.front() == CourseKind::Station;
+        if (course->closed && in_run && starts_in_run && runs.size() > 1)
         {
             runs.front() += runs.back();
             runs.pop_back();
@@ -274,35 +274,35 @@ namespace rct3::park::track
         return runs;
     }
 
-    glm::vec3 course_point(const TrackCourse& course, f32 distance)
+    glm::vec3 course_point(const TrackCourse* course, f32 distance)
     {
         const auto [i, d] = stretch_at(course, distance);
-        if (i + 1 >= course.points.size())
-            return course.points[i];
-        const f32 span = course.distance[i + 1] - course.distance[i];
-        return glm::mix(course.points[i], course.points[i + 1], span > 0 ? (d - course.distance[i]) / span : 0.0f);
+        if (i + 1 >= course->points.size())
+            return course->points[i];
+        const f32 span = course->distance[i + 1] - course->distance[i];
+        return glm::mix(course->points[i], course->points[i + 1], span > 0 ? (d - course->distance[i]) / span : 0.0f);
     }
 
-    glm::vec3 course_direction(const TrackCourse& course, f32 distance)
+    glm::vec3 course_direction(const TrackCourse* course, f32 distance)
     {
         const auto [i, _] = stretch_at(course, distance);
-        const usize a = std::min(i, course.points.size() - 2);
-        const glm::vec3 way = course.points[a + 1] - course.points[a];
+        const usize a = std::min(i, course->points.size() - 2);
+        const glm::vec3 way = course->points[a + 1] - course->points[a];
         const f32 l = glm::length(way);
         return l > 0 ? way / l : glm::vec3 { 1, 0, 0 };
     }
 
-    glm::vec3 course_up(const TrackCourse& course, f32 distance)
+    glm::vec3 course_up(const TrackCourse* course, f32 distance)
     {
-        if (course.ups.size() != course.points.size())
+        if (course->ups.size() != course->points.size())
             return { 0, 1, 0 };
         const auto [i, d] = stretch_at(course, distance);
-        if (i + 1 >= course.points.size())
-            return course.ups[i];
-        const f32 span = course.distance[i + 1] - course.distance[i];
-        const glm::vec3 up = glm::mix(course.ups[i], course.ups[i + 1], span > 0 ? (d - course.distance[i]) / span : 0.0f);
+        if (i + 1 >= course->points.size())
+            return course->ups[i];
+        const f32 span = course->distance[i + 1] - course->distance[i];
+        const glm::vec3 up = glm::mix(course->ups[i], course->ups[i + 1], span > 0 ? (d - course->distance[i]) / span : 0.0f);
         const f32 l = glm::length(up);
-        return l > 1e-6f ? up / l : course.ups[i];
+        return l > 1e-6f ? up / l : course->ups[i];
     }
 
     namespace
@@ -311,7 +311,7 @@ namespace rct3::park::track
         /// front ones, standing midway between them.
         /// The frame of a car with its front wheels at `front` and rear ones at `rear`, the track's up there
         /// `up` summed; along `alone` where the wheels are at one point.
-        glm::mat4 frame_between(const glm::vec3& front, const glm::vec3& rear, glm::vec3 up, const glm::vec3& alone)
+        glm::mat4 frame_between(glm::vec3 front, glm::vec3 rear, glm::vec3 up, glm::vec3 alone)
         {
             glm::vec3 way = front - rear;
             constexpr f32 kOnePoint = 1e-3f;
@@ -327,42 +327,43 @@ namespace rct3::park::track
             frame[3] = glm::vec4((front + rear) / 2.0f, 1);
             return frame;
         }
-        glm::mat4 frame_at(const TrackCourse& course, Axles at)
+        glm::mat4 frame_at(const TrackCourse* course, Axles at)
         {
             return frame_between(course_point(course, at.front), course_point(course, at.rear), course_up(course, at.front) + course_up(course, at.rear), course_direction(course, (at.front + at.rear) / 2));
         }
         /// A frame's inverse: as it is a turn and a shift, the turn's transpose and the shift taken back.
-        glm::mat4 undone(const glm::mat4& frame)
+        glm::mat4 undone(const glm::mat4* frame)
         {
-            glm::mat4 back = glm::transpose(glm::mat4(glm::mat3(frame)));
-            back[3] = glm::vec4(-(glm::mat3(back) * glm::vec3(frame[3])), 1);
+            glm::mat4 back = glm::transpose(glm::mat4(glm::mat3(*frame)));
+            back[3] = glm::vec4(-(glm::mat3(back) * glm::vec3((*frame)[3])), 1);
             return back;
         }
         /// Track from the rear of the car ahead of `link` to the front of the car behind it: from where the one couples
         /// on, the link's reach on, less how far back from its front the other couples on. Below zero where the cars'
         /// ends overlap.
-        f32 link_gap(const object::CarFit& ahead, const object::CarFit& link, const object::CarFit& behind)
+        f32 link_gap(const object::CarFit* ahead, const object::CarFit* link, const object::CarFit* behind)
         {
-            return ahead.link_rear - ahead.length + link.length - behind.link_front;
+            return ahead->link_rear - ahead->length + link->length - behind->link_front;
         }
     } // namespace
 
-    glm::mat4 moved_along(const TrackCourse& course, const glm::mat4& saved, Axles saved_at, f32 by)
+    glm::mat4 moved_along(const TrackCourse* course, const glm::mat4* saved, Axles saved_at, f32 by)
     {
-        return frame_at(course, { saved_at.front + by, saved_at.rear + by }) * undone(frame_at(course, saved_at)) * saved;
+        const auto mat4_2 = frame_at(course, saved_at);
+        return frame_at(course, { saved_at.front + by, saved_at.rear + by }) * undone(&mat4_2) * *saved;
     }
 
-    f32 carried_length(const object::ObjectModel& model)
+    f32 carried_length(const object::ObjectModel* model)
     {
         f32 length = 0;
-        for (usize k = 1; k < model.carried.size(); ++k)
-            length += glm::distance(model.carried[k - 1], model.carried[k]);
+        for (usize k = 1; k < model->carried.size(); ++k)
+            length += glm::distance(model->carried[k - 1], model->carried[k]);
         return length;
     }
 
-    glm::mat4 lift_car_place(const TrackCourse& course, const LiftRun& run, const object::ObjectModel& model, f32 at)
+    glm::mat4 lift_car_place(const TrackCourse* course, LiftRun run, const object::ObjectModel* model, f32 at)
     {
-        const object::CarFit fit = model.car_fit.value_or(object::CarFit { });
+        const object::CarFit fit = model->car_fit.value_or(object::CarFit { });
         const f32 span = std::max(fit.rear_wheels - fit.front_wheels, 0.0f);
         // Its front wheels go from a wheelbase up the rails to their top, as it goes from the bottom to the top.
         const f32 climb = std::max(run.to - run.from, 1e-3f);
@@ -371,58 +372,59 @@ namespace rct3::park::track
             const glm::mat4 half = turned ? math::rotation(glm::pi<f32>(), glm::vec3(0, 0, 1)) : glm::mat4(1.0f);
             return frame_at(course, { front, front - span }) * half * glm::translate(glm::mat4(1.0f), -fit.on_track);
         };
-        if (model.carried.empty())
+        if (model->carried.empty())
             return place_at(at, false);
         const glm::vec3 entry = course_point(course, run.entry);
-        const auto start_off = [&](bool turned) { return glm::distance(glm::vec3(place_at(run.from, turned) * glm::vec4(model.carried.front(), 1)), entry); };
+        const auto start_off = [&](bool turned) { return glm::distance(glm::vec3(place_at(run.from, turned) * glm::vec4(model->carried.front(), 1)), entry); };
         return place_at(at, start_off(true) < start_off(false));
     }
 
-    glm::mat4 moved_on_lift(const TrackCourse& course, const LiftRun& lift, const object::ObjectModel& model, const glm::mat4& lift_place, const glm::mat4& saved, Axles saved_at, Axles on)
+    glm::mat4 moved_on_lift(const TrackCourse* course, LiftRun lift, const object::ObjectModel* model, const glm::mat4* lift_place, const glm::mat4* saved, Axles saved_at, Axles on)
     {
         const f32 carried = carried_length(model);
         // A wheel `x` along the car's track: where it is, and up there.
         const auto wheel = [&](f32 x) -> std::pair<glm::vec3, glm::vec3> {
-            if (x < 0 || model.carried.size() < 2)
+            if (x < 0 || model->carried.size() < 2)
                 return { course_point(course, lift.entry + x), course_up(course, lift.entry + x) };
             if (x > carried)
                 return { course_point(course, lift.to + x - carried), course_up(course, lift.to + x - carried) };
             usize k = 1;
             f32 before = 0;
-            for (; k + 1 < model.carried.size() && before + glm::distance(model.carried[k - 1], model.carried[k]) < x; ++k)
-                before += glm::distance(model.carried[k - 1], model.carried[k]);
-            const f32 step = glm::distance(model.carried[k - 1], model.carried[k]);
+            for (; k + 1 < model->carried.size() && before + glm::distance(model->carried[k - 1], model->carried[k]) < x; ++k)
+                before += glm::distance(model->carried[k - 1], model->carried[k]);
+            const f32 step = glm::distance(model->carried[k - 1], model->carried[k]);
             const f32 t = step > 0 ? std::clamp((x - before) / step, 0.0f, 1.0f) : 0.0f;
-            const glm::vec3 up = k < model.carried_ups.size() ? glm::mix(model.carried_ups[k - 1], model.carried_ups[k], t) : glm::vec3(0, 1, 0);
-            return { glm::vec3(lift_place * glm::vec4(glm::mix(model.carried[k - 1], model.carried[k], t), 1)), glm::mat3(lift_place) * up };
+            const glm::vec3 up = k < model->carried_ups.size() ? glm::mix(model->carried_ups[k - 1], model->carried_ups[k], t) : glm::vec3(0, 1, 0);
+            return { glm::vec3(*lift_place * glm::vec4(glm::mix(model->carried[k - 1], model->carried[k], t), 1)), glm::mat3(*lift_place) * up };
         };
         const auto [front, front_up] = wheel(on.front);
         const auto [rear, rear_up] = wheel(on.rear);
-        const glm::vec3 alone = glm::mat3(lift_place) * (model.carried.size() >= 2 ? glm::normalize(model.carried.back() - model.carried.front()) : glm::vec3(0, 0, 1));
-        return frame_between(front, rear, front_up + rear_up, alone) * undone(frame_at(course, saved_at)) * saved;
+        const glm::vec3 alone = glm::mat3(*lift_place) * (model->carried.size() >= 2 ? glm::normalize(model->carried.back() - model->carried.front()) : glm::vec3(0, 0, 1));
+        const auto mat4_3 = frame_at(course, saved_at);
+        return frame_between(front, rear, front_up + rear_up, alone) * undone(&mat4_3) * *saved;
     }
 
     f32 train_length(std::span<const object::CarFit> fits)
     {
         f32 length = 0;
         for (usize k = 0; k < fits.size(); ++k)
-            length += k > 0 && k + 1 < fits.size() && fits[k].link ? link_gap(fits[k - 1], fits[k], fits[k + 1]) : fits[k].length;
+            length += k > 0 && k + 1 < fits.size() && fits[k].link ? link_gap(&fits[k - 1], &fits[k], &fits[k + 1]) : fits[k].length;
         return length;
     }
 
-    i32 trains_fitting(const TrackCourse& course, std::span<const object::CarFit> fits, bool blocks, std::optional<u32> cap)
+    i32 trains_fitting(const TrackCourse* course, std::span<const object::CarFit> fits, bool blocks, std::optional<u32> cap)
     {
-        i32 most = static_cast<i32>(course.length() / 2 / (train_length(fits) + kTrainGap));
+        i32 most = static_cast<i32>(course->length() / 2 / (train_length(fits) + kTrainGap));
         if (cap)
             most = std::min(most, static_cast<i32>(*cap));
-        if (blocks && course.kinds.size() > 1)
+        if (blocks && course->kinds.size() > 1)
             most = std::min(most, static_cast<i32>(block_ends(course).size()) - 1);
         return std::max(most, 1);
     }
 
-    std::vector<f32> train_fronts(const TrackCourse& course, f32 start, f32 length, i32 count, bool blocks)
+    std::vector<f32> train_fronts(const TrackCourse* course, f32 start, f32 length, i32 count, bool blocks)
     {
-        const f32 whole = course.length();
+        const f32 whole = course->length();
         if (count < 1)
             return { };
         if (whole <= 0)
@@ -467,7 +469,7 @@ namespace rct3::park::track
         return fronts;
     }
 
-    i32 cars_fitting(const TrackCourse& course, std::span<const f32> lengths, i32 fewest)
+    i32 cars_fitting(const TrackCourse* course, std::span<const f32> lengths, i32 fewest)
     {
         const std::vector<f32> runs = station_runs(course);
         const f32 shortest = runs.empty() ? std::numeric_limits<f32>::max() : std::ranges::min(runs);
@@ -478,28 +480,28 @@ namespace rct3::park::track
         return fit;
     }
 
-    void stand_train(const TrackCourse& course, save::model::Train& train, std::span<const object::CarFit> fits, f32 front)
+    void stand_train(const TrackCourse* course, save::model::Train* train, std::span<const object::CarFit> fits, f32 front)
     {
         if (fits.empty())
             return;
-        train.distance = { front };
-        train.length = { };
+        train->distance = { front };
+        train->length = { };
         f32 at = front;
         const auto fit_of = [&](usize k) -> const object::CarFit& { return fits[std::min(k, fits.size() - 1)]; };
-        for (usize k = 0; k < train.cars.size(); ++k)
+        for (usize k = 0; k < train->cars.size(); ++k)
         {
-            save::model::Car& car = train.cars[k];
+            save::model::Car& car = train->cars[k];
             const object::CarFit& fit = fit_of(k);
             car.distance = { at };
             glm::mat4 frame;
-            if (fit.link && k > 0 && k + 1 < train.cars.size())
+            if (fit.link && k > 0 && k + 1 < train->cars.size())
             {
                 // From where the car ahead couples on back along the track, its ends lifted to the height the cars
                 // couple at.
                 const object::CarFit& ahead = fit_of(k - 1);
                 const object::CarFit& behind = fit_of(k + 1);
-                car.length = { link_gap(ahead, fit, behind) };
-                car.front_wheel_distance = train.cars[k - 1].distance.value - ahead.link_rear;
+                car.length = { link_gap(&ahead, &fit, &behind) };
+                car.front_wheel_distance = train->cars[k - 1].distance.value - ahead.link_rear;
                 car.rear_wheel_distance = car.front_wheel_distance - fit.length;
                 frame = glm::translate(frame_at(course, { car.front_wheel_distance, car.rear_wheel_distance }), { 0, (ahead.link_height + behind.link_height) / 2 - fit.link_height, 0 });
             }
@@ -517,21 +519,21 @@ namespace rct3::park::track
             car.orientation = { axis.x, axis.y, axis.z };
             car.position_valid = true;
             at -= car.length.value;
-            train.length.value += car.length.value;
+            train->length.value += car.length.value;
         }
     }
 
-    std::optional<ArmAngles> arm_angles_at(const TrackCourse& course, std::span<const std::optional<ArmAngles>> held, f32 distance)
+    std::optional<ArmAngles> arm_angles_at(const TrackCourse* course, std::span<const std::optional<ArmAngles>> held, f32 distance)
     {
-        const usize n = std::min(course.piece_starts.size(), held.size());
-        const f32 length = course.length();
+        const usize n = std::min(course->piece_starts.size(), held.size());
+        const f32 length = course->length();
         if (n == 0 || length <= 0)
             return std::nullopt;
-        if (course.closed)
+        if (course->closed)
             distance = std::fmod(std::fmod(distance, length) + length, length);
-        const auto middle = [&](usize i) { return (course.piece_starts[i] + (i + 1 < course.piece_starts.size() ? course.piece_starts[i + 1] : length)) / 2; };
+        const auto middle = [&](usize i) { return (course->piece_starts[i] + (i + 1 < course->piece_starts.size() ? course->piece_starts[i + 1] : length)) / 2; };
         // The piece the car is on, and the one whose middle is on the other side of it.
-        const usize on = static_cast<usize>(std::ranges::upper_bound(course.piece_starts.begin(), course.piece_starts.begin() + static_cast<std::ptrdiff_t>(n), distance) - course.piece_starts.begin()) - 1;
+        const usize on = static_cast<usize>(std::ranges::upper_bound(course->piece_starts.begin(), course->piece_starts.begin() + static_cast<std::ptrdiff_t>(n), distance) - course->piece_starts.begin()) - 1;
         const usize piece = std::min(on, n - 1);
         const bool behind = distance < middle(piece);
         std::optional<usize> other;
@@ -539,7 +541,7 @@ namespace rct3::park::track
             other = piece - 1;
         else if (!behind && piece + 1 < n)
             other = piece + 1;
-        else if (course.closed)
+        else if (course->closed)
             other = behind ? n - 1 : 0;
         const std::optional<ArmAngles>& here = held[piece];
         const std::optional<ArmAngles> there = other ? held[*other] : std::nullopt;

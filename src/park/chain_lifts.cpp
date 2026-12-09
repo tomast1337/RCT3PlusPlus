@@ -11,24 +11,24 @@
 namespace rct3::park
 {
 
-    object::Chains chain_runs(const save::model::RideModel& rides, std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models)
+    object::Chains chain_runs(const save::model::RideModel* rides, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models)
     {
         std::map<u64, const object::ObjectModel*> by_id;
-        for (const save::model::Ride& ride : rides.rides)
+        for (const save::model::Ride& ride : rides->rides)
             if (ride.track)
                 for (const save::model::TrackPiece& piece : ride.track->pieces)
                     by_id.emplace(piece.scenery, nullptr);
         for (const save::model::PlacedObject& o : objects)
             if (const auto at = by_id.find(o.id); at != by_id.end())
-                if (const auto model = models.find(object::model_ref(o)); model != models.end())
+                if (const auto model = models->find(object::model_ref(&o)); model != models->end())
                     at->second = &model->second;
         object::Chains runs;
-        for (usize r = 0; r < rides.rides.size(); ++r)
+        for (usize r = 0; r < rides->rides.size(); ++r)
         {
-            if (!rides.rides[r].track)
+            if (!rides->rides[r].track)
                 continue;
             const auto run = static_cast<i32>(r + 1);
-            for (const save::model::TrackPiece& piece : rides.rides[r].track->pieces)
+            for (const save::model::TrackPiece& piece : rides->rides[r].track->pieces)
             {
                 if (piece.scenery == 0)
                     continue;

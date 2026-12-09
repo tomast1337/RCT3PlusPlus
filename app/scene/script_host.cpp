@@ -643,7 +643,7 @@ namespace rct3::scene
             std::vector<simulation::NodeId> spots;
             const auto& nodes = park_->sim.paths.nodes();
             for (u32 n = 0; n < nodes.size(); ++n)
-                if (const auto& t = nodes[n].tile; !nodes[n].queue && !nodes[n].removed && g.contains(t.col, t.row) && rct3::park::owned_outright(g.at(t.col, t.row)))
+                if (const auto& t = nodes[n].tile; !nodes[n].queue && !nodes[n].removed && g.contains(t.col, t.row) && rct3::park::owned_outright(&g.at(t.col, t.row)))
                     spots.push_back(simulation::NodeId { n });
             if (spots.empty())
                 return Json::array();
@@ -893,7 +893,7 @@ namespace rct3::scene
                 const entt::entity e = index < scene.ride_entities.size() ? scene.ride_entities[index] : entt::null;
                 const auto* cycle = e != entt::null ? scene.sim.registry.try_get<simulation::CycleRide>(e) : nullptr;
                 const std::optional<f32> into = cycle != nullptr ? simulation::seconds_into_cycle(*cycle) : std::nullopt;
-                const auto moment = into ? rct3::park::ride::show_moment(show, *into) : std::nullopt;
+                const auto moment = into ? rct3::park::ride::show_moment(&show, *into) : std::nullopt;
                 out.push_back({ { "ride", index }, { "name", ride->base.name }, { "tricks", std::move(tricks) }, { "seconds", seconds }, { "running", into.has_value() }, { "into", into.value_or(0.0f) }, { "trick", moment ? Json(show.tricks[moment->trick].name) : Json(nullptr) } });
             }
             return out;
@@ -1022,11 +1022,11 @@ namespace rct3::scene
             if (!g.contains(col, row))
                 return nullptr;
             const save::model::TerrainCell& c = g.at(col, row);
-            Json tile { { "corners", c.corners }, { "surface", c.surface }, { "cliff", c.cliff_style }, { "owned", rct3::park::owned_outright(c) }, { "ownership", save::model::to_string(c.ownership()) }, { "enclosure", park_->enclosures.at(col, row).value_or(-1) }, { "fence", kFenceWears[std::to_underlying(park_->enclosures.wear_at(col, row))] } };
+            Json tile { { "corners", c.corners }, { "surface", c.surface }, { "cliff", c.cliff_style }, { "owned", rct3::park::owned_outright(&c) }, { "ownership", save::model::to_string(c.ownership()) }, { "enclosure", park_->enclosures.at(col, row).value_or(-1) }, { "fence", kFenceWears[std::to_underlying(park_->enclosures.wear_at(col, row))] } };
             if (const auto k = static_cast<usize>(row * park_->enclosures.cols + col); park_->enclosures.at(col, row) && k < park_->animal_walkable.size())
                 tile["walkable"] = static_cast<bool>(park_->animal_walkable[k]);
             for (const save::model::WaterBody& b : park_->footpaths.water.bodies)
-                if (rct3::park::water::holds(b, { col, row }))
+                if (rct3::park::water::holds(&b, { col, row }))
                     tile["water"] = b.level;
             return tile;
         });
@@ -1047,7 +1047,7 @@ namespace rct3::scene
             // At the height asked, else on a pool square, its surface: the ground under it is dug out of sight.
             const auto pool = park_->pools.at(static_cast<i32>(std::floor(col)), static_cast<i32>(std::floor(row)));
             const f32 height = a.size() > 2 && a[2].is_number() ? a[2].get<f32>() : pool ? static_cast<f32>(pool->surface) : g.height_at(x, z).value_or(0);
-            const glm::vec4 clip = rct3::park::view_projection(park_->camera, static_cast<f32>(view.width) / static_cast<f32>(view.height)) * glm::vec4(x, height, z, 1);
+            const glm::vec4 clip = rct3::park::view_projection(&park_->camera, static_cast<f32>(view.width) / static_cast<f32>(view.height)) * glm::vec4(x, height, z, 1);
             if (clip.w <= 0)
                 return nullptr;
             const glm::vec2 share { (clip.x / clip.w + 1) / 2, (1 - clip.y / clip.w) / 2 };
@@ -1070,7 +1070,7 @@ namespace rct3::scene
         });
         engine_.define("camera.view", [this](const Json&) -> Json {
             const rct3::park::ParkCamera& c = park_of(park_).camera;
-            const glm::vec3 e = rct3::park::eye(c);
+            const glm::vec3 e = rct3::park::eye(&c);
             return { { "yaw", c.yaw }, { "pitch", c.pitch }, { "distance", c.distance }, { "target", { c.target.x, c.target.y, c.target.z } }, { "eye", { e.x, e.y, e.z } } };
         });
         engine_.define("options.set", [this](const Json& a) {
@@ -1132,7 +1132,7 @@ namespace rct3::scene
             const save::model::TerrainGrid& g = grid_of(park_);
             Json rings = Json::array();
             for (const rct3::park::pools::PoolWave& w : park_->rings)
-                rings.push_back({ { "col", (w.from.x - g.origin_x) / g.tile_size_x }, { "row", (w.from.y - g.origin_z) / g.tile_size_z }, { "up", w.level }, { "age", park_->park_clock - w.start }, { "crest", rct3::park::pools::ring_crest(w, park_->park_clock) } });
+                rings.push_back({ { "col", (w.from.x - g.origin_x) / g.tile_size_x }, { "row", (w.from.y - g.origin_z) / g.tile_size_z }, { "up", w.level }, { "age", park_->park_clock - w.start }, { "crest", rct3::park::pools::ring_crest(&w, park_->park_clock) } });
             return rings;
         });
         engine_.define("map.fire", [this](const Json& a) {
@@ -1161,7 +1161,7 @@ namespace rct3::scene
         engine_.define("map.pavings", [this](const Json&) {
             Json tiles = Json::array();
             const park::ParkFootpaths& f = park_of(park_).footpaths;
-            const std::vector<rct3::park::ground::PavedTile> laid = rct3::park::ground::lay_pavings(f.paths, f.pavings, park_->grid);
+            const std::vector<rct3::park::ground::PavedTile> laid = rct3::park::ground::lay_pavings(f.paths, f.pavings, &park_->grid);
             for (const rct3::park::ground::Paving& p : f.pavings)
                 for (const save::model::Tile t : p.tiles)
                 {
@@ -1203,7 +1203,7 @@ namespace rct3::scene
         });
         engine_.define("map.poolPieces", [this](const Json&) {
             Json pieces = Json::array();
-            for (const save::model::PlacedObject& o : rct3::park::pools::pool_objects(park_of(park_).pools, rct3::park::kPoolOverlay, 0))
+            for (const save::model::PlacedObject& o : rct3::park::pools::pool_objects(&park_of(park_).pools, rct3::park::kPoolOverlay, 0))
                 pieces.push_back({ { "symbol", o.symbol }, { "overlay", o.overlay }, { "col", o.col }, { "row", o.row }, { "height", o.base_height ? Json(*o.base_height) : Json(nullptr) } });
             return pieces;
         });
@@ -1235,7 +1235,7 @@ namespace rct3::scene
             if (!items)
                 return nullptr;
             const std::string symbol = a[0].get<std::string>();
-            return std::ranges::any_of(*items, [&](const rct3::park::BuildItem& item) { return item.symbol == symbol && scene.build.offer.offers(item); });
+            return std::ranges::any_of(*items, [&](const rct3::park::BuildItem& item) { return item.symbol == symbol && scene.build.offer.offers(&item); });
         });
         engine_.define("build.flatRides", [this](const Json&) -> Json {
             const auto items = build_items(&park_of(park_).build);
@@ -1852,7 +1852,7 @@ namespace rct3::scene
                 throw std::invalid_argument("animals.move takes an animal's id from animals.list() and a tile { col, row }");
             // As the move button and a click on the tile do: onto the park's own land only.
             const save::model::Tile t { a[1].at("col").get<i32>(), a[1].at("row").get<i32>() };
-            if (!park.grid.contains(t.col, t.row) || !rct3::park::owned_outright(park.grid.at(t.col, t.row)) || !apply_now(&park, simulation::actions::PickUp { .who = e }))
+            if (!park.grid.contains(t.col, t.row) || !rct3::park::owned_outright(&park.grid.at(t.col, t.row)) || !apply_now(&park, simulation::actions::PickUp { .who = e }))
                 return Json(false);
             return Json(apply_now(&park, simulation::actions::SetDown { .who = e, .at = park::tile_point(&park.grid, t) }).has_value());
         });
@@ -2019,7 +2019,7 @@ namespace rct3::scene
                     const rct3::park::track::TrackRules no_rules;
                     const rct3::park::track::TrackRules& rules = i < park.track_rules.size() ? park.track_rules[i] : no_rules;
                     one["tested"] = !rules.never_tested;
-                    one["measured"] = !rct3::park::track::rated_without_lap(rules, ride.mode);
+                    one["measured"] = !rct3::park::track::rated_without_lap(&rules, ride.mode);
                     one["trains"] = ride.trains.size();
                     one["carsPerTrain"] = ride.trains.empty() ? 0 : ride.trains.front().cars.size();
                     if (ride.cars_per_train)
@@ -2224,7 +2224,7 @@ namespace rct3::scene
             Json falls = Json::array();
             for (const save::model::Waterfall& f : park_->footpaths.waterfalls)
             {
-                const glm::vec3 land = rct3::park::waterfall_point(f, 1.0f);
+                const glm::vec3 land = rct3::park::waterfall_point(&f, 1.0f);
                 const f32 x = (f.lip_left.x + f.lip_right.x) / 2;
                 const f32 z = (f.lip_left.z + f.lip_right.z) / 2;
                 falls.push_back({ { "col", (x - g.origin_x) / g.tile_size_x }, { "row", (z - g.origin_z) / g.tile_size_z }, { "landCol", (land.x - g.origin_x) / g.tile_size_x }, { "landRow", (land.z - g.origin_z) / g.tile_size_z }, { "top", f.top.y }, { "bottom", f.bottom.y }, { "width", std::hypot(f.lip_right.x - f.lip_left.x, f.lip_right.z - f.lip_left.z) } });

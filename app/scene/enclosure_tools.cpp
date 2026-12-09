@@ -73,11 +73,11 @@ namespace rct3::scene
             save::model::EnclosureMap map = scene->enclosures;
             const auto free = [&](save::model::Tile at) { return scene->grid.contains(at.col, at.row) && !t.kept[static_cast<usize>(at.row * scene->grid.width + at.col)]; };
             if (deleting(&t))
-                rct3::park::unenclose(map, *t.corner, *t.other, free);
+                rct3::park::unenclose(&map, *t.corner, *t.other, free);
             else
-                (void)rct3::park::enclose(map, scene->grid, *t.corner, *t.other, t.item->symbol, free);
+                (void)rct3::park::enclose(&map, &scene->grid, *t.corner, *t.other, &t.item->symbol, free);
             const auto price = [&](std::string_view fence) { return fence_price(&scene->build, fence); };
-            const units::Money cost = rct3::park::fence_cost(scene->enclosures, map, price);
+            const units::Money cost = rct3::park::fence_cost(&scene->enclosures, &map, price);
             return t.marked.emplace(park::EnclosureTool::Marked { .area = area, .enclosures = std::move(map), .cost = cost });
         }
 
@@ -91,7 +91,7 @@ namespace rct3::scene
         /// its crate opens.
         bool crate_allowed(const save::model::TerrainGrid* grid, save::model::Tile tile)
         {
-            return grid->contains(tile.col, tile.row) && rct3::park::owned_outright(grid->at(tile.col, tile.row));
+            return grid->contains(tile.col, tile.row) && rct3::park::owned_outright(&grid->at(tile.col, tile.row));
         }
     } // namespace
 
@@ -168,7 +168,7 @@ namespace rct3::scene
         {
             rct3::park::TerrainMesh mesh;
             if (animal && marks)
-                rct3::park::tile_marks(mesh, scene->grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, allowed({ (*marks)[0], (*marks)[1] }) && affordable(scene, scene->enclosing.item->price) ? kMarkColour : kRefusedColour);
+                rct3::park::tile_marks(&mesh, &scene->grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, allowed({ (*marks)[0], (*marks)[1] }) && affordable(scene, scene->enclosing.item->price) ? kMarkColour : kRefusedColour);
             else if (dragging)
             {
                 const park::EnclosureTool::Marked& m = marked_now(scene);
@@ -176,10 +176,10 @@ namespace rct3::scene
                 for (i32 row = m.area[1]; row <= m.area[3]; ++row)
                     for (i32 col = m.area[0]; col <= m.area[2]; ++col)
                         if (m.enclosures.at(col, row).has_value() != scene->enclosures.at(col, row).has_value())
-                            rct3::park::tile_marks(mesh, scene->grid, col, row, col, row, rct3::park::TilePart::Whole, colour);
+                            rct3::park::tile_marks(&mesh, &scene->grid, col, row, col, row, rct3::park::TilePart::Whole, colour);
             }
             else if (marks)
-                rct3::park::tile_marks(mesh, scene->grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, kMarkColour);
+                rct3::park::tile_marks(&mesh, &scene->grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, kMarkColour);
             park::set_view_lines(device, &scene->enclosure_marks, &mesh);
             t.drawn = marks;
         }
@@ -248,7 +248,7 @@ namespace rct3::scene
         std::vector<u8> crossed;
         for (usize i = 0; i < scene->rides.rides.size() && i < scene->courses.size() && i < scene->track_rules.size(); ++i)
             if (scene->track_rules[i].crosses_enclosures && !scene->rides.rides[i].base.demolished && scene->courses[i])
-                rct3::park::mark_crossings(crossed, scene->enclosures, scene->grid, scene->courses[i]->points);
+                rct3::park::mark_crossings(&crossed, &scene->enclosures, &scene->grid, scene->courses[i]->points);
         return crossed;
     }
 
@@ -259,12 +259,12 @@ namespace rct3::scene
             if (std::ranges::contains(scene->enclosure_panels, o.id))
                 o.hidden = true;
         scene->enclosure_panels.clear();
-        rct3::park::BoundaryFence fence = rct3::park::enclosure_fences(scene->enclosures, scene->grid, fence_crossings(scene), save::model::last_look_id(scene->objects));
+        rct3::park::BoundaryFence fence = rct3::park::enclosure_fences(&scene->enclosures, &scene->grid, fence_crossings(scene), save::model::last_look_id(scene->objects));
         for (save::model::PlacedObject& panel : fence.pieces)
         {
             if (!load_object_model(scene, &scene->placing.models, assets, &panel))
                 continue;
-            panel.colours = scene->models.at(rct3::park::object::model_key(panel)).default_colours;
+            panel.colours = scene->models.at(rct3::park::object::model_key(&panel)).default_colours;
             scene->enclosure_panels.push_back(panel.id);
             scene->objects.push_back(std::move(panel));
         }
@@ -291,7 +291,7 @@ namespace rct3::scene
         const std::set<u64> panels(scene->enclosure_panels.begin(), scene->enclosure_panels.end());
         for (const save::model::PlacedObject& o : scene->objects)
             if (!o.hidden && panels.contains(o.id))
-                switch (rct3::park::piece_wear(scene->enclosures, o))
+                switch (rct3::park::piece_wear(&scene->enclosures, &o))
                 {
                     case save::model::FenceWear::Damaged:
                         damaged.insert(o.id);

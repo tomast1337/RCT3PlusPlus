@@ -75,12 +75,12 @@ namespace rct3::scene::park
         if (size.x > 0 && size.y > 0)
         {
             const glm::vec2 ndc { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y };
-            const rct3::park::Ray ray = rct3::park::view_ray(scene->camera, size.x / size.y, ndc);
-            const auto ground = rct3::park::object::ground_hit(ray, scene->grid);
+            const rct3::park::Ray ray = rct3::park::view_ray(&scene->camera, size.x / size.y, ndc);
+            const auto ground = rct3::park::object::ground_hit(ray, &scene->grid);
             std::optional<glm::vec3> spot;
             bool allowed = false;
             // A path under the pointer, at the height the simulation walks it there; a crate goes on the ground.
-            if (const auto under = animal ? std::nullopt : rct3::park::path::path_under(ray, scene->footpaths.paths, scene->grid); under && std::abs(ray.direction.y) > 1e-6f)
+            if (const auto under = animal ? std::nullopt : rct3::park::path::path_under(ray, scene->footpaths.paths, &scene->grid); under && std::abs(ray.direction.y) > 1e-6f)
             {
                 const save::model::PathTile& p = scene->footpaths.paths[under->path_index];
                 f32 nearest = std::numeric_limits<f32>::max();
@@ -118,8 +118,8 @@ namespace rct3::scene::park
                 spot = ray.origin + ray.direction * *ground;
                 const auto [col, row] = tile_of(*spot);
                 // shortcut: the park's lakes never take them, as nobody treads water there yet; let them in once they do.
-                const auto water = rct3::park::water::water_hit(ray, scene->water.surface);
-                allowed = scene->grid.contains(col, row) && rct3::park::owned_outright(scene->grid.at(col, row)) && !(water && *water < *ground + 1e-3f);
+                const auto water = rct3::park::water::water_hit(ray, &scene->water.surface);
+                allowed = scene->grid.contains(col, row) && rct3::park::owned_outright(&scene->grid.at(col, row)) && !(water && *water < *ground + 1e-3f);
             }
             // Carried, they are only drawn there (held_at); the park sees them nowhere until set down.
             if (spot)

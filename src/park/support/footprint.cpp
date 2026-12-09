@@ -41,14 +41,14 @@ namespace rct3::park::support
 
         constexpr SupportKind kLastDiagonal = kFirstDiagonal + 3;
 
-        i32 int_at(const ovl::SceneryItemNode& n, usize i)
+        i32 int_at(const ovl::SceneryItemNode* n, usize i)
         {
-            return static_cast<i32>(n.words[i]);
+            return static_cast<i32>(n->words[i]);
         }
 
-        f32 float_at(const ovl::SceneryItemNode& n, usize i)
+        f32 float_at(const ovl::SceneryItemNode* n, usize i)
         {
-            return std::bit_cast<f32>(n.words[i]);
+            return std::bit_cast<f32>(n->words[i]);
         }
 
     } // namespace
@@ -62,30 +62,30 @@ namespace rct3::park::support
         return kind;
     }
 
-    std::optional<SupportFootprint> support_footprint(const ovl::SceneryItem& item)
+    std::optional<SupportFootprint> support_footprint(const ovl::SceneryItem* item)
     {
         SupportFootprint f;
-        f.wants_supports = (item.flags & kWantsSupports) != 0;
-        f.carries_columns = (item.flags & kCarriesColumns) != 0;
-        f.track = item.type == kTrackType;
-        if ((item.flags & kNoColumnsMeet) != 0 || item.squares.empty())
+        f.wants_supports = (item->flags & kWantsSupports) != 0;
+        f.carries_columns = (item->flags & kCarriesColumns) != 0;
+        f.track = item->type == kTrackType;
+        if ((item->flags & kNoColumnsMeet) != 0 || item->squares.empty())
             return std::nullopt;
-        f.by_points = (item.flags & kByPoints) != 0;
-        f.alternate_tiles = (item.flags & kAlternateTiles) != 0;
-        f.capped = (item.flags & kCapped) != 0;
-        f.x_squares = static_cast<i32>(item.x_squares);
-        f.z_squares = static_cast<i32>(item.z_squares);
-        for (const ovl::SceneryItemSquare& s : item.squares)
+        f.by_points = (item->flags & kByPoints) != 0;
+        f.alternate_tiles = (item->flags & kAlternateTiles) != 0;
+        f.capped = (item->flags & kCapped) != 0;
+        f.x_squares = static_cast<i32>(item->x_squares);
+        f.z_squares = static_cast<i32>(item->z_squares);
+        for (const ovl::SceneryItemSquare& s : item->squares)
             f.squares.push_back({ s.min_height, s.max_height, s.support_kind, (s.flags & kSquareWantsColumn) != 0, (s.flags >> kFirstCellBit) & kCellMask });
         if (f.by_points)
         {
-            for (const ovl::SceneryItemNode& n : item.nodes)
+            for (const ovl::SceneryItemNode& n : item->nodes)
             {
                 SupportPoint p;
-                p.top = { { int_at(n, kTopSquare), int_at(n, kTopSquare + 1) }, { int_at(n, kTopCell), int_at(n, kTopCell + 1) }, { float_at(n, kTopWithin), float_at(n, kTopWithin + 1) } };
-                p.top_height = float_at(n, kTopHeight);
-                p.column = { { int_at(n, kColumnSquare), int_at(n, kColumnSquare + 1) }, { int_at(n, kColumnCell), int_at(n, kColumnCell + 1) } };
-                p.column_height = float_at(n, kColumnHeight);
+                p.top = { { int_at(&n, kTopSquare), int_at(&n, kTopSquare + 1) }, { int_at(&n, kTopCell), int_at(&n, kTopCell + 1) }, { float_at(&n, kTopWithin), float_at(&n, kTopWithin + 1) } };
+                p.top_height = float_at(&n, kTopHeight);
+                p.column = { { int_at(&n, kColumnSquare), int_at(&n, kColumnSquare + 1) }, { int_at(&n, kColumnCell), int_at(&n, kColumnCell + 1) } };
+                p.column_height = float_at(&n, kColumnHeight);
                 p.hanging = (n.words[kPointFlags] & kHanging) != 0;
                 p.straight_only = (n.words[kPointFlags] & kStraightOnly) != 0;
                 p.group = n.words[kPointGroup];

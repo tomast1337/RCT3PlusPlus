@@ -54,9 +54,9 @@ namespace rct3::scene
         const auto duck = install->find("Animals/Duck/Duck.common.ovl");
         const auto gull = install->find("Animals/Seagull/Seagull.common.ovl");
         if (duck)
-            drawn.duck = rct3::park::read_bird_model(*duck, "Body_D01_L1", "Duck");
+            drawn.duck = rct3::park::read_bird_model(&*duck, "Body_D01_L1", "Duck");
         if (gull)
-            drawn.gull = rct3::park::read_bird_model(*gull, "Body_SG01_L1", "Seagull");
+            drawn.gull = rct3::park::read_bird_model(&*gull, "Body_SG01_L1", "Seagull");
         rct3::park::ground::GroundImages images;
         for (const auto* model : { &drawn.duck, &drawn.gull })
             if (*model)
@@ -96,7 +96,7 @@ namespace rct3::scene
         const save::model::TerrainGrid& g = scene->grid;
         const auto water_at = [scene, &g](glm::vec2 p) -> std::optional<f32> {
             const f32 floor = g.height_at(p.x, p.y).value_or(0.0f);
-            const auto above = rct3::park::water::water_above(scene->water.surface, { p.x, floor - 1000.0f, p.y });
+            const auto above = rct3::park::water::water_above(&scene->water.surface, { p.x, floor - 1000.0f, p.y });
             return above ? std::optional { above->level } : std::nullopt;
         };
         const glm::vec2 low { g.origin_x, g.origin_z };

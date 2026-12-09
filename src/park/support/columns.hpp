@@ -49,7 +49,7 @@ namespace rct3::park::support
     inline constexpr i32 kTallestColumn = 240;
 
     /// The tile under each square of `object`'s footprint, row by row like the footprint's squares.
-    [[nodiscard]] std::vector<save::model::Tile> footprint_tiles(const save::model::PlacedObject& object, const SupportFootprint& footprint);
+    [[nodiscard]] std::vector<save::model::Tile> footprint_tiles(const save::model::PlacedObject* object, const SupportFootprint* footprint);
 
     /// Where spot_in_tiles puts a spot within its third of a square.
     enum class SpotFit : u8
@@ -60,7 +60,7 @@ namespace rct3::park::support
 
     /// Where a spot on `object` lies in the park, in tiles from the grid's corner, placed as `fit` says: the
     /// footprint is laid out round its middle, its squares and thirds running along the model's -X and -Z.
-    [[nodiscard]] glm::vec2 spot_in_tiles(const save::model::PlacedObject& object, const SupportFootprint& footprint, const SupportSpot& spot, SpotFit fit);
+    [[nodiscard]] glm::vec2 spot_in_tiles(const save::model::PlacedObject* object, const SupportFootprint* footprint, const SupportSpot* spot, SpotFit fit);
 
     using SupportTile = save::model::Tile;
 
@@ -80,16 +80,16 @@ namespace rct3::park::support
 
     /// The tiles whose columns `object` may change: under its footprint, and where its support points stand
     /// beside it. None when its model is not among `models` or columns pass by it.
-    [[nodiscard]] std::vector<SupportTile> support_tiles(const save::model::PlacedObject& object, const object::ObjectModels& models);
+    [[nodiscard]] std::vector<SupportTile> support_tiles(const save::model::PlacedObject* object, const object::ObjectModels* models);
 
     /// Whether `path` lies at the ground of its tile, which keeps a column off the ground there: a path or queue
     /// laid on the ground, or a raised piece whose heights reach into those of the tile's ground.
-    [[nodiscard]] bool path_at_ground(const save::model::PathTile& path, const save::model::TerrainGrid& grid);
+    [[nodiscard]] bool path_at_ground(const save::model::PathTile* path, const save::model::TerrainGrid* grid);
 
     /// Placed support pieces under the items among `objects` whose models ask for them, on `tiles` only when
     /// given. Items in `passed` are left out, as if not there. New objects take ids after `last_id`. `models`
     /// must hold the support sets' tops, caps and beams, whose shapes give their sizes. Each object has the model
     /// `found` gives by index when given (ObjectPlaces::models), else the one `models` has.
-    [[nodiscard]] BuiltSupports support_columns(std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, const SupportSets& sets, u64 last_id, const std::unordered_set<u64>& passed = { }, std::optional<const std::set<SupportTile>&> tiles = std::nullopt, std::span<const object::ObjectModel* const> found = { });
+    [[nodiscard]] BuiltSupports support_columns(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid, const SupportSets* sets, u64 last_id, std::unordered_set<u64> passed = { }, std::optional<const std::set<SupportTile>&> tiles = std::nullopt, std::span<const object::ObjectModel* const> found = { });
 
 } // namespace rct3::park::support

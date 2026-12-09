@@ -135,7 +135,8 @@ namespace
                     m.solid = { std::array<i32, 2> { 0, 4 } };
                 if (category == Bench)
                     m.positioning = std::to_underlying(rct3::park::object::Positioning::PathSide);
-                models.emplace(rct3::park::object::model_key(item(symbol, 0, 0)), m);
+                const auto placed_object = item(symbol, 0, 0);
+                models.emplace(rct3::park::object::model_key(&placed_object), m);
             }
             objects.push_back(item("tree", 0, 0));
             objects.back().id = objects.back().owner_ref = kTree;

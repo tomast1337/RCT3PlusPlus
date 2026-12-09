@@ -54,7 +54,7 @@ namespace rct3::park
     /// The layers shown, by MapLayer.
     using MapLayers = std::bitset<kMapLayerCount>;
 
-    [[nodiscard]] inline bool shows(const MapLayers& layers, MapLayer layer)
+    [[nodiscard]] inline bool shows(MapLayers layers, MapLayer layer)
     {
         return layers.test(static_cast<usize>(layer));
     }
@@ -87,11 +87,11 @@ namespace rct3::park
         f32 width = 1; ///< West to east
         f32 depth = 1; ///< South to north
     };
-    [[nodiscard]] MapFrame map_frame(const save::model::TerrainGrid& grid);
+    [[nodiscard]] MapFrame map_frame(const save::model::TerrainGrid* grid);
     /// The map point of the park point (x, z).
-    [[nodiscard]] glm::vec2 to_map(const MapFrame& frame, glm::vec2 park);
+    [[nodiscard]] glm::vec2 to_map(MapFrame frame, glm::vec2 park);
     /// The park point (x, z) of a map point.
-    [[nodiscard]] glm::vec2 to_park(const MapFrame& frame, glm::vec2 map);
+    [[nodiscard]] glm::vec2 to_park(MapFrame frame, glm::vec2 map);
 
     struct MapPathTile
     {
@@ -120,13 +120,13 @@ namespace rct3::park
     };
 
     /// The tiles of `paths` (each once) and the water of `water` over `grid`.
-    [[nodiscard]] MapFeatures map_features(const save::model::TerrainGrid& grid, std::span<const save::model::PathTile> paths, const save::model::WaterLayer& water);
+    [[nodiscard]] MapFeatures map_features(const save::model::TerrainGrid* grid, std::span<const save::model::PathTile> paths, const save::model::WaterLayer* water);
 
     /// The shape of a box's ground: the corners of `box` (eight, the bit 1 of an index choosing the top) on
     /// the ground, in order round it.
     [[nodiscard]] std::array<glm::vec2, 4> ground_corners(std::span<const glm::vec3, 8> box);
     /// The shape of tile (col, row).
-    [[nodiscard]] std::array<glm::vec2, 4> tile_corners(const save::model::TerrainGrid& grid, save::model::Tile tile);
+    [[nodiscard]] std::array<glm::vec2, 4> tile_corners(const save::model::TerrainGrid* grid, save::model::Tile tile);
 
     /// A picture: rows from the top, four bytes a pixel (red, green, blue, straight alpha).
     struct MapPicture
@@ -140,7 +140,7 @@ namespace rct3::park
 
     /// Pixels per tile for the map of `grid`: enough that the picture is about a thousand pixels across,
     /// within limits that keep small parks crisp and large ones affordable.
-    [[nodiscard]] i32 map_scale(const save::model::TerrainGrid& grid);
+    [[nodiscard]] i32 map_scale(const save::model::TerrainGrid* grid);
     inline constexpr i32 kMinMapScale = 2;
     inline constexpr i32 kMaxMapScale = 8;
     inline constexpr i32 kMapPixelsAcross = 1024;
@@ -154,10 +154,10 @@ namespace rct3::park
         MapPicture contours; ///< Clear but for the lines
         MapPicture water;    ///< Clear but for the water
     };
-    [[nodiscard]] MapGround map_ground(const save::model::TerrainGrid& grid, const MapFeatures& features, i32 scale);
+    [[nodiscard]] MapGround map_ground(const save::model::TerrainGrid* grid, const MapFeatures* features, i32 scale);
 
     /// The map with the layers in `layers`, people aside.
-    [[nodiscard]] MapPicture compose_map(const MapGround& ground, const save::model::TerrainGrid& grid, const MapFeatures& features, const MapLayers& layers);
+    [[nodiscard]] MapPicture compose_map(const MapGround* ground, const save::model::TerrainGrid* grid, const MapFeatures* features, MapLayers layers);
 
     struct MapPerson
     {
@@ -173,6 +173,6 @@ namespace rct3::park
 
     /// A clear picture the size of the map's with a dot for each person whose layer `layers` shows, over the
     /// patrol tiles tinted, deeper where areas overlap.
-    [[nodiscard]] MapPicture people_picture(const save::model::TerrainGrid& grid, i32 scale, std::span<const MapPerson> people, const MapLayers& layers, std::span<const glm::ivec2> patrol_tiles = { });
+    [[nodiscard]] MapPicture people_picture(const save::model::TerrainGrid* grid, i32 scale, std::span<const MapPerson> people, MapLayers layers, std::span<const glm::ivec2> patrol_tiles = { });
 
 } // namespace rct3::park

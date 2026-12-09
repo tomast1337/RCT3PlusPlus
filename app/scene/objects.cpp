@@ -37,7 +37,7 @@ namespace rct3::scene
 
     bool load_object_model(park::ParkScene* scene, std::map<std::string, TrackModels, std::less<>>* cache, const ui::InterfaceAssets* assets, const save::model::PlacedObject* object)
     {
-        const std::string key = rct3::park::object::model_key(*object);
+        const std::string key = rct3::park::object::model_key(object);
         if (scene->models.contains(key))
             return true;
         if (!assets->install)
@@ -46,7 +46,7 @@ namespace rct3::scene
         TrackModels& m = found->second;
         // Adds `file` and the overlays it takes assets from to the index.
         const auto add_with_references = [&](const std::filesystem::path& file) {
-            const bool fresh = m.index->add_file(file);
+            const bool fresh = m.index->add_file(&file);
             std::set<std::string, std::less<>> tried;
             for (auto missing = m.index->missing_references(); !missing.empty(); missing = m.index->missing_references())
             {
@@ -56,7 +56,7 @@ namespace rct3::scene
                     if (!tried.insert(reference).second)
                         continue;
                     if (const auto found_file = assets->install->find(std::format("{}.common.ovl", reference)))
-                        more = m.index->add_file(*found_file) || more;
+                        more = m.index->add_file(&*found_file) || more;
                 }
                 if (!more)
                     break;
@@ -66,10 +66,10 @@ namespace rct3::scene
         if (added)
         {
             // Only the overlay and those it takes assets from: scanning the whole track folder would be slow.
-            m.index = std::make_unique<rct3::park::AssetIndex>(rct3::park::AssetIndex::scan(assets->install->root(), { }));
+            m.index = std::make_unique<rct3::park::AssetIndex>(rct3::park::AssetIndex::scan(&assets->install->root(), { }));
             if (const auto file = assets->install->find(std::format("{}.common.ovl", slashes(object->overlay))))
                 (void)add_with_references(*file);
-            m.loader = std::make_unique<rct3::park::object::ModelLoader>(*m.index);
+            m.loader = std::make_unique<rct3::park::object::ModelLoader>(&*m.index);
         }
         if (m.missing.contains(object->symbol))
             return false;
@@ -95,7 +95,7 @@ namespace rct3::scene
             }
             if (file && add_with_references(*file))
             {
-                m.loader = std::make_unique<rct3::park::object::ModelLoader>(*m.index);
+                m.loader = std::make_unique<rct3::park::object::ModelLoader>(&*m.index);
                 model = m.loader->load(object->symbol, object->overlay, scene->modelled_plants);
             }
             // A theme keeps its rides and entrances in overlays of their own, named apart from the items they
@@ -116,7 +116,7 @@ namespace rct3::scene
                 }
                 if (added)
                 {
-                    m.loader = std::make_unique<rct3::park::object::ModelLoader>(*m.index);
+                    m.loader = std::make_unique<rct3::park::object::ModelLoader>(&*m.index);
                     model = m.loader->load(object->symbol, object->overlay, scene->modelled_plants);
                 }
             }
@@ -141,9 +141,9 @@ namespace rct3::scene
         const rct3::park::object::ObjectPlaces& places = scene->places;
         scene->anchors.resize(places.transforms.size());
         std::ranges::transform(places.transforms, scene->anchors.begin(), [](const glm::mat4& m) { return glm::vec3(m[3]); });
-        scene->lamps = profiling::section("Lamps", [&] { return rct3::park::object::object_lamps(scene->objects, scene->models, scene->grid, scene->fitted, places.transforms, places.models); });
+        scene->lamps = profiling::section("Lamps", [&] { return rct3::park::object::object_lamps(scene->objects, &scene->models, &scene->grid, scene->fitted, places.transforms, places.models); });
         scene->lamps_due = true;
-        profiling::section("Effects", [&] { park::show_park_particles(&scene->particles, rct3::park::object::object_effects(scene->objects, scene->models, scene->grid, scene->fitted, places.transforms, places.models)); });
+        profiling::section("Effects", [&] { park::show_park_particles(&scene->particles, rct3::park::object::object_effects(scene->objects, &scene->models, &scene->grid, scene->fitted, places.transforms, places.models)); });
         scene->levels = { };
         scene->since_rebuild = park::kObjectRebuildInterval;
         scene->chairs_changed = true;
@@ -202,8 +202,8 @@ namespace rct3::scene
 
     void place_objects(const park::ParkScene* scene)
     {
-        const std::vector<usize> changed = rct3::park::object::update_places(scene->places, scene->objects, scene->models, scene->grid, scene->fitted);
-        rct3::park::object::update_pick_boxes(scene->pick_boxes, scene->places, changed);
+        const std::vector<usize> changed = rct3::park::object::update_places(&scene->places, scene->objects, &scene->models, &scene->grid, &scene->fitted);
+        rct3::park::object::update_pick_boxes(&scene->pick_boxes, &scene->places, changed);
         scene->pick_boxes_of = scene->objects.size();
     }
 

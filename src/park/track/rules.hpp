@@ -126,29 +126,29 @@ namespace rct3::park::track
     /// Whether a ride of `rules` running in `mode` is rated without a measured lap: its kind is, or its mode has
     /// no lap to measure (boats, races, mini golf, walk-throughs). Such a ride is rated once tested or open, and
     /// has only its basic results.
-    [[nodiscard]] bool rated_without_lap(const TrackRules& rules, save::model::OperatingMode mode);
+    [[nodiscard]] bool rated_without_lap(const TrackRules* rules, save::model::OperatingMode mode);
 
     /// Whether guests do not yet know `ride`'s ratings: its kind is rated over a measured lap, and it has neither
     /// ratings nor a lap's results. It has them once a train goes round a whole lap, tested or open.
-    [[nodiscard]] bool awaits_first_lap(const TrackRules& rules, const save::model::Ride& ride);
+    [[nodiscard]] bool awaits_first_lap(const TrackRules* rules, const save::model::Ride* ride);
 
     /// Whether `rules` let the ride build `piece`.
-    [[nodiscard]] bool lists_piece(const TrackRules& rules, std::string_view piece);
+    [[nodiscard]] bool lists_piece(const TrackRules* rules, std::string_view piece);
 
     /// `pieces` shaped again, as shape_pieces does, for a ride of `rules`.
-    void shape_for_ride(std::vector<PieceShape>& pieces, const TrackRules& rules);
+    void shape_for_ride(std::vector<PieceShape>* pieces, const TrackRules* rules);
 
     /// The colours a new ride's track starts in: the default colours of the first piece its kind lists, or of the
     /// first of `pieces` when it lists none.
-    [[nodiscard]] save::model::RideColours starting_colours(const TrackRules& rules, std::span<const PieceShape> pieces);
+    [[nodiscard]] save::model::RideColours starting_colours(const TrackRules* rules, std::span<const PieceShape> pieces);
 
     /// The rules a ride file's item stores, with names copied out of the file. A ride whose special pieces
     /// fill only the first two slots, a stack of them, is built back from its station.
-    [[nodiscard]] TrackRules track_rules(const ovl::TrackedRide& ride);
+    [[nodiscard]] TrackRules track_rules(const ovl::TrackedRide* ride);
 
     /// The rules of the tracked ride `symbol` ("<name>:trr" or the name alone) in the overlay whose common file
     /// is `file`; defaults when the file holds no such ride.
-    [[nodiscard]] TrackRules load_track_rules(const std::filesystem::path& file, std::string_view symbol);
+    [[nodiscard]] TrackRules load_track_rules(const std::filesystem::path* file, std::string_view symbol);
 
     /// The door rule that wants exactly one, which placing another of that door moves instead of adding.
     inline constexpr u32 kOneDoor = 2;
@@ -161,7 +161,7 @@ namespace rct3::park::track
     /// exits and for a ride of one entrance and one exit on an open track, an exit before the entrance. A flat
     /// ride has only the door checks, so it may always be tested. A pool ride's doors are its `pool_joined`
     /// stations, those joined to a pool complex.
-    [[nodiscard]] std::optional<std::string> open_refusal(const save::model::Ride& ride, const TrackRules& rules, save::model::AttractionState state, bool editing, std::optional<const TrackCourse&> course = std::nullopt, usize pool_joined = 0);
+    [[nodiscard]] std::optional<std::string> open_refusal(const save::model::Ride* ride, const TrackRules* rules, save::model::AttractionState state, bool editing, std::optional<const TrackCourse&> course = std::nullopt, usize pool_joined = 0);
 
     /// `track` (pieces of `pieces` laid in order) after every pattern of `patterns` has swapped what it
     /// matches: each pattern is tried at each piece in turn, its steps taking that piece and those after.

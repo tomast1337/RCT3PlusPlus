@@ -90,43 +90,43 @@ namespace rct3::park::path
         };
 
         /// Whether `path` is flat path (not queue) at `height`.
-        bool flat_at(const save::model::PathTile& path, const save::model::TerrainGrid& grid, f32 height)
+        bool flat_at(const save::model::PathTile* path, const save::model::TerrainGrid* grid, f32 height)
         {
-            if (path.kind == save::model::PathKind::Queue)
+            if (path->kind == save::model::PathKind::Queue)
                 return false;
-            if (path.elevation)
-                return path.elevation->slope == 0 && meets(static_cast<f32>(path.elevation->quantised_height), height);
-            if (path.kind != save::model::PathKind::Ground || !grid.contains(path.col, path.row))
+            if (path->elevation)
+                return path->elevation->slope == 0 && meets(static_cast<f32>(path->elevation->quantised_height), height);
+            if (path->kind != save::model::PathKind::Ground || !grid->contains(path->col, path->row))
                 return false;
-            const save::model::TerrainCell& cell = grid.at(path.col, path.row);
+            const save::model::TerrainCell& cell = grid->at(path->col, path->row);
             return cell.max_height() - cell.min_height() <= kFlat && meets(cell.min_height(), height);
         }
 
-        bool any_flat_at(const TilePaths& tiles, const save::model::TerrainGrid& grid, save::model::Tile tile, f32 height)
+        bool any_flat_at(const TilePaths* tiles, const save::model::TerrainGrid* grid, save::model::Tile tile, f32 height)
         {
-            return std::ranges::any_of(tiles.at(tile.col, tile.row), [&](const save::model::PathTile* p) { return flat_at(*p, grid, height); });
+            return std::ranges::any_of(tiles->at(tile.col, tile.row), [&](const save::model::PathTile* p) { return flat_at(p, grid, height); });
         }
 
-        Deck choose(const save::model::PathTile& path, const TilePaths& tiles, const save::model::TerrainGrid& grid, std::optional<const EdgeWalls&> walls)
+        Deck choose(const save::model::PathTile* path, const TilePaths* tiles, const save::model::TerrainGrid* grid, std::optional<const EdgeWalls&> walls)
         {
-            const save::model::PathElevation& e = *path.elevation;
+            const save::model::PathElevation& e = *path->elevation;
             const auto height = static_cast<f32>(e.quantised_height);
-            const save::model::Tile tile { path.col, path.row };
+            const save::model::Tile tile { path->col, path->row };
             // Whether a path across `side` meets this one's edge there at `at`.
             const auto joined = [&](Side side, f32 at) {
                 const auto [col, row] = side.beyond(tile);
-                return std::ranges::any_of(tiles.at(col, row), [&](const save::model::PathTile* p) {
-                    const auto edge = edge_height(*p, grid, side.opposite());
-                    return edge && meets(*edge, at) && (p->kind == save::model::PathKind::Queue || !walls || !walled(*walls, tile, side, at));
+                return std::ranges::any_of(tiles->at(col, row), [&](const save::model::PathTile* p) {
+                    const auto edge = edge_height(p, grid, side.opposite());
+                    return edge && meets(*edge, at) && (p->kind == save::model::PathKind::Queue || !walls || !walled(&*walls, tile, side, at));
                 });
             };
             if (e.slope != 0)
             {
-                const Side heading = stored_heading_or_bare(path.direction);
+                const Side heading = stored_heading_or_bare(path->direction);
                 // A gentle slope beside: the same slope, the same way, from the same height.
                 const auto beside = [&](Side side) {
-                    const auto [col, row] = side.beyond({ path.col, path.row });
-                    return std::ranges::any_of(tiles.at(col, row), [&](const save::model::PathTile* p) { return p->kind != save::model::PathKind::Queue && p->elevation && p->elevation->slope == e.slope && p->direction == path.direction && p->elevation->quantised_height == e.quantised_height; });
+                    const auto [col, row] = side.beyond({ path->col, path->row });
+                    return std::ranges::any_of(tiles->at(col, row), [&](const save::model::PathTile* p) { return p->kind != save::model::PathKind::Queue && p->elevation && p->elevation->slope == e.slope && p->direction == path->direction && p->elevation->quantised_height == e.quantised_height; });
                 };
                 const Deck deck = slope_deck(e.slope, heading, { .left = beside(heading.left()), .right = beside(heading.right()) });
                 // Entered at its own height, left risen or fallen.
@@ -222,27 +222,27 @@ namespace rct3::park::path
         return kEdgeCorners[static_cast<usize>(side.value & 3)];
     }
 
-    std::optional<f32> edge_height(const save::model::PathTile& path, const save::model::TerrainGrid& grid, Side side)
+    std::optional<f32> edge_height(const save::model::PathTile* path, const save::model::TerrainGrid* grid, Side side)
     {
-        if (!grid.contains(path.col, path.row))
+        if (!grid->contains(path->col, path->row))
             return std::nullopt;
-        const auto& corners = grid.at(path.col, path.row).corners;
+        const auto& corners = grid->at(path->col, path->row).corners;
         const auto [first, second] = edge_corners(side);
         const f32 ground = (corners[first] + corners[second]) / 2;
         // A queue reaches only the sides its line comes in and goes out by.
-        const bool queue_side = path.queue && (stored_heading(path.queue->start_direction) == side || stored_heading(path.queue->end_direction) == side);
+        const bool queue_side = path->queue && (stored_heading(path->queue->start_direction) == side || stored_heading(path->queue->end_direction) == side);
         if (ground::is_ground_queue(path))
             return queue_side ? std::optional(ground) : std::nullopt;
-        if (!path.elevation)
-            return path.kind == save::model::PathKind::Ground ? std::optional(ground) : std::nullopt;
-        const save::model::PathElevation& e = *path.elevation;
+        if (!path->elevation)
+            return path->kind == save::model::PathKind::Ground ? std::optional(ground) : std::nullopt;
+        const save::model::PathElevation& e = *path->elevation;
         const auto height = static_cast<f32>(e.quantised_height);
         if (e.slope == 0)
-            return path.kind != save::model::PathKind::Queue || queue_side ? std::optional(height) : std::nullopt;
+            return path->kind != save::model::PathKind::Queue || queue_side ? std::optional(height) : std::nullopt;
         // Without a stored heading only the end behind its bare count is met, as it always has been.
-        if (stored_heading(path.direction) == side)
+        if (stored_heading(path->direction) == side)
             return height + (slope_falls(e.slope) ? -ground::path_rise(e.slope) : ground::path_rise(e.slope));
-        if (side == stored_heading_or_bare(path.direction).opposite())
+        if (side == stored_heading_or_bare(path->direction).opposite())
             return height;
         return std::nullopt;
     }
@@ -256,61 +256,62 @@ namespace rct3::park::path
         return static_cast<DeckPiece>(static_cast<u8>(DeckPiece::Slope) + (static_cast<u8>(piece) - static_cast<u8>(DeckPiece::SlopeCapped)) / 3);
     }
 
-    std::string deck_symbol(const PathStyle& style, DeckPiece piece)
+    std::string deck_symbol(const PathStyle* style, DeckPiece piece)
     {
         const auto at = static_cast<usize>(piece);
-        if (at < style.pieces.size() && !style.pieces[at].empty())
-            return style.pieces[at];
+        if (at < style->pieces.size() && !style->pieces[at].empty())
+            return style->pieces[at];
         return piece != uncapped(piece) ? deck_symbol(style, uncapped(piece)) : std::string();
     }
 
-    QueueDeck queue_deck(const save::model::PathTile& queue)
+    QueueDeck queue_deck(const save::model::PathTile* queue)
     {
-        if (!queue.elevation || !queue.queue)
+        if (!queue->elevation || !queue->queue)
             return { };
-        const u8 slope = queue.elevation->slope;
+        const u8 slope = queue->elevation->slope;
         if (slope != 0)
         {
-            const ModelTurn turn = slope_deck(slope, stored_heading_or_bare(queue.direction), { }).turn;
+            const ModelTurn turn = slope_deck(slope, stored_heading_or_bare(queue->direction), { }).turn;
             const QueuePiece piece = ground::path_rise(slope) <= 1 ? QueuePiece::SlopeStraight : slope_falls(slope) ? QueuePiece::SlopeDown : QueuePiece::SlopeUp;
             return { piece, turn };
         }
-        const Side start = stored_heading_or_bare(queue.queue->start_direction);
-        const Side end = stored_heading_or_bare(queue.queue->end_direction);
+        const Side start = stored_heading_or_bare(queue->queue->start_direction);
+        const Side end = stored_heading_or_bare(queue->queue->end_direction);
         const QueuePiece piece = end == start.right() ? QueuePiece::TurnLeft : end == start.left() ? QueuePiece::TurnRight : QueuePiece::Straight;
         return { piece, ModelTurn::toward(start.right()) };
     }
 
-    DeckObject deck_for(const PathStyle& style, const save::model::PathTile& path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid)
+    DeckObject deck_for(const PathStyle* style, const save::model::PathTile* path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid)
     {
-        if (path.kind == save::model::PathKind::Queue)
+        if (path->kind == save::model::PathKind::Queue)
         {
             const auto [piece, turn] = queue_deck(path);
             const auto at = static_cast<usize>(piece);
-            return { at < style.pieces.size() ? style.pieces[at] : std::string(), turn };
+            return { at < style->pieces.size() ? style->pieces[at] : std::string(), turn };
         }
         const Deck deck = choose_deck(path, paths, grid);
         return { deck_symbol(style, deck.piece), deck.turn };
     }
 
-    Deck choose_deck(const save::model::PathTile& path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, std::optional<const EdgeWalls&> walls)
+    Deck choose_deck(const save::model::PathTile* path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid, std::optional<const EdgeWalls&> walls)
     {
-        if (!path.elevation)
+        if (!path->elevation)
             return { };
-        return choose(path, TilePaths(paths), grid, walls);
+        const auto tile_paths = TilePaths(paths);
+        return choose(path, &tile_paths, grid, walls);
     }
 
-    save::model::PlacedObject deck_object(const PathStyle& style, const save::model::PathTile& path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, u64 id)
+    save::model::PlacedObject deck_object(const PathStyle* style, const save::model::PathTile* path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid, u64 id)
     {
         const auto [symbol, turn] = deck_for(style, path, paths, grid);
-        const save::model::PathElevation& e = *path.elevation;
+        const save::model::PathElevation& e = *path->elevation;
         save::model::PlacedObject o;
         o.id = id;
-        o.owner_ref = path.id;
+        o.owner_ref = path->id;
         o.symbol = symbol;
-        o.overlay = style.overlay;
-        o.col = path.col;
-        o.row = path.row;
+        o.overlay = style->overlay;
+        o.col = path->col;
+        o.row = path->row;
         // Stands on its low end: a piece going down is entered at its top.
         o.base_height = e.quantised_height - (slope_falls(e.slope) ? static_cast<i32>(ground::path_rise(e.slope)) : 0);
         o.rotation = turn.value;
@@ -319,11 +320,11 @@ namespace rct3::park::path
         return o;
     }
 
-    usize refresh_decks(std::span<const save::model::PathTile> paths, std::vector<save::model::PlacedObject>& objects, const save::model::TerrainGrid& grid, std::span<const PathStyle> styles, i32 low_col, i32 low_row, i32 high_col, i32 high_row, std::optional<const EdgeWalls&> walls)
+    usize refresh_decks(std::span<const save::model::PathTile> paths, std::vector<save::model::PlacedObject>* objects, const save::model::TerrainGrid* grid, std::span<const PathStyle> styles, i32 low_col, i32 low_row, i32 high_col, i32 high_row, std::optional<const EdgeWalls&> walls)
     {
         const TilePaths tiles(paths);
         std::unordered_map<u64, save::model::PlacedObject*> by_id;
-        for (save::model::PlacedObject& o : objects)
+        for (save::model::PlacedObject& o : *objects)
             by_id.emplace(o.id, &o);
         usize changed = 0;
         for (i32 col = low_col; col <= high_col; ++col)
@@ -333,7 +334,7 @@ namespace rct3::park::path
                 for (const save::model::PathTile* p : tiles.at(col, row))
                 {
                     const bool queue = p->kind == save::model::PathKind::Queue;
-                    if ((p->kind != save::model::PathKind::Flying && !queue) || !p->elevation || ground::is_ground_queue(*p))
+                    if ((p->kind != save::model::PathKind::Flying && !queue) || !p->elevation || ground::is_ground_queue(p))
                         continue;
                     const auto object = by_id.find(p->elevation->scenery_ref);
                     const auto style = std::ranges::find_if(styles, [&](const PathStyle& s) { return s.queue == queue && strings::equals_ignoring_case(s.name, p->surface_name); });
@@ -343,14 +344,14 @@ namespace rct3::park::path
                     std::string symbol;
                     if (queue)
                     {
-                        DeckObject deck = deck_for(*style, *p, paths, grid);
+                        DeckObject deck = deck_for(&*style, p, paths, grid);
                         symbol = std::move(deck.symbol);
                         turn = deck.turn;
                     }
                     else
                     {
-                        const Deck deck = choose(*p, tiles, grid, walls);
-                        symbol = deck_symbol(*style, deck.piece);
+                        const Deck deck = choose(p, &tiles, grid, walls);
+                        symbol = deck_symbol(&*style, deck.piece);
                         turn = deck.turn;
                     }
                     if (symbol.empty() || (symbol == object->second->symbol && object->second->rotation == turn.value))

@@ -8,15 +8,15 @@
 namespace rct3::park
 {
 
-    LandBought buy_land(save::model::TerrainGrid& grid, std::span<const save::model::Tile> tiles, LandBuy what, units::Money price, std::optional<units::Money> cash)
+    LandBought buy_land(save::model::TerrainGrid* grid, std::span<const save::model::Tile> tiles, LandBuy what, units::Money price, std::optional<units::Money> cash)
     {
         const save::model::Ownership on_sale = what == LandBuy::Land ? save::model::Ownership::ForSale : save::model::Ownership::ForSaleRights;
         LandBought out;
         for (const save::model::Tile t : tiles)
         {
-            if (!grid.contains(t.col, t.row))
+            if (!grid->contains(t.col, t.row))
                 continue;
-            save::model::TerrainCell& cell = grid.at(t.col, t.row);
+            save::model::TerrainCell& cell = grid->at(t.col, t.row);
             if (cell.ownership() != on_sale)
                 continue;
             if (cash && *cash - out.spent < price)

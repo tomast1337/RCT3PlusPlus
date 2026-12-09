@@ -35,48 +35,48 @@ namespace rct3::park::track
                 const PieceShape& p = pieces[c.index];
                 if (p.use != PieceUse::Plain)
                     continue;
-                const PieceEnd exit = laid_exit(p, c.reversed);
+                const PieceEnd exit = laid_exit(&p, c.reversed);
                 // Wide is of the end the piece is laid to, its start when laid backwards.
                 const u8 wide = toggle_bit(PieceToggle::Wide);
                 const u8 toggles = c.reversed ? static_cast<u8>((p.toggles & ~wide) | (p.record.joins[0].width != 0 ? wide : 0)) : p.toggles;
-                out.push_back({ laid_curve(p, c.reversed), exit.slope, exit.bank, toggles, c });
+                out.push_back({ laid_curve(&p, c.reversed), exit.slope, exit.bank, toggles, c });
             }
             return out;
         }
 
-        bool contains(std::span<const LaidPiece> candidates, const LaidPiece& laid)
+        bool contains(std::span<const LaidPiece> candidates, LaidPiece laid)
         {
             return std::ranges::any_of(candidates, [&](const LaidPiece& c) { return c.index == laid.index && c.reversed == laid.reversed; });
         }
 
-        bool matches(const Offer& o, const TrackChoice& c)
+        bool matches(const Offer* o, const TrackChoice* c)
         {
-            return o.curve == c.curve && o.slope == c.slope && o.bank == c.bank;
+            return o->curve == c->curve && o->slope == c->slope && o->bank == c->bank;
         }
 
         /// How many toggles an offer has other than asked.
-        i32 toggles_apart(const Offer& o, const TrackChoice& c)
+        i32 toggles_apart(const Offer* o, const TrackChoice* c)
         {
-            return std::popcount(static_cast<u32>(o.toggles ^ c.toggles));
+            return std::popcount(static_cast<u32>(o->toggles ^ c->toggles));
         }
 
         /// How far an offer is from the picks: steps on each pick, changed toggles counting less than any step,
         /// then picks nearer level and straight first.
-        auto distance(const Offer& o, const TrackChoice& c)
+        auto distance(const Offer* o, const TrackChoice* c)
         {
-            const i32 steps = std::abs(o.curve - c.curve) + std::abs(o.slope - c.slope) + std::abs(o.bank - c.bank);
-            return std::make_tuple(steps, toggles_apart(o, c), std::abs(o.curve) + std::abs(o.slope) + std::abs(o.bank));
+            const i32 steps = std::abs(o->curve - c->curve) + std::abs(o->slope - c->slope) + std::abs(o->bank - c->bank);
+            return std::make_tuple(steps, toggles_apart(o, c), std::abs(o->curve) + std::abs(o->slope) + std::abs(o->bank));
         }
 
         /// `choice` moved onto the nearest of `all` that `keep` accepts; unchanged when there is none.
-        template<typename Keep> TrackChoice nearest(const std::vector<Offer>& all, TrackChoice choice, Keep&& keep)
+        template<typename Keep> TrackChoice nearest(const std::vector<Offer>* all, TrackChoice choice, Keep&& keep)
         {
-            if (std::ranges::any_of(all, [&](const Offer& o) { return matches(o, choice); }))
+            if (std::ranges::any_of(*all, [&](const Offer& o) { return matches(&o, &choice); }))
                 return choice;
             const Offer* best = nullptr;
-            for (const Offer& o : all)
+            for (const Offer& o : *all)
             {
-                if (keep(o) && (best == nullptr || distance(o, choice) < distance(*best, choice)))
+                if (keep(o) && (best == nullptr || distance(&o, &choice) < distance(best, &choice)))
                     best = &o;
             }
             if (best != nullptr)
@@ -89,7 +89,7 @@ namespace rct3::park::track
         }
     } // namespace
 
-    ChoiceOptions choice_options(std::span<const PieceShape> pieces, std::span<const LaidPiece> candidates, const TrackChoice& choice)
+    ChoiceOptions choice_options(std::span<const PieceShape> pieces, std::span<const LaidPiece> candidates, const TrackChoice* choice)
     {
         ChoiceOptions o;
         for (const Offer& offer : offers(pieces, candidates))
@@ -98,7 +98,7 @@ namespace rct3::park::track
             o.slopes.at(slope_index(offer.slope)) = true;
             o.banks.at(bank_index(offer.bank)) = true;
             o.any_toggles |= offer.toggles;
-            if (matches(offer, choice))
+            if (matches(&offer, choice))
                 o.toggles |= offer.toggles;
         }
         // Stations first, then the rest; a piece that fits both ways is offered as drawn. Of each kind, those
@@ -114,21 +114,21 @@ namespace rct3::park::track
                     continue;
                 o.named.push_back(c);
             }
-            const auto apart = [&](const LaidPiece& c) { return std::popcount(static_cast<u32>(pieces[c.index].toggles ^ choice.toggles)); };
+            const auto apart = [&](const LaidPiece& c) { return std::popcount(static_cast<u32>(pieces[c.index].toggles ^ choice->toggles)); };
             std::ranges::stable_sort(o.named.begin() + static_cast<std::ptrdiff_t>(from), o.named.end(), { }, apart);
         }
         return o;
     }
 
-    std::optional<LaidPiece> chosen_piece(std::span<const PieceShape> pieces, std::span<const LaidPiece> candidates, const TrackChoice& choice)
+    std::optional<LaidPiece> chosen_piece(std::span<const PieceShape> pieces, std::span<const LaidPiece> candidates, const TrackChoice* choice)
     {
-        if (choice.named)
-            return contains(candidates, *choice.named) ? choice.named : std::nullopt;
+        if (choice->named)
+            return contains(candidates, *choice->named) ? choice->named : std::nullopt;
         const std::vector<Offer> all = offers(pieces, candidates);
         const Offer* best = nullptr;
         for (const Offer& o : all)
         {
-            if (matches(o, choice) && (best == nullptr || std::pair { toggles_apart(o, choice), o.laid.reversed } < std::pair { toggles_apart(*best, choice), best->laid.reversed }))
+            if (matches(&o, choice) && (best == nullptr || std::pair { toggles_apart(&o, choice), o.laid.reversed } < std::pair { toggles_apart(best, choice), best->laid.reversed }))
                 best = &o;
         }
         return best != nullptr ? std::optional { best->laid } : std::nullopt;
@@ -161,7 +161,8 @@ namespace rct3::park::track
                 choice.bank = value;
                 break;
         }
-        return nearest(offers(pieces, candidates), choice, [&](const Offer& o) { return on_axis(o) == value; });
+        const auto vector_2 = offers(pieces, candidates);
+        return nearest(&vector_2, choice, [&](const Offer& o) { return on_axis(o) == value; });
     }
 
     TrackChoice pick_toggle(std::span<const PieceShape> pieces, std::span<const LaidPiece> candidates, TrackChoice choice, PieceToggle toggle)
@@ -187,7 +188,7 @@ namespace rct3::park::track
             }
         }
         const std::vector<Offer> all = offers(pieces, candidates);
-        if (std::ranges::any_of(all, [&](const Offer& o) { return matches(o, choice) && (o.toggles & bit) == (wanted & bit); }))
+        if (std::ranges::any_of(all, [&](const Offer& o) { return matches(&o, &choice) && (o.toggles & bit) == (wanted & bit); }))
             choice.toggles = wanted;
         return choice;
     }
@@ -200,11 +201,11 @@ namespace rct3::park::track
         // With no plain piece to pick, as at a tower's base, the first station or special piece is picked.
         if (all.empty() && !choice.named)
         {
-            const std::vector<LaidPiece> named = choice_options(pieces, candidates, choice).named;
+            const std::vector<LaidPiece> named = choice_options(pieces, candidates, &choice).named;
             if (!named.empty())
                 choice.named = named.front();
         }
-        return nearest(all, choice, [](const Offer&) { return true; });
+        return nearest(&all, choice, [](const Offer&) { return true; });
     }
 
     TrackChoice opening_choice(std::span<const PieceShape> pieces, std::span<const LaidPiece> candidates)

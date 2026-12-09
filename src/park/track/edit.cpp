@@ -22,62 +22,62 @@ namespace rct3::park::track
         };
 
         /// The track's segments, one over all its pieces when it names none.
-        std::vector<save::model::TrackSegment> segments_of(const save::model::Track& track)
+        std::vector<save::model::TrackSegment> segments_of(const save::model::Track* track)
         {
-            if (!track.segments.empty())
-                return track.segments;
-            return { { .first_piece = 0, .piece_count = track.pieces.size(), .closed = track.circuit } };
+            if (!track->segments.empty())
+                return track->segments;
+            return { { .first_piece = 0, .piece_count = track->pieces.size(), .closed = track->circuit } };
         }
 
-        std::vector<Stretch> stretches(const save::model::Track& track)
+        std::vector<Stretch> stretches(const save::model::Track* track)
         {
             std::vector<Stretch> out;
             for (const save::model::TrackSegment& s : segments_of(track))
             {
-                const usize from = std::min(s.first_piece, track.pieces.size());
-                const usize to = std::min(from + s.piece_count, track.pieces.size());
-                out.push_back({ s, { track.pieces.begin() + static_cast<std::ptrdiff_t>(from), track.pieces.begin() + static_cast<std::ptrdiff_t>(to) } });
+                const usize from = std::min(s.first_piece, track->pieces.size());
+                const usize to = std::min(from + s.piece_count, track->pieces.size());
+                out.push_back({ s, { track->pieces.begin() + static_cast<std::ptrdiff_t>(from), track->pieces.begin() + static_cast<std::ptrdiff_t>(to) } });
             }
             return out;
         }
 
         /// Lays `track`'s pieces out again as `parts` hold them, in their order.
-        void lay_out(save::model::Track& track, std::vector<Stretch> parts)
+        void lay_out(save::model::Track* track, std::vector<Stretch> parts)
         {
-            track.pieces.clear();
-            track.segments.clear();
+            track->pieces.clear();
+            track->segments.clear();
             for (Stretch& part : parts)
             {
-                part.segment.first_piece = track.pieces.size();
+                part.segment.first_piece = track->pieces.size();
                 part.segment.piece_count = part.pieces.size();
                 for (save::model::TrackPiece& p : part.pieces)
                 {
-                    p.segment = static_cast<u32>(track.segments.size());
-                    track.pieces.push_back(std::move(p));
+                    p.segment = static_cast<u32>(track->segments.size());
+                    track->pieces.push_back(std::move(p));
                 }
-                track.segments.push_back(part.segment);
+                track->segments.push_back(part.segment);
             }
-            track.circuit = !track.segments.empty() && std::ranges::all_of(track.segments, &save::model::TrackSegment::closed);
+            track->circuit = !track->segments.empty() && std::ranges::all_of(track->segments, &save::model::TrackSegment::closed);
         }
 
         /// The stretch holding the piece `piece`, and its place in it.
-        std::optional<std::pair<usize, usize>> find_piece(const std::vector<save::model::TrackSegment>& segments, usize piece)
+        std::optional<std::pair<usize, usize>> find_piece(const std::vector<save::model::TrackSegment>* segments, usize piece)
         {
-            for (usize s = 0; s < segments.size(); ++s)
-                if (piece >= segments[s].first_piece && piece < segments[s].first_piece + segments[s].piece_count)
-                    return std::pair { s, piece - segments[s].first_piece };
+            for (usize s = 0; s < segments->size(); ++s)
+                if (piece >= (*segments)[s].first_piece && piece < (*segments)[s].first_piece + (*segments)[s].piece_count)
+                    return std::pair { s, piece - (*segments)[s].first_piece };
             return std::nullopt;
         }
     } // namespace
 
-    std::optional<PieceNeighbours> piece_neighbours(const save::model::Track& track, usize piece)
+    std::optional<PieceNeighbours> piece_neighbours(const save::model::Track* track, usize piece)
     {
         const std::vector<save::model::TrackSegment> segments = segments_of(track);
-        const auto at = piece < track.pieces.size() ? find_piece(segments, piece) : std::nullopt;
+        const auto at = piece < track->pieces.size() ? find_piece(&segments, piece) : std::nullopt;
         if (!at)
             return std::nullopt;
         const save::model::TrackSegment& s = segments[at->first];
-        const usize count = std::min(s.piece_count, track.pieces.size() - s.first_piece);
+        const usize count = std::min(s.piece_count, track->pieces.size() - s.first_piece);
         const bool first = at->second == 0;
         const bool last = at->second + 1 == count;
         // A loop of fewer than three has no piece with two others either side.
@@ -86,26 +86,27 @@ namespace rct3::park::track
         return PieceNeighbours { s.first_piece + (first ? count - 1 : at->second - 1), s.first_piece + (last ? 0 : at->second + 1) };
     }
 
-    std::vector<LaidPiece> pieces_between(std::span<const PieceShape> pieces, const TrackTip& tip, LaidPiece last, const TrackTip& goal, LaidPiece next, const save::model::TerrainGrid& grid)
+    std::vector<LaidPiece> pieces_between(std::span<const PieceShape> pieces, const TrackTip* tip, LaidPiece last, const TrackTip* goal, LaidPiece next, const save::model::TerrainGrid* grid)
     {
         std::vector<LaidPiece> out;
         if (next.index >= pieces.size())
             return out;
         const PieceShape& after = pieces[next.index];
-        for (const LaidPiece& l : pieces_after(pieces, tip.end, last))
+        for (const LaidPiece& l : pieces_after(pieces, tip->end, last))
         {
             const PieceShape& shape = pieces[l.index];
-            const auto placed = place_after(tip, shape, l.reversed, grid);
-            if (placed && glm::length(placed->next.position - goal.position) < kMeet && placed->next.end == goal.end && shape.record.side == after.record.side && ends_meet(laid_end_join(shape, l.reversed), laid_start_join(after, next.reversed)))
+            const auto placed = place_after(tip, &shape, l.reversed, grid);
+            if (placed && glm::length(placed->next.position - goal->position) < kMeet && placed->next.end == goal->end && shape.record.side == after.record.side && ends_meet(&laid_end_join(&shape, l.reversed), &laid_start_join(&after, next.reversed)))
                 out.push_back(l);
         }
         return out;
     }
 
-    save::model::TrackPiece take_out_piece(save::model::Track& track, usize piece)
+    save::model::TrackPiece take_out_piece(save::model::Track* track, usize piece)
     {
         std::vector<Stretch> parts = stretches(track);
-        const auto at = find_piece(segments_of(track), piece);
+        const auto vector_2 = segments_of(track);
+        const auto at = find_piece(&vector_2, piece);
         Stretch part = std::move(parts.at(at.value().first));
         parts.erase(parts.begin() + static_cast<std::ptrdiff_t>(at->first));
         const auto cut = part.pieces.begin() + static_cast<std::ptrdiff_t>(at->second);
@@ -132,7 +133,7 @@ namespace rct3::park::track
         return out;
     }
 
-    void join_stretch(save::model::Track& track, usize stretch)
+    void join_stretch(save::model::Track* track, usize stretch)
     {
         std::vector<Stretch> parts = stretches(track);
         if (stretch + 1 >= parts.size())
@@ -144,7 +145,7 @@ namespace rct3::park::track
         lay_out(track, std::move(parts));
     }
 
-    void make_last(save::model::Track& track, usize stretch)
+    void make_last(save::model::Track* track, usize stretch)
     {
         std::vector<Stretch> parts = stretches(track);
         if (stretch + 1 >= parts.size())
@@ -153,7 +154,7 @@ namespace rct3::park::track
         lay_out(track, std::move(parts));
     }
 
-    usize add_piece(save::model::Track& track, std::optional<usize> stretch, save::model::TrackPiece piece)
+    usize add_piece(save::model::Track* track, std::optional<usize> stretch, save::model::TrackPiece piece)
     {
         std::vector<Stretch> parts = stretches(track);
         if (!stretch || *stretch >= parts.size())

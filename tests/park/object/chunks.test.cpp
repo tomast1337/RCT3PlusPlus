@@ -52,15 +52,18 @@ TEST_CASE("only the chunks holding an object planned differently have changed, a
 {
     const std::vector<std::vector<u32>> members { { 0, 2 }, { 1 }, { } };
     const LevelPlan shown = plan({ 0, 1, 2 });
-    CHECK(changed_chunks(shown, shown, members) == std::vector { false, false, false });
-    CHECK(changed_chunks(plan({ 0, 2, 2 }), shown, members) == std::vector { false, true, false });
+    CHECK(changed_chunks(&shown, &shown, members) == std::vector { false, false, false });
+    const auto level_plan = plan({ 0, 2, 2 });
+    CHECK(changed_chunks(&level_plan, &shown, members) == std::vector { false, true, false });
 
     LevelPlan crossing = shown;
     crossing.bands[2] = { 10.0f, 12.0f };
-    CHECK(changed_chunks(crossing, shown, members) == std::vector { true, false, false });
+    CHECK(changed_chunks(&crossing, &shown, members) == std::vector { true, false, false });
 
-    CHECK(changed_chunks(plan({ 0, 1, 2, 0 }), shown, members) == std::vector { true, true, true });
-    CHECK(changed_chunks(shown, { }, members) == std::vector { true, true, true });
+    const auto level_plan_2 = plan({ 0, 1, 2, 0 });
+    CHECK(changed_chunks(&level_plan_2, &shown, members) == std::vector { true, true, true });
+    const LevelPlan level_plan_3;
+    CHECK(changed_chunks(&shown, &level_plan_3, members) == std::vector { true, true, true });
 }
 
 TEST_CASE("a chunk's box holds its shapes and its billboards turned any way")
@@ -70,14 +73,14 @@ TEST_CASE("a chunk's box holds its shapes and its billboards turned any way")
     ObjectMesh mesh;
     mesh.vertices.push_back({ .position = { 1, 2, 3 } });
     mesh.vertices.push_back({ .position = { -1, 5, 4 } });
-    box.take(mesh);
+    box.take(&mesh);
     CHECK_FALSE(box.empty);
     CHECK(box.low == glm::vec3(-1, 2, 3));
     CHECK(box.high == glm::vec3(1, 5, 4));
 
     Billboards boards;
     boards.stands.push_back({ .base = { 10, 0, 10 }, .half_width = 2, .height = 6 });
-    box.take(boards);
+    box.take(&boards);
     CHECK(box.low == glm::vec3(-1, 0, 3));
     CHECK(box.high == glm::vec3(12, 6, 12));
 }

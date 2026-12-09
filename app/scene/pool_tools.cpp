@@ -152,7 +152,7 @@ namespace rct3::scene
             if (item.symbol == rct3::park::kPoolDelete)
             {
                 const std::optional<i32> level = begun ? std::optional(begun->surface) : std::nullopt;
-                const units::Money cost = rct3::park::pools::take_up_pool(map, prices, a, b, level);
+                const units::Money cost = rct3::park::pools::take_up_pool(&map, prices, a, b, level);
                 return { .map = std::move(map), .cost = cost, .action = simulation::actions::TakeUpPool { .from = a, .to = b, .level = level } };
             }
             // Raised or lowered with Shift, the surface is where Shift took it. Snapped to the ground, it is the
@@ -191,7 +191,7 @@ namespace rct3::scene
                 for (i32 row = area[1]; row <= area[3]; ++row)
                     for (i32 col = area[0]; col <= area[2]; ++col)
                         square(col, row);
-            const units::Money cost = rct3::park::pools::lay_pool(map, prices, squares);
+            const units::Money cost = rct3::park::pools::lay_pool(&map, prices, squares);
             return { .map = std::move(map), .cost = cost, .action = simulation::actions::LayPool { .squares = std::move(squares), .from = a, .to = b } };
         }
 
@@ -215,8 +215,8 @@ namespace rct3::scene
         {
             if (size.x <= 0 || size.y <= 0)
                 return std::nullopt;
-            const rct3::park::Ray ray = rct3::park::view_ray(scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
-            std::optional<f32> nearest = rct3::park::object::ground_hit(ray, scene->grid);
+            const rct3::park::Ray ray = rct3::park::view_ray(&scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
+            std::optional<f32> nearest = rct3::park::object::ground_hit(ray, &scene->grid);
             const save::model::TerrainGrid& g = scene->grid;
             const auto top = [&](i32 col, i32 row, i32 height) {
                 const f32 along = (static_cast<f32>(height) - ray.origin.y) / ray.direction.y;
@@ -254,7 +254,7 @@ namespace rct3::scene
                         dug.emplace_back(save::model::Tile { s.col, s.row }, corners);
                         corners.fill(static_cast<f32>(s.surface));
                     }
-                rct3::park::tile_marks(mesh, scene->grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], part, ok ? kMarkColour : kRefusedColour);
+                rct3::park::tile_marks(&mesh, &scene->grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], part, ok ? kMarkColour : kRefusedColour);
                 // Backwards: a tile with squares stacked is in it more than once.
                 for (const auto& [tile, corners] : std::views::reverse(dug))
                     scene->grid.at(tile.col, tile.row).corners = corners;
@@ -278,11 +278,11 @@ namespace rct3::scene
             if (t.preview_of != symbol && load_object_model(scene, &scene->placing.models, assets, &alone))
             {
                 t.preview_of = symbol;
-                t.preview = rct3::park::object::object_mesh(std::span(&alone, 1), scene->models, scene->grid);
+                t.preview = rct3::park::object::object_mesh(std::span(&alone, 1), &scene->models, &scene->grid);
                 ghost_textures(device, scene, &t.preview);
             }
             if (t.preview_of == symbol)
-                t.preview_camera = rct3::park::framed(rct3::park::object::object_corners(alone, scene->models, scene->grid, scene->fitted), kPreviewTurn * scene->clock, kPreviewPitch, kPreviewClosest);
+                t.preview_camera = rct3::park::framed(rct3::park::object::object_corners(&alone, &scene->models, &scene->grid, &scene->fitted), kPreviewTurn * scene->clock, kPreviewPitch, kPreviewClosest);
         }
 
         /// Draws `ghost` see-through, tinted as refused unless `ok`; none takes the ghost away.
@@ -294,7 +294,7 @@ namespace rct3::scene
                 return;
             t.ghost_of = ghost ? std::optional<save::model::PlacedObject>(*ghost) : std::nullopt;
             t.ghost_ok = ok;
-            t.ghost = ghost ? rct3::park::object::object_mesh(std::span(&*ghost, 1), scene->models, scene->grid) : rct3::park::object::ObjectMesh { };
+            t.ghost = ghost ? rct3::park::object::object_mesh(std::span(&*ghost, 1), &scene->models, &scene->grid) : rct3::park::object::ObjectMesh { };
             for (rct3::park::GroundVertex& v : t.ghost.vertices)
                 v.colour *= ok ? kGhostTint : kRefusedTint;
             ghost_textures(device, scene, &t.ghost);
@@ -309,12 +309,12 @@ namespace rct3::scene
             const auto tile = spot ? std::optional(save::model::Tile { static_cast<i32>(std::floor(spot->x)), static_cast<i32>(std::floor(spot->y)) }) : std::nullopt;
             const rct3::park::pools::PoolExtraFit fit = rct3::park::pools::pool_extra_fit(item.pool_extra);
             const bool room = item.kind == rct3::park::BuildKind::PoolRoom;
-            const auto fits_at = [&](rct3::park::Side side) { return tile && (room ? rct3::park::pools::pool_room_fits(scene->pools, tile->col, tile->row, side) : rct3::park::pools::pool_extra_fits(scene->pools, tile->col, tile->row, fit, side)); };
+            const auto fits_at = [&](rct3::park::Side side) { return tile && (room ? rct3::park::pools::pool_room_fits(&scene->pools, tile->col, tile->row, side) : rct3::park::pools::pool_extra_fits(&scene->pools, tile->col, tile->row, &fit, side)); };
             // It takes the side nearest the pointer that it fits against, as a bench on a path does; the turn keys
             // turn it only where it fits every way or none.
             const auto nearest = tile ? rct3::park::object::nearest_side(*spot - glm::vec2 { tile->col, tile->row }, fits_at) : std::nullopt;
             const rct3::park::Side side = nearest && !std::ranges::all_of(rct3::park::kSides, fits_at) ? *nearest : t.side;
-            const bool fits = fits_at(side) && (!room || rct3::park::owned_outright(scene->grid.at(tile->col, tile->row)));
+            const bool fits = fits_at(side) && (!room || rct3::park::owned_outright(&scene->grid.at(tile->col, tile->row)));
             const bool ok = fits && (!scene->park.cash || *scene->park.cash >= item.price);
             if (down && tile)
                 t.corner = tile;
@@ -341,7 +341,7 @@ namespace rct3::scene
                     alone.rooms.push_back({ .symbol = item.symbol, .overlay = item.overlay, .col = tile->col, .row = tile->row, .side = side });
                 else
                     alone.extras.push_back({ .symbol = item.symbol, .overlay = item.overlay, .col = tile->col, .row = tile->row, .side = side, .fit = fit });
-                ghost = rct3::park::pools::pool_objects(alone, item.overlay, save::model::kFirstLookId - 1).back();
+                ghost = rct3::park::pools::pool_objects(&alone, item.overlay, save::model::kFirstLookId - 1).back();
                 const bool on_square = room ? fits : scene->pools.at(tile->col, tile->row).has_value();
                 if (!on_square)
                     ghost->base_height = static_cast<i32>(std::lround(scene->grid.at(tile->col, tile->row).max_height()));
@@ -357,7 +357,7 @@ namespace rct3::scene
         {
             for (i32 row = area[1]; row <= area[3]; ++row)
                 for (i32 col = area[0]; col <= area[2]; ++col)
-                    if (!scene->grid.contains(col, row) || !rct3::park::owned_outright(scene->grid.at(col, row)))
+                    if (!scene->grid.contains(col, row) || !rct3::park::owned_outright(&scene->grid.at(col, row)))
                         return false;
             return !scene->park.cash || cost <= units::Money { } || *scene->park.cash >= cost;
         }
@@ -382,13 +382,13 @@ namespace rct3::scene
             if (!panel || !panel->showing())
                 return;
             const auto control = panel->take_path_control();
-            const rct3::park::PathStep step = control ? rct3::park::press(t.trail, static_cast<rct3::park::PathControl>(*control)) : rct3::park::PathStep::None;
+            const rct3::park::PathStep step = control ? rct3::park::press(&t.trail, static_cast<rct3::park::PathControl>(*control)) : rct3::park::PathStep::None;
             if (step != rct3::park::PathStep::None && t.item && t.item->pool_prices.size() == 18)
             {
                 t.working.reset();
                 t.work = { };
                 // The trail goes on once the piece is laid (show_changed_pools).
-                if (const auto piece = rct3::park::pools::next_pool_path(t.trail); step == rct3::park::PathStep::Lay && piece)
+                if (const auto piece = rct3::park::pools::next_pool_path(&t.trail); step == rct3::park::PathStep::Lay && piece)
                 {
                     const save::model::Tile spot { piece->square.col, piece->square.row };
                     simulation::actions::ask(scene->actions, scene->sim, simulation::actions::LayPool { .squares = { piece->square }, .from = spot, .to = spot, .by = simulation::actions::LayPool::By::Trail });
@@ -407,9 +407,9 @@ namespace rct3::scene
             }
             std::array<bool, ui::screens::build::kPoolPathControls> usable;
             usable.fill(true);
-            const bool going = rct3::park::next_spot(t.trail).has_value();
-            usable[std::to_underlying(rct3::park::PathControl::TurnLeft)] = going && rct3::park::can_turn(t.trail);
-            usable[std::to_underlying(rct3::park::PathControl::TurnRight)] = going && rct3::park::can_turn(t.trail);
+            const bool going = rct3::park::next_spot(&t.trail).has_value();
+            usable[std::to_underlying(rct3::park::PathControl::TurnLeft)] = going && rct3::park::can_turn(&t.trail);
+            usable[std::to_underlying(rct3::park::PathControl::TurnRight)] = going && rct3::park::can_turn(&t.trail);
             usable[std::to_underlying(rct3::park::PathControl::Straight)] = going;
             usable[std::to_underlying(rct3::park::PathControl::Remove)] = !t.trail.trail.empty() && t.trail.trail.back().laid != 0;
             panel->set_path_controls(usable, std::to_underlying(rct3::park::slope_control(t.trail.slope)));
@@ -476,10 +476,10 @@ namespace rct3::scene
             const save::model::Tile on { static_cast<i32>(std::floor(spot->x)), static_cast<i32>(std::floor(spot->y)) };
             const auto deck = scene->pools.at(on.col, on.row) ? decks.end() : std::ranges::find_if(decks, [&](const rct3::park::pools::SlidePlatform& d) { return d.col == on.col && d.row == on.row; });
             if (deck != decks.end())
-                if (const auto side = rct3::park::object::nearest_side(*spot - glm::vec2 { on.col, on.row }, [&](rct3::park::Side side) { return rct3::park::pools::slide_path_start(scene->pools, *deck, side).has_value(); }))
+                if (const auto side = rct3::park::object::nearest_side(*spot - glm::vec2 { on.col, on.row }, [&](rct3::park::Side side) { return rct3::park::pools::slide_path_start(&scene->pools, *deck, side).has_value(); }))
                 {
                     const auto [dc, dr] = side->step();
-                    deck_start = { save::model::Tile { on.col + dc, on.row + dr }, *rct3::park::pools::slide_path_start(scene->pools, *deck, *side) };
+                    deck_start = { save::model::Tile { on.col + dc, on.row + dr }, *rct3::park::pools::slide_path_start(&scene->pools, *deck, *side) };
                 }
         }
         // Held before a drag, Shift keeps the square under the pointer and raises or lowers its surface with the
@@ -503,7 +503,7 @@ namespace rct3::scene
             {
                 const save::model::TerrainGrid& g = scene->grid;
                 const glm::vec3 lift_at { g.origin_x + t.lift->spot.x * g.tile_size_x, static_cast<f32>(t.lift->surface), g.origin_z + t.lift->spot.y * g.tile_size_z };
-                const rct3::park::Ray ray = rct3::park::view_ray(scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
+                const rct3::park::Ray ray = rct3::park::view_ray(&scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
                 if (const auto h = lifted_height(&ray, lift_at, t.lift->surface))
                     t.lifted = std::clamp(*h, ui::screens::build::pool_panel::kHeightLowest, ui::screens::build::pool_panel::kHeightHighest);
                 spot = t.lift->spot;
@@ -535,13 +535,13 @@ namespace rct3::scene
             t.work = { };
             const auto square = tile ? scene->pools.at(tile->col, tile->row) : std::nullopt;
             const auto deck = tile && !square ? std::ranges::find_if(decks, [&](const rct3::park::pools::SlidePlatform& d) { return d.col == tile->col && d.row == tile->row; }) : decks.end();
-            const auto start_height = [&](rct3::park::Side side) { return square ? rct3::park::pools::pool_path_start(scene->pools, *square, side) : deck != decks.end() ? rct3::park::pools::slide_path_start(scene->pools, *deck, side) : std::nullopt; };
+            const auto start_height = [&](rct3::park::Side side) { return square ? rct3::park::pools::pool_path_start(&scene->pools, &*square, side) : deck != decks.end() ? rct3::park::pools::slide_path_start(&scene->pools, *deck, side) : std::nullopt; };
             const auto side = tile ? rct3::park::object::nearest_side(*spot - glm::vec2 { tile->col, tile->row }, [&](rct3::park::Side side) { return start_height(side).has_value(); }) : std::nullopt;
             // The trail as it would be, started where the pointer is, else the one laid.
             rct3::park::FootpathBuilder hovered = t.trail;
             if (side)
             {
-                rct3::park::start_at(hovered, *tile);
+                rct3::park::start_at(&hovered, *tile);
                 hovered.heading = *side;
                 hovered.start_height = start_height(*side);
                 hovered.trail.push_back({ .spot = *tile, .laid = 0, .height = *hovered.start_height });
@@ -557,7 +557,7 @@ namespace rct3::scene
                 t.corner.reset();
             // The next piece shown as the path tool shows it: the piece see-through, and the arrow over it the way
             // the trail goes on.
-            const auto piece = rct3::park::pools::next_pool_path(hovered);
+            const auto piece = rct3::park::pools::next_pool_path(&hovered);
             std::optional<save::model::PlacedObject> ghost;
             t.arrow = { };
             if (piece)
@@ -568,14 +568,14 @@ namespace rct3::scene
                     if (std::abs(s.col - at_spot.col) <= 1 && std::abs(s.row - at_spot.row) <= 1 && (s.col != at_spot.col || s.row != at_spot.row))
                         near.squares.push_back(s);
                 near.squares.push_back(piece->square);
-                for (save::model::PlacedObject& o : rct3::park::pools::pool_objects(near, rct3::park::kPoolOverlay, save::model::kFirstLookId - 1))
+                for (save::model::PlacedObject& o : rct3::park::pools::pool_objects(&near, rct3::park::kPoolOverlay, save::model::kFirstLookId - 1))
                     if (o.col == at_spot.col && o.row == at_spot.row && o.base_height == piece->square.surface && o.symbol.starts_with("Path"))
                         ghost = std::move(o);
                 if (ghost && !load_object_model(scene, &scene->placing.models, assets, &*ghost))
                     ghost.reset();
-                const bool ok = t.item->pool_prices.size() == 18 && allowed(scene, marked(at_spot, at_spot), rct3::park::pools::pool_build_cost(std::span<const i32, 18>(t.item->pool_prices.data(), 18), piece->square));
+                const bool ok = t.item->pool_prices.size() == 18 && allowed(scene, marked(at_spot, at_spot), rct3::park::pools::pool_build_cost(std::span<const i32, 18>(t.item->pool_prices.data(), 18), &piece->square));
                 const i32 from = hovered.trail.empty() ? hovered.start_height.value_or(0) : hovered.trail.back().height;
-                t.arrow = rct3::park::heading_arrow({ .spot = at_spot, .start = from, .end = piece->end }, hovered.heading, scene->grid);
+                t.arrow = rct3::park::heading_arrow({ .spot = at_spot, .start = from, .end = piece->end }, hovered.heading, &scene->grid);
                 for (rct3::park::GroundVertex& v : t.arrow.vertices)
                 {
                     v.colour = ok ? glm::vec4(1.0f) : kRefusedTint;
@@ -651,10 +651,10 @@ namespace rct3::scene
                     const bool taking_up = t.item->symbol == rct3::park::kPoolDelete;
                     const auto [c0, r0, c1, r1] = marked(working->first, working->second);
                     std::vector<save::model::PlacedObject> pieces;
-                    for (save::model::PlacedObject& piece : rct3::park::pools::pool_objects(taking_up ? scene->pools : map, rct3::park::kPoolOverlay, save::model::kFirstLookId - 1, scene->pool_openings))
+                    for (save::model::PlacedObject& piece : rct3::park::pools::pool_objects(&(taking_up ? scene->pools : map), rct3::park::kPoolOverlay, save::model::kFirstLookId - 1, scene->pool_openings))
                         if (piece.col >= c0 && piece.col <= c1 && piece.row >= r0 && piece.row <= r1 && load_object_model(scene, &scene->placing.models, assets, &piece))
                             pieces.push_back(std::move(piece));
-                    t.work = rct3::park::object::object_mesh(pieces, scene->models, scene->grid);
+                    t.work = rct3::park::object::object_mesh(pieces, &scene->models, &scene->grid);
                     for (rct3::park::GroundVertex& v : t.work.vertices)
                         v.colour *= taking_up ? kRefusedTint : kGhostTint;
                     ghost_textures(device, scene, &t.work);
@@ -684,7 +684,7 @@ namespace rct3::scene
         auto marks = working ? std::optional(marked(working->first, working->second)) : std::nullopt;
         // Else the square the paths page's controls lay next.
         // shortcut: marked flat; show the piece itself once the marks mislead.
-        if (const auto next = rct3::park::next_spot(t.trail); !marks && next && t.item && laying_paths(&*t.item))
+        if (const auto next = rct3::park::next_spot(&t.trail); !marks && next && t.item && laying_paths(&*t.item))
             marks = marked(*next, *next);
         draw_marks(device, scene, marks, rct3::park::TilePart::Whole, !working || t.ok);
     }
@@ -711,14 +711,14 @@ namespace rct3::scene
         // same room.
         const auto shown = scene->shown_prop && scene->shown_prop->value < scene->objects.size() ? std::optional(scene->objects[scene->shown_prop->value]) : std::nullopt;
         const bool shown_piece = shown && std::ranges::contains(scene->pool_pieces, shown->id);
-        rct3::park::pools::dig_under_pools(scene->pools, scene->grid);
+        rct3::park::pools::dig_under_pools(&scene->pools, &scene->grid);
         scene->pool_openings = pool_openings(scene);
         std::vector<save::model::PlacedObject> pieces;
-        for (save::model::PlacedObject& piece : rct3::park::pools::pool_objects(scene->pools, rct3::park::kPoolOverlay, save::model::last_look_id(scene->objects), scene->pool_openings))
+        for (save::model::PlacedObject& piece : rct3::park::pools::pool_objects(&scene->pools, rct3::park::kPoolOverlay, save::model::last_look_id(scene->objects), scene->pool_openings))
         {
             if (!load_object_model(scene, &scene->placing.models, assets, &piece))
                 continue;
-            piece.colours = scene->models.at(rct3::park::object::model_key(piece)).default_colours;
+            piece.colours = scene->models.at(rct3::park::object::model_key(&piece)).default_colours;
             pieces.push_back(std::move(piece));
         }
         replace_fixtures(scene, &scene->pool_pieces, std::move(pieces));
@@ -731,7 +731,7 @@ namespace rct3::scene
         objects_changed(scene);
         std::vector<save::model::PoolWater>& water = scene->footpaths.pools;
         water.resize(scene->saved_pool_water);
-        std::ranges::copy(rct3::park::pools::pool_water(scene->pools), std::back_inserter(water));
+        std::ranges::copy(rct3::park::pools::pool_water(&scene->pools), std::back_inserter(water));
         park::refresh_pavings(scene); // The changing rooms pave their floors
         park::rebuild_ground(device, scene, assets, touched);
     }
@@ -812,20 +812,20 @@ namespace rct3::scene
                     t.trail.heading = done.to.row > done.from.row ? rct3::park::Side::kNextRow : rct3::park::Side::kRowBefore;
                 else if (done.to.col != done.from.col)
                     t.trail.heading = done.to.col > done.from.col ? rct3::park::Side::kNextCol : rct3::park::Side::kColBefore;
-                rct3::park::start_at(t.trail, done.to);
+                rct3::park::start_at(&t.trail, done.to);
                 t.trail.start_height = last->surface;
                 t.trail.trail.push_back({ .spot = done.to, .laid = 1, .height = last->surface + rise });
                 t.trail.on_slope = rise > 0;
             }
             // The paths page's trail goes on over the piece it laid, unless it was led elsewhere meanwhile; following,
             // the camera glides to its next square as the path panel's does.
-            const auto piece = done.by == By::Trail ? rct3::park::pools::next_pool_path(t.trail) : std::nullopt;
+            const auto piece = done.by == By::Trail ? rct3::park::pools::next_pool_path(&t.trail) : std::nullopt;
             if (piece && piece->square.col == done.from.col && piece->square.row == done.from.row)
             {
                 t.trail.trail.push_back({ .spot = done.from, .laid = 1, .height = piece->end });
                 t.trail.on_slope = piece->square.kind != rct3::park::pools::PoolKind::Path;
                 const auto panel = panel_of(scene);
-                if (const auto next = rct3::park::next_spot(t.trail); next && panel && panel->following())
+                if (const auto next = rct3::park::next_spot(&t.trail); next && panel && panel->following())
                     scene->footpaths.camera_goal = glm::vec3 { scene->grid.world_x(next->col) + scene->grid.tile_size_x / 2, static_cast<f32>(piece->end), scene->grid.world_z(next->row) + scene->grid.tile_size_z / 2 };
             }
         }

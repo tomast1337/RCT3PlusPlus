@@ -129,7 +129,7 @@ namespace rct3::scene::park::frame
             {
                 scene->camera.target = *message->place;
                 scene->camera.distance = std::min(scene->camera.distance, kFocusClosest * kFocusZoomOut);
-                scene->camera = rct3::park::on_ground(scene->camera, scene->grid);
+                scene->camera = rct3::park::on_ground(scene->camera, &scene->grid);
             }
             // An attraction's takes the view to it and opens the info panel on it.
             else if (const auto ref = message != scene->park.messages.list.end() && message->subject ? attraction_with(&scene->rides, *message->subject) : std::nullopt; ref && info)
@@ -141,13 +141,14 @@ namespace rct3::scene::park::frame
                 // Close enough to make it out, never further out than the player was.
                 scene->camera.target = { at.x, scene->camera.target.y, at.z };
                 scene->camera.distance = std::min(scene->camera.distance, std::max(scene->view_camera.distance * kFocusZoomOut, kFocusClosest));
-                scene->camera = rct3::park::on_ground(scene->camera, scene->grid);
+                scene->camera = rct3::park::on_ground(scene->camera, &scene->grid);
                 // It shows in the middle of what the drawer leaves of the screen, not behind the drawer: the view
                 // slides on along the ground until it does, found by the secant method from no slide.
                 const ui::Rect screen = desktop.root().rect();
                 const f32 want = (messages->rect().y1 + screen.y1) / 2;
                 const auto off = [&](f32 slide) {
-                    const glm::vec4 clip = rct3::park::view_projection(rct3::park::panned(scene->camera, 0, slide), screen.width() / screen.height()) * glm::vec4(at, 1.0f);
+                    const auto park_camera = rct3::park::panned(scene->camera, 0, slide);
+                    const glm::vec4 clip = rct3::park::view_projection(&park_camera, screen.width() / screen.height()) * glm::vec4(at, 1.0f);
                     return clip.w > 0 ? (1 - clip.y / clip.w) / 2 * screen.height() - want : 0.0f;
                 };
                 f32 before = 0;
@@ -160,7 +161,7 @@ namespace rct3::scene::park::frame
                         break;
                     before = std::exchange(slide, slide - b * (slide - before) / (b - a));
                 }
-                scene->camera = rct3::park::on_ground(rct3::park::panned(scene->camera, 0, slide), scene->grid);
+                scene->camera = rct3::park::on_ground(rct3::park::panned(scene->camera, 0, slide), &scene->grid);
             }
         }
     }

@@ -282,8 +282,8 @@ namespace rct3::scene::park::frame
                 ask_sell_pool_complex(scene, &*assets->strings, &assets->palette, *room);
             else if (change->id == ui::screens::info::kPoolLocateControl)
             {
-                const auto model = scene->models.find(rct3::park::object::model_ref(o));
-                scene->camera.target = glm::vec3(rct3::park::object::placed_transform(o, model == scene->models.end() ? nullptr : &model->second, scene->grid, scene->fitted)[3]);
+                const auto model = scene->models.find(rct3::park::object::model_ref(&o));
+                scene->camera.target = glm::vec3(rct3::park::object::placed_transform(&o, model == scene->models.end() ? nullptr : &model->second, &scene->grid, scene->fitted)[3]);
             }
             else if (edit != kEdits.end())
                 simulation::actions::ask(scene->actions, scene->sim, simulation::actions::ChangePoolComplex { .room = at, .edit = edit->second, .value = change->value, .text = strings::to_utf8(change->text) });

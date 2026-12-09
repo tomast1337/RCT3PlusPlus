@@ -87,14 +87,14 @@ namespace rct3::scene::park::frame
             scene->view_camera = person_view(scene, *scene->shown_person, scene->view_camera.yaw);
         if (scene->shown_animal)
             scene->view_camera = animal_view(scene, *scene->shown_animal, scene->view_camera.yaw);
-        const glm::vec3 viewer = rct3::park::eye(scene->camera, scene->seat);
+        const glm::vec3 viewer = rct3::park::eye(&scene->camera, scene->seat);
         profiling::section("Objects", [&] { refresh_objects(device, scene, viewer, elapsed); });
         if (scene->billboards_eye != viewer)
         {
             const profiling::Scope zone("Billboards");
             for (ObjectChunk& chunk : scene->object_chunks)
                 for (ShownObjects* shown : { &chunk.steady, &chunk.finer, &chunk.coarser })
-                    rct3::park::object::face_billboards(shown->billboards, viewer);
+                    rct3::park::object::face_billboards(&shown->billboards, viewer);
             scene->billboards_eye = viewer;
         }
         return viewer;
@@ -131,8 +131,8 @@ namespace rct3::scene::park::frame
             refresh_park_waterfalls(device, &scene->waterfalls, scene->footpaths.waterfalls, &scene->water.surface);
         }
         advance_park_water(&scene->water, park_time);
-        rct3::park::pools::drop_spent_waves(scene->drawn_waves, scene->park_clock);
-        rct3::park::pools::drop_spent_waves(scene->rings, scene->park_clock);
+        rct3::park::pools::drop_spent_waves(&scene->drawn_waves, scene->park_clock);
+        rct3::park::pools::drop_spent_waves(&scene->rings, scene->park_clock);
         scene->water.pool_waves = scene->machine_waves;
         scene->water.pool_waves.insert(scene->water.pool_waves.end(), scene->drawn_waves.begin(), scene->drawn_waves.end());
         scene->water.pool_waves.insert(scene->water.pool_waves.end(), scene->rings.begin(), scene->rings.end());
@@ -143,7 +143,7 @@ namespace rct3::scene::park::frame
             if (scene->riding && *scene->riding < scene->car_waters.size())
                 splashes = std::pair { *scene->riding, scene->car_waters[*scene->riding].splashes };
             const LensSurroundings around {
-                .view_projection = rct3::park::view_projection(scene->camera, aspect(device), scene->seat, scene->seat_across),
+                .view_projection = rct3::park::view_projection(&scene->camera, aspect(device), scene->seat, scene->seat_across),
                 .eye = viewer,
                 .aspect = aspect(device),
                 .under_water = scene->water.eye_in.has_value(),
@@ -161,7 +161,7 @@ namespace rct3::scene::park::frame
 
     void place_people_and_animals(render::Device* device, ParkScene* scene, glm::vec3 viewer, units::Seconds elapsed)
     {
-        profiling::section("People", [&] { refresh_people(scene, viewer, rct3::park::view_projection(scene->camera, aspect(device), scene->seat, scene->seat_across), elapsed); });
+        profiling::section("People", [&] { refresh_people(scene, viewer, rct3::park::view_projection(&scene->camera, aspect(device), scene->seat, scene->seat_across), elapsed); });
         profiling::section("ZooAnimals", [&] { place_animals(scene, viewer); });
         profiling::section("WildBirds", [&] { place_wild_birds(scene); });
     }
@@ -169,13 +169,16 @@ namespace rct3::scene::park::frame
     void show_time_of_day(ParkScene* scene, glm::vec3 viewer)
     {
         const simulation::DayClock& day = scene->day_clock;
-        const rct3::park::Daylight light = rct3::park::mixed(rct3::park::daylight(day.shown), rct3::park::daylight(day.faded), day.fade);
+        const auto daylight_3 = rct3::park::daylight(day.faded);
+        const auto daylight_2 = rct3::park::daylight(day.shown);
+        const rct3::park::Daylight light = rct3::park::mixed(&daylight_2, &daylight_3, day.fade);
         scene->light = { .sun_direction = light.sun_direction, .sun = light.sun, .sky = light.sky, .ground = light.ground };
         const f32 column = rct3::park::sky::sky_column(day.shown);
         const f32 faded = rct3::park::sky::sky_column(day.faded);
         const f32 night = glm::mix(rct3::park::sky::sky_darkness(day.shown), rct3::park::sky::sky_darkness(day.faded), day.fade);
         scene->darkness = night;
-        scene->sky_mesh = rct3::park::sky::sky_mesh(scene->sky, { .eye = viewer, .radius = kSkyRadius, .day = column, .faded_day = faded, .fade = day.fade, .night = night, .time = { scene->park_clock }, .tint = rct3::park::weathered(glm::vec3(1.0f), scene->weather_look, 0.6f), .overcast = scene->weather_look.gloom });
+        const rct3::park::sky::SkyView sky_view { .eye = viewer, .radius = kSkyRadius, .day = column, .faded_day = faded, .fade = day.fade, .night = night, .time = { scene->park_clock }, .tint = rct3::park::weathered(glm::vec3(1.0f), &scene->weather_look, 0.6f), .overcast = scene->weather_look.gloom };
+        scene->sky_mesh = rct3::park::sky::sky_mesh(&scene->sky, &sky_view);
         if (!scene->horizon_band.empty())
         {
             const glm::vec4 c = glm::mix(rct3::park::sky::band_colour(scene->horizon_band, column), rct3::park::sky::band_colour(scene->horizon_band, faded), day.fade);
@@ -183,10 +186,10 @@ namespace rct3::scene::park::frame
         }
         // Clouds hide the sun most and grey the sky; a stroke lights everything up.
         const rct3::park::WeatherLook& weather = scene->weather_look;
-        scene->light.sun = rct3::park::weathered(scene->light.sun, weather, 1);
-        scene->light.sky = rct3::park::weathered(scene->light.sky, weather, 0.5f);
-        scene->light.ground = rct3::park::weathered(scene->light.ground, weather, 0.5f);
-        const glm::vec3 horizon = rct3::park::weathered({ scene->horizon.r, scene->horizon.g, scene->horizon.b }, weather, 0.5f);
+        scene->light.sun = rct3::park::weathered(scene->light.sun, &weather, 1);
+        scene->light.sky = rct3::park::weathered(scene->light.sky, &weather, 0.5f);
+        scene->light.ground = rct3::park::weathered(scene->light.ground, &weather, 0.5f);
+        const glm::vec3 horizon = rct3::park::weathered({ scene->horizon.r, scene->horizon.g, scene->horizon.b }, &weather, 0.5f);
         scene->horizon = { horizon.r, horizon.g, horizon.b, scene->horizon.a };
         // Far land fades into the horizon's colour, sooner in rain. Chosen by eye.
         constexpr f32 kRainHaze = 2.5f;
@@ -219,7 +222,9 @@ namespace rct3::scene::park::frame
             for (const save::model::PlacedObject& o : scene->objects)
                 if (!o.hidden && scene->enclosures.at(o.col, o.row) && !o.overlay.starts_with("Enclosures/"))
                     (safari_pieces.contains(o.id) ? safari : standing).push_back(o);
-            rct3::park::animal_walkable(scene->animal_walkable, scene->enclosures, scene->grid, rct3::park::path::solid_tiles(standing, scene->models, scene->grid), rct3::park::path::solid_tiles(safari, scene->models, scene->grid), scene->footpaths.paths, scene->footpaths.water.bodies);
+            const auto solid_tiles_3 = rct3::park::path::solid_tiles(safari, &scene->models, &scene->grid);
+            const auto solid_tiles_2 = rct3::park::path::solid_tiles(standing, &scene->models, &scene->grid);
+            rct3::park::animal_walkable(&scene->animal_walkable, &scene->enclosures, &scene->grid, &solid_tiles_2, &solid_tiles_3, scene->footpaths.paths, scene->footpaths.water.bodies);
             scene->animal_tiles.stale = true;
         }
         if (std::exchange(scene->gates_stale, false))
@@ -228,7 +233,7 @@ namespace rct3::scene::park::frame
             for (usize k = 0; k < scene->objects.size(); ++k)
             {
                 const save::model::PlacedObject& o = scene->objects[k];
-                const auto model = scene->models.find(rct3::park::object::model_ref(o));
+                const auto model = scene->models.find(rct3::park::object::model_ref(&o));
                 if (o.hidden || !o.symbol.ends_with("Gate") || model == scene->models.end() || !model->second.rig || scene->stepped_panels.contains(o.id) || !std::ranges::contains(scene->enclosure_panels, o.id) || std::ranges::contains(scene->boned_rides, save::model::PlacedObjectIndex { k }, &ParkScene::BonedRide::object))
                     continue;
                 const auto& names = model->second.animation_names;
@@ -240,8 +245,8 @@ namespace rct3::scene::park::frame
                 const auto shut = static_cast<usize>(shutting - names.begin());
                 ParkScene::BonedRide& boned = scene->boned_rides.emplace_back();
                 boned.object = save::model::PlacedObjectIndex { k };
-                boned.placed = rct3::park::object::placed_transform(o, &model->second, scene->grid, scene->fitted);
-                auto [meshes, bones] = rct3::park::boned_meshes(o, model->second, scene->grid);
+                boned.placed = rct3::park::object::placed_transform(&o, &model->second, &scene->grid, scene->fitted);
+                auto [meshes, bones] = rct3::park::boned_meshes(&o, &model->second, &scene->grid);
                 boned.mesh = std::move(meshes);
                 boned.bones = std::move(bones);
                 boned.first_seat = scene->seat_carriers.size();
@@ -267,7 +272,7 @@ namespace rct3::scene::park::frame
             if (const auto bar = desktop.root().find_as<ui::screens::park_view::ParkBar>(kBarName); bar && bar->highlights() && view.width() > 0 && view.height() > 0)
             {
                 constexpr units::Distance kHighlightLift { 2.4f }; ///< Chosen by eye: over their feet, clear of their head
-                const glm::mat4 camera = rct3::park::view_projection(scene->camera, view.width() / view.height());
+                const glm::mat4 camera = rct3::park::view_projection(&scene->camera, view.width() / view.height());
                 for (const ShownPerson& p : scene->shown_people)
                 {
                     const ui::screens::info::PersonFacts f { .guest = p.staff ? nullptr : &scene->people.guests[p.saved], .staff = p.staff ? &scene->people.staff[p.saved] : nullptr, .people = &scene->people, .rides = &scene->rides };
@@ -289,7 +294,7 @@ namespace rct3::scene::park::frame
         if (const auto picked = update_park_map(device, &scene->map, &desktop, &scene->grid, &scene->camera, aspect(device), [&] { return map_people(scene->shown_people, &scene->sim); }, elapsed))
         {
             scene->camera.target = { picked->x, scene->camera.target.y, picked->y };
-            scene->camera = rct3::park::on_ground(scene->camera, scene->grid);
+            scene->camera = rct3::park::on_ground(scene->camera, &scene->grid);
         }
     }
 

@@ -24,17 +24,17 @@ namespace rct3::park
             i32 z = 0;
         };
 
-        std::vector<EdgePoint> edge_points(const save::model::TerrainGrid& g)
+        std::vector<EdgePoint> edge_points(const save::model::TerrainGrid* g)
         {
             std::vector<EdgePoint> out;
-            out.reserve(static_cast<usize>(2 * (g.width + g.height)));
-            for (i32 x = 0; x < g.width; ++x)
+            out.reserve(static_cast<usize>(2 * (g->width + g->height)));
+            for (i32 x = 0; x < g->width; ++x)
                 out.push_back({ x, 0 });
-            for (i32 z = 0; z < g.height; ++z)
-                out.push_back({ g.width, z });
-            for (i32 x = g.width; x > 0; --x)
-                out.push_back({ x, g.height });
-            for (i32 z = g.height; z > 0; --z)
+            for (i32 z = 0; z < g->height; ++z)
+                out.push_back({ g->width, z });
+            for (i32 x = g->width; x > 0; --x)
+                out.push_back({ x, g->height });
+            for (i32 z = g->height; z > 0; --z)
                 out.push_back({ 0, z });
             return out;
         }
@@ -48,33 +48,33 @@ namespace rct3::park
             i32 corner = 0;
         };
 
-        EdgeCorner edge_corner(const save::model::TerrainGrid& g, EdgePoint p)
+        EdgeCorner edge_corner(const save::model::TerrainGrid* g, EdgePoint p)
         {
-            const i32 col = std::clamp(p.x, 0, g.width - 1);
-            const i32 row = std::clamp(p.z, 0, g.height - 1);
+            const i32 col = std::clamp(p.x, 0, g->width - 1);
+            const i32 row = std::clamp(p.z, 0, g->height - 1);
             return { col, row, (p.x - col) + 2 * (p.z - row) };
         }
 
-        f32 edge_height(const save::model::TerrainGrid& g, EdgePoint p)
+        f32 edge_height(const save::model::TerrainGrid* g, EdgePoint p)
         {
             const EdgeCorner c = edge_corner(g, p);
-            return g.at(c.col, c.row).corners.at(static_cast<usize>(c.corner));
+            return g->at(c.col, c.row).corners.at(static_cast<usize>(c.corner));
         }
 
         /// Each value averaged with its neighbours round the ring.
-        std::vector<f32> smoothed(const std::vector<f32>& h)
+        std::vector<f32> smoothed(const std::vector<f32>* h)
         {
-            const usize n = h.size();
+            const usize n = h->size();
             std::vector<f32> out(n);
             for (usize i = 0; i < n; ++i)
-                out[i] = (h[(i + n - 1) % n] + 2 * h[i] + h[(i + 1) % n]) / 4;
+                out[i] = ((*h)[(i + n - 1) % n] + 2 * (*h)[i] + (*h)[(i + 1) % n]) / 4;
             return out;
         }
 
         std::vector<f32> smoothed(std::vector<f32> h, i32 passes)
         {
             for (i32 pass = 0; pass < passes; ++pass)
-                h = smoothed(h);
+                h = smoothed(&h);
             return h;
         }
 
@@ -93,28 +93,28 @@ namespace rct3::park
             return out;
         }
 
-        bool whole(const save::model::TerrainGrid& g)
+        bool whole(const save::model::TerrainGrid* g)
         {
-            return !g.empty() && g.cells.size() == static_cast<usize>(g.width) * static_cast<usize>(g.height);
+            return !g->empty() && g->cells.size() == static_cast<usize>(g->width) * static_cast<usize>(g->height);
         }
 
         /// For each point of `edge`, the level of the water on its tile when that stands over the point's ground;
         /// NaN elsewhere.
-        std::vector<f32> sea_levels(const save::model::TerrainGrid& g, const std::vector<EdgePoint>& edge, const save::model::WaterLayer& water)
+        std::vector<f32> sea_levels(const save::model::TerrainGrid* g, const std::vector<EdgePoint>* edge, const save::model::WaterLayer* water)
         {
             std::map<std::pair<i32, i32>, f32> on_edge; // Highest water on each edge tile
-            for (const save::model::WaterBody& body : water.bodies)
+            for (const save::model::WaterBody& body : water->bodies)
                 for (const save::model::WaterTri& t : body.tris)
-                    if (g.contains(t.col, t.row) && (t.col == 0 || t.row == 0 || t.col == g.width - 1 || t.row == g.height - 1))
+                    if (g->contains(t.col, t.row) && (t.col == 0 || t.row == 0 || t.col == g->width - 1 || t.row == g->height - 1))
                     {
                         auto [it, _] = on_edge.try_emplace({ t.col, t.row }, body.level);
                         it->second = std::max(it->second, body.level);
                     }
-            std::vector<f32> out(edge.size(), std::numeric_limits<f32>::quiet_NaN());
-            for (usize i = 0; i < edge.size(); ++i)
+            std::vector<f32> out(edge->size(), std::numeric_limits<f32>::quiet_NaN());
+            for (usize i = 0; i < edge->size(); ++i)
             {
-                const EdgeCorner c = edge_corner(g, edge[i]);
-                if (const auto it = on_edge.find({ c.col, c.row }); it != on_edge.end() && it->second > edge_height(g, edge[i]))
+                const EdgeCorner c = edge_corner(g, (*edge)[i]);
+                if (const auto it = on_edge.find({ c.col, c.row }); it != on_edge.end() && it->second > edge_height(g, (*edge)[i]))
                     out[i] = it->second;
             }
             return out;
@@ -122,7 +122,7 @@ namespace rct3::park
 
     } // namespace
 
-    f32 edge_level(const save::model::TerrainGrid& grid)
+    f32 edge_level(const save::model::TerrainGrid* grid)
     {
         if (!whole(grid))
             return 0;
@@ -133,14 +133,14 @@ namespace rct3::park
         return sum / static_cast<f32>(edge.size());
     }
 
-    LandRings land_rings(const save::model::TerrainGrid& grid, const save::model::WaterLayer& water)
+    LandRings land_rings(const save::model::TerrainGrid* grid, save::model::WaterLayer water)
     {
         LandRings out;
         if (!whole(grid))
             return out;
         const std::vector<EdgePoint> edge = edge_points(grid);
         out.points = edge.size();
-        out.sea = sea_levels(grid, edge, water);
+        out.sea = sea_levels(grid, &edge, &water);
         // Each point's way along the edge to the nearest sea, and how far down the land there comes: all the way
         // at sea, less the farther off.
         out.shore.assign(out.points, std::numeric_limits<f32>::quiet_NaN());
@@ -178,24 +178,24 @@ namespace rct3::park
         return out;
     }
 
-    std::optional<f32> land_height(const LandRings& rings, const save::model::TerrainGrid& grid, f32 x, f32 z)
+    std::optional<f32> land_height(const LandRings* rings, const save::model::TerrainGrid* grid, f32 x, f32 z)
     {
-        if (rings.points == 0 || rings.distances.size() < 2 || !whole(grid))
+        if (rings->points == 0 || rings->distances.size() < 2 || !whole(grid))
             return std::nullopt;
-        const f32 x0 = grid.world_x(0);
-        const f32 z0 = grid.world_z(0);
-        const f32 x1 = grid.world_x(grid.width);
-        const f32 z1 = grid.world_z(grid.height);
+        const f32 x0 = grid->world_x(0);
+        const f32 z0 = grid->world_z(0);
+        const f32 x1 = grid->world_x(grid->width);
+        const f32 z1 = grid->world_z(grid->height);
         // Rings are the map's rectangle grown by the same amount on every side.
         const f32 dx = std::max({ x0 - x, x - x1, 0.0f });
         const f32 dz = std::max({ z0 - z, z - z1, 0.0f });
         const f32 d = std::max(dx, dz);
-        if (d <= 0 || d >= rings.distances.back())
+        if (d <= 0 || d >= rings->distances.back())
             return std::nullopt;
 
         // Where along the edge walk the point is, in grid steps (see edge_points).
-        const auto w = static_cast<f32>(grid.width);
-        const auto h = static_cast<f32>(grid.height);
+        const auto w = static_cast<f32>(grid->width);
+        const auto h = static_cast<f32>(grid->height);
         const f32 across = (std::clamp(x, x0 - d, x1 + d) - (x0 - d)) / (x1 - x0 + 2 * d) * w;
         const f32 down = (std::clamp(z, z0 - d, z1 + d) - (z0 - d)) / (z1 - z0 + 2 * d) * h;
         f32 along = 0;
@@ -208,22 +208,22 @@ namespace rct3::park
         else
             along = 2 * w + h + (h - down);
 
-        const auto ring = static_cast<usize>(std::ranges::upper_bound(rings.distances, d) - rings.distances.begin()) - 1;
-        const f32 t = (d - rings.distances[ring]) / (rings.distances[ring + 1] - rings.distances[ring]);
-        const auto n = rings.points;
+        const auto ring = static_cast<usize>(std::ranges::upper_bound(rings->distances, d) - rings->distances.begin()) - 1;
+        const f32 t = (d - rings->distances[ring]) / (rings->distances[ring + 1] - rings->distances[ring]);
+        const auto n = rings->points;
         const auto i = static_cast<usize>(std::floor(along)) % n;
         const f32 s = along - std::floor(along);
-        const auto height = [&](usize k, usize p) { return rings.heights[k * n + p % n]; };
+        const auto height = [&](usize k, usize p) { return rings->heights[k * n + p % n]; };
         const f32 inner = height(ring, i) + (height(ring, i + 1) - height(ring, i)) * s;
         const f32 outer = height(ring + 1, i) + (height(ring + 1, i + 1) - height(ring + 1, i)) * s;
         const f32 ground = inner + (outer - inner) * t;
         const auto nearer = s < 0.5f ? i : (i + 1) % n;
-        if (!rings.shore.empty() && !std::isnan(rings.shore[nearer]) && (!std::isnan(rings.sea[nearer]) || ground < rings.shore[nearer]))
+        if (!rings->shore.empty() && !std::isnan(rings->shore[nearer]) && (!std::isnan(rings->sea[nearer]) || ground < rings->shore[nearer]))
             return std::nullopt; // Under water
         return ground;
     }
 
-    TerrainMesh surrounding_land(const save::model::TerrainGrid& grid, const save::model::WaterLayer& water)
+    TerrainMesh surrounding_land(const save::model::TerrainGrid* grid, save::model::WaterLayer water)
     {
         TerrainMesh mesh;
         if (!whole(grid))
@@ -242,7 +242,7 @@ namespace rct3::park
         for (const EdgePoint p : edge)
         {
             const EdgeCorner c = edge_corner(grid, p);
-            shares[grid.at(c.col, c.row).surface].resize(n * rings);
+            shares[grid->at(c.col, c.row).surface].resize(n * rings);
         }
         for (auto& [surface, share] : shares)
         {
@@ -260,14 +260,14 @@ namespace rct3::park
                 std::ranges::copy(inside, share.begin() + static_cast<std::ptrdiff_t>(k * n));
             }
         }
-        const f32 x0 = grid.world_x(0);
-        const f32 z0 = grid.world_z(0);
-        const f32 width = grid.world_x(grid.width) - x0;
-        const f32 depth = grid.world_z(grid.height) - z0;
+        const f32 x0 = grid->world_x(0);
+        const f32 z0 = grid->world_z(0);
+        const f32 width = grid->world_x(grid->width) - x0;
+        const f32 depth = grid->world_z(grid->height) - z0;
         // Point `i` of the ring `d` out, at height `y`.
         const auto ring_point = [&](f32 d, usize i, f32 y) {
-            const f32 u = static_cast<f32>(edge[i % n].x) / static_cast<f32>(grid.width);
-            const f32 v = static_cast<f32>(edge[i % n].z) / static_cast<f32>(grid.height);
+            const f32 u = static_cast<f32>(edge[i % n].x) / static_cast<f32>(grid->width);
+            const f32 v = static_cast<f32>(edge[i % n].z) / static_cast<f32>(grid->height);
             return glm::vec3(x0 - d + u * (width + 2 * d), y, z0 - d + v * (depth + 2 * d));
         };
         std::vector<glm::vec3> points;

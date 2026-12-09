@@ -43,14 +43,14 @@ namespace rct3::park
         return out;
     }
 
-    Daylight mixed(const Daylight& a, const Daylight& b, f32 t)
+    Daylight mixed(const Daylight* a, const Daylight* b, f32 t)
     {
         Daylight out;
-        const glm::vec3 turned = glm::mix(a.sun_direction, b.sun_direction, t);
-        out.sun_direction = glm::length(turned) > 1e-4f ? glm::normalize(turned) : b.sun_direction;
-        out.sun = glm::mix(a.sun, b.sun, t);
-        out.sky = glm::mix(a.sky, b.sky, t);
-        out.ground = glm::mix(a.ground, b.ground, t);
+        const glm::vec3 turned = glm::mix(a->sun_direction, b->sun_direction, t);
+        out.sun_direction = glm::length(turned) > 1e-4f ? glm::normalize(turned) : b->sun_direction;
+        out.sun = glm::mix(a->sun, b->sun, t);
+        out.sky = glm::mix(a->sky, b->sky, t);
+        out.ground = glm::mix(a->ground, b->ground, t);
         return out;
     }
 

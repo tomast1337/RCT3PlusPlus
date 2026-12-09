@@ -95,14 +95,14 @@ namespace rct3::scene::park
         if (scene->building.heights && scene->building.ride)
         {
             rct3::park::TerrainMesh ticks;
-            for (const rct3::park::HeightMark& m : rct3::park::height_marks(track::track_end_points(scene, &scene->building), scene->grid))
-                rct3::park::height_tick(ticks, m, kTickColour, kTickWidth);
+            for (const rct3::park::HeightMark& m : rct3::park::height_marks(track::track_end_points(scene, &scene->building), &scene->grid))
+                rct3::park::height_tick(&ticks, m, kTickColour, kTickWidth);
             set_view_lines(device, &scene->height_ticks, &ticks);
         }
         else
             drop(device, &scene->height_ticks);
-        update(device, &scene->grid_lines, scene->show_grid, [&] { return rct3::park::grid_lines(scene->grid, kGridColour); });
-        update(device, &scene->contour_lines, scene->show_contours, [&] { return rct3::park::contour_lines(scene->grid, rct3::park::kContourStep, kContourColour); });
+        update(device, &scene->grid_lines, scene->show_grid, [&] { return rct3::park::grid_lines(&scene->grid, kGridColour); });
+        update(device, &scene->contour_lines, scene->show_contours, [&] { return rct3::park::contour_lines(&scene->grid, rct3::park::kContourStep, kContourColour); });
         update(device, &scene->animal_tiles, scene->show_animal_tiles, [&] {
             rct3::park::TerrainMesh mesh;
             const save::model::EnclosureMap& map = scene->enclosures;
@@ -194,7 +194,7 @@ namespace rct3::scene::park
         std::erase_if(scene->money, [](const FloatingMoney& m) { return m.age >= ui::widgets::kMoneyFloatLife; });
         if (size.x <= 0 || size.y <= 0)
             return { };
-        const glm::mat4 view = rct3::park::view_projection(scene->camera, size.x / size.y);
+        const glm::mat4 view = rct3::park::view_projection(&scene->camera, size.x / size.y);
         std::vector<ui::widgets::MoneyFloat> shown;
         const auto show = [&](const FloatingMoney& m) {
             // Off the screen it waits unseen, as a label would.
@@ -234,7 +234,7 @@ namespace rct3::scene::park
         const std::optional<save::model::RideIndex> built = scene->building.heights ? scene->building.ride : std::nullopt;
         if ((!scene->show_path_heights && !scene->show_ride_heights && !built) || size.x <= 0 || size.y <= 0)
             return { };
-        const glm::mat4 view = rct3::park::view_projection(scene->camera, size.x / size.y);
+        const glm::mat4 view = rct3::park::view_projection(&scene->camera, size.x / size.y);
         const glm::vec3 middle = scene->camera.target;
         std::vector<std::pair<f32, ui::widgets::WorldLabel>> found;
         const auto add = [&](glm::vec3 at, std::u16string text) {
@@ -274,7 +274,7 @@ namespace rct3::scene::park
         // The ride under construction: the height over the ground at each end of each piece, and of the ghost.
         if (built)
         {
-            for (const rct3::park::HeightMark& m : rct3::park::height_marks(track::track_end_points(scene, &scene->building), g))
+            for (const rct3::park::HeightMark& m : rct3::park::height_marks(track::track_end_points(scene, &scene->building), &g))
                 add(m.at, ui::screens::info::distance_text(m.above, units));
         }
         std::ranges::sort(found, std::greater { }, &std::pair<f32, ui::widgets::WorldLabel>::first);

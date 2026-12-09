@@ -48,14 +48,14 @@ namespace rct3::park::ground
         std::vector<usize> followers;       ///< Items that stand on the ground and follow it, of the objects
     };
 
-    [[nodiscard]] GroundHolds ground_holds(std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid);
+    [[nodiscard]] GroundHolds ground_holds(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid);
 
     /// Whether the ground of `tile` may not go from corners `was` to `now`.
-    [[nodiscard]] bool refuses(const GroundHolds& holds, save::model::Tile tile, const std::array<f32, 4>& was, const std::array<f32, 4>& now);
+    [[nodiscard]] bool refuses(const GroundHolds* holds, save::model::Tile tile, std::array<f32, 4> was, std::array<f32, 4> now);
 
     /// Stops the corners of `grid` at the lowest and highest ground: a corner `was` has past a limit may come back
     /// but not go further. Returns the sum of how far it moved corners back.
-    f32 limit_ground(save::model::TerrainGrid& grid, const save::model::TerrainGrid& was);
+    f32 limit_ground(save::model::TerrainGrid* grid, const save::model::TerrainGrid* was);
 
     /// A tile's ground after a cut or levelling.
     struct GroundCut
@@ -73,19 +73,19 @@ namespace rct3::park::ground
 
     /// Whether any of `cuts` may not be made: for `holds`, off land the park owns outright, or on a tile holding
     /// water of `bodies` or beside one.
-    [[nodiscard]] bool cuts_refused(std::span<const GroundCut> cuts, const save::model::TerrainGrid& grid, const GroundHolds& holds, std::span<const save::model::WaterBody> bodies);
+    [[nodiscard]] bool cuts_refused(std::span<const GroundCut> cuts, const save::model::TerrainGrid* grid, const GroundHolds* holds, std::span<const save::model::WaterBody> bodies);
 
     /// Leaves out of `cuts` those that may not be made (cuts_refused): every one when one of the footprint's may
     /// not, else those of the rim that may not. Whether the footprint's may all be made.
-    bool allow_cuts(GroundCuts& cuts, const save::model::TerrainGrid& grid, const GroundHolds& holds, std::span<const save::model::WaterBody> bodies);
+    bool allow_cuts(GroundCuts* cuts, const save::model::TerrainGrid* grid, const GroundHolds* holds, std::span<const save::model::WaterBody> bodies);
 
     /// What moving the ground to `cuts` costs.
-    [[nodiscard]] units::Money cuts_cost(const GroundCuts& cuts, const save::model::TerrainGrid& grid);
+    [[nodiscard]] units::Money cuts_cost(const GroundCuts* cuts, const save::model::TerrainGrid* grid);
 
     /// Moves the ground to `cuts`.
-    void make_cuts(save::model::TerrainGrid& grid, const GroundCuts& cuts);
+    void make_cuts(save::model::TerrainGrid* grid, const GroundCuts* cuts);
 
     /// Seats the followers with a tile from `first` to `last` under them on the ground again; whether there were any.
-    bool seat_followers(std::span<save::model::PlacedObject> objects, const GroundHolds& holds, const object::ObjectModels& models, const save::model::TerrainGrid& grid, save::model::Tile first, save::model::Tile last);
+    bool seat_followers(std::span<save::model::PlacedObject> objects, const GroundHolds* holds, const object::ObjectModels* models, const save::model::TerrainGrid* grid, save::model::Tile first, save::model::Tile last);
 
 } // namespace rct3::park::ground

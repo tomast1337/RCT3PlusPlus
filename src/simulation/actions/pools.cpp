@@ -44,7 +44,7 @@ namespace rct3::simulation::actions
         {
             for (i32 row = std::min(from.row, to.row); row <= std::max(from.row, to.row); ++row)
                 for (i32 col = std::min(from.col, to.col); col <= std::max(from.col, to.col); ++col)
-                    if (!world.grid.contains(col, row) || !rct3::park::owned_outright(world.grid.at(col, row)))
+                    if (!world.grid.contains(col, row) || !rct3::park::owned_outright(&world.grid.at(col, row)))
                         return false;
             return true;
         }
@@ -66,7 +66,7 @@ namespace rct3::simulation::actions
                 if (const auto now = map.at(s.col, s.row, s.surface); s.ground && (!now || now->surface != s.surface) && world.grid.contains(s.col, s.row))
                     world.grid.at(s.col, s.row).corners = *s.ground;
             world.pools = std::move(map);
-            rct3::park::pools::dig_under_pools(world.pools, world.grid);
+            rct3::park::pools::dig_under_pools(&world.pools, &world.grid);
             done.cost = cost;
             world.changed.pools.push_back(done);
             // Pool rides' platforms show steps down the sides the paving now meets, or no longer does.
@@ -89,7 +89,7 @@ namespace rct3::simulation::actions
             return std::unexpected(Refusal::Missing);
         if (!owned(world, action.from, action.to))
             return std::unexpected(Refusal::Forbidden);
-        const auto [map, cost] = changed(world, [&](rct3::park::pools::PoolMap& m) { return rct3::park::pools::lay_pool(m, *prices, action.squares); });
+        const auto [map, cost] = changed(world, [&](rct3::park::pools::PoolMap& m) { return rct3::park::pools::lay_pool(&m, *prices, action.squares); });
         // A high diving board faces water under its boards' tip: beside it at its own level, or below it.
         for (const rct3::park::pools::PoolSquare& s : action.squares)
             if (s.kind == rct3::park::pools::PoolKind::HighDive)
@@ -107,7 +107,7 @@ namespace rct3::simulation::actions
 
     void apply(World& world, const LayPool& action)
     {
-        auto [map, cost] = changed(world, [&](rct3::park::pools::PoolMap& m) { return rct3::park::pools::lay_pool(m, *pool_prices(world), action.squares); });
+        auto [map, cost] = changed(world, [&](rct3::park::pools::PoolMap& m) { return rct3::park::pools::lay_pool(&m, *pool_prices(world), action.squares); });
         lay(world, std::move(map), cost, { .by = action.by == LayPool::By::Drag ? PoolsChanged::By::Drag : PoolsChanged::By::Trail, .from = action.from, .to = action.to });
     }
 
@@ -116,7 +116,7 @@ namespace rct3::simulation::actions
         const auto prices = pool_prices(world);
         if (!prices)
             return std::unexpected(Refusal::Missing);
-        const auto [map, cost] = changed(world, [&](rct3::park::pools::PoolMap& m) { return rct3::park::pools::take_up_pool(m, *prices, action.from, action.to, action.level); });
+        const auto [map, cost] = changed(world, [&](rct3::park::pools::PoolMap& m) { return rct3::park::pools::take_up_pool(&m, *prices, action.from, action.to, action.level); });
         if (same(map, world.pools))
             return std::unexpected(Refusal::NothingToDo);
         return Checked { .cost = cost };
@@ -124,7 +124,7 @@ namespace rct3::simulation::actions
 
     void apply(World& world, const TakeUpPool& action)
     {
-        auto [map, cost] = changed(world, [&](rct3::park::pools::PoolMap& m) { return rct3::park::pools::take_up_pool(m, *pool_prices(world), action.from, action.to, action.level); });
+        auto [map, cost] = changed(world, [&](rct3::park::pools::PoolMap& m) { return rct3::park::pools::take_up_pool(&m, *pool_prices(world), action.from, action.to, action.level); });
         lay(world, std::move(map), cost, { .by = PoolsChanged::By::TakenUp, .from = action.from, .to = action.to });
     }
 
@@ -148,11 +148,12 @@ namespace rct3::simulation::actions
         const auto [col, row] = action.at;
         if (item->kind == rct3::park::BuildKind::PoolRoom)
         {
-            if (!world.grid.contains(col, row) || !rct3::park::owned_outright(world.grid.at(col, row)) || !rct3::park::pools::pool_room_fits(world.pools, col, row, action.side))
+            if (!world.grid.contains(col, row) || !rct3::park::owned_outright(&world.grid.at(col, row)) || !rct3::park::pools::pool_room_fits(&world.pools, col, row, action.side))
                 return std::unexpected(Refusal::Forbidden);
             return Checked { };
         }
-        if (!rct3::park::pools::pool_extra_fits(world.pools, col, row, rct3::park::pools::pool_extra_fit(item->pool_extra), action.side))
+        const auto pool_extra_fit_2 = rct3::park::pools::pool_extra_fit(item->pool_extra);
+        if (!rct3::park::pools::pool_extra_fits(&world.pools, col, row, &pool_extra_fit_2, action.side))
             return std::unexpected(Refusal::Forbidden);
         if (!affordable(world, item->price))
             return std::unexpected(Refusal::CannotAfford);
@@ -170,7 +171,8 @@ namespace rct3::simulation::actions
             return;
         }
         park::book(world.park, world.model.finance, world.ledger_month, item.price, park::LedgerLine::RideConstruction, park::Charge::IfAffordable);
-        const auto model = world.models.find(rct3::park::object::model_key(save::model::PlacedObject { .symbol = item.symbol, .overlay = item.overlay }));
+        const save::model::PlacedObject placed_object { .symbol = item.symbol, .overlay = item.overlay };
+        const auto model = world.models.find(rct3::park::object::model_key(&placed_object));
         world.pools.extras.push_back(
             {
                 .symbol = item.symbol,
@@ -207,13 +209,13 @@ namespace rct3::simulation::actions
             const auto at = room_at(world.pools, room);
             if (!prices || !at)
                 return std::nullopt;
-            const std::vector<save::model::Tile> complex = rct3::park::pools::pool_complex(world.pools, *at);
+            const std::vector<save::model::Tile> complex = rct3::park::pools::pool_complex(&world.pools, *at);
             if (complex.empty())
                 return std::nullopt;
             return changed(world, [&](rct3::park::pools::PoolMap& m) {
                 units::Money cost;
                 for (const save::model::Tile tile : complex)
-                    cost += rct3::park::pools::take_up_pool(m, *prices, tile, tile);
+                    cost += rct3::park::pools::take_up_pool(&m, *prices, tile, tile);
                 return cost;
             });
         }
@@ -229,7 +231,7 @@ namespace rct3::simulation::actions
 
     void apply(World& world, const SellPoolComplex& action)
     {
-        const save::model::Tile first = rct3::park::pools::pool_complex(world.pools, *room_at(world.pools, action.room)).front();
+        const save::model::Tile first = rct3::park::pools::pool_complex(&world.pools, *room_at(world.pools, action.room)).front();
         auto [map, cost] = *sold(world, action.room);
         lay(world, std::move(map), cost, { .by = PoolsChanged::By::Sold, .from = first, .to = first });
     }
@@ -267,7 +269,7 @@ namespace rct3::simulation::actions
         else if (action.edit == PoolEdit::Inspection)
             world.sim.registry.get_or_emplace<Upkeep>(door_of(world, action.room)).inspect_every = kInspectionSeconds[static_cast<usize>(action.value)];
         else
-            for (const usize r : rct3::park::pools::pool_complex_rooms(world.pools, room))
+            for (const usize r : rct3::park::pools::pool_complex_rooms(&world.pools, room))
             {
                 rct3::park::pools::PoolRoom& to = world.pools.rooms[r];
                 switch (action.edit)

@@ -19,14 +19,14 @@ namespace rct3::park::path
         constexpr i32 kSameLevel = 2;                   ///< Units between two items' bases that still clash
     } // namespace
 
-    std::optional<FurnitureSpot> furniture_spot(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, glm::vec3 hit, object::Positioning positioning, ModelTurn turn, object::PathRules rules)
+    std::optional<FurnitureSpot> furniture_spot(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid, glm::vec3 hit, object::Positioning positioning, ModelTurn turn, object::PathRules rules)
     {
-        if (grid.tile_size_x <= 0 || grid.tile_size_z <= 0)
+        if (grid->tile_size_x <= 0 || grid->tile_size_z <= 0)
             return std::nullopt;
-        const f32 fx = (hit.x - grid.origin_x) / grid.tile_size_x;
-        const f32 fz = (hit.z - grid.origin_z) / grid.tile_size_z;
+        const f32 fx = (hit.x - grid->origin_x) / grid->tile_size_x;
+        const f32 fz = (hit.z - grid->origin_z) / grid->tile_size_z;
         const save::model::Tile tile { static_cast<i32>(std::floor(fx)), static_cast<i32>(std::floor(fz)) };
-        if (!grid.contains(tile))
+        if (!grid->contains(tile))
             return std::nullopt;
         // Of the paths on the tile, the one whose middle is nearest the pointer's height.
         const save::model::PathTile* path = nullptr;
@@ -43,7 +43,7 @@ namespace rct3::park::path
             for (const Side side : kSides)
             {
                 auto& edge = e[static_cast<usize>(side.value)];
-                edge = edge_height(p, grid, side);
+                edge = edge_height(&p, grid, side);
                 if (edge)
                 {
                     sum += *edge;
@@ -77,12 +77,12 @@ namespace rct3::park::path
 
         // A path's height at `side`: its edge there, or its middle where it has none, as along a queue's fences.
         const auto level = [&](const save::model::PathTile& p, Side side) -> std::optional<f32> {
-            if (const auto edge = edge_height(p, grid, side))
+            if (const auto edge = edge_height(&p, grid, side))
                 return edge;
             f32 sum = 0;
             i32 count = 0;
             for (const Side s : kSides)
-                if (const auto edge = edge_height(p, grid, s))
+                if (const auto edge = edge_height(&p, grid, s))
                 {
                     sum += *edge;
                     ++count;
@@ -113,19 +113,19 @@ namespace rct3::park::path
         return spot;
     }
 
-    bool furniture_taken(std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, const save::model::PlacedObject& item, object::Positioning positioning)
+    bool furniture_taken(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::PlacedObject* item, object::Positioning positioning)
     {
         const bool middle = positioning == object::Positioning::PathCentre;
         return std::ranges::any_of(objects, [&](const save::model::PlacedObject& o) {
-            if (o.hidden || o.col != item.col || o.row != item.row || std::abs(o.base_height.value_or(0) - item.base_height.value_or(0)) > kSameLevel)
+            if (o.hidden || o.col != item->col || o.row != item->row || std::abs(o.base_height.value_or(0) - item->base_height.value_or(0)) > kSameLevel)
                 return false;
-            const auto model = models.find(object::model_ref(o));
-            if (model == models.end())
+            const auto model = models->find(object::model_ref(&o));
+            if (model == models->end())
                 return false;
             const auto theirs = static_cast<object::Positioning>(model->second.positioning);
             if (!on_paths(theirs) || (theirs == object::Positioning::PathCentre) != middle)
                 return false;
-            return middle || (o.rotation & 3) == (item.rotation & 3);
+            return middle || (o.rotation & 3) == (item->rotation & 3);
         });
     }
 

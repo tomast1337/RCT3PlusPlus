@@ -203,7 +203,7 @@ namespace rct3::scene::park
             objects_changed(scene);
         if (std::exchange(changed.invented, false))
         {
-            scene->build.offer = rct3::park::BuildOffer(scene->park_model.content);
+            scene->build.offer = rct3::park::BuildOffer(&scene->park_model.content);
             scene->build.researching = std::nullopt;
         }
         if (const auto display = std::exchange(changed.display, std::nullopt); display && *display < 0)

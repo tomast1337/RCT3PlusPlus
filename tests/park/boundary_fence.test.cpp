@@ -42,7 +42,8 @@ namespace
 
 TEST_CASE("the park fence runs round the land the park owns outright, the map's edge included")
 {
-    const BoundaryFence fence = boundary_fence("Chain", "Fences/Chain", small_park(), { }, 0);
+    const auto terrain_grid = small_park();
+    const BoundaryFence fence = boundary_fence("Chain", "Fences/Chain", &terrain_grid, { }, 0);
     // Two tiles side by side: six edges, one of them on the map's edge.
     REQUIRE(fence.pieces.size() == 6);
     for (const save::model::PlacedObject& o : fence.pieces)
@@ -53,24 +54,27 @@ TEST_CASE("the park fence runs round the land the park owns outright, the map's 
         CHECK((o.col == 1 || o.col == 2));
         CHECK(o.row == 1);
     }
+    const auto terrain_grid_2 = small_park();
     CHECK(fence.leans.empty()); // Flat ground
-    CHECK(boundary_fence("", "", small_park(), { }, 0).pieces.empty());
+    CHECK(boundary_fence("", "", &terrain_grid_2, { }, 0).pieces.empty());
 }
 
 TEST_CASE("a path across the park's edge leaves it open; one only on the inside does not")
 {
     // Path on the middle tile and on the one above it, across its edge.
     const std::vector<save::model::PathTile> across { path_at(1, 1), path_at(1, 0) };
-    CHECK(boundary_fence("Chain", "", small_park(), across, 0).pieces.size() == 5);
+    const auto terrain_grid = small_park();
+    CHECK(boundary_fence("Chain", "", &terrain_grid, across, 0).pieces.size() == 5);
     const std::vector<save::model::PathTile> inside { path_at(1, 1) };
-    CHECK(boundary_fence("Chain", "", small_park(), inside, 0).pieces.size() == 6);
+    const auto terrain_grid_2 = small_park();
+    CHECK(boundary_fence("Chain", "", &terrain_grid_2, inside, 0).pieces.size() == 6);
 }
 
 TEST_CASE("a park fence panel on a slope leans with its edge")
 {
     save::model::TerrainGrid g = small_park();
     g.cells[1 * 3 + 1].corners = { 0, 1, 0, 1 }; // Rising along x
-    const BoundaryFence fence = boundary_fence("Chain", "", g, { }, 10);
+    const BoundaryFence fence = boundary_fence("Chain", "", &g, { }, 10);
     CHECK(fence.pieces.front().id == 11);
     CHECK_FALSE(fence.leans.empty());
 }
@@ -78,7 +82,7 @@ TEST_CASE("a park fence panel on a slope leans with its edge")
 TEST_CASE("a park fence panel's lean follows the ground under its edge as it is now")
 {
     save::model::TerrainGrid g = small_park();
-    const BoundaryFence fence = boundary_fence("Chain", "", g, { }, 0);
+    const BoundaryFence fence = boundary_fence("Chain", "", &g, { }, 0);
     const auto on = [&](Side side) {
         const auto found = std::ranges::find_if(fence.pieces, [&](const save::model::PlacedObject& o) { return o.col == 1 && o.row == 1 && o.rotation == edge_turns(side).value; });
         REQUIRE(found != fence.pieces.end());
@@ -86,8 +90,8 @@ TEST_CASE("a park fence panel's lean follows the ground under its edge as it is 
     };
     const save::model::PlacedObject back = on(Side::kRowBefore);
     const save::model::PlacedObject left = on(Side::kColBefore);
-    CHECK(panel_lean(g, back) == glm::vec2(0.0f));
+    CHECK(panel_lean(&g, &back) == glm::vec2(0.0f));
     g.cells[1 * 3 + 1].corners = { 0, 2, 1, 3 }; // Reshaped: up 2 along x, 1 along z, over a tile of 4
-    CHECK(panel_lean(g, back) == glm::vec2(0.5f, 0.0f));
-    CHECK(panel_lean(g, left) == glm::vec2(0.0f, 0.25f));
+    CHECK(panel_lean(&g, &back) == glm::vec2(0.5f, 0.0f));
+    CHECK(panel_lean(&g, &left) == glm::vec2(0.0f, 0.25f));
 }

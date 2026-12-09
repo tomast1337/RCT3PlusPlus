@@ -72,11 +72,11 @@ namespace rct3::park::track
     };
 
     /// What `candidates` (pieces_after of `pieces`) offer for `choice`.
-    [[nodiscard]] ChoiceOptions choice_options(std::span<const PieceShape> pieces, std::span<const LaidPiece> candidates, const TrackChoice& choice);
+    [[nodiscard]] ChoiceOptions choice_options(std::span<const PieceShape> pieces, std::span<const LaidPiece> candidates, const TrackChoice* choice);
 
     /// The piece `choice` asks for among `candidates`, if any: the one with the fewest toggles other than
     /// asked, then laid as drawn before reversed.
-    [[nodiscard]] std::optional<LaidPiece> chosen_piece(std::span<const PieceShape> pieces, std::span<const LaidPiece> candidates, const TrackChoice& choice);
+    [[nodiscard]] std::optional<LaidPiece> chosen_piece(std::span<const PieceShape> pieces, std::span<const LaidPiece> candidates, const TrackChoice* choice);
 
     /// The picks after picking `value` on `axis`: the other picks move to the nearest that have a piece
     /// with it when the picks as they are have none.

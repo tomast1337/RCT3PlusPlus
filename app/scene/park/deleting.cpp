@@ -35,7 +35,7 @@ namespace rct3::scene::park
         std::vector<u64> going;
         for (const save::model::PlacedObjectIndex i : indices)
         {
-            const auto model = scene->models.find(rct3::park::object::model_ref(scene->objects.at(i.value)));
+            const auto model = scene->models.find(rct3::park::object::model_ref(&scene->objects.at(i.value)));
             if (model != scene->models.end() && model->second.category == std::to_underlying(rct3::park::ItemCategory::ParkEntrance))
                 scene->prizes.emplace_back(simulation::actions::kParkEntranceStays);
             else

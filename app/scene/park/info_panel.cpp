@@ -67,10 +67,10 @@ namespace rct3::scene::park
                 const auto owner = scene->attractions.find(scene->objects[i].id);
                 if (owner == scene->attractions.end() || owner->second != ref)
                     continue;
-                const auto model = scene->models.find(rct3::park::object::model_ref(scene->objects[i]));
+                const auto model = scene->models.find(rct3::park::object::model_ref(&scene->objects[i]));
                 ui::screens::info::SceneryFacts f;
                 f.colours = scene->objects[i].colours;
-                f.colour_slots = model == scene->models.end() ? 0 : rct3::park::object::colour_slots(model->second);
+                f.colour_slots = model == scene->models.end() ? 0 : rct3::park::object::colour_slots(&model->second);
                 if (std::vector<usize> slots = ui::screens::info::scenery_paint_slots(&f); !slots.empty())
                     return std::pair { save::model::PlacedObjectIndex { i }, std::move(slots) };
             }
@@ -104,7 +104,7 @@ namespace rct3::scene::park
             if (!items_loaded(build))
                 return out;
             for (const rct3::park::BuildItem& i : items.get())
-                if (i.stall && !i.goods.empty() && build->offer.offers(i))
+                if (i.stall && !i.goods.empty() && build->offer.offers(&i))
                     out.push_back(&i);
             std::ranges::stable_sort(out, [](const rct3::park::BuildItem* a, const rct3::park::BuildItem* b) { return std::ranges::lexicographical_compare(a->name_text, b->name_text, { }, strings::ascii_lower, strings::ascii_lower); });
             return out;
@@ -288,7 +288,7 @@ namespace rct3::scene::park
                 const rct3::park::track::TrackRules no_rules;
                 const rct3::park::track::TrackRules& kind_rules = ref.index < scene->track_rules.size() ? scene->track_rules[ref.index] : no_rules;
                 f.pool_ride = kind_rules.pool_ride;
-                f.rated_without_lap = rct3::park::track::rated_without_lap(kind_rules, f.ride->mode);
+                f.rated_without_lap = rct3::park::track::rated_without_lap(&kind_rules, f.ride->mode);
                 // Its trains can change while it is not open, as in the game, and while none of them has riders
                 // aboard (the SetTrains action).
                 const entt::entity e = scene->simulate && ref.index < scene->ride_entities.size() ? scene->ride_entities[ref.index] : entt::null;
@@ -309,7 +309,7 @@ namespace rct3::scene::park
                     const auto fits = scene->car_fits.find(ref.ride());
                     // A shuttle runs one (fit_trains).
                     const auto coaster = course ? simulation::coaster_of(*course, *f.ride) : std::nullopt;
-                    f.trains->most_trains = course && !(coaster && coaster->shuttle != simulation::Shuttle::None) ? rct3::park::track::trains_fitting(*course, fits != scene->car_fits.end() ? std::span<const rct3::park::object::CarFit>(fits->second) : kept, f.ride->options.block_sectioned, kind_rules.most_trains) : 1;
+                    f.trains->most_trains = course && !(coaster && coaster->shuttle != simulation::Shuttle::None) ? rct3::park::track::trains_fitting(&*course, fits != scene->car_fits.end() ? std::span<const rct3::park::object::CarFit>(fits->second) : kept, f.ride->options.block_sectioned, kind_rules.most_trains) : 1;
                 }
             }
         }
@@ -395,8 +395,8 @@ namespace rct3::scene::park
         f.symbol = o.symbol;
         f.colours = o.colours;
         f.zero_time = scene->park.zero_time;
-        if (const auto model = scene->models.find(rct3::park::object::model_ref(o)); model != scene->models.end())
-            f.colour_slots = rct3::park::object::colour_slots(model->second);
+        if (const auto model = scene->models.find(rct3::park::object::model_ref(&o)); model != scene->models.end())
+            f.colour_slots = rct3::park::object::colour_slots(&model->second);
         if (const auto item = listed_scenery(scene, &o))
             f.list_icon = item->icon;
         if (const auto bin = std::ranges::find(scene->bins, o.id, &save::model::BinState::object_ref); bin != scene->bins.end())
@@ -482,7 +482,7 @@ namespace rct3::scene::park
                 for (const simulation::Thought& t : thoughts.recent)
                     if (e != entt::null && t.about == e)
                         f.pool->thoughts.push_back({ .thought = static_cast<i32>(std::to_underlying(t.kind)), .time = t.time.value, .variant = t.variant });
-            const std::vector<save::model::Tile> complex = rct3::park::pools::pool_complex(scene->pools, *room);
+            const std::vector<save::model::Tile> complex = rct3::park::pools::pool_complex(&scene->pools, *room);
             const auto machine = [&](const rct3::park::pools::PoolExtra& x) { return x.fit.wave_machine && std::ranges::contains(complex, save::model::Tile { x.col, x.row }); };
             f.pool->machines = std::ranges::any_of(scene->pools.extras, machine) || std::ranges::any_of(scene->scenery_pool_extras, machine);
         }
@@ -496,7 +496,7 @@ namespace rct3::scene::park
         if (!folder)
             return;
         std::vector<std::string> files;
-        for (const std::filesystem::path& path : rct3::park::carried_overlays(*folder))
+        for (const std::filesystem::path& path : rct3::park::carried_overlays(&*folder))
             files.push_back(std::format("{}/{}", folder->filename().string(), path.filename().string()));
         const std::vector<std::string_view> names(files.begin(), files.end());
         const usize skins = ui::add_extra_skins(*device, *assets, names);
@@ -835,7 +835,7 @@ namespace rct3::scene::park
             scene->prop_tabs.push_back(t.tab);
         }
         if (scene->shown_prop != index)
-            scene->view_camera = rct3::park::framed(rct3::park::object::object_corners(scene->objects[index.value], scene->models, scene->grid, scene->fitted), scene->camera.yaw, kViewPitch.value, kPropViewClosest);
+            scene->view_camera = rct3::park::framed(rct3::park::object::object_corners(&scene->objects[index.value], &scene->models, &scene->grid, &scene->fitted), scene->camera.yaw, kViewPitch.value, kPropViewClosest);
         scene->shown_animal.reset();
         scene->shown.reset();
         scene->shown_person.reset();
@@ -884,8 +884,8 @@ namespace rct3::scene::park
                 const auto owner = scene->attractions.find(o.id);
                 if (owner == scene->attractions.end() || owner->second != ref)
                     continue;
-                const auto model = scene->models.find(rct3::park::object::model_ref(o));
-                sum += glm::vec3(rct3::park::object::placed_transform(o, model == scene->models.end() ? nullptr : &model->second, scene->grid, scene->fitted)[3]);
+                const auto model = scene->models.find(rct3::park::object::model_ref(&o));
+                sum += glm::vec3(rct3::park::object::placed_transform(&o, model == scene->models.end() ? nullptr : &model->second, &scene->grid, scene->fitted)[3]);
                 ++count;
             }
             if (count > 0)

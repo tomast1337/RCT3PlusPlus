@@ -39,7 +39,7 @@ namespace rct3::scene
         }
         if (missing.empty())
             return;
-        auto pictures = rct3::park::object::paint_batches(missing, scene->pictures);
+        auto pictures = rct3::park::object::paint_batches(missing, &scene->pictures);
         for (const rct3::park::object::ObjectBatch& batch : missing)
         {
             const auto painted = pictures.find(batch.texture);
@@ -52,7 +52,7 @@ namespace rct3::scene
         }
         park::fit_texture_detail(scene, &pictures);
         if (scene->relief_maps)
-            rct3::park::add_relief_maps(pictures); // The pictures stay for the object once it is built
+            rct3::park::add_relief_maps(&pictures); // The pictures stay for the object once it is built
         std::erase_if(pictures, [&](const auto& entry) { return scene->object_textures.contains(entry.first); });
         auto uploaded = ui::upload_textures(*device, pictures);
         if (uploaded)

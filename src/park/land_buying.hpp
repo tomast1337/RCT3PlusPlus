@@ -33,6 +33,6 @@ namespace rct3::park
 
     /// Buys every tile of `tiles` inside `grid` that is on sale as `what`, at `price` each, while
     /// `cash` lasts (none: money never runs out).
-    LandBought buy_land(save::model::TerrainGrid& grid, std::span<const save::model::Tile> tiles, LandBuy what, units::Money price, std::optional<units::Money> cash);
+    LandBought buy_land(save::model::TerrainGrid* grid, std::span<const save::model::Tile> tiles, LandBuy what, units::Money price, std::optional<units::Money> cash);
 
 } // namespace rct3::park

@@ -81,11 +81,11 @@ namespace rct3::scene::park::frame
             if (size.x <= 0 || size.y <= 0)
                 return { };
             const glm::vec2 ndc { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y };
-            const rct3::park::Ray ray = rct3::park::view_ray(scene->camera, size.x / size.y, ndc);
+            const rct3::park::Ray ray = rct3::park::view_ray(&scene->camera, size.x / size.y, ndc);
             // What is hidden cannot be clicked.
             if (scene->pick_boxes_of != scene->objects.size())
                 place_objects(scene);
-            const auto object = rct3::park::object::pick_object(ray, scene->pick_boxes, scene->grid, [&](usize i) {
+            const auto object = rct3::park::object::pick_object(ray, scene->pick_boxes, &scene->grid, [&](usize i) {
                 const save::model::PlacedObject& o = scene->objects[i];
                 return scene->show_scenery && !o.hidden && (scene->attractions.contains(o.id) || o.fixture || clickable_prop(scene, &o) || park_entrance(&scene->models, &o));
             });
@@ -96,10 +96,10 @@ namespace rct3::scene::park::frame
                 for (const ShownPerson& p : scene->shown_people)
                     placements.push_back(scene->simulate && p.guest != entt::null ? glm::translate(glm::mat4(1.0f), standing_at(scene, &p)) : p.pose.world);
             }
-            const auto person = rct3::park::object::pick_person(ray, placements, scene->grid);
+            const auto person = rct3::park::object::pick_person(ray, placements, &scene->grid);
             // An animal is hit in the box round its body at rest, a crate in about the crate's.
             std::optional<entt::entity> animal;
-            f32 animal_distance = rct3::park::object::ground_hit(ray, scene->grid).value_or(rct3::park::kFar);
+            f32 animal_distance = rct3::park::object::ground_hit(ray, &scene->grid).value_or(rct3::park::kFar);
             const auto hit_animal = [&](entt::entity e, const glm::mat4& world, glm::vec3 low, glm::vec3 high) {
                 const glm::mat4 back = glm::inverse(world);
                 const rct3::park::Ray local { glm::vec3(back * glm::vec4(ray.origin, 1.0f)), glm::vec3(back * glm::vec4(ray.direction, 0.0f)) };
@@ -144,7 +144,7 @@ namespace rct3::scene::park::frame
 
     bool park_entrance(const rct3::park::object::ObjectModels* models, const save::model::PlacedObject* o)
     {
-        const auto model = models->find(rct3::park::object::model_ref(*o));
+        const auto model = models->find(rct3::park::object::model_ref(o));
         return !o->hidden && model != models->end() && model->second.category == std::to_underlying(rct3::park::ItemCategory::ParkEntrance);
     }
 
@@ -216,7 +216,7 @@ namespace rct3::scene::park::frame
         {
             rct3::park::TerrainMesh mesh;
             if (marks)
-                rct3::park::tile_marks(mesh, scene->grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, kDeleteMarkColour);
+                rct3::park::tile_marks(&mesh, &scene->grid, (*marks)[0], (*marks)[1], (*marks)[2], (*marks)[3], rct3::park::TilePart::Whole, kDeleteMarkColour);
             set_view_lines(device, &scene->delete_marks, &mesh);
             deleting.drawn = marks;
         }
@@ -253,9 +253,9 @@ namespace rct3::scene::park::frame
         if (pointer.down && scene->press && view.width() > 0 && view.height() > 0)
         {
             const glm::vec2 ndc { 2 * pointer.position.x / view.width() - 1, 1 - 2 * pointer.position.y / view.height() };
-            const rct3::park::Ray ray = rct3::park::view_ray(scene->camera, view.width() / view.height(), ndc);
-            if (const auto hit = rct3::park::water::water_hit(ray, scene->water.surface))
-                if (const glm::vec3 at = ray.origin + ray.direction * *hit; rct3::park::pools::on_pool_water(scene->pools, scene->grid, { at.x, at.z }))
+            const rct3::park::Ray ray = rct3::park::view_ray(&scene->camera, view.width() / view.height(), ndc);
+            if (const auto hit = rct3::park::water::water_hit(ray, &scene->water.surface))
+                if (const glm::vec3 at = ray.origin + ray.direction * *hit; rct3::park::pools::on_pool_water(&scene->pools, &scene->grid, { at.x, at.z }))
                     scene->stroke.push_back({ at.x, at.z, scene->clock });
         }
         if (!pointer.down && scene->press)
@@ -272,7 +272,7 @@ namespace rct3::scene::park::frame
             else if (!still && scene->deleting.tool == DeleteTools::Tool::None && scene->structures.tool == StructureTools::Tool::None && !ride_placing(scene) && !scene->building.ride)
             {
                 // With no tool out, a line or a circle drawn on a pool's water makes waves or a whirlpool there.
-                if (auto wave = rct3::park::pools::drawn_wave(scene->pools, scene->grid, scene->stroke, scene->park_clock))
+                if (auto wave = rct3::park::pools::drawn_wave(&scene->pools, &scene->grid, scene->stroke, scene->park_clock))
                 {
                     constexpr usize kMostDrawn = rct3::park::pools::kMaxPoolWaves / 2; ///< Chosen by eye: the rest are the machines'
                     if (scene->drawn_waves.size() >= kMostDrawn)

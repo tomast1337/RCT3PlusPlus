@@ -71,16 +71,16 @@ namespace rct3::park::object
         };
 
         /// Every readable entry of both parts, read the first time it is asked for.
-        template<typename T, typename Read> const ByName<T>& entries(std::optional<ByName<T>>& cache, const ovl::Overlay& overlay, Read&& read)
+        template<typename T, typename Read> const ByName<T>& entries(std::optional<ByName<T>>& cache, const ovl::Overlay* overlay, Read&& read)
         {
             if (!cache)
             {
                 cache.emplace();
-                for (const auto part : { core::maybe(&overlay.common()), overlay.unique() })
+                for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
                 {
                     if (!part)
                         continue;
-                    for (auto& [name, value] : read(overlay, *part))
+                    for (auto& [name, value] : read(*overlay, *part))
                     {
                         if (value)
                             cache->emplace(name, std::move(*value));
@@ -182,25 +182,25 @@ namespace rct3::park::object
             return out;
         }
 
-        const ovl::SceneryItem* item_in(OpenFile& f, std::string_view name)
+        const ovl::SceneryItem* item_in(OpenFile* f, std::string_view name)
         {
-            return lookup(entries(f.items, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::SceneryItem>(ovl::read_scenery_items(&o, &p), &ovl::SceneryItemEntry::item); }), name);
+            return lookup(entries(f->items, &f->overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::SceneryItem>(ovl::read_scenery_items(&o, &p), &ovl::SceneryItemEntry::item); }), name);
         }
-        const ovl::SceneryVisual* visual_in(OpenFile& f, std::string_view name)
+        const ovl::SceneryVisual* visual_in(OpenFile* f, std::string_view name)
         {
-            return lookup(entries(f.visuals, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::SceneryVisual>(ovl::read_scenery_visuals(&o, &p), &ovl::SceneryVisualItem::visual); }), name);
+            return lookup(entries(f->visuals, &f->overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::SceneryVisual>(ovl::read_scenery_visuals(&o, &p), &ovl::SceneryVisualItem::visual); }), name);
         }
-        const ovl::StaticShape* static_in(OpenFile& f, std::string_view name)
+        const ovl::StaticShape* static_in(OpenFile* f, std::string_view name)
         {
-            return lookup(entries(f.statics, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::StaticShape>(ovl::read_static_shapes(&o, &p), &ovl::StaticShapeItem::shape); }), name);
+            return lookup(entries(f->statics, &f->overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::StaticShape>(ovl::read_static_shapes(&o, &p), &ovl::StaticShapeItem::shape); }), name);
         }
-        const ovl::BoneShape* bone_in(OpenFile& f, std::string_view name)
+        const ovl::BoneShape* bone_in(OpenFile* f, std::string_view name)
         {
-            return lookup(entries(f.bones, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::BoneShape>(ovl::read_bone_shapes(&o, &p), &ovl::BoneShapeItem::shape); }), name);
+            return lookup(entries(f->bones, &f->overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::BoneShape>(ovl::read_bone_shapes(&o, &p), &ovl::BoneShapeItem::shape); }), name);
         }
-        const ovl::BoneAnim* anim_in(OpenFile& f, std::string_view name)
+        const ovl::BoneAnim* anim_in(OpenFile* f, std::string_view name)
         {
-            return lookup(entries(f.anims, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::BoneAnim>(ovl::read_bone_anims(&o, &p), &ovl::BoneAnimItem::anim); }), name);
+            return lookup(entries(f->anims, &f->overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::BoneAnim>(ovl::read_bone_anims(&o, &p), &ovl::BoneAnimItem::anim); }), name);
         }
 
         constexpr std::string_view kSeat = "peep";     ///< A bone so named and numbered is where a rider sits
@@ -214,12 +214,12 @@ namespace rct3::park::object
         }
 
         /// The bones named `kind` and a number, by their place in the shape, in number order.
-        std::vector<i32> numbered_bones(const ovl::BoneShape& shape, std::string_view kind)
+        std::vector<i32> numbered_bones(const ovl::BoneShape* shape, std::string_view kind)
         {
             std::vector<std::pair<i32, i32>> found;
-            for (usize b = 0; b < shape.bones.size(); ++b)
-                if (is_numbered(shape.bones[b].name, kind))
-                    found.emplace_back(std::stoi(std::string(shape.bones[b].name.substr(kind.size()))), static_cast<i32>(b));
+            for (usize b = 0; b < shape->bones.size(); ++b)
+                if (is_numbered(shape->bones[b].name, kind))
+                    found.emplace_back(std::stoi(std::string(shape->bones[b].name.substr(kind.size()))), static_cast<i32>(b));
             std::ranges::sort(found);
             std::vector<i32> out;
             for (const auto& f : found)
@@ -228,7 +228,7 @@ namespace rct3::park::object
         }
 
         /// The places of the bones named `kind` and a number, model space, in number order.
-        std::vector<glm::mat4> numbered_places(const ovl::BoneShape& shape, std::string_view kind)
+        std::vector<glm::mat4> numbered_places(const ovl::BoneShape* shape, std::string_view kind)
         {
             std::vector<glm::mat4> out;
             for (const i32 b : numbered_bones(shape, kind))
@@ -237,42 +237,42 @@ namespace rct3::park::object
                 glm::mat4 place { 1.0f };
                 for (glm::length_t c = 0; c < 4; ++c)
                     for (glm::length_t r = 0; r < 4; ++r)
-                        place[c][r] = shape.bones[static_cast<usize>(b)].world[static_cast<usize>(c * 4 + r)];
+                        place[c][r] = shape->bones[static_cast<usize>(b)].world[static_cast<usize>(c * 4 + r)];
                 out.push_back(place);
             }
             return out;
         }
 
-        glm::mat4 column_matrix(const std::array<f32, 16>& rows)
+        glm::mat4 column_matrix(const std::array<f32, 16>* rows)
         {
             // Row vectors in rows read as glm's columns: the same transform, for column vectors.
             glm::mat4 m { 1.0f };
             for (glm::length_t c = 0; c < 4; ++c)
                 for (glm::length_t r = 0; r < 4; ++r)
-                    m[c][r] = rows[static_cast<usize>(c * 4 + r)];
+                    m[c][r] = (*rows)[static_cast<usize>(c * 4 + r)];
             return m;
         }
 
         /// The rig of `shape`, without motions.
-        BoneRig rig_of(const ovl::BoneShape& shape)
+        BoneRig rig_of(const ovl::BoneShape* shape)
         {
             BoneRig rig;
-            for (const ovl::Bone& b : shape.bones)
+            for (const ovl::Bone& b : shape->bones)
             {
                 rig.parents.push_back(b.parent);
-                rig.rest_local.push_back(column_matrix(b.local));
-                rig.rest_world.push_back(column_matrix(b.world));
+                rig.rest_local.push_back(column_matrix(&b.local));
+                rig.rest_world.push_back(column_matrix(&b.world));
             }
             return rig;
         }
 
         /// How `anim` moves the bones of `shape`, matched by name.
-        BoneMotion motion_of(const ovl::BoneShape& shape, const ovl::BoneAnim& anim)
+        BoneMotion motion_of(const ovl::BoneShape* shape, const ovl::BoneAnim* anim)
         {
             BoneMotion m;
-            m.seconds = anim.duration;
-            m.positions.resize(shape.bones.size());
-            m.rotations.resize(shape.bones.size());
+            m.seconds = anim->duration;
+            m.positions.resize(shape->bones.size());
+            m.rotations.resize(shape->bones.size());
             const auto keys = [](std::span<const ovl::BoneKeyframe> frames) {
                 BoneKeys k;
                 for (const ovl::BoneKeyframe& f : frames)
@@ -282,12 +282,12 @@ namespace rct3::park::object
                 }
                 return k;
             };
-            for (const ovl::BoneTrack& track : anim.bones)
+            for (const ovl::BoneTrack& track : anim->bones)
             {
-                const auto bone = std::ranges::find(shape.bones, track.name, &ovl::Bone::name);
-                if (bone == shape.bones.end())
+                const auto bone = std::ranges::find(shape->bones, track.name, &ovl::Bone::name);
+                if (bone == shape->bones.end())
                     continue;
-                const auto b = static_cast<usize>(bone - shape.bones.begin());
+                const auto b = static_cast<usize>(bone - shape->bones.begin());
                 m.positions[b] = keys(track.positions);
                 m.rotations[b] = keys(track.rotations);
             }
@@ -337,35 +337,35 @@ namespace rct3::park::object
             return out;
         }
 
-        const ovl::FlexiTexture* texture_in(OpenFile& f, std::string_view name)
+        const ovl::FlexiTexture* texture_in(OpenFile* f, std::string_view name)
         {
-            return lookup(entries(f.textures, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::FlexiTexture>(ovl::read_flexi_textures(&o, &p), &ovl::FlexiTextureItem::texture); }), name);
+            return lookup(entries(f->textures, &f->overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::FlexiTexture>(ovl::read_flexi_textures(&o, &p), &ovl::FlexiTextureItem::texture); }), name);
         }
-        const ovl::RideTrain* train_in(OpenFile& f, std::string_view name)
+        const ovl::RideTrain* train_in(OpenFile* f, std::string_view name)
         {
-            return lookup(entries(f.trains, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::RideTrain>(ovl::read_ride_trains(&o, &p), &ovl::RideTrainItem::train); }), name);
+            return lookup(entries(f->trains, &f->overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::RideTrain>(ovl::read_ride_trains(&o, &p), &ovl::RideTrainItem::train); }), name);
         }
-        const ovl::RideCar* car_in(OpenFile& f, std::string_view name)
+        const ovl::RideCar* car_in(OpenFile* f, std::string_view name)
         {
-            return lookup(entries(f.cars, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::RideCar>(ovl::read_ride_cars(&o, &p), &ovl::RideCarItem::car); }), name);
+            return lookup(entries(f->cars, &f->overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::RideCar>(ovl::read_ride_cars(&o, &p), &ovl::RideCarItem::car); }), name);
         }
 
-        const ByName<ovl::TrackSection>& sections_in(OpenFile& f)
+        const ByName<ovl::TrackSection>& sections_in(OpenFile* f)
         {
-            return entries(f.sections, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::TrackSection>(ovl::read_track_sections(&o, &p), &ovl::TrackSectionItem::section); });
+            return entries(f->sections, &f->overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::TrackSection>(ovl::read_track_sections(&o, &p), &ovl::TrackSectionItem::section); });
         }
-        const ovl::TrackSection* section_in(OpenFile& f, std::string_view name)
+        const ovl::TrackSection* section_in(OpenFile* f, std::string_view name)
         {
             return lookup(sections_in(f), name);
         }
-        const ovl::Spline* spline_in(OpenFile& f, std::string_view name)
+        const ovl::Spline* spline_in(OpenFile* f, std::string_view name)
         {
-            return lookup(entries(f.splines, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::Spline>(ovl::read_splines(&o, &p), &ovl::SplineItem::spline); }), name);
+            return lookup(entries(f->splines, &f->overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::Spline>(ovl::read_splines(&o, &p), &ovl::SplineItem::spline); }), name);
         }
 
         /// The walkways of a flat ride in `f`: the spline whose name ends in "loop", and those ending in "path"
         /// and a number, in number order, each followed curve by curve.
-        ride::Walkways walkways_in(OpenFile& f)
+        ride::Walkways walkways_in(OpenFile* f)
         {
             const auto points = [](const ovl::Spline& spline) {
                 constexpr i32 kSteps = 4; // Points a curve
@@ -383,7 +383,7 @@ namespace rct3::park::object
             const auto ends_with = [](std::string_view name, std::string_view end) { return name.size() >= end.size() && strings::equals_ignoring_case(name.substr(name.size() - end.size()), end); };
             ride::Walkways ways;
             std::vector<std::pair<i32, std::vector<glm::vec3>>> paths;
-            for (const auto& [name, spline] : entries(f.splines, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::Spline>(ovl::read_splines(&o, &p), &ovl::SplineItem::spline); }))
+            for (const auto& [name, spline] : entries(f->splines, &f->overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::Spline>(ovl::read_splines(&o, &p), &ovl::SplineItem::spline); }))
             {
                 const usize digits = name.size() - std::min(name.size(), name.find_last_not_of("0123456789") + 1);
                 const std::string_view stem = name.substr(0, name.size() - digits);
@@ -400,9 +400,9 @@ namespace rct3::park::object
 
     } // namespace
 
-    ModelLoader::ModelLoader(const AssetIndex& index)
-        : index_(index)
-        , files_(std::make_unique<Files>(Files { index, { } }))
+    ModelLoader::ModelLoader(const AssetIndex* index)
+        : index_(*index)
+        , files_(std::make_unique<Files>(Files { *index, { } }))
     {
     }
 
@@ -419,13 +419,13 @@ namespace rct3::park::object
         if (tried_pictures_.contains(key))
             return pictures_.contains(key) ? key : std::string();
         tried_pictures_.emplace(key, true);
-        const ovl::FlexiTexture* texture = texture_in(*found->second, name);
+        const ovl::FlexiTexture* texture = texture_in(found->second, name);
         if (texture == nullptr || texture->frames.empty())
             return { };
         const usize frame = texture->sequence.empty() ? 0 : texture->sequence.front();
         if (frame >= texture->frames.size())
             return { };
-        auto picture = palette_image(texture->frames[frame], texture->flags);
+        auto picture = palette_image(&texture->frames[frame], texture->flags);
         if (!picture)
             return { };
         pictures_.emplace(key, std::move(*picture));
@@ -486,28 +486,28 @@ namespace rct3::park::object
         return strings::equals_ignoring_case(style, "SIOpaqueChrome");
     }
 
-    void ModelLoader::set_texture(ModelPart& part, std::string_view name, std::string_view style, std::string_view near)
+    void ModelLoader::set_texture(ModelPart* part, std::string_view name, std::string_view style, std::string_view near)
     {
         if (chrome_style(style))
         {
-            part.texture = std::string(kChromePicture);
-            part.slots = 0;
+            part->texture = std::string(kChromePicture);
+            part->slots = 0;
             return;
         }
         // Its picture is never read, and the files leave it undefined.
-        if (part.blend == PartBlend::DepthOnly)
+        if (part->blend == PartBlend::DepthOnly)
         {
-            part.texture.clear();
-            part.slots = 0;
+            part->texture.clear();
+            part->slots = 0;
             return;
         }
         if (strings::equals_ignoring_case(style, "SIWater"))
         {
             if (!pictures_.contains(kWaterPicture))
                 pictures_.emplace(std::string(kWaterPicture), water_picture());
-            part.texture = std::string(kWaterPicture);
-            part.slots = 0;
-            for (ModelVertex& v : part.vertices)
+            part->texture = std::string(kWaterPicture);
+            part->slots = 0;
+            for (ModelVertex& v : part->vertices)
                 v.position.y += kWaterLift;
             return;
         }
@@ -515,20 +515,20 @@ namespace rct3::park::object
         {
             if (strings::equals_ignoring_case(name, placeholder))
             {
-                part.texture = std::string(key);
-                part.slots = 0;
+                part->texture = std::string(key);
+                part->slots = 0;
                 return;
             }
         }
-        part.texture = texture_key(name, near);
-        const auto picture = pictures_.find(part.texture);
-        part.slots = picture != pictures_.end() ? picture->second.slots : 0;
+        part->texture = texture_key(name, near);
+        const auto picture = pictures_.find(part->texture);
+        part->slots = picture != pictures_.end() ? picture->second.slots : 0;
     }
 
-    u32 colour_slots(const ObjectModel& model)
+    u32 colour_slots(const ObjectModel* model)
     {
         u32 slots = 0;
-        for (const ModelLevel& level : model.levels)
+        for (const ModelLevel& level : model->levels)
         {
             for (const ModelPart& part : level.parts)
                 slots |= part.slots;
@@ -538,15 +538,15 @@ namespace rct3::park::object
         return slots;
     }
 
-    f32 level_reach(const ObjectModel& model, usize level, LevelScale scale)
+    f32 level_reach(const ObjectModel* model, usize level, LevelScale scale)
     {
-        const f32 last = model.levels.back().distance * scale.distance;
-        return level + 1 < model.levels.size() ? std::min(model.levels[level].distance * scale.detail, last) : last;
+        const f32 last = model->levels.back().distance * scale.distance;
+        return level + 1 < model->levels.size() ? std::min(model->levels[level].distance * scale.detail, last) : last;
     }
 
-    std::optional<usize> level_at(const ObjectModel& model, f32 distance, LevelScale scale)
+    std::optional<usize> level_at(const ObjectModel* model, f32 distance, LevelScale scale)
     {
-        for (usize i = 0; i < model.levels.size(); ++i)
+        for (usize i = 0; i < model->levels.size(); ++i)
         {
             if (distance <= level_reach(model, i, scale))
                 return i;
@@ -562,14 +562,14 @@ namespace rct3::park::object
         {
             // A look of its own, with no item to place it as, such as an animal's crate: drawn as it is.
             const auto visual_file = files_->holding(tagged(symbol, kVisualTag), hint);
-            const ovl::SceneryVisual* visual = visual_file ? visual_in(*visual_file->second, symbol) : nullptr;
+            const ovl::SceneryVisual* visual = visual_file ? visual_in(visual_file->second, symbol) : nullptr;
             if (visual == nullptr)
                 return std::nullopt;
             ObjectModel model;
-            add_levels(model, *visual, visual_file->first);
+            add_levels(&model, visual, visual_file->first);
             return model.levels.empty() ? std::nullopt : std::optional(std::move(model));
         }
-        const ovl::SceneryItem* item = item_in(*item_file->second, symbol);
+        const ovl::SceneryItem* item = item_in(item_file->second, symbol);
         if (item == nullptr)
             return std::nullopt;
         const std::string near = item_file->first;
@@ -594,7 +594,7 @@ namespace rct3::park::object
             const auto visual_file = files_->holding(tagged(visual_name, kVisualTag), near, own_folder);
             if (!visual_file)
                 continue;
-            if (const ovl::SceneryVisual* visual = visual_in(*visual_file->second, visual_name))
+            if (const ovl::SceneryVisual* visual = visual_in(visual_file->second, visual_name))
             {
                 if (std::ranges::any_of(kBroken, [&](std::string_view end) { return ends_with(visual_name, end); }))
                     broken.emplace(visual, visual_file->first);
@@ -622,7 +622,7 @@ namespace rct3::park::object
         model.support_group = item->group;
         if (!item->squares.empty())
             model.lowest_level = std::ranges::min(item->squares, { }, &ovl::SceneryItemSquare::min_height).min_height;
-        model.supports = support::support_footprint(*item);
+        model.supports = support::support_footprint(item);
         if (item->squares.size() == static_cast<usize>(model.squares[0]) * static_cast<usize>(model.squares[1]))
         {
             for (const ovl::SceneryItemSquare& s : item->squares)
@@ -664,7 +664,7 @@ namespace rct3::park::object
             for (const ovl::SceneryItemSquare& square : item->squares)
                 model.fence_outline.push_back((square.flags & ovl::kSquareSolid) != 0 && square.min_height <= 0);
         }
-        add_levels(model, *visual, visual_path);
+        add_levels(&model, visual, visual_path);
         if (model.levels.empty())
             return std::nullopt;
         for (auto [look, levels] : { std::pair { &broken, &model.broken_levels }, std::pair { &damaged, &model.damaged_levels }, std::pair { &step, &model.step_levels } })
@@ -672,77 +672,77 @@ namespace rct3::park::object
             if (!*look)
                 continue;
             ObjectModel worn;
-            add_levels(worn, *(*look)->first, (*look)->second);
+            add_levels(&worn, (*look)->first, (*look)->second);
             if (worn.levels.size() == model.levels.size())
                 *levels = std::move(worn.levels);
         }
         model.price = item->cost;
         model.removal_cost = item->removal_cost;
-        add_flow(model, symbol, near);
+        add_flow(&model, symbol, near);
         return model;
     }
 
-    void ModelLoader::add_levels(ObjectModel& model, const ovl::SceneryVisual& visual, std::string_view visual_path)
+    void ModelLoader::add_levels(ObjectModel* model, const ovl::SceneryVisual* visual, std::string_view visual_path)
     {
-        for (const ovl::SceneryVisualLod& lod : visual.lods)
+        for (const ovl::SceneryVisualLod& lod : visual->lods)
         {
             ModelLevel level;
             level.distance = lod.distance;
             if (lod.mesh_type == static_cast<u32>(ovl::LodMeshType::StaticShape))
             {
                 // 1. A fixed shape, and the named points on it.
-                const ovl::StaticShape* shape = add_static(level, lod.static_shape, visual_path);
+                const ovl::StaticShape* shape = add_static(&level, lod.static_shape, visual_path);
                 if (shape == nullptr)
                     continue;
-                if (const auto vendor = std::ranges::find_if(shape->effects, [](const ovl::ShapeEffect& e) { return strings::equals_ignoring_case(e.name, kVendor); }); !model.vendor_place && vendor != shape->effects.end())
-                    model.vendor_place = column_matrix(vendor->transform);
+                if (const auto vendor = std::ranges::find_if(shape->effects, [](const ovl::ShapeEffect& e) { return strings::equals_ignoring_case(e.name, kVendor); }); !model->vendor_place && vendor != shape->effects.end())
+                    model->vendor_place = column_matrix(&vendor->transform);
                 // A bench's seats, and a track piece's cameras that photograph its riders, as points named and
                 // numbered as a ride's seat and camera bones are, in number order.
-                for (const auto& [kind, places] : { std::pair { kSeat, &model.seat_places }, std::pair { kView, &model.view_places } })
+                for (const auto& [kind, places] : { std::pair { kSeat, &model->seat_places }, std::pair { kView, &model->view_places } })
                     if (places->empty())
                     {
                         std::vector<std::pair<i32, glm::mat4>> found;
                         for (const ovl::ShapeEffect& e : shape->effects)
                             if (i32 number = 0; is_numbered(e.name, kind) && std::from_chars(e.name.data() + kind.size(), e.name.data() + e.name.size(), number).ec == std::errc { })
-                                found.emplace_back(number, column_matrix(e.transform));
+                                found.emplace_back(number, column_matrix(&e.transform));
                         std::ranges::sort(found, { }, &std::pair<i32, glm::mat4>::first);
                         for (const auto& place : found)
                             places->push_back(place.second);
                     }
                 // A jumping fountain's nozzles, which its jets leave from and land in.
-                if (model.nozzles.empty())
+                if (model->nozzles.empty())
                     for (const ovl::ShapeEffect& e : shape->effects)
                         if (e.name.size() > kNozzle.size() && strings::equals_ignoring_case(e.name.substr(0, kNozzle.size()), kNozzle))
-                            model.nozzles.emplace_back(column_matrix(e.transform)[3]);
-                if (model.lights.empty() || model.effects.empty())
+                            model->nozzles.emplace_back(column_matrix(&e.transform)[3]);
+                if (model->lights.empty() || model->effects.empty())
                 {
                     std::vector<NamedPlace> places;
                     for (const ovl::ShapeEffect& e : shape->effects)
-                        places.push_back({ .name = e.name, .place = column_matrix(e.transform) });
-                    if (model.lights.empty())
-                        model.lights = model_lights(places);
-                    if (model.effects.empty())
-                        model.effects = model_effects(places);
-                    if (model.tubes.empty())
-                        model.tubes = model_tubes(places);
+                        places.push_back({ .name = e.name, .place = column_matrix(&e.transform) });
+                    if (model->lights.empty())
+                        model->lights = model_lights(places);
+                    if (model->effects.empty())
+                        model->effects = model_effects(places);
+                    if (model->tubes.empty())
+                        model->tubes = model_tubes(places);
                 }
             }
             else if (lod.mesh_type == static_cast<u32>(ovl::LodMeshType::BoneShape))
             {
                 // 2. A shape on bones: its places, its rig and motions, and its parts by bone.
                 const auto file = files_->holding(tagged(lod.bone_shape, kBoneTag), visual_path);
-                const ovl::BoneShape* shape = file ? bone_in(*file->second, lod.bone_shape) : nullptr;
+                const ovl::BoneShape* shape = file ? bone_in(file->second, lod.bone_shape) : nullptr;
                 if (shape == nullptr)
                     continue;
-                model.seats = std::max(model.seats, static_cast<u32>(numbered_bones(*shape, kSeat).size()));
-                if (model.walkways.loop.empty() && model.seats > 0)
-                    model.walkways = walkways_in(*file->second);
-                if (model.seat_places.empty())
-                    model.seat_places = numbered_places(*shape, kSeat);
-                if (model.view_places.empty())
-                    model.view_places = numbered_places(*shape, kView);
-                if (const auto vendor = std::ranges::find_if(shape->bones, [](const ovl::Bone& b) { return strings::equals_ignoring_case(b.name, kVendor); }); !model.vendor_place && vendor != shape->bones.end())
-                    model.vendor_place = column_matrix(vendor->world);
+                model->seats = std::max(model->seats, static_cast<u32>(numbered_bones(shape, kSeat).size()));
+                if (model->walkways.loop.empty() && model->seats > 0)
+                    model->walkways = walkways_in(file->second);
+                if (model->seat_places.empty())
+                    model->seat_places = numbered_places(shape, kSeat);
+                if (model->view_places.empty())
+                    model->view_places = numbered_places(shape, kView);
+                if (const auto vendor = std::ranges::find_if(shape->bones, [](const ovl::Bone& b) { return strings::equals_ignoring_case(b.name, kVendor); }); !model->vendor_place && vendor != shape->bones.end())
+                    model->vendor_place = column_matrix(&vendor->world);
                 // A car on an arm: each bone is carried by the nearest of the arm's joints it hangs from.
                 constexpr std::array<std::string_view, 4> kArmJoints { "ik_robotjoint01", "ik_robotjoint02", "ik_robotjoint03", "ik_robotjoint04" };
                 std::array<i32, 4> joint_bones;
@@ -762,9 +762,9 @@ namespace rct3::park::object
                             if (const auto j = std::ranges::find(joint_bones, static_cast<i32>(up->value)); j != joint_bones.end())
                                 joint_of[b] = static_cast<i32>(j - joint_bones.begin());
                     }
-                    if (model.arm_joints.empty())
+                    if (model->arm_joints.empty())
                         for (const i32 b : joint_bones)
-                            model.arm_joints.push_back(column_matrix(shape->bones[static_cast<usize>(b)].world));
+                            model->arm_joints.push_back(column_matrix(&shape->bones[static_cast<usize>(b)].world));
                 }
                 // A water cannon has no motions of its own, but turns its gun to aim: rigged all the same.
                 const auto bone_named = [&](std::string_view name) {
@@ -774,48 +774,48 @@ namespace rct3::park::object
                 const i32 turret = bone_named(kCannonTurret);
                 const i32 nozzle = bone_named(kCannonNozzle);
                 const bool aims = turret >= 0 && nozzle >= 0;
-                const bool rigged = joint_of.empty() && !model.rig && (!lod.animations.empty() || aims);
-                if (model.lights.empty() || model.effects.empty())
+                const bool rigged = joint_of.empty() && !model->rig && (!lod.animations.empty() || aims);
+                if (model->lights.empty() || model->effects.empty())
                 {
                     std::vector<NamedPlace> places;
                     for (usize b = 0; b < shape->bones.size(); ++b)
                     {
                         const auto bone = static_cast<i32>(b);
-                        places.push_back({ .name = shape->bones[b].name, .place = column_matrix(shape->bones[b].world), .bone = rigged ? std::optional { bone } : !joint_of.empty() && joint_of[b] >= 0 ? std::optional { joint_of[b] } : std::nullopt });
+                        places.push_back({ .name = shape->bones[b].name, .place = column_matrix(&shape->bones[b].world), .bone = rigged ? std::optional { bone } : !joint_of.empty() && joint_of[b] >= 0 ? std::optional { joint_of[b] } : std::nullopt });
                     }
-                    if (model.lights.empty())
-                        model.lights = model_lights(places);
-                    if (model.effects.empty())
-                        model.effects = model_effects(places);
-                    if (model.tubes.empty())
-                        model.tubes = model_tubes(places);
+                    if (model->lights.empty())
+                        model->lights = model_lights(places);
+                    if (model->effects.empty())
+                        model->effects = model_effects(places);
+                    if (model->tubes.empty())
+                        model->tubes = model_tubes(places);
                 }
                 if (rigged)
                 {
-                    model.rig = rig_of(*shape);
-                    model.rig_level = model.levels.size();
+                    model->rig = rig_of(shape);
+                    model->rig_level = model->levels.size();
                     // In number order, as the seats' and cameras' places are.
-                    model.seat_bones = numbered_bones(*shape, kSeat);
-                    model.view_bones = numbered_bones(*shape, kView);
+                    model->seat_bones = numbered_bones(shape, kSeat);
+                    model->view_bones = numbered_bones(shape, kView);
                     if (aims)
-                        model.aim_bones = { turret, nozzle };
+                        model->aim_bones = { turret, nozzle };
                 }
                 for (const std::string_view name : lod.animations)
                 {
                     const auto anim_file = files_->holding(tagged(name, kAnimTag), visual_path);
-                    const ovl::BoneAnim* anim = anim_file ? anim_in(*anim_file->second, name) : nullptr;
+                    const ovl::BoneAnim* anim = anim_file ? anim_in(anim_file->second, name) : nullptr;
                     if (rigged)
-                        model.rig->motions.push_back(anim != nullptr ? motion_of(*shape, *anim) : BoneMotion { });
-                    if (model.animation_seconds.size() < lod.animations.size())
+                        model->rig->motions.push_back(anim != nullptr ? motion_of(shape, anim) : BoneMotion { });
+                    if (model->animation_seconds.size() < lod.animations.size())
                     {
-                        model.animation_seconds.push_back(anim != nullptr ? anim->duration : 0.0f);
-                        model.animation_names.emplace_back(name);
+                        model->animation_seconds.push_back(anim != nullptr ? anim->duration : 0.0f);
+                        model->animation_names.emplace_back(name);
                     }
                 }
                 for (const ovl::BoneMesh& mesh : shape->meshes)
                 {
                     ModelPart part = part_of(mesh, [](const ovl::BoneMesh& m, usize i) { return static_cast<u32>(m.index(i)); });
-                    set_texture(part, mesh.texture, mesh.style, file->first);
+                    set_texture(&part, mesh.texture, mesh.style, file->first);
                     part.board = (mesh.texture_flags & ovl::kMeshFlagBoard) != 0;
                     if (!joint_of.empty())
                         for (ModelPart& one : parts_by_bone(std::move(part)))
@@ -848,78 +848,80 @@ namespace rct3::park::object
                 continue;
             }
             // 4. The level kept.
-            model.levels.push_back(std::move(level));
+            model->levels.push_back(std::move(level));
         }
     }
 
-    void ModelLoader::add_flow(ObjectModel& model, std::string_view symbol, std::string_view path)
+    void ModelLoader::add_flow(ObjectModel* model, std::string_view symbol, std::string_view path)
     {
         OpenFile* file = files_->get(path);
         // shortcut: finds the piece's track section by the item's name, which nearly all sections share; upgrade
         // if a slide shows pieces left dry.
-        const ovl::TrackSection* section = file != nullptr ? section_in(*file, symbol) : nullptr;
+        const ovl::TrackSection* section = file != nullptr ? section_in(file, symbol) : nullptr;
         // Only lift pieces move the parts marked as chain; on other pieces those stay still.
         // shortcut: marked parts of pieces that are no lift stay still; upgrade if such a piece is seen moving its
         // picture in the game.
         const bool lift = section != nullptr && (section->flags[0] & track::kPieceChain) != 0;
-        model.fenced_round = section != nullptr && (section->ground & ovl::TrackSection::kFencedRound) != 0;
-        model.paved_under = section != nullptr && (section->ground & ovl::TrackSection::kPavedUnder) != 0;
-        for (ModelLevel& level : model.levels)
+        model->fenced_round = section != nullptr && (section->ground & ovl::TrackSection::kFencedRound) != 0;
+        model->paved_under = section != nullptr && (section->ground & ovl::TrackSection::kPavedUnder) != 0;
+        for (ModelLevel& level : model->levels)
             for (ModelPart& part : level.parts)
                 part.chain = part.chain && lift;
         if (section == nullptr)
             return;
-        const ovl::Spline* track = section->splines[0].empty() ? nullptr : spline_in(*file, section->splines[0]);
+        const ovl::Spline* track = section->splines[0].empty() ? nullptr : spline_in(file, section->splines[0]);
         // Other sections laying the same piece, a right-hand curve laying the left-hand one's: those whose rails
         // start at this one's far end run it the other way.
         const auto position = [](const ovl::SplineNode& n) { return glm::vec3 { n.position[0], n.position[1], n.position[2] }; };
-        for (const auto& [name, other] : sections_in(*file))
+        for (const auto& [name, other] : sections_in(file))
         {
-            const ovl::Spline* rails = track == nullptr || track->nodes.empty() || &other == section || !strings::equals_ignoring_case(other.scenery_item, symbol) ? nullptr : spline_in(*file, other.splines[0]);
+            const ovl::Spline* rails = track == nullptr || track->nodes.empty() || &other == section || !strings::equals_ignoring_case(other.scenery_item, symbol) ? nullptr : spline_in(file, other.splines[0]);
             if (rails != nullptr && !rails->nodes.empty() && glm::distance(position(rails->nodes.front()), position(track->nodes.back())) < glm::distance(position(rails->nodes.front()), position(track->nodes.front())))
-                model.runs_back.emplace_back(name);
+                model->runs_back.emplace_back(name);
         }
         if (section->water_splines[0].empty() || section->water_splines[1].empty())
         {
             // A piece through water with no water edges carries its water as its own see-through parts.
             if ((section->flags[0] & track::kPieceWater) == 0)
                 return;
-            for (ModelLevel& level : model.levels)
+            for (ModelLevel& level : model->levels)
                 for (ModelPart& part : level.parts)
                     if (part.blend == PartBlend::Blended)
                     {
-                        water::flowing_sheet(part, track != nullptr ? *track : ovl::Spline { }, std::string(water::kFlowPicture));
-                        model.flows = true;
+                        const auto spline_2 = track != nullptr ? *track : ovl::Spline { };
+                        water::flowing_sheet(&part, &spline_2, std::string(water::kFlowPicture));
+                        model->flows = true;
                     }
             return;
         }
-        const ovl::Spline* left = spline_in(*file, section->water_splines[0]);
-        const ovl::Spline* right = spline_in(*file, section->water_splines[1]);
+        const ovl::Spline* left = spline_in(file, section->water_splines[0]);
+        const ovl::Spline* right = spline_in(file, section->water_splines[1]);
         if (left == nullptr || right == nullptr)
             return;
         // Off a slide's open end its water pours from where the water's edges end.
         if (section->role == track::kRoleSlideEnd && left->nodes.size() >= 2 && !right->nodes.empty())
-            model.pour = SlidePour { .left = position(left->nodes.back()), .right = position(right->nodes.back()), .way = glm::normalize(position(left->nodes.back()) - position(left->nodes[left->nodes.size() - 2])) };
-        const auto strip = water::flow_strip(*left, *right, track != nullptr ? *track : ovl::Spline { }, std::string(water::kFlowPicture));
+            model->pour = SlidePour { .left = position(left->nodes.back()), .right = position(right->nodes.back()), .way = glm::normalize(position(left->nodes.back()) - position(left->nodes[left->nodes.size() - 2])) };
+        const auto spline_3 = track != nullptr ? *track : ovl::Spline { };
+        const auto strip = water::flow_strip(left, right, &spline_3, std::string(water::kFlowPicture));
         if (!strip)
             return;
-        for (ModelLevel& level : model.levels)
+        for (ModelLevel& level : model->levels)
             level.parts.push_back(*strip);
-        model.flows = true;
+        model->flows = true;
     }
 
-    const ovl::StaticShape* ModelLoader::add_static(ModelLevel& level, std::string_view name, std::string_view near)
+    const ovl::StaticShape* ModelLoader::add_static(ModelLevel* level, std::string_view name, std::string_view near)
     {
         const auto file = files_->holding(tagged(name, kStaticTag), near);
-        const ovl::StaticShape* shape = file ? static_in(*file->second, name) : nullptr;
+        const ovl::StaticShape* shape = file ? static_in(file->second, name) : nullptr;
         if (shape == nullptr)
             return nullptr;
         for (const ovl::ShapeMesh& mesh : shape->meshes)
         {
-            level.parts.push_back(part_of(mesh, [](const ovl::ShapeMesh& m, usize i) { return m.index(i); }));
-            set_texture(level.parts.back(), mesh.texture, mesh.style, file->first);
-            level.parts.back().board = (mesh.texture_flags & ovl::kMeshFlagBoard) != 0;
-            level.parts.back().chain = (mesh.texture_flags & ovl::kMeshFlagChain) != 0;
+            level->parts.push_back(part_of(mesh, [](const ovl::ShapeMesh& m, usize i) { return m.index(i); }));
+            set_texture(&level->parts.back(), mesh.texture, mesh.style, file->first);
+            level->parts.back().board = (mesh.texture_flags & ovl::kMeshFlagBoard) != 0;
+            level->parts.back().chain = (mesh.texture_flags & ovl::kMeshFlagChain) != 0;
         }
         return shape;
     }
@@ -927,19 +929,19 @@ namespace rct3::park::object
     std::optional<ObjectModel> ModelLoader::load_shape(std::string_view shape, std::string_view overlay)
     {
         ModelLevel level;
-        if (!add_static(level, shape, index_.overlay(overlay).value_or(std::string(overlay))))
+        if (!add_static(&level, shape, index_.overlay(overlay).value_or(std::string(overlay))))
             return std::nullopt;
         ObjectModel model;
         model.levels.push_back(std::move(level));
         return model;
     }
 
-    usize pieces_apart(const ObjectModel& model)
+    usize pieces_apart(const ObjectModel* model)
     {
-        return model.car_part ? 1 : model.arm_joints.size();
+        return model->car_part ? 1 : model->arm_joints.size();
     }
 
-    CarPartRest car_part_rest(const std::optional<ovl::PartMoves>& moves, const glm::mat4& car_pivot, const glm::vec3& part_pivot)
+    CarPartRest car_part_rest(const std::optional<ovl::PartMoves>& moves, const glm::mat4* car_pivot, glm::vec3 part_pivot)
     {
         const glm::mat4 rest { 1.0f };
         const bool swings = moves && (moves->motion == ovl::PartMotion::SwingsForward || moves->motion == ovl::PartMotion::SwingsSideways);
@@ -951,7 +953,7 @@ namespace rct3::park::object
         // The part's own pivot bone gives only the point it hangs from: its turn would hang a held part on the far
         // side of the track from the base it hangs on.
         const bool held = swings && moves->furthest && moves->furthest->value == 0;
-        const glm::mat4 frame = held ? car_pivot : glm::translate(rest, glm::vec3(car_pivot[3]));
+        const glm::mat4 frame = held ? *car_pivot : glm::translate(rest, glm::vec3((*car_pivot)[3]));
         CarPartRest out { .place = glm::translate(frame, -part_pivot), .moving = std::nullopt };
         if (swings || spins)
             out.moving = CarPart {
@@ -964,22 +966,22 @@ namespace rct3::park::object
         return out;
     }
 
-    CarFit fit_car(const CarPoints& points)
+    CarFit fit_car(const CarPoints* points)
     {
         CarFit fit;
         // Lengths run along the line from its rear to its front, which a few cars have askew in their model.
-        fit.length = glm::distance(points.front, points.rear);
-        const glm::vec3 back = fit.length > 0 ? (points.front - points.rear) / fit.length : glm::vec3 { 0, 0, 1 };
-        const auto behind = [&](const glm::vec3& at) { return glm::dot(points.front - at, back); };
-        const glm::vec3 middle { 0, 0, (points.front.z + points.rear.z) / 2 };
-        const glm::vec3 front_wheels = points.wheels[0].value_or(middle), rear_wheels = points.wheels[1].value_or(middle);
+        fit.length = glm::distance(points->front, points->rear);
+        const glm::vec3 back = fit.length > 0 ? (points->front - points->rear) / fit.length : glm::vec3 { 0, 0, 1 };
+        const auto behind = [&](const glm::vec3& at) { return glm::dot(points->front - at, back); };
+        const glm::vec3 middle { 0, 0, (points->front.z + points->rear.z) / 2 };
+        const glm::vec3 front_wheels = points->wheels[0].value_or(middle), rear_wheels = points->wheels[1].value_or(middle);
         fit.front_wheels = behind(front_wheels);
         fit.rear_wheels = behind(rear_wheels);
         fit.on_track = (front_wheels + rear_wheels) / 2.0f;
-        fit.link_front = points.link_front ? behind(*points.link_front) : 0;
-        fit.link_rear = points.link_rear ? behind(*points.link_rear) : fit.length;
-        fit.link_height = (points.link_front.value_or(points.front).y + points.link_rear.value_or(points.rear).y) / 2 - fit.on_track.y;
-        fit.link = points.link;
+        fit.link_front = points->link_front ? behind(*points->link_front) : 0;
+        fit.link_rear = points->link_rear ? behind(*points->link_rear) : fit.length;
+        fit.link_height = (points->link_front.value_or(points->front).y + points->link_rear.value_or(points->rear).y) / 2 - fit.on_track.y;
+        fit.link = points->link;
         return fit;
     }
 
@@ -988,30 +990,30 @@ namespace rct3::park::object
         // 1. The train, its car in the slot, and the car's look.
         const std::string hint = index_.overlay(overlay).value_or(std::string(overlay));
         const auto train_file = files_->holding(tagged(train, kTrainTag), hint);
-        const ovl::RideTrain* found = train_file ? train_in(*train_file->second, train) : nullptr;
+        const ovl::RideTrain* found = train_file ? train_in(train_file->second, train) : nullptr;
         if (found == nullptr || slot >= found->cars.size() || found->cars[slot].empty())
             return std::nullopt;
         const auto car_file = files_->holding(tagged(found->cars[slot], kCarTag), train_file->first);
-        const ovl::RideCar* car = car_file ? car_in(*car_file->second, found->cars[slot]) : nullptr;
+        const ovl::RideCar* car = car_file ? car_in(car_file->second, found->cars[slot]) : nullptr;
         if (car == nullptr)
             return std::nullopt;
         const auto visual_file = files_->holding(tagged(car->visual, kVisualTag), car_file->first);
-        const ovl::SceneryVisual* visual = visual_file ? visual_in(*visual_file->second, car->visual) : nullptr;
+        const ovl::SceneryVisual* visual = visual_file ? visual_in(visual_file->second, car->visual) : nullptr;
         if (visual == nullptr)
             return std::nullopt;
 
         // 2. The car's own levels, and how to add its other pieces and find their bones.
         ObjectModel model;
-        add_levels(model, *visual, visual_file->first);
+        add_levels(&model, visual, visual_file->first);
         // The car's other pieces, each drawn at a place on it: `name`'s levels added to the car's, finest to
         // finest, as many as the car has.
         const auto add = [&](std::string_view name, const glm::mat4& place) -> std::optional<ObjectModel> {
             const auto file = name.empty() ? std::nullopt : files_->holding(tagged(name, kVisualTag), car_file->first);
-            const ovl::SceneryVisual* piece = file ? visual_in(*file->second, name) : nullptr;
+            const ovl::SceneryVisual* piece = file ? visual_in(file->second, name) : nullptr;
             if (piece == nullptr)
                 return std::nullopt;
             ObjectModel pieces;
-            add_levels(pieces, *piece, file->first);
+            add_levels(&pieces, piece, file->first);
             // The car's animations are those of its first piece that lists any: its body's, or else its moving part's.
             if (model.animation_seconds.empty())
                 model.animation_seconds = pieces.animation_seconds;
@@ -1042,25 +1044,25 @@ namespace rct3::park::object
         // the named point of a fixed one.
         const auto bone_of = [&](std::string_view name, std::string_view bone) -> std::optional<glm::mat4> {
             const auto file = name.empty() ? std::nullopt : files_->holding(tagged(name, kVisualTag), car_file->first);
-            const ovl::SceneryVisual* piece = file ? visual_in(*file->second, name) : nullptr;
+            const ovl::SceneryVisual* piece = file ? visual_in(file->second, name) : nullptr;
             if (piece == nullptr)
                 return std::nullopt;
             for (const ovl::SceneryVisualLod& lod : piece->lods)
                 if (lod.mesh_type == static_cast<u32>(ovl::LodMeshType::BoneShape))
                 {
                     const auto shape_file = files_->holding(tagged(lod.bone_shape, kBoneTag), file->first);
-                    if (const ovl::BoneShape* shape = shape_file ? bone_in(*shape_file->second, lod.bone_shape) : nullptr)
+                    if (const ovl::BoneShape* shape = shape_file ? bone_in(shape_file->second, lod.bone_shape) : nullptr)
                         for (const ovl::Bone& b : shape->bones)
                             if (strings::equals_ignoring_case(b.name, bone))
-                                return column_matrix(b.world);
+                                return column_matrix(&b.world);
                 }
                 else if (lod.mesh_type == static_cast<u32>(ovl::LodMeshType::StaticShape))
                 {
                     const auto shape_file = files_->holding(tagged(lod.static_shape, kStaticTag), file->first);
-                    if (const ovl::StaticShape* shape = shape_file ? static_in(*shape_file->second, lod.static_shape) : nullptr)
+                    if (const ovl::StaticShape* shape = shape_file ? static_in(shape_file->second, lod.static_shape) : nullptr)
                         for (const ovl::ShapeEffect& e : shape->effects)
                             if (strings::equals_ignoring_case(e.name, bone))
-                                return column_matrix(e.transform);
+                                return column_matrix(&e.transform);
                 }
             return std::nullopt;
         };
@@ -1090,7 +1092,7 @@ namespace rct3::park::object
                 .held_on_chains = car->spin_held_on_chains,
             };
         }
-        const CarPartRest part_rest = car_part_rest(moves, car_pivot, part_pivot);
+        const CarPartRest part_rest = car_part_rest(moves, &car_pivot, part_pivot);
         const glm::mat4& part_place = part_rest.place;
 
         // 4. The moving part, with the seats it has; drawn moving on its bone when it moves.
@@ -1124,10 +1126,10 @@ namespace rct3::park::object
                 if (ref.tag != kVisualTag.substr(1) || known(ref.name))
                     continue;
                 const auto file = files_->holding(tagged(ref.name, kVisualTag), car_file->first);
-                const ovl::SceneryVisual* seated = file ? visual_in(*file->second, ref.name) : nullptr;
+                const ovl::SceneryVisual* seated = file ? visual_in(file->second, ref.name) : nullptr;
                 ObjectModel seats;
                 if (seated != nullptr)
-                    add_levels(seats, *seated, file->first);
+                    add_levels(&seats, seated, file->first);
                 if (seats.seats == 0)
                     continue;
                 const glm::mat4 place = glm::translate(rest, pivot - glm::vec3(bone_of(ref.name, "pivot").value_or(rest)[3]));
@@ -1208,7 +1210,7 @@ namespace rct3::park::object
                 };
                 points.link_front = link_point("linkfront");
                 points.link_rear = link_point("linkrear");
-                model.car_fit = fit_car(points);
+                model.car_fit = fit_car(&points);
             }
             else if (slot == kLinkSlot && !model.levels.empty())
             {
@@ -1226,8 +1228,8 @@ namespace rct3::park::object
         }
 
         // 8. The line the train carries its riders along, between its two splines.
-        if (const ovl::Spline *left = spline_in(*train_file->second, std::format("{}L_spline", train)), *right = spline_in(*train_file->second, std::format("{}R_spline", train)); left != nullptr && right != nullptr)
-            if (const auto line = track::middle_line(*left, *right))
+        if (const ovl::Spline *left = spline_in(train_file->second, std::format("{}L_spline", train)), *right = spline_in(train_file->second, std::format("{}R_spline", train)); left != nullptr && right != nullptr)
+            if (const auto line = track::middle_line(left, right))
             {
                 model.carried = line->path;
                 model.carried_ups = line->ups;

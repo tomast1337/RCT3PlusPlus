@@ -32,11 +32,11 @@ namespace rct3::park::object
     };
 
     /// By chunk, the indices of `objects` standing in it, rising.
-    [[nodiscard]] std::vector<std::vector<u32>> chunk_members(std::span<const save::model::PlacedObject> objects, const ChunkGrid& grid);
+    [[nodiscard]] std::vector<std::vector<u32>> chunk_members(std::span<const save::model::PlacedObject> objects, ChunkGrid grid);
 
     /// By chunk of `members`, whether any object in it is planned differently in `now` than in `shown`. When the
     /// two plans are for different numbers of objects every chunk has changed.
-    [[nodiscard]] std::vector<bool> changed_chunks(const LevelPlan& now, const LevelPlan& shown, std::span<const std::vector<u32>> members);
+    [[nodiscard]] std::vector<bool> changed_chunks(const LevelPlan* now, const LevelPlan* shown, std::span<const std::vector<u32>> members);
 
     /// The box round some shapes, empty until a point is taken in.
     struct ShapeBox
@@ -45,11 +45,11 @@ namespace rct3::park::object
         glm::vec3 high { 0.0f };
         bool empty = true;
 
-        void take(const glm::vec3& point);
+        void take(glm::vec3 point);
         /// Round every vertex of `mesh`.
-        void take(const ObjectMesh& mesh);
+        void take(const ObjectMesh* mesh);
         /// Round each billboard of `boards` turned any way.
-        void take(const Billboards& boards);
+        void take(const Billboards* boards);
     };
 
 } // namespace rct3::park::object

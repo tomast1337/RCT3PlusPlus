@@ -34,18 +34,18 @@ namespace
 TEST_CASE("averaging pulls a spike down, a little each pass, and only inside the reach")
 {
     save::model::TerrainGrid g = spiked(10);
-    const f32 moved = smooth_ground(g, GroundSmoothing::Average, { 5, 5 }, 2, 0.5f, kAny, 0, 1, anywhere);
+    const f32 moved = smooth_ground(&g, GroundSmoothing::Average, { 5, 5 }, 2, 0.5f, kAny, 0, 1, anywhere);
     CHECK(moved > 0);
     CHECK(g.at(5, 5).corners[0] == doctest::Approx(4)); // Half the way to its neighbours' 2
     CHECK(g.at(4, 4).corners[3] == doctest::Approx(4)); // Shared
     save::model::TerrainGrid far = spiked(10);
-    CHECK(smooth_ground(far, GroundSmoothing::Average, { 1, 1 }, 1, 0.5f, kAny, 0, 1, anywhere) == 0);
+    CHECK(smooth_ground(&far, GroundSmoothing::Average, { 1, 1 }, 1, 0.5f, kAny, 0, 1, anywhere) == 0);
 }
 
 TEST_CASE("levelling goes to the target, a pad to one whole unit; random stays within half a unit")
 {
     save::model::TerrainGrid g = spiked(10);
-    smooth_ground(g, GroundSmoothing::Level, { 5, 5 }, 3, kAll, kAny, 3, 1, anywhere);
+    smooth_ground(&g, GroundSmoothing::Level, { 5, 5 }, 3, kAll, kAny, 3, 1, anywhere);
     CHECK(g.at(5, 5).corners[0] == doctest::Approx(3));
     CHECK(g.at(6, 6).corners[0] == doctest::Approx(3));
 
@@ -57,13 +57,13 @@ TEST_CASE("levelling goes to the target, a pad to one whole unit; random stays w
     CHECK(whole_level(3.4f) == 3);
     CHECK(whole_level(3.5f) == 4);
     CHECK(whole_level(-0.4f) == 0);
-    smooth_ground(w, GroundSmoothing::Level, { 5, 5 }, 2, kAll, kAny, whole_level(3.4f), 1, anywhere);
+    smooth_ground(&w, GroundSmoothing::Level, { 5, 5 }, 2, kAll, kAny, whole_level(3.4f), 1, anywhere);
     for (i32 c = 4; c <= 5; ++c)
         for (const f32 h : w.at(c, 5).corners)
             CHECK(h == doctest::Approx(3));
 
     save::model::TerrainGrid r = spiked(10);
-    smooth_ground(r, GroundSmoothing::Random, { 2, 2 }, 2, kAll, kAny, 0, 7, anywhere);
+    smooth_ground(&r, GroundSmoothing::Random, { 2, 2 }, 2, kAll, kAny, 0, 7, anywhere);
     bool changed = false;
     for (const save::model::TerrainCell& c : r.cells)
         for (const f32 h : c.corners)
@@ -80,7 +80,7 @@ TEST_CASE("averaging and levelling move both sides of a cliff")
     g.at(4, 5).corners[1] = g.at(5, 4).corners[2] = g.at(4, 4).corners[3] = 2;                         // No spike
     g.at(5, 5).corners = { 6, 6, 6, 6 };                                                               // A raised tile with cliffs four units high round it
     g.at(7, 5).corners[0] = g.at(6, 5).corners[1] = g.at(7, 4).corners[2] = g.at(6, 4).corners[3] = 4; // A bump at the cliff's foot
-    smooth_ground(g, GroundSmoothing::Average, { 6, 5.5f }, 1.2f, kAll, kAny, 0, 1, anywhere);
+    smooth_ground(&g, GroundSmoothing::Average, { 6, 5.5f }, 1.2f, kAll, kAny, 0, 1, anywhere);
     for (const f32 h : g.at(5, 5).corners)
         CHECK(h == doctest::Approx(6));                    // The flat top is its own ground: the lower ground beside it does not pull it
     CHECK(g.at(6, 5).corners[0] == doctest::Approx(2.5f)); // The foot follows the bump beside it, not the top
@@ -89,7 +89,7 @@ TEST_CASE("averaging and levelling move both sides of a cliff")
 
     save::model::TerrainGrid l = spiked(10);
     l.at(5, 5).corners = { 6, 6, 6, 6 };
-    smooth_ground(l, GroundSmoothing::Level, { 5.5f, 5.5f }, 2, kAll, kAny, 3, 1, anywhere);
+    smooth_ground(&l, GroundSmoothing::Level, { 5.5f, 5.5f }, 2, kAll, kAny, 3, 1, anywhere);
     CHECK(l.at(5, 5).corners[3] == doctest::Approx(3)); // Both sides reach the level
     CHECK(l.at(6, 6).corners[0] == doctest::Approx(3));
 }
@@ -98,12 +98,12 @@ TEST_CASE("joining edges takes cliffs away; squaring makes them, each tile flat 
 {
     save::model::TerrainGrid g = spiked(10);
     g.at(5, 5).corners = { 6, 6, 6, 6 }; // A raised tile with cliffs round it
-    smooth_ground(g, GroundSmoothing::JoinEdges, { 5.5f, 5.5f }, 2, kAll, kAny, 0, 1, anywhere);
+    smooth_ground(&g, GroundSmoothing::JoinEdges, { 5.5f, 5.5f }, 2, kAll, kAny, 0, 1, anywhere);
     CHECK(g.at(5, 5).corners[1] == doctest::Approx(g.at(6, 5).corners[0]));
     CHECK(g.at(5, 5).corners[3] == doctest::Approx(g.at(6, 6).corners[0]));
 
     save::model::TerrainGrid s = spiked(10);
-    smooth_ground(s, GroundSmoothing::TileEdges, { 5, 5 }, 1, kAll, kAny, 0, 1, anywhere);
+    smooth_ground(&s, GroundSmoothing::TileEdges, { 5, 5 }, 1, kAll, kAny, 0, 1, anywhere);
     for (const f32 h : s.at(5, 5).corners)
         CHECK(h == doctest::Approx(3)); // The mean of 6, 2, 2, 2 to the nearest unit
     CHECK(s.at(4, 4).corners[0] == doctest::Approx(3));
@@ -111,16 +111,16 @@ TEST_CASE("joining edges takes cliffs away; squaring makes them, each tile flat 
     // A weaker pass goes part of the way, and the cliff closes over several.
     save::model::TerrainGrid eased = spiked(10);
     eased.at(5, 5).corners = { 6, 6, 6, 6 };
-    smooth_ground(eased, GroundSmoothing::JoinEdges, { 5.5f, 5.5f }, 2, 0.5f, kAny, 0, 1, anywhere);
+    smooth_ground(&eased, GroundSmoothing::JoinEdges, { 5.5f, 5.5f }, 2, 0.5f, kAny, 0, 1, anywhere);
     const f32 gap = eased.at(5, 5).corners[1] - eased.at(6, 5).corners[0];
     CHECK(gap > 0);
     CHECK(gap < 4);
     for (i32 pass = 0; pass < 20; ++pass)
-        smooth_ground(eased, GroundSmoothing::JoinEdges, { 5.5f, 5.5f }, 2, 0.5f, kAny, 0, 1, anywhere);
+        smooth_ground(&eased, GroundSmoothing::JoinEdges, { 5.5f, 5.5f }, 2, 0.5f, kAny, 0, 1, anywhere);
     CHECK(eased.at(5, 5).corners[1] == doctest::Approx(eased.at(6, 5).corners[0]));
 
     save::model::TerrainGrid held = spiked(10);
-    smooth_ground(held, GroundSmoothing::TileEdges, { 5, 5 }, 1, kAll, kAny, 0, 1, [](save::model::Tile) { return false; });
+    smooth_ground(&held, GroundSmoothing::TileEdges, { 5, 5 }, 1, kAll, kAny, 0, 1, [](save::model::Tile) { return false; });
     CHECK(held.at(5, 5).corners[0] == 6);
 }
 
@@ -131,21 +131,21 @@ TEST_CASE("a smoothing brush works strongest at its middle and falls off to noth
         c.corners = { 0, 0, 0, 0 };
     // Dragged: at the middle `share` of the way to the level, less further out by the square of the distance.
     save::model::TerrainGrid dragged = g;
-    smooth_ground(dragged, GroundSmoothing::Level, { 6, 6 }, 4, 0.5f, kAny, 8, 1, anywhere);
+    smooth_ground(&dragged, GroundSmoothing::Level, { 6, 6 }, 4, 0.5f, kAny, 8, 1, anywhere);
     CHECK(dragged.at(6, 6).corners[0] == doctest::Approx(4));
     CHECK(dragged.at(8, 6).corners[0] == doctest::Approx(4 * 0.75f)); // Half the reach out: 1 - 0.25
     CHECK(dragged.at(10, 6).corners[0] == 0);                         // The edge
     // Dragged far, most of the brush is all the way there.
-    smooth_ground(dragged = g, GroundSmoothing::Level, { 6, 6 }, 4, 4, kAny, 8, 1, anywhere);
+    smooth_ground(&(dragged = g), GroundSmoothing::Level, { 6, 6 }, 4, 4, kAny, 8, 1, anywhere);
     CHECK(dragged.at(8, 6).corners[0] == 8);
 
     // Sprayed: all the way, but no further in a pass than the limit, weighted the same; never past.
     save::model::TerrainGrid sprayed = g;
-    smooth_ground(sprayed, GroundSmoothing::Level, { 6, 6 }, 4, 1, 0.5f, 8, 1, anywhere);
+    smooth_ground(&sprayed, GroundSmoothing::Level, { 6, 6 }, 4, 1, 0.5f, 8, 1, anywhere);
     CHECK(sprayed.at(6, 6).corners[0] == doctest::Approx(0.5f));
     CHECK(sprayed.at(8, 6).corners[0] == doctest::Approx(0.375f));
     for (i32 pass = 0; pass < 40; ++pass)
-        smooth_ground(sprayed, GroundSmoothing::Level, { 6, 6 }, 4, 1, 0.5f, 8, 1, anywhere);
+        smooth_ground(&sprayed, GroundSmoothing::Level, { 6, 6 }, 4, 1, 0.5f, 8, 1, anywhere);
     CHECK(sprayed.at(6, 6).corners[0] == 8);
     CHECK(sprayed.at(8, 6).corners[0] == 8);
 }

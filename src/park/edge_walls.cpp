@@ -25,12 +25,12 @@ namespace rct3::park
         }
     } // namespace
 
-    std::optional<EdgeWall> edge_wall(const save::model::PlacedObject& o, const object::ObjectModels& models, const save::model::TerrainGrid& grid)
+    std::optional<EdgeWall> edge_wall(const save::model::PlacedObject* o, const object::ObjectModels* models, const save::model::TerrainGrid* grid)
     {
-        if (o.hidden)
+        if (o->hidden)
             return std::nullopt;
-        const auto model = models.find(object::model_ref(o));
-        if (model == models.end())
+        const auto model = models->find(object::model_ref(o));
+        if (model == models->end())
             return std::nullopt;
         const object::ObjectModel& m = model->second;
         if (static_cast<object::Positioning>(m.positioning) != object::Positioning::Edge || (m.category != std::to_underlying(ItemCategory::Fence) && m.category != std::to_underlying(ItemCategory::Wall)))
@@ -39,15 +39,15 @@ namespace rct3::park
         i32 top = 0;
         for (const auto& levels : m.solid)
             top = std::max(top, levels ? (*levels)[1] + 1 : 0);
-        return EdgeWall { .tile = { o.col, o.row }, .side = object::faced_side(ModelTurn::from(o.rotation)), .low = base - kBelow, .high = base + (top > 0 ? static_cast<f32>(top) : kFenceHeight) };
+        return EdgeWall { .tile = { o->col, o->row }, .side = object::faced_side(ModelTurn::from(o->rotation)), .low = base - kBelow, .high = base + (top > 0 ? static_cast<f32>(top) : kFenceHeight) };
     }
 
-    EdgeWalls edge_walls(std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, const save::model::TerrainGrid& grid)
+    EdgeWalls edge_walls(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid)
     {
         EdgeWalls walls;
         for (const save::model::PlacedObject& o : objects)
         {
-            const auto wall = edge_wall(o, models, grid);
+            const auto wall = edge_wall(&o, models, grid);
             if (!wall)
                 continue;
             walls.emplace(key(wall->tile, wall->side), *wall);
@@ -58,9 +58,9 @@ namespace rct3::park
         return walls;
     }
 
-    bool walled(const EdgeWalls& walls, save::model::Tile tile, Side side, f32 height)
+    bool walled(const EdgeWalls* walls, save::model::Tile tile, Side side, f32 height)
     {
-        const auto [first, last] = walls.equal_range(key(tile, side));
+        const auto [first, last] = walls->equal_range(key(tile, side));
         return std::any_of(first, last, [&](const auto& w) { return height >= w.second.low && height < w.second.high; });
     }
 

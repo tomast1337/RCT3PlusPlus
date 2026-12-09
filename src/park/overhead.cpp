@@ -29,7 +29,7 @@ namespace rct3::park
         }
 
         /// How far along `ray` it meets the triangle a, b, c, if it does at all ahead.
-        std::optional<f32> triangle_hit(const Ray& ray, glm::vec3 a, glm::vec3 b, glm::vec3 c)
+        std::optional<f32> triangle_hit(Ray ray, glm::vec3 a, glm::vec3 b, glm::vec3 c)
         {
             const glm::vec3 ab = b - a;
             const glm::vec3 ac = c - a;
@@ -49,9 +49,9 @@ namespace rct3::park
             return along >= 0 ? std::optional { along } : std::nullopt;
         }
 
-        bool meets_shape(const Ray& ray, const object::ObjectModel& model, f32 reach)
+        bool meets_shape(Ray ray, const object::ObjectModel* model, f32 reach)
         {
-            for (const object::ModelPart& part : model.levels.front().parts)
+            for (const object::ModelPart& part : model->levels.front().parts)
                 for (usize i = 0; i + 2 < part.indices.size(); i += 3)
                 {
                     const auto at = [&](usize k) { return part.vertices[part.indices[i + k]].position; };
@@ -74,7 +74,7 @@ namespace rct3::park
         return false;
     }
 
-    std::vector<Overhead> overheads(std::span<const glm::vec3> points, std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, const save::model::TerrainGrid& grid, const object::Fitted& fitted)
+    std::vector<Overhead> overheads(std::span<const glm::vec3> points, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid, const object::Fitted* fitted)
     {
         std::vector<Overhead> out(points.size());
         const std::vector<object::PickBox> boxes = object::pick_boxes(objects, models, grid, fitted);
@@ -83,7 +83,7 @@ namespace rct3::park
         for (usize b = 0; b < boxes.size(); ++b)
         {
             const save::model::PlacedObject& o = objects[boxes[b].object_index];
-            const object::ObjectModel& model = models.find(object::model_ref(o))->second;
+            const object::ObjectModel& model = models->find(object::model_ref(&o))->second;
             const bool tree = model.category == static_cast<u32>(ItemCategory::Tree);
             if (o.hidden || (!tree && !is_roof(model.category)))
                 continue;
@@ -111,7 +111,7 @@ namespace rct3::park
                     if (const auto hit = object::box_hit(own, box.low, box.high); hit && *hit <= 1)
                         out[p].shade = true;
                 }
-                else if (meets_shape(own, *shapes[b], 1))
+                else if (meets_shape(own, shapes[b], 1))
                 {
                     out[p] = { true, true };
                     break;

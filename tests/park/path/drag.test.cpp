@@ -68,14 +68,14 @@ TEST_CASE("the pointer over a raised path picks it and its edge; the next piece 
     const std::vector<save::model::PathTile> paths { raised };
     // Looking straight down near the tile's higher-column edge.
     const Ray ray { { g.world_x(1) + 3.5f, 20.0f, g.world_z(1) + 2.0f }, { 0.0f, -1.0f, 0.0f } };
-    const auto under = path_under(ray, paths, g);
+    const auto under = path_under(ray, paths, &g);
     REQUIRE(under);
     CHECK(under->path_index == 0);
     CHECK(under->side == Side::kNextCol);
 
     FootpathBuilder b;
-    REQUIRE(start_from_edge(b, raised, g, Side::kNextCol));
-    const auto next = next_piece(b, g);
+    REQUIRE(start_from_edge(&b, &raised, &g, Side::kNextCol));
+    const auto next = next_piece(&b, &g);
     REQUIRE(next);
     CHECK(next->spot == save::model::Tile { 2, 1 });
     CHECK(next->start == 3);
@@ -92,8 +92,8 @@ TEST_CASE("a path in a tunnel is picked only when the ground is seen through")
     tunnel.elevation->underground = true;
     const std::vector<save::model::PathTile> paths { tunnel };
     const Ray ray { { g.world_x(1) + 2.0f, 20.0f, g.world_z(1) + 2.0f }, { 0.0f, -1.0f, 0.0f } };
-    CHECK_FALSE(path_under(ray, paths, g));
-    const auto under = path_under(ray, paths, g, true);
+    CHECK_FALSE(path_under(ray, paths, &g));
+    const auto under = path_under(ray, paths, &g, true);
     REQUIRE(under);
     CHECK(under->path_index == 0);
 }
@@ -104,7 +104,7 @@ TEST_CASE("a stroke lays only where a path can lie on the ground")
     g.cells[1 * 6 + 2].corners = { 0, 0, 4, 4 }; // A steep tile
     g.cells[1 * 6 + 4].flags = 0;                // Not the park's
     const std::vector<save::model::PathTile> paths { ground_path({ 3, 1 }, "Old", 1) };
-    const DragPlan plan = plan_drag(brush_line({ 0, 1 }, { 5, 1 }), g, paths);
+    const DragPlan plan = plan_drag(brush_line({ 0, 1 }, { 5, 1 }), &g, paths);
     CHECK(plan.lay == std::vector<save::model::Tile> { { 0, 1 }, { 1, 1 }, { 5, 1 } });
     CHECK(plan.kept == 1);
     CHECK(plan.refused == 2);
@@ -115,13 +115,13 @@ TEST_CASE("a door is picked at its own height, and the trail goes on from its ba
     // Unturned, its ride is on the column before and its back faces the next column.
     const std::vector<save::model::PlacementSpot> doors { { 0, 1, 1, 6, 0 } };
     const Ray down { { g.world_x(1) + 3.5f, 20.0f, g.world_z(1) + 2.0f }, { 0.0f, -1.0f, 0.0f } };
-    CHECK(door_under(down, doors, g) == 0);
+    CHECK(door_under(down, doors, &g) == 0);
     // Beside the tile, the ray meets the ground and no door.
-    CHECK_FALSE(door_under({ { g.world_x(2) + 2.0f, 20.0f, g.world_z(1) + 2.0f }, { 0.0f, -1.0f, 0.0f } }, doors, g));
+    CHECK_FALSE(door_under({ { g.world_x(2) + 2.0f, 20.0f, g.world_z(1) + 2.0f }, { 0.0f, -1.0f, 0.0f } }, doors, &g));
 
     FootpathBuilder b;
-    start_from_door(b, doors[0]);
-    const auto next = next_piece(b, g);
+    start_from_door(&b, &doors[0]);
+    const auto next = next_piece(&b, &g);
     REQUIRE(next);
     CHECK(next->spot == save::model::Tile { 2, 1 });
     CHECK(next->start == 6);
@@ -140,11 +140,11 @@ TEST_CASE("a trail from a door heads out of its back, away from the ride, wherev
         for (const glm::vec2 across : { glm::vec2 { 0.1f, 0.5f }, glm::vec2 { 0.9f, 0.5f }, glm::vec2 { 0.5f, 0.1f }, glm::vec2 { 0.5f, 0.9f }, glm::vec2 { 0.5f, 0.5f } })
         {
             const Ray down { { g.world_x(2) + across.x * g.tile_size_x, 20.0f, g.world_z(2) + across.y * g.tile_size_z }, { 0.0f, -1.0f, 0.0f } };
-            const auto door = door_under(down, doors, g);
+            const auto door = door_under(down, doors, &g);
             REQUIRE(door);
             FootpathBuilder b;
-            start_from_door(b, doors[*door]);
-            const auto next = next_piece(b, g);
+            start_from_door(&b, &doors[*door]);
+            const auto next = next_piece(&b, &g);
             REQUIRE(next);
             CHECK(next->spot == behind[turn]);
         }
@@ -157,6 +157,6 @@ TEST_CASE("a door under the ground is picked only when the ground is seen throug
         c.corners = { 8, 8, 8, 8 };
     const std::vector<save::model::PlacementSpot> doors { { 0, 1, 1, 2, 0 } };
     const Ray down { { g.world_x(1) + 2.0f, 20.0f, g.world_z(1) + 2.0f }, { 0.0f, -1.0f, 0.0f } };
-    CHECK_FALSE(door_under(down, doors, g));
-    CHECK(door_under(down, doors, g, true));
+    CHECK_FALSE(door_under(down, doors, &g));
+    CHECK(door_under(down, doors, &g, true));
 }

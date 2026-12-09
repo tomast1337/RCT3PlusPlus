@@ -50,8 +50,8 @@ namespace rct3::scene::park
             if (size.x <= 0 || size.y <= 0)
                 return std::nullopt;
             const glm::vec2 ndc { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y };
-            const rct3::park::Ray ray = rct3::park::view_ray(scene->camera, size.x / size.y, ndc);
-            const auto distance = rct3::park::object::ground_hit(ray, scene->grid);
+            const rct3::park::Ray ray = rct3::park::view_ray(&scene->camera, size.x / size.y, ndc);
+            const auto distance = rct3::park::object::ground_hit(ray, &scene->grid);
             if (!distance)
                 return std::nullopt;
             const glm::vec3 hit = ray.origin + ray.direction * *distance;

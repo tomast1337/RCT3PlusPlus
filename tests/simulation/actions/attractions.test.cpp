@@ -121,9 +121,11 @@ namespace
                 m.ground_height = false;
                 m.levels = { { 100, { }, { } } };
                 m.solid = { std::array<i32, 2> { 0, 4 } };
-                models.emplace(rct3::park::object::model_key({ .symbol = symbol, .overlay = "Kit" }), m);
+                const save::model::PlacedObject placed_object { .symbol = symbol, .overlay = "Kit" };
+                models.emplace(rct3::park::object::model_key(&placed_object), m);
             }
-            models.find(rct3::park::object::model_key({ .symbol = "swing", .overlay = "Kit" }))->second.price = 5'000;
+            const save::model::PlacedObject placed_object_2 { .symbol = "swing", .overlay = "Kit" };
+            models.find(rct3::park::object::model_key(&placed_object_2))->second.price = 5'000;
             objects.push_back({ .id = kTree, .symbol = "tree", .overlay = "Kit", .owner_ref = kTree });
             const auto whole = [&](rct3::park::BuildKind kind, const char* symbol, i64 price) -> rct3::park::BuildItem& {
                 rct3::park::BuildItem& i = build_items.emplace_back();

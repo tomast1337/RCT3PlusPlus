@@ -42,12 +42,12 @@ namespace rct3::park
         }
 
         /// `values` (w by h) averaged over a square `radius` texels each side, wrapping round.
-        std::vector<f32> box_blur(const std::vector<f32>& values, i32 w, i32 h, i32 radius)
+        std::vector<f32> box_blur(const std::vector<f32>* values, i32 w, i32 h, i32 radius)
         {
-            std::vector<f32> across(values.size());
+            std::vector<f32> across(values->size());
             for (i32 y = 0; y < h; ++y)
-                blur_line(&values[static_cast<usize>(y * w)], &across[static_cast<usize>(y * w)], w, 1, radius);
-            std::vector<f32> out(values.size());
+                blur_line(&(*values)[static_cast<usize>(y * w)], &across[static_cast<usize>(y * w)], w, 1, radius);
+            std::vector<f32> out(values->size());
             for (i32 x = 0; x < w; ++x)
                 blur_line(&across[static_cast<usize>(x)], &out[static_cast<usize>(x)], h, w, radius);
             return out;
@@ -59,23 +59,23 @@ namespace rct3::park
         }
     } // namespace
 
-    ovl::texture::RgbaImage relief_map(const ovl::texture::RgbaImage& picture, f32 strength)
+    ovl::texture::RgbaImage relief_map(const ovl::texture::RgbaImage* picture, f32 strength)
     {
-        const i32 w = static_cast<i32>(picture.width);
-        const i32 h = static_cast<i32>(picture.height);
+        const i32 w = static_cast<i32>(picture->width);
+        const i32 h = static_cast<i32>(picture->height);
         const auto count = static_cast<usize>(w) * static_cast<usize>(h);
-        ovl::texture::RgbaImage map { picture.width, picture.height, std::vector<u8>(count * 4) };
-        if (count == 0 || picture.pixels.size() < count * 4)
+        ovl::texture::RgbaImage map { picture->width, picture->height, std::vector<u8>(count * 4) };
+        if (count == 0 || picture->pixels.size() < count * 4)
             return map;
 
         std::vector<f32> light(count);
         for (usize i = 0; i < count; ++i)
         {
-            const u8* p = &picture.pixels[i * 4];
+            const u8* p = &picture->pixels[i * 4];
             light[i] = (0.299f * p[0] + 0.587f * p[1] + 0.114f * p[2]) / 255.0f;
         }
-        const std::vector<f32> fine = box_blur(light, w, h, kFineRadius);
-        const std::vector<f32> broad = box_blur(light, w, h, kBroadRadius);
+        const std::vector<f32> fine = box_blur(&light, w, h, kFineRadius);
+        const std::vector<f32> broad = box_blur(&light, w, h, kBroadRadius);
         std::vector<f32> detail(count);
         f64 squares = 0;
         for (usize i = 0; i < count; ++i)
@@ -90,7 +90,7 @@ namespace rct3::park
             for (usize i = 0; i < count; ++i)
                 height[i] = std::clamp(0.5f + strength * detail[i] / (kSpread * deviation), 0.0f, 1.0f);
         }
-        const std::vector<f32> around = box_blur(height, w, h, kHollowRadius);
+        const std::vector<f32> around = box_blur(&height, w, h, kHollowRadius);
 
         const auto at = [&](i32 x, i32 y) { return height[static_cast<usize>((((y % h) + h) % h) * w + ((x % w) + w) % w)]; };
         for (i32 y = 0; y < h; ++y)
@@ -114,12 +114,12 @@ namespace rct3::park
         return map;
     }
 
-    void add_relief_maps(std::map<std::string, ovl::texture::RgbaImage, std::less<>>& pictures, f32 strength)
+    void add_relief_maps(std::map<std::string, ovl::texture::RgbaImage, std::less<>>* pictures, f32 strength)
     {
         std::vector<std::pair<std::string, const ovl::texture::RgbaImage*>> wanted;
-        for (const auto& [name, picture] : pictures)
+        for (const auto& [name, picture] : *pictures)
         {
-            if (!name.ends_with(kReliefSuffix) && !pictures.contains(name + std::string(kReliefSuffix)))
+            if (!name.ends_with(kReliefSuffix) && !pictures->contains(name + std::string(kReliefSuffix)))
                 wanted.emplace_back(name + std::string(kReliefSuffix), &picture);
         }
         // Each map on its own; a park loads a few hundred pictures, so they are shared out over the cores.
@@ -132,12 +132,12 @@ namespace rct3::park
             {
                 workers.emplace_back([&] {
                     for (usize j = next++; j < wanted.size(); j = next++)
-                        made[j] = relief_map(*wanted[j].second, strength);
+                        made[j] = relief_map(wanted[j].second, strength);
                 });
             }
         }
         for (usize j = 0; j < wanted.size(); ++j)
-            pictures.emplace(std::move(wanted[j].first), std::move(made[j]));
+            pictures->emplace(std::move(wanted[j].first), std::move(made[j]));
     }
 
 } // namespace rct3::park

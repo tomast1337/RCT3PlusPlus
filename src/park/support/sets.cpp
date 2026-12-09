@@ -33,15 +33,15 @@ namespace rct3::park::support
 
     } // namespace
 
-    void add_support_piece(SupportSets& sets, std::string_view group, u32 type, std::string_view symbol, i32 levels, SupportKind kind, u32 flags)
+    void add_support_piece(SupportSets* sets, std::string_view group, u32 type, std::string_view symbol, i32 levels, SupportKind kind, u32 flags)
     {
         if (group.empty() || symbol.empty() || levels <= 0)
             return;
         if (type < kSupportMiddleType || type > kSupportCapType)
             return;
-        auto found = sets.find(group);
-        if (found == sets.end())
-            found = sets.emplace(std::string(group), std::vector<SupportSet> { }).first;
+        auto found = sets->find(group);
+        if (found == sets->end())
+            found = sets->emplace(std::string(group), std::vector<SupportSet> { }).first;
         auto& kinds = found->second;
         auto set = std::ranges::find(kinds, kind, &SupportSet::kind);
         if (set == kinds.end())
@@ -80,9 +80,9 @@ namespace rct3::park::support
         middles.insert(std::ranges::find_if(middles, [&](const SupportPiece& m) { return m.levels < levels; }), std::move(piece));
     }
 
-    std::expected<SupportSets, std::string> load_support_sets(const std::filesystem::path& path)
+    std::expected<SupportSets, std::string> load_support_sets(const std::filesystem::path* path)
     {
-        auto overlay = ovl::Overlay::load(&path);
+        auto overlay = ovl::Overlay::load(path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
         SupportSets sets;
@@ -96,18 +96,18 @@ namespace rct3::park::support
                     continue;
                 const auto& squares = entry.item->squares;
                 const i32 levels = std::ranges::max(squares, { }, &ovl::SceneryItemSquare::max_height).max_height - std::ranges::min(squares, { }, &ovl::SceneryItemSquare::min_height).min_height;
-                add_support_piece(sets, entry.item->group, entry.item->type, entry.name, levels, squares.front().support_kind, entry.item->flags);
+                add_support_piece(&sets, entry.item->group, entry.item->type, entry.name, levels, squares.front().support_kind, entry.item->flags);
             }
         }
         return sets;
     }
 
-    FoundSet find_support_set(const SupportSets& sets, std::string_view group, SupportKind kind)
+    FoundSet find_support_set(const SupportSets* sets, std::string_view group, SupportKind kind)
     {
         const SupportSet* round = nullptr;
         const SupportSet* any = nullptr;
-        const auto found = sets.find(group);
-        if (found == sets.end())
+        const auto found = sets->find(group);
+        if (found == sets->end())
             return { };
         for (const SupportSet& s : found->second)
         {

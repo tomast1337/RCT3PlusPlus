@@ -32,9 +32,9 @@ namespace rct3::park
             return std::abs(goal - now) <= step ? goal : now + (goal > now ? step : -step);
         }
 
-        f32 between(random::RandomState& dice, f32 low, f32 high)
+        f32 between(random::RandomState* dice, f32 low, f32 high)
         {
-            return static_cast<f32>(random::between(&dice, f64 { low }, f64 { high }));
+            return static_cast<f32>(random::between(dice, f64 { low }, f64 { high }));
         }
     } // namespace
 
@@ -60,43 +60,43 @@ namespace rct3::park
         }
     }
 
-    bool advance_weather_look(WeatherLook& look, save::model::WeatherType type, f32 seconds, random::RandomState& dice)
+    bool advance_weather_look(WeatherLook* look, save::model::WeatherType type, f32 seconds, random::RandomState* dice)
     {
         if (!(seconds > 0))
             return false;
         const WeatherAim aim = weather_aim(type);
-        look.rain = toward(look.rain, aim.rain, kEase.value * seconds);
-        look.gloom = toward(look.gloom, aim.gloom, kEase.value * seconds);
-        look.flash = std::max(look.flash - kFlashFade.value * seconds, 0.0f);
+        look->rain = toward(look->rain, aim.rain, kEase.value * seconds);
+        look->gloom = toward(look->gloom, aim.gloom, kEase.value * seconds);
+        look->flash = std::max(look->flash - kFlashFade.value * seconds, 0.0f);
 
-        if (look.flicker && (look.flicker->value -= seconds) < 0)
+        if (look->flicker && (look->flicker->value -= seconds) < 0)
         {
-            look.flash = std::max(look.flash, kFlickerBrightness);
-            look.flicker.reset();
+            look->flash = std::max(look->flash, kFlickerBrightness);
+            look->flicker.reset();
         }
         // Strokes come only once the storm has darkened the sky.
-        if (aim.lightning && look.gloom >= aim.gloom * kDarkEnough && (look.to_flash.value -= seconds) <= 0)
+        if (aim.lightning && look->gloom >= aim.gloom * kDarkEnough && (look->to_flash.value -= seconds) <= 0)
         {
-            look.flash = 1;
-            look.flicker = units::Seconds { between(dice, kFlickerSoonest.value, kFlickerLatest.value) };
-            look.to_thunder = units::Seconds { between(dice, kThunderSoonest.value, kThunderLatest.value) }; // Farther strokes are heard later
-            look.to_flash = { between(dice, kFewestStrokeSeconds, kMostStrokeSeconds) };
+            look->flash = 1;
+            look->flicker = units::Seconds { between(dice, kFlickerSoonest.value, kFlickerLatest.value) };
+            look->to_thunder = units::Seconds { between(dice, kThunderSoonest.value, kThunderLatest.value) }; // Farther strokes are heard later
+            look->to_flash = { between(dice, kFewestStrokeSeconds, kMostStrokeSeconds) };
         }
         else if (!aim.lightning)
-            look.to_flash = { kFewestStrokeSeconds / 2 }; // The first stroke soon after a storm sets in
-        if (look.to_thunder && (look.to_thunder->value -= seconds) < 0)
+            look->to_flash = { kFewestStrokeSeconds / 2 }; // The first stroke soon after a storm sets in
+        if (look->to_thunder && (look->to_thunder->value -= seconds) < 0)
         {
-            look.to_thunder.reset();
+            look->to_thunder.reset();
             return true;
         }
         return false;
     }
 
-    glm::vec3 weathered(glm::vec3 colour, const WeatherLook& look, f32 strength)
+    glm::vec3 weathered(glm::vec3 colour, const WeatherLook* look, f32 strength)
     {
         const f32 grey = glm::dot(colour, glm::vec3(0.3f, 0.59f, 0.11f));
-        const glm::vec3 overcast = glm::mix(colour, glm::vec3(grey), kGreyed * look.gloom) * (1 - kDimmed * strength * look.gloom);
-        return overcast + kFlashColour * (look.flash * strength);
+        const glm::vec3 overcast = glm::mix(colour, glm::vec3(grey), kGreyed * look->gloom) * (1 - kDimmed * strength * look->gloom);
+        return overcast + kFlashColour * (look->flash * strength);
     }
 
 } // namespace rct3::park

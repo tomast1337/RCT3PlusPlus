@@ -152,29 +152,29 @@ namespace rct3::park
     };
 
     /// Applies `control` to `builder` and says what the park should do.
-    [[nodiscard]] PathStep press(FootpathBuilder& builder, PathControl control);
+    [[nodiscard]] PathStep press(FootpathBuilder* builder, PathControl control);
 
     /// The tile one step from `from` in `heading`.
     [[nodiscard]] save::model::Tile step(save::model::Tile from, Side heading) noexcept;
 
     /// Begins a new trail at `spot`, its first piece on the ground; what was laid stays.
-    void start_at(FootpathBuilder& builder, save::model::Tile spot);
+    void start_at(FootpathBuilder* builder, save::model::Tile spot);
 
     /// Where the next piece goes; none before a tile is picked.
-    [[nodiscard]] std::optional<save::model::Tile> next_spot(const FootpathBuilder& builder);
+    [[nodiscard]] std::optional<save::model::Tile> next_spot(const FootpathBuilder* builder);
 
     /// The next piece on `grid`; none before a tile is picked or beyond the grid.
-    [[nodiscard]] std::optional<NextPiece> next_piece(const FootpathBuilder& builder, const save::model::TerrainGrid& grid);
+    [[nodiscard]] std::optional<NextPiece> next_piece(const FootpathBuilder* builder, const save::model::TerrainGrid* grid);
 
     /// Why the next piece cannot be laid on `grid` among `paths` and, when given, what else fills the tiles
     /// (path/clearance.hpp).
-    [[nodiscard]] LayProblem lay_problem(const FootpathBuilder& builder, const save::model::TerrainGrid& grid, std::span<const save::model::PathTile> paths, std::optional<const path::SolidTiles&> solids = std::nullopt);
+    [[nodiscard]] LayProblem lay_problem(const FootpathBuilder* builder, const save::model::TerrainGrid* grid, std::span<const save::model::PathTile> paths, std::optional<const path::SolidTiles&> solids = std::nullopt);
 
     /// Lowers the corners of `piece`'s tile that stand above it, laid heading `heading`, down to it.
-    void cut_down(save::model::TerrainGrid& grid, const NextPiece& piece, Side heading);
+    void cut_down(save::model::TerrainGrid* grid, NextPiece piece, Side heading);
 
     /// How far the middle of `piece` is above the ground of its tile, in world units.
-    [[nodiscard]] f32 height_above_ground(const NextPiece& piece, const save::model::TerrainGrid& grid);
+    [[nodiscard]] f32 height_above_ground(NextPiece piece, const save::model::TerrainGrid* grid);
 
     /// Of `paths`, the path on the ground at `spot`.
     [[nodiscard]] std::optional<usize> ground_path_at(std::span<const save::model::PathTile> paths, save::model::Tile spot);
@@ -183,28 +183,28 @@ namespace rct3::park
     [[nodiscard]] save::model::PathTile ground_path(save::model::Tile spot, std::string_view style, u64 id);
 
     /// Of `paths`, one that is already `piece` as `builder` would lay it.
-    [[nodiscard]] std::optional<usize> same_piece_at(std::span<const save::model::PathTile> paths, const NextPiece& piece, const FootpathBuilder& builder);
+    [[nodiscard]] std::optional<usize> same_piece_at(std::span<const save::model::PathTile> paths, NextPiece piece, const FootpathBuilder* builder);
 
     /// Lays `piece` (from next_piece; the caller checks lay_problem and cuts the ground first) as a path of
     /// `style` with id `id`, drawn by object `deck` when raised, or walks over the same piece already there,
     /// and moves on. Returns whether a path was added to `paths`.
-    bool lay_path(FootpathBuilder& builder, std::vector<save::model::PathTile>& paths, const NextPiece& piece, std::string_view style, u64 id, u64 deck);
+    bool lay_path(FootpathBuilder* builder, std::vector<save::model::PathTile>* paths, NextPiece piece, std::string_view style, u64 id, u64 deck);
 
     /// Steps back along the trail, off its last piece. Returns the path the trail laid there, to be taken away;
     /// none when it walked over one already there.
-    std::optional<u64> step_back(FootpathBuilder& builder);
+    std::optional<u64> step_back(FootpathBuilder* builder);
 
     /// The paths `ids` were taken away: the trail backs up over those at its end, so the arrow backs up, and lets go
     /// of a piece further back on it, since it no longer leads on from its last piece.
-    void back_up(FootpathBuilder& builder, std::span<const u64> ids);
+    void back_up(FootpathBuilder* builder, std::span<const u64> ids);
 
     /// Whether the turn controls can be used now.
-    [[nodiscard]] bool can_turn(const FootpathBuilder& builder) noexcept;
+    [[nodiscard]] bool can_turn(const FootpathBuilder* builder) noexcept;
 
     /// Which controls lead to a piece that can be laid from where the trail stands: a turn when some slope fits
     /// that way, a slope when it fits the way the trail heads, Straight when the piece as chosen fits. The cut
     /// switch can always be used, since cutting can make a piece fit; Remove is left to the caller.
-    [[nodiscard]] std::array<bool, kPathControlCount> fitting_controls(const FootpathBuilder& builder, const save::model::TerrainGrid& grid, std::span<const save::model::PathTile> paths, std::optional<const path::SolidTiles&> solids = std::nullopt);
+    [[nodiscard]] std::array<bool, kPathControlCount> fitting_controls(const FootpathBuilder* builder, const save::model::TerrainGrid* grid, std::span<const save::model::PathTile> paths, std::optional<const path::SolidTiles&> solids = std::nullopt);
 
     /// The slope control that picks `slope`, and the slope a control picks (Flat for those that pick none).
     [[nodiscard]] PathControl slope_control(PathSlope slope) noexcept;
@@ -220,7 +220,7 @@ namespace rct3::park
 
     /// A square over `piece`'s tile, at the piece's height, whose pictures' bottom edge (v = 1) lies on the edge
     /// the piece leaves by in `heading`: the arrow showing where the trail goes. One batch.
-    [[nodiscard]] TerrainMesh heading_arrow(const NextPiece& piece, Side heading, const save::model::TerrainGrid& grid);
+    [[nodiscard]] TerrainMesh heading_arrow(NextPiece piece, Side heading, const save::model::TerrainGrid* grid);
 
     /// The slope as a park stores it on a raised path piece.
     [[nodiscard]] u8 stored_slope(PathSlope slope) noexcept;
@@ -239,9 +239,9 @@ namespace rct3::park
     inline constexpr units::Money kTunnelPieceCost { 1000 };
 
     /// The price of `piece` on `grid` of a style that costs `ground_cost` on the ground.
-    [[nodiscard]] units::Money piece_price(const NextPiece& piece, const save::model::TerrainGrid& grid, units::Money ground_cost);
+    [[nodiscard]] units::Money piece_price(NextPiece piece, const save::model::TerrainGrid* grid, units::Money ground_cost);
 
     /// What laying `path` cost, worked out again from where it lies, for paying it back when it is taken away.
-    [[nodiscard]] units::Money laid_price(const save::model::PathTile& path, const save::model::TerrainGrid& grid, units::Money ground_cost);
+    [[nodiscard]] units::Money laid_price(const save::model::PathTile* path, const save::model::TerrainGrid* grid, units::Money ground_cost);
 
 } // namespace rct3::park

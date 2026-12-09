@@ -43,9 +43,9 @@ namespace rct3::park
         }
     } // namespace
 
-    std::optional<BirdModel> read_bird_model(const std::filesystem::path& path, std::string_view mesh_name, std::string_view picture)
+    std::optional<BirdModel> read_bird_model(const std::filesystem::path* path, std::string_view mesh_name, std::string_view picture)
     {
-        auto overlay = ovl::Overlay::load(&path);
+        auto overlay = ovl::Overlay::load(path);
         if (!overlay)
             return std::nullopt;
         BirdModel model;
@@ -92,10 +92,10 @@ namespace rct3::park
         return model;
     }
 
-    f32 motion_seconds(const BirdModel& model, BirdMotion motion)
+    f32 motion_seconds(const BirdModel* model, BirdMotion motion)
     {
-        const usize index = model.motions[static_cast<usize>(motion)];
-        return index < model.mesh.animations.size() && !model.mesh.animations[index].times.empty() ? model.mesh.animations[index].times.back() : 0.0f;
+        const usize index = model->motions[static_cast<usize>(motion)];
+        return index < model->mesh.animations.size() && !model->mesh.animations[index].times.empty() ? model->mesh.animations[index].times.back() : 0.0f;
     }
 
     object::ObjectMesh bird_mesh(std::span<const PlacedBird> birds)

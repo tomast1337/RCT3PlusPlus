@@ -46,7 +46,7 @@ namespace rct3::simulation
         u64 seen = 0;
         for (i32 row = 0; row < map.rows; ++row)
             for (i32 col = 0; col < map.cols; ++col)
-                if (map.at(col, row) == which && map.wear_at(col, row) != save::model::FenceWear::Broken && rct3::park::panelled(map, { col, row }) && random::below(&dice, ++seen) == 0)
+                if (map.at(col, row) == which && map.wear_at(col, row) != save::model::FenceWear::Broken && rct3::park::panelled(&map, { col, row }) && random::below(&dice, ++seen) == 0)
                     picked = save::model::Tile { col, row };
         if (!picked)
             return std::nullopt;

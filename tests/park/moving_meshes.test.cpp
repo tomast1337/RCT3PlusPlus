@@ -37,7 +37,8 @@ TEST_CASE("moving shapes are built once, drawn alike in one batch, and then only
     model.levels = { { 100, { triangle("paint") }, { } } };
     models.emplace("Rides/Rides|Car", model);
     const std::vector objects { car(1), car(2) };
-    MovingMeshes m = moving_meshes(objects, models, { });
+    const save::model::TerrainGrid terrain_grid;
+    MovingMeshes m = moving_meshes(objects, &models, &terrain_grid);
     REQUIRE(m.mesh.batches.size() == 1);
     CHECK(m.mesh.batches[0].count == 6);
     CHECK(m.mesh.vertices.size() == 6);
@@ -45,7 +46,7 @@ TEST_CASE("moving shapes are built once, drawn alike in one batch, and then only
 
     // The second car moved to (10, 0, 0) and turned a quarter about y: its +x edge now points to -z.
     const std::vector places { glm::mat4(1.0f), glm::rotate(glm::translate(glm::mat4(1.0f), { 10, 0, 0 }), glm::radians(90.0f), glm::vec3(0, 1, 0)) };
-    move_meshes(m, places);
+    move_meshes(&m, places);
     const glm::vec3 edge = m.mesh.vertices[4].position;
     CHECK(edge.x == doctest::Approx(10));
     CHECK(edge.z == doctest::Approx(-1));
@@ -65,7 +66,8 @@ TEST_CASE("a car on an arm has its joints' parts apart, after every car, and eac
     model.arm_joints = { glm::mat4(1.0f), glm::translate(glm::mat4(1.0f), { 0, 2, 0 }) };
     models.emplace("Rides/Rides|Car", model);
     const std::vector objects { car(1), car(2) };
-    const MovingMeshes m = moving_meshes(objects, models, { });
+    const save::model::TerrainGrid terrain_grid;
+    const MovingMeshes m = moving_meshes(objects, &models, &terrain_grid);
     // Each car's body, then each car's two joints, the first carrying nothing.
     CHECK(m.ends == std::vector<u32> { 3, 6, 6, 9, 9, 12 });
 
@@ -93,20 +95,22 @@ TEST_CASE("a model moved by bones keeps its triangles whole, each corner followi
     part.vertices[2].weights = { 51, 204, 0, 0 };
     model.levels = { { 100, { part }, { } } };
     model.rig = BoneRig { .parents = { std::nullopt, ovl::BoneIndex { 0 } }, .rest_local = { }, .rest_world = { }, .motions = { } };
-    auto [m, bones] = boned_meshes(car(1), model, { });
+    const save::model::TerrainGrid terrain_grid;
+    const auto placed_object = car(1);
+    auto [m, bones] = boned_meshes(&placed_object, &model, &terrain_grid);
     CHECK(bones == std::vector<i32> { 0, 1 });
     REQUIRE(m.mesh.vertices.size() == 3);
     CHECK(m.mesh.indices.size() == 3); // One triangle, not cut apart by bone
 
     // The second bone lifted by 5, the first left where it is.
-    move_meshes(m, std::vector { glm::mat4(1.0f), glm::translate(glm::mat4(1.0f), { 0, 5, 0 }) });
+    move_meshes(&m, std::vector { glm::mat4(1.0f), glm::translate(glm::mat4(1.0f), { 0, 5, 0 }) });
     CHECK(m.mesh.vertices[0].position.y == doctest::Approx(0));
     CHECK(m.mesh.vertices[1].position.y == doctest::Approx(5));
     CHECK(m.mesh.vertices[2].position.y == doctest::Approx(4)); // Four fifths on the second bone
     CHECK(m.mesh.vertices[2].position.z == doctest::Approx(1));
 
     // The second bone turned a quarter about z: a normal shared half and half comes out unit length.
-    move_meshes(m, std::vector { glm::mat4(1.0f), glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), glm::vec3(0, 0, 1)) });
+    move_meshes(&m, std::vector { glm::mat4(1.0f), glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), glm::vec3(0, 0, 1)) });
     CHECK(glm::length(m.mesh.vertices[2].normal) == doctest::Approx(1));
     CHECK(m.mesh.vertices[1].normal.x == doctest::Approx(-1));
 }
@@ -121,7 +125,7 @@ TEST_CASE("a car's part held level stays level and on its pivot as its car pitch
     {
         CAPTURE(pitch);
         const glm::mat4 place = glm::rotate(glm::rotate(glm::translate(glm::mat4(1.0f), { 5, 2, 3 }), kHeading, { 0, 1, 0 }), pitch, { 1, 0, 0 });
-        const glm::mat4 drawn = place * part_move(part, place);
+        const glm::mat4 drawn = place * part_move(&part, &place);
         const glm::vec3 up = glm::mat3(drawn) * glm::vec3(0, 1, 0);
         CHECK(up.x == doctest::Approx(0).epsilon(1e-5));
         CHECK(up.y == doctest::Approx(1));
@@ -139,9 +143,10 @@ TEST_CASE("a car's part held level turns only about its own line: rolled, the ca
 {
     const object::CarPart part { .moves = { }, .pivot = glm::mat4(1.0f), .axis = { 1, 0, 0 }, .up = { 0, 1, 0 } };
     const glm::mat4 rolled = glm::rotate(glm::mat4(1.0f), 0.4f, { 0, 0, 1 });
-    CHECK(part_move(part, rolled) == glm::mat4(1.0f));
+    CHECK(part_move(&part, &rolled) == glm::mat4(1.0f));
     // Out of sight, a car stands nowhere, and its part stays at rest.
-    CHECK(part_move(part, glm::mat4(0.0f)) == glm::mat4(1.0f));
+    const auto mat4_2 = glm::mat4(0.0f);
+    CHECK(part_move(&part, &mat4_2) == glm::mat4(1.0f));
 }
 
 TEST_CASE("a part held level on a car riding on its side stays upright up, over the top and down, its pivot a quarter turned")
@@ -156,7 +161,7 @@ TEST_CASE("a part held level on a car riding on its side stays upright up, over 
     {
         CAPTURE(climb);
         const glm::mat4 place = glm::rotate(glm::mat4(1.0f), -climb, { 1, 0, 0 }) * on_side;
-        const glm::mat3 drawn(place * part_move(part, place) * pivot);
+        const glm::mat3 drawn(place * part_move(&part, &place) * pivot);
         const glm::vec3 up = drawn * part.up;
         CHECK(up.x == doctest::Approx(0).epsilon(1e-5));
         CHECK(up.y == doctest::Approx(1));
@@ -177,7 +182,7 @@ TEST_CASE("a car's swinging part is drawn swung from level by its angle, about i
     for (const f32 swung : { -0.6f, 0.0f, 0.4f })
     {
         CAPTURE(swung);
-        const glm::mat4 drawn = banked * part_move(part, banked, units::Radians { swung });
+        const glm::mat4 drawn = banked * part_move(&part, &banked, units::Radians { swung });
         const glm::vec3 up = glm::mat3(drawn) * glm::vec3(0, 1, 0);
         CHECK(up.x == doctest::Approx(-std::sin(swung)).epsilon(1e-5));
         CHECK(up.y == doctest::Approx(std::cos(swung)));
@@ -187,7 +192,7 @@ TEST_CASE("a car's swinging part is drawn swung from level by its angle, about i
     // Sprung to its car, it rests banked with the car and swings from there.
     object::CarPart sprung = part;
     sprung.moves.spring = 100;
-    CHECK(part_move(sprung, banked) == glm::mat4(1.0f));
+    CHECK(part_move(&sprung, &banked) == glm::mat4(1.0f));
 }
 
 TEST_CASE("a swinging part made in its car's frame rests upright and swings about the car's forward, its pivot bones turned")
@@ -196,7 +201,7 @@ TEST_CASE("a swinging part made in its car's frame rests upright and swings abou
     // half round its up, as some cars' bones are; the part is made upright in the car's frame all the same.
     const glm::mat4 car_pivot { glm::vec4(0, 0, 1, 0), glm::vec4(1, 0, 0, 0), glm::vec4(0, 1, 0, 0), glm::vec4(0, 1.8f, 0, 1) };
     const ovl::PartMoves swings { .motion = ovl::PartMotion::SwingsSideways };
-    const object::CarPartRest rest = object::car_part_rest(swings, car_pivot, { 0, 1.6f, 0 });
+    const object::CarPartRest rest = object::car_part_rest(swings, &car_pivot, { 0, 1.6f, 0 });
     REQUIRE(rest.moving);
     // Its pivot on the car's, its up the car's up.
     CHECK(glm::distance(glm::vec3(rest.place * glm::vec4(0, 1.6f, 0, 1)), glm::vec3(0, 1.8f, 0)) == doctest::Approx(0).epsilon(1e-5));
@@ -206,7 +211,7 @@ TEST_CASE("a swinging part made in its car's frame rests upright and swings abou
     for (const f32 swung : { 0.0f, 0.4f })
     {
         CAPTURE(swung);
-        const glm::mat4 drawn = level * part_move(*rest.moving, level, units::Radians { swung }) * rest.place;
+        const glm::mat4 drawn = level * part_move(&*rest.moving, &level, units::Radians { swung }) * rest.place;
         const glm::vec3 up = glm::mat3(drawn) * glm::vec3(0, 1, 0);
         CHECK(up.y == doctest::Approx(std::cos(swung)));
         const glm::vec3 ahead = glm::mat3(drawn) * glm::vec3(0, 0, 1);
@@ -217,5 +222,5 @@ TEST_CASE("a swinging part made in its car's frame rests upright and swings abou
     // Held level instead, it is made in the pivot bone's frame.
     ovl::PartMoves held = swings;
     held.furthest = units::Radians { 0 };
-    CHECK(object::car_part_rest(held, car_pivot, { 0, 1.6f, 0 }).moving->pivot == car_pivot);
+    CHECK(object::car_part_rest(held, &car_pivot, { 0, 1.6f, 0 }).moving->pivot == car_pivot);
 }

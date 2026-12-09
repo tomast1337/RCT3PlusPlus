@@ -468,7 +468,7 @@ namespace rct3::scene::park
             return;
         constexpr f32 kOverHead = 2.2f; ///< World units over their feet the marker points down at, chosen by eye
         const glm::vec3 feet = r.get<simulation::Pose>(scene->editor.guest).position;
-        const glm::vec4 clip = rct3::park::view_projection(scene->camera, static_cast<f32>(view->size.width) / static_cast<f32>(view->size.height)) * glm::vec4(feet + glm::vec3(0, kOverHead, 0), 1);
+        const glm::vec4 clip = rct3::park::view_projection(&scene->camera, static_cast<f32>(view->size.width) / static_cast<f32>(view->size.height)) * glm::vec4(feet + glm::vec3(0, kOverHead, 0), 1);
         if (clip.w <= 0)
             return;
         const ImVec2 to_ui = ImGui::GetIO().DisplayFramebufferScale;

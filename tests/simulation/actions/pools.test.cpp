@@ -150,7 +150,7 @@ TEST_CASE("a drag lays its squares, paid at the pool type's prices, digging the 
     Park p;
     const LayPool lay = Park::paving(1, 2);
     REQUIRE(simulation::actions::apply(p.world, Action { lay }));
-    const units::Money each = rct3::park::pools::pool_build_cost(p.prices(), lay.squares[0]);
+    const units::Money each = rct3::park::pools::pool_build_cost(p.prices(), &lay.squares[0]);
     CHECK(p.state.cash == units::Money { 1'000'000 } - each - each);
     REQUIRE(p.pools.squares.size() == 2);
     CHECK(p.grid.at(1, 1).corners[0] == 2.0f);
@@ -164,7 +164,7 @@ TEST_CASE("a drag lays its squares, paid at the pool type's prices, digging the 
         REQUIRE(simulation::actions::apply(p.world, Action { TakeUpPool { .from = { 1, 1 }, .to = { 2, 1 } } }));
         CHECK(p.pools.squares.empty());
         CHECK(p.grid.at(1, 1).corners[0] == 4.0f);
-        const units::Money back = rct3::park::pools::pool_refund(p.prices(), lay.squares[0]);
+        const units::Money back = rct3::park::pools::pool_refund(p.prices(), &lay.squares[0]);
         CHECK(p.state.cash == units::Money { 1'000'000 } - each - each - back - back);
         CHECK(p.changed.pools.back().by == PoolsChanged::By::TakenUp);
     }
@@ -233,7 +233,7 @@ TEST_CASE("an extra is paid for where it fits; a changing room goes beside the p
     }
     SUBCASE("the complex sold, every square paid back and the ground put back")
     {
-        const units::Money each = rct3::park::pools::pool_refund(p.prices(), p.pools.squares[0]);
+        const units::Money each = rct3::park::pools::pool_refund(p.prices(), &p.pools.squares[0]);
         const units::Money back = each + each + each;
         REQUIRE(simulation::actions::apply(p.world, Action { SellPoolComplex { .room = { 1, 0 } } }));
         CHECK(p.pools.squares.empty());

@@ -45,7 +45,7 @@ namespace rct3::park
 
     /// The sign spot of each line `paths` hold, by line id order; lines whose tiles all lead into each other
     /// have none.
-    [[nodiscard]] std::vector<QueueSignSpot> queue_sign_spots(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid);
+    [[nodiscard]] std::vector<QueueSignSpot> queue_sign_spots(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid);
 
     /// Of a theme's items, the sign it puts over queues: a sign whose settings name it a queue sign. Empty when
     /// the theme has none.
@@ -56,7 +56,7 @@ namespace rct3::park
 
     /// The board showing the `width` columns of `loop` from column `shift` on, wrapping round, in lamps of
     /// `colour`.
-    [[nodiscard]] ovl::texture::RgbaImage sign_window(const ovl::texture::RgbaImage& loop, u32 shift, u32 width, LampColour colour);
+    [[nodiscard]] ovl::texture::RgbaImage sign_window(const ovl::texture::RgbaImage* loop, u32 shift, u32 width, LampColour colour);
 
     /// How far the text has moved after `seconds`, in pixels of a loop `length` wide: whole lamps.
     [[nodiscard]] u32 sign_shift(f32 seconds, u32 length);

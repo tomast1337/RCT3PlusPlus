@@ -37,7 +37,7 @@ namespace rct3::park::ground
 
     /// Adds the pictures of every terrain type in the overlay at `path` to `images`, replacing any with the
     /// same key. Returns how many types had no usable picture.
-    [[nodiscard]] std::expected<usize, std::string> add_ground_images(GroundImages& images, const std::filesystem::path& path);
+    [[nodiscard]] std::expected<usize, std::string> add_ground_images(GroundImages* images, const std::filesystem::path* path);
 
     /// The game's overlays of terrain types, relative to its folder.
     inline constexpr std::array<std::string_view, 2> kGroundFiles = {
@@ -55,14 +55,14 @@ namespace rct3::park::ground
     };
 
     /// The land surfaces, or with `paint` the cliff faces, of the overlay at `path`, in file order.
-    [[nodiscard]] std::expected<std::vector<GroundSurface>, std::string> ground_surfaces(const std::filesystem::path& path, GroundPaint paint = GroundPaint::Surface);
+    [[nodiscard]] std::expected<std::vector<GroundSurface>, std::string> ground_surfaces(const std::filesystem::path* path, GroundPaint paint = GroundPaint::Surface);
 
     /// Where a path style's ground pictures are, relative to the game's folder.
     [[nodiscard]] std::string path_texture_file(std::string_view style);
 
     /// Adds the two ground pictures of path style `style`, from the overlay at `path`, as the pictures of the
     /// park's style number `index`. Returns how many of the two were missing.
-    [[nodiscard]] std::expected<usize, std::string> add_path_images(GroundImages& images, const std::filesystem::path& path, std::string_view style, u8 index);
+    [[nodiscard]] std::expected<usize, std::string> add_path_images(GroundImages* images, const std::filesystem::path* path, std::string_view style, u8 index);
 
     /// Where the path tool's own pictures are, relative to the game's folder, the arrow it lays over the ground,
     /// and the blue arrow a stall being placed shows: both drawn pointing towards the picture's bottom edge.
@@ -72,7 +72,7 @@ namespace rct3::park::ground
 
     /// Adds the picture named `name` from the overlay at `path` to `images` as `key`. Returns false when the
     /// overlay has no such picture.
-    [[nodiscard]] std::expected<bool, std::string> add_named_image(GroundImages& images, const std::filesystem::path& path, std::string_view name, std::string_view key);
+    [[nodiscard]] std::expected<bool, std::string> add_named_image(GroundImages* images, const std::filesystem::path* path, std::string_view name, std::string_view key);
 
     /// A part of a picture, in shares of its width and height.
     struct PictureRegion
@@ -108,11 +108,11 @@ namespace rct3::park::ground
     };
 
     /// The wall and ceiling pictures of `style`, cut out of the overlay at `path`. Nothing when it has no picture.
-    [[nodiscard]] std::expected<std::optional<TunnelPictures>, std::string> load_tunnel_pictures(const std::filesystem::path& path, const TunnelStyle& style);
+    [[nodiscard]] std::expected<std::optional<TunnelPictures>, std::string> load_tunnel_pictures(const std::filesystem::path* path, const TunnelStyle* style);
 
     /// Gives each cliff face in `images` the tunnel pictures of the style among `styles` nearest it in mean
     /// colour, so a tunnel is lined like the ground it goes through.
-    void add_tunnel_images(GroundImages& images, std::span<const TunnelPictures> styles);
+    void add_tunnel_images(GroundImages* images, std::span<const TunnelPictures> styles);
 
     /// Where a queue style's ground picture is, relative to the game's folder.
     [[nodiscard]] std::string queue_texture_file(std::string_view style);
@@ -124,10 +124,10 @@ namespace rct3::park::ground
 
     /// Makes `picture` as see-through as `mask` is dark: the mask is a grey picture of the same size, white where
     /// the queue shows and black where the ground below does. A mask of another size is left unused.
-    void apply_queue_mask(ovl::texture::RgbaImage& picture, const PaletteImage& mask);
+    void apply_queue_mask(ovl::texture::RgbaImage* picture, const PaletteImage* mask);
 
     /// Adds the ground picture of `painting`'s queue style, from the overlay at `path`, painted in its colours,
     /// as the picture of the park's painting number `index`, cut out by its mask when it has one. Returns false when the overlay has no such picture.
-    [[nodiscard]] std::expected<bool, std::string> add_queue_image(GroundImages& images, const std::filesystem::path& path, const QueuePainting& painting, u8 index);
+    [[nodiscard]] std::expected<bool, std::string> add_queue_image(GroundImages* images, const std::filesystem::path* path, const QueuePainting* painting, u8 index);
 
 } // namespace rct3::park::ground

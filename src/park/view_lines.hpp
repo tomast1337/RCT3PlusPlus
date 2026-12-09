@@ -21,7 +21,7 @@ namespace rct3::park
     inline constexpr f32 kContourStep = 1.0f;
 
     /// A strip `width` across from `a` to `b`, just over them, seen from above and below.
-    void ground_strip(TerrainMesh& mesh, glm::vec3 a, glm::vec3 b, glm::vec4 colour, f32 width);
+    void ground_strip(TerrainMesh* mesh, glm::vec3 a, glm::vec3 b, glm::vec4 colour, f32 width);
 
     /// A point of a track and how far it stands over the ground below it.
     struct HeightMark
@@ -32,14 +32,14 @@ namespace rct3::park
 
     /// The marks for `points`, a point within a hair of the one before it left out (a piece's end is the next
     /// piece's start).
-    [[nodiscard]] std::vector<HeightMark> height_marks(std::span<const glm::vec3> points, const save::model::TerrainGrid& grid);
+    [[nodiscard]] std::vector<HeightMark> height_marks(std::span<const glm::vec3> points, const save::model::TerrainGrid* grid);
 
     /// A thin upright cross from the mark down to the ground, `width` across, seen from every side.
-    void height_tick(TerrainMesh& mesh, const HeightMark& mark, glm::vec4 colour, f32 width);
+    void height_tick(TerrainMesh* mesh, HeightMark mark, glm::vec4 colour, f32 width);
 
     /// A strip along every edge of every tile.
-    [[nodiscard]] TerrainMesh grid_lines(const save::model::TerrainGrid& grid, glm::vec4 colour);
+    [[nodiscard]] TerrainMesh grid_lines(const save::model::TerrainGrid* grid, glm::vec4 colour);
     /// A strip wherever the ground crosses a whole multiple of `step`, through each triangle of each tile.
-    [[nodiscard]] TerrainMesh contour_lines(const save::model::TerrainGrid& grid, f32 step, glm::vec4 colour);
+    [[nodiscard]] TerrainMesh contour_lines(const save::model::TerrainGrid* grid, f32 step, glm::vec4 colour);
 
 } // namespace rct3::park

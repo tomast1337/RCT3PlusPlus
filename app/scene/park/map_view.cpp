@@ -165,12 +165,12 @@ namespace rct3::scene::park
         /// meet the level of the point it looks at, cut off towards the horizon.
         std::vector<ui::Point> seen_ground(const rct3::park::ParkCamera* camera, f32 aspect, const rct3::park::MapFrame* frame)
         {
-            const glm::vec3 eye = rct3::park::eye(*camera);
+            const glm::vec3 eye = rct3::park::eye(camera);
             const f32 farthest = kFarthestSeen * camera->distance;
             std::vector<ui::Point> corners;
             for (const glm::vec2 at : { glm::vec2 { -1, -1 }, glm::vec2 { 1, -1 }, glm::vec2 { 1, 1 }, glm::vec2 { -1, 1 } })
             {
-                const rct3::park::Ray ray = rct3::park::view_ray(*camera, aspect, at);
+                const rct3::park::Ray ray = rct3::park::view_ray(camera, aspect, at);
                 glm::vec2 ground { ray.direction.x, ray.direction.z };
                 const glm::vec2 from { eye.x, eye.z };
                 if (ray.direction.y < -1e-4f)
@@ -243,7 +243,7 @@ namespace rct3::scene::park
     {
         const profiling::Scope zone("Map");
         ParkMap map;
-        map.features = rct3::park::map_features(*grid, paths, *water);
+        map.features = rct3::park::map_features(grid, paths, water);
         AttractionTypes types(install);
         const auto layer_of = [&](const save::model::PlacedObject& o) -> std::optional<rct3::park::MapLayer> {
             const auto owner = attractions->find(o.id);
@@ -261,7 +261,7 @@ namespace rct3::scene::park
                 return rct3::park::attraction_layer(types.of(&rides->rides[ref.index].base, false));
             return rct3::park::MapLayer::Rides;
         };
-        map.features.shapes = rct3::park::map_shapes(objects, *models, *grid, *fitted, layer_of);
+        map.features.shapes = rct3::park::map_shapes(objects, models, grid, fitted, layer_of);
         map.features.surfaces = surface_colours(images);
         std::array<usize, rct3::park::kMapLayerCount> counts { };
         for (const rct3::park::MapShape& shape : map.features.shapes)
@@ -306,10 +306,10 @@ namespace rct3::scene::park
             map->since_people.reset();
         }
         if (!map->ground)
-            map->ground = profiling::section("MapGround", [&] { return rct3::park::map_ground(*grid, map->features, rct3::park::map_scale(*grid)); });
+            map->ground = profiling::section("MapGround", [&] { return rct3::park::map_ground(grid, &map->features, rct3::park::map_scale(grid)); });
         if (map->stale)
         {
-            const rct3::park::MapPicture composed = profiling::section("MapCompose", [&] { return rct3::park::compose_map(*map->ground, *grid, map->features, map->layers); });
+            const rct3::park::MapPicture composed = profiling::section("MapCompose", [&] { return rct3::park::compose_map(&*map->ground, grid, &map->features, map->layers); });
             replace(device, &map->picture, &composed, "park map");
             map->stale = false;
         }
@@ -318,12 +318,12 @@ namespace rct3::scene::park
         if (!map->since_people || *map->since_people >= kPeopleInterval)
         {
             const rct3::park::MapPeople shown = people();
-            const rct3::park::MapPicture pictured = rct3::park::people_picture(*grid, map->ground->scale, shown.people, map->layers, shown.patrol_tiles);
+            const rct3::park::MapPicture pictured = rct3::park::people_picture(grid, map->ground->scale, shown.people, map->layers, shown.patrol_tiles);
             replace(device, &map->people, &pictured, "park map people");
             map->since_people = units::Seconds { };
         }
 
-        const rct3::park::MapFrame frame = rct3::park::map_frame(*grid);
+        const rct3::park::MapFrame frame = rct3::park::map_frame(grid);
         ui::screens::map::MapCanvas& canvas = panel->canvas();
         canvas.picture = ui::texture_id(map->picture);
         canvas.people = ui::texture_id(map->people);

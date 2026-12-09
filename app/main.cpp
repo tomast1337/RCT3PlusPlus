@@ -1086,7 +1086,7 @@ int main(int argc, char** argv)
             {
                 for (rct3::save::model::AssetRequirement& e : park->park_model.content.entries)
                     e.available = e.invented = e.unlocked = true;
-                park->build.offer = rct3::park::BuildOffer(park->park_model.content);
+                park->build.offer = rct3::park::BuildOffer(&park->park_model.content);
                 park->research_items.reset();
             }
             if (park_game.designer)
@@ -1416,7 +1416,7 @@ int main(int argc, char** argv)
                         if (rct3::scene::park::take_park_alert(&*park))
                             sounds.push_back(rct3::ui::InterfaceSound::Message);
                         const auto view = park->riding_along() ? rct3::audio::ParkView::Riding : rct3::audio::ParkView::Overhead;
-                        const f32 music_level = rct3::audio::park_music_level(rct3::park::eye(park->camera).y - park->camera.target.y, view);
+                        const f32 music_level = rct3::audio::park_music_level(rct3::park::eye(&park->camera).y - park->camera.target.y, view);
                         if (audio && menu_audio)
                             prof::section("Audio", [&] { rct3::scene::update_menu_audio(&*audio, &*menu_audio, &front->live->options, sounds, true, music_level); });
                         if (audio && park_sounds)

@@ -59,10 +59,10 @@ namespace rct3::park
 
     /// Moves `state` of an animal of `body` on to `now`, doing `doing`; `clicked` when the player just clicked it.
     /// True when a motion started or came round, which is when its sounds play.
-    bool step_motion(AnimalMotionState& state, const AnimalBody& body, AnimalActivity doing, bool sick, bool clicked, f32 now, std::minstd_rand& dice);
+    bool step_motion(AnimalMotionState* state, const AnimalBody* body, AnimalActivity doing, bool sick, bool clicked, f32 now, std::minstd_rand* dice);
 
     /// Sets the motion `placed` is drawn in from `state` at `now`, falling back on standing for a motion the
     /// animal lacks.
-    void pose_motion(PlacedAnimal& placed, const AnimalMotionState& state, f32 now);
+    void pose_motion(PlacedAnimal* placed, const AnimalMotionState* state, f32 now);
 
 } // namespace rct3::park

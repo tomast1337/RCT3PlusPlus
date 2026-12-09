@@ -51,18 +51,18 @@ namespace rct3::park::path
     inline constexpr std::string_view kPathIconFile = "Path/PathIcons.common.ovl";
     inline constexpr std::string_view kQueueIconFile = "Queue/QueueIcons.common.ovl";
 
-    [[nodiscard]] PathStyle path_style(const ovl::PathType& type);
-    [[nodiscard]] PathStyle queue_style(const ovl::QueueType& type);
+    [[nodiscard]] PathStyle path_style(const ovl::PathType* type);
+    [[nodiscard]] PathStyle queue_style(const ovl::QueueType* type);
 
     /// The path styles, then the queue styles, that the overlay describes; unreadable ones are left out.
-    [[nodiscard]] std::vector<PathStyle> path_styles(const ovl::Overlay& overlay);
+    [[nodiscard]] std::vector<PathStyle> path_styles(const ovl::Overlay* overlay);
 
     /// The styles described in the folders under `folder` (the install's path or queue folder): by every common
     /// file in each folder whose loaders include path or queue types, in name order. Folders without a readable
     /// description are skipped.
-    [[nodiscard]] std::vector<PathStyle> folder_path_styles(const std::filesystem::path& folder);
+    [[nodiscard]] std::vector<PathStyle> folder_path_styles(const std::filesystem::path* folder);
 
     /// Of `styles`, the one `path` was laid in: a queue's style for a queue, a path's for a path, by its name.
-    [[nodiscard]] std::optional<const PathStyle&> laid_style(std::span<const PathStyle> styles, const save::model::PathTile& path);
+    [[nodiscard]] std::optional<const PathStyle&> laid_style(std::span<const PathStyle> styles, const save::model::PathTile* path);
 
 } // namespace rct3::park::path

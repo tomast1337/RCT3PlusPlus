@@ -64,16 +64,16 @@ namespace rct3::park::track
         usize nearest = 0; ///< The step tried that came nearest the goal
     };
 
-    [[nodiscard]] CompletionSearch start_completion(std::span<const PieceShape> pieces, const TrackTip& tip, LaidPiece last, const TrackTip& goal, LaidPiece first, const save::model::TerrainGrid& grid, std::function<bool(const save::model::PlacedObject&)> allowed);
+    [[nodiscard]] CompletionSearch start_completion(std::span<const PieceShape> pieces, const TrackTip* tip, LaidPiece last, const TrackTip* goal, LaidPiece first, const save::model::TerrainGrid* grid, std::function<bool(const save::model::PlacedObject&)> allowed);
 
     /// Carries `search` on for up to `tries` more ends: the way once it is found, NoWay once every way was
     /// tried, nothing while it goes on.
-    [[nodiscard]] std::optional<std::expected<std::vector<LaidPlacement>, CompletionFailure>> search_on(CompletionSearch& search, usize tries);
+    [[nodiscard]] std::optional<std::expected<std::vector<LaidPlacement>, CompletionFailure>> search_on(CompletionSearch* search, usize tries);
 
     /// The pieces laid so far toward the end that came nearest the goal.
-    [[nodiscard]] std::vector<LaidPlacement> nearest_way(const CompletionSearch& search);
+    [[nodiscard]] std::vector<LaidPlacement> nearest_way(const CompletionSearch* search);
 
     /// The whole search at once, giving up with OutOfTries after `tries` ends.
-    [[nodiscard]] std::expected<std::vector<LaidPlacement>, CompletionFailure> complete_track(std::span<const PieceShape> pieces, const TrackTip& tip, LaidPiece last, const TrackTip& goal, LaidPiece first, const save::model::TerrainGrid& grid, const std::function<bool(const save::model::PlacedObject&)>& allowed, usize tries);
+    [[nodiscard]] std::expected<std::vector<LaidPlacement>, CompletionFailure> complete_track(std::span<const PieceShape> pieces, const TrackTip* tip, LaidPiece last, const TrackTip* goal, LaidPiece first, const save::model::TerrainGrid* grid, const std::function<bool(const save::model::PlacedObject&)>& allowed, usize tries);
 
 } // namespace rct3::park::track

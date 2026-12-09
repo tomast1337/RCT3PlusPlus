@@ -109,7 +109,7 @@ namespace rct3::park::ground
 
     /// The ground paths among `paths` on a grid of the terrain's size, and the ends of the raised ones. Paths
     /// off the grid and ground paths without a style are left out.
-    [[nodiscard]] GroundPathMap ground_path_map(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid);
+    [[nodiscard]] GroundPathMap ground_path_map(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid);
 
     /// Ground a ride or stall paves as if path lay there: a door's tile, a stall's footprint, a flat ride's floor.
     /// It is paved like the path at `source`, or in kPavingStyle while there is none, and joins only itself and
@@ -137,7 +137,7 @@ namespace rct3::park::ground
     /// floor and the floor of every tracked ride's base (a tower's or a house's).
     /// `footprint_of` gives the tiles a ride or stall stands on, only the squares it really fills; nothing when
     /// unknown. `floor_of` gives the tiles a track piece paves under it: a base's footprint, nothing for the rest.
-    [[nodiscard]] std::vector<Paving> ride_pavings(const save::model::RideModel& rides, const FootprintOf& footprint_of, const FootprintOf& floor_of);
+    [[nodiscard]] std::vector<Paving> ride_pavings(const save::model::RideModel* rides, const FootprintOf& footprint_of, const FootprintOf& floor_of);
 
     /// One tile of paving laid as a path, and the paving it belongs to.
     struct PavedTile
@@ -148,23 +148,23 @@ namespace rct3::park::ground
 
     /// The paths `pavings` lay: one per tile that holds no path of `paths` at its height yet. A tile whose ground lies level at
     /// the paving's height gets a ground path (or a ground queue running straight in); any other a flat raised one.
-    [[nodiscard]] std::vector<PavedTile> lay_pavings(std::span<const save::model::PathTile> paths, std::span<const Paving> pavings, const save::model::TerrainGrid& grid);
+    [[nodiscard]] std::vector<PavedTile> lay_pavings(std::span<const save::model::PathTile> paths, std::span<const Paving> pavings, const save::model::TerrainGrid* grid);
 
     /// Marks the tiles laid in `map`, so each joins only its own paving and its links.
-    void seal_pavings(GroundPathMap& map, std::span<const PavedTile> laid, std::span<const Paving> pavings);
+    void seal_pavings(GroundPathMap* map, std::span<const PavedTile> laid, std::span<const Paving> pavings);
 
     /// Whether the path on `tile` may join the one on `other` beside it: both are paths of the park, both are
     /// paving of the same ride or stall, or one is paving that links to the other.
-    [[nodiscard]] bool may_join(const GroundPathMap& map, save::model::Tile tile, save::model::Tile other) noexcept;
+    [[nodiscard]] bool may_join(const GroundPathMap* map, save::model::Tile tile, save::model::Tile other) noexcept;
 
     /// True when there is a ground path at (col, row); false off the map.
-    [[nodiscard]] bool has_ground_path(const GroundPathMap& map, save::model::Tile tile) noexcept;
+    [[nodiscard]] bool has_ground_path(const GroundPathMap* map, save::model::Tile tile) noexcept;
 
     /// True when the path on tile (col, row) carries on onto the tile (dc, dr) beside it (one step along x
     /// or z): a ground path is there, a ground queue there is open towards this tile, or a raised path there
     /// ends level with this tile's ground at their shared edge; the two may join (may_join); and no wall of `map`
     /// stands between them, unless both are paving of one ride or stall.
-    [[nodiscard]] bool path_continues(const GroundPathMap& map, const save::model::TerrainGrid& grid, save::model::Tile tile, i32 dc, i32 dr);
+    [[nodiscard]] bool path_continues(const GroundPathMap* map, const save::model::TerrainGrid* grid, save::model::Tile tile, i32 dc, i32 dr);
 
     /// How far the path is lifted off the ground, in world units, so it never sinks into it.
     inline constexpr f32 kPathLift = 0.02f;
@@ -172,6 +172,6 @@ namespace rct3::park::ground
     /// The ground paths as triangles over the terrain. Batches use GroundPaint::PathA or PathB with the style
     /// index; they go over the ground with the same blending, after it.
     /// Only those on the tiles of `area` when given.
-    [[nodiscard]] TerrainMesh ground_path_mesh(const GroundPathMap& map, const save::model::TerrainGrid& grid, std::optional<TileRect> area = std::nullopt);
+    [[nodiscard]] TerrainMesh ground_path_mesh(const GroundPathMap* map, const save::model::TerrainGrid* grid, std::optional<TileRect> area = std::nullopt);
 
 } // namespace rct3::park::ground

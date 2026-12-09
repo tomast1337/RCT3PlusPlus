@@ -38,9 +38,9 @@ namespace rct3::park
         std::vector<CarriedKind> extras { };
     };
 
-    void add_carried_kinds(const ovl::Overlay& overlay, CarriedKinds& kinds);
+    void add_carried_kinds(const ovl::Overlay* overlay, CarriedKinds* kinds);
 
     /// Every overlay of carried items in `folder`, the common files only.
-    [[nodiscard]] std::vector<std::filesystem::path> carried_overlays(const std::filesystem::path& folder);
+    [[nodiscard]] std::vector<std::filesystem::path> carried_overlays(const std::filesystem::path* folder);
 
 } // namespace rct3::park

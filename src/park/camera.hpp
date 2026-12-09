@@ -44,9 +44,9 @@ namespace rct3::park
     /// The eye stays at least this high over the ground round it, so the near plane never cuts into a hill.
     inline constexpr f32 kEyeAboveGround = 1.5f;
 
-    [[nodiscard]] glm::vec3 eye(const ParkCamera& camera, const Seat& seat = std::nullopt);
+    [[nodiscard]] glm::vec3 eye(const ParkCamera* camera, const Seat& seat = std::nullopt);
     /// The way the eye looks, of length 1: from the rider's seat while riding, at the target otherwise.
-    [[nodiscard]] glm::vec3 eye_forward(const ParkCamera& camera, const Seat& seat = std::nullopt);
+    [[nodiscard]] glm::vec3 eye_forward(const ParkCamera* camera, const Seat& seat = std::nullopt);
     /// The eye's up, of length 1: the seat's while riding, so it banks with the car; straight up otherwise.
     [[nodiscard]] glm::vec3 eye_up(const Seat& seat = std::nullopt);
 
@@ -67,11 +67,11 @@ namespace rct3::park
     inline constexpr f32 kRideLookMostPitch = 1.3f;           ///< How far up or down it turns
 
     /// The rider's eyes `seat` with their head turned `turn` (yaw to the left, then pitch up, in radians).
-    [[nodiscard]] glm::mat4 looked_round(const glm::mat4& seat, glm::vec2 turn);
+    [[nodiscard]] glm::mat4 looked_round(const glm::mat4* seat, glm::vec2 turn);
     /// `turn` with its pitch kept within reach and its yaw within a turn either way.
     [[nodiscard]] glm::vec2 look_round_limited(glm::vec2 turn);
 
-    [[nodiscard]] glm::mat4 ride_look(RideView& view, const glm::mat4& eye, std::optional<glm::vec3> ahead, bool sways, const ovl::RideCameraTuning& tuning, f32 elapsed, glm::vec2 dice);
+    [[nodiscard]] glm::mat4 ride_look(RideView* view, const glm::mat4* eye, std::optional<glm::vec3> ahead, bool sways, const ovl::RideCameraTuning* tuning, f32 elapsed, glm::vec2 dice);
     /// A rider's eyes at `from` looking at `at`, kept upright: +Z towards `at`, +Y as near up as that allows. Straight
     /// up or down, it faces along +Z of the park.
     [[nodiscard]] glm::mat4 seat_looking(glm::vec3 from, glm::vec3 at);
@@ -87,23 +87,23 @@ namespace rct3::park
 
     /// The line of sight through `at` on the view, from -1 to 1 left to right and bottom to top, for a view
     /// `aspect` times as wide as it is tall.
-    [[nodiscard]] Ray view_ray(const ParkCamera& camera, f32 aspect, glm::vec2 at);
+    [[nodiscard]] Ray view_ray(const ParkCamera* camera, f32 aspect, glm::vec2 at);
     /// The height at which `ray` crosses the upright plane through `at` that is square to it, so what is dragged
     /// up or down from `at` stays under the pointer at any distance. Nothing while the ray looks straight down. A ray
     /// steeper than `steepest` (the length of its part along the ground) is read as that steep, so a view from
     /// overhead does not turn a small move into a great height; the height at `at` is then no longer its own.
-    [[nodiscard]] std::optional<f32> upright_height(const Ray& ray, glm::vec3 at, f32 steepest = 0);
+    [[nodiscard]] std::optional<f32> upright_height(Ray ray, glm::vec3 at, f32 steepest = 0);
     /// World to clip space for a view `aspect` times as wide as it is tall.
     /// Riding, the view takes in `across` radians across the screen.
-    [[nodiscard]] glm::mat4 view_projection(const ParkCamera& camera, f32 aspect, const Seat& seat = std::nullopt, f32 across = kRideWideView);
+    [[nodiscard]] glm::mat4 view_projection(const ParkCamera* camera, f32 aspect, const Seat& seat = std::nullopt, f32 across = kRideWideView);
     /// Whether the box from `low` to `high` may be seen through `transform`: not when all its corners lie
     /// beyond the same side of the view, or behind it.
-    [[nodiscard]] bool box_in_view(const glm::mat4& transform, const glm::vec3& low, const glm::vec3& high);
+    [[nodiscard]] bool box_in_view(const glm::mat4* transform, glm::vec3 low, glm::vec3 high);
     /// The part of view_projection after the camera's turn and place: from the eye's space, looking along +z.
     [[nodiscard]] glm::mat4 projection(f32 aspect, const Seat& seat = std::nullopt, f32 across = kRideWideView);
 
     /// Looking at the middle of the map from the south-west, far enough to see much of it.
-    [[nodiscard]] ParkCamera overview(const save::model::TerrainGrid& grid);
+    [[nodiscard]] ParkCamera overview(const save::model::TerrainGrid* grid);
 
     /// Slid `right` and `forward` world units over the ground, as the camera faces.
     [[nodiscard]] ParkCamera panned(ParkCamera camera, f32 right, f32 forward);
@@ -125,7 +125,7 @@ namespace rct3::park
     [[nodiscard]] ParkCamera framed(std::span<const glm::vec3> points, f32 yaw, f32 pitch, f32 closest = kMinDistance);
     /// Kept over the map, its target on the surface; or, `lifted`, no lower than the surface. Its eye stays
     /// kEyeAboveGround over the ground round it: with a hill behind the target, the view tilts down further.
-    [[nodiscard]] ParkCamera on_ground(ParkCamera camera, const save::model::TerrainGrid& grid, bool lifted = false);
+    [[nodiscard]] ParkCamera on_ground(ParkCamera camera, const save::model::TerrainGrid* grid, bool lifted = false);
 
     /// The choices of the control mode option, in its order: how the mouse and the keys move the camera.
     enum class ControlMode

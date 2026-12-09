@@ -29,7 +29,7 @@ namespace rct3::park
         };
     } // namespace
 
-    bool step_motion(AnimalMotionState& state, const AnimalBody& body, AnimalActivity doing, bool sick, bool clicked, f32 now, std::minstd_rand& dice)
+    bool step_motion(AnimalMotionState* state, const AnimalBody* body, AnimalActivity doing, bool sick, bool clicked, f32 now, std::minstd_rand* dice)
     {
         const auto has = [&](AnimalMotion m) { return motion_seconds(body, m) > 0; };
         const auto thread_of = [](AnimalActivity d) { return std::ranges::find(kThreads, d, &MotionThread::doing); };
@@ -75,25 +75,25 @@ namespace rct3::park
         };
         bool cue = false;
         const auto change = [&](AnimalMotion next, bool fade) {
-            state.before = state.motion;
-            state.before_started = state.started;
-            state.motion = next;
-            state.started = now;
-            state.changed = now;
-            state.fading = fade;
-            state.rounds = 0;
+            state->before = state->motion;
+            state->before_started = state->started;
+            state->motion = next;
+            state->started = now;
+            state->changed = now;
+            state->fading = fade;
+            state->rounds = 0;
             cue = true;
         };
 
-        const f32 length = motion_seconds(body, state.motion);
-        const f32 into = now - state.started;
+        const f32 length = motion_seconds(body, state->motion);
+        const f32 into = now - state->started;
         const bool done = length <= 0 || into >= length; // For a motion played once
-        if (length > 0 && into >= length * static_cast<f32>(state.rounds + 1))
+        if (length > 0 && into >= length * static_cast<f32>(state->rounds + 1))
         {
-            state.rounds = static_cast<u32>(into / length);
+            state->rounds = static_cast<u32>(into / length);
             cue = true;
         }
-        const AnimalMotion now_motion = state.motion;
+        const AnimalMotion now_motion = state->motion;
         const auto thread = std::ranges::find_if(kThreads, [&](const MotionThread& t) { return now_motion == t.in || now_motion == t.loop || now_motion == t.out; });
         if (clicked && has(AnimalMotion::ClickReaction))
             change(AnimalMotion::ClickReaction, true);
@@ -123,7 +123,7 @@ namespace rct3::park
             if (done)
                 change(start_of(doing == AnimalActivity::Leaping ? AnimalActivity::Running : doing), true);
         }
-        else if (doing == AnimalActivity::Leaping && state.before == AnimalMotion::Leap)
+        else if (doing == AnimalActivity::Leaping && state->before == AnimalMotion::Leap)
         {
             // Sprung once this chase; it runs on.
         }
@@ -136,7 +136,7 @@ namespace rct3::park
         else if (doing == AnimalActivity::Standing && cue)
         {
             // Its stand come round, now and then an idle instead.
-            const u32 roll = std::uniform_int_distribution<u32>(0, kIdleOdds - 1)(dice);
+            const u32 roll = std::uniform_int_distribution<u32>(0, kIdleOdds - 1)(*dice);
             const std::optional<AnimalMotion> idle = roll == 0 ? std::optional(AnimalMotion::Idle2) : roll == 1 ? std::optional(AnimalMotion::Idle1) : std::nullopt;
             if (idle && has(*idle))
                 change(*idle, true);
@@ -144,19 +144,19 @@ namespace rct3::park
         return cue;
     }
 
-    void pose_motion(PlacedAnimal& placed, const AnimalMotionState& state, f32 now)
+    void pose_motion(PlacedAnimal* placed, const AnimalMotionState* state, f32 now)
     {
-        const AnimalBody& body = *placed.body;
+        const AnimalBody& body = *placed->body;
         const auto shown = [&](AnimalMotion m) {
-            if (motion_seconds(body, m) > 0)
+            if (motion_seconds(&body, m) > 0)
                 return m;
-            return motion_seconds(body, AnimalMotion::Stand) > 0 ? AnimalMotion::Stand : AnimalMotion::Idle1;
+            return motion_seconds(&body, AnimalMotion::Stand) > 0 ? AnimalMotion::Stand : AnimalMotion::Idle1;
         };
-        placed.motion = shown(state.motion);
-        placed.time = units::Seconds { now - state.started };
-        placed.from = shown(state.before);
-        placed.from_time = units::Seconds { now - state.before_started };
-        placed.blend = state.fading ? std::clamp((now - state.changed) / kAnimalBlendSeconds, 0.0f, 1.0f) : 1.0f;
+        placed->motion = shown(state->motion);
+        placed->time = units::Seconds { now - state->started };
+        placed->from = shown(state->before);
+        placed->from_time = units::Seconds { now - state->before_started };
+        placed->blend = state->fading ? std::clamp((now - state->changed) / kAnimalBlendSeconds, 0.0f, 1.0f) : 1.0f;
     }
 
 } // namespace rct3::park

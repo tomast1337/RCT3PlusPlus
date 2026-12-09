@@ -23,7 +23,7 @@ namespace rct3::park
         constexpr usize kChannels = 4;
     } // namespace
 
-    std::vector<QueueSignSpot> queue_sign_spots(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid)
+    std::vector<QueueSignSpot> queue_sign_spots(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid)
     {
         std::map<u64, std::vector<usize>> lines;
         for (usize i = 0; i < paths.size(); ++i)
@@ -49,7 +49,7 @@ namespace rct3::park
             const auto side = path::stored_heading(p.queue->start_direction);
             if (!side)
                 continue;
-            spots.push_back({ line, p.col, p.row, path::edge_height(p, grid, *side).value_or(0), edge_turns(*side) });
+            spots.push_back({ line, p.col, p.row, path::edge_height(&p, grid, *side).value_or(0), edge_turns(*side) });
         }
         return spots;
     }
@@ -73,23 +73,23 @@ namespace rct3::park
         return { };
     }
 
-    ovl::texture::RgbaImage sign_window(const ovl::texture::RgbaImage& loop, u32 shift, u32 width, LampColour colour)
+    ovl::texture::RgbaImage sign_window(const ovl::texture::RgbaImage* loop, u32 shift, u32 width, LampColour colour)
     {
         ovl::texture::RgbaImage out;
         out.width = width;
-        out.height = loop.height;
-        out.pixels.resize(static_cast<usize>(width) * loop.height * kChannels);
-        if (loop.width == 0)
+        out.height = loop->height;
+        out.pixels.resize(static_cast<usize>(width) * loop->height * kChannels);
+        if (loop->width == 0)
             return out;
         const f32 middle = static_cast<f32>(kSignLamp) / 2;
         const f32 radius = static_cast<f32>(kSignLamp) * 0.42f;
-        for (u32 y = 0; y < loop.height; ++y)
+        for (u32 y = 0; y < loop->height; ++y)
         {
-            const u32 lamp_y = std::min(y / kSignLamp * kSignLamp + kSignLamp / 2, loop.height - 1);
+            const u32 lamp_y = std::min(y / kSignLamp * kSignLamp + kSignLamp / 2, loop->height - 1);
             for (u32 x = 0; x < width; ++x)
             {
-                const u32 lamp_x = (x / kSignLamp * kSignLamp + kSignLamp / 2 + shift) % loop.width;
-                const bool lit = loop.pixels[(static_cast<usize>(lamp_y) * loop.width + lamp_x) * kChannels] >= kSignLit;
+                const u32 lamp_x = (x / kSignLamp * kSignLamp + kSignLamp / 2 + shift) % loop->width;
+                const bool lit = loop->pixels[(static_cast<usize>(lamp_y) * loop->width + lamp_x) * kChannels] >= kSignLit;
                 const f32 dx = static_cast<f32>(x % kSignLamp) + 0.5f - middle;
                 const f32 dy = static_cast<f32>(y % kSignLamp) + 0.5f - middle;
                 const bool dot = dx * dx + dy * dy <= radius * radius;

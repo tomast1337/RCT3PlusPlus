@@ -54,7 +54,7 @@ namespace rct3::scene::park
                 logging::logger("park").warning("{}: not found", file);
                 continue;
             }
-            if (const auto added = rct3::park::ground::add_path_images(images, *found, (*styles)[i], static_cast<u8>(i)); !added)
+            if (const auto added = rct3::park::ground::add_path_images(&images, &*found, (*styles)[i], static_cast<u8>(i)); !added)
                 logging::logger("park").warning("{}: {}", file, added.error());
         }
         f.pictured = *styles;
@@ -71,7 +71,7 @@ namespace rct3::scene::park
                 continue;
             const std::string file = rct3::park::ground::queue_texture_file((*paintings)[i].style);
             const auto found = assets->install ? assets->install->find(file) : std::nullopt;
-            const auto added = found ? rct3::park::ground::add_queue_image(images, *found, (*paintings)[i], static_cast<u8>(i)) : std::expected<bool, std::string>(std::unexpected("not found"));
+            const auto added = found ? rct3::park::ground::add_queue_image(&images, &*found, &(*paintings)[i], static_cast<u8>(i)) : std::expected<bool, std::string>(std::unexpected("not found"));
             if (!added)
                 logging::logger("park").warning("{}: {}", file, added.error());
         }
@@ -87,7 +87,7 @@ namespace rct3::scene::park
                 return;
             fit_texture_detail(scene, images);
             if (scene->relief_maps)
-                rct3::park::add_relief_maps(*images);
+                rct3::park::add_relief_maps(images);
             auto uploaded = ui::upload_textures(*device, *images);
             if (!uploaded)
             {
@@ -118,7 +118,7 @@ namespace rct3::scene::park
             const auto o = placed.find(spot.object);
             if (o == placed.end())
                 return tiles;
-            const auto model = scene->models.find(rct3::park::object::model_ref(*o->second));
+            const auto model = scene->models.find(rct3::park::object::model_ref(o->second));
             // A ride standing on water brings its own deck, and paving would close over the water in its pool.
             if (model == scene->models.end() || (piece && !model->second.paved_under) || model->second.water_only)
                 return tiles;
@@ -134,12 +134,12 @@ namespace rct3::scene::park
                 {
                     // An irregular footprint paves only the squares it really stands on.
                     if (item.fence_outline.empty() || item.fence_outline[static_cast<usize>(z) * static_cast<usize>(xs) + static_cast<usize>(x)])
-                        tiles.push_back(rct3::park::object::square_tile(at, item.squares, x, z));
+                        tiles.push_back(rct3::park::object::square_tile(&at, item.squares, x, z));
                 }
             }
             return tiles;
         };
-        scene->footpaths.pavings = rct3::park::ground::ride_pavings(scene->rides, [&](const save::model::PlacementSpot& spot) { return footprint_of(spot, false); }, [&](const save::model::PlacementSpot& spot) { return footprint_of(spot, true); });
+        scene->footpaths.pavings = rct3::park::ground::ride_pavings(&scene->rides, [&](const save::model::PlacementSpot& spot) { return footprint_of(spot, false); }, [&](const save::model::PlacementSpot& spot) { return footprint_of(spot, true); });
         // A changing room's floor is paved as a stall's is, opening onto the tile on its side away from the pool.
         for (const rct3::park::pools::PoolRoom& room : scene->pools.rooms)
         {
@@ -159,16 +159,16 @@ namespace rct3::scene::park
         ParkFootpaths& f = scene->footpaths;
         scene->supports.stale = true; // Paths or the ground changed
         ++scene->still_changes;
-        const std::vector<rct3::park::ground::PavedTile> laid = profiling::section("Pavings", [&] { return rct3::park::ground::lay_pavings(f.paths, f.pavings, scene->grid); });
+        const std::vector<rct3::park::ground::PavedTile> laid = profiling::section("Pavings", [&] { return rct3::park::ground::lay_pavings(f.paths, f.pavings, &scene->grid); });
         std::vector<save::model::PathTile> with = f.paths;
         for (const rct3::park::ground::PavedTile& t : laid)
             with.push_back(t.path);
         // Tunnels of paths and of track.
-        std::vector<rct3::park::GroundOpening> hollows = profiling::section("Hollows", [&] { return rct3::park::path::tunnel_hollows(f.paths, scene->grid); });
-        std::ranges::copy(profiling::section("BuriedHollows", [&] { return rct3::park::track::buried_hollows(scene->objects, scene->models, scene->grid); }), std::back_inserter(hollows));
-        rct3::park::ground::GroundPathMap paths = profiling::section("PathMap", [&] { return rct3::park::ground::ground_path_map(with, scene->grid); });
+        std::vector<rct3::park::GroundOpening> hollows = profiling::section("Hollows", [&] { return rct3::park::path::tunnel_hollows(f.paths, &scene->grid); });
+        std::ranges::copy(profiling::section("BuriedHollows", [&] { return rct3::park::track::buried_hollows(scene->objects, &scene->models, &scene->grid); }), std::back_inserter(hollows));
+        rct3::park::ground::GroundPathMap paths = profiling::section("PathMap", [&] { return rct3::park::ground::ground_path_map(with, &scene->grid); });
         paths.walls = f.walls;
-        rct3::park::ground::seal_pavings(paths, laid, f.pavings);
+        rct3::park::ground::seal_pavings(&paths, laid, f.pavings);
         // shortcut: reads the path styles again while the panel has not, each time they are needed; keep them once read when that shows.
         std::vector<rct3::park::path::PathStyle> read;
         const auto style_named = [&](std::string_view name) -> const rct3::park::path::PathStyle* {
@@ -183,7 +183,7 @@ namespace rct3::scene::park
             {
                 if (const auto found = assets->install->find(folder))
                 {
-                    std::vector<rct3::park::path::PathStyle> more = rct3::park::path::folder_path_styles(*found);
+                    std::vector<rct3::park::path::PathStyle> more = rct3::park::path::folder_path_styles(&*found);
                     read.insert(read.end(), std::make_move_iterator(more.begin()), std::make_move_iterator(more.end()));
                 }
             }
@@ -215,7 +215,7 @@ namespace rct3::scene::park
             std::vector<save::model::PlacedObject> decks;
             for (const rct3::park::ground::PavedTile& t : laid)
             {
-                if (!t.path.elevation || rct3::park::ground::is_ground_queue(t.path))
+                if (!t.path.elevation || rct3::park::ground::is_ground_queue(&t.path))
                     continue;
                 const rct3::park::path::PathStyle* style = style_named(t.path.surface_name);
                 if (!style)
@@ -232,13 +232,13 @@ namespace rct3::scene::park
                         o.col = static_cast<u8>(other.col);
                         o.row = static_cast<u8>(other.row);
                         // A raised path of the park it links to opens towards it in turn.
-                        const auto joined = std::ranges::find_if(f.paths, [&](const save::model::PathTile& p) { return p.col == other.col && p.row == other.row && p.elevation && !rct3::park::ground::is_ground_queue(p) && p.elevation->slope == 0 && p.elevation->quantised_height == paving.height; });
+                        const auto joined = std::ranges::find_if(f.paths, [&](const save::model::PathTile& p) { return p.col == other.col && p.row == other.row && p.elevation && !rct3::park::ground::is_ground_queue(&p) && p.elevation->slope == 0 && p.elevation->quantised_height == paving.height; });
                         const rct3::park::path::PathStyle* own = joined != f.paths.end() && std::ranges::contains(paving.links, other) ? style_named(joined->surface_name) : nullptr;
                         if (!own)
                             continue;
                         std::vector<save::model::PathTile> next = f.paths;
                         next.push_back(t.path);
-                        const auto [symbol, turn] = rct3::park::path::deck_for(*own, *joined, next, scene->grid);
+                        const auto [symbol, turn] = rct3::park::path::deck_for(own, &*joined, next, &scene->grid);
                         const auto shown = std::ranges::find(scene->objects, joined->elevation->scenery_ref, &save::model::PlacedObject::id);
                         if (!symbol.empty() && shown != scene->objects.end() && (shown->symbol != symbol || shown->rotation != turn.value))
                         {
@@ -253,7 +253,7 @@ namespace rct3::scene::park
                         }
                     }
                 }
-                save::model::PlacedObject deck = rct3::park::path::deck_object(*style, t.path, around, scene->grid, ++id);
+                save::model::PlacedObject deck = rct3::park::path::deck_object(style, &t.path, around, &scene->grid, ++id);
                 deck.fixture = true;
                 // Scaffold tops beside it end at the same height; a hair over them keeps the two from flickering.
                 deck.height_adjust = 0.02f;
@@ -275,7 +275,7 @@ namespace rct3::scene::park
             {
                 if (!panels.contains(o.id) && !pieces.contains(o.id))
                     continue;
-                const glm::vec2 lean = pieces.contains(o.id) ? rct3::park::fence_piece_lean(scene->grid, o) : rct3::park::panel_lean(scene->grid, o);
+                const glm::vec2 lean = pieces.contains(o.id) ? rct3::park::fence_piece_lean(&scene->grid, &o) : rct3::park::panel_lean(&scene->grid, &o);
                 const auto was = scene->leans.find(o.id);
                 if (lean != (was != scene->leans.end() ? was->second : glm::vec2(0.0f)))
                     leaning.emplace_back(o.id, lean);
@@ -356,25 +356,29 @@ namespace rct3::scene::park
             const rct3::park::TileRect area { col, row, col + kGroundChunk, row + kGroundChunk };
             if (reach && (area.end_col <= reach->col || reach->end_col <= area.col || area.end_row <= reach->row || reach->end_row <= area.row))
                 continue;
-            rct3::park::TerrainMesh mesh = profiling::section("Terrain", [&] { return rct3::park::terrain_mesh(scene->grid, f.water, hollows, area); });
+            rct3::park::TerrainMesh mesh = profiling::section("Terrain", [&] { return rct3::park::terrain_mesh(&scene->grid, &f.water, hollows, area); });
             std::vector<rct3::park::GroundOpening> inside;
             std::ranges::copy_if(hollows, std::back_inserter(inside), [&](const rct3::park::GroundOpening& h) { return area.contains(h.col, h.row); });
-            rct3::park::add_ground(mesh, rct3::park::path::tunnel_lining(inside, scene->grid));
-            profiling::section("PathMesh", [&] { rct3::park::add_ground(mesh, rct3::park::ground::ground_path_mesh(paths, scene->grid, area)); });
-            rct3::park::ground::GroundQueues queues = profiling::section("Queues", [&] { return rct3::park::ground::ground_queues(with, scene->grid, area); });
-            rct3::park::add_ground(mesh, queues.mesh);
+            const auto terrain_mesh_2 = rct3::park::path::tunnel_lining(inside, &scene->grid);
+            rct3::park::add_ground(&mesh, &terrain_mesh_2);
+            profiling::section("PathMesh", [&] {
+                const auto path_mesh = rct3::park::ground::ground_path_mesh(&paths, &scene->grid, area);
+                rct3::park::add_ground(&mesh, &path_mesh);
+            });
+            rct3::park::ground::GroundQueues queues = profiling::section("Queues", [&] { return rct3::park::ground::ground_queues(with, &scene->grid, area); });
+            rct3::park::add_ground(&mesh, &queues.mesh);
             paintings = std::move(queues.paintings);
             show(scene->ground_chunks[i], std::move(mesh));
         }
         // The land round the park meets only the tiles along its edge.
         if (!reach || reach->col <= 0 || reach->row <= 0 || reach->end_col >= scene->grid.width || reach->end_row >= scene->grid.height)
-            show(scene->ground_chunks.back(), profiling::section("Surroundings", [&] { return rct3::park::surrounding_land(scene->grid, f.water); }));
+            show(scene->ground_chunks.back(), profiling::section("Surroundings", [&] { return rct3::park::surrounding_land(&scene->grid, f.water); }));
         profiling::section("Water", [&] {
             // The lakes, the pools, then the water round the park.
             std::vector<rct3::park::WaterVertex> water;
             for (const GroundChunk& chunk : std::span(scene->ground_chunks).first(count - 1))
                 water.insert(water.end(), chunk.water.begin(), chunk.water.end());
-            std::ranges::copy(rct3::park::pool_water(scene->grid, f.pools), std::back_inserter(water));
+            std::ranges::copy(rct3::park::pool_water(&scene->grid, f.pools), std::back_inserter(water));
             water.insert(water.end(), scene->ground_chunks.back().water.begin(), scene->ground_chunks.back().water.end());
             if (auto replaced = replace_park_water(device, &scene->water, water); !replaced)
                 logging::logger("park").warning("water: {}", replaced.error());

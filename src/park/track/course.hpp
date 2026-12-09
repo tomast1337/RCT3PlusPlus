@@ -96,21 +96,21 @@ namespace rct3::park::track
     /// the first stretch with a station, or the first stretch when none has one, knowing where the other stretches
     /// with a station are. Nothing when the ride has no
     /// track, or a piece's object or shape is missing.
-    [[nodiscard]] std::optional<TrackCourse> track_course(const save::model::Ride& ride, std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, const save::model::TerrainGrid& grid, const object::Fitted& fitted, const PieceShapeOf& shape_of);
+    [[nodiscard]] std::optional<TrackCourse> track_course(const save::model::Ride* ride, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid, const object::Fitted* fitted, const PieceShapeOf& shape_of);
 
     /// The point `distance` along `course`, going round again past the end of a closed course and held at the
     /// ends of an open one. The course must have a point.
-    [[nodiscard]] glm::vec3 course_point(const TrackCourse& course, f32 distance);
+    [[nodiscard]] glm::vec3 course_point(const TrackCourse* course, f32 distance);
 
     /// Which way the track runs at `distance`, as course_point finds it; a unit vector.
-    [[nodiscard]] glm::vec3 course_direction(const TrackCourse& course, f32 distance);
+    [[nodiscard]] glm::vec3 course_direction(const TrackCourse* course, f32 distance);
 
     /// Which way is up for the track at `distance`, as course_point finds it; a unit vector.
-    [[nodiscard]] glm::vec3 course_up(const TrackCourse& course, f32 distance);
+    [[nodiscard]] glm::vec3 course_up(const TrackCourse* course, f32 distance);
 
     /// How long each run of station stretches of `course` is, in the order they start; on a closed course a
     /// run over the end goes on from the start.
-    [[nodiscard]] std::vector<f32> station_runs(const TrackCourse& course);
+    [[nodiscard]] std::vector<f32> station_runs(const TrackCourse* course);
 
     /// Where a car's front and rear wheels stand on a course, as distances along it. A car without wheels of
     /// its own has both at one point.
@@ -123,20 +123,20 @@ namespace rct3::park::track
     /// Where a car the park kept at `saved`, its wheels at `saved_at` along `course`, stands once both are
     /// moved on by `by`: it points from its rear wheels to its front ones, leans with the track's bank
     /// between them, and keeps the place and turn it had against the track.
-    [[nodiscard]] glm::mat4 moved_along(const TrackCourse& course, const glm::mat4& saved, Axles saved_at, f32 by);
+    [[nodiscard]] glm::mat4 moved_along(const TrackCourse* course, const glm::mat4* saved, Axles saved_at, f32 by);
 
     /// How long the track a lift's car, `model`, carries is; 0 for a model carrying none.
-    [[nodiscard]] f32 carried_length(const object::ObjectModel& model);
+    [[nodiscard]] f32 carried_length(const object::ObjectModel* model);
 
     /// Where a lift's car, `model`, stands `at` along `course` up `run`, from the run's `from` at the bottom to its
     /// `to`: its wheels on the tower's rails, turned so that at the bottom the track it carries starts on the
     /// side trains come from.
-    [[nodiscard]] glm::mat4 lift_car_place(const TrackCourse& course, const LiftRun& run, const object::ObjectModel& model, f32 at);
+    [[nodiscard]] glm::mat4 lift_car_place(const TrackCourse* course, LiftRun run, const object::ObjectModel* model, f32 at);
 
     /// Where a car the park kept at `saved`, its wheels at `saved_at` along `course`, stands with its wheels
     /// `on` along the track of the lift's car `lift` (`model`, standing at `lift_place`): a wheel short of that
     /// track's start is on the course back from the run's entry, one past its end on the course on from its top.
-    [[nodiscard]] glm::mat4 moved_on_lift(const TrackCourse& course, const LiftRun& lift, const object::ObjectModel& model, const glm::mat4& lift_place, const glm::mat4& saved, Axles saved_at, Axles on);
+    [[nodiscard]] glm::mat4 moved_on_lift(const TrackCourse* course, LiftRun lift, const object::ObjectModel* model, const glm::mat4* lift_place, const glm::mat4* saved, Axles saved_at, Axles on);
 
     /// Track left clear between trains queued one behind another, in metres.
     inline constexpr f32 kTrainGap = 2;
@@ -149,19 +149,19 @@ namespace rct3::park::track
     /// kTrainGap apart, so they have room to run (our own rule), no more than `cap` where the ride's kind sets
     /// one, and when kept a block apart (`blocks`) one fewer than it has blocks, each ending at a station, lift
     /// or block brake; at least one.
-    [[nodiscard]] i32 trains_fitting(const TrackCourse& course, std::span<const object::CarFit> fits, bool blocks, std::optional<u32> cap);
+    [[nodiscard]] i32 trains_fitting(const TrackCourse* course, std::span<const object::CarFit> fits, bool blocks, std::optional<u32> cap);
 
     /// Where the fronts of `count` trains `length` long stand on closed `course`, the first at `start` (a station's
     /// end): one at each station's end in turn going back round the track, then more queued kTrainGap behind those, a
     /// station at a time; then likewise at the ends of its other blocks (block brakes, lift tops). Kept a block apart
     /// (`blocks`), each block takes one. Trains with no room behind a block's end before the next block back are left
     /// out, so there may be fewer than `count`; never none.
-    [[nodiscard]] std::vector<f32> train_fronts(const TrackCourse& course, f32 start, f32 length, i32 count, bool blocks);
+    [[nodiscard]] std::vector<f32> train_fronts(const TrackCourse* course, f32 start, f32 length, i32 count, bool blocks);
 
     /// The most cars, `fewest` or more, a train may have and still stand along each station of `course`, where
     /// `lengths` holds by count the length of a train of one car, of two, and so on up to the most it may have:
     /// 0 when even `fewest` do not fit, the most when the course has no station.
-    [[nodiscard]] i32 cars_fitting(const TrackCourse& course, std::span<const f32> lengths, i32 fewest);
+    [[nodiscard]] i32 cars_fitting(const TrackCourse* course, std::span<const f32> lengths, i32 fewest);
 
     /// Stands `train`'s cars nose to tail back along `course` from `front`, each fitted as `fits` has it (by
     /// car; a car past its end fits as the last): its front `length` behind the car before, its wheels on the
@@ -169,7 +169,7 @@ namespace rct3::park::track
     /// rear wheels to its front ones. A link between two cars reaches its length back along the track from where
     /// the car ahead couples on, at the height they couple at, and the car behind couples on where it ends. Sets each car's distance (its front), length, wheels and place and turn
     /// as the park keeps them, and the train's distance (its front) and length. Nothing without fits.
-    void stand_train(const TrackCourse& course, save::model::Train& train, std::span<const object::CarFit> fits, f32 front);
+    void stand_train(const TrackCourse* course, save::model::Train* train, std::span<const object::CarFit> fits, f32 front);
 
     using ArmAngles = std::array<f32, 4>; ///< An arm's joint angles, degrees, from its base out
 
@@ -177,6 +177,6 @@ namespace rct3::park::track
     /// Between the middles of a piece and the one before or after, each joint turns evenly from one's angle to
     /// the other's, round the end of a closed course; where only one of the two holds angles the car takes
     /// those. Nothing where neither does.
-    [[nodiscard]] std::optional<ArmAngles> arm_angles_at(const TrackCourse& course, std::span<const std::optional<ArmAngles>> held, f32 distance);
+    [[nodiscard]] std::optional<ArmAngles> arm_angles_at(const TrackCourse* course, std::span<const std::optional<ArmAngles>> held, f32 distance);
 
 } // namespace rct3::park::track

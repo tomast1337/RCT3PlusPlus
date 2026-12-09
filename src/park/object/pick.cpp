@@ -23,17 +23,17 @@ namespace rct3::park::object
         constexpr i32 kGroundRefinements = 12;
 
         /// Above (true) or below the ground at `p`; off the map counts as above.
-        bool above(const save::model::TerrainGrid& grid, glm::vec3 p)
+        bool above(const save::model::TerrainGrid* grid, glm::vec3 p)
         {
-            const auto h = grid.height_at(p.x, p.z);
+            const auto h = grid->height_at(p.x, p.z);
             return !h || p.y >= *h;
         }
 
-        std::optional<std::pair<glm::vec3, glm::vec3>> shape_box(const ObjectModel& model)
+        std::optional<std::pair<glm::vec3, glm::vec3>> shape_box(const ObjectModel* model)
         {
             glm::vec3 low { std::numeric_limits<f32>::max() };
             glm::vec3 high { std::numeric_limits<f32>::lowest() };
-            for (const ModelPart& part : model.levels.front().parts)
+            for (const ModelPart& part : model->levels.front().parts)
             {
                 for (const ModelVertex& v : part.vertices)
                 {
@@ -48,9 +48,9 @@ namespace rct3::park::object
 
     } // namespace
 
-    std::optional<f32> ground_hit(const Ray& ray, const save::model::TerrainGrid& grid, f32 reach)
+    std::optional<f32> ground_hit(Ray ray, const save::model::TerrainGrid* grid, f32 reach)
     {
-        if (grid.empty() || !above(grid, ray.origin))
+        if (grid->empty() || !above(grid, ray.origin))
             return std::nullopt;
         const auto steps = static_cast<i32>(reach / kGroundStep);
         for (i32 step = 1; step <= steps; ++step)
@@ -70,7 +70,7 @@ namespace rct3::park::object
         return std::nullopt;
     }
 
-    std::optional<f32> box_hit(const Ray& ray, glm::vec3 low, glm::vec3 high)
+    std::optional<f32> box_hit(Ray ray, glm::vec3 low, glm::vec3 high)
     {
         f32 enter = 0;
         f32 leave = std::numeric_limits<f32>::max();
@@ -96,41 +96,41 @@ namespace rct3::park::object
         return enter;
     }
 
-    std::vector<PickBox> pick_boxes(std::span<const save::model::PlacedObject> objects, const ObjectModels& models, const save::model::TerrainGrid& grid, const Fitted& fitted)
+    std::vector<PickBox> pick_boxes(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, const Fitted* fitted)
     {
         ObjectPlaces places;
         std::vector<PickBox> boxes;
-        update_pick_boxes(boxes, places, update_places(places, objects, models, grid, fitted));
+        update_pick_boxes(&boxes, &places, update_places(&places, objects, models, grid, fitted));
         return boxes;
     }
 
-    void update_pick_boxes(std::vector<PickBox>& boxes, const ObjectPlaces& places, std::span<const usize> changed)
+    void update_pick_boxes(std::vector<PickBox>* boxes, const ObjectPlaces* places, std::span<const usize> changed)
     {
         std::vector<PickBox> out;
-        out.reserve(boxes.size() + changed.size());
+        out.reserve(boxes->size() + changed.size());
         std::map<const ObjectModel*, std::optional<std::pair<glm::vec3, glm::vec3>>> shapes;
-        auto kept = boxes.begin();
+        auto kept = boxes->begin();
         auto next = changed.begin();
-        for (usize i = 0; i < places.models.size(); ++i)
+        for (usize i = 0; i < places->models.size(); ++i)
         {
-            while (kept != boxes.end() && kept->object_index < i)
+            while (kept != boxes->end() && kept->object_index < i)
                 ++kept;
             if (next == changed.end() || *next != i)
             {
-                if (kept != boxes.end() && kept->object_index == i)
+                if (kept != boxes->end() && kept->object_index == i)
                     out.push_back(*kept);
                 continue;
             }
             ++next;
-            const ObjectModel* model = places.models[i];
+            const ObjectModel* model = places->models[i];
             if (!model || model->levels.empty())
                 continue;
             auto shape = shapes.find(model);
             if (shape == shapes.end())
-                shape = shapes.emplace(model, shape_box(*model)).first;
+                shape = shapes.emplace(model, shape_box(model)).first;
             if (!shape->second)
                 continue;
-            const glm::mat4& transform = places.transforms[i];
+            const glm::mat4& transform = places->transforms[i];
             PickBox& box = out.emplace_back();
             box.object_index = i;
             box.back = glm::inverse(transform);
@@ -146,10 +146,10 @@ namespace rct3::park::object
                 box.park_high = glm::max(box.park_high, at);
             }
         }
-        boxes = std::move(out);
+        *boxes = std::move(out);
     }
 
-    std::optional<PickHit> pick_object(const Ray& ray, std::span<const PickBox> boxes, const save::model::TerrainGrid& grid, const std::function<bool(usize)>& wanted)
+    std::optional<PickHit> pick_object(Ray ray, std::span<const PickBox> boxes, const save::model::TerrainGrid* grid, const std::function<bool(usize)>& wanted)
     {
         std::optional<PickHit> best;
         f32 nearest = ground_hit(ray, grid).value_or(kFar);
@@ -170,21 +170,21 @@ namespace rct3::park::object
         return best;
     }
 
-    std::optional<PickHit> pick_object(const Ray& ray, std::span<const save::model::PlacedObject> objects, const ObjectModels& models, const save::model::TerrainGrid& grid, const Fitted& fitted, const std::function<bool(const save::model::PlacedObject&)>& wanted)
+    std::optional<PickHit> pick_object(Ray ray, std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, const Fitted* fitted, const std::function<bool(const save::model::PlacedObject&)>& wanted)
     {
         return pick_object(ray, pick_boxes(objects, models, grid, fitted), grid, [&](usize i) { return !objects[i].hidden && wanted(objects[i]); });
     }
 
-    std::vector<glm::vec3> object_corners(const save::model::PlacedObject& object, const ObjectModels& models, const save::model::TerrainGrid& grid, const Fitted& fitted)
+    std::vector<glm::vec3> object_corners(const save::model::PlacedObject* object, const ObjectModels* models, const save::model::TerrainGrid* grid, const Fitted* fitted)
     {
-        const auto model = models.find(model_ref(object));
-        if (model == models.end() || model->second.levels.empty())
+        const auto model = models->find(model_ref(object));
+        if (model == models->end() || model->second.levels.empty())
             return { };
-        const auto box = shape_box(model->second);
+        const auto box = shape_box(&model->second);
         if (!box)
             return { };
-        const auto own = fitted.find(object.id);
-        const glm::mat4 transform = own != fitted.end() ? own->second : object_transform(object, static_cast<Positioning>(model->second.positioning), grid, model->second.squares, model->second.ground_height);
+        const auto own = fitted->find(object->id);
+        const glm::mat4 transform = own != fitted->end() ? own->second : object_transform(object, static_cast<Positioning>(model->second.positioning), grid, model->second.squares, model->second.ground_height);
         std::vector<glm::vec3> corners;
         for (i32 i = 0; i < 8; ++i)
         {
@@ -194,7 +194,7 @@ namespace rct3::park::object
         return corners;
     }
 
-    std::optional<PickHit> pick_person(const Ray& ray, std::span<const glm::mat4> placements, const save::model::TerrainGrid& grid)
+    std::optional<PickHit> pick_person(Ray ray, std::span<const glm::mat4> placements, const save::model::TerrainGrid* grid)
     {
         std::optional<PickHit> best;
         f32 nearest = ground_hit(ray, grid).value_or(kFar);

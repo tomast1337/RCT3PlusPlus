@@ -114,11 +114,13 @@ TEST_CASE("fence wear: where the fence is put up again, as a tile is taken out o
     random::RandomState dice = random::seeded(random::Seed { 7 });
     for (i32 i = 0; i < 16; ++i)
         (void)knock_fence(map, 0, dice);
-    rct3::park::unenclose(map, { 2, 1 }, { 2, 1 }, [](save::model::Tile) { return true; });
+    rct3::park::unenclose(&map, { 2, 1 }, { 2, 1 }, [](save::model::Tile) { return true; });
     CHECK(map.wear_at(2, 1) == FenceWear::Sound);
     CHECK(map.wear_at(3, 1) == FenceWear::Sound); // A corner now
     CHECK(map.wear_at(3, 4) == FenceWear::Broken);
-    rct3::park::enclose(map, { }, { 2, 1 }, { 2, 1 }, "Wood", [](save::model::Tile) { return true; });
+    const auto text = std::string("Wood");
+    const save::model::TerrainGrid terrain_grid;
+    rct3::park::enclose(&map, &terrain_grid, { 2, 1 }, { 2, 1 }, &text, [](save::model::Tile) { return true; });
     CHECK(map.wear_at(2, 1) == FenceWear::Sound);
     CHECK(map.wear_at(3, 4) == FenceWear::Broken);
 }

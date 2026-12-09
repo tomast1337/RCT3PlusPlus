@@ -36,6 +36,6 @@ namespace rct3::park
     [[nodiscard]] Daylight daylight(f32 time);
 
     /// `a` turned towards `b` by `t`, 0 to 1: the colours mixed, the sun's direction turned between.
-    [[nodiscard]] Daylight mixed(const Daylight& a, const Daylight& b, f32 t);
+    [[nodiscard]] Daylight mixed(const Daylight* a, const Daylight* b, f32 t);
 
 } // namespace rct3::park

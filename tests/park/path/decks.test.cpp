@@ -104,24 +104,24 @@ TEST_CASE("a path meets the edges of its tile at its own height")
     ground.kind = save::model::PathKind::Ground;
     ground.col = 1;
     ground.row = 1;
-    CHECK(edge_height(ground, g, Side { 0 }) == doctest::Approx(3));
-    CHECK(edge_height(ground, g, Side { 1 }) == doctest::Approx(2));
+    CHECK(edge_height(&ground, &g, Side { 0 }) == doctest::Approx(3));
+    CHECK(edge_height(&ground, &g, Side { 1 }) == doctest::Approx(2));
 
     // A gentle slope climbing towards higher columns reaches only its two ends.
     const save::model::PathTile slope = raised(1, 1, 4, 1, 4, Side::kNextCol);
-    CHECK(edge_height(slope, g, Side { 3 }) == doctest::Approx(4));
-    CHECK(edge_height(slope, g, Side { 1 }) == doctest::Approx(5));
-    CHECK_FALSE(edge_height(slope, g, Side { 0 }));
+    CHECK(edge_height(&slope, &g, Side { 3 }) == doctest::Approx(4));
+    CHECK(edge_height(&slope, &g, Side { 1 }) == doctest::Approx(5));
+    CHECK_FALSE(edge_height(&slope, &g, Side { 0 }));
     const save::model::PathTile down = raised(1, 1, 4, 1, 2, Side::kNextCol);
-    CHECK(edge_height(down, g, Side { 1 }) == doctest::Approx(2));
+    CHECK(edge_height(&down, &g, Side { 1 }) == doctest::Approx(2));
 
     save::model::PathTile queue = raised(1, 1, 4, 1);
     queue.kind = save::model::PathKind::Queue;
     queue.queue = save::model::PathQueueInfo { };
     queue.queue->start_direction = 0; // Towards lower columns
     queue.queue->end_direction = 1;
-    CHECK(edge_height(queue, g, Side { 3 }) == doctest::Approx(4));
-    CHECK_FALSE(edge_height(queue, g, Side { 0 }));
+    CHECK(edge_height(&queue, &g, Side { 3 }) == doctest::Approx(4));
+    CHECK_FALSE(edge_height(&queue, &g, Side { 0 }));
 }
 
 TEST_CASE("raised paths take the pieces their neighbours call for")
@@ -137,13 +137,13 @@ TEST_CASE("raised paths take the pieces their neighbours call for")
         o.symbol = "old";
     }
     const std::vector<PathStyle> styles { gravel() };
-    CHECK(refresh_decks(paths, objects, g, styles, 0, 0, 4, 4) == 3);
-    CHECK(objects[0].symbol == deck_symbol(styles[0], DeckPiece::TurnU));
+    CHECK(refresh_decks(paths, &objects, &g, styles, 0, 0, 4, 4) == 3);
+    CHECK(objects[0].symbol == deck_symbol(&styles[0], DeckPiece::TurnU));
     CHECK(objects[0].rotation == 0);
-    CHECK(objects[1].symbol == deck_symbol(styles[0], DeckPiece::StraightA));
+    CHECK(objects[1].symbol == deck_symbol(&styles[0], DeckPiece::StraightA));
     CHECK(objects[2].rotation == 2);
     // Nothing more to change.
-    CHECK(refresh_decks(paths, objects, g, styles, 0, 0, 4, 4) == 0);
+    CHECK(refresh_decks(paths, &objects, &g, styles, 0, 0, 4, 4) == 0);
 
     // A second row beside the first makes a wide path: edges along both.
     for (i32 col = 1; col <= 3; ++col)
@@ -153,32 +153,32 @@ TEST_CASE("raised paths take the pieces their neighbours call for")
         save::model::PlacedObject& o = objects.emplace_back();
         o.id = paths[i].elevation->scenery_ref;
     }
-    (void)refresh_decks(paths, objects, g, styles, 0, 0, 4, 4);
-    CHECK(choose_deck(paths[1], paths, g) == Deck { DeckPiece::StraightB, 0 });
-    CHECK(choose_deck(paths[0], paths, g) == Deck { DeckPiece::TurnLB, 3 });
-    CHECK(objects[1].symbol == deck_symbol(styles[0], DeckPiece::StraightB));
+    (void)refresh_decks(paths, &objects, &g, styles, 0, 0, 4, 4);
+    CHECK(choose_deck(&paths[1], paths, &g) == Deck { DeckPiece::StraightB, 0 });
+    CHECK(choose_deck(&paths[0], paths, &g) == Deck { DeckPiece::TurnLB, 3 });
+    CHECK(objects[1].symbol == deck_symbol(&styles[0], DeckPiece::StraightB));
 
     // A path one unit lower does not join.
     paths.push_back(raised(2, 1, 1, 20));
-    CHECK(choose_deck(paths[1], paths, g) == Deck { DeckPiece::StraightB, 0 });
+    CHECK(choose_deck(&paths[1], paths, &g) == Deck { DeckPiece::StraightB, 0 });
 }
 
 TEST_CASE("a gentle slope beside another takes the wide pieces")
 {
     const save::model::TerrainGrid g = flat_grid(5, 5);
     const std::vector<save::model::PathTile> paths { raised(1, 2, 0, 1, 4), raised(2, 2, 0, 2, 4), raised(3, 2, 0, 3, 4) };
-    CHECK(uncapped(choose_deck(paths[0], paths, g).piece) == DeckPiece::SlopeStraightLeft);
-    CHECK(uncapped(choose_deck(paths[1], paths, g).piece) == DeckPiece::SlopeMid);
-    CHECK(uncapped(choose_deck(paths[2], paths, g).piece) == DeckPiece::SlopeStraightRight);
+    CHECK(uncapped(choose_deck(&paths[0], paths, &g).piece) == DeckPiece::SlopeStraightLeft);
+    CHECK(uncapped(choose_deck(&paths[1], paths, &g).piece) == DeckPiece::SlopeMid);
+    CHECK(uncapped(choose_deck(&paths[2], paths, &g).piece) == DeckPiece::SlopeStraightRight);
 }
 
 TEST_CASE("a lone flat tile takes the piece closed all round")
 {
     const save::model::TerrainGrid g = flat_grid(5, 5);
     std::vector<save::model::PathTile> paths { raised(2, 2, 2, 1) };
-    CHECK(choose_deck(paths[0], paths, g).piece == DeckPiece::FlatCapped);
+    CHECK(choose_deck(&paths[0], paths, &g).piece == DeckPiece::FlatCapped);
     paths.push_back(raised(3, 2, 2, 2));
-    CHECK(choose_deck(paths[0], paths, g).piece == DeckPiece::TurnU);
+    CHECK(choose_deck(&paths[0], paths, &g).piece == DeckPiece::TurnU);
 }
 
 TEST_CASE("a ramp takes the piece closed at each end that joins no path")
@@ -189,7 +189,7 @@ TEST_CASE("a ramp takes the piece closed at each end that joins no path")
     const save::model::PathTile below = raised(2, 1, 2, 2);
     const save::model::PathTile above = raised(2, 3, 4, 3);
     const Deck open = slope_deck(1, Side::kNextRow, { });
-    const auto deck = [&](std::vector<save::model::PathTile> paths) { return choose_deck(paths[0], paths, g); };
+    const auto deck = [&](std::vector<save::model::PathTile> paths) { return choose_deck(&paths[0], paths, &g); };
     CHECK(deck({ ramp }) == Deck { DeckPiece::SlopeCapped, open.turn });
     CHECK(deck({ ramp, above }) == Deck { DeckPiece::SlopeCappedBottom, open.turn });
     CHECK(deck({ ramp, below }) == Deck { DeckPiece::SlopeCappedTop, open.turn });
@@ -211,9 +211,10 @@ TEST_CASE("a style without capped pieces draws the open one")
 {
     PathStyle plain = gravel();
     plain.pieces.resize(static_cast<usize>(DeckPiece::FlatCapped));
-    CHECK(deck_symbol(plain, DeckPiece::FlatCapped) == deck_symbol(plain, DeckPiece::Flat));
-    CHECK(deck_symbol(plain, DeckPiece::SlopeStraightLeftCappedTop) == deck_symbol(plain, DeckPiece::SlopeStraightLeft));
-    CHECK(deck_symbol(gravel(), DeckPiece::SlopeMidCappedTop) == "Gravel_34");
+    CHECK(deck_symbol(&plain, DeckPiece::FlatCapped) == deck_symbol(&plain, DeckPiece::Flat));
+    CHECK(deck_symbol(&plain, DeckPiece::SlopeStraightLeftCappedTop) == deck_symbol(&plain, DeckPiece::SlopeStraightLeft));
+    const auto path_style = gravel();
+    CHECK(deck_symbol(&path_style, DeckPiece::SlopeMidCappedTop) == "Gravel_34");
 }
 
 TEST_CASE("a raised queue's piece follows its line")
@@ -224,7 +225,7 @@ TEST_CASE("a raised queue's piece follows its line")
     const auto line = [&](Side start, Side end) {
         q.queue->start_direction = stored_direction(start);
         q.queue->end_direction = stored_direction(end);
-        return queue_deck(q);
+        return queue_deck(&q);
     };
     CHECK(line(Side { 0 }, Side { 2 }) == QueueDeck { QueuePiece::Straight, ModelTurn { 1 } });
     CHECK(line(Side { 3 }, Side { 1 }) == QueueDeck { QueuePiece::Straight, ModelTurn { 0 } });
@@ -232,14 +233,15 @@ TEST_CASE("a raised queue's piece follows its line")
     CHECK(line(Side { 3 }, Side { 2 }) == QueueDeck { QueuePiece::TurnRight, ModelTurn { 0 } });
 
     q.elevation->slope = 1; // Steep up, heading +row
-    CHECK(queue_deck(q) == QueueDeck { QueuePiece::SlopeUp, ModelTurn { 3 } });
+    CHECK(queue_deck(&q) == QueueDeck { QueuePiece::SlopeUp, ModelTurn { 3 } });
     q.elevation->slope = 2;
-    CHECK(queue_deck(q).piece == QueuePiece::SlopeDown);
+    CHECK(queue_deck(&q).piece == QueuePiece::SlopeDown);
     q.elevation->slope = 5;
-    CHECK(queue_deck(q) == QueueDeck { QueuePiece::SlopeStraight, ModelTurn { 1 } });
+    CHECK(queue_deck(&q) == QueueDeck { QueuePiece::SlopeStraight, ModelTurn { 1 } });
 
     PathStyle style;
     style.queue = true;
     style.pieces = { "Q_Straight", "Q_TurnL", "Q_TurnR", "Q_Up", "Q_Down", "Q_Gentle", "Q_Gentle" };
-    CHECK(deck_for(style, q, std::span(&q, 1), flat_grid(3, 3)).symbol == "Q_Gentle");
+    const auto terrain_grid = flat_grid(3, 3);
+    CHECK(deck_for(&style, &q, std::span(&q, 1), &terrain_grid).symbol == "Q_Gentle");
 }

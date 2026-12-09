@@ -37,7 +37,8 @@ namespace
 
 TEST_CASE("a picture without detail gives a flat relief map")
 {
-    const RgbaImage map = relief_map(ridge(90, 0));
+    const auto rgba_image = ridge(90, 0);
+    const RgbaImage map = relief_map(&rgba_image);
     REQUIRE(map.pixels.size() == kSide * kSide * 4);
     for (u32 i = 0; i < kSide * kSide; ++i)
     {
@@ -53,8 +54,8 @@ TEST_CASE("a dark line is a hollow, closed to the sky; half strength makes it sh
     RgbaImage groove = ridge(150, 0);
     for (u32 y = 0; y < kSide; ++y)
         groove.pixels[(y * kSide + 8) * 4] = groove.pixels[(y * kSide + 8) * 4 + 1] = groove.pixels[(y * kSide + 8) * 4 + 2] = 40;
-    const RgbaImage deep = relief_map(groove);
-    const RgbaImage shallow = relief_map(groove, 0.5f);
+    const RgbaImage deep = relief_map(&groove);
+    const RgbaImage shallow = relief_map(&groove, 0.5f);
     CHECK(texel(deep, 8, 4, 2) < texel(deep, 2, 4, 2));
     CHECK(texel(deep, 8, 4, 3) < 255 - 40);
     CHECK(texel(deep, 2, 4, 3) == 255);
@@ -64,7 +65,8 @@ TEST_CASE("a dark line is a hollow, closed to the sky; half strength makes it sh
 
 TEST_CASE("a bright line is a ridge: high on top, its sides leaning away from it")
 {
-    const RgbaImage map = relief_map(ridge(90, 60));
+    const auto rgba_image = ridge(90, 60);
+    const RgbaImage map = relief_map(&rgba_image);
     CHECK(texel(map, 8, 4, 2) > texel(map, 3, 4, 2));
     CHECK(texel(map, 7, 4, 0) < 128 - 20); // Left of the ridge, leaning to -x
     CHECK(texel(map, 9, 4, 0) > 128 + 20);
@@ -73,8 +75,10 @@ TEST_CASE("a bright line is a ridge: high on top, its sides leaning away from it
 
 TEST_CASE("faint detail is stretched to the same relief as strong detail")
 {
-    const RgbaImage faint = relief_map(ridge(100, 8));
-    const RgbaImage strong = relief_map(ridge(60, 120));
+    const auto rgba_image = ridge(100, 8);
+    const RgbaImage faint = relief_map(&rgba_image);
+    const auto rgba_image_2 = ridge(60, 120);
+    const RgbaImage strong = relief_map(&rgba_image_2);
     for (u32 x = 0; x < kSide; ++x)
         CHECK(std::abs(texel(faint, x, 0, 0) - texel(strong, x, 0, 0)) <= 2);
 }
@@ -82,8 +86,8 @@ TEST_CASE("faint detail is stretched to the same relief as strong detail")
 TEST_CASE("relief maps are added beside each picture once")
 {
     std::map<std::string, RgbaImage, std::less<>> pictures { { "brick", ridge(90, 60) } };
-    add_relief_maps(pictures);
-    add_relief_maps(pictures);
+    add_relief_maps(&pictures);
+    add_relief_maps(&pictures);
     CHECK(pictures.size() == 2);
     CHECK(pictures.contains("brick#relief"));
 }

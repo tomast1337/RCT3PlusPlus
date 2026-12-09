@@ -81,7 +81,7 @@ namespace rct3::park
     [[nodiscard]] std::optional<BuildList> shop_list(u32 kind) noexcept;
     /// The attraction kind of the special attraction (a toilet, a cash machine and the like) named `name` in the
     /// overlay `file`; nothing when the file has no such attraction.
-    [[nodiscard]] std::optional<u32> special_attraction_kind(const std::filesystem::path& file, std::string_view name);
+    [[nodiscard]] std::optional<u32> special_attraction_kind(const std::filesystem::path* file, std::string_view name);
     /// The list of a piece of scenery by its item category; nothing for categories no list shows.
     [[nodiscard]] std::optional<BuildList> scenery_list(u32 category) noexcept;
 
@@ -209,19 +209,19 @@ namespace rct3::park
     };
 
     /// Names the theme of each item that has only its number, after another item of that number.
-    void name_styles(std::vector<BuildItem>& items);
+    void name_styles(std::vector<BuildItem>* items);
 
     /// Adds the items `overlay` offers. `path` is where it lies, in BuildItem::overlay's form.
-    void add_build_items(const ovl::Overlay& overlay, std::string_view path, std::vector<BuildItem>& items);
+    void add_build_items(const ovl::Overlay* overlay, std::string_view path, std::vector<BuildItem>* items);
 
     /// Reads every item the install under `root` offers, in no particular order. Overlays that cannot be
     /// read are skipped.
-    [[nodiscard]] std::vector<BuildItem> read_build_catalogue(const std::filesystem::path& root);
+    [[nodiscard]] std::vector<BuildItem> read_build_catalogue(const std::filesystem::path* root);
 
     /// Whether research invents `item`: scenery of a kind put up for its looks (trees to animatronics, entrances
     /// and exits, ride events, path extras, building parts and effects) that has a price and names no research
     /// category. In a sandbox park file every such item is marked invented and no other scenery is.
-    [[nodiscard]] bool researchable(const BuildItem& item) noexcept;
+    [[nodiscard]] bool researchable(const BuildItem* item) noexcept;
 
     /// Which animals a park sells, as its scenario sets: grown ones, young ones, and whether every one bought is
     /// a rescued animal, which comes in poor health. A park saved before zoos came sells both ages.
@@ -233,7 +233,7 @@ namespace rct3::park
     };
 
     /// Whether a park under `rules` sells the animal `item`: an animal of an age it allows. Every other item it may.
-    [[nodiscard]] bool sold(const BuildItem& item, AnimalRules rules) noexcept;
+    [[nodiscard]] bool sold(const BuildItem* item, AnimalRules rules) noexcept;
 
     /// Which items a park lets the player build, by what it records of each: those it has made available
     /// and invented, and does not hide, and the animal species it has unlocked. Attractions it has made
@@ -255,15 +255,15 @@ namespace rct3::park
         };
 
         BuildOffer() = default;
-        explicit BuildOffer(const save::model::RequiredContent& content);
+        explicit BuildOffer(const save::model::RequiredContent* content);
 
         /// Whether the park says anything about which items it offers.
         [[nodiscard]] bool known() const noexcept
         {
             return known_;
         }
-        [[nodiscard]] State state(const BuildItem& item) const;
-        [[nodiscard]] bool offers(const BuildItem& item) const
+        [[nodiscard]] State state(const BuildItem* item) const;
+        [[nodiscard]] bool offers(const BuildItem* item) const
         {
             return state(item) == State::Offered;
         }

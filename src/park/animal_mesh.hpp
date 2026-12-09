@@ -57,6 +57,6 @@ namespace rct3::park
 
     /// The mesh of `animals`, gathered in `runs`, which is emptied first. Batches come opaque first, then
     /// cut-out, then see-through.
-    [[nodiscard]] object::ObjectMesh animal_mesh(std::span<const PlacedAnimal> animals, AnimalRuns& runs);
+    [[nodiscard]] object::ObjectMesh animal_mesh(std::span<const PlacedAnimal> animals, AnimalRuns* runs);
 
 } // namespace rct3::park

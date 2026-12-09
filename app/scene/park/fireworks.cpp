@@ -53,8 +53,8 @@ namespace rct3::scene::park
         {
             if (i < scene->places.transforms.size())
                 return scene->places.transforms[i];
-            const auto model = scene->models.find(rct3::park::object::model_ref(scene->objects[i]));
-            return rct3::park::object::placed_transform(scene->objects[i], model != scene->models.end() ? &model->second : nullptr, scene->grid, scene->fitted);
+            const auto model = scene->models.find(rct3::park::object::model_ref(&scene->objects[i]));
+            return rct3::park::object::placed_transform(&scene->objects[i], model != scene->models.end() ? &model->second : nullptr, &scene->grid, scene->fitted);
         }
 
         /// Where launcher object `i` shoots from by tube `tube`, pointing the way the tube does turned by `aim`.
@@ -62,7 +62,8 @@ namespace rct3::scene::park
         {
             const rct3::park::object::ObjectModel* model = i < scene->places.models.size() ? scene->places.models[i] : nullptr;
             const rct3::park::object::ObjectModel none { };
-            rct3::park::object::PlacedEffect from = rct3::park::object::launch_point(object_place(scene, i), model != nullptr ? *model : none, tube);
+            const auto mat4_2 = object_place(scene, i);
+            rct3::park::object::PlacedEffect from = rct3::park::object::launch_point(&mat4_2, &(model != nullptr ? *model : none), tube);
             from.axes = particles::aimed(from.axes[1], aim);
             return from;
         }
@@ -309,7 +310,7 @@ namespace rct3::scene::park
                 if (fireworks.ways.empty())
                     continue;
                 const glm::vec3 way = glm::normalize(from.axes * fireworks.ways.front());
-                const auto hit = rct3::park::object::ground_hit({ .origin = from.position, .direction = way }, scene->grid, laser.power);
+                const auto hit = rct3::park::object::ground_hit({ .origin = from.position, .direction = way }, &scene->grid, laser.power);
                 if (!hit)
                     continue;
                 const f32 t = at / laser.seconds;
@@ -416,7 +417,7 @@ namespace rct3::scene::park
                 {
                     const glm::vec3 along = glm::normalize(from.axes * way);
                     // A drawing laser's beam ends where it meets the ground, which its picture is drawn on.
-                    const f32 reach = laser.look == particles::LaserLook::Drawing ? rct3::park::object::ground_hit({ .origin = from.position, .direction = along }, scene->grid, length).value_or(length) : length;
+                    const f32 reach = laser.look == particles::LaserLook::Drawing ? rct3::park::object::ground_hit({ .origin = from.position, .direction = along }, &scene->grid, length).value_or(length) : length;
                     beam(from.position, from.position + along * reach, near, far, light);
                 }
             }

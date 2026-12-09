@@ -45,7 +45,7 @@ TEST_CASE("a jet's newest drop stays on the nozzle as it swings")
     jet.aim({ 1, 1, 0 }, { 5, 0, 0 });
     CHECK(jet.drops().front().position == glm::vec3(1, 1, 0));
     CHECK(jet.drops().back().velocity.z == doctest::Approx(5));
-    CHECK(jet.radius(jet.drops().back()) > 0.1f);
+    CHECK(jet.radius(&jet.drops().back()) > 0.1f);
 }
 
 TEST_CASE("a stopped jet runs out once its last drop has lived")
@@ -66,7 +66,7 @@ TEST_CASE("a jet's tube is rings round its drops, more see-through face on")
     jet.advance(0.2f);
     const std::array<const WaterJet*, 1> jets { &jet };
     object::ObjectMesh mesh;
-    jet_mesh(jets, { 10, 1, 0 }, 0, mesh);
+    jet_mesh(jets, { 10, 1, 0 }, 0, &mesh);
     REQUIRE(mesh.batches.size() == 1);
     CHECK(mesh.batches[0].texture == kJetPicture);
     CHECK(mesh.vertices.size() == jet.drops().size() * 9);
@@ -106,10 +106,10 @@ TEST_CASE("a jet that breaks up is wider, whiter and clearer toward its end, and
     jet.advance(2.5f);
     const auto drops = jet.drops();
     REQUIRE(drops.size() > 30);
-    CHECK(jet.radius(drops[drops.size() / 2]) > 0.1f + 0.1f * drops[drops.size() / 2].age.value);
+    CHECK(jet.radius(&drops[drops.size() / 2]) > 0.1f + 0.1f * drops[drops.size() / 2].age.value);
     const std::array<const WaterJet*, 1> jets { &jet };
     object::ObjectMesh mesh;
-    jet_mesh(jets, { 10, 50, 0 }, 0, mesh);
+    jet_mesh(jets, { 10, 50, 0 }, 0, &mesh);
     REQUIRE(mesh.batches.size() == 2);
     CHECK(mesh.batches[1].texture == kJetSpray);
     const auto ring = [&](usize i) {
@@ -132,8 +132,8 @@ TEST_CASE("a thin jet seen from afar is drawn wider and fainter")
     jet.advance(0.5f);
     const std::array<const WaterJet*, 1> jets { &jet };
     object::ObjectMesh close, far;
-    jet_mesh(jets, { 2, 1, 0 }, 0, close);
-    jet_mesh(jets, { 200, 1, 0 }, 0, far);
+    jet_mesh(jets, { 2, 1, 0 }, 0, &close);
+    jet_mesh(jets, { 200, 1, 0 }, 0, &far);
     const auto width = [](const object::ObjectMesh& m) { return glm::distance(m.vertices[0].position, m.vertices[4].position); };
     CHECK(width(far) > 2 * width(close));
     CHECK(far.vertices[0].colour.a < close.vertices[0].colour.a);
@@ -142,12 +142,12 @@ TEST_CASE("a thin jet seen from afar is drawn wider and fainter")
 TEST_CASE("jet_layer_scroll: the first picture runs on past its second, and stays within one repeat")
 {
     const JetPicture& water = kJetPictures[0];
-    CHECK(jet_layer_scroll(water, 0.0f).lengths == doctest::Approx(0.0f));
-    const f32 soon = jet_layer_scroll(water, 0.5f).lengths;
+    CHECK(jet_layer_scroll(&water, 0.0f).lengths == doctest::Approx(0.0f));
+    const f32 soon = jet_layer_scroll(&water, 0.5f).lengths;
     CHECK(soon == doctest::Approx(1.0f - 0.5f * water.layer_lag));
     for (const f32 seconds : { 1.0f, 7.3f, 1000.0f })
     {
-        const f32 s = jet_layer_scroll(water, seconds).lengths;
+        const f32 s = jet_layer_scroll(&water, seconds).lengths;
         CHECK(s >= 0.0f);
         CHECK(s < 1.0f);
     }

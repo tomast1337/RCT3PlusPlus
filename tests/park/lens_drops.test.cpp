@@ -22,14 +22,14 @@ namespace
     void run(LensWater& water, const LensPush& push, f32 seconds)
     {
         for (i32 i = 0; i < static_cast<i32>(seconds * 60); ++i)
-            run_lens_water(water, push, 1.0f / 60);
+            run_lens_water(&water, &push, 1.0f / 60);
     }
 } // namespace
 
 TEST_CASE("wetting the lens lands no more drops and sheets than it holds")
 {
     LensWater water;
-    wet_lens(water, 1000, 1000, 1.5f);
+    wet_lens(&water, 1000, 1000, 1.5f);
     CHECK(std::ranges::count(water.drops, false, &LensDrop::sheet) == kMostLensDrops);
     CHECK(std::ranges::count(water.drops, true, &LensDrop::sheet) == kMostLensSheets);
     CHECK(std::ranges::all_of(water.drops, [](const LensDrop& d) { return d.at.x >= 0 && d.at.x <= 1.5f && d.radius > 0; }));
@@ -73,7 +73,8 @@ TEST_CASE("drops that touch run together, keeping their water")
 {
     LensWater water;
     water.drops = { { .at = { 0.5f, 0.5f }, .radius = 0.006f, .clinging = { 10 }, .life = { 100 } }, { .at = { 0.505f, 0.5f }, .radius = 0.008f, .clinging = { 10 }, .life = { 100 } } };
-    run_lens_water(water, { .aspect = 1.5f, .down = { 0, 0 } }, 1.0f / 60);
+    const LensPush lens_push { .aspect = 1.5f, .down = { 0, 0 } };
+    run_lens_water(&water, &lens_push, 1.0f / 60);
     REQUIRE(water.drops.size() == 1);
     CHECK(water.drops[0].radius == doctest::Approx(0.01f));
 }
@@ -82,7 +83,7 @@ TEST_CASE("drops dry away and run off the screen")
 {
     LensWater water;
     water.drops = { { .at = { 0.5f, 0.5f }, .radius = 0.004f, .life = { 0.5f } }, { .at = { 0.5f, 0.99f }, .radius = 0.03f, .life = { 100 } } };
-    wet_lens(water, 0, 2, 1.5f);
+    wet_lens(&water, 0, 2, 1.5f);
     run(water, { .aspect = 1.5f }, 3.0f);
     CHECK(water.drops.empty());
 }

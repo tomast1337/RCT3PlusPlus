@@ -15,30 +15,30 @@
 namespace rct3::park::path
 {
 
-    std::vector<GroundOpening> tunnel_hollows(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid)
+    std::vector<GroundOpening> tunnel_hollows(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid)
     {
         std::vector<GroundOpening> hollows;
         for (const save::model::PathTile& p : paths)
         {
-            if (!p.elevation || !p.elevation->underground || !grid.contains(p.col, p.row))
+            if (!p.elevation || !p.elevation->underground || !grid->contains(p.col, p.row))
                 continue;
             const f32 rise = ground::path_rise(p.elevation->slope);
             const f32 low = static_cast<f32>(p.elevation->quantised_height) - (slope_falls(p.elevation->slope) ? rise : 0);
             const GroundOpening hollow { p.col, p.row, low - kTunnelFloor, low + rise + kTunnelHeight };
-            if (grid.at(p.col, p.row).min_height() >= hollow.high)
+            if (grid->at(p.col, p.row).min_height() >= hollow.high)
                 hollows.push_back(hollow);
         }
         return hollows;
     }
 
-    TerrainMesh tunnel_lining(std::span<const GroundOpening> hollows, const save::model::TerrainGrid& grid)
+    TerrainMesh tunnel_lining(std::span<const GroundOpening> hollows, const save::model::TerrainGrid* grid)
     {
         TerrainMesh mesh;
         std::multimap<std::pair<i32, i32>, const GroundOpening*> by_tile;
         for (const GroundOpening& h : hollows)
             by_tile.emplace(std::pair { h.col, h.row }, &h);
         std::map<std::pair<GroundPaint, u8>, std::vector<GroundVertex>> by_paint;
-        const glm::vec2 span { grid.tile_size_x, grid.tile_size_z };
+        const glm::vec2 span { grid->tile_size_x, grid->tile_size_z };
         const auto quad = [&](u8 cliff, const std::array<glm::vec3, 4>& q, glm::vec3 normal, bool along_x) {
             const GroundPaint paint = normal.y != 0 ? GroundPaint::TunnelCeiling : GroundPaint::TunnelWall;
             auto& out = by_paint[{ paint, cliff }];
@@ -51,11 +51,11 @@ namespace rct3::park::path
         };
         for (const GroundOpening& h : hollows)
         {
-            const u8 cliff = grid.at(h.col, h.row).cliff_style;
-            const f32 x0 = grid.world_x(h.col);
-            const f32 x1 = grid.world_x(h.col + 1);
-            const f32 z0 = grid.world_z(h.row);
-            const f32 z1 = grid.world_z(h.row + 1);
+            const u8 cliff = grid->at(h.col, h.row).cliff_style;
+            const f32 x0 = grid->world_x(h.col);
+            const f32 x1 = grid->world_x(h.col + 1);
+            const f32 z0 = grid->world_z(h.row);
+            const f32 z1 = grid->world_z(h.row + 1);
             // Ceiling, facing down.
             quad(cliff, { glm::vec3 { x0, h.high, z0 }, { x1, h.high, z0 }, { x1, h.high, z1 }, { x0, h.high, z1 } }, { 0, -1, 0 }, true);
             // Floor, facing up, unless another hollow of the tile reaches under it: the ground below is not drawn
@@ -67,9 +67,9 @@ namespace rct3::park::path
             {
                 const auto [col, row] = side.beyond({ h.col, h.row });
                 // Open where the ground beyond is lower than the hollow's top: that is the tunnel's mouth.
-                if (grid.contains(col, row))
+                if (grid->contains(col, row))
                 {
-                    const auto& corners = grid.at(col, row).corners;
+                    const auto& corners = grid->at(col, row).corners;
                     const auto [first, second] = edge_corners(side.opposite()); // The neighbour's, on the shared edge
                     if (std::min(corners[first], corners[second]) < h.high)
                         continue;

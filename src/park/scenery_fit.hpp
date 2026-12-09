@@ -24,11 +24,11 @@ namespace rct3::park
 
     /// The room of `objects` that new scenery may not share under `rules`: every solid item's in a park, only
     /// other scenery's in a sandbox.
-    [[nodiscard]] path::SolidTiles scenery_room(std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, const save::model::TerrainGrid& grid, FitRules rules);
+    [[nodiscard]] path::SolidTiles scenery_room(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid, FitRules rules);
 
     /// What keeps the scenery items `placed` (their models loaded) from standing together, if anything: a tile
     /// off the map or, in a park, one the park does not own; `room` (from scenery_room) taken already; or, in a
     /// park, a path of `paths` in the way.
-    [[nodiscard]] ride::SiteProblem scenery_problem(std::span<const save::model::PlacedObject> placed, const object::ObjectModels& models, const path::SolidTiles& room, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, FitRules rules);
+    [[nodiscard]] ride::SiteProblem scenery_problem(std::span<const save::model::PlacedObject> placed, const object::ObjectModels* models, const path::SolidTiles* room, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid, FitRules rules);
 
 } // namespace rct3::park

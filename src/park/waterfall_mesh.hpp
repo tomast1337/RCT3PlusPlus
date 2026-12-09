@@ -70,7 +70,7 @@ namespace rct3::park
     };
 
     /// Where the water of `fall` is after running `along` (0 at the edge, 1 where it lands), halfway across.
-    [[nodiscard]] glm::vec3 waterfall_point(const save::model::Waterfall& fall, f32 along);
+    [[nodiscard]] glm::vec3 waterfall_point(const save::model::Waterfall* fall, f32 along);
 
     /// How long water takes to fall `drop`, from rest.
     [[nodiscard]] units::Seconds fall_seconds(units::Distance drop);
@@ -78,6 +78,6 @@ namespace rct3::park
     /// Builds the water of `falls` at `detail` into `mesh`; `lakes` holds each fall's lakes' colours. A fall over
     /// an edge another earlier one already pours over keeps only the part the other leaves, so the two do not
     /// double. Keeps `mesh`'s memory.
-    void waterfall_mesh(std::span<const save::model::Waterfall> falls, std::span<const FallLakes> lakes, WaterfallDetail detail, WaterfallMesh& mesh);
+    void waterfall_mesh(std::span<const save::model::Waterfall> falls, std::span<const FallLakes> lakes, WaterfallDetail detail, WaterfallMesh* mesh);
 
 } // namespace rct3::park

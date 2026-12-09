@@ -60,26 +60,26 @@ namespace rct3::park::pools
         constexpr PriceFields kBuild[] { { 2, 3, 0, 0, 0 }, { 6, 7, 12, 16, 14 }, { 10, 0, 0, 0, 0 } };  // Water, paved, paths
         constexpr PriceFields kRefund[] { { 4, 5, 0, 0, 0 }, { 8, 9, 13, 17, 15 }, { 11, 0, 0, 0, 0 } }; // The same, when taken up
 
-        units::Money price(std::span<const i32, 18> prices, const PoolSquare& square, const PriceFields (&fields)[3]) noexcept
+        units::Money price(std::span<const i32, 18> prices, const PoolSquare* square, const PriceFields (*fields)[3]) noexcept
         {
-            const PriceFields& f = fields[square.kind == PoolKind::Water ? 0 : is_pool_path(square.kind) ? 2 : 1];
-            const i64 climb = square.kind == PoolKind::HighDive ? square.board / kBoardLevel * kBoardLevel : 0;
-            const i64 stairs = square.kind == PoolKind::Stairs ? square.board : 0;
-            return units::Money { prices[f.base] + i64 { prices[f.per_depth] } * square.depth + (square.kind == PoolKind::Jacuzzi ? prices[f.jacuzzi] : 0) + climb * prices[f.board] + stairs * prices[f.stairs] };
+            const PriceFields& f = (*fields)[square->kind == PoolKind::Water ? 0 : is_pool_path(square->kind) ? 2 : 1];
+            const i64 climb = square->kind == PoolKind::HighDive ? square->board / kBoardLevel * kBoardLevel : 0;
+            const i64 stairs = square->kind == PoolKind::Stairs ? square->board : 0;
+            return units::Money { prices[f.base] + i64 { prices[f.per_depth] } * square->depth + (square->kind == PoolKind::Jacuzzi ? prices[f.jacuzzi] : 0) + climb * prices[f.board] + stairs * prices[f.stairs] };
         }
 
-        bool same(const PoolSquare& a, const PoolSquare& b) noexcept
+        bool same(const PoolSquare* a, const PoolSquare* b) noexcept
         {
-            return a.kind == b.kind && a.depth == b.depth && a.surface == b.surface && a.board == b.board && a.side == b.side;
+            return a->kind == b->kind && a->depth == b->depth && a->surface == b->surface && a->board == b->board && a->side == b->side;
         }
 
         /// Whether `a` and `b`, on one tile, leave kPoolHeadroom between the top of the lower and the floor of the
         /// upper: a staircase's or a high diving board's top is its climb over the surface, a slope's or steps' their
         /// rise.
-        bool stacked(const PoolSquare& a, const PoolSquare& b) noexcept
+        bool stacked(const PoolSquare* a, const PoolSquare* b) noexcept
         {
             const auto top = [](const PoolSquare& s) { return s.surface + s.board + (s.kind == PoolKind::PathSlope ? kPathSlopeRise : s.kind == PoolKind::PathStairs ? kPathStairsRise : 0); };
-            return a.surface - a.depth >= top(b) + kPoolHeadroom || b.surface - b.depth >= top(a) + kPoolHeadroom;
+            return a->surface - a->depth >= top(*b) + kPoolHeadroom || b->surface - b->depth >= top(*a) + kPoolHeadroom;
         }
 
         /// The parts of a square, as bits: its middle, paved or water, then four bits each, by side, for its
@@ -97,37 +97,37 @@ namespace rct3::park::pools
         }
 
         /// The parts an extra that fits as `fit`, against side `side`, takes.
-        u32 taken(const PoolExtraFit& fit, Side side) noexcept
+        u32 taken(const PoolExtraFit* fit, Side side) noexcept
         {
-            u32 parts = (fit.paved_middle ? kPavedMiddle : 0u) | (fit.water_middle ? kWaterMiddle : 0u);
-            if (fit.side)
-                parts |= at_side(kSideAt, side) | (fit.step > 0 ? at_side(kStepAt, side) : 0u);
-            if (fit.wall)
+            u32 parts = (fit->paved_middle ? kPavedMiddle : 0u) | (fit->water_middle ? kWaterMiddle : 0u);
+            if (fit->side)
+                parts |= at_side(kSideAt, side) | (fit->step > 0 ? at_side(kStepAt, side) : 0u);
+            if (fit->wall)
                 parts |= at_side(kWalls, side);
-            if (fit.water_across)
+            if (fit->water_across)
                 parts |= at_side(kWaterAt, side.opposite());
-            if (fit.whole)
+            if (fit->whole)
                 parts |= kPavedMiddle | (0xfu << kSideAt);
             return parts;
         }
 
         /// The parts `square` offers extras.
-        u32 offered(const PoolMap& map, const PoolSquare& square) noexcept
+        u32 offered(const PoolMap* map, const PoolSquare* square) noexcept
         {
             // A paved square offers a change of level at each side where nothing beside it stands as high or lower,
             // so a ramp goes up to a higher square, or off the pool, as the game's parks have them.
-            if (square.kind == PoolKind::Tile)
+            if (square->kind == PoolKind::Tile)
             {
                 u32 parts = kPavedMiddle | (0xfu << kSideAt);
                 for (const Side side : kSides)
                 {
                     const auto [dc, dr] = side.step();
-                    if (const auto next = map.at(square.col + dc, square.row + dr, square.surface); !next || next->surface > square.surface)
+                    if (const auto next = map->at(square->col + dc, square->row + dr, square->surface); !next || next->surface > square->surface)
                         parts |= at_side(kStepAt, side);
                 }
                 return parts;
             }
-            if (square.kind != PoolKind::Water)
+            if (square->kind != PoolKind::Water)
                 return 0;
             const u8 water = water_around(map, square);
             u32 parts = kWaterMiddle;
@@ -137,10 +137,10 @@ namespace rct3::park::pools
         }
 
         /// Takes the extras on the square at (`col`, `row`) out of `map`; returns their refunds.
-        units::Money clear_extras(PoolMap& map, i32 col, i32 row)
+        units::Money clear_extras(PoolMap* map, i32 col, i32 row)
         {
             units::Money cost;
-            std::erase_if(map.extras, [&](const PoolExtra& e) {
+            std::erase_if(map->extras, [&](const PoolExtra& e) {
                 if (e.col != col || e.row != row)
                     return false;
                 cost += e.refund;
@@ -150,75 +150,78 @@ namespace rct3::park::pools
         }
 
         /// The height of side `side` of `s`; a slope or steps have only their foot and top.
-        std::optional<i32> side_height(const PoolSquare& s, Side side)
+        std::optional<i32> side_height(const PoolSquare* s, Side side)
         {
-            if (s.kind != PoolKind::PathSlope && s.kind != PoolKind::PathStairs)
-                return s.surface;
-            if (side == s.side)
-                return s.surface;
-            if (side == s.side.opposite())
-                return s.surface + (s.kind == PoolKind::PathSlope ? kPathSlopeRise : kPathStairsRise);
+            if (s->kind != PoolKind::PathSlope && s->kind != PoolKind::PathStairs)
+                return s->surface;
+            if (side == s->side)
+                return s->surface;
+            if (side == s->side.opposite())
+                return s->surface + (s->kind == PoolKind::PathSlope ? kPathSlopeRise : kPathStairsRise);
             return std::nullopt;
         }
 
         /// Whether a square beside (`col`, `row`) at side `side` meets that side at `height`.
-        bool met(const PoolMap& map, i32 col, i32 row, Side side, i32 height)
+        bool met(const PoolMap* map, i32 col, i32 row, Side side, i32 height)
         {
             const auto [dc, dr] = side.step();
-            const auto next = map.at(col + dc, row + dr, height);
-            return next && side_height(*next, side.opposite()) == height;
+            const auto next = map->at(col + dc, row + dr, height);
+            return next && side_height(&*next, side.opposite()) == height;
         }
 
         /// The water square at side `side` of `square`, at its surface.
-        std::optional<const PoolSquare&> water_beside(const PoolMap& map, const PoolSquare& square, Side side)
+        std::optional<const PoolSquare&> water_beside(const PoolMap* map, const PoolSquare* square, Side side)
         {
             const auto [dc, dr] = side.step();
-            const auto s = map.at(square.col + dc, square.row + dr, square.surface);
-            if (!s || s->kind != PoolKind::Water || s->surface != square.surface)
+            const auto s = map->at(square->col + dc, square->row + dr, square->surface);
+            if (!s || s->kind != PoolKind::Water || s->surface != square->surface)
                 return std::nullopt;
             return s;
         }
 
-        bool has_wall(const std::vector<PoolWallPiece>& walls, PoolWall shape)
+        bool has_wall(const std::vector<PoolWallPiece>* walls, PoolWall shape)
         {
-            return std::ranges::contains(walls, shape, &PoolWallPiece::shape);
+            return std::ranges::contains(*walls, shape, &PoolWallPiece::shape);
         }
 
         /// Whether `square` is the corner of a loose curve that sweeps on into the squares beside it: its only wall
         /// that corner, and none of the squares beside it walled straight or cut across, a lone square or the end of
         /// a strip.
-        bool sweeps(const PoolMap& map, std::optional<const PoolSquare&> square)
+        bool sweeps(const PoolMap* map, std::optional<const PoolSquare&> square)
         {
             if (!square || square->edge != PoolEdge::Loose)
                 return false;
-            if (const auto walls = pool_walls(water_around(map, *square)); walls.size() != 1 || walls[0].shape != PoolWall::OuterCorner)
+            if (const auto walls = pool_walls(water_around(map, &*square)); walls.size() != 1 || walls[0].shape != PoolWall::OuterCorner)
                 return false;
             for (const Side side : kSides)
-                if (const auto next = water_beside(map, *square, side))
+                if (const auto next = water_beside(map, &*square, side))
                 {
-                    const auto walls = pool_walls(water_around(map, *next));
+                    const auto walls = pool_walls(water_around(map, &*next));
                     const bool angular = next->edge == PoolEdge::Straight || next->edge == PoolEdge::Diagonal;
-                    if (has_wall(walls, PoolWall::End) || has_wall(walls, PoolWall::Full) || (angular && (has_wall(walls, PoolWall::Edge) || has_wall(walls, PoolWall::OuterCorner))))
+                    if (has_wall(&walls, PoolWall::End) || has_wall(&walls, PoolWall::Full) || (angular && (has_wall(&walls, PoolWall::Edge) || has_wall(&walls, PoolWall::OuterCorner))))
                         return false;
                 }
             return true;
         }
 
         /// Whether `square` has an outside corner cut across.
-        bool cut_cornered(const PoolMap& map, std::optional<const PoolSquare&> square)
+        bool cut_cornered(const PoolMap* map, std::optional<const PoolSquare&> square)
         {
-            return square && square->edge == PoolEdge::Diagonal && has_wall(pool_walls(water_around(map, *square)), PoolWall::OuterCorner);
+            if (!square || square->edge != PoolEdge::Diagonal)
+                return false;
+            const auto walls = pool_walls(water_around(map, &*square));
+            return has_wall(&walls, PoolWall::OuterCorner);
         }
 
         /// The wall stack for `wall` of the water square `square`, and the side its pieces are turned to.
-        std::pair<WallStack, Side> wall_stack(const PoolMap& map, const PoolSquare& square, const PoolWallPiece& wall)
+        std::pair<WallStack, Side> wall_stack(const PoolMap* map, const PoolSquare* square, const PoolWallPiece* wall)
         {
-            const Side t = wall.side;
+            const Side t = wall->side;
             const auto swept = [&](Side side) { return sweeps(map, water_beside(map, square, side)); };
-            const bool curved = square.edge == PoolEdge::Tight || square.edge == PoolEdge::Loose;
+            const bool curved = square->edge == PoolEdge::Tight || square->edge == PoolEdge::Loose;
             // Which of two sides meet a sweep, as an index: none 0, the first 1, the second 2, both 3.
             const auto meeting = [&](Side a, Side b) { return static_cast<usize>((swept(a) ? 1 : 0) + (swept(b) ? 2 : 0)); };
-            switch (wall.shape)
+            switch (wall->shape)
             {
                 case PoolWall::Edge:
                 {
@@ -226,11 +229,11 @@ namespace rct3::park::pools
                     return { at == 0 ? kEdge : kSweptEdge[at - 1], t };
                 }
                 case PoolWall::OuterCorner:
-                    if (sweeps(map, square))
+                    if (sweeps(map, *square))
                         return { kSweep, t };
-                    if (square.edge == PoolEdge::Straight)
+                    if (square->edge == PoolEdge::Straight)
                         return { kSquareCorner, t };
-                    if (square.edge == PoolEdge::Diagonal)
+                    if (square->edge == PoolEdge::Diagonal)
                         return { kCutCorner, t };
                     return { kTightCorner[meeting(t.left(), t.opposite())], t };
                 case PoolWall::InnerCorner:
@@ -239,7 +242,7 @@ namespace rct3::park::pools
                     // its second side alone or at both are made a turn on, as saved parks show.
                     if (const usize at = meeting(t.right(), t); at != 0)
                         return { kInside[at], at == 2 ? t : t.right() };
-                    const bool cut_meets = cut_cornered(map, square) || cut_cornered(map, water_beside(map, square, t)) || cut_cornered(map, water_beside(map, square, t.right()));
+                    const bool cut_meets = cut_cornered(map, *square) || cut_cornered(map, water_beside(map, square, t)) || cut_cornered(map, water_beside(map, square, t.right()));
                     return { cut_meets ? kPlainInside : kInside[0], t };
                 }
                 case PoolWall::End:
@@ -251,60 +254,60 @@ namespace rct3::park::pools
         }
 
         /// Whether one of `openings` joins `square` at its side `side`, at its surface.
-        bool opened(std::span<const PoolOpening> openings, const PoolSquare& square, Side side)
+        bool opened(std::span<const PoolOpening> openings, const PoolSquare* square, Side side)
         {
             const auto [dc, dr] = side.step();
-            return std::ranges::any_of(openings, [&](const PoolOpening& o) { return o.col == square.col + dc && o.row == square.row + dr && o.side == side.opposite() && o.height == square.surface; });
+            return std::ranges::any_of(openings, [&](const PoolOpening& o) { return o.col == square->col + dc && o.row == square->row + dr && o.side == side.opposite() && o.height == square->surface; });
         }
 
         /// Whether something meets `square`, a path, at its side `side`, at its surface: one of `openings` (a slide's
         /// station or end), a square of the complex there level with it, the foot or the top of a slope or of steps
         /// facing it, or the foot or the top of a spiral staircase.
-        bool path_joins(const PoolMap& map, const PoolSquare& square, Side side, std::span<const PoolOpening> openings)
+        bool path_joins(const PoolMap* map, const PoolSquare* square, Side side, std::span<const PoolOpening> openings)
         {
             if (opened(openings, square, side))
                 return true;
             const auto [dc, dr] = side.step();
-            const auto next = map.at(square.col + dc, square.row + dr, square.surface);
+            const auto next = map->at(square->col + dc, square->row + dr, square->surface);
             if (!next)
                 return false;
             if (next->kind == PoolKind::Stairs)
-                return next->surface == square.surface || next->surface + std::max(next->board, kLowestStairs) == square.surface;
+                return next->surface == square->surface || next->surface + std::max(next->board, kLowestStairs) == square->surface;
             if (next->kind != PoolKind::PathSlope && next->kind != PoolKind::PathStairs)
-                return next->surface == square.surface;
+                return next->surface == square->surface;
             const i32 rise = next->kind == PoolKind::PathSlope ? kPathSlopeRise : kPathStairsRise;
             const bool foot_here = next->side.opposite() == side;
-            return foot_here ? next->surface == square.surface : next->side == side && next->surface + rise == square.surface;
+            return foot_here ? next->surface == square->surface : next->side == side && next->surface + rise == square->surface;
         }
 
         /// The square at side `side` of (`col`, `row`).
-        std::optional<const PoolSquare&> beside(const PoolMap& map, i32 col, i32 row, Side side)
+        std::optional<const PoolSquare&> beside(const PoolMap* map, i32 col, i32 row, Side side)
         {
             const auto [dc, dr] = side.step();
-            return map.at(col + dc, row + dr);
+            return map->at(col + dc, row + dr);
         }
 
         /// The surfaces a ramp on the square at (`col`, `row`), against its side `side`, joins: its square's and that
         /// of the square beside it there, as high as the ramp climbs. None where no ramp there meets such a square.
-        std::optional<std::pair<i32, i32>> ramp_between(const PoolMap& map, i32 col, i32 row, Side side)
+        std::optional<std::pair<i32, i32>> ramp_between(const PoolMap* map, i32 col, i32 row, Side side)
         {
-            const auto low = map.at(col, row);
+            const auto low = map->at(col, row);
             if (!low)
                 return std::nullopt;
             const auto [dc, dr] = side.step();
-            for (const PoolExtra& e : map.extras)
+            for (const PoolExtra& e : map->extras)
                 if (e.col == col && e.row == row && e.fit.step > 0 && e.side == side)
-                    if (const auto high = map.at(col + dc, row + dr, low->surface + e.fit.step); high && high->surface == low->surface + e.fit.step)
+                    if (const auto high = map->at(col + dc, row + dr, low->surface + e.fit.step); high && high->surface == low->surface + e.fit.step)
                         return std::pair { low->surface, high->surface };
             return std::nullopt;
         }
 
         /// Takes out the changing rooms that no longer open on a paved square or that stand in the pool.
-        void drop_loose_rooms(PoolMap& map)
+        void drop_loose_rooms(PoolMap* map)
         {
-            std::erase_if(map.rooms, [&](const PoolRoom& r) {
+            std::erase_if(map->rooms, [&](const PoolRoom& r) {
                 const auto square = beside(map, r.col, r.row, r.side);
-                return map.at(r.col, r.row) || !square || square->kind != PoolKind::Tile;
+                return map->at(r.col, r.row) || !square || square->kind != PoolKind::Tile;
             });
         }
 
@@ -319,42 +322,42 @@ namespace rct3::park::pools
         return found;
     }
 
-    std::optional<PoolPathPiece> next_pool_path(const FootpathBuilder& builder)
+    std::optional<PoolPathPiece> next_pool_path(const FootpathBuilder* builder)
     {
         const auto spot = next_spot(builder);
         if (!spot)
             return std::nullopt;
-        const i32 from = builder.trail.empty() ? builder.start_height.value_or(0) : builder.trail.back().height;
-        const PathSlope slope = builder.slope;
+        const i32 from = builder->trail.empty() ? builder->start_height.value_or(0) : builder->trail.back().height;
+        const PathSlope slope = builder->slope;
         const bool steep = slope == PathSlope::SteepUp || slope == PathSlope::SteepDown;
         const bool up = slope == PathSlope::Up || slope == PathSlope::SteepUp;
         const i32 rise = slope == PathSlope::Flat ? 0 : steep ? kPathStairsRise : kPathSlopeRise;
         const i32 end = up ? from + rise : from - rise;
         const PoolKind kind = rise == 0 ? PoolKind::Path : steep ? PoolKind::PathStairs : PoolKind::PathSlope;
-        return PoolPathPiece { .square = { .col = spot->col, .row = spot->row, .kind = kind, .surface = std::min(from, end), .depth = 0, .side = up ? builder.heading.opposite() : builder.heading }, .end = end };
+        return PoolPathPiece { .square = { .col = spot->col, .row = spot->row, .kind = kind, .surface = std::min(from, end), .depth = 0, .side = up ? builder->heading.opposite() : builder->heading }, .end = end };
     }
 
-    std::optional<i32> pool_path_start(const PoolMap& map, const PoolSquare& square, Side side)
+    std::optional<i32> pool_path_start(const PoolMap* map, const PoolSquare* square, Side side)
     {
         const auto height = side_height(square, side);
-        if (!height || met(map, square.col, square.row, side, *height))
+        if (!height || met(map, square->col, square->row, side, *height))
             return std::nullopt;
         return height;
     }
 
-    std::optional<i32> slide_path_start(const PoolMap& map, const SlidePlatform& platform, Side side)
+    std::optional<i32> slide_path_start(const PoolMap* map, SlidePlatform platform, Side side)
     {
         if (side.on_columns() != platform.turn.facing().on_columns() || met(map, platform.col, platform.row, side, platform.height))
             return std::nullopt;
         return platform.height;
     }
 
-    bool slide_platform_joined(const PoolMap& map, const SlidePlatform& platform, Side side)
+    bool slide_platform_joined(const PoolMap* map, SlidePlatform platform, Side side)
     {
         return side.on_columns() == platform.turn.facing().on_columns() && met(map, platform.col, platform.row, side, platform.height);
     }
 
-    usize joined_stations(const PoolMap& map, std::span<const std::optional<SlidePlatform>> platforms)
+    usize joined_stations(const PoolMap* map, std::span<const std::optional<SlidePlatform>> platforms)
     {
         usize joined = 0;
         bool counted = false; // Whether the station this piece is on is already counted
@@ -420,17 +423,17 @@ namespace rct3::park::pools
         return fit;
     }
 
-    bool pool_extra_fits(const PoolMap& map, i32 col, i32 row, const PoolExtraFit& fit, Side side)
+    bool pool_extra_fits(const PoolMap* map, i32 col, i32 row, const PoolExtraFit* fit, Side side)
     {
-        const auto square = map.at(col, row);
+        const auto square = map->at(col, row);
         if (!square)
             return false;
         const u32 wants = taken(fit, side);
         u32 used = 0;
-        for (const PoolExtra& e : map.extras)
+        for (const PoolExtra& e : map->extras)
             if (e.col == col && e.row == row)
-                used |= taken(e.fit, e.side);
-        return (wants & ~offered(map, *square)) == 0 && (wants & used) == 0;
+                used |= taken(&e.fit, e.side);
+        return (wants & ~offered(map, &*square)) == 0 && (wants & used) == 0;
     }
 
     std::vector<PoolWallPiece> pool_walls(u8 water) noexcept
@@ -463,11 +466,11 @@ namespace rct3::park::pools
         return out;
     }
 
-    u8 water_around(const PoolMap& map, const PoolSquare& square) noexcept
+    u8 water_around(const PoolMap* map, const PoolSquare* square) noexcept
     {
         const auto water = [&](i32 dc, i32 dr) {
-            const auto s = map.at(square.col + dc, square.row + dr, square.surface);
-            return s && s->kind == PoolKind::Water && s->surface == square.surface;
+            const auto s = map->at(square->col + dc, square->row + dr, square->surface);
+            return s && s->kind == PoolKind::Water && s->surface == square->surface;
         };
         u8 bits = 0;
         for (const Side side : kSides)
@@ -482,7 +485,7 @@ namespace rct3::park::pools
         return bits;
     }
 
-    bool pool_water_at(const PoolMap& map, const PoolSquare& square, f32 x, f32 z)
+    bool pool_water_at(const PoolMap* map, const PoolSquare* square, f32 x, f32 z)
     {
         constexpr f32 kCoping = 0.25f;   ///< Of a tile: how far a wall's coping reaches in from its side, as its pieces' models are made
         constexpr f32 kSweep = 5.0f / 3; ///< In tiles, a loose curve's water's radius, round a point 1.5 tiles out past its open corner, as its pieces' models curve
@@ -496,17 +499,17 @@ namespace rct3::park::pools
         for (const Side side : kSides)
             if (walled(side) && in(side) < kCoping)
                 return false;
-        const bool sweeping = sweeps(map, square);
+        const bool sweeping = sweeps(map, *square);
         for (const Side side : kSides)
         {
             const f32 a = in(side);
             const f32 b = in(side.right());
             if (!walled(side) && !walled(side.right()) && (water & (kNextBoth << side.value)) == 0 && std::hypot(a, b) < kCoping)
                 return false;
-            if (!walled(side) || !walled(side.right()) || sweeping || square.edge == PoolEdge::Straight)
+            if (!walled(side) || !walled(side.right()) || sweeping || square->edge == PoolEdge::Straight)
                 continue;
             const bool two_walls = !walled(side.opposite()) && !walled(side.left());
-            if (square.edge == PoolEdge::Diagonal)
+            if (square->edge == PoolEdge::Diagonal)
             {
                 // Cut across from where one coping meets the open side to where the other does.
                 if (two_walls && a + b < 1 + kCoping)
@@ -524,26 +527,26 @@ namespace rct3::park::pools
         // A loose curve's water, in its corner square and the squares either side.
         for (i32 k = -1; k < 4; ++k)
         {
-            const auto corner = k < 0 ? std::optional<const PoolSquare&>(square) : water_beside(map, square, kSides[static_cast<usize>(k)]);
+            const auto corner = k < 0 ? std::optional<const PoolSquare&>(*square) : water_beside(map, square, kSides[static_cast<usize>(k)]);
             if (!sweeps(map, corner))
                 continue;
-            const auto walls = pool_walls(water_around(map, *corner));
+            const auto walls = pool_walls(water_around(map, &*corner));
             const auto [ac, ar] = walls[0].side.step();
             const auto [bc, br] = walls[0].side.right().step();
-            const f32 cx = static_cast<f32>(corner->col - square.col) - 1.5f * static_cast<f32>(ac + bc);
-            const f32 cz = static_cast<f32>(corner->row - square.row) - 1.5f * static_cast<f32>(ar + br);
+            const f32 cx = static_cast<f32>(corner->col - square->col) - 1.5f * static_cast<f32>(ac + bc);
+            const f32 cz = static_cast<f32>(corner->row - square->row) - 1.5f * static_cast<f32>(ar + br);
             if (std::hypot(x - cx, z - cz) > kSweep)
                 return false;
         }
         return true;
     }
 
-    std::vector<PoolPiece> pool_pieces(const PoolMap& map, const PoolSquare& square, std::span<const PoolOpening> openings)
+    std::vector<PoolPiece> pool_pieces(const PoolMap* map, const PoolSquare* square, std::span<const PoolOpening> openings)
     {
         std::vector<PoolPiece> out;
-        if (square.kind == PoolKind::PathSlope || square.kind == PoolKind::PathStairs)
-            return { { square.kind == PoolKind::PathSlope ? "PathSlope" : "PathStairs", square.surface, ModelTurn::toward(square.side) } };
-        if (square.kind == PoolKind::Path)
+        if (square->kind == PoolKind::PathSlope || square->kind == PoolKind::PathStairs)
+            return { { square->kind == PoolKind::PathSlope ? "PathSlope" : "PathStairs", square->surface, ModelTurn::toward(square->side) } };
+        if (square->kind == PoolKind::Path)
         {
             // One piece, its shape from the sides where something joins it, turned as saved parks show.
             u8 joins = 0;
@@ -553,93 +556,93 @@ namespace rct3::park::pools
             const auto count = std::popcount(joins);
             const auto has = [&](Side side) { return (joins & side.bit()) != 0; };
             if (count == 4)
-                return { { "PathXRoads", square.surface, { } } };
+                return { { "PathXRoads", square->surface, { } } };
             for (const Side side : kSides)
             {
                 // Turned so its closed side, its model's side 1, is the side nothing joins.
                 if (count == 3 && !has(side))
-                    return { { "PathTJunction", square.surface, ModelTurn::toward(side.left()) } };
+                    return { { "PathTJunction", square->surface, ModelTurn::toward(side.left()) } };
                 if (count == 2 && has(side) && has(side.right()))
-                    return { { "PathCorner", square.surface, ModelTurn::toward(side) } };
+                    return { { "PathCorner", square->surface, ModelTurn::toward(side) } };
             }
             // Straight, along the sides joined, or with none the way it was laid: a trail's first piece joins only
             // the pool's paving or a slide's platform, and runs on from it.
             constexpr ModelTurn kAlongRows { 2 };    ///< The straight piece running from row to row, as saved parks show
             constexpr ModelTurn kAlongColumns { 3 }; ///< Running from column to column
-            const bool across = count > 0 ? has(Side::kNextCol) || has(Side::kColBefore) : square.side.on_columns();
-            return { { "PathStraight", square.surface, across ? kAlongColumns : kAlongRows } };
+            const bool across = count > 0 ? has(Side::kNextCol) || has(Side::kColBefore) : square->side.on_columns();
+            return { { "PathStraight", square->surface, across ? kAlongColumns : kAlongRows } };
         }
-        const i32 floor = square.surface - square.depth;
+        const i32 floor = square->surface - square->depth;
         const auto stack = [&](const std::array<std::string_view, 3>& names, ModelTurn turn) {
-            for (i32 h = floor; h <= square.surface; ++h)
-                out.push_back({ names[h == floor ? 0 : h == square.surface ? 2 : 1], h, turn });
+            for (i32 h = floor; h <= square->surface; ++h)
+                out.push_back({ names[h == floor ? 0 : h == square->surface ? 2 : 1], h, turn });
         };
-        if (square.kind == PoolKind::Water)
+        if (square->kind == PoolKind::Water)
         {
             out.push_back({ "Base", floor, { } });
             for (const PoolWallPiece& wall : pool_walls(water_around(map, square)))
             {
-                const auto [names, side] = wall_stack(map, square, wall);
+                const auto [names, side] = wall_stack(map, square, &wall);
                 stack(names, ModelTurn::toward(side));
             }
         }
         else
         {
             stack({ "SolidBot", "SolidMid", "SolidTop" }, { });
-            if (square.kind == PoolKind::Jacuzzi)
+            if (square->kind == PoolKind::Jacuzzi)
                 out.back().symbol = "Jacuzzi";
         }
-        if (square.kind == PoolKind::Stairs)
+        if (square->kind == PoolKind::Stairs)
         {
             // Its foot on the surface in place of the paving, each unit up a quarter turn back round, its top
             // a unit under the level it climbs to.
-            const i32 climb = std::max(square.board, kLowestStairs);
-            const ModelTurn foot = ModelTurn::toward(square.side);
-            out.back() = { "StairsBase", square.surface, foot };
+            const i32 climb = std::max(square->board, kLowestStairs);
+            const ModelTurn foot = ModelTurn::toward(square->side);
+            out.back() = { "StairsBase", square->surface, foot };
             for (i32 k = 1; k + 1 < climb; ++k)
-                out.push_back({ "StairsMid", square.surface + k, foot.turned(-k) });
-            out.push_back({ "StairsTop", square.surface + climb - 1, foot.turned(1 - climb) });
+                out.push_back({ "StairsMid", square->surface + k, foot.turned(-k) });
+            out.push_back({ "StairsTop", square->surface + climb - 1, foot.turned(1 - climb) });
         }
-        if (square.kind == PoolKind::HighDive)
+        if (square->kind == PoolKind::HighDive)
         {
             // Its foot on the surface, a stretch of ladder and a board for each level but the last, and the top
             // board; turned, as saved parks show, a half turn from the side it faces.
-            const ModelTurn turn = ModelTurn::toward(square.side.opposite());
-            const i32 levels = std::max(square.board / kBoardLevel, 1);
-            out.push_back({ "DBBase", square.surface, turn });
+            const ModelTurn turn = ModelTurn::toward(square->side.opposite());
+            const i32 levels = std::max(square->board / kBoardLevel, 1);
+            out.push_back({ "DBBase", square->surface, turn });
             for (i32 level = 0; level + 1 < levels; ++level)
             {
-                out.push_back({ "DBMidBoard", square.surface + 2 + kBoardLevel * level, turn });
-                out.push_back({ "DBMid", square.surface + 3 + kBoardLevel * level, turn });
+                out.push_back({ "DBMidBoard", square->surface + 2 + kBoardLevel * level, turn });
+                out.push_back({ "DBMid", square->surface + 3 + kBoardLevel * level, turn });
             }
-            out.push_back({ "DBTopBoard", square.surface + 2 + kBoardLevel * (levels - 1), turn });
+            out.push_back({ "DBTopBoard", square->surface + 2 + kBoardLevel * (levels - 1), turn });
         }
         for (const Side side : kSides)
         {
             const auto [dc, dr] = side.step();
-            const bool room = std::ranges::any_of(map.rooms, [&](const PoolRoom& r) { return r.col == square.col + dc && r.row == square.row + dr && r.side.opposite() == side; });
-            const auto next = map.at(square.col + dc, square.row + dr, square.surface);
+            const bool room = std::ranges::any_of(map->rooms, [&](const PoolRoom& r) { return r.col == square->col + dc && r.row == square->row + dr && r.side.opposite() == side; });
+            const auto next = map->at(square->col + dc, square->row + dr, square->surface);
             // Open where a way up or down meets it: a ramp on it climbing at that side, a ramp beside it climbing up
             // to it, or the top of a staircase beside it.
-            const auto own_ramp = ramp_between(map, square.col, square.row, side);
-            const auto ramp_up = ramp_between(map, square.col + dc, square.row + dr, side.opposite());
-            const bool stairs_up = std::ranges::any_of(map.squares, [&](const PoolSquare& s) { return s.kind == PoolKind::Stairs && s.col == square.col + dc && s.row == square.row + dr && s.surface + std::max(s.board, kLowestStairs) == square.surface; });
-            const bool way = (own_ramp && own_ramp->first == square.surface) || (ramp_up && ramp_up->second == square.surface) || stairs_up;
-            if (!room && !way && !opened(openings, square, side) && (!next || next->surface != square.surface))
-                out.push_back({ "Railing", square.surface, ModelTurn::toward(side) });
+            const auto own_ramp = ramp_between(map, square->col, square->row, side);
+            const auto ramp_up = ramp_between(map, square->col + dc, square->row + dr, side.opposite());
+            const bool stairs_up = std::ranges::any_of(map->squares, [&](const PoolSquare& s) { return s.kind == PoolKind::Stairs && s.col == square->col + dc && s.row == square->row + dr && s.surface + std::max(s.board, kLowestStairs) == square->surface; });
+            const bool way = (own_ramp && own_ramp->first == square->surface) || (ramp_up && ramp_up->second == square->surface) || stairs_up;
+            if (!room && !way && !opened(openings, square, side) && (!next || next->surface != square->surface))
+                out.push_back({ "Railing", square->surface, ModelTurn::toward(side) });
             // A staircase's top is railed where no square meets it.
-            const i32 top = square.surface + std::max(square.board, kLowestStairs);
-            if (const auto above = map.at(square.col + dc, square.row + dr, top); square.kind == PoolKind::Stairs && (!above || above->surface != top))
+            const i32 top = square->surface + std::max(square->board, kLowestStairs);
+            if (const auto above = map->at(square->col + dc, square->row + dr, top); square->kind == PoolKind::Stairs && (!above || above->surface != top))
                 out.push_back({ "Railing", top, ModelTurn::toward(side) });
         }
         return out;
     }
 
-    std::vector<save::model::PlacedObject> pool_objects(const PoolMap& map, std::string_view overlay, u64 last_id, std::span<const PoolOpening> openings)
+    std::vector<save::model::PlacedObject> pool_objects(const PoolMap* map, std::string_view overlay, u64 last_id, std::span<const PoolOpening> openings)
     {
         std::vector<save::model::PlacedObject> out;
-        for (const PoolSquare& square : map.squares)
-            for (const PoolPiece& piece : pool_pieces(map, square, openings))
+        for (const PoolSquare& square : map->squares)
+            for (const PoolPiece& piece : pool_pieces(map, &square, openings))
             {
                 save::model::PlacedObject& o = out.emplace_back();
                 o.id = ++last_id;
@@ -657,9 +660,9 @@ namespace rct3::park::pools
                 o.force_absolute_height = true;
                 o.rotation = piece.turn.value;
             }
-        for (const PoolExtra& e : map.extras)
+        for (const PoolExtra& e : map->extras)
         {
-            const auto square = map.at(e.col, e.row);
+            const auto square = map->at(e.col, e.row);
             save::model::PlacedObject& o = out.emplace_back();
             o.id = ++last_id;
             o.owner_ref = o.id;
@@ -672,7 +675,7 @@ namespace rct3::park::pools
             o.force_absolute_height = true;
             o.rotation = ModelTurn::toward(e.side).value;
         }
-        for (const PoolRoom& r : map.rooms)
+        for (const PoolRoom& r : map->rooms)
         {
             const auto square = beside(map, r.col, r.row, r.side);
             save::model::PlacedObject& o = out.emplace_back();
@@ -691,30 +694,30 @@ namespace rct3::park::pools
         return out;
     }
 
-    std::vector<save::model::PoolWater> pool_water(const PoolMap& map)
+    std::vector<save::model::PoolWater> pool_water(const PoolMap* map)
     {
         std::vector<save::model::PoolWater> out;
-        for (const PoolSquare& s : map.squares)
+        for (const PoolSquare& s : map->squares)
             if (s.kind == PoolKind::Water)
                 out.push_back({ s.col, s.row, s.surface, s.depth });
         return out;
     }
 
-    void drop_saved_pool_pieces(const PoolMap& map, std::string_view overlay, std::vector<save::model::PlacedObject>& objects)
+    void drop_saved_pool_pieces(const PoolMap* map, std::string_view overlay, std::vector<save::model::PlacedObject>* objects)
     {
         std::set<std::string, std::less<>> laid;
         for (const save::model::PlacedObject& o : pool_objects(map, overlay, 0))
             laid.insert(o.symbol);
         const auto same_overlay = [&](std::string_view o) { return std::ranges::equal(o, overlay, [](char a, char b) { return strings::ascii_lower(a == '\\' ? '/' : a) == strings::ascii_lower(b == '\\' ? '/' : b); }); };
-        std::erase_if(objects, [&](const save::model::PlacedObject& o) { return same_overlay(o.overlay) && laid.contains(o.symbol); });
+        std::erase_if(*objects, [&](const save::model::PlacedObject& o) { return same_overlay(o.overlay) && laid.contains(o.symbol); });
     }
 
-    void dig_under_pools(PoolMap& map, save::model::TerrainGrid& grid)
+    void dig_under_pools(PoolMap* map, save::model::TerrainGrid* grid)
     {
-        for (PoolSquare& s : map.squares)
-            if (grid.contains(s.col, s.row))
+        for (PoolSquare& s : map->squares)
+            if (grid->contains(s.col, s.row))
             {
-                auto& corners = grid.at(s.col, s.row).corners;
+                auto& corners = grid->at(s.col, s.row).corners;
                 const auto floor = static_cast<f32>(s.surface - s.depth);
                 if (std::ranges::any_of(corners, [&](f32 h) { return h > floor; }))
                     s.ground = s.ground.value_or(corners);
@@ -723,33 +726,33 @@ namespace rct3::park::pools
             }
     }
 
-    units::Money pool_build_cost(std::span<const i32, 18> prices, const PoolSquare& square) noexcept
+    units::Money pool_build_cost(std::span<const i32, 18> prices, const PoolSquare* square) noexcept
     {
-        return price(prices, square, kBuild);
+        return price(prices, square, &kBuild);
     }
 
-    units::Money pool_refund(std::span<const i32, 18> prices, const PoolSquare& square) noexcept
+    units::Money pool_refund(std::span<const i32, 18> prices, const PoolSquare* square) noexcept
     {
-        return price(prices, square, kRefund);
+        return price(prices, square, &kRefund);
     }
 
-    bool pool_room_fits(const PoolMap& map, i32 col, i32 row, Side side)
+    bool pool_room_fits(const PoolMap* map, i32 col, i32 row, Side side)
     {
         const auto square = beside(map, col, row, side);
         const auto [dc, dr] = side.step();
-        const bool taken = std::ranges::any_of(map.rooms, [&](const PoolRoom& r) {
+        const bool taken = std::ranges::any_of(map->rooms, [&](const PoolRoom& r) {
             const auto [rc, rr] = r.side.step();
             return (r.col == col && r.row == row) || (r.col + rc == col + dc && r.row + rr == row + dr);
         });
-        return !map.at(col, row) && square && square->kind == PoolKind::Tile && !taken;
+        return !map->at(col, row) && square && square->kind == PoolKind::Tile && !taken;
     }
 
-    std::vector<save::model::Tile> pool_complex(const PoolMap& map, usize room)
+    std::vector<save::model::Tile> pool_complex(const PoolMap* map, usize room)
     {
         std::vector<save::model::Tile> complex;
-        if (room >= map.rooms.size())
+        if (room >= map->rooms.size())
             return { };
-        if (const auto first = beside(map, map.rooms[room].col, map.rooms[room].row, map.rooms[room].side))
+        if (const auto first = beside(map, map->rooms[room].col, map->rooms[room].row, map->rooms[room].side))
             complex.push_back({ first->col, first->row });
         for (usize i = 0; i < complex.size(); ++i)
             for (const Side side : kSides)
@@ -758,41 +761,41 @@ namespace rct3::park::pools
         return complex;
     }
 
-    std::vector<usize> pool_complex_rooms(const PoolMap& map, usize room)
+    std::vector<usize> pool_complex_rooms(const PoolMap* map, usize room)
     {
         const std::vector<save::model::Tile> complex = pool_complex(map, room);
         std::vector<usize> out;
-        for (usize i = 0; i < map.rooms.size(); ++i)
-            if (const auto square = beside(map, map.rooms[i].col, map.rooms[i].row, map.rooms[i].side); square && std::ranges::contains(complex, save::model::Tile { square->col, square->row }))
+        for (usize i = 0; i < map->rooms.size(); ++i)
+            if (const auto square = beside(map, map->rooms[i].col, map->rooms[i].row, map->rooms[i].side); square && std::ranges::contains(complex, save::model::Tile { square->col, square->row }))
                 out.push_back(i);
         return out;
     }
 
-    units::Money lay_pool(PoolMap& map, std::span<const i32, 18> prices, std::span<const PoolSquare> squares)
+    units::Money lay_pool(PoolMap* map, std::span<const i32, 18> prices, std::span<const PoolSquare> squares)
     {
         units::Money cost;
         for (const PoolSquare& square : squares)
         {
-            const auto in_the_way = [&](const PoolSquare& s) { return s.col == square.col && s.row == square.row && !stacked(s, square); };
-            const auto was = std::ranges::find_if(map.squares, in_the_way);
-            if (was == map.squares.end())
+            const auto in_the_way = [&](const PoolSquare& s) { return s.col == square.col && s.row == square.row && !stacked(&s, &square); };
+            const auto was = std::ranges::find_if(map->squares, in_the_way);
+            if (was == map->squares.end())
             {
-                cost += pool_build_cost(prices, square);
-                map.squares.push_back(square);
+                cost += pool_build_cost(prices, &square);
+                map->squares.push_back(square);
             }
-            else if (!same(*was, square))
+            else if (!same(&*was, &square))
             {
                 // It takes the place of every square in its way, and keeps the ground the first had dug.
-                cost += pool_build_cost(prices, square) + pool_refund(prices, *was);
+                cost += pool_build_cost(prices, &square) + pool_refund(prices, &*was);
                 const auto ground = was->ground;
                 *was = square;
                 was->ground = ground;
-                const usize kept = static_cast<usize>(was - map.squares.begin());
-                for (usize i = map.squares.size(); i-- > 0;)
-                    if (i != kept && in_the_way(map.squares[i]))
+                const usize kept = static_cast<usize>(was - map->squares.begin());
+                for (usize i = map->squares.size(); i-- > 0;)
+                    if (i != kept && in_the_way(map->squares[i]))
                     {
-                        cost += pool_refund(prices, map.squares[i]);
-                        map.squares.erase(map.squares.begin() + static_cast<std::ptrdiff_t>(i));
+                        cost += pool_refund(prices, &map->squares[i]);
+                        map->squares.erase(map->squares.begin() + static_cast<std::ptrdiff_t>(i));
                     }
                 cost += clear_extras(map, square.col, square.row);
             }
@@ -803,25 +806,25 @@ namespace rct3::park::pools
         return cost;
     }
 
-    units::Money take_up_pool(PoolMap& map, std::span<const i32, 18> prices, save::model::Tile a, save::model::Tile b, std::optional<i32> level)
+    units::Money take_up_pool(PoolMap* map, std::span<const i32, 18> prices, save::model::Tile a, save::model::Tile b, std::optional<i32> level)
     {
         const auto [c0, c1] = std::minmax(a.col, b.col);
         const auto [r0, r1] = std::minmax(a.row, b.row);
         units::Money cost;
         // Each square going, marked first: which of a stack is nearest the level is seen before any goes.
-        std::vector<bool> going(map.squares.size());
-        for (usize i = 0; i < map.squares.size(); ++i)
+        std::vector<bool> going(map->squares.size());
+        for (usize i = 0; i < map->squares.size(); ++i)
         {
-            const PoolSquare& s = map.squares[i];
-            going[i] = s.col >= c0 && s.col <= c1 && s.row >= r0 && s.row <= r1 && (!level || &*map.at(s.col, s.row, *level) == &s);
+            const PoolSquare& s = map->squares[i];
+            going[i] = s.col >= c0 && s.col <= c1 && s.row >= r0 && s.row <= r1 && (!level || &*map->at(s.col, s.row, *level) == &s);
         }
-        for (usize i = map.squares.size(); i-- > 0;)
+        for (usize i = map->squares.size(); i-- > 0;)
             if (going[i])
             {
-                cost += pool_refund(prices, map.squares[i]);
-                map.squares.erase(map.squares.begin() + static_cast<std::ptrdiff_t>(i));
+                cost += pool_refund(prices, &map->squares[i]);
+                map->squares.erase(map->squares.begin() + static_cast<std::ptrdiff_t>(i));
             }
-        std::erase_if(map.extras, [&](const PoolExtra& e) {
+        std::erase_if(map->extras, [&](const PoolExtra& e) {
             if (e.col < c0 || e.col > c1 || e.row < r0 || e.row > r1)
                 return false;
             cost += e.refund;
@@ -831,11 +834,11 @@ namespace rct3::park::pools
         return cost;
     }
 
-    PoolMap saved_pools(const save::model::WorldModel& world, std::span<const save::model::PlacedObject> objects)
+    PoolMap saved_pools(const save::model::WorldModel* world, std::span<const save::model::PlacedObject> objects)
     {
         constexpr i32 kWater = 0, kStairs = 2, kHighDive = 3, kSpa = 4, kPath = 5, kPathSlope = 6, kPathStairs = 7; // Of the stored types
         PoolMap map;
-        for (const save::model::PoolSegmentState& s : world.pool_segments)
+        for (const save::model::PoolSegmentState& s : world->pool_segments)
         {
             PoolSquare& square = map.squares.emplace_back(PoolSquare { .col = s.col, .row = s.row, .surface = s.surface, .depth = s.depth });
             if (s.ground && std::ranges::any_of(*s.ground, [&](f32 h) { return h > static_cast<f32>(s.surface - s.depth); }))
@@ -852,7 +855,7 @@ namespace rct3::park::pools
         for (usize i = 0; i < map.squares.size(); ++i)
         {
             PoolSquare& square = map.squares[i];
-            const auto side = static_cast<u32>(world.pool_segments[i].side);
+            const auto side = static_cast<u32>(world->pool_segments[i].side);
             if ((square.kind == PoolKind::HighDive || square.kind == PoolKind::Stairs) && std::has_single_bit(side) && side < 16)
             {
                 square.side = kStoredSides[static_cast<usize>(std::countr_zero(side))];
@@ -866,19 +869,19 @@ namespace rct3::park::pools
                     break;
                 }
         }
-        for (const save::model::ChangingRoomState& room : world.changing_rooms)
+        for (const save::model::ChangingRoomState& room : world->changing_rooms)
         {
             const auto object = std::ranges::find(objects, room.object_ref, &save::model::PlacedObject::id);
-            const auto segment = std::ranges::find(world.pool_segments, room.segment, &save::model::PoolSegmentState::id);
-            if (object == objects.end() || segment == world.pool_segments.end())
+            const auto segment = std::ranges::find(world->pool_segments, room.segment, &save::model::PoolSegmentState::id);
+            if (object == objects.end() || segment == world->pool_segments.end())
                 continue;
             const auto side = Side::towards(segment->col - object->col, segment->row - object->row);
             if (!side)
                 continue;
-            const auto complex = std::ranges::find(world.pool_complexes, segment->complex, &save::model::PoolComplexState::index);
-            const bool named = complex != world.pool_complexes.end() && !complex->name.starts_with("%ME%");
-            map.rooms.push_back({ .symbol = object->symbol, .overlay = object->overlay, .col = object->col, .row = object->row, .side = *side, .ticket = complex != world.pool_complexes.end() ? complex->ticket.value : kPoolTicket, .open = room.open, .complex_name = named ? complex->name : std::string(), .fluid = static_cast<u8>(std::clamp(room.fluid, 0, 2)), .saved = room });
-            if (complex != world.pool_complexes.end())
+            const auto complex = std::ranges::find(world->pool_complexes, segment->complex, &save::model::PoolComplexState::index);
+            const bool named = complex != world->pool_complexes.end() && !complex->name.starts_with("%ME%");
+            map.rooms.push_back({ .symbol = object->symbol, .overlay = object->overlay, .col = object->col, .row = object->row, .side = *side, .ticket = complex != world->pool_complexes.end() ? complex->ticket.value : kPoolTicket, .open = room.open, .complex_name = named ? complex->name : std::string(), .fluid = static_cast<u8>(std::clamp(room.fluid, 0, 2)), .saved = room });
+            if (complex != world->pool_complexes.end())
             {
                 map.rooms.back().waves = { .height = complex->wave_height, .frequency = complex->wave_frequency, .on = complex->wave_on, .every = complex->wave_every };
                 map.rooms.back().dirt = complex->dirt;

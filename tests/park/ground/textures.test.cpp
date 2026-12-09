@@ -21,8 +21,9 @@ TEST_CASE("cliff faces are told from land surfaces by their name")
 TEST_CASE("an overlay that is not there is an error")
 {
     GroundImages images;
-    CHECK_FALSE(add_ground_images(images, "no such overlay.ovl").has_value());
-    CHECK_FALSE(ground_surfaces("no such overlay.ovl").has_value());
+    const std::filesystem::path path_2 = "no such overlay.ovl";
+    CHECK_FALSE(add_ground_images(&images, &path_2).has_value());
+    CHECK_FALSE(ground_surfaces(&path_2).has_value());
     CHECK(images.empty());
 }
 
@@ -44,7 +45,7 @@ TEST_CASE("a queue's mask leaves its dark parts to the ground below")
     mask.palette[1] = { 255, 255, 255 };
     mask.palette[2] = { 102, 102, 102 };
     mask.indices = { 0, 1, 2 };
-    apply_queue_mask(picture, mask);
+    apply_queue_mask(&picture, &mask);
     CHECK(picture.pixels[3] == 0);
     CHECK(picture.pixels[7] == 255);
     CHECK(picture.pixels[11] == 102);
@@ -53,7 +54,7 @@ TEST_CASE("a queue's mask leaves its dark parts to the ground below")
     SUBCASE("a mask of another size is left unused")
     {
         rct3::ovl::texture::RgbaImage other { 1, 1, { 9, 9, 9, 255 } };
-        apply_queue_mask(other, mask);
+        apply_queue_mask(&other, &mask);
         CHECK(other.pixels[3] == 255);
     }
 }
@@ -65,7 +66,7 @@ TEST_CASE("each cliff face gets the tunnel pictures nearest it in colour")
     images.emplace(ground_key(GroundPaint::Cliff, 0), plain(200, 40, 30));
     images.emplace(ground_key(GroundPaint::Cliff, 4), plain(20, 30, 220));
     const std::vector<TunnelPictures> styles { { plain(10, 10, 250), plain(0, 0, 1) }, { plain(250, 10, 10), plain(1, 0, 0) } };
-    add_tunnel_images(images, styles);
+    add_tunnel_images(&images, styles);
     CHECK(images.at(ground_key(GroundPaint::TunnelWall, 0)).pixels[0] == 250);
     CHECK(images.at(ground_key(GroundPaint::TunnelCeiling, 0)).pixels[0] == 1);
     CHECK(images.at(ground_key(GroundPaint::TunnelWall, 4)).pixels[2] == 250);

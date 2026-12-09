@@ -122,7 +122,7 @@ namespace rct3::scene::park::frame
                     simulation::park::post(scene->park.messages, { .text_key = std::string(key), .subject_name = name.empty() ? entry->symbol : strings::to_utf8(name), .build_item = item });
                 }
                 if (scene->research.invented.size() != had)
-                    scene->build.offer = rct3::park::BuildOffer(scene->park_model.content);
+                    scene->build.offer = rct3::park::BuildOffer(&scene->park_model.content);
                 // shortcut: an open list shows the progress it had when opened; refresh it if players watch it grow.
                 scene->build.researching = std::nullopt;
                 if (const auto progress = simulation::research_progress(scene->research, *scene->research_items))
@@ -328,7 +328,7 @@ namespace rct3::scene::park::frame
                 std::array<i32, 3> plants { };
                 if (std::ranges::contains(goals.conditions, save::model::ConditionKind::SceneryItems, &save::model::Condition::kind))
                     for (const save::model::PlacedObject& o : scene->objects)
-                        if (const auto model = scene->models.find(rct3::park::object::model_ref(o)); !o.hidden && scene->grid.contains(o.col, o.row) && model != scene->models.end())
+                        if (const auto model = scene->models.find(rct3::park::object::model_ref(&o)); !o.hidden && scene->grid.contains(o.col, o.row) && model != scene->models.end())
                             switch (static_cast<rct3::park::ItemCategory>(model->second.category))
                             {
                                 case rct3::park::ItemCategory::Tree:
@@ -462,7 +462,7 @@ namespace rct3::scene::park::frame
                     const std::optional<i32> in = o.hidden ? std::nullopt : scene->enclosures.at(o.col, o.row);
                     if (!in || static_cast<usize>(*in) >= scene->enclosure_sites.size())
                         continue;
-                    const auto model = scene->models.find(rct3::park::object::model_key(o));
+                    const auto model = scene->models.find(rct3::park::object::model_key(&o));
                     if (model != scene->models.end() && model->second.category <= std::to_underlying(rct3::park::ItemCategory::Flowers))
                         ++scene->enclosure_sites[static_cast<usize>(*in)].plants;
                 }

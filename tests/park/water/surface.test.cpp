@@ -53,12 +53,15 @@ TEST_CASE("the reflected heights are those covering most of the view, below the 
     square(water, 50, -50, -50, 100); // Above the eye
     const WaterSurface s = water_surface(water);
     const glm::vec3 eye { 0, 20, 0 };
-    const std::vector<f32> one = reflection_levels(s, looking_down(eye), eye, 1);
+    const auto mat4 = looking_down(eye);
+    const std::vector<f32> one = reflection_levels(&s, &mat4, eye, 1);
     REQUIRE(one.size() == 1);
     CHECK(one[0] == doctest::Approx(0));
-    const std::vector<f32> two = reflection_levels(s, looking_down(eye), eye, 2);
+    const auto mat4_2 = looking_down(eye);
+    const std::vector<f32> two = reflection_levels(&s, &mat4_2, eye, 2);
     CHECK(two.size() == 2);
-    CHECK(reflection_levels(s, looking_down(eye), eye, 0).empty());
+    const auto mat4_3 = looking_down(eye);
+    CHECK(reflection_levels(&s, &mat4_3, eye, 0).empty());
 }
 
 TEST_CASE("water close in height to a reflected one shares it")
@@ -68,7 +71,8 @@ TEST_CASE("water close in height to a reflected one shares it")
     square(water, 0.25f, -2, -2, 4);
     const WaterSurface s = water_surface(water);
     const glm::vec3 eye { 0, 20, 0 };
-    const std::vector<f32> levels = reflection_levels(s, looking_down(eye), eye, 2);
+    const auto mat4 = looking_down(eye);
+    const std::vector<f32> levels = reflection_levels(&s, &mat4, eye, 2);
     REQUIRE(levels.size() == 1); // The pool borrows the lake's
     CHECK(reflection_for(0.25f, levels) == 0);
     CHECK_FALSE(reflection_for(3, levels));
@@ -92,7 +96,7 @@ TEST_CASE("an oblique near plane puts depth 0 on the plane and keeps the far cor
     // Keep what is above y = 1 seen through the camera mirrored: the eye mirrored is below the plane.
     const glm::mat4 mirrored = m * mirror(1);
     const glm::vec4 plane { 0, 1, 0, -1 };
-    const glm::mat4 clipped = oblique_clip(mirrored, plane);
+    const glm::mat4 clipped = oblique_clip(&mirrored, plane);
     for (const glm::vec3 on : { glm::vec3(0, 1, 0), glm::vec3(5, 1, 10), glm::vec3(-8, 1, 40) })
     {
         const glm::vec4 c = clipped * glm::vec4(on, 1);
@@ -106,7 +110,7 @@ TEST_CASE("an oblique near plane puts depth 0 on the plane and keeps the far cor
     const glm::vec4 p { 3, 7, 20, 1 };
     CHECK((clipped * p).x == doctest::Approx((mirrored * p).x));
     CHECK((clipped * p).w == doctest::Approx((mirrored * p).w));
-    const glm::vec4 r = reflection_transform(m, 1) * glm::vec4(0, 1 - kReflectionClipBias, 0, 1);
+    const glm::vec4 r = reflection_transform(&m, 1) * glm::vec4(0, 1 - kReflectionClipBias, 0, 1);
     CHECK(r.z / r.w == doctest::Approx(0).epsilon(1e-3));
 }
 
@@ -116,12 +120,12 @@ TEST_CASE("a line of sight meets the nearest water it crosses, not beside it")
     square(water, 0, 0, 0, 4);
     square(water, 2, 0, 0, 4);
     const WaterSurface s = water_surface(water);
-    const auto hit = water_hit({ { 1, 10, 1 }, { 0, -1, 0 } }, s);
+    const auto hit = water_hit({ { 1, 10, 1 }, { 0, -1, 0 } }, &s);
     REQUIRE(hit);
     CHECK(*hit == doctest::Approx(8)); // The upper one
-    CHECK_FALSE(water_hit({ { 9, 10, 1 }, { 0, -1, 0 } }, s));
-    CHECK_FALSE(water_hit({ { 1, 10, 1 }, { 0, 1, 0 } }, s));
-    CHECK_FALSE(water_hit({ { 1, 10, 1 }, { 1, 0, 0 } }, s));
+    CHECK_FALSE(water_hit({ { 9, 10, 1 }, { 0, -1, 0 } }, &s));
+    CHECK_FALSE(water_hit({ { 1, 10, 1 }, { 0, 1, 0 } }, &s));
+    CHECK_FALSE(water_hit({ { 1, 10, 1 }, { 1, 0, 0 } }, &s));
 }
 
 TEST_CASE("a point is under the water whose surface stands over it, and nowhere else")
@@ -130,12 +134,12 @@ TEST_CASE("a point is under the water whose surface stands over it, and nowhere 
     square(water, 0, 0, 0, 4);
     square(water, 5, 10, 0, 4);
     const WaterSurface s = water_surface(water);
-    const auto under = water_above(s, { 1, -0.5f, 1 });
+    const auto under = water_above(&s, { 1, -0.5f, 1 });
     REQUIRE(under);
     CHECK(under->level == doctest::Approx(0));
     CHECK(under->colour.a == doctest::Approx(0.6f));
-    CHECK(water_above(s, { 11, 4, 1 })->level == doctest::Approx(5));
-    CHECK_FALSE(water_above(s, { 1, 0.5f, 1 }));  // Above the surface
-    CHECK_FALSE(water_above(s, { 6, -0.5f, 1 })); // Below its height but beside the water
-    CHECK_FALSE(water_above(s, { 1, -0.5f, 9 }));
+    CHECK(water_above(&s, { 11, 4, 1 })->level == doctest::Approx(5));
+    CHECK_FALSE(water_above(&s, { 1, 0.5f, 1 }));  // Above the surface
+    CHECK_FALSE(water_above(&s, { 6, -0.5f, 1 })); // Below its height but beside the water
+    CHECK_FALSE(water_above(&s, { 1, -0.5f, 9 }));
 }

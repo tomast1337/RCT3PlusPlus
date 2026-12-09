@@ -22,13 +22,13 @@ namespace
     {
         SupportSets sets;
         for (const auto& [symbol, levels] : { std::pair { "Mid1", 1 }, std::pair { "Mid2", 2 }, std::pair { "Mid4", 4 }, std::pair { "Mid8", 8 } })
-            add_support_piece(sets, kGroup, kSupportMiddleType, symbol, levels);
-        add_support_piece(sets, kGroup, kSupportFootType, "Foot", 1);
-        add_support_piece(sets, kGroup, kSupportDeepFootType, "DeepFoot", 1);
-        add_support_piece(sets, kGroup, kSupportTopType, "Head", 1);
-        add_support_piece(sets, kGroup, kSupportCapType, "Lid", 1);
-        add_support_piece(sets, kGroup, kSupportBeamType, "ShortBeam", 1);
-        add_support_piece(sets, kGroup, kSupportBeamType, "LongBeam", 1);
+            add_support_piece(&sets, kGroup, kSupportMiddleType, symbol, levels);
+        add_support_piece(&sets, kGroup, kSupportFootType, "Foot", 1);
+        add_support_piece(&sets, kGroup, kSupportDeepFootType, "DeepFoot", 1);
+        add_support_piece(&sets, kGroup, kSupportTopType, "Head", 1);
+        add_support_piece(&sets, kGroup, kSupportCapType, "Lid", 1);
+        add_support_piece(&sets, kGroup, kSupportBeamType, "ShortBeam", 1);
+        add_support_piece(&sets, kGroup, kSupportBeamType, "LongBeam", 1);
         return sets;
     }
 
@@ -128,25 +128,31 @@ TEST_CASE("a footprint's squares start at the object's tile and turn with it")
     save::model::PlacedObject o;
     o.col = 5;
     o.row = 5;
-    CHECK(footprint_tiles(o, f) == std::vector<save::model::Tile> { { 5, 5 }, { 6, 5 }, { 7, 5 } });
+    CHECK(footprint_tiles(&o, &f) == std::vector<save::model::Tile> { { 5, 5 }, { 6, 5 }, { 7, 5 } });
     o.rotation = 1;
-    CHECK(footprint_tiles(o, f) == std::vector<save::model::Tile> { { 5, 7 }, { 5, 6 }, { 5, 5 } });
+    CHECK(footprint_tiles(&o, &f) == std::vector<save::model::Tile> { { 5, 7 }, { 5, 6 }, { 5, 5 } });
 }
 
 TEST_CASE("a column under track on the ground: deep foot, middles lined up on their heights, top piece")
 {
     Park park;
     park.add("Straight", track_square(), 3, 3, 10);
-    const BuiltSupports built = support_columns(park.objects, park.models, { }, flat_grid(8, 2), girders(), 100);
+    const auto support_sets = girders();
+    const auto terrain_grid = flat_grid(8, 2);
+    const BuiltSupports built = support_columns(park.objects, &park.models, { }, &terrain_grid, &support_sets, 100);
     using Stack = std::vector<std::pair<std::string, i32>>;
     CHECK(stack(built.pieces, 3, 3) == Stack { { "DeepFoot", 2 }, { "Mid1", 3 }, { "Mid4", 4 }, { "Mid1", 8 }, { "Head", 9 } });
     CHECK(built.fitted.empty());
     CHECK(built.pieces.front().id == 101);
     CHECK(built.pieces.front().force_absolute_height);
     // Models handed in by index stand for those looked up; none handed in means none.
-    const std::vector<const object::ObjectModel*> found { &park.models.at(object::model_key(park.objects[0])) };
-    CHECK(stack(support_columns(park.objects, park.models, { }, flat_grid(8, 2), girders(), 100, { }, std::nullopt, found).pieces, 3, 3) == stack(built.pieces, 3, 3));
-    CHECK(support_columns(park.objects, park.models, { }, flat_grid(8, 2), girders(), 100, { }, std::nullopt, std::vector<const object::ObjectModel*> { nullptr }).pieces.empty());
+    const std::vector<const object::ObjectModel*> found { &park.models.at(object::model_key(&park.objects[0])) };
+    const auto support_sets_2 = girders();
+    const auto terrain_grid_2 = flat_grid(8, 2);
+    CHECK(stack(support_columns(park.objects, &park.models, { }, &terrain_grid_2, &support_sets_2, 100, { }, std::nullopt, found).pieces, 3, 3) == stack(built.pieces, 3, 3));
+    const auto support_sets_3 = girders();
+    const auto terrain_grid_3 = flat_grid(8, 2);
+    CHECK(support_columns(park.objects, &park.models, { }, &terrain_grid_3, &support_sets_3, 100, { }, std::nullopt, std::vector<const object::ObjectModel*> { nullptr }).pieces.empty());
 }
 
 TEST_CASE("a column needs room above the ground and no ground path under it")
@@ -158,7 +164,9 @@ TEST_CASE("a column needs room above the ground and no ground path under it")
     path.col = 2;
     path.row = 2;
     const std::vector<save::model::PathTile> paths { path };
-    CHECK(support_columns(park.objects, park.models, paths, flat_grid(4, 2), girders(), 0).pieces.empty());
+    const auto support_sets = girders();
+    const auto terrain_grid = flat_grid(4, 2);
+    CHECK(support_columns(park.objects, &park.models, paths, &terrain_grid, &support_sets, 0).pieces.empty());
 }
 
 TEST_CASE("a raised path or queue piece reaching the ground keeps the column off it; one above the ground does not")
@@ -170,10 +178,14 @@ TEST_CASE("a raised path or queue piece reaching the ground keeps the column off
     low.col = 2;
     low.row = 2;
     low.elevation = save::model::PathElevation { .slope = 1, .quantised_height = 0 };
-    CHECK(support_columns(park.objects, park.models, std::vector { low }, flat_grid(4, 2), girders(), 0).pieces.empty());
+    const auto support_sets = girders();
+    const auto terrain_grid = flat_grid(4, 2);
+    CHECK(support_columns(park.objects, &park.models, std::vector { low }, &terrain_grid, &support_sets, 0).pieces.empty());
     save::model::PathTile high = low;
     high.elevation = save::model::PathElevation { .slope = 0, .quantised_height = 5 };
-    CHECK_FALSE(support_columns(park.objects, park.models, std::vector { high }, flat_grid(4, 2), girders(), 0).pieces.empty());
+    const auto support_sets_2 = girders();
+    const auto terrain_grid_2 = flat_grid(4, 2);
+    CHECK_FALSE(support_columns(park.objects, &park.models, std::vector { high }, &terrain_grid_2, &support_sets_2, 0).pieces.empty());
 }
 
 TEST_CASE("a column stands on track below only when that track or the set allows, a level clear of it")
@@ -183,7 +195,8 @@ TEST_CASE("a column stands on track below only when that track or the set allows
     park.add("Lower", track_square(), 3, 3, 10);
     const auto upper_foot = [&](const SupportSets& sets) {
         std::vector<i32> feet;
-        for (const save::model::PlacedObject& o : support_columns(park.objects, park.models, { }, flat_grid(8, 0), sets, 0).pieces)
+        const auto terrain_grid = flat_grid(8, 0);
+        for (const save::model::PlacedObject& o : support_columns(park.objects, &park.models, { }, &terrain_grid, &sets, 0).pieces)
         {
             if (o.symbol == "Foot")
                 feet.push_back(*o.base_height);
@@ -203,7 +216,9 @@ TEST_CASE("items that ask for every other tile get columns where column and row 
     f.alternate_tiles = true;
     park.add("Even", f, 2, 2, 10);
     park.add("Odd", f, 2, 3, 10);
-    const BuiltSupports built = support_columns(park.objects, park.models, { }, flat_grid(8, 0), girders(), 0);
+    const auto support_sets = girders();
+    const auto terrain_grid = flat_grid(8, 0);
+    const BuiltSupports built = support_columns(park.objects, &park.models, { }, &terrain_grid, &support_sets, 0);
     CHECK(stack(built.pieces, 2, 2).empty());
     CHECK_FALSE(stack(built.pieces, 2, 3).empty());
 }
@@ -224,7 +239,9 @@ TEST_CASE("a point near the middle of its third gets a column right under it, ca
     other.column.cell = { 0, 0 };
     f.points = { p, other };
     park.add("Dip", f, 5, 5, 10);
-    const BuiltSupports built = support_columns(park.objects, park.models, { }, flat_grid(8, 0), girders(), 0);
+    const auto support_sets = girders();
+    const auto terrain_grid = flat_grid(8, 0);
+    const BuiltSupports built = support_columns(park.objects, &park.models, { }, &terrain_grid, &support_sets, 0);
 
     const save::model::PlacedObject* lid = find(built, "Lid");
     REQUIRE(lid != nullptr);
@@ -254,7 +271,9 @@ TEST_CASE("a point away from its column is joined to it by the shortest beam tha
     p.column_height = 6;
     f.points = { p };
     park.add("Swerve", f, 5, 5, 10);
-    const BuiltSupports built = support_columns(park.objects, park.models, { }, flat_grid(8, 0), girders(), 0);
+    const auto support_sets = girders();
+    const auto terrain_grid = flat_grid(8, 0);
+    const BuiltSupports built = support_columns(park.objects, &park.models, { }, &terrain_grid, &support_sets, 0);
 
     const save::model::PlacedObject* beam = find(built, "LongBeam");
     REQUIRE(beam != nullptr);
@@ -280,14 +299,17 @@ TEST_CASE("a column over a raised path, a ride or scenery is left out, unless it
     park.add("Ride", ride, 6, 6, 1);
     park.add("OverRide", track_square(), 6, 6, 12);
     using Stack = std::vector<std::pair<std::string, i32>>;
-    const BuiltSupports built = support_columns(park.objects, park.models, { }, flat_grid(8, 0), girders(), 0);
+    const auto support_sets = girders();
+    const auto terrain_grid = flat_grid(8, 0);
+    const BuiltSupports built = support_columns(park.objects, &park.models, { }, &terrain_grid, &support_sets, 0);
     // Only the deck's own column to the ground.
     CHECK(stack(built.pieces, 3, 3) == Stack { { "DeepFoot", 0 }, { "Mid1", 1 }, { "Mid2", 2 }, { "Mid4", 4 }, { "Head", 8 } });
     CHECK(stack(built.pieces, 6, 6).empty());
 
     SupportSets anything = girders();
     anything.at(std::string(kGroup)).front().stands_on_anything = true;
-    const BuiltSupports on = support_columns(park.objects, park.models, { }, flat_grid(8, 0), anything, 0);
+    const auto terrain_grid_2 = flat_grid(8, 0);
+    const BuiltSupports on = support_columns(park.objects, &park.models, { }, &terrain_grid_2, &anything, 0);
     // On the deck's top, with no level kept clear: it is no track.
     CHECK(std::ranges::count(stack(on.pieces, 3, 3), std::pair<std::string, i32> { "Foot", 10 }) == 1);
     CHECK(std::ranges::count(stack(on.pieces, 6, 6), std::pair<std::string, i32> { "Foot", 4 }) == 1);
@@ -303,8 +325,10 @@ TEST_CASE("a column passes by items it is told to, and stands on the ground over
     park.add("High", track_square(), 5, 5, 20);
     park.add("Tunnel", track_square(), 5, 5, -6);
     const save::model::TerrainGrid grid = flat_grid(8, 0);
-    CHECK(stack(support_columns(park.objects, park.models, { }, grid, girders(), 0).pieces, 3, 3).empty());
-    const BuiltSupports passed = support_columns(park.objects, park.models, { }, grid, girders(), 0, { 2 });
+    const auto support_sets = girders();
+    CHECK(stack(support_columns(park.objects, &park.models, { }, &grid, &support_sets, 0).pieces, 3, 3).empty());
+    const auto support_sets_2 = girders();
+    const BuiltSupports passed = support_columns(park.objects, &park.models, { }, &grid, &support_sets_2, 0, { 2 });
     REQUIRE_FALSE(stack(passed.pieces, 3, 3).empty());
     CHECK(stack(passed.pieces, 3, 3).front() == std::pair<std::string, i32> { "DeepFoot", 0 });
     // Over track in a tunnel: on the ground, as on an item.
@@ -319,7 +343,9 @@ TEST_CASE("columns are built on the tiles asked for only, each telling what it h
     park.add("A", track_square(), 2, 2, 10);
     park.add("B", track_square(), 4, 2, 10);
     const std::set<SupportTile> tiles { { 4, 2 } };
-    const BuiltSupports built = support_columns(park.objects, park.models, { }, flat_grid(8, 0), girders(), 0, { }, tiles);
+    const auto support_sets = girders();
+    const auto terrain_grid = flat_grid(8, 0);
+    const BuiltSupports built = support_columns(park.objects, &park.models, { }, &terrain_grid, &support_sets, 0, { }, tiles);
     REQUIRE_FALSE(built.pieces.empty());
     REQUIRE(built.of.size() == built.pieces.size());
     for (usize i = 0; i < built.pieces.size(); ++i)
@@ -339,7 +365,7 @@ TEST_CASE("an item's support tiles are under its footprint and where its points'
     p.column = { { 1, 0 }, { 1, 1 } }; // Beside it
     f.points = { p };
     const save::model::PlacedObject& o = park.add("Beside", f, 5, 5, 10);
-    CHECK(support_tiles(o, park.models) == std::vector<SupportTile> { { 5, 5 }, { 6, 5 } });
+    CHECK(support_tiles(&o, &park.models) == std::vector<SupportTile> { { 5, 5 }, { 6, 5 } });
 }
 
 TEST_CASE("a placed object that names a support set gets its columns from that set, not its model's")
@@ -347,10 +373,12 @@ TEST_CASE("a placed object that names a support set gets its columns from that s
     Park park;
     SupportSets sets = girders();
     for (const auto& [symbol, levels] : { std::pair { "Post1", 1 }, std::pair { "Post4", 4 } })
-        add_support_piece(sets, "posts", kSupportMiddleType, symbol, levels);
+        add_support_piece(&sets, "posts", kSupportMiddleType, symbol, levels);
     park.add("Straight", track_square(), 3, 3, 6).support_set = "posts";
     using Stack = std::vector<std::pair<std::string, i32>>;
-    CHECK(stack(support_columns(park.objects, park.models, { }, flat_grid(8, 0), sets, 100).pieces, 3, 3) == Stack { { "Post4", 0 }, { "Post1", 4 }, { "Post1", 5 } });
+    const auto terrain_grid = flat_grid(8, 0);
+    CHECK(stack(support_columns(park.objects, &park.models, { }, &terrain_grid, &sets, 100).pieces, 3, 3) == Stack { { "Post4", 0 }, { "Post1", 4 }, { "Post1", 5 } });
     park.objects.front().support_set.clear();
-    CHECK(stack(support_columns(park.objects, park.models, { }, flat_grid(8, 0), sets, 100).pieces, 3, 3).front().first == "DeepFoot");
+    const auto terrain_grid_2 = flat_grid(8, 0);
+    CHECK(stack(support_columns(park.objects, &park.models, { }, &terrain_grid_2, &sets, 100).pieces, 3, 3).front().first == "DeepFoot");
 }

@@ -23,9 +23,10 @@ TEST_CASE("a person's colour picks a cell along the bottom row first, then up")
 TEST_CASE("nobody to draw makes an empty mesh")
 {
     const std::array<std::string_view, 1> folders { "Characters" };
-    const park::person::PersonLibrary library("/nonexistent", folders);
+    const std::filesystem::path path_2 = "/nonexistent";
+    const park::person::PersonLibrary library(&path_2, folders);
     park::person::PersonRuns runs;
-    const park::object::ObjectMesh mesh = park::person::person_mesh(library, { }, runs);
+    const park::object::ObjectMesh mesh = park::person::person_mesh(&library, { }, &runs);
     CHECK(mesh.vertices.empty());
     CHECK(mesh.batches.empty());
 }
@@ -33,11 +34,12 @@ TEST_CASE("nobody to draw makes an empty mesh")
 TEST_CASE("groups of people carried together are each one piece, standing where their carrier puts them")
 {
     const std::array<std::string_view, 1> folders { "Characters" };
-    const park::person::PersonLibrary library("/nonexistent", folders);
+    const std::filesystem::path path_2 = "/nonexistent";
+    const park::person::PersonLibrary library(&path_2, folders);
     const std::array<park::person::PlacedPerson, 3> riders { };
     const std::array<std::span<const park::person::PlacedPerson>, 2> cars { std::span(riders).first(1), std::span(riders).subspan(1) };
     park::person::PersonRuns runs, gathered;
-    const park::MovingMeshes meshes = park::person::carried_people_meshes(library, cars, runs, gathered);
+    const park::MovingMeshes meshes = park::person::carried_people_meshes(&library, cars, &runs, &gathered);
     CHECK(meshes.ends.size() == 2);
     CHECK(meshes.places.size() == 2);
     CHECK(meshes.mesh.drawn == 3);
@@ -67,7 +69,8 @@ TEST_CASE("a hand's socket is at the middle of its triangle as the motion poses 
     }
     motion.keys.resize(socket.mesh.key_size(), std::byte { 127 });
     socket.mesh.animations.push_back(motion);
-    const auto hand = park::person::socket_point(socket, park::person::PlacedPerson { .world = glm::translate(glm::mat4(1.0f), glm::vec3(50.0f)) });
+    const park::person::PlacedPerson placed_person { .world = glm::translate(glm::mat4(1.0f), glm::vec3(50.0f)) };
+    const auto hand = park::person::socket_point(&socket, &placed_person);
     REQUIRE(hand.has_value());
     // In the person's own space, wherever they stand.
     CHECK(hand->x == doctest::Approx(0.11f));
@@ -97,10 +100,10 @@ TEST_CASE("a walk's pace is how fast the foot on the ground slides back beneath 
     }
     legs.mesh.animations.push_back(walk);
     // Three of the four steps slide the foot back 0.1 in 0.25 s; the last brings it forward again.
-    const auto pace = park::person::walk_pace(legs, park::person::motion::kWalk);
+    const auto pace = park::person::walk_pace(&legs, park::person::motion::kWalk);
     REQUIRE(pace.has_value());
     CHECK(*pace == doctest::Approx(0.4f));
 
     legs.mesh.animations.clear();
-    CHECK_FALSE(park::person::walk_pace(legs, park::person::motion::kWalk).has_value());
+    CHECK_FALSE(park::person::walk_pace(&legs, park::person::motion::kWalk).has_value());
 }

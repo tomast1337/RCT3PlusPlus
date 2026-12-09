@@ -110,9 +110,9 @@ namespace rct3::park
         constexpr u32 kFirstAidType = 13;
         constexpr u32 kInformationType = 14;
 
-        usize pixel(const MapPicture& p, i32 x, i32 y)
+        usize pixel(const MapPicture* p, i32 x, i32 y)
         {
-            return (static_cast<usize>(y) * static_cast<usize>(p.width) + static_cast<usize>(x)) * 4;
+            return (static_cast<usize>(y) * static_cast<usize>(p->width) + static_cast<usize>(x)) * 4;
         }
 
         MapPicture blank(i32 width, i32 height)
@@ -129,43 +129,43 @@ namespace rct3::park
             return static_cast<u8>(std::clamp(v * 255.0f + 0.5f, 0.0f, 255.0f));
         }
 
-        void put(MapPicture& p, i32 x, i32 y, glm::vec3 colour, f32 alpha)
+        void put(MapPicture* p, i32 x, i32 y, glm::vec3 colour, f32 alpha)
         {
             const usize i = pixel(p, x, y);
-            p.rgba[i] = byte(colour.r);
-            p.rgba[i + 1] = byte(colour.g);
-            p.rgba[i + 2] = byte(colour.b);
-            p.rgba[i + 3] = byte(alpha);
+            p->rgba[i] = byte(colour.r);
+            p->rgba[i + 1] = byte(colour.g);
+            p->rgba[i + 2] = byte(colour.b);
+            p->rgba[i + 3] = byte(alpha);
         }
 
         /// Lays `colour` over the pixel, `coverage` of it covered.
-        void blend(MapPicture& p, i32 x, i32 y, MapRgba colour, f32 coverage)
+        void blend(MapPicture* p, i32 x, i32 y, MapRgba colour, f32 coverage)
         {
             const f32 a = coverage * static_cast<f32>(colour.a) / 255.0f;
             if (a <= 0)
                 return;
             const usize i = pixel(p, x, y);
-            const f32 below = static_cast<f32>(p.rgba[i + 3]) / 255.0f;
+            const f32 below = static_cast<f32>(p->rgba[i + 3]) / 255.0f;
             const f32 out = a + below * (1 - a);
             if (out <= 0)
                 return;
             const std::array<u8, 3> top { colour.r, colour.g, colour.b };
             for (usize c = 0; c < 3; ++c)
             {
-                const f32 mixed = (static_cast<f32>(top[c]) * a + static_cast<f32>(p.rgba[i + c]) * below * (1 - a)) / out;
-                p.rgba[i + c] = static_cast<u8>(std::clamp(mixed + 0.5f, 0.0f, 255.0f));
+                const f32 mixed = (static_cast<f32>(top[c]) * a + static_cast<f32>(p->rgba[i + c]) * below * (1 - a)) / out;
+                p->rgba[i + c] = static_cast<u8>(std::clamp(mixed + 0.5f, 0.0f, 255.0f));
             }
-            p.rgba[i + 3] = byte(out);
+            p->rgba[i + 3] = byte(out);
         }
 
         /// Lays all of `top` over `p`, which must be the same size.
-        void blend(MapPicture& p, const MapPicture& top)
+        void blend(MapPicture* p, const MapPicture* top)
         {
-            for (i32 y = 0; y < p.height; ++y)
+            for (i32 y = 0; y < p->height; ++y)
             {
-                for (i32 x = 0; x < p.width; ++x)
+                for (i32 x = 0; x < p->width; ++x)
                 {
-                    const MapRgba c = top.at(x, y);
+                    const MapRgba c = top->at(x, y);
                     if (c.a != 0)
                         blend(p, x, y, { c.r, c.g, c.b, 255 }, static_cast<f32>(c.a) / 255.0f);
                 }
@@ -177,33 +177,33 @@ namespace rct3::park
         {
             i32 x0, y0, x1, y1;
         };
-        Span pixels_of(const MapPicture& p, glm::vec2 low, glm::vec2 high)
+        Span pixels_of(const MapPicture* p, glm::vec2 low, glm::vec2 high)
         {
-            return { std::max(0, static_cast<i32>(std::floor(low.x))), std::max(0, static_cast<i32>(std::floor(low.y))), std::min(p.width, static_cast<i32>(std::ceil(high.x)) + 1), std::min(p.height, static_cast<i32>(std::ceil(high.y)) + 1) };
+            return { std::max(0, static_cast<i32>(std::floor(low.x))), std::max(0, static_cast<i32>(std::floor(low.y))), std::min(p->width, static_cast<i32>(std::ceil(high.x)) + 1), std::min(p->height, static_cast<i32>(std::ceil(high.y)) + 1) };
         }
 
         /// Fills the convex shape with corners `corners` (in pixels, in order either way round), its edges
         /// smoothed over a pixel.
-        void fill_convex(MapPicture& p, const std::array<glm::vec2, 4>& corners, MapRgba colour)
+        void fill_convex(MapPicture* p, const std::array<glm::vec2, 4>* corners, MapRgba colour)
         {
-            glm::vec2 low = corners[0];
-            glm::vec2 high = corners[0];
+            glm::vec2 low = (*corners)[0];
+            glm::vec2 high = (*corners)[0];
             f32 twice_area = 0;
-            for (usize i = 0; i < corners.size(); ++i)
+            for (usize i = 0; i < corners->size(); ++i)
             {
-                low = glm::min(low, corners[i]);
-                high = glm::max(high, corners[i]);
-                const glm::vec2 a = corners[i];
-                const glm::vec2 b = corners[(i + 1) % corners.size()];
+                low = glm::min(low, (*corners)[i]);
+                high = glm::max(high, (*corners)[i]);
+                const glm::vec2 a = (*corners)[i];
+                const glm::vec2 b = (*corners)[(i + 1) % corners->size()];
                 twice_area += a.x * b.y - b.x * a.y;
             }
             const f32 turn = twice_area >= 0 ? 1.0f : -1.0f;
             // Each edge as a line: inside where n . q + d > 0, n of length 1.
             std::array<glm::vec3, 4> edges { };
-            for (usize i = 0; i < corners.size(); ++i)
+            for (usize i = 0; i < corners->size(); ++i)
             {
-                const glm::vec2 a = corners[i];
-                const glm::vec2 b = corners[(i + 1) % corners.size()];
+                const glm::vec2 a = (*corners)[i];
+                const glm::vec2 b = (*corners)[(i + 1) % corners->size()];
                 glm::vec2 n { -(b.y - a.y), b.x - a.x };
                 const f32 length = glm::length(n);
                 if (length < 1e-6f)
@@ -231,7 +231,7 @@ namespace rct3::park
         }
 
         /// Fills the points within `radius` pixels of the segment from `a` to `b`, its edge smoothed.
-        void fill_capsule(MapPicture& p, glm::vec2 a, glm::vec2 b, f32 radius, MapRgba colour)
+        void fill_capsule(MapPicture* p, glm::vec2 a, glm::vec2 b, f32 radius, MapRgba colour)
         {
             const Span s = pixels_of(p, glm::min(a, b) - radius - 1.0f, glm::max(a, b) + radius + 1.0f);
             const glm::vec2 ab = b - a;
@@ -251,17 +251,17 @@ namespace rct3::park
         }
 
         /// The pixel point of the park point (x, z) on a picture `scale` pixels per tile.
-        glm::vec2 to_pixels(const save::model::TerrainGrid& grid, i32 scale, glm::vec2 park)
+        glm::vec2 to_pixels(const save::model::TerrainGrid* grid, i32 scale, glm::vec2 park)
         {
             const glm::vec2 m = to_map(map_frame(grid), park);
-            return { m.x * static_cast<f32>(grid.width * scale), m.y * static_cast<f32>(grid.height * scale) };
+            return { m.x * static_cast<f32>(grid->width * scale), m.y * static_cast<f32>(grid->height * scale) };
         }
 
         /// The middle of tile (col, row) in pixels.
-        glm::vec2 tile_middle(const save::model::TerrainGrid& grid, i32 scale, i32 col, i32 row)
+        glm::vec2 tile_middle(const save::model::TerrainGrid* grid, i32 scale, i32 col, i32 row)
         {
             const f32 s = static_cast<f32>(scale);
-            return { (static_cast<f32>(col) + 0.5f) * s, (static_cast<f32>(grid.height - 1 - row) + 0.5f) * s };
+            return { (static_cast<f32>(col) + 0.5f) * s, (static_cast<f32>(grid->height - 1 - row) + 0.5f) * s };
         }
 
         glm::vec3 height_tint(f32 t)
@@ -303,18 +303,18 @@ namespace rct3::park
             return o == save::model::Ownership::ForSale || o == save::model::Ownership::ForSaleRights;
         }
 
-        void draw_park_land(MapPicture& p, const save::model::TerrainGrid& grid, i32 scale)
+        void draw_park_land(MapPicture* p, const save::model::TerrainGrid* grid, i32 scale)
         {
             const MapRgba outside = map_layer_colour(MapLayer::ParkLand);
-            for (i32 row = 0; row < grid.height; ++row)
+            for (i32 row = 0; row < grid->height; ++row)
             {
-                for (i32 col = 0; col < grid.width; ++col)
+                for (i32 col = 0; col < grid->width; ++col)
                 {
-                    const save::model::Ownership o = grid.at(col, row).ownership();
+                    const save::model::Ownership o = grid->at(col, row).ownership();
                     if (owned(o))
                         continue;
                     const i32 x0 = col * scale;
-                    const i32 y0 = (grid.height - 1 - row) * scale;
+                    const i32 y0 = (grid->height - 1 - row) * scale;
                     for (i32 y = y0; y < y0 + scale; ++y)
                     {
                         for (i32 x = x0; x < x0 + scale; ++x)
@@ -330,15 +330,15 @@ namespace rct3::park
             // The edge: wherever owned land meets land that is not.
             const f32 s = static_cast<f32>(scale);
             const f32 half = std::max(0.5f, kParkEdgeWidth * s / 2);
-            const auto is_owned = [&](i32 col, i32 row) { return grid.contains(col, row) && owned(grid.at(col, row).ownership()); };
-            for (i32 row = 0; row < grid.height; ++row)
+            const auto is_owned = [&](i32 col, i32 row) { return grid->contains(col, row) && owned(grid->at(col, row).ownership()); };
+            for (i32 row = 0; row < grid->height; ++row)
             {
-                for (i32 col = 0; col < grid.width; ++col)
+                for (i32 col = 0; col < grid->width; ++col)
                 {
                     if (!is_owned(col, row))
                         continue;
                     const f32 left = static_cast<f32>(col) * s;
-                    const f32 top = static_cast<f32>(grid.height - 1 - row) * s;
+                    const f32 top = static_cast<f32>(grid->height - 1 - row) * s;
                     const std::array<std::pair<glm::vec2, glm::vec2>, 4> sides { {
                         { { left, top }, { left + s, top } },         // North: row + 1
                         { { left, top + s }, { left + s, top + s } }, // South: row - 1
@@ -355,7 +355,7 @@ namespace rct3::park
             }
         }
 
-        void draw_paths(MapPicture& p, const save::model::TerrainGrid& grid, i32 scale, std::span<const MapPathTile> paths)
+        void draw_paths(MapPicture* p, const save::model::TerrainGrid* grid, i32 scale, std::span<const MapPathTile> paths)
         {
             std::set<std::pair<i32, i32>> at;
             for (const MapPathTile& t : paths)
@@ -417,44 +417,44 @@ namespace rct3::park
         }
     }
 
-    MapFrame map_frame(const save::model::TerrainGrid& grid)
+    MapFrame map_frame(const save::model::TerrainGrid* grid)
     {
         MapFrame f;
-        f.west_edge = grid.origin_x;
-        f.south_edge = grid.origin_z;
-        f.width = std::max(1e-3f, static_cast<f32>(grid.width) * grid.tile_size_x);
-        f.depth = std::max(1e-3f, static_cast<f32>(grid.height) * grid.tile_size_z);
+        f.west_edge = grid->origin_x;
+        f.south_edge = grid->origin_z;
+        f.width = std::max(1e-3f, static_cast<f32>(grid->width) * grid->tile_size_x);
+        f.depth = std::max(1e-3f, static_cast<f32>(grid->height) * grid->tile_size_z);
         return f;
     }
 
-    glm::vec2 to_map(const MapFrame& frame, glm::vec2 park)
+    glm::vec2 to_map(MapFrame frame, glm::vec2 park)
     {
         return { (park.x - frame.west_edge) / frame.width, 1.0f - (park.y - frame.south_edge) / frame.depth };
     }
 
-    glm::vec2 to_park(const MapFrame& frame, glm::vec2 map)
+    glm::vec2 to_park(MapFrame frame, glm::vec2 map)
     {
         return { frame.west_edge + map.x * frame.width, frame.south_edge + (1.0f - map.y) * frame.depth };
     }
 
-    MapFeatures map_features(const save::model::TerrainGrid& grid, std::span<const save::model::PathTile> paths, const save::model::WaterLayer& water)
+    MapFeatures map_features(const save::model::TerrainGrid* grid, std::span<const save::model::PathTile> paths, const save::model::WaterLayer* water)
     {
         MapFeatures f;
         std::set<std::pair<i32, i32>> seen;
         for (const save::model::PathTile& t : paths)
         {
-            if (!grid.contains(t.col, t.row) || !seen.emplace(t.col, t.row).second)
+            if (!grid->contains(t.col, t.row) || !seen.emplace(t.col, t.row).second)
                 continue;
             f.paths.push_back({ t.col, t.row, t.kind == save::model::PathKind::Queue });
         }
-        f.water.assign(grid.cells.size(), std::nullopt);
-        for (const save::model::WaterBody& body : water.bodies)
+        f.water.assign(grid->cells.size(), std::nullopt);
+        for (const save::model::WaterBody& body : water->bodies)
         {
             for (const save::model::WaterTri& t : body.tris)
             {
-                if (!grid.contains(t.col, t.row))
+                if (!grid->contains(t.col, t.row))
                     continue;
-                auto& level = f.water[static_cast<usize>(t.row) * static_cast<usize>(grid.width) + t.col];
+                auto& level = f.water[static_cast<usize>(t.row) * static_cast<usize>(grid->width) + t.col];
                 level = std::max(level.value_or(body.level), body.level);
             }
         }
@@ -468,13 +468,13 @@ namespace rct3::park
         return { xz(0), xz(1), xz(5), xz(4) };
     }
 
-    std::array<glm::vec2, 4> tile_corners(const save::model::TerrainGrid& grid, save::model::Tile tile)
+    std::array<glm::vec2, 4> tile_corners(const save::model::TerrainGrid* grid, save::model::Tile tile)
     {
         const auto [col, row] = tile;
-        const f32 x0 = grid.world_x(col);
-        const f32 x1 = grid.world_x(col + 1);
-        const f32 z0 = grid.world_z(row);
-        const f32 z1 = grid.world_z(row + 1);
+        const f32 x0 = grid->world_x(col);
+        const f32 x1 = grid->world_x(col + 1);
+        const f32 z0 = grid->world_z(row);
+        const f32 z1 = grid->world_z(row + 1);
         return { glm::vec2 { x0, z0 }, glm::vec2 { x1, z0 }, glm::vec2 { x1, z1 }, glm::vec2 { x0, z1 } };
     }
 
@@ -482,40 +482,40 @@ namespace rct3::park
     {
         if (x < 0 || y < 0 || x >= width || y >= height)
             return { 0, 0, 0, 0 };
-        const usize i = pixel(*this, x, y);
+        const usize i = pixel(this, x, y);
         return { rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3] };
     }
 
-    i32 map_scale(const save::model::TerrainGrid& grid)
+    i32 map_scale(const save::model::TerrainGrid* grid)
     {
-        const i32 across = std::max({ grid.width, grid.height, 1 });
+        const i32 across = std::max({ grid->width, grid->height, 1 });
         return std::clamp(kMapPixelsAcross / across, kMinMapScale, kMaxMapScale);
     }
 
-    MapGround map_ground(const save::model::TerrainGrid& grid, const MapFeatures& features, i32 scale)
+    MapGround map_ground(const save::model::TerrainGrid* grid, const MapFeatures* features, i32 scale)
     {
         MapGround g;
         g.scale = scale;
-        const i32 width = grid.width * scale;
-        const i32 height = grid.height * scale;
+        const i32 width = grid->width * scale;
+        const i32 height = grid->height * scale;
         g.relief = blank(width, height);
         g.flat = blank(width, height);
         g.contours = blank(width, height);
         g.water = blank(width, height);
-        if (grid.empty())
+        if (grid->empty())
             return g;
 
         // Heights at the tiles' corners, where tiles meeting at a corner disagree (at a cliff) their mean.
-        const i32 across = grid.width + 1;
-        const i32 down = grid.height + 1;
+        const i32 across = grid->width + 1;
+        const i32 down = grid->height + 1;
         std::vector<f32> corner(static_cast<usize>(across) * static_cast<usize>(down), 0.0f);
         std::vector<f32> count(corner.size(), 0.0f);
         const auto at = [&](i32 i, i32 j) { return static_cast<usize>(std::clamp(j, 0, down - 1)) * static_cast<usize>(across) + static_cast<usize>(std::clamp(i, 0, across - 1)); };
-        for (i32 row = 0; row < grid.height; ++row)
+        for (i32 row = 0; row < grid->height; ++row)
         {
-            for (i32 col = 0; col < grid.width; ++col)
+            for (i32 col = 0; col < grid->width; ++col)
             {
-                const auto& c = grid.at(col, row).corners;
+                const auto& c = grid->at(col, row).corners;
                 for (i32 k = 0; k < 4; ++k)
                 {
                     const usize i = at(col + (k & 1), row + (k >> 1));
@@ -537,8 +537,8 @@ namespace rct3::park
         {
             for (i32 i = 0; i < across; ++i)
             {
-                const f32 dx = (corner[at(i + 1, j)] - corner[at(i - 1, j)]) / (2 * grid.tile_size_x);
-                const f32 dz = (corner[at(i, j + 1)] - corner[at(i, j - 1)]) / (2 * grid.tile_size_z);
+                const f32 dx = (corner[at(i + 1, j)] - corner[at(i - 1, j)]) / (2 * grid->tile_size_x);
+                const f32 dz = (corner[at(i, j + 1)] - corner[at(i, j - 1)]) / (2 * grid->tile_size_z);
                 const glm::vec3 normal = glm::normalize(glm::vec3(-dx * kSlopeExaggeration, 1.0f, -dz * kSlopeExaggeration));
                 light[at(i, j)] = std::clamp(glm::dot(normal, kLight) / kLight.y, kShadeLow, kShadeHigh);
             }
@@ -546,14 +546,14 @@ namespace rct3::park
 
         // Each tile's own colour: its surface's where known, else the land's middle tint.
         const glm::vec3 flat = colour_of(map_layer_colour(MapLayer::Relief));
-        std::vector<glm::vec3> tile_colour(grid.cells.size(), flat);
-        for (usize i = 0; i < grid.cells.size(); ++i)
+        std::vector<glm::vec3> tile_colour(grid->cells.size(), flat);
+        for (usize i = 0; i < grid->cells.size(); ++i)
         {
-            const usize surface = grid.cells[i].surface;
-            if (surface < features.surfaces.size() && features.surfaces[surface])
-                tile_colour[i] = colour_of(*features.surfaces[surface]);
+            const usize surface = grid->cells[i].surface;
+            if (surface < features->surfaces.size() && features->surfaces[surface])
+                tile_colour[i] = colour_of(*features->surfaces[surface]);
         }
-        const auto tile_at = [&](i32 col, i32 row) { return tile_colour[static_cast<usize>(std::clamp(row, 0, grid.height - 1)) * static_cast<usize>(grid.width) + static_cast<usize>(std::clamp(col, 0, grid.width - 1))]; };
+        const auto tile_at = [&](i32 col, i32 row) { return tile_colour[static_cast<usize>(std::clamp(row, 0, grid->height - 1)) * static_cast<usize>(grid->width) + static_cast<usize>(std::clamp(col, 0, grid->width - 1))]; };
 
         const f32 step = contour_step(spread);
         const MapRgba minor = map_layer_colour(MapLayer::Contours);
@@ -561,13 +561,13 @@ namespace rct3::park
         for (i32 y = 0; y < height; ++y)
         {
             // Where the pixel's middle lies in tiles, from the south-west corner of the map.
-            const f32 fz = static_cast<f32>(grid.height) - (static_cast<f32>(y) + 0.5f) / s;
-            const i32 j = std::clamp(static_cast<i32>(fz), 0, grid.height - 1);
+            const f32 fz = static_cast<f32>(grid->height) - (static_cast<f32>(y) + 0.5f) / s;
+            const i32 j = std::clamp(static_cast<i32>(fz), 0, grid->height - 1);
             const f32 v = fz - static_cast<f32>(j);
             for (i32 x = 0; x < width; ++x)
             {
                 const f32 fx = (static_cast<f32>(x) + 0.5f) / s;
-                const i32 i = std::clamp(static_cast<i32>(fx), 0, grid.width - 1);
+                const i32 i = std::clamp(static_cast<i32>(fx), 0, grid->width - 1);
                 const f32 u = fx - static_cast<f32>(i);
                 const f32 h00 = corner[at(i, j)];
                 const f32 h10 = corner[at(i + 1, j)];
@@ -586,8 +586,8 @@ namespace rct3::park
                 const f32 cv = gz - static_cast<f32>(r0);
                 const glm::vec3 own = glm::mix(glm::mix(tile_at(c0, r0), tile_at(c0 + 1, r0), cu), glm::mix(tile_at(c0, r0 + 1), tile_at(c0 + 1, r0 + 1), cu), cv);
                 const f32 t = spread < kFlatSpread ? kHeightTints[1].at : (here - lowest) / spread;
-                put(g.relief, x, y, glm::min(glm::mix(own, height_tint(t), kHeightTintShare) * shade, glm::vec3(1.0f)), 1);
-                put(g.flat, x, y, own, 1);
+                put(&g.relief, x, y, glm::min(glm::mix(own, height_tint(t), kHeightTintShare) * shade, glm::vec3(1.0f)), 1);
+                put(&g.flat, x, y, own, 1);
 
                 // How many pixels this pixel lies from the nearest line, by how fast height changes here.
                 const f32 east = glm::mix(h10 - h00, h11 - h01, v);
@@ -600,83 +600,83 @@ namespace rct3::park
                     const f32 away = std::abs(lines - nearest) / per_pixel;
                     const f32 coverage = std::clamp(kContourWidth.value / 2 + 0.5f - away, 0.0f, 1.0f);
                     if (coverage > 0)
-                        blend(g.contours, x, y, static_cast<i32>(nearest) % kMajorEvery == 0 ? kMajorContour : minor, coverage);
+                        blend(&g.contours, x, y, static_cast<i32>(nearest) % kMajorEvery == 0 ? kMajorContour : minor, coverage);
                 }
 
-                const i32 col = std::min(x / scale, grid.width - 1);
-                const i32 row = std::clamp(grid.height - 1 - y / scale, 0, grid.height - 1);
-                const usize tile = static_cast<usize>(row) * static_cast<usize>(grid.width) + static_cast<usize>(col);
-                const std::optional<f32> level = tile < features.water.size() ? features.water[tile] : std::nullopt;
+                const i32 col = std::min(x / scale, grid->width - 1);
+                const i32 row = std::clamp(grid->height - 1 - y / scale, 0, grid->height - 1);
+                const usize tile = static_cast<usize>(row) * static_cast<usize>(grid->width) + static_cast<usize>(col);
+                const std::optional<f32> level = tile < features->water.size() ? features->water[tile] : std::nullopt;
                 if (level && *level > here)
                 {
                     const f32 depth = *level - here;
                     const f32 alpha = kWaterAlpha * std::clamp(depth / kShoreFade, 0.0f, 1.0f);
-                    put(g.water, x, y, glm::mix(kShallow, kDeep, std::clamp(depth / kDeepAt, 0.0f, 1.0f)), alpha);
+                    put(&g.water, x, y, glm::mix(kShallow, kDeep, std::clamp(depth / kDeepAt, 0.0f, 1.0f)), alpha);
                 }
             }
         }
         return g;
     }
 
-    MapPicture compose_map(const MapGround& ground, const save::model::TerrainGrid& grid, const MapFeatures& features, const MapLayers& layers)
+    MapPicture compose_map(const MapGround* ground, const save::model::TerrainGrid* grid, const MapFeatures* features, MapLayers layers)
     {
-        MapPicture p = shows(layers, MapLayer::Relief) ? ground.relief : ground.flat;
+        MapPicture p = shows(layers, MapLayer::Relief) ? ground->relief : ground->flat;
         if (p.rgba.empty())
             return p;
         if (shows(layers, MapLayer::Water))
-            blend(p, ground.water);
+            blend(&p, &ground->water);
         if (shows(layers, MapLayer::Contours))
-            blend(p, ground.contours);
+            blend(&p, &ground->contours);
         if (shows(layers, MapLayer::ParkLand))
-            draw_park_land(p, grid, ground.scale);
+            draw_park_land(&p, grid, ground->scale);
         // Scenery under paths, attractions over both.
         const auto draw_shapes = [&](bool attractions) {
-            for (const MapShape& s : features.shapes)
+            for (const MapShape& s : features->shapes)
             {
                 if ((s.layer != MapLayer::Scenery) != attractions || !shows(layers, s.layer))
                     continue;
                 std::array<glm::vec2, 4> corners { };
                 for (usize i = 0; i < corners.size(); ++i)
-                    corners[i] = to_pixels(grid, ground.scale, s.corners[i]);
+                    corners[i] = to_pixels(grid, ground->scale, s.corners[i]);
                 const f32 across = glm::length(corners[1] - corners[0]);
                 const f32 along = glm::length(corners[2] - corners[1]);
                 const glm::vec2 middle = (corners[0] + corners[1] + corners[2] + corners[3]) / 4.0f;
                 if (s.layer != MapLayer::Scenery && s.layer != MapLayer::Rides)
                 {
                     // Stalls and facilities are small but what players look for: a round badge with a rim.
-                    const f32 radius = std::max(kSmallestBadge, kBadgeRadius * static_cast<f32>(ground.scale));
-                    fill_capsule(p, middle, middle, radius + kBadgeRim, kBadgeRimColour);
-                    fill_capsule(p, middle, middle, radius, map_layer_colour(s.layer));
+                    const f32 radius = std::max(kSmallestBadge, kBadgeRadius * static_cast<f32>(ground->scale));
+                    fill_capsule(&p, middle, middle, radius + kBadgeRim, kBadgeRimColour);
+                    fill_capsule(&p, middle, middle, radius, map_layer_colour(s.layer));
                 }
-                else if (s.layer == MapLayer::Scenery && std::max(across, along) <= kRoundUpTo * static_cast<f32>(ground.scale))
+                else if (s.layer == MapLayer::Scenery && std::max(across, along) <= kRoundUpTo * static_cast<f32>(ground->scale))
                 {
                     // Small things, mostly plants, as dots: a field of squares reads as noise.
-                    fill_capsule(p, middle, middle, std::max(kSmallestDot, std::min(across, along) / 2), map_layer_colour(s.layer));
+                    fill_capsule(&p, middle, middle, std::max(kSmallestDot, std::min(across, along) / 2), map_layer_colour(s.layer));
                 }
                 else
-                    fill_convex(p, corners, map_layer_colour(s.layer));
+                    fill_convex(&p, &corners, map_layer_colour(s.layer));
             }
         };
         draw_shapes(false);
         if (shows(layers, MapLayer::Paths))
-            draw_paths(p, grid, ground.scale, features.paths);
+            draw_paths(&p, grid, ground->scale, features->paths);
         draw_shapes(true);
         return p;
     }
 
-    MapPicture people_picture(const save::model::TerrainGrid& grid, i32 scale, std::span<const MapPerson> people, const MapLayers& layers, std::span<const glm::ivec2> patrol_tiles)
+    MapPicture people_picture(const save::model::TerrainGrid* grid, i32 scale, std::span<const MapPerson> people, MapLayers layers, std::span<const glm::ivec2> patrol_tiles)
     {
-        MapPicture p = blank(grid.width * scale, grid.height * scale);
+        MapPicture p = blank(grid->width * scale, grid->height * scale);
         if (shows(layers, MapLayer::Patrols))
             for (const glm::ivec2 t : patrol_tiles)
             {
-                if (!grid.contains(t.x, t.y))
+                if (!grid->contains(t.x, t.y))
                     continue;
                 const i32 x0 = t.x * scale;
-                const i32 y0 = (grid.height - 1 - t.y) * scale;
+                const i32 y0 = (grid->height - 1 - t.y) * scale;
                 for (i32 y = y0; y < y0 + scale; ++y)
                     for (i32 x = x0; x < x0 + scale; ++x)
-                        blend(p, x, y, map_layer_colour(MapLayer::Patrols), 1);
+                        blend(&p, x, y, map_layer_colour(MapLayer::Patrols), 1);
             }
         const f32 radius = std::max(kSmallestPerson, kPersonRadius * static_cast<f32>(scale));
         // Guests first: staff are fewer and should stay visible in a crowd.
@@ -689,8 +689,8 @@ namespace rct3::park
                 if (person.staff != staff)
                     continue;
                 const glm::vec2 at = to_pixels(grid, scale, person.at);
-                fill_capsule(p, at, at, radius + kPersonRim.value, staff ? kStaffRim : kGuestRim);
-                fill_capsule(p, at, at, radius, map_layer_colour(staff ? MapLayer::Staff : MapLayer::Guests));
+                fill_capsule(&p, at, at, radius + kPersonRim.value, staff ? kStaffRim : kGuestRim);
+                fill_capsule(&p, at, at, radius, map_layer_colour(staff ? MapLayer::Staff : MapLayer::Guests));
             }
         }
         return p;

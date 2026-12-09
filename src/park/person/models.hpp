@@ -108,7 +108,7 @@ namespace rct3::park::person
     {
     public:
         /// Indexes the character files in `folders` (as spelled on disk) of the install at `root`.
-        PersonLibrary(const std::filesystem::path& root, std::span<const std::string_view> folders);
+        PersonLibrary(const std::filesystem::path* root, std::span<const std::string_view> folders);
         ~PersonLibrary();
         PersonLibrary(PersonLibrary&&) noexcept;
         PersonLibrary& operator=(PersonLibrary&&) noexcept;

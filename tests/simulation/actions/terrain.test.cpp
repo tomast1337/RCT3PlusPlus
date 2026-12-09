@@ -185,8 +185,8 @@ TEST_CASE("land on sale is bought at the park's price")
     SUBCASE("bought, and the park's fence follows")
     {
         REQUIRE(simulation::actions::apply(p.world, Action { BuyLand { .tiles = { { 0, 2 }, { 1, 2 } } } }));
-        CHECK(rct3::park::owned_outright(p.grid.at(1, 2)));
-        CHECK(!rct3::park::owned_outright(p.grid.at(0, 2)));
+        CHECK(rct3::park::owned_outright(&p.grid.at(1, 2)));
+        CHECK(!rct3::park::owned_outright(&p.grid.at(0, 2)));
         CHECK(p.state.cash == units::Money { 98'000 });
         CHECK(p.changed.land_owned);
     }
@@ -198,7 +198,7 @@ TEST_CASE("land on sale is bought at the park's price")
     {
         p.state.cash = units::Money { 1'000 };
         CHECK(simulation::actions::apply(p.world, Action { BuyLand { .tiles = { { 1, 2 } } } }).error() == Refusal::CannotAfford);
-        CHECK(!rct3::park::owned_outright(p.grid.at(1, 2)));
+        CHECK(!rct3::park::owned_outright(&p.grid.at(1, 2)));
     }
 }
 

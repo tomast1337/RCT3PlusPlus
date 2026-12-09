@@ -25,7 +25,7 @@ TEST_CASE("a stall's arrow lies across the edge it faces, its head on the outer 
 {
     const save::model::TerrainGrid g = grid_of_fours();
     // Facing higher columns from tile (2, 3): the quad spans x 10..14, over the edge at x 12.
-    const TerrainMesh m = facing_arrow(2, 3, 5.0f, Side::kNextCol, g);
+    const TerrainMesh m = facing_arrow(2, 3, 5.0f, Side::kNextCol, &g);
     REQUIRE(m.vertices.size() == 4);
     for (const GroundVertex& v : m.vertices)
     {
@@ -40,7 +40,7 @@ TEST_CASE("a stall's arrow lies across the edge it faces, its head on the outer 
     CHECK(high == doctest::Approx(14.0f));
 
     // Facing lower rows: the outer edge is at the low z.
-    for (const GroundVertex& v : facing_arrow(2, 3, 0.0f, Side::kRowBefore, g).vertices)
+    for (const GroundVertex& v : facing_arrow(2, 3, 0.0f, Side::kRowBefore, &g).vertices)
         CHECK(v.uv.y == doctest::Approx(v.position.z < 12.0f ? 1.0f : 0.0f));
 }
 
@@ -48,7 +48,7 @@ TEST_CASE("track arrows float over the rails, white at the start, green or red a
 {
     const track::TrackTip start { .position = { 0, 1, 0 }, .end = { .heading = { 0 } } };
     const track::TrackTip end { .position = { 4, 1, 0 }, .end = { .heading = { 0 } } };
-    const TerrainMesh m = track_arrows(start, end, true);
+    const TerrainMesh m = track_arrows(&start, &end, true);
     REQUIRE(m.batches.size() == 1);
     CHECK(m.batches[0].count == m.indices.size());
     CHECK(m.vertices.size() == 6 * 4);
@@ -57,5 +57,5 @@ TEST_CASE("track arrows float over the rails, white at the start, green or red a
     // The open arrow's head is one unit on along heading 0 (higher x), the triangle's tip on the end itself.
     CHECK(std::ranges::any_of(m.vertices, [](const GroundVertex& v) { return v.colour == glm::vec4(1) && v.position.x > 0.99f; }));
     CHECK(std::ranges::all_of(m.vertices | std::views::drop(12), [](const GroundVertex& v) { return v.colour == glm::vec4(0, 1, 0, 1) && v.position.x <= 4.05f && v.position.x >= 3.25f; }));
-    CHECK(track_arrows(start, end, false).vertices.back().colour == glm::vec4(1, 0, 0, 1));
+    CHECK(track_arrows(&start, &end, false).vertices.back().colour == glm::vec4(1, 0, 0, 1));
 }

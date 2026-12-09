@@ -95,16 +95,16 @@ namespace rct3::park::ground
         return 0;
     }
 
-    GroundBefore ground_before(const save::model::TerrainGrid& grid, const std::function<bool(save::model::Tile)>& free)
+    GroundBefore ground_before(const save::model::TerrainGrid* grid, const std::function<bool(save::model::Tile)>& free)
     {
-        GroundBefore out { .width = grid.width };
-        const auto across = static_cast<usize>(grid.width + 1);
-        out.corners.reserve(grid.cells.size());
-        out.held.assign(across * static_cast<usize>(grid.height + 1), false);
-        for (i32 r = 0; r < grid.height; ++r)
-            for (i32 c = 0; c < grid.width; ++c)
+        GroundBefore out { .width = grid->width };
+        const auto across = static_cast<usize>(grid->width + 1);
+        out.corners.reserve(grid->cells.size());
+        out.held.assign(across * static_cast<usize>(grid->height + 1), false);
+        for (i32 r = 0; r < grid->height; ++r)
+            for (i32 c = 0; c < grid->width; ++c)
             {
-                out.corners.push_back(grid.at(c, r).corners);
+                out.corners.push_back(grid->at(c, r).corners);
                 if (free({ c, r }))
                     continue;
                 for (usize k = 0; k < 4; ++k)
@@ -113,35 +113,35 @@ namespace rct3::park::ground
         return out;
     }
 
-    f32 shape_ground(save::model::TerrainGrid& grid, const GroundBefore& before, GroundShape shape, glm::vec2 middle, f32 reach, glm::vec2 along, f32 amount, u64 seed)
+    f32 shape_ground(save::model::TerrainGrid* grid, const GroundBefore* before, GroundShape shape, glm::vec2 middle, f32 reach, glm::vec2 along, f32 amount, u64 seed)
     {
-        if (reach <= 0 || before.width != grid.width || before.corners.size() != grid.cells.size())
+        if (reach <= 0 || before->width != grid->width || before->corners.size() != grid->cells.size())
             return 0;
         const glm::vec2 line = glm::length(along) > 0 ? glm::normalize(along) : glm::vec2 { 1, 0 };
         const glm::vec2 side { -line.y, line.x };
-        const auto across = static_cast<usize>(grid.width + 1);
+        const auto across = static_cast<usize>(grid->width + 1);
         f32 moved = 0;
         // The tiles with a corner point inside the reach.
         const i32 c0 = std::max(static_cast<i32>(std::floor(middle.x - reach)) - 1, 0);
-        const i32 c1 = std::min(static_cast<i32>(std::ceil(middle.x + reach)), grid.width - 1);
+        const i32 c1 = std::min(static_cast<i32>(std::ceil(middle.x + reach)), grid->width - 1);
         const i32 r0 = std::max(static_cast<i32>(std::floor(middle.y - reach)) - 1, 0);
-        const i32 r1 = std::min(static_cast<i32>(std::ceil(middle.y + reach)), grid.height - 1);
+        const i32 r1 = std::min(static_cast<i32>(std::ceil(middle.y + reach)), grid->height - 1);
         for (i32 r = r0; r <= r1; ++r)
             for (i32 c = c0; c <= c1; ++c)
             {
-                const auto& was = before.corners[static_cast<usize>(r) * static_cast<usize>(grid.width) + static_cast<usize>(c)];
-                auto& now = grid.at(c, r).corners;
+                const auto& was = before->corners[static_cast<usize>(r) * static_cast<usize>(grid->width) + static_cast<usize>(c)];
+                auto& now = grid->at(c, r).corners;
                 for (usize k = 0; k < 4; ++k)
                 {
                     const i32 pc = c + static_cast<i32>(k % 2);
                     const i32 pr = r + static_cast<i32>(k / 2);
-                    if (before.held[static_cast<usize>(pr) * across + static_cast<usize>(pc)])
+                    if (before->held[static_cast<usize>(pr) * across + static_cast<usize>(pc)])
                         continue;
                     const glm::vec2 offset = glm::vec2 { pc, pr } - middle;
                     const bool lined = shape == GroundShape::Ridge || shape == GroundShape::Canyon;
                     // Rough ground: each corner point a little off the shape, most at the middle, by a draw of its
                     // own that every tile round it shares, so the ground stays in one piece.
-                    u64 mix = seed * (grid.cells.size() + 1) + static_cast<usize>(pr) * across + static_cast<usize>(pc);
+                    u64 mix = seed * (grid->cells.size() + 1) + static_cast<usize>(pr) * across + static_cast<usize>(pc);
                     const f32 roll = static_cast<f32>(random::split_mix(&mix) >> 40) / static_cast<f32>(1u << 24);
                     const f32 rough = shape_roughness(shape) * (0.5f - roll) * std::max(1 - glm::length(offset) / reach, 0.0f);
                     const f32 share = (lined ? shape_share(shape, glm::dot(offset, side) / reach, glm::dot(offset, line) / reach) : shape_share(shape, glm::length(offset) / reach)) + rough;

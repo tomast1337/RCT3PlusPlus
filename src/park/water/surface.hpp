@@ -51,7 +51,7 @@ namespace rct3::park::water
 
     /// The heights to draw reflections for, at most `count`: those of the water that covers most of the view
     /// `view_projection` gives, from `eye`. Water at or above the eye reflects nothing seen from it.
-    [[nodiscard]] std::vector<f32> reflection_levels(const WaterSurface& surface, const glm::mat4& view_projection, glm::vec3 eye, usize count);
+    [[nodiscard]] std::vector<f32> reflection_levels(const WaterSurface* surface, const glm::mat4* view_projection, glm::vec3 eye, usize count);
 
     /// Of `levels`, the one whose reflection water at `level` shows: the nearest within kReflectionReach.
     [[nodiscard]] std::optional<usize> reflection_for(f32 level, std::span<const f32> levels);
@@ -62,14 +62,14 @@ namespace rct3::park::water
     /// `transform` with its near plane moved onto `plane` (a, b, c, d: kept where a x + b y + c z + d > 0, in the
     /// space `transform` maps from), so that what lies on the other side is cut away. The far plane is tilted so
     /// it still bounds the view. The eye must be on the side cut away.
-    [[nodiscard]] glm::mat4 oblique_clip(const glm::mat4& transform, glm::vec4 plane);
+    [[nodiscard]] glm::mat4 oblique_clip(const glm::mat4* transform, glm::vec4 plane);
 
     /// World to clip space for the scene mirrored in the water at `level`, as seen through `view_projection`,
     /// with what lies under the water cut away.
-    [[nodiscard]] glm::mat4 reflection_transform(const glm::mat4& view_projection, f32 level);
+    [[nodiscard]] glm::mat4 reflection_transform(const glm::mat4* view_projection, f32 level);
 
     /// How far along `ray` it first meets the water's surface, if it does.
-    [[nodiscard]] std::optional<f32> water_hit(const Ray& ray, const WaterSurface& surface);
+    [[nodiscard]] std::optional<f32> water_hit(Ray ray, const WaterSurface* surface);
 
     /// The water a point is in: the height of the surface over it and the water's colour.
     struct WaterAbove
@@ -79,6 +79,6 @@ namespace rct3::park::water
     };
 
     /// The water `point` is under, if it is under any: the eye there sees the park from inside the water.
-    [[nodiscard]] std::optional<WaterAbove> water_above(const WaterSurface& surface, glm::vec3 point);
+    [[nodiscard]] std::optional<WaterAbove> water_above(const WaterSurface* surface, glm::vec3 point);
 
 } // namespace rct3::park::water

@@ -193,7 +193,7 @@ namespace rct3::scene
                 }
                 else if (asked == ui::screens::build::DeleteAreaAction::Delete && any)
                 {
-                    save::model::Structure s = rct3::park::pick_structure(marked_tiles(&t, &scene->grid), scene->objects, scene->models, scene->grid);
+                    save::model::Structure s = rct3::park::pick_structure(marked_tiles(&t, &scene->grid), scene->objects, &scene->models, &scene->grid);
                     logging::logger("park").info("structures: {} items on {} tiles picked out", s.pieces.size(), std::ranges::count(s.tiles, 1));
                     if (!s.pieces.empty())
                     {
@@ -207,7 +207,7 @@ namespace rct3::scene
         {
             rct3::park::TerrainMesh mesh;
             for (const save::model::Tile m : marked_tiles(&t, &scene->grid))
-                rct3::park::tile_marks(mesh, scene->grid, m.col, m.row, m.col, m.row, rct3::park::TilePart::Whole, kMarkColour);
+                rct3::park::tile_marks(&mesh, &scene->grid, m.col, m.row, m.col, m.row, rct3::park::TilePart::Whole, kMarkColour);
             park::set_view_lines(device, &scene->delete_marks, &mesh);
             t.marks_changed = false;
         }
@@ -228,7 +228,7 @@ namespace rct3::scene
             t.turn = t.turn.turned(1);
 
         // Raised with Shift it stays on its tiles; otherwise it follows the ground under the pointer.
-        const std::optional<rct3::park::Ray> ray = !input.over_interface && size.x > 0 && size.y > 0 ? std::optional(rct3::park::view_ray(scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y })) : std::nullopt;
+        const std::optional<rct3::park::Ray> ray = !input.over_interface && size.x > 0 && size.y > 0 ? std::optional(rct3::park::view_ray(&scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y })) : std::nullopt;
         if (input.shift && t.pointed_tile && t.lift_at)
         {
             if (ray)
@@ -237,13 +237,13 @@ namespace rct3::scene
         }
         else if (ray)
         {
-            const auto distance = rct3::park::object::ground_hit(*ray, scene->grid);
+            const auto distance = rct3::park::object::ground_hit(*ray, &scene->grid);
             const auto tile = ground_tile(scene, at, size);
             t.pointed_tile = tile;
             t.lift_at.reset();
             if (tile && distance)
             {
-                t.ground = rct3::park::ride::ride_site(*tile, { 1, 1 }, { }, scene->grid).height;
+                t.ground = rct3::park::ride::ride_site(*tile, { 1, 1 }, { }, &scene->grid).height;
                 t.height = t.ground;
                 if (input.shift)
                 {
@@ -260,14 +260,14 @@ namespace rct3::scene
         }
         if (t.solids_of != scene->objects.size())
         {
-            t.solids = rct3::park::path::solid_tiles(scene->objects, scene->models, scene->grid);
+            t.solids = rct3::park::path::solid_tiles(scene->objects, &scene->models, &scene->grid);
             t.solids_of = scene->objects.size();
         }
-        std::vector<save::model::PlacedObject> placed = rct3::park::structure_objects(*t.structure, *t.pointed_tile, t.turn, t.height, scene->models);
+        std::vector<save::model::PlacedObject> placed = rct3::park::structure_objects(&*t.structure, *t.pointed_tile, t.turn, t.height, &scene->models);
         std::erase_if(placed, [&](const save::model::PlacedObject& o) { return !load_object_model(scene, &t.models, assets, &o); });
         const bool moved = placed.size() != t.ghost_items.size() || !std::ranges::equal(placed, t.ghost_items, [](const save::model::PlacedObject& a, const save::model::PlacedObject& b) { return a.col == b.col && a.row == b.row && a.base_height == b.base_height && a.rotation == b.rotation; });
         t.ghost_items = std::move(placed);
-        const rct3::park::StructureProblem problem = rct3::park::structure_problem(*t.structure, *t.pointed_tile, t.turn, t.ghost_items, scene->models, t.solids, scene->footpaths.paths, scene->grid);
+        const rct3::park::StructureProblem problem = rct3::park::structure_problem(&*t.structure, *t.pointed_tile, t.turn, t.ghost_items, &scene->models, &t.solids, scene->footpaths.paths, &scene->grid);
         t.cost = { };
         for (const save::model::PlacedObject& o : t.ghost_items)
             t.cost += price_of(&scene->build, o.symbol);
@@ -276,7 +276,7 @@ namespace rct3::scene
             return;
         t.problem = problem;
         t.affordable = affordable;
-        t.ghost_mesh = rct3::park::object::object_mesh(t.ghost_items, scene->models, scene->grid);
+        t.ghost_mesh = rct3::park::object::object_mesh(t.ghost_items, &scene->models, &scene->grid);
         const glm::vec4 tint = problem == rct3::park::StructureProblem::None && affordable ? kGhostTint : kRefusedTint;
         for (rct3::park::GroundVertex& v : t.ghost_mesh.vertices)
             v.colour *= tint;

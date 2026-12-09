@@ -18,9 +18,9 @@ namespace rct3::park
         constexpr units::Distance kMarkWidth { 0.15f }; ///< Across the marks.
         constexpr f32 kCrossReach = 0.6f;               ///< Of a corner's cross, from the corner along each edge.
 
-        bool inside(const TileStroke& s, i32 col, i32 row)
+        bool inside(const TileStroke* s, i32 col, i32 row)
         {
-            return col >= s.col0 && col <= s.col1 && row >= s.row0 && row <= s.row1;
+            return col >= s->col0 && col <= s->col1 && row >= s->row0 && row <= s->row1;
         }
 
         /// Corner `k` of tile (`col`, `row`) as the corner point it sits on.
@@ -45,10 +45,10 @@ namespace rct3::park
             return best;
         }
 
-        glm::vec3 corner_at(const save::model::TerrainGrid& grid, i32 col, i32 row, usize k)
+        glm::vec3 corner_at(const save::model::TerrainGrid* grid, i32 col, i32 row, usize k)
         {
             const glm::ivec2 p = point_of(col, row, k);
-            return { grid.world_x(p.x), grid.at(col, row).corners[k], grid.world_z(p.y) };
+            return { grid->world_x(p.x), grid->at(col, row).corners[k], grid->world_z(p.y) };
         }
     } // namespace
 
@@ -95,9 +95,9 @@ namespace rct3::park
         return x < 0 ? TilePart::FarLeft : TilePart::FarRight;
     }
 
-    TileStroke begin_tile_stroke(const save::model::TerrainGrid& grid, i32 col0, i32 row0, i32 col1, i32 row1, TilePart part)
+    TileStroke begin_tile_stroke(const save::model::TerrainGrid* grid, i32 col0, i32 row0, i32 col1, i32 row1, TilePart part)
     {
-        TileStroke s { std::max(col0, 0), std::max(row0, 0), std::min(col1, grid.width - 1), std::min(row1, grid.height - 1), part, { }, 0, 0 };
+        TileStroke s { std::max(col0, 0), std::max(row0, 0), std::min(col1, grid->width - 1), std::min(row1, grid->height - 1), part, { }, 0, 0 };
         s.low = std::numeric_limits<f32>::infinity();
         s.high = -s.low;
         const auto picked = part_corners(part);
@@ -105,7 +105,7 @@ namespace rct3::park
         {
             for (i32 c = s.col0; c <= s.col1; ++c)
             {
-                s.before.push_back(grid.at(c, r).corners);
+                s.before.push_back(grid->at(c, r).corners);
                 for (usize k = 0; k < 4; ++k)
                 {
                     if (!picked[k])
@@ -120,20 +120,20 @@ namespace rct3::park
         return s;
     }
 
-    f32 shape_tiles(save::model::TerrainGrid& grid, const TileStroke& stroke, TileShaping shaping, f32 amount, const std::function<bool(save::model::Tile)>& free)
+    f32 shape_tiles(save::model::TerrainGrid* grid, const TileStroke* stroke, TileShaping shaping, f32 amount, const std::function<bool(save::model::Tile)>& free)
     {
-        const auto picked = part_corners(stroke.part);
+        const auto picked = part_corners(stroke->part);
         const bool up = amount >= 0;
-        const f32 target = (up ? stroke.low : stroke.high) + amount;
-        const i32 columns = stroke.col1 - stroke.col0 + 1;
+        const f32 target = (up ? stroke->low : stroke->high) + amount;
+        const i32 columns = stroke->col1 - stroke->col0 + 1;
         f32 moved = 0;
-        for (i32 r = stroke.row0; r <= stroke.row1; ++r)
+        for (i32 r = stroke->row0; r <= stroke->row1; ++r)
         {
-            for (i32 c = stroke.col0; c <= stroke.col1; ++c)
+            for (i32 c = stroke->col0; c <= stroke->col1; ++c)
             {
-                const auto& before = stroke.before[static_cast<usize>((r - stroke.row0) * columns + (c - stroke.col0))];
+                const auto& before = stroke->before[static_cast<usize>((r - stroke->row0) * columns + (c - stroke->col0))];
                 // A tile refused part of the way through a stroke stays where it had got to.
-                std::array<f32, 4> corners = grid.at(c, r).corners;
+                std::array<f32, 4> corners = grid->at(c, r).corners;
                 if (free({ c, r }))
                 {
                     corners = before;
@@ -156,8 +156,8 @@ namespace rct3::park
                                 {
                                     const i32 tc = p.x - 1 + dc;
                                     const i32 tr = p.y - 1 + dr;
-                                    if (grid.contains(tc, tr) && !inside(stroke, tc, tr))
-                                        candidates.push_back(grid.at(tc, tr).corners[static_cast<usize>((1 - dc) + 2 * (1 - dr))]);
+                                    if (grid->contains(tc, tr) && !inside(stroke, tc, tr))
+                                        candidates.push_back(grid->at(tc, tr).corners[static_cast<usize>((1 - dc) + 2 * (1 - dr))]);
                                 }
                             }
                             h = nearest(h, candidates);
@@ -165,7 +165,7 @@ namespace rct3::park
                         corners[k] = h;
                     }
                 }
-                grid.at(c, r).corners = corners;
+                grid->at(c, r).corners = corners;
                 for (usize k = 0; k < 4; ++k)
                     moved += std::abs(corners[k] - before[k]);
             }
@@ -173,12 +173,12 @@ namespace rct3::park
         return moved;
     }
 
-    void tile_marks(TerrainMesh& mesh, const save::model::TerrainGrid& grid, i32 col0, i32 row0, i32 col1, i32 row1, TilePart part, glm::vec4 colour)
+    void tile_marks(TerrainMesh* mesh, const save::model::TerrainGrid* grid, i32 col0, i32 row0, i32 col1, i32 row1, TilePart part, glm::vec4 colour)
     {
         col0 = std::max(col0, 0);
         row0 = std::max(row0, 0);
-        col1 = std::min(col1, grid.width - 1);
-        row1 = std::min(row1, grid.height - 1);
+        col1 = std::min(col1, grid->width - 1);
+        row1 = std::min(row1, grid->height - 1);
         const auto picked = part_corners(part);
         const auto count = std::ranges::count(picked, true);
         for (i32 r = row0; r <= row1; ++r)
@@ -192,7 +192,7 @@ namespace rct3::park
                     const auto k = static_cast<usize>(std::ranges::find(picked, true) - picked.begin());
                     const glm::vec3 p = at(k);
                     for (const usize other : { k ^ 1u, k ^ 2u })
-                        ground_strip(mesh, p, p + (at(other) - p) * (kCrossReach / grid.tile_size_x), colour, kMarkWidth.value);
+                        ground_strip(mesh, p, p + (at(other) - p) * (kCrossReach / grid->tile_size_x), colour, kMarkWidth.value);
                     continue;
                 }
                 // The tile's edges whose both ends are picked.

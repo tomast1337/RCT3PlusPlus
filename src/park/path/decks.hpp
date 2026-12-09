@@ -151,10 +151,10 @@ namespace rct3::park::path
 
     /// The height at which `path` on its tile of `grid` meets the tile's edge on `side`; nothing when it does not
     /// reach that edge.
-    [[nodiscard]] std::optional<f32> edge_height(const save::model::PathTile& path, const save::model::TerrainGrid& grid, Side side);
+    [[nodiscard]] std::optional<f32> edge_height(const save::model::PathTile* path, const save::model::TerrainGrid* grid, Side side);
 
     /// The deck piece of a raised path of `style` on a tile; the open piece when the style has no capped one.
-    [[nodiscard]] std::string deck_symbol(const PathStyle& style, DeckPiece piece);
+    [[nodiscard]] std::string deck_symbol(const PathStyle* style, DeckPiece piece);
 
     /// The piece of a raised queue tile and its turn.
     struct QueueDeck
@@ -164,7 +164,7 @@ namespace rct3::park::path
         friend bool operator==(const QueueDeck&, const QueueDeck&) = default;
     };
 
-    [[nodiscard]] QueueDeck queue_deck(const save::model::PathTile& queue);
+    [[nodiscard]] QueueDeck queue_deck(const save::model::PathTile* queue);
 
     /// The object drawing a raised path or queue.
     struct DeckObject
@@ -174,19 +174,19 @@ namespace rct3::park::path
     };
 
     /// The object drawing raised path or queue `path` of `style` among `paths`.
-    [[nodiscard]] DeckObject deck_for(const PathStyle& style, const save::model::PathTile& path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid);
+    [[nodiscard]] DeckObject deck_for(const PathStyle* style, const save::model::PathTile* path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid);
 
     /// The object saved under `id` drawing raised path or queue `path` of `style` among `paths`: the piece its
     /// neighbours call for, standing on its low end at its own height.
-    [[nodiscard]] save::model::PlacedObject deck_object(const PathStyle& style, const save::model::PathTile& path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, u64 id);
+    [[nodiscard]] save::model::PlacedObject deck_object(const PathStyle* style, const save::model::PathTile* path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid, u64 id);
 
     /// Gives each raised path and queue on the tiles from `low` to `high` (inclusive) the piece and turn
     /// its neighbours call for, changing the symbol and rotation of the object that draws it. The pieces come
     /// from the path's style among `styles`. A path does not join one across a wall of `walls`. Returns how many
     /// objects changed.
-    usize refresh_decks(std::span<const save::model::PathTile> paths, std::vector<save::model::PlacedObject>& objects, const save::model::TerrainGrid& grid, std::span<const PathStyle> styles, i32 low_col, i32 low_row, i32 high_col, i32 high_row, std::optional<const EdgeWalls&> walls = std::nullopt);
+    usize refresh_decks(std::span<const save::model::PathTile> paths, std::vector<save::model::PlacedObject>* objects, const save::model::TerrainGrid* grid, std::span<const PathStyle> styles, i32 low_col, i32 low_row, i32 high_col, i32 high_row, std::optional<const EdgeWalls&> walls = std::nullopt);
 
     /// The piece a raised path should have now, given the other paths and the walls between them.
-    [[nodiscard]] Deck choose_deck(const save::model::PathTile& path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, std::optional<const EdgeWalls&> walls = std::nullopt);
+    [[nodiscard]] Deck choose_deck(const save::model::PathTile* path, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid, std::optional<const EdgeWalls&> walls = std::nullopt);
 
 } // namespace rct3::park::path

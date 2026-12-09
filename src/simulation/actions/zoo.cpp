@@ -101,9 +101,9 @@ namespace rct3::simulation::actions
             Enclosed out { .map = world.enclosures, .cost = { } };
             const auto free = [&](save::model::Tile at) { return g.contains(at.col, at.row) && !kept[static_cast<usize>(at.row * g.width + at.col)]; };
             if (action.fence == rct3::park::kEnclosureDelete)
-                rct3::park::unenclose(out.map, action.from, action.to, free);
+                rct3::park::unenclose(&out.map, action.from, action.to, free);
             else
-                (void)rct3::park::enclose(out.map, g, action.from, action.to, action.fence, free);
+                (void)rct3::park::enclose(&out.map, &g, action.from, action.to, &action.fence, free);
             // What a length of each fence costs and pays back, as the enclosure list prices it.
             const auto price = [&](std::string_view fence) -> rct3::park::FencePrice {
                 if (!world.build_items.empty())
@@ -112,7 +112,7 @@ namespace rct3::simulation::actions
                             return { .build = i.price, .refund = i.refund };
                 return { };
             };
-            out.cost = rct3::park::fence_cost(world.enclosures, out.map, price);
+            out.cost = rct3::park::fence_cost(&world.enclosures, &out.map, price);
             return out;
         }
 
@@ -153,13 +153,13 @@ namespace rct3::simulation::actions
         constexpr std::array kKeepOut { ItemCategory::TrackPiece, ItemCategory::ParkEntrance, ItemCategory::Ride, ItemCategory::RideEntrance, ItemCategory::RideExit, ItemCategory::Stall, ItemCategory::Floor, ItemCategory::Roof };
         for (const save::model::PlacedObject& o : world.objects)
         {
-            const auto model = world.models.find(rct3::park::object::model_key(o));
+            const auto model = world.models.find(rct3::park::object::model_key(&o));
             if (o.hidden || o.fixture || model == world.models.end() || !std::ranges::contains(kKeepOut, model->second.category, [](ItemCategory c) { return std::to_underlying(c); }))
                 continue;
             rct3::park::support::SupportFootprint shape;
             shape.x_squares = model->second.squares[0];
             shape.z_squares = model->second.squares[1];
-            for (const auto& [col, row] : rct3::park::support::footprint_tiles(o, shape))
+            for (const auto& [col, row] : rct3::park::support::footprint_tiles(&o, &shape))
                 keep(col, row);
         }
         const entt::registry& r = world.sim.registry;
@@ -175,7 +175,7 @@ namespace rct3::simulation::actions
         }
         for (i32 row = 0; row < g.height; ++row)
             for (i32 col = 0; col < g.width; ++col)
-                if (!rct3::park::owned_outright(g.at(col, row)))
+                if (!rct3::park::owned_outright(&g.at(col, row)))
                     keep(col, row);
         for (const save::model::PathTile& p : world.paths)
             keep(p.col, p.row);
@@ -189,13 +189,13 @@ namespace rct3::simulation::actions
             return;
         const save::model::PlacedObject o = *placed;
         const auto item = std::ranges::find_if(world.build_items, [&](const rct3::park::BuildItem& i) { return i.kind == rct3::park::BuildKind::Shelter && i.symbol == o.symbol && i.overlay == o.overlay; });
-        const auto model = world.models.find(rct3::park::object::model_ref(o));
+        const auto model = world.models.find(rct3::park::object::model_ref(&o));
         if (item == world.build_items.end() || model == world.models.end())
             return;
         const save::model::TerrainGrid& g = world.grid;
         const rct3::park::ModelTurn turn = rct3::park::ModelTurn::from(o.rotation);
         const std::array<i32, 2> span = turn.value % 2 == 0 ? std::array { model->second.squares[0], model->second.squares[1] } : std::array { model->second.squares[1], model->second.squares[0] };
-        const std::optional<i32> enclosure = rct3::park::enclosure_under(world.enclosures, { o.col, o.row }, span);
+        const std::optional<i32> enclosure = rct3::park::enclosure_under(&world.enclosures, { o.col, o.row }, span);
         // The hut goes on a tile beside the house in the same enclosure that nothing stands on, the side it
         // faces first.
         // shortcut: a tile is taken when an object's corner is on it; check the hut's footprint against solid
@@ -220,11 +220,11 @@ namespace rct3::simulation::actions
         AnimalHouse home { .object = o.id, .enclosure = enclosure, .troughs = tile_point(g, middle), .low = low, .high = high };
         // The hut's model is read before the house is placed (scene/ride_placing.cpp); a house without one has no hut.
         save::model::PlacedObject hut { .symbol = item->scenery, .overlay = item->overlay };
-        if (const auto hut_model = world.models.find(rct3::park::object::model_key(hut)); spot && !item->scenery.empty() && hut_model != world.models.end())
+        if (const auto hut_model = world.models.find(rct3::park::object::model_key(&hut)); spot && !item->scenery.empty() && hut_model != world.models.end())
         {
             hut.col = spot->col;
             hut.row = spot->row;
-            hut.base_height = rct3::park::ride::ride_site(*spot, { 1, 1 }, turn, g).height;
+            hut.base_height = rct3::park::ride::ride_site(*spot, { 1, 1 }, turn, &g).height;
             hut.rotation = turn.value;
             hut.id = last_object_id(world.objects, world.rides) + 1;
             hut.owner_ref = hut.id;
@@ -245,7 +245,7 @@ namespace rct3::simulation::actions
         if (item == nullptr)
             return std::unexpected(Refusal::Missing);
         // On the park's own land; outside every enclosure it gets out as its crate opens.
-        if (!world.grid.contains(action.at.col, action.at.row) || !rct3::park::owned_outright(world.grid.at(action.at.col, action.at.row)))
+        if (!world.grid.contains(action.at.col, action.at.row) || !rct3::park::owned_outright(&world.grid.at(action.at.col, action.at.row)))
             return std::unexpected(Refusal::Forbidden);
         if (!affordable(world, item->price))
             return std::unexpected(Refusal::CannotAfford);

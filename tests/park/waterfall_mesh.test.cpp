@@ -34,14 +34,14 @@ namespace
 TEST_CASE("waterfall_point: leaves the edge level and lands where the park says")
 {
     const save::model::Waterfall f = fall();
-    const glm::vec3 start = waterfall_point(f, 0.0f);
+    const glm::vec3 start = waterfall_point(&f, 0.0f);
     CHECK(start.x == doctest::Approx(0.0f));
     CHECK(start.y == doctest::Approx(20.0f));
-    const glm::vec3 end = waterfall_point(f, 1.0f);
+    const glm::vec3 end = waterfall_point(&f, 1.0f);
     CHECK(end.x == doctest::Approx(10.0f));
     CHECK(end.y == doctest::Approx(5.0f));
     // Falls ever faster: the second half drops three times as far as the first.
-    const glm::vec3 middle = waterfall_point(f, 0.5f);
+    const glm::vec3 middle = waterfall_point(&f, 0.5f);
     CHECK(start.y - middle.y == doctest::Approx((middle.y - end.y) / 3.0f));
 }
 
@@ -52,7 +52,7 @@ TEST_CASE("waterfall_point: a fall whose direction is missing runs toward where 
     f.bottom = { 0.0f, 5.0f, -10.0f };
     f.lip_left = { -4.0f, 20.0f, 0.0f };
     f.lip_right = { 4.0f, 20.0f, 0.0f };
-    CHECK(waterfall_point(f, 1.0f).z == doctest::Approx(-10.0f));
+    CHECK(waterfall_point(&f, 1.0f).z == doctest::Approx(-10.0f));
 }
 
 namespace
@@ -95,7 +95,7 @@ TEST_CASE("waterfall_mesh: foam and sheet at every level, mist from Medium, more
     for (const WaterfallDetail detail : { WaterfallDetail::Low, WaterfallDetail::Medium, WaterfallDetail::High, WaterfallDetail::Ultra })
     {
         CAPTURE(static_cast<i32>(detail));
-        waterfall_mesh(falls, lakes, detail, mesh);
+        waterfall_mesh(falls, lakes, detail, &mesh);
         CHECK(part(mesh, FallPart::Foam) == 2 * 6);
         CHECK(part(mesh, FallPart::Sheet) == 2 * 13 * 6); // Twelve rows down and one behind the edge each
         mist[static_cast<usize>(detail)] = puffs_and_droplets(mesh);
@@ -113,7 +113,7 @@ TEST_CASE("waterfall_mesh: the sheet's last row carries the time the whole fall 
 {
     const std::vector<save::model::Waterfall> falls { fall() };
     WaterfallMesh mesh;
-    waterfall_mesh(falls, std::vector<FallLakes>(1), WaterfallDetail::High, mesh);
+    waterfall_mesh(falls, std::vector<FallLakes>(1), WaterfallDetail::High, &mesh);
     const FallBatch sheet = mesh.parts[static_cast<usize>(FallPart::Sheet)];
     const GroundVertex& last = mesh.vertices[mesh.indices[sheet.first + sheet.count - 1]];
     CHECK(last.uv.y == doctest::Approx(fall_seconds({ 15.0f }).value));
@@ -125,9 +125,9 @@ TEST_CASE("waterfall_mesh: no mist under a ten unit drop, at any level")
     save::model::Waterfall low = fall();
     low.bottom.y = 12.0f; // An 8 unit drop
     WaterfallMesh mesh;
-    waterfall_mesh(std::span(&low, 1), { }, WaterfallDetail::High, mesh);
+    waterfall_mesh(std::span(&low, 1), { }, WaterfallDetail::High, &mesh);
     CHECK(part(mesh, FallPart::Mist) == 0);
-    waterfall_mesh(std::span(&low, 1), { }, WaterfallDetail::Ultra, mesh);
+    waterfall_mesh(std::span(&low, 1), { }, WaterfallDetail::Ultra, &mesh);
     CHECK(puffs_and_droplets(mesh).first == 0);
     CHECK(puffs_and_droplets(mesh).second > 0); // Droplets splash up off any fall
 }
@@ -150,10 +150,10 @@ TEST_CASE("waterfall_mesh: a second fall over the same edge keeps only what the 
         return std::pair { low, high };
     };
     const std::vector<save::model::Waterfall> same { first, first };
-    waterfall_mesh(same, { }, WaterfallDetail::Low, mesh);
+    waterfall_mesh(same, { }, WaterfallDetail::Low, &mesh);
     CHECK(part(mesh, FallPart::Sheet) == 13 * 6);
     const std::vector<save::model::Waterfall> both { first, wider };
-    waterfall_mesh(both, { }, WaterfallDetail::Low, mesh);
+    waterfall_mesh(both, { }, WaterfallDetail::Low, &mesh);
     CHECK(part(mesh, FallPart::Sheet) == 2 * 13 * 6);
     CHECK(sheet_ends().first == doctest::Approx(-4.0f));
     CHECK(sheet_ends().second == doctest::Approx(10.0f));
@@ -165,7 +165,7 @@ TEST_CASE("waterfall_mesh: a second fall over the same edge keeps only what the 
     save::model::Waterfall elsewhere = wider;
     elsewhere.bottom.y = 0.0f;
     const std::vector<save::model::Waterfall> apart { first, elsewhere };
-    waterfall_mesh(apart, { }, WaterfallDetail::Low, mesh);
+    waterfall_mesh(apart, { }, WaterfallDetail::Low, &mesh);
     CHECK(sheet_ends().second == doctest::Approx(10.0f));
     CHECK(mesh.vertices[mesh.indices[mesh.parts[static_cast<usize>(FallPart::Sheet)].first + 13 * 6]].position.z == doctest::Approx(-4.0f));
 }
@@ -174,8 +174,8 @@ TEST_CASE("waterfall_mesh: nothing for no falls, and the mesh is emptied")
 {
     const std::vector<save::model::Waterfall> falls { fall() };
     WaterfallMesh mesh;
-    waterfall_mesh(falls, { }, WaterfallDetail::Ultra, mesh);
-    waterfall_mesh({ }, { }, WaterfallDetail::Ultra, mesh);
+    waterfall_mesh(falls, { }, WaterfallDetail::Ultra, &mesh);
+    waterfall_mesh({ }, { }, WaterfallDetail::Ultra, &mesh);
     CHECK(mesh.vertices.empty());
     CHECK(mesh.indices.empty());
     for (const FallBatch& b : mesh.parts)

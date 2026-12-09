@@ -72,7 +72,7 @@ namespace rct3::simulation::actions
             save::model::Track& track = *world.rides.rides[ride.value].track;
             std::vector<rct3::park::track::LaidPiece> laid;
             for (const save::model::TrackPiece& p : track.pieces)
-                if (const auto shape = rct3::park::track::shape_named(c, p.symbol))
+                if (const auto shape = rct3::park::track::shape_named(&c, p.symbol))
                     laid.push_back({ static_cast<usize>(&*shape - c.pieces.data()), p.reversed });
             if (laid.size() != track.pieces.size() || ride.value >= world.track_rules.size())
                 return;
@@ -85,9 +85,9 @@ namespace rct3::simulation::actions
                     continue;
                 // Where the piece starts: past the piece before it, or where it starts itself.
                 const save::model::PlacedObject* before = i > 0 ? object_of(world, track.pieces[i - 1].scenery) : nullptr;
-                const rct3::park::track::TrackTip start = before != nullptr ? rct3::park::track::tip_of(*before, c.pieces[swapped[i - 1].index], swapped[i - 1].reversed, world.grid) : rct3::park::track::start_of(*object, c.pieces[laid[i].index], laid[i].reversed, world.grid);
+                const rct3::park::track::TrackTip start = before != nullptr ? rct3::park::track::tip_of(before, &c.pieces[swapped[i - 1].index], swapped[i - 1].reversed, &world.grid) : rct3::park::track::start_of(object, &c.pieces[laid[i].index], laid[i].reversed, &world.grid);
                 const rct3::park::track::PieceShape& shape = c.pieces[swapped[i].index];
-                const auto placed = rct3::park::track::place_after(start, shape, swapped[i].reversed, world.grid);
+                const auto placed = rct3::park::track::place_after(&start, &shape, swapped[i].reversed, &world.grid);
                 if (!placed)
                     continue;
                 object->symbol = placed->object.symbol;
@@ -108,8 +108,8 @@ namespace rct3::simulation::actions
         std::optional<units::Money> laid_price(const World& world, save::model::RideIndex ride, const TrackPieceLaid& laid)
         {
             const auto c = catalogue_of(world, ride, &laid.object);
-            const auto shape = c ? rct3::park::track::shape_named(*c, laid.piece) : std::nullopt;
-            if (!shape || !world.models.contains(rct3::park::object::model_ref(laid.object)))
+            const auto shape = c ? rct3::park::track::shape_named(&*c, laid.piece) : std::nullopt;
+            if (!shape || !world.models.contains(rct3::park::object::model_ref(&laid.object)))
                 return std::nullopt;
             return piece_price(world, ride, *shape, laid.object);
         }
@@ -120,7 +120,7 @@ namespace rct3::simulation::actions
             save::model::Ride& ride = world.rides.rides[index.value];
             save::model::Track& track = *ride.track;
             const auto c = catalogue_of(world, index, &laid.object);
-            const auto found = c ? rct3::park::track::shape_named(*c, laid.piece) : std::nullopt;
+            const auto found = c ? rct3::park::track::shape_named(&*c, laid.piece) : std::nullopt;
             if (!found)
                 return false;
             const rct3::park::track::PieceShape& shape = *found;
@@ -147,7 +147,8 @@ namespace rct3::simulation::actions
             }
             else
             {
-                piece.colours = rct3::park::track::starting_colours(index.value < world.track_rules.size() ? world.track_rules[index.value] : rct3::park::track::TrackRules { }, c->pieces);
+                const rct3::park::track::TrackRules rules = index.value < world.track_rules.size() ? world.track_rules[index.value] : rct3::park::track::TrackRules { };
+                piece.colours = rct3::park::track::starting_colours(&rules, c->pieces);
                 object.colours = { piece.colours[0], piece.colours[1], piece.colours[2] };
             }
             if (laid.colours)
@@ -156,16 +157,16 @@ namespace rct3::simulation::actions
                 object.colours = { (*laid.colours)[0], (*laid.colours)[1], (*laid.colours)[2] };
             }
             record.cost += cost;
-            record.at = record.at.value_or(rct3::park::track::start_of(laid.object, shape, laid.reversed, world.grid).position);
+            record.at = record.at.value_or(rct3::park::track::start_of(&laid.object, &shape, laid.reversed, &world.grid).position);
             // The ground it passes into is cut down round it, sharply or smoothly, the scenery standing there seated
             // again.
             // shortcut: the cut costs nothing, upgrade when the original's price for moving ground is matched.
             const std::span<const save::model::PlacedObject> standing(&laid.object, 1);
-            record.reground = record.reground || !rct3::park::track::buried_hollows(standing, world.models, world.grid).empty();
-            if (rct3::park::ground::GroundCuts cuts = rct3::park::track::ground_cuts(standing, world.models, world.grid, how.smooth_cuts); !cuts.footprint.empty())
+            record.reground = record.reground || !rct3::park::track::buried_hollows(standing, &world.models, &world.grid).empty();
+            if (rct3::park::ground::GroundCuts cuts = rct3::park::track::ground_cuts(standing, &world.models, &world.grid, how.smooth_cuts); !cuts.footprint.empty())
             {
-                const rct3::park::ground::GroundHolds holds = rct3::park::ground::ground_holds(world.objects, world.models, world.paths, world.grid);
-                (void)rct3::park::ground::allow_cuts(cuts, world.grid, holds, world.water.bodies);
+                const rct3::park::ground::GroundHolds holds = rct3::park::ground::ground_holds(world.objects, &world.models, world.paths, &world.grid);
+                (void)rct3::park::ground::allow_cuts(&cuts, &world.grid, &holds, world.water.bodies);
                 save::model::Tile low = cuts.footprint.front().tile;
                 save::model::Tile high = low;
                 for (const std::vector<rct3::park::ground::GroundCut>* part : { &cuts.footprint, &cuts.rim })
@@ -174,21 +175,21 @@ namespace rct3::simulation::actions
                         low = { std::min(low.col, cut.tile.col), std::min(low.row, cut.tile.row) };
                         high = { std::max(high.col, cut.tile.col), std::max(high.row, cut.tile.row) };
                     }
-                rct3::park::ground::make_cuts(world.grid, cuts);
-                (void)rct3::park::ground::seat_followers(world.objects, holds, world.models, world.grid, low, high);
+                rct3::park::ground::make_cuts(&world.grid, &cuts);
+                (void)rct3::park::ground::seat_followers(world.objects, &holds, &world.models, &world.grid, low, high);
                 record.reground = true;
             }
             const bool closed_before = track.circuit;
-            const rct3::park::track::TrackTip next = rct3::park::track::tip_of(laid.object, shape, laid.reversed, world.grid);
+            const rct3::park::track::TrackTip next = rct3::park::track::tip_of(&laid.object, &shape, laid.reversed, &world.grid);
             const bool opening = track.pieces.empty() || (!track.segments.empty() && track.segments.back().piece_count == 0);
             // Its end meeting where the first piece of its stretch starts closes the track.
             if (!opening && !how.backward && over == track.pieces.end())
             {
                 const save::model::TrackPiece& first = track.pieces.at(track.segments.empty() ? 0 : track.segments.back().first_piece);
                 const save::model::PlacedObject* first_object = object_of(world, first.scenery);
-                if (const auto first_shape = rct3::park::track::shape_named(*c, first.symbol); first_object != nullptr && first_shape)
+                if (const auto first_shape = rct3::park::track::shape_named(&*c, first.symbol); first_object != nullptr && first_shape)
                 {
-                    const bool closes = meets(next, rct3::park::track::start_of(*first_object, *first_shape, first.reversed, world.grid));
+                    const bool closes = meets(next, rct3::park::track::start_of(first_object, &*first_shape, first.reversed, &world.grid));
                     if (!track.segments.empty())
                         track.segments.back().closed = closes;
                     track.circuit = closes && std::ranges::all_of(track.segments, &save::model::TrackSegment::closed);
@@ -214,7 +215,7 @@ namespace rct3::simulation::actions
             {
                 // The piece built over is paid back, and its station's platform goes, built again if the new piece
                 // is one.
-                if (const auto old_shape = rct3::park::track::shape_named(*c, over->symbol))
+                if (const auto old_shape = rct3::park::track::shape_named(&*c, over->symbol))
                 {
                     const units::Money back = piece_price(world, index, *old_shape, *old);
                     add_running_cost(world, index, -back);
@@ -237,7 +238,7 @@ namespace rct3::simulation::actions
             // it starts, else as a stretch of its own.
             // shortcut: demolishing or building over one half leaves the other as it is, upgrade by finding the
             // other half on the same tiles.
-            if (const auto other = how.split != rct3::park::track::SplitState::None && !shape.record.partner.empty() ? rct3::park::track::shape_named(*c, shape.record.partner) : std::nullopt)
+            if (const auto other = how.split != rct3::park::track::SplitState::None && !shape.record.partner.empty() ? rct3::park::track::shape_named(&*c, shape.record.partner) : std::nullopt)
             {
                 save::model::PlacedObject half = world.objects.back();
                 half.id = new_object_id(world);
@@ -246,27 +247,27 @@ namespace rct3::simulation::actions
                 save::model::TrackPiece joined = piece;
                 joined.id = joined.scenery = half.id;
                 joined.symbol = other->record.name + std::string(kSectionTag);
-                const rct3::park::track::TrackTip start = rct3::park::track::start_of(half, *other, joined.reversed, world.grid);
-                const rct3::park::track::TrackTip end = rct3::park::track::tip_of(half, *other, joined.reversed, world.grid);
+                const rct3::park::track::TrackTip start = rct3::park::track::start_of(&half, &*other, joined.reversed, &world.grid);
+                const rct3::park::track::TrackTip end = rct3::park::track::tip_of(&half, &*other, joined.reversed, &world.grid);
                 const auto end_of = [&](const save::model::TrackPiece& p) -> std::optional<rct3::park::track::TrackTip> {
-                    const auto s = rct3::park::track::shape_named(*c, p.symbol);
+                    const auto s = rct3::park::track::shape_named(&*c, p.symbol);
                     const save::model::PlacedObject* o = object_of(world, p.scenery);
-                    return s && o != nullptr && s->record.side == other->record.side ? std::optional(rct3::park::track::tip_of(*o, *s, p.reversed, world.grid)) : std::nullopt;
+                    return s && o != nullptr && s->record.side == other->record.side ? std::optional(rct3::park::track::tip_of(o, &*s, p.reversed, &world.grid)) : std::nullopt;
                 };
                 std::optional<usize> onto;
                 const auto& segments = track.segments;
                 for (usize s = 0; !onto && s + 1 < segments.size(); ++s)
                     if (const auto tip = segments[s].closed || segments[s].piece_count == 0 ? std::nullopt : end_of(track.pieces.at(segments[s].first_piece + segments[s].piece_count - 1)); tip && meets(*tip, start))
                         onto = s;
-                const usize s = rct3::park::track::add_piece(track, onto, std::move(joined));
+                const usize s = rct3::park::track::add_piece(&track, onto, std::move(joined));
                 // Its end meeting where its stretch starts closes that stretch.
                 if (segments[s].piece_count > 1)
                 {
                     const save::model::TrackPiece& first = track.pieces.at(segments[s].first_piece);
-                    const auto first_shape = rct3::park::track::shape_named(*c, first.symbol);
+                    const auto first_shape = rct3::park::track::shape_named(&*c, first.symbol);
                     const save::model::PlacedObject* first_object = object_of(world, first.scenery);
                     if (first_shape && first_object != nullptr)
-                        track.segments[s].closed = meets(end, rct3::park::track::start_of(*first_object, *first_shape, first.reversed, world.grid));
+                        track.segments[s].closed = meets(end, rct3::park::track::start_of(first_object, &*first_shape, first.reversed, &world.grid));
                 }
                 track.circuit = std::ranges::all_of(track.segments, &save::model::TrackSegment::closed);
                 record.objects.push_back(half.id);
@@ -279,11 +280,11 @@ namespace rct3::simulation::actions
             for (usize s = 0; !how.backward && segments.size() > 1 && !segments.back().closed && s + 1 < segments.size(); ++s)
             {
                 const save::model::TrackPiece* start = segments[s].closed || segments[s].piece_count == 0 ? nullptr : &track.pieces.at(segments[s].first_piece);
-                const auto start_shape = start != nullptr ? rct3::park::track::shape_named(*c, start->symbol) : std::nullopt;
+                const auto start_shape = start != nullptr ? rct3::park::track::shape_named(&*c, start->symbol) : std::nullopt;
                 const save::model::PlacedObject* start_object = start != nullptr ? object_of(world, start->scenery) : nullptr;
-                if (start_shape && start_object != nullptr && start_shape->record.side == shape.record.side && meets(next, rct3::park::track::start_of(*start_object, *start_shape, start->reversed, world.grid)))
+                if (start_shape && start_object != nullptr && start_shape->record.side == shape.record.side && meets(next, rct3::park::track::start_of(start_object, &*start_shape, start->reversed, &world.grid)))
                 {
-                    rct3::park::track::join_stretch(track, s);
+                    rct3::park::track::join_stretch(&track, s);
                     break;
                 }
             }
@@ -323,31 +324,31 @@ namespace rct3::simulation::actions
         for (const save::model::Station& s : ride.stations)
             for (const auto& spot : { s.entrance_spot, s.exit_spot })
                 if (spot)
-                    doors.push_back(rct3::park::ride::DoorSpot::of(*spot));
+                    doors.push_back(rct3::park::ride::DoorSpot::of(&*spot));
         // A pool ride's station has no doors; where the complex's paving meets a side of it, its platform shows
         // steps down that side as it would for a door there.
         if (index.value < world.track_rules.size() && world.track_rules[index.value].pool_ride)
             for (const save::model::TrackPiece& p : pieces)
                 for (i32 q = 0; q < 4; ++q)
-                    if (const rct3::park::Side side = rct3::park::Side::from(q); rct3::park::pools::slide_platform_joined(world.pools, { .col = p.tile_x, .row = p.tile_z, .height = p.height, .turn = rct3::park::ModelTurn::from(p.direction) }, side))
+                    if (const rct3::park::Side side = rct3::park::Side::from(q); rct3::park::pools::slide_platform_joined(&world.pools, { .col = p.tile_x, .row = p.tile_z, .height = p.height, .turn = rct3::park::ModelTurn::from(p.direction) }, side))
                     {
                         const auto [dc, dr] = side.step();
                         doors.push_back({ .col = p.tile_x + dc, .row = p.tile_z + dr, .turn = rct3::park::object::turn_facing(side.opposite()), .height = p.height });
                     }
         const auto station = [&](usize i) {
-            const auto shape = rct3::park::track::shape_named(*c, pieces[i].symbol);
+            const auto shape = rct3::park::track::shape_named(&*c, pieces[i].symbol);
             return pieces[i].platform.has_value() || (shape && has_platform(*shape));
         };
         bool changed = false;
         for (usize i = 0; i < pieces.size(); ++i)
         {
-            const auto shape = station(i) ? rct3::park::track::shape_named(*c, pieces[i].symbol) : std::nullopt;
+            const auto shape = station(i) ? rct3::park::track::shape_named(&*c, pieces[i].symbol) : std::nullopt;
             if (!shape)
                 continue;
             // shortcut: the open end being built on counts as the track's end, which only the aquarium's platforms
             // show; upgrade by leaving that end open while the construction panel is on it.
             const rct3::park::ride::PlatformPlace place = platform_place(*shape, { .station_before = i > 0 ? station(i - 1) : ride.track->circuit && station(pieces.size() - 1), .station_after = i + 1 < pieces.size() ? station(i + 1) : ride.track->circuit && station(0), .track_before = i > 0 || ride.track->circuit, .track_after = i + 1 < pieces.size() || ride.track->circuit });
-            const auto name = rct3::park::ride::platform_symbol(ride.platform_type, pieces[i], place, doors, names->second);
+            const auto name = rct3::park::ride::platform_symbol(ride.platform_type, &pieces[i], &place, doors, names->second);
             if (!name)
             {
                 // Its type has no platform for it there, as some have none without stairs.
@@ -404,7 +405,7 @@ namespace rct3::simulation::actions
     units::Money piece_price(const World& world, save::model::RideIndex ride, const rct3::park::track::PieceShape& shape, const save::model::PlacedObject& object)
     {
         const units::Money rate = ride.value < world.track_rules.size() ? world.track_rules[ride.value].height_rate : units::Money { };
-        return rct3::park::track::raised_cost(units::Money { shape.record.cost }, rate, object, world.models, world.grid);
+        return rct3::park::track::raised_cost(units::Money { shape.record.cost }, rate, &object, &world.models, &world.grid);
     }
 
     units::Money track_cost(const World& world, save::model::RideIndex ride)
@@ -419,7 +420,7 @@ namespace rct3::simulation::actions
         units::Money cost;
         for (const save::model::TrackPiece& piece : world.rides.rides[ride.value].track->pieces)
         {
-            const auto shape = rct3::park::track::shape_named(c->second, piece.symbol);
+            const auto shape = rct3::park::track::shape_named(&c->second, piece.symbol);
             const auto object = objects.find(piece.scenery);
             if (shape)
                 cost += object != objects.end() ? piece_price(world, ride, *shape, *object->second) : units::Money { shape->record.cost };
@@ -596,7 +597,7 @@ namespace rct3::simulation::actions
         if (action.piece)
         {
             const auto at = std::ranges::find(track.pieces, *action.piece, &save::model::TrackPiece::id);
-            last = rct3::park::track::take_out_piece(track, static_cast<usize>(at - track.pieces.begin()));
+            last = rct3::park::track::take_out_piece(&track, static_cast<usize>(at - track.pieces.begin()));
             record.over = true;
         }
         else
@@ -617,16 +618,16 @@ namespace rct3::simulation::actions
         if (save::model::PlacedObject* object = object_of(world, last.scenery))
         {
             // What it cost comes back, as pulling the whole ride down would give, and the ride costs that much less to run.
-            if (const auto shape = c ? rct3::park::track::shape_named(*c, last.symbol) : std::nullopt)
+            if (const auto shape = c ? rct3::park::track::shape_named(&*c, last.symbol) : std::nullopt)
             {
                 const units::Money cost = piece_price(world, index, *shape, *object);
                 add_running_cost(world, index, -cost);
                 record.back = rct3::park::demolish_refund(cost, (ride.base.flags & save::model::AttractionCommon::kNeverOpened) == 0);
                 (void)park::book(world.park, world.model.finance, world.ledger_month, -record.back, park::LedgerLine::RideConstruction, park::Charge::IfAffordable);
-                record.at = rct3::park::track::start_of(*object, *shape, last.reversed, world.grid).position;
+                record.at = rct3::park::track::start_of(object, &*shape, last.reversed, &world.grid).position;
             }
             // Its tunnel closes; the ground it cut stays cut.
-            record.reground = !rct3::park::track::buried_hollows(std::span(object, 1), world.models, world.grid).empty();
+            record.reground = !rct3::park::track::buried_hollows(std::span(object, 1), &world.models, &world.grid).empty();
             object->hidden = true;
             record.objects.push_back(object->id);
         }
@@ -686,12 +687,12 @@ namespace rct3::simulation::actions
         for (usize s = track.segments.size(); s-- > 0;)
         {
             const save::model::TrackSegment& stretch = track.segments[s];
-            const auto end = stretch.closed || stretch.piece_count == 0 ? std::nullopt : rct3::park::track::shape_named(c, track.pieces.at(stretch.first_piece + stretch.piece_count - 1).symbol);
+            const auto end = stretch.closed || stretch.piece_count == 0 ? std::nullopt : rct3::park::track::shape_named(&c, track.pieces.at(stretch.first_piece + stretch.piece_count - 1).symbol);
             if (end && end->record.side == rct3::park::track::split_side(action.state))
             {
                 if (s + 1 != track.segments.size())
                 {
-                    rct3::park::track::make_last(track, s);
+                    rct3::park::track::make_last(&track, s);
                     world.changed.track_changed.push_back(action.ride);
                 }
                 return;

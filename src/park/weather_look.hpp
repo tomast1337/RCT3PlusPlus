@@ -37,10 +37,10 @@ namespace rct3::park
     [[nodiscard]] WeatherAim weather_aim(save::model::WeatherType type);
 
     /// Moves the look `seconds` on towards weather `type`. True when a stroke's thunder is to be heard now.
-    bool advance_weather_look(WeatherLook& look, save::model::WeatherType type, f32 seconds, random::RandomState& dice);
+    bool advance_weather_look(WeatherLook* look, save::model::WeatherType type, f32 seconds, random::RandomState* dice);
 
     /// Light of `colour` as the look leaves it: greyer and dimmer the gloomier, whiter in a flash. `strength`
     /// is how much the gloom takes from it, 1 for direct sunlight that the clouds hide most.
-    [[nodiscard]] glm::vec3 weathered(glm::vec3 colour, const WeatherLook& look, f32 strength);
+    [[nodiscard]] glm::vec3 weathered(glm::vec3 colour, const WeatherLook* look, f32 strength);
 
 } // namespace rct3::park

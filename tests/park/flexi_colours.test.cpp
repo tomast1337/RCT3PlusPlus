@@ -73,7 +73,8 @@ TEST_CASE("stored colour picks name colours; out of range is the first")
 TEST_CASE("frames keep their indices and are painted per slot")
 {
     const Frame frame;
-    const auto image = palette_image(frame.view(true), 0b1111);
+    const auto flexi_frame = frame.view(true);
+    const auto image = palette_image(&flexi_frame, 0b1111);
     REQUIRE(image);
     CHECK(image->slots == 0b111);
     CHECK(image->palette[200] == Rgb { 55, 0, 200 });
@@ -82,14 +83,15 @@ TEST_CASE("frames keep their indices and are painted per slot")
 
     // Index 200 lies in the third slot's run, at shade 200 - 171.
     const Rgb orange { 250, 120, 10 };
-    const ovl::texture::RgbaImage painted = paint(*image, { Rgb { }, Rgb { }, orange });
+    const ovl::texture::RgbaImage painted = paint(&*image, { Rgb { }, Rgb { }, orange });
     const Rgb shade = flexi_shade(orange, 200 - 1 - 2 * kFlexiShades);
     CHECK(painted.pixels == std::vector<u8> { 255, 0, 0, 255, shade.r, shade.g, shade.b, 7 });
 
     // Without that slot the texture's own colour stays.
-    const auto plain = palette_image(frame.view(false), 0b011);
+    const auto flexi_frame_2 = frame.view(false);
+    const auto plain = palette_image(&flexi_frame_2, 0b011);
     REQUIRE(plain);
-    CHECK(paint(*plain, { orange, orange, orange }).pixels == std::vector<u8> { 255, 0, 0, 255, 55, 0, 200, 255 });
+    CHECK(paint(&*plain, { orange, orange, orange }).pixels == std::vector<u8> { 255, 0, 0, 255, 55, 0, 200, 255 });
 }
 
 TEST_CASE("malformed frames are refused")
@@ -97,13 +99,13 @@ TEST_CASE("malformed frames are refused")
     const Frame frame;
     ovl::FlexiFrame f = frame.view(true);
     f.pixels = f.pixels.first(1);
-    CHECK_FALSE(palette_image(f, 7));
+    CHECK_FALSE(palette_image(&f, 7));
     f = frame.view(true);
     f.width = 0;
-    CHECK_FALSE(palette_image(f, 7));
+    CHECK_FALSE(palette_image(&f, 7));
     f = frame.view(true);
     f.palette = f.palette.first(16);
-    CHECK_FALSE(palette_image(f, 7));
+    CHECK_FALSE(palette_image(&f, 7));
 }
 
 TEST_CASE("painted names tell colourings apart only by the slots used")

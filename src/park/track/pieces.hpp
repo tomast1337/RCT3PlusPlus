@@ -236,15 +236,15 @@ namespace rct3::park::track
     /// The middle line of a piece whose rails follow `left` and `right`, each walked by the same share of its parts, so
     /// rails split into a different number of parts still pair up. Where an end stores no tangent, the line to the next
     /// node stands in for it. Nothing when a rail has fewer than two nodes or an end has no direction.
-    [[nodiscard]] std::optional<PieceLine> middle_line(const ovl::Spline& left, const ovl::Spline& right);
+    [[nodiscard]] std::optional<PieceLine> middle_line(const ovl::Spline* left, const ovl::Spline* right);
 
     /// `line` measured in steps.
-    [[nodiscard]] PieceEnd measure_end(const glm::vec3& direction, const glm::vec3& side);
+    [[nodiscard]] PieceEnd measure_end(glm::vec3 direction, glm::vec3 side);
     /// The lean of an end in degrees, positive to the left.
-    [[nodiscard]] f32 bank_degrees(const glm::vec3& direction, const glm::vec3& side);
+    [[nodiscard]] f32 bank_degrees(glm::vec3 direction, glm::vec3 side);
 
     /// A piece as its record and line make it.
-    [[nodiscard]] PieceShape shape_piece(PieceRecord record, const PieceLine& line);
+    [[nodiscard]] PieceShape shape_piece(PieceRecord record, const PieceLine* line);
 
     /// The pieces of one track overlay, as shape_piece makes them, in the overlay's order.
     struct PieceCatalogue
@@ -256,20 +256,20 @@ namespace rct3::park::track
     /// The other common files in the folder of the track overlay whose common file is `file` that hold sections, by
     /// the loaders their headers list, in name order: a set's pieces may come in further files beside its own, as
     /// an expansion's do, which its rides do not name.
-    [[nodiscard]] std::vector<std::filesystem::path> piece_files_beside(const std::filesystem::path& file);
+    [[nodiscard]] std::vector<std::filesystem::path> piece_files_beside(const std::filesystem::path* file);
 
     /// The catalogue of the track overlay whose common file is `file`, named `overlay` as a park names it, with the
     /// sections of the other overlays in its folder that hold any (its own come first where names repeat).
     /// Sections whose splines or scenery item are missing are left out.
-    [[nodiscard]] std::expected<PieceCatalogue, std::string> load_piece_catalogue(const std::filesystem::path& file, std::string overlay);
+    [[nodiscard]] std::expected<PieceCatalogue, std::string> load_piece_catalogue(const std::filesystem::path* file, std::string overlay);
 
     /// The track overlays a tracked ride's file names among its strings, as paths relative to the ride's folder
     /// ("../Track7/Track7"), in AssetIndex's form from `path`, where the ride's overlay is. Its pieces come from
     /// the first that holds any; other paths, such as the folder of its icons, hold none.
-    [[nodiscard]] std::vector<std::string> named_overlays(const ovl::Overlay& ride, std::string_view path);
+    [[nodiscard]] std::vector<std::string> named_overlays(const ovl::Overlay* ride, std::string_view path);
 
     /// The piece of `catalogue` a track piece's symbol names, with or without its tag; nothing when not there.
-    [[nodiscard]] std::optional<const PieceShape&> shape_named(const PieceCatalogue& catalogue, std::string_view symbol);
+    [[nodiscard]] std::optional<const PieceShape&> shape_named(const PieceCatalogue* catalogue, std::string_view symbol);
 
     /// Pieces made from records and lines side by side, for a ride that builds the pieces `listed` accepts. Banks count
     /// from its first listed station, so that station is level: a set shared by upright and hanging coasters draws
@@ -287,12 +287,12 @@ namespace rct3::park::track
     };
 
     /// The ends and curve of `shape` laid as `reversed` says.
-    [[nodiscard]] PieceEnd laid_entry(const PieceShape& shape, bool reversed);
-    [[nodiscard]] PieceEnd laid_exit(const PieceShape& shape, bool reversed);
-    [[nodiscard]] i32 laid_curve(const PieceShape& shape, bool reversed);
+    [[nodiscard]] PieceEnd laid_entry(const PieceShape* shape, bool reversed);
+    [[nodiscard]] PieceEnd laid_exit(const PieceShape* shape, bool reversed);
+    [[nodiscard]] i32 laid_curve(const PieceShape* shape, bool reversed);
 
     /// Whether `end` points along a diagonal.
-    [[nodiscard]] constexpr bool diagonal(const PieceEnd& end)
+    [[nodiscard]] constexpr bool diagonal(PieceEnd end)
     {
         return end.heading.diagonal();
     }
@@ -300,16 +300,16 @@ namespace rct3::park::track
     /// Whether a piece entering at `entry` may follow a track whose last piece leaves at `tip`: the same
     /// slope and bank, and a heading on the same kind of line (along the grid or across it), as pieces only
     /// turn by quarter turns.
-    [[nodiscard]] bool fits_after(const PieceEnd& tip, const PieceEnd& entry);
+    [[nodiscard]] bool fits_after(PieceEnd tip, PieceEnd entry);
 
     /// Whether the end `before` of one piece and the end `next` of the piece after it may meet: the same name
     /// (ignoring case) and width, and on each side, when it needs tags, one of them offered by the other, and
     /// none of those it forbids.
-    [[nodiscard]] bool ends_meet(const PieceJoin& before, const PieceJoin& next);
+    [[nodiscard]] bool ends_meet(const PieceJoin* before, const PieceJoin* next);
 
     /// How `shape` laid as `reversed` joins at its start and its end.
-    [[nodiscard]] const PieceJoin& laid_start_join(const PieceShape& shape, bool reversed);
-    [[nodiscard]] const PieceJoin& laid_end_join(const PieceShape& shape, bool reversed);
+    [[nodiscard]] const PieceJoin& laid_start_join(const PieceShape* shape, bool reversed);
+    [[nodiscard]] const PieceJoin& laid_end_join(const PieceShape* shape, bool reversed);
 
     /// The open end of a track in the park.
     struct TrackTip
@@ -327,17 +327,17 @@ namespace rct3::park::track
 
     /// Where `shape` laid as `reversed` goes so that it carries on from `tip` on `grid`. Nothing when its
     /// start cannot meet the tip at a whole tile and height.
-    [[nodiscard]] std::optional<PiecePlacement> place_after(const TrackTip& tip, const PieceShape& shape, bool reversed, const save::model::TerrainGrid& grid);
+    [[nodiscard]] std::optional<PiecePlacement> place_after(const TrackTip* tip, const PieceShape* shape, bool reversed, const save::model::TerrainGrid* grid);
 
     /// The open end a placed piece leaves when laid as `reversed`.
-    [[nodiscard]] TrackTip tip_of(const save::model::PlacedObject& object, const PieceShape& shape, bool reversed, const save::model::TerrainGrid& grid);
+    [[nodiscard]] TrackTip tip_of(const save::model::PlacedObject* object, const PieceShape* shape, bool reversed, const save::model::TerrainGrid* grid);
     /// Where a placed piece laid as `reversed` starts, as the open end a piece before it would leave.
-    [[nodiscard]] TrackTip start_of(const save::model::PlacedObject& object, const PieceShape& shape, bool reversed, const save::model::TerrainGrid& grid);
+    [[nodiscard]] TrackTip start_of(const save::model::PlacedObject* object, const PieceShape* shape, bool reversed, const save::model::TerrainGrid* grid);
 
     /// The pieces that can follow `tip`, each with the way it is laid: a piece that fits both ways (a level
     /// curve, which turns the other way when laid backwards) comes twice. With `last`, the piece of `pieces`
     /// the tip is the end of, its end must meet theirs too.
-    [[nodiscard]] std::vector<LaidPiece> pieces_after(std::span<const PieceShape> pieces, const PieceEnd& tip, std::optional<LaidPiece> last = std::nullopt);
+    [[nodiscard]] std::vector<LaidPiece> pieces_after(std::span<const PieceShape> pieces, PieceEnd tip, std::optional<LaidPiece> last = std::nullopt);
 
     /// The pieces a track may start with, each with the way it is laid.
     [[nodiscard]] std::vector<LaidPiece> starting_pieces(std::span<const PieceShape> pieces);

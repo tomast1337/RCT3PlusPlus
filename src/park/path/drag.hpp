@@ -48,7 +48,7 @@ namespace rct3::park::path
     [[nodiscard]] std::vector<save::model::Tile> brush_square(save::model::Tile centre, i32 size);
 
     /// What a stroke over `area` would do among `paths` and, when given, what else fills the tiles.
-    [[nodiscard]] DragPlan plan_drag(std::span<const save::model::Tile> area, const save::model::TerrainGrid& grid, std::span<const save::model::PathTile> paths, std::optional<const SolidTiles&> solids = std::nullopt);
+    [[nodiscard]] DragPlan plan_drag(std::span<const save::model::Tile> area, const save::model::TerrainGrid* grid, std::span<const save::model::PathTile> paths, std::optional<const SolidTiles&> solids = std::nullopt);
 
     /// The side of a tile nearest a point on it `across` its width along columns and rows, each from 0 to 1.
     [[nodiscard]] Side nearest_side(f32 across_col, f32 across_row) noexcept;
@@ -63,19 +63,19 @@ namespace rct3::park::path
     /// The path `ray` meets first, if it meets one before the ground; a path is met at its middle height. With
     /// `through_ground`, as when the ground is drawn see-through, the ground hides no path off it, so paths in
     /// tunnels can be picked.
-    [[nodiscard]] std::optional<PathEdge> path_under(const Ray& ray, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, bool through_ground = false);
+    [[nodiscard]] std::optional<PathEdge> path_under(Ray ray, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid, bool through_ground = false);
 
     /// Has `builder` go on from `path`'s edge on `side`: the next piece on the tile beyond, heading away, at
     /// the height the path meets the edge. False, leaving the builder as it was, when the path does not reach
     /// that edge.
-    bool start_from_edge(FootpathBuilder& builder, const save::model::PathTile& path, const save::model::TerrainGrid& grid, Side side);
+    bool start_from_edge(FootpathBuilder* builder, const save::model::PathTile* path, const save::model::TerrainGrid* grid, Side side);
 
     /// The index of the door of `doors` that `ray` meets first, met flat across its tile at its height, if it meets
     /// one before the ground (or at all, `through_ground`).
-    [[nodiscard]] std::optional<usize> door_under(const Ray& ray, std::span<const save::model::PlacementSpot> doors, const save::model::TerrainGrid& grid, bool through_ground = false);
+    [[nodiscard]] std::optional<usize> door_under(Ray ray, std::span<const save::model::PlacementSpot> doors, const save::model::TerrainGrid* grid, bool through_ground = false);
 
     /// Has `builder` go on from `door`'s back, the side away from its ride, wherever on the door the pointer is:
     /// the next piece on the tile beyond, heading away, at the door's height.
-    void start_from_door(FootpathBuilder& builder, const save::model::PlacementSpot& door);
+    void start_from_door(FootpathBuilder* builder, const save::model::PlacementSpot* door);
 
 } // namespace rct3::park::path

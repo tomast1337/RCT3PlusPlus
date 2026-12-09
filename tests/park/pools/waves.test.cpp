@@ -53,8 +53,9 @@ TEST_CASE("pool waves: a wave machine sends crests out from its wall, with its c
     PoolMap map = ringed();
     // Against the left wall of the water square at (1, 2): turn 3 is the column before.
     map.extras.push_back({ .col = 1, .row = 2, .side = rct3::park::Side { 3 }, .fit = pool_extra_fit("WaveMachine UnderWaterWall") });
+    const auto terrain_grid = grid();
     map.extras.push_back({ .col = 3, .row = 0, .side = rct3::park::Side { 0 }, .fit = pool_extra_fit("CentralSolid Light") }); // Not a machine
-    const std::vector<PoolWave> waves = machine_waves(map, { }, grid());
+    const std::vector<PoolWave> waves = machine_waves(&map, { }, &terrain_grid);
     REQUIRE(waves.size() == 1);
     CHECK(waves[0].kind == PoolWaveKind::Machine);
     CHECK(waves[0].from == glm::vec2 { 4, 10 });
@@ -69,7 +70,8 @@ TEST_CASE("pool waves: the machines run for their time out of every period, and 
 {
     PoolMap map = ringed();
     map.extras.push_back({ .col = 1, .row = 2, .side = rct3::park::Side { 3 }, .fit = pool_extra_fit("WaveMachine UnderWaterWall") });
-    const std::vector<PoolWave> waves = machine_waves(map, { }, grid());
+    const auto terrain_grid = grid();
+    const std::vector<PoolWave> waves = machine_waves(&map, { }, &terrain_grid);
     const auto largest = [&](glm::vec2 at, f32 from) {
         f32 most = 0;
         for (i32 i = 0; i < 100; ++i)
@@ -88,7 +90,8 @@ TEST_CASE("pool waves: a wave machine's front is its own square wide, widens a l
 {
     PoolMap map = ringed();
     map.extras.push_back({ .col = 1, .row = 2, .side = rct3::park::Side { 3 }, .fit = pool_extra_fit("WaveMachine UnderWaterWall") });
-    std::vector<PoolWave> waves = machine_waves(map, { }, grid());
+    const auto terrain_grid = grid();
+    std::vector<PoolWave> waves = machine_waves(&map, { }, &terrain_grid);
     const auto largest = [&](glm::vec2 at) {
         f32 most = 0;
         for (i32 i = 0; i < 200; ++i)
@@ -102,7 +105,8 @@ TEST_CASE("pool waves: a wave machine's front is its own square wide, widens a l
     CHECK(largest({ 6, 18 }) == 0.0f);               // Nothing along the rest of the wall
     // A second machine along the wall makes its own front there.
     map.extras.push_back({ .col = 1, .row = 4, .side = rct3::park::Side { 3 }, .fit = pool_extra_fit("WaveMachine UnderWaterWall") });
-    waves = machine_waves(map, { }, grid());
+    const auto terrain_grid_2 = grid();
+    waves = machine_waves(&map, { }, &terrain_grid_2);
     REQUIRE(waves.size() == 2);
     CHECK(waves[1].from == glm::vec2 { 4, 18 });
     CHECK(largest({ 6, 18 }) > 0.05f);
@@ -111,7 +115,8 @@ TEST_CASE("pool waves: a wave machine's front is its own square wide, widens a l
 TEST_CASE("pool waves: a line drawn along a side of the grid sends a train of crests that way")
 {
     const PoolMap map = ringed();
-    const auto wave = drawn_wave(map, grid(), drawn(std::array { glm::vec2 { 6, 10 }, glm::vec2 { 7, 10.2f }, glm::vec2 { 8, 10.1f }, glm::vec2 { 9, 10 } }), 50);
+    const auto terrain_grid = grid();
+    const auto wave = drawn_wave(&map, &terrain_grid, drawn(std::array { glm::vec2 { 6, 10 }, glm::vec2 { 7, 10.2f }, glm::vec2 { 8, 10.1f }, glm::vec2 { 9, 10 } }), 50);
     REQUIRE(wave);
     CHECK(wave->kind == PoolWaveKind::Line);
     CHECK(wave->heading == glm::vec2 { 1, 0 });
@@ -121,16 +126,19 @@ TEST_CASE("pool waves: a line drawn along a side of the grid sends a train of cr
     CHECK(std::abs(pool_wave_height(lone, { 6 + kPoolWaveLook.line_speed * 2, 10 }, 52)) > 0.02f);
     CHECK(std::abs(pool_wave_height(lone, { 6, 10 }, 52)) < 1e-3f);
     std::vector<PoolWave> kept { *wave };
-    drop_spent_waves(kept, 50 + kPoolWaveLook.line_life.value + 1);
+    drop_spent_waves(&kept, 50 + kPoolWaveLook.line_life.value + 1);
     CHECK(kept.empty());
 }
 
 TEST_CASE("pool waves: lines drawn aslant, clicks and strokes off the water make no wave")
 {
     const PoolMap map = ringed();
-    CHECK_FALSE(drawn_wave(map, grid(), drawn(std::array { glm::vec2 { 6, 6 }, glm::vec2 { 7, 7 }, glm::vec2 { 8, 8 }, glm::vec2 { 9, 9 } }), 0));
-    CHECK_FALSE(drawn_wave(map, grid(), drawn(std::array { glm::vec2 { 6, 10 }, glm::vec2 { 6.1f, 10 }, glm::vec2 { 6.2f, 10 } }), 0));
-    CHECK_FALSE(drawn_wave(map, grid(), drawn(std::array { glm::vec2 { 1, 10 }, glm::vec2 { 2, 10 }, glm::vec2 { 3, 10 }, glm::vec2 { 6, 10 } }), 0)); // From the paving
+    const auto terrain_grid = grid();
+    CHECK_FALSE(drawn_wave(&map, &terrain_grid, drawn(std::array { glm::vec2 { 6, 6 }, glm::vec2 { 7, 7 }, glm::vec2 { 8, 8 }, glm::vec2 { 9, 9 } }), 0));
+    const auto terrain_grid_2 = grid();
+    CHECK_FALSE(drawn_wave(&map, &terrain_grid_2, drawn(std::array { glm::vec2 { 6, 10 }, glm::vec2 { 6.1f, 10 }, glm::vec2 { 6.2f, 10 } }), 0));
+    const auto terrain_grid_3 = grid();
+    CHECK_FALSE(drawn_wave(&map, &terrain_grid_3, drawn(std::array { glm::vec2 { 1, 10 }, glm::vec2 { 2, 10 }, glm::vec2 { 3, 10 }, glm::vec2 { 6, 10 } }), 0)); // From the paving
 }
 
 TEST_CASE("pool waves: a circle drawn round makes a whirlpool turning the way it went")
@@ -142,7 +150,8 @@ TEST_CASE("pool waves: a circle drawn round makes a whirlpool turning the way it
         const f32 a = static_cast<f32>(i) * std::numbers::pi_v<f32> / 8; // One and a half turns
         way.push_back(glm::vec2 { 14, 12 } + 2.0f * glm::vec2 { std::cos(a), std::sin(a) });
     }
-    const auto wave = drawn_wave(map, grid(), drawn(way), 10);
+    const auto terrain_grid = grid();
+    const auto wave = drawn_wave(&map, &terrain_grid, drawn(way), 10);
     REQUIRE(wave);
     CHECK(wave->kind == PoolWaveKind::Whirlpool);
     CHECK(wave->from.x == doctest::Approx(14).epsilon(0.05));
@@ -150,7 +159,8 @@ TEST_CASE("pool waves: a circle drawn round makes a whirlpool turning the way it
     CHECK(wave->radius == doctest::Approx(2).epsilon(0.05));
     CHECK(wave->spin == 1);
     std::ranges::reverse(way);
-    CHECK(drawn_wave(map, grid(), drawn(way), 10)->spin == -1);
+    const auto terrain_grid_2 = grid();
+    CHECK(drawn_wave(&map, &terrain_grid_2, drawn(way), 10)->spin == -1);
     const std::array lone { *wave };
     CHECK(pool_wave_height(lone, { 14, 12 }, 13) < -0.1f); // A dip in the middle
     CHECK(pool_wave_height(lone, { 14, 12 }, 10 + kPoolWaveLook.whirl_life.value + 1) == 0.0f);
@@ -173,9 +183,9 @@ TEST_CASE("pool waves: the surface they lift dies down at a wall and stays under
     const save::model::TerrainGrid g = grid();
     // Water on the right and below only: walls on the left and above, and the corner square up and to the left.
     const auto water = [](i32 dc, i32 dr) { return dc >= 0 && dr >= 0; };
-    CHECK(pool_wall_room(g, { 0, 2 }, water) == 0);
-    CHECK(pool_wall_room(g, { 1, 3 }, water) == doctest::Approx(1));
-    CHECK(pool_wall_room(g, { 2, 2 }, [](i32, i32) { return true; }) == 4); // Water all round: a square at most
+    CHECK(pool_wall_room(&g, { 0, 2 }, water) == 0);
+    CHECK(pool_wall_room(&g, { 1, 3 }, water) == doctest::Approx(1));
+    CHECK(pool_wall_room(&g, { 2, 2 }, [](i32, i32) { return true; }) == 4); // Water all round: a square at most
     CHECK(pool_wave_lift(1, 0) == 0);
     CHECK(pool_wave_lift(1, 0.1f) <= kPoolWaveLook.rim_room + kPoolWaveLook.rim_rise * 0.1f);
     CHECK(pool_wave_lift(0.1f, 4) == doctest::Approx(0.1f));
@@ -185,7 +195,8 @@ TEST_CASE("pool waves: the surface they lift dies down at a wall and stays under
 TEST_CASE("pool waves: rings spread out from where someone falls into open water, falling as they go, and end")
 {
     const PoolMap map = ringed();
-    const auto rings = entry_rings(map, grid(), { 14, 4, 12 }, 1, 20);
+    const auto terrain_grid = grid();
+    const auto rings = entry_rings(&map, &terrain_grid, { 14, 4, 12 }, 1, 20);
     REQUIRE(rings);
     CHECK(rings->kind == PoolWaveKind::Ring);
     CHECK(rings->level == doctest::Approx(4 + kPoolBrim));
@@ -193,28 +204,32 @@ TEST_CASE("pool waves: rings spread out from where someone falls into open water
     const std::vector<PoolWave> lone { *rings };
     const auto& look = kPoolWaveLook;
     // A second on, the leading crest stands out at the ring's radius; the middle has settled.
-    CHECK(pool_wave_height(lone, { 14 + look.ring_speed, 12 }, 21) == doctest::Approx(ring_crest(*rings, 21)));
-    CHECK(std::abs(pool_wave_height(lone, { 14, 12 }, 21)) < 0.1f * ring_crest(*rings, 21));
-    CHECK(ring_crest(*rings, 20) == doctest::Approx(look.ring_height));
-    CHECK(ring_crest(*rings, 22) < ring_crest(*rings, 21));
-    CHECK(ring_crest(*rings, 19) == 0.0f); // Not started yet
-    CHECK(ring_crest(*rings, 20 + look.ring_life.value + 0.1f) == 0.0f);
+    CHECK(pool_wave_height(lone, { 14 + look.ring_speed, 12 }, 21) == doctest::Approx(ring_crest(&*rings, 21)));
+    CHECK(std::abs(pool_wave_height(lone, { 14, 12 }, 21)) < 0.1f * ring_crest(&*rings, 21));
+    CHECK(ring_crest(&*rings, 20) == doctest::Approx(look.ring_height));
+    CHECK(ring_crest(&*rings, 22) < ring_crest(&*rings, 21));
+    CHECK(ring_crest(&*rings, 19) == 0.0f); // Not started yet
+    CHECK(ring_crest(&*rings, 20 + look.ring_life.value + 0.1f) == 0.0f);
     std::vector<PoolWave> kept = lone;
-    drop_spent_waves(kept, 20 + look.ring_life.value - 0.1f);
+    drop_spent_waves(&kept, 20 + look.ring_life.value - 0.1f);
     CHECK(kept.size() == 1);
-    drop_spent_waves(kept, 20 + look.ring_life.value + 0.1f);
+    drop_spent_waves(&kept, 20 + look.ring_life.value + 0.1f);
     CHECK(kept.empty());
 }
 
 TEST_CASE("pool waves: rings start only on open water, and move only the water they fell into")
 {
     const PoolMap map = ringed();
-    CHECK_FALSE(entry_rings(map, grid(), { 2, 4, 12 }, 1, 0));    // On the paving
-    CHECK_FALSE(entry_rings(map, grid(), { 4.5f, 4, 12 }, 1, 0)); // On the coping along the wall
-    CHECK_FALSE(entry_rings(map, grid(), { 14, 9, 12 }, 1, 0));   // High over the water
-    const auto rings = entry_rings(map, grid(), { 14, 4, 12 }, 0.5f, 0);
+    const auto terrain_grid_4 = grid();
+    const auto terrain_grid_3 = grid();
+    const auto terrain_grid_2 = grid();
+    const auto terrain_grid = grid();
+    CHECK_FALSE(entry_rings(&map, &terrain_grid, { 2, 4, 12 }, 1, 0));      // On the paving
+    CHECK_FALSE(entry_rings(&map, &terrain_grid_2, { 4.5f, 4, 12 }, 1, 0)); // On the coping along the wall
+    CHECK_FALSE(entry_rings(&map, &terrain_grid_3, { 14, 9, 12 }, 1, 0));   // High over the water
+    const auto rings = entry_rings(&map, &terrain_grid_4, { 14, 4, 12 }, 0.5f, 0);
     REQUIRE(rings);
-    CHECK(ring_crest(*rings, 0) == doctest::Approx(0.5f * kPoolWaveLook.ring_height));
+    CHECK(ring_crest(&*rings, 0) == doctest::Approx(0.5f * kPoolWaveLook.ring_height));
     const std::vector<PoolWave> lone { *rings };
     const glm::vec2 crest { 14 + kPoolWaveLook.ring_speed, 12 };
     CHECK(pool_wave_height(lone, crest, 1, 4 + kPoolBrim) > 0.0f);

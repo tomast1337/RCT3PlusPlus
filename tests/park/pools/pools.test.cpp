@@ -33,7 +33,7 @@ namespace
 
     std::vector<PoolWallPiece> walls_at(const PoolMap& map, i32 col, i32 row)
     {
-        return pool_walls(water_around(map, *map.at(col, row)));
+        return pool_walls(water_around(&map, &(*map.at(col, row))));
     }
 
     bool has(const std::vector<PoolWallPiece>& walls, PoolWall shape, i32 turn)
@@ -127,13 +127,13 @@ TEST_CASE("pools: every way water lies round a square walls each dry side once a
         for (usize bit = 0; bit < kAround.size(); ++bit)
             if (water & (1u << bit))
                 map.squares.push_back({ .col = 1 + kAround[bit][0], .row = 1 + kAround[bit][1], .surface = 4, .depth = 2 });
-        CHECK(water_around(map, *map.at(1, 1)) == water);
+        CHECK(water_around(&map, &(*map.at(1, 1))) == water);
         std::vector<std::pair<std::string_view, i32>> want;
         constexpr std::array<std::string_view, 5> kTop { "EdgeTop", "Corner1Top", "CurveCorner1Top", "EndTop", "FullTop" }; // By PoolWall
         for (const PoolWallPiece& w : pool_walls(water))
             want.emplace_back(kTop[static_cast<usize>(w.shape)], w.side.value);
         std::vector<std::pair<std::string_view, i32>> got;
-        for (const PoolPiece& p : pool_pieces(map, *map.at(1, 1)))
+        for (const PoolPiece& p : pool_pieces(&map, &(*map.at(1, 1))))
             if (p.symbol.ends_with("Top"))
                 got.emplace_back(p.symbol, p.turn.value);
         CHECK(got == want);
@@ -155,7 +155,7 @@ namespace
     std::vector<std::pair<std::string_view, i32>> tops(const PoolMap& map, i32 col, i32 row)
     {
         std::vector<std::pair<std::string_view, i32>> out;
-        for (const PoolPiece& p : pool_pieces(map, *map.at(col, row)))
+        for (const PoolPiece& p : pool_pieces(&map, &(*map.at(col, row))))
             if (p.symbol.ends_with("Top") && !p.symbol.starts_with("Solid"))
                 out.emplace_back(p.symbol, p.turn.value);
         return out;
@@ -255,7 +255,7 @@ TEST_CASE("pools: laid curved, the ends of strips and lone squares are rounded")
 TEST_CASE("pools: a square is a stack from its floor to its surface, railed where the pool ends")
 {
     const PoolMap map = ringed(2, 2);
-    const auto tile = pool_pieces(map, *map.at(0, 0));
+    const auto tile = pool_pieces(&map, &(*map.at(0, 0)));
     REQUIRE(tile.size() == 5);
     CHECK(tile[0].symbol == "SolidBot");
     CHECK(tile[0].height == 2);
@@ -266,7 +266,7 @@ TEST_CASE("pools: a square is a stack from its floor to its surface, railed wher
     CHECK(tile[3].turn.value == 2);
     CHECK(tile[4].turn.value == 3);
     PoolMap shallow { { { .col = 0, .row = 0, .kind = PoolKind::Water, .surface = 4, .depth = 1 }, { .col = 0, .row = 1, .kind = PoolKind::Water, .surface = 4, .depth = 1 } } };
-    const auto water = pool_pieces(shallow, shallow.squares[0]);
+    const auto water = pool_pieces(&shallow, &shallow.squares[0]);
     // A floor, an end of two pieces, three railings.
     REQUIRE(water.size() == 6);
     CHECK(water[0].symbol == "Base");
@@ -275,13 +275,13 @@ TEST_CASE("pools: a square is a stack from its floor to its surface, railed wher
     CHECK(water[2].symbol == "EndTop");
     CHECK(water[2].height == 4);
     CHECK(std::ranges::count(water, std::string_view("Railing"), &PoolPiece::symbol) == 3);
-    CHECK(pool_objects(shallow, "Pools/Own", 10).front().id == 11);
+    CHECK(pool_objects(&shallow, "Pools/Own", 10).front().id == 11);
 }
 
 TEST_CASE("pools: a spa pool tops its paved stack")
 {
     const PoolMap map { { { .col = 0, .row = 0, .kind = PoolKind::Jacuzzi, .surface = 0, .depth = 2 } } };
-    const auto pieces = pool_pieces(map, map.squares[0]);
+    const auto pieces = pool_pieces(&map, &map.squares[0]);
     CHECK(pieces[2].symbol == "Jacuzzi");
 }
 
@@ -289,7 +289,8 @@ TEST_CASE("pools: a high diving board climbs from its paved stack in levels, a b
 {
     const PoolMap map;
     std::vector<std::pair<std::string_view, i32>> above;
-    for (const PoolPiece& p : pool_pieces(map, { .kind = PoolKind::HighDive, .surface = 4, .depth = 2, .board = 10, .side = Side { 1 } }))
+    const PoolSquare pool_square { .kind = PoolKind::HighDive, .surface = 4, .depth = 2, .board = 10, .side = Side { 1 } };
+    for (const PoolPiece& p : pool_pieces(&map, &pool_square))
         if (p.height > 4 || p.symbol.starts_with("DB"))
         {
             above.emplace_back(p.symbol, p.height);
@@ -298,15 +299,16 @@ TEST_CASE("pools: a high diving board climbs from its paved stack in levels, a b
     using Piece = std::pair<std::string_view, i32>;
     CHECK(above == std::vector<Piece> { { "DBBase", 4 }, { "DBMidBoard", 6 }, { "DBMid", 7 }, { "DBMidBoard", 9 }, { "DBMid", 10 }, { "DBTopBoard", 12 } });
     // Its climb is paid by the unit, in whole levels.
-    CHECK(pool_build_cost(kPrices, { .kind = PoolKind::HighDive, .depth = 2, .board = 10 }).value == 70 + 2 * 10 + 9 * 40);
-    CHECK(pool_refund(kPrices, { .kind = PoolKind::HighDive, .depth = 2, .board = 10 }).value == -60 - 2 * 5 - 9 * 30);
+    const PoolSquare pool_square_2 { .kind = PoolKind::HighDive, .depth = 2, .board = 10 };
+    CHECK(pool_build_cost(kPrices, &pool_square_2).value == 70 + 2 * 10 + 9 * 40);
+    CHECK(pool_refund(kPrices, &pool_square_2).value == -60 - 2 * 5 - 9 * 30);
 }
 
 TEST_CASE("pools: a high diving board's boards are named by the first of the three squares they cover")
 {
     // Water at the next column: the boards lie along the columns, the tower's square in their middle.
     const PoolMap map { { { .col = 5, .row = 7, .kind = PoolKind::HighDive, .surface = 0, .depth = 2, .board = 6, .side = Side { 1 } } } };
-    for (const save::model::PlacedObject& o : pool_objects(map, "Pools/Own", 0))
+    for (const save::model::PlacedObject& o : pool_objects(&map, "Pools/Own", 0))
     {
         const bool board = o.symbol == "DBMidBoard" || o.symbol == "DBTopBoard";
         CHECK(o.col == (board ? 4 : 5));
@@ -320,14 +322,14 @@ TEST_CASE("pools: a high diving board laid on a water square paves it, walls the
     const PoolSquare water = *map.at(3, 2);
     // At the wall on the next column, facing the next row's water.
     const PoolSquare dive { .col = 3, .row = 2, .kind = PoolKind::HighDive, .surface = 4, .depth = 2, .board = 3, .side = Side { 0 } };
-    CHECK(lay_pool(map, kPrices, std::array { dive }) == pool_build_cost(kPrices, dive) + pool_refund(kPrices, water));
-    const auto pieces = pool_pieces(map, *map.at(3, 2));
+    CHECK(lay_pool(&map, kPrices, std::array { dive }) == pool_build_cost(kPrices, &dive) + pool_refund(kPrices, &water));
+    const auto pieces = pool_pieces(&map, &(*map.at(3, 2)));
     CHECK(std::ranges::contains(pieces, std::string_view("SolidTop"), &PoolPiece::symbol));
     CHECK(std::ranges::contains(pieces, std::string_view("DBBase"), &PoolPiece::symbol));
     CHECK(!std::ranges::contains(pieces, std::string_view("Base"), &PoolPiece::symbol));
     // The water in front, in the pool's corner, is walled at the tower too.
     CHECK(std::ranges::any_of(walls_at(map, 3, 3), [](const PoolWallPiece& w) { return w.shape == PoolWall::End; }));
-    CHECK(pool_water(map).size() == 8);
+    CHECK(pool_water(&map).size() == 8);
 }
 
 TEST_CASE("pools: a saved high diving board faces the side it keeps, down past water at its own level")
@@ -339,11 +341,11 @@ TEST_CASE("pools: a saved high diving board faces the side it keeps, down past w
         { .id = 2, .col = 5, .row = 5, .type = 3, .surface = 16, .special = 19, .side = 2 },
         { .id = 3, .col = 5, .row = 6, .type = 0, .surface = 3, .depth = 2 },
     };
-    CHECK(saved_pools(world, { }).at(5, 5)->side == Side { 0 });
+    CHECK(saved_pools(&world, { }).at(5, 5)->side == Side { 0 });
     // Kept without a side, it faces the first water beside it.
     world.pool_segments[1].side = 0;
     world.pool_segments[0].type = 1;
-    CHECK(saved_pools(world, { }).at(5, 5)->side == Side { 0 });
+    CHECK(saved_pools(&world, { }).at(5, 5)->side == Side { 0 });
 }
 
 TEST_CASE("pools: saved pool path steps climbing on from steps below have their foot toward them, as the first has toward the path")
@@ -353,7 +355,7 @@ TEST_CASE("pools: saved pool path steps climbing on from steps below have their 
     world.pool_segments = { { .id = 1, .col = 5, .row = 2, .type = 5, .surface = 0 } };
     for (i32 k = 0; k < 3; ++k)
         world.pool_segments.push_back({ .id = static_cast<u64>(2 + k), .col = 5, .row = 3 + k, .type = 7, .surface = 2 * k });
-    const auto map = saved_pools(world, { });
+    const auto map = saved_pools(&world, { });
     for (i32 row = 3; row < 6; ++row)
         CHECK(map.at(5, row)->side == Side::kRowBefore);
 }
@@ -365,7 +367,7 @@ TEST_CASE("pools: a spiral staircase winds up from its paved stack, railed at it
     std::vector<std::pair<std::string_view, i32>> steps;
     std::vector<i32> turns;
     std::vector<i32> top_rails;
-    for (const PoolPiece& p : pool_pieces(map, map.squares[0]))
+    for (const PoolPiece& p : pool_pieces(&map, &map.squares[0]))
     {
         if (p.symbol.starts_with("Stairs") || p.symbol == "SolidTop")
         {
@@ -380,14 +382,15 @@ TEST_CASE("pools: a spiral staircase winds up from its paved stack, railed at it
     CHECK(turns == std::vector<i32> { 0, 3, 2, 1, 0 });
     CHECK(top_rails == std::vector<i32> { 0, 1, 3 });
     // Its climb is paid by the unit.
-    CHECK(pool_build_cost(kPrices, { .kind = PoolKind::Stairs, .depth = 2, .board = 5 }).value == 70 + 2 * 10 + 5 * 25);
-    CHECK(pool_refund(kPrices, { .kind = PoolKind::Stairs, .depth = 2, .board = 5 }).value == -60 - 2 * 5 - 5 * 15);
+    const PoolSquare pool_square { .kind = PoolKind::Stairs, .depth = 2, .board = 5 };
+    CHECK(pool_build_cost(kPrices, &pool_square).value == 70 + 2 * 10 + 5 * 25);
+    CHECK(pool_refund(kPrices, &pool_square).value == -60 - 2 * 5 - 5 * 15);
 }
 
 TEST_CASE("pools: a pool path's piece follows the paths joining it, slopes by their foot and top")
 {
     const auto piece = [](const PoolMap& map, i32 col, i32 row) {
-        const auto pieces = pool_pieces(map, *map.at(col, row));
+        const auto pieces = pool_pieces(&map, &(*map.at(col, row)));
         REQUIRE(pieces.size() == 1);
         return std::pair { pieces[0].symbol, pieces[0].turn.value };
     };
@@ -417,14 +420,16 @@ TEST_CASE("pools: a pool path's piece follows the paths joining it, slopes by th
     cross.squares.pop_back();
     CHECK(piece(cross, 1, 1) == Piece { "PathTJunction", 3 });
     // A path costs its flat price.
-    CHECK(pool_build_cost(kPrices, { .kind = PoolKind::Path, .depth = 0 }).value == 11);
-    CHECK(pool_refund(kPrices, { .kind = PoolKind::PathStairs, .depth = 0 }).value == -9);
+    const PoolSquare pool_square { .kind = PoolKind::Path, .depth = 0 };
+    CHECK(pool_build_cost(kPrices, &pool_square).value == 11);
+    const PoolSquare pool_square_2 { .kind = PoolKind::PathStairs, .depth = 0 };
+    CHECK(pool_refund(kPrices, &pool_square_2).value == -9);
 }
 
 TEST_CASE("pools: a pool path joins a slide's station, the paving, the water and a spiral staircase's top beside it")
 {
     const auto piece = [](const PoolMap& map, i32 col, i32 row, std::span<const PoolOpening> openings = { }) {
-        const auto pieces = pool_pieces(map, *map.at(col, row), openings);
+        const auto pieces = pool_pieces(&map, &(*map.at(col, row)), openings);
         REQUIRE(pieces.size() == 1);
         return std::pair { pieces[0].symbol, pieces[0].turn.value };
     };
@@ -455,19 +460,19 @@ TEST_CASE("pools: a pool path joins a slide's station, the paving, the water and
 TEST_CASE("pools: a trail lays the next pool path piece from where its last one ended, its slope's foot at the low end")
 {
     FootpathBuilder trail;
-    CHECK_FALSE(next_pool_path(trail));
-    start_at(trail, { 1, 0 });
+    CHECK_FALSE(next_pool_path(&trail));
+    start_at(&trail, { 1, 0 });
     trail.start_height = 4;
     trail.trail.push_back({ .spot = { 1, 0 }, .laid = 1, .height = 4 });
     // Flat on along the rows, then up a slope: its foot towards the trail, its top a unit higher.
-    auto next = next_pool_path(trail);
+    auto next = next_pool_path(&trail);
     REQUIRE(next);
     CHECK(next->square.col == 1);
     CHECK(next->square.row == 1);
     CHECK(next->square.kind == PoolKind::Path);
     CHECK(next->end == 4);
     trail.slope = PathSlope::Up;
-    next = next_pool_path(trail);
+    next = next_pool_path(&trail);
     CHECK(next->square.kind == PoolKind::PathSlope);
     CHECK(next->square.surface == 4);
     CHECK(next->square.side == Side::kRowBefore);
@@ -475,7 +480,7 @@ TEST_CASE("pools: a trail lays the next pool path piece from where its last one 
     // Down steps from a height of 5: their foot ahead, two units lower.
     trail.trail.back().height = 5;
     trail.slope = PathSlope::SteepDown;
-    next = next_pool_path(trail);
+    next = next_pool_path(&trail);
     CHECK(next->square.kind == PoolKind::PathStairs);
     CHECK(next->square.surface == 3);
     CHECK(next->square.side == Side::kNextRow);
@@ -487,54 +492,54 @@ TEST_CASE("pools: a pool path trail starts at any side of the complex that no sq
     PoolMap map = ringed(2, 1);
     // A paved corner starts from its two outer sides; the sides it shares with the ring and the water do not.
     const PoolSquare& corner = *rct3::core::as_pointer(map.at(0, 0));
-    CHECK(pool_path_start(map, corner, Side { 2 }) == 4);
-    CHECK(pool_path_start(map, corner, Side { 3 }) == 4);
-    CHECK_FALSE(pool_path_start(map, corner, Side { 0 }));
-    CHECK_FALSE(pool_path_start(map, corner, Side { 1 }));
+    CHECK(pool_path_start(&map, &corner, Side { 2 }) == 4);
+    CHECK(pool_path_start(&map, &corner, Side { 3 }) == 4);
+    CHECK_FALSE(pool_path_start(&map, &corner, Side { 0 }));
+    CHECK_FALSE(pool_path_start(&map, &corner, Side { 1 }));
     // Water inside the ring meets squares all round.
     for (i32 turn = 0; turn < 4; ++turn)
-        CHECK_FALSE(pool_path_start(map, *map.at(1, 1), Side { turn }));
+        CHECK_FALSE(pool_path_start(&map, &(*map.at(1, 1)), Side { turn }));
     // A slope off the ring's top side, its foot on the paving: its top starts a trail a unit up, its sides none,
     // and the paving under its foot no longer starts one there.
     map.squares.push_back({ .col = 1, .row = -1, .kind = PoolKind::PathSlope, .surface = 4, .depth = 0, .side = Side { 0 } });
     const PoolSquare& slope = map.squares.back();
-    CHECK(pool_path_start(map, slope, Side { 2 }) == 5);
-    CHECK_FALSE(pool_path_start(map, slope, Side { 1 }));
-    CHECK_FALSE(pool_path_start(map, slope, Side { 0 }));
-    CHECK_FALSE(pool_path_start(map, *map.at(1, 0), Side { 2 }));
-    CHECK(pool_path_start(map, *map.at(2, 0), Side { 2 }) == 4);
+    CHECK(pool_path_start(&map, &slope, Side { 2 }) == 5);
+    CHECK_FALSE(pool_path_start(&map, &slope, Side { 1 }));
+    CHECK_FALSE(pool_path_start(&map, &slope, Side { 0 }));
+    CHECK_FALSE(pool_path_start(&map, &(*map.at(1, 0)), Side { 2 }));
+    CHECK(pool_path_start(&map, &(*map.at(2, 0)), Side { 2 }) == 4);
     // A square beside at another height does not meet the side.
     map.squares.push_back({ .col = -1, .row = 0, .kind = PoolKind::Tile, .surface = 9, .depth = 2 });
-    CHECK(pool_path_start(map, *map.at(0, 0), Side { 3 }) == 4);
+    CHECK(pool_path_start(&map, &(*map.at(0, 0)), Side { 3 }) == 4);
 }
 
 TEST_CASE("pools: a trail starts at a slide's platform from the sides off its track, at its deck")
 {
     PoolMap map;
     const SlidePlatform platform { .col = 5, .row = 5, .height = 16, .turn = ModelTurn { 3 } };
-    CHECK(slide_path_start(map, platform, Side { 1 }) == 16);
-    CHECK(slide_path_start(map, platform, Side { 3 }) == 16);
-    CHECK_FALSE(slide_path_start(map, platform, Side { 0 }));
-    CHECK_FALSE(slide_path_start(map, platform, Side { 2 }));
+    CHECK(slide_path_start(&map, platform, Side { 1 }) == 16);
+    CHECK(slide_path_start(&map, platform, Side { 3 }) == 16);
+    CHECK_FALSE(slide_path_start(&map, platform, Side { 0 }));
+    CHECK_FALSE(slide_path_start(&map, platform, Side { 2 }));
     // A path beside at the deck's height already meets that side; water far below does not.
     map.squares.push_back({ .col = 6, .row = 5, .kind = PoolKind::Path, .surface = 16, .depth = 0 });
     map.squares.push_back({ .col = 4, .row = 5, .kind = PoolKind::Water, .surface = 0, .depth = 2 });
-    CHECK_FALSE(slide_path_start(map, platform, Side { 1 }));
-    CHECK(slide_path_start(map, platform, Side { 3 }) == 16);
+    CHECK_FALSE(slide_path_start(&map, platform, Side { 1 }));
+    CHECK(slide_path_start(&map, platform, Side { 3 }) == 16);
 }
 
 TEST_CASE("pools: a slide's platform is joined where paving or steps meet a side off its track at its deck")
 {
     PoolMap map;
     const SlidePlatform platform { .col = 5, .row = 5, .height = 16, .turn = ModelTurn { 3 } };
-    CHECK_FALSE(slide_platform_joined(map, platform, Side { 1 }));
+    CHECK_FALSE(slide_platform_joined(&map, platform, Side { 1 }));
     // Steps whose top is at the deck's height join it; a path along its track, or one too low, does not.
     map.squares.push_back({ .col = 6, .row = 5, .kind = PoolKind::PathStairs, .surface = 16 - kPathStairsRise, .depth = 0, .side = Side { 1 } });
     map.squares.push_back({ .col = 5, .row = 6, .kind = PoolKind::Path, .surface = 16, .depth = 0 });
     map.squares.push_back({ .col = 4, .row = 5, .kind = PoolKind::Path, .surface = 8, .depth = 0 });
-    CHECK(slide_platform_joined(map, platform, Side { 1 }));
-    CHECK_FALSE(slide_platform_joined(map, platform, Side { 0 }));
-    CHECK_FALSE(slide_platform_joined(map, platform, Side { 3 }));
+    CHECK(slide_platform_joined(&map, platform, Side { 1 }));
+    CHECK_FALSE(slide_platform_joined(&map, platform, Side { 0 }));
+    CHECK_FALSE(slide_platform_joined(&map, platform, Side { 3 }));
 }
 
 TEST_CASE("pools: a pool ride's station counts once as joined where any square of its platform is")
@@ -544,40 +549,43 @@ TEST_CASE("pools: a pool ride's station counts once as joined where any square o
     // along column 9 at the ground; its sides off the track face the columns.
     const auto at = [](i32 col, i32 row, i32 height) { return std::optional(SlidePlatform { .col = col, .row = row, .height = height, .turn = ModelTurn { 3 } }); };
     const std::vector platforms { at(5, 4, 16), at(5, 5, 16), at(5, 6, 16), std::optional<SlidePlatform> { }, at(9, 6, 0), at(9, 5, 0) };
-    CHECK(joined_stations(map, platforms) == 0);
+    CHECK(joined_stations(&map, platforms) == 0);
     // A path along the first station's track, or level with it but a square off, joins neither.
     map.squares.push_back({ .col = 5, .row = 7, .kind = PoolKind::Path, .surface = 16, .depth = 0 });
     map.squares.push_back({ .col = 7, .row = 5, .kind = PoolKind::Path, .surface = 16, .depth = 0 });
-    CHECK(joined_stations(map, platforms) == 0);
+    CHECK(joined_stations(&map, platforms) == 0);
     // Paths beside two of its squares join it, once; the top of steps beside the second joins that too.
     map.squares.push_back({ .col = 6, .row = 4, .kind = PoolKind::Path, .surface = 16, .depth = 0 });
     map.squares.push_back({ .col = 4, .row = 6, .kind = PoolKind::Path, .surface = 16, .depth = 0 });
-    CHECK(joined_stations(map, platforms) == 1);
+    CHECK(joined_stations(&map, platforms) == 1);
     map.squares.push_back({ .col = 10, .row = 5, .kind = PoolKind::PathStairs, .surface = -kPathStairsRise, .depth = 0, .side = Side { 1 } });
-    CHECK(joined_stations(map, platforms) == 2);
+    CHECK(joined_stations(&map, platforms) == 2);
 }
 
 TEST_CASE("pools: each square costs its kind's price and its depth's")
 {
-    CHECK(pool_build_cost(kPrices, { .kind = PoolKind::Water, .depth = 2 }).value == 100 + 2 * 300);
-    CHECK(pool_refund(kPrices, { .kind = PoolKind::Water, .depth = 2 }).value == 50 - 2 * 200);
-    CHECK(pool_build_cost(kPrices, { .kind = PoolKind::Tile, .depth = 3 }).value == 70 + 3 * 10);
-    CHECK(pool_build_cost(kPrices, { .kind = PoolKind::Jacuzzi, .depth = 2 }).value == 70 + 2 * 10 + 900);
-    CHECK(pool_refund(kPrices, { .kind = PoolKind::Jacuzzi, .depth = 2 }).value == -60 - 2 * 5 - 800);
+    const PoolSquare pool_square { .kind = PoolKind::Water, .depth = 2 };
+    CHECK(pool_build_cost(kPrices, &pool_square).value == 100 + 2 * 300);
+    CHECK(pool_refund(kPrices, &pool_square).value == 50 - 2 * 200);
+    const PoolSquare pool_square_3 { .kind = PoolKind::Tile, .depth = 3 };
+    CHECK(pool_build_cost(kPrices, &pool_square_3).value == 70 + 3 * 10);
+    const PoolSquare pool_square_4 { .kind = PoolKind::Jacuzzi, .depth = 2 };
+    CHECK(pool_build_cost(kPrices, &pool_square_4).value == 70 + 2 * 10 + 900);
+    CHECK(pool_refund(kPrices, &pool_square_4).value == -60 - 2 * 5 - 800);
 }
 
 TEST_CASE("pools: laying over a square costs the new one and refunds the old")
 {
     PoolMap map;
     const PoolSquare water { .col = 0, .row = 0, .kind = PoolKind::Water, .depth = 2 };
-    CHECK(lay_pool(map, kPrices, std::array { water }).value == 700);
-    CHECK(lay_pool(map, kPrices, std::array { water }).value == 0);
+    CHECK(lay_pool(&map, kPrices, std::array { water }).value == 700);
+    CHECK(lay_pool(&map, kPrices, std::array { water }).value == 0);
     PoolSquare tile = water;
     tile.kind = PoolKind::Tile;
-    CHECK(lay_pool(map, kPrices, std::array { tile }).value == 90 + (50 - 400));
+    CHECK(lay_pool(&map, kPrices, std::array { tile }).value == 90 + (50 - 400));
     REQUIRE(map.squares.size() == 1);
     CHECK(map.squares[0].kind == PoolKind::Tile);
-    CHECK(take_up_pool(map, kPrices, { 0, 0 }, { 3, 3 }).value == -70);
+    CHECK(take_up_pool(&map, kPrices, { 0, 0 }, { 3, 3 }).value == -70);
     CHECK(map.squares.empty());
 }
 
@@ -585,10 +593,10 @@ TEST_CASE("pools: a square laid well above another on its tile stacks over it; o
 {
     PoolMap map;
     const PoolSquare low { .col = 2, .row = 2, .kind = PoolKind::Water, .surface = 3, .depth = 2 };
-    (void)lay_pool(map, kPrices, std::array { low });
+    (void)lay_pool(&map, kPrices, std::array { low });
     // Its floor kPoolHeadroom over the low square's surface: stacked, paid for alone.
     const PoolSquare high { .col = 2, .row = 2, .kind = PoolKind::Tile, .surface = 3 + kPoolHeadroom + 2, .depth = 2 };
-    CHECK(lay_pool(map, kPrices, std::array { high }) == pool_build_cost(kPrices, high));
+    CHECK(lay_pool(&map, kPrices, std::array { high }) == pool_build_cost(kPrices, &high));
     REQUIRE(map.squares.size() == 2);
     CHECK(map.at(2, 2)->surface == high.surface); // Seen from above
     CHECK(map.at(2, 2, 0)->surface == low.surface);
@@ -596,11 +604,11 @@ TEST_CASE("pools: a square laid well above another on its tile stacks over it; o
     PoolSquare close = high;
     close.surface -= 1;
     close.col = 3;
-    (void)lay_pool(map, kPrices, std::array { PoolSquare { .col = 3, .row = 2, .kind = PoolKind::Water, .surface = 3, .depth = 2 } });
-    CHECK(lay_pool(map, kPrices, std::array { close }) == pool_build_cost(kPrices, close) + pool_refund(kPrices, low));
+    (void)lay_pool(&map, kPrices, std::array { PoolSquare { .col = 3, .row = 2, .kind = PoolKind::Water, .surface = 3, .depth = 2 } });
+    CHECK(lay_pool(&map, kPrices, std::array { close }) == pool_build_cost(kPrices, &close) + pool_refund(kPrices, &low));
     CHECK(std::ranges::count_if(map.squares, [](const PoolSquare& s) { return s.col == 3; }) == 1);
     // Taken up from the level of one of them, the other stays.
-    CHECK(take_up_pool(map, kPrices, { 2, 2 }, { 2, 2 }, high.surface) == pool_refund(kPrices, high));
+    CHECK(take_up_pool(&map, kPrices, { 2, 2 }, { 2, 2 }, high.surface) == pool_refund(kPrices, &high));
     REQUIRE(map.at(2, 2));
     CHECK(map.at(2, 2)->surface == low.surface);
 }
@@ -612,8 +620,9 @@ TEST_CASE("pools: stacked squares are walled and railed by their own level")
     map.squares.push_back({ .col = 1, .row = 1, .kind = PoolKind::Tile, .surface = 20, .depth = 2 });
     const auto low = std::ranges::find_if(map.squares, [](const PoolSquare& s) { return s.col == 1 && s.row == 1 && s.surface == 4; });
     REQUIRE(low != map.squares.end());
-    CHECK(water_around(map, *low) == water_around(ringed(2, 2), *ringed(2, 2).at(1, 1)));
-    const auto railings = [&](const PoolSquare& s) { return std::ranges::count(pool_pieces(map, s), std::string_view("Railing"), &PoolPiece::symbol); };
+    const auto pool_map = ringed(2, 2);
+    CHECK(water_around(&map, &*low) == water_around(&pool_map, &(*ringed(2, 2).at(1, 1))));
+    const auto railings = [&](const PoolSquare& s) { return std::ranges::count(pool_pieces(&map, &s), std::string_view("Railing"), &PoolPiece::symbol); };
     CHECK(railings(*low) == 0);
     CHECK(railings(*map.at(1, 1)) == 4);
 }
@@ -626,7 +635,7 @@ TEST_CASE("pools: the ground is dug down to a square's floor and kept, and left 
         c.corners = { 5, 5, 6, 5 };
     PoolMap map;
     map.squares = { { .col = 0, .row = 0, .kind = PoolKind::Water, .surface = 5, .depth = 2 }, { .col = 1, .row = 0, .kind = PoolKind::Water, .surface = 16, .depth = 2 } };
-    dig_under_pools(map, grid);
+    dig_under_pools(&map, &grid);
     CHECK(grid.at(0, 0).corners == std::array { 3.0f, 3.0f, 3.0f, 3.0f });
     REQUIRE(map.squares[0].ground);
     CHECK(*map.squares[0].ground == std::array { 5.0f, 5.0f, 6.0f, 5.0f });
@@ -634,10 +643,10 @@ TEST_CASE("pools: the ground is dug down to a square's floor and kept, and left 
     CHECK(grid.at(1, 0).corners == std::array { 5.0f, 5.0f, 6.0f, 5.0f });
     CHECK_FALSE(map.squares[1].ground);
     // Again, nothing changes: the ground kept is the one from before.
-    dig_under_pools(map, grid);
+    dig_under_pools(&map, &grid);
     CHECK(*map.squares[0].ground == std::array { 5.0f, 5.0f, 6.0f, 5.0f });
     // Laid over, a square keeps the ground the one before it dug.
-    (void)lay_pool(map, kPrices, std::array { PoolSquare { .col = 0, .row = 0, .kind = PoolKind::Tile, .surface = 5, .depth = 2 } });
+    (void)lay_pool(&map, kPrices, std::array { PoolSquare { .col = 0, .row = 0, .kind = PoolKind::Tile, .surface = 5, .depth = 2 } });
     CHECK(map.at(0, 0)->ground == std::array { 5.0f, 5.0f, 6.0f, 5.0f });
 }
 
@@ -649,7 +658,7 @@ TEST_CASE("pools: a park from the game keeps squares stacked on a tile, and the 
         { .id = 2, .col = 5, .row = 5, .type = 1, .surface = 16, .depth = 2, .ground = std::array { 0.0f, 0.0f, 0.0f, 0.0f } },
         { .id = 3, .col = 6, .row = 5, .type = 0, .surface = 0, .depth = 2, .ground = std::array { 0.0f, 0.0f, 0.0f, 0.0f } },
     };
-    const park::pools::PoolMap map = park::pools::saved_pools(world, { });
+    const park::pools::PoolMap map = park::pools::saved_pools(&world, { });
     REQUIRE(map.squares.size() == 3);
     CHECK(map.at(5, 5, 0)->surface == 3);
     CHECK(map.at(5, 5)->surface == 16);
@@ -684,23 +693,23 @@ TEST_CASE("pools: an extra fits where its square offers all it takes and no othe
     const PoolExtraFit on_wall { .side = true, .wall = true };
     const PoolExtraFit board { .water_middle = true, .side = true, .water_across = true };
     // Paved squares take middle extras; water squares do not.
-    CHECK(pool_extra_fits(map, 0, 0, middle, Side { 0 }));
-    CHECK_FALSE(pool_extra_fits(map, 2, 2, middle, Side { 0 }));
+    CHECK(pool_extra_fits(&map, 0, 0, &middle, Side { 0 }));
+    CHECK_FALSE(pool_extra_fits(&map, 2, 2, &middle, Side { 0 }));
     // Wall extras go on a walled side of a water square only: (1, 2) is walled towards the column before.
-    CHECK(pool_extra_fits(map, 1, 2, on_wall, Side { 3 }));
-    CHECK_FALSE(pool_extra_fits(map, 1, 2, on_wall, Side { 1 }));
-    CHECK_FALSE(pool_extra_fits(map, 2, 2, on_wall, Side { 3 }));
-    CHECK_FALSE(pool_extra_fits(map, 0, 2, on_wall, Side { 3 }));
+    CHECK(pool_extra_fits(&map, 1, 2, &on_wall, Side { 3 }));
+    CHECK_FALSE(pool_extra_fits(&map, 1, 2, &on_wall, Side { 1 }));
+    CHECK_FALSE(pool_extra_fits(&map, 2, 2, &on_wall, Side { 3 }));
+    CHECK_FALSE(pool_extra_fits(&map, 0, 2, &on_wall, Side { 3 }));
     // A board needs water across from its wall.
-    CHECK(pool_extra_fits(map, 1, 2, board, Side { 3 }));
+    CHECK(pool_extra_fits(&map, 1, 2, &board, Side { 3 }));
     // What one extra takes, another may not.
     map.extras.push_back({ .col = 0, .row = 0, .side = Side { 0 }, .fit = middle });
-    CHECK_FALSE(pool_extra_fits(map, 0, 0, middle, Side { 1 }));
-    CHECK_FALSE(pool_extra_fits(map, 0, 0, whole, Side { 2 }));
+    CHECK_FALSE(pool_extra_fits(&map, 0, 0, &middle, Side { 1 }));
+    CHECK_FALSE(pool_extra_fits(&map, 0, 0, &whole, Side { 2 }));
     map.extras.push_back({ .col = 1, .row = 2, .side = Side { 3 }, .fit = on_wall });
-    CHECK_FALSE(pool_extra_fits(map, 1, 2, on_wall, Side { 3 }));
-    CHECK_FALSE(pool_extra_fits(map, 1, 2, board, Side { 3 }));
-    CHECK_FALSE(pool_extra_fits(map, 9, 9, middle, Side { 0 }));
+    CHECK_FALSE(pool_extra_fits(&map, 1, 2, &on_wall, Side { 3 }));
+    CHECK_FALSE(pool_extra_fits(&map, 1, 2, &board, Side { 3 }));
+    CHECK_FALSE(pool_extra_fits(&map, 9, 9, &middle, Side { 0 }));
 }
 
 TEST_CASE("pools: extras go with their square, refunded")
@@ -708,13 +717,13 @@ TEST_CASE("pools: extras go with their square, refunded")
     PoolMap map = ringed(1, 1);
     map.extras.push_back({ .col = 0, .row = 0, .refund = units::Money { -30 }, .fit = { .paved_middle = true } });
     map.extras.push_back({ .col = 2, .row = 2, .refund = units::Money { -40 }, .fit = { .paved_middle = true } });
-    CHECK(take_up_pool(map, kPrices, { 0, 0 }, { 0, 0 }).value == -60 - 2 * 5 - 30);
+    CHECK(take_up_pool(&map, kPrices, { 0, 0 }, { 0, 0 }).value == -60 - 2 * 5 - 30);
     REQUIRE(map.extras.size() == 1);
     PoolSquare water { .col = 2, .row = 2, .kind = PoolKind::Water, .surface = 4, .depth = 2 };
-    CHECK(lay_pool(map, kPrices, std::array { water }).value == 700 + (-60 - 2 * 5) - 40);
+    CHECK(lay_pool(&map, kPrices, std::array { water }).value == 700 + (-60 - 2 * 5) - 40);
     CHECK(map.extras.empty());
     map.extras.push_back({ .symbol = "Lamp", .overlay = "Pools/Own", .col = 1, .row = 1, .side = Side { 3 } });
-    const auto objects = pool_objects(map, "Pools/Own", 0);
+    const auto objects = pool_objects(&map, "Pools/Own", 0);
     CHECK(objects.back().symbol == "Lamp");
     CHECK(objects.back().rotation == 3);
     CHECK(objects.back().base_height == 4);
@@ -723,16 +732,16 @@ TEST_CASE("pools: extras go with their square, refunded")
 TEST_CASE("pools: a changing room stands off the pool, opening on a paved square, and leaves its railing open")
 {
     PoolMap map = ringed(2, 2);
-    CHECK(pool_room_fits(map, -1, 1, Side { 1 }));
-    CHECK_FALSE(pool_room_fits(map, -1, 1, Side { 3 }));
-    CHECK_FALSE(pool_room_fits(map, 0, 1, Side { 1 }));
-    CHECK(pool_room_fits(map, 1, -1, Side { 0 }));
-    const auto railings = [&] { return std::ranges::count(pool_pieces(map, *map.at(0, 1)), std::string_view("Railing"), &PoolPiece::symbol); };
+    CHECK(pool_room_fits(&map, -1, 1, Side { 1 }));
+    CHECK_FALSE(pool_room_fits(&map, -1, 1, Side { 3 }));
+    CHECK_FALSE(pool_room_fits(&map, 0, 1, Side { 1 }));
+    CHECK(pool_room_fits(&map, 1, -1, Side { 0 }));
+    const auto railings = [&] { return std::ranges::count(pool_pieces(&map, &(*map.at(0, 1))), std::string_view("Railing"), &PoolPiece::symbol); };
     CHECK(railings() == 1);
     map.rooms.push_back({ .col = -1, .row = 1, .side = Side { 1 } });
     CHECK(railings() == 0);
-    CHECK_FALSE(pool_room_fits(map, -1, 1, Side { 1 }));
-    const auto objects = pool_objects(map, "Pools/Own", 0);
+    CHECK_FALSE(pool_room_fits(&map, -1, 1, Side { 1 }));
+    const auto objects = pool_objects(&map, "Pools/Own", 0);
     CHECK(objects.back().col == -1);
     CHECK(objects.back().rotation == 2);
     CHECK(objects.back().base_height == 4);
@@ -743,7 +752,7 @@ TEST_CASE("pools: a ramp opens the railings across it, on its own square and on 
     // A paved square with a higher one at each side, two up at the next row, one up at the next column.
     const auto railed = [](const PoolMap& map, const PoolSquare& s) {
         std::vector<i32> turns;
-        for (const PoolPiece& p : pool_pieces(map, s))
+        for (const PoolPiece& p : pool_pieces(&map, &s))
             if (p.symbol == "Railing")
                 turns.push_back(p.turn.value);
         return turns;
@@ -766,10 +775,10 @@ TEST_CASE("pools: a ramp opens the railings across it, on its own square and on 
         // It goes up to the higher square, or off the pool; not down, nor against a square as high.
         const PoolExtraFit up = pool_extra_fit("Side HeightStep 1");
         map.squares.push_back({ .col = -dc, .row = -dr, .kind = PoolKind::Tile, .surface = 4 });
-        CHECK(pool_extra_fits(map, 0, 0, up, Side { turn }));
-        CHECK(pool_extra_fits(map, 0, 0, up, Side::from(turn + 1)));
-        CHECK_FALSE(pool_extra_fits(map, 0, 0, up, Side::from(turn + 2)));
-        CHECK_FALSE(pool_extra_fits(map, dc, dr, up, Side::from(turn + 2)));
+        CHECK(pool_extra_fits(&map, 0, 0, &up, Side { turn }));
+        CHECK(pool_extra_fits(&map, 0, 0, &up, Side::from(turn + 1)));
+        CHECK_FALSE(pool_extra_fits(&map, 0, 0, &up, Side::from(turn + 2)));
+        CHECK_FALSE(pool_extra_fits(&map, dc, dr, &up, Side::from(turn + 2)));
         map.squares.pop_back();
         // A ramp climbing one, short of the square beside, leaves both railed.
         map.extras.push_back({ .col = 0, .row = 0, .side = Side { turn }, .fit = pool_extra_fit("Side HeightStep 1") });
@@ -789,7 +798,7 @@ TEST_CASE("pools: a ramp opens the railings across it, on its own square and on 
 TEST_CASE("pools: a square at a spiral staircase's top is open towards it, one at its foot level too")
 {
     PoolMap map { { { .col = 0, .row = 0, .kind = PoolKind::Stairs, .surface = 4, .depth = 2, .board = 5, .side = Side { 1 } }, { .col = 0, .row = -1, .kind = PoolKind::Tile, .surface = 9, .depth = 2 }, { .col = 1, .row = 0, .kind = PoolKind::Tile, .surface = 4, .depth = 2 }, { .col = -1, .row = 0, .kind = PoolKind::Tile, .surface = 7, .depth = 2 } } };
-    const auto railed = [&](usize square, i32 turn) { return std::ranges::any_of(pool_pieces(map, map.squares[square]), [&](const PoolPiece& p) { return p.symbol == "Railing" && p.turn.value == turn; }); };
+    const auto railed = [&](usize square, i32 turn) { return std::ranges::any_of(pool_pieces(&map, &map.squares[square]), [&](const PoolPiece& p) { return p.symbol == "Railing" && p.turn.value == turn; }); };
     CHECK_FALSE(railed(1, 0)); // At its top
     CHECK_FALSE(railed(2, 3)); // At its foot
     CHECK(railed(3, 1));       // Neither: between its foot and its top
@@ -801,7 +810,7 @@ TEST_CASE("pools: a changing room fits on every side of a pool, turned towards i
     // West, south, east and north of the paved ring, each opening on the square beside it alone.
     for (const auto [col, row, turn] : { std::array { -1, 1, 1 }, std::array { 1, -1, 0 }, std::array { 4, 2, 3 }, std::array { 2, 4, 2 } })
         for (i32 other = 0; other < 4; ++other)
-            CHECK(pool_room_fits(map, col, row, Side { other }) == (other == turn));
+            CHECK(pool_room_fits(&map, col, row, Side { other }) == (other == turn));
 }
 
 TEST_CASE("pools: a complex is the squares that meet side to side, and the changing rooms opening on them")
@@ -812,13 +821,13 @@ TEST_CASE("pools: a complex is the squares that meet side to side, and the chang
     map.rooms.push_back({ .col = -1, .row = 1, .side = Side { 1 } });
     map.rooms.push_back({ .col = 9, .row = 0, .side = Side { 1 } });
     map.rooms.push_back({ .col = 1, .row = 4, .side = Side { 2 } });
-    CHECK(pool_complex_rooms(map, 0) == std::vector<usize> { 0, 2 });
-    CHECK(pool_complex_rooms(map, 1) == std::vector<usize> { 1 });
-    CHECK(pool_complex(map, 1).size() == 1);
+    CHECK(pool_complex_rooms(&map, 0) == std::vector<usize> { 0, 2 });
+    CHECK(pool_complex_rooms(&map, 1) == std::vector<usize> { 1 });
+    CHECK(pool_complex(&map, 1).size() == 1);
     // A room goes with the square it opens on.
-    (void)take_up_pool(map, kPrices, { 10, 0 }, { 10, 0 });
+    (void)take_up_pool(&map, kPrices, { 10, 0 }, { 10, 0 });
     CHECK(map.rooms.size() == 2);
-    (void)lay_pool(map, kPrices, std::array { PoolSquare { .col = 0, .row = 1, .kind = PoolKind::Water, .surface = 4, .depth = 2 } });
+    (void)lay_pool(&map, kPrices, std::array { PoolSquare { .col = 0, .row = 1, .kind = PoolKind::Water, .surface = 4, .depth = 2 } });
     CHECK(map.rooms.size() == 1);
 }
 
@@ -831,7 +840,7 @@ TEST_CASE("pools: a park from the game gives its squares, boards and changing ro
     world.pool_complexes = { { .index = 2, .ticket = { 250 }, .name = "Lido", .wave_height = 5, .wave_frequency = { 4 }, .wave_on = { 45 }, .wave_every = { 120 }, .dirt = 30 } };
     world.changing_rooms = { { .object_ref = 90, .segment = 3, .open = true, .fluid = 2, .guests = 12 } };
     const std::vector<save::model::PlacedObject> objects { { .id = 90, .symbol = "Room", .col = 7, .row = 5 } };
-    const park::pools::PoolMap map = park::pools::saved_pools(world, objects);
+    const park::pools::PoolMap map = park::pools::saved_pools(&world, objects);
     REQUIRE(map.squares.size() == 6);
     CHECK(map.at(5, 5)->kind == park::pools::PoolKind::Water);
     CHECK(map.at(5, 6)->kind == park::pools::PoolKind::HighDive);
@@ -864,7 +873,7 @@ TEST_CASE("pools: a park from the game's own pieces for its squares go, so the s
     std::vector<save::model::PlacedObject> objects {
         { .id = 1, .symbol = "Base", .overlay = std::string(kSaved), .col = 1, .row = 1 }, { .id = 2, .symbol = "SolidTop", .overlay = std::string(kSaved), .col = 0, .row = 0 }, { .id = 3, .symbol = "Railing", .overlay = std::string(kSaved), .col = 2, .row = 2 }, { .id = 4, .symbol = "Lamp", .overlay = std::string(kSaved), .col = 0, .row = 1 }, { .id = 5, .symbol = "Base", .overlay = "Other/Stub", .col = 1, .row = 1 },
     };
-    drop_saved_pool_pieces(map, "Pool/Type/Stub", objects);
+    drop_saved_pool_pieces(&map, "Pool/Type/Stub", &objects);
     std::vector<u64> kept;
     for (const save::model::PlacedObject& o : objects)
         kept.push_back(o.id);
@@ -877,7 +886,7 @@ namespace
     /// Whether the point (`x`, `z`) of the square at (`col`, `row`) of `map`, in tiles from its middle, is open water.
     bool open_at(const PoolMap& map, i32 col, i32 row, f32 x, f32 z)
     {
-        return pool_water_at(map, *map.at(col, row), x, z);
+        return pool_water_at(&map, &(*map.at(col, row)), x, z);
     }
 
 } // namespace
@@ -950,7 +959,7 @@ TEST_CASE("pools: a square joined by a slide's end leaves its railing open on th
     const PoolMap map { { { .col = 0, .row = 0, .surface = 4, .depth = 2 }, { .col = 1, .row = 0, .surface = 4, .depth = 2 } } };
     const auto railings = [&](std::span<const PoolOpening> openings) {
         std::vector<i32> out;
-        for (const PoolPiece& p : pool_pieces(map, *map.at(1, 0), openings))
+        for (const PoolPiece& p : pool_pieces(&map, &(*map.at(1, 0)), openings))
             if (p.symbol == "Railing")
                 out.push_back(p.turn.value);
         return out;

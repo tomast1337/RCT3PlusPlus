@@ -11,44 +11,44 @@ namespace rct3::park
     namespace
     {
         /// The keys either side of `time`, and how far from the first to the second.
-        std::tuple<usize, usize, f32> around(const BoneKeys& keys, f32 time)
+        std::tuple<usize, usize, f32> around(const BoneKeys* keys, f32 time)
         {
-            const auto after = std::ranges::upper_bound(keys.times, time) - keys.times.begin();
+            const auto after = std::ranges::upper_bound(keys->times, time) - keys->times.begin();
             if (after == 0)
                 return { 0, 0, 0.0f };
             const auto to = static_cast<usize>(after);
-            if (to >= keys.times.size())
-                return { keys.times.size() - 1, keys.times.size() - 1, 0.0f };
-            const f32 span = keys.times[to] - keys.times[to - 1];
-            return { to - 1, to, span > 0 ? (time - keys.times[to - 1]) / span : 0.0f };
+            if (to >= keys->times.size())
+                return { keys->times.size() - 1, keys->times.size() - 1, 0.0f };
+            const f32 span = keys->times[to] - keys->times[to - 1];
+            return { to - 1, to, span > 0 ? (time - keys->times[to - 1]) / span : 0.0f };
         }
 
-        glm::quat key_quat(const glm::vec3& axis_angle)
+        glm::quat key_quat(glm::vec3 axis_angle)
         {
             const f32 angle = glm::length(axis_angle);
             return angle > 1e-6f ? glm::angleAxis(angle, axis_angle / angle) : glm::quat(1, 0, 0, 0);
         }
     } // namespace
 
-    glm::mat4 key_turn(const glm::vec3& axis_angle)
+    glm::mat4 key_turn(glm::vec3 axis_angle)
     {
         return glm::mat4_cast(key_quat(axis_angle));
     }
 
-    std::vector<glm::mat4> bone_moves(const BoneRig& rig, usize motion, f32 time)
+    std::vector<glm::mat4> bone_moves(const BoneRig* rig, usize motion, f32 time)
     {
-        const usize count = rig.parents.size();
-        std::vector<glm::mat4> local = rig.rest_local;
-        if (motion < rig.motions.size())
+        const usize count = rig->parents.size();
+        std::vector<glm::mat4> local = rig->rest_local;
+        if (motion < rig->motions.size())
         {
-            const BoneMotion& m = rig.motions[motion];
+            const BoneMotion& m = rig->motions[motion];
             for (usize b = 0; b < count; ++b)
             {
                 if (b < m.rotations.size() && !m.rotations[b].times.empty())
                 {
                     // shortcut: turns between keys blend along the shortest way, upgrade if a ride shows keys
                     // more than half a turn apart.
-                    const auto [from, to, along] = around(m.rotations[b], time);
+                    const auto [from, to, along] = around(&m.rotations[b], time);
                     const glm::mat4 turn = glm::mat4_cast(glm::slerp(key_quat(m.rotations[b].values[from]), key_quat(m.rotations[b].values[to]), along));
                     const glm::vec4 shift = local[b][3];
                     local[b] = turn;
@@ -56,7 +56,7 @@ namespace rct3::park
                 }
                 if (b < m.positions.size() && !m.positions[b].times.empty())
                 {
-                    const auto [from, to, along] = around(m.positions[b], time);
+                    const auto [from, to, along] = around(&m.positions[b], time);
                     local[b][3] = glm::vec4(glm::mix(m.positions[b].values[from], m.positions[b].values[to], along), 1.0f);
                 }
             }
@@ -67,7 +67,7 @@ namespace rct3::park
         const auto solve = [&](auto&& self, usize b, usize depth) -> const glm::mat4& {
             if (!done[b])
             {
-                const std::optional<ovl::BoneIndex> p = rig.parents[b];
+                const std::optional<ovl::BoneIndex> p = rig->parents[b];
                 const bool has_parent = p && p->value < count && depth < count;
                 world[b] = has_parent ? self(self, p->value, depth + 1) * local[b] : local[b];
                 done[b] = 1;
@@ -76,7 +76,7 @@ namespace rct3::park
         };
         std::vector<glm::mat4> out(count);
         for (usize b = 0; b < count; ++b)
-            out[b] = solve(solve, b, 0) * glm::inverse(rig.rest_world[b]);
+            out[b] = solve(solve, b, 0) * glm::inverse(rig->rest_world[b]);
         return out;
     }
 

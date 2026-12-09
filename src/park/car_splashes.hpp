@@ -38,6 +38,6 @@ namespace rct3::park
 
     /// Moves `water` on by `seconds` for a car at `distance` along `course`, moving at `velocity`; `in_water`
     /// when it is in water its track does not carry, the park's own.
-    [[nodiscard]] CarSplash car_splash(CarWater& water, const track::TrackCourse& course, f32 distance, bool in_water, glm::vec3 velocity, f32 seconds);
+    [[nodiscard]] CarSplash car_splash(CarWater* water, const track::TrackCourse* course, f32 distance, bool in_water, glm::vec3 velocity, f32 seconds);
 
 } // namespace rct3::park

@@ -22,7 +22,7 @@ namespace rct3::park
     /// Copies of `first`, the item where a drag began, from its tile towards `last`, one a `span` (the tiles it covers
     /// along the columns and rows, as turned) apart: in a line along the edge it stands on for an edge item, over the
     /// whole area for others; `first` itself comes first.
-    [[nodiscard]] std::vector<save::model::PlacedObject> dragged_items(const save::model::PlacedObject& first, save::model::Tile last, object::Positioning positioning, std::array<i32, 2> span = { 1, 1 });
+    [[nodiscard]] std::vector<save::model::PlacedObject> dragged_items(const save::model::PlacedObject* first, save::model::Tile last, object::Positioning positioning, std::array<i32, 2> span = { 1, 1 });
 
     /// How far apart a scatter brush keeps its items, in tiles.
     enum class Scatter : u8
@@ -35,6 +35,6 @@ namespace rct3::park
     /// The next spot, in tiles from the grid's corner, a scatter brush round `centre` puts an item on: a random point
     /// within `radius` of it, at least the spacing of `scatter` from each of `taken`. None when a few tries find no
     /// such room, or the brush is off.
-    [[nodiscard]] std::optional<glm::vec2> scatter_spot(random::RandomState& stream, glm::vec2 centre, f32 radius, Scatter scatter, std::span<const glm::vec2> taken);
+    [[nodiscard]] std::optional<glm::vec2> scatter_spot(random::RandomState* stream, glm::vec2 centre, f32 radius, Scatter scatter, std::span<const glm::vec2> taken);
 
 } // namespace rct3::park

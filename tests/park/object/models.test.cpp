@@ -15,14 +15,14 @@ using namespace rct3::park::object;
 TEST_CASE("a model takes the colour slots of all its pictures, at every level")
 {
     ObjectModel model;
-    CHECK(colour_slots(model) == 0);
+    CHECK(colour_slots(&model) == 0);
     ModelLevel& near = model.levels.emplace_back();
     near.parts.emplace_back().slots = 0b001;
     near.parts.emplace_back().slots = 0;
     ModelLevel& far = model.levels.emplace_back();
     far.billboard = Billboard { };
     far.billboard->slots = 0b100;
-    CHECK(colour_slots(model) == 0b101);
+    CHECK(colour_slots(&model) == 0b101);
 }
 
 TEST_CASE("the water picture is see-through, tiles and is never recoloured")
@@ -79,7 +79,8 @@ TEST_CASE("only the chrome style that reads no texture of its own is drawn as ch
 TEST_CASE("a car's lengths run along the line from its rear to its front, even askew in its model")
 {
     // Front and rear 2 apart, along (0.6, 0, 0.8); wheels 0.5 in from either end, 0.2 up.
-    const CarFit fit = fit_car({ .front = { 0.6f, 0, 0.8f }, .rear = { -0.6f, 0, -0.8f }, .wheels = { glm::vec3 { 0.3f, 0.2f, 0.4f }, glm::vec3 { -0.3f, 0.2f, -0.4f } } });
+    const CarPoints car_points { .front = { 0.6f, 0, 0.8f }, .rear = { -0.6f, 0, -0.8f }, .wheels = { glm::vec3 { 0.3f, 0.2f, 0.4f }, glm::vec3 { -0.3f, 0.2f, -0.4f } } };
+    const CarFit fit = fit_car(&car_points);
     CHECK(fit.length == doctest::Approx(2));
     CHECK(fit.front_wheels == doctest::Approx(0.5f));
     CHECK(fit.rear_wheels == doctest::Approx(1.5f));
@@ -92,7 +93,8 @@ TEST_CASE("a car's lengths run along the line from its rear to its front, even a
 
 TEST_CASE("a car without wheel points stands on its middle, and its links couple on where it says")
 {
-    const CarFit fit = fit_car({ .front = { 0, 0.5f, 1 }, .rear = { 0, 0.5f, -1 }, .link_front = glm::vec3 { 0, 0.5f, 0.8f }, .link_rear = glm::vec3 { 0, 0.5f, -0.9f } });
+    const CarPoints car_points { .front = { 0, 0.5f, 1 }, .rear = { 0, 0.5f, -1 }, .link_front = glm::vec3 { 0, 0.5f, 0.8f }, .link_rear = glm::vec3 { 0, 0.5f, -0.9f } };
+    const CarFit fit = fit_car(&car_points);
     CHECK(fit.front_wheels == doctest::Approx(1));
     CHECK(fit.rear_wheels == doctest::Approx(1));
     CHECK(fit.on_track.z == doctest::Approx(0));

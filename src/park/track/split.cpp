@@ -29,13 +29,13 @@ namespace rct3::park::track
         return state == SplitState::JoinedLeft || state == SplitState::JoinedRight;
     }
 
-    SplitState split_of(const PieceRecord& piece)
+    SplitState split_of(const PieceRecord* piece)
     {
-        if (piece.side == 0)
+        if (piece->side == 0)
             return SplitState::None;
-        if (piece.partner.empty())
-            return piece.side == 1 ? SplitState::LeftAlone : SplitState::RightAlone;
-        return piece.side == 1 ? SplitState::JoinedLeft : SplitState::JoinedRight;
+        if (piece->partner.empty())
+            return piece->side == 1 ? SplitState::LeftAlone : SplitState::RightAlone;
+        return piece->side == 1 ? SplitState::JoinedLeft : SplitState::JoinedRight;
     }
 
     SplitState next_split(SplitState now, std::array<bool, 2> closed, bool same_kind)

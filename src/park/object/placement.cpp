@@ -36,20 +36,20 @@ namespace rct3::park::object
         }
     }
 
-    glm::vec2 footprint_middle(const save::model::PlacedObject& object, std::array<i32, 2> squares)
+    glm::vec2 footprint_middle(const save::model::PlacedObject* object, std::array<i32, 2> squares)
     {
         // A quarter turn either way lays the model's X along the park's Z.
-        const bool across = (object.rotation & 1) != 0;
+        const bool across = (object->rotation & 1) != 0;
         const auto span_x = static_cast<f32>(squares[across ? 1 : 0]);
         const auto span_z = static_cast<f32>(squares[across ? 0 : 1]);
-        return { static_cast<f32>(object.col) + span_x / 2, static_cast<f32>(object.row) + span_z / 2 };
+        return { static_cast<f32>(object->col) + span_x / 2, static_cast<f32>(object->row) + span_z / 2 };
     }
 
-    save::model::PlacedObject moved_with(save::model::PlacedObject object, std::array<i32, 2> squares, const save::model::PlacedObject& from, std::array<i32, 2> from_squares, const save::model::PlacedObject& to)
+    save::model::PlacedObject moved_with(save::model::PlacedObject object, std::array<i32, 2> squares, const save::model::PlacedObject* from, std::array<i32, 2> from_squares, const save::model::PlacedObject* to)
     {
-        const ModelTurn turn = ModelTurn::from(to.rotation - from.rotation);
+        const ModelTurn turn = ModelTurn::from(to->rotation - from->rotation);
         // The offset from `from`'s middle, along the park's X and Z, turned as a model's X and Z are.
-        const glm::vec2 d = footprint_middle(object, squares) - footprint_middle(from, from_squares);
+        const glm::vec2 d = footprint_middle(&object, squares) - footprint_middle(from, from_squares);
         const glm::vec2 x = turned_x(turn) * turned_x({ }).x;
         const glm::vec2 z { -x.y, x.x };
         const glm::vec2 middle = footprint_middle(to, from_squares) + d.x * x + d.y * z;
@@ -57,15 +57,15 @@ namespace rct3::park::object
         const bool across = (object.rotation & 1) != 0;
         object.col = static_cast<i32>(std::lround(middle.x - static_cast<f32>(squares[across ? 1 : 0]) / 2));
         object.row = static_cast<i32>(std::lround(middle.y - static_cast<f32>(squares[across ? 0 : 1]) / 2));
-        object.base_height = object.base_height.value_or(0) - from.base_height.value_or(0) + to.base_height.value_or(0);
+        object.base_height = object.base_height.value_or(0) - from->base_height.value_or(0) + to->base_height.value_or(0);
         object.force_absolute_height = true;
         return object;
     }
 
-    save::model::Tile square_tile(const save::model::PlacedObject& object, std::array<i32, 2> squares, i32 x, i32 z)
+    save::model::Tile square_tile(const save::model::PlacedObject* object, std::array<i32, 2> squares, i32 x, i32 z)
     {
         const glm::vec2 middle = footprint_middle(object, squares);
-        const ModelTurn turn = ModelTurn::from(object.rotation);
+        const ModelTurn turn = ModelTurn::from(object->rotation);
         const glm::vec2 along_x = turned_x(turn);
         const glm::vec2 along_z = turned_x(turn.turned(3));
         // Square indices grow along the model's -X and -Z, from the footprint's far corner.
@@ -73,37 +73,37 @@ namespace rct3::park::object
         return { static_cast<i32>(std::floor(centre.x)), static_cast<i32>(std::floor(centre.y)) };
     }
 
-    bool on_owned_land(const save::model::PlacedObject& object, std::array<i32, 2> squares, const save::model::TerrainGrid& grid)
+    bool on_owned_land(const save::model::PlacedObject* object, std::array<i32, 2> squares, const save::model::TerrainGrid* grid)
     {
-        const bool across = (object.rotation & 1) != 0;
+        const bool across = (object->rotation & 1) != 0;
         const i32 span_x = squares[across ? 1 : 0];
         const i32 span_z = squares[across ? 0 : 1];
-        for (i32 col = object.col; col < object.col + span_x; ++col)
+        for (i32 col = object->col; col < object->col + span_x; ++col)
         {
-            for (i32 row = object.row; row < object.row + span_z; ++row)
+            for (i32 row = object->row; row < object->row + span_z; ++row)
             {
-                if (!grid.contains(col, row))
+                if (!grid->contains(col, row))
                     return false;
-                const save::model::Ownership own = grid.at(col, row).ownership();
-                if (own != save::model::Ownership::Owned && (own != save::model::Ownership::OwnedRights || object.height_offset == 0))
+                const save::model::Ownership own = grid->at(col, row).ownership();
+                if (own != save::model::Ownership::Owned && (own != save::model::Ownership::OwnedRights || object->height_offset == 0))
                     return false;
             }
         }
         return true;
     }
 
-    bool on_ground(const save::model::PlacedObject& object)
+    bool on_ground(const save::model::PlacedObject* object)
     {
-        return !object.base_height || (object.height_offset == 0 && !object.force_absolute_height);
+        return !object->base_height || (object->height_offset == 0 && !object->force_absolute_height);
     }
 
-    glm::mat4 object_transform(const save::model::PlacedObject& object, Positioning positioning, const save::model::TerrainGrid& grid, std::array<i32, 2> squares, bool ground_height)
+    glm::mat4 object_transform(const save::model::PlacedObject* object, Positioning positioning, const save::model::TerrainGrid* grid, std::array<i32, 2> squares, bool ground_height)
     {
-        const glm::vec2 x = turned_x(ModelTurn::from(object.rotation));
+        const glm::vec2 x = turned_x(ModelTurn::from(object->rotation));
         const glm::vec2 z { -x.y, x.x }; // The model's +Z, a quarter turn on from its +X
 
         const glm::vec2 middle = footprint_middle(object, squares);
-        glm::vec2 anchor { grid.world_x(0) + middle.x * grid.tile_size_x, grid.world_z(0) + middle.y * grid.tile_size_z };
+        glm::vec2 anchor { grid->world_x(0) + middle.x * grid->tile_size_x, grid->world_z(0) + middle.y * grid->tile_size_z };
         switch (positioning)
         {
             case Positioning::Edge:
@@ -120,7 +120,7 @@ namespace rct3::park::object
                 break;
             case Positioning::Quarter:
             {
-                const i32 q = object.quadrant & 3;
+                const i32 q = object->quadrant & 3;
                 anchor += glm::vec2 { q % 2 == 0 ? -kQuarterOffset : kQuarterOffset, q / 2 == 0 ? -kQuarterOffset : kQuarterOffset };
                 break;
             }
@@ -128,13 +128,13 @@ namespace rct3::park::object
                 break;
         }
 
-        f32 y = static_cast<f32>(object.base_height.value_or(0));
-        if (!object.base_height || (ground_height && on_ground(object)))
+        f32 y = static_cast<f32>(object->base_height.value_or(0));
+        if (!object->base_height || (ground_height && on_ground(object)))
         {
-            if (const auto ground = grid.height_at(anchor.x, anchor.y))
+            if (const auto ground = grid->height_at(anchor.x, anchor.y))
                 y = *ground;
         }
-        y += object.height_adjust.value_or(0);
+        y += object->height_adjust.value_or(0);
 
         glm::mat4 m { 1.0f };
         m[0] = glm::vec4(x.x, 0, x.y, 0);

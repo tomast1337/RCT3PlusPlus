@@ -54,8 +54,8 @@ namespace rct3::park
     };
 
     /// Lands `drops` drops and `sheets` sheets at random over the lens, as many as there is room for.
-    void wet_lens(LensWater& water, usize drops, usize sheets, f32 aspect);
+    void wet_lens(LensWater* water, usize drops, usize sheets, f32 aspect);
     /// Moves the water on the lens on by `seconds`: drops slide, run together, dry and run off the screen.
-    void run_lens_water(LensWater& water, const LensPush& push, f32 seconds);
+    void run_lens_water(LensWater* water, const LensPush* push, f32 seconds);
 
 } // namespace rct3::park

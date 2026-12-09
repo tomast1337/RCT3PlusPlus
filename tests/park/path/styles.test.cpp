@@ -20,7 +20,7 @@ TEST_CASE("a path type and a queue type become styles with their first item's pr
     path.items[1].cost = 50;
     // Two ground pictures, then each piece four times.
     path.piece_names = { "GroundA", "GroundB", "Gravel_Flat", "Gravel_Flat", "Gravel_Flat", "Gravel_Flat", "Gravel_Straight_A", "Gravel_Straight_A", "Gravel_Straight_A", "Gravel_Straight_A" };
-    const PathStyle p = path_style(path);
+    const PathStyle p = path_style(&path);
     CHECK(p.name == "Gravel");
     CHECK(p.name_text == "Gravel_Name");
     CHECK(p.icon == "Gravel_Icon");
@@ -31,7 +31,7 @@ TEST_CASE("a path type and a queue type become styles with their first item's pr
     ovl::QueueType queue;
     queue.name = "Ropes";
     queue.piece_names[0] = "Straight";
-    const PathStyle q = queue_style(queue);
+    const PathStyle q = queue_style(&queue);
     CHECK(q.name == "Ropes");
     CHECK(q.piece_cost.value == 0);
     CHECK(q.queue);
@@ -50,7 +50,7 @@ TEST_CASE("the longer layout's capped pieces follow the base ones")
     path.piece_names.insert(path.piece_names.end(), { "", "", "", "Other" });
     for (const std::string_view name : { "FlatCapped", "SlopeCapped" })
         path.piece_names.insert(path.piece_names.end(), 4, name);
-    const PathStyle p = path_style(path);
+    const PathStyle p = path_style(&path);
     REQUIRE(p.pieces.size() == 21);
     CHECK(p.pieces[19] == "FlatCapped");
     CHECK(p.pieces[20] == "SlopeCapped");
@@ -62,6 +62,7 @@ TEST_CASE("a style's support set is the first one its pieces name")
     path.items.resize(3);
     path.items[1].group = "gravelposts";
     path.items[2].group = "other";
-    CHECK(path_style(path).support_group == "gravelposts");
-    CHECK(queue_style(ovl::QueueType { }).support_group.empty());
+    CHECK(path_style(&path).support_group == "gravelposts");
+    const ovl::QueueType queue_type;
+    CHECK(queue_style(&queue_type).support_group.empty());
 }

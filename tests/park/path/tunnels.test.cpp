@@ -59,7 +59,7 @@ TEST_CASE("a tunnel piece hollows its tile, unless the ground over it was lowere
     save::model::TerrainGrid g = flat(3, 3);
     raise(g, 1, 1, 6);
     const std::vector<save::model::PathTile> paths { tunnel(1, 1, 0), tunnel(0, 0, 0) };
-    const auto hollows = tunnel_hollows(paths, g);
+    const auto hollows = tunnel_hollows(paths, &g);
     REQUIRE(hollows.size() == 1); // (0, 0) has no ground over it
     CHECK(hollows[0].col == 1);
     CHECK(hollows[0].low == doctest::Approx(-kTunnelFloor));
@@ -70,10 +70,11 @@ TEST_CASE("the walls round a hollowed tile leave the hollow open")
 {
     save::model::TerrainGrid g = flat(3, 3);
     raise(g, 1, 1, 6);
-    const auto whole = cliff_points(terrain_mesh(g, { }));
+    const save::model::WaterLayer water_layer;
+    const auto whole = cliff_points(terrain_mesh(&g, &water_layer));
     CHECK(std::ranges::any_of(whole, [](glm::vec3 p) { return p.y < 1; }));
     const std::vector<GroundOpening> hollow { { 1, 1, -kTunnelFloor, kTunnelHeight } };
-    const auto open = cliff_points(terrain_mesh(g, { }, hollow));
+    const auto open = cliff_points(terrain_mesh(&g, &water_layer, hollow));
     CHECK(open.size() == whole.size()); // Each wall keeps its part above the hollow
     CHECK(std::ranges::all_of(open, [](glm::vec3 p) { return p.y >= kTunnelHeight - 0.001f; }));
 }
@@ -86,7 +87,7 @@ TEST_CASE("a tunnel is lined with a ceiling, a floor, and walls where earth lies
         for (i32 row = 0; row < 3; ++row)
             raise(g, col, row, 6);
     const std::vector<GroundOpening> hollows { { 1, 1, 0, kTunnelHeight }, { 2, 1, 0, kTunnelHeight } };
-    const TerrainMesh lining = tunnel_lining(hollows, g);
+    const TerrainMesh lining = tunnel_lining(hollows, &g);
     // Two ceilings, two floors and the two long sides of each tile; the ends are the mouths, the middle is shared.
     CHECK(lining.indices.size() == 6 * (2 + 2 + 4));
     REQUIRE(lining.batches.size() == 2);
@@ -111,7 +112,7 @@ TEST_CASE("neighbouring hollows at different heights wall the step between them"
     // The second tile's hollow lies 2 higher, as a slope's next piece does: each side of their shared edge walls
     // the part of its hollow the other leaves bare.
     const std::vector<GroundOpening> hollows { { 1, 1, 0, 4 }, { 2, 1, 2, 6 } };
-    const TerrainMesh lining = tunnel_lining(hollows, g);
+    const TerrainMesh lining = tunnel_lining(hollows, &g);
     std::vector<std::pair<f32, f32>> shared;
     for (usize i = 0; i < lining.indices.size(); i += 6)
     {

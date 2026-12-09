@@ -26,31 +26,31 @@ namespace rct3::park::path
             RouteStep step;
         };
 
-        u64 key_of(const Node& n)
+        u64 key_of(const Node* n)
         {
-            const auto col = static_cast<u64>(static_cast<u16>(n.spot.col));
-            const auto row = static_cast<u64>(static_cast<u16>(n.spot.row));
-            const auto height = static_cast<u64>(static_cast<u32>(n.height));
-            return col | row << 16 | height << 32 | static_cast<u64>(n.heading.value) << 60 | u64 { n.on_slope } << 62;
+            const auto col = static_cast<u64>(static_cast<u16>(n->spot.col));
+            const auto row = static_cast<u64>(static_cast<u16>(n->spot.row));
+            const auto height = static_cast<u64>(static_cast<u32>(n->height));
+            return col | row << 16 | height << 32 | static_cast<u64>(n->heading.value) << 60 | u64 { n->on_slope } << 62;
         }
 
         /// The builder as it stands after `node`.
-        FootpathBuilder builder_at(const FootpathBuilder& from, const Node& node)
+        FootpathBuilder builder_at(const FootpathBuilder* from, const Node* node)
         {
             FootpathBuilder b;
-            b.cut_into_ground = from.cut_into_ground;
-            b.queue = from.queue;
-            b.on_slope = node.on_slope;
-            b.heading = node.heading;
-            b.start = node.started ? node.spot : *from.start;
-            if (!node.started)
-                b.start_height = from.start_height;
-            if (node.started)
-                b.trail.push_back({ node.spot, 0, node.height });
+            b.cut_into_ground = from->cut_into_ground;
+            b.queue = from->queue;
+            b.on_slope = node->on_slope;
+            b.heading = node->heading;
+            b.start = node->started ? node->spot : *from->start;
+            if (!node->started)
+                b.start_height = from->start_height;
+            if (node->started)
+                b.trail.push_back({ node->spot, 0, node->height });
             return b;
         }
 
-        units::Money price_of(const NextPiece& piece, const FootpathBuilder& b, const save::model::TerrainGrid& grid, std::span<const save::model::PathTile> paths, units::Money ground_cost)
+        units::Money price_of(NextPiece piece, const FootpathBuilder* b, const save::model::TerrainGrid* grid, std::span<const save::model::PathTile> paths, units::Money ground_cost)
         {
             if (same_piece_at(paths, piece, b))
                 return { };
@@ -58,33 +58,33 @@ namespace rct3::park::path
         }
 
         /// kRouteCutCost for each started unit the ground of `piece`'s tile is cut down by.
-        i64 cut_cost(const NextPiece& piece, const save::model::TerrainGrid& grid)
+        i64 cut_cost(NextPiece piece, const save::model::TerrainGrid* grid)
         {
             if (!piece.cut)
                 return 0;
-            const f32 depth = grid.at(piece.spot.col, piece.spot.row).max_height() - static_cast<f32>(std::min(piece.start, piece.end));
+            const f32 depth = grid->at(piece.spot.col, piece.spot.row).max_height() - static_cast<f32>(std::min(piece.start, piece.end));
             return kRouteCutCost * std::max<i64>(1, static_cast<i64>(std::ceil(depth)));
         }
     } // namespace
 
-    std::optional<std::vector<RouteStep>> find_route(const FootpathBuilder& from, save::model::Tile goal, const save::model::TerrainGrid& grid, std::span<const save::model::PathTile> paths, units::Money ground_cost, std::optional<i32> goal_height, std::optional<const SolidTiles&> solids, bool straight)
+    std::optional<std::vector<RouteStep>> find_route(const FootpathBuilder* from, save::model::Tile goal, const save::model::TerrainGrid* grid, std::span<const save::model::PathTile> paths, units::Money ground_cost, std::optional<i32> goal_height, std::optional<const SolidTiles&> solids, bool straight)
     {
-        if (!from.start || !grid.contains(goal.col, goal.row) || grid.at(goal.col, goal.row).ownership() != save::model::Ownership::Owned)
+        if (!from->start || !grid->contains(goal.col, goal.row) || grid->at(goal.col, goal.row).ownership() != save::model::Ownership::Owned)
             return std::nullopt;
         std::vector<Node> nodes;
         Node first;
-        first.heading = from.heading;
-        first.on_slope = from.on_slope;
-        first.started = !from.trail.empty();
+        first.heading = from->heading;
+        first.on_slope = from->on_slope;
+        first.started = !from->trail.empty();
         if (first.started)
         {
-            first.spot = from.trail.back().spot;
-            first.height = from.trail.back().height;
+            first.spot = from->trail.back().spot;
+            first.height = from->trail.back().height;
             if (first.spot == goal && (!goal_height || first.height == *goal_height))
                 return std::vector<RouteStep> { };
         }
         else
-            first.spot = *from.start;
+            first.spot = *from->start;
         nodes.push_back(first);
 
         // Each piece is checked only against the paths on its own tile.
@@ -120,10 +120,10 @@ namespace rct3::park::path
         };
         // The lower end of the route: where its first piece starts, or the goal's height.
         FootpathBuilder at_goal;
-        start_at(at_goal, goal);
+        start_at(&at_goal, goal);
         const auto start_piece = first.started ? std::nullopt : next_piece(from, grid);
         const i32 first_height = first.started ? first.height : start_piece ? start_piece->start : 0;
-        const i32 floor = std::min(first_height, goal_height.value_or(next_piece(at_goal, grid)->start));
+        const i32 floor = std::min(first_height, goal_height.value_or(next_piece(&at_goal, grid)->start));
         const auto dip_cost = [&](const NextPiece& piece) { return kRouteDipCost * std::max(0, floor - std::min(piece.start, piece.end)); };
         const i64 least_step = std::max<i64>(ground_cost.value, 0) + kRouteStepCost;
         const auto estimate = [&](save::model::Tile at) { return (std::abs(at.col - goal.col) + std::abs(at.row - goal.row)) * least_step; };
@@ -145,7 +145,7 @@ namespace rct3::park::path
                 std::ranges::reverse(route);
                 return route;
             }
-            if (const auto known = best.find(key_of(node)); at != 0 && known != best.end() && known->second < node.cost)
+            if (const auto known = best.find(key_of(&node)); at != 0 && known != best.end() && known->second < node.cost)
                 continue;
             ++looked;
             for (const Side heading : kSides)
@@ -155,19 +155,19 @@ namespace rct3::park::path
                     continue;
                 for (usize s = 0; s < kPathSlopeCount; ++s)
                 {
-                    FootpathBuilder b = builder_at(from, node);
+                    FootpathBuilder b = builder_at(from, &node);
                     b.heading = heading;
                     b.slope = static_cast<PathSlope>(s);
-                    const auto piece = next_piece(b, grid);
+                    const auto piece = next_piece(&b, grid);
                     if (!piece)
                         continue;
                     const auto here = paths_at(piece->spot);
-                    if (lay_problem(b, grid, here, solids) != LayProblem::None || crosses_route(at, *piece))
+                    if (lay_problem(&b, grid, here, solids) != LayProblem::None || crosses_route(at, *piece))
                         continue;
                     // The goal is reached only on its ground or onto a path already there, the one asked for if any.
                     if (piece->spot == goal)
                     {
-                        const auto same = same_piece_at(here, *piece, b);
+                        const auto same = same_piece_at(here, *piece, &b);
                         const bool onto = same && here[*same].elevation && here[*same].elevation->quantised_height == goal_height;
                         if (goal_height ? !onto : !piece->ground && !same)
                             continue;
@@ -179,8 +179,8 @@ namespace rct3::park::path
                     next.on_slope = b.slope != PathSlope::Flat;
                     next.parent = at;
                     next.step = { heading, b.slope, *piece };
-                    next.cost = node.cost + price_of(*piece, b, grid, here, ground_cost).value + kRouteStepCost + (node.started && turn && !straight ? kRouteTurnCost : 0) + (straight ? std::llround(kRouteLineCost * off_line(piece->spot)) : 0) + cut_cost(*piece, grid) + dip_cost(*piece) + (b.slope != PathSlope::Flat ? kRouteSlopeCost : 0);
-                    const u64 key = key_of(next);
+                    next.cost = node.cost + price_of(*piece, &b, grid, here, ground_cost).value + kRouteStepCost + (node.started && turn && !straight ? kRouteTurnCost : 0) + (straight ? std::llround(kRouteLineCost * off_line(piece->spot)) : 0) + cut_cost(*piece, grid) + dip_cost(*piece) + (b.slope != PathSlope::Flat ? kRouteSlopeCost : 0);
+                    const u64 key = key_of(&next);
                     if (const auto known = best.find(key); known != best.end() && known->second <= next.cost)
                         continue;
                     best[key] = next.cost;
@@ -192,15 +192,15 @@ namespace rct3::park::path
         return std::nullopt;
     }
 
-    units::Money route_price(std::span<const RouteStep> route, const FootpathBuilder& from, const save::model::TerrainGrid& grid, std::span<const save::model::PathTile> paths, units::Money ground_cost)
+    units::Money route_price(std::span<const RouteStep> route, const FootpathBuilder* from, const save::model::TerrainGrid* grid, std::span<const save::model::PathTile> paths, units::Money ground_cost)
     {
-        FootpathBuilder b = from;
+        FootpathBuilder b = *from;
         units::Money total;
         for (const RouteStep& s : route)
         {
             b.heading = s.heading;
             b.slope = s.slope;
-            total += price_of(s.piece, b, grid, paths, ground_cost);
+            total += price_of(s.piece, &b, grid, paths, ground_cost);
             b.trail.push_back({ s.piece.spot, 0, s.piece.end });
             b.on_slope = s.slope != PathSlope::Flat;
         }

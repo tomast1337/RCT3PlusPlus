@@ -41,9 +41,9 @@ namespace rct3::scene
     BuildMenus start_build_menus(const config::game::GameInstall* install, const save::model::RequiredContent* content)
     {
         BuildMenus menus;
-        menus.items = std::async(std::launch::async, [root = install->root()] { return rct3::park::read_build_catalogue(root); }).share();
+        menus.items = std::async(std::launch::async, [root = install->root()] { return rct3::park::read_build_catalogue(&root); }).share();
         if (content != nullptr)
-            menus.offer = rct3::park::BuildOffer(*content);
+            menus.offer = rct3::park::BuildOffer(content);
         return menus;
     }
 

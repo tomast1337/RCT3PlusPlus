@@ -29,7 +29,7 @@ namespace rct3::scene::park
 
         SupportWatch::Seen seen(const rct3::park::object::ObjectModels* models, const save::model::PlacedObject* o)
         {
-            return { o->symbol, o->overlay, o->col, o->row, o->rotation, o->base_height, o->hidden, o->support_set, rct3::park::support::support_tiles(*o, *models) };
+            return { o->symbol, o->overlay, o->col, o->row, o->rotation, o->base_height, o->hidden, o->support_set, rct3::park::support::support_tiles(o, models) };
         }
 
         bool same(const SupportWatch::Seen* s, const save::model::PlacedObject* o)
@@ -42,7 +42,7 @@ namespace rct3::scene::park
             std::vector<save::model::Tile> out;
             for (const save::model::PathTile& p : scene->footpaths.paths)
             {
-                if (rct3::park::support::path_at_ground(p, scene->grid))
+                if (rct3::park::support::path_at_ground(&p, &scene->grid))
                     out.emplace_back(p.col, p.row);
             }
             std::ranges::sort(out);
@@ -146,7 +146,7 @@ namespace rct3::scene::park
         }
         const u64 last = save::model::last_look_id(scene->objects);
         place_objects(scene); // Their models, kept
-        rct3::park::support::BuiltSupports built = profiling::section("Columns", [&] { return rct3::park::support::support_columns(scene->objects, scene->models, scene->footpaths.paths, scene->grid, *sets, last, supports_passed(scene), tiles, scene->places.models); });
+        rct3::park::support::BuiltSupports built = profiling::section("Columns", [&] { return rct3::park::support::support_columns(scene->objects, &scene->models, scene->footpaths.paths, &scene->grid, sets, last, supports_passed(scene), tiles, scene->places.models); });
         for (usize i = 0; i < built.pieces.size(); ++i)
         {
             save::model::PlacedObject& piece = built.pieces[i];
@@ -175,7 +175,7 @@ namespace rct3::scene::park
         {
             if (const auto found = assets->install->find(std::format("{}.common.ovl", rct3::park::support::kSupportOverlay)))
             {
-                if (auto sets = rct3::park::support::load_support_sets(*found))
+                if (auto sets = rct3::park::support::load_support_sets(&*found))
                     f.support_sets = std::move(*sets);
                 else
                     logging::logger("park").warning("supports: {}", sets.error());
@@ -194,11 +194,11 @@ namespace rct3::scene::park
         {
             save::model::PlacedObject& o = objects.emplace_back(ghost);
             o.id = ++last;
-            const auto under = rct3::park::support::support_tiles(o, scene->models);
+            const auto under = rct3::park::support::support_tiles(&o, &scene->models);
             tiles.insert(under.begin(), under.end());
             ids.insert(o.id);
         }
-        rct3::park::support::BuiltSupports built = rct3::park::support::support_columns(objects, scene->models, scene->footpaths.paths, scene->grid, *sets, last, supports_passed(scene), tiles);
+        rct3::park::support::BuiltSupports built = rct3::park::support::support_columns(objects, &scene->models, scene->footpaths.paths, &scene->grid, sets, last, supports_passed(scene), tiles);
         std::vector<save::model::PlacedObject> out;
         for (usize i = 0; i < built.pieces.size(); ++i)
         {

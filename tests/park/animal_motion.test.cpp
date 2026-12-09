@@ -29,7 +29,7 @@ TEST_CASE("eating starts, loops and ends with its own motions, the end played ou
     std::minstd_rand dice(1);
     AnimalMotionState state;
     const auto step = [&](AnimalActivity doing, f32 now) {
-        (void)step_motion(state, body, doing, false, false, now, dice);
+        (void)step_motion(&state, &body, doing, false, false, now, &dice);
         return state.motion;
     };
     CHECK(step(AnimalActivity::Eating, 0) == AnimalMotion::EatIn);
@@ -48,11 +48,11 @@ TEST_CASE("a motion the animal lacks is passed over")
     const AnimalBody body = lasting({ { AnimalMotion::Stand, 1 }, { AnimalMotion::Walk, 1 }, { AnimalMotion::SleepLoop, 2 } });
     std::minstd_rand dice(1);
     AnimalMotionState state;
-    (void)step_motion(state, body, AnimalActivity::Sleeping, false, false, 0, dice);
+    (void)step_motion(&state, &body, AnimalActivity::Sleeping, false, false, 0, &dice);
     CHECK(state.motion == AnimalMotion::SleepLoop);
-    (void)step_motion(state, body, AnimalActivity::Walking, true, false, 1, dice);
+    (void)step_motion(&state, &body, AnimalActivity::Walking, true, false, 1, &dice);
     CHECK(state.motion == AnimalMotion::Walk); // No end to sleeping, no sick walk
-    (void)step_motion(state, body, AnimalActivity::Walking, false, true, 2, dice);
+    (void)step_motion(&state, &body, AnimalActivity::Walking, false, true, 2, &dice);
     CHECK(state.motion == AnimalMotion::Walk); // No reaction to a click
 }
 
@@ -61,13 +61,13 @@ TEST_CASE("a sick animal stands sick, and a clicked one reacts, then goes back")
     const AnimalBody body = lasting({ { AnimalMotion::Stand, 1 }, { AnimalMotion::StandSick, 1 }, { AnimalMotion::ClickReaction, 1.5f } });
     std::minstd_rand dice(1);
     AnimalMotionState state;
-    (void)step_motion(state, body, AnimalActivity::Standing, true, false, 0, dice);
+    (void)step_motion(&state, &body, AnimalActivity::Standing, true, false, 0, &dice);
     CHECK(state.motion == AnimalMotion::StandSick);
-    CHECK(step_motion(state, body, AnimalActivity::Standing, true, true, 0.5f, dice));
+    CHECK(step_motion(&state, &body, AnimalActivity::Standing, true, true, 0.5f, &dice));
     CHECK(state.motion == AnimalMotion::ClickReaction);
-    (void)step_motion(state, body, AnimalActivity::Standing, true, false, 1.5f, dice);
+    (void)step_motion(&state, &body, AnimalActivity::Standing, true, false, 1.5f, &dice);
     CHECK(state.motion == AnimalMotion::ClickReaction);
-    (void)step_motion(state, body, AnimalActivity::Standing, true, false, 2.1f, dice);
+    (void)step_motion(&state, &body, AnimalActivity::Standing, true, false, 2.1f, &dice);
     CHECK(state.motion == AnimalMotion::StandSick);
 }
 
@@ -80,7 +80,7 @@ TEST_CASE("a standing animal plays each idle about once in six of its stands, an
     for (i32 i = 1; i <= 6000; ++i)
     {
         const AnimalMotion was = state.motion;
-        CHECK(step_motion(state, body, AnimalActivity::Standing, false, false, static_cast<f32>(i) * 1.5f, dice));
+        CHECK(step_motion(&state, &body, AnimalActivity::Standing, false, false, static_cast<f32>(i) * 1.5f, &dice));
         if (was != AnimalMotion::Stand)
             continue;
         ++stands;
@@ -96,15 +96,15 @@ TEST_CASE("a change of motion is drawn fading from the one before")
     const AnimalBody body = lasting({ { AnimalMotion::Stand, 1 }, { AnimalMotion::Walk, 1 } });
     std::minstd_rand dice(1);
     AnimalMotionState state;
-    (void)step_motion(state, body, AnimalActivity::Walking, false, false, 10, dice);
+    (void)step_motion(&state, &body, AnimalActivity::Walking, false, false, 10, &dice);
     PlacedAnimal placed { .body = &body };
-    pose_motion(placed, state, 10 + kAnimalBlendSeconds / 2);
+    pose_motion(&placed, &state, 10 + kAnimalBlendSeconds / 2);
     CHECK(placed.motion == AnimalMotion::Walk);
     CHECK(placed.from == AnimalMotion::Stand);
     CHECK(placed.time.value == doctest::Approx(kAnimalBlendSeconds / 2));
     CHECK(placed.from_time.value == doctest::Approx(10 + kAnimalBlendSeconds / 2));
     CHECK(placed.blend == doctest::Approx(0.5f));
-    pose_motion(placed, state, 11);
+    pose_motion(&placed, &state, 11);
     CHECK(placed.blend == 1.0f);
 }
 
@@ -114,7 +114,7 @@ TEST_CASE("a turn on the spot plays the step it began with till the turning ends
     std::minstd_rand dice(1);
     AnimalMotionState state;
     const auto step = [&](AnimalActivity doing, f32 now) {
-        (void)step_motion(state, body, doing, false, false, now, dice);
+        (void)step_motion(&state, &body, doing, false, false, now, &dice);
         return state.motion;
     };
     CHECK(step(AnimalActivity::TurningLeft90, 0) == AnimalMotion::TurnLeft90);
@@ -129,7 +129,7 @@ TEST_CASE("a predator near its prey springs at it once, then runs on")
     std::minstd_rand dice(1);
     AnimalMotionState state;
     const auto step = [&](AnimalActivity doing, f32 now) {
-        (void)step_motion(state, body, doing, false, false, now, dice);
+        (void)step_motion(&state, &body, doing, false, false, now, &dice);
         return state.motion;
     };
     CHECK(step(AnimalActivity::Running, 0) == AnimalMotion::Run);
@@ -139,6 +139,6 @@ TEST_CASE("a predator near its prey springs at it once, then runs on")
     CHECK(step(AnimalActivity::Leaping, 3) == AnimalMotion::Run);
     const AnimalBody no_leap = lasting({ { AnimalMotion::Stand, 1 }, { AnimalMotion::Run, 0.5f } });
     AnimalMotionState other;
-    (void)step_motion(other, no_leap, AnimalActivity::Leaping, false, false, 0, dice);
+    (void)step_motion(&other, &no_leap, AnimalActivity::Leaping, false, false, 0, &dice);
     CHECK(other.motion == AnimalMotion::Run);
 }

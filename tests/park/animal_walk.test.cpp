@@ -31,13 +31,14 @@ namespace
             grid.cells.resize(static_cast<usize>(width * 3));
             for (save::model::TerrainCell& c : grid.cells)
                 c.flags = static_cast<u8>(save::model::TileFlag::Owned);
-            (void)enclose(map, grid, { 0, 1 }, { width - 1, 1 }, "Wood", [](save::model::Tile) { return true; });
+            const auto text = std::string("Wood");
+            (void)enclose(&map, &grid, { 0, 1 }, { width - 1, 1 }, &text, [](save::model::Tile) { return true; });
         }
 
         bool walkable(i32 col, i32 row)
         {
             std::vector<bool> out;
-            animal_walkable(out, map, grid, solids, safari, paths, water);
+            animal_walkable(&out, &map, &grid, &solids, &safari, paths, water);
             return out.at(static_cast<usize>(row * map.cols + col));
         }
 

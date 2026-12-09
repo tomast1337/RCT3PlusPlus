@@ -63,7 +63,7 @@ namespace rct3::ovl
         /// block does not fit. Checked by summing it over the open rides of saved parks against the ideal guest
         /// count they keep: exact for parks of only rides, and where one ride kind is in two overlays of
         /// different versions, the one the park names is the one that fits.
-        [[nodiscard]] inline std::optional<u32> read_ride_guests(const AddressSpace& space, const ReferenceIndex& refs, u32 address)
+        [[nodiscard]] inline std::optional<u32> read_ride_guests(const AddressSpace* space, const ReferenceIndex* refs, u32 address)
         {
             const auto block = ItemRecord::open(space, refs, address, 0x20);
             if (!block)
@@ -75,7 +75,7 @@ namespace rct3::ovl
         /// How riders sit on a ride, from the same block as its guests: its second word, numbered as ride cars
         /// number their seatings (see RideCar::kind). Nothing when the block does not fit or the word is out of
         /// that range.
-        [[nodiscard]] inline std::optional<u8> read_ride_seating(const AddressSpace& space, const ReferenceIndex& refs, u32 address)
+        [[nodiscard]] inline std::optional<u8> read_ride_seating(const AddressSpace* space, const ReferenceIndex* refs, u32 address)
         {
             const auto block = ItemRecord::open(space, refs, address, 0x20);
             if (!block || block->read_u32(4) > 0xFF)
@@ -83,25 +83,25 @@ namespace rct3::ovl
             return static_cast<u8>(block->read_u32(4));
         }
 
-        [[nodiscard]] inline AttractionInfo read_attraction(const ItemRecord& record, const AttractionLayout& at, OvlLayout layout)
+        [[nodiscard]] inline AttractionInfo read_attraction(const ItemRecord* record, const AttractionLayout* at, OvlLayout layout)
         {
-            const auto word = [&](std::optional<usize> offset) -> u32 { return offset ? record.read_u32(*offset) : 0; };
-            const auto ref = [&](std::optional<usize> offset, std::string_view tag) -> std::string_view { return offset ? record.ref(*offset, tag) : std::string_view { }; };
+            const auto word = [&](std::optional<usize> offset) -> u32 { return offset ? record->read_u32(*offset) : 0; };
+            const auto ref = [&](std::optional<usize> offset, std::string_view tag) -> std::string_view { return offset ? record->ref(*offset, tag) : std::string_view { }; };
 
             AttractionInfo info;
             const u32 offset = layout == OvlLayout::OneStream ? 512 : layout == OvlLayout::ManyStreams ? 768 : 0;
-            const u32 stored = word(at.type_id);
+            const u32 stored = word(at->type_id);
             info.type_id = stored >= offset ? stored - offset : stored;
-            info.name_text = ref(at.name_text, "txt");
-            info.description_text = ref(at.description_text, "txt");
-            info.icon = ref(at.icon, "gsi");
-            info.style = ref(at.style, "sid");
-            info.spline = ref(at.spline, "spl");
-            info.value_a = static_cast<i32>(word(at.value_a));
-            info.value_b = static_cast<i32>(word(at.value_b));
-            info.value_c = word(at.value_c);
-            info.addon = layout != OvlLayout::NoStream ? word(at.addon) : 0;
-            info.flags = word(at.flags);
+            info.name_text = ref(at->name_text, "txt");
+            info.description_text = ref(at->description_text, "txt");
+            info.icon = ref(at->icon, "gsi");
+            info.style = ref(at->style, "sid");
+            info.spline = ref(at->spline, "spl");
+            info.value_a = static_cast<i32>(word(at->value_a));
+            info.value_b = static_cast<i32>(word(at->value_b));
+            info.value_c = word(at->value_c);
+            info.addon = layout != OvlLayout::NoStream ? word(at->addon) : 0;
+            info.flags = word(at->flags);
             return info;
         }
 

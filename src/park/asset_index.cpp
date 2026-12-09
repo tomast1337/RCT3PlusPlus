@@ -97,7 +97,7 @@ namespace rct3::park
 
     bool AssetIndex::add_file(const std::filesystem::path& file)
     {
-        auto overlay = ovl::Overlay::load(file);
+        auto overlay = ovl::Overlay::load(&file);
         if (!overlay)
             return false;
         std::string path = file.lexically_relative(root_).generic_string();

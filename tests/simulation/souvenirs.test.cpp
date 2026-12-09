@@ -111,7 +111,7 @@ TEST_CASE("the souvenirs a guest bought are read back from the park file")
     SimWorld world;
     const auto g = world.registry.create();
     world.registry.emplace<Souvenirs>(g, Souvenirs { .bought = 3 });
-    const auto read = parkfile::read_park_file(parkfile::write_park_file(world));
+    const auto read = parkfile::read_park_file(parkfile::write_park_file(&world));
     REQUIRE_MESSAGE(read, read.error());
     CHECK(read->registry.get<Souvenirs>(g).bought == 3);
 }

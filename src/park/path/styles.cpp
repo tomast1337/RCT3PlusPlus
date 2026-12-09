@@ -63,7 +63,7 @@ namespace rct3::park::path
         {
             if (!part)
                 continue;
-            for (const ovl::PathTypeEntry& e : ovl::read_path_types(overlay, *part))
+            for (const ovl::PathTypeEntry& e : ovl::read_path_types(&overlay, &*part))
             {
                 if (e.path)
                 {
@@ -73,7 +73,7 @@ namespace rct3::park::path
                         paths.back().name = std::string(e.name);
                 }
             }
-            for (const ovl::QueueTypeEntry& e : ovl::read_queue_types(overlay, *part))
+            for (const ovl::QueueTypeEntry& e : ovl::read_queue_types(&overlay, &*part))
             {
                 if (e.queue)
                 {
@@ -107,13 +107,13 @@ namespace rct3::park::path
             {
                 const std::string name = entry.path().filename().string();
                 const bool common = name.size() > kCommonEnding.size() && strings::equals_ignoring_case(std::string_view(name).substr(name.size() - kCommonEnding.size()), kCommonEnding);
-                if (common && (ovl::lists_loader(entry.path(), ovl::kPathTypeTag) || ovl::lists_loader(entry.path(), ovl::kQueueTypeTag)))
+                if (common && (ovl::lists_loader(&entry.path(), ovl::kPathTypeTag) || ovl::lists_loader(&entry.path(), ovl::kQueueTypeTag)))
                     files.push_back(entry.path());
             }
             std::ranges::sort(files);
             for (const std::filesystem::path& path : files)
             {
-                if (const auto overlay = ovl::Overlay::load(path))
+                if (const auto overlay = ovl::Overlay::load(&path))
                 {
                     std::vector<PathStyle> found = path_styles(*overlay);
                     std::string file = path.filename().string();

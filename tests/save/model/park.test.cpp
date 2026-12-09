@@ -204,8 +204,8 @@ namespace
         auto f = read_save(l->bytes);
         REQUIRE(f);
         l->file = std::move(*f);
-        const ObjectIndex index(l->file);
-        auto m = load_park(l->file, index);
+        const ObjectIndex index(&l->file);
+        auto m = load_park(&l->file, &index);
         REQUIRE(m);
         l->model = std::move(*m);
         return l;
@@ -278,7 +278,7 @@ TEST_CASE("park: a minimal park, economy and clock")
     CHECK(*m.clock.day_night_phase == 0.25f);
     CHECK_FALSE(m.clock.day_night_mode.has_value());
 
-    CHECK(validate(m).empty());
+    CHECK(validate(&m).empty());
 }
 
 TEST_CASE("park: unlimited money is a money setting of its own, apart from the scenario's other money rules")
@@ -313,7 +313,7 @@ TEST_CASE("park: missing or mistyped attributes take documented defaults")
     CHECK_FALSE(p.rating_breakdown_text.has_value());
     CHECK_FALSE(l->model.has_finance);
     // The absent singletons are reported by validation, not by failing the load.
-    CHECK(validate(l->model).size() == 2);
+    CHECK(validate(&l->model).size() == 2);
 }
 
 TEST_CASE("park: a file with none of the objects loads as an empty model")
@@ -412,7 +412,7 @@ TEST_CASE("park: hostile counts and sizes")
         const auto l = load({ { "Park", 1, { fgraph("GuestsInPark", { 1, 2, 3, 4, 5 }, 2) } }, { "Money", 2, { } }, { "GameTime", 3, { } } });
         CHECK(l->model.park.guests_in_park.samples.size() == 5);
         CHECK(l->model.park.guests_in_park.capacity == 2);
-        const auto issues = validate(l->model);
+        const auto issues = validate(&l->model);
         REQUIRE(issues.size() == 1);
         CHECK(issues[0].find("capacity") != std::string::npos);
     }
@@ -563,7 +563,7 @@ TEST_CASE("park: awards, objectives, research")
     CHECK(m.research.categories[1].invented == true);
     CHECK_FALSE(m.research.has_simple_research);
 
-    const auto issues = validate(m);
+    const auto issues = validate(&m);
     bool prize = false;
     for (const auto& s : issues)
         prize = prize || s.find("prize") != std::string::npos;
@@ -706,7 +706,7 @@ TEST_CASE("park: validation reports broken invariants")
             { "Money", 2, { fint("Loan", 90), fint("MaxLoan", 50) } },
             { "GameTime", 3, { ffloat("Time", std::numeric_limits<f32>::quiet_NaN()) } },
         });
-    const auto issues = validate(l->model);
+    const auto issues = validate(&l->model);
     CHECK(issues.size() == 4);
 }
 
@@ -804,10 +804,11 @@ TEST_CASE("park: overlay resolution is case-insensitive per directory")
     }
     SUBCASE("one-shot helper returns the common half")
     {
-        const auto p = resolve_overlay(dir.path, "LOWER/THING");
+        const auto p = resolve_overlay(&dir.path, "LOWER/THING");
         REQUIRE(p.has_value());
         CHECK(p->filename() == "thing.common.ovl");
-        CHECK_FALSE(resolve_overlay(dir.path / "absent", "lower/thing").has_value());
+        const auto path = dir.path / "absent";
+        CHECK_FALSE(resolve_overlay(&path, "lower/thing").has_value());
     }
 }
 
@@ -829,7 +830,7 @@ TEST_CASE("park: content check against an install")
     add("PACK/Two");
     add("Pack/Three");
     add("Pack/Three");
-    const auto rep = check_content(c, dir.path);
+    const auto rep = check_content(&c, &dir.path);
     CHECK(rep.entries == 5);
     CHECK(rep.resolved == 3);
     CHECK(rep.exact_case == 2);

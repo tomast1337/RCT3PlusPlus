@@ -131,7 +131,7 @@ namespace rct3::save
 
     /// Parses and validates the container. The returned views point into `data`, which must outlive them.
     /// The reader allocates at most a small multiple of the input size.
-    [[nodiscard]] std::expected<SaveFile, Error> read_save(std::span<const std::byte> data, const ReadOptions& options = { });
+    [[nodiscard]] std::expected<SaveFile, Error> read_save(std::span<const std::byte> data, ReadOptions options = { });
 
     /// One object to write: its class (by place in the class table), its id and its attribute bytes in schema
     /// order, as encode_object makes them.
@@ -146,6 +146,6 @@ namespace rct3::save
     /// order given and, with a header, the checksum after them. The game reads object 0 as the file's root.
     /// Fails when an object names a class not in the table, its payload does not frame as its class says, or a
     /// name is too long for its length field.
-    [[nodiscard]] std::expected<std::vector<std::byte>, Error> write_save(const std::optional<Header>& header, std::span<const Class> classes, std::span<const ObjectRecord> objects);
+    [[nodiscard]] std::expected<std::vector<std::byte>, Error> write_save(std::optional<const Header&> header, std::span<const Class> classes, std::span<const ObjectRecord> objects);
 
 } // namespace rct3::save

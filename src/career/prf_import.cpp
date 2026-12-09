@@ -79,7 +79,7 @@ namespace rct3::career
         {
             if (o.class_index >= file->classes.size() || file->classes[o.class_index].name != kClass)
                 continue;
-            const auto decoded = save::decode_object(*file, o);
+            const auto decoded = save::decode_object(&*file, &o);
             if (!decoded)
                 continue;
             PrfCareer prf;

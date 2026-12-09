@@ -91,6 +91,6 @@ namespace rct3::ovl
 
     /// Ride trains of one part of an overlay: pointer symbols tagged "rit". Views in the result point into
     /// the overlay's bytes.
-    [[nodiscard]] std::vector<RideTrainItem> read_ride_trains(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<RideTrainItem> read_ride_trains(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

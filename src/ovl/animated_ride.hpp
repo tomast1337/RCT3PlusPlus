@@ -37,6 +37,6 @@ namespace rct3::ovl
     /// Animated rides of one part of an overlay: pointer symbols tagged "anr". Only the start of each item
     /// and the guests it makes room for are read. The rest holds a variable amount of data (animation sets, effects, texture references) that
     /// is not interpreted yet. Views in the result point into the overlay's bytes.
-    [[nodiscard]] std::vector<AnimatedRideItem> read_animated_rides(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<AnimatedRideItem> read_animated_rides(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

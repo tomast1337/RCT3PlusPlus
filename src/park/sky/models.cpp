@@ -101,17 +101,17 @@ namespace rct3::park::sky
     std::expected<LoadedSky, std::string> load_sky(const std::filesystem::path& path, std::string_view theme)
     {
         const std::array<std::string, 2> panels = mountain_pictures(theme);
-        auto overlay = ovl::Overlay::load(path);
+        auto overlay = ovl::Overlay::load(&path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
-        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(*overlay);
+        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(&*overlay);
 
         LoadedSky sky;
         for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
         {
             if (!part)
                 continue;
-            for (const ovl::StaticShapeItem& item : ovl::read_static_shapes(*overlay, *part))
+            for (const ovl::StaticShapeItem& item : ovl::read_static_shapes(&*overlay, &*part))
             {
                 for (const SkyPart& p : kParts)
                 {
@@ -132,7 +132,7 @@ namespace rct3::park::sky
                 const bool wanted = part_of != kParts.end() || std::ranges::contains(panels, item.name);
                 if (!wanted)
                     continue;
-                if (auto image = pixels.first_frame(*item.texture))
+                if (auto image = pixels.first_frame(&*item.texture))
                 {
                     if (part_of != kParts.end() && part_of->glows)
                         glowing(*image);

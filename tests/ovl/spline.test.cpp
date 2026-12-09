@@ -87,7 +87,7 @@ namespace
 TEST_CASE("splines expose nodes and segment lengths")
 {
     const auto overlay = make(structure());
-    const auto items = read_splines(overlay, overlay.common());
+    const auto items = read_splines(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "A");
     REQUIRE(items[0].spline.has_value());
@@ -110,7 +110,7 @@ TEST_CASE("spline edge cases")
     SUBCASE("a closed spline has one more segment")
     {
         const auto overlay = make(structure(3, 1));
-        const auto items = read_splines(overlay, overlay.common());
+        const auto items = read_splines(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         REQUIRE(items[0].spline.has_value());
         CHECK(items[0].spline->closed);
@@ -121,19 +121,19 @@ TEST_CASE("spline edge cases")
     SUBCASE("a node count that cannot fit is refused")
     {
         const auto overlay = make(structure(0x7FFFFFFF));
-        CHECK_FALSE(read_splines(overlay, overlay.common())[0].spline.has_value());
+        CHECK_FALSE(read_splines(&overlay, &overlay.common())[0].spline.has_value());
     }
 
     SUBCASE("a node run that leaves its block makes the spline unreadable")
     {
         const auto overlay = make(structure(4));
-        CHECK_FALSE(read_splines(overlay, overlay.common())[0].spline.has_value());
+        CHECK_FALSE(read_splines(&overlay, &overlay.common())[0].spline.has_value());
     }
 
     SUBCASE("a spline without nodes reads")
     {
         const auto overlay = make(structure(0));
-        const auto items = read_splines(overlay, overlay.common());
+        const auto items = read_splines(&overlay, &overlay.common());
         REQUIRE(items[0].spline.has_value());
         CHECK(items[0].spline->nodes.empty());
         CHECK(items[0].spline->segment_lengths.empty());
@@ -148,9 +148,9 @@ TEST_CASE("a spline segment is a cubic Bezier curve through its nodes' offsets")
     s.nodes[0].tangent_out = { 1, 0, 0 };
     s.nodes[1].position = { 3, 0, 0 };
     s.nodes[1].tangent_in = { 0, 3, 0 }; // Pulls the middle up
-    CHECK(rct3::ovl::spline_point(s, 0, 0) == std::array<f32, 3> { 0, 0, 0 });
-    CHECK(rct3::ovl::spline_point(s, 0, 1) == std::array<f32, 3> { 3, 0, 0 });
-    const auto mid = rct3::ovl::spline_point(s, 0, 0.5f);
+    CHECK(rct3::ovl::spline_point(&s, 0, 0) == std::array<f32, 3> { 0, 0, 0 });
+    CHECK(rct3::ovl::spline_point(&s, 0, 1) == std::array<f32, 3> { 3, 0, 0 });
+    const auto mid = rct3::ovl::spline_point(&s, 0, 0.5f);
     // 3/8 of each inner control point and 1/8 of each end.
     CHECK(mid[0] == doctest::Approx(0.375f * 1 + 0.375f * 3 + 0.125f * 3));
     CHECK(mid[1] == doctest::Approx(0.375f * 3));

@@ -199,7 +199,7 @@ namespace
 TEST_CASE("scenery items expose every decoded field")
 {
     const auto overlay = make(structure());
-    const auto items = read_scenery_items(overlay, overlay.common());
+    const auto items = read_scenery_items(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "Item");
     REQUIRE(items[0].item.has_value());
@@ -274,7 +274,7 @@ TEST_CASE("scenery item sizes follow the version word")
     SUBCASE("version 0 uses the 216-byte form and ignores the expansion words")
     {
         const auto overlay = make(structure(0));
-        const auto items = read_scenery_items(overlay, overlay.common());
+        const auto items = read_scenery_items(&overlay, &overlay.common());
         REQUIRE(items[0].item.has_value());
         CHECK(items[0].item->version == 0);
         CHECK_FALSE(items[0].item->compact);
@@ -285,7 +285,7 @@ TEST_CASE("scenery item sizes follow the version word")
     SUBCASE("version 1 has no second-expansion words")
     {
         const auto overlay = make(structure(1));
-        const auto items = read_scenery_items(overlay, overlay.common());
+        const auto items = read_scenery_items(&overlay, &overlay.common());
         REQUIRE(items[0].item.has_value());
         CHECK(items[0].item->addon == 2);
         CHECK(items[0].item->unknown_float == 0.0f);
@@ -295,7 +295,7 @@ TEST_CASE("scenery item sizes follow the version word")
     SUBCASE("an unknown version is refused")
     {
         const auto overlay = make(structure(3));
-        const auto items = read_scenery_items(overlay, overlay.common());
+        const auto items = read_scenery_items(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].item.has_value());
     }
@@ -328,7 +328,7 @@ TEST_CASE("scenery items in the compact form")
 
     const auto refs = concat({ reference_row(kBase + 164 + 20, "V0:svd"), reference_row(kBase + 0x5c, "NameT:txt"), reference_row(kBase + 0x40, "Icon:gsi") });
     const auto overlay = make(block, refs);
-    const auto items = read_scenery_items(overlay, overlay.common());
+    const auto items = read_scenery_items(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].item.has_value());
     const auto& it = *items[0].item;
@@ -361,7 +361,7 @@ TEST_CASE("scenery item edge cases")
         for (usize i = 0; i < 4; ++i)
             block[16 + i] = std::byte { 0xFF };
         const auto overlay = make(block);
-        const auto items = read_scenery_items(overlay, overlay.common());
+        const auto items = read_scenery_items(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].item.has_value());
     }
@@ -375,7 +375,7 @@ TEST_CASE("scenery item edge cases")
         for (usize i = 0; i < 4; ++i)
             block[kSquares + 12 + i] = static_cast<std::byte>((at >> (8 * i)) & 0xFF);
         const auto overlay = make(block);
-        const auto items = read_scenery_items(overlay, overlay.common());
+        const auto items = read_scenery_items(&overlay, &overlay.common());
         CHECK_FALSE(items[0].item.has_value());
     }
 
@@ -385,7 +385,7 @@ TEST_CASE("scenery item edge cases")
         // Second square: count 3, pointer 0 and not relocated.
         block[kSquares + 20 + 16] = std::byte { 3 };
         const auto overlay = make(block);
-        const auto items = read_scenery_items(overlay, overlay.common());
+        const auto items = read_scenery_items(&overlay, &overlay.common());
         REQUIRE(items[0].item.has_value());
         CHECK(items[0].item->squares[1].height_masks.empty());
     }
@@ -395,7 +395,7 @@ TEST_CASE("scenery item edge cases")
         auto block = structure();
         block[kSquares + 20 + 16] = std::byte { 1 };
         const auto overlay = make(block, all_references(), { kBase + kSquares + 20 + 12 });
-        const auto items = read_scenery_items(overlay, overlay.common());
+        const auto items = read_scenery_items(&overlay, &overlay.common());
         REQUIRE(items[0].item.has_value());
         REQUIRE(items[0].item->squares[1].height_masks.size() == 1);
         CHECK(items[0].item->squares[1].height_masks[0] == 0x6d657449u); // "Item", the first bytes of the data
@@ -414,7 +414,7 @@ TEST_CASE("scenery item edge cases")
         append_u32(unique, 6);
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row(), { }, refs } }, { }), build_file(5, { { unique } }, { }));
         REQUIRE(overlay.has_value());
-        const auto items = read_scenery_items(*overlay, overlay->common());
+        const auto items = read_scenery_items(&*overlay, &overlay->common());
         REQUIRE(items[0].item.has_value());
         REQUIRE(items[0].item->squares[1].height_masks.size() == 2);
         CHECK(items[0].item->squares[1].height_masks[1] == 6);
@@ -426,7 +426,7 @@ TEST_CASE("scenery item edge cases")
         for (usize i = 0; i < 4; ++i)
             block[0x34 + i] = std::byte { 0xFF };
         const auto overlay = make(block);
-        const auto items = read_scenery_items(overlay, overlay.common());
+        const auto items = read_scenery_items(&overlay, &overlay.common());
         CHECK_FALSE(items[0].item.has_value());
     }
 
@@ -435,7 +435,7 @@ TEST_CASE("scenery item edge cases")
         auto block = structure();
         block[0x70] = std::byte { 200 };
         const auto overlay = make(block);
-        const auto items = read_scenery_items(overlay, overlay.common());
+        const auto items = read_scenery_items(&overlay, &overlay.common());
         CHECK_FALSE(items[0].item.has_value());
     }
 
@@ -443,7 +443,7 @@ TEST_CASE("scenery item edge cases")
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { structure() }, { symbol_row() } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
-        const auto items = read_scenery_items(*overlay, overlay->common());
+        const auto items = read_scenery_items(&*overlay, &overlay->common());
         REQUIRE(items.size() == 1);
         REQUIRE(items[0].item.has_value());
         const auto& it = *items[0].item;
@@ -460,7 +460,7 @@ TEST_CASE("scenery item edge cases")
     {
         const auto refs = concat({ reference_row(kBase + 0x78, "Icon:gsi") });
         const auto overlay = make(structure(), refs);
-        const auto items = read_scenery_items(overlay, overlay.common());
+        const auto items = read_scenery_items(&overlay, &overlay.common());
         REQUIRE(items[0].item.has_value());
         CHECK(items[0].item->name_text.empty());
     }
@@ -470,7 +470,7 @@ TEST_CASE("scenery item edge cases")
         auto block = structure();
         block.resize(100);
         const auto overlay = make(block);
-        const auto items = read_scenery_items(overlay, overlay.common());
+        const auto items = read_scenery_items(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].item.has_value());
     }

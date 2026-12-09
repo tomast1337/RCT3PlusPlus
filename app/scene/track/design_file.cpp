@@ -72,7 +72,7 @@ namespace rct3::scene::track
             .picture_height = side,
             .picture = std::move(picture),
         };
-        auto bytes = save::model::write_design(ride, scene->objects, summary);
+        auto bytes = save::model::write_design(&ride, scene->objects, &summary);
         if (!bytes)
         {
             logging::logger("park").warning("design of {}: {}", ride.base.name, save::model::to_string(bytes.error()));

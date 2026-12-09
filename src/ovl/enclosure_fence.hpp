@@ -43,6 +43,6 @@ namespace rct3::ovl
     /// Enclosure fences of one part of an overlay: pointer symbols tagged "enc". The record starts with a
     /// word, then the name and icon references, nine pointers to piece names, the four amounts, four spline references and the strength. Views in
     /// the result point into the overlay's bytes.
-    [[nodiscard]] std::vector<EnclosureFenceItem> read_enclosure_fences(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<EnclosureFenceItem> read_enclosure_fences(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

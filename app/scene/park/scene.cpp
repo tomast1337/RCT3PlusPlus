@@ -256,7 +256,7 @@ namespace rct3::scene::park
             std::ranges::for_each(saved.rides.rides, [&](save::model::Ride& r) { fold(r.base); });
             std::ranges::for_each(saved.rides.stalls, [&](save::model::Stall& s) { fold(s.base); });
         }
-        saved.objects = parkfile::kept_objects(scene->objects, scene->own_objects, scene->placed, scene->footpaths.paths, saved.rides);
+        saved.objects = parkfile::kept_objects(scene->objects, scene->own_objects, &scene->placed, scene->footpaths.paths, &saved.rides);
         if (auto summary = save::read_summary(scene->base))
             saved.summary = std::move(*summary);
         // shortcut: the picture stays the original park's and the day is the week's first; draw the park and
@@ -320,8 +320,8 @@ namespace rct3::scene::park
             if (p.guest != entt::null)
                 looks.emplace(p.guest, static_cast<i32>(p.saved));
         }
-        saved.people = parkfile::keep_people(scene->sim, scene->people, looks);
-        saved.simulation = parkfile::keep_simulation(scene->sim, { scene->sim_time });
+        saved.people = parkfile::keep_people(&scene->sim, scene->people, &looks);
+        saved.simulation = parkfile::keep_simulation(&scene->sim, { scene->sim_time });
         saved.simulation->wages_seen = scene->wages_seen;
         saved.simulation->supplies_seen = scene->supplies_seen;
         saved.simulation->receipts_seen = scene->receipts_seen;
@@ -333,19 +333,19 @@ namespace rct3::scene::park
         saved.simulation->themes_judged = scene->themes_judged;
         saved.simulation->wind_wait = scene->park.wind_wait;
         saved.simulation->sites_due = scene->sites_due;
-        saved.world = parkfile::write_park_file(scene->sim);
-        saved.queues = parkfile::keep_queues(scene->sim);
-        saved.runs = parkfile::keep_runs(scene->sim);
+        saved.world = parkfile::write_park_file(&scene->sim);
+        saved.queues = parkfile::keep_queues(&scene->sim);
+        saved.runs = parkfile::keep_runs(&scene->sim);
         saved.campaigns = scene->park_model.campaigns;
         saved.displays = park_display_states(&scene->fireworks);
-        saved.litter = parkfile::keep_litter(scene->sim);
+        saved.litter = parkfile::keep_litter(&scene->sim);
         saved.no_queue_signs.assign(scene->led_signs.hidden.begin(), scene->led_signs.hidden.end());
         saved.shows = scene->shows;
         if (saved.shows)
             std::erase_if(*saved.shows, [&](const save::model::RideShow& show) { return !std::ranges::contains(saved.rides.rides, show.ride, [](const save::model::Ride& r) { return r.base.id; }); });
         saved.waterfalls = scene->footpaths.waterfalls;
         saved.day_mode = scene->day_clock.mode;
-        saved.animals = parkfile::keep_animals(scene->sim, scene->enclosures);
+        saved.animals = parkfile::keep_animals(&scene->sim, scene->enclosures);
         saved.pools = scene->pools; // Even none, so the game's pools stay sold
         // Each room keeps how it has run, and its complex's dirt in the game's parks' measure.
         for (const auto [e, door] : scene->sim.registry.view<const simulation::PoolDoor>().each())
@@ -379,7 +379,7 @@ namespace rct3::scene::park
             saved.goals = parkfile::SavedGoals { .objectives = scene->park_model.objectives };
         saved.research = scene->research;
         saved.cheats_used = scene->park.cheats_used;
-        return parkfile::write_saved_park(saved);
+        return parkfile::write_saved_park(&saved);
     }
 
 } // namespace rct3::scene::park

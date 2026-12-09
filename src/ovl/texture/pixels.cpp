@@ -9,19 +9,19 @@
 namespace rct3::ovl::texture
 {
 
-    TexturePixels TexturePixels::index(const Overlay& overlay)
+    TexturePixels TexturePixels::index(const Overlay* overlay)
     {
         TexturePixels out;
-        for (const auto part : { core::maybe(&overlay.common()), overlay.unique() })
+        for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
         {
             if (!part)
                 continue;
-            for (FlicItem& item : read_flics(overlay, *part))
+            for (FlicItem& item : read_flics(overlay, &*part))
             {
                 if (item.flic)
                     out.flics_.emplace(item.address, std::move(*item.flic));
             }
-            for (BitmapTableItem& item : read_bitmap_tables(overlay, *part))
+            for (BitmapTableItem& item : read_bitmap_tables(overlay, &*part))
             {
                 if (item.table)
                     out.tables_.push_back({ part->loaders.entries[item.row].data, std::move(*item.table) });
@@ -31,21 +31,21 @@ namespace rct3::ovl::texture
         return out;
     }
 
-    usize TexturePixels::frame_count(const Texture& texture) const
+    usize TexturePixels::frame_count(const Texture* texture) const
     {
-        if (!texture.node)
+        if (!texture->node)
             return 0;
-        const auto flic = flics_.find(texture.node->address);
+        const auto flic = flics_.find(texture->node->address);
         if (flic == flics_.end())
             return 0;
         return flic->second.image ? 1 : flic->second.frames.size();
     }
 
-    std::optional<RgbaImage> TexturePixels::frame(const Texture& texture, usize index) const
+    std::optional<RgbaImage> TexturePixels::frame(const Texture* texture, usize index) const
     {
-        if (!texture.node)
+        if (!texture->node)
             return std::nullopt;
-        const auto flic = flics_.find(texture.node->address);
+        const auto flic = flics_.find(texture->node->address);
         if (flic == flics_.end())
             return std::nullopt;
 
@@ -53,7 +53,7 @@ namespace rct3::ovl::texture
         {
             if (index != 0)
                 return std::nullopt;
-            auto levels = decode_flic_image(flic->second);
+            auto levels = decode_flic_image(&flic->second);
             if (levels.empty())
                 return std::nullopt;
             return std::move(levels.front());
@@ -69,7 +69,7 @@ namespace rct3::ovl::texture
         const u32 bitmap = flic->second.frames[index];
         if (bitmap >= table.bitmaps.size())
             return std::nullopt;
-        auto levels = decode_bitmap(table.bitmaps[bitmap]);
+        auto levels = decode_bitmap(&table.bitmaps[bitmap]);
         if (levels.empty())
             return std::nullopt;
         return std::move(levels.front());

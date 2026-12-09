@@ -51,7 +51,7 @@ namespace rct3::save::model
     };
 
     /// The object a reference names; none for the null reference.
-    [[nodiscard]] std::optional<const Object&> resolve(const PeopleRef& ref, const ObjectIndex& index) noexcept;
+    [[nodiscard]] std::optional<const Object&> resolve(PeopleRef ref, const ObjectIndex* index) noexcept;
 
     struct PeopleVec3
     {
@@ -386,7 +386,7 @@ namespace rct3::save::model
     /// wide and size_y tall from one corner to the other, diagonal by diagonal, turning at the edges. Each
     /// cell's place in that grid, counted row by row, is a tile of the box counted row by row too, but from
     /// the box's last row back to its first.
-    [[nodiscard]] std::expected<std::vector<PatrolTile>, PatrolError> patrol_tiles(const PatrolArea& area);
+    [[nodiscard]] std::expected<std::vector<PatrolTile>, PatrolError> patrol_tiles(const PatrolArea* area);
 
     struct HandymanWork
     {
@@ -705,11 +705,11 @@ namespace rct3::save::model
     [[nodiscard]] std::optional<ShopItem> make_shop_item(const DecodedObject& o, const ObjectIndex& index);
     [[nodiscard]] std::optional<ShopExtra> make_shop_extra(const DecodedObject& o, const ObjectIndex& index);
     [[nodiscard]] std::optional<Litter> make_litter(const DecodedObject& o, const ObjectIndex& index);
-    [[nodiscard]] std::optional<AnimalHouseCare> make_animal_house_care(const DecodedObject& o, const ObjectIndex& index);
-    [[nodiscard]] std::optional<PartGroup> make_part_group(const DecodedObject& o);
+    [[nodiscard]] std::optional<AnimalHouseCare> make_animal_house_care(const DecodedObject* o, const ObjectIndex* index);
+    [[nodiscard]] std::optional<PartGroup> make_part_group(const DecodedObject* o);
 
     /// Builds the model from every object of a people-related class. Fails only if an object cannot be decoded.
-    [[nodiscard]] std::expected<PeopleModel, Error> load_people(const SaveFile& file, const ObjectIndex& index);
+    [[nodiscard]] std::expected<PeopleModel, Error> load_people(const SaveFile* file, const ObjectIndex* index);
 
     // ----- validation -----
 
@@ -733,6 +733,6 @@ namespace rct3::save::model
     };
 
     /// Checks the invariants that hold for every consistent save. The model is never modified.
-    [[nodiscard]] std::vector<Issue> validate(const PeopleModel& model);
+    [[nodiscard]] std::vector<Issue> validate(const PeopleModel* model);
 
 } // namespace rct3::save::model

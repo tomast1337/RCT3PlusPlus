@@ -1135,7 +1135,7 @@ namespace rct3::scene
                 {
                     p.trick_names.emplace();
                     const auto main = assets->install->find("Main.common.ovl");
-                    const auto overlay = main ? ovl::Overlay::load(*main) : std::unexpected(ovl::Error { });
+                    const auto overlay = main ? ovl::Overlay::load(&*main) : std::unexpected(ovl::Error { });
                     for (const ovl::Symbol& symbol : overlay ? overlay->common().symbols : std::vector<ovl::Symbol> { })
                         if (const ovl::SymbolName n = ovl::split_symbol_name(symbol.name); n.tag == "txt" && n.name.contains("Show") && n.name.ends_with("Skin"))
                             p.trick_names->emplace_back(n.name.substr(0, n.name.size() - 4));

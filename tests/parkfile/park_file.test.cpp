@@ -63,7 +63,7 @@ namespace
 TEST_CASE("a park read back from its file is the park that was written")
 {
     const SimWorld world = two_guests();
-    const auto bytes = parkfile::write_park_file(world);
+    const auto bytes = parkfile::write_park_file(&world);
     const auto read = parkfile::read_park_file(bytes);
     REQUIRE_MESSAGE(read, read.error());
     CHECK(read->tick == 1234);
@@ -96,34 +96,37 @@ TEST_CASE("a ride's departure settings are kept")
     SimWorld world;
     const auto ride = world.registry.create();
     world.registry.emplace<simulation::Departure>(ride, simulation::Departure { .wait_for = simulation::LoadWait::Half, .min_wait = units::Seconds { 10 } });
-    const auto bytes = parkfile::write_park_file(world);
+    const auto bytes = parkfile::write_park_file(&world);
     const auto read = parkfile::read_park_file(bytes);
     REQUIRE_MESSAGE(read, read.error());
     const auto& d = read->registry.get<simulation::Departure>(ride);
     CHECK(d.wait_for == simulation::LoadWait::Half);
     CHECK(d.min_wait->value == 10);
     CHECK_FALSE(d.max_wait);
-    CHECK(parkfile::write_park_file(*read) == bytes);
+    CHECK(parkfile::write_park_file(&*read) == bytes);
 }
 
 TEST_CASE("writing a park that was read gives the same bytes")
 {
-    const auto first = parkfile::write_park_file(two_guests());
+    const auto sim_world = two_guests();
+    const auto first = parkfile::write_park_file(&sim_world);
     const auto read = parkfile::read_park_file(first);
     REQUIRE(read);
-    CHECK(parkfile::write_park_file(*read) == first);
+    CHECK(parkfile::write_park_file(&*read) == first);
 }
 
 TEST_CASE("an empty park has a file too")
 {
-    const auto read = parkfile::read_park_file(parkfile::write_park_file(SimWorld { }));
+    const SimWorld sim_world_2;
+    const auto read = parkfile::read_park_file(parkfile::write_park_file(&sim_world_2));
     REQUIRE(read);
     CHECK(read->registry.view<entt::entity>().empty());
 }
 
 TEST_CASE("chunks of a newer build are skipped, but other versions of known ones are refused")
 {
-    auto bytes = parkfile::write_park_file(two_guests());
+    const auto sim_world_3 = two_guests();
+    auto bytes = parkfile::write_park_file(&sim_world_3);
     const u32 chunks = 1 + std::to_integer<u32>(bytes[12]) + (std::to_integer<u32>(bytes[13]) << 8);
     bytes[12] = std::byte { static_cast<u8>(chunks) };
     bytes[13] = std::byte { static_cast<u8>(chunks >> 8) };
@@ -146,7 +149,8 @@ TEST_CASE("a file from a newer format is refused")
 
 TEST_CASE("broken files are refused, not trusted")
 {
-    const auto good = parkfile::write_park_file(two_guests());
+    const auto sim_world_4 = two_guests();
+    const auto good = parkfile::write_park_file(&sim_world_4);
 
     SUBCASE("every cut is refused")
     {
@@ -197,7 +201,7 @@ TEST_CASE("a ride mid-breakdown and a staff member's patrol are read back as wri
     r.emplace<simulation::Upkeep>(ride, upkeep);
     const auto handyman = r.create();
     r.emplace<simulation::staff::Patrol>(handyman, simulation::staff::Patrol { { { 3, 4 }, { -1, 200 } }, 2 });
-    const auto bytes = parkfile::write_park_file(world);
+    const auto bytes = parkfile::write_park_file(&world);
     const auto read = parkfile::read_park_file(bytes);
     REQUIRE_MESSAGE(read, read.error());
     const auto& back = read->registry.get<simulation::Upkeep>(ride);
@@ -209,7 +213,7 @@ TEST_CASE("a ride mid-breakdown and a staff member's patrol are read back as wri
     CHECK(back.samples == 11);
     CHECK(read->registry.get<simulation::staff::Patrol>(handyman).tiles == std::vector<glm::ivec2> { { 3, 4 }, { -1, 200 } });
     CHECK(read->registry.get<simulation::staff::Patrol>(handyman).zone == 2);
-    CHECK(parkfile::write_park_file(*read) == bytes);
+    CHECK(parkfile::write_park_file(&*read) == bytes);
 }
 
 TEST_CASE("a park read back keeps each storage's order, the destroyed entities and the park-wide values")
@@ -229,7 +233,7 @@ TEST_CASE("a park read back keeps each storage's order, the destroyed entities a
     r.ctx().emplace<simulation::Turnstile>().in[1] = 7;
     world.paths.link({ .from = simulation::NodeId { 3 }, .to = simulation::NodeId { 8 }, .length = 2.5f, .toll = { 150 }, .owner = 4 });
 
-    auto read = parkfile::read_park_file(parkfile::write_park_file(world));
+    auto read = parkfile::read_park_file(parkfile::write_park_file(&world));
     REQUIRE_MESSAGE(read, read.error());
     const auto order = [](const entt::registry& reg) {
         const entt::sparse_set& needs = *reg.storage<simulation::Needs>();
@@ -269,7 +273,7 @@ TEST_CASE("a park saved mid-run and read back goes on as the run never saved")
             if (i > 0)
             {
                 CHECK(simulation::untagged_components(park.world().registry).empty());
-                const auto read = parkfile::read_park_file(parkfile::write_park_file(park.world()), park.world());
+                const auto read = parkfile::read_park_file(parkfile::write_park_file(&park.world()), &park.world());
                 REQUIRE_MESSAGE(read, read.error());
             }
             park.run(legs[i]);

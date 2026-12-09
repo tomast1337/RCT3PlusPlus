@@ -100,7 +100,7 @@ TEST_CASE("an attraction's popularity and satisfaction are read back from the pa
     SimWorld world;
     const auto ride = world.registry.create();
     world.registry.emplace<Opinion>(ride, Opinion { .popularity = 73.5f, .satisfaction = 41.25f });
-    const auto read = rct3::parkfile::read_park_file(rct3::parkfile::write_park_file(world));
+    const auto read = rct3::parkfile::read_park_file(rct3::parkfile::write_park_file(&world));
     REQUIRE_MESSAGE(read, read.error());
     CHECK(read->registry.get<Opinion>(ride).popularity == 73.5f);
     CHECK(read->registry.get<Opinion>(ride).satisfaction == 41.25f);

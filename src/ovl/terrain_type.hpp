@@ -41,6 +41,6 @@ namespace rct3::ovl
     };
 
     /// Terrain types of one part of an overlay: pointer symbols tagged "ter". Views point into the overlay.
-    [[nodiscard]] std::vector<TerrainTypeEntry> read_terrain_types(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<TerrainTypeEntry> read_terrain_types(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

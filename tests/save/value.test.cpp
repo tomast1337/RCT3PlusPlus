@@ -122,7 +122,7 @@ namespace
         auto file = read_save(d->bytes);
         REQUIRE(file);
         d->file = std::move(*file);
-        auto obj = decode_object(d->file, d->file.objects[0]);
+        auto obj = decode_object(&d->file, &d->file.objects[0]);
         REQUIRE(obj);
         d->object = std::move(*obj);
         return d;
@@ -467,7 +467,7 @@ TEST_CASE("nesting beyond the decoder depth limit degrades instead of recursing"
     o.bytes = payload.v;
     file.objects.push_back(o);
 
-    const auto r = decode_object(file, file.objects[0]);
+    const auto r = decode_object(&file, &file.objects[0]);
     REQUIRE(r);
     CHECK(r->stats.fallbacks >= 1);
 }
@@ -477,11 +477,11 @@ TEST_CASE("decode_object validates its input")
     SaveFile file;
     Object o;
     o.class_index = 3;
-    CHECK(decode_object(file, o).error() == Error::BadClassIndex);
+    CHECK(decode_object(&file, &o).error() == Error::BadClassIndex);
 
     file.classes.push_back(Class { "Empty", { } });
     o.class_index = 0;
-    CHECK(decode_object(file, o).error() == Error::BadObjectTable); // shorter than the class index and id
+    CHECK(decode_object(&file, &o).error() == Error::BadObjectTable); // shorter than the class index and id
 }
 
 TEST_CASE("object index resolves ids, first one wins on duplicates")
@@ -492,7 +492,7 @@ TEST_CASE("object index resolves ids, first one wins on duplicates")
     const auto bytes = make_file({ { "n", "int32", 4, { } } }, { a, b });
     const auto file = read_save(bytes);
     REQUIRE(file);
-    const ObjectIndex index(*file);
+    const ObjectIndex index(&*file);
     CHECK(index.size() == 2);
     REQUIRE(index.find(100));
     CHECK(index.find(100)->id == 100);
@@ -527,7 +527,7 @@ TEST_CASE("every truncation and every single byte flip decodes without crashing"
             return;
         for (const auto& o : file->objects)
         {
-            const auto r = decode_object(*file, o);
+            const auto r = decode_object(&*file, &o);
             REQUIRE(r);
             CHECK(r->stats.values <= 2 * o.bytes.size() + file->classes[o.class_index].attributes.size());
         }
@@ -587,7 +587,7 @@ TEST_CASE("every decoded attribute encodes back to its bytes")
     p.put_u32(1).put_u32(2);
     const auto d = decode_one(attrs, p);
     REQUIRE(d->object.stats.fallbacks == 0);
-    const auto encoded = encode_object(d->file.classes[0], d->object.fields);
+    const auto encoded = encode_object(&d->file.classes[0], &d->object.fields);
     REQUIRE(encoded);
     CHECK(*encoded == p.v);
 }
@@ -616,15 +616,16 @@ TEST_CASE("values built in code read back as the same tree")
     items.push_back(Value::make_struct({ "A", "B" }, std::move(colours)));
     const Value fields = Value::make_struct({ "count", "name", "next", "tags", "colours" }, std::move(items));
 
-    const auto payload = encode_object(schema->classes[0], fields);
+    const auto payload = encode_object(&schema->classes[0], &fields);
     REQUIRE(payload);
-    const auto bytes = write_save(Header { .words = { 2 } }, schema->classes, std::vector { ObjectRecord { .class_index = 0, .id = 5, .payload = *payload } });
+    const Header header { .words = { 2 } };
+    const auto bytes = write_save(header, schema->classes, std::vector { ObjectRecord { .class_index = 0, .id = 5, .payload = *payload } });
     REQUIRE(bytes);
     const auto file = read_save(*bytes);
     REQUIRE(file);
     CHECK(file->header.version() == 2);
     REQUIRE(file->objects.size() == 1);
-    const auto o = decode_object(*file, file->objects[0]);
+    const auto o = decode_object(&*file, &file->objects[0]);
     REQUIRE(o);
     CHECK(o->id == 5);
     CHECK(o->find("count")->as_integer() == -3);
@@ -640,7 +641,7 @@ TEST_CASE("an 8-bit string is written back marked, as UTF-16")
     Bytes p;
     p.blob(Bytes().put_u8('o').put_u8('k'));
     const auto d = decode_one({ { "s", "string", 0, { } } }, p);
-    const auto encoded = encode_object(d->file.classes[0], d->object.fields);
+    const auto encoded = encode_object(&d->file.classes[0], &d->object.fields);
     REQUIRE(encoded);
     CHECK(*encoded == Bytes().marked_text(u"ok").v);
 }
@@ -664,9 +665,14 @@ TEST_CASE("encoding refuses values that do not fit their attributes")
             xy.push_back(Value::make_float(1.0f));
         return Value::make_struct(std::move(names), std::move(xy));
     };
-    CHECK(encode_object(schema->classes[0], fields(Value::make_integer(1), "n", point(2))));
-    CHECK(encode_object(schema->classes[0], fields(Value::make_float(1), "n", point(2))).error() == Error::ValueMismatch);
-    CHECK(encode_object(schema->classes[0], fields(Value::make_integer(1), "m", point(2))).error() == Error::ValueMismatch);
-    CHECK(encode_object(schema->classes[0], fields(Value::make_integer(1), "n", point(1))).error() == Error::ValueMismatch);
-    CHECK(encode_object(schema->classes[0], Value::make_integer(1)).error() == Error::ValueMismatch);
+    const auto value = fields(Value::make_integer(1), "n", point(2));
+    CHECK(encode_object(&schema->classes[0], &value));
+    const auto value_2 = fields(Value::make_float(1), "n", point(2));
+    CHECK(encode_object(&schema->classes[0], &value_2).error() == Error::ValueMismatch);
+    const auto value_3 = fields(Value::make_integer(1), "m", point(2));
+    CHECK(encode_object(&schema->classes[0], &value_3).error() == Error::ValueMismatch);
+    const auto value_4 = fields(Value::make_integer(1), "n", point(1));
+    CHECK(encode_object(&schema->classes[0], &value_4).error() == Error::ValueMismatch);
+    const auto value_5 = Value::make_integer(1);
+    CHECK(encode_object(&schema->classes[0], &value_5).error() == Error::ValueMismatch);
 }

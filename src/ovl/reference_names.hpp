@@ -18,9 +18,9 @@ namespace rct3::ovl
     public:
         /// Reads `part`'s reference table. A table that cannot be read leaves the map empty, so fields just
         /// have no names.
-        ReferenceNames(const Part& part, const AddressSpace& space)
+        ReferenceNames(const Part* part, const AddressSpace* space)
         {
-            if (auto table = read_references(part.file, part.bytes, space))
+            if (auto table = read_references(&part->file, part->bytes, space))
             {
                 for (const Reference& r : *table)
                 {

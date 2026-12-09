@@ -82,7 +82,7 @@ namespace rct3::park::support
 
     std::expected<SupportSets, std::string> load_support_sets(const std::filesystem::path& path)
     {
-        auto overlay = ovl::Overlay::load(path);
+        auto overlay = ovl::Overlay::load(&path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
         SupportSets sets;
@@ -90,7 +90,7 @@ namespace rct3::park::support
         {
             if (!part)
                 continue;
-            for (const ovl::SceneryItemEntry& entry : ovl::read_scenery_items(*overlay, *part))
+            for (const ovl::SceneryItemEntry& entry : ovl::read_scenery_items(&*overlay, &*part))
             {
                 if (!entry.item || entry.item->squares.empty())
                     continue;

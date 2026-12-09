@@ -34,15 +34,15 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<AnimatedRideItem> read_animated_rides(const Overlay& overlay, const Part& part)
+    std::vector<AnimatedRideItem> read_animated_rides(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceIndex refs(part, space);
-        const OvlLayout layout = part.file.header.layout;
+        const AddressSpace space = overlay->space();
+        const ReferenceIndex refs(part, &space);
+        const OvlLayout layout = part->file.header.layout;
         const Variant v = variant(layout);
 
         std::vector<AnimatedRideItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
@@ -51,10 +51,10 @@ namespace rct3::ovl
                 continue;
 
             AnimatedRideItem item { parts.name, std::nullopt };
-            if (const auto record = ItemRecord::open_up_to(space, refs, symbol.data, v.size, v.minimum))
+            if (const auto record = ItemRecord::open_up_to(&space, &refs, symbol.data, v.size, v.minimum))
             {
                 AnimatedRide ride;
-                ride.info = detail::read_attraction(*record, v.layout, layout);
+                ride.info = detail::read_attraction(&*record, &v.layout, layout);
                 if (v.splines)
                 {
                     for (usize i = 0; i < ride.splines.size(); ++i)
@@ -64,8 +64,8 @@ namespace rct3::ovl
                 }
                 if (layout != OvlLayout::NoStream)
                 {
-                    ride.guests = detail::read_ride_guests(space, refs, symbol.data + 0x2C);
-                    ride.seating = detail::read_ride_seating(space, refs, symbol.data + 0x2C);
+                    ride.guests = detail::read_ride_guests(&space, &refs, symbol.data + 0x2C);
+                    ride.seating = detail::read_ride_seating(&space, &refs, symbol.data + 0x2C);
                 }
                 else
                 {
@@ -73,11 +73,11 @@ namespace rct3::ovl
                     // read 1 and -1.
                     for (const u32 at : { 0x30u, 0x38u })
                     {
-                        const auto block = ItemRecord::open(space, refs, symbol.data + at, 0x20);
+                        const auto block = ItemRecord::open(&space, &refs, symbol.data + at, 0x20);
                         if (block && block->read_u32(0x0C) == 1 && block->read_u32(0x10) == 0xFFFFFFFFu)
                         {
-                            ride.guests = detail::read_ride_guests(space, refs, symbol.data + at);
-                            ride.seating = detail::read_ride_seating(space, refs, symbol.data + at);
+                            ride.guests = detail::read_ride_guests(&space, &refs, symbol.data + at);
+                            ride.seating = detail::read_ride_seating(&space, &refs, symbol.data + at);
                             break;
                         }
                     }

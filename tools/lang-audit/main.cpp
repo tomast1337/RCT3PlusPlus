@@ -67,11 +67,11 @@ namespace
         GameKeys out;
         if (const auto text = install.find(ui::text_overlay(ui::kDefaultLanguage)))
         {
-            if (const auto overlay = ovl::Overlay::load(*text))
+            if (const auto overlay = ovl::Overlay::load(&*text))
             {
                 for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
                 {
-                    for (const ovl::TextItem& item : part ? ovl::read_texts(*overlay, *part) : std::vector<ovl::TextItem> { })
+                    for (const ovl::TextItem& item : part ? ovl::read_texts(&*overlay, &*part) : std::vector<ovl::TextItem> { })
                         out.listed.insert(lower(item.name));
                 }
             }
@@ -85,7 +85,7 @@ namespace
             // The language text overlays are the key list, not data naming keys.
             if (lower(it->path().parent_path().filename().string()) == "gui" && ui::find_language(name.substr(0, name.find('.'))))
                 continue;
-            const auto overlay = ovl::Overlay::load(it->path());
+            const auto overlay = ovl::Overlay::load(&it->path());
             if (!overlay)
             {
                 ++out.unread;
@@ -102,7 +102,7 @@ namespace
                     if (const auto n = ovl::split_symbol_name(s.name); n.tag == "txt")
                         out.data.try_emplace(lower(n.name), where);
                 }
-                if (const auto refs = ovl::read_references(part->file, part->bytes, space))
+                if (const auto refs = ovl::read_references(&part->file, part->bytes, &space))
                 {
                     for (const ovl::Reference& r : *refs)
                     {

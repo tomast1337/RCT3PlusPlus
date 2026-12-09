@@ -18,9 +18,9 @@ namespace rct3::ovl
         // Real categories have at most two prerequisites.
         constexpr u32 kMaxPrerequisites = 1u << 8;
 
-        std::optional<ResearchCategory> read_category(const AddressSpace& space, const ReferenceNames& refs, const PointerFields& pointers, u32 address)
+        std::optional<ResearchCategory> read_category(const AddressSpace* space, const ReferenceNames* refs, const PointerFields* pointers, u32 address)
         {
-            const auto raw = space.bytes_at(address, kSize);
+            const auto raw = space->bytes_at(address, kSize);
             if (!raw)
                 return std::nullopt;
             const auto b = *raw;
@@ -28,7 +28,7 @@ namespace rct3::ovl
             ResearchCategory c;
             c.kind = fields::read_u32(b, 0x00);
             c.name = fields::string_field(space, pointers, address + 4, fields::read_u32(b, 0x04));
-            c.name_text = refs.find(address + 8, kTextTag);
+            c.name_text = refs->find(address + 8, kTextTag);
             c.start_level = fields::read_f32(b, 0x0c);
             c.develop_cost = fields::read_f32(b, 0x10);
 
@@ -39,7 +39,7 @@ namespace rct3::ovl
             {
                 // Each row: the category, a word that is -1 in files seen, and the level as a float.
                 const u32 rows = fields::read_u32(b, 0x18);
-                const auto all = space.bytes_at(rows, usize { count } * kRowSize);
+                const auto all = space->bytes_at(rows, usize { count } * kRowSize);
                 if (!all)
                     return std::nullopt;
                 c.prerequisites.reserve(count);
@@ -49,7 +49,7 @@ namespace rct3::ovl
                     const usize off = usize { i } * kRowSize;
                     c.prerequisites.push_back(
                         {
-                            .category = refs.find(at, kCategoryTag),
+                            .category = refs->find(at, kCategoryTag),
                             .unknown = fields::read_i32(*all, off + 4),
                             .level = fields::read_f32(*all, off + 8),
                         });
@@ -60,21 +60,21 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<ResearchCategoryEntry> read_research_categories(const Overlay& overlay, const Part& part)
+    std::vector<ResearchCategoryEntry> read_research_categories(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceNames refs(part, space);
+        const AddressSpace space = overlay->space();
+        const ReferenceNames refs(part, &space);
         const PointerFields pointers(overlay);
 
         std::vector<ResearchCategoryEntry> categories;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag != kCategoryTag)
                 continue;
-            categories.push_back({ parts.name, read_category(space, refs, pointers, symbol.data) });
+            categories.push_back({ parts.name, read_category(&space, &refs, &pointers, symbol.data) });
         }
         return categories;
     }

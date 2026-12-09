@@ -28,7 +28,7 @@ TEST_CASE("ride cars expose their names, kind, visual, moving part, wheels, whee
         bytes.resize(sizes[version], std::byte { 0 });
         bytes[0xB0] = std::byte { 1 }; // The front left wheel's piece turned half round
         const auto overlay = make_record_overlay(version, pool, "Test:ric", bytes, { { 0x0C, "testcar:svd" }, { 0x14, "tub:svd" }, { 0xAC, "rimfl:svd" }, { 0xC8, "axler:svd" } });
-        const auto items = read_ride_cars(overlay, overlay.common());
+        const auto items = read_ride_cars(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK(items[0].name == "Test");
         REQUIRE(items[0].car.has_value());
@@ -55,7 +55,7 @@ TEST_CASE("a ride car at the end of its block is unreadable")
     pool.add("Test:ric");
     std::vector<std::byte> bytes(200, std::byte { 0 });
     const auto overlay = make_record_overlay(1, pool, "Test:ric", bytes);
-    const auto items = read_ride_cars(overlay, overlay.common());
+    const auto items = read_ride_cars(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK_FALSE(items[0].car.has_value());
 }
@@ -73,7 +73,7 @@ TEST_CASE("ride cars expose how their moving parts move, none where the motion i
     put(bytes, { 4, bits(100), bits(0.5f), 0, bits(4), bits(0.6f), 0, 0, bits(-1) });
     bytes.resize(336);
     const auto overlay = make_record_overlay(5, pool, "Test:ric", bytes);
-    const auto items = read_ride_cars(overlay, overlay.common());
+    const auto items = read_ride_cars(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].car.has_value());
     const auto& moves = items[0].car->moves;
@@ -98,7 +98,7 @@ TEST_CASE("ride cars expose how their moving parts move, none where the motion i
     Pool one_piece;
     one_piece.add("Test:ric");
     const auto still = make_record_overlay(5, one_piece, "Test:ric", std::vector<std::byte>(336));
-    const auto plain = read_ride_cars(still, still.common());
+    const auto plain = read_ride_cars(&still, &still.common());
     REQUIRE(plain.size() == 1);
     REQUIRE(plain[0].car.has_value());
     CHECK_FALSE(plain[0].car->moves[0].has_value());
@@ -121,7 +121,7 @@ TEST_CASE("ride cars expose how their spinning part comes to rest, and the weigh
     put(bytes, { bits(0.5f), bits(1) });
     bytes.resize(336);
     const auto overlay = make_record_overlay(5, pool, "Test:ric", bytes);
-    const auto items = read_ride_cars(overlay, overlay.common());
+    const auto items = read_ride_cars(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].car.has_value());
     const auto& car = *items[0].car;
@@ -143,7 +143,7 @@ TEST_CASE("ride cars expose how their spinning part comes to rest, and the weigh
     put(old, { 4 });
     old.resize(240);
     const auto first = make_record_overlay(1, early, "Test:ric", old);
-    const auto cars = read_ride_cars(first, first.common());
+    const auto cars = read_ride_cars(&first, &first.common());
     REQUIRE(cars.size() == 1);
     REQUIRE(cars[0].car.has_value());
     CHECK(cars[0].car->spin_stops == 1);

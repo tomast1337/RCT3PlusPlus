@@ -35,46 +35,46 @@ namespace rct3::ovl
             return v;
         }
 
-        std::optional<BoneMesh> read_mesh(const AddressSpace& space, const ReferenceNames& refs, u32 address)
+        std::optional<BoneMesh> read_mesh(const AddressSpace* space, const ReferenceNames* refs, u32 address)
         {
-            const auto raw = space.bytes_at(address, kMeshSize);
+            const auto raw = space->bytes_at(address, kMeshSize);
             if (!raw)
                 return std::nullopt;
 
             BoneMesh mesh;
             mesh.support_type = u32_at(*raw, 0);
-            mesh.texture = refs.find(address + 4, kFlexiTag);
-            mesh.style = refs.find(address + 8, kStyleTag);
+            mesh.texture = refs->find(address + 4, kFlexiTag);
+            mesh.style = refs->find(address + 8, kStyleTag);
             mesh.transparency = u32_at(*raw, 12);
             mesh.texture_flags = u32_at(*raw, 16);
             mesh.sides = u32_at(*raw, 20);
             mesh.vertex_count = u32_at(*raw, 24);
             mesh.index_count = u32_at(*raw, 28);
 
-            const auto vertices = space.bytes_at(u32_at(*raw, 32), usize { mesh.vertex_count } * kBoneVertexSize);
+            const auto vertices = space->bytes_at(u32_at(*raw, 32), usize { mesh.vertex_count } * kBoneVertexSize);
             if (!vertices)
                 return std::nullopt;
             mesh.vertices = *vertices;
 
-            const auto indices = space.bytes_at(u32_at(*raw, 36), usize { mesh.index_count } * 2);
+            const auto indices = space->bytes_at(u32_at(*raw, 36), usize { mesh.index_count } * 2);
             if (!indices)
                 return std::nullopt;
             mesh.indices = *indices;
             return mesh;
         }
 
-        bool read_matrix(std::span<const std::byte> raw, usize at, std::array<f32, 16>& out)
+        bool read_matrix(std::span<const std::byte> raw, usize at, std::array<f32, 16>* out)
         {
             if (raw.size() < at + kMatrixSize)
                 return false;
             for (usize k = 0; k < 16; ++k)
-                out[k] = f32_at(raw, at + k * 4);
+                (*out)[k] = f32_at(raw, at + k * 4);
             return true;
         }
 
-        std::optional<BoneShape> read_shape(const AddressSpace& space, const ReferenceNames& refs, u32 address)
+        std::optional<BoneShape> read_shape(const AddressSpace* space, const ReferenceNames* refs, u32 address)
         {
-            const auto header = space.bytes_at(address, kHeaderSize);
+            const auto header = space->bytes_at(address, kHeaderSize);
             if (!header)
                 return std::nullopt;
 
@@ -98,7 +98,7 @@ namespace rct3::ovl
                 return std::nullopt;
             if (mesh_count != 0)
             {
-                const auto pointers = space.bytes_at(mesh_array, usize { mesh_count } * 4);
+                const auto pointers = space->bytes_at(mesh_array, usize { mesh_count } * 4);
                 if (!pointers)
                     return std::nullopt;
                 shape.meshes.reserve(mesh_count);
@@ -113,25 +113,25 @@ namespace rct3::ovl
 
             if (bone_count != 0)
             {
-                const auto rows = space.bytes_at(bone_array, usize { bone_count } * kBoneSize);
-                const auto locals = space.bytes_at(local_array, usize { bone_count } * kMatrixSize);
-                const auto worlds = space.bytes_at(world_array, usize { bone_count } * kMatrixSize);
+                const auto rows = space->bytes_at(bone_array, usize { bone_count } * kBoneSize);
+                const auto locals = space->bytes_at(local_array, usize { bone_count } * kMatrixSize);
+                const auto worlds = space->bytes_at(world_array, usize { bone_count } * kMatrixSize);
                 if (!rows || !locals || !worlds)
                     return std::nullopt;
                 shape.bones.reserve(bone_count);
                 for (u32 i = 0; i < bone_count; ++i)
                 {
                     Bone bone;
-                    if (const auto name = space.cstring_at(u32_at(*rows, usize { i } * kBoneSize)))
+                    if (const auto name = space->cstring_at(u32_at(*rows, usize { i } * kBoneSize)))
                         bone.name = *name;
                     const auto parent = static_cast<i32>(u32_at(*rows, usize { i } * kBoneSize + 4));
                     if (parent < -1 || parent >= static_cast<i64>(bone_count))
                         return std::nullopt;
                     if (parent >= 0)
                         bone.parent = BoneIndex { static_cast<usize>(parent) };
-                    if (!read_matrix(*locals, usize { i } * kMatrixSize, bone.local))
+                    if (!read_matrix(*locals, usize { i } * kMatrixSize, &bone.local))
                         return std::nullopt;
-                    if (!read_matrix(*worlds, usize { i } * kMatrixSize, bone.world))
+                    if (!read_matrix(*worlds, usize { i } * kMatrixSize, &bone.world))
                         return std::nullopt;
                     shape.bones.push_back(bone);
                 }
@@ -168,20 +168,20 @@ namespace rct3::ovl
         return v;
     }
 
-    std::vector<BoneShapeItem> read_bone_shapes(const Overlay& overlay, const Part& part)
+    std::vector<BoneShapeItem> read_bone_shapes(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceNames refs(part, space);
+        const AddressSpace space = overlay->space();
+        const ReferenceNames refs(part, &space);
 
         std::vector<BoneShapeItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag != kShapeTag)
                 continue;
-            items.push_back({ parts.name, read_shape(space, refs, symbol.data) });
+            items.push_back({ parts.name, read_shape(&space, &refs, symbol.data) });
         }
         return items;
     }

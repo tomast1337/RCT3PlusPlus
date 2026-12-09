@@ -265,7 +265,7 @@ namespace
         }
         if (opt.ftx)
         {
-            const auto textures = rct3::ovl::read_flexi_textures(overlay, part);
+            const auto textures = rct3::ovl::read_flexi_textures(&overlay, &part);
             const auto bad = std::ranges::count_if(textures, [](const auto& item) { return !item.texture; });
             out.info("flexi textures {:d} ({:d} unreadable)", textures.size(), bad);
             for (const auto& item : textures)
@@ -284,7 +284,7 @@ namespace
         }
         if (opt.shs)
         {
-            const auto shapes = rct3::ovl::read_static_shapes(overlay, part);
+            const auto shapes = rct3::ovl::read_static_shapes(&overlay, &part);
             const auto bad = std::ranges::count_if(shapes, [](const auto& item) { return !item.shape; });
             out.info("static shapes  {:d} ({:d} unreadable)", shapes.size(), bad);
             for (const auto& item : shapes)
@@ -305,7 +305,7 @@ namespace
         }
         if (opt.svd)
         {
-            const auto visuals = rct3::ovl::read_scenery_visuals(overlay, part);
+            const auto visuals = rct3::ovl::read_scenery_visuals(&overlay, &part);
             const auto bad = std::ranges::count_if(visuals, [](const auto& item) { return !item.visual; });
             out.info("scenery visuals {:d} ({:d} unreadable)", visuals.size(), bad);
             for (const auto& item : visuals)
@@ -328,7 +328,7 @@ namespace
         }
         if (opt.ban)
         {
-            const auto anims = rct3::ovl::read_bone_anims(overlay, part);
+            const auto anims = rct3::ovl::read_bone_anims(&overlay, &part);
             const auto bad = std::ranges::count_if(anims, [](const auto& item) { return !item.anim; });
             out.info("bone anims     {:d} ({:d} unreadable)", anims.size(), bad);
             for (const auto& item : anims)
@@ -346,7 +346,7 @@ namespace
         }
         if (opt.bsh)
         {
-            const auto shapes = rct3::ovl::read_bone_shapes(overlay, part);
+            const auto shapes = rct3::ovl::read_bone_shapes(&overlay, &part);
             const auto bad = std::ranges::count_if(shapes, [](const auto& item) { return !item.shape; });
             out.info("bone shapes    {:d} ({:d} unreadable)", shapes.size(), bad);
             for (const auto& item : shapes)
@@ -367,7 +367,7 @@ namespace
         }
         if (opt.flt)
         {
-            const auto floats = rct3::ovl::read_floats(overlay, part);
+            const auto floats = rct3::ovl::read_floats(&overlay, &part);
             out.info("float values   {:d}", floats.size());
             for (const auto& item : floats)
             {
@@ -376,7 +376,7 @@ namespace
         }
         if (opt.int_values)
         {
-            const auto values = rct3::ovl::read_integers(overlay, part);
+            const auto values = rct3::ovl::read_integers(&overlay, &part);
             out.info("integer values {:d}", values.size());
             for (const auto& item : values)
             {
@@ -385,7 +385,7 @@ namespace
         }
         if (opt.spl)
         {
-            const auto splines = rct3::ovl::read_splines(overlay, part);
+            const auto splines = rct3::ovl::read_splines(&overlay, &part);
             const auto bad = std::ranges::count_if(splines, [](const auto& item) { return !item.spline; });
             out.info("splines        {:d} ({:d} unreadable)", splines.size(), bad);
             for (const auto& item : splines)
@@ -515,7 +515,7 @@ namespace
         }
         if (opt.mam)
         {
-            const auto meshes = rct3::ovl::read_manifold_meshes(overlay, part);
+            const auto meshes = rct3::ovl::read_manifold_meshes(&overlay, &part);
             const auto bad = std::ranges::count_if(meshes, [](const auto& item) { return !item.mesh; });
             out.info("manifold meshes {:d} ({:d} unreadable)", meshes.size(), bad);
             for (const auto& item : meshes)
@@ -530,7 +530,7 @@ namespace
         }
         if (opt.tks)
         {
-            const auto items = rct3::ovl::read_track_sections(overlay, part);
+            const auto items = rct3::ovl::read_track_sections(&overlay, &part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.section; });
             out.info("track sections {:d} ({:d} unreadable)", items.size(), bad);
             for (const auto& item : items)
@@ -554,7 +554,7 @@ namespace
         }
         if (opt.ric)
         {
-            const auto items = rct3::ovl::read_ride_cars(overlay, part);
+            const auto items = rct3::ovl::read_ride_cars(&overlay, &part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.car; });
             out.info("ride cars      {:d} ({:d} unreadable)", items.size(), bad);
             for (const auto& item : items)
@@ -574,7 +574,7 @@ namespace
         }
         if (opt.rit)
         {
-            const auto items = rct3::ovl::read_ride_trains(overlay, part);
+            const auto items = rct3::ovl::read_ride_trains(&overlay, &part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.train; });
             out.info("ride trains    {:d} ({:d} unreadable)", items.size(), bad);
             for (const auto& item : items)
@@ -592,7 +592,7 @@ namespace
         }
         if (opt.trr)
         {
-            const auto items = rct3::ovl::read_tracked_rides(overlay, part);
+            const auto items = rct3::ovl::read_tracked_rides(&overlay, &part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.ride; });
             out.info("tracked rides  {:d} ({:d} unreadable)", items.size(), bad);
             for (const auto& item : items)
@@ -626,7 +626,7 @@ namespace
         }
         if (opt.anr)
         {
-            const auto items = rct3::ovl::read_animated_rides(overlay, part);
+            const auto items = rct3::ovl::read_animated_rides(&overlay, &part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.ride; });
             out.info("animated rides {:d} ({:d} unreadable)", items.size(), bad);
             for (const auto& item : items)
@@ -642,7 +642,7 @@ namespace
         }
         if (opt.sta)
         {
-            const auto items = rct3::ovl::read_stalls(overlay, part);
+            const auto items = rct3::ovl::read_stalls(&overlay, &part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.stall; });
             out.info("stalls         {:d} ({:d} unreadable)", items.size(), bad);
             for (const auto& item : items)
@@ -660,7 +660,7 @@ namespace
         }
         if (opt.sat)
         {
-            const auto items = rct3::ovl::read_special_attractions(overlay, part);
+            const auto items = rct3::ovl::read_special_attractions(&overlay, &part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.attraction; });
             out.info("special attrs  {:d} ({:d} unreadable)", items.size(), bad);
             for (const auto& item : items)
@@ -676,7 +676,7 @@ namespace
         }
         if (opt.btbl)
         {
-            const auto tables = rct3::ovl::read_bitmap_tables(overlay, part);
+            const auto tables = rct3::ovl::read_bitmap_tables(&overlay, &part);
             const auto bad = std::ranges::count_if(tables, [](const auto& item) { return !item.table; });
             out.info("bitmap tables  {:d} ({:d} unreadable)", tables.size(), bad);
             for (const auto& item : tables)
@@ -694,7 +694,7 @@ namespace
         }
         if (opt.gsi)
         {
-            const auto skins = rct3::ovl::read_gui_skins(overlay, part);
+            const auto skins = rct3::ovl::read_gui_skins(&overlay, &part);
             const auto bad = std::ranges::count_if(skins, [](const auto& item) { return !item.skin; });
             out.info("gui skins      {:d} ({:d} unreadable)", skins.size(), bad);
             for (const auto& item : skins)
@@ -710,7 +710,7 @@ namespace
         }
         if (opt.psi)
         {
-            for (const auto& item : rct3::ovl::read_particle_skins(overlay, part))
+            for (const auto& item : rct3::ovl::read_particle_skins(&overlay, &part))
             {
                 if (!item.skin)
                 {
@@ -739,7 +739,7 @@ namespace
         }
         if (opt.fct)
         {
-            const auto fonts = rct3::ovl::read_fonts(overlay, part);
+            const auto fonts = rct3::ovl::read_fonts(&overlay, &part);
             const auto bad = std::ranges::count_if(fonts, [](const auto& item) { return !item.font; });
             out.info("fonts          {:d} ({:d} unreadable)", fonts.size(), bad);
             for (const auto& item : fonts)
@@ -755,7 +755,7 @@ namespace
         }
         if (opt.flic)
         {
-            const auto flics = rct3::ovl::read_flics(overlay, part);
+            const auto flics = rct3::ovl::read_flics(&overlay, &part);
             const auto bad = std::ranges::count_if(flics, [](const auto& item) { return !item.flic; });
             out.info("flics          {:d} ({:d} unreadable)", flics.size(), bad);
             for (const auto& item : flics)
@@ -776,7 +776,7 @@ namespace
         }
         if (opt.sound)
         {
-            const auto sounds = rct3::ovl::read_sounds(overlay, part);
+            const auto sounds = rct3::ovl::read_sounds(&overlay, &part);
             usize bad = 0;
             usize no_samples = 0;
             for (const auto& item : sounds)
@@ -800,7 +800,7 @@ namespace
         }
         if (opt.text)
         {
-            const auto texts = rct3::ovl::read_texts(overlay, part);
+            const auto texts = rct3::ovl::read_texts(&overlay, &part);
             const auto bad = std::ranges::count_if(texts, [](const auto& item) { return !item.value; });
             out.info("texts          {:d} ({:d} unreadable)", texts.size(), bad);
             for (const auto& item : texts)
@@ -841,7 +841,7 @@ namespace
         // 1. Carried items, then the extras sold with them.
         if (opt.cid)
         {
-            const auto items = rct3::ovl::read_carried_items(overlay, part);
+            const auto items = rct3::ovl::read_carried_items(&overlay, &part);
             const auto bad = std::ranges::count_if(items, [](const auto& entry) { return !entry.item; });
             out.info("carried items ({}) {:d} ({:d} unreadable)", title, items.size(), bad);
             for (const auto& entry : items)
@@ -857,7 +857,7 @@ namespace
         }
         if (opt.ced)
         {
-            const auto extras = rct3::ovl::read_carried_item_extras(overlay, part);
+            const auto extras = rct3::ovl::read_carried_item_extras(&overlay, &part);
             const auto bad = std::ranges::count_if(extras, [](const auto& entry) { return !entry.extra; });
             out.info("carried item extras ({}) {:d} ({:d} unreadable)", title, extras.size(), bad);
             for (const auto& entry : extras)
@@ -884,7 +884,7 @@ namespace
         }
         if (opt.ent)
         {
-            for (const auto& entry : rct3::ovl::read_costumes(overlay, part))
+            for (const auto& entry : rct3::ovl::read_costumes(&overlay, &part))
             {
                 std::string sections;
                 for (const std::string_view s : entry.costume ? entry.costume->sections : std::vector<std::string_view> { })
@@ -895,7 +895,7 @@ namespace
         // 3. Research categories and terrain types.
         if (opt.rcg)
         {
-            const auto categories = rct3::ovl::read_research_categories(overlay, part);
+            const auto categories = rct3::ovl::read_research_categories(&overlay, &part);
             const auto bad = std::ranges::count_if(categories, [](const auto& entry) { return !entry.category; });
             out.info("research categories ({}) {:d} ({:d} unreadable)", title, categories.size(), bad);
             for (const auto& entry : categories)
@@ -911,7 +911,7 @@ namespace
         }
         if (opt.ter)
         {
-            const auto types = rct3::ovl::read_terrain_types(overlay, part);
+            const auto types = rct3::ovl::read_terrain_types(&overlay, &part);
             const auto bad = std::ranges::count_if(types, [](const auto& entry) { return !entry.terrain; });
             out.info("terrain types ({}) {:d} ({:d} unreadable)", title, types.size(), bad);
             for (const auto& entry : types)
@@ -927,7 +927,7 @@ namespace
         // 4. Path, queue, pool and enclosure types, with the piece items each run holds.
         if (opt.ptd)
         {
-            const auto types = rct3::ovl::read_path_types(overlay, part);
+            const auto types = rct3::ovl::read_path_types(&overlay, &part);
             const auto bad = std::ranges::count_if(types, [](const auto& entry) { return !entry.path; });
             out.info("path types ({}) {:d} ({:d} unreadable)", title, types.size(), bad);
             for (const auto& entry : types)
@@ -947,7 +947,7 @@ namespace
         }
         if (opt.qtd)
         {
-            const auto types = rct3::ovl::read_queue_types(overlay, part);
+            const auto types = rct3::ovl::read_queue_types(&overlay, &part);
             const auto bad = std::ranges::count_if(types, [](const auto& entry) { return !entry.queue; });
             out.info("queue types ({}) {:d} ({:d} unreadable)", title, types.size(), bad);
             for (const auto& entry : types)
@@ -967,7 +967,7 @@ namespace
         }
         if (opt.pty)
         {
-            const auto types = rct3::ovl::read_pool_types(overlay, part);
+            const auto types = rct3::ovl::read_pool_types(&overlay, &part);
             const auto bad = std::ranges::count_if(types, [](const auto& entry) { return !entry.pool; });
             out.info("pool types ({}) {:d} ({:d} unreadable)", title, types.size(), bad);
             for (const auto& entry : types)
@@ -983,7 +983,7 @@ namespace
         }
         if (opt.enc)
         {
-            const auto types = rct3::ovl::read_enclosure_types(overlay, part);
+            const auto types = rct3::ovl::read_enclosure_types(&overlay, &part);
             const auto bad = std::ranges::count_if(types, [](const auto& entry) { return !entry.enclosure; });
             out.info("enclosure types ({}) {:d} ({:d} unreadable)", title, types.size(), bad);
             for (const auto& entry : types)
@@ -1000,7 +1000,7 @@ namespace
         // 5. Changing rooms and viewing galleries.
         if (opt.chg)
         {
-            const auto rooms = rct3::ovl::read_changing_rooms(overlay, part);
+            const auto rooms = rct3::ovl::read_changing_rooms(&overlay, &part);
             const auto bad = std::ranges::count_if(rooms, [](const auto& entry) { return !entry.room; });
             out.info("changing rooms ({}) {:d} ({:d} unreadable)", title, rooms.size(), bad);
             for (const auto& entry : rooms)
@@ -1015,7 +1015,7 @@ namespace
         }
         if (opt.vwg)
         {
-            const auto galleries = rct3::ovl::read_viewing_galleries(overlay, part);
+            const auto galleries = rct3::ovl::read_viewing_galleries(&overlay, &part);
             const auto bad = std::ranges::count_if(galleries, [](const auto& entry) { return !entry.gallery; });
             out.info("viewing galleries ({}) {:d} ({:d} unreadable)", title, galleries.size(), bad);
             for (const auto& entry : galleries)
@@ -1031,7 +1031,7 @@ namespace
         // 6. Scenery items.
         if (opt.sid)
         {
-            const auto items = rct3::ovl::read_scenery_items(overlay, part);
+            const auto items = rct3::ovl::read_scenery_items(&overlay, &part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.item; });
             out.info("scenery items ({}) {:d} ({:d} unreadable)", title, items.size(), bad);
             for (const auto& entry : items)
@@ -1083,7 +1083,7 @@ namespace
             ++images;
             if (!to.folder)
                 return;
-            const auto tga = ovl::texture::encode_tga(image);
+            const auto tga = ovl::texture::encode_tga(&image);
             std::string safe = name;
             for (char& c : safe)
             {
@@ -1103,14 +1103,14 @@ namespace
         };
 
         // 1. Flexi texture frames.
-        for (const auto& item : ovl::read_flexi_textures(overlay, part))
+        for (const auto& item : ovl::read_flexi_textures(&overlay, &part))
         {
             if (!item.texture)
                 continue;
             for (usize i = 0; i < item.texture->frames.size(); ++i)
             {
                 ++frames;
-                const auto image = ovl::texture::decode_flexi_frame(item.texture->frames[i]);
+                const auto image = ovl::texture::decode_flexi_frame(&item.texture->frames[i]);
                 if (!image)
                 {
                     ++frames_bad;
@@ -1120,7 +1120,7 @@ namespace
             }
         }
         // 2. Bitmap tables, counted by pixel format.
-        for (const auto& item : ovl::read_bitmap_tables(overlay, part))
+        for (const auto& item : ovl::read_bitmap_tables(&overlay, &part))
         {
             if (!item.table)
                 continue;
@@ -1128,7 +1128,7 @@ namespace
             {
                 const auto& b = item.table->bitmaps[i];
                 ++bitmaps;
-                auto levels = ovl::texture::decode_bitmap(b);
+                auto levels = ovl::texture::decode_bitmap(&b);
                 if (levels.empty())
                 {
                     ++bitmaps_bad;
@@ -1140,12 +1140,12 @@ namespace
             }
         }
         // 3. Flic images; only revision 2 holds one.
-        for (const auto& item : ovl::read_flics(overlay, part))
+        for (const auto& item : ovl::read_flics(&overlay, &part))
         {
             if (!item.flic || item.flic->revision != 2)
                 continue;
             ++flics;
-            auto levels = ovl::texture::decode_flic_image(*item.flic);
+            auto levels = ovl::texture::decode_flic_image(&*item.flic);
             if (levels.empty())
             {
                 ++flics_bad;
@@ -1181,7 +1181,7 @@ namespace
             if (!safe)
                 c = '_';
         }
-        return write_text_file(dir / std::format("{}.obj", base), rct3::ovl::write_obj(mesh, std::format("{}.mtl", base))) && write_text_file(dir / std::format("{}.mtl", base), rct3::ovl::write_mtl(mesh));
+        return write_text_file(dir / std::format("{}.obj", base), rct3::ovl::write_obj(&mesh, std::format("{}.mtl", base))) && write_text_file(dir / std::format("{}.mtl", base), rct3::ovl::write_mtl(&mesh));
     }
 
     struct MeshExport
@@ -1194,7 +1194,7 @@ namespace
     MeshExport export_part_meshes(const std::filesystem::path& dir, std::string_view prefix, const rct3::ovl::Overlay& overlay, const Part& part)
     {
         MeshExport counts;
-        for (const auto& item : rct3::ovl::read_static_shapes(overlay, part))
+        for (const auto& item : rct3::ovl::read_static_shapes(&overlay, &part))
         {
             if (!item.shape)
             {
@@ -1202,12 +1202,12 @@ namespace
                 out.error("  {} <unreadable static shape>", item.name);
                 continue;
             }
-            if (export_mesh(dir, prefix, item.name, "shs", rct3::ovl::mesh_from_static_shape(*item.shape)))
+            if (export_mesh(dir, prefix, item.name, "shs", rct3::ovl::mesh_from_static_shape(&*item.shape)))
                 ++counts.written;
             else
                 ++counts.failed;
         }
-        for (const auto& item : rct3::ovl::read_bone_shapes(overlay, part))
+        for (const auto& item : rct3::ovl::read_bone_shapes(&overlay, &part))
         {
             if (!item.shape)
             {
@@ -1215,7 +1215,7 @@ namespace
                 out.error("  {} <unreadable bone shape>", item.name);
                 continue;
             }
-            if (export_mesh(dir, prefix, item.name, "bsh", rct3::ovl::mesh_from_bone_shape(*item.shape)))
+            if (export_mesh(dir, prefix, item.name, "bsh", rct3::ovl::mesh_from_bone_shape(&*item.shape)))
                 ++counts.written;
             else
                 ++counts.failed;
@@ -1260,7 +1260,8 @@ int main(int argc, char** argv)
     }
 
     // 2. Load the pair.
-    auto overlay = rct3::ovl::Overlay::load(path);
+    const std::filesystem::path file = path;
+    auto overlay = rct3::ovl::Overlay::load(&file);
     if (!overlay)
     {
         out.error("{}: {}", path, rct3::ovl::to_string(overlay.error()));

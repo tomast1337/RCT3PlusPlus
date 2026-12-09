@@ -65,8 +65,8 @@ namespace rct3::ovl
     };
 
     /// Changing rooms of one part of an overlay: pointer symbols tagged "chg". Views point into the overlay.
-    [[nodiscard]] std::vector<ChangingRoomEntry> read_changing_rooms(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<ChangingRoomEntry> read_changing_rooms(const Overlay* overlay, const Part* part);
     /// Viewing galleries: pointer symbols tagged "vwg".
-    [[nodiscard]] std::vector<ViewingGalleryEntry> read_viewing_galleries(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<ViewingGalleryEntry> read_viewing_galleries(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

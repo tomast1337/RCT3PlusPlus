@@ -45,7 +45,7 @@ TEST_CASE("a tutorial object gives its name, title and steps in order")
     DecodedObject object;
     object.fields = Value::make_struct({ "Flags", "Steps", "TutorialName", "TutorialTitle" }, std::move(fields));
 
-    const TutorialScript t = tutorial_from(object);
+    const TutorialScript t = tutorial_from(&object);
     CHECK(t.name == "Lessons");
     CHECK(t.title == "Lessons in a park");
     REQUIRE(t.steps.size() == 2);
@@ -93,7 +93,7 @@ TEST_CASE("a step reads what it leaves usable, what flashes and how it starts")
     DecodedObject object;
     object.fields = Value::make_struct({ "Steps" }, std::move(object_fields));
 
-    const TutorialScript t = tutorial_from(object);
+    const TutorialScript t = tutorial_from(&object);
     REQUIRE(t.steps.size() == 1);
     const TutorialStep& s = t.steps[0];
     CHECK(s.flashing == "Area:Knob.Panel");
@@ -125,7 +125,7 @@ TEST_CASE("a step with no tile stored marks none")
     object_fields.push_back(Value::make_list(std::move(steps)));
     DecodedObject object;
     object.fields = Value::make_struct({ "Steps" }, std::move(object_fields));
-    const TutorialScript t = tutorial_from(object);
+    const TutorialScript t = tutorial_from(&object);
     REQUIRE(t.steps.size() == 1);
     CHECK_FALSE(t.steps[0].track_tiles);
     CHECK(t.steps[0].repeats == 0);
@@ -137,7 +137,7 @@ TEST_CASE("missing or mistyped fields leave the tutorial empty rather than faili
     fields.push_back(Value::make_integer(7));
     DecodedObject object;
     object.fields = Value::make_struct({ "Steps" }, std::move(fields));
-    const TutorialScript t = tutorial_from(object);
+    const TutorialScript t = tutorial_from(&object);
     CHECK(t.name.empty());
     CHECK(t.steps.empty());
 }
@@ -145,7 +145,7 @@ TEST_CASE("missing or mistyped fields leave the tutorial empty rather than faili
 TEST_CASE("a save without a tutorial has none")
 {
     const SaveFile empty;
-    const auto t = load_tutorial(empty);
+    const auto t = load_tutorial(&empty);
     REQUIRE(t);
     CHECK_FALSE(t->has_value());
 }

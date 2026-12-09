@@ -37,24 +37,24 @@ namespace rct3::parkfile
         constexpr u32 kLinksVersion = 1;
         constexpr u32 kComponentVersion = 1;
 
-        std::string_view name(const std::array<char, 4>& tag)
+        std::string_view name(const std::array<char, 4>* tag)
         {
-            return { tag.data(), tag.size() };
+            return { tag->data(), tag->size() };
         }
 
-        template<typename T> void write_component(Writer& w, const entt::registry& registry, std::string_view tag)
+        template<typename T> void write_component(Writer* w, const entt::registry* registry, std::string_view tag)
         {
-            const auto* storage = registry.storage<T>();
+            const auto* storage = registry->storage<T>();
             const usize at = begin_chunk(w, tag, kComponentVersion);
-            w.number(layout_hash<T>());
-            w.number(static_cast<u32>(storage != nullptr ? storage->size() : 0));
+            w->number(layout_hash<T>());
+            w->number(static_cast<u32>(storage != nullptr ? storage->size() : 0));
             if (storage != nullptr)
             {
                 // In the storage's own order, which the park's loops go by.
                 const entt::sparse_set& base = *storage;
                 for (auto e = base.rbegin(); e != base.rend(); ++e)
                 {
-                    w.number(entt::to_integral(*e));
+                    w->number(entt::to_integral(*e));
                     if constexpr (!std::is_empty_v<T>)
                         put(w, storage->get(*e));
                 }
@@ -62,18 +62,18 @@ namespace rct3::parkfile
             end_chunk(w, at);
         }
 
-        template<typename T> std::expected<void, std::string> read_component(Reader& r, entt::registry& registry, std::string_view tag)
+        template<typename T> std::expected<void, std::string> read_component(Reader* r, entt::registry* registry, std::string_view tag)
         {
-            if (r.number<u64>() != layout_hash<T>())
+            if (r->number<u64>() != layout_hash<T>())
                 return std::unexpected(std::format("{}: written by a build whose park model differs from this one's", tag));
-            const auto count = r.number<u32>();
-            if (count > r.left() / 4)
-                return std::unexpected(std::format("{}: {} records cannot fit in {} bytes", tag, count, r.left()));
-            auto& storage = registry.storage<T>();
+            const auto count = r->number<u32>();
+            if (count > r->left() / 4)
+                return std::unexpected(std::format("{}: {} records cannot fit in {} bytes", tag, count, r->left()));
+            auto& storage = registry->storage<T>();
             for (u32 i = 0; i < count; ++i)
             {
-                const auto e = static_cast<entt::entity>(r.number<u32>());
-                if (!registry.valid(e) || storage.contains(e))
+                const auto e = static_cast<entt::entity>(r->number<u32>());
+                if (!registry->valid(e) || storage.contains(e))
                     return std::unexpected(std::format("{}: record {} names entity {}, which is repeated or not in the park", tag, i, entt::to_integral(e)));
                 if constexpr (std::is_empty_v<T>)
                     storage.emplace(e);
@@ -81,7 +81,7 @@ namespace rct3::parkfile
                 {
                     T value { };
                     get(r, value);
-                    if (!r.ok())
+                    if (!r->ok())
                         return std::unexpected(std::format("{}: ends inside record {}", tag, i));
                     storage.emplace(e, std::move(value));
                 }
@@ -89,16 +89,16 @@ namespace rct3::parkfile
             return { };
         }
 
-        std::expected<void, std::string> read_entities(Reader& r, entt::registry& registry)
+        std::expected<void, std::string> read_entities(Reader* r, entt::registry* registry)
         {
-            const auto count = r.number<u32>();
-            const auto in_use = r.number<u32>();
-            if (count > r.left() / 4 || in_use > count)
-                return std::unexpected(std::format("ENTS: {} entities, {} in use, cannot fit in {} bytes", count, in_use, r.left()));
-            auto& storage = registry.storage<entt::entity>();
+            const auto count = r->number<u32>();
+            const auto in_use = r->number<u32>();
+            if (count > r->left() / 4 || in_use > count)
+                return std::unexpected(std::format("ENTS: {} entities, {} in use, cannot fit in {} bytes", count, in_use, r->left()));
+            auto& storage = registry->storage<entt::entity>();
             for (u32 i = 0; i < count; ++i)
             {
-                const auto e = static_cast<entt::entity>(r.number<u32>());
+                const auto e = static_cast<entt::entity>(r->number<u32>());
                 if (e == entt::null || e == entt::tombstone || storage.contains(e) || storage.generate(e) != e)
                     return std::unexpected(std::format("ENTS: entity {} is invalid or repeated", entt::to_integral(e)));
             }
@@ -110,7 +110,7 @@ namespace rct3::parkfile
         }
 
         /// Reads one chunk's payload, or skips it when the tag is not one we know.
-        std::expected<void, std::string> read_chunk(std::string_view tag, u32 version, Reader& r, SimWorld& world, bool& have_entities)
+        std::expected<void, std::string> read_chunk(std::string_view tag, u32 version, Reader* r, SimWorld* world, bool* have_entities)
         {
             const auto known = [&](u32 newest) -> std::expected<void, std::string> {
                 if (version != newest)
@@ -124,22 +124,22 @@ namespace rct3::parkfile
                 RunState run;
                 if (auto read = get_chunk(tag, r, run); !read)
                     return read;
-                world.tick = run.tick;
-                world.seed = run.seed;
-                world.gameplay = run.gameplay;
-                world.guest_slowdown = run.guest_slowdown;
-                world.parties_huddle_often = run.parties_huddle_often;
-                world.cheats = run.cheats;
+                world->tick = run.tick;
+                world->seed = run.seed;
+                world->gameplay = run.gameplay;
+                world->guest_slowdown = run.guest_slowdown;
+                world->parties_huddle_often = run.parties_huddle_often;
+                world->cheats = run.cheats;
                 return { };
             }
             if (tag == "ENTS")
             {
                 if (auto ok = known(kEntitiesVersion); !ok)
                     return ok;
-                if (have_entities)
+                if (*have_entities)
                     return std::unexpected("ENTS: more than one");
-                have_entities = true;
-                return read_entities(r, world.registry);
+                *have_entities = true;
+                return read_entities(r, &world->registry);
             }
             if (tag == "PLNK")
             {
@@ -148,29 +148,29 @@ namespace rct3::parkfile
                 std::vector<simulation::PathLink> links;
                 if (auto read = get_chunk(tag, r, links); !read)
                     return read;
-                world.paths.clear_links();
+                world->paths.clear_links();
                 for (const simulation::PathLink& link : links)
-                    world.paths.link(link);
+                    world->paths.link(link);
                 return { };
             }
             std::expected<void, std::string> result;
             bool matched = false;
             const auto component = [&]<typename T>(simulation::Tagged<T> t) {
-                if (matched || tag != name(t.tag))
+                if (matched || tag != name(&t.tag))
                     return;
                 matched = true;
-                if (!have_entities)
+                if (!*have_entities)
                     result = std::unexpected(std::format("{}: comes before ENTS", tag));
                 else if (auto ok = known(kComponentVersion); !ok)
                     result = ok;
-                else if (!world.registry.storage<T>().empty())
+                else if (!world->registry.storage<T>().empty())
                     result = std::unexpected(std::format("{}: more than one", tag));
                 else
-                    result = read_component<T>(r, world.registry, tag);
+                    result = read_component<T>(r, &world->registry, tag);
             };
             std::apply([&](auto... t) { (component(t), ...); }, simulation::kComponents);
             const auto park_value = [&]<typename T>(simulation::Tagged<T> t) {
-                if (matched || tag != name(t.tag))
+                if (matched || tag != name(&t.tag))
                     return;
                 matched = true;
                 if (auto ok = known(kComponentVersion); !ok)
@@ -181,7 +181,7 @@ namespace rct3::parkfile
                     if (auto read = get_chunk(tag, r, value); !read)
                         result = read;
                     else
-                        world.registry.ctx().insert_or_assign(std::move(value));
+                        world->registry.ctx().insert_or_assign(std::move(value));
                 }
             };
             std::apply([&](auto... t) { (park_value(t), ...); }, simulation::kParkValues);
@@ -189,65 +189,65 @@ namespace rct3::parkfile
         }
     } // namespace
 
-    std::vector<std::byte> write_park_file(const SimWorld& world)
+    std::vector<std::byte> write_park_file(const SimWorld* world)
     {
         Writer w;
-        const auto& ctx = world.registry.ctx();
+        const auto& ctx = world->registry.ctx();
         const u32 values = std::apply([&](auto... t) { return (u32 { ctx.contains<typename decltype(t)::Type>() } + ... + 0); }, simulation::kParkValues);
-        write_header(w, static_cast<u32>(3 + std::tuple_size_v<decltype(simulation::kComponents)>) + values);
+        write_header(&w, static_cast<u32>(3 + std::tuple_size_v<decltype(simulation::kComponents)>) + values);
 
-        put_chunk(w, "WRLD", kRunVersion, RunState { .tick = world.tick, .seed = world.seed, .gameplay = world.gameplay, .guest_slowdown = world.guest_slowdown, .parties_huddle_often = world.parties_huddle_often, .cheats = world.cheats });
+        put_chunk(&w, "WRLD", kRunVersion, RunState { .tick = world->tick, .seed = world->seed, .gameplay = world->gameplay, .guest_slowdown = world->guest_slowdown, .parties_huddle_often = world->parties_huddle_often, .cheats = world->cheats });
 
         // Every entity in the storage's order, the destroyed ones after those in use, so a load hands out the
         // same entities next.
-        const auto& entities = *world.registry.storage<entt::entity>();
-        usize at = begin_chunk(w, "ENTS", kEntitiesVersion);
+        const auto& entities = *world->registry.storage<entt::entity>();
+        usize at = begin_chunk(&w, "ENTS", kEntitiesVersion);
         w.number(static_cast<u32>(entities.size()));
         w.number(static_cast<u32>(entities.free_list()));
         const entt::sparse_set& base = entities;
         for (auto e = base.rbegin(); e != base.rend(); ++e)
             w.number(entt::to_integral(*e));
-        end_chunk(w, at);
+        end_chunk(&w, at);
 
-        put_chunk(w, "PLNK", kLinksVersion, world.paths.links());
+        put_chunk(&w, "PLNK", kLinksVersion, world->paths.links());
 
-        std::apply([&](auto... t) { (write_component<typename decltype(t)::Type>(w, world.registry, name(t.tag)), ...); }, simulation::kComponents);
+        std::apply([&](auto... t) { (write_component<typename decltype(t)::Type>(&w, &world->registry, name(&t.tag)), ...); }, simulation::kComponents);
         const auto park_value = [&]<typename T>(simulation::Tagged<T> t) {
             if (ctx.contains<T>())
-                put_chunk(w, name(t.tag), kComponentVersion, ctx.get<T>());
+                put_chunk(&w, name(&t.tag), kComponentVersion, ctx.get<T>());
         };
         std::apply([&](auto... t) { (park_value(t), ...); }, simulation::kParkValues);
         return w.take();
     }
 
-    std::expected<void, std::string> read_park_file(std::span<const std::byte> bytes, SimWorld& world)
+    std::expected<void, std::string> read_park_file(std::span<const std::byte> bytes, SimWorld* world)
     {
         // Emptied in place, so what the park was given to run in (the ground under wrecks) stays.
-        for (const auto [id, storage] : world.registry.storage())
+        for (const auto [id, storage] : world->registry.storage())
             if (id != entt::type_hash<entt::entity>::value())
                 storage.clear();
-        world.registry.storage<entt::entity>().clear();
-        std::apply([&](auto... t) { (world.registry.ctx().erase<typename decltype(t)::Type>(), ...); }, simulation::kParkValues);
-        world.paths.clear_links();
+        world->registry.storage<entt::entity>().clear();
+        std::apply([&](auto... t) { (world->registry.ctx().erase<typename decltype(t)::Type>(), ...); }, simulation::kParkValues);
+        world->paths.clear_links();
         bool have_entities = false;
-        return read_chunks(bytes, [&](std::string_view tag, u32 version, Reader& body) { return read_chunk(tag, version, body, world, have_entities); });
+        return read_chunks(bytes, [&](std::string_view tag, u32 version, Reader& body) { return read_chunk(tag, version, &body, world, &have_entities); });
     }
 
     std::expected<SimWorld, std::string> read_park_file(std::span<const std::byte> bytes)
     {
         SimWorld world;
-        if (auto read = read_park_file(bytes, world); !read)
+        if (auto read = read_park_file(bytes, &world); !read)
             return std::unexpected(read.error());
         return world;
     }
 
     namespace detail
     {
-        void write_header(Writer& w, u32 chunks)
+        void write_header(Writer* w, u32 chunks)
         {
-            w.bytes(kMagic.data(), kMagic.size());
-            w.number(kParkFileVersion);
-            w.number(chunks);
+            w->bytes(kMagic.data(), kMagic.size());
+            w->number(kParkFileVersion);
+            w->number(chunks);
         }
 
         std::expected<void, std::string> read_chunks(std::span<const std::byte> bytes, const std::function<std::expected<void, std::string>(std::string_view tag, u32 version, Reader& body)>& chunk)

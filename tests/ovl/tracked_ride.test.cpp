@@ -24,7 +24,7 @@ TEST_CASE("version 1 tracked rides start with the attraction fields")
     bytes.resize(0x28 + 0xC, std::byte { 0 });
     bytes[0x30] = std::byte { 0x3 }; // Flags: not for children, among others
     const auto overlay = make_record_overlay(1, pool, "Coaster:trr", bytes, { { 4, "CoasterName:txt" }, { 8, "CoasterDescription:txt" }, { 0xC, "CoasterIcon:gsi" }, { 0x24, "CoasterSpline:spl" } });
-    const auto items = read_tracked_rides(overlay, overlay.common());
+    const auto items = read_tracked_rides(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].ride.has_value());
     const auto& i = items[0].ride->info;
@@ -53,7 +53,7 @@ TEST_CASE("version 5 tracked rides give the pieces they list, track sections and
     put(bytes, { 2u });
     bytes.resize(list + 8, std::byte { 0 });
     const auto overlay = make_record_overlay(5, pool, "Coaster:trr", bytes, { { 0xD8, "Lift:tks" }, { 0x114, "Path:spl" }, { 0x120, "Path:spl" }, { list, "Straight:tks" }, { list + 4, "Lift:tks" } });
-    const auto items = read_tracked_rides(overlay, overlay.common());
+    const auto items = read_tracked_rides(&overlay, &overlay.common());
     REQUIRE(items[0].ride.has_value());
     const auto& r = *items[0].ride;
     CHECK(r.pieces == std::vector<std::string_view> { "Straight", "Lift" });
@@ -90,7 +90,7 @@ TEST_CASE("later tracked rides point to their attraction fields")
         word(block, version == 4 ? 0xFFFFFFFF : 48);
         word(block + 0x1C, 64);
         const auto overlay = make_record_overlay(version, pool, "Coaster:trr", bytes, { { block + skip + 4, "CoasterName:txt" }, { block + skip + 0xC, "CoasterIcon:gsi" } });
-        const auto items = read_tracked_rides(overlay, overlay.common());
+        const auto items = read_tracked_rides(&overlay, &overlay.common());
         REQUIRE(items[0].ride.has_value());
         const auto& i = items[0].ride->info;
         CHECK(i.type_id == 3);
@@ -133,7 +133,7 @@ TEST_CASE("tracked rides give their operating defaults, 0x50 bytes further in in
         real(0x28, 3);
         real(0x2C, -6);
         const auto overlay = make_record_overlay(version, pool, "Ride:trr", bytes, { });
-        const auto items = read_tracked_rides(overlay, overlay.common());
+        const auto items = read_tracked_rides(&overlay, &overlay.common());
         REQUIRE(items[0].ride.has_value());
         REQUIRE(items[0].ride->operating.has_value());
         const auto& d = *items[0].ride->operating;
@@ -191,7 +191,7 @@ TEST_CASE("later tracked rides give their track rules and piece patterns")
     word(entries + 16, 0x100); // a piece of no group comes before it, and stays
     word(entries + 24, 2);
     const auto overlay = make_record_overlay(5, pool, "Ride:trr", bytes, { { entries + 12, "End:tks" } });
-    const auto items = read_tracked_rides(overlay, overlay.common());
+    const auto items = read_tracked_rides(&overlay, &overlay.common());
     REQUIRE(items[0].ride.has_value());
     const auto& r = items[0].ride->rules;
     CHECK(r.flags == 0x200);

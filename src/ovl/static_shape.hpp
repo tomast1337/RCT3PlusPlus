@@ -111,6 +111,6 @@ namespace rct3::ovl
 
     /// Static shapes of one part of an overlay: pointer symbols tagged "shs". Views and spans in the result
     /// point into the overlay's bytes.
-    [[nodiscard]] std::vector<StaticShapeItem> read_static_shapes(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<StaticShapeItem> read_static_shapes(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

@@ -61,10 +61,10 @@ namespace rct3::park::ground
 
     std::expected<usize, std::string> add_path_images(GroundImages& images, const std::filesystem::path& path, std::string_view style, u8 index)
     {
-        auto overlay = ovl::Overlay::load(path);
+        auto overlay = ovl::Overlay::load(&path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
-        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(*overlay);
+        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(&*overlay);
         usize missing = 2;
         for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
         {
@@ -76,7 +76,7 @@ namespace rct3::park::ground
                 {
                     if (!item.texture || item.name != std::format("Path_{}_Ground{}", style, paint == GroundPaint::PathA ? 'A' : 'B'))
                         continue;
-                    if (auto image = pixels.first_frame(*item.texture))
+                    if (auto image = pixels.first_frame(&*item.texture))
                     {
                         images.insert_or_assign(ground_key(paint, index), std::move(*image));
                         --missing;
@@ -89,10 +89,10 @@ namespace rct3::park::ground
 
     std::expected<bool, std::string> add_named_image(GroundImages& images, const std::filesystem::path& path, std::string_view name, std::string_view key)
     {
-        auto overlay = ovl::Overlay::load(path);
+        auto overlay = ovl::Overlay::load(&path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
-        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(*overlay);
+        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(&*overlay);
         for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
         {
             if (!part)
@@ -101,7 +101,7 @@ namespace rct3::park::ground
             {
                 if (!item.texture || item.name != name)
                     continue;
-                if (auto image = pixels.first_frame(*item.texture))
+                if (auto image = pixels.first_frame(&*item.texture))
                 {
                     images.insert_or_assign(std::string(key), std::move(*image));
                     return true;
@@ -143,7 +143,7 @@ namespace rct3::park::ground
 
     std::expected<bool, std::string> add_queue_image(GroundImages& images, const std::filesystem::path& path, const QueuePainting& painting, u8 index)
     {
-        auto overlay = ovl::Overlay::load(path);
+        auto overlay = ovl::Overlay::load(&path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
         std::vector<ovl::FlexiTextureItem> items;
@@ -152,7 +152,7 @@ namespace rct3::park::ground
         {
             if (!part)
                 continue;
-            for (ovl::FlexiTextureItem& item : ovl::read_flexi_textures(*overlay, *part))
+            for (ovl::FlexiTextureItem& item : ovl::read_flexi_textures(&*overlay, &*part))
             {
                 if (!item.texture || item.texture->frames.empty())
                     continue;
@@ -217,18 +217,18 @@ namespace rct3::park::ground
 
     std::expected<std::optional<TunnelPictures>, std::string> load_tunnel_pictures(const std::filesystem::path& path, const TunnelStyle& style)
     {
-        auto overlay = ovl::Overlay::load(path);
+        auto overlay = ovl::Overlay::load(&path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
         for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
         {
             if (!part)
                 continue;
-            for (const ovl::FlexiTextureItem& item : ovl::read_flexi_textures(*overlay, *part))
+            for (const ovl::FlexiTextureItem& item : ovl::read_flexi_textures(&*overlay, &*part))
             {
                 if (!item.texture || item.texture->frames.empty())
                     continue;
-                const auto picture = ovl::texture::decode_flexi_frame(item.texture->frames.front());
+                const auto picture = ovl::texture::decode_flexi_frame(&item.texture->frames.front());
                 if (!picture)
                     continue;
                 return TunnelPictures { cut_out(*picture, style.wall), cut_out(*picture, style.ceiling) };
@@ -264,10 +264,10 @@ namespace rct3::park::ground
 
     std::expected<usize, std::string> add_ground_images(GroundImages& images, const std::filesystem::path& path)
     {
-        auto overlay = ovl::Overlay::load(path);
+        auto overlay = ovl::Overlay::load(&path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
-        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(*overlay);
+        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(&*overlay);
 
         std::map<std::string, ovl::texture::Texture, std::less<>> textures;
         for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
@@ -286,10 +286,10 @@ namespace rct3::park::ground
         {
             if (!part)
                 continue;
-            for (const ovl::TerrainTypeEntry& entry : ovl::read_terrain_types(*overlay, *part))
+            for (const ovl::TerrainTypeEntry& entry : ovl::read_terrain_types(&*overlay, &*part))
             {
                 const auto source = entry.terrain ? textures.find(entry.terrain->texture) : textures.end();
-                auto image = source == textures.end() ? std::nullopt : pixels.first_frame(source->second);
+                auto image = source == textures.end() ? std::nullopt : pixels.first_frame(&source->second);
                 if (!image || entry.terrain->index > std::numeric_limits<u8>::max())
                 {
                     ++missing;
@@ -303,7 +303,7 @@ namespace rct3::park::ground
 
     std::expected<std::vector<GroundSurface>, std::string> ground_surfaces(const std::filesystem::path& path, GroundPaint paint)
     {
-        auto overlay = ovl::Overlay::load(path);
+        auto overlay = ovl::Overlay::load(&path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
         std::vector<GroundSurface> out;
@@ -311,7 +311,7 @@ namespace rct3::park::ground
         {
             if (!part)
                 continue;
-            for (const ovl::TerrainTypeEntry& entry : ovl::read_terrain_types(*overlay, *part))
+            for (const ovl::TerrainTypeEntry& entry : ovl::read_terrain_types(&*overlay, &*part))
             {
                 if (entry.terrain && ground_paint(entry.name) == paint && entry.terrain->index <= std::numeric_limits<u8>::max())
                     out.push_back({ static_cast<u8>(entry.terrain->index), std::string(entry.terrain->label_name), std::string(entry.terrain->help_name) });

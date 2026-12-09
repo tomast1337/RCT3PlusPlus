@@ -45,7 +45,7 @@ namespace rct3::park
 
     std::optional<BirdModel> read_bird_model(const std::filesystem::path& path, std::string_view mesh_name, std::string_view picture)
     {
-        auto overlay = ovl::Overlay::load(path);
+        auto overlay = ovl::Overlay::load(&path);
         if (!overlay)
             return std::nullopt;
         BirdModel model;
@@ -72,7 +72,7 @@ namespace rct3::park
                     model.motions[m] = a;
         for (ovl::FrameAnimation& a : model.mesh.animations)
             a.name = { };
-        const auto pixels = ovl::texture::TexturePixels::index(*overlay);
+        const auto pixels = ovl::texture::TexturePixels::index(&*overlay);
         for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
         {
             if (!part)
@@ -81,7 +81,7 @@ namespace rct3::park
             {
                 if (item.texture && lower(item.name) == lower(picture) && model.picture.pixels.empty())
                 {
-                    if (auto image = pixels.first_frame(*item.texture))
+                    if (auto image = pixels.first_frame(&*item.texture))
                         model.picture = std::move(*image);
                 }
             }
@@ -119,8 +119,8 @@ namespace rct3::park
             if (motion.times.empty())
                 continue;
             const person::KeyBlend blend = person::blend_keys(motion.times, bird.time.value, repeats(bird.motion));
-            const ovl::FrameKey from = ovl::decode_key(frames, motion, blend.from);
-            const ovl::FrameKey to = ovl::decode_key(frames, motion, blend.to);
+            const ovl::FrameKey from = ovl::decode_key(&frames, &motion, blend.from);
+            const ovl::FrameKey to = ovl::decode_key(&frames, &motion, blend.to);
             if (from.points.size() != frames.points || to.points.size() != frames.points || from.normals.size() != frames.normals || to.normals.size() != frames.normals)
                 continue;
             Run& run = runs[bird.model->picture_key];

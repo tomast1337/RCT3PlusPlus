@@ -29,6 +29,6 @@ namespace rct3::ovl
     /// Special attractions of one part of an overlay: pointer symbols tagged "sat". Items are 52 bytes in
     /// version 1 files and 80 bytes in version 5 files. The part after the fields shared by all
     /// attractions is not interpreted. Views in the result point into the overlay's bytes.
-    [[nodiscard]] std::vector<SpecialAttractionItem> read_special_attractions(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<SpecialAttractionItem> read_special_attractions(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

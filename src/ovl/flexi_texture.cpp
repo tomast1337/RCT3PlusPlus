@@ -22,7 +22,7 @@ namespace rct3::ovl
             return v;
         }
 
-        std::optional<FlexiFrame> read_frame(const AddressSpace& space, std::span<const std::byte> raw)
+        std::optional<FlexiFrame> read_frame(const AddressSpace* space, std::span<const std::byte> raw)
         {
             FlexiFrame frame;
             frame.log2_size = u32_at(raw, 0);
@@ -30,7 +30,7 @@ namespace rct3::ovl
             frame.height = u32_at(raw, 8);
             frame.flags = u32_at(raw, 12);
 
-            const auto palette = space.bytes_at(u32_at(raw, 16), kFlexiPaletteSize);
+            const auto palette = space->bytes_at(u32_at(raw, 16), kFlexiPaletteSize);
             if (!palette)
                 return std::nullopt;
             frame.palette = *palette;
@@ -39,14 +39,14 @@ namespace rct3::ovl
             if (plane > UINT32_MAX)
                 return std::nullopt;
 
-            const auto pixels = space.bytes_at(u32_at(raw, 20), static_cast<usize>(plane));
+            const auto pixels = space->bytes_at(u32_at(raw, 20), static_cast<usize>(plane));
             if (!pixels)
                 return std::nullopt;
             frame.pixels = *pixels;
 
             if (const u32 alpha_address = u32_at(raw, 24); alpha_address != 0)
             {
-                const auto alpha = space.bytes_at(alpha_address, static_cast<usize>(plane));
+                const auto alpha = space->bytes_at(alpha_address, static_cast<usize>(plane));
                 if (!alpha)
                     return std::nullopt;
                 frame.alpha = *alpha;
@@ -54,9 +54,9 @@ namespace rct3::ovl
             return frame;
         }
 
-        std::optional<FlexiTexture> read_texture(const AddressSpace& space, u32 address)
+        std::optional<FlexiTexture> read_texture(const AddressSpace* space, u32 address)
         {
-            const auto header = space.bytes_at(address, kHeaderSize);
+            const auto header = space->bytes_at(address, kHeaderSize);
             if (!header)
                 return std::nullopt;
 
@@ -77,7 +77,7 @@ namespace rct3::ovl
 
             if (sequence_count != 0)
             {
-                const auto raw = space.bytes_at(sequence_address, usize { sequence_count } * 4);
+                const auto raw = space->bytes_at(sequence_address, usize { sequence_count } * 4);
                 if (!raw)
                     return std::nullopt;
                 texture.sequence.reserve(sequence_count);
@@ -92,7 +92,7 @@ namespace rct3::ovl
 
             if (frame_count != 0)
             {
-                const auto raw = space.bytes_at(frame_address, usize { frame_count } * kFrameSize);
+                const auto raw = space->bytes_at(frame_address, usize { frame_count } * kFrameSize);
                 if (!raw)
                     return std::nullopt;
                 texture.frames.reserve(frame_count);
@@ -109,18 +109,18 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<FlexiTextureItem> read_flexi_textures(const Overlay& overlay, const Part& part)
+    std::vector<FlexiTextureItem> read_flexi_textures(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
+        const AddressSpace space = overlay->space();
         std::vector<FlexiTextureItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag != kFlexiTag)
                 continue;
-            items.push_back({ parts.name, read_texture(space, symbol.data) });
+            items.push_back({ parts.name, read_texture(&space, symbol.data) });
         }
         return items;
     }

@@ -146,7 +146,8 @@ namespace rct3::park::object
             auto it = open.find(path);
             if (it == open.end())
             {
-                auto overlay = ovl::Overlay::load(index.file(path));
+                const std::filesystem::path overlay_path = index.file(path);
+                auto overlay = ovl::Overlay::load(&overlay_path);
                 std::unique_ptr<OpenFile> file;
                 if (overlay)
                     file = std::make_unique<OpenFile>(OpenFile { std::move(*overlay), { }, { }, { }, { }, { }, { }, { }, { }, { }, { } });
@@ -183,23 +184,23 @@ namespace rct3::park::object
 
         const ovl::SceneryItem* item_in(OpenFile& f, std::string_view name)
         {
-            return lookup(entries(f.items, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::SceneryItem>(ovl::read_scenery_items(o, p), &ovl::SceneryItemEntry::item); }), name);
+            return lookup(entries(f.items, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::SceneryItem>(ovl::read_scenery_items(&o, &p), &ovl::SceneryItemEntry::item); }), name);
         }
         const ovl::SceneryVisual* visual_in(OpenFile& f, std::string_view name)
         {
-            return lookup(entries(f.visuals, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::SceneryVisual>(ovl::read_scenery_visuals(o, p), &ovl::SceneryVisualItem::visual); }), name);
+            return lookup(entries(f.visuals, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::SceneryVisual>(ovl::read_scenery_visuals(&o, &p), &ovl::SceneryVisualItem::visual); }), name);
         }
         const ovl::StaticShape* static_in(OpenFile& f, std::string_view name)
         {
-            return lookup(entries(f.statics, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::StaticShape>(ovl::read_static_shapes(o, p), &ovl::StaticShapeItem::shape); }), name);
+            return lookup(entries(f.statics, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::StaticShape>(ovl::read_static_shapes(&o, &p), &ovl::StaticShapeItem::shape); }), name);
         }
         const ovl::BoneShape* bone_in(OpenFile& f, std::string_view name)
         {
-            return lookup(entries(f.bones, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::BoneShape>(ovl::read_bone_shapes(o, p), &ovl::BoneShapeItem::shape); }), name);
+            return lookup(entries(f.bones, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::BoneShape>(ovl::read_bone_shapes(&o, &p), &ovl::BoneShapeItem::shape); }), name);
         }
         const ovl::BoneAnim* anim_in(OpenFile& f, std::string_view name)
         {
-            return lookup(entries(f.anims, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::BoneAnim>(ovl::read_bone_anims(o, p), &ovl::BoneAnimItem::anim); }), name);
+            return lookup(entries(f.anims, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::BoneAnim>(ovl::read_bone_anims(&o, &p), &ovl::BoneAnimItem::anim); }), name);
         }
 
         constexpr std::string_view kSeat = "peep";     ///< A bone so named and numbered is where a rider sits
@@ -338,20 +339,20 @@ namespace rct3::park::object
 
         const ovl::FlexiTexture* texture_in(OpenFile& f, std::string_view name)
         {
-            return lookup(entries(f.textures, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::FlexiTexture>(ovl::read_flexi_textures(o, p), &ovl::FlexiTextureItem::texture); }), name);
+            return lookup(entries(f.textures, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::FlexiTexture>(ovl::read_flexi_textures(&o, &p), &ovl::FlexiTextureItem::texture); }), name);
         }
         const ovl::RideTrain* train_in(OpenFile& f, std::string_view name)
         {
-            return lookup(entries(f.trains, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::RideTrain>(ovl::read_ride_trains(o, p), &ovl::RideTrainItem::train); }), name);
+            return lookup(entries(f.trains, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::RideTrain>(ovl::read_ride_trains(&o, &p), &ovl::RideTrainItem::train); }), name);
         }
         const ovl::RideCar* car_in(OpenFile& f, std::string_view name)
         {
-            return lookup(entries(f.cars, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::RideCar>(ovl::read_ride_cars(o, p), &ovl::RideCarItem::car); }), name);
+            return lookup(entries(f.cars, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::RideCar>(ovl::read_ride_cars(&o, &p), &ovl::RideCarItem::car); }), name);
         }
 
         const ByName<ovl::TrackSection>& sections_in(OpenFile& f)
         {
-            return entries(f.sections, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::TrackSection>(ovl::read_track_sections(o, p), &ovl::TrackSectionItem::section); });
+            return entries(f.sections, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::TrackSection>(ovl::read_track_sections(&o, &p), &ovl::TrackSectionItem::section); });
         }
         const ovl::TrackSection* section_in(OpenFile& f, std::string_view name)
         {
@@ -359,7 +360,7 @@ namespace rct3::park::object
         }
         const ovl::Spline* spline_in(OpenFile& f, std::string_view name)
         {
-            return lookup(entries(f.splines, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::Spline>(ovl::read_splines(o, p), &ovl::SplineItem::spline); }), name);
+            return lookup(entries(f.splines, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::Spline>(ovl::read_splines(&o, &p), &ovl::SplineItem::spline); }), name);
         }
 
         /// The walkways of a flat ride in `f`: the spline whose name ends in "loop", and those ending in "path"
@@ -372,7 +373,7 @@ namespace rct3::park::object
                 for (usize s = 0; s + 1 < spline.nodes.size(); ++s)
                     for (i32 k = 0; k < kSteps; ++k)
                     {
-                        const auto p = ovl::spline_point(spline, s, static_cast<f32>(k) / kSteps);
+                        const auto p = ovl::spline_point(&spline, s, static_cast<f32>(k) / kSteps);
                         out.emplace_back(p[0], p[1], p[2]);
                     }
                 if (!spline.nodes.empty())
@@ -382,7 +383,7 @@ namespace rct3::park::object
             const auto ends_with = [](std::string_view name, std::string_view end) { return name.size() >= end.size() && strings::equals_ignoring_case(name.substr(name.size() - end.size()), end); };
             ride::Walkways ways;
             std::vector<std::pair<i32, std::vector<glm::vec3>>> paths;
-            for (const auto& [name, spline] : entries(f.splines, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::Spline>(ovl::read_splines(o, p), &ovl::SplineItem::spline); }))
+            for (const auto& [name, spline] : entries(f.splines, f.overlay, [](const ovl::Overlay& o, const ovl::Part& p) { return pairs<ovl::Spline>(ovl::read_splines(&o, &p), &ovl::SplineItem::spline); }))
             {
                 const usize digits = name.size() - std::min(name.size(), name.find_last_not_of("0123456789") + 1);
                 const std::string_view stem = name.substr(0, name.size() - digits);

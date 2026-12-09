@@ -45,7 +45,7 @@ namespace rct3::ovl
 
     /// The point a fraction `t` (0 to 1) of the way along segment `segment` of `spline`, by the curve's
     /// parameter rather than its length. Segment must be below `nodes.size() - 1`.
-    [[nodiscard]] std::array<f32, 3> spline_point(const Spline& spline, usize segment, f32 t);
+    [[nodiscard]] std::array<f32, 3> spline_point(const Spline* spline, usize segment, f32 t);
 
     struct SplineItem
     {
@@ -54,6 +54,6 @@ namespace rct3::ovl
     };
 
     /// Splines of one part of an overlay: pointer symbols tagged "spl".
-    [[nodiscard]] std::vector<SplineItem> read_splines(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<SplineItem> read_splines(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

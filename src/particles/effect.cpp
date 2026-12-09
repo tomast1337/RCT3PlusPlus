@@ -122,7 +122,7 @@ namespace rct3::particles
         const auto file = save::read_save(data, { .verify_checksum = false });
         if (!file)
             return std::unexpected(EffectError::Container);
-        const save::ObjectIndex index(*file);
+        const save::ObjectIndex index(&*file);
         const auto class_of = [&](const save::Object& o) { return o.class_index < file->classes.size() ? file->classes[o.class_index].name : std::string_view { }; };
         const auto root = std::ranges::find_if(file->objects, [&](const save::Object& o) { return class_of(o) == kEffectClass; });
         if (root == file->objects.end())
@@ -158,7 +158,7 @@ namespace rct3::particles
             return at->second;
         };
 
-        const auto base = save::decode_object(*file, *root);
+        const auto base = save::decode_object(&*file, &*root);
         if (!base)
             return std::unexpected(EffectError::BadObject);
         effect.lifetime = number(*base, "Lifetime", effect.lifetime);
@@ -181,7 +181,7 @@ namespace rct3::particles
         {
             const auto [id, is_particle] = pending.back();
             pending.pop_back();
-            const auto o = save::decode_object(*file, *index.find(id));
+            const auto o = save::decode_object(&*file, &(*index.find(id)));
             if (!o)
                 return std::unexpected(EffectError::BadObject);
             if (!is_particle)

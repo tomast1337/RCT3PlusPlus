@@ -31,7 +31,7 @@ namespace rct3::ovl
         }
 
         /// The strings of the list of `count` string pointers at `address`; empty when it does not fit.
-        std::vector<std::string_view> strings(const AddressSpace& space, const ReferenceIndex& refs, u32 count, u32 address)
+        std::vector<std::string_view> strings(const AddressSpace* space, const ReferenceIndex* refs, u32 count, u32 address)
         {
             std::vector<std::string_view> out;
             const auto list = count == 0 ? std::nullopt : ItemRecord::open(space, refs, address, usize { count } * 4);
@@ -42,14 +42,14 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<TrackSectionItem> read_track_sections(const Overlay& overlay, const Part& part)
+    std::vector<TrackSectionItem> read_track_sections(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceIndex refs(part, space);
-        const OvlLayout layout = part.file.header.layout;
+        const AddressSpace space = overlay->space();
+        const ReferenceIndex refs(part, &space);
+        const OvlLayout layout = part->file.header.layout;
 
         std::vector<TrackSectionItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
@@ -59,7 +59,7 @@ namespace rct3::ovl
 
             TrackSectionItem item { parts.name, std::nullopt };
             const auto size = record_size(layout);
-            if (const auto record = ItemRecord::open(space, refs, symbol.data, size))
+            if (const auto record = ItemRecord::open(&space, &refs, symbol.data, size))
             {
                 TrackSection s;
                 s.name = record->text(0x00);
@@ -89,7 +89,7 @@ namespace rct3::ovl
                 const bool spans = (s.flags[0] & 0x400000) != 0 && (layout != OvlLayout::NoStream ? record->read_u32(0xE4) : 0) >= 2;
                 const usize entry = spans ? 20 : 12;
                 const u32 pushes = record->read_u32(0x70);
-                if (const auto list = pushes == 0 ? std::nullopt : ItemRecord::open(space, refs, record->read_u32(0x74), usize { pushes } * entry))
+                if (const auto list = pushes == 0 ? std::nullopt : ItemRecord::open(&space, &refs, record->read_u32(0x74), usize { pushes } * entry))
                     for (u32 i = 0; i < pushes; ++i)
                     {
                         const usize at = i * entry;
@@ -105,12 +105,12 @@ namespace rct3::ovl
                     if (const f32 drop_off = record->real(0x124); drop_off >= 0)
                         s.drop_off = drop_off;
                     const u32 count = record->read_u32(0xF4);
-                    if (const auto list = count == 0 ? std::nullopt : ItemRecord::open(space, refs, record->read_u32(0xF8), usize { count } * 16))
+                    if (const auto list = count == 0 ? std::nullopt : ItemRecord::open(&space, &refs, record->read_u32(0xF8), usize { count } * 16))
                         for (u32 i = 0; i < count; ++i)
                             s.squares.push_back({ list->read_i32(i * 16), list->read_i32(i * 16 + 4), list->read_i32(i * 16 + 8), list->read_u32(i * 16 + 12) });
                     for (usize end = 0; end < 2; ++end)
                     {
-                        const auto list = [&](usize at) { return strings(space, refs, record->read_u32(at + end * 8), record->read_u32(at + end * 8 + 4)); };
+                        const auto list = [&](usize at) { return strings(&space, &refs, record->read_u32(at + end * 8), record->read_u32(at + end * 8 + 4)); };
                         s.tags[end] = { list(0x13C), list(0x14C), list(0x15C) };
                     }
                 }

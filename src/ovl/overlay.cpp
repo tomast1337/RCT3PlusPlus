@@ -20,9 +20,9 @@ namespace rct3::ovl
         constexpr std::string_view kCommonSuffix = ".common.ovl";
         constexpr std::string_view kUniqueSuffix = ".unique.ovl";
 
-        bool ends_with(const std::string& s, std::string_view suffix)
+        bool ends_with(const std::string* s, std::string_view suffix)
         {
-            return s.size() >= suffix.size() && std::string_view(s).substr(s.size() - suffix.size()) == suffix;
+            return s->size() >= suffix.size() && std::string_view(*s).substr(s->size() - suffix.size()) == suffix;
         }
 
         struct PairPaths
@@ -32,24 +32,24 @@ namespace rct3::ovl
         };
 
         // `X.common.ovl`, `X.unique.ovl` and the bare stem `X` all name the same pair.
-        PairPaths pair_paths(const fs::path& path)
+        PairPaths pair_paths(const fs::path* path)
         {
-            std::string name = path.string();
-            if (ends_with(name, kCommonSuffix))
+            std::string name = path->string();
+            if (ends_with(&name, kCommonSuffix))
                 name.resize(name.size() - kCommonSuffix.size());
-            else if (ends_with(name, kUniqueSuffix))
+            else if (ends_with(&name, kUniqueSuffix))
                 name.resize(name.size() - kUniqueSuffix.size());
             return { fs::path(name + std::string(kCommonSuffix)), fs::path(name + std::string(kUniqueSuffix)) };
         }
 
-        std::expected<std::vector<std::byte>, Error> read_file(const fs::path& path)
+        std::expected<std::vector<std::byte>, Error> read_file(const fs::path* path)
         {
             std::error_code ec;
-            const auto size = fs::file_size(path, ec);
+            const auto size = fs::file_size(*path, ec);
             if (ec)
                 return std::unexpected(Error::Io);
 
-            std::ifstream in(path, std::ios::binary);
+            std::ifstream in(*path, std::ios::binary);
             if (!in)
                 return std::unexpected(Error::Io);
             std::vector<std::byte> bytes(size);
@@ -74,15 +74,15 @@ namespace rct3::ovl
             // Names usually live in the common file's string table, so both files share one space.
             AddressSpace space;
             if (common)
-                space.add(common->file, common->bytes, common->base);
-            space.add(part.file, part.bytes, base);
+                space.add(&common->file, common->bytes, common->base);
+            space.add(&part.file, part.bytes, base);
 
-            auto symbols = read_symbols(part.file, part.bytes, space);
+            auto symbols = read_symbols(&part.file, part.bytes, &space);
             if (!symbols)
                 return std::unexpected(symbols.error());
             part.symbols = std::move(*symbols);
 
-            auto loaders = read_loaders(part.file, part.bytes);
+            auto loaders = read_loaders(&part.file, part.bytes);
             if (!loaders)
                 return std::unexpected(loaders.error());
             part.loaders = std::move(*loaders);
@@ -110,21 +110,21 @@ namespace rct3::ovl
         return overlay;
     }
 
-    std::expected<Overlay, Error> Overlay::load(const fs::path& path)
+    std::expected<Overlay, Error> Overlay::load(const fs::path* path)
     {
         const PairPaths paths = pair_paths(path);
 
         std::error_code ec;
         if (!fs::exists(paths.common, ec))
             return std::unexpected(Error::MissingFile);
-        auto common = read_file(paths.common);
+        auto common = read_file(&paths.common);
         if (!common)
             return std::unexpected(common.error());
 
         std::optional<std::vector<std::byte>> unique;
         if (fs::exists(paths.unique, ec))
         {
-            auto bytes = read_file(paths.unique);
+            auto bytes = read_file(&paths.unique);
             if (!bytes)
                 return std::unexpected(bytes.error());
             unique = std::move(*bytes);
@@ -135,16 +135,16 @@ namespace rct3::ovl
     AddressSpace Overlay::space() const
     {
         AddressSpace space;
-        space.add(common_.file, common_.bytes, common_.base);
+        space.add(&common_.file, common_.bytes, common_.base);
         if (unique_)
-            space.add(unique_->file, unique_->bytes, unique_->base);
+            space.add(&unique_->file, unique_->bytes, unique_->base);
         return space;
     }
 
-    bool lists_loader(const std::filesystem::path& file, std::string_view tag)
+    bool lists_loader(const std::filesystem::path* file, std::string_view tag)
     {
         constexpr usize kHeaderBytes = 64 * 1024; ///< Ample for an OVL header and its loader table
-        std::ifstream in(file, std::ios::binary);
+        std::ifstream in(*file, std::ios::binary);
         std::vector<char> head(kHeaderBytes);
         in.read(head.data(), static_cast<std::streamsize>(head.size()));
         head.resize(static_cast<usize>(in.gcount()));

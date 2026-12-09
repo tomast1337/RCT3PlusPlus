@@ -107,7 +107,7 @@ namespace
 TEST_CASE("research categories expose kind, texts and levels")
 {
     const auto overlay = make(block(), references());
-    const auto categories = read_research_categories(overlay, overlay.common());
+    const auto categories = read_research_categories(&overlay, &overlay.common());
     REQUIRE(categories.size() == 3);
 
     CHECK(categories[0].name == "Alpha");
@@ -126,7 +126,7 @@ TEST_CASE("research categories expose kind, texts and levels")
 TEST_CASE("a research category with two prerequisites reads both names and levels")
 {
     const auto overlay = make(block(), references());
-    const auto categories = read_research_categories(overlay, overlay.common());
+    const auto categories = read_research_categories(&overlay, &overlay.common());
     REQUIRE(categories.size() == 3);
     REQUIRE(categories[1].category.has_value());
     const auto& rows = categories[1].category->prerequisites;
@@ -146,7 +146,7 @@ TEST_CASE("research category edge cases")
         data[10 * 4 + 24] = std::byte { 0xF0 }; // slot pointer of Beta moved far away
         data[10 * 4 + 25] = std::byte { 0xF0 };
         const auto overlay = make(data, references());
-        const auto categories = read_research_categories(overlay, overlay.common());
+        const auto categories = read_research_categories(&overlay, &overlay.common());
         REQUIRE(categories.size() == 3);
         CHECK_FALSE(categories[1].category.has_value());
         CHECK(categories[0].category.has_value());
@@ -158,7 +158,7 @@ TEST_CASE("research category edge cases")
         for (usize i = 0; i < 4; ++i)
             data[10 * 4 + 20 + i] = std::byte { 0xFF };
         const auto overlay = make(data, references());
-        const auto categories = read_research_categories(overlay, overlay.common());
+        const auto categories = read_research_categories(&overlay, &overlay.common());
         CHECK_FALSE(categories[1].category.has_value());
     }
 
@@ -167,7 +167,7 @@ TEST_CASE("research category edge cases")
         auto data = block();
         data.resize(90);
         const auto overlay = make(data, references());
-        const auto categories = read_research_categories(overlay, overlay.common());
+        const auto categories = read_research_categories(&overlay, &overlay.common());
         REQUIRE(categories.size() == 3);
         CHECK_FALSE(categories[2].category.has_value());
     }
@@ -176,7 +176,7 @@ TEST_CASE("research category edge cases")
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block() }, { symbol("Beta:rcg", 40) } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
-        const auto categories = read_research_categories(*overlay, overlay->common());
+        const auto categories = read_research_categories(&*overlay, &overlay->common());
         REQUIRE(categories[0].category.has_value());
         CHECK(categories[0].category->prerequisites.size() == 2);
         CHECK(categories[0].category->prerequisites[0].category.empty());

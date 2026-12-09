@@ -91,9 +91,9 @@ namespace rct3::ovl
     };
 
     /// Carried items of one part of an overlay: pointer symbols tagged "cid". Views point into the overlay.
-    [[nodiscard]] std::vector<CarriedItemEntry> read_carried_items(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<CarriedItemEntry> read_carried_items(const Overlay* overlay, const Part* part);
 
     /// Carried item extras of one part of an overlay: pointer symbols tagged "ced".
-    [[nodiscard]] std::vector<CarriedItemExtraEntry> read_carried_item_extras(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<CarriedItemExtraEntry> read_carried_item_extras(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

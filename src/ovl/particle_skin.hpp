@@ -33,6 +33,6 @@ namespace rct3::ovl
 
     /// Particle skin items of one part of an overlay: pointer symbols tagged "psi". Views in the result point
     /// into the overlay's bytes.
-    [[nodiscard]] std::vector<ParticleSkinItem> read_particle_skins(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<ParticleSkinItem> read_particle_skins(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

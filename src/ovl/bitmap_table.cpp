@@ -31,23 +31,23 @@ namespace rct3::ovl
             return v;
         }
 
-        std::optional<std::span<const std::byte>> chunk_bytes(const Part& part, const Chunk& chunk)
+        std::optional<std::span<const std::byte>> chunk_bytes(const Part* part, Chunk chunk)
         {
-            if (chunk.file_offset > part.bytes.size() || part.bytes.size() - chunk.file_offset < chunk.size)
+            if (chunk.file_offset > part->bytes.size() || part->bytes.size() - chunk.file_offset < chunk.size)
             {
                 return std::nullopt;
             }
-            return std::span<const std::byte>(part.bytes).subspan(chunk.file_offset, chunk.size);
+            return std::span<const std::byte>(part->bytes).subspan(chunk.file_offset, chunk.size);
         }
 
-        std::optional<BitmapTable> read_table(const Overlay& overlay, const Part& part, usize row)
+        std::optional<BitmapTable> read_table(const Overlay* overlay, const Part* part, usize row)
         {
-            const LoaderEntry& entry = part.loaders.entries[row];
-            const auto& chunks = part.loaders.extra[row];
+            const LoaderEntry& entry = part->loaders.entries[row];
+            const auto& chunks = part->loaders.extra[row];
             if (chunks.size() != 2)
                 return std::nullopt;
 
-            const auto header = overlay.space().bytes_at(entry.data, kRowDataSize);
+            const auto header = overlay->space().bytes_at(entry.data, kRowDataSize);
             if (!header)
                 return std::nullopt;
             const u32 count = u32_at(*header, 4);
@@ -131,13 +131,13 @@ namespace rct3::ovl
         return total;
     }
 
-    std::vector<BitmapTableItem> read_bitmap_tables(const Overlay& overlay, const Part& part)
+    std::vector<BitmapTableItem> read_bitmap_tables(const Overlay* overlay, const Part* part)
     {
         std::vector<BitmapTableItem> items;
-        const auto& loaders = part.file.header.loaders;
-        for (usize row = 0; row < part.loaders.entries.size(); ++row)
+        const auto& loaders = part->file.header.loaders;
+        for (usize row = 0; row < part->loaders.entries.size(); ++row)
         {
-            const u32 type = part.loaders.entries[row].loader_type;
+            const u32 type = part->loaders.entries[row].loader_type;
             if (type >= loaders.size() || loaders[type].tag != kTableTag)
                 continue;
             items.push_back({ row, read_table(overlay, part, row) });

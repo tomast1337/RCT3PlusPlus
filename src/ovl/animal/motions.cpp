@@ -22,7 +22,7 @@ namespace rct3::ovl::animal
     std::vector<AnimalMotionsItem> read_animal_motions(const Overlay& overlay, const Part& part)
     {
         const AddressSpace space = overlay.space();
-        const ReferenceIndex refs(part, space);
+        const ReferenceIndex refs(&part, &space);
         std::vector<AnimalMotionsItem> items;
         for (const auto& symbol : part.symbols)
         {
@@ -32,10 +32,10 @@ namespace rct3::ovl::animal
             if (parts.tag != kTag)
                 continue;
             AnimalMotionsItem item { parts.name, std::nullopt };
-            const auto record = ItemRecord::open(space, refs, symbol.data, kSize);
+            const auto record = ItemRecord::open(&space, &refs, symbol.data, kSize);
             const u32 count = record ? record->read_u32(kCount) : 0;
-            const auto animations = record && count <= kMaxSlots ? ItemRecord::open(space, refs, record->read_u32(kAnimations), usize { count } * 4) : std::nullopt;
-            const auto seconds = record && count <= kMaxSlots ? ItemRecord::open(space, refs, record->read_u32(kSeconds), usize { count } * 4) : std::nullopt;
+            const auto animations = record && count <= kMaxSlots ? ItemRecord::open(&space, &refs, record->read_u32(kAnimations), usize { count } * 4) : std::nullopt;
+            const auto seconds = record && count <= kMaxSlots ? ItemRecord::open(&space, &refs, record->read_u32(kSeconds), usize { count } * 4) : std::nullopt;
             if (animations && seconds)
             {
                 AnimalMotions m;

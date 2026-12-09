@@ -35,16 +35,16 @@ namespace rct3::ovl
         constexpr usize kSocketKeySize = 16;
 
         /// The point a key packs into `word`, eleven bits across, ten up and eleven along from the top bit down.
-        std::array<f32, 3> unpack_point(const FrameAnimation& animation, u32 word)
+        std::array<f32, 3> unpack_point(const FrameAnimation* animation, u32 word)
         {
             const std::array<u32, 3> steps { word >> 21, (word >> 11) & 0x3FF, word & 0x7FF };
             std::array<f32, 3> point { };
             for (usize c = 0; c < 3; ++c)
-                point[c] = animation.offset[c] + static_cast<f32>(steps[c]) * animation.scale[c];
+                point[c] = animation->offset[c] + static_cast<f32>(steps[c]) * animation->scale[c];
             return point;
         }
 
-        std::optional<FrameAnimation> read_animation(const AddressSpace& space, std::span<const std::byte> raw, usize key_size, bool socket)
+        std::optional<FrameAnimation> read_animation(const AddressSpace* space, std::span<const std::byte> raw, usize key_size, bool socket)
         {
             FrameAnimation animation;
             for (usize c = 0; c < 3; ++c)
@@ -52,35 +52,35 @@ namespace rct3::ovl
                 animation.offset[c] = f32_at(raw, c * 4);
                 animation.scale[c] = f32_at(raw, 16 + c * 4);
             }
-            if (const auto name = space.cstring_at(u32_at(raw, 32)))
+            if (const auto name = space->cstring_at(u32_at(raw, 32)))
                 animation.name = *name;
             const u32 keys = u32_at(raw, 36);
             if (keys > kMaxElements)
                 return std::nullopt;
             if (keys == 0)
                 return animation;
-            const auto times = space.bytes_at(u32_at(raw, 40), usize { keys } * 4);
-            const auto data = space.bytes_at(u32_at(raw, 44), keys * key_size);
+            const auto times = space->bytes_at(u32_at(raw, 40), usize { keys } * 4);
+            const auto data = space->bytes_at(u32_at(raw, 44), keys * key_size);
             if (!times || !data)
                 return std::nullopt;
             animation.times.resize(keys);
             std::memcpy(animation.times.data(), times->data(), times->size());
             animation.keys.assign(data->begin(), data->end());
             // A socket without its track still marks a place, by its triangle.
-            if (const auto track = socket ? space.bytes_at(u32_at(raw, 48), keys * kSocketKeySize) : std::nullopt)
+            if (const auto track = socket ? space->bytes_at(u32_at(raw, 48), keys * kSocketKeySize) : std::nullopt)
             {
                 for (usize k = 0; k < keys; ++k)
                 {
                     const usize at = k * kSocketKeySize;
-                    animation.sockets.push_back({ { f32_at(*track, at), f32_at(*track, at + 4), f32_at(*track, at + 8) }, unpack_point(animation, u32_at(*track, at + 12)) });
+                    animation.sockets.push_back({ { f32_at(*track, at), f32_at(*track, at + 4), f32_at(*track, at + 8) }, unpack_point(&animation, u32_at(*track, at + 12)) });
                 }
             }
             return animation;
         }
 
-        std::optional<FrameMesh> read_mesh(const AddressSpace& space, u32 address)
+        std::optional<FrameMesh> read_mesh(const AddressSpace* space, u32 address)
         {
-            const auto header = space.bytes_at(address, kHeaderSize);
+            const auto header = space->bytes_at(address, kHeaderSize);
             if (!header)
                 return std::nullopt;
             FrameMesh mesh;
@@ -95,7 +95,7 @@ namespace rct3::ovl
 
             if (corners != 0)
             {
-                const auto raw = space.bytes_at(u32_at(*header, 24), usize { corners } * kCornerSize);
+                const auto raw = space->bytes_at(u32_at(*header, 24), usize { corners } * kCornerSize);
                 if (!raw)
                     return std::nullopt;
                 mesh.corners.resize(corners);
@@ -108,7 +108,7 @@ namespace rct3::ovl
             }
             if (indices != 0)
             {
-                const auto raw = space.bytes_at(u32_at(*header, 28), usize { indices } * 2);
+                const auto raw = space->bytes_at(u32_at(*header, 28), usize { indices } * 2);
                 if (!raw)
                     return std::nullopt;
                 mesh.indices.resize(indices);
@@ -116,7 +116,7 @@ namespace rct3::ovl
             }
             if (animations != 0)
             {
-                const auto raw = space.bytes_at(u32_at(*header, 36), usize { animations } * kAnimationSize);
+                const auto raw = space->bytes_at(u32_at(*header, 36), usize { animations } * kAnimationSize);
                 if (!raw)
                     return std::nullopt;
                 for (u32 i = 0; i < animations; ++i)
@@ -142,26 +142,26 @@ namespace rct3::ovl
                 continue;
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag == kMeshTag)
-                items.push_back({ parts.name, read_mesh(space, symbol.data) });
+                items.push_back({ parts.name, read_mesh(&space, symbol.data) });
         }
         return items;
     }
 
-    FrameKey decode_key(const FrameMesh& mesh, const FrameAnimation& animation, usize key)
+    FrameKey decode_key(const FrameMesh* mesh, const FrameAnimation* animation, usize key)
     {
         FrameKey out;
-        const usize size = mesh.key_size();
-        if (key >= animation.times.size() || (key + 1) * size > animation.keys.size())
+        const usize size = mesh->key_size();
+        if (key >= animation->times.size() || (key + 1) * size > animation->keys.size())
             return out;
-        const std::span<const std::byte> data = std::span(animation.keys).subspan(key * size, size);
-        out.points.reserve(mesh.points);
-        for (u32 i = 0; i < mesh.points; ++i)
+        const std::span<const std::byte> data = std::span(animation->keys).subspan(key * size, size);
+        out.points.reserve(mesh->points);
+        for (u32 i = 0; i < mesh->points; ++i)
         {
             out.points.push_back(unpack_point(animation, u32_at(data, usize { i } * 4)));
         }
-        out.normals.reserve(mesh.normals);
-        const usize normals = usize { mesh.points } * 4;
-        for (u32 i = 0; i < mesh.normals; ++i)
+        out.normals.reserve(mesh->normals);
+        const usize normals = usize { mesh->points } * 4;
+        for (u32 i = 0; i < mesh->normals; ++i)
         {
             std::array<f32, 3> normal { };
             for (usize c = 0; c < 3; ++c)

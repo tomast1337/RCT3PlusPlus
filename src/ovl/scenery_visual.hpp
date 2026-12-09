@@ -77,6 +77,6 @@ namespace rct3::ovl
 
     /// Scenery item visuals of one part of an overlay: pointer symbols tagged "svd". Views in the result
     /// point into the overlay's bytes.
-    [[nodiscard]] std::vector<SceneryVisualItem> read_scenery_visuals(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<SceneryVisualItem> read_scenery_visuals(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

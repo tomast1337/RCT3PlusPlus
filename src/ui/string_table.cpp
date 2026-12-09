@@ -22,7 +22,7 @@ namespace rct3::ui
 
     std::expected<StringTable, std::string> StringTable::load(const std::filesystem::path& path)
     {
-        auto overlay = ovl::Overlay::load(path);
+        auto overlay = ovl::Overlay::load(&path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
         StringTable table;
@@ -30,7 +30,7 @@ namespace rct3::ui
         {
             if (!part)
                 continue;
-            for (ovl::TextItem& item : ovl::read_texts(*overlay, *part))
+            for (ovl::TextItem& item : ovl::read_texts(&*overlay, &*part))
             {
                 if (item.value)
                     table.add(std::string(item.name), std::move(*item.value));

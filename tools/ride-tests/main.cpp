@@ -49,8 +49,8 @@ int main(int argc, char** argv)
             ++failed;
             continue;
         }
-        const save::ObjectIndex index(*file);
-        const auto rides = save::model::load_rides(*file, index);
+        const save::ObjectIndex index(&*file);
+        const auto rides = save::model::load_rides(&*file, &index);
         if (!rides)
         {
             out.error("{}: cannot load rides", argv[i]);

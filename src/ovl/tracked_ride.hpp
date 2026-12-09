@@ -134,6 +134,6 @@ namespace rct3::ovl
     /// operating defaults, the guests it makes room for and its track rules are read; the rest of its ride
     /// parameters are not interpreted yet. Views in the result
     /// point into the overlay's bytes.
-    [[nodiscard]] std::vector<TrackedRideItem> read_tracked_rides(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<TrackedRideItem> read_tracked_rides(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

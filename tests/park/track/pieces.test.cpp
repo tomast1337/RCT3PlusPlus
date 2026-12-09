@@ -471,7 +471,7 @@ TEST_CASE("a piece's middle line pairs its rails by length, not by how fast each
             f32 low = 0;
             f32 high = 1;
             for (i32 i = 0; i < 30; ++i)
-                (ovl::spline_point(left, 0, (low + high) / 2)[0] > x ? low : high) = (low + high) / 2;
+                (ovl::spline_point(&left, 0, (low + high) / 2)[0] > x ? low : high) = (low + high) / 2;
             marks[m] = static_cast<u8>(std::lround(low * 255));
         }
     }

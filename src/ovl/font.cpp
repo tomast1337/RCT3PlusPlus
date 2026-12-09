@@ -42,9 +42,9 @@ namespace rct3::ovl
             return v;
         }
 
-        std::optional<Font> read_font(const AddressSpace& space, const ReferenceNames& refs, u32 address)
+        std::optional<Font> read_font(const AddressSpace* space, const ReferenceNames* refs, u32 address)
         {
-            const auto raw = space.bytes_at(address, kItemSize);
+            const auto raw = space->bytes_at(address, kItemSize);
             if (!raw)
                 return std::nullopt;
 
@@ -55,7 +55,7 @@ namespace rct3::ovl
             // The file stores the end of the character range: for fonts with a code table `first_char` is 0 and
             // this is the glyph count.
             const u32 end_char = u32_at(*raw, 16);
-            font.texture = refs.find(address + kReferenceOffset, kTextureTag);
+            font.texture = refs->find(address + kReferenceOffset, kTextureTag);
             font.flag = u32_at(*raw, 28);
             font.weight = u32_at(*raw, 36);
 
@@ -74,13 +74,13 @@ namespace rct3::ovl
             if (glyph_count > kMaxGlyphs)
                 return std::nullopt;
 
-            const auto rows = space.bytes_at(glyph_address, usize { glyph_count } * kFontGlyphSize);
+            const auto rows = space->bytes_at(glyph_address, usize { glyph_count } * kFontGlyphSize);
             if (!rows)
                 return std::nullopt;
             std::optional<std::span<const std::byte>> codes;
             if (code_address != 0)
             {
-                codes = space.bytes_at(code_address, usize { glyph_count } * 2);
+                codes = space->bytes_at(code_address, usize { glyph_count } * 2);
                 if (!codes)
                     return std::nullopt;
             }
@@ -107,13 +107,13 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::optional<const FontGlyph&> find_glyph(const Font& font, u32 code) noexcept
+    std::optional<const FontGlyph&> find_glyph(const Font* font, u32 code) noexcept
     {
-        if (font.has_code_table)
+        if (font->has_code_table)
         {
             if (code == 0 || code > 0xFFFF)
                 return std::nullopt;
-            for (const FontGlyph& glyph : font.glyphs)
+            for (const FontGlyph& glyph : font->glyphs)
             {
                 if (glyph.code == 0)
                     return std::nullopt;
@@ -122,26 +122,26 @@ namespace rct3::ovl
             }
             return std::nullopt;
         }
-        if (code < font.first_char)
+        if (code < font->first_char)
             return std::nullopt;
-        const u64 index = u64 { code } - font.first_char;
-        return index < font.glyphs.size() ? core::maybe(&font.glyphs[static_cast<usize>(index)]) : std::nullopt;
+        const u64 index = u64 { code } - font->first_char;
+        return index < font->glyphs.size() ? core::maybe(&font->glyphs[static_cast<usize>(index)]) : std::nullopt;
     }
 
-    std::vector<FontItem> read_fonts(const Overlay& overlay, const Part& part)
+    std::vector<FontItem> read_fonts(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceNames refs(part, space);
+        const AddressSpace space = overlay->space();
+        const ReferenceNames refs(part, &space);
 
         std::vector<FontItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag != kFontTag)
                 continue;
-            items.push_back({ parts.name, read_font(space, refs, symbol.data) });
+            items.push_back({ parts.name, read_font(&space, &refs, symbol.data) });
         }
         return items;
     }

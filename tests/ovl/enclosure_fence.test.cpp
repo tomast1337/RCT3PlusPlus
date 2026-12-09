@@ -24,7 +24,7 @@ TEST_CASE("an enclosure fence names its pieces and costs")
     put(bytes, { 0, 0, 0, 0, bits(2.5f) });
     bytes.resize(0x5C, std::byte { 0 });
     const auto overlay = make_record_overlay(5, pool, "Rope:enc", bytes, { { 4, "RopeName:txt" }, { 8, "RopeIcon:gsi" } });
-    const auto items = read_enclosure_fences(overlay, overlay.common());
+    const auto items = read_enclosure_fences(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "Rope");
     REQUIRE(items[0].fence.has_value());
@@ -47,7 +47,7 @@ TEST_CASE("an enclosure fence cut short is listed without its fields")
     pool.add("Stub:enc");
     std::vector<std::byte> bytes(0x10, std::byte { 0 });
     const auto overlay = make_record_overlay(5, pool, "Stub:enc", bytes);
-    const auto items = read_enclosure_fences(overlay, overlay.common());
+    const auto items = read_enclosure_fences(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK_FALSE(items[0].fence.has_value());
 }

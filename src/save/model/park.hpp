@@ -649,22 +649,22 @@ namespace rct3::save::model
             /// ASCII-lowercased name -> the real spellings with that lowercase form, sorted.
             std::unordered_map<std::string, std::vector<std::string>> by_lower { };
         };
-        const Listing& list(const std::filesystem::path& dir);
+        const Listing& list(const std::filesystem::path* dir);
         struct Candidate
         {
             std::string name { }; ///< As spelled in the directory
             bool exact { };       ///< Spelled as asked
         };
         /// Entries of `dir` matching `name` ignoring ASCII case, the exact spelling first.
-        std::vector<Candidate> candidates(const std::filesystem::path& dir, std::string_view name);
-        std::optional<OverlayFiles> descend(const std::filesystem::path& dir, std::span<const std::string_view> parts, bool exact);
+        std::vector<Candidate> candidates(const std::filesystem::path* dir, std::string_view name);
+        std::optional<OverlayFiles> descend(const std::filesystem::path* dir, std::span<const std::string_view> parts, bool exact);
 
         std::filesystem::path root_;
         std::unordered_map<std::string, Listing> cache_;
     };
 
     /// Convenience: one-shot resolution as a single path (the common half), without caching.
-    [[nodiscard]] std::optional<std::filesystem::path> resolve_overlay(const std::filesystem::path& install_root, std::string_view stem);
+    [[nodiscard]] std::optional<std::filesystem::path> resolve_overlay(const std::filesystem::path* install_root, std::string_view stem);
 
     struct ContentReport
     {
@@ -678,7 +678,7 @@ namespace rct3::save::model
 
     /// Checks every requirement against an install. This is how missing content is reported before anything
     /// else of the save is read.
-    [[nodiscard]] ContentReport check_content(const RequiredContent& content, const std::filesystem::path& install_root);
+    [[nodiscard]] ContentReport check_content(const RequiredContent* content, const std::filesystem::path* install_root);
 
     // ---------------------------------------------------------------------------------------------------------
     // Aggregate and loader
@@ -738,11 +738,11 @@ namespace rct3::save::model
 
     /// Builds the model. Fails only when an object's framing cannot be decoded, which read_save already rules
     /// out for objects it returned. A save without a park or economy object loads with the has_* flags false.
-    [[nodiscard]] std::expected<ParkModel, Error> load_park(const SaveFile& file, const ObjectIndex& index);
+    [[nodiscard]] std::expected<ParkModel, Error> load_park(const SaveFile* file, const ObjectIndex* index);
 
     /// Checks invariants of a loaded model and returns one line per violation (empty when sound): rating inside
     /// 0..1000, series no longer than their capacity, opening and closing inside a day, objective prizes in
     /// range, loan within the maximum, finite clock.
-    [[nodiscard]] std::vector<std::string> validate(const ParkModel& model);
+    [[nodiscard]] std::vector<std::string> validate(const ParkModel* model);
 
 } // namespace rct3::save::model

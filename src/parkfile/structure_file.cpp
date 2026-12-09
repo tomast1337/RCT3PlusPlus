@@ -11,11 +11,11 @@ namespace rct3::parkfile
 
     using namespace detail;
 
-    std::vector<std::byte> write_structure_file(const save::model::Structure& structure)
+    std::vector<std::byte> write_structure_file(const save::model::Structure* structure)
     {
         Writer w;
-        write_header(w, 1);
-        put_chunk(w, "STRC", 1, structure);
+        write_header(&w, 1);
+        put_chunk(&w, "STRC", 1, *structure);
         return w.take();
     }
 
@@ -30,7 +30,7 @@ namespace rct3::parkfile
             }
             if (out || version != 1)
                 return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
-            return get_chunk(tag, body, out.emplace());
+            return get_chunk(tag, &body, out.emplace());
         });
         if (!read)
             return std::unexpected(read.error());

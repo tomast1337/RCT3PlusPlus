@@ -115,7 +115,7 @@ namespace rct3::park
                     .colours = o.colours,
                 });
         }
-        save::model::rebase_heights(s);
+        save::model::rebase_heights(&s);
         return s;
     }
 

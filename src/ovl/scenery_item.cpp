@@ -72,19 +72,19 @@ namespace rct3::ovl
             return v;
         }
 
-        std::string_view string_at(const AddressSpace& space, u32 address)
+        std::string_view string_at(const AddressSpace* space, u32 address)
         {
-            const auto s = space.cstring_at(address);
+            const auto s = space->cstring_at(address);
             return s ? *s : std::string_view { };
         }
 
-        bool read_squares(const AddressSpace& space, const PointerFields& pointers, u32 address, u32 count, std::vector<SceneryItemSquare>& out)
+        bool read_squares(const AddressSpace* space, const PointerFields* pointers, u32 address, u32 count, std::vector<SceneryItemSquare>* out)
         {
-            const auto raw = space.bytes_at(address, usize { count } * kSquareSize);
+            const auto raw = space->bytes_at(address, usize { count } * kSquareSize);
             if (!raw)
                 return false;
             u32 total_masks = 0;
-            out.reserve(count);
+            out->reserve(count);
             for (u32 i = 0; i < count; ++i)
             {
                 const usize at = usize { i } * kSquareSize;
@@ -99,7 +99,7 @@ namespace rct3::ovl
                     return false;
                 total_masks += mask_count;
                 // A square without collision has a count but no array: the pointer is null, not relocated.
-                const bool null_pointer = pointer == 0 && !pointers.contains(address + static_cast<u32>(at) + 12);
+                const bool null_pointer = pointer == 0 && !pointers->contains(address + static_cast<u32>(at) + 12);
                 if (mask_count != 0 && !null_pointer)
                 {
                     // Each word is looked up on its own: a short array at the very end of the common file's data
@@ -109,23 +109,23 @@ namespace rct3::ovl
                     {
                         if (k > UINT32_MAX / 4 || pointer > UINT32_MAX - k * 4)
                             return false;
-                        const auto word = space.bytes_at(pointer + k * 4, 4);
+                        const auto word = space->bytes_at(pointer + k * 4, 4);
                         if (!word)
                             return false;
                         sq.height_masks.push_back(u32_at(*word, 0));
                     }
                 }
-                out.push_back(std::move(sq));
+                out->push_back(std::move(sq));
             }
             return true;
         }
 
     } // namespace
 
-    SceneryItemReader::SceneryItemReader(const Overlay& overlay, const Part& part)
-        : part_(&part)
-        , space_(overlay.space())
-        , refs_(part, space_)
+    SceneryItemReader::SceneryItemReader(const Overlay* overlay, const Part* part)
+        : part_(part)
+        , space_(overlay->space())
+        , refs_(part, &space_)
         , pointers_(overlay)
     {
     }
@@ -178,7 +178,7 @@ namespace rct3::ovl
         const u64 square_count = u64 { item.x_squares } * item.z_squares;
         if (square_count > kMaxSquares)
             return std::nullopt;
-        if (square_count != 0 && !read_squares(space, pointers_, u32_at(*raw, 24), static_cast<u32>(square_count), item.squares))
+        if (square_count != 0 && !read_squares(&space, &pointers_, u32_at(*raw, 24), static_cast<u32>(square_count), &item.squares))
         {
             return std::nullopt;
         }
@@ -212,8 +212,8 @@ namespace rct3::ovl
         item.removal_cost = static_cast<i32>(u32_at(*raw, l.removal_cost));
         item.unknown_44 = u32_at(*raw, l.unknown_44);
         item.type = u32_at(*raw, l.type);
-        item.group = string_at(space, u32_at(*raw, l.group));
-        item.source_path = string_at(space, u32_at(*raw, l.source_path));
+        item.group = string_at(&space, u32_at(*raw, l.group));
+        item.source_path = string_at(&space, u32_at(*raw, l.source_path));
         item.icon = refs.find(address + l.icon, kIconTag);
         item.group_icon = refs.find(address + l.group_icon, kIconTag);
         item.name_text = refs.find(address + l.name_text, kTextTag);
@@ -316,7 +316,7 @@ namespace rct3::ovl
         }
 
         const u32 research_count = u32_at(*raw, l.research_count);
-        if (!read_research(u32_at(*raw, l.research), research_count, item.research))
+        if (!read_research(u32_at(*raw, l.research), research_count, &item.research))
             return std::nullopt;
 
         item.unknown_84 = { u32_at(*raw, l.unknown_84), u32_at(*raw, l.unknown_84 + 4) };
@@ -339,7 +339,7 @@ namespace rct3::ovl
         return item;
     }
 
-    bool SceneryItemReader::read_research(u32 address, u32 count, std::vector<SceneryItemResearch>& out) const
+    bool SceneryItemReader::read_research(u32 address, u32 count, std::vector<SceneryItemResearch>* out) const
     {
         if (count > kMaxResearch)
             return false;
@@ -356,23 +356,23 @@ namespace rct3::ovl
             r.category = refs_.find(address + i * kResearchSize, kResearchTag);
             r.unknown = static_cast<i32>(u32_at(*row, 4));
             r.level = f32_at(*row, 8);
-            out.push_back(r);
+            out->push_back(r);
         }
         return true;
     }
 
-    usize SceneryItemReader::stride_of(const SceneryItem& item) noexcept
+    usize SceneryItemReader::stride_of(const SceneryItem* item) noexcept
     {
         usize size = kBaseSize;
-        if (item.compact)
+        if (item->compact)
             size = kCompactSize;
-        else if (item.version == 1)
+        else if (item->version == 1)
             size = kFirstAddonSize;
-        else if (item.version == 2)
+        else if (item->version == 2)
             size = kSecondAddonSize;
         // The first visual reference is the structure's last word, further ones follow it.
-        if (item.visuals.size() > 1)
-            size += (item.visuals.size() - 1) * 4;
+        if (item->visuals.size() > 1)
+            size += (item->visuals.size() - 1) * 4;
         return size;
     }
 
@@ -398,7 +398,7 @@ namespace rct3::ovl
             auto item = read(address, /*allow_compact=*/false);
             if (!item)
                 return std::nullopt;
-            const usize stride = stride_of(*item);
+            const usize stride = stride_of(&*item);
             items.push_back(std::move(*item));
             if (stride > *end - address)
                 return std::nullopt; // the data does not end with the block
@@ -407,12 +407,12 @@ namespace rct3::ovl
         return items;
     }
 
-    std::vector<SceneryItemEntry> read_scenery_items(const Overlay& overlay, const Part& part)
+    std::vector<SceneryItemEntry> read_scenery_items(const Overlay* overlay, const Part* part)
     {
         const SceneryItemReader reader(overlay, part);
 
         std::vector<SceneryItemEntry> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;

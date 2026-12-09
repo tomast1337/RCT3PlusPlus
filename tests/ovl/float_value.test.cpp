@@ -50,7 +50,7 @@ namespace
 TEST_CASE("float values are read from the symbol data field")
 {
     const auto overlay = make({ row(0, bits(12.5f), false), row(6, bits(-0.25f), false), row(12, 0, false) });
-    const auto items = read_floats(overlay, overlay.common());
+    const auto items = read_floats(&overlay, &overlay.common());
     REQUIRE(items.size() == 3);
     CHECK(items[0].name == "A");
     CHECK(items[0].value == 12.5f);
@@ -65,7 +65,7 @@ TEST_CASE("float value filtering")
     SUBCASE("other tags are skipped")
     {
         const auto overlay = make({ row(18, bits(1.0f), false), row(24, bits(2.0f), false) });
-        const auto items = read_floats(overlay, overlay.common());
+        const auto items = read_floats(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK(items[0].name == "E");
     }
@@ -73,7 +73,7 @@ TEST_CASE("float value filtering")
     SUBCASE("a pointer symbol with the tag is not a value")
     {
         const auto overlay = make({ row(0, 0x40, true), row(6, bits(3.0f), false) });
-        const auto items = read_floats(overlay, overlay.common());
+        const auto items = read_floats(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK(items[0].name == "B");
     }
@@ -82,13 +82,13 @@ TEST_CASE("float value filtering")
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { bytes_of_string(kNames) } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
-        CHECK(read_floats(*overlay, overlay->common()).empty());
+        CHECK(read_floats(&*overlay, &overlay->common()).empty());
     }
 
     SUBCASE("a non-finite pattern is kept as read")
     {
         const auto overlay = make({ row(0, 0x7FC00000u, false) });
-        const auto items = read_floats(overlay, overlay.common());
+        const auto items = read_floats(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK(items[0].value != items[0].value);
     }

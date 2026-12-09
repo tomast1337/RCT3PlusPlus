@@ -92,27 +92,27 @@ namespace rct3::save::model
             return out;
         }
 
-        TutorialStep step_from(const Value& v)
+        TutorialStep step_from(const Value* v)
         {
             TutorialStep s;
-            if (v.kind() != ValueKind::Struct)
+            if (v->kind() != ValueKind::Struct)
                 return s;
-            s.title = text_of(v.field(names::kStepTitle));
-            s.text = text_of(v.field(names::kText));
-            s.window_position = int_of(v.field(names::kWindowPos));
-            s.window_width = int_of(v.field(names::kWindowWidth));
-            for (const Value& t : list_of(v.field(names::kTriggers)))
+            s.title = text_of(v->field(names::kStepTitle));
+            s.text = text_of(v->field(names::kText));
+            s.window_position = int_of(v->field(names::kWindowPos));
+            s.window_width = int_of(v->field(names::kWindowWidth));
+            for (const Value& t : list_of(v->field(names::kTriggers)))
             {
                 if (t.kind() == ValueKind::Struct)
                     s.triggers.push_back({ .kind = trigger_kind(int_of(t.field(names::kTriggerType))), .target = text_of(t.field(names::kTriggerName)) });
             }
-            s.allowed = allowed_from(v.field(names::kAllowed));
-            s.flashing = text_of(v.field(names::kFlashing));
-            s.repeats = static_cast<u32>(std::max(0, int_of(v.field(names::kRepeat))));
-            s.on_top = flag_of(v.field(names::kOnTop));
-            s.normal_camera = flag_of(v.field(names::kNormalCamera));
+            s.allowed = allowed_from(v->field(names::kAllowed));
+            s.flashing = text_of(v->field(names::kFlashing));
+            s.repeats = static_cast<u32>(std::max(0, int_of(v->field(names::kRepeat))));
+            s.on_top = flag_of(v->field(names::kOnTop));
+            s.normal_camera = flag_of(v->field(names::kNormalCamera));
             // A second corner kept as none means the first one's row or column.
-            const auto stored = [&](std::string_view name) { return v.field(name) ? core::none_if_negative(int_of(v.field(name))) : std::nullopt; };
+            const auto stored = [&](std::string_view name) { return v->field(name) ? core::none_if_negative(int_of(v->field(name))) : std::nullopt; };
             const std::optional<i32> x = stored(names::kTrackX);
             const std::optional<i32> y = stored(names::kTrackY);
             if (x && y)
@@ -121,27 +121,27 @@ namespace rct3::save::model
         }
     } // namespace
 
-    TutorialScript tutorial_from(const DecodedObject& object)
+    TutorialScript tutorial_from(const DecodedObject* object)
     {
         TutorialScript t;
-        t.name = text_of(object.find(names::kName));
-        t.title = text_of(object.find(names::kTitle));
-        t.allowed = allowed_from(object.find(names::kAllowed));
-        for (const Value& v : list_of(object.find(names::kSteps)))
-            t.steps.push_back(step_from(v));
+        t.name = text_of(object->find(names::kName));
+        t.title = text_of(object->find(names::kTitle));
+        t.allowed = allowed_from(object->find(names::kAllowed));
+        for (const Value& v : list_of(object->find(names::kSteps)))
+            t.steps.push_back(step_from(&v));
         return t;
     }
 
-    std::expected<std::optional<TutorialScript>, Error> load_tutorial(const SaveFile& file)
+    std::expected<std::optional<TutorialScript>, Error> load_tutorial(const SaveFile* file)
     {
-        for (const Object& o : file.objects)
+        for (const Object& o : file->objects)
         {
-            if (o.class_index >= file.classes.size() || file.classes[o.class_index].name != names::kClass)
+            if (o.class_index >= file->classes.size() || file->classes[o.class_index].name != names::kClass)
                 continue;
-            const auto decoded = decode_object(file, o);
+            const auto decoded = decode_object(file, &o);
             if (!decoded)
                 return std::unexpected(decoded.error());
-            return tutorial_from(*decoded);
+            return tutorial_from(&*decoded);
         }
         return std::nullopt;
     }

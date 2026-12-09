@@ -55,6 +55,6 @@ namespace rct3::ovl
 
     /// Bitmap tables of one part of an overlay: loader rows of type "btbl". Spans in the result point into
     /// the part's bytes.
-    [[nodiscard]] std::vector<BitmapTableItem> read_bitmap_tables(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<BitmapTableItem> read_bitmap_tables(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

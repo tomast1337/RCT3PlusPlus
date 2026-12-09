@@ -9,10 +9,10 @@ namespace rct3::ui
 
     std::expected<ImageSet, std::string> load_image_set(const std::filesystem::path& path)
     {
-        auto overlay = ovl::Overlay::load(path);
+        auto overlay = ovl::Overlay::load(&path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
-        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(*overlay);
+        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(&*overlay);
 
         ImageSet images;
         for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
@@ -23,7 +23,7 @@ namespace rct3::ui
             {
                 if (!item.texture)
                     continue;
-                if (auto image = pixels.first_frame(*item.texture))
+                if (auto image = pixels.first_frame(&*item.texture))
                     images.emplace(std::string(item.name), ovl::texture::flipped_vertically(std::move(*image)));
             }
         }

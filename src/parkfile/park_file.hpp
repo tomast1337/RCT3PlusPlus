@@ -50,13 +50,13 @@ namespace rct3::parkfile
 
     inline constexpr u32 kParkFileVersion = 1;
 
-    [[nodiscard]] std::vector<std::byte> write_park_file(const simulation::SimWorld& world);
+    [[nodiscard]] std::vector<std::byte> write_park_file(const simulation::SimWorld* world);
 
     /// The world `bytes` hold, or why they do not hold one.
     [[nodiscard]] std::expected<simulation::SimWorld, std::string> read_park_file(std::span<const std::byte> bytes);
 
     /// Puts the entities, park-wide values, run and path links `bytes` hold into `world` in place of its own,
     /// keeping its paths and rating model; or says why they do not hold a world, leaving it part read.
-    [[nodiscard]] std::expected<void, std::string> read_park_file(std::span<const std::byte> bytes, simulation::SimWorld& world);
+    [[nodiscard]] std::expected<void, std::string> read_park_file(std::span<const std::byte> bytes, simulation::SimWorld* world);
 
 } // namespace rct3::parkfile

@@ -85,6 +85,6 @@ namespace rct3::ovl
         std::vector<std::array<f32, 3>> points;
         std::vector<std::array<f32, 3>> normals;
     };
-    [[nodiscard]] FrameKey decode_key(const FrameMesh& mesh, const FrameAnimation& animation, usize key);
+    [[nodiscard]] FrameKey decode_key(const FrameMesh* mesh, const FrameAnimation* animation, usize key);
 
 } // namespace rct3::ovl

@@ -58,7 +58,7 @@ namespace rct3::park::water
                 open.pop_back();
                 for (i32 t = 0; t < 2; ++t)
                 {
-                    if (const auto mask = save::model::expected_water_mask(grid, level, { c, r }, t); mask && *mask != 0)
+                    if (const auto mask = save::model::expected_water_mask(&grid, level, { c, r }, t); mask && *mask != 0)
                         body.tris.push_back({ static_cast<u8>(c), static_cast<u8>(r), static_cast<u8>(t), *mask });
                 }
                 const save::model::TerrainCell& cell = grid.at(c, r);

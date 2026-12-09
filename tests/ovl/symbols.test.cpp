@@ -70,9 +70,9 @@ TEST_CASE("v5 symbol table resolves names through the string table")
     auto f = parse(file);
     REQUIRE(f.has_value());
     AddressSpace space;
-    space.add(*f, file, 0);
+    space.add(&*f, file, 0);
 
-    auto out = read_symbols(*f, file, space);
+    auto out = read_symbols(&*f, file, &space);
     REQUIRE(out.has_value());
     REQUIRE(out->size() == 2);
 
@@ -95,9 +95,9 @@ TEST_CASE("v1 symbol rows are 12 bytes")
     auto f = parse(file);
     REQUIRE(f.has_value());
     AddressSpace space;
-    space.add(*f, file, 0);
+    space.add(&*f, file, 0);
 
-    auto out = read_symbols(*f, file, space);
+    auto out = read_symbols(&*f, file, &space);
     REQUIRE(out.has_value());
     REQUIRE(out->size() == 2);
     CHECK((*out)[0].name == "alpha:ftx");
@@ -119,10 +119,10 @@ TEST_CASE("a unique file's names resolve into its common file")
     REQUIRE(unique.has_value());
 
     AddressSpace space;
-    space.add(*common, common_bytes, 0);
-    space.add(*unique, unique_bytes, common->data_size);
+    space.add(&*common, common_bytes, 0);
+    space.add(&*unique, unique_bytes, common->data_size);
 
-    auto out = read_symbols(*unique, unique_bytes, space);
+    auto out = read_symbols(&*unique, unique_bytes, &space);
     REQUIRE(out.has_value());
     REQUIRE(out->size() == 1);
     CHECK((*out)[0].name == "beta:txt");
@@ -130,8 +130,8 @@ TEST_CASE("a unique file's names resolve into its common file")
     SUBCASE("without the common file the name is unresolved, not an error")
     {
         AddressSpace alone;
-        alone.add(*unique, unique_bytes, common->data_size);
-        auto missing = read_symbols(*unique, unique_bytes, alone);
+        alone.add(&*unique, unique_bytes, common->data_size);
+        auto missing = read_symbols(&*unique, unique_bytes, &alone);
         REQUIRE(missing.has_value());
         CHECK((*missing)[0].name.empty());
     }
@@ -145,8 +145,8 @@ TEST_CASE("symbol table edge cases")
         auto f = parse(file);
         REQUIRE(f.has_value());
         AddressSpace space;
-        space.add(*f, file, 0);
-        auto out = read_symbols(*f, file, space);
+        space.add(&*f, file, 0);
+        auto out = read_symbols(&*f, file, &space);
         REQUIRE(out.has_value());
         CHECK(out->empty());
     }
@@ -159,8 +159,8 @@ TEST_CASE("symbol table edge cases")
         auto f = parse(file);
         REQUIRE(f.has_value());
         AddressSpace space;
-        space.add(*f, file, 0);
-        CHECK(read_symbols(*f, file, space).error() == Error::BadSymbolTable);
+        space.add(&*f, file, 0);
+        CHECK(read_symbols(&*f, file, &space).error() == Error::BadSymbolTable);
     }
 
     SUBCASE("a name pointer past every block leaves the name empty")
@@ -169,8 +169,8 @@ TEST_CASE("symbol table edge cases")
         auto f = parse(file);
         REQUIRE(f.has_value());
         AddressSpace space;
-        space.add(*f, file, 0);
-        auto out = read_symbols(*f, file, space);
+        space.add(&*f, file, 0);
+        auto out = read_symbols(&*f, file, &space);
         REQUIRE(out.has_value());
         CHECK((*out)[0].name.empty());
     }
@@ -181,8 +181,8 @@ TEST_CASE("symbol table edge cases")
         auto f = parse(file);
         REQUIRE(f.has_value());
         AddressSpace space;
-        space.add(*f, file, 0);
-        auto out = read_symbols(*f, file, space);
+        space.add(&*f, file, 0);
+        auto out = read_symbols(&*f, file, &space);
         REQUIRE(out.has_value());
         CHECK((*out)[0].name.empty());
     }

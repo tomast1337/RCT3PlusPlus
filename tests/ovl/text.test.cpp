@@ -65,7 +65,7 @@ TEST_CASE("text items are read from txt symbols")
     auto overlay = Overlay::from_bytes(build_file(5, { { strings }, { }, { symbols } }, { }), std::nullopt);
     REQUIRE(overlay.has_value());
 
-    const auto items = read_texts(*overlay, overlay->common());
+    const auto items = read_texts(&*overlay, &overlay->common());
     REQUIRE(items.size() == 2);
     CHECK(items[0].name == "Hello");
     REQUIRE(items[0].value.has_value());
@@ -83,7 +83,7 @@ TEST_CASE("a text in the common file is readable from the unique file's symbols"
     auto overlay = Overlay::from_bytes(common, unique);
     REQUIRE(overlay.has_value());
     REQUIRE(overlay->unique());
-    const auto items = read_texts(*overlay, *overlay->unique());
+    const auto items = read_texts(&*overlay, &(*overlay->unique()));
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "T");
     REQUIRE(items[0].value.has_value());

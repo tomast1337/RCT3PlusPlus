@@ -28,11 +28,11 @@ namespace rct3::ovl::animal
         constexpr u32 kForMeatEaters = 2;
         constexpr u32 kForStrong = 4;
 
-        template<typename Read> void each_item(const Overlay& overlay, const Part& part, std::string_view tag, Read read)
+        template<typename Read> void each_item(const Overlay* overlay, const Part* part, std::string_view tag, Read read)
         {
-            const AddressSpace space = overlay.space();
-            const ReferenceIndex refs(part, space);
-            for (const auto& symbol : part.symbols)
+            const AddressSpace space = overlay->space();
+            const ReferenceIndex refs(part, &space);
+            for (const auto& symbol : part->symbols)
             {
                 if (!symbol.is_pointer)
                     continue;
@@ -44,22 +44,22 @@ namespace rct3::ovl::animal
 
     } // namespace
 
-    std::vector<ShelterItem> read_shelters(const Overlay& overlay, const Part& part)
+    std::vector<ShelterItem> read_shelters(const Overlay* overlay, const Part* part)
     {
         std::vector<ShelterItem> items;
         each_item(overlay, part, kShelterTag, [&](std::string_view name, const AddressSpace& space, const ReferenceIndex& refs, u32 at) {
-            if (const auto record = ItemRecord::open(space, refs, at, kShelterSize))
+            if (const auto record = ItemRecord::open(&space, &refs, at, kShelterSize))
                 items.push_back({ name, record->ref(0, "sid"), record->ref(kShelterHut, "sid") });
         });
         return items;
     }
 
-    std::vector<AnimalToyItem> read_animal_toys(const Overlay& overlay, const Part& part)
+    std::vector<AnimalToyItem> read_animal_toys(const Overlay* overlay, const Part* part)
     {
         std::vector<AnimalToyItem> items;
         each_item(overlay, part, kToyTag, [&](std::string_view name, const AddressSpace& space, const ReferenceIndex& refs, u32 at) {
             AnimalToyItem item { name, std::nullopt };
-            if (const auto record = ItemRecord::open(space, refs, at, kToySize))
+            if (const auto record = ItemRecord::open(&space, &refs, at, kToySize))
             {
                 const u32 flags = record->read_u32(kToyFlags);
                 item.toy = AnimalToy {

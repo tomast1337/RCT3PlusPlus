@@ -26,7 +26,10 @@ TEST_CASE("flipping reverses the row order and keeps each row intact")
 TEST_CASE("textures without a node have no pixels")
 {
     const TexturePixels empty;
-    CHECK_FALSE(empty.first_frame(Texture { }).has_value());
-    CHECK(empty.frame_count(Texture { }) == 0);
-    CHECK_FALSE(empty.frame(Texture { }, 3).has_value());
+    const Texture texture;
+    CHECK_FALSE(empty.first_frame(&texture).has_value());
+    const Texture texture_2;
+    CHECK(empty.frame_count(&texture_2) == 0);
+    const Texture texture_3;
+    CHECK_FALSE(empty.frame(&texture_3, 3).has_value());
 }

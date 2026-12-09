@@ -85,9 +85,9 @@ namespace rct3::save::model
     };
 
     /// The tutorial in a decoded Tutorial object.
-    [[nodiscard]] TutorialScript tutorial_from(const DecodedObject& object);
+    [[nodiscard]] TutorialScript tutorial_from(const DecodedObject* object);
 
     /// The save's tutorial, if it has one: the first Tutorial object.
-    [[nodiscard]] std::expected<std::optional<TutorialScript>, Error> load_tutorial(const SaveFile& file);
+    [[nodiscard]] std::expected<std::optional<TutorialScript>, Error> load_tutorial(const SaveFile* file);
 
 } // namespace rct3::save::model

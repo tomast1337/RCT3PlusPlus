@@ -154,7 +154,8 @@ namespace rct3::park
         {
             if (const auto it = open.find(path); it != open.end())
                 return it->second.get();
-            auto overlay = ovl::Overlay::load(index.file(path));
+            const std::filesystem::path file = index.file(path);
+            auto overlay = ovl::Overlay::load(&file);
             if (!overlay)
                 return nullptr;
             auto opened = std::make_unique<Open>(std::move(*overlay));
@@ -269,8 +270,8 @@ namespace rct3::park
                         if (!pictures_.contains(key))
                         {
                             if (!texture_open->pixels)
-                                texture_open->pixels = ovl::texture::TexturePixels::index(texture_open->overlay);
-                            if (auto image = texture_open->pixels->first_frame(*texture))
+                                texture_open->pixels = ovl::texture::TexturePixels::index(&texture_open->overlay);
+                            if (auto image = texture_open->pixels->first_frame(&*texture))
                                 pictures_.emplace(key, std::move(*image));
                         }
                         if (pictures_.contains(key))

@@ -32,6 +32,6 @@ namespace rct3::ovl
 
     /// Manifold meshes of one part of an overlay: pointer symbols tagged "mam". Vertices are stored as four
     /// floats with a zero fourth component, which is dropped here.
-    [[nodiscard]] std::vector<ManifoldMeshItem> read_manifold_meshes(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<ManifoldMeshItem> read_manifold_meshes(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

@@ -49,7 +49,7 @@ TEST_CASE("loader rows are read with their fields")
 
     auto f = parse(file);
     REQUIRE(f.has_value());
-    auto t = read_loaders(*f, file);
+    auto t = read_loaders(&*f, file);
     REQUIRE(t.has_value());
 
     REQUIRE(t->entries.size() == 2);
@@ -74,7 +74,7 @@ TEST_CASE("v5 packs the chunk count into the low half of the field")
 
     auto f = parse(file);
     REQUIRE(f.has_value());
-    auto t = read_loaders(*f, file);
+    auto t = read_loaders(&*f, file);
     REQUIRE(t.has_value());
     CHECK(t->entries[0].extra_count == 1);
     CHECK(t->entries[0].unknown == 0xBEEF);
@@ -89,7 +89,7 @@ TEST_CASE("v4 chunks follow the stream relocation table")
 
     auto f = parse(file);
     REQUIRE(f.has_value());
-    auto t = read_loaders(*f, file);
+    auto t = read_loaders(&*f, file);
     REQUIRE(t.has_value());
     REQUIRE(t->extra[0].size() == 1);
     CHECK(t->extra[0][0].size == 5);
@@ -104,7 +104,7 @@ TEST_CASE("bytes after the chunk stream are left alone")
 
     auto f = parse(file);
     REQUIRE(f.has_value());
-    auto t = read_loaders(*f, file);
+    auto t = read_loaders(&*f, file);
     REQUIRE(t.has_value());
     CHECK(t->end_offset == file.size() - 5);
 }
@@ -116,7 +116,7 @@ TEST_CASE("loader table edge cases")
         const auto file = build_file(5, { }, { });
         auto f = parse(file);
         REQUIRE(f.has_value());
-        auto t = read_loaders(*f, file);
+        auto t = read_loaders(&*f, file);
         REQUIRE(t.has_value());
         CHECK(t->entries.empty());
         CHECK(t->end_offset == f->end_offset);
@@ -129,7 +129,7 @@ TEST_CASE("loader table edge cases")
         const auto file = build_file(5, { { }, { }, { std::vector<std::byte>(16, std::byte { 0 }), rows } }, { });
         auto f = parse(file);
         REQUIRE(f.has_value());
-        CHECK(read_loaders(*f, file).error() == Error::BadLoaderTable);
+        CHECK(read_loaders(&*f, file).error() == Error::BadLoaderTable);
     }
 
     SUBCASE("a chunk larger than the rest of the file fails")
@@ -140,7 +140,7 @@ TEST_CASE("loader table edge cases")
         const auto file = build_file(1, { { }, { }, { std::vector<std::byte>(16, std::byte { 0 }), rows } }, { }, tail);
         auto f = parse(file);
         REQUIRE(f.has_value());
-        CHECK(read_loaders(*f, file).error() == Error::Truncated);
+        CHECK(read_loaders(&*f, file).error() == Error::Truncated);
     }
 
     SUBCASE("a chunk count larger than the file is refused before looping")
@@ -149,6 +149,6 @@ TEST_CASE("loader table edge cases")
         const auto file = build_file(1, { { }, { }, { std::vector<std::byte>(16, std::byte { 0 }), rows } }, { });
         auto f = parse(file);
         REQUIRE(f.has_value());
-        CHECK(read_loaders(*f, file).error() == Error::ImplausibleCount);
+        CHECK(read_loaders(&*f, file).error() == Error::ImplausibleCount);
     }
 }

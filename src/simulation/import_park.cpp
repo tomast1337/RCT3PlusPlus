@@ -445,16 +445,16 @@ namespace rct3::simulation
                 const save::model::Ride& ride = rides.rides[i];
                 auto [at, added] = loaded.try_emplace(ride.base.overlay_path);
                 const auto file = added ? find(std::format("{}.common.ovl", ride.base.overlay_path)) : std::nullopt;
-                if (auto overlay = file ? ovl::Overlay::load(*file) : std::unexpected(ovl::Error::MissingFile))
+                if (auto overlay = file ? ovl::Overlay::load(&*file) : std::unexpected(ovl::Error::MissingFile))
                 {
                     for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
                     {
                         if (!part)
                             continue;
-                        for (const auto& item : ovl::read_tracked_rides(*overlay, *part))
+                        for (const auto& item : ovl::read_tracked_rides(&*overlay, &*part))
                             if (const std::optional<u32> v = item.ride ? pick(*item.ride) : std::nullopt)
                                 at->second[std::format("{}:trr", item.name)] = *v;
-                        for (const auto& item : ovl::read_animated_rides(*overlay, *part))
+                        for (const auto& item : ovl::read_animated_rides(&*overlay, &*part))
                             if (const std::optional<u32> v = item.ride ? pick(*item.ride) : std::nullopt)
                                 at->second[std::format("{}:anr", item.name)] = *v;
                     }
@@ -1959,7 +1959,7 @@ namespace rct3::simulation
                 if (!jobs.rides.empty())
                     r.emplace<staff::Jobs>(e, std::move(jobs));
             }
-            if (const auto tiles = save::model::patrol_tiles(saved.patrol); !tiles)
+            if (const auto tiles = save::model::patrol_tiles(&saved.patrol); !tiles)
                 logging::logger("simulation").warning("{} {}: patrol area left out, {}", save::model::to_string(saved.kind), p.name, save::model::to_string(tiles.error()));
             else if (!tiles->empty())
                 r.emplace<staff::Patrol>(e, staff::Patrol { .tiles = *tiles | std::views::transform([](save::model::PatrolTile t) { return glm::ivec2(t.col, t.row); }) | std::ranges::to<std::vector>() });

@@ -126,16 +126,16 @@ TEST_CASE("a key's points are steps from the motion's offset, its normals bytes 
     const auto overlay = make(structure());
     const auto items = read_frame_meshes(overlay, overlay.common());
     const auto& mesh = *items[0].mesh;
-    const auto key = decode_key(mesh, mesh.animations[0], 0);
+    const auto key = decode_key(&mesh, &mesh.animations[0], 0);
     REQUIRE(key.points.size() == 2);
     CHECK(key.points[0] == std::array { 2.5f, 2.5f, 5.0f });
     CHECK(key.points[1] == std::array { 1.0f + 2047 * 0.5f, 2.0f + 1023 * 0.25f, 3.0f + 2047 * 2.0f });
     REQUIRE(key.normals.size() == 1);
     CHECK(key.normals[0] == std::array { 1.0f, -1.0f, 1.0f });
-    const auto second = decode_key(mesh, mesh.animations[0], 1);
+    const auto second = decode_key(&mesh, &mesh.animations[0], 1);
     CHECK(second.points[0] == std::array { 1.0f, 2.0f, 3.0f });
     CHECK(second.normals[0] == std::array { -1.0f, 1.0f, -1.0f });
-    CHECK(decode_key(mesh, mesh.animations[0], 2).points.empty());
+    CHECK(decode_key(&mesh, &mesh.animations[0], 2).points.empty());
 }
 
 TEST_CASE("frame mesh edge cases")

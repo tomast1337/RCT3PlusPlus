@@ -18,7 +18,7 @@ TEST_CASE("a shelter refers to the scenery item it is placed as, and its keeper'
     pool.add("Shed:sid");
     std::vector<std::byte> bytes(0x14, std::byte { 0 });
     const auto overlay = make_record_overlay(5, pool, "Den:asd", bytes, { { 0, "DenHouse:sid" }, { 0x10, "Shed:sid" } });
-    const auto items = read_shelters(overlay, overlay.common());
+    const auto items = read_shelters(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "Den");
     CHECK(items[0].scenery == "DenHouse");
@@ -38,7 +38,7 @@ TEST_CASE("an animal toy has a name, icon, shape and price")
     put(price, { 4200 });
     std::copy(price.begin(), price.end(), bytes.begin() + 0x1C);
     const auto overlay = make_record_overlay(5, pool, "hoop:wai", bytes, { { 0x14, "hoop:shs" }, { 0x38, "HoopIcon:gsi" }, { 0x3C, "HoopName:txt" }, { 0x54, "HoopDesc:txt" } });
-    const auto items = read_animal_toys(overlay, overlay.common());
+    const auto items = read_animal_toys(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].toy.has_value());
     const auto& t = *items[0].toy;
@@ -61,7 +61,7 @@ TEST_CASE("an animal toy wears by its share per use and names the animals it is 
     put(fields, { 6 });
     std::copy(fields.begin(), fields.end(), bytes.begin() + 0x50);
     const auto overlay = make_record_overlay(5, pool, "lump:wai", bytes);
-    const auto items = read_animal_toys(overlay, overlay.common());
+    const auto items = read_animal_toys(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].toy.has_value());
     CHECK(items[0].toy->wear == doctest::Approx(0.25f));
@@ -76,7 +76,7 @@ TEST_CASE("an animal toy cut short is listed without its fields")
     pool.add("bit:wai");
     std::vector<std::byte> bytes(0x20, std::byte { 0 });
     const auto overlay = make_record_overlay(5, pool, "bit:wai", bytes);
-    const auto items = read_animal_toys(overlay, overlay.common());
+    const auto items = read_animal_toys(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK_FALSE(items[0].toy.has_value());
 }

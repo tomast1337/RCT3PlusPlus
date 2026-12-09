@@ -23,7 +23,7 @@ namespace rct3::park
         {
             if (!part)
                 continue;
-            for (const ovl::CarriedItemEntry& e : ovl::read_carried_items(overlay, *part))
+            for (const ovl::CarriedItemEntry& e : ovl::read_carried_items(&overlay, &*part))
             {
                 if (!e.item)
                     continue;
@@ -32,7 +32,7 @@ namespace rct3::park
                     k.extras.push_back(std::format("{}:ced", extra));
                 kinds.items.push_back(std::move(k));
             }
-            for (const ovl::CarriedItemExtraEntry& e : ovl::read_carried_item_extras(overlay, *part))
+            for (const ovl::CarriedItemExtraEntry& e : ovl::read_carried_item_extras(&overlay, &*part))
             {
                 if (e.extra)
                     kinds.extras.push_back({ std::format("{}:ced", e.name), std::string(e.extra->name_text), std::string(e.extra->icon), { }, false, e.extra->effects, e.extra->cost });

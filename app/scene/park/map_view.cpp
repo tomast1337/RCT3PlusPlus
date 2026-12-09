@@ -125,7 +125,7 @@ namespace rct3::scene::park
                         continue;
                     if (stall)
                     {
-                        for (const ovl::StallItem& item : ovl::read_stalls(*overlay, *part))
+                        for (const ovl::StallItem& item : ovl::read_stalls(overlay, &*part))
                         {
                             if (item.stall && strings::equals_ignoring_case(item.name, name))
                                 return item.stall->info.type_id;
@@ -133,7 +133,7 @@ namespace rct3::scene::park
                     }
                     else
                     {
-                        for (const ovl::SpecialAttractionItem& item : ovl::read_special_attractions(*overlay, *part))
+                        for (const ovl::SpecialAttractionItem& item : ovl::read_special_attractions(overlay, &*part))
                         {
                             if (item.attraction && strings::equals_ignoring_case(item.name, name))
                                 return item.attraction->info.type_id;
@@ -150,7 +150,7 @@ namespace rct3::scene::park
                 std::unique_ptr<ovl::Overlay> overlay;
                 if (const auto file = install_.find(std::format("{}.common.ovl", *path)))
                 {
-                    if (auto loaded = ovl::Overlay::load(*file))
+                    if (auto loaded = ovl::Overlay::load(&*file))
                         overlay = std::make_unique<ovl::Overlay>(std::move(*loaded));
                 }
                 return overlays_.emplace(*path, std::move(overlay)).first->second.get();

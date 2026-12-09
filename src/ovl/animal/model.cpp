@@ -101,18 +101,18 @@ namespace rct3::ovl::animal
             return v;
         }
 
-        std::span<const std::byte> chunk_bytes(const Part& part, const Chunk& chunk)
+        std::span<const std::byte> chunk_bytes(const Part* part, Chunk chunk)
         {
-            if (chunk.file_offset > part.bytes.size() || part.bytes.size() - chunk.file_offset < chunk.size)
+            if (chunk.file_offset > part->bytes.size() || part->bytes.size() - chunk.file_offset < chunk.size)
                 return { };
-            return std::span(part.bytes).subspan(chunk.file_offset, chunk.size);
+            return std::span(part->bytes).subspan(chunk.file_offset, chunk.size);
         }
 
-        std::optional<AnimalModel> read_one(const AddressSpace& space, const Part& part, usize row)
+        std::optional<AnimalModel> read_one(const AddressSpace* space, const Part* part, usize row)
         {
-            if (row >= part.loaders.extra.size() || part.loaders.extra[row].size() != 2)
+            if (row >= part->loaders.extra.size() || part->loaders.extra[row].size() != 2)
                 return std::nullopt;
-            const auto header = space.bytes_at(part.loaders.entries[row].data, kHeaderSize);
+            const auto header = space->bytes_at(part->loaders.entries[row].data, kHeaderSize);
             if (!header)
                 return std::nullopt;
             u32 flags = 0;
@@ -133,8 +133,8 @@ namespace rct3::ovl::animal
                 model.bounds_max[k] = f32_at(*header, kBoundsMax + k * 4);
             }
 
-            const auto data = chunk_bytes(part, part.loaders.extra[row][0]);
-            const auto names = chunk_bytes(part, part.loaders.extra[row][1]);
+            const auto data = chunk_bytes(part, part->loaders.extra[row][0]);
+            const auto names = chunk_bytes(part, part->loaders.extra[row][1]);
             Cursor c(data);
             const u32 bone_count = c.read_u32();
             c.read_u32(); // Lengths of two lookup tables the game builds itself.
@@ -308,7 +308,7 @@ namespace rct3::ovl::animal
             AnimalModelItem item;
             if (const auto it = names.find(entry.data); it != names.end())
                 item.name = it->second;
-            item.model = read_one(space, part, row);
+            item.model = read_one(&space, &part, row);
             items.push_back(std::move(item));
         }
         return items;

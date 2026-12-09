@@ -69,7 +69,7 @@ namespace
 TEST_CASE("flexi textures expose frames, sequence and planes")
 {
     const auto overlay = make(structure());
-    const auto items = read_flexi_textures(overlay, overlay.common());
+    const auto items = read_flexi_textures(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "T");
     REQUIRE(items[0].texture.has_value());
@@ -108,7 +108,7 @@ TEST_CASE("flexi texture edge cases")
     {
         // Point the second frame's pixels at the last 8 bytes of the block: 16 bytes do not fit.
         const auto overlay = make(structure(kBase + 2196 - 8));
-        const auto items = read_flexi_textures(overlay, overlay.common());
+        const auto items = read_flexi_textures(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].texture.has_value());
     }
@@ -118,7 +118,7 @@ TEST_CASE("flexi texture edge cases")
         auto block = structure();
         block[36] = std::byte { 2 }; // first sequence entry = 2, but only frames 0 and 1 exist
         const auto overlay = make(block);
-        const auto items = read_flexi_textures(overlay, overlay.common());
+        const auto items = read_flexi_textures(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].texture.has_value());
     }
@@ -128,7 +128,7 @@ TEST_CASE("flexi texture edge cases")
         auto block = structure();
         block.resize(20);
         const auto overlay = make(block);
-        const auto items = read_flexi_textures(overlay, overlay.common());
+        const auto items = read_flexi_textures(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].texture.has_value());
     }
@@ -141,7 +141,7 @@ TEST_CASE("flexi texture edge cases")
         block[30] = std::byte { 0xFF };
         block[31] = std::byte { 0x7F };
         const auto overlay = make(block);
-        const auto items = read_flexi_textures(overlay, overlay.common());
+        const auto items = read_flexi_textures(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].texture.has_value());
     }

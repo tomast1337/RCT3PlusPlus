@@ -36,14 +36,14 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<RideCarItem> read_ride_cars(const Overlay& overlay, const Part& part)
+    std::vector<RideCarItem> read_ride_cars(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceIndex refs(part, space);
-        const usize size = record_size(part.file.header.layout);
+        const AddressSpace space = overlay->space();
+        const ReferenceIndex refs(part, &space);
+        const usize size = record_size(part->file.header.layout);
 
         std::vector<RideCarItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
@@ -52,7 +52,7 @@ namespace rct3::ovl
                 continue;
 
             RideCarItem item { parts.name, std::nullopt };
-            if (const auto record = ItemRecord::open(space, refs, symbol.data, size))
+            if (const auto record = ItemRecord::open(&space, &refs, symbol.data, size))
             {
                 RideCar car;
                 car.name = record->text(0x00);

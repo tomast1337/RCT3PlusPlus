@@ -126,7 +126,7 @@ TEST_CASE("a static shape becomes one mesh with a part per source mesh")
     shape.meshes.push_back(make_part(cube_data, "Brick", 24, 36));
     shape.meshes.push_back(make_part(tri, "", 3, 3));
 
-    const Mesh mesh = mesh_from_static_shape(shape);
+    const Mesh mesh = mesh_from_static_shape(&shape);
     REQUIRE(mesh.positions.size() == 27);
     CHECK(mesh.normals.size() == 27);
     CHECK(mesh.uvs.size() == 27);
@@ -154,7 +154,7 @@ TEST_CASE("cube geometry is consistent")
     StaticShape shape;
     const ShapeData d = cube();
     shape.meshes.push_back(make_part(d, "T", 24, 36));
-    const Mesh mesh = mesh_from_static_shape(shape);
+    const Mesh mesh = mesh_from_static_shape(&shape);
     REQUIRE(mesh.indices.size() == 36);
     for (usize t = 0; t < 12; ++t)
     {
@@ -182,18 +182,19 @@ TEST_CASE("malformed parts are made well formed")
 
     StaticShape shape;
     shape.meshes.push_back(make_part(d, "T", 3, 8));
-    const Mesh mesh = mesh_from_static_shape(shape);
+    const Mesh mesh = mesh_from_static_shape(&shape);
     CHECK(mesh.indices.size() == 3);
     CHECK(mesh.parts[0].index_count == 3);
 
     // A vertex count larger than the bytes available is clamped, and indices then fall out.
     shape.meshes[0].vertex_count = 100;
-    const Mesh clamped = mesh_from_static_shape(shape);
+    const Mesh clamped = mesh_from_static_shape(&shape);
     CHECK(clamped.positions.size() == 3);
     for (auto i : clamped.indices)
         CHECK(i < clamped.positions.size());
 
-    CHECK(mesh_from_static_shape(StaticShape { }).parts.empty());
+    const StaticShape static_shape;
+    CHECK(mesh_from_static_shape(&static_shape).parts.empty());
 }
 
 TEST_CASE("bone shapes export their stored rest pose")
@@ -229,7 +230,7 @@ TEST_CASE("bone shapes export their stored rest pose")
     m.sides = 1;
     shape.meshes.push_back(m);
 
-    const Mesh mesh = mesh_from_bone_shape(shape);
+    const Mesh mesh = mesh_from_bone_shape(&shape);
     REQUIRE(mesh.positions.size() == 3);
     CHECK(mesh.positions[2][1] == 3.0f);
     CHECK(mesh.uvs[1][0] == 0.5f);
@@ -247,9 +248,9 @@ TEST_CASE("obj output converts handedness and texture origin")
     for (u32 i : { 0u, 1u, 2u })
         put_u32(d.indices, i);
     shape.meshes.push_back(make_part(d, "Wall paper", 3, 3));
-    const Mesh mesh = mesh_from_static_shape(shape);
+    const Mesh mesh = mesh_from_static_shape(&shape);
 
-    const std::string obj = write_obj(mesh, "shape.mtl");
+    const std::string obj = write_obj(&mesh, "shape.mtl");
     CHECK(obj.find("mtllib shape.mtl\n") != std::string::npos);
     const auto v = lines_with(obj, "v ");
     REQUIRE(v.size() == 3);
@@ -264,7 +265,7 @@ TEST_CASE("obj output converts handedness and texture origin")
     // Corners 2 and 3 are swapped.
     CHECK(lines_with(obj, "f ")[0] == "f 1/1/1 3/3/3 2/2/2");
 
-    const std::string mtl = write_mtl(mesh);
+    const std::string mtl = write_mtl(&mesh);
     CHECK(mtl.find("newmtl Wall_paper\n") != std::string::npos);
     CHECK(mtl.find("map_Kd Wall_paper.png\n") != std::string::npos);
 }
@@ -278,7 +279,7 @@ TEST_CASE("obj and mtl edge cases")
     mesh.indices = { 0, 1, 2, 0, 1, 77 }; // second triangle has a bad index
     mesh.parts.push_back({ "", "", 0, 6, 0, 0, 3 });
 
-    const std::string obj = write_obj(mesh, "");
+    const std::string obj = write_obj(&mesh, "");
     CHECK(obj.find("mtllib") == std::string::npos);
     CHECK(lines_with(obj, "v ")[2] == "v 0 0 0"); // NaN written as zero
     const auto f = lines_with(obj, "f ");
@@ -286,19 +287,20 @@ TEST_CASE("obj and mtl edge cases")
     CHECK(f[1].find("1/1/1") != std::string::npos); // a bad index points at the first vertex
     CHECK(lines_with(obj, "usemtl ")[0] == "usemtl untextured");
 
-    const std::string mtl = write_mtl(mesh);
+    const std::string mtl = write_mtl(&mesh);
     CHECK(mtl.find("newmtl untextured") != std::string::npos);
     CHECK(mtl.find("map_Kd") == std::string::npos);
 
-    CHECK(write_mtl(Mesh { }).find("newmtl") == std::string::npos);
-    CHECK(lines_with(write_obj(Mesh { }, ""), "f ").empty());
+    const Mesh empty;
+    CHECK(write_mtl(&empty).find("newmtl") == std::string::npos);
+    CHECK(lines_with(write_obj(&empty, ""), "f ").empty());
 }
 
 TEST_CASE("material names are made safe")
 {
     MeshPart part;
     part.texture = "a b/c.d-e_9";
-    CHECK(material_name(part) == "a_b_c.d-e_9");
+    CHECK(material_name(&part) == "a_b_c.d-e_9");
     part.texture.clear();
-    CHECK(material_name(part) == "untextured");
+    CHECK(material_name(&part) == "untextured");
 }

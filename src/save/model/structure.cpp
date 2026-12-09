@@ -20,17 +20,17 @@ namespace rct3::save::model
         constexpr std::string_view kStructureClass = "SavedSelection";
         constexpr i32 kLargestSide = 4096; ///< A bound on the box a file may claim
 
-        i32 integer(const Value& v, std::string_view name)
+        i32 integer(const Value* v, std::string_view name)
         {
-            const auto f = v.field(name);
+            const auto f = v->field(name);
             if (!f || f->kind() != ValueKind::Integer)
                 return 0;
             return static_cast<i32>(std::clamp<i64>(f->as_integer(), std::numeric_limits<i32>::min(), std::numeric_limits<i32>::max()));
         }
 
-        std::string text(const Value& v, std::string_view name)
+        std::string text(const Value* v, std::string_view name)
         {
-            const auto f = v.field(name);
+            const auto f = v->field(name);
             return f && f->kind() == ValueKind::String ? std::string(f->text()) : std::string();
         }
 
@@ -48,12 +48,12 @@ namespace rct3::save::model
         return "unknown";
     }
 
-    void rebase_heights(Structure& structure)
+    void rebase_heights(Structure* structure)
     {
-        if (structure.pieces.empty())
+        if (structure->pieces.empty())
             return;
-        const i32 lowest = std::ranges::min(structure.pieces, { }, &StructurePiece::height).height;
-        for (StructurePiece& p : structure.pieces)
+        const i32 lowest = std::ranges::min(structure->pieces, { }, &StructurePiece::height).height;
+        for (StructurePiece& p : structure->pieces)
             p.height -= lowest;
     }
 
@@ -69,15 +69,15 @@ namespace rct3::save::model
         const auto object = cls ? std::ranges::find(file->objects, *cls, &Object::class_index) : file->objects.end();
         if (object == file->objects.end())
             return std::unexpected(StructureError::NoStructure);
-        const auto decoded = decode_object(*file, *object);
+        const auto decoded = decode_object(&*file, &*object);
         if (!decoded)
             return std::unexpected(StructureError::NoStructure);
         const Value& s = decoded->fields;
 
         Structure out;
-        out.name = text(s, "Name");
-        out.cols = integer(s, "Cols");
-        out.rows = integer(s, "Rows");
+        out.name = text(&s, "Name");
+        out.cols = integer(&s, "Cols");
+        out.rows = integer(&s, "Rows");
         if (out.cols <= 0 || out.rows <= 0 || out.cols > kLargestSide || out.rows > kLargestSide)
             return std::unexpected(StructureError::NoStructure);
         const usize tiles = static_cast<usize>(out.cols) * static_cast<usize>(out.rows);
@@ -89,7 +89,7 @@ namespace rct3::save::model
                 out.tiles[i] = items[i].as_bool() ? 1 : 0;
         }
 
-        const ObjectIndex index(*file);
+        const ObjectIndex index(&*file);
         if (const auto scenery = s.field("Scenery"); scenery && scenery->kind() == ValueKind::List)
             for (const Value& item : scenery->items())
             {
@@ -99,25 +99,25 @@ namespace rct3::save::model
                 const auto entry_object = index.find(sid->as_reference());
                 if (!entry_object)
                     continue;
-                const auto entry = decode_object(*file, *entry_object);
+                const auto entry = decode_object(&*file, &*entry_object);
                 if (!entry)
                     continue;
                 StructurePiece p {
-                    .symbol = text(entry->fields, "SYMBOLNAME"),
-                    .overlay = text(entry->fields, "OVERLAYFILENAME"),
-                    .col = integer(item, "Col"),
-                    .row = integer(item, "Row"),
-                    .height = integer(item, "Height"),
-                    .rotation = integer(item, "Dir") & 3,
-                    .quadrant = integer(item, "Corner") & 3,
-                    .colours = { integer(item, "FlexiPick0"), integer(item, "FlexiPick1"), integer(item, "FlexiPick2") },
+                    .symbol = text(&entry->fields, "SYMBOLNAME"),
+                    .overlay = text(&entry->fields, "OVERLAYFILENAME"),
+                    .col = integer(&item, "Col"),
+                    .row = integer(&item, "Row"),
+                    .height = integer(&item, "Height"),
+                    .rotation = integer(&item, "Dir") & 3,
+                    .quadrant = integer(&item, "Corner") & 3,
+                    .colours = { integer(&item, "FlexiPick0"), integer(&item, "FlexiPick1"), integer(&item, "FlexiPick2") },
                 };
                 if (!p.symbol.empty())
                     out.pieces.push_back(std::move(p));
             }
         // shortcut: original heights are taken as the park's own and brought down to the lowest item; check
         // against a structure the original game saved on raised ground once one is at hand.
-        rebase_heights(out);
+        rebase_heights(&out);
         return out;
     }
 

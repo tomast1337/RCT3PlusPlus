@@ -23,12 +23,12 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<EnclosureFenceItem> read_enclosure_fences(const Overlay& overlay, const Part& part)
+    std::vector<EnclosureFenceItem> read_enclosure_fences(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceIndex refs(part, space);
+        const AddressSpace space = overlay->space();
+        const ReferenceIndex refs(part, &space);
         std::vector<EnclosureFenceItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
@@ -36,7 +36,7 @@ namespace rct3::ovl
             if (parts.tag != kTag)
                 continue;
             EnclosureFenceItem item { parts.name, std::nullopt };
-            if (const auto record = ItemRecord::open(space, refs, symbol.data, kSize))
+            if (const auto record = ItemRecord::open(&space, &refs, symbol.data, kSize))
             {
                 EnclosureFence f;
                 f.name_text = record->ref(kName, "txt");

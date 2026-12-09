@@ -198,22 +198,22 @@ namespace rct3::parkfile::detail
     };
 
     /// Starts a chunk; returns where its length goes, filled in by end_chunk.
-    inline usize begin_chunk(Writer& w, std::string_view tag, u32 version)
+    inline usize begin_chunk(Writer* w, std::string_view tag, u32 version)
     {
-        w.bytes(tag.data(), 4);
-        w.number(version);
-        const usize at = w.size();
-        w.number(u64 { 0 });
+        w->bytes(tag.data(), 4);
+        w->number(version);
+        const usize at = w->size();
+        w->number(u64 { 0 });
         return at;
     }
 
-    inline void end_chunk(Writer& w, usize length_at)
+    inline void end_chunk(Writer* w, usize length_at)
     {
-        w.patch(length_at, w.size() - length_at - 8);
+        w->patch(length_at, w->size() - length_at - 8);
     }
 
     /// The magic, the format version and the number of chunks to come.
-    void write_header(Writer& w, u32 chunks);
+    void write_header(Writer* w, u32 chunks);
 
     /// Checks the header and calls `chunk` with each chunk's tag, version and payload, in file order; stops at
     /// the first error, its own or the callback's. A chunk the callback leaves unread in part is an error.
@@ -297,74 +297,74 @@ namespace rct3::parkfile::detail
     }
 
     // Each member of a struct, in the way kept_as_minus_one picks.
-    template<typename T, typename M> void layout_member(std::string& out, const T& owner, const M& member);
-    template<typename T, typename M> void put_member(Writer& w, const T& owner, const M& member);
-    template<typename T, typename M> void get_member(Reader& r, const T& owner, M& member);
+    template<typename T, typename M> void layout_member(std::string* out, const T& owner, const M& member);
+    template<typename T, typename M> void put_member(Writer* w, const T& owner, const M& member);
+    template<typename T, typename M> void get_member(Reader* r, const T& owner, M& member);
 
     /// Writes the layout of `T` into `out`, as the hash is made from.
-    template<typename T> void layout(std::string& out)
+    template<typename T> void layout(std::string* out)
     {
         if constexpr (std::same_as<T, bool>)
-            out += 'b';
+            *out += 'b';
         else if constexpr (std::is_enum_v<T>)
-            out += std::format("e{}", sizeof(T));
+            *out += std::format("e{}", sizeof(T));
         else if constexpr (std::is_floating_point_v<T>)
-            out += std::format("f{}", sizeof(T));
+            *out += std::format("f{}", sizeof(T));
         else if constexpr (std::is_integral_v<T>)
-            out += std::format("{}{}", std::is_signed_v<T> ? 'i' : 'u', sizeof(T));
+            *out += std::format("{}{}", std::is_signed_v<T> ? 'i' : 'u', sizeof(T));
         else if constexpr (std::same_as<T, std::string>)
-            out += 's';
+            *out += 's';
         else if constexpr (IsVector<T>::value)
         {
-            out += "v(";
+            *out += "v(";
             layout<typename T::value_type>(out);
-            out += ')';
+            *out += ')';
         }
         else if constexpr (IsOptional<T>::value)
         {
-            out += "o(";
+            *out += "o(";
             layout<typename T::value_type>(out);
-            out += ')';
+            *out += ')';
         }
         else if constexpr (IsArray<T>::value)
         {
-            out += std::format("a{}(", std::tuple_size_v<T>);
+            *out += std::format("a{}(", std::tuple_size_v<T>);
             layout<typename T::value_type>(out);
-            out += ')';
+            *out += ')';
         }
         else if constexpr (IsGlm<T>::value)
         {
-            out += std::format("a{}(", T::length());
+            *out += std::format("a{}(", T::length());
             layout<typename T::value_type>(out);
-            out += ')';
+            *out += ')';
         }
         else if constexpr (IsBitset<T>::value)
-            out += std::format("B{}", T { }.size());
+            *out += std::format("B{}", T { }.size());
         else if constexpr (IsQuat<T>::value)
         {
-            out += "q(";
+            *out += "q(";
             layout<typename T::value_type>(out);
-            out += ')';
+            *out += ')';
         }
         else if constexpr (requires { T::kUnit; } || IsId<T>::value)
             layout<decltype(T::value)>(out); // A unit or an id is written as its bare number, so wrapping one changes nothing
         else if constexpr (std::same_as<T, std::monostate>)
-            out += 'n';
+            *out += 'n';
         else if constexpr (IsVariant<T>::value)
         {
-            out += "x(";
-            [&]<usize... I>(std::index_sequence<I...>) { ((out += I > 0 ? "|" : "", layout<std::variant_alternative_t<I, T>>(out)), ...); }(std::make_index_sequence<std::variant_size_v<T>> { });
-            out += ')';
+            *out += "x(";
+            [&]<usize... I>(std::index_sequence<I...>) { ((*out += I > 0 ? "|" : "", layout<std::variant_alternative_t<I, T>>(out)), ...); }(std::make_index_sequence<std::variant_size_v<T>> { });
+            *out += ')';
         }
         else
         {
             static_assert(std::is_aggregate_v<T>, "a model value must be a struct of members this file can write");
-            out += '{';
+            *out += '{';
             const T value { };
             const auto& [... members] = value;
             // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage): the analyzer loses track of structured binding packs
             (layout_member(out, value, members), ...);
-            out += '}';
+            *out += '}';
         }
     }
 
@@ -372,7 +372,7 @@ namespace rct3::parkfile::detail
     template<typename T> u64 layout_hash()
     {
         std::string text;
-        layout<T>(text);
+        layout<T>(&text);
         u64 hash = 0xcbf29ce484222325;
         for (const char c : text)
         {
@@ -382,19 +382,19 @@ namespace rct3::parkfile::detail
         return hash;
     }
 
-    template<typename T> void put(Writer& w, const T& value)
+    template<typename T> void put(Writer* w, const T& value)
     {
         if constexpr (std::same_as<T, bool>)
-            w.number(u8 { value });
+            w->number(u8 { value });
         else if constexpr (std::is_enum_v<T>)
-            w.number(std::to_underlying(value));
+            w->number(std::to_underlying(value));
         else if constexpr (Scalar<T>)
-            w.number(value);
+            w->number(value);
         else if constexpr (std::same_as<T, std::string>)
-            w.text(value);
+            w->text(value);
         else if constexpr (IsVector<T>::value)
         {
-            w.number(static_cast<u32>(value.size()));
+            w->number(static_cast<u32>(value.size()));
             for (const auto& item : value)
                 // A std::vector<bool> element is a proxy class in some standard libraries, not a bool.
                 if constexpr (std::same_as<T, std::vector<bool>>)
@@ -404,7 +404,7 @@ namespace rct3::parkfile::detail
         }
         else if constexpr (IsOptional<T>::value)
         {
-            w.number(u8 { value.has_value() });
+            w->number(u8 { value.has_value() });
             if (value)
                 put(w, *value);
         }
@@ -425,7 +425,7 @@ namespace rct3::parkfile::detail
                 u8 byte = 0;
                 for (usize b = 0; b < 8 && i + b < value.size(); ++b)
                     byte |= static_cast<u8>(value[i + b] ? 1U << b : 0U);
-                w.number(byte);
+                w->number(byte);
             }
         }
         else if constexpr (IsQuat<T>::value)
@@ -440,7 +440,7 @@ namespace rct3::parkfile::detail
         else if constexpr (IsVariant<T>::value)
         {
             static_assert(std::variant_size_v<T> <= 255);
-            w.number(static_cast<u8>(value.index()));
+            w->number(static_cast<u8>(value.index()));
             std::visit([&](const auto& held) { put(w, held); }, value);
         }
         else
@@ -452,43 +452,43 @@ namespace rct3::parkfile::detail
     }
 
     /// Reads into `value`; a reader that runs out leaves the rest at zero and is no longer ok.
-    template<typename T> void get(Reader& r, T& value)
+    template<typename T> void get(Reader* r, T& value)
     {
         if constexpr (std::same_as<T, bool>)
-            value = r.number<u8>() != 0;
+            value = r->number<u8>() != 0;
         else if constexpr (std::is_enum_v<T>)
-            value = static_cast<T>(r.number<std::underlying_type_t<T>>());
+            value = static_cast<T>(r->number<std::underlying_type_t<T>>());
         else if constexpr (Scalar<T>)
-            value = r.number<T>();
+            value = r->number<T>();
         else if constexpr (std::same_as<T, std::string>)
-            value = r.text();
+            value = r->text();
         else if constexpr (IsVector<T>::value)
         {
             // Every element takes at least a byte, so a count past the bytes left is not believed.
-            const auto count = r.number<u32>();
-            if (count > r.left())
+            const auto count = r->number<u32>();
+            if (count > r->left())
             {
-                r.fail();
+                r->fail();
                 return;
             }
             value.resize(count);
             if constexpr (std::same_as<T, std::vector<bool>>)
             {
                 for (usize i = 0; i < count; ++i)
-                    value[i] = r.number<u8>() != 0;
+                    value[i] = r->number<u8>() != 0;
             }
             else
                 for (auto& item : value)
                 {
                     get(r, item);
-                    if (!r.ok())
+                    if (!r->ok())
                         return;
                 }
         }
         else if constexpr (IsOptional<T>::value)
         {
             value.reset();
-            if (r.number<u8>() != 0)
+            if (r->number<u8>() != 0)
             {
                 // Built by hand, not by emplace(): a struct nested in another may not count as default-constructible.
                 typename T::value_type held { };
@@ -510,7 +510,7 @@ namespace rct3::parkfile::detail
         {
             for (usize i = 0; i < value.size(); i += 8)
             {
-                const auto byte = r.number<u8>();
+                const auto byte = r->number<u8>();
                 for (usize b = 0; b < 8 && i + b < value.size(); ++b)
                     value[i + b] = (byte >> b & 1U) != 0;
             }
@@ -526,10 +526,10 @@ namespace rct3::parkfile::detail
             return;
         else if constexpr (IsVariant<T>::value)
         {
-            const auto index = r.number<u8>();
+            const auto index = r->number<u8>();
             if (index >= std::variant_size_v<T>)
             {
-                r.fail();
+                r->fail();
                 return;
             }
             [&]<usize... I>(std::index_sequence<I...>) { ((I == index ? get(r, value.template emplace<I>()) : void()), ...); }(std::make_index_sequence<std::variant_size_v<T>> { });
@@ -544,23 +544,23 @@ namespace rct3::parkfile::detail
 
     // A member kept as -1 for none: a std::optional, or a std::vector of them.
 
-    template<typename T> void layout_minus_one(std::string& out)
+    template<typename T> void layout_minus_one(std::string* out)
     {
         if constexpr (IsVector<T>::value)
         {
-            out += "v(";
+            *out += "v(";
             layout_minus_one<typename T::value_type>(out);
-            out += ')';
+            *out += ')';
         }
         else
             layout<typename T::value_type>(out); // As the number it holds
     }
 
-    template<typename T> void put_minus_one(Writer& w, const T& value)
+    template<typename T> void put_minus_one(Writer* w, const T& value)
     {
         if constexpr (IsVector<T>::value)
         {
-            w.number(static_cast<u32>(value.size()));
+            w->number(static_cast<u32>(value.size()));
             for (const auto& item : value)
                 put_minus_one(w, item);
         }
@@ -568,22 +568,22 @@ namespace rct3::parkfile::detail
             put(w, value.value_or(typename T::value_type { -1 }));
     }
 
-    template<typename T> void get_minus_one(Reader& r, T& value)
+    template<typename T> void get_minus_one(Reader* r, T& value)
     {
         if constexpr (IsVector<T>::value)
         {
             // Every element takes at least a byte, so a count past the bytes left is not believed.
-            const auto count = r.number<u32>();
-            if (count > r.left())
+            const auto count = r->number<u32>();
+            if (count > r->left())
             {
-                r.fail();
+                r->fail();
                 return;
             }
             value.resize(count);
             for (auto& item : value)
             {
                 get_minus_one(r, item);
-                if (!r.ok())
+                if (!r->ok())
                     return;
             }
         }
@@ -595,7 +595,7 @@ namespace rct3::parkfile::detail
         }
     }
 
-    template<typename T, typename M> void layout_member(std::string& out, const T& owner, const M& member)
+    template<typename T, typename M> void layout_member(std::string* out, const T& owner, const M& member)
     {
         if constexpr (kMayBeKeptAsMinusOne<T, M>)
             if (kept_as_minus_one(owner, member))
@@ -603,7 +603,7 @@ namespace rct3::parkfile::detail
         layout<M>(out);
     }
 
-    template<typename T, typename M> void put_member(Writer& w, const T& owner, const M& member)
+    template<typename T, typename M> void put_member(Writer* w, const T& owner, const M& member)
     {
         if constexpr (kMayBeKeptAsMinusOne<T, M>)
             if (kept_as_minus_one(owner, member))
@@ -611,7 +611,7 @@ namespace rct3::parkfile::detail
         put(w, member);
     }
 
-    template<typename T, typename M> void get_member(Reader& r, const T& owner, M& member)
+    template<typename T, typename M> void get_member(Reader* r, const T& owner, M& member)
     {
         if constexpr (kMayBeKeptAsMinusOne<T, M>)
             if (kept_as_minus_one(owner, member))
@@ -620,21 +620,21 @@ namespace rct3::parkfile::detail
     }
 
     /// Writes `value` as the payload of chunk `tag`, after its layout hash.
-    template<typename T> void put_chunk(Writer& w, std::string_view tag, u32 version, const T& value)
+    template<typename T> void put_chunk(Writer* w, std::string_view tag, u32 version, const T& value)
     {
         const usize at = begin_chunk(w, tag, version);
-        w.number(layout_hash<T>());
+        w->number(layout_hash<T>());
         put(w, value);
         end_chunk(w, at);
     }
 
     /// Reads a chunk put_chunk wrote.
-    template<typename T> std::expected<void, std::string> get_chunk(std::string_view tag, Reader& r, T& value)
+    template<typename T> std::expected<void, std::string> get_chunk(std::string_view tag, Reader* r, T& value)
     {
-        if (r.number<u64>() != layout_hash<T>())
+        if (r->number<u64>() != layout_hash<T>())
             return std::unexpected(std::format("{}: written by a build whose park model differs from this one's", tag));
         get(r, value);
-        if (!r.ok())
+        if (!r->ok())
             return std::unexpected(std::format("{}: ends early", tag));
         return { };
     }

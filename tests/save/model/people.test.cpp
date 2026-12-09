@@ -309,7 +309,7 @@ namespace
         auto f = read_save(w->bytes);
         REQUIRE(f);
         w->file = std::move(*f);
-        w->index = std::make_unique<ObjectIndex>(w->file);
+        w->index = std::make_unique<ObjectIndex>(&w->file);
         return w;
     }
 
@@ -318,7 +318,7 @@ namespace
     {
         const auto o = w.index->find(id);
         REQUIRE(o);
-        const auto d = decode_object(w.file, *o);
+        const auto d = decode_object(&w.file, &*o);
         REQUIRE(d);
         return builder(*d, *w.index);
     }
@@ -453,8 +453,8 @@ TEST_CASE("dangling references are none, live ones kept")
     REQUIRE(guest);
     CHECK(guest->group.is_none());
     CHECK(guest->person.state_target.id == 2);
-    CHECK(resolve(guest->person.state_target, *w->index));
-    CHECK(!resolve(guest->group, *w->index));
+    CHECK(resolve(guest->person.state_target, &*w->index));
+    CHECK(!resolve(guest->group, &*w->index));
     CHECK(guest->person.route_controller.is_none());
     CHECK(guest->person.look_at.target.is_none());
     CHECK(guest->favourite_ride.id == 2);
@@ -680,7 +680,7 @@ TEST_CASE("a zoo animal takes its species from its entry and its place from its 
     Obj v("WildAnimalVisual", 3);
     v.matrix("WorldMatrix", 4, 5, 6);
     const auto w = make_world({ z, e, v });
-    const auto model = load_people(w->file, *w->index);
+    const auto model = load_people(&w->file, &*w->index);
     REQUIRE(model);
     REQUIRE(model->zoo_animals.size() == 1);
     const auto& a = model->zoo_animals[0];
@@ -712,7 +712,7 @@ TEST_CASE("a zoo animal finds its parents and its young's father through its fam
     const Obj father = animal(5, 6, 0, 0, 0);
     const Obj his_member = family_member(6, 5, 0, 0);
     const auto w = make_world({ young, member, mother, her_member, father, his_member });
-    const auto model = load_people(w->file, *w->index);
+    const auto model = load_people(&w->file, &*w->index);
     REQUIRE(model);
     REQUIRE(model->zoo_animals.size() == 3);
     const auto& y = model->zoo_animals[0];
@@ -733,7 +733,7 @@ TEST_CASE("an animal house's care names the placed house and how often it is fed
     Obj h("AnimalShelter", 1);
     h.ref("Shelter", 2).put_i32("FeedingInterval", 2);
     const auto w = make_world({ h, blank("SceneryItem", 2) });
-    const auto model = load_people(w->file, *w->index);
+    const auto model = load_people(&w->file, &*w->index);
     REQUIRE(model);
     REQUIRE(model->animal_houses.size() == 1);
     CHECK(model->animal_houses[0].house.id == 2);
@@ -818,7 +818,7 @@ TEST_CASE("hostile list counts do not allocate or fail")
     Obj k("AnimalKeeper", 3);
     k.hostile_refs("SheltersToFill", 0x10000000u);
     const auto w = make_world({ g, p, k });
-    const auto model = load_people(w->file, *w->index);
+    const auto model = load_people(&w->file, &*w->index);
     REQUIRE(model);
     REQUIRE(model->groups.size() == 1);
     CHECK(model->groups[0].live_members() == 0);
@@ -828,7 +828,7 @@ TEST_CASE("hostile list counts do not allocate or fail")
     CHECK(model->guests[0].person.thoughts[0].empty());
     CHECK(model->staff.size() == 1);
     // A negative stored count is reported, not trusted.
-    const auto issues = validate(*model);
+    const auto issues = validate(&*model);
     CHECK(std::any_of(issues.begin(), issues.end(), [](const Issue& i) { return i.kind == IssueKind::GroupMemberCountMismatch; }));
 }
 
@@ -866,13 +866,13 @@ TEST_CASE("a consistent population validates cleanly")
     Obj st("Handyman", 40);
     st.put_i32("PersonType", 4).ref("MyHolders", 32);
     const auto w = make_world({ consistent_guest(1, 20, 30), consistent_guest(2, 20, 31), grp, h1, h2, hs, st });
-    const auto model = load_people(w->file, *w->index);
+    const auto model = load_people(&w->file, &*w->index);
     REQUIRE(model);
     CHECK(model->guests.size() == 2);
     CHECK(model->staff.size() == 1);
     CHECK(model->holders.size() == 3);
     CHECK(model->groups.size() == 1);
-    CHECK(validate(*model).empty());
+    CHECK(validate(&*model).empty());
 }
 
 TEST_CASE("validation reports broken invariants")
@@ -887,9 +887,9 @@ TEST_CASE("validation reports broken invariants")
     orphan.ref("Person", 40);
     Obj notperson("Ride", 40);
     const auto w = make_world({ bad, out_of_range, grp, h, orphan, notperson });
-    const auto model = load_people(w->file, *w->index);
+    const auto model = load_people(&w->file, &*w->index);
     REQUIRE(model);
-    const auto issues = validate(*model);
+    const auto issues = validate(&*model);
     const auto has = [&](IssueKind k, u64 id) { return std::any_of(issues.begin(), issues.end(), [&](const Issue& i) { return i.kind == k && i.id == id; }); };
     CHECK(has(IssueKind::GuestWithoutGroup, 1));
     CHECK(has(IssueKind::PersonWithoutHolder, 2));
@@ -906,8 +906,8 @@ TEST_CASE("part groups name the sets people are dressed from")
     Obj g("PPGDatabaseEntry", 7);
     g.str("SymbolName", u"XY01_BODY").put_u8("PartGroup", 1).put_u8("PeopleSex", 1).put_u8("PeopleType", 2);
     const auto w = make_world({ g, blank("Ride", 1) });
-    CHECK_FALSE(build(*w, 1, [](const auto& d, const auto&) { return make_part_group(d); }).has_value());
-    const auto group = build(*w, 7, [](const auto& d, const auto&) { return make_part_group(d); });
+    CHECK_FALSE(build(*w, 1, [](const auto& d, const auto&) { return make_part_group(&d); }).has_value());
+    const auto group = build(*w, 7, [](const auto& d, const auto&) { return make_part_group(&d); });
     REQUIRE(group);
     CHECK(group->id == 7);
     CHECK(group->symbol == "XY01_BODY");
@@ -915,7 +915,7 @@ TEST_CASE("part groups name the sets people are dressed from")
     CHECK(group->sex == 1);
     CHECK(group->type == 2);
 
-    const auto model = load_people(w->file, *w->index);
+    const auto model = load_people(&w->file, &*w->index);
     REQUIRE(model);
     REQUIRE(model->part_groups.size() == 1);
     CHECK(model->part_groups[0].symbol == "XY01_BODY");
@@ -924,12 +924,12 @@ TEST_CASE("part groups name the sets people are dressed from")
 TEST_CASE("an empty save gives an empty model")
 {
     const auto w = make_world({ blank("Ride", 1) });
-    const auto model = load_people(w->file, *w->index);
+    const auto model = load_people(&w->file, &*w->index);
     REQUIRE(model);
     CHECK(model->guests.empty());
     CHECK(model->staff.empty());
     CHECK(model->animals.empty());
-    CHECK(validate(*model).empty());
+    CHECK(validate(&*model).empty());
 }
 
 TEST_CASE("patrol area: runs of tiles in and out along the walk")
@@ -937,34 +937,34 @@ TEST_CASE("patrol area: runs of tiles in and out along the walk")
     // The walk's grid, 3 wide and 2 tall, goes (0,0) (1,0) (0,1) (1,1) (2,0) (2,1), places 0 1 3 4 2 5 counted
     // row by row; the box is 2 columns by 3 rows, its rows counted from the last: places 0 and 1 are its third row.
     PatrolArea area { .start_col = 10, .start_row = 20, .size_x = 3, .size_y = 2, .start_state = false, .runs = { 1, 2, 3 } };
-    CHECK(patrol_tiles(area) == std::vector<PatrolTile> { { 11, 22 }, { 11, 21 } });
+    CHECK(patrol_tiles(&area) == std::vector<PatrolTile> { { 11, 22 }, { 11, 21 } });
     area.start_state = true;
-    CHECK(patrol_tiles(area) == std::vector<PatrolTile> { { 10, 22 }, { 10, 20 }, { 10, 21 }, { 11, 20 } });
+    CHECK(patrol_tiles(&area) == std::vector<PatrolTile> { { 10, 22 }, { 10, 20 }, { 10, 21 }, { 11, 20 } });
     area.runs = { 6 };
-    CHECK(patrol_tiles(area)->size() == 6);
+    CHECK(patrol_tiles(&area)->size() == 6);
     // 2 wide and 3 tall: (0,0) (1,0) (0,1) (0,2) (1,1) (1,2), places 0 1 2 4 3 5; a box of 3 columns by 2 rows.
     area = { .start_col = 0, .start_row = 0, .size_x = 2, .size_y = 3, .start_state = false, .runs = { 3, 1, 2 } };
-    CHECK(patrol_tiles(area) == std::vector<PatrolTile> { { 1, 0 } });
+    CHECK(patrol_tiles(&area) == std::vector<PatrolTile> { { 1, 0 } });
     area.runs = { };
-    CHECK(patrol_tiles(area)->empty());
+    CHECK(patrol_tiles(&area)->empty());
 }
 
 TEST_CASE("patrol area: runs that do not fit the box are an error")
 {
     PatrolArea area { .start_col = 1, .start_row = 1, .size_x = 3, .size_y = 2, .start_state = true };
     area.runs = { 2, 1 };
-    CHECK(patrol_tiles(area).error() == PatrolError::RunsShort);
+    CHECK(patrol_tiles(&area).error() == PatrolError::RunsShort);
     area.runs = { 6, 1 };
-    CHECK(patrol_tiles(area).error() == PatrolError::RunsTooLong);
+    CHECK(patrol_tiles(&area).error() == PatrolError::RunsTooLong);
     area.runs = { 4, 3 };
-    CHECK(patrol_tiles(area).error() == PatrolError::RunsTooLong);
+    CHECK(patrol_tiles(&area).error() == PatrolError::RunsTooLong);
     area.runs = { 0, 6 };
-    CHECK(patrol_tiles(area).error() == PatrolError::BadRun);
+    CHECK(patrol_tiles(&area).error() == PatrolError::BadRun);
     area.runs = { 6, -1 };
-    CHECK(patrol_tiles(area).error() == PatrolError::BadRun);
+    CHECK(patrol_tiles(&area).error() == PatrolError::BadRun);
     area.size_x = 0;
     area.runs = { 1 };
-    CHECK(patrol_tiles(area).error() == PatrolError::EmptyBox);
+    CHECK(patrol_tiles(&area).error() == PatrolError::EmptyBox);
 }
 
 TEST_CASE("make_staff reads the patrol area's runs")
@@ -975,5 +975,5 @@ TEST_CASE("make_staff reads the patrol area's runs")
     const auto s = build(*w, 1, make_staff);
     REQUIRE(s);
     CHECK(s->patrol.runs == std::vector<i32> { 1, 2, 1 });
-    CHECK(patrol_tiles(s->patrol) == std::vector<PatrolTile> { { 4, 6 }, { 5, 5 } });
+    CHECK(patrol_tiles(&s->patrol) == std::vector<PatrolTile> { { 4, 6 }, { 5, 5 } });
 }

@@ -68,6 +68,6 @@ namespace rct3::ovl
 
     /// Flexi textures of one part of an overlay: pointer symbols tagged "ftx". Spans in the result point
     /// into the overlay's bytes.
-    [[nodiscard]] std::vector<FlexiTextureItem> read_flexi_textures(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<FlexiTextureItem> read_flexi_textures(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

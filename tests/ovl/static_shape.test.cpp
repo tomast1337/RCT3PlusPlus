@@ -115,7 +115,7 @@ namespace
 TEST_CASE("static shapes expose meshes, references and effects")
 {
     const auto overlay = make(structure());
-    const auto items = read_static_shapes(overlay, overlay.common());
+    const auto items = read_static_shapes(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "T");
     REQUIRE(items[0].shape.has_value());
@@ -166,7 +166,7 @@ TEST_CASE("static shape edge cases")
     SUBCASE("an index array that leaves its block makes the shape unreadable")
     {
         const auto overlay = make(structure(2, kBase + kEnd - 8));
-        const auto items = read_static_shapes(overlay, overlay.common());
+        const auto items = read_static_shapes(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].shape.has_value());
     }
@@ -174,7 +174,7 @@ TEST_CASE("static shape edge cases")
     SUBCASE("a mesh count that cannot fit is refused")
     {
         const auto overlay = make(structure(0x7FFFFFFF));
-        const auto items = read_static_shapes(overlay, overlay.common());
+        const auto items = read_static_shapes(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].shape.has_value());
     }
@@ -182,7 +182,7 @@ TEST_CASE("static shape edge cases")
     SUBCASE("a reference with the wrong tag is not used")
     {
         const auto overlay = make(structure(), reference_rows(kNameHook));
-        const auto items = read_static_shapes(overlay, overlay.common());
+        const auto items = read_static_shapes(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         REQUIRE(items[0].shape.has_value());
         CHECK(items[0].shape->meshes[0].texture == "Tex");
@@ -193,7 +193,7 @@ TEST_CASE("static shape edge cases")
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { structure() }, { symbol_row() } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
-        const auto items = read_static_shapes(*overlay, overlay->common());
+        const auto items = read_static_shapes(&*overlay, &overlay->common());
         REQUIRE(items.size() == 1);
         REQUIRE(items[0].shape.has_value());
         CHECK(items[0].shape->meshes[0].texture.empty());
@@ -216,7 +216,7 @@ TEST_CASE("static shape edge cases")
                 { }),
             std::nullopt);
         REQUIRE(overlay.has_value());
-        const auto items = read_static_shapes(*overlay, overlay->common());
+        const auto items = read_static_shapes(&*overlay, &overlay->common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].shape.has_value());
     }
@@ -227,11 +227,12 @@ TEST_CASE("reference table size must be a whole number of rows")
     auto bytes = build_file(5, { { names() }, { structure() }, { symbol_row(), { }, bytes_of({ 1, 2, 3, 4, 5, 6 }) } }, { });
     const auto overlay = Overlay::from_bytes(std::move(bytes), std::nullopt);
     REQUIRE(overlay.has_value());
-    const auto refs = rct3::ovl::read_references(overlay->common().file, overlay->common().bytes, overlay->space());
+    const auto address_space = overlay->space();
+    const auto refs = rct3::ovl::read_references(&overlay->common().file, overlay->common().bytes, &address_space);
     REQUIRE_FALSE(refs.has_value());
     CHECK(refs.error() == rct3::ovl::Error::BadReferenceTable);
     // The shape still reads: references are optional.
-    const auto items = read_static_shapes(*overlay, overlay->common());
+    const auto items = read_static_shapes(&*overlay, &overlay->common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].shape.has_value());
 }

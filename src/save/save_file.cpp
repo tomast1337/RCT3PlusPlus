@@ -49,17 +49,17 @@ namespace rct3::save
                 return data_.size() - pos_;
             }
 
-            bool read_u16(u16& out)
+            bool read_u16(u16* out)
             {
-                return fixed(out);
+                return fixed(*out);
             }
-            bool read_u32(u32& out)
+            bool read_u32(u32* out)
             {
-                return fixed(out);
+                return fixed(*out);
             }
-            bool read_u64(u64& out)
+            bool read_u64(u64* out)
             {
-                return fixed(out);
+                return fixed(*out);
             }
 
             bool skip(usize n)
@@ -70,11 +70,11 @@ namespace rct3::save
                 return true;
             }
 
-            bool text(usize n, std::string_view& out)
+            bool text(usize n, std::string_view* out)
             {
                 if (n > remaining())
                     return false;
-                out = std::string_view(reinterpret_cast<const char*>(data_.data() + pos_), n);
+                *out = std::string_view(reinterpret_cast<const char*>(data_.data() + pos_), n);
                 pos_ += n;
                 return true;
             }
@@ -93,7 +93,7 @@ namespace rct3::save
             usize pos_;
         };
 
-        std::expected<Attribute, Error> read_attribute(Reader& r, usize depth)
+        std::expected<Attribute, Error> read_attribute(Reader* r, usize depth)
         {
             if (depth > kMaxAttributeDepth)
                 return std::unexpected(Error::BadClassTable);
@@ -101,13 +101,13 @@ namespace rct3::save
             u16 name_len = 0;
             u16 type_len = 0;
             u32 child_count = 0;
-            if (!r.read_u16(name_len) || !r.text(name_len, a.name))
+            if (!r->read_u16(&name_len) || !r->text(name_len, &a.name))
                 return std::unexpected(Error::Truncated);
-            if (!r.read_u16(type_len) || !r.text(type_len, a.type))
+            if (!r->read_u16(&type_len) || !r->text(type_len, &a.type))
                 return std::unexpected(Error::Truncated);
-            if (!r.read_u32(a.size) || !r.read_u32(child_count))
+            if (!r->read_u32(&a.size) || !r->read_u32(&child_count))
                 return std::unexpected(Error::Truncated);
-            if (child_count > r.remaining() / kMinAttributeBytes)
+            if (child_count > r->remaining() / kMinAttributeBytes)
                 return std::unexpected(Error::ImplausibleCount);
             a.children.reserve(child_count);
             for (u32 i = 0; i < child_count; ++i)
@@ -120,12 +120,12 @@ namespace rct3::save
             return a;
         }
 
-        std::expected<std::vector<Class>, Error> read_class_table(Reader& r)
+        std::expected<std::vector<Class>, Error> read_class_table(Reader* r)
         {
             u32 count = 0;
-            if (!r.read_u32(count))
+            if (!r->read_u32(&count))
                 return std::unexpected(Error::Truncated);
-            if (count > kMaxClasses || count > r.remaining() / kMinClassBytes)
+            if (count > kMaxClasses || count > r->remaining() / kMinClassBytes)
                 return std::unexpected(Error::ImplausibleCount);
             std::vector<Class> classes;
             classes.reserve(count);
@@ -134,11 +134,11 @@ namespace rct3::save
                 Class c;
                 u16 name_len = 0;
                 u32 attribute_count = 0;
-                if (!r.read_u16(name_len) || !r.text(name_len, c.name))
+                if (!r->read_u16(&name_len) || !r->text(name_len, &c.name))
                     return std::unexpected(Error::Truncated);
-                if (!r.read_u32(attribute_count))
+                if (!r->read_u32(&attribute_count))
                     return std::unexpected(Error::Truncated);
-                if (attribute_count > r.remaining() / kMinAttributeBytes)
+                if (attribute_count > r->remaining() / kMinAttributeBytes)
                     return std::unexpected(Error::ImplausibleCount);
                 c.attributes.reserve(attribute_count);
                 for (u32 j = 0; j < attribute_count; ++j)
@@ -156,19 +156,19 @@ namespace rct3::save
         // Advances over the attributes of one object. A fixed attribute is `size` bytes; a variable one is a u32
         // length followed by that many bytes. Compound attributes need no recursion: their nested layout only
         // describes the payload, which is skipped as a unit.
-        bool skip_attributes(Reader& r, const Class& c)
+        bool skip_attributes(Reader* r, const Class* c)
         {
-            for (const auto& a : c.attributes)
+            for (const auto& a : c->attributes)
             {
                 if (a.size != 0)
                 {
-                    if (!r.skip(a.size))
+                    if (!r->skip(a.size))
                         return false;
                 }
                 else
                 {
                     u32 length = 0;
-                    if (!r.read_u32(length) || !r.skip(length))
+                    if (!r->read_u32(&length) || !r->skip(length))
                         return false;
                 }
             }
@@ -236,7 +236,7 @@ namespace rct3::save
         return sum;
     }
 
-    std::expected<SaveFile, Error> read_save(std::span<const std::byte> data, const ReadOptions& options)
+    std::expected<SaveFile, Error> read_save(std::span<const std::byte> data, ReadOptions options)
     {
         SaveFile file;
         usize body_start = 0;
@@ -269,7 +269,7 @@ namespace rct3::save
         const auto body = data.first(body_end);
 
         Reader r(body, body_start);
-        auto classes = read_class_table(r);
+        auto classes = read_class_table(&r);
         if (!classes)
             return std::unexpected(classes.error());
         file.classes = std::move(*classes);
@@ -277,7 +277,7 @@ namespace rct3::save
 
         const usize object_table_start = r.pos();
         u32 object_count = 0;
-        if (!r.read_u32(object_count))
+        if (!r.read_u32(&object_count))
             return std::unexpected(Error::Truncated);
         if (object_count > r.remaining() / kObjectPrefixBytes)
             return std::unexpected(Error::ImplausibleCount);
@@ -286,11 +286,11 @@ namespace rct3::save
         {
             const usize start = r.pos();
             Object o;
-            if (!r.read_u32(o.class_index) || !r.read_u64(o.id))
+            if (!r.read_u32(&o.class_index) || !r.read_u64(&o.id))
                 return std::unexpected(Error::BadObjectTable);
             if (o.class_index >= file.classes.size())
                 return std::unexpected(Error::BadClassIndex);
-            if (!skip_attributes(r, file.classes[o.class_index]))
+            if (!skip_attributes(&r, &file.classes[o.class_index]))
                 return std::unexpected(Error::BadObjectTable);
             o.offset = start;
             o.bytes = body.subspan(start, r.pos() - start);
@@ -313,7 +313,7 @@ namespace rct3::save
         return file;
     }
 
-    std::expected<std::vector<std::byte>, Error> write_save(const std::optional<Header>& header, std::span<const Class> classes, std::span<const ObjectRecord> objects)
+    std::expected<std::vector<std::byte>, Error> write_save(std::optional<const Header&> header, std::span<const Class> classes, std::span<const ObjectRecord> objects)
     {
         std::vector<std::byte> out;
         const auto put = [&out]<class T>(T v) {
@@ -364,7 +364,7 @@ namespace rct3::save
             // Checked the way the reader frames it, so a payload that would read back as another object's bytes
             // is refused here rather than written.
             Reader r(o.payload);
-            if (!skip_attributes(r, classes[o.class_index]) || r.remaining() != 0)
+            if (!skip_attributes(&r, &classes[o.class_index]) || r.remaining() != 0)
                 return std::unexpected(Error::BadObjectTable);
             put(o.class_index);
             put(o.id);

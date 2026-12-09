@@ -120,6 +120,6 @@ namespace rct3::ovl
 
     /// Ride cars of one part of an overlay: pointer symbols tagged "ric". Views in the result point into the
     /// overlay's bytes.
-    [[nodiscard]] std::vector<RideCarItem> read_ride_cars(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<RideCarItem> read_ride_cars(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

@@ -24,7 +24,7 @@ namespace rct3::ovl::animal
 
     /// Shelters of one part of an overlay: pointer symbols tagged "asd", whose first field refers to the
     /// scenery item. Shelters whose record does not fit its block are left out.
-    [[nodiscard]] std::vector<ShelterItem> read_shelters(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<ShelterItem> read_shelters(const Overlay* overlay, const Part* part);
 
     /// Which animals a toy is for, from the flags of its record. With none set, any animal plays with it. A toy for
     /// one diet alone is food for it; one for strong meat-eaters is something they attack, and keep at.
@@ -54,6 +54,6 @@ namespace rct3::ovl::animal
 
     /// Animal toys of one part of an overlay: pointer symbols tagged "wai". Views in the result point into
     /// the overlay's bytes.
-    [[nodiscard]] std::vector<AnimalToyItem> read_animal_toys(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<AnimalToyItem> read_animal_toys(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl::animal

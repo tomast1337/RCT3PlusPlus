@@ -117,7 +117,7 @@ namespace
 TEST_CASE("scenery visuals expose levels of detail and references")
 {
     const auto overlay = make(structure());
-    const auto items = read_scenery_visuals(overlay, overlay.common());
+    const auto items = read_scenery_visuals(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "V");
     REQUIRE(items[0].visual.has_value());
@@ -157,7 +157,7 @@ TEST_CASE("scenery visual edge cases")
     SUBCASE("a lod count that cannot fit is refused")
     {
         const auto overlay = make(structure(0x7FFFFFFF));
-        const auto items = read_scenery_visuals(overlay, overlay.common());
+        const auto items = read_scenery_visuals(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].visual.has_value());
     }
@@ -165,7 +165,7 @@ TEST_CASE("scenery visual edge cases")
     SUBCASE("an animation array that leaves its block makes the visual unreadable")
     {
         const auto overlay = make(structure(2, kBase + kEnd - 4));
-        const auto items = read_scenery_visuals(overlay, overlay.common());
+        const auto items = read_scenery_visuals(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].visual.has_value());
     }
@@ -174,7 +174,7 @@ TEST_CASE("scenery visual edge cases")
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { structure() }, { symbol_row() } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
-        const auto items = read_scenery_visuals(*overlay, overlay->common());
+        const auto items = read_scenery_visuals(&*overlay, &overlay->common());
         REQUIRE(items.size() == 1);
         REQUIRE(items[0].visual.has_value());
         CHECK(items[0].visual->lods[0].static_shape.empty());
@@ -187,7 +187,7 @@ TEST_CASE("scenery visual edge cases")
     {
         const auto refs = concat({ reference_row(kBase + kLod0 + 8, "Bo:bsh") });
         const auto overlay = make(structure(), refs);
-        const auto items = read_scenery_visuals(overlay, overlay.common());
+        const auto items = read_scenery_visuals(&overlay, &overlay.common());
         REQUIRE(items[0].visual.has_value());
         CHECK(items[0].visual->lods[0].static_shape.empty());
     }

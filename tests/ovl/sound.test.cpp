@@ -72,7 +72,7 @@ TEST_CASE("sound items expose format, parameters and samples")
     auto overlay = Overlay::from_bytes(build_file(5, { { strings }, { info }, { row(0, 17) } }, { }), std::nullopt);
     REQUIRE(overlay.has_value());
 
-    const auto items = read_sounds(*overlay, overlay->common());
+    const auto items = read_sounds(&*overlay, &overlay->common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "Bell");
     REQUIRE(items[0].info.has_value());
@@ -105,7 +105,7 @@ TEST_CASE("sound item edge cases")
         const auto info = descriptor(16000, 0, 13);
         auto overlay = Overlay::from_bytes(build_file(5, { { strings }, { info }, { row(0, 12) } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
-        const auto items = read_sounds(*overlay, overlay->common());
+        const auto items = read_sounds(&*overlay, &overlay->common());
         REQUIRE(items.size() == 1);
         REQUIRE(items[0].info.has_value());
         CHECK_FALSE(items[0].info->samples.has_value());
@@ -118,7 +118,7 @@ TEST_CASE("sound item edge cases")
         info.resize(60);
         auto overlay = Overlay::from_bytes(build_file(5, { { strings }, { info }, { row(0, 12) } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
-        const auto items = read_sounds(*overlay, overlay->common());
+        const auto items = read_sounds(&*overlay, &overlay->common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].info.has_value());
     }
@@ -128,6 +128,6 @@ TEST_CASE("sound item edge cases")
         const std::vector<std::byte> other = bytes_of_string(std::string("A:txt\0", 6));
         auto overlay = Overlay::from_bytes(build_file(5, { { other }, { }, { row(0, 0) } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
-        CHECK(read_sounds(*overlay, overlay->common()).empty());
+        CHECK(read_sounds(&*overlay, &overlay->common()).empty());
     }
 }

@@ -121,8 +121,8 @@ int main(int argc, char** argv)
             out.error("{}: {}", path, save::to_string(file.error()));
             return 1;
         }
-        const save::ObjectIndex index(*file);
-        const auto people = save::model::load_people(*file, index);
+        const save::ObjectIndex index(&*file);
+        const auto people = save::model::load_people(&*file, &index);
         if (!people)
         {
             out.error("{}: people: {}", path, save::to_string(people.error()));
@@ -145,7 +145,7 @@ int main(int argc, char** argv)
     out.info("{}", park_json(world).dump(2));
     if (write)
     {
-        const auto bytes = parkfile::write_park_file(world);
+        const auto bytes = parkfile::write_park_file(&world);
         std::ofstream file(write, std::ios::binary);
         file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
         if (!file)

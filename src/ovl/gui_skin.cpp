@@ -42,22 +42,22 @@ namespace rct3::ovl
             return std::nullopt;
         }
 
-        std::optional<GuiSkin> read_skin(const AddressSpace& space, const ReferenceNames& refs, u32 address)
+        std::optional<GuiSkin> read_skin(const AddressSpace* space, const ReferenceNames* refs, u32 address)
         {
-            const auto raw = space.bytes_at(address, kItemSize);
+            const auto raw = space->bytes_at(address, kItemSize);
             if (!raw)
                 return std::nullopt;
 
             GuiSkin skin;
             skin.kind = u32_at(*raw, 0);
-            skin.texture = refs.find(address + 4, kTextureTag);
+            skin.texture = refs->find(address + 4, kTextureTag);
 
             const auto count = coordinate_count(skin.kind);
             if (!count)
                 return std::nullopt;
             if (*count != 0)
             {
-                const auto values = space.bytes_at(u32_at(*raw, 8), *count * 4);
+                const auto values = space->bytes_at(u32_at(*raw, 8), *count * 4);
                 if (!values)
                     return std::nullopt;
                 skin.coordinates.reserve(*count);
@@ -71,20 +71,20 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<GuiSkinItem> read_gui_skins(const Overlay& overlay, const Part& part)
+    std::vector<GuiSkinItem> read_gui_skins(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceNames refs(part, space);
+        const AddressSpace space = overlay->space();
+        const ReferenceNames refs(part, &space);
 
         std::vector<GuiSkinItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag != kSkinTag)
                 continue;
-            items.push_back({ parts.name, read_skin(space, refs, symbol.data) });
+            items.push_back({ parts.name, read_skin(&space, &refs, symbol.data) });
         }
         return items;
     }

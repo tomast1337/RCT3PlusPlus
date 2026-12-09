@@ -128,7 +128,7 @@ namespace rct3::particles
             const auto o = index.find(ref->as_reference());
             if (!o)
                 return std::nullopt;
-            const auto source = save::decode_object(file, *o);
+            const auto source = save::decode_object(&file, &*o);
             const auto desc = source ? source->fields.field(field) : std::nullopt;
             if (!desc || desc->kind() != save::ValueKind::Reference)
                 return std::nullopt;
@@ -142,7 +142,7 @@ namespace rct3::particles
             const auto o = ref && ref->kind() == save::ValueKind::Reference ? index.find(ref->as_reference()) : std::nullopt;
             if (!o)
                 return std::nullopt;
-            auto decoded = save::decode_object(file, *o);
+            auto decoded = save::decode_object(&file, &*o);
             return decoded ? std::optional(std::move(*decoded)) : std::nullopt;
         }
 
@@ -161,7 +161,7 @@ namespace rct3::particles
         {
             for (Launcher& launcher : display.launchers)
                 if (const auto o = index.find(*launcher.placed))
-                    if (const auto item = save::decode_object(file, *o))
+                    if (const auto item = save::decode_object(&file, &*o))
                         if (const auto kept = item->fields.field("FireworkSlotTransform"); kept && kept->kind() == save::ValueKind::Struct)
                             launcher.aim = aim_of(*kept).value_or(Aim { });
             const auto blender = referred(file, index, display_fields, "SlotKeyFrames");
@@ -202,11 +202,11 @@ namespace rct3::particles
         const auto root = std::ranges::find_if(file->objects, [&](const save::Object& o) { return of_class(*file, o, kDisplayClass); });
         if (root == file->objects.end())
             return std::unexpected(DisplayError::NoDisplay);
-        const auto o = save::decode_object(*file, *root);
+        const auto o = save::decode_object(&*file, &*root);
         if (!o)
             return std::unexpected(DisplayError::BadObject);
         const save::Value& fields = o->fields;
-        const save::ObjectIndex index(*file);
+        const save::ObjectIndex index(&*file);
 
         Display display = display_of(fields);
         for (const save::Value& entry : list(fields, "SceneryEntries"))
@@ -221,7 +221,7 @@ namespace rct3::particles
             if (const auto sid = entry.field("SID"); sid && sid->kind() == save::ValueKind::Reference)
                 if (const auto item = index.find(sid->as_reference()))
                 {
-                    const auto named = save::decode_object(*file, *item);
+                    const auto named = save::decode_object(&*file, &*item);
                     if (!named)
                         return std::unexpected(DisplayError::BadObject);
                     l.item = text(named->fields, "SYMBOLNAME");
@@ -242,12 +242,12 @@ namespace rct3::particles
     std::expected<std::vector<Display>, DisplayError> read_park_displays(const save::SaveFile& file)
     {
         std::vector<Display> displays;
-        const save::ObjectIndex index(file);
+        const save::ObjectIndex index(&file);
         for (const save::Object& root : file.objects)
         {
             if (!of_class(file, root, kParkDisplayClass))
                 continue;
-            const auto o = save::decode_object(file, root);
+            const auto o = save::decode_object(&file, &root);
             if (!o)
                 return std::unexpected(DisplayError::BadObject);
             // A show ride keeps its show's timeline as a display too; the ride puts it on, not the calendar. A park's

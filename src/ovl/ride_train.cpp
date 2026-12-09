@@ -14,13 +14,13 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<RideTrainItem> read_ride_trains(const Overlay& overlay, const Part& part)
+    std::vector<RideTrainItem> read_ride_trains(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceIndex refs(part, space);
+        const AddressSpace space = overlay->space();
+        const ReferenceIndex refs(part, &space);
 
         std::vector<RideTrainItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
@@ -29,7 +29,7 @@ namespace rct3::ovl
                 continue;
 
             RideTrainItem item { parts.name, std::nullopt };
-            if (const auto record = ItemRecord::open(space, refs, symbol.data, kFixedSize))
+            if (const auto record = ItemRecord::open(&space, &refs, symbol.data, kFixedSize))
             {
                 RideTrain train;
                 train.name = record->text(0x00);
@@ -49,7 +49,7 @@ namespace rct3::ovl
                 const auto boat = [&](usize i) { return record->real(0x6c + i * 4); };
                 train.boat = { .turn_most = boat(0), .turn_gain = boat(1), .speed_up = boat(2), .speed_gain = boat(3), .turn_slow = boat(4), .brake = boat(5), .lean_gain = boat(6), .lean_most = boat(7) };
                 // Most trains go on with the name of the station platform type they stop at.
-                if (const auto longer = ItemRecord::open(space, refs, symbol.data, kFixedSize + 4))
+                if (const auto longer = ItemRecord::open(&space, &refs, symbol.data, kFixedSize + 4))
                     train.platform = longer->text(kFixedSize);
                 item.train = std::move(train);
             }

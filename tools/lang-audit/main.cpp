@@ -164,7 +164,8 @@ int main(int argc, char** argv)
 
     // 4. The game's own key list and the text names its data holds.
     GameKeys game;
-    const auto install = game_dir ? config::game::open_game_install(*game_dir) : config::game::find_game_install(config::Environment::from_process());
+    const auto environment = config::Environment::from_process();
+    const auto install = game_dir ? config::game::open_game_install(&*game_dir) : config::game::find_game_install(&environment);
     if (install)
     {
         game = read_game(*install);
@@ -172,7 +173,7 @@ int main(int argc, char** argv)
     }
     else if (game_dir)
     {
-        std::println(stderr, "{}", config::game::describe(install.error()));
+        std::println(stderr, "{}", config::game::describe(&install.error()));
         return 1;
     }
     else

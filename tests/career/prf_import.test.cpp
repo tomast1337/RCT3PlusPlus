@@ -129,7 +129,7 @@ TEST_CASE("brought over, scenarios are named by the game's list and saves found 
     const auto prf = read_prf(make_prf(u"Tess", 1, 2, { { u"", 5 }, { u"Fair.dat", 4 }, { u"", 2 }, { u"", 9 }, { u"", 3 } }));
     REQUIRE(prf);
     const std::vector<std::string> ids { "Cove", "Oasis", "Reef", "Lagoon" };
-    const Career c = career_from_prf(*prf, ids);
+    const Career c = career_from_prf(&*prf, ids);
     CHECK(c.pack == 2);
     REQUIRE(c.scenarios.size() == 4); // The fifth is past the list's end
     CHECK(c.scenarios[0].id == "Cove");

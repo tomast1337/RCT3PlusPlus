@@ -88,14 +88,14 @@ namespace rct3::simulation
 
         f32 random_angle(random::RandomState& dice)
         {
-            return static_cast<f32>(random::unit(dice) * 2.0 * std::numbers::pi);
+            return static_cast<f32>(random::unit(&dice) * 2.0 * std::numbers::pi);
         }
 
         /// A point picked in a disc of radius `radius` about the origin.
         glm::vec2 in_disc(random::RandomState& dice, f32 radius)
         {
             const f32 turn = random_angle(dice);
-            return forward_of(turn) * radius * std::sqrt(static_cast<f32>(random::unit(dice)));
+            return forward_of(turn) * radius * std::sqrt(static_cast<f32>(random::unit(&dice)));
         }
 
         WildBirds& birds_of(SimWorld& world)
@@ -118,9 +118,9 @@ namespace rct3::simulation
         {
             const auto litter = world.registry.view<const Litter>();
             const f64 wants = bird.visits == 0 ? std::min(1.0, static_cast<f64>(litter.size()) / kLitterSure) : kRates.gull_again.value;
-            if (bird.visits < kRates.gull_visits && !litter.empty() && random::chance(dice, wants))
+            if (bird.visits < kRates.gull_visits && !litter.empty() && random::chance(&dice, wants))
             {
-                usize pick = random::below(dice, litter.size());
+                usize pick = random::below(&dice, litter.size());
                 for (const auto [e, piece] : litter.each())
                     if (pick-- == 0)
                     {
@@ -174,7 +174,7 @@ namespace rct3::simulation
             const f32 rank = static_cast<f32>((i + 1) / 2);
             const glm::vec2 slot { (i % 2 == 1 ? -1.0f : 1.0f) * rank * kRates.side.value, rank * kRates.behind.value };
             const glm::vec2 at = flat(start) + right_of(heading) * slot.x - forward_of(heading) * slot.y;
-            const entt::entity e = make_bird(world, { .kind = BirdKind::Duck, .palette = static_cast<u8>(random::below(state.dice, kPalettes)), .goal = goal, .leader = leader, .slot = slot }, { at.x, start.y, at.y }, heading);
+            const entt::entity e = make_bird(world, { .kind = BirdKind::Duck, .palette = static_cast<u8>(random::below(&state.dice, kPalettes)), .goal = goal, .leader = leader, .slot = slot }, { at.x, start.y, at.y }, heading);
             if (leader == entt::null)
             {
                 leader = e;
@@ -190,7 +190,7 @@ namespace rct3::simulation
         const glm::vec3 start = outside(ground, random_angle(state.dice));
         for (usize i = 0; i < count; ++i)
         {
-            WildBird bird { .kind = BirdKind::Gull, .palette = static_cast<u8>(random::below(state.dice, kPalettes)) };
+            WildBird bird { .kind = BirdKind::Gull, .palette = static_cast<u8>(random::below(&state.dice, kPalettes)) };
             choose_gull_goal(world, ground, state.dice, bird);
             const glm::vec2 at = flat(start) + in_disc(state.dice, kGullSpread.value);
             const f32 heading = heading_towards(at, flat(bird.goal), 0.0f);
@@ -224,9 +224,9 @@ namespace rct3::simulation
             }
             if ((state.duck_in -= dt) <= units::Seconds { })
             {
-                state.duck_in = { static_cast<f32>(random::between(state.dice, static_cast<f64>(kRates.flocks_every_least.value), static_cast<f64>(kRates.flocks_every_most.value))) };
+                state.duck_in = { static_cast<f32>(random::between(&state.dice, static_cast<f64>(kRates.flocks_every_least.value), static_cast<f64>(kRates.flocks_every_most.value))) };
                 if (flocks < kRates.flocks_at_once)
-                    add_ducks(world, ground, static_cast<usize>(random::between(state.dice, i64 { kRates.flock_least }, i64 { kRates.flock_most })));
+                    add_ducks(world, ground, static_cast<usize>(random::between(&state.dice, i64 { kRates.flock_least }, i64 { kRates.flock_most })));
             }
             if ((state.gull_in -= dt) <= units::Seconds { })
             {
@@ -322,7 +322,7 @@ namespace rct3::simulation
                     if (t >= 1.0f)
                     {
                         bird.job = BirdJob::Resting;
-                        bird.busy = duck ? units::Seconds { static_cast<f32>(random::between(state.dice, static_cast<f64>(kRates.stay_least.value), static_cast<f64>(kRates.stay_most.value))) } : units::Seconds { static_cast<f32>(random::between(state.dice, static_cast<f64>(kRates.gull_stands_least.value), static_cast<f64>(kRates.gull_stands_most.value))) };
+                        bird.busy = duck ? units::Seconds { static_cast<f32>(random::between(&state.dice, static_cast<f64>(kRates.stay_least.value), static_cast<f64>(kRates.stay_most.value))) } : units::Seconds { static_cast<f32>(random::between(&state.dice, static_cast<f64>(kRates.gull_stands_least.value), static_cast<f64>(kRates.gull_stands_most.value))) };
                     }
                     break;
                 }
@@ -351,7 +351,7 @@ namespace rct3::simulation
                         bird.from = pose.position;
                         bird.busy = { };
                         bird.job = BirdJob::TakingOff;
-                        const auto spot = duck && random::chance(state.dice, kRates.hop.value) && ground.water_spot ? ground.water_spot(state.dice) : std::nullopt;
+                        const auto spot = duck && random::chance(&state.dice, kRates.hop.value) && ground.water_spot ? ground.water_spot(state.dice) : std::nullopt;
                         if (duck && spot && glm::distance(*spot, flat(pose.position)) >= kRates.hop_least.value)
                         {
                             bird.goal = { spot->x, surface_at(ground, *spot), spot->y };

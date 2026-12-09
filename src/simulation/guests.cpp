@@ -194,12 +194,12 @@ namespace rct3::simulation
                 ways[count++] = *n;
         if (count == 0)
             return came && paths.may_step(at, *came, who) ? *came : at;
-        return ways[random::below(dice.state, count)];
+        return ways[random::below(&dice.state, count)];
     }
 
     glm::vec2 new_lane(Dice& dice, glm::vec2 was, glm::vec2 slot)
     {
-        const glm::vec2 drift { static_cast<f32>(random::between(dice.state, -kTuning.walking.lane_drift.value, kTuning.walking.lane_drift.value)), static_cast<f32>(random::between(dice.state, -kTuning.walking.lane_drift.value, kTuning.walking.lane_drift.value)) };
+        const glm::vec2 drift { static_cast<f32>(random::between(&dice.state, -kTuning.walking.lane_drift.value, kTuning.walking.lane_drift.value)), static_cast<f32>(random::between(&dice.state, -kTuning.walking.lane_drift.value, kTuning.walking.lane_drift.value)) };
         const f32 reach = kLaneReach - glm::length(slot);
         return guests::lane_towards(was, glm::clamp(was - slot + drift, -reach, reach) + slot);
     }
@@ -310,8 +310,8 @@ namespace rct3::simulation
 
     f32 side_after(random::RandomState& dice, f32 ahead)
     {
-        const f32 side = kTuning.queues.reach.value * static_cast<f32>(random::between(dice, kTuning.queues.nearest_side.value, 1.0));
-        return ahead > 0 || (ahead == 0 && random::chance(dice, 0.5)) ? -side : side;
+        const f32 side = kTuning.queues.reach.value * static_cast<f32>(random::between(&dice, kTuning.queues.nearest_side.value, 1.0));
+        return ahead > 0 || (ahead == 0 && random::chance(&dice, 0.5)) ? -side : side;
     }
 
     void step_guests(SimWorld* world, std::optional<Workers&> workers, Weather weather, bool night, std::optional<profiling::Scope>* phase)
@@ -345,9 +345,9 @@ namespace rct3::simulation
             const auto on_foot = r.view<const Visitor, const Stride, Dice>(entt::exclude<Left, Gesture, Linger, Watching, Held>) | std::ranges::to<std::vector<entt::entity>>();
             for (const entt::entity g : on_foot)
             {
-                if (!random::chance(r.get<Dice>(g).state, dt / kSpellGap.value))
+                if (!random::chance(&r.get<Dice>(g).state, dt / kSpellGap.value))
                     continue;
-                const bool nervous = world->cheats.nervous.value > 0 && (world->cheats.photos.value <= 0 || random::chance(r.get<Dice>(g).state, 0.5));
+                const bool nervous = world->cheats.nervous.value > 0 && (world->cheats.photos.value <= 0 || random::chance(&r.get<Dice>(g).state, 0.5));
                 r.emplace<Gesture>(g, nervous ? GestureKind::LookRound : GestureKind::Photo, kTuning.gestures.shown.value);
                 if (nervous)
                     think(r, g, ThoughtKind::Watched, entt::null, now);
@@ -467,17 +467,17 @@ namespace rct3::simulation
             if (!r.all_of<Dice>(gates.front()))
                 r.emplace<Dice>(gates.front(), dice_for(world, gates.front()));
             auto& dice = r.get<Dice>(gates.front()).state;
-            if (!random::chance(dice, arrivals * dt) || open.empty())
+            if (!random::chance(&dice, arrivals * dt) || open.empty())
                 return;
             const auto spawns = sorted(r.view<const GuestSpawn>());
             std::optional<PathNetwork::NearestRoute> walk;
             NodeId from { };
-            for (usize k = 0, first = spawns.empty() ? 0 : random::below(dice, spawns.size()); k < spawns.size() && !walk; ++k)
+            for (usize k = 0, first = spawns.empty() ? 0 : random::below(&dice, spawns.size()); k < spawns.size() && !walk; ++k)
             {
                 from = r.get<GuestSpawn>(spawns[(first + k) % spawns.size()]).node;
                 walk = paths.route_nearest(from, entries);
             }
-            const entt::entity gate = open[walk ? walk->target : random::below(dice, open.size())];
+            const entt::entity gate = open[walk ? walk->target : random::below(&dice, open.size())];
             const NodeId entry = r.get<ParkGate>(gate).node;
             const std::vector<entt::entity> party = admit_party(world, dice, walk ? from : entry);
             // A party a campaign drew may come with its coupons, one each.
@@ -485,7 +485,7 @@ namespace rct3::simulation
             // it first if players notice coupons going unused.
             if (const auto* draw = r.ctx().find<Draw>(); draw != nullptr && draw->advertised > 0)
             {
-                const f64 drawn_by = random::unit(dice) * (1 + draw->advertised) - 1; // Below nought: the park's own
+                const f64 drawn_by = random::unit(&dice) * (1 + draw->advertised) - 1; // Below nought: the park's own
                 const bool entry_coupon = drawn_by >= 0 && drawn_by < draw->entry_coupons;
                 const bool ride_coupon = draw->coupon_ride && drawn_by >= draw->entry_coupons && drawn_by < draw->entry_coupons + draw->ride_coupons;
                 if (entry_coupon || ride_coupon)
@@ -519,7 +519,7 @@ namespace rct3::simulation
             return Gait::Bursting;
         if (mood.energy.value < gaits.weary.value)
             return Gait::Weary;
-        return random::chance(dice, gaits.run[std::to_underlying(age)].value * mood.energy.value) ? Gait::Run : Gait::Walk;
+        return random::chance(&dice, gaits.run[std::to_underlying(age)].value * mood.energy.value) ? Gait::Run : Gait::Walk;
     }
 
     units::Pace gait_pace(units::Pace walk, units::Share energy, Gait gait)
@@ -611,7 +611,7 @@ namespace rct3::simulation
     {
         entt::registry& r = world.registry;
         const auto weights = party_weights(world, is_night(time_of_day(r)));
-        f64 roll = random::unit(dice) * std::reduce(weights.begin(), weights.end());
+        f64 roll = random::unit(&dice) * std::reduce(weights.begin(), weights.end());
         usize pick = 0;
         while (pick + 1 < kPartyKinds && roll >= weights[pick])
             roll -= weights[pick++];
@@ -619,10 +619,10 @@ namespace rct3::simulation
         const auto* mix = r.ctx().find<PartyMix>();
         // Who comes, the leader first: an adult wherever there are children.
         std::vector<Newcomer> who;
-        const bool female = random::chance(dice, 0.5);
+        const bool female = random::chance(&dice, 0.5);
         const auto children = [&] {
-            for (auto n = random::between(dice, i64 { 1 }, kTuning.parties.most_children); n > 0; --n)
-                who.emplace_back(AgeGroup::Child, random::chance(dice, 0.5));
+            for (auto n = random::between(&dice, i64 { 1 }, kTuning.parties.most_children); n > 0; --n)
+                who.emplace_back(AgeGroup::Child, random::chance(&dice, 0.5));
         };
         switch (kind)
         {
@@ -639,12 +639,12 @@ namespace rct3::simulation
             }
             case PartyKind::TeenGang:
             case PartyKind::AdultParty:
-                for (auto n = random::between(dice, i64 { 2 }, kTuning.parties.most_friends); n > 0; --n)
-                    who.emplace_back(kind == PartyKind::TeenGang ? AgeGroup::Teen : AgeGroup::Adult, random::chance(dice, 0.5));
+                for (auto n = random::between(&dice, i64 { 2 }, kTuning.parties.most_friends); n > 0; --n)
+                    who.emplace_back(kind == PartyKind::TeenGang ? AgeGroup::Teen : AgeGroup::Adult, random::chance(&dice, 0.5));
                 break;
             case PartyKind::Family:
                 who.emplace_back(AgeGroup::Adult, female);
-                if (!random::chance(dice, mix != nullptr ? mix->single_parent.value : kTuning.parties.single_parent.value))
+                if (!random::chance(&dice, mix != nullptr ? mix->single_parent.value : kTuning.parties.single_parent.value))
                     who.emplace_back(AgeGroup::Adult, !female);
                 children();
                 break;
@@ -668,27 +668,27 @@ namespace rct3::simulation
             r.emplace<Visitor>(guest, age, is_female, std::string { }, world.tick);
             r.emplace<Pose>(guest, paths.centre(at), 0.0f);
             // Some come wishing for a swim already, however much they like pools, and some needing the toilet.
-            const auto liking = std::clamp(static_cast<f32>(random::unit(dice)), kTuning.pools.least_liking.value, kTuning.pools.most_liking.value);
-            const auto swim = static_cast<f32>(random::unit(dice)) * kTuning.pools.arrival_wish.value;
-            r.emplace<Needs>(guest, Needs { .bladder = { static_cast<f32>(random::unit(dice)) * kTuning.arrivals.bladder.value }, .swim = { swim } });
-            f64 stomach = random::unit(dice);
+            const auto liking = std::clamp(static_cast<f32>(random::unit(&dice)), kTuning.pools.least_liking.value, kTuning.pools.most_liking.value);
+            const auto swim = static_cast<f32>(random::unit(&dice)) * kTuning.pools.arrival_wish.value;
+            r.emplace<Needs>(guest, Needs { .bladder = { static_cast<f32>(random::unit(&dice)) * kTuning.arrivals.bladder.value }, .swim = { swim } });
+            f64 stomach = random::unit(&dice);
             usize level = 0;
             for (; level + 1 < kTuning.arrivals.stomachs.size() && stomach >= kTuning.arrivals.stomachs[level].value; ++level)
                 stomach -= kTuning.arrivals.stomachs[level].value;
             r.emplace<Mood>(guest, Mood { .happiness = kTuning.arrivals.mood, .energy = { 1 }, .tolerance = { kTuning.sickness.tolerance_per_saved_level.value * static_cast<f32>(level + 1) } });
-            const auto spread = [&] { return static_cast<f32>(random::between(dice, -1.0, 1.0)) * kTuning.parties.taste_spread.value; };
+            const auto spread = [&] { return static_cast<f32>(random::between(&dice, -1.0, 1.0)) * kTuning.parties.taste_spread.value; };
             const f32 least = std::clamp(band.least.value + spread(), 0.0f, 1.0f);
             r.emplace<Taste>(guest, least, std::clamp(band.most.value + spread(), least, 1.0f), liking);
             // Around the park's averages, each on its own.
             const auto* draw = r.ctx().find<Draw>();
-            const auto around = [&](units::Money average, units::Money fallback) { return units::Money { std::llround(static_cast<f64>(average.value > 0 ? average.value : fallback.value) * (1 + random::between(dice, -1.0, 1.0) * kTuning.arrivals.cash_spread.value)) }; };
+            const auto around = [&](units::Money average, units::Money fallback) { return units::Money { std::llround(static_cast<f64>(average.value > 0 ? average.value : fallback.value) * (1 + random::between(&dice, -1.0, 1.0) * kTuning.arrivals.cash_spread.value)) }; };
             const units::Money cash = around(draw != nullptr ? draw->guest_cash : units::Money { }, kTuning.arrivals.cash);
             // Generosity a little either side of 1 for most; some well over, a few far over, as in the original game.
-            f32 generosity = 0.9f + 0.2f * static_cast<f32>(random::between(dice, 0.0, 1.0));
-            if (random::chance(dice, 0.4))
-                generosity += 0.6f * static_cast<f32>(random::between(dice, 0.0, 1.0));
-            if (random::chance(dice, 0.05))
-                generosity += static_cast<f32>(random::between(dice, 0.0, 1.0));
+            f32 generosity = 0.9f + 0.2f * static_cast<f32>(random::between(&dice, 0.0, 1.0));
+            if (random::chance(&dice, 0.4))
+                generosity += 0.6f * static_cast<f32>(random::between(&dice, 0.0, 1.0));
+            if (random::chance(&dice, 0.05))
+                generosity += static_cast<f32>(random::between(&dice, 0.0, 1.0));
             r.emplace<Wallet>(guest, Wallet { .cash = cash, .bank = around(draw != nullptr ? draw->guest_bank : units::Money { }, kTuning.arrivals.bank), .generosity = generosity });
             start_walking(world, guest, at);
             ++r.ctx().emplace<Turnstile>().in[static_cast<usize>(age)];

@@ -84,7 +84,7 @@ namespace rct3::config
         explicit UserData(std::filesystem::path root);
 
         /// Where the environment puts the folder; nothing when it names no folder.
-        [[nodiscard]] static std::optional<UserData> locate(const Environment& env);
+        [[nodiscard]] static std::optional<UserData> locate(const Environment* env);
 
         [[nodiscard]] const std::filesystem::path& root() const
         {

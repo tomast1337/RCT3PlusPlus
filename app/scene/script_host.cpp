@@ -651,7 +651,7 @@ namespace rct3::scene
             Json dropped = Json::array();
             for (auto n = static_cast<i32>(number(&a, 0)); n > 0; --n)
             {
-                const auto spot = spots[random::below(dice, spots.size())];
+                const auto spot = spots[random::below(&dice, spots.size())];
                 const auto party = simulation::admit_party(park_->sim, dice, spot);
                 dropped.push_back({ { "col", nodes[spot.value].tile.col }, { "row", nodes[spot.value].tile.row }, { "guests", party.size() } });
             }
@@ -828,14 +828,14 @@ namespace rct3::scene
                 const particles::Display& d = fireworks.displays[i];
                 const auto running = std::ranges::find(fireworks.playing, i, &park::ParkFireworks::Playing::display);
                 const bool playing = running != fireworks.playing.end();
-                const particles::ShotKind kind = particles::main_kind(d);
+                const particles::ShotKind kind = particles::main_kind(&d);
                 out.push_back(
                     { { "name", d.name },
                       { "kind",
                         kind == particles::ShotKind::WaterJet    ? "water"
                             : kind == particles::ShotKind::Laser ? "lasers"
                                                                  : "fireworks" },
-                      { "length", particles::display_seconds(d) },
+                      { "length", particles::display_seconds(&d) },
                       { "music", d.music_file },
                       { "months", d.months },
                       { "start", d.start_minutes },

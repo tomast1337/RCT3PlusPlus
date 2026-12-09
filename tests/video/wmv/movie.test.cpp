@@ -39,5 +39,6 @@ TEST_CASE("a movie that is not WMV3, or not ASF at all, is refused")
     CHECK(other.error().find("not Windows Media Video 9") != std::string::npos);
     CHECK_FALSE(WmvMovie::open(std::vector<std::byte>(100, std::byte { 7 })));
     CHECK_FALSE(WmvMovie::open(std::vector<std::byte> { }));
-    CHECK_FALSE(WmvMovie::open("no such movie.wmv"));
+    const std::filesystem::path path = "no such movie.wmv";
+    CHECK_FALSE(WmvMovie::open(&path));
 }

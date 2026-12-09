@@ -762,7 +762,7 @@ namespace rct3::scene::park
             if (scene->darkness >= 0.01f)
                 for (const ParkParticles::Shown& shown : scene->particles.fired)
                     if (shown.awake)
-                        if (const particles::Glow glow = particles::glow(shown.run.effect(), shown.run.particles(), shown.sprites); glm::length(glow.colour) > 0)
+                        if (const particles::Glow glow = particles::glow(&shown.run.effect(), &shown.run.particles(), shown.sprites); glm::length(glow.colour) > 0)
                             bursts.push_back({ .position = glow.position, .radius = kBurstReach.value, .colour = glow.colour * kBurstLight * scene->darkness });
             rct3::park::keep_brightest(bursts, kMostBursts);
             if (strength < 0.01f || (scene->lamps.empty() && !scene->car_lamps && bursts.empty()))

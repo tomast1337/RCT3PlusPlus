@@ -13,7 +13,7 @@ TEST_CASE("a park sound is placed where it happens, full loud near and silent fa
     CHECK(p.volume == doctest::Approx(0.8f));
     CHECK(p.near == kNearVoice.value);
     CHECK(p.far == kFarVoice.value);
-    CHECK(is_valid(p));
+    CHECK(is_valid(&p));
 }
 
 TEST_CASE("the crowd's chatter grows with the people about, silent for one")

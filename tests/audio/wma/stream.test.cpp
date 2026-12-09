@@ -34,7 +34,7 @@ TEST_CASE("a WMA file decodes to its sound")
 {
     const rct3::test::SineWmaFile file("rct3pp_sine.wma");
     const fs::path& path = file.path;
-    auto s = WmaStream::open(path);
+    auto s = WmaStream::open(&path);
     REQUIRE(s);
     CHECK(s->sample_rate() == 22050);
     CHECK(s->channels() == 2);
@@ -67,7 +67,7 @@ TEST_CASE("a cut short WMA file plays what it has")
 {
     const rct3::test::SineWmaFile file("rct3pp_sine_cut.wma", rct3::test::kSineWma.size() - 600);
     const fs::path& path = file.path;
-    auto s = WmaStream::open(path);
+    auto s = WmaStream::open(&path);
     REQUIRE(s);
     const auto all = read_all(*s);
     CHECK_FALSE(all.empty());
@@ -76,8 +76,9 @@ TEST_CASE("a cut short WMA file plays what it has")
 
 TEST_CASE("files that are not WMA are refused")
 {
-    CHECK_FALSE(WmaStream::open(fs::temp_directory_path() / "rct3pp_no_such_file.wma"));
+    const auto missing = fs::temp_directory_path() / "rct3pp_no_such_file.wma";
+    CHECK_FALSE(WmaStream::open(&missing));
     const rct3::test::SineWmaFile file("rct3pp_not_wma.wma", 100);
     const fs::path& path = file.path;
-    CHECK_FALSE(WmaStream::open(path));
+    CHECK_FALSE(WmaStream::open(&path));
 }

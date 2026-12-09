@@ -72,7 +72,7 @@ namespace rct3::simulation
                     const auto* member = r.try_get<Member>(g);
                     const auto* party = member != nullptr ? r.try_get<Party>(member->party) : nullptr;
                     const usize size = party != nullptr ? std::max<usize>(party->members.size(), 1) : 1;
-                    if (!random::chance(r.get<Dice>(g).state, kShotCatch.value / static_cast<f64>(size)))
+                    if (!random::chance(&r.get<Dice>(g).state, kShotCatch.value / static_cast<f64>(size)))
                         continue;
                     const FireworkWatcher watcher { .display = shot.display };
                     stop(g, watcher, shot.at);
@@ -135,7 +135,7 @@ namespace rct3::simulation
                 thought = thought_of(watcher, true);
             }
             else if (show == nullptr || !std::ranges::contains(show->playing, watcher.display))
-                watcher.let_down = static_cast<u32>(random::between(r.get<Dice>(g).state, static_cast<i64>(ticks(kLetDownLeast.value)), static_cast<i64>(ticks(kLetDownMost.value))));
+                watcher.let_down = static_cast<u32>(random::between(&r.get<Dice>(g).state, static_cast<i64>(ticks(kLetDownLeast.value)), static_cast<i64>(ticks(kLetDownMost.value))));
             if (!over)
                 continue;
             if (const auto* linger = r.try_get<Linger>(g); linger != nullptr && linger->at == PathItemKind::Sight && linger->bench == entt::null)

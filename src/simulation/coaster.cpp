@@ -236,7 +236,7 @@ namespace rct3::simulation
 
     std::vector<Wreck> thrown_cars(const Coaster& c, random::RandomState& dice)
     {
-        const auto spread = [&] { return static_cast<f32>(random::between(dice, -1.0, 1.0)); };
+        const auto spread = [&] { return static_cast<f32>(random::between(&dice, -1.0, 1.0)); };
         const usize cars = static_cast<usize>(std::max(c.cars, 1));
         const f32 car = c.train_length / static_cast<f32>(cars);
         std::vector<Wreck> thrown;

@@ -26,7 +26,7 @@ namespace rct3::scene
             if (find_loaded(view, index) != nullptr || view->failed.contains(index))
                 return;
             const auto& path = view->show.pictures().at(index);
-            auto image = image::load_picture(path);
+            auto image = image::load_picture(&path);
             if (!image)
             {
                 logging::logger("ui").warning("slideshow: {}", image.error());

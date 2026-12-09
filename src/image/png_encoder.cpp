@@ -40,20 +40,20 @@ namespace rct3::image
             return c ^ 0xffffffffu;
         }
 
-        void put_u32(std::vector<std::byte>& out, u32 v)
+        void put_u32(std::vector<std::byte>* out, u32 v)
         {
             for (i32 shift = 24; shift >= 0; shift -= 8)
-                out.push_back(static_cast<std::byte>((v >> shift) & 0xff));
+                out->push_back(static_cast<std::byte>((v >> shift) & 0xff));
         }
 
-        void put_chunk(std::vector<std::byte>& out, std::string_view type, std::span<const std::byte> data)
+        void put_chunk(std::vector<std::byte>* out, std::string_view type, std::span<const std::byte> data)
         {
             put_u32(out, static_cast<u32>(data.size()));
-            const usize start = out.size();
+            const usize start = out->size();
             for (const char c : type)
-                out.push_back(static_cast<std::byte>(c));
-            out.insert(out.end(), data.begin(), data.end());
-            put_u32(out, crc32(std::span(out).subspan(start)));
+                out->push_back(static_cast<std::byte>(c));
+            out->insert(out->end(), data.begin(), data.end());
+            put_u32(out, crc32(std::span(*out).subspan(start)));
         }
 
         // A zlib stream of stored (uncompressed) deflate blocks.
@@ -85,25 +85,25 @@ namespace rct3::image
                 a = (a + std::to_integer<u32>(v)) % 65521;
                 b = (b + a) % 65521;
             }
-            put_u32(out, (b << 16) | a);
+            put_u32(&out, (b << 16) | a);
             return out;
         }
 
     } // namespace
 
-    std::vector<std::byte> encode_png(const ovl::texture::RgbaImage& image)
+    std::vector<std::byte> encode_png(const ovl::texture::RgbaImage* image)
     {
-        const usize row = usize { image.width } * 4;
-        if (image.width == 0 || image.height == 0 || image.pixels.size() < row * image.height)
+        const usize row = usize { image->width } * 4;
+        if (image->width == 0 || image->height == 0 || image->pixels.size() < row * image->height)
             return { };
 
         // Each row starts with its filter type, 0 (none).
         std::vector<std::byte> raw;
-        raw.reserve((row + 1) * image.height);
-        for (u32 y = 0; y < image.height; ++y)
+        raw.reserve((row + 1) * image->height);
+        for (u32 y = 0; y < image->height; ++y)
         {
             raw.push_back(std::byte { 0 });
-            const auto* first = image.pixels.data() + row * y;
+            const auto* first = image->pixels.data() + row * y;
             for (usize i = 0; i < row; ++i)
                 raw.push_back(static_cast<std::byte>(first[i]));
         }
@@ -112,30 +112,30 @@ namespace rct3::image
         for (const u8 v : std::to_array<u8>({ 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' }))
             out.push_back(static_cast<std::byte>(v));
         std::vector<std::byte> header;
-        put_u32(header, image.width);
-        put_u32(header, image.height);
+        put_u32(&header, image->width);
+        put_u32(&header, image->height);
         // 8 bits per channel, colour type 6 (RGBA), deflate, adaptive filtering, no interlace.
         for (const u8 v : std::to_array<u8>({ 8, 6, 0, 0, 0 }))
             header.push_back(static_cast<std::byte>(v));
-        put_chunk(out, "IHDR", header);
-        put_chunk(out, "IDAT", stored_zlib(raw));
-        put_chunk(out, "IEND", { });
+        put_chunk(&out, "IHDR", header);
+        put_chunk(&out, "IDAT", stored_zlib(raw));
+        put_chunk(&out, "IEND", { });
         return out;
     }
 
-    std::expected<void, std::string> save_png(const std::filesystem::path& path, const ovl::texture::RgbaImage& image)
+    std::expected<void, std::string> save_png(const std::filesystem::path* path, const ovl::texture::RgbaImage* image)
     {
         const std::vector<std::byte> bytes = encode_png(image);
         if (bytes.empty())
             return std::unexpected("empty image");
-        std::ofstream file(path, std::ios::binary);
+        std::ofstream file(*path, std::ios::binary);
         file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
         if (!file)
-            return std::unexpected(std::format("cannot write {}", path.string()));
+            return std::unexpected(std::format("cannot write {}", path->string()));
         return { };
     }
 
-    std::expected<std::filesystem::path, std::string> save_numbered_png(const std::filesystem::path& folder, std::string_view named, const ovl::texture::RgbaImage& image)
+    std::expected<std::filesystem::path, std::string> save_numbered_png(const std::filesystem::path* folder, std::string_view named, const ovl::texture::RgbaImage* image)
     {
         // Prefixes carry names players type, so nothing in them may lead out of the folder or upset a file system.
         std::string prefix { named };
@@ -147,7 +147,7 @@ namespace rct3::image
             return std::unexpected("empty image");
         u32 highest = 0;
         std::error_code ec;
-        for (const auto& entry : std::filesystem::directory_iterator(folder, ec))
+        for (const auto& entry : std::filesystem::directory_iterator(*folder, ec))
         {
             const std::string name = entry.path().filename().string();
             if (!name.starts_with(prefix) || !name.ends_with(".png"))
@@ -159,12 +159,12 @@ namespace rct3::image
                 highest = std::max(highest, n);
         }
         if (ec)
-            return std::unexpected(std::format("cannot read {}: {}", folder.string(), ec.message()));
+            return std::unexpected(std::format("cannot read {}: {}", folder->string(), ec.message()));
         // A file made since the folder was read is passed over rather than replaced.
         constexpr i32 kTries = 16;
         for (u32 n = highest + 1; n <= highest + kTries; ++n)
         {
-            std::filesystem::path path = folder / std::format("{}{:04}.png", prefix, n);
+            std::filesystem::path path = *folder / std::format("{}{:04}.png", prefix, n);
             std::ofstream file(path, std::ios::binary | std::ios::noreplace);
             if (!file.is_open())
                 continue;
@@ -173,7 +173,7 @@ namespace rct3::image
                 return std::unexpected(std::format("cannot write {}", path.string()));
             return path;
         }
-        return std::unexpected(std::format("cannot make a new file in {}", folder.string()));
+        return std::unexpected(std::format("cannot make a new file in {}", folder->string()));
     }
 
 } // namespace rct3::image

@@ -32,7 +32,7 @@ namespace
             .somewhere = [](std::optional<i32> which, random::RandomState& dice) -> std::optional<glm::vec2> {
                 if (which != 0)
                     return std::nullopt;
-                return glm::vec2 { static_cast<f32>(random::between(dice, 0.0, 10.0)), static_cast<f32>(random::between(dice, 0.0, 10.0)) };
+                return glm::vec2 { static_cast<f32>(random::between(&dice, 0.0, 10.0)), static_cast<f32>(random::between(&dice, 0.0, 10.0)) };
             },
         };
     }

@@ -31,13 +31,13 @@ namespace rct3::video::wmv
     Decoder& Decoder::operator=(Decoder&&) noexcept = default;
     Decoder::~Decoder() = default;
 
-    std::optional<Decoder> Decoder::open(const Format& format)
+    std::optional<Decoder> Decoder::open(const Format* format)
     {
         const Rct3WmvFormat f {
-            .width = static_cast<int>(format.width),   // c-api
-            .height = static_cast<int>(format.height), // c-api
-            .extra = reinterpret_cast<const u8*>(format.extra.data()),
-            .extra_size = static_cast<int>(format.extra.size()), // c-api
+            .width = static_cast<int>(format->width),   // c-api
+            .height = static_cast<int>(format->height), // c-api
+            .extra = reinterpret_cast<const u8*>(format->extra.data()),
+            .extra_size = static_cast<int>(format->extra.size()), // c-api
         };
         auto s = std::make_unique<State>();
         s->decoder.reset(rct3_wmv_open(&f));

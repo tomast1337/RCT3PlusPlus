@@ -47,7 +47,7 @@ namespace rct3::simulation
             const f64 p = chance_in(rates.per_hour[i], hours);
             // No draw for an event that cannot happen, so turning one on later does not shift the others'
             // rolls in parks that never use it.
-            if (p > 0 && random::chance(gameplay, p))
+            if (p > 0 && random::chance(&gameplay, p))
                 out.push_back(static_cast<RandomEvent>(i));
         }
         return out;
@@ -60,7 +60,7 @@ namespace rct3::simulation
             total += std::max(w, 0.0);
         if (!(total > 0))
             return std::nullopt;
-        f64 at = random::between(state, 0.0, total);
+        f64 at = random::between(&state, 0.0, total);
         std::optional<usize> last;
         for (usize i = 0; i < weights.size(); ++i)
         {

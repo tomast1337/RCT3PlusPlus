@@ -92,8 +92,8 @@ namespace rct3::park
             for (i32 i = 0; i < kOffMapTries; ++i)
             {
                 // Squaring a uniform draw keeps more of them near their park tree.
-                const auto u = static_cast<f32>(random::unit(scenery));
-                const auto angle = static_cast<f32>(random::between(scenery, 0.0, 2 * std::numbers::pi));
+                const auto u = static_cast<f32>(random::unit(&scenery));
+                const auto angle = static_cast<f32>(random::between(&scenery, 0.0, 2 * std::numbers::pi));
                 save::model::PlacedObject tree = kind;
                 place_at(tree, grid, glm::vec2(source.x, source.z) + reach * u * u * glm::vec2(std::cos(angle), std::sin(angle)));
                 const auto foot = stand(tree, positioning, grid, land, last_id);

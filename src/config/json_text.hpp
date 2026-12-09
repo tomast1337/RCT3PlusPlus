@@ -23,7 +23,7 @@ namespace rct3::config
     [[nodiscard]] std::optional<Json> parse_json_object(std::string_view text, std::optional<std::vector<FileProblem>&> problems = std::nullopt);
 
     /// Indented, ending in a line break.
-    [[nodiscard]] std::string json_text(const Json& json);
+    [[nodiscard]] std::string json_text(const Json* json);
 
     void report(std::optional<std::vector<FileProblem>&> problems, std::string message);
 

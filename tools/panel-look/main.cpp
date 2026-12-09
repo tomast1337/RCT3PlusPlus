@@ -415,7 +415,8 @@ namespace
 
 int main(int argc, char** argv)
 {
-    rct3::logging::configure({ .memory_capacity = 0, .plain = true });
+    const rct3::logging::Config config { .memory_capacity = 0, .plain = true };
+    rct3::logging::configure(&config);
 
     // 1. Read the arguments and check the panels named.
     std::filesystem::path out_dir = "build/panel-look";
@@ -468,10 +469,11 @@ int main(int argc, char** argv)
     }
 
     // 2. Load the game's skins and make the output folder.
-    const auto install = game ? config::game::open_game_install(*game) : config::game::find_game_install(config::Environment::from_process());
+    const auto environment = config::Environment::from_process();
+    const auto install = game ? config::game::open_game_install(&*game) : config::game::find_game_install(&environment);
     if (!install)
     {
-        out.error("{}", config::game::describe(install.error()));
+        out.error("{}", config::game::describe(&install.error()));
         return 2;
     }
     const auto assets = load_assets(*install);
@@ -501,7 +503,7 @@ int main(int argc, char** argv)
         for (const auto& [suffix, picture] : { std::pair { "texture", &texture }, { "coded", &coded }, { "diff", &comparison.diff } })
         {
             const auto path = out_dir / std::format("{}.{}.png", panel.name, suffix);
-            if (auto saved = image::save_png(path, *picture); !saved)
+            if (auto saved = image::save_png(&path, picture); !saved)
                 out.error("{}", saved.error());
         }
         const bool over = score.mean > threshold;

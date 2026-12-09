@@ -132,7 +132,7 @@ namespace rct3::simulation
             toy.condition.value -= toy.wear.value;
             constexpr f32 kWornThrough = 1e-4f; // What rounding leaves of a toy its uses have worn through
             const bool attacks = toy.fit.meat_eaters && toy.fit.strong;
-            if (toy.condition.value <= kWornThrough || (!attacks && random::chance(dice, k.stop.value)))
+            if (toy.condition.value <= kWornThrough || (!attacks && random::chance(&dice, k.stop.value)))
             {
                 player->job = AnimalJob::Idle;
                 player->busy = { };

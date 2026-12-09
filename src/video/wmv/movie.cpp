@@ -67,7 +67,7 @@ namespace rct3::video::wmv
                 if (!payloads)
                     continue; // A packet we cannot read: its frames are lost
                 for (const audio::AsfPayload& p : *payloads)
-                    frames.add(p);
+                    frames.add(&p);
             }
             return frames.take();
         }
@@ -92,21 +92,21 @@ namespace rct3::video::wmv
     WmvMovie& WmvMovie::operator=(WmvMovie&&) noexcept = default;
     WmvMovie::~WmvMovie() = default;
 
-    std::expected<WmvMovie, std::string> WmvMovie::open(const std::filesystem::path& path)
+    std::expected<WmvMovie, std::string> WmvMovie::open(const std::filesystem::path* path)
     {
         std::error_code error;
-        const auto size = std::filesystem::file_size(path, error);
+        const auto size = std::filesystem::file_size(*path, error);
         if (error)
-            return std::unexpected(std::format("{}: {}", path.string(), error.message()));
+            return std::unexpected(std::format("{}: {}", path->string(), error.message()));
         if (size > kMaxFile)
-            return std::unexpected(std::format("{}: too big for a movie", path.string()));
+            return std::unexpected(std::format("{}: too big for a movie", path->string()));
         std::vector<std::byte> bytes(static_cast<usize>(size));
-        std::ifstream in(path, std::ios::binary);
+        std::ifstream in(*path, std::ios::binary);
         if (!in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size())))
-            return std::unexpected(std::format("{}: cannot read", path.string()));
+            return std::unexpected(std::format("{}: cannot read", path->string()));
         auto movie = open(std::move(bytes));
         if (!movie)
-            return std::unexpected(std::format("{}: {}", path.string(), movie.error()));
+            return std::unexpected(std::format("{}: {}", path->string(), movie.error()));
         return movie;
     }
 
@@ -128,7 +128,8 @@ namespace rct3::video::wmv
         const audio::AsfVideoFormat& f = *s->header.video;
         if (f.codec != kWmv3)
             return std::unexpected(std::format("not Windows Media Video 9 (codec {:#x})", f.codec));
-        s->decoder = Decoder::open({ .width = f.width, .height = f.height, .extra = f.extra });
+        const rct3::video::wmv::Format format { .width = f.width, .height = f.height, .extra = f.extra };
+        s->decoder = Decoder::open(&format);
         if (!s->decoder)
             return std::unexpected(std::format("the decoder cannot take this stream ({} by {})", f.width, f.height));
         s->frames = audio::AsfObjects(s->header.video_stream);

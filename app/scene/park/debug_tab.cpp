@@ -155,7 +155,7 @@ namespace rct3::scene::park
                 usize opened = 0;
                 const std::filesystem::path folder = scene->saves.data->folder(config::UserFolder::Careers);
                 for (i32 pack = 0; !career::pack_id(pack).empty(); ++pack)
-                    for (const career::CareerEntry& entry : career::list_careers(folder, pack, std::nullopt))
+                    for (const career::CareerEntry& entry : career::list_careers(&folder, pack, std::nullopt))
                     {
                         if (!scene->game.career.empty() && entry.path != scene->game.career)
                             continue;
@@ -168,7 +168,7 @@ namespace rct3::scene::park
                                     ++here;
                                 }
                         };
-                        if (career::change_career(entry.path, opened_all))
+                        if (career::change_career(&entry.path, opened_all))
                             opened += here;
                     }
                 return opened;

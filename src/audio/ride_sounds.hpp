@@ -103,6 +103,6 @@ namespace rct3::audio
     /// Puts `tunes` (the music folder's tunes by name) in the order a ride's window lists them: style by style, as
     /// `styles` gives them (the music folder's list of lines `\\File.wma*Style*y`, `#` starting a comment), then by
     /// name, those it gives no style last. Returns what the window shows for each: "Style - Name", or the name alone.
-    [[nodiscard]] std::vector<std::u16string> order_by_style(std::vector<std::u16string>& tunes, std::string_view styles);
+    [[nodiscard]] std::vector<std::u16string> order_by_style(std::vector<std::u16string>* tunes, std::string_view styles);
 
 } // namespace rct3::audio

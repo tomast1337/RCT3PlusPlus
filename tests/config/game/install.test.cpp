@@ -48,7 +48,8 @@ namespace
 TEST_CASE("an install is found through the environment, whatever the case of its folders")
 {
     FakeInstall fake;
-    const auto install = find_game_install(Environment::from_values({ { EnvVar::GamePath, fake.root.string() } }));
+    const auto environment = Environment::from_values({ { EnvVar::GamePath, fake.root.string() } });
+    const auto install = find_game_install(&environment);
     REQUIRE(install.has_value());
     CHECK(install->root() == fake.root);
 }
@@ -56,7 +57,7 @@ TEST_CASE("an install is found through the environment, whatever the case of its
 TEST_CASE("paths inside the install resolve without regard to case or separator")
 {
     FakeInstall fake;
-    const auto install = open_game_install(fake.root);
+    const auto install = open_game_install(&fake.root);
     REQUIRE(install.has_value());
 
     const auto found = install->find("gui\\sub/example.common.OVL");
@@ -74,21 +75,22 @@ TEST_CASE("without the variable, the settings file names the install")
     FakeInstall fake;
     Settings settings;
     settings.set(Setting::GamePath, fake.root.string());
-    const auto install = find_game_install(Environment(), settings);
+    const Environment environment;
+    const auto install = find_game_install(&environment, settings);
     REQUIRE(install.has_value());
     CHECK(install->root() == fake.root);
 
     SUBCASE("the variable wins")
     {
         const auto env = Environment::from_values({ { EnvVar::GamePath, (fake.root / "nowhere").string() } });
-        CHECK_FALSE(find_game_install(env, settings).has_value());
+        CHECK_FALSE(find_game_install(&env, settings).has_value());
     }
     SUBCASE("a problem names the setting, not the variable")
     {
         settings.set(Setting::GamePath, (fake.root / "nowhere").string());
-        const auto missing = find_game_install(Environment(), settings);
+        const auto missing = find_game_install(&environment, settings);
         REQUIRE_FALSE(missing.has_value());
-        const std::string message = describe(missing.error());
+        const std::string message = describe(&missing.error());
         CHECK(message.find("game_path") != std::string::npos);
         CHECK(message.find("RCT3PP_GAME_PATH") == std::string::npos);
     }
@@ -98,22 +100,27 @@ TEST_CASE("problems are reported with what to fix")
 {
     SUBCASE("variable not set, nothing found")
     {
-        const auto install = find_game_install(Environment(), { }, InstallPlaces { });
+        const Environment environment;
+        const rct3::config::Settings settings;
+        const InstallPlaces install_places;
+        const auto install = find_game_install(&environment, &settings, &install_places);
         REQUIRE_FALSE(install.has_value());
         CHECK(install.error().error == InstallError::NotConfigured);
-        CHECK(describe(install.error()).find("RCT3PP_GAME_PATH") != std::string::npos);
-        CHECK(describe(install.error()).find("game_path") != std::string::npos);
+        CHECK(describe(&install.error()).find("RCT3PP_GAME_PATH") != std::string::npos);
+        CHECK(describe(&install.error()).find("game_path") != std::string::npos);
     }
     SUBCASE("path does not exist")
     {
-        const auto install = open_game_install(fs::temp_directory_path() / "rct3pp_no_such_install");
+        const auto path = fs::temp_directory_path() / "rct3pp_no_such_install";
+        const auto install = open_game_install(&path);
         REQUIRE_FALSE(install.has_value());
         CHECK(install.error().error == InstallError::NotFound);
     }
     SUBCASE("path is a file")
     {
         FakeInstall fake;
-        const auto install = open_game_install(fake.root / "GUI" / "Sub" / "Example.Common.ovl");
+        const auto path = fake.root / "GUI" / "Sub" / "Example.Common.ovl";
+        const auto install = open_game_install(&path);
         REQUIRE_FALSE(install.has_value());
         CHECK(install.error().error == InstallError::NotADirectory);
     }
@@ -121,11 +128,11 @@ TEST_CASE("problems are reported with what to fix")
     {
         FakeInstall fake;
         fs::remove_all(fake.root / "style");
-        const auto install = open_game_install(fake.root);
+        const auto install = open_game_install(&fake.root);
         REQUIRE_FALSE(install.has_value());
         CHECK(install.error().error == InstallError::MissingContent);
         CHECK(install.error().detail == "Style");
-        CHECK(describe(install.error()).find("Style") != std::string::npos);
+        CHECK(describe(&install.error()).find("Style") != std::string::npos);
     }
 }
 
@@ -136,7 +143,10 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
     SUBCASE("the program's folder")
     {
         FakeInstall fake("game");
-        const auto install = find_game_install(Environment(), { }, { .program_folder = fake.root / "game" });
+        const Environment environment;
+        const rct3::config::Settings settings;
+        const rct3::config::game::InstallPlaces install_places { .program_folder = fake.root / "game" };
+        const auto install = find_game_install(&environment, &settings, &install_places);
         REQUIRE(install.has_value());
         CHECK(install->root() == fake.root / "game");
         CHECK(install->source() == "the program's folder");
@@ -145,14 +155,20 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
     {
         FakeInstall fake("game");
         fs::create_directories(fake.root / "game" / "rct3pp");
-        const auto install = find_game_install(Environment(), { }, { .program_folder = fake.root / "game" / "rct3pp" });
+        const Environment environment;
+        const rct3::config::Settings settings;
+        const rct3::config::game::InstallPlaces install_places { .program_folder = fake.root / "game" / "rct3pp" };
+        const auto install = find_game_install(&environment, &settings, &install_places);
         REQUIRE(install.has_value());
         CHECK(install->root() == fake.root / "game");
     }
     SUBCASE("a Steam install's own library")
     {
         FakeInstall fake(fs::path("steam") / "steamapps" / "common" / kGame);
-        const auto install = find_game_install(Environment(), { }, { .program_folder = fake.root / "elsewhere", .steam_roots = { fake.root / "steam" } });
+        const Environment environment;
+        const rct3::config::Settings settings;
+        const rct3::config::game::InstallPlaces install_places { .program_folder = fake.root / "elsewhere", .steam_roots = { fake.root / "steam" } };
+        const auto install = find_game_install(&environment, &settings, &install_places);
         REQUIRE(install.has_value());
         CHECK(install->root() == fake.root / "steam" / "steamapps" / "common" / kGame);
         CHECK(install->source().starts_with("Steam library"));
@@ -170,7 +186,10 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
         };
         fs::create_directories(fake.root / "steam" / "steamapps");
         std::ofstream(fake.root / "steam" / "steamapps" / "libraryfolders.vdf") << std::format("\"libraryfolders\"\n{{\n\t\"0\"\n\t{{\n\t\t\"path\"\t\t\"{}\"\n\t\t\"label\"\t\t\"\"\n\t}}\n\t\"1\"\n\t{{\n\t\t\"path\"\t\t\"{}\"\n\t}}\n}}\n", escaped(fake.root / "steam"), escaped(fake.root / library));
-        const auto install = find_game_install(Environment(), { }, { .steam_roots = { fake.root / "steam" } });
+        const Environment environment;
+        const rct3::config::Settings settings;
+        const rct3::config::game::InstallPlaces install_places { .steam_roots = { fake.root / "steam" } };
+        const auto install = find_game_install(&environment, &settings, &install_places);
         REQUIRE(install.has_value());
         CHECK(install->root() == fake.root / library / "steamapps" / "common" / kGame);
     }
@@ -181,14 +200,20 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
         for (std::string_view text : { "\"path\"", "\"path\" \"", "\"path\" \"/unterminated\\", "\"path\" x \"path\"\t\"", "{ \"path\" }", "" })
         {
             std::ofstream(fake.root / "steam" / "steamapps" / "libraryfolders.vdf", std::ios::trunc) << text;
-            const auto install = find_game_install(Environment(), { }, { .steam_roots = { fake.root / "steam" } });
+            const rct3::config::game::InstallPlaces install_places { .steam_roots = { fake.root / "steam" } };
+            const rct3::config::Settings settings;
+            const Environment environment;
+            const auto install = find_game_install(&environment, &settings, &install_places);
             CHECK_FALSE(install.has_value());
         }
     }
     SUBCASE("a GOG folder")
     {
         FakeInstall fake("gog");
-        const auto install = find_game_install(Environment(), { }, { .game_folders = { { .path = fake.root / "nowhere", .source = "GOG" }, { .path = fake.root / "gog", .source = "GOG" } } });
+        const rct3::config::game::InstallPlaces install_places { .game_folders = { { .path = fake.root / "nowhere", .source = "GOG" }, { .path = fake.root / "gog", .source = "GOG" } } };
+        const rct3::config::Settings settings;
+        const Environment environment;
+        const auto install = find_game_install(&environment, &settings, &install_places);
         REQUIRE(install.has_value());
         CHECK(install->root() == fake.root / "gog");
         CHECK(install->source() == "GOG");
@@ -200,7 +225,10 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
         std::ofstream(fake.root / "manifests" / "other.item") << R"({ "DisplayName": "Some Other Game", "InstallLocation": "/elsewhere" })";
         std::ofstream(fake.root / "manifests" / "not json.item") << "{ \"DisplayName\": ";
         std::ofstream(fake.root / "manifests" / "game.item") << std::format(R"({{ "DisplayName": "RollerCoaster Tycoon 3 Complete Edition", "InstallLocation": "{}" }})", (fake.root / "epic game").generic_string());
-        const auto install = find_game_install(Environment(), { }, { .epic_lists = { fake.root / "manifests" } });
+        const rct3::config::game::InstallPlaces install_places { .epic_lists = { fake.root / "manifests" } };
+        const rct3::config::Settings settings;
+        const Environment environment;
+        const auto install = find_game_install(&environment, &settings, &install_places);
         REQUIRE(install.has_value());
         CHECK(install->root() == fake.root / "epic game");
         CHECK(install->source() == "Epic Games");
@@ -209,14 +237,20 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
     {
         FakeInstall fake("heroic game");
         std::ofstream(fake.root / "installed.json") << std::format(R"({{ "AnId": {{ "title": "Wrong Shape", "install_path": 5 }}, "Another": {{ "title": "RollerCoaster Tycoon 3 Complete Edition", "install_path": "{}" }} }})", (fake.root / "heroic game").generic_string());
-        const auto install = find_game_install(Environment(), { }, { .epic_lists = { fake.root / "installed.json" } });
+        const rct3::config::game::InstallPlaces install_places { .epic_lists = { fake.root / "installed.json" } };
+        const rct3::config::Settings settings;
+        const Environment environment;
+        const auto install = find_game_install(&environment, &settings, &install_places);
         REQUIRE(install.has_value());
         CHECK(install->root() == fake.root / "heroic game");
     }
     SUBCASE("a disc install folder")
     {
         FakeInstall fake(fs::path("Atari") / "RollerCoaster Tycoon 3 Platinum");
-        const auto install = find_game_install(Environment(), { }, { .game_folders = { { .path = fake.root / "Atari" / "RollerCoaster Tycoon 3 Platinum", .source = "disc install" } } });
+        const rct3::config::game::InstallPlaces install_places { .game_folders = { { .path = fake.root / "Atari" / "RollerCoaster Tycoon 3 Platinum", .source = "disc install" } } };
+        const rct3::config::Settings settings;
+        const Environment environment;
+        const auto install = find_game_install(&environment, &settings, &install_places);
         REQUIRE(install.has_value());
         CHECK(install->source() == "disc install");
     }
@@ -226,29 +260,35 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
         const InstallPlaces places { .program_folder = fake.root / "game" };
         Settings settings;
         settings.set(Setting::GamePath, (fake.root / "nowhere").string());
-        const auto broken = find_game_install(Environment(), settings, places);
+        const Environment environment;
+        const auto broken = find_game_install(&environment, &settings, &places);
         REQUIRE_FALSE(broken.has_value());
         CHECK(broken.error().error == InstallError::NotFound);
 
         const auto env = Environment::from_values({ { EnvVar::GamePath, (fake.root / "game").string() } });
-        const auto named = find_game_install(env, settings, { });
+        const rct3::config::game::InstallPlaces install_places;
+        const auto named = find_game_install(&env, &settings, &install_places);
         REQUIRE(named.has_value());
         CHECK(named->source() == "RCT3PP_GAME_PATH");
     }
     SUBCASE("nothing found says it searched")
     {
         FakeInstall fake(fs::path("deep") / "inside");
-        const auto install = find_game_install(Environment(), { }, { .program_folder = fake.root / "deep" / "x", .steam_roots = { fake.root }, .epic_lists = { fake.root }, .game_folders = { { .path = fake.root, .source = "GOG" } } });
+        const Environment environment;
+        const rct3::config::game::InstallPlaces install_places { .program_folder = fake.root / "deep" / "x", .steam_roots = { fake.root }, .epic_lists = { fake.root }, .game_folders = { { .path = fake.root, .source = "GOG" } } };
+        const rct3::config::Settings settings;
+        const auto install = find_game_install(&environment, &settings, &install_places);
         REQUIRE_FALSE(install.has_value());
         CHECK(install.error().error == InstallError::NotConfigured);
-        CHECK(describe(install.error()).find("Steam") != std::string::npos);
+        CHECK(describe(&install.error()).find("Steam") != std::string::npos);
     }
 }
 
 TEST_CASE("the usual places on Linux follow the home folder")
 {
+    const auto environment = Environment::from_values({ { EnvVar::Home, "/home/someone" } });
 #ifdef __linux__
-    const auto places = usual_install_places(Environment::from_values({ { EnvVar::Home, "/home/someone" } }));
+    const auto places = usual_install_places(&environment);
     CHECK(std::ranges::contains(places.steam_roots, fs::path("/home/someone/.local/share/Steam")));
     CHECK(std::ranges::contains(places.steam_roots, fs::path("/home/someone/.var/app/com.valvesoftware.Steam/.local/share/Steam")));
     CHECK_FALSE(places.program_folder.empty());

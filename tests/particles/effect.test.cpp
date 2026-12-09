@@ -274,7 +274,7 @@ TEST_CASE("a fountain show's water jets carry their patterns, and the show is mo
     const std::vector<std::byte> park = invented_fountain_show();
     const auto file = rct3::save::read_save(park, { .verify_checksum = false });
     REQUIRE(file.has_value());
-    const auto displays = read_park_displays(*file);
+    const auto displays = read_park_displays(&*file);
     REQUIRE(displays.has_value());
     REQUIRE(displays->size() == 1);
     const Display& d = displays->front();
@@ -291,14 +291,16 @@ TEST_CASE("a fountain show's water jets carry their patterns, and the show is mo
     CHECK(jet.pressure.at(0.55f) == doctest::Approx(14));
     CHECK(jet.pressure.at(1.0f) == doctest::Approx(16));
     CHECK(jet.elevation.values.empty());
-    CHECK(main_kind(d) == ShotKind::WaterJet);
-    CHECK(display_seconds(d) == doctest::Approx(12)); // The last jet shot at 2 runs its 10 seconds
+    CHECK(main_kind(&d) == ShotKind::WaterJet);
+    CHECK(display_seconds(&d) == doctest::Approx(12)); // The last jet shot at 2 runs its 10 seconds
 }
 
 TEST_CASE("a display with no shots is a firework display that ends at once")
 {
-    CHECK(main_kind(Display { }) == ShotKind::Firework);
-    CHECK(display_seconds(Display { }) == doctest::Approx(0));
+    const Display display;
+    CHECK(main_kind(&display) == ShotKind::Firework);
+    const Display display_2;
+    CHECK(display_seconds(&display_2) == doctest::Approx(0));
 }
 
 TEST_CASE("a firework display reads its launchers and its shots, earliest first")
@@ -379,7 +381,7 @@ TEST_CASE("a park's display fires from the launchers placed in the park; a show 
     const std::vector<std::byte> park = invented_park(); // The file reads in place
     const auto file = rct3::save::read_save(park, { .verify_checksum = false });
     REQUIRE(file.has_value());
-    const auto displays = read_park_displays(*file);
+    const auto displays = read_park_displays(&*file);
     REQUIRE(displays.has_value());
     REQUIRE(displays->size() == 1);
     const Display& d = displays->front();
@@ -404,15 +406,15 @@ TEST_CASE("a park's display fires from the launchers placed in the park; a show 
 TEST_CASE("a display is due on its months only, from its start time for a short while")
 {
     const Display d { .months = 0b1100, .start_minutes = 21 * 60 };
-    CHECK_FALSE(display_due(d, 2, 20 * 60 + 59));
-    CHECK(display_due(d, 2, 21 * 60));
-    CHECK(display_due(d, 3, 21 * 60 + kStartWindowMinutes - 1));
-    CHECK_FALSE(display_due(d, 3, 21 * 60 + kStartWindowMinutes));
+    CHECK_FALSE(display_due(&d, 2, 20 * 60 + 59));
+    CHECK(display_due(&d, 2, 21 * 60));
+    CHECK(display_due(&d, 3, 21 * 60 + kStartWindowMinutes - 1));
+    CHECK_FALSE(display_due(&d, 3, 21 * 60 + kStartWindowMinutes));
     SUBCASE("not in a month it does not run in")
     {
-        CHECK_FALSE(display_due(d, 1, 21 * 60 + 5));
-        CHECK_FALSE(display_due(d, 4, 21 * 60 + 5));
-        CHECK_FALSE(display_due(d, -1, 21 * 60 + 5));
+        CHECK_FALSE(display_due(&d, 1, 21 * 60 + 5));
+        CHECK_FALSE(display_due(&d, 4, 21 * 60 + 5));
+        CHECK_FALSE(display_due(&d, -1, 21 * 60 + 5));
     }
 }
 
@@ -420,18 +422,18 @@ TEST_CASE("a display plays once a day, and again the next day")
 {
     const Display d { .months = 0b1100, .start_minutes = 21 * 60 };
     bool played = false;
-    CHECK_FALSE(display_starts(d, played, 2, 20 * 60));
-    CHECK(display_starts(d, played, 2, 21 * 60 + 1));
+    CHECK_FALSE(display_starts(&d, &played, 2, 20 * 60));
+    CHECK(display_starts(&d, &played, 2, 21 * 60 + 1));
     played = true; // It started
-    CHECK_FALSE(display_starts(d, played, 2, 21 * 60 + 2));
-    CHECK_FALSE(display_starts(d, played, 2, 23 * 60));
-    CHECK_FALSE(display_starts(d, played, 2, 6 * 60)); // The next morning
+    CHECK_FALSE(display_starts(&d, &played, 2, 21 * 60 + 2));
+    CHECK_FALSE(display_starts(&d, &played, 2, 23 * 60));
+    CHECK_FALSE(display_starts(&d, &played, 2, 6 * 60)); // The next morning
     CHECK_FALSE(played);
-    CHECK(display_starts(d, played, 2, 21 * 60 + 1));
+    CHECK(display_starts(&d, &played, 2, 21 * 60 + 1));
     SUBCASE("a park saved after the day's show does not put it on again")
     {
         bool saved = true;
-        CHECK_FALSE(display_starts(d, saved, 2, 21 * 60 + 10));
+        CHECK_FALSE(display_starts(&d, &saved, 2, 21 * 60 + 10));
     }
 }
 
@@ -439,25 +441,25 @@ TEST_CASE("a display tells the player it is about to begin a little before its s
 {
     const Display d { .months = 0b1100, .start_minutes = 21 * 60 };
     bool posted = false;
-    CHECK_FALSE(display_announces(d, posted, false, 2, 21 * 60 - kNoticeMinutes - 1));
-    CHECK(display_announces(d, posted, false, 2, 21 * 60 - kNoticeMinutes + 1));
+    CHECK_FALSE(display_announces(&d, &posted, false, 2, 21 * 60 - kNoticeMinutes - 1));
+    CHECK(display_announces(&d, &posted, false, 2, 21 * 60 - kNoticeMinutes + 1));
     CHECK(posted);
-    CHECK_FALSE(display_announces(d, posted, false, 2, 21 * 60 - 1)); // Told already
+    CHECK_FALSE(display_announces(&d, &posted, false, 2, 21 * 60 - 1)); // Told already
     // Playing clears it, so the next day's start is told again; a show past its start is not told of.
-    CHECK_FALSE(display_announces(d, posted, true, 2, 21 * 60 + 1));
+    CHECK_FALSE(display_announces(&d, &posted, true, 2, 21 * 60 + 1));
     CHECK_FALSE(posted);
-    CHECK_FALSE(display_announces(d, posted, false, 2, 21 * 60 + 1));
-    CHECK(display_announces(d, posted, false, 2, 21 * 60));
+    CHECK_FALSE(display_announces(&d, &posted, false, 2, 21 * 60 + 1));
+    CHECK(display_announces(&d, &posted, false, 2, 21 * 60));
     SUBCASE("not in a month it does not run in")
     {
         bool none = false;
-        CHECK_FALSE(display_announces(d, none, false, 4, 21 * 60 - 1));
+        CHECK_FALSE(display_announces(&d, &none, false, 4, 21 * 60 - 1));
     }
     SUBCASE("a start just past midnight is told of before it")
     {
         const Display early { .months = 0b1100, .start_minutes = 5 };
         bool told = false;
-        CHECK(display_announces(early, told, false, 2, 24 * 60 - 5));
+        CHECK(display_announces(&early, &told, false, 2, 24 * 60 - 5));
     }
 }
 
@@ -465,20 +467,20 @@ TEST_CASE("a display's shots go off once each, as its time reaches theirs, from 
 {
     const Display d { .launchers = { { }, { } }, .shots = { { .effect = "a", .launcher = 1, .tube = 4, .seconds = 0 }, { .effect = "b", .launcher = 0, .tube = 2, .seconds = 1 }, { .effect = "c", .launcher = 1, .tube = 0, .seconds = 1 }, { .effect = "d", .seconds = 3 } } };
     DisplayRun run;
-    const auto first = advance_display(run, d, 0.5f);
+    const auto first = advance_display(&run, &d, 0.5f);
     REQUIRE(first.size() == 1);
     CHECK(first[0].effect == "a");
     CHECK(first[0].launcher == 1);
     CHECK(first[0].tube == 4);
-    CHECK(advance_display(run, d, 0.25f).empty());
-    const auto both = advance_display(run, d, 0.25f);
+    CHECK(advance_display(&run, &d, 0.25f).empty());
+    const auto both = advance_display(&run, &d, 0.25f);
     REQUIRE(both.size() == 2);
     CHECK(both[0].launcher == 0);
     CHECK(both[0].tube == 2);
     CHECK(both[1].effect == "c");
     CHECK(both[1].launcher == 1);
     // A long step fires all it passes.
-    CHECK(advance_display(run, d, 10).size() == 1);
-    CHECK(advance_display(run, d, 1).empty());
+    CHECK(advance_display(&run, &d, 10).size() == 1);
+    CHECK(advance_display(&run, &d, 1).empty());
     CHECK(run.next_shot == d.shots.size());
 }

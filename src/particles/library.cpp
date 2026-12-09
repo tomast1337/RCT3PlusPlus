@@ -33,9 +33,9 @@ namespace rct3::particles
         return std::min(static_cast<usize>(share * static_cast<f32>(frames.size())), frames.size() - 1);
     }
 
-    std::expected<Library, std::string> Library::load(const std::filesystem::path& root)
+    std::expected<Library, std::string> Library::load(const std::filesystem::path* root)
     {
-        const std::filesystem::path file = root / kSprites;
+        const std::filesystem::path file = *root / kSprites;
         auto overlay = ovl::Overlay::load(&file);
         if (!overlay)
             return std::unexpected(std::format("{}: {}", kSprites, ovl::to_string(overlay.error())));
@@ -69,7 +69,7 @@ namespace rct3::particles
         for (const std::string_view folder : kEffectFolders)
         {
             std::error_code error;
-            for (const auto& entry : std::filesystem::directory_iterator(root / folder, error))
+            for (const auto& entry : std::filesystem::directory_iterator(*root / folder, error))
                 if (strings::equals_ignoring_case(entry.path().extension().string(), ".frw"))
                     library.effect_files_.emplace(entry.path().stem().string(), entry.path());
         }

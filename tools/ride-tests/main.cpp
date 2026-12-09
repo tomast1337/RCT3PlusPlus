@@ -30,7 +30,8 @@ using namespace rct3;
 
 int main(int argc, char** argv)
 {
-    rct3::logging::configure({ .memory_capacity = 0, .plain = true });
+    const rct3::logging::Config config { .memory_capacity = 0, .plain = true };
+    rct3::logging::configure(&config);
     if (argc < 2)
     {
         out.error("usage: ride-tests SAVE...");

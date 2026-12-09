@@ -27,12 +27,12 @@ namespace rct3::video
     {
         // A whole command line as the platform's shell runs it. cmd.exe drops the first and last quote of a
         // line that starts with one, so the line gets a pair of its own there.
-        std::string shell_line(const std::string& command)
+        std::string shell_line(std::string_view command)
         {
 #ifdef _WIN32
             return std::format("\"{}\"", command);
 #else
-            return command;
+            return std::string(command);
 #endif
         }
 
@@ -84,7 +84,7 @@ namespace rct3::video
         return static_cast<i16>(std::lround(std::clamp(sample, -1.0f, 1.0f) * 32767.0f));
     }
 
-    std::string shell_quoted(const std::string& text)
+    std::string shell_quoted(std::string_view text)
     {
 #ifdef _WIN32
         return std::format("\"{}\"", text); // Windows paths cannot hold a quote
@@ -96,9 +96,9 @@ namespace rct3::video
 #endif
     }
 
-    bool ffmpeg_runs(const std::filesystem::path& program)
+    bool ffmpeg_runs(const std::filesystem::path* program)
     {
-        return !program.empty() && std::system(shell_line(std::format("{} -version{}", shell_quoted(program.string()), kQuiet)).c_str()) == 0;
+        return !program->empty() && std::system(shell_line(std::format("{} -version{}", shell_quoted(program->string()), kQuiet)).c_str()) == 0;
     }
 
     void Recorder::PipeClose::operator()(std::FILE* pipe) const
@@ -184,8 +184,13 @@ namespace rct3::video
             if (std::fwrite(frame_.data(), 1, frame_.size(), encoder_.get()) != frame_.size())
                 return std::unexpected(std::format("recording: {} stopped taking frames", settings_.ffmpeg.string()));
         }
-        else if (auto saved = image::save_png(frames_folder() / std::format("{:06}.png", frames_), { width_, height_, frame_ }); !saved)
-            return std::unexpected(std::format("recording: {}", saved.error()));
+        else
+        {
+            const auto path = frames_folder() / std::format("{:06}.png", frames_);
+            const rct3::ovl::texture::RgbaImage frame { width_, height_, frame_ };
+            if (auto saved = image::save_png(&path, &frame); !saved)
+                return std::unexpected(std::format("recording: {}", saved.error()));
+        }
         ++frames_;
         return { };
     }
@@ -221,7 +226,7 @@ namespace rct3::video
             wav_.reset();
         }
         // In slow motion the sound is played slower by the same share, which lowers it.
-        const f64 speed = playback_speed(settings_);
+        const f64 speed = playback_speed(&settings_);
         const std::string slowed = speed == 1 ? std::string() : std::format(" -af asetrate={},aresample={}", std::lround(sample_rate_ * speed), sample_rate_);
         const std::string sound_in = settings_.sound ? std::format(" -i {}", shell_quoted(sound_part().string())) : std::string();
         const std::string sound_out = settings_.sound ? std::format(" -c:a aac -b:a 192k{}", slowed) : std::string();

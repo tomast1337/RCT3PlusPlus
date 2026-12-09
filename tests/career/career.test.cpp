@@ -37,34 +37,34 @@ TEST_CASE("a new career opens six scenarios of the original game, three of an ex
 TEST_CASE("each completed scenario opens one more, short of the last two")
 {
     Career c = new_career("A", 1, ids(9));
-    complete(c, 0, ScenarioStatus::Apprentice, 1);
+    complete(&c, 0, ScenarioStatus::Apprentice, 1);
     CHECK(open_count(c) == 4);
-    complete(c, 1, ScenarioStatus::Tycoon, 1);
+    complete(&c, 1, ScenarioStatus::Tycoon, 1);
     for (usize i = 2; i < 6; ++i)
-        complete(c, i, ScenarioStatus::Apprentice, 1);
+        complete(&c, i, ScenarioStatus::Apprentice, 1);
     CHECK(open_count(c) == 7);
-    complete(c, 6, ScenarioStatus::Apprentice, 1);
+    complete(&c, 6, ScenarioStatus::Apprentice, 1);
     CHECK(open_count(c) == 7); // The second to last waits for entrepreneur on all seven
 
     for (usize i = 0; i < 7; ++i)
-        complete(c, i, ScenarioStatus::Entrepreneur, 1);
+        complete(&c, i, ScenarioStatus::Entrepreneur, 1);
     CHECK(open_count(c) == 8);
     CHECK(c.scenarios[8].status == ScenarioStatus::Locked);
     for (usize i = 0; i < 8; ++i)
-        complete(c, i, ScenarioStatus::Tycoon, 1);
+        complete(&c, i, ScenarioStatus::Tycoon, 1);
     CHECK(open_count(c) == 9);
 }
 
 TEST_CASE("completing never lowers a level, and dates each level first reached")
 {
     Career c = new_career("A", 0, ids(18));
-    complete(c, 2, ScenarioStatus::Entrepreneur, 100);
+    complete(&c, 2, ScenarioStatus::Entrepreneur, 100);
     CHECK(c.scenarios[2].reached == std::array<i64, 3> { 100, 100, 0 });
-    complete(c, 2, ScenarioStatus::Tycoon, 200);
-    complete(c, 2, ScenarioStatus::Apprentice, 300);
+    complete(&c, 2, ScenarioStatus::Tycoon, 200);
+    complete(&c, 2, ScenarioStatus::Apprentice, 300);
     CHECK(c.scenarios[2].status == ScenarioStatus::Tycoon);
     CHECK(c.scenarios[2].reached == std::array<i64, 3> { 100, 100, 200 });
-    complete(c, 40, ScenarioStatus::Tycoon, 1); // Out of the list: nothing
+    complete(&c, 40, ScenarioStatus::Tycoon, 1); // Out of the list: nothing
 }
 
 TEST_CASE("the score counts levels, out of three a scenario")
@@ -73,12 +73,13 @@ TEST_CASE("the score counts levels, out of three a scenario")
     c.scenarios[0].status = ScenarioStatus::Apprentice;
     c.scenarios[1].status = ScenarioStatus::Entrepreneur;
     c.scenarios[2].status = ScenarioStatus::Tycoon;
-    const CareerScore s = score(c);
+    const CareerScore s = score(&c);
     CHECK(s.completed == 3);
     CHECK(s.entrepreneur == 2);
     CHECK(s.tycoon == 1);
+    const Career career;
     CHECK(s.percent == doctest::Approx(50)); // 6 of 12
-    CHECK(score(Career { }).percent == doctest::Approx(0));
+    CHECK(score(&career).percent == doctest::Approx(0));
 }
 
 TEST_CASE("fitting to a changed list keeps progress by id, and keeps what is no longer listed")
@@ -86,7 +87,7 @@ TEST_CASE("fitting to a changed list keeps progress by id, and keeps what is no 
     Career c = new_career("A", 1, std::vector<std::string> { "Hill", "Lake", "Mine" });
     c.scenarios[1].status = ScenarioStatus::Tycoon;
     c.current = 2;
-    fit(c, std::vector<std::string> { "Mine", "New", "Lake" });
+    fit(&c, std::vector<std::string> { "Mine", "New", "Lake" });
     REQUIRE(c.scenarios.size() == 3);
     CHECK(c.scenarios[2].id == "Lake");
     CHECK(c.scenarios[2].status == ScenarioStatus::Tycoon);
@@ -94,7 +95,7 @@ TEST_CASE("fitting to a changed list keeps progress by id, and keeps what is no 
     REQUIRE(c.unlisted.size() == 1);
     CHECK(c.unlisted[0].id == "Hill");
 
-    fit(c, std::vector<std::string> { "Hill", "Lake" }); // Back again
+    fit(&c, std::vector<std::string> { "Hill", "Lake" }); // Back again
     CHECK(c.unlisted.size() == 2);
     CHECK(c.scenarios[0].id == "Hill");
     CHECK(c.current == 0);
@@ -103,14 +104,14 @@ TEST_CASE("fitting to a changed list keeps progress by id, and keeps what is no 
 TEST_CASE("a locked scenario says what it waits for")
 {
     Career c = new_career("A", 1, ids(9));
-    CHECK(lock(c, 0).kind == Lock::Kind::Open);
-    CHECK(lock(c, 3).kind == Lock::Kind::Levels);
-    CHECK(lock(c, 3).levels == 1);
-    CHECK(lock(c, 5).levels == 3);
-    CHECK(lock(c, 7).kind == Lock::Kind::Entrepreneur);
-    CHECK(lock(c, 8).kind == Lock::Kind::Tycoon);
-    complete(c, 0, ScenarioStatus::Apprentice, 1);
-    CHECK(lock(c, 5).levels == 2);
+    CHECK(lock(&c, 0).kind == Lock::Kind::Open);
+    CHECK(lock(&c, 3).kind == Lock::Kind::Levels);
+    CHECK(lock(&c, 3).levels == 1);
+    CHECK(lock(&c, 5).levels == 3);
+    CHECK(lock(&c, 7).kind == Lock::Kind::Entrepreneur);
+    CHECK(lock(&c, 8).kind == Lock::Kind::Tycoon);
+    complete(&c, 0, ScenarioStatus::Apprentice, 1);
+    CHECK(lock(&c, 5).levels == 2);
 }
 
 TEST_CASE("a design asking for a scenario opens once a career completes it at its level")

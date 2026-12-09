@@ -1226,7 +1226,8 @@ namespace
 
 int main(int argc, char** argv)
 {
-    rct3::logging::configure({ .memory_capacity = 0, .plain = true });
+    const rct3::logging::Config config { .memory_capacity = 0, .plain = true };
+    rct3::logging::configure(&config);
 
     // 1. Read the arguments: listing flags, the two export folders and one path.
     Options opt;

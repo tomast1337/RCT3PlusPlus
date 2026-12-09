@@ -93,7 +93,7 @@ namespace rct3::audio
 
     /// Converts a decoded sound item. 16-bit PCM is copied as is, 8-bit PCM (unsigned) is widened to 16 bit.
     /// A trailing partial frame is dropped.
-    [[nodiscard]] std::expected<SoundBuffer, ConvertError> from_ovl_sound(const ovl::SoundInfo& info);
+    [[nodiscard]] std::expected<SoundBuffer, ConvertError> from_ovl_sound(const ovl::SoundInfo* info);
 
     struct PlayParams
     {
@@ -112,7 +112,7 @@ namespace rct3::audio
     inline constexpr f32 kMaxVolume = 16.0f;
 
     /// True when every field is finite and in range.
-    [[nodiscard]] bool is_valid(const PlayParams& p) noexcept;
+    [[nodiscard]] bool is_valid(const PlayParams* p) noexcept;
 
     /// Identifies one playing instance. Handles are never reused for a different sound: a stale handle is
     /// simply not valid any more (`AudioEngine::is_playing` is false, the setters return false).
@@ -178,7 +178,7 @@ namespace rct3::audio
     class AudioEngine
     {
     public:
-        [[nodiscard]] static std::expected<AudioEngine, EngineError> create(const EngineConfig& config = { });
+        [[nodiscard]] static std::expected<AudioEngine, EngineError> create(EngineConfig config = { });
 
         AudioEngine(AudioEngine&&) noexcept;
         AudioEngine& operator=(AudioEngine&&) noexcept;
@@ -189,11 +189,11 @@ namespace rct3::audio
 
         /// Starts `buffer` once, from its first frame. Finished voices are collected first, so the cap only
         /// counts sounds that are still playing.
-        [[nodiscard]] std::expected<VoiceHandle, PlayError> play(const SoundBuffer& buffer, const PlayParams& params = { });
+        [[nodiscard]] std::expected<VoiceHandle, PlayError> play(const SoundBuffer* buffer, PlayParams params = { });
 
         /// Starts a voice that plays what `feed` gives it. It goes on, silent when it runs dry, until stopped or
         /// until end_stream and the frames fed before have played.
-        [[nodiscard]] std::expected<VoiceHandle, PlayError> play_stream(const StreamFormat& format, const PlayParams& params = { });
+        [[nodiscard]] std::expected<VoiceHandle, PlayError> play_stream(StreamFormat format, PlayParams params = { });
         /// Frames `voice` can take now; 0 for a stale handle or a voice that is not a stream.
         [[nodiscard]] usize stream_space(VoiceHandle voice) const;
         /// Adds whole frames, channels interleaved, and returns how many it took: at most stream_space().

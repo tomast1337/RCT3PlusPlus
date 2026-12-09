@@ -362,7 +362,7 @@ namespace rct3::save
                 {
                     u = strings::kReplacement;
                 }
-                strings::append_utf8(out, u);
+                strings::append_utf8(&out, u);
             }
             return out;
         }
@@ -538,7 +538,7 @@ namespace rct3::save
                 }
                 std::string s;
                 for (const std::byte b : bytes)
-                    strings::append_utf8(s, static_cast<u8>(b));
+                    strings::append_utf8(&s, static_cast<u8>(b));
                 return produce(Value::make_string(std::move(s)));
             }
 

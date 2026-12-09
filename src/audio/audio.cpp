@@ -20,9 +20,9 @@ namespace rct3::audio
     namespace
     {
 
-        usize frame_bytes(const SoundBuffer& b) noexcept
+        usize frame_bytes(const SoundBuffer* b) noexcept
         {
-            return b.channels * bytes_per_sample(b.format);
+            return b->channels * bytes_per_sample(b->format);
         }
 
         bool finite_in(f32 v, f32 lo, f32 hi) noexcept
@@ -44,7 +44,7 @@ namespace rct3::audio
 
     usize SoundBuffer::frame_count() const noexcept
     {
-        const usize fb = frame_bytes(*this);
+        const usize fb = frame_bytes(this);
         return fb == 0 ? 0 : data.size() / fb;
     }
 
@@ -59,7 +59,7 @@ namespace rct3::audio
             return false;
         if (sample_rate == 0 || sample_rate > kMaxSampleRate)
             return false;
-        const usize fb = frame_bytes(*this);
+        const usize fb = frame_bytes(this);
         return !data.empty() && data.size() % fb == 0;
     }
 
@@ -101,28 +101,28 @@ namespace rct3::audio
         return "unknown";
     }
 
-    std::expected<SoundBuffer, ConvertError> from_ovl_sound(const ovl::SoundInfo& info)
+    std::expected<SoundBuffer, ConvertError> from_ovl_sound(const ovl::SoundInfo* info)
     {
-        if (info.format_tag != 1)
+        if (info->format_tag != 1)
             return std::unexpected(ConvertError::NotPcm);
-        if (info.bits_per_sample != 8 && info.bits_per_sample != 16)
+        if (info->bits_per_sample != 8 && info->bits_per_sample != 16)
             return std::unexpected(ConvertError::UnsupportedDepth);
-        if (info.channels == 0 || info.channels > kMaxChannels)
+        if (info->channels == 0 || info->channels > kMaxChannels)
             return std::unexpected(ConvertError::BadChannelCount);
-        if (info.sample_rate == 0 || info.sample_rate > kMaxSampleRate)
+        if (info->sample_rate == 0 || info->sample_rate > kMaxSampleRate)
             return std::unexpected(ConvertError::BadSampleRate);
-        if (!info.samples)
+        if (!info->samples)
             return std::unexpected(ConvertError::MissingSamples);
 
-        const usize in_sample = info.bits_per_sample / 8;
-        const usize frames = info.samples->size() / (in_sample * info.channels);
+        const usize in_sample = info->bits_per_sample / 8;
+        const usize frames = info->samples->size() / (in_sample * info->channels);
         if (frames == 0)
             return std::unexpected(ConvertError::Empty);
-        const usize count = frames * info.channels;
+        const usize count = frames * info->channels;
 
-        SoundBuffer out { SampleFormat::Pcm16, info.channels, info.sample_rate, { } };
+        SoundBuffer out { SampleFormat::Pcm16, info->channels, info->sample_rate, { } };
         out.data.resize(count * 2);
-        const std::byte* src = info.samples->data();
+        const std::byte* src = info->samples->data();
         if (in_sample == 2)
         {
             std::memcpy(out.data.data(), src, count * 2); // file samples are little endian, as is every target
@@ -138,10 +138,10 @@ namespace rct3::audio
         return out;
     }
 
-    bool is_valid(const PlayParams& p) noexcept
+    bool is_valid(const PlayParams* p) noexcept
     {
-        const bool placed = !p.at || (std::isfinite(p.at->x) && std::isfinite(p.at->y) && std::isfinite(p.at->z) && std::isfinite(p.far) && p.near >= 0.0f && p.far > p.near);
-        return finite_in(p.volume, 0.0f, kMaxVolume) && finite_in(p.pan, -1.0f, 1.0f) && finite_in(p.pitch, 0.0f, kMaxPitch) && p.pitch > 0.0f && placed;
+        const bool placed = !p->at || (std::isfinite(p->at->x) && std::isfinite(p->at->y) && std::isfinite(p->at->z) && std::isfinite(p->far) && p->near >= 0.0f && p->far > p->near);
+        return finite_in(p->volume, 0.0f, kMaxVolume) && finite_in(p->pan, -1.0f, 1.0f) && finite_in(p->pitch, 0.0f, kMaxPitch) && p->pitch > 0.0f && placed;
     }
 
     const char* to_string(EngineError e) noexcept
@@ -365,7 +365,7 @@ namespace rct3::audio
         ~Impl()
         {
             for (usize i = 0; i < voice_count; ++i)
-                release(voices[i]);
+                release(&voices[i]);
             if (muffle_ready)
                 ma_lpf_node_uninit(&muffle, nullptr);
             if (engine_ready)
@@ -374,31 +374,31 @@ namespace rct3::audio
                 ma_context_uninit(&context);
         }
 
-        static void release(Voice& v)
+        static void release(Voice* v)
         {
-            if (!v.in_use)
+            if (!v->in_use)
                 return;
-            ma_sound_uninit(&v.sound);
+            ma_sound_uninit(&v->sound);
             release_source(v);
-            v.in_use = false;
+            v->in_use = false;
         }
 
         // The voice's source, once its sound is gone or was never made.
-        static void release_source(Voice& v)
+        static void release_source(Voice* v)
         {
-            if (v.streamed)
+            if (v->streamed)
             {
-                ma_data_source_uninit(&v.stream.base);
-                if (v.stream.ring_ready)
-                    ma_pcm_rb_uninit(&v.stream.ring);
-                v.stream.ring_ready = false;
+                ma_data_source_uninit(&v->stream.base);
+                if (v->stream.ring_ready)
+                    ma_pcm_rb_uninit(&v->stream.ring);
+                v->stream.ring_ready = false;
             }
             else
             {
-                ma_data_source_uninit(&v.source.base);
-                v.source.data = { };
+                ma_data_source_uninit(&v->source.base);
+                v->source.data = { };
             }
-            v.streamed = false;
+            v->streamed = false;
         }
 
         Voice* find(VoiceHandle h)
@@ -413,9 +413,9 @@ namespace rct3::audio
             return const_cast<Impl*>(this)->find(h);
         }
 
-        static bool finished(const Voice& v)
+        static bool finished(const Voice* v)
         {
-            return ma_sound_at_end(&v.sound) != MA_FALSE;
+            return ma_sound_at_end(&v->sound) != MA_FALSE;
         }
 
         Voice* free_slot()
@@ -431,50 +431,50 @@ namespace rct3::audio
 
         // Only placed sounds are spatialised: the engine would otherwise fade the rest by their distance from the
         // listener on top of pan. The source reports its own sample rate, so the engine resamples it to the mixing rate.
-        std::expected<VoiceHandle, PlayError> start_voice(Voice& v, ma_data_source* source, const PlayParams& params)
+        std::expected<VoiceHandle, PlayError> start_voice(Voice* v, ma_data_source* source, const PlayParams* params)
         {
-            if (ma_sound_init_from_data_source(&engine, source, params.at ? 0 : MA_SOUND_FLAG_NO_SPATIALIZATION, nullptr, &v.sound) != MA_SUCCESS)
+            if (ma_sound_init_from_data_source(&engine, source, params->at ? 0 : MA_SOUND_FLAG_NO_SPATIALIZATION, nullptr, &v->sound) != MA_SUCCESS)
             {
                 release_source(v);
                 return std::unexpected(PlayError::Failed);
             }
-            v.in_use = true;
-            v.generation = v.generation == 0xFFFFFFFFu ? 1 : v.generation + 1;
-            ma_sound_set_volume(&v.sound, params.volume);
-            ma_sound_set_pan(&v.sound, params.pan);
-            ma_sound_set_pitch(&v.sound, params.pitch);
-            ma_sound_set_looping(&v.sound, params.loop ? MA_TRUE : MA_FALSE);
-            if (params.at)
+            v->in_use = true;
+            v->generation = v->generation == 0xFFFFFFFFu ? 1 : v->generation + 1;
+            ma_sound_set_volume(&v->sound, params->volume);
+            ma_sound_set_pan(&v->sound, params->pan);
+            ma_sound_set_pitch(&v->sound, params->pitch);
+            ma_sound_set_looping(&v->sound, params->loop ? MA_TRUE : MA_FALSE);
+            if (params->at)
             {
                 if (muffle_ready)
-                    ma_node_attach_output_bus(&v.sound, 0, &muffle, 0);
-                ma_sound_set_position(&v.sound, params.at->x, params.at->y, params.at->z);
-                ma_sound_set_attenuation_model(&v.sound, ma_attenuation_model_linear);
-                ma_sound_set_min_distance(&v.sound, params.near);
-                ma_sound_set_max_distance(&v.sound, params.far);
+                    ma_node_attach_output_bus(&v->sound, 0, &muffle, 0);
+                ma_sound_set_position(&v->sound, params->at->x, params->at->y, params->at->z);
+                ma_sound_set_attenuation_model(&v->sound, ma_attenuation_model_linear);
+                ma_sound_set_min_distance(&v->sound, params->near);
+                ma_sound_set_max_distance(&v->sound, params->far);
             }
-            if (ma_sound_start(&v.sound) != MA_SUCCESS)
+            if (ma_sound_start(&v->sound) != MA_SUCCESS)
             {
                 release(v);
                 return std::unexpected(PlayError::Failed);
             }
-            return VoiceHandle { static_cast<u32>(&v - voices.get()), v.generation };
+            return VoiceHandle { static_cast<u32>(v - voices.get()), v->generation };
         }
 
         void collect()
         {
             for (usize i = 0; i < voice_count; ++i)
             {
-                if (voices[i].in_use && finished(voices[i]))
-                    release(voices[i]);
+                if (voices[i].in_use && finished(&voices[i]))
+                    release(&voices[i]);
             }
         }
 
-        bool start(const EngineConfig& cfg, ma_context* ctx)
+        bool start(const EngineConfig* cfg, ma_context* ctx)
         {
             ma_engine_config ec = ma_engine_config_init();
-            ec.channels = cfg.channels;
-            ec.sampleRate = cfg.sample_rate;
+            ec.channels = cfg->channels;
+            ec.sampleRate = cfg->sample_rate;
             if (ctx == nullptr)
                 ec.noDevice = MA_TRUE;
             else
@@ -483,7 +483,7 @@ namespace rct3::audio
         }
     };
 
-    std::expected<AudioEngine, EngineError> AudioEngine::create(const EngineConfig& config)
+    std::expected<AudioEngine, EngineError> AudioEngine::create(EngineConfig config)
     {
         if (config.max_voices == 0 || config.max_voices > kMaxVoices)
             return std::unexpected(EngineError::BadConfig);
@@ -502,7 +502,7 @@ namespace rct3::audio
 
         if (config.backend == Backend::Offline)
         {
-            if (!impl->start(config, nullptr))
+            if (!impl->start(&config, nullptr))
                 return std::unexpected(EngineError::InitFailed);
             impl->engine_ready = true;
             impl->active = Backend::Offline;
@@ -527,7 +527,7 @@ namespace rct3::audio
                 if (ok)
                 {
                     impl->context_ready = true;
-                    ok = impl->start(config, &impl->context);
+                    ok = impl->start(&config, &impl->context);
                     if (!ok)
                     {
                         ma_context_uninit(&impl->context);
@@ -544,7 +544,7 @@ namespace rct3::audio
                 if (ok)
                 {
                     impl->context_ready = true;
-                    ok = impl->start(config, &impl->context);
+                    ok = impl->start(&config, &impl->context);
                 }
                 if (ok)
                     impl->active = Backend::Null;
@@ -569,11 +569,11 @@ namespace rct3::audio
     AudioEngine& AudioEngine::operator=(AudioEngine&&) noexcept = default;
     AudioEngine::~AudioEngine() = default;
 
-    std::expected<VoiceHandle, PlayError> AudioEngine::play(const SoundBuffer& buffer, const PlayParams& params)
+    std::expected<VoiceHandle, PlayError> AudioEngine::play(const SoundBuffer* buffer, PlayParams params)
     {
-        if (!buffer.valid())
+        if (!buffer->valid())
             return std::unexpected(PlayError::InvalidBuffer);
-        if (!is_valid(params))
+        if (!is_valid(&params))
             return std::unexpected(PlayError::InvalidParams);
 
         Impl& m = *impl_;
@@ -584,26 +584,26 @@ namespace rct3::audio
 
         PcmSource& src = v.source;
         src = PcmSource { };
-        src.is_float = buffer.format == SampleFormat::Float32;
-        src.channels = buffer.channels;
-        src.sample_rate = buffer.sample_rate;
-        src.frames = buffer.frame_count();
-        src.data = buffer.data;
+        src.is_float = buffer->format == SampleFormat::Float32;
+        src.channels = buffer->channels;
+        src.sample_rate = buffer->sample_rate;
+        src.frames = buffer->frame_count();
+        src.data = buffer->data;
         ma_data_source_config dc = ma_data_source_config_init();
         dc.vtable = &kPcmVtable;
         if (ma_data_source_init(&dc, &src.base) != MA_SUCCESS)
             return std::unexpected(PlayError::Failed);
 
-        return m.start_voice(v, &src, params);
+        return m.start_voice(&v, &src, &params);
     }
 
-    std::expected<VoiceHandle, PlayError> AudioEngine::play_stream(const StreamFormat& format, const PlayParams& params)
+    std::expected<VoiceHandle, PlayError> AudioEngine::play_stream(StreamFormat format, PlayParams params)
     {
         if (format.channels == 0 || format.channels > kMaxChannels || format.sample_rate == 0 || format.sample_rate > kMaxSampleRate)
             return std::unexpected(PlayError::InvalidBuffer);
         if (format.buffer_frames == 0 || format.buffer_frames > kMaxStreamFrames)
             return std::unexpected(PlayError::InvalidBuffer);
-        if (!is_valid(params))
+        if (!is_valid(&params))
             return std::unexpected(PlayError::InvalidParams);
 
         Impl& m = *impl_;
@@ -629,7 +629,7 @@ namespace rct3::audio
             return std::unexpected(PlayError::Failed);
         }
         v.streamed = true;
-        return m.start_voice(v, &src, params);
+        return m.start_voice(&v, &src, &params);
     }
 
     usize AudioEngine::stream_space(VoiceHandle voice) const
@@ -676,7 +676,7 @@ namespace rct3::audio
         if (v == nullptr)
             return false;
         ma_sound_stop(&v->sound);
-        Impl::release(*v);
+        Impl::release(v);
         return true;
     }
 
@@ -687,7 +687,7 @@ namespace rct3::audio
             Voice& v = impl_->voices[i];
             if (v.in_use)
                 ma_sound_stop(&v.sound);
-            Impl::release(v);
+            Impl::release(&v);
         }
     }
 
@@ -759,7 +759,7 @@ namespace rct3::audio
     bool AudioEngine::is_playing(VoiceHandle voice) const
     {
         const Voice* v = impl_->find(voice);
-        return v != nullptr && !Impl::finished(*v);
+        return v != nullptr && !Impl::finished(v);
     }
 
     u32 AudioEngine::active_voices() const
@@ -767,7 +767,7 @@ namespace rct3::audio
         u32 n = 0;
         for (usize i = 0; i < impl_->voice_count; ++i)
         {
-            if (impl_->voices[i].in_use && !Impl::finished(impl_->voices[i]))
+            if (impl_->voices[i].in_use && !Impl::finished(&impl_->voices[i]))
                 ++n;
         }
         return n;

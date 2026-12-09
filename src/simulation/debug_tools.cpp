@@ -39,7 +39,7 @@ namespace rct3::simulation
     {
         usize came = 0;
         while (!spots.empty() && came < count)
-            came += admit_party(world, dice, spots[random::below(dice, spots.size())]).size();
+            came += admit_party(world, dice, spots[random::below(&dice, spots.size())]).size();
         return came;
     }
 
@@ -205,7 +205,7 @@ namespace rct3::simulation
         if (spots.empty())
             return 0;
         for (usize i = 0; i < count; ++i)
-            world.registry.emplace<Litter>(world.registry.create(), Litter { .node = spots[random::below(dice, spots.size())], .kind = static_cast<u8>(random::below(dice, 2)) });
+            world.registry.emplace<Litter>(world.registry.create(), Litter { .node = spots[random::below(&dice, spots.size())], .kind = static_cast<u8>(random::below(&dice, 2)) });
         return count;
     }
 

@@ -39,7 +39,7 @@ namespace rct3::particles
     {
     public:
         /// The sprites and atlases of the install at `root`, and where its effect files are.
-        [[nodiscard]] static std::expected<Library, std::string> load(const std::filesystem::path& root);
+        [[nodiscard]] static std::expected<Library, std::string> load(const std::filesystem::path* root);
 
         /// The effect named `name` (any case, no extension); nothing when there is no such file or it cannot be
         /// read. Read once, then kept: the reference lasts as long as the library.

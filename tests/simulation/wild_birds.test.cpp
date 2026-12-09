@@ -22,7 +22,7 @@ namespace
         return {
             .height = [](glm::vec2) { return 0.0f; },
             .water = [=](glm::vec2 p) -> std::optional<f32> { return in_pond(p) ? std::optional { -0.5f } : std::nullopt; },
-            .water_spot = [](random::RandomState& dice) -> std::optional<glm::vec2> { return glm::vec2 { static_cast<f32>(random::between(dice, 82.0, 118.0)), static_cast<f32>(random::between(dice, 82.0, 118.0)) }; },
+            .water_spot = [](random::RandomState& dice) -> std::optional<glm::vec2> { return glm::vec2 { static_cast<f32>(random::between(&dice, 82.0, 118.0)), static_cast<f32>(random::between(&dice, 82.0, 118.0)) }; },
             .low = { 0, 0 },
             .high = { 200, 200 },
         };

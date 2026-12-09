@@ -263,7 +263,7 @@ namespace rct3::simulation::actions
         const Animal animal {
             .species = item.symbol,
             .overlay = item.overlay,
-            .name = action.names.empty() ? action.plain_name : action.names[random::below(world.sim.gameplay, action.names.size())],
+            .name = action.names.empty() ? action.plain_name : action.names[random::below(&world.sim.gameplay, action.names.size())],
             .adult = item.age == AnimalAge::AdultMale || item.age == AnimalAge::AdultFemale,
             .male = item.age == AnimalAge::AdultMale || item.age == AnimalAge::YoungMale,
             .enclosure = enclosure,

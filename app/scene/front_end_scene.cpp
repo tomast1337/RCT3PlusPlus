@@ -60,7 +60,7 @@ namespace rct3::scene
         if (scene.options_file)
         {
             std::vector<config::FileProblem> problems;
-            if (auto loaded = config::game::GameOptions::load(*scene.options_file, problems))
+            if (auto loaded = config::game::GameOptions::load(&*scene.options_file, problems))
                 scene.live->options = std::move(*loaded);
             else
                 log.warning("options: {}", loaded.error());
@@ -206,7 +206,7 @@ namespace rct3::scene
     {
         if (!scene->options_file)
             return;
-        if (auto saved = scene->live->options.save(*scene->options_file); !saved)
+        if (auto saved = scene->live->options.save(&*scene->options_file); !saved)
             logging::logger("ui").warning("options: {}", saved.error());
     }
 

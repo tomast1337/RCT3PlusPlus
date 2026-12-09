@@ -38,7 +38,7 @@ namespace rct3::simulation
         // A species whose data gave no nature keeps the middle values.
         if (species.appetite <= 0)
             return care;
-        const auto near = [&](i32 middle, i32 low) { return static_cast<i32>(std::clamp<i64>(random::between(dice, i64 { middle - kCare.spread }, i64 { middle + kCare.spread }), low, 20)); };
+        const auto near = [&](i32 middle, i32 low) { return static_cast<i32>(std::clamp<i64>(random::between(&dice, i64 { middle - kCare.spread }, i64 { middle + kCare.spread }), low, 20)); };
         care.appetite = near(species.appetite, 1);
         care.sociability = near(species.sociability, 0);
         care.appeal = near(species.appeal, 0);

@@ -33,7 +33,8 @@ TEST_CASE("the user's data lives in the data folder")
 {
     using E = EnvVar;
     const auto root = [](std::initializer_list<std::pair<EnvVar, std::string_view>> values) {
-        const auto data = UserData::locate(Environment::from_values(values));
+        const auto environment = Environment::from_values(values);
+        const auto data = UserData::locate(&environment);
         return data ? std::optional(data->root()) : std::nullopt;
     };
     CHECK(root({ { E::DataFolder, "/a/mine" }, { E::Home, "/users/someone" } }) == fs::path("/a/mine"));

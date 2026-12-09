@@ -258,7 +258,7 @@ namespace rct3::simulation::staff
                     r.ctx().emplace<Findings>().found.emplace_back(Finding::Quit, e);
             }
             // A lazy one, with nothing to do, stops where they are now and then.
-            if (staff.busy.value == 0 && staff.ride == entt::null && random::chance(dice.state, staff::rest_chance(staff) * dt))
+            if (staff.busy.value == 0 && staff.ride == entt::null && random::chance(&dice.state, staff::rest_chance(staff) * dt))
             {
                 staff.busy.value = staff.job_length.value = staff::kRestSeconds;
                 staff.job = StaffJob::Rest;
@@ -601,7 +601,7 @@ namespace rct3::simulation::staff
                 stride.to = at;
                 stride.progress.value = 1;
             }
-            else if (staff.role == StaffRole::Guard && random::chance(dice.state, staff::kWatchChance))
+            else if (staff.role == StaffRole::Guard && random::chance(&dice.state, staff::kWatchChance))
             {
                 staff.busy.value = staff.job_length.value = staff::kWatchSeconds;
                 staff.job = StaffJob::Watch;

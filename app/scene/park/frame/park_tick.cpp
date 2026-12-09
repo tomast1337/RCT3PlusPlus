@@ -390,10 +390,10 @@ namespace rct3::scene::park::frame
                                 const auto status = static_cast<career::ScenarioStatus>(static_cast<i32>(career::ScenarioStatus::Apprentice) + prize - simulation::kApprenticePrize);
                                 const auto now = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
                                 if (auto changed = career::change_career(
-                                        scene->game.career,
+                                        &scene->game.career,
                                         [&](career::Career& c) {
                                             if (const auto s = std::ranges::find(c.scenarios, scene->game.scenario, &career::ScenarioProgress::id); s != c.scenarios.end())
-                                                career::complete(c, static_cast<usize>(s - c.scenarios.begin()), status, now);
+                                                career::complete(&c, static_cast<usize>(s - c.scenarios.begin()), status, now);
                                         });
                                     !changed)
                                     logging::logger("park").warning("careers: {}", changed.error());

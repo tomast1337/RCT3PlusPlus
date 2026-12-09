@@ -82,12 +82,16 @@ TEST_CASE("on 31 October an eerie track plays and the cycle still moves on")
 TEST_CASE("the menus follow the music picked for the park")
 {
     const std::vector<std::string> files { "Alpha.wma", "Beta.wma" };
+    const std::string beta_other_case = "beta.WMA";
+    const std::string silence;
+    const std::string beta = "Beta.wma";
+    const std::string gone = "Gone.wma";
     CHECK(menu_music_wish(false, std::nullopt, files) == MenuMusicWish { });
-    CHECK(menu_music_wish(false, std::string("beta.WMA"), files) == MenuMusicWish { MenuMusicSource::Track, 1 });
-    CHECK(menu_music_wish(false, std::string(), files).source == MenuMusicSource::Silent);
-    CHECK(menu_music_wish(true, std::string("Beta.wma"), files).source == MenuMusicSource::Shuffle);
+    CHECK(menu_music_wish(false, beta_other_case, files) == MenuMusicWish { MenuMusicSource::Track, 1 });
+    CHECK(menu_music_wish(false, silence, files).source == MenuMusicSource::Silent);
+    CHECK(menu_music_wish(true, beta, files).source == MenuMusicSource::Shuffle);
     // A pick that is gone from the folder leaves it to the cycle.
-    CHECK(menu_music_wish(false, std::string("Gone.wma"), files).source == MenuMusicSource::Cycle);
+    CHECK(menu_music_wish(false, gone, files).source == MenuMusicSource::Cycle);
 }
 
 TEST_CASE("in a park the picked music carries on and the menus' cycle stops")

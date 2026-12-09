@@ -84,7 +84,7 @@ namespace rct3::simulation::guests
             }
             // One who came for a souvenir buys one; the rest of the party weigh what is on offer against buying
             // nothing.
-            if (souvenir && !chose && !random::chance(r.get<Dice>(guest).state, souvenir_chance(souvenir_keenness_of(&r, guest), std::max<usize>(static_cast<usize>(std::ranges::count(shop->menu, Product::Souvenir, &Ware::product)), 1), std::max<usize>(shop->menu.size(), 1)).value))
+            if (souvenir && !chose && !random::chance(&r.get<Dice>(guest).state, souvenir_chance(souvenir_keenness_of(&r, guest), std::max<usize>(static_cast<usize>(std::ranges::count(shop->menu, Product::Souvenir, &Ware::product)), 1), std::max<usize>(shop->menu.size(), 1)).value))
                 return false;
             if (meal && munching(r, guest))
             {
@@ -116,7 +116,7 @@ namespace rct3::simulation::guests
                     if (w.product == shop->product && w.price.value <= wallet.cash.value)
                         ++affordable, fair += w.price.value <= worth(w).value ? 1 : 0;
                 if (fair > 0)
-                    for (usize pick = random::below(r.get<Dice>(guest).state, static_cast<u32>(fair)), k = 0; k < shop->menu.size(); ++k)
+                    for (usize pick = random::below(&r.get<Dice>(guest).state, static_cast<u32>(fair)), k = 0; k < shop->menu.size(); ++k)
                     {
                         const Ware& w = shop->menu[k];
                         if (w.product == shop->product && w.price.value <= wallet.cash.value && w.price.value <= worth(w).value && pick-- == 0)
@@ -194,7 +194,7 @@ namespace rct3::simulation::guests
                     needs.hunger.value = clamp01(needs.hunger.value - w.topping[0]);
                     needs.thirst.value = clamp01(needs.thirst.value - w.topping[1]);
                     mood.nausea.value = clamp01(mood.nausea.value + w.topping[2]);
-                    if (w.extras >= kTuning.eating.toppings_noticed && (w.topped == 0 || w.topped == w.extras) && random::chance(r.get<Dice>(guest).state, kTuning.eating.topping_thought.value))
+                    if (w.extras >= kTuning.eating.toppings_noticed && (w.topped == 0 || w.topped == w.extras) && random::chance(&r.get<Dice>(guest).state, kTuning.eating.topping_thought.value))
                     {
                         const bool none = w.topped == 0;
                         mood.happiness.value = clamp01(mood.happiness.value + (none ? -kTuning.needs.treat.value : kTuning.needs.treat.value));
@@ -372,7 +372,7 @@ namespace rct3::simulation::guests
                 };
                 swim(guest);
                 for (const entt::entity m : followers)
-                    if (r.get<Needs>(m).swim.value >= kTuning.needs.want.value / 2 && random::chance(r.get<Dice>(m).state, kTuning.walking.join_chance.value))
+                    if (r.get<Needs>(m).swim.value >= kTuning.needs.want.value / 2 && random::chance(&r.get<Dice>(m).state, kTuning.walking.join_chance.value))
                         swim(m);
             }
             else if (const auto* gallery = r.try_get<Gallery>(arrived[i]))
@@ -437,7 +437,7 @@ namespace rct3::simulation::guests
                 for (usize k = 0; k <= ride->stops.size(); ++k)
                     if (k != station && (k == 0 ? exit_of(r, arrived[i], 0).has_value() : ride->stops[k - 1].exit.has_value()))
                         offs.push_back(k);
-                auto off = static_cast<u8>(offs.empty() ? station : offs.size() == 1 ? offs[0] : offs[random::below(r.get<Dice>(guest).state, offs.size())]);
+                auto off = static_cast<u8>(offs.empty() ? station : offs.size() == 1 ? offs[0] : offs[random::below(&r.get<Dice>(guest).state, offs.size())]);
                 // Riding across the park: off where their way goes on.
                 if (!crossing[i].empty())
                 {
@@ -481,7 +481,7 @@ namespace rct3::simulation::guests
                     // The children of a party at a ride not for children are turned away, and wait with the rest.
                     if (ride->no_children && age_of(r, m) == AgeGroup::Child)
                         think(r, m, ThoughtKind::Barred, arrived[i], now);
-                    else if (r.get<Mood>(m).nausea.value < kTuning.needs.max_nausea.value && random::chance(r.get<Dice>(m).state, kTuning.walking.join_chance.value))
+                    else if (r.get<Mood>(m).nausea.value < kTuning.needs.max_nausea.value && random::chance(&r.get<Dice>(m).state, kTuning.walking.join_chance.value))
                         join(m);
                 }
             }

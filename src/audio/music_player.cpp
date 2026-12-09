@@ -25,7 +25,7 @@ namespace rct3::audio
     {
     }
 
-    std::expected<MusicPlayer, std::string> MusicPlayer::start(AudioEngine& engine, const std::filesystem::path& file, f32 volume, bool loop)
+    std::expected<MusicPlayer, std::string> MusicPlayer::start(AudioEngine* engine, const std::filesystem::path* file, f32 volume, bool loop)
     {
         auto stream = wma::WmaStream::open(file);
         if (!stream)
@@ -35,7 +35,7 @@ namespace rct3::audio
             .sample_rate = stream->sample_rate(),
             .buffer_frames = static_cast<u32>(std::lround(kMusicAheadSeconds * static_cast<f32>(stream->sample_rate()))),
         };
-        auto voice = engine.play_stream(format, { .volume = volume });
+        auto voice = engine->play_stream(format, { .volume = volume });
         if (!voice)
             return std::unexpected(std::string("music: ") + to_string(voice.error()));
         MusicPlayer player(std::move(*stream), *voice, loop);
@@ -47,20 +47,20 @@ namespace rct3::audio
         return player;
     }
 
-    std::expected<void, std::string> MusicPlayer::update(AudioEngine& engine)
+    std::expected<void, std::string> MusicPlayer::update(AudioEngine* engine)
     {
         if (ended_)
             return { };
         const usize channels = stream_.channels();
         bool rewound = false;
-        for (usize space = engine.stream_space(voice_); space > 0; space = engine.stream_space(voice_))
+        for (usize space = engine->stream_space(voice_); space > 0; space = engine->stream_space(voice_))
         {
             const usize want = std::min(space, kChunkFrames);
             auto read = stream_.read(std::span(chunk_).first(want * channels));
             if (!read)
             {
                 ended_ = true;
-                engine.end_stream(voice_);
+                engine->end_stream(voice_);
                 return std::unexpected(read.error());
             }
             if (*read == 0)
@@ -69,32 +69,32 @@ namespace rct3::audio
                 if (rewound || !loop_)
                 {
                     ended_ = true;
-                    engine.end_stream(voice_);
+                    engine->end_stream(voice_);
                     return { };
                 }
                 rewound = true;
                 if (auto back = stream_.rewind(); !back)
                 {
                     ended_ = true;
-                    engine.end_stream(voice_);
+                    engine->end_stream(voice_);
                     return std::unexpected(back.error());
                 }
                 continue;
             }
             rewound = false;
-            engine.feed(voice_, std::span(chunk_).first(*read * channels));
+            engine->feed(voice_, std::span(chunk_).first(*read * channels));
         }
         return { };
     }
 
-    bool MusicPlayer::set_volume(AudioEngine& engine, f32 volume)
+    bool MusicPlayer::set_volume(AudioEngine* engine, f32 volume)
     {
-        return engine.set_voice_volume(voice_, volume);
+        return engine->set_voice_volume(voice_, volume);
     }
 
-    void MusicPlayer::stop(AudioEngine& engine)
+    void MusicPlayer::stop(AudioEngine* engine)
     {
-        engine.stop(voice_);
+        engine->stop(voice_);
         ended_ = true;
     }
 

@@ -184,16 +184,16 @@ namespace rct3::audio::wma
     Decoder& Decoder::operator=(Decoder&&) noexcept = default;
     Decoder::~Decoder() = default;
 
-    std::optional<Decoder> Decoder::open(const Format& format)
+    std::optional<Decoder> Decoder::open(const Format* format)
     {
-        if (format.channels == 0 || format.version < 1 || format.version > 2)
+        if (format->channels == 0 || format->version < 1 || format->version > 2)
             return std::nullopt;
         auto s = std::make_unique<State>();
         if (!s->started)
             return std::nullopt;
-        s->channels = format.channels;
-        s->planes.resize(format.channels);
-        s->plane_pointers.resize(format.channels);
+        s->channels = format->channels;
+        s->planes.resize(format->channels);
+        s->plane_pointers.resize(format->channels);
 
         if (FAILED(CoCreateInstance(CLSID_CWMADecMediaObject, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&s->mft))))
             return std::nullopt;
@@ -201,16 +201,16 @@ namespace rct3::audio::wma
         // The input type from the wave format with its codec bytes after it, as the file holds it.
         std::vector<std::byte> wave(sizeof(WAVEFORMATEX) + format.extra.size());
         WAVEFORMATEX head { };
-        head.wFormatTag = format.version == 1 ? 0x160 : 0x161;
-        head.nChannels = format.channels;
-        head.nSamplesPerSec = format.sample_rate;
-        head.nAvgBytesPerSec = format.bit_rate / 8;
-        head.nBlockAlign = format.block_align;
+        head.wFormatTag = format->version == 1 ? 0x160 : 0x161;
+        head.nChannels = format->channels;
+        head.nSamplesPerSec = format->sample_rate;
+        head.nAvgBytesPerSec = format->bit_rate / 8;
+        head.nBlockAlign = format->block_align;
         head.wBitsPerSample = 16;
-        head.cbSize = static_cast<WORD>(format.extra.size());
+        head.cbSize = static_cast<WORD>(format->extra.size());
         std::memcpy(wave.data(), &head, sizeof head);
-        if (!format.extra.empty())
-            std::memcpy(wave.data() + sizeof head, format.extra.data(), format.extra.size());
+        if (!format->extra.empty())
+            std::memcpy(wave.data() + sizeof head, format->extra.data(), format->extra.size());
 
         ComPtr<IMFMediaType> in;
         if (FAILED(MFCreateMediaType(&in)) || FAILED(MFInitMediaTypeFromWaveFormatEx(in.Get(), reinterpret_cast<const WAVEFORMATEX*>(wave.data()), static_cast<UINT32>(wave.size()))))
@@ -222,7 +222,7 @@ namespace rct3::audio::wma
         return Decoder(std::move(s));
     }
 
-    i32 Decoder::decode(std::span<const std::byte> packet, const f32* const*& planes)
+    i32 Decoder::decode(std::span<const std::byte> packet, const f32* const** planes)
     {
         State& s = *state_;
         for (auto& p : s.planes)
@@ -258,7 +258,7 @@ namespace rct3::audio::wma
         const i32 n = static_cast<i32>(s.planes[0].size());
         for (usize ch = 0; ch < s.planes.size(); ++ch)
             s.plane_pointers[ch] = s.planes[ch].data();
-        planes = s.plane_pointers.data();
+        *planes = s.plane_pointers.data();
         return n;
     }
 

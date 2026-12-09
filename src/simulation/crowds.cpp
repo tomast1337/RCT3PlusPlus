@@ -50,7 +50,7 @@ namespace rct3::simulation
         if (poor)
         {
             constexpr std::array kTired { Idle, IdleTwo, Wave };
-            const usize fall = random::below(dice, count - 1);
+            const usize fall = random::below(&dice, count - 1);
             for (usize i = 0; moves.size() < count; ++i)
             {
                 if (i == fall)
@@ -59,7 +59,7 @@ namespace rct3::simulation
                     moves.push_back(GetUp);
                 }
                 else
-                    moves.push_back(kTired[random::below(dice, kTired.size())]);
+                    moves.push_back(kTired[random::below(&dice, kTired.size())]);
             }
             moves.resize(count);
             moves.push_back(Dejected);
@@ -68,9 +68,9 @@ namespace rct3::simulation
         // Better shows have more moves on offer, the fancier last.
         constexpr std::array kOffered { Wave, Idle, DanceOne, IdleTwo, DanceTwo, DanceThree };
         constexpr std::array kHeight { Wave, DanceOne, DanceTwo, DanceThree };
-        const usize height = random::below(dice, count);
+        const usize height = random::below(&dice, count);
         for (usize i = 0; i < count; ++i)
-            moves.push_back(i == height ? kHeight[static_cast<usize>(quality)] : kOffered[random::below(dice, static_cast<usize>(quality) + 3)]);
+            moves.push_back(i == height ? kHeight[static_cast<usize>(quality)] : kOffered[random::below(&dice, static_cast<usize>(quality) + 3)]);
         return moves;
     }
 
@@ -156,12 +156,12 @@ namespace rct3::simulation
                         constexpr std::array kUpset { GestureKind::Cry, GestureKind::Horror };
                         constexpr std::array kBored { GestureKind::Grumble, GestureKind::LookWatch, GestureKind::Disapproval };
                         const bool child = r.all_of<Visitor>(g) && r.get<Visitor>(g).age == AgeGroup::Child;
-                        r.emplace_or_replace<Gesture>(g, child ? kUpset[random::below(dice, kUpset.size())] : kBored[random::below(dice, kBored.size())], kTuning.gestures.shown.value);
+                        r.emplace_or_replace<Gesture>(g, child ? kUpset[random::below(&dice, kUpset.size())] : kBored[random::below(&dice, kBored.size())], kTuning.gestures.shown.value);
                     }
                     else
                     {
                         constexpr std::array kGlad { GestureKind::Clap, GestureKind::Clap, GestureKind::Cheer, GestureKind::Laugh };
-                        const GestureKind kind = kGlad[random::below(dice, kGlad.size())];
+                        const GestureKind kind = kGlad[random::below(&dice, kGlad.size())];
                         r.emplace_or_replace<Gesture>(g, kind, kind == GestureKind::Clap ? kTuning.shows.clap.value : kTuning.gestures.shown.value);
                         mood.happiness.value = clamp01(mood.happiness.value + kTuning.shows.cheer.value);
                     }
@@ -192,7 +192,7 @@ namespace rct3::simulation
                 {
                     const auto* member = r.try_get<Member>(g);
                     const auto many = member != nullptr ? r.get<Party>(member->party).members.size() : 1;
-                    if (random::chance(r.get<Dice>(e).state, kTuning.shows.join.value * dt / static_cast<f64>(many)))
+                    if (random::chance(&r.get<Dice>(e).state, kTuning.shows.join.value * dt / static_cast<f64>(many)))
                         draw_in(e, g, Comes::ToWatch);
                 }
                 continue;
@@ -213,7 +213,7 @@ namespace rct3::simulation
             if (!show.moves.empty() || show.gap.value > 0 || staff.busy.value > 0 || r.any_of<Held, Dropped>(e) || stride.from.value >= paths.nodes().size())
                 continue;
             show.gap = kTuning.shows.look;
-            if (free_near(e, kTuning.shows.reach.value).empty() || !random::chance(dice.state, show_chance(staff)))
+            if (free_near(e, kTuning.shows.reach.value).empty() || !random::chance(&dice.state, show_chance(staff)))
                 continue;
             show.poor = poor_show(staff);
             show.moves = show_moves(show_quality(staff), show.poor, dice.state);
@@ -236,7 +236,7 @@ namespace rct3::simulation
                     const auto* member = r.try_get<Member>(g);
                     const auto many = member != nullptr ? r.get<Party>(member->party).members.size() : 1;
                     const auto* got = r.try_get<Autographs>(g);
-                    if ((got == nullptr || !std::ranges::contains(got->from, v)) && random::chance(dice, kTuning.fans.keen.value / static_cast<f64>(many)))
+                    if ((got == nullptr || !std::ranges::contains(got->from, v)) && random::chance(&dice, kTuning.fans.keen.value / static_cast<f64>(many)))
                         draw_in(v, g, Comes::ForAutograph);
                 }
             }

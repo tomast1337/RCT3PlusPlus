@@ -46,7 +46,7 @@ namespace rct3::random
 
     /// One step of SplitMix64: advances `state` and returns a well-mixed value. Also good for mixing
     /// several numbers into one seed.
-    [[nodiscard]] u64 split_mix(u64& state);
+    [[nodiscard]] u64 split_mix(u64* state);
 
     /// A state seeded from `seed`. Any seed, zero too, gives a usable state.
     [[nodiscard]] RandomState seeded(Seed seed);
@@ -54,17 +54,17 @@ namespace rct3::random
     [[nodiscard]] RandomState stream(Seed seed, RandomStream stream);
 
     /// The next 64 random bits.
-    [[nodiscard]] u64 next(RandomState& state);
+    [[nodiscard]] u64 next(RandomState* state);
     /// A value in [0, 1).
-    [[nodiscard]] f64 unit(RandomState& state);
+    [[nodiscard]] f64 unit(RandomState* state);
     /// A whole number in [0, count), every one equally likely; 0 when `count` is 0.
-    [[nodiscard]] u64 below(RandomState& state, u64 count);
+    [[nodiscard]] u64 below(RandomState* state, u64 count);
     /// A whole number in [low, high], both included; `low` when `high` is below it.
-    [[nodiscard]] i64 between(RandomState& state, i64 low, i64 high);
+    [[nodiscard]] i64 between(RandomState* state, i64 low, i64 high);
     /// A value in [low, high).
-    [[nodiscard]] f64 between(RandomState& state, f64 low, f64 high);
+    [[nodiscard]] f64 between(RandomState* state, f64 low, f64 high);
     /// True with probability `p` (0 never, 1 always).
-    [[nodiscard]] bool chance(RandomState& state, f64 p);
+    [[nodiscard]] bool chance(RandomState* state, f64 p);
 
     /// A seed as written for people: "0x" and 16 hex digits, which parse_seed reads back.
     [[nodiscard]] std::string seed_text(Seed seed);
@@ -72,7 +72,7 @@ namespace rct3::random
     [[nodiscard]] std::expected<Seed, std::string> parse_seed(std::string_view text);
 
     /// The state as 64 lower-case hex digits, the four words in order.
-    [[nodiscard]] std::string to_text(const RandomState& state);
+    [[nodiscard]] std::string to_text(const RandomState* state);
     /// A state written by to_text. All zero words are refused: the generator would stay at zero.
     [[nodiscard]] std::expected<RandomState, std::string> parse_state(std::string_view text);
 

@@ -51,23 +51,29 @@ TEST_CASE("the game's saves come from the variable first")
     const Library library;
     library.add_saves("222");
     const auto env = Environment::from_values({ { EnvVar::GameSaves, "/somewhere/RCT3" } });
-    CHECK(find_game_saves(env, library.install) == fs::path("/somewhere/RCT3"));
+    CHECK(find_game_saves(&env, &library.install) == fs::path("/somewhere/RCT3"));
 }
 
 TEST_CASE("the game's saves are found in a Proton prefix of the install's Steam library")
 {
     const Library library;
-    CHECK_FALSE(find_game_saves({ }, library.install).has_value());
+    const rct3::config::Environment environment;
+    CHECK_FALSE(find_game_saves(&environment, &library.install).has_value());
     const fs::path saves = library.add_saves("222");
-    CHECK(find_game_saves({ }, library.install) == saves);
-    CHECK(find_game_saves({ }, library.install / "") == saves); // A trailing separator
+    const rct3::config::Environment environment_2;
+    CHECK(find_game_saves(&environment_2, &library.install) == saves);
+    const rct3::config::Environment environment_3;
+    const auto path = library.install / "";
+    CHECK(find_game_saves(&environment_3, &path) == saves); // A trailing separator
 }
 
 TEST_CASE("an install outside a Steam library has no game saves next to it")
 {
     const Library library;
     library.add_saves("222");
-    CHECK_FALSE(find_game_saves({ }, library.root / "elsewhere").has_value());
+    const rct3::config::Environment environment;
+    const auto path = library.root / "elsewhere";
+    CHECK_FALSE(find_game_saves(&environment, &path).has_value());
 }
 
 TEST_CASE("our folders of games match the game's")

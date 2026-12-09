@@ -23,14 +23,14 @@ namespace rct3::audio::wma
 
         // At most `size` bytes from `at`: fewer where the file ends, so a size the file claims never makes us
         // hold more than the file has.
-        std::expected<std::vector<std::byte>, std::string> read_at(std::ifstream& file, u64 file_size, u64 at, usize size)
+        std::expected<std::vector<std::byte>, std::string> read_at(std::ifstream* file, u64 file_size, u64 at, usize size)
         {
             std::vector<std::byte> out(at < file_size ? static_cast<usize>(std::min<u64>(size, file_size - at)) : 0);
-            file.clear();
-            file.seekg(static_cast<std::streamoff>(at));
-            file.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(out.size()));
-            out.resize(static_cast<usize>(std::max<std::streamsize>(file.gcount(), 0)));
-            if (file.bad())
+            file->clear();
+            file->seekg(static_cast<std::streamoff>(at));
+            file->read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(out.size()));
+            out.resize(static_cast<usize>(std::max<std::streamsize>(file->gcount(), 0)));
+            if (file->bad())
                 return std::unexpected("cannot read the file");
             return out;
         }
@@ -81,7 +81,7 @@ namespace rct3::audio::wma
             if (!blocks.empty())
             {
                 const auto block = blocks.take();
-                const i32 n = decoder->decode(block, planes);
+                const i32 n = decoder->decode(block, &planes);
                 if (n > 0)
                     take_samples(n, planes);
                 return true;
@@ -90,7 +90,7 @@ namespace rct3::audio::wma
             if (more_packets)
             {
                 const u64 at = header.first_packet + next_packet * header.packet_size;
-                auto packet = read_at(file, file_size, at, header.packet_size);
+                auto packet = read_at(&file, file_size, at, header.packet_size);
                 if (!packet)
                     return std::unexpected(packet.error());
                 if (packet->size() == header.packet_size)
@@ -99,7 +99,7 @@ namespace rct3::audio::wma
                     if (const auto payloads = read_asf_packet(*packet))
                     {
                         for (const auto& p : *payloads)
-                            blocks.add(p);
+                            blocks.add(&p);
                     }
                     return true;
                 }
@@ -108,7 +108,7 @@ namespace rct3::audio::wma
             if (flushed)
                 return false;
             flushed = true;
-            const i32 n = decoder->decode({ }, planes);
+            const i32 n = decoder->decode({ }, &planes);
             if (n > 0)
                 take_samples(n, planes);
             return true;
@@ -123,25 +123,25 @@ namespace rct3::audio::wma
     WmaStream& WmaStream::operator=(WmaStream&&) noexcept = default;
     WmaStream::~WmaStream() = default;
 
-    std::expected<WmaStream, std::string> WmaStream::open(const std::filesystem::path& path)
+    std::expected<WmaStream, std::string> WmaStream::open(const std::filesystem::path* path)
     {
         auto s = std::make_unique<State>();
-        s->file.open(path, std::ios::binary);
+        s->file.open(*path, std::ios::binary);
         if (!s->file)
-            return std::unexpected(std::format("{}: cannot open", path.string()));
-        const auto fail = [&](const std::string& why) { return std::unexpected(std::format("{}: {}", path.string(), why)); };
+            return std::unexpected(std::format("{}: cannot open", path->string()));
+        const auto fail = [&](const std::string& why) { return std::unexpected(std::format("{}: {}", path->string(), why)); };
         std::error_code error;
-        s->file_size = std::filesystem::file_size(path, error);
+        s->file_size = std::filesystem::file_size(*path, error);
         if (error)
             return fail(error.message());
 
-        auto start = read_at(s->file, s->file_size, 0, 30);
+        auto start = read_at(&s->file, s->file_size, 0, 30);
         if (!start)
             return fail(start.error());
         const auto size = asf_header_size(*start);
         if (!size)
             return fail(size.error());
-        auto head = read_at(s->file, s->file_size, 0, *size);
+        auto head = read_at(&s->file, s->file_size, 0, *size);
         if (!head)
             return fail(head.error());
         auto header = read_asf_header(*head);
@@ -152,15 +152,15 @@ namespace rct3::audio::wma
         const AsfAudioFormat& f = s->header.audio;
         if (f.codec != kWma1 && f.codec != kWma2)
             return fail(std::format("not Windows Media Audio 1 or 2 (codec {:#x})", f.codec));
-        s->decoder = Decoder::open(
-            {
-                .version = f.codec == kWma1 ? 1 : 2,
-                .sample_rate = f.sample_rate,
-                .channels = f.channels,
-                .bit_rate = static_cast<u32>(std::min<u64>(f.bytes_per_second * 8ull, 0x7FFFFFFF)),
-                .block_align = f.block_align,
-                .extra = f.extra,
-            });
+        const Format format {
+            .version = f.codec == kWma1 ? 1 : 2,
+            .sample_rate = f.sample_rate,
+            .channels = f.channels,
+            .bit_rate = static_cast<u32>(std::min<u64>(f.bytes_per_second * 8ull, 0x7FFFFFFF)),
+            .block_align = f.block_align,
+            .extra = f.extra,
+        };
+        s->decoder = Decoder::open(&format);
         if (!s->decoder)
             return fail(std::format("the decoder cannot take this stream ({} Hz, {} channels, {} bytes a second)", f.sample_rate, f.channels, f.bytes_per_second));
         s->blocks = AsfAudioBlocks(s->header.audio_stream, f.block_align);

@@ -141,7 +141,7 @@ namespace rct3::simulation::actions
             for (const auto& [h, n] : kept)
                 if (n == fewest)
                     homes.push_back(h);
-            const entt::entity home = homes[random::below(world.sim.gameplay, homes.size())];
+            const entt::entity home = homes[random::below(&world.sim.gameplay, homes.size())];
             (void)add_keeper(world.sim, home, r.get<const AnimalHouse>(home).troughs);
             return;
         }
@@ -149,7 +149,7 @@ namespace rct3::simulation::actions
         ++world.costumes_given;
         const Uniform worn = uniform(world, action.kind, costume);
         const std::vector<NodeId> ways = walkways(world.sim);
-        const entt::entity e = add_staff(world.sim, staff::staff_role(action.kind), ways[random::below(world.sim.gameplay, ways.size())]);
+        const entt::entity e = add_staff(world.sim, staff::staff_role(action.kind), ways[random::below(&world.sim.gameplay, ways.size())]);
         Staff& worker = r.get<Staff>(e);
         worker.training = staff::hired_training(world.park.cash.has_value());
         i32 number = 0;
@@ -182,7 +182,7 @@ namespace rct3::simulation::actions
         a.legs = { worn[2]->id };
         // The palettes a person is drawn in, skin then clothes; the rest stay to be picked.
         for (usize i = 0; i < rct3::park::person::PersonLook { }.colours.size(); ++i)
-            a.palettes[i] = static_cast<u8>(random::below(world.sim.gameplay, rct3::park::person::kColourCells));
+            a.palettes[i] = static_cast<u8>(random::below(&world.sim.gameplay, rct3::park::person::kColourCells));
         world.changed.hired_staff.push_back(e);
     }
 

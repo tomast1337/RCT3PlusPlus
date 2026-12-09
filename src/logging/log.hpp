@@ -106,8 +106,8 @@ namespace rct3::logging
 
     private:
         friend class Log;
-        Logger(Log& log, std::string category)
-            : log_(&log)
+        Logger(Log* log, std::string category)
+            : log_(log)
             , category_(std::move(category))
         {
         }
@@ -129,14 +129,14 @@ namespace rct3::logging
         /// Starts writing to a new timestamped file in `directory` (created if missing). Entries logged before
         /// this call are not written to the file. Returns the file's path, or an error text when it cannot be
         /// opened.
-        [[nodiscard]] std::expected<std::filesystem::path, std::string> open_file(const std::filesystem::path& directory);
+        [[nodiscard]] std::expected<std::filesystem::path, std::string> open_file(const std::filesystem::path* directory);
 
         [[nodiscard]] Logger for_category(std::string category);
         [[nodiscard]] bool enabled(Level level) const;
         void set_minimum_level(Level level);
         void set_console_enabled(bool enabled);
         /// Applies a whole Config. Changing `memory_capacity` empties the ring; sequences keep counting.
-        void reconfigure(const Config& config);
+        void reconfigure(const Config* config);
 
         /// The ring contents, oldest first.
         [[nodiscard]] std::vector<Entry> recent_entries() const;
@@ -147,7 +147,7 @@ namespace rct3::logging
         /// Empties the ring. The file and console are unaffected.
         void clear();
         /// Writes the ring, oldest first, as plain text.
-        [[nodiscard]] std::expected<void, std::string> write_recent(const std::filesystem::path& path) const;
+        [[nodiscard]] std::expected<void, std::string> write_recent(const std::filesystem::path* path) const;
 
     private:
         friend class Logger;
@@ -168,7 +168,7 @@ namespace rct3::logging
     [[nodiscard]] Log& global();
 
     /// Replaces the global log's settings. Call early, before other threads log.
-    void configure(const Config& config);
+    void configure(const Config* config);
 
     /// A Logger for `category` on the global log.
     [[nodiscard]] inline Logger logger(std::string category)
@@ -181,6 +181,6 @@ namespace rct3::logging
 
     /// One line, no trailing newline: `2000-01-31 12:00:00.123 [INF] category: message`. With `color` the line
     /// carries ANSI escape sequences: dim timestamp, level colour, per-category colour.
-    [[nodiscard]] std::string format_entry(const Entry& entry, bool color = false);
+    [[nodiscard]] std::string format_entry(const Entry* entry, bool color = false);
 
 } // namespace rct3::logging

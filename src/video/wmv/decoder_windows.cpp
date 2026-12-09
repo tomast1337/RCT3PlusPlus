@@ -190,15 +190,15 @@ namespace rct3::video::wmv
     Decoder& Decoder::operator=(Decoder&&) noexcept = default;
     Decoder::~Decoder() = default;
 
-    std::optional<Decoder> Decoder::open(const Format& format)
+    std::optional<Decoder> Decoder::open(const Format* format)
     {
-        if (format.width == 0 || format.height == 0)
+        if (format->width == 0 || format->height == 0)
             return std::nullopt;
         auto s = std::make_unique<State>();
         if (!s->started)
             return std::nullopt;
-        s->width = format.width;
-        s->height = format.height;
+        s->width = format->width;
+        s->height = format->height;
 
         if (FAILED(CoCreateInstance(CLSID_CWMVDecMediaObject, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&s->mft))))
             return std::nullopt;
@@ -208,12 +208,12 @@ namespace rct3::video::wmv
             return std::nullopt;
         in->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
         in->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_WMV3);
-        in->SetUINT64(MF_MT_FRAME_SIZE, (static_cast<UINT64>(format.width) << 32) | format.height);
+        in->SetUINT64(MF_MT_FRAME_SIZE, (static_cast<UINT64>(format->width) << 32) | format->height);
         in->SetUINT64(MF_MT_FRAME_RATE, (static_cast<UINT64>(30) << 32) | 1);
         in->SetUINT64(MF_MT_PIXEL_ASPECT_RATIO, (static_cast<UINT64>(1) << 32) | 1);
         in->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
-        if (!format.extra.empty())
-            in->SetBlob(MF_MT_USER_DATA, reinterpret_cast<const UINT8*>(format.extra.data()), static_cast<UINT32>(format.extra.size()));
+        if (!format->extra.empty())
+            in->SetBlob(MF_MT_USER_DATA, reinterpret_cast<const UINT8*>(format->extra.data()), static_cast<UINT32>(format->extra.size()));
         if (FAILED(s->mft->SetInputType(0, in.Get(), 0)) || !s->choose_output())
             return std::nullopt;
         s->begin();

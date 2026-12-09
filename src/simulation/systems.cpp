@@ -55,7 +55,7 @@ namespace rct3::simulation
         auto& thoughts = r.get_or_emplace<Thoughts>(guest);
         if (std::ranges::any_of(thoughts.recent, [&](const Thought& t) { return t.kind == kind && t.about == about && now - t.time.value < kTuning.thoughts.rethink.value; }))
             return;
-        const auto variant = static_cast<u32>(random::next(r.get<Dice>(guest).state));
+        const auto variant = static_cast<u32>(random::next(&r.get<Dice>(guest).state));
         thoughts.recent.insert(thoughts.recent.begin(), Thought { kind, about, now, variant });
         if (thoughts.recent.size() > kTuning.thoughts.kept)
             thoughts.recent.pop_back();
@@ -236,7 +236,7 @@ namespace rct3::simulation
                     if (animals_about && r.all_of<Visitor>(g) && !r.any_of<Watching, Gesture>(g))
                     {
                         const auto& k = kAnimalLookRates;
-                        const auto again = [&] { return units::Seconds { now + k.every.value + k.spread.value * static_cast<f32>(random::between(dice.state, 0.0, 1.0)) }; };
+                        const auto again = [&] { return units::Seconds { now + k.every.value + k.spread.value * static_cast<f32>(random::between(&dice.state, 0.0, 1.0)) }; };
                         auto& watch = r.get_or_emplace<AnimalWatch>(g, AnimalWatch { .next = again() });
                         if (now >= watch.next.value)
                         {
@@ -297,14 +297,14 @@ namespace rct3::simulation
                                     const glm::vec3 to = *spot - from;
                                     return glm::length(to) <= reach && cannon_turn(cannon->heading, { to.x, to.z }, kTuning.surroundings.cannon_swing.value).has_value();
                                 };
-                                if (!in_reach(linger->target) || random::chance(dice.state, kTuning.surroundings.retarget.value * dt))
+                                if (!in_reach(linger->target) || random::chance(&dice.state, kTuning.surroundings.retarget.value * dt))
                                 {
                                     std::vector<entt::entity> near;
                                     for (const entt::entity t : r.view<const Pose, const Visitor>())
                                         if (in_reach(t))
                                             near.push_back(t);
                                     std::ranges::sort(near);
-                                    linger->target = near.empty() ? entt::null : near[random::below(dice.state, near.size())];
+                                    linger->target = near.empty() ? entt::null : near[random::below(&dice.state, near.size())];
                                 }
                                 if (r.valid(linger->target))
                                 {
@@ -330,7 +330,7 @@ namespace rct3::simulation
                         const bool needy = mood.energy.value < kTuning.facilities.tired.value || mood.nausea.value >= kTuning.needs.want.value || munching(r, g);
                         const auto mate = [&](i32 seat) { return r.valid(linger->bench) && seat >= 0 && sitter(linger->bench, seat) && !sitter(linger->bench, seat)->rising; };
                         const f32 chat = mate(linger->seat - 1) || mate(linger->seat + 1) ? kTuning.facilities.chatting : 1;
-                        if (linger->left.value <= 0 && !needy && random::chance(dice.state, kTuning.facilities.stand.value * dt * mood.energy.value / chat))
+                        if (linger->left.value <= 0 && !needy && random::chance(&dice.state, kTuning.facilities.stand.value * dt * mood.energy.value / chat))
                         {
                             linger->rising = true;
                             linger->left = kTuning.facilities.rise;
@@ -373,7 +373,7 @@ namespace rct3::simulation
                         });
                         const auto* thoughts = r.try_get<Thoughts>(g);
                         const bool lately = thoughts != nullptr && std::ranges::any_of(thoughts->recent, [&](const Thought& t) { return t.kind == ThoughtKind::NiceMusic && now - t.time.value < kTuning.thoughts.rethink.value; });
-                        if (heard != speakers.end() && !lately && random::chance(dice.state, kTuning.surroundings.music_thought.value))
+                        if (heard != speakers.end() && !lately && random::chance(&dice.state, kTuning.surroundings.music_thought.value))
                             think(r, g, ThoughtKind::NiceMusic, *heard, now);
                     }
                     // 5. Every guest walking by a passport post they have no stamp from stops at it to have their passport
@@ -389,7 +389,7 @@ namespace rct3::simulation
                             const auto* colour = r.try_get<StampColour>(*post);
                             const auto& ink = kTuning.surroundings.stamp_inks[r.get<PathItem>(*post).object % kTuning.surroundings.stamp_inks.size()];
                             const auto inked = static_cast<i32>(0xFFU << 24U | u32 { ink[0] } << 16U | u32 { ink[1] } << 8U | ink[2]);
-                            passport.stamps.push_back({ .post = r.get<PathItem>(*post).object, .colour = colour != nullptr ? colour->value : inked, .at = { static_cast<f32>(random::unit(dice.state)), static_cast<f32>(random::unit(dice.state)) } });
+                            passport.stamps.push_back({ .post = r.get<PathItem>(*post).object, .colour = colour != nullptr ? colour->value : inked, .at = { static_cast<f32>(random::unit(&dice.state)), static_cast<f32>(random::unit(&dice.state)) } });
                             r.emplace_or_replace<Gesture>(g, Gesture { .kind = GestureKind::HandOver, .left = kTuning.gestures.shown, .at = *post });
                             r.emplace_or_replace<Linger>(g, Linger { .at = PathItemKind::PassportPost, .left = kTuning.surroundings.stamping, .bench = *post });
                             mood.happiness.value = clamp01(mood.happiness.value + kTuning.surroundings.stamp_cheer.value);
@@ -416,10 +416,10 @@ namespace rct3::simulation
                         const auto sight = std::ranges::find_if(items(here), [&](entt::entity i) { return r.get<PathItem>(i).kind == PathItemKind::Sight || r.get<PathItem>(i).kind == PathItemKind::PhotoSpot; });
                         // Jumping fountains catch a passer's eye for a moment, and often please them.
                         const bool following = errand.kind == ErrandKind::Following;
-                        if (const auto fountain = std::ranges::find_if(items(here), [&](entt::entity i) { return r.get<PathItem>(i).kind == PathItemKind::Fountain; }); !following && fountain != items(here).end() && random::chance(dice.state, kTuning.surroundings.glance.value))
+                        if (const auto fountain = std::ranges::find_if(items(here), [&](entt::entity i) { return r.get<PathItem>(i).kind == PathItemKind::Fountain; }); !following && fountain != items(here).end() && random::chance(&dice.state, kTuning.surroundings.glance.value))
                         {
                             r.emplace_or_replace<Glance>(g, Glance { .at = *fountain, .left = kTuning.surroundings.glancing });
-                            if (random::chance(dice.state, kTuning.surroundings.fountain_thought.value))
+                            if (random::chance(&dice.state, kTuning.surroundings.fountain_thought.value))
                             {
                                 think(r, g, ThoughtKind::JumpingFountainsGood, entt::null, now);
                                 mood.happiness.value = clamp01(mood.happiness.value + kTuning.surroundings.fountain_cheer.value);
@@ -428,7 +428,7 @@ namespace rct3::simulation
                         }
                         // A free water cannon tempts some passers to fire it a while, one at a time.
                         const auto cannon = std::ranges::find_if(items(here), [&](entt::entity i) { return r.get<PathItem>(i).kind == PathItemKind::WaterCannon && !r.get<PathItem>(i).broken; });
-                        if (!following && cannon != items(here).end() && std::ranges::none_of(r.view<const Linger>().each(), [&](const auto& other) { return std::get<1>(other).bench == *cannon; }) && random::chance(dice.state, kTuning.surroundings.fire_cannon.value))
+                        if (!following && cannon != items(here).end() && std::ranges::none_of(r.view<const Linger>().each(), [&](const auto& other) { return std::get<1>(other).bench == *cannon; }) && random::chance(&dice.state, kTuning.surroundings.fire_cannon.value))
                         {
                             r.emplace<Linger>(g, Linger { .at = PathItemKind::WaterCannon, .left = kTuning.surroundings.firing, .bench = *cannon });
                             continue;
@@ -450,13 +450,13 @@ namespace rct3::simulation
                         // Worn out, sick, or with something to eat or drink in hand.
                         const bool worn_out = mood.energy.value < kTuning.facilities.tired.value;
                         if (worn_out || mood.nausea.value >= kTuning.needs.want.value || munching(r, g))
-                            if (const auto free = seat(); free && (worn_out || random::chance(dice.state, kTuning.facilities.sit_chance.value)))
+                            if (const auto free = seat(); free && (worn_out || random::chance(&dice.state, kTuning.facilities.sit_chance.value)))
                             {
                                 r.emplace<Linger>(g, Linger { .at = PathItemKind::Bench, .left = kTuning.facilities.sit, .bench = free->bench, .seat = free->place });
                                 continue;
                             }
                         // Most walk past an effect or animatronic, taking it in as scenery; a view is worth a stop.
-                        if (!following && sight != items(here).end() && random::chance(dice.state, r.get<PathItem>(*sight).kind == PathItemKind::Sight ? kTuning.surroundings.stop.value : kTuning.facilities.watch_chance.value))
+                        if (!following && sight != items(here).end() && random::chance(&dice.state, r.get<PathItem>(*sight).kind == PathItemKind::Sight ? kTuning.surroundings.stop.value : kTuning.facilities.watch_chance.value))
                         {
                             const PathItemKind kind = r.get<PathItem>(*sight).kind;
                             r.emplace<Linger>(g, Linger { .at = kind, .left = kTuning.facilities.watch, .bench = *sight });
@@ -515,7 +515,7 @@ namespace rct3::simulation
                         mood.happiness.value = clamp01(mood.happiness.value - kTuning.sickness.vomit_gloom.value * dt);
                         mood.nausea.value = clamp01(mood.nausea.value + kTuning.sickness.queasy.value * dt);
                     }
-                    if (mood.nausea.value >= kTuning.sickness.sick.value && random::chance(dice.state, kTuning.sickness.sick_walking.value * dt))
+                    if (mood.nausea.value >= kTuning.sickness.sick.value && random::chance(&dice.state, kTuning.sickness.sick_walking.value * dt))
                     {
                         litter_at[at].push_back(be_sick(r, g, at));
                     }
@@ -534,7 +534,7 @@ namespace rct3::simulation
                             bin_empties(r, g, *rubbish, *bin);
                         else if (in_hand && rubbish->since.value >= kTuning.litter.carry.value && rubbish->pocketed < Carried::kPockets)
                             free_hand(r, g, *rubbish, at);
-                        else if (random::chance(dice.state, littering * dt))
+                        else if (random::chance(&dice.state, littering * dt))
                         {
                             r.emplace<Litter>(r.create(), Litter { at, rubbish->kind, 0 });
                             if (in_hand)
@@ -547,7 +547,7 @@ namespace rct3::simulation
                     }
                     // 9. The angriest break something on a tile no guard keeps; the player is warned when it happens
                     // often.
-                    if (mood.happiness.value < kTuning.vandals.mood.value && !guarded[at.value] && random::chance(dice.state, kTuning.vandals.breaking.value * dt))
+                    if (mood.happiness.value < kTuning.vandals.mood.value && !guarded[at.value] && random::chance(&dice.state, kTuning.vandals.breaking.value * dt))
                     {
                         const auto whole = std::ranges::find_if(items(at), [&](entt::entity i) { return !r.get<PathItem>(i).broken && breakable(r.get<PathItem>(i).kind); });
                         if (whole != items(at).end())

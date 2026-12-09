@@ -107,7 +107,7 @@ namespace rct3::scene
             .water_spot = [water_at, low, high](random::RandomState& dice) -> std::optional<glm::vec2> {
                 for (i32 i = 0; i < kWaterTries; ++i)
                 {
-                    const glm::vec2 p { static_cast<f32>(random::between(dice, static_cast<f64>(low.x), static_cast<f64>(high.x))), static_cast<f32>(random::between(dice, static_cast<f64>(low.y), static_cast<f64>(high.y))) };
+                    const glm::vec2 p { static_cast<f32>(random::between(&dice, static_cast<f64>(low.x), static_cast<f64>(high.x))), static_cast<f32>(random::between(&dice, static_cast<f64>(low.y), static_cast<f64>(high.y))) };
                     if (water_at(p))
                         return p;
                 }

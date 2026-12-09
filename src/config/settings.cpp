@@ -111,7 +111,7 @@ namespace rct3::config
         return settings;
     }
 
-    std::expected<Settings, std::string> Settings::load(const fs::path& path, std::optional<std::vector<FileProblem>&> problems)
+    std::expected<Settings, std::string> Settings::load(const fs::path* path, std::optional<std::vector<FileProblem>&> problems)
     {
         auto text = read_text_file(path);
         if (!text)
@@ -180,10 +180,10 @@ namespace rct3::config
         }
         for (const auto& [name, value] : unknown_)
             json[name] = Json::parse(value);
-        return json_text(json);
+        return json_text(&json);
     }
 
-    std::expected<void, std::string> Settings::save(const fs::path& path) const
+    std::expected<void, std::string> Settings::save(const fs::path* path) const
     {
         return write_text_file(path, text());
     }

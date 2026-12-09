@@ -37,7 +37,7 @@ namespace
         d.career.created = 1'700'000'000;
         d.career.current = 1;
         ScenarioProgress& p = d.career.scenarios[1];
-        complete(d.career, 1, ScenarioStatus::Entrepreneur, 1'700'000'500);
+        complete(&d.career, 1, ScenarioStatus::Entrepreneur, 1'700'000'500);
         p.last_save = "Scenario02/Sunny days.dat";
         p.play_seconds = 4000;
         d.career.unlisted.push_back({ .id = "Gone", .status = ScenarioStatus::Tycoon });
@@ -57,7 +57,8 @@ namespace
 
 TEST_CASE("a career reads back as written")
 {
-    const auto bytes = write_career(sample());
+    const auto career_data = sample();
+    const auto bytes = write_career(&career_data);
     const auto back = read_career(bytes);
     REQUIRE(back);
     const Career& c = back->career;
@@ -78,17 +79,18 @@ TEST_CASE("chunks this version does not read are kept, and longer chunks read")
 {
     CareerData d = sample();
     d.unknown.push_back({ { 'N', 'O', 'T', 'E' }, { std::byte { 1 }, std::byte { 2 } } });
-    const auto back = read_career(write_career(d));
+    const auto back = read_career(write_career(&d));
     REQUIRE(back);
     REQUIRE(back->unknown.size() == 1);
     CHECK(back->unknown[0].tag == std::array<char, 4> { 'N', 'O', 'T', 'E' });
     CHECK(back->unknown[0].payload.size() == 2);
-    CHECK(write_career(*back) == write_career(d));
+    CHECK(write_career(&*back) == write_career(&d));
 }
 
 TEST_CASE("files that do not check out are not read")
 {
-    auto bytes = write_career(sample());
+    const auto career_data = sample();
+    auto bytes = write_career(&career_data);
     CHECK(read_career(std::span(bytes).first(3)).error() == CareerFileError::NotACareer);
 
     auto other = bytes;
@@ -120,44 +122,48 @@ TEST_CASE("games are known by their ids")
 TEST_CASE("careers are listed by game, numbered from the first free name and deleted with their games")
 {
     TempFolder folder;
-    const fs::path first = free_career_path(folder.path);
+    const fs::path first = free_career_path(&folder.path);
     CHECK(first.filename() == "career_0000.rct3career");
     CareerData one;
     one.career = new_career("One", 0, std::vector<std::string> { "A", "B" });
-    REQUIRE(save_career(first, one));
-    const fs::path second = free_career_path(folder.path);
+    REQUIRE(save_career(&first, &one));
+    const fs::path second = free_career_path(&folder.path);
     CHECK(second.filename() == "career_0001.rct3career");
     CareerData other;
     other.career = new_career("Other game", 1, std::vector<std::string> { "C" });
-    REQUIRE(save_career(second, other));
-    REQUIRE(config::write_text_file(folder.path / "career_0002.rct3career", "not a career"));
+    REQUIRE(save_career(&second, &other));
+    const auto path = folder.path / "career_0002.rct3career";
+    REQUIRE(config::write_text_file(&path, "not a career"));
     CareerData two;
     two.career = new_career("Two", 0, std::vector<std::string> { "A" });
-    REQUIRE(save_career(free_career_path(folder.path), two));
+    const auto path_2 = free_career_path(&folder.path);
+    REQUIRE(save_career(&path_2, &two));
 
     std::vector<config::FileProblem> problems;
-    const auto careers = list_careers(folder.path, 0, problems);
+    const auto careers = list_careers(&folder.path, 0, problems);
     REQUIRE(careers.size() == 2);
     CHECK(careers[0].data.career.name == "One");
     CHECK(careers[1].data.career.name == "Two");
     CHECK(problems.size() == 1);
 
     fs::create_directories(folder.path / "career_0000" / "Hill");
-    REQUIRE(delete_career(first));
+    REQUIRE(delete_career(&first));
     CHECK_FALSE(fs::exists(first));
     CHECK_FALSE(fs::exists(folder.path / "career_0000"));
-    CHECK(free_career_path(folder.path).filename() == "career_0000.rct3career");
+    CHECK(free_career_path(&folder.path).filename() == "career_0000.rct3career");
 }
 
 TEST_CASE("a career is changed in its file")
 {
     TempFolder folder;
     const fs::path path = folder.path / "career_0000.rct3career";
-    REQUIRE(save_career(path, sample()));
-    REQUIRE(change_career(path, [](Career& c) { complete(c, 0, ScenarioStatus::Apprentice, 1'700'001'000); }));
-    const auto careers = list_careers(folder.path, 2, std::nullopt);
+    const auto career_data = sample();
+    REQUIRE(save_career(&path, &career_data));
+    REQUIRE(change_career(&path, [](Career& c) { complete(&c, 0, ScenarioStatus::Apprentice, 1'700'001'000); }));
+    const auto careers = list_careers(&folder.path, 2, std::nullopt);
     REQUIRE(careers.size() == 1);
     CHECK(careers[0].data.career.scenarios[0].status == ScenarioStatus::Apprentice);
     CHECK(careers[0].data.career.scenarios[1].last_save == "Scenario02/Sunny days.dat");
-    CHECK_FALSE(change_career(folder.path / "missing.rct3career", [](Career&) { }));
+    const auto missing = folder.path / "missing.rct3career";
+    CHECK_FALSE(change_career(&missing, [](Career&) { }));
 }

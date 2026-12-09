@@ -62,7 +62,7 @@ namespace rct3::scene
                 return;
             menu->wish = wish;
             if (menu->music)
-                menu->music->stop(*engine);
+                menu->music->stop(engine);
             menu->music.reset();
             menu->music_volume.reset();
             menu->music_level.reset();
@@ -85,7 +85,8 @@ namespace rct3::scene
             if (!file)
                 return;
             const auto log = logging::logger("audio");
-            auto music = audio::MusicPlayer::start(*engine, menu->folder / menu->files[*file], 0);
+            const auto track = menu->folder / menu->files[*file];
+            auto music = audio::MusicPlayer::start(engine, &track, 0);
             if (!music)
             {
                 log.warning("no menu music: {}", music.error());
@@ -123,7 +124,7 @@ namespace rct3::scene
             if (sounds.empty() || volume <= 0)
                 return;
             std::uniform_int_distribution<usize> pick(0, sounds.size() - 1);
-            if (auto played = engine->play(sounds[pick(*random)], { .volume = volume }); !played)
+            if (auto played = engine->play(&sounds[pick(*random)], { .volume = volume }); !played)
                 logging::logger("audio").debug("click: {}", audio::to_string(played.error()));
         }
 
@@ -138,7 +139,7 @@ namespace rct3::scene
             {
                 if (item.name != name || !item.info)
                     continue;
-                if (auto buffer = audio::from_ovl_sound(*item.info))
+                if (auto buffer = audio::from_ovl_sound(&*item.info))
                     out.push_back(std::move(*buffer));
                 break;
             }
@@ -185,16 +186,16 @@ namespace rct3::scene
             const f32 volume = audio::kMenuMusicLevel * options->get(config::game::GameOption::MusicVolume);
             if (volume != menu->music_volume)
             {
-                menu->music->set_volume(*engine, volume);
+                menu->music->set_volume(engine, volume);
                 menu->music_volume = volume;
             }
             // Music just started comes in at once; after that a change fades, by how far it goes.
             if (!menu->music_level || std::abs(level - *menu->music_level) > 0.01f)
             {
-                menu->music->fade(*engine, level, menu->music_level ? audio::kMusicFadeSeconds * std::abs(level - *menu->music_level) : 0.0f);
+                menu->music->fade(engine, level, menu->music_level ? audio::kMusicFadeSeconds * std::abs(level - *menu->music_level) : 0.0f);
                 menu->music_level = level;
             }
-            if (auto fed = menu->music->update(*engine); !fed)
+            if (auto fed = menu->music->update(engine); !fed)
                 logging::logger("audio").warning("menu music: {}", fed.error());
         }
         const f32 clicks = options->get(config::game::GameOption::InterfaceVolume);
@@ -218,7 +219,7 @@ namespace rct3::scene
     void stop_menu_audio(audio::AudioEngine* engine, MenuAudio* menu)
     {
         if (menu->music)
-            menu->music->stop(*engine);
+            menu->music->stop(engine);
         menu->music.reset();
     }
 

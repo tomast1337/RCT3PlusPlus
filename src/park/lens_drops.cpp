@@ -37,7 +37,7 @@ namespace rct3::park
 
         f32 between(random::RandomState& dice, f32 low, f32 high)
         {
-            return low + (high - low) * static_cast<f32>(random::unit(dice));
+            return low + (high - low) * static_cast<f32>(random::unit(&dice));
         }
     } // namespace
 
@@ -53,7 +53,7 @@ namespace rct3::park
         for (usize i = count(false); i < kMostLensDrops && drops > 0; ++i, --drops)
         {
             // Most drops are small: the square of an even share leans towards the small end.
-            const f32 share = static_cast<f32>(random::unit(d));
+            const f32 share = static_cast<f32>(random::unit(&d));
             const f32 radius = kSmallest + (kLargest - kSmallest) * share * share;
             water.drops.push_back({ .at = { between(d, 0.0f, aspect), between(d, 0.0f, 1.0f) }, .radius = radius, .clinging = { between(d, kClingLeast.value, kClingMost.value) }, .life = { kDropLife.value * between(d, kDropShortest, 1.0f) } });
         }
@@ -85,7 +85,7 @@ namespace rct3::park
             {
                 const glm::vec2 side { -drop.velocity.y / speed, drop.velocity.x / speed };
                 drop.velocity += side * (speed * kWobble * between(d, -1.0f, 1.0f));
-                if (random::unit(d) < seconds * 0.5)
+                if (random::unit(&d) < seconds * 0.5)
                     drop.clinging = { between(d, kCatchLeast.value, kCatchMost.value) };
             }
             drop.at += drop.velocity * seconds;

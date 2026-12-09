@@ -74,9 +74,9 @@ namespace rct3::logging
         }
     } // namespace
 
-    void install_crash_report(const std::filesystem::path& file)
+    void install_crash_report(std::optional<const std::filesystem::path&> file)
     {
-        g_file = file.string();
+        g_file = file ? file->string() : std::string();
         for (const i32 signal : { SIGABRT, SIGSEGV, SIGFPE, SIGILL })
             std::signal(signal, report);
 #ifdef SIGBUS

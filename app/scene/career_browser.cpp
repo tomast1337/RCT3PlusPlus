@@ -76,8 +76,8 @@ namespace rct3::scene
                 return;
             }
             career::CareerData data;
-            data.career = career::career_from_prf(*prf, ui::career_scenario_ids(*strings, prf->pack));
-            const fs::path path = career::free_career_path(*folder);
+            data.career = career::career_from_prf(&*prf, ui::career_scenario_ids(*strings, prf->pack));
+            const fs::path path = career::free_career_path(folder);
             std::error_code error;
             const fs::path old_games = fs::path(*prf_path).replace_extension();
             if (fs::is_directory(old_games, error))
@@ -87,7 +87,7 @@ namespace rct3::scene
                 log.warning("careers: copying the games of {}: {}", prf_path->filename().string(), error.message());
                 return;
             }
-            if (auto saved = career::save_career(path, data); !saved)
+            if (auto saved = career::save_career(&path, &data); !saved)
             {
                 log.warning("careers: {}", saved.error());
                 return;
@@ -123,7 +123,7 @@ namespace rct3::scene
 
         ui::screens::career::CareerRow row_of(const career::Career* c)
         {
-            return { strings::to_utf16(c->name), career::score(*c), 0 };
+            return { strings::to_utf16(c->name), career::score(c), 0 };
         }
 
         void list(render::Device* device, CareerBrowser* browser, ui::screens::career::CareerDialog* dialog, i32 pack, const ui::StringTable* strings)
@@ -131,13 +131,13 @@ namespace rct3::scene
             free_pictures(device, browser);
             browser->scenario_ids = ui::career_scenario_ids(*strings, pack);
             std::vector<config::FileProblem> problems;
-            browser->careers = browser->folder.empty() ? std::vector<career::CareerEntry> { } : career::list_careers(browser->folder, pack, problems);
+            browser->careers = browser->folder.empty() ? std::vector<career::CareerEntry> { } : career::list_careers(&browser->folder, pack, problems);
             for (const auto& problem : problems)
                 logging::logger("ui").warning("careers: {}", problem.message);
             std::vector<ui::screens::career::CareerRow> rows;
             for (auto& entry : browser->careers)
             {
-                career::fit(entry.data.career, browser->scenario_ids);
+                career::fit(&entry.data.career, browser->scenario_ids);
                 rows.push_back(row_of(&entry.data.career));
             }
             browser->next_picture = 0;
@@ -146,7 +146,7 @@ namespace rct3::scene
 
         void save(const career::CareerEntry* entry)
         {
-            if (auto saved = career::save_career(entry->path, entry->data); !saved)
+            if (auto saved = career::save_career(&entry->path, &entry->data); !saved)
                 logging::logger("ui").warning("careers: {}", saved.error());
         }
 
@@ -200,7 +200,7 @@ namespace rct3::scene
                 ui::screens::career::CareerBoardScenario s;
                 s.info = ui::career_scenario(*strings, c.pack, i, c.scenarios[i].id);
                 s.status = c.scenarios[i].status;
-                s.lock = career::lock(c, i);
+                s.lock = career::lock(&c, i);
                 s.can_resume = can_resume(&*browser->playing, i);
                 scenarios.push_back(std::move(s));
             }
@@ -285,7 +285,7 @@ namespace rct3::scene
             if (dialog->take_new() && !browser->folder.empty())
             {
                 career::CareerEntry entry;
-                entry.path = career::free_career_path(browser->folder);
+                entry.path = career::free_career_path(&browser->folder);
                 entry.data.career = career::new_career(strings::to_utf8(ui::default_career_name(*strings, career_number(&entry.path))), pack, browser->scenario_ids);
                 entry.data.career.created = now();
                 save(&entry);
@@ -294,7 +294,7 @@ namespace rct3::scene
             }
             if (const auto index = dialog->take_delete(); index && *index < browser->careers.size())
             {
-                if (auto deleted = career::delete_career(browser->careers[*index].path); !deleted)
+                if (auto deleted = career::delete_career(&browser->careers[*index].path); !deleted)
                     log.warning("careers: {}", deleted.error());
                 browser->careers.erase(browser->careers.begin() + static_cast<std::ptrdiff_t>(*index));
                 // Rows past it moved up: reading goes on with the same career.
@@ -315,7 +315,8 @@ namespace rct3::scene
             browser->played = false;
             // Back from the park, which may have moved the career on: shown again as its file has it.
             const fs::path path = browser->playing->path;
-            for (auto& entry : career::list_careers(path.parent_path(), browser->playing->data.career.pack, std::nullopt))
+            const auto folder = path.parent_path();
+            for (auto& entry : career::list_careers(&folder, browser->playing->data.career.pack, std::nullopt))
             {
                 if (entry.path == path)
                     open_map(browser, front, std::move(entry), strings);
@@ -369,17 +370,17 @@ namespace rct3::scene
             return false;
         }
         const auto ids = ui::career_scenario_ids(*strings, pack);
-        auto careers = career::list_careers(*folder, pack, std::nullopt);
+        auto careers = career::list_careers(&*folder, pack, std::nullopt);
         if (careers.empty())
         {
             career::CareerEntry entry;
-            entry.path = career::free_career_path(*folder);
+            entry.path = career::free_career_path(&*folder);
             entry.data.career = career::new_career(strings::to_utf8(ui::default_career_name(*strings, career_number(&entry.path))), pack, ids);
             entry.data.career.created = now();
             save(&entry);
             careers.push_back(std::move(entry));
         }
-        career::fit(careers.front().data.career, ids);
+        career::fit(&careers.front().data.career, ids);
         const career::Career& c = careers.front().data.career;
         if (index >= c.scenarios.size() || !career::is_open(c.scenarios[index].status))
         {

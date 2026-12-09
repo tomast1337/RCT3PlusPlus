@@ -59,7 +59,7 @@ namespace rct3::simulation
         f32 fixed_share(entt::entity e, u64 salt)
         {
             u64 mix = (u64 { entt::to_integral(e) } << 32) ^ salt;
-            return static_cast<f32>(random::split_mix(mix) >> 40) / static_cast<f32>(1u << 24);
+            return static_cast<f32>(random::split_mix(&mix) >> 40) / static_cast<f32>(1u << 24);
         }
     } // namespace
 
@@ -286,7 +286,7 @@ namespace rct3::simulation
                         think(r, guest, ThoughtKind::QueueingForAges, e, now);
                 // Unhappy guests who have waited very long now and then give up and walk off.
                 std::erase_if(queue, [&](entt::entity guest) {
-                    if (!r.valid(guest) || r.get<Errand>(guest).queued.value < kTuning.queues.give_up_after.value || r.get<Mood>(guest).happiness.value >= kTuning.queues.give_up_mood.value || !random::chance(r.get<Dice>(guest).state, kTuning.queues.give_up.value * dt))
+                    if (!r.valid(guest) || r.get<Errand>(guest).queued.value < kTuning.queues.give_up_after.value || r.get<Mood>(guest).happiness.value >= kTuning.queues.give_up_mood.value || !random::chance(&r.get<Dice>(guest).state, kTuning.queues.give_up.value * dt))
                         return false;
                     think(r, guest, ThoughtKind::GaveUpQueue, e, now);
                     leave_queue(guest, entrance);
@@ -410,11 +410,11 @@ namespace rct3::simulation
                     const Taste taste = taste_of(r, guest);
                     // Delighted, settled and well within what they take, they think they enjoyed it, the surer the more it thrilled them.
                     const auto& enjoyed = kTuning.thoughts;
-                    if (mood.happiness.value >= kTuning.enjoyment.delighted.value && mood.nausea.value <= enjoyed.settled.value && ride.intensity.value <= taste.most.value - enjoyed.headroom.value && random::chance(dice, felt / enjoyed.sure_thrill.value))
+                    if (mood.happiness.value >= kTuning.enjoyment.delighted.value && mood.nausea.value <= enjoyed.settled.value && ride.intensity.value <= taste.most.value - enjoyed.headroom.value && random::chance(&dice, felt / enjoyed.sure_thrill.value))
                     {
                         think(r, guest, ThoughtKind::Enjoyed, e, now);
                         constexpr std::array kGlad { GestureKind::Cheer, GestureKind::Cheer, GestureKind::Laugh };
-                        gesture = kGlad[random::below(dice, kGlad.size())];
+                        gesture = kGlad[random::below(&dice, kGlad.size())];
                     }
                     else if (felt >= kTuning.gestures.liked.value)
                         gesture = GestureKind::Nod;
@@ -531,14 +531,14 @@ namespace rct3::simulation
                     return;
                 }
                 upkeep.reliability.value = std::max(upkeep.reliability.value - kTuning.wear.per_run.value, 0.0f);
-                if (random::chance(r.get<Dice>(e).state, kTuning.wear.breakdown.value * (1 - upkeep.reliability.value)))
+                if (random::chance(&r.get<Dice>(e).state, kTuning.wear.breakdown.value * (1 - upkeep.reliability.value)))
                 {
                     // Any of the kinds a ride of its sort can have, alike.
                     using enum Breakdown;
                     constexpr std::array kCoaster { EmergencyStop, RestraintsFailToOpen, RestraintsFailToClose, TrainStuckLeavingStation, StationBrakesFail, ControlFailure };
                     constexpr std::array kFlat { RestraintsFailToOpen, RestraintsFailToClose, DoorsFailToOpen, DoorsFailToClose, ControlFailure };
                     const bool coaster = r.all_of<Trains>(e);
-                    const usize pick = random::below(r.get<Dice>(e).state, coaster ? kCoaster.size() : kFlat.size());
+                    const usize pick = random::below(&r.get<Dice>(e).state, coaster ? kCoaster.size() : kFlat.size());
                     upkeep.kind = upkeep.last = coaster ? kCoaster[pick] : kFlat[pick];
                     upkeep.broken = true;
                     ++upkeep.breakdowns;
@@ -572,7 +572,7 @@ namespace rct3::simulation
                                 const glm::vec3 at = r.get<Pose>(g).position;
                                 glm::vec2 away(at.x - wreck.at.x, at.z - wreck.at.z);
                                 away = glm::length(away) > 0.01f ? glm::normalize(away) : glm::vec2(1, 0);
-                                const f32 push = static_cast<f32>(random::between(dice, 0.5, 1.0)) * (world.cheats.big_blasts ? kBlastPush : 1.0f);
+                                const f32 push = static_cast<f32>(random::between(&dice, 0.5, 1.0)) * (world.cheats.big_blasts ? kBlastPush : 1.0f);
                                 const glm::vec3 velocity(away.x * crashes.blown.value * push, crashes.lofted.value * push, away.y * crashes.blown.value * push);
                                 throw_person(r, g, at, velocity, r.get<Stride>(g).to);
                                 think(r, g, ThoughtKind::BeenInjured, e, now);
@@ -837,7 +837,7 @@ namespace rct3::simulation
                         thrown = thrown_cars(train, dice);
                         if (train.ghost)
                             continue;
-                        const auto spread = [&] { return static_cast<f32>(random::between(dice, -1.0, 1.0)); };
+                        const auto spread = [&] { return static_cast<f32>(random::between(&dice, -1.0, 1.0)); };
                         const usize cars = thrown.size();
                         // Riders fill the cars front to back.
                         std::vector<entt::entity>& riders = fleet->riders[t];
@@ -1089,7 +1089,7 @@ namespace rct3::simulation
                 if (weather.rain && ride.cover.value < kTuning.weather.covered.value)
                 {
                     std::erase_if(queue, [&](entt::entity guest) {
-                        if (!r.valid(guest) || r.all_of<Umbrella>(guest) || paths.nodes()[r.get<Stride>(guest).from.value].covered || !random::chance(r.get<Dice>(guest).state, kTuning.weather.rain_leave.value * (weather.storm ? 3 : 1) * dt))
+                        if (!r.valid(guest) || r.all_of<Umbrella>(guest) || paths.nodes()[r.get<Stride>(guest).from.value].covered || !random::chance(&r.get<Dice>(guest).state, kTuning.weather.rain_leave.value * (weather.storm ? 3 : 1) * dt))
                             return false;
                         think(r, guest, ThoughtKind::RainKeepsMeOff, e, now);
                         leave_queue(guest, entrance);
@@ -1156,9 +1156,9 @@ namespace rct3::simulation
             r.remove<Crossing>(guest);
         }
         auto& dice = r.get<Dice>(guest).state;
-        if (gesture && random::chance(dice, kTuning.gestures.chance.value))
+        if (gesture && random::chance(&dice, kTuning.gestures.chance.value))
             r.emplace_or_replace<Gesture>(guest, *gesture, kTuning.gestures.shown.value);
-        if (r.get<Mood>(guest).nausea.value >= kTuning.sickness.sick.value && random::chance(dice, kTuning.sickness.sick_after_ride.value))
+        if (r.get<Mood>(guest).nausea.value >= kTuning.sickness.sick.value && random::chance(&dice, kTuning.sickness.sick_after_ride.value))
             be_sick(r, guest, out);
     }
 
@@ -1175,9 +1175,9 @@ namespace rct3::simulation
         if (!hands && leanings.hands >= (car == CarPlace::Front ? k.timid_front : k.timid).value)
         {
             if (happiness.value > k.thrilled.value)
-                hands = random::chance(dice, k.hands_up.value * dt);
+                hands = random::chance(&dice, k.hands_up.value * dt);
             else if (feel.vertical < k.airtime)
-                hands = random::chance(dice, k.floating.value * dt);
+                hands = random::chance(&dice, k.floating.value * dt);
         }
         return hands ? RideReaction::HandsUp : RideReaction::Calm;
     }
@@ -1192,7 +1192,7 @@ namespace rct3::simulation
         if (now == RideReaction::HandsUp)
             return now;
         const bool thrilled = happiness.value > k.thrilled.value || over > -k.suits.value;
-        return thrilled && leanings.hands >= k.timid.value && random::chance(dice, k.hands_up.value * dt) ? RideReaction::HandsUp : RideReaction::Calm;
+        return thrilled && leanings.hands >= k.timid.value && random::chance(&dice, k.hands_up.value * dt) ? RideReaction::HandsUp : RideReaction::Calm;
     }
 
     f32 felt_excitement(f32 excitement, bool coaster, AgeGroup age, bool night)

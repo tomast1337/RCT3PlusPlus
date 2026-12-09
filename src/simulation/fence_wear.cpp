@@ -46,7 +46,7 @@ namespace rct3::simulation
         u64 seen = 0;
         for (i32 row = 0; row < map.rows; ++row)
             for (i32 col = 0; col < map.cols; ++col)
-                if (map.at(col, row) == which && map.wear_at(col, row) != save::model::FenceWear::Broken && rct3::park::panelled(map, { col, row }) && random::below(dice, ++seen) == 0)
+                if (map.at(col, row) == which && map.wear_at(col, row) != save::model::FenceWear::Broken && rct3::park::panelled(map, { col, row }) && random::below(&dice, ++seen) == 0)
                     picked = save::model::Tile { col, row };
         if (!picked)
             return std::nullopt;
@@ -106,7 +106,7 @@ namespace rct3::simulation
                     push += std::max(strength(animal.species) - fence, 0.0f);
                 }
             const f32 knocks = 1 / kRates.ageing.value + push / kRates.pushing.value; // A second
-            if (lived_in && random::chance(upkeep.dice, knocks * passed.value) && knock_fence(map, static_cast<i32>(e), upkeep.dice))
+            if (lived_in && random::chance(&upkeep.dice, knocks * passed.value) && knock_fence(map, static_cast<i32>(e), upkeep.dice))
                 changed = true;
         }
 
@@ -204,7 +204,7 @@ namespace rct3::simulation
                 fenced.push_back(static_cast<i32>(e));
         usize knocked = 0;
         for (usize i = 0; i < count && !fenced.empty(); ++i)
-            if (knock_fence(map, fenced[random::below(dice, fenced.size())], dice))
+            if (knock_fence(map, fenced[random::below(&dice, fenced.size())], dice))
                 ++knocked;
         return knocked;
     }

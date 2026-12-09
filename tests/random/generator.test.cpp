@@ -16,13 +16,13 @@ TEST_CASE("the generators give their published sequences")
 {
     // SplitMix64 from 0, and xoshiro256** from the words 1, 2, 3, 4.
     u64 counter = 0;
-    CHECK(split_mix(counter) == 0xe220a8397b1dcdafULL);
-    CHECK(split_mix(counter) == 0x6e789e6aa1b965f4ULL);
+    CHECK(split_mix(&counter) == 0xe220a8397b1dcdafULL);
+    CHECK(split_mix(&counter) == 0x6e789e6aa1b965f4ULL);
     RandomState s { { 1, 2, 3, 4 } };
-    CHECK(next(s) == 11520ULL);
-    CHECK(next(s) == 0ULL);
-    CHECK(next(s) == 1509978240ULL);
-    CHECK(next(s) == 1215971899390074240ULL);
+    CHECK(next(&s) == 11520ULL);
+    CHECK(next(&s) == 0ULL);
+    CHECK(next(&s) == 1509978240ULL);
+    CHECK(next(&s) == 1215971899390074240ULL);
 }
 
 TEST_CASE("a seed always gives the same numbers, and each stream its own")
@@ -30,7 +30,7 @@ TEST_CASE("a seed always gives the same numbers, and each stream its own")
     RandomState a = seeded(Seed { 42 });
     RandomState b = seeded(Seed { 42 });
     for (i32 i = 0; i < 10; ++i)
-        CHECK(next(a) == next(b));
+        CHECK(next(&a) == next(&b));
     CHECK(seeded(Seed { 0 }) != RandomState { });
     CHECK(stream(Seed { 42 }, RandomStream::Gameplay) == stream(Seed { 42 }, RandomStream::Gameplay));
     CHECK(stream(Seed { 42 }, RandomStream::Gameplay) != stream(Seed { 42 }, RandomStream::Scenery));
@@ -43,23 +43,23 @@ TEST_CASE("draws stay in their ranges")
     std::array<i32, 6> seen { };
     for (i32 i = 0; i < 6000; ++i)
     {
-        const f64 u = unit(s);
+        const f64 u = unit(&s);
         CHECK(u >= 0);
         CHECK(u < 1);
-        const auto face = between(s, i64 { 1 }, i64 { 6 });
+        const auto face = between(&s, i64 { 1 }, i64 { 6 });
         REQUIRE(face >= 1);
         REQUIRE(face <= 6);
         ++seen[static_cast<usize>(face - 1)];
     }
     // Each face about a sixth of the time.
     CHECK(std::ranges::all_of(seen, [](i32 n) { return n > 850 && n < 1150; }));
-    CHECK(below(s, 0) == 0);
-    CHECK(below(s, 1) == 0);
-    CHECK(between(s, i64 { 5 }, i64 { 2 }) == 5);
-    CHECK(between(s, std::numeric_limits<i64>::min(), std::numeric_limits<i64>::max()) != 0); // Whole range, any value
-    CHECK_FALSE(chance(s, 0));
-    CHECK(chance(s, 1));
-    const f64 r = between(s, 2.0, 3.0);
+    CHECK(below(&s, 0) == 0);
+    CHECK(below(&s, 1) == 0);
+    CHECK(between(&s, i64 { 5 }, i64 { 2 }) == 5);
+    CHECK(between(&s, std::numeric_limits<i64>::min(), std::numeric_limits<i64>::max()) != 0); // Whole range, any value
+    CHECK_FALSE(chance(&s, 0));
+    CHECK(chance(&s, 1));
+    const f64 r = between(&s, 2.0, 3.0);
     CHECK(r >= 2);
     CHECK(r < 3);
 }
@@ -67,12 +67,13 @@ TEST_CASE("draws stay in their ranges")
 TEST_CASE("a state written as text reads back")
 {
     RandomState s = seeded(Seed { 99 });
-    (void)next(s);
-    const std::string text = to_text(s);
+    (void)next(&s);
+    const std::string text = to_text(&s);
     CHECK(text.size() == 64);
     CHECK(parse_state(text) == s);
+    const RandomState random_state { { 1, 0, 0, 0xffffffffffffffffULL } };
     CHECK(
-        to_text(RandomState { { 1, 0, 0, 0xffffffffffffffffULL } })
+        to_text(&random_state)
         == "0000000000000001"
            "0000000000000000"
            "0000000000000000"

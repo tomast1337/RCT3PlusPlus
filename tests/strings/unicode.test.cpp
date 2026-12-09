@@ -58,8 +58,8 @@ TEST_CASE("utf-8 to utf-16")
 TEST_CASE("characters past U+FFFF take two units")
 {
     std::u16string out;
-    append_utf16(out, U'x');
-    append_utf16(out, U'\U0001F3A2');
+    append_utf16(&out, U'x');
+    append_utf16(&out, U'\U0001F3A2');
     REQUIRE(out.size() == 3);
     CHECK(is_high_surrogate(out[1]));
     CHECK(is_low_surrogate(out[2]));

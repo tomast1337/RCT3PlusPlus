@@ -30,10 +30,10 @@ namespace rct3::strings
     }
 
     /// Appends `c` as UTF-8: one byte for ASCII, up to four past U+FFFF.
-    void append_utf8(std::string& out, char32_t c);
+    void append_utf8(std::string* out, char32_t c);
 
     /// Appends `c` as one code unit, or two for characters past U+FFFF.
-    void append_utf16(std::u16string& out, char32_t c);
+    void append_utf16(std::u16string* out, char32_t c);
 
     /// `text` for searching: lower case, and the accented Latin letters (U+00C0 to U+00FF) as their plain
     /// ones, so "Cafe" finds "Café".

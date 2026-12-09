@@ -28,7 +28,7 @@ namespace rct3::ui
         std::mt19937 random(seed);
         for (const auto& folder : folders)
         {
-            std::ranges::move(image::list_pictures(folder), std::back_inserter(out));
+            std::ranges::move(image::list_pictures(&folder), std::back_inserter(out));
             std::ranges::shuffle(out, random);
         }
         return out;

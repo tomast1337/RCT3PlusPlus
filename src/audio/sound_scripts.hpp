@@ -45,10 +45,10 @@ namespace rct3::audio
 
     /// Runs the steps of `script` due by `now` (seconds into its animation) up to the next that starts or stops a
     /// sound, and returns that one's cue; nothing once no more are due. Volume and pitch steps set `play`'s glides.
-    [[nodiscard]] std::optional<ovl::SoundCue> next_cue(std::span<const ovl::SoundStep> script, ScriptPlay& play, units::Seconds now);
+    [[nodiscard]] std::optional<ovl::SoundCue> next_cue(std::span<const ovl::SoundStep> script, ScriptPlay* play, units::Seconds now);
 
     /// Starts the script over for a new animation, the volume and pitch held where they were at `was` into the old.
-    void restart_script(ScriptPlay& play, units::Seconds was);
+    void restart_script(ScriptPlay* play, units::Seconds was);
 
     inline constexpr units::Share kScreamingIntensity { 0.06f }; ///< Chosen by ear: gentler rides, a carousel, are ridden quietly
     inline constexpr usize kScreamVoices = 3;                    ///< Chosen by ear: a few at a time sound like a crowd, more like a wall
@@ -71,6 +71,6 @@ namespace rct3::audio
 
     /// Who a new voice is: the men or the women, picked by `roll` (0..1) as many of each scream; a group of them
     /// when more than one, after which one of them is left to scream on. Some must be screaming.
-    [[nodiscard]] Screamers pick_screamers(ScreamingRiders& riders, f32 roll);
+    [[nodiscard]] Screamers pick_screamers(ScreamingRiders* riders, f32 roll);
 
 } // namespace rct3::audio

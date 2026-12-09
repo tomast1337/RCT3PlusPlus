@@ -84,7 +84,7 @@ namespace rct3::ui
     std::string new_animal_name(const StringTable& strings, std::string_view species, ovl::animal::AnimalAge age, random::RandomState& dice)
     {
         const std::vector<std::string> names = animal_name_choices(strings, species, age);
-        return names.empty() ? strings::to_utf8(species_word(strings, species)) : names[random::below(dice, names.size())];
+        return names.empty() ? strings::to_utf8(species_word(strings, species)) : names[random::below(&dice, names.size())];
     }
 
     std::string son_name(const StringTable& strings, std::string_view father, i32 generation)

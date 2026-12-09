@@ -114,12 +114,12 @@ namespace rct3::logging
         return "???";
     }
 
-    std::string format_entry(const Entry& entry, bool color)
+    std::string format_entry(const Entry* entry, bool color)
     {
-        const std::string time = timestamp_text(entry.timestamp);
+        const std::string time = timestamp_text(entry->timestamp);
         if (!color)
-            return std::format("{} [{}] {}: {}", time, level_tag(entry.level), entry.category, entry.message);
-        return std::format("{}{}{} {}[{}]{} {}{}{}: {}", kDim, time, kReset, level_color(entry.level), level_tag(entry.level), kReset, category_color(entry.category), entry.category, kReset, entry.message);
+            return std::format("{} [{}] {}: {}", time, level_tag(entry->level), entry->category, entry->message);
+        return std::format("{}{}{} {}[{}]{} {}{}{}: {}", kDim, time, kReset, level_color(entry->level), level_tag(entry->level), kReset, category_color(entry->category), entry->category, kReset, entry->message);
     }
 
     bool Logger::enabled(Level level) const
@@ -147,16 +147,16 @@ namespace rct3::logging
             file_.flush();
     }
 
-    std::expected<std::filesystem::path, std::string> Log::open_file(const std::filesystem::path& directory)
+    std::expected<std::filesystem::path, std::string> Log::open_file(const std::filesystem::path* directory)
     {
         std::error_code ec;
-        std::filesystem::create_directories(directory, ec);
+        std::filesystem::create_directories(*directory, ec);
         if (ec)
-            return std::unexpected(std::format("cannot create {}: {}", directory.string(), ec.message()));
+            return std::unexpected(std::format("cannot create {}: {}", directory->string(), ec.message()));
         const std::tm tm = local_time(std::chrono::system_clock::to_time_t(std::chrono::system_clock::now()));
         char name[40];
         std::strftime(name, sizeof name, "%Y-%m-%d_%H.%M.%S.log", &tm);
-        const auto path = directory / name;
+        const auto path = *directory / name;
         const std::scoped_lock lock(mutex_);
         file_.close();
         file_.clear();
@@ -168,7 +168,7 @@ namespace rct3::logging
 
     Logger Log::for_category(std::string category)
     {
-        return Logger(*this, std::move(category));
+        return Logger(this, std::move(category));
     }
 
     bool Log::enabled(Level level) const
@@ -189,16 +189,16 @@ namespace rct3::logging
         config_.console_enabled = enabled;
     }
 
-    void Log::reconfigure(const Config& config)
+    void Log::reconfigure(const Config* config)
     {
         const std::scoped_lock lock(mutex_);
-        if (config.memory_capacity != config_.memory_capacity)
+        if (config->memory_capacity != config_.memory_capacity)
         {
             ring_.clear();
             ring_head_ = 0;
             ring_count_ = 0;
         }
-        config_ = config;
+        config_ = *config;
         color_stdout_ = use_color(config_.color, stdout);
         color_stderr_ = use_color(config_.color, stderr);
     }
@@ -235,23 +235,23 @@ namespace rct3::logging
         ring_count_ = 0;
     }
 
-    std::expected<void, std::string> Log::write_recent(const std::filesystem::path& path) const
+    std::expected<void, std::string> Log::write_recent(const std::filesystem::path* path) const
     {
         const auto entries = recent_entries();
-        if (!path.parent_path().empty())
+        if (!path->parent_path().empty())
         {
             std::error_code ec;
-            std::filesystem::create_directories(path.parent_path(), ec);
+            std::filesystem::create_directories(path->parent_path(), ec);
             if (ec)
-                return std::unexpected(std::format("cannot create {}: {}", path.parent_path().string(), ec.message()));
+                return std::unexpected(std::format("cannot create {}: {}", path->parent_path().string(), ec.message()));
         }
-        std::ofstream out(path);
+        std::ofstream out(*path);
         if (!out)
-            return std::unexpected(std::format("cannot write {}", path.string()));
+            return std::unexpected(std::format("cannot write {}", path->string()));
         for (const auto& e : entries)
-            out << format_entry(e) << '\n';
+            out << format_entry(&e) << '\n';
         if (!out)
-            return std::unexpected(std::format("write failed for {}", path.string()));
+            return std::unexpected(std::format("write failed for {}", path->string()));
         return { };
     }
 
@@ -272,14 +272,14 @@ namespace rct3::logging
         {
             const bool to_err = level >= Level::Warning;
             std::FILE* stream = to_err ? stderr : stdout;
-            const std::string line = config_.plain ? entry.message : format_entry(entry, to_err ? color_stderr_ : color_stdout_);
+            const std::string line = config_.plain ? entry.message : format_entry(&entry, to_err ? color_stderr_ : color_stdout_);
             std::fputs(line.c_str(), stream);
             std::fputc('\n', stream);
             std::fflush(stream);
         }
         if (file_)
         {
-            file_ << format_entry(entry) << '\n';
+            file_ << format_entry(&entry) << '\n';
             file_.flush();
         }
         if (config_.memory_capacity > 0)
@@ -309,7 +309,7 @@ namespace rct3::logging
         return instance;
     }
 
-    void configure(const Config& config)
+    void configure(const Config* config)
     {
         global().reconfigure(config);
     }

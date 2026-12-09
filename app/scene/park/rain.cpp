@@ -51,7 +51,7 @@ namespace rct3::scene::park
         /// A share between 0 and 1 from the drop's number, the same every frame.
         f32 share(u64* state)
         {
-            return static_cast<f32>(random::split_mix(*state) >> 40) / static_cast<f32>(1ull << 24);
+            return static_cast<f32>(random::split_mix(state) >> 40) / static_cast<f32>(1ull << 24);
         }
     } // namespace
 

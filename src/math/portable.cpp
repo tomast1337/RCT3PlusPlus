@@ -27,7 +27,7 @@ namespace rct3::math
         /// The polynomial with coefficients `c`, highest power first, at `x`: Horner's rule run as two chains,
         /// one over the even and one over the odd powers, in x^2, so the two run side by side and the result
         /// comes in about half the time of one chain. The order of operations is fixed, so the bits are too.
-        template<usize N> f64 polynomial(const std::array<f64, N>& c, f64 x)
+        template<usize N> f64 polynomial(const std::array<f64, N>* c, f64 x)
         {
             const f64 x2 = x * x;
             // c[N - 1] is the constant term; even powers sit at N - 1, N - 3, ...
@@ -37,9 +37,9 @@ namespace rct3::math
             {
                 const usize power = N - 1 - i;
                 if (power % 2 == 0)
-                    even = even * x2 + c[i];
+                    even = even * x2 + (*c)[i];
                 else
-                    odd = odd * x2 + c[i];
+                    odd = odd * x2 + (*c)[i];
             }
             return even + x * odd;
         }
@@ -62,7 +62,7 @@ namespace rct3::math
         {
             const f64 r2 = r * r;
             const std::array<f64, 8> c { kInverseFactorial[17], -kInverseFactorial[15], kInverseFactorial[13], -kInverseFactorial[11], kInverseFactorial[9], -kInverseFactorial[7], kInverseFactorial[5], -kInverseFactorial[3] };
-            return r + r * r2 * polynomial(c, r2);
+            return r + r * r2 * polynomial(&c, r2);
         }
 
         /// cos r for |r| <= pi/4: the Taylor series to r^18.
@@ -70,7 +70,7 @@ namespace rct3::math
         {
             const f64 r2 = r * r;
             const std::array<f64, 9> c { -kInverseFactorial[18], kInverseFactorial[16], -kInverseFactorial[14], kInverseFactorial[12], -kInverseFactorial[10], kInverseFactorial[8], -kInverseFactorial[6], kInverseFactorial[4], -kInverseFactorial[2] };
-            return 1 + r2 * polynomial(c, r2);
+            return 1 + r2 * polynomial(&c, r2);
         }
 
         /// 1 / (2n + 1) for n = 0..14, the odd series' coefficients.
@@ -97,7 +97,7 @@ namespace rct3::math
         f64 atan_near(f64 t)
         {
             const f64 t2 = t * t;
-            return t + t * t2 * polynomial(kAtanSeries, t2);
+            return t + t * t2 * polynomial(&kAtanSeries, t2);
         }
 
         /// The whole number nearest `x`, ties to even, for |x| below 2^51: adding and taking away 1.5 * 2^52
@@ -221,7 +221,7 @@ namespace rct3::math
             return 0;
         const f64 k = nearest_whole(x / std::numbers::ln2);
         const f64 r = (x - k * kLn2High) - k * kLn2Low; // |r| <= ln2/2
-        const f64 near = polynomial(kExpSeries, r);
+        const f64 near = polynomial(&kExpSeries, r);
         // Times 2^k, built from its bits; below the smallest normal number in two steps.
         const auto power_of_two = [](i64 e) { return std::bit_cast<f64>(static_cast<u64>(e + 1023) << 52); };
         const auto whole = static_cast<i64>(k);

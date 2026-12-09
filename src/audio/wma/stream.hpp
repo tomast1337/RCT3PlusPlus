@@ -23,7 +23,7 @@ namespace rct3::audio::wma
     class WmaStream
     {
     public:
-        [[nodiscard]] static std::expected<WmaStream, std::string> open(const std::filesystem::path& path);
+        [[nodiscard]] static std::expected<WmaStream, std::string> open(const std::filesystem::path* path);
 
         WmaStream(WmaStream&&) noexcept;
         WmaStream& operator=(WmaStream&&) noexcept;

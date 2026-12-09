@@ -19,10 +19,10 @@ namespace rct3::random
         constexpr usize kHexPerWord = 16;
     } // namespace
 
-    u64 split_mix(u64& state)
+    u64 split_mix(u64* state)
     {
-        state += 0x9e3779b97f4a7c15ULL;
-        u64 z = state;
+        *state += 0x9e3779b97f4a7c15ULL;
+        u64 z = *state;
         z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
         z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
         return z ^ (z >> 31);
@@ -32,7 +32,7 @@ namespace rct3::random
     {
         RandomState out;
         for (u64& w : out.words)
-            w = split_mix(seed.value);
+            w = split_mix(&seed.value);
         // SplitMix64 is a bijection on its counter, so four outputs in a row are never all zero; checked anyway.
         if (out.words == std::array<u64, 4> { })
             out.words[0] = 1;
@@ -42,14 +42,14 @@ namespace rct3::random
     RandomState stream(Seed seed, RandomStream stream)
     {
         u64 mixed = seed.value;
-        const u64 a = split_mix(mixed);
+        const u64 a = split_mix(&mixed);
         u64 id = static_cast<u64>(stream);
-        return seeded(Seed { a ^ split_mix(id) });
+        return seeded(Seed { a ^ split_mix(&id) });
     }
 
-    u64 next(RandomState& state)
+    u64 next(RandomState* state)
     {
-        auto& s = state.words;
+        auto& s = state->words;
         const u64 out = std::rotl(s[1] * 5, 7) * 9;
         const u64 t = s[1] << 17;
         s[2] ^= s[0];
@@ -61,13 +61,13 @@ namespace rct3::random
         return out;
     }
 
-    f64 unit(RandomState& state)
+    f64 unit(RandomState* state)
     {
         // The top 53 bits fill a double's mantissa exactly.
         return static_cast<f64>(next(state) >> 11) * 0x1.0p-53;
     }
 
-    u64 below(RandomState& state, u64 count)
+    u64 below(RandomState* state, u64 count)
     {
         if (count == 0)
             return 0;
@@ -79,7 +79,7 @@ namespace rct3::random
         return value % count;
     }
 
-    i64 between(RandomState& state, i64 low, i64 high)
+    i64 between(RandomState* state, i64 low, i64 high)
     {
         if (high <= low)
             return low;
@@ -89,12 +89,12 @@ namespace rct3::random
         return static_cast<i64>(static_cast<u64>(low) + below(state, span + 1));
     }
 
-    f64 between(RandomState& state, f64 low, f64 high)
+    f64 between(RandomState* state, f64 low, f64 high)
     {
         return low + (high - low) * unit(state);
     }
 
-    bool chance(RandomState& state, f64 p)
+    bool chance(RandomState* state, f64 p)
     {
         if (!(p > 0))
             return false;
@@ -124,11 +124,11 @@ namespace rct3::random
         return Seed { seed };
     }
 
-    std::string to_text(const RandomState& state)
+    std::string to_text(const RandomState* state)
     {
         std::string out;
-        out.reserve(kHexPerWord * state.words.size());
-        for (const u64 w : state.words)
+        out.reserve(kHexPerWord * state->words.size());
+        for (const u64 w : state->words)
         {
             std::array<char, kHexPerWord> digits;
             digits.fill('0');

@@ -52,7 +52,7 @@ namespace rct3::particles
     };
 
     /// How particle `i` of `particles` looks now.
-    [[nodiscard]] Look look(const Effect& effect, const ParticleArrays& particles, usize i);
+    [[nodiscard]] Look look(const Effect* effect, const ParticleArrays* particles, usize i);
 
     /// The light glowing particles throw on what is round them: the sum of their colours, from their middle as
     /// weighted by how bright each is.
@@ -67,7 +67,7 @@ namespace rct3::particles
 
     /// The glow of `particles`, each kind drawn with `sprites` (by Effect::particles): the added ones glow (fire,
     /// sparks), the mixed ones do not (smoke, spray). Nothing once they have faded or died.
-    [[nodiscard]] Glow glow(const Effect& effect, const ParticleArrays& particles, std::span<const Sprite* const> sprites);
+    [[nodiscard]] Glow glow(const Effect* effect, const ParticleArrays* particles, std::span<const Sprite* const> sprites);
 
     /// A sound that began: the effect's own, or particle kind `particle`'s.
     struct Heard
@@ -86,11 +86,11 @@ namespace rct3::particles
         /// otherwise it ends once the effect and its last particle have. `strength` 0 to 1 scales the emitters
         /// whose count follows it. `scale` shrinks or grows the whole effect in space, keeping its timing: how far
         /// its particles go and how fast, and how far they fall (their sizes are the drawing's, Look::size).
-        EffectRun(const Effect& effect, random::RandomState random, bool loops, usize capacity, f32 strength = 1, f32 scale = 1);
+        EffectRun(const Effect* effect, random::RandomState random, bool loops, usize capacity, f32 strength = 1, f32 scale = 1);
 
         /// Where the run is: position, its axes (columns; the second is its up) and its speed. Particles
         /// that move with it are carried along.
-        void place(glm::vec3 position, const glm::mat3& axes = glm::mat3(1.0f), glm::vec3 velocity = glm::vec3(0.0f));
+        void place(glm::vec3 position, glm::mat3 axes = glm::mat3(1.0f), glm::vec3 velocity = glm::vec3(0.0f));
 
         /// Moves time on by `seconds`, in whole fixed steps; the rest waits for the next call.
         void advance(f32 seconds);
@@ -121,7 +121,7 @@ namespace rct3::particles
         void step(f32 dt);
         /// Emits what `emitter`, having sent `emitted`, owes once its owner is `age` into its `life`; returns how
         /// many it has sent then. Taken by value: emitting can move the counters.
-        f32 emit(const Emitter& emitter, f32 emitted, f32 age, f32 life, glm::vec3 position, glm::vec3 velocity);
+        f32 emit(const Emitter* emitter, f32 emitted, f32 age, f32 life, glm::vec3 position, glm::vec3 velocity);
 
         const Effect* effect_;
         random::RandomState random_;

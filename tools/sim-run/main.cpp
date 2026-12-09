@@ -131,7 +131,8 @@ namespace
 
 int main(int argc, char** argv)
 {
-    rct3::logging::configure({ .memory_capacity = 0, .plain = true });
+    const rct3::logging::Config config { .memory_capacity = 0, .plain = true };
+    rct3::logging::configure(&config);
     using namespace rct3;
     logging::install_crash_report();
 
@@ -225,7 +226,7 @@ int main(int argc, char** argv)
             (void)save::model::load_park(&*file, &index);
             (void)save::model::load_shows(&*file, &index);
             (void)save::model::load_tutorial(&*file);
-            (void)particles::read_park_displays(*file);
+            (void)particles::read_park_displays(&*file);
             const save::LeftOut left = save::left_out(&*file, &reads);
             for (const save::LeftOutClass& c : left.classes)
             {
@@ -303,7 +304,8 @@ int main(int argc, char** argv)
     std::vector<std::optional<park::track::TrackRules>> track_rules(rides->rides.size()); // Tracked rides' kinds' rules
     if (game)
     {
-        const auto install = config::game::open_game_install(game);
+        const auto path = std::filesystem::path(game);
+        const auto install = config::game::open_game_install(&path);
         if (!install)
         {
             out.error("{}: not the game's folder", game);

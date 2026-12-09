@@ -74,7 +74,7 @@ TEST_CASE("flexi frames read palette entries as blue, green, red")
 
     SUBCASE("without an alpha plane the image is opaque and the spare palette byte is ignored")
     {
-        const auto image = decode_flexi_frame(frame);
+        const auto image = decode_flexi_frame(&frame);
         REQUIRE(image.has_value());
         CHECK(image->width == 3);
         CHECK(image->height == 2);
@@ -88,7 +88,7 @@ TEST_CASE("flexi frames read palette entries as blue, green, red")
     SUBCASE("an alpha plane supplies the alpha channel")
     {
         frame.alpha = std::span<const std::byte>(alpha);
-        const auto image = decode_flexi_frame(frame);
+        const auto image = decode_flexi_frame(&frame);
         REQUIRE(image.has_value());
         CHECK(at(*image, 0, 0) == Px { 30, 20, 10, 255 });
         CHECK(at(*image, 1, 0).a == 128);
@@ -100,23 +100,23 @@ TEST_CASE("flexi frames read palette entries as blue, green, red")
     {
         FlexiFrame bad = frame;
         bad.pixels = std::span<const std::byte>(pixels).first(5);
-        CHECK_FALSE(decode_flexi_frame(bad).has_value());
+        CHECK_FALSE(decode_flexi_frame(&bad).has_value());
 
         bad = frame;
         bad.palette = std::span<const std::byte>(palette).first(1020);
-        CHECK_FALSE(decode_flexi_frame(bad).has_value());
+        CHECK_FALSE(decode_flexi_frame(&bad).has_value());
 
         bad = frame;
         bad.alpha = std::span<const std::byte>(alpha).first(4);
-        CHECK_FALSE(decode_flexi_frame(bad).has_value());
+        CHECK_FALSE(decode_flexi_frame(&bad).has_value());
 
         bad = frame;
         bad.width = 0;
-        CHECK_FALSE(decode_flexi_frame(bad).has_value());
+        CHECK_FALSE(decode_flexi_frame(&bad).has_value());
 
         bad = frame;
         bad.width = kMaxImageSide + 1;
-        CHECK_FALSE(decode_flexi_frame(bad).has_value());
+        CHECK_FALSE(decode_flexi_frame(&bad).has_value());
     }
 }
 
@@ -234,7 +234,7 @@ TEST_CASE("bitmap mip levels follow each other, largest first")
     bitmap.levels = 4;
     bitmap.data = data;
 
-    const auto levels = decode_bitmap(bitmap);
+    const auto levels = decode_bitmap(&bitmap);
     REQUIRE(levels.size() == 4);
     CHECK(levels[0].width == 8);
     CHECK(levels[1].width == 4);
@@ -247,7 +247,7 @@ TEST_CASE("bitmap mip levels follow each other, largest first")
     SUBCASE("short data fails the whole chain")
     {
         bitmap.data = std::span<const std::byte>(data).first(data.size() - 1);
-        CHECK(decode_bitmap(bitmap).empty());
+        CHECK(decode_bitmap(&bitmap).empty());
     }
 
     SUBCASE("block formats round small levels up to a block")
@@ -262,7 +262,7 @@ TEST_CASE("bitmap mip levels follow each other, largest first")
         b.height = 8;
         b.levels = 3;
         b.data = blocks;
-        const auto result = decode_bitmap(b);
+        const auto result = decode_bitmap(&b);
         REQUIRE(result.size() == 3);
         CHECK(result[2].width == 2);
         CHECK(at(result[2], 0, 0) == Px { 0, 255, 0, 255 }); // sixth block
@@ -271,10 +271,10 @@ TEST_CASE("bitmap mip levels follow each other, largest first")
     SUBCASE("a zero level count or unknown format gives nothing")
     {
         bitmap.levels = 0;
-        CHECK(decode_bitmap(bitmap).empty());
+        CHECK(decode_bitmap(&bitmap).empty());
         bitmap.levels = 4;
         bitmap.format = 7;
-        CHECK(decode_bitmap(bitmap).empty());
+        CHECK(decode_bitmap(&bitmap).empty());
     }
 }
 
@@ -301,7 +301,7 @@ TEST_CASE("flic images store later levels behind a small size record")
         flic.revision = 2;
         flic.data = chunk;
         flic.image = FlicImageHeader { 2, 4, 4, 3, 16, 4 };
-        const auto levels = decode_flic_image(flic);
+        const auto levels = decode_flic_image(&flic);
         REQUIRE(levels.size() == 3);
         CHECK(levels[0].width == 4);
         CHECK(at(levels[0], 3, 3).r == 0x21);
@@ -327,7 +327,7 @@ TEST_CASE("flic images store later levels behind a small size record")
         flic.revision = 2;
         flic.data = chunk;
         flic.image = FlicImageHeader { 18, 8, 8, 4, 16, 2 };
-        const auto levels = decode_flic_image(flic);
+        const auto levels = decode_flic_image(&flic);
         REQUIRE(levels.size() == 2);
         CHECK(at(levels[0], 7, 7) == Px { 255, 0, 0, 255 });
         CHECK(at(levels[1], 0, 0) == Px { 0, 255, 0, 255 });
@@ -337,13 +337,13 @@ TEST_CASE("flic images store later levels behind a small size record")
     {
         Flic flic;
         flic.revision = 3;
-        CHECK(decode_flic_image(flic).empty());
+        CHECK(decode_flic_image(&flic).empty());
 
         std::vector<std::byte> chunk(40, std::byte { 0 });
         flic.revision = 2;
         flic.data = chunk;
         flic.image = FlicImageHeader { 2, 4, 4, 1, 16, 4 }; // needs 32 + 64 bytes
-        CHECK(decode_flic_image(flic).empty());
+        CHECK(decode_flic_image(&flic).empty());
     }
 }
 
@@ -354,7 +354,7 @@ TEST_CASE("TGA output is an uncompressed 32-bit image with the top row first")
     image.height = 1;
     image.pixels = { 1, 2, 3, 4, 5, 6, 7, 8 };
 
-    const auto tga = encode_tga(image);
+    const auto tga = encode_tga(&image);
     REQUIRE(tga.size() == 18 + 8);
     CHECK(tga[0] == std::byte { 0 });               // no image id
     CHECK(tga[1] == std::byte { 0 });               // no colour map
@@ -369,8 +369,9 @@ TEST_CASE("TGA output is an uncompressed 32-bit image with the top row first")
     CHECK(tga[21] == std::byte { 4 }); // alpha last
 
     image.pixels.pop_back();
-    CHECK(encode_tga(image).empty());
-    CHECK(encode_tga(RgbaImage { }).empty());
+    CHECK(encode_tga(&image).empty());
+    const RgbaImage rgba_image;
+    CHECK(encode_tga(&rgba_image).empty());
 }
 
 TEST_CASE("texture detail keeps a share of an image's doublings")

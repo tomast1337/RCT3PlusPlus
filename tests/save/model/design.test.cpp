@@ -149,7 +149,7 @@ TEST_CASE("a picture packed and unpacked again is the same picture")
 TEST_CASE("a written design reads back as its summary")
 {
     const Fixture f = invented_ride();
-    const auto bytes = write_design(f.ride, f.objects, f.summary);
+    const auto bytes = write_design(&f.ride, f.objects, &f.summary);
     REQUIRE(bytes);
     const auto s = read_design_summary(*bytes);
     REQUIRE(s);
@@ -177,12 +177,12 @@ TEST_CASE("a written design reads back as its summary")
 TEST_CASE("a written design reads back as the same ride and track")
 {
     const Fixture f = invented_ride();
-    const auto bytes = write_design(f.ride, f.objects, f.summary);
+    const auto bytes = write_design(&f.ride, f.objects, &f.summary);
     REQUIRE(bytes);
     const auto file = read_save(*bytes);
     REQUIRE(file);
-    const ObjectIndex index(*file);
-    const auto rides = load_rides(*file, index);
+    const ObjectIndex index(&*file);
+    const auto rides = load_rides(&*file, &index);
     REQUIRE(rides);
     REQUIRE(rides->rides.size() == 1);
     const Ride& r = rides->rides.front();
@@ -225,7 +225,7 @@ TEST_CASE("a written design reads back as the same ride and track")
     CHECK(r.track->pieces[0].platform->flags == 8);
 
     // The doors, and the assets the pieces name.
-    const auto world = load_world(*file, index);
+    const auto world = load_world(&*file, &index);
     REQUIRE(world);
     REQUIRE(r.stations.size() == 1);
     const auto door = std::ranges::find(world->objects, r.stations[0].entrance, &PlacedObject::id);
@@ -235,7 +235,7 @@ TEST_CASE("a written design reads back as the same ride and track")
     CHECK(door->colours == std::array<i32, 3> { 7, 8, 9 });
     const auto asset = index.find(r.track->pieces[1].asset);
     REQUIRE(asset);
-    const auto entry = decode_object(*file, *asset);
+    const auto entry = decode_object(&*file, &*asset);
     REQUIRE(entry);
     CHECK(entry->find("SYMBOLNAME")->text() == "Bend");
     CHECK(entry->find("OVERLAYFILENAME")->text() == "Tracks\\Invented\\Track1");
@@ -245,7 +245,7 @@ TEST_CASE("a design is refused for a ride with no track or a piece that names no
 {
     Fixture f = invented_ride();
     Ride bare = Ride { .base = f.ride.base };
-    CHECK(write_design(bare, f.objects, f.summary).error() == DesignError::NoTrack);
+    CHECK(write_design(&bare, f.objects, &f.summary).error() == DesignError::NoTrack);
     f.objects.erase(f.objects.begin() + 1);
-    CHECK(write_design(f.ride, f.objects, f.summary).error() == DesignError::NoAsset);
+    CHECK(write_design(&f.ride, f.objects, &f.summary).error() == DesignError::NoAsset);
 }

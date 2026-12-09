@@ -54,7 +54,7 @@ namespace rct3::particles
             const auto o = index.find(id);
             if (!o || !of_class(file, *o, classes))
                 return std::nullopt;
-            auto decoded = save::decode_object(file, *o);
+            auto decoded = save::decode_object(&file, &*o);
             return decoded ? std::optional(std::move(*decoded)) : std::nullopt;
         }
 
@@ -67,7 +67,7 @@ namespace rct3::particles
             const auto o = index.find(ref->as_reference());
             if (!o)
                 return std::nullopt;
-            auto decoded = save::decode_object(file, *o);
+            auto decoded = save::decode_object(&file, &*o);
             return decoded ? std::optional(std::move(*decoded)) : std::nullopt;
         }
 
@@ -227,7 +227,7 @@ namespace rct3::particles
         const auto root = root_of(data, kJetClasses);
         if (!root)
             return std::unexpected(root.error());
-        auto jet = water_jet_in(root->file, save::ObjectIndex(root->file), root->id);
+        auto jet = water_jet_in(root->file, save::ObjectIndex(&root->file), root->id);
         if (!jet)
             return std::unexpected(ShowEffectError::BadObject);
         return std::move(*jet);
@@ -332,7 +332,7 @@ namespace rct3::particles
         const auto root = root_of(data, kLaserClasses);
         if (!root)
             return std::unexpected(root.error());
-        auto laser = laser_in(root->file, save::ObjectIndex(root->file), root->id);
+        auto laser = laser_in(root->file, save::ObjectIndex(&root->file), root->id);
         if (!laser)
             return std::unexpected(ShowEffectError::BadObject);
         return std::move(*laser);
@@ -343,7 +343,7 @@ namespace rct3::particles
         const auto root = root_of(data, kDrawingClasses);
         if (!root)
             return std::unexpected(root.error());
-        const auto letter = object(root->file, save::ObjectIndex(root->file), root->id, kDrawingClasses);
+        const auto letter = object(root->file, save::ObjectIndex(&root->file), root->id, kDrawingClasses);
         if (!letter)
             return std::unexpected(ShowEffectError::BadObject);
         return drawing_of(letter->fields);

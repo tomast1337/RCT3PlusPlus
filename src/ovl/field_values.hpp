@@ -37,11 +37,11 @@ namespace rct3::ovl::fields
 
     /// The string a pointer field at `location` (holding `value`) points to. Empty for a null pointer, which
     /// is a zero that was not relocated, and for a pointer that leaves its block.
-    [[nodiscard]] inline std::string_view string_field(const AddressSpace& space, const PointerFields& pointers, u32 location, u32 value) noexcept
+    [[nodiscard]] inline std::string_view string_field(const AddressSpace* space, const PointerFields* pointers, u32 location, u32 value) noexcept
     {
-        if (value == 0 && !pointers.contains(location))
+        if (value == 0 && !pointers->contains(location))
             return { };
-        const auto text = space.cstring_at(value);
+        const auto text = space->cstring_at(value);
         return text ? *text : std::string_view { };
     }
 

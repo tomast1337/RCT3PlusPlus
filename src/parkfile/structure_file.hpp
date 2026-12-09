@@ -21,7 +21,7 @@
 namespace rct3::parkfile
 {
 
-    [[nodiscard]] std::vector<std::byte> write_structure_file(const save::model::Structure& structure);
+    [[nodiscard]] std::vector<std::byte> write_structure_file(const save::model::Structure* structure);
 
     /// The structure `bytes` hold, or why they do not hold one.
     [[nodiscard]] std::expected<save::model::Structure, std::string> read_structure_file(std::span<const std::byte> bytes);

@@ -28,27 +28,27 @@ namespace rct3::save::model
         /// The header words every design of the newer generation carries.
         constexpr Header kDesignHeader { .words = { 2, 0, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0xFFFFFFFFu, 0xFFFFFFFFu, 0, 0 } };
 
-        i32 integer(const Value& v, std::string_view name, i32 fallback = 0)
+        i32 integer(const Value* v, std::string_view name, i32 fallback = 0)
         {
-            const auto f = v.field(name);
+            const auto f = v->field(name);
             if (!f || f->kind() != ValueKind::Integer)
                 return fallback;
             return static_cast<i32>(std::clamp<i64>(f->as_integer(), std::numeric_limits<i32>::min(), std::numeric_limits<i32>::max()));
         }
 
-        f32 number(const Value& v, std::string_view name)
+        f32 number(const Value* v, std::string_view name)
         {
-            const auto f = v.field(name);
+            const auto f = v->field(name);
             if (!f)
                 return 0;
             const f32 x = f->kind() == ValueKind::Float ? f->as_float() : f->kind() == ValueKind::Integer ? static_cast<f32>(f->as_integer()) : 0.0f;
             return std::isfinite(x) ? x : 0.0f;
         }
 
-        std::vector<u8> bytes(const Value& v, std::string_view name)
+        std::vector<u8> bytes(const Value* v, std::string_view name)
         {
             std::vector<u8> out;
-            const auto f = v.field(name);
+            const auto f = v->field(name);
             if (!f || f->kind() != ValueKind::List)
                 return out;
             out.reserve(f->items().size());
@@ -128,53 +128,53 @@ namespace rct3::save::model
         const auto object = header_class ? std::ranges::find(file->objects, *header_class, &Object::class_index) : file->objects.end();
         if (object == file->objects.end())
             return std::unexpected(DesignError::NoHeader);
-        const auto header = decode_object(*file, *object);
+        const auto header = decode_object(&*file, &*object);
         if (!header)
             return std::unexpected(DesignError::NoHeader);
         const Value& h = header->fields;
         DesignSummary s;
         if (const auto symbol = h.field("TrackedRideSymbolName"); symbol && symbol->kind() == ValueKind::String)
             s.ride_symbol = symbol->text();
-        s.width = integer(h, "Cols");
-        s.length = integer(h, "Rows");
+        s.width = integer(&h, "Cols");
+        s.length = integer(&h, "Rows");
         if (const auto cost = h.field("Cost"); cost && cost->kind() == ValueKind::Integer)
             s.cost = { cost->as_integer() };
         // The file keeps -1 for none.
-        if (const i32 scenario = integer(h, "NeedScenarioComplete", -1); scenario >= 0)
+        if (const i32 scenario = integer(&h, "NeedScenarioComplete", -1); scenario >= 0)
             s.scenario = scenario;
-        s.level = integer(h, "CompletionLevel");
-        s.train = integer(h, "TrainSelection");
+        s.level = integer(&h, "CompletionLevel");
+        s.train = integer(&h, "TrainSelection");
         if (const auto a = h.field("RideAssessmentResults"); a && a->kind() == ValueKind::Struct)
         {
             const auto valid = a->field("AssessmentIsValid");
             const auto ratings = a->field("AssessmentRatings");
             if (valid && valid->as_bool() && ratings && ratings->floats().size() == 3)
-                s.assessment = { .valid = true, .excitement = ratings->floats()[0], .intensity = ratings->floats()[1], .nausea = ratings->floats()[2], .value = number(*a, "AssessmentValue") };
+                s.assessment = { .valid = true, .excitement = ratings->floats()[0], .intensity = ratings->floats()[1], .nausea = ratings->floats()[2], .value = number(&*a, "AssessmentValue") };
         }
-        if (const auto r = h.field("TestResults"); r && r->kind() == ValueKind::Struct && (integer(*r, "Valid") & 1) != 0)
+        if (const auto r = h.field("TestResults"); r && r->kind() == ValueKind::Struct && (integer(&*r, "Valid") & 1) != 0)
             s.results = TestResults {
-                .max_speed = number(*r, "MaxSpeed"),
-                .average_speed = number(*r, "AverageSpeed"),
-                .ride_time = { number(*r, "RideTime") },
-                .ride_length = { number(*r, "RideLength") },
-                .max_positive_vertical = number(*r, "MaxPositiveVerticalG"),
-                .max_negative_vertical = number(*r, "MaxNegativeVerticalG"),
-                .max_lateral = number(*r, "MaxLateralG"),
-                .air_time = { number(*r, "AirTime") },
-                .drop_count = integer(*r, "NDrops"),
-                .highest_drop = { number(*r, "HighestDropHeight") },
-                .inversion_count = integer(*r, "NInversions"),
-                .lift_hill_count = integer(*r, "NLiftHills"),
+                .max_speed = number(&*r, "MaxSpeed"),
+                .average_speed = number(&*r, "AverageSpeed"),
+                .ride_time = { number(&*r, "RideTime") },
+                .ride_length = { number(&*r, "RideLength") },
+                .max_positive_vertical = number(&*r, "MaxPositiveVerticalG"),
+                .max_negative_vertical = number(&*r, "MaxNegativeVerticalG"),
+                .max_lateral = number(&*r, "MaxLateralG"),
+                .air_time = { number(&*r, "AirTime") },
+                .drop_count = integer(&*r, "NDrops"),
+                .highest_drop = { number(&*r, "HighestDropHeight") },
+                .inversion_count = integer(&*r, "NInversions"),
+                .lift_hill_count = integer(&*r, "NLiftHills"),
                 .valid = true,
             };
         if (const auto ref = h.field(kPicture); ref && ref->kind() == ValueKind::Reference)
-            if (const auto target = ObjectIndex(*file).find(ref->as_reference()))
-                if (const auto picture = decode_object(*file, *target))
+            if (const auto target = ObjectIndex(&*file).find(ref->as_reference()))
+                if (const auto picture = decode_object(&*file, &*target))
                 {
                     const Value& p = picture->fields;
-                    const auto width = static_cast<u32>(std::max(integer(p, "Width"), 0));
-                    const auto height = static_cast<u32>(std::max(integer(p, "Height"), 0));
-                    s.picture = design_picture(width, height, bytes(p, "Compact"), bytes(p, "Red"));
+                    const auto width = static_cast<u32>(std::max(integer(&p, "Width"), 0));
+                    const auto height = static_cast<u32>(std::max(integer(&p, "Height"), 0));
+                    s.picture = design_picture(width, height, bytes(&p, "Compact"), bytes(&p, "Red"));
                     if (!s.picture.empty())
                     {
                         s.picture_width = width;
@@ -242,7 +242,7 @@ namespace rct3::save::model
             {
                 add({ .name = name, .type = "string" }, Value::make_string(std::move(v)));
             }
-            void colours(std::string_view name, const RideColours& c)
+            void colours(std::string_view name, RideColours c)
             {
                 std::vector<Value> v;
                 for (const u8 x : c)
@@ -258,14 +258,14 @@ namespace rct3::save::model
                 add({ .name = "SceneryItemDataField", .type = "struct", .size = 20, .children = { int32("CORNER"), int32("DIRECTION"), int32("HEIGHT"), int32("POSX"), int32("POSZ") } }, Value::make_struct({ "CORNER", "DIRECTION", "HEIGHT", "POSX", "POSZ" }, std::move(v)));
             }
             /// The ratings, as a ride and a design's header keep them.
-            void assessment(const Assessment& a)
+            void assessment(const Assessment* a)
             {
                 std::vector<Value> v;
-                v.push_back(Value::make_bool(a.valid));
-                v.push_back(Value::make_floats(ValueKind::Vector3, { a.excitement, a.intensity, a.nausea }));
-                v.push_back(Value::make_float(a.reliability_base));
-                v.push_back(Value::make_float(a.under_cover.value));
-                v.push_back(Value::make_float(a.value));
+                v.push_back(Value::make_bool(a->valid));
+                v.push_back(Value::make_floats(ValueKind::Vector3, { a->excitement, a->intensity, a->nausea }));
+                v.push_back(Value::make_float(a->reliability_base));
+                v.push_back(Value::make_float(a->under_cover.value));
+                v.push_back(Value::make_float(a->value));
                 add({ .name = "RideAssessmentResults", .type = "struct", .size = 25, .children = { { .name = "AssessmentIsValid", .type = "bool", .size = 1 }, { .name = "AssessmentRatings", .type = "vector3", .size = 12 }, float32("AssessmentReliability"), float32("AssessmentUnderCover"), float32("AssessmentValue") } }, Value::make_struct({ "AssessmentIsValid", "AssessmentRatings", "AssessmentReliability", "AssessmentUnderCover", "AssessmentValue" }, std::move(v)));
             }
 
@@ -289,11 +289,11 @@ namespace rct3::save::model
 
     } // namespace
 
-    std::expected<std::vector<std::byte>, DesignError> write_design(const Ride& ride, std::span<const PlacedObject> objects, const DesignSummary& summary)
+    std::expected<std::vector<std::byte>, DesignError> write_design(const Ride* ride, std::span<const PlacedObject> objects, const DesignSummary* summary)
     {
-        if (!ride.track || ride.track->pieces.empty())
+        if (!ride->track || ride->track->pieces.empty())
             return std::unexpected(DesignError::NoTrack);
-        const Track& track = *ride.track;
+        const Track& track = *ride->track;
         const std::vector<TrackPiece>& pieces = track.pieces;
         // 1. The placed objects by id, and a platform's object by the platform it shows.
         std::unordered_map<u64, const PlacedObject*> by_id;
@@ -336,13 +336,13 @@ namespace rct3::save::model
         // 3. The header.
         {
             ObjectBuilder h { .class_name = kHeaderClass, .id = header_id };
-            h.integer("Cols", summary.width);
-            h.integer("CompletionLevel", summary.level);
-            h.integer("Cost", summary.cost.value);
-            h.integer("NeedScenarioComplete", summary.scenario.value_or(-1));
-            h.assessment(summary.assessment);
-            h.integer("Rows", summary.length);
-            const TestResults results = summary.results.value_or(TestResults { });
+            h.integer("Cols", summary->width);
+            h.integer("CompletionLevel", summary->level);
+            h.integer("Cost", summary->cost.value);
+            h.integer("NeedScenarioComplete", summary->scenario.value_or(-1));
+            h.assessment(&summary->assessment);
+            h.integer("Rows", summary->length);
+            const TestResults results = summary->results.value_or(TestResults { });
             std::vector<Value> r;
             for (const f32 x : { results.air_time.value, results.average_speed, results.highest_drop.value, results.max_lateral, results.max_negative_vertical, results.max_positive_vertical, results.max_speed })
                 r.push_back(Value::make_float(x));
@@ -350,26 +350,26 @@ namespace rct3::save::model
                 r.push_back(Value::make_integer(x));
             r.push_back(Value::make_float(results.ride_length.value));
             r.push_back(Value::make_float(results.ride_time.value));
-            r.push_back(Value::make_integer(summary.results ? 1 : 0));
+            r.push_back(Value::make_integer(summary->results ? 1 : 0));
             using B = ObjectBuilder;
             h.add(
                 { .name = "TestResults", .type = "struct", .size = 52, .children = { B::float32("AirTime"), B::float32("AverageSpeed"), B::float32("HighestDropHeight"), B::float32("MaxLateralG"), B::float32("MaxNegativeVerticalG"), B::float32("MaxPositiveVerticalG"), B::float32("MaxSpeed"), B::int32("NDrops"), B::int32("NInversions"), B::int32("NLiftHills"), B::float32("RideLength"), B::float32("RideTime"), B::int32("Valid") } },
                 Value::make_struct({ "AirTime", "AverageSpeed", "HighestDropHeight", "MaxLateralG", "MaxNegativeVerticalG", "MaxPositiveVerticalG", "MaxSpeed", "NDrops", "NInversions", "NLiftHills", "RideLength", "RideTime", "Valid" }, std::move(r)));
             h.reference("TrackedRideInstance", ride_id);
             h.reference(kPicture, picture_id);
-            h.text("TrackedRideSymbolName", summary.ride_symbol);
-            h.integer("TrainSelection", summary.train);
+            h.text("TrackedRideSymbolName", summary->ride_symbol);
+            h.integer("TrainSelection", summary->train);
             built.push_back(std::move(h));
         }
 
         // 4. The ride, as it runs.
         {
             ObjectBuilder r { .class_name = "TrackedRideInstance", .id = ride_id };
-            const OperatingOptions& o = ride.options;
-            r.text("Name", ride.base.name);
-            r.text("TrackedRideSymbolName", ride.base.symbol);
-            r.text("TrackedRideOverlayName", overlay_path(ride.base.overlay_path));
-            r.integer("OpMode", std::to_underlying(ride.mode));
+            const OperatingOptions& o = ride->options;
+            r.text("Name", ride->base.name);
+            r.text("TrackedRideSymbolName", ride->base.symbol);
+            r.text("TrackedRideOverlayName", overlay_path(ride->base.overlay_path));
+            r.integer("OpMode", std::to_underlying(ride->mode));
             r.boolean("BlockSectionedMode", o.block_sectioned);
             r.boolean("SyncTrains", o.sync_trains);
             r.boolean("LeaveIfAnotherTrainEntersStation", o.leave_if_other_train_enters_station);
@@ -382,17 +382,17 @@ namespace rct3::save::model
             r.number("BlockBrakeOffSpeed", o.block_brake_off_speed.value);
             r.number("FixedSpeed", o.fixed_speed.value_or(units::Pace { -1 }).value);
             r.integer("NumCircuits", o.circuits);
-            r.colours("CarFlexiColours", ride.car_colours);
-            r.colours("FenceFlexiColours", ride.fence_colours);
-            r.colours("QueueFlexiColours", ride.queue_colours);
-            r.text("PlatformStyle", ride.platform_style);
-            r.text("PlatformType", ride.platform_type);
-            r.assessment(ride.assessment);
-            if (ride.train_count)
-                r.integer("NTrains", *ride.train_count);
-            if (ride.cars_per_train)
-                r.integer("NCarsPerTrain", *ride.cars_per_train);
-            r.integer("TrainSelection", ride.train_selection);
+            r.colours("CarFlexiColours", ride->car_colours);
+            r.colours("FenceFlexiColours", ride->fence_colours);
+            r.colours("QueueFlexiColours", ride->queue_colours);
+            r.text("PlatformStyle", ride->platform_style);
+            r.text("PlatformType", ride->platform_type);
+            r.assessment(&ride->assessment);
+            if (ride->train_count)
+                r.integer("NTrains", *ride->train_count);
+            if (ride->cars_per_train)
+                r.integer("NCarsPerTrain", *ride->cars_per_train);
+            r.integer("TrainSelection", ride->train_selection);
             r.boolean("Prototype", true);
             r.reference("Track", track_id);
             r.reference("RideStationsObj", stations_id);
@@ -403,11 +403,11 @@ namespace rct3::save::model
         {
             ObjectBuilder p { .class_name = kPicture, .id = picture_id };
             std::vector<Value> packed;
-            for (const u8 b : pack_design_picture(summary.picture))
+            for (const u8 b : pack_design_picture(summary->picture))
                 packed.push_back(Value::make_integer(b));
             p.add({ .name = "Compact", .type = "array", .children = { { .name = "Compact", .type = "uint8", .size = 1 } } }, Value::make_list(std::move(packed)));
-            p.integer("Height", summary.picture_height);
-            p.integer("Width", summary.picture_width);
+            p.integer("Height", summary->picture_height);
+            p.integer("Width", summary->picture_width);
             built.push_back(std::move(p));
         }
 
@@ -415,7 +415,7 @@ namespace rct3::save::model
         {
             ObjectBuilder s { .class_name = "RideStations", .id = stations_id };
             std::vector<Value> list;
-            for (const Station& station : ride.stations)
+            for (const Station& station : ride->stations)
             {
                 std::array<u64, 2> doors { };
                 for (usize k = 0; k < doors.size(); ++k)
@@ -578,7 +578,8 @@ namespace rct3::save::model
         for (usize i = 0; i < built.size(); ++i)
         {
             ObjectBuilder& b = built[i];
-            auto payload = encode_object(classes[class_of[i]], Value::make_struct(std::move(b.names), std::move(b.values)));
+            const Value fields = Value::make_struct(std::move(b.names), std::move(b.values));
+            auto payload = encode_object(&classes[class_of[i]], &fields);
             if (!payload)
                 return std::unexpected(DesignError::NotASave);
             payloads.push_back(std::move(*payload));

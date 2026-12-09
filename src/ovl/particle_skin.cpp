@@ -26,20 +26,20 @@ namespace rct3::ovl
             return v;
         }
 
-        std::optional<ParticleSkin> read_skin(const AddressSpace& space, const ReferenceNames& refs, u32 address)
+        std::optional<ParticleSkin> read_skin(const AddressSpace* space, const ReferenceNames* refs, u32 address)
         {
-            const auto raw = space.bytes_at(address, kItemSize);
+            const auto raw = space->bytes_at(address, kItemSize);
             if (!raw)
                 return std::nullopt;
             const u32 count = u32_at(*raw, 0);
             if (count > kMaxFrames)
                 return std::nullopt;
-            const auto list = space.bytes_at(u32_at(*raw, 4), count * 4);
+            const auto list = space->bytes_at(u32_at(*raw, 4), count * 4);
             if (!list)
                 return std::nullopt;
 
             ParticleSkin skin {
-                .texture = refs.find(address + 8, kTextureTag),
+                .texture = refs->find(address + 8, kTextureTag),
                 .frames = { },
                 .blended = u32_at(*raw, 12) != 0,
                 .animated = u32_at(*raw, 16) == 0,
@@ -48,7 +48,7 @@ namespace rct3::ovl
             skin.frames.reserve(count);
             for (u32 i = 0; i < count; ++i)
             {
-                const auto frame = space.bytes_at(u32_at(*list, i * 4), 16);
+                const auto frame = space->bytes_at(u32_at(*list, i * 4), 16);
                 if (!frame)
                     return std::nullopt;
                 std::array<f32, 4> r { };
@@ -60,20 +60,20 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<ParticleSkinItem> read_particle_skins(const Overlay& overlay, const Part& part)
+    std::vector<ParticleSkinItem> read_particle_skins(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceNames refs(part, space);
+        const AddressSpace space = overlay->space();
+        const ReferenceNames refs(part, &space);
 
         std::vector<ParticleSkinItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag != kSkinTag)
                 continue;
-            items.push_back({ parts.name, read_skin(space, refs, symbol.data) });
+            items.push_back({ parts.name, read_skin(&space, &refs, symbol.data) });
         }
         return items;
     }

@@ -55,7 +55,8 @@ namespace
 
 TEST_CASE("a saved park reads back as written")
 {
-    const auto bytes = parkfile::write_saved_park(small_park());
+    const auto saved_park = small_park();
+    const auto bytes = parkfile::write_saved_park(&saved_park);
     REQUIRE(parkfile::is_park_file(bytes));
     const auto read = parkfile::read_saved_park(bytes);
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
@@ -82,17 +83,17 @@ TEST_CASE("a saved park reads back as written")
     CHECK(read->camera.target == glm::vec3 { 1, 2, 3 });
     CHECK_FALSE(read->people); // As in saves made before people were kept
     CHECK(read->no_queue_signs.empty());
-    CHECK(parkfile::write_saved_park(*read) == bytes);
+    CHECK(parkfile::write_saved_park(&*read) == bytes);
 
     parkfile::SavedPark hidden = *read;
     hidden.no_queue_signs = { 7, 9 };
-    const auto again = parkfile::read_saved_park(parkfile::write_saved_park(hidden));
+    const auto again = parkfile::read_saved_park(parkfile::write_saved_park(&hidden));
     REQUIRE(again);
     CHECK(again->no_queue_signs == std::vector<save::model::ObjectId> { 7, 9 });
     CHECK_FALSE(again->shows); // None kept: read again from the original park
 
     hidden.shows = { { .ride = 4, .tricks = { { .name = "PonyShowIdle", .seconds = 4 }, { .name = "PonyShowHop", .seconds = 12, .invented = true } }, .order = { 1, 1 } } };
-    const auto shown = parkfile::read_saved_park(parkfile::write_saved_park(hidden));
+    const auto shown = parkfile::read_saved_park(parkfile::write_saved_park(&hidden));
     REQUIRE(shown);
     REQUIRE(shown->shows);
     REQUIRE(shown->shows->size() == 1);
@@ -104,7 +105,7 @@ TEST_CASE("a saved park reads back as written")
     hidden.goals.emplace();
     hidden.goals->objectives.objectives = { { .difficulty = 1, .prize_id = 5, .success = true } };
     hidden.goals->objectives.conditions = { { .kind = save::model::ConditionKind::ParkGuests, .completed = true, .value = 250 } };
-    const auto goals = parkfile::read_saved_park(parkfile::write_saved_park(hidden));
+    const auto goals = parkfile::read_saved_park(parkfile::write_saved_park(&hidden));
     REQUIRE(goals);
     REQUIRE(goals->goals);
     CHECK(goals->goals->objectives.objectives.at(0).success);
@@ -113,7 +114,7 @@ TEST_CASE("a saved park reads back as written")
     CHECK_FALSE(goals->research); // None kept: research starts again from the original park
 
     hidden.research = simulation::Research { .budget = { 20000 }, .spent = { 667 }, .boost = { 50000 }, .current = 12, .previous = 9, .priorities = { 0.5f, 1.0f }, .since_part = 3.5f, .invented = { 9 }, .invented_at = { 1234.5f }, .focus = 12, .set_aside = { { .id = 7, .spent = units::Money { 400 } } } };
-    const auto research = parkfile::read_saved_park(parkfile::write_saved_park(hidden));
+    const auto research = parkfile::read_saved_park(parkfile::write_saved_park(&hidden));
     REQUIRE(research);
     REQUIRE(research->research);
     CHECK(research->research->budget == units::Money { 20000 });
@@ -130,18 +131,18 @@ TEST_CASE("a saved park reads back as written")
     CHECK(research->research->set_aside[0].spent == units::Money { 400 });
 
     hidden.broken_items = { 42, 43 };
-    const auto broken = parkfile::read_saved_park(parkfile::write_saved_park(hidden));
+    const auto broken = parkfile::read_saved_park(parkfile::write_saved_park(&hidden));
     REQUIRE(broken);
     CHECK(broken->broken_items == std::vector<u64> { 42, 43 });
     CHECK_FALSE(broken->waterfalls); // None kept: read again from the original park
 
     hidden.waterfalls.emplace(); // All the park's waterfalls deleted
-    const auto dry = parkfile::read_saved_park(parkfile::write_saved_park(hidden));
+    const auto dry = parkfile::read_saved_park(parkfile::write_saved_park(&hidden));
     REQUIRE(dry);
     REQUIRE(dry->waterfalls);
     CHECK(dry->waterfalls->empty());
     hidden.waterfalls->push_back({ .lip_left = { 1, 9, 2 }, .lip_right = { 1, 9, 6 }, .bottom = { 5, 3, 4 }, .flow = { 1, 0, 0 } });
-    const auto falls = parkfile::read_saved_park(parkfile::write_saved_park(hidden));
+    const auto falls = parkfile::read_saved_park(parkfile::write_saved_park(&hidden));
     REQUIRE(falls);
     REQUIRE(falls->waterfalls);
     REQUIRE(falls->waterfalls->size() == 1);
@@ -149,7 +150,7 @@ TEST_CASE("a saved park reads back as written")
     CHECK(falls->flower_beds.empty());
 
     hidden.flower_beds = { { .object_ref = 42, .water = 7.5f } };
-    const auto beds = parkfile::read_saved_park(parkfile::write_saved_park(hidden));
+    const auto beds = parkfile::read_saved_park(parkfile::write_saved_park(&hidden));
     REQUIRE(beds);
     REQUIRE(beds->flower_beds.size() == 1);
     CHECK(beds->flower_beds.front().object_ref == 42);
@@ -167,7 +168,7 @@ TEST_CASE("a saved park keeps its money and park history, the ledger's month and
     park.progress.week_intake = 6;
     park.progress.week_income = 750;
     park.progress.week_cash = 99'000;
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE(read);
     const parkfile::SavedProgress& p = read->progress;
     REQUIRE(p.ledger.size() == 2);
@@ -188,15 +189,15 @@ TEST_CASE("a saved park keeps its money and park history, the ledger's month and
 TEST_CASE("a saved park keeps its day mode")
 {
     parkfile::SavedPark park = small_park();
-    const auto old = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto old = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE(old);
     CHECK_FALSE(old->day_mode); // As in saves made before the mode was kept
     park.day_mode = simulation::DayMode::AlwaysNight;
-    const auto night = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto night = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE(night);
     CHECK(night->day_mode == simulation::DayMode::AlwaysNight);
     park.day_mode = static_cast<simulation::DayMode>(7);
-    const auto odd = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto odd = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE(odd);
     CHECK(odd->day_mode == simulation::DayMode::ParkHours);
 }
@@ -204,11 +205,11 @@ TEST_CASE("a saved park keeps its day mode")
 TEST_CASE("a park where a cheat was used still says so once saved and loaded")
 {
     parkfile::SavedPark park = small_park();
-    const auto honest = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto honest = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE(honest);
     CHECK_FALSE(honest->cheats_used);
     park.cheats_used = true;
-    const auto cheated = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto cheated = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE(cheated);
     CHECK(cheated->cheats_used);
 }
@@ -216,11 +217,11 @@ TEST_CASE("a park where a cheat was used still says so once saved and loaded")
 TEST_CASE("a saved park keeps its running campaigns")
 {
     parkfile::SavedPark park = small_park();
-    const auto none = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto none = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE(none);
     CHECK(none->campaigns.empty());
     park.campaigns = { { .kind = save::model::CampaignKind::AttractionVouchers, .attraction = 41, .start = 900, .end = 1260 }, { .kind = save::model::CampaignKind::Advertising, .start = 990, .end = 1080 } };
-    const auto running = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto running = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE(running);
     REQUIRE(running->campaigns.size() == 2);
     CHECK(running->campaigns[0].kind == save::model::CampaignKind::AttractionVouchers);
@@ -233,11 +234,11 @@ TEST_CASE("a saved park keeps its running campaigns")
 TEST_CASE("a saved park keeps where its firework displays stand in their day")
 {
     parkfile::SavedPark park = small_park();
-    const auto older = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto older = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE(older);
     CHECK_FALSE(older->displays.has_value()); // Stand as the original park has them
     park.displays = std::vector<particles::DisplayState> { { .played_today = true, .playing_at = 12.5f }, { .played_today = true, .posted_message = true }, { } };
-    const auto kept = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto kept = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE(kept);
     REQUIRE(kept->displays.has_value());
     REQUIRE(kept->displays->size() == 3);
@@ -251,7 +252,8 @@ TEST_CASE("a saved park keeps where its firework displays stand in their day")
 
 TEST_CASE("a cut or changed saved park is refused")
 {
-    auto bytes = parkfile::write_saved_park(small_park());
+    const auto saved_park_2 = small_park();
+    auto bytes = parkfile::write_saved_park(&saved_park_2);
     CHECK_FALSE(parkfile::read_saved_park(std::span(bytes).first(bytes.size() - 1)));
     // The first chunk's layout hash, just after its header.
     bytes[16 + 16] ^= std::byte { 1 };
@@ -289,14 +291,14 @@ TEST_CASE("a member named to be kept as -1 for none is kept as the plain number,
     CHECK(parkfile::detail::layout_hash<Kept>() == parkfile::detail::layout_hash<Plain>());
     const auto round_trip = [](const Kept& kept) {
         parkfile::detail::Writer w;
-        parkfile::detail::put(w, kept);
+        parkfile::detail::put(&w, kept);
         const auto bytes = w.take();
         parkfile::detail::Reader r(bytes);
         const auto plain = std::pair { r.number<i32>(), r.number<f32>() };
         CHECK(r.number<u8>() == (kept.flagged ? 1 : 0));
         parkfile::detail::Reader again(bytes);
         Kept read { .place = 99, .since = units::Seconds { 99 }, .flagged = 99 };
-        parkfile::detail::get(again, read);
+        parkfile::detail::get(&again, read);
         CHECK(again.ok());
         CHECK(again.left() == 0);
         return std::pair { plain, read };
@@ -322,7 +324,7 @@ TEST_CASE("a member named to be kept as -1 for none is kept as the plain number,
     const auto bytes = w.take();
     parkfile::detail::Reader r(bytes);
     Kept odd { .place = 1, .since = units::Seconds { 1 } };
-    parkfile::detail::get(r, odd);
+    parkfile::detail::get(&r, odd);
     CHECK_FALSE(odd.place);
     CHECK_FALSE(odd.since);
 }
@@ -346,7 +348,8 @@ TEST_CASE("a save keeps the park's objects and those the player built, platforms
     flat.base.spot = save::model::PlacementSpot { .object = 15 };
     flat.stations.emplace_back().entrance_spot = save::model::PlacementSpot { .object = 16 };
     rides.stalls.emplace_back().base.spot = save::model::PlacementSpot { .object = 18 };
-    const auto kept = parkfile::kept_objects(objects, 2, { 17 }, paths, rides);
+    const std::unordered_set<u64> placed { 17 };
+    const auto kept = parkfile::kept_objects(objects, 2, &placed, paths, &rides);
     REQUIRE(kept.size() == 9);
     CHECK(kept[0].id == 10);
     CHECK(kept[1].id == 11);
@@ -370,9 +373,10 @@ TEST_CASE("a save keeps each ride's music, fence, and the styles of its entrance
     // Its doors' styles are those of the objects placed for them.
     park.objects.push_back({ .id = 50, .symbol = "GardenEntrance", .overlay = "Style/Themed/Garden/Garden" });
     park.objects.push_back({ .id = 51, .symbol = "CastleExit", .overlay = "Style/Themed/Castle/Castle" });
-    park.objects = parkfile::kept_objects(park.objects, 1, { }, park.paths, park.rides);
+    const std::unordered_set<u64> none_placed;
+    park.objects = parkfile::kept_objects(park.objects, 1, &none_placed, park.paths, &park.rides);
 
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     REQUIRE(read->rides.rides.size() == 1);
     const save::model::Ride& back = read->rides.rides.front();
@@ -433,8 +437,9 @@ TEST_CASE("a save keeps the guests and staff, and loading puts them back")
     r.ctx().emplace<PassportRules>(PassportRules { .stamps_for_gift = 7, .gift = "Badge:cid", .gift_cost = { 150 } });
 
     parkfile::SavedPark park = small_park();
-    park.people = parkfile::keep_people(world, model, { { ann, 1 }, { sweeper, 0 } });
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const std::unordered_map<entt::entity, i32> looks { { ann, 1 }, { sweeper, 0 } };
+    park.people = parkfile::keep_people(&world, model, &looks);
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     REQUIRE(read->people);
     const parkfile::SavedPeople& people = *read->people;
@@ -467,7 +472,7 @@ TEST_CASE("a save keeps the guests and staff, and loading puts them back")
 
     SimWorld loaded;
     auto& l = loaded.registry;
-    const auto guests = parkfile::place_guests(loaded, people);
+    const auto guests = parkfile::place_guests(&loaded, &people);
     REQUIRE(guests.size() == 2);
     const usize first = people.guests[0].look == 1 ? 0 : 1; // Ann's place
     const entt::entity ann2 = guests[first];
@@ -500,13 +505,13 @@ TEST_CASE("a save keeps the guests and staff, and loading puts them back")
     // As start_guests leaves them, walking.
     for (const entt::entity e : guests)
         l.emplace<Errand>(e);
-    parkfile::place_parties(loaded, people, guests);
+    parkfile::place_parties(&loaded, &people, guests);
     REQUIRE(l.all_of<Member>(ann2));
     const auto& together = l.get<Party>(l.get<Member>(ann2).party);
     CHECK(together.leader == bob2);
     CHECK(l.get<Errand>(ann2).kind == ErrandKind::Following);
     // No paths to walk on here, so the sweeper is not placed.
-    CHECK(parkfile::place_staff(loaded, people) == std::vector<entt::entity> { entt::null });
+    CHECK(parkfile::place_staff(&loaded, &people) == std::vector<entt::entity> { entt::null });
 }
 
 TEST_CASE("a save keeps its swimmers in the pool of their changing room")
@@ -531,17 +536,18 @@ TEST_CASE("a save keeps its swimmers in the pool of their changing room")
     r.emplace<Swimmer>(dee, Swimmer { .changed = true, .left = { 42 }, .goal = { 5, -1, 7 }, .in_water = true, .spot = std::optional { 2 }, .place = std::optional { 1 }, .use = PoolUse::Lounge, .waited = { 3 } });
 
     parkfile::SavedPark park = small_park();
-    park.people = parkfile::keep_people(world, { }, { });
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const std::unordered_map<entt::entity, i32> no_looks;
+    park.people = parkfile::keep_people(&world, { }, &no_looks);
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     SimWorld loaded;
     auto& l = loaded.registry;
     room_at(l, 1);
     const entt::entity room2 = room_at(l, 2);
-    const auto guests = parkfile::place_guests(loaded, *read->people);
+    const auto guests = parkfile::place_guests(&loaded, &*read->people);
     REQUIRE(guests.size() == 1);
     l.emplace<Errand>(guests[0]); // As start_guests leaves them, walking
-    CHECK(parkfile::place_swimmers(loaded, *read->people, guests) == 1);
+    CHECK(parkfile::place_swimmers(&loaded, &*read->people, guests) == 1);
     CHECK(l.get<Errand>(guests[0]).kind == ErrandKind::Swimming);
     CHECK(l.get<Errand>(guests[0]).target == room2);
     CHECK(l.get<Pose>(guests[0]).position == glm::vec3 { 5, -1, 6 });
@@ -575,8 +581,9 @@ TEST_CASE("a loaded swimmer heads for no slide, the one they were saved heading 
     r.emplace<Swimmer>(dee, Swimmer { .changed = true, .left = { 42 }, .slide = slide, .room = room });
 
     parkfile::SavedPark park = small_park();
-    park.people = parkfile::keep_people(world, { }, { });
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const std::unordered_map<entt::entity, i32> no_looks;
+    park.people = parkfile::keep_people(&world, { }, &no_looks);
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     SimWorld loaded;
     auto& l = loaded.registry;
@@ -585,10 +592,10 @@ TEST_CASE("a loaded swimmer heads for no slide, the one they were saved heading 
         static_cast<void>(l.create());
     const entt::entity room2 = l.create();
     l.emplace<PoolDoor>(room2, PoolDoor { .col = 2, .row = 3 });
-    const auto guests = parkfile::place_guests(loaded, *read->people);
+    const auto guests = parkfile::place_guests(&loaded, &*read->people);
     REQUIRE(guests.size() == 1);
     l.emplace<Errand>(guests[0]);
-    CHECK(parkfile::place_swimmers(loaded, *read->people, guests) == 1);
+    CHECK(parkfile::place_swimmers(&loaded, &*read->people, guests) == 1);
     const Swimmer& swimmer = l.get<Swimmer>(guests[0]);
     CHECK(swimmer.slide == entt::null);
     CHECK(swimmer.room == entt::null);
@@ -613,9 +620,10 @@ TEST_CASE("a save keeps the enclosures with their fences' wear, animal houses wi
     save::model::EnclosureMap map { .cols = 2, .rows = 1, .tiles = { std::optional { 0 }, std::nullopt }, .fences = { "Wood" }, .wear = { save::model::FenceWear::Broken, save::model::FenceWear::Sound } };
 
     parkfile::SavedPark park = small_park();
-    park.people = parkfile::keep_people(world, { }, { });
-    park.animals = parkfile::keep_animals(world, map);
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const std::unordered_map<entt::entity, i32> no_looks;
+    park.people = parkfile::keep_people(&world, { }, &no_looks);
+    park.animals = parkfile::keep_animals(&world, map);
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     REQUIRE(read->animals);
     CHECK(std::ranges::equal(read->animals->enclosures.tiles, std::vector<std::optional<i32>> { 0, std::nullopt }));
@@ -624,8 +632,8 @@ TEST_CASE("a save keeps the enclosures with their fences' wear, animal houses wi
 
     SimWorld loaded;
     auto& l = loaded.registry;
-    const auto staff = parkfile::place_staff(loaded, *read->people);
-    parkfile::place_animals(loaded, *read->animals, staff);
+    const auto staff = parkfile::place_staff(&loaded, &*read->people);
+    parkfile::place_animals(&loaded, &*read->animals, staff);
     const auto keepers = l.view<const Staff, const KeeperDuty>();
     REQUIRE(std::ranges::distance(keepers) == 1);
     const entt::entity keeper2 = keepers.front();
@@ -659,15 +667,16 @@ TEST_CASE("a save keeps an animal's toys, the thoughts guests had about it and i
     r.get<Toy>(ball).player = yak;
 
     parkfile::SavedPark park = small_park();
-    park.people = parkfile::keep_people(world, { }, { });
-    park.animals = parkfile::keep_animals(world, { });
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const std::unordered_map<entt::entity, i32> no_looks;
+    park.people = parkfile::keep_people(&world, { }, &no_looks);
+    park.animals = parkfile::keep_animals(&world, { });
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     REQUIRE(read->animals);
 
     SimWorld loaded;
     auto& l = loaded.registry;
-    parkfile::place_animals(loaded, *read->animals, parkfile::place_staff(loaded, *read->people));
+    parkfile::place_animals(&loaded, &*read->animals, parkfile::place_staff(&loaded, &*read->people));
     const auto animals = l.view<const Animal>();
     REQUIRE(std::ranges::distance(animals) == 1);
     const entt::entity yak2 = animals.front();
@@ -701,13 +710,14 @@ TEST_CASE("a save keeps the house a keeper is filling the troughs of")
     const entt::entity other = r.get<KeeperDuty>(add_animal_house(world, { .object = 8, .enclosure = std::optional { 0 }, .troughs = { 3, 0, 3 } }, { 3, 0, 1 })).house;
     r.get<KeeperDuty>(keeper) = { .house = r.get<KeeperDuty>(keeper).house, .job = KeeperJob::Filling, .goal = { 3, 0, 3 }, .target = other, .busy = { 2 } };
     parkfile::SavedPark park = small_park();
-    park.people = parkfile::keep_people(world, { }, { });
-    park.animals = parkfile::keep_animals(world, { });
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const std::unordered_map<entt::entity, i32> no_looks;
+    park.people = parkfile::keep_people(&world, { }, &no_looks);
+    park.animals = parkfile::keep_animals(&world, { });
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     SimWorld loaded;
     auto& l = loaded.registry;
-    parkfile::place_animals(loaded, *read->animals, parkfile::place_staff(loaded, *read->people));
+    parkfile::place_animals(&loaded, &*read->animals, parkfile::place_staff(&loaded, &*read->people));
     const auto filling = std::ranges::find_if(l.view<const KeeperDuty>(), [&](entt::entity k) { return l.get<const KeeperDuty>(k).job == KeeperJob::Filling; });
     REQUIRE(filling != l.view<const KeeperDuty>().end());
     CHECK(l.get<AnimalHouse>(l.get<const KeeperDuty>(*filling).target).object == 8);
@@ -724,12 +734,12 @@ TEST_CASE("a save keeps the animals' families, ages, pregnancies and births unde
     (void)add_animal(world, { .species = "zebu", .name = "Zack Jr", .adult = false, .male = true, .mother = mother, .father = father, .generation = 2, .age = units::Seconds { 40 }, .grows_up = units::Seconds { 90 }, .origin = AnimalOrigin::Bred }, { 3, 0, 1 });
     r.destroy(father);
     parkfile::SavedPark park = small_park();
-    park.animals = parkfile::keep_animals(world, { });
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    park.animals = parkfile::keep_animals(&world, { });
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     SimWorld loaded;
     auto& l = loaded.registry;
-    parkfile::place_animals(loaded, *read->animals, { });
+    parkfile::place_animals(&loaded, &*read->animals, { });
     const auto named = [&](std::string_view name) {
         const auto view = l.view<const Animal>();
         const auto found = std::ranges::find_if(view, [&](entt::entity e) { return view.get<const Animal>(e).name == name; });
@@ -767,12 +777,12 @@ TEST_CASE("a save keeps a chase under way and the bodies of killed animals, sink
     r.emplace<Carcass>(body, Carcass { .species = "gnu", .adult = false, .male = true, .left = units::Seconds { 300 }, .sunk = units::Distance { 0.5f } });
     r.emplace<Pose>(body, Pose { .position = { 3, 0.25f, 2 }, .heading = units::Radians { 1.5f } });
     parkfile::SavedPark park = small_park();
-    park.animals = parkfile::keep_animals(world, { });
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    park.animals = parkfile::keep_animals(&world, { });
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     SimWorld loaded;
     auto& l = loaded.registry;
-    parkfile::place_animals(loaded, *read->animals, { });
+    parkfile::place_animals(&loaded, &*read->animals, { });
     const auto named = [&](std::string_view name) {
         const auto view = l.view<const Animal>();
         const auto found = std::ranges::find_if(view, [&](entt::entity e) { return view.get<const Animal>(e).name == name; });
@@ -806,7 +816,7 @@ TEST_CASE("a save keeps the pools, their extras and changing rooms")
     park.pools = park::pools::PoolMap { { { .col = 3, .row = 4, .kind = park::pools::PoolKind::Jacuzzi, .surface = 6, .depth = 3 } },
                                         { { .symbol = "Lamp", .overlay = "Pools/Own", .col = 3, .row = 4, .side = rct3::park::Side { 2 }, .refund = units::Money { -5 }, .fit = { .side = true, .step = 1 } } },
                                         { { .symbol = "Hut", .overlay = "Style/Own", .col = 2, .row = 4, .side = rct3::park::Side { 1 }, .ticket = 250, .open = true, .saved = { .guests = 40, .takings = { 8000 }, .broken = true, .inspect_every = 0, .since_inspection = units::Seconds { 75 }, .fluid_left = { 0.25f } } } } };
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     REQUIRE(read->pools);
     REQUIRE(read->pools->squares.size() == 1);
@@ -828,10 +838,11 @@ TEST_CASE("a save keeps the pools, their extras and changing rooms")
     CHECK(r.saved.fluid_left.value == doctest::Approx(0.25f));
     // A room never inspected comes back never inspected.
     park.pools->rooms[0].saved.since_inspection.reset();
-    const auto never = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto never = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(never, (never ? "" : never.error()));
     CHECK_FALSE(never->pools->rooms[0].saved.since_inspection.has_value());
-    CHECK_FALSE(parkfile::read_saved_park(parkfile::write_saved_park(small_park()))->pools);
+    const parkfile::SavedPark plain = small_park();
+    CHECK_FALSE(parkfile::read_saved_park(parkfile::write_saved_park(&plain))->pools);
 }
 
 TEST_CASE("a save keeps a person's switches and a ride's call for a mechanic")
@@ -843,10 +854,11 @@ TEST_CASE("a save keeps a person's switches and a ride's call for a mechanic")
     model.staff.resize(1);
     model.staff[0].person.highlight = true;
     const simulation::SimWorld world;
-    park.people = parkfile::keep_people(world, model, { });
+    const std::unordered_map<entt::entity, i32> no_looks;
+    park.people = parkfile::keep_people(&world, model, &no_looks);
     park.rides.rides.resize(1);
     park.rides.rides[0].base.mechanic_asked = true;
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     REQUIRE(read->people);
     CHECK(read->people->model.guests[0].person.thoughts_to_console);
@@ -865,16 +877,16 @@ TEST_CASE("a save keeps the litter on the paths, and loading lays it again")
     world.registry.emplace<Litter>(world.registry.create(), Litter { .node = tile, .age = { 5 }, .vomit = true });
 
     parkfile::SavedPark park = small_park();
-    CHECK_FALSE(parkfile::read_saved_park(parkfile::write_saved_park(park))->litter); // As in saves made before litter was kept
-    park.litter = parkfile::keep_litter(world);
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    CHECK_FALSE(parkfile::read_saved_park(parkfile::write_saved_park(&park))->litter); // As in saves made before litter was kept
+    park.litter = parkfile::keep_litter(&world);
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     REQUIRE(read->litter);
     REQUIRE(read->litter->size() == 2);
 
     SimWorld loaded;
     const auto again = loaded.paths.add({ 2, 1, 0 });
-    CHECK(parkfile::place_litter(loaded, *read->litter) == 2);
+    CHECK(parkfile::place_litter(&loaded, *read->litter) == 2);
     std::vector<std::tuple<u8, f32, bool>> lying;
     for (const auto [e, litter] : loaded.registry.view<const Litter>().each())
     {
@@ -886,7 +898,7 @@ TEST_CASE("a save keeps the litter on the paths, and loading lays it again")
 
     // Swept clean, it stays clean: an empty list is kept, not the original park's litter.
     park.litter.emplace();
-    const auto swept = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const auto swept = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE(swept);
     CHECK(swept->litter);
     CHECK(swept->litter->empty());
@@ -917,7 +929,8 @@ TEST_CASE("a save keeps who waits in a ride's queue, in order, and how long they
         r.emplace<Wallet>(g);
     }
     parkfile::SavedPark park = small_park();
-    park.people = parkfile::keep_people(world, { }, { });
+    const std::unordered_map<entt::entity, i32> no_looks;
+    park.people = parkfile::keep_people(&world, { }, &no_looks);
     // The one the save numbers second got there first, though both stand on the one tile: loading, which lines
     // up those on a tile as it numbers them, would have it the other way round.
     const bool ann_first = park.people->guests.at(0).visitor.name == "Ann";
@@ -926,17 +939,17 @@ TEST_CASE("a save keeps who waits in a ride's queue, in order, and how long they
     r.emplace<Errand>(front, Errand { .kind = ErrandKind::Queueing, .target = ride, .queued = { 90 } });
     r.emplace<Errand>(back, Errand { .kind = ErrandKind::Queueing, .target = ride, .queued = { 30 } });
     r.get<CycleRide>(ride).queue = { front, back };
-    park.queues = parkfile::keep_queues(world);
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    park.queues = parkfile::keep_queues(&world);
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     REQUIRE(read->queues.size() == 1);
     CHECK(read->queues[0].ride == 77);
 
     SimWorld loaded;
     const auto [again, _] = make_world(loaded);
-    const auto guests = parkfile::place_guests(loaded, *read->people);
+    const auto guests = parkfile::place_guests(&loaded, &*read->people);
     start_guests(loaded);
-    CHECK(parkfile::place_queues(loaded, read->queues, guests) == 2);
+    CHECK(parkfile::place_queues(&loaded, read->queues, guests) == 2);
     // Guests are numbered as the save goes through them, so they are told by name.
     const auto& line = loaded.registry.get<CycleRide>(again).queue;
     REQUIRE(line.size() == 2);
@@ -968,13 +981,14 @@ TEST_CASE("a save keeps a mechanic at work on a ride, and one on the way is sent
     r.emplace<Pose>(walking);
 
     parkfile::SavedPark park = small_park();
-    park.people = parkfile::keep_people(world, { }, { });
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const std::unordered_map<entt::entity, i32> no_looks;
+    park.people = parkfile::keep_people(&world, { }, &no_looks);
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
 
     SimWorld loaded;
     const entt::entity ride2 = make_world(loaded);
-    const auto staff = parkfile::place_staff(loaded, *read->people);
+    const auto staff = parkfile::place_staff(&loaded, &*read->people);
     REQUIRE(staff.size() == 2);
     auto& l = loaded.registry;
     const bool first_fixing = l.get<Staff>(staff[0]).busy.value > 0;
@@ -990,7 +1004,7 @@ TEST_CASE("a save keeps a mechanic at work on a ride, and one on the way is sent
     // With the ride gone, the job is dropped.
     SimWorld bare;
     bare.paths.add({ 0, 0, 0 });
-    for (const entt::entity e : parkfile::place_staff(bare, *read->people))
+    for (const entt::entity e : parkfile::place_staff(&bare, &*read->people))
     {
         CHECK(bare.registry.get<Staff>(e).busy.value == 0);
         CHECK(bare.registry.get<Staff>(e).job == StaffJob::None);
@@ -1035,17 +1049,18 @@ TEST_CASE("a save keeps where a ride is in its cycle, its trains on the track an
     fleet.riders[1] = { rider };
 
     parkfile::SavedPark park = small_park();
-    park.people = parkfile::keep_people(world, { }, { });
-    park.runs = parkfile::keep_runs(world);
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const std::unordered_map<entt::entity, i32> no_looks;
+    park.people = parkfile::keep_people(&world, { }, &no_looks);
+    park.runs = parkfile::keep_runs(&world);
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     REQUIRE(read->runs.size() == 1);
 
     SimWorld loaded;
     const entt::entity again = make_world(loaded, 2);
-    const auto guests = parkfile::place_guests(loaded, *read->people);
+    const auto guests = parkfile::place_guests(&loaded, &*read->people);
     start_guests(loaded);
-    CHECK(parkfile::place_runs(loaded, read->runs, guests) == 1);
+    CHECK(parkfile::place_runs(&loaded, read->runs, guests) == 1);
     auto& l = loaded.registry;
     const auto& cycle2 = l.get<CycleRide>(again);
     CHECK(cycle2.phase == RidePhase::Running);
@@ -1067,14 +1082,14 @@ TEST_CASE("a save keeps where a ride is in its cycle, its trains on the track an
     // Rebuilt with one train, the ride starts afresh.
     SimWorld rebuilt;
     const entt::entity other = make_world(rebuilt, 1);
-    const auto guests3 = parkfile::place_guests(rebuilt, *read->people);
+    const auto guests3 = parkfile::place_guests(&rebuilt, &*read->people);
     start_guests(rebuilt);
-    CHECK(parkfile::place_runs(rebuilt, read->runs, guests3) == 0);
+    CHECK(parkfile::place_runs(&rebuilt, read->runs, guests3) == 0);
     CHECK(rebuilt.registry.get<CycleRide>(other).phase == RidePhase::Loading);
 
     // A crashed train keeps nothing of its ride.
     fleet.trains[0].crashed = true;
-    CHECK(parkfile::keep_runs(world).empty());
+    CHECK(parkfile::keep_runs(&world).empty());
 }
 
 TEST_CASE("a save keeps where the run has got: its tick, its rolls, and each one's entity and dice")
@@ -1116,9 +1131,10 @@ TEST_CASE("a save keeps where the run has got: its tick, its rolls, and each one
     (void)random::next(world.gameplay);
 
     parkfile::SavedPark park = small_park();
-    park.people = parkfile::keep_people(world, { }, { });
-    park.simulation = parkfile::keep_simulation(world, units::Seconds { 0.125f });
-    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(park));
+    const std::unordered_map<entt::entity, i32> no_looks;
+    park.people = parkfile::keep_people(&world, { }, &no_looks);
+    park.simulation = parkfile::keep_simulation(&world, units::Seconds { 0.125f });
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     REQUIRE(read->simulation);
     CHECK(read->simulation->seed == random::Seed { 7 });
@@ -1127,11 +1143,11 @@ TEST_CASE("a save keeps where the run has got: its tick, its rolls, and each one
     SimWorld loaded;
     loaded.seed = read->simulation->seed;
     auto& l = loaded.registry;
-    const auto placed = parkfile::place_guests(loaded, *read->people);
+    const auto placed = parkfile::place_guests(&loaded, &*read->people);
     const auto [stall2, gate2] = make_world(loaded);
     start_guests(loaded); // Which gives them fresh dice
-    parkfile::place_guest_dice(loaded, *read->people, placed);
-    parkfile::place_simulation(loaded, *read->simulation);
+    parkfile::place_guest_dice(&loaded, &*read->people, placed);
+    parkfile::place_simulation(&loaded, &*read->simulation);
     CHECK(loaded.tick == 1234);
     CHECK(loaded.gameplay == world.gameplay);
     // Each as the entity they were, in the order the save keeps them.

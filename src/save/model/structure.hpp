@@ -62,6 +62,6 @@ namespace rct3::save::model
     [[nodiscard]] std::expected<Structure, StructureError> read_structure(std::span<const std::byte> data);
 
     /// Brings the heights down so the lowest item stands at 0.
-    void rebase_heights(Structure& structure);
+    void rebase_heights(Structure* structure);
 
 } // namespace rct3::save::model

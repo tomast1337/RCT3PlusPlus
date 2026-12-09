@@ -45,7 +45,7 @@ namespace rct3::save
 
     [[nodiscard]] const char* to_string(SummaryError e) noexcept;
 
-    [[nodiscard]] std::expected<SaveSummary, SummaryError> read_summary(const SaveFile& file);
+    [[nodiscard]] std::expected<SaveSummary, SummaryError> read_summary(const SaveFile* file);
     /// Reads the container without checking its checksum, as a list of saves does.
     [[nodiscard]] std::expected<SaveSummary, SummaryError> read_summary(std::span<const std::byte> data);
 

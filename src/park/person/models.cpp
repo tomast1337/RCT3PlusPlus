@@ -114,7 +114,8 @@ namespace rct3::park::person
         {
             if (const auto it = open.find(path); it != open.end())
                 return it->second.get();
-            auto overlay = ovl::Overlay::load(parts.file(path));
+            const std::filesystem::path file = parts.file(path);
+            auto overlay = ovl::Overlay::load(&file);
             if (!overlay)
                 return nullptr;
             auto opened = std::make_unique<Open>(std::move(*overlay));
@@ -324,8 +325,8 @@ namespace rct3::park::person
         if (texture == textures.end())
             return { };
         if (!file->pixels)
-            file->pixels = ovl::texture::TexturePixels::index(file->overlay);
-        auto image = file->pixels->first_frame(texture->second);
+            file->pixels = ovl::texture::TexturePixels::index(&file->overlay);
+        auto image = file->pixels->first_frame(&texture->second);
         if (!image)
             return { };
         pictures_.emplace(key, std::move(*image));

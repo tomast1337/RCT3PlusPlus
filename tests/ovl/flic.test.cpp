@@ -92,7 +92,7 @@ TEST_CASE("revision 3 flics expose their frame numbers")
     std::vector<std::byte> payload;
     words(payload, { 7, 8, 9 });
     const auto overlay = load(make_file(3, item(3, 30.0f), row(0), chunk(payload)));
-    const auto items = read_flics(overlay, overlay.common());
+    const auto items = read_flics(&overlay, &overlay.common());
 
     REQUIRE(items.size() == 1);
     CHECK(items[0].address == 0);
@@ -112,7 +112,7 @@ TEST_CASE("revision 2 flics expose the image header and the chunk")
 {
     const auto payload = image_chunk();
     const auto overlay = load(make_file(2, item(1, 1.0f), row(0), chunk(payload)));
-    const auto items = read_flics(overlay, overlay.common());
+    const auto items = read_flics(&overlay, &overlay.common());
 
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].flic.has_value());
@@ -135,7 +135,7 @@ TEST_CASE("flic edge cases")
     SUBCASE("an image header whose row size does not follow from the format is not used")
     {
         const auto overlay = load(make_file(2, item(1, 1.0f), row(0), chunk(image_chunk(19, 60))));
-        const auto items = read_flics(overlay, overlay.common());
+        const auto items = read_flics(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         REQUIRE(items[0].flic.has_value());
         CHECK_FALSE(items[0].flic->image.has_value());
@@ -146,7 +146,7 @@ TEST_CASE("flic edge cases")
         std::vector<std::byte> payload;
         words(payload, { 1, 2 });
         const auto overlay = load(make_file(3, item(3, 1.0f), row(0), chunk(payload)));
-        const auto items = read_flics(overlay, overlay.common());
+        const auto items = read_flics(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         REQUIRE(items[0].flic.has_value());
         CHECK(items[0].flic->frames.empty());
@@ -156,7 +156,7 @@ TEST_CASE("flic edge cases")
     SUBCASE("a row without a chunk is unreadable")
     {
         const auto overlay = load(make_file(3, item(1, 1.0f), row(0, 0), { }));
-        const auto items = read_flics(overlay, overlay.common());
+        const auto items = read_flics(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].flic.has_value());
     }
@@ -166,7 +166,7 @@ TEST_CASE("flic edge cases")
         std::vector<std::byte> payload;
         words(payload, { 0 });
         const auto overlay = load(make_file(3, item(1, 1.0f), row(8), chunk(payload)));
-        const auto items = read_flics(overlay, overlay.common());
+        const auto items = read_flics(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].flic.has_value());
     }
@@ -176,6 +176,6 @@ TEST_CASE("flic edge cases")
         std::vector<std::byte> payload;
         words(payload, { 0 });
         const auto overlay = load(make_file(3, item(1, 1.0f), row(0), chunk(payload), "ftx"));
-        CHECK(read_flics(overlay, overlay.common()).empty());
+        CHECK(read_flics(&overlay, &overlay.common()).empty());
     }
 }

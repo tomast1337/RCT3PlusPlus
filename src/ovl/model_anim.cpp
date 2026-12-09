@@ -26,33 +26,33 @@ namespace rct3::ovl
         }
 
         // Splits `count` NUL-terminated strings off the front of `text`. False when the text runs out.
-        bool take_names(std::string_view& text, u32 count, std::vector<std::string_view>& out)
+        bool take_names(std::string_view* text, u32 count, std::vector<std::string_view>* out)
         {
-            out.reserve(count);
+            out->reserve(count);
             for (u32 i = 0; i < count; ++i)
             {
-                const usize end = text.find('\0');
+                const usize end = text->find('\0');
                 if (end == std::string_view::npos)
                     return false;
-                out.push_back(text.substr(0, end));
-                text.remove_prefix(end + 1);
+                out->push_back(text->substr(0, end));
+                text->remove_prefix(end + 1);
             }
             return true;
         }
 
-        std::optional<ModelAnim> read_one(const AddressSpace& space, const Part& part, usize row)
+        std::optional<ModelAnim> read_one(const AddressSpace* space, const Part* part, usize row)
         {
-            if (row >= part.loaders.extra.size() || part.loaders.extra[row].size() != 1)
+            if (row >= part->loaders.extra.size() || part->loaders.extra[row].size() != 1)
                 return std::nullopt;
-            const Chunk& chunk = part.loaders.extra[row][0];
-            if (chunk.file_offset > part.bytes.size() || part.bytes.size() - chunk.file_offset < chunk.size)
+            const Chunk& chunk = part->loaders.extra[row][0];
+            if (chunk.file_offset > part->bytes.size() || part->bytes.size() - chunk.file_offset < chunk.size)
             {
                 return std::nullopt;
             }
 
             // Header: f32 duration, u32 frame count, ptr and zero-filled hash arrays for the name lists, counts of
             // the lists (position bones, rotation bones, plain list, pair list), then the two sample pointers.
-            const auto header = space.bytes_at(part.loaders.entries[row].data, kHeaderSize);
+            const auto header = space->bytes_at(part->loaders.entries[row].data, kHeaderSize);
             if (!header)
                 return std::nullopt;
 
@@ -70,17 +70,17 @@ namespace rct3::ovl
             if (plain_count != 0 || pair_count != 0)
                 return std::nullopt;
 
-            std::string_view text(reinterpret_cast<const char*>(part.bytes.data()) + chunk.file_offset, chunk.size);
-            if (!take_names(text, position_count, anim.position_bones))
+            std::string_view text(reinterpret_cast<const char*>(part->bytes.data()) + chunk.file_offset, chunk.size);
+            if (!take_names(&text, position_count, &anim.position_bones))
                 return std::nullopt;
-            if (!take_names(text, rotation_count, anim.rotation_bones))
+            if (!take_names(&text, rotation_count, &anim.rotation_bones))
                 return std::nullopt;
 
             const usize position_total = usize { anim.frame_count } * position_count;
             const usize rotation_total = usize { anim.frame_count } * rotation_count;
             if (position_total != 0)
             {
-                const auto raw = space.bytes_at(u32_at(*header, 0x28), position_total * 12);
+                const auto raw = space->bytes_at(u32_at(*header, 0x28), position_total * 12);
                 if (!raw)
                     return std::nullopt;
                 anim.positions.resize(position_total);
@@ -88,7 +88,7 @@ namespace rct3::ovl
             }
             if (rotation_total != 0)
             {
-                const auto raw = space.bytes_at(u32_at(*header, 0x2c), rotation_total * 16);
+                const auto raw = space->bytes_at(u32_at(*header, 0x2c), rotation_total * 16);
                 if (!raw)
                     return std::nullopt;
                 anim.rotations.resize(rotation_total);
@@ -123,7 +123,7 @@ namespace rct3::ovl
             ModelAnimItem item;
             if (const auto it = names.find(entry.data); it != names.end())
                 item.name = it->second;
-            item.anim = read_one(space, part, row);
+            item.anim = read_one(&space, &part, row);
             items.push_back(std::move(item));
         }
         return items;

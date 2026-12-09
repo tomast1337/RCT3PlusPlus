@@ -59,12 +59,12 @@ namespace rct3::scene
             if (!added || !assets->install)
                 return found->second;
             const auto file = assets->install->find(std::format("{}.common.ovl", *overlay));
-            const auto read = file ? ovl::Overlay::load(*file) : std::unexpected(ovl::Error { });
+            const auto read = file ? ovl::Overlay::load(&*file) : std::unexpected(ovl::Error { });
             if (!read)
                 return found->second;
-            std::vector<ovl::SceneryItemEntry> items = ovl::read_scenery_items(*read, read->common());
+            std::vector<ovl::SceneryItemEntry> items = ovl::read_scenery_items(&*read, &read->common());
             if (auto unique = read->unique())
-                std::ranges::move(ovl::read_scenery_items(*read, *unique), std::back_inserter(items));
+                std::ranges::move(ovl::read_scenery_items(&*read, &*unique), std::back_inserter(items));
             found->second = rct3::park::queue_sign_item(items);
             return found->second;
         }

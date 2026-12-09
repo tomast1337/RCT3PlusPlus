@@ -374,19 +374,19 @@ namespace rct3::save
 
             // Reads one attribute, fixed or length-prefixed, from the cursor. Fails only when the framing runs past the
             // end of the cursor's data.
-            std::optional<Value> attribute(const Attribute& a, Cursor& c, usize depth)
+            std::optional<Value> attribute(const Attribute* a, Cursor* c, usize depth)
             {
-                if (a.size > 0)
+                if (a->size > 0)
                 {
-                    auto bytes = c.take(a.size);
+                    auto bytes = c->take(a->size);
                     if (!bytes)
                         return std::nullopt;
                     return fixed(a, *bytes, depth);
                 }
-                auto length = c.read_u32();
+                auto length = c->read_u32();
                 if (!length)
                     return std::nullopt;
-                auto bytes = c.take(*length);
+                auto bytes = c->take(*length);
                 if (!bytes)
                     return std::nullopt;
                 return variable(a, *bytes, depth);
@@ -399,9 +399,9 @@ namespace rct3::save
                 return v;
             }
 
-            Value fallback(std::span<const std::byte> bytes, const DecodeStats& before)
+            Value fallback(std::span<const std::byte> bytes, const DecodeStats* before)
             {
-                stats = before;
+                stats = *before;
                 ++stats.fallbacks;
                 return produce(Value::make_raw(bytes));
             }
@@ -413,13 +413,13 @@ namespace rct3::save
             }
 
             // Children of a compound type, decoded one after another from `c`. nullopt when the data is too short.
-            std::optional<std::vector<Value>> sequence(const std::vector<Attribute>& children, Cursor& c, usize depth)
+            std::optional<std::vector<Value>> sequence(const std::vector<Attribute>* children, Cursor* c, usize depth)
             {
                 std::vector<Value> out;
-                out.reserve(children.size());
-                for (const auto& child : children)
+                out.reserve(children->size());
+                for (const auto& child : *children)
                 {
-                    auto v = attribute(child, c, depth + 1);
+                    auto v = attribute(&child, c, depth + 1);
                     if (!v)
                         return std::nullopt;
                     out.push_back(std::move(*v));
@@ -428,46 +428,46 @@ namespace rct3::save
             }
 
             // One element of a list or array: the lone child, or a struct of several children.
-            std::optional<Value> element(const std::vector<Attribute>& children, Cursor& c, usize depth)
+            std::optional<Value> element(const std::vector<Attribute>* children, Cursor* c, usize depth)
             {
-                if (children.size() == 1)
-                    return attribute(children[0], c, depth + 1);
+                if (children->size() == 1)
+                    return attribute(&(*children)[0], c, depth + 1);
                 auto fields = sequence(children, c, depth);
                 if (!fields)
                     return std::nullopt;
                 std::vector<std::string_view> names;
-                names.reserve(children.size());
-                for (const auto& child : children)
+                names.reserve(children->size());
+                for (const auto& child : *children)
                     names.push_back(child.name);
                 ++stats.values;
                 return Value::make_struct(std::move(names), std::move(*fields));
             }
 
-            Value structure(const Attribute& a, std::span<const std::byte> bytes, usize depth)
+            Value structure(const Attribute* a, std::span<const std::byte> bytes, usize depth)
             {
                 const DecodeStats before = stats;
                 Cursor c(bytes);
-                auto fields = sequence(a.children, c, depth);
+                auto fields = sequence(&a->children, &c, depth);
                 if (!fields || !c.done())
-                    return fallback(bytes, before);
+                    return fallback(bytes, &before);
                 std::vector<std::string_view> names;
-                names.reserve(a.children.size());
-                for (const auto& child : a.children)
+                names.reserve(a->children.size());
+                for (const auto& child : a->children)
                     names.push_back(child.name);
                 return produce(Value::make_struct(std::move(names), std::move(*fields)));
             }
 
-            Value fixed(const Attribute& a, std::span<const std::byte> bytes, usize depth)
+            Value fixed(const Attribute* a, std::span<const std::byte> bytes, usize depth)
             {
                 if (depth > kMaxDepth)
-                    return fallback(bytes, stats);
+                    return fallback(bytes, &stats);
                 for (const auto& t : kScalarTypes)
                 {
-                    if (t.size != a.size || !iequals(a.type, t.name))
+                    if (t.size != a->size || !iequals(a->type, t.name))
                         continue;
                     return produce(scalar(t.scalar, bytes));
                 }
-                if (iequals(a.type, kStructType) && !a.children.empty())
+                if (iequals(a->type, kStructType) && !a->children.empty())
                     return structure(a, bytes, depth);
                 return opaque(bytes);
             }
@@ -505,21 +505,21 @@ namespace rct3::save
                 return Value::make_raw(b);
             }
 
-            Value variable(const Attribute& a, std::span<const std::byte> bytes, usize depth)
+            Value variable(const Attribute* a, std::span<const std::byte> bytes, usize depth)
             {
                 if (depth > kMaxDepth)
-                    return fallback(bytes, stats);
-                if (iequals(a.type, kStringType))
+                    return fallback(bytes, &stats);
+                if (iequals(a->type, kStringType))
                     return string(bytes);
-                if (iequals(a.type, kSymbolType))
+                if (iequals(a->type, kSymbolType))
                     return symbol(bytes);
-                if (iequals(a.type, kListType) || iequals(a.type, kArrayType))
+                if (iequals(a->type, kListType) || iequals(a->type, kArrayType))
                     return container(a, bytes, depth);
-                if (iequals(a.type, kStructType) && !a.children.empty())
+                if (iequals(a->type, kStructType) && !a->children.empty())
                     return structure(a, bytes, depth);
-                if (iequals(a.type, kCurveType))
+                if (iequals(a->type, kCurveType))
                     return curve(bytes);
-                if (iequals(a.type, kPathType))
+                if (iequals(a->type, kPathType))
                     return path(bytes);
                 return opaque(bytes);
             }
@@ -533,7 +533,7 @@ namespace rct3::save
                 {
                     const auto body = bytes.subspan(4);
                     if (body.size() % 2 != 0)
-                        return fallback(bytes, stats);
+                        return fallback(bytes, &stats);
                     return produce(Value::make_string(utf16le_to_utf8(body)));
                 }
                 std::string s;
@@ -550,39 +550,39 @@ namespace rct3::save
                 {
                     const auto ch = static_cast<u8>(b);
                     if (ch < 0x20 || ch > 0x7E)
-                        return fallback(bytes, stats);
+                        return fallback(bytes, &stats);
                     s += static_cast<char>(ch);
                 }
                 return produce(Value::make_string(std::move(s)));
             }
 
-            Value container(const Attribute& a, std::span<const std::byte> bytes, usize depth)
+            Value container(const Attribute* a, std::span<const std::byte> bytes, usize depth)
             {
                 const DecodeStats before = stats;
                 Cursor c(bytes);
                 const auto count = c.read_u32();
                 if (!count)
-                    return fallback(bytes, before);
+                    return fallback(bytes, &before);
 
                 usize min_element = 0;
-                for (const auto& child : a.children)
+                for (const auto& child : a->children)
                     min_element += child.size > 0 ? child.size : kVariableChildBytes;
                 // Every element consumes at least min_element bytes, so the count is bounded by the data. Elements that
                 // could be empty give no such bound and are only accepted for a count of zero.
                 if (min_element == 0 ? *count != 0 : *count > c.remaining() / min_element)
-                    return fallback(bytes, before);
+                    return fallback(bytes, &before);
 
                 std::vector<Value> items;
                 items.reserve(*count);
                 for (u32 i = 0; i < *count; ++i)
                 {
-                    auto v = element(a.children, c, depth);
+                    auto v = element(&a->children, &c, depth);
                     if (!v)
-                        return fallback(bytes, before);
+                        return fallback(bytes, &before);
                     items.push_back(std::move(*v));
                 }
                 if (!c.done())
-                    return fallback(bytes, before);
+                    return fallback(bytes, &before);
                 return produce(Value::make_list(std::move(items)));
             }
 
@@ -604,7 +604,7 @@ namespace rct3::save
                         return produce(Value::make_struct({ "first", "capacity", "values" }, std::move(v)));
                     }
                 }
-                return fallback(bytes, stats);
+                return fallback(bytes, &stats);
             }
 
             // Path: four u16 (count and three more), then `count` vector3.
@@ -631,7 +631,7 @@ namespace rct3::save
                         return produce(Value::make_struct({ "count", "word1", "word2", "word3", "points" }, std::move(head)));
                     }
                 }
-                return fallback(bytes, stats);
+                return fallback(bytes, &stats);
             }
         };
 
@@ -641,14 +641,14 @@ namespace rct3::save
         public:
             std::vector<std::byte> out;
 
-            bool attribute(const Attribute& a, const Value& v, usize depth)
+            bool attribute(const Attribute* a, const Value* v, usize depth)
             {
                 if (depth > kMaxDepth)
                     return false;
-                if (a.size > 0)
+                if (a->size > 0)
                 {
                     const usize start = out.size();
-                    return fixed(a, v, depth) && out.size() - start == a.size;
+                    return fixed(a, v, depth) && out.size() - start == a->size;
                 }
                 // Its length goes in front once its bytes are known.
                 const usize at = out.size();
@@ -661,12 +661,12 @@ namespace rct3::save
             }
 
             // A Struct's items as `children`, one each in order, under the same names.
-            bool sequence(const std::vector<Attribute>& children, const Value& v, usize depth)
+            bool sequence(const std::vector<Attribute>* children, const Value* v, usize depth)
             {
-                if (v.kind() != ValueKind::Struct || v.items().size() != children.size())
+                if (v->kind() != ValueKind::Struct || v->items().size() != children->size())
                     return false;
-                for (usize i = 0; i < children.size(); ++i)
-                    if (v.names()[i] != children[i].name || !attribute(children[i], v.items()[i], depth + 1))
+                for (usize i = 0; i < children->size(); ++i)
+                    if (v->names()[i] != (*children)[i].name || !attribute(&(*children)[i], &v->items()[i], depth + 1))
                         return false;
                 return true;
             }
@@ -684,94 +684,94 @@ namespace rct3::save
                     put(x);
             }
 
-            bool fixed(const Attribute& a, const Value& v, usize depth)
+            bool fixed(const Attribute* a, const Value* v, usize depth)
             {
-                if (v.kind() == ValueKind::Raw)
+                if (v->kind() == ValueKind::Raw)
                 {
-                    out.insert(out.end(), v.raw().begin(), v.raw().end());
+                    out.insert(out.end(), v->raw().begin(), v->raw().end());
                     return true;
                 }
                 for (const auto& t : kScalarTypes)
                 {
-                    if (t.size != a.size || !iequals(a.type, t.name))
+                    if (t.size != a->size || !iequals(a->type, t.name))
                         continue;
                     switch (t.scalar)
                     {
                         case Scalar::Bool:
-                            put(static_cast<u8>(v.as_bool()));
-                            return v.kind() == ValueKind::Bool;
+                            put(static_cast<u8>(v->as_bool()));
+                            return v->kind() == ValueKind::Bool;
                         case Scalar::I8:
                         case Scalar::U8:
-                            put(static_cast<u8>(v.as_integer()));
-                            return v.kind() == ValueKind::Integer;
+                            put(static_cast<u8>(v->as_integer()));
+                            return v->kind() == ValueKind::Integer;
                         case Scalar::U16:
-                            put(static_cast<u16>(v.as_integer()));
-                            return v.kind() == ValueKind::Integer;
+                            put(static_cast<u16>(v->as_integer()));
+                            return v->kind() == ValueKind::Integer;
                         case Scalar::I32:
                         case Scalar::U32:
-                            put(static_cast<u32>(v.as_integer()));
-                            return v.kind() == ValueKind::Integer;
+                            put(static_cast<u32>(v->as_integer()));
+                            return v->kind() == ValueKind::Integer;
                         case Scalar::F32:
-                            put(v.as_float());
-                            return v.kind() == ValueKind::Float;
+                            put(v->as_float());
+                            return v->kind() == ValueKind::Float;
                         case Scalar::Ref:
-                            put(v.as_reference());
-                            return v.kind() == ValueKind::Reference;
+                            put(v->as_reference());
+                            return v->kind() == ValueKind::Reference;
                         case Scalar::Vec3:
                         case Scalar::Orient:
                         case Scalar::Mat44:
-                            put_floats(v.floats());
-                            return v.kind() == (t.scalar == Scalar::Vec3 ? ValueKind::Vector3 : t.scalar == Scalar::Orient ? ValueKind::Orientation : ValueKind::Matrix44);
+                            put_floats(v->floats());
+                            return v->kind() == (t.scalar == Scalar::Vec3 ? ValueKind::Vector3 : t.scalar == Scalar::Orient ? ValueKind::Orientation : ValueKind::Matrix44);
                     }
                 }
-                return iequals(a.type, kStructType) && !a.children.empty() && sequence(a.children, v, depth);
+                return iequals(a->type, kStructType) && !a->children.empty() && sequence(&a->children, v, depth);
             }
 
-            bool variable(const Attribute& a, const Value& v, usize depth)
+            bool variable(const Attribute* a, const Value* v, usize depth)
             {
-                if (v.kind() == ValueKind::Raw)
+                if (v->kind() == ValueKind::Raw)
                 {
-                    out.insert(out.end(), v.raw().begin(), v.raw().end());
+                    out.insert(out.end(), v->raw().begin(), v->raw().end());
                     return true;
                 }
-                if (iequals(a.type, kStringType) && v.kind() == ValueKind::String)
+                if (iequals(a->type, kStringType) && v->kind() == ValueKind::String)
                 {
                     put(0xEFEFEFEFu);
-                    for (const char16_t u : strings::to_utf16(v.text()))
+                    for (const char16_t u : strings::to_utf16(v->text()))
                         put(static_cast<u16>(u));
                     return true;
                 }
-                if (iequals(a.type, kSymbolType) && v.kind() == ValueKind::String)
+                if (iequals(a->type, kSymbolType) && v->kind() == ValueKind::String)
                 {
-                    out.insert(out.end(), reinterpret_cast<const std::byte*>(v.text().data()), reinterpret_cast<const std::byte*>(v.text().data() + v.text().size()));
+                    out.insert(out.end(), reinterpret_cast<const std::byte*>(v->text().data()), reinterpret_cast<const std::byte*>(v->text().data() + v->text().size()));
                     return true;
                 }
-                if ((iequals(a.type, kListType) || iequals(a.type, kArrayType)) && v.kind() == ValueKind::List && !a.children.empty())
+                if ((iequals(a->type, kListType) || iequals(a->type, kArrayType)) && v->kind() == ValueKind::List && !a->children.empty())
                 {
-                    put(static_cast<u32>(v.items().size()));
-                    for (const Value& item : v.items())
-                        if (a.children.size() == 1 ? !attribute(a.children[0], item, depth + 1) : !sequence(a.children, item, depth))
+                    put(static_cast<u32>(v->items().size()));
+                    for (const Value& item : v->items())
+                        if (a->children.size() == 1 ? !attribute(&a->children[0], &item, depth + 1) : !sequence(&a->children, &item, depth))
                             return false;
                     return true;
                 }
-                if (iequals(a.type, kStructType) && !a.children.empty())
-                    return sequence(a.children, v, depth);
+                if (iequals(a->type, kStructType) && !a->children.empty())
+                    return sequence(&a->children, v, depth);
                 // The two small layouts, as the Decoder names their parts.
-                if (iequals(a.type, kCurveType) && v.kind() == ValueKind::Struct && v.items().size() == 3)
+                if (iequals(a->type, kCurveType) && v->kind() == ValueKind::Struct && v->items().size() == 3)
                 {
-                    const std::span<const f32> values = v.items()[2].floats();
-                    put(static_cast<i32>(v.items()[0].as_integer()));
-                    put(static_cast<u32>(v.items()[1].as_integer()));
+                    const std::span<const f32> values = v->items()[2].floats();
+                    put(static_cast<i32>(v->items()[0].as_integer()));
+                    put(static_cast<u32>(v->items()[1].as_integer()));
                     put(static_cast<u32>(values.size()));
                     put_floats(values);
                     return true;
                 }
-                if (iequals(a.type, kPathType) && v.kind() == ValueKind::Struct && v.items().size() == 5)
+                if (iequals(a->type, kPathType) && v->kind() == ValueKind::Struct && v->items().size() == 5)
                 {
                     for (usize i = 0; i < 4; ++i)
-                        put(static_cast<u16>(v.items()[i].as_integer()));
-                    const std::span<const Value> points = v.items()[4].items();
-                    if (points.size() != static_cast<usize>(v.items()[0].as_integer()) || !std::ranges::all_of(points, [](const Value& p) { return p.floats().size() == 3; }))
+                        put(static_cast<u16>(v->items()[i].as_integer()));
+                    const std::span<const Value> points = v->items()[4].items();
+                    if (points.size() != static_cast<usize>(v->items()[0].as_integer()) || !std::ranges::all_of(points, [](const Value& p) { return p.floats().size() == 3; }))
                         return false;
                     for (const Value& point : points)
                         put_floats(point.floats());
@@ -783,34 +783,34 @@ namespace rct3::save
 
     } // namespace
 
-    std::expected<std::vector<std::byte>, Error> encode_object(const Class& cls, const Value& fields)
+    std::expected<std::vector<std::byte>, Error> encode_object(const Class* cls, const Value* fields)
     {
         Encoder e;
-        if (fields.kind() != ValueKind::Struct || fields.items().size() != cls.attributes.size())
+        if (fields->kind() != ValueKind::Struct || fields->items().size() != cls->attributes.size())
             return std::unexpected(Error::ValueMismatch);
-        for (usize i = 0; i < cls.attributes.size(); ++i)
-            if (fields.names()[i] != cls.attributes[i].name || !e.attribute(cls.attributes[i], fields.items()[i], 0))
+        for (usize i = 0; i < cls->attributes.size(); ++i)
+            if (fields->names()[i] != cls->attributes[i].name || !e.attribute(&cls->attributes[i], &fields->items()[i], 0))
                 return std::unexpected(Error::ValueMismatch);
         return std::move(e.out);
     }
 
-    std::expected<DecodedObject, Error> decode_object(const SaveFile& file, const Object& object)
+    std::expected<DecodedObject, Error> decode_object(const SaveFile* file, const Object* object)
     {
-        if (object.class_index >= file.classes.size())
+        if (object->class_index >= file->classes.size())
             return std::unexpected(Error::BadClassIndex);
-        if (object.bytes.size() < 12)
+        if (object->bytes.size() < 12)
             return std::unexpected(Error::BadObjectTable);
-        const Class& cls = file.classes[object.class_index];
+        const Class& cls = file->classes[object->class_index];
 
         Decoder d;
-        Cursor c(object.payload());
+        Cursor c(object->payload());
         std::vector<std::string_view> names;
         std::vector<Value> values;
         names.reserve(cls.attributes.size());
         values.reserve(cls.attributes.size());
         for (const auto& a : cls.attributes)
         {
-            auto v = d.attribute(a, c, 0);
+            auto v = d.attribute(&a, &c, 0);
             if (!v)
                 return std::unexpected(Error::BadObjectTable);
             names.push_back(a.name);
@@ -820,21 +820,21 @@ namespace rct3::save
             return std::unexpected(Error::BadObjectTable);
 
         DecodedObject out;
-        out.class_index = object.class_index;
-        out.id = object.id;
+        out.class_index = object->class_index;
+        out.id = object->id;
         out.class_name = cls.name;
         out.fields = Value::make_struct(std::move(names), std::move(values));
         out.stats = d.stats;
         return out;
     }
 
-    ObjectIndex::ObjectIndex(const SaveFile& file)
-        : file_(&file)
+    ObjectIndex::ObjectIndex(const SaveFile* file)
+        : file_(file)
     {
-        by_id_.reserve(file.objects.size());
-        for (usize i = 0; i < file.objects.size(); ++i)
+        by_id_.reserve(file->objects.size());
+        for (usize i = 0; i < file->objects.size(); ++i)
         {
-            by_id_.try_emplace(file.objects[i].id, static_cast<u32>(i));
+            by_id_.try_emplace(file->objects[i].id, static_cast<u32>(i));
         }
     }
 

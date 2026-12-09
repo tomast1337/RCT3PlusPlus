@@ -279,8 +279,8 @@ namespace
         auto file = read_save(w->bytes);
         REQUIRE(file);
         w->file = std::move(*file);
-        w->index = std::make_unique<ObjectIndex>(w->file);
-        auto model = load_rides(w->file, *w->index);
+        w->index = std::make_unique<ObjectIndex>(&w->file);
+        auto model = load_rides(&w->file, &*w->index);
         REQUIRE(model);
         w->model = std::move(*model);
         return w;
@@ -856,7 +856,7 @@ TEST_CASE("a show ride's show loads its known tricks and the order they are put 
     Obj empty { "ShowController", 11, { } };
     empty.r("Ride", 4);
     const auto w = build(s, { show, idle, hop, spin, empty });
-    const auto shows = load_shows(w->file, *w->index);
+    const auto shows = load_shows(&w->file, &*w->index);
     REQUIRE(shows);
     REQUIRE(shows->size() == 1); // One that knows no tricks is left out
     const RideShow& got = shows->front();

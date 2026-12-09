@@ -44,7 +44,7 @@ namespace
 TEST_CASE("integer values are read from the symbol data field")
 {
     const auto overlay = make({ row(0, 7, false), row(6, 0, false), row(12, 0xFFFFFFFFu, false) });
-    const auto items = read_integers(overlay, overlay.common());
+    const auto items = read_integers(&overlay, &overlay.common());
     REQUIRE(items.size() == 3);
     CHECK(items[0].name == "A");
     CHECK(items[0].value == 7);
@@ -59,7 +59,7 @@ TEST_CASE("integer value filtering")
     SUBCASE("other tags are skipped")
     {
         const auto overlay = make({ row(18, 1, false), row(24, 2, false) });
-        const auto items = read_integers(overlay, overlay.common());
+        const auto items = read_integers(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK(items[0].name == "E");
         CHECK(items[0].value == 2);
@@ -68,7 +68,7 @@ TEST_CASE("integer value filtering")
     SUBCASE("a pointer symbol with the tag is not a value")
     {
         const auto overlay = make({ row(0, 0x40, true), row(6, 3, false) });
-        const auto items = read_integers(overlay, overlay.common());
+        const auto items = read_integers(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK(items[0].name == "B");
     }
@@ -77,6 +77,6 @@ TEST_CASE("integer value filtering")
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { bytes_of_string(kNames) } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
-        CHECK(read_integers(*overlay, overlay->common()).empty());
+        CHECK(read_integers(&*overlay, &overlay->common()).empty());
     }
 }

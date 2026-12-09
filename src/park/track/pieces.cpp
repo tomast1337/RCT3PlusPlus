@@ -136,7 +136,7 @@ namespace rct3::park::track
             for (usize part = 0; !marked(rail) && part + 1 < rail.nodes.size(); ++part)
                 for (usize i = 1; i <= kFine; ++i)
                 {
-                    w.points.push_back(vec(ovl::spline_point(rail, part, static_cast<f32>(i) / kFine)));
+                    w.points.push_back(vec(ovl::spline_point(&rail, part, static_cast<f32>(i) / kFine)));
                     w.lengths.push_back(w.lengths.back() + glm::distance(w.points[w.points.size() - 2], w.points.back()));
                 }
             return w;
@@ -152,7 +152,7 @@ namespace rct3::park::track
                 const f32 mark = std::clamp(rail.segment_lengths[part] > 0 ? along / rail.segment_lengths[part] : 0.0f, 0.0f, 1.0f) * kSpans;
                 const auto parameter = [&](usize m) { return m == 0 ? 0.0f : m > ovl::kLengthMarks ? 1.0f : static_cast<f32>(rail.segment_parameters[part][m - 1]) / 255.0f; };
                 const usize below = std::min(static_cast<usize>(mark), ovl::kLengthMarks);
-                return vec(ovl::spline_point(rail, part, glm::mix(parameter(below), parameter(below + 1), mark - static_cast<f32>(below))));
+                return vec(ovl::spline_point(&rail, part, glm::mix(parameter(below), parameter(below + 1), mark - static_cast<f32>(below))));
             }
             const f32 along = share * walked.lengths.back();
             const usize i = std::clamp<usize>(static_cast<usize>(std::ranges::upper_bound(walked.lengths, along) - walked.lengths.begin()), 1, walked.lengths.size() - 1);
@@ -217,7 +217,7 @@ namespace rct3::park::track
             const std::string name = it->path().filename().string();
             if (it->path() == file || name.size() <= kCommon.size() || !strings::equals_ignoring_case(std::string_view(name).substr(name.size() - kCommon.size()), kCommon))
                 continue;
-            if (ovl::lists_loader(it->path(), ovl::kTrackSectionTag))
+            if (ovl::lists_loader(&it->path(), ovl::kTrackSectionTag))
                 beside.push_back(it->path());
         }
         std::ranges::sort(beside);
@@ -247,13 +247,13 @@ namespace rct3::park::track
 
     std::expected<PieceCatalogue, std::string> load_piece_catalogue(const std::filesystem::path& file, std::string overlay)
     {
-        auto first = ovl::Overlay::load(file);
+        auto first = ovl::Overlay::load(&file);
         if (!first)
             return std::unexpected(std::string(ovl::to_string(first.error())));
         std::vector<ovl::Overlay> loaded;
         loaded.push_back(std::move(*first));
         for (const std::filesystem::path& path : piece_files_beside(file))
-            if (auto more = ovl::Overlay::load(path))
+            if (auto more = ovl::Overlay::load(&path))
                 loaded.push_back(std::move(*more));
         // Sections name their splines and items in any case.
         std::map<std::string, ovl::Spline, strings::LessIgnoringCase> splines;
@@ -264,17 +264,17 @@ namespace rct3::park::track
             {
                 if (!part)
                     continue;
-                for (ovl::SplineItem& s : ovl::read_splines(o, *part))
+                for (ovl::SplineItem& s : ovl::read_splines(&o, &*part))
                 {
                     if (s.spline)
                         splines.try_emplace(std::string(s.name), std::move(*s.spline));
                 }
-                for (ovl::SceneryItemEntry& e : ovl::read_scenery_items(o, *part))
+                for (ovl::SceneryItemEntry& e : ovl::read_scenery_items(&o, &*part))
                 {
                     if (e.item)
                         items.try_emplace(std::string(e.name), std::move(*e.item));
                 }
-                for (ovl::TrackSectionItem& t : ovl::read_track_sections(o, *part))
+                for (ovl::TrackSectionItem& t : ovl::read_track_sections(&o, &*part))
                     if (std::ranges::none_of(sections, [&](const ovl::TrackSectionItem& had) { return strings::equals_ignoring_case(had.name, t.name); }))
                         sections.push_back(std::move(t));
             }
@@ -341,7 +341,7 @@ namespace rct3::park::track
                     std::vector<glm::vec3> out;
                     for (usize i = 0; i + 1 < spline.nodes.size(); ++i)
                         for (i32 k = 0; k < kPerPart; ++k)
-                            out.push_back(vec(ovl::spline_point(spline, i, static_cast<f32>(k) / kPerPart)));
+                            out.push_back(vec(ovl::spline_point(&spline, i, static_cast<f32>(k) / kPerPart)));
                     if (!spline.nodes.empty())
                         out.push_back(vec(spline.nodes.back().position));
                     return out;

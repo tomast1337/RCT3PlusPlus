@@ -25,9 +25,9 @@ namespace rct3::ovl
             return v;
         }
 
-        std::optional<SimpleAnim> read_anim(const AddressSpace& space, u32 address)
+        std::optional<SimpleAnim> read_anim(const AddressSpace* space, u32 address)
         {
-            const auto header = space.bytes_at(address, kHeaderSize);
+            const auto header = space->bytes_at(address, kHeaderSize);
             if (!header)
                 return std::nullopt;
 
@@ -39,7 +39,7 @@ namespace rct3::ovl
 
             if (keys != 0)
             {
-                const auto times = space.bytes_at(u32_at(*header, 8), usize { keys } * 4);
+                const auto times = space->bytes_at(u32_at(*header, 8), usize { keys } * 4);
                 if (!times)
                     return std::nullopt;
                 anim.times.resize(keys);
@@ -49,7 +49,7 @@ namespace rct3::ovl
             const usize sample_count = usize { keys } * anim.channels;
             if (sample_count != 0)
             {
-                const auto raw = space.bytes_at(u32_at(*header, 12), sample_count * kSampleSize);
+                const auto raw = space->bytes_at(u32_at(*header, 12), sample_count * kSampleSize);
                 if (!raw)
                     return std::nullopt;
                 anim.samples.resize(sample_count);
@@ -76,7 +76,7 @@ namespace rct3::ovl
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag != kAnimTag)
                 continue;
-            items.push_back({ parts.name, read_anim(space, symbol.data) });
+            items.push_back({ parts.name, read_anim(&space, symbol.data) });
         }
         return items;
     }

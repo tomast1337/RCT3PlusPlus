@@ -83,6 +83,6 @@ namespace rct3::ovl
 
     /// Bone shapes of one part of an overlay: pointer symbols tagged "bsh". Views and spans in the result
     /// point into the overlay's bytes.
-    [[nodiscard]] std::vector<BoneShapeItem> read_bone_shapes(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<BoneShapeItem> read_bone_shapes(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

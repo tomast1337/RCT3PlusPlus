@@ -123,17 +123,18 @@ int main(int argc, char** argv)
     {
         if (positional.empty() || positional.size() > 2)
             return usage(argv[0]);
-        auto overlay = rct3::ovl::Overlay::load(positional[0]);
+        const std::filesystem::path file = positional[0];
+        auto overlay = rct3::ovl::Overlay::load(&file);
         if (!overlay)
         {
             out.error("{}: {}", positional[0], rct3::ovl::to_string(overlay.error()));
             return 1;
         }
 
-        std::vector<rct3::ovl::SoundItem> items = rct3::ovl::read_sounds(*overlay, overlay->common());
+        std::vector<rct3::ovl::SoundItem> items = rct3::ovl::read_sounds(&*overlay, &overlay->common());
         if (const auto unique = overlay->unique())
         {
-            auto more = rct3::ovl::read_sounds(*overlay, *unique);
+            auto more = rct3::ovl::read_sounds(&*overlay, &*unique);
             items.insert(items.end(), more.begin(), more.end());
         }
 

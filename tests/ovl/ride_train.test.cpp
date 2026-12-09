@@ -30,7 +30,7 @@ TEST_CASE("ride trains list their cars")
     put(bytes, { std::bit_cast<u32>(0.3f) });
     bytes.resize(200, std::byte { 0 });
     const auto overlay = make_record_overlay(1, pool, "Test:rit", bytes, { { 0x08, "Front:ric" }, { 0x10, "Back:ric" } });
-    const auto items = read_ride_trains(overlay, overlay.common());
+    const auto items = read_ride_trains(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].train.has_value());
     const auto& t = *items[0].train;
@@ -59,7 +59,7 @@ TEST_CASE("a name field of -1 gives an empty name")
     put(bytes, { 0xFFFFFFFF });
     bytes.resize(200, std::byte { 0 });
     const auto overlay = make_record_overlay(5, pool, "Test:rit", bytes);
-    const auto items = read_ride_trains(overlay, overlay.common());
+    const auto items = read_ride_trains(&overlay, &overlay.common());
     REQUIRE(items[0].train.has_value());
     CHECK(items[0].train->name.empty());
 }
@@ -73,7 +73,7 @@ TEST_CASE("a train names its station platform type after its fixed part")
     put(bytes, { platform });
     bytes.resize(200, std::byte { 0 });
     const auto overlay = make_record_overlay(1, pool, "Test:rit", bytes);
-    const auto items = read_ride_trains(overlay, overlay.common());
+    const auto items = read_ride_trains(&overlay, &overlay.common());
     REQUIRE(items[0].train.has_value());
     CHECK(items[0].train->platform == "Stony");
 }

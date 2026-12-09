@@ -249,9 +249,10 @@ namespace rct3::scene::park
                 add_pictures(scene->litter_looks[i]);
             }
             // The animals' toys, all in one overlay.
-            if (const auto overlay = ovl::Overlay::load(install->root() / std::format("{}/Items.common.ovl", toys)))
+            const std::filesystem::path toys_file = install->root() / std::format("{}/Items.common.ovl", toys);
+            if (const auto overlay = ovl::Overlay::load(&toys_file))
                 for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
-                    for (const ovl::animal::AnimalToyItem& e : part ? ovl::animal::read_animal_toys(*overlay, *part) : std::vector<ovl::animal::AnimalToyItem> { })
+                    for (const ovl::animal::AnimalToyItem& e : part ? ovl::animal::read_animal_toys(&*overlay, &*part) : std::vector<ovl::animal::AnimalToyItem> { })
                         if (auto model = e.toy ? loader.load_shape(e.toy->shape, std::format("{}/Items", toys)) : std::nullopt)
                         {
                             add_pictures(model);
@@ -319,14 +320,14 @@ namespace rct3::scene::park
             constexpr std::string_view kCommonEnding = ".common.ovl";
             for (const std::filesystem::path& path : found ? rct3::park::carried_overlays(*found) : std::vector<std::filesystem::path> { })
             {
-                const auto overlay = ovl::Overlay::load(path);
+                const auto overlay = ovl::Overlay::load(&path);
                 if (!overlay)
                     continue;
                 rct3::park::add_carried_kinds(*overlay, scene->carried);
                 const std::string file = path.filename().string();
                 const std::string name = std::format("{}/{}", folder, std::string_view(file).substr(0, file.size() - kCommonEnding.size()));
                 for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
-                    for (const ovl::CarriedItemEntry& e : part ? ovl::read_carried_items(*overlay, *part) : std::vector<ovl::CarriedItemEntry> { })
+                    for (const ovl::CarriedItemEntry& e : part ? ovl::read_carried_items(&*overlay, &*part) : std::vector<ovl::CarriedItemEntry> { })
                         if (e.item && !e.item->shapes[0].empty())
                             items.emplace(std::string(e.name), Item { std::string(e.item->shapes[0]), std::string(e.item->remains), name });
             }
@@ -500,11 +501,11 @@ namespace rct3::scene::park
             {
                 if (!file.path().string().ends_with(".common.ovl"))
                     continue;
-                const auto overlay = ovl::Overlay::load(file.path());
+                const auto overlay = ovl::Overlay::load(&file.path());
                 if (!overlay)
                     continue;
                 for (const ovl::Part* part : { &overlay->common(), core::as_pointer(overlay->unique()) })
-                    for (const ovl::CostumeEntry& c : part != nullptr ? ovl::read_costumes(*overlay, *part) : std::vector<ovl::CostumeEntry> { })
+                    for (const ovl::CostumeEntry& c : part != nullptr ? ovl::read_costumes(&*overlay, part) : std::vector<ovl::CostumeEntry> { })
                     {
                         // shortcut: a costume's number is read from the digits ending its name, as the install numbers them; read it from elsewhere if a costume ever lacks them.
                         const auto digits = std::ranges::find_if(c.name, [](char ch) { return ch >= '0' && ch <= '9'; });
@@ -575,7 +576,7 @@ namespace rct3::scene::park
         simulation::DayClock park_day(const save::SaveFile* file, const save::ObjectIndex* index, const save::model::WorldModel* world, const config::game::GameOptions* options)
         {
             simulation::DayWindow hours;
-            if (const auto park = save::model::load_park(*file, *index); park && park->has_park)
+            if (const auto park = save::model::load_park(file, index); park && park->has_park)
                 hours = simulation::opening_hours(park->park.opening_minutes, park->park.closing_minutes);
             const std::optional<i32> mode = world->time ? world->time->day_night_mode : std::nullopt;
             const std::optional<f32> time = world->time ? std::optional(world->time->day_fraction) : std::nullopt;
@@ -1051,7 +1052,7 @@ namespace rct3::scene::park
         void start_simulation(render::Device* device, ParkScene* scene, const config::game::GameInstall* install, const save::SaveFile* file, const save::ObjectIndex* index, const std::optional<parkfile::SavedPark>* saved, const save::model::WorldModel* world, const std::expected<save::model::ParkModel, save::Error>* park_model, const ui::StringTable* strings, random::Seed seed, const simulation::RatingModel* ratings)
         {
             const auto log = logging::logger("park");
-            auto people = profiling::section("ReadPeople", [&] { return save::model::load_people(*file, *index); });
+            auto people = profiling::section("ReadPeople", [&] { return save::model::load_people(file, index); });
             // Saves made before people were kept start them again from the original park.
             const parkfile::SavedPeople* kept = *saved && (*saved)->people ? &*(*saved)->people : nullptr;
             if (people && kept != nullptr)
@@ -1083,7 +1084,7 @@ namespace rct3::scene::park
                         }
                         return out;
                     };
-                    const auto placed = kept != nullptr ? parkfile::place_guests(scene->sim, *kept) : std::vector<entt::entity> { };
+                    const auto placed = kept != nullptr ? parkfile::place_guests(&scene->sim, kept) : std::vector<entt::entity> { };
                     auto guests = kept != nullptr ? by_look(scene->people.guests.size(), placed, kept->guests) : simulation::import_guests(scene->sim, scene->people);
                     simulation::import_stalls(scene->sim, scene->rides, scene->carried);
                     simulation::import_pools(scene->sim, scene->pools, scene->scenery_pool_extras);
@@ -1168,11 +1169,11 @@ namespace rct3::scene::park
                     simulation::start_guests(scene->sim);
                     if (kept != nullptr)
                     {
-                        parkfile::place_guest_dice(scene->sim, *kept, placed);
-                        parkfile::place_parties(scene->sim, *kept, placed);
-                        parkfile::place_swimmers(scene->sim, *kept, placed);
-                        parkfile::place_queues(scene->sim, (*saved)->queues, placed);
-                        parkfile::place_runs(scene->sim, (*saved)->runs, placed);
+                        parkfile::place_guest_dice(&scene->sim, kept, placed);
+                        parkfile::place_parties(&scene->sim, kept, placed);
+                        parkfile::place_swimmers(&scene->sim, kept, placed);
+                        parkfile::place_queues(&scene->sim, (*saved)->queues, placed);
+                        parkfile::place_runs(&scene->sim, (*saved)->runs, placed);
                     }
                     else
                     {
@@ -1182,7 +1183,7 @@ namespace rct3::scene::park
                         simulation::import_parties(scene->sim, scene->people, guests);
                     }
                     if (*saved && (*saved)->litter)
-                        parkfile::place_litter(scene->sim, *(*saved)->litter);
+                        parkfile::place_litter(&scene->sim, *(*saved)->litter);
                     else
                         simulation::import_litter(scene->sim, scene->people, scene->park.time);
                     // The benches the game's park lists, and those placed in ours, which it does not.
@@ -1238,7 +1239,7 @@ namespace rct3::scene::park
                         gate.closed = *park_model && (*park_model)->has_park && !(*park_model)->park.flags.has(save::model::ParkFlag::Open);
                     if (*park_model && (*park_model)->group_mix)
                         simulation::import_party_mix(scene->sim, *(*park_model)->group_mix);
-                    const auto placed_staff = kept != nullptr ? parkfile::place_staff(scene->sim, *kept) : std::vector<entt::entity> { };
+                    const auto placed_staff = kept != nullptr ? parkfile::place_staff(&scene->sim, kept) : std::vector<entt::entity> { };
                     auto staff = kept != nullptr ? by_look(scene->people.staff.size(), placed_staff, kept->staff) : simulation::import_staff(scene->sim, scene->people);
                     if (kept == nullptr)
                     {
@@ -1251,7 +1252,7 @@ namespace rct3::scene::park
                         scene->sim.registry.ctx().insert_or_assign(*kept->passport);
                     // The animals as our save kept them, else as the original park did.
                     if (kept != nullptr && (*saved)->animals)
-                        parkfile::place_animals(scene->sim, *(*saved)->animals, placed_staff);
+                        parkfile::place_animals(&scene->sim, &(*(*saved)->animals), placed_staff);
                     else
                     {
                         const save::model::TerrainGrid& g = scene->grid;
@@ -1314,7 +1315,7 @@ namespace rct3::scene::park
                     }
                     if (*saved && (*saved)->simulation)
                     {
-                        parkfile::place_simulation(scene->sim, *(*saved)->simulation);
+                        parkfile::place_simulation(&scene->sim, &(*(*saved)->simulation));
                         scene->sim_time = (*saved)->simulation->unstepped.value;
                     }
                     // A save that kept the simulated park whole puts it in place of the one made again above, entity for
@@ -1336,7 +1337,7 @@ namespace rct3::scene::park
                             for (usize i = 0; i < placed_staff.size() && i < kept->staff.size(); ++i)
                                 if (placed_staff[i] != entt::null)
                                     moved[placed_staff[i]] = static_cast<entt::entity>(kept->staff[i].entity);
-                            if (auto read = parkfile::read_park_file((*saved)->world, scene->sim); !read)
+                            if (auto read = parkfile::read_park_file((*saved)->world, &scene->sim); !read)
                                 log.error("the simulated park kept: {}", read.error()); // Read once above, so it does not fail here
                             for (const auto [e, attraction] : scene->sim.registry.view<const simulation::Attraction>().each())
                                 if (const auto was = rides_was.find(attraction.saved); attraction.saved != 0 && was != rides_was.end())
@@ -1450,8 +1451,8 @@ namespace rct3::scene::park
         const auto file = profiling::section("ParseSave", [&] { return save::read_save(*bytes, { .verify_checksum = false }); });
         if (!file)
             return std::unexpected(std::string(save::to_string(file.error())));
-        const save::ObjectIndex index(*file);
-        auto world = save::model::load_world(*file, index);
+        const save::ObjectIndex index(&*file);
+        auto world = save::model::load_world(&*file, &index);
         if (!world)
             return std::unexpected(std::string(save::to_string(world.error())));
         if (saved)
@@ -1619,7 +1620,7 @@ namespace rct3::scene::park
             scene.blank = *blank;
         }
         // The park's settings, for its fence, state, gate and guest mix below.
-        const auto park_model = save::model::load_park(*file, index);
+        const auto park_model = save::model::load_park(&*file, &index);
 
         // ── 4. Objects ──
         begin(ParkLoadStage::Objects);
@@ -1662,13 +1663,13 @@ namespace rct3::scene::park
                 scene.led_signs.hidden.insert(saved->no_queue_signs.begin(), saved->no_queue_signs.end());
                 scene.broken_objects.insert(saved->broken_items.begin(), saved->broken_items.end());
             }
-            else if (auto rides = save::model::load_rides(*file, index))
+            else if (auto rides = save::model::load_rides(&*file, &index))
                 scene.rides = std::move(*rides);
             else
                 log.warning("rides: {}", save::to_string(rides.error()));
             if (saved && saved->shows)
                 scene.shows = std::move(*saved->shows);
-            else if (auto shows = save::model::load_shows(*file, index))
+            else if (auto shows = save::model::load_shows(&*file, &index))
                 scene.shows = std::move(*shows);
             else
                 log.warning("shows: {}", save::to_string(shows.error()));
@@ -1844,16 +1845,16 @@ namespace rct3::scene::park
             // The surroundings chrome parts mirror, from the install's picture for chrome; without it they draw white.
             if (const auto main = install->find(ui::game_skins::kMainOverlay))
             {
-                if (auto overlay = ovl::Overlay::load(*main))
+                if (auto overlay = ovl::Overlay::load(&*main))
                 {
-                    const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(*overlay);
+                    const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(&*overlay);
                     std::map<std::string, ovl::texture::RgbaImage, std::less<>> chrome;
                     for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
                     {
                         if (!part)
                             continue;
                         for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(*overlay, *part))
-                            if (auto image = item.texture && item.name == "EnvMapChrome" ? pixels.first_frame(*item.texture) : std::nullopt)
+                            if (auto image = item.texture && item.name == "EnvMapChrome" ? pixels.first_frame(&*item.texture) : std::nullopt)
                                 chrome.insert_or_assign(std::string(rct3::park::object::kChromePicture), std::move(*image));
                     }
                     if (auto uploaded = ui::upload_textures(*device, chrome))
@@ -1977,7 +1978,7 @@ namespace rct3::scene::park
 
         // ── 10. Tutorial, map and summary ──
         {
-            auto tutorial = save::model::load_tutorial(*file);
+            auto tutorial = save::model::load_tutorial(&*file);
             if (!tutorial)
                 log.warning("tutorial: {}", save::to_string(tutorial.error()));
             else if (*tutorial)
@@ -1993,7 +1994,7 @@ namespace rct3::scene::park
         }
         if (reads)
         {
-            const std::vector<save::LeftOutClass> left = save::left_out(*file, *reads).classes;
+            const std::vector<save::LeftOutClass> left = save::left_out(&*file, &*reads).classes;
             for (const save::LeftOutClass& c : left)
             {
                 std::string fields;
@@ -2001,7 +2002,7 @@ namespace rct3::scene::park
                     fields += std::format("{}{}", fields.empty() ? "" : ", ", f);
                 log.info("not carried over from {} ({} objects{}): {}", c.name, c.objects, c.untouched ? ", none of it read" : "", fields);
             }
-            scene.left_out = save::left_out_groups(left);
+            scene.left_out = save::left_out_groups(&left);
         }
         return scene;
     }

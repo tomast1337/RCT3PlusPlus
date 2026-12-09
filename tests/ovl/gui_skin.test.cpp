@@ -82,7 +82,7 @@ TEST_CASE("gui skins expose kind, texture and coordinates")
     SUBCASE("a rectangle has four coordinates")
     {
         const auto overlay = make(structure(static_cast<u32>(GuiSkinKind::Rect)));
-        const auto items = read_gui_skins(overlay, overlay.common());
+        const auto items = read_gui_skins(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK(items[0].name == "S");
         REQUIRE(items[0].skin.has_value());
@@ -97,7 +97,7 @@ TEST_CASE("gui skins expose kind, texture and coordinates")
     SUBCASE("a nine patch has eight coordinates, negatives kept")
     {
         const auto overlay = make(structure(static_cast<u32>(GuiSkinKind::NinePatch)));
-        const auto items = read_gui_skins(overlay, overlay.common());
+        const auto items = read_gui_skins(&overlay, &overlay.common());
         REQUIRE(items[0].skin.has_value());
         REQUIRE(items[0].skin->coordinates.size() == 8);
         CHECK(items[0].skin->coordinates[4] == -5);
@@ -108,7 +108,7 @@ TEST_CASE("gui skins expose kind, texture and coordinates")
         for (auto kind : { GuiSkinKind::HorizontalThree, GuiSkinKind::VerticalThree })
         {
             const auto overlay = make(structure(static_cast<u32>(kind)));
-            const auto items = read_gui_skins(overlay, overlay.common());
+            const auto items = read_gui_skins(&overlay, &overlay.common());
             REQUIRE(items[0].skin.has_value());
             CHECK(items[0].skin->coordinates.size() == 6);
         }
@@ -117,7 +117,7 @@ TEST_CASE("gui skins expose kind, texture and coordinates")
     SUBCASE("a whole-texture item has none and needs no pointer")
     {
         const auto overlay = make(structure(static_cast<u32>(GuiSkinKind::WholeTexture), 0));
-        const auto items = read_gui_skins(overlay, overlay.common());
+        const auto items = read_gui_skins(&overlay, &overlay.common());
         REQUIRE(items[0].skin.has_value());
         CHECK(items[0].skin->coordinates.empty());
     }
@@ -128,7 +128,7 @@ TEST_CASE("gui skin edge cases")
     SUBCASE("an unknown kind is unreadable")
     {
         const auto overlay = make(structure(9));
-        const auto items = read_gui_skins(overlay, overlay.common());
+        const auto items = read_gui_skins(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].skin.has_value());
     }
@@ -136,7 +136,7 @@ TEST_CASE("gui skin edge cases")
     SUBCASE("coordinates that leave the block make the item unreadable")
     {
         const auto overlay = make(structure(static_cast<u32>(GuiSkinKind::NinePatch), kBase + kEnd - 8));
-        const auto items = read_gui_skins(overlay, overlay.common());
+        const auto items = read_gui_skins(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].skin.has_value());
     }
@@ -144,7 +144,7 @@ TEST_CASE("gui skin edge cases")
     SUBCASE("a missing reference leaves the texture empty")
     {
         const auto overlay = make(structure(static_cast<u32>(GuiSkinKind::Rect)), false);
-        const auto items = read_gui_skins(overlay, overlay.common());
+        const auto items = read_gui_skins(&overlay, &overlay.common());
         REQUIRE(items[0].skin.has_value());
         CHECK(items[0].skin->texture.empty());
     }
@@ -154,7 +154,7 @@ TEST_CASE("gui skin edge cases")
         // The only name of another type in the block is the item's own symbol name, "S:gsi".
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { structure(0) }, { symbol_row(), { }, reference_row(0) } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
-        const auto items = read_gui_skins(*overlay, overlay->common());
+        const auto items = read_gui_skins(&*overlay, &overlay->common());
         REQUIRE(items[0].skin.has_value());
         CHECK(items[0].skin->texture.empty());
     }

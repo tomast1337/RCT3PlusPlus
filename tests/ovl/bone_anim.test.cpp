@@ -90,7 +90,7 @@ namespace
 TEST_CASE("bone animations expose bones and keyframes")
 {
     const auto overlay = make(structure());
-    const auto items = read_bone_anims(overlay, overlay.common());
+    const auto items = read_bone_anims(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "A");
     REQUIRE(items[0].anim.has_value());
@@ -119,7 +119,7 @@ TEST_CASE("bone animation edge cases")
     SUBCASE("a bone count that cannot fit is refused")
     {
         const auto overlay = make(structure(0x7FFFFFFF));
-        const auto items = read_bone_anims(overlay, overlay.common());
+        const auto items = read_bone_anims(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].anim.has_value());
     }
@@ -127,7 +127,7 @@ TEST_CASE("bone animation edge cases")
     SUBCASE("a keyframe run that leaves its block makes the animation unreadable")
     {
         const auto overlay = make(structure(2, 4)); // one keyframe more than the block holds
-        const auto items = read_bone_anims(overlay, overlay.common());
+        const auto items = read_bone_anims(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].anim.has_value());
     }
@@ -135,7 +135,7 @@ TEST_CASE("bone animation edge cases")
     SUBCASE("a keyframe count that overflows is refused without allocating")
     {
         const auto overlay = make(structure(2, 0xFFFFFFFF));
-        const auto items = read_bone_anims(overlay, overlay.common());
+        const auto items = read_bone_anims(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].anim.has_value());
     }
@@ -143,7 +143,7 @@ TEST_CASE("bone animation edge cases")
     SUBCASE("an animation without bones reads")
     {
         const auto overlay = make(structure(0));
-        const auto items = read_bone_anims(overlay, overlay.common());
+        const auto items = read_bone_anims(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         REQUIRE(items[0].anim.has_value());
         CHECK(items[0].anim->bones.empty());

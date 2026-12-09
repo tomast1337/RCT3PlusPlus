@@ -88,6 +88,6 @@ namespace rct3::ovl
     };
 
     /// Sound items of one part of an overlay: pointer symbols tagged "snd".
-    [[nodiscard]] std::vector<SoundItem> read_sounds(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<SoundItem> read_sounds(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

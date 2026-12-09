@@ -15,38 +15,38 @@ namespace rct3::ovl
         constexpr usize kSize = 0x18;
         constexpr u32 kMaxSections = 16; ///< Costumes in the install have five
 
-        std::optional<Costume> read_costume(const AddressSpace& space, const PointerFields& pointers, u32 address)
+        std::optional<Costume> read_costume(const AddressSpace* space, const PointerFields* pointers, u32 address)
         {
-            const auto raw = space.bytes_at(address, kSize);
+            const auto raw = space->bytes_at(address, kSize);
             if (!raw)
                 return std::nullopt;
             const auto b = *raw;
             const u32 count = fields::read_u32(b, 0x0c);
             const u32 slots = fields::read_u32(b, 0x10);
-            if (count > kMaxSections || (count != 0 && !space.bytes_at(slots, usize { count } * 4)))
+            if (count > kMaxSections || (count != 0 && !space->bytes_at(slots, usize { count } * 4)))
                 return std::nullopt;
             Costume c;
             c.name = fields::string_field(space, pointers, address + 0x14, fields::read_u32(b, 0x14));
             for (u32 i = 0; i < count; ++i)
             {
                 const u32 at = slots + i * 4;
-                c.sections.push_back(fields::string_field(space, pointers, at, fields::read_u32(*space.bytes_at(at, 4), 0)));
+                c.sections.push_back(fields::string_field(space, pointers, at, fields::read_u32(*space->bytes_at(at, 4), 0)));
             }
             return c;
         }
 
     } // namespace
 
-    std::vector<CostumeEntry> read_costumes(const Overlay& overlay, const Part& part)
+    std::vector<CostumeEntry> read_costumes(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
+        const AddressSpace space = overlay->space();
         const PointerFields pointers(overlay);
         std::vector<CostumeEntry> out;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             const SymbolName parts = split_symbol_name(symbol.name);
             if (symbol.is_pointer && parts.tag == kTag)
-                out.push_back({ parts.name, read_costume(space, pointers, symbol.data) });
+                out.push_back({ parts.name, read_costume(&space, &pointers, symbol.data) });
         }
         return out;
     }

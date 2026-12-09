@@ -36,20 +36,20 @@ namespace rct3::ovl
             return v;
         }
 
-        std::optional<SceneryVisualLod> read_lod(const AddressSpace& space, const ReferenceNames& refs, u32 address)
+        std::optional<SceneryVisualLod> read_lod(const AddressSpace* space, const ReferenceNames* refs, u32 address)
         {
-            const auto raw = space.bytes_at(address, kLodSize);
+            const auto raw = space->bytes_at(address, kLodSize);
             if (!raw)
                 return std::nullopt;
 
             SceneryVisualLod lod;
             lod.mesh_type = u32_at(*raw, 0);
-            if (const auto name = space.cstring_at(u32_at(*raw, 4)))
+            if (const auto name = space->cstring_at(u32_at(*raw, 4)))
                 lod.name = *name;
-            lod.static_shape = refs.find(address + 8, kShapeTag);
-            lod.bone_shape = refs.find(address + 16, kBoneShapeTag);
-            lod.texture = refs.find(address + 24, kFlexiTag);
-            lod.style = refs.find(address + 28, kStyleTag);
+            lod.static_shape = refs->find(address + 8, kShapeTag);
+            lod.bone_shape = refs->find(address + 16, kBoneShapeTag);
+            lod.texture = refs->find(address + 24, kFlexiTag);
+            lod.style = refs->find(address + 28, kStyleTag);
             lod.width = f32_at(*raw, 32);
             lod.height = f32_at(*raw, 36);
             for (usize i = 0; i < 4; ++i)
@@ -62,21 +62,21 @@ namespace rct3::ovl
             if (animation_count != 0)
             {
                 // Each entry points at a one-word field that holds the animation reference.
-                const auto entries = space.bytes_at(u32_at(*raw, 68), usize { animation_count } * 4);
+                const auto entries = space->bytes_at(u32_at(*raw, 68), usize { animation_count } * 4);
                 if (!entries)
                     return std::nullopt;
                 lod.animations.reserve(animation_count);
                 for (u32 i = 0; i < animation_count; ++i)
                 {
-                    lod.animations.push_back(refs.find(u32_at(*entries, usize { i } * 4), kAnimationTag));
+                    lod.animations.push_back(refs->find(u32_at(*entries, usize { i } * 4), kAnimationTag));
                 }
             }
             return lod;
         }
 
-        std::optional<SceneryVisual> read_visual(const AddressSpace& space, const ReferenceNames& refs, u32 address)
+        std::optional<SceneryVisual> read_visual(const AddressSpace* space, const ReferenceNames* refs, u32 address)
         {
-            const auto header = space.bytes_at(address, kHeaderSize);
+            const auto header = space->bytes_at(address, kHeaderSize);
             if (!header)
                 return std::nullopt;
 
@@ -91,7 +91,7 @@ namespace rct3::ovl
 
             if (lod_count != 0)
             {
-                const auto pointers = space.bytes_at(u32_at(*header, 24), usize { lod_count } * 4);
+                const auto pointers = space->bytes_at(u32_at(*header, 24), usize { lod_count } * 4);
                 if (!pointers)
                     return std::nullopt;
                 visual.lods.reserve(lod_count);
@@ -108,20 +108,20 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<SceneryVisualItem> read_scenery_visuals(const Overlay& overlay, const Part& part)
+    std::vector<SceneryVisualItem> read_scenery_visuals(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceNames refs(part, space);
+        const AddressSpace space = overlay->space();
+        const ReferenceNames refs(part, &space);
 
         std::vector<SceneryVisualItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag != kVisualTag)
                 continue;
-            items.push_back({ parts.name, read_visual(space, refs, symbol.data) });
+            items.push_back({ parts.name, read_visual(&space, &refs, symbol.data) });
         }
         return items;
     }

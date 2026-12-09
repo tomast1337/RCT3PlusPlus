@@ -37,9 +37,9 @@ namespace rct3::ovl::texture
             return v;
         }
 
-        std::optional<Texture> read_texture(const AddressSpace& space, const ReferenceNames& refs, u32 address)
+        std::optional<Texture> read_texture(const AddressSpace* space, const ReferenceNames* refs, u32 address)
         {
-            const auto raw = space.bytes_at(address, kHeaderSize);
+            const auto raw = space->bytes_at(address, kHeaderSize);
             if (!raw)
                 return std::nullopt;
 
@@ -55,17 +55,17 @@ namespace rct3::ovl::texture
             {
                 texture.parameters[i] = u32_at(*raw, kParametersOffset + i * 4);
             }
-            texture.style = refs.find(address + kStyleOffset, kStyleTag);
+            texture.style = refs->find(address + kStyleOffset, kStyleTag);
             texture.first = u16_at(*raw, kCountsOffset);
             texture.count = u16_at(*raw, kCountsOffset + 2);
 
             // A pointer to a cell that holds the address of the node, or 0.
             if (const u32 cell_address = u32_at(*raw, kNodeOffset); cell_address != 0)
             {
-                const auto cell = space.bytes_at(cell_address, 4);
+                const auto cell = space->bytes_at(cell_address, 4);
                 if (!cell)
                     return std::nullopt;
-                const auto node = space.bytes_at(u32_at(*cell, 0), kNodeSize);
+                const auto node = space->bytes_at(u32_at(*cell, 0), kNodeSize);
                 if (!node)
                     return std::nullopt;
                 TextureNode out;
@@ -83,7 +83,7 @@ namespace rct3::ovl::texture
     std::vector<TextureItem> read_textures(const Overlay& overlay, const Part& part)
     {
         const AddressSpace space = overlay.space();
-        const ReferenceNames refs(part, space);
+        const ReferenceNames refs(&part, &space);
 
         std::vector<TextureItem> items;
         for (const auto& symbol : part.symbols)
@@ -93,7 +93,7 @@ namespace rct3::ovl::texture
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag != kTextureTag)
                 continue;
-            items.push_back({ parts.name, read_texture(space, refs, symbol.data) });
+            items.push_back({ parts.name, read_texture(&space, &refs, symbol.data) });
         }
         return items;
     }

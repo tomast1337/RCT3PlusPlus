@@ -60,18 +60,18 @@ namespace rct3::ovl
             return h;
         }
 
-        std::optional<Flic> read_one(const AddressSpace& space, const Part& part, usize row, u32 revision)
+        std::optional<Flic> read_one(const AddressSpace* space, const Part* part, usize row, u32 revision)
         {
-            if (row >= part.loaders.extra.size() || part.loaders.extra[row].size() != 1)
+            if (row >= part->loaders.extra.size() || part->loaders.extra[row].size() != 1)
                 return std::nullopt;
 
-            const Chunk& chunk = part.loaders.extra[row][0];
-            if (chunk.file_offset > part.bytes.size() || part.bytes.size() - chunk.file_offset < chunk.size)
+            const Chunk& chunk = part->loaders.extra[row][0];
+            if (chunk.file_offset > part->bytes.size() || part->bytes.size() - chunk.file_offset < chunk.size)
             {
                 return std::nullopt;
             }
 
-            const auto item = space.bytes_at(part.loaders.entries[row].data, kItemSize);
+            const auto item = space->bytes_at(part->loaders.entries[row].data, kItemSize);
             if (!item)
                 return std::nullopt;
 
@@ -79,7 +79,7 @@ namespace rct3::ovl
             flic.revision = revision;
             flic.frame_count = u32_at(*item, 4);
             std::memcpy(&flic.rate, item->data() + 8, sizeof flic.rate);
-            flic.data = std::span<const std::byte>(part.bytes).subspan(chunk.file_offset, chunk.size);
+            flic.data = std::span<const std::byte>(part->bytes).subspan(chunk.file_offset, chunk.size);
 
             if (revision == 3)
             {
@@ -99,18 +99,18 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<FlicItem> read_flics(const Overlay& overlay, const Part& part)
+    std::vector<FlicItem> read_flics(const Overlay* overlay, const Part* part)
     {
-        const auto& loaders = part.file.header.loaders;
-        const AddressSpace space = overlay.space();
+        const auto& loaders = part->file.header.loaders;
+        const AddressSpace space = overlay->space();
 
         std::vector<FlicItem> items;
-        for (usize row = 0; row < part.loaders.entries.size(); ++row)
+        for (usize row = 0; row < part->loaders.entries.size(); ++row)
         {
-            const LoaderEntry& entry = part.loaders.entries[row];
+            const LoaderEntry& entry = part->loaders.entries[row];
             if (entry.loader_type >= loaders.size() || loaders[entry.loader_type].tag != kFlicTag)
                 continue;
-            items.push_back({ entry.data, read_one(space, part, row, loaders[entry.loader_type].loader_type) });
+            items.push_back({ entry.data, read_one(&space, part, row, loaders[entry.loader_type].loader_type) });
         }
         return items;
     }

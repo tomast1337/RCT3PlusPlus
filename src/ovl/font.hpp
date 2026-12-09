@@ -72,10 +72,10 @@ namespace rct3::ovl
     /// wins, code 0 and anything above 0xFFFF never match and a row with code 0 ends the search. Without one,
     /// the glyphs cover consecutive codes starting at `first_char`. There is no fallback glyph and surrogate
     /// halves are looked up like any other unit.
-    [[nodiscard]] std::optional<const FontGlyph&> find_glyph(const Font& font, u32 code) noexcept;
+    [[nodiscard]] std::optional<const FontGlyph&> find_glyph(const Font* font, u32 code) noexcept;
 
     /// Fonts of one part of an overlay: pointer symbols tagged "fct". Views in the result point into the
     /// overlay's bytes.
-    [[nodiscard]] std::vector<FontItem> read_fonts(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<FontItem> read_fonts(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

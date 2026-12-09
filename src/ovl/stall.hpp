@@ -45,6 +45,6 @@ namespace rct3::ovl
     /// follow the goods. Version 1 items start with the attraction fields; in themed files the scenery item
     /// follows at 0x38, then the number of goods and a pointer to them, laid out as in later items. Views in the result point into the
     /// overlay's bytes.
-    [[nodiscard]] std::vector<StallItem> read_stalls(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<StallItem> read_stalls(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

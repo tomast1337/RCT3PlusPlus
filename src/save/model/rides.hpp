@@ -610,11 +610,11 @@ namespace rct3::save::model
 
     /// The shows of the show rides in `file`. A trick the save names but does not hold is left out of the
     /// show; a show that knows no tricks is left out.
-    [[nodiscard]] std::expected<std::vector<RideShow>, Error> load_shows(const SaveFile& file, const ObjectIndex& index);
+    [[nodiscard]] std::expected<std::vector<RideShow>, Error> load_shows(const SaveFile* file, const ObjectIndex* index);
 
     /// Builds the model from every ride, stall and facility object in `file`. Unknown or missing attributes
     /// take defaults, stale references load as 0 and the result is bounded by the size of the input. Fails only
     /// if an object cannot be decoded, which cannot happen for objects read_save returned.
-    [[nodiscard]] std::expected<RideModel, Error> load_rides(const SaveFile& file, const ObjectIndex& index);
+    [[nodiscard]] std::expected<RideModel, Error> load_rides(const SaveFile* file, const ObjectIndex* index);
 
 } // namespace rct3::save::model

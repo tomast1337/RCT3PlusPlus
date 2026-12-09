@@ -148,11 +148,11 @@ namespace rct3::scene::track
             const auto saved = save::read_save(std::as_bytes(std::span(raw)), { });
             if (!saved)
                 return std::nullopt;
-            const save::ObjectIndex index(*saved);
-            auto rides = save::model::load_rides(*saved, index);
+            const save::ObjectIndex index(&*saved);
+            auto rides = save::model::load_rides(&*saved, &index);
             if (!rides || rides->rides.empty() || !rides->rides.front().track)
                 return std::nullopt;
-            auto world = save::model::load_world(*saved, index);
+            auto world = save::model::load_world(&*saved, &index);
             return SavedDesign { std::move(rides->rides.front()), world ? std::move(world->objects) : std::vector<save::model::PlacedObject> { } };
         }
 
@@ -427,7 +427,7 @@ namespace rct3::scene::track
         const auto file = assets->install->find(std::format("{}.common.ovl", item->overlay));
         if (!file)
             return false;
-        const auto overlay = ovl::Overlay::load(*file);
+        const auto overlay = ovl::Overlay::load(&*file);
         if (!overlay)
             return false;
         // The first overlay the ride's file names that holds pieces.
@@ -464,7 +464,7 @@ namespace rct3::scene::track
         // One train of the first the ride's file lists, seated as its car models are; its window changes them
         // until it opens.
         for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
-            for (const ovl::TrackedRideItem& t : part ? ovl::read_tracked_rides(*overlay, *part) : std::vector<ovl::TrackedRideItem> { })
+            for (const ovl::TrackedRideItem& t : part ? ovl::read_tracked_rides(&*overlay, &*part) : std::vector<ovl::TrackedRideItem> { })
                 if (strings::equals_ignoring_case(t.name, item->symbol) && t.ride && t.ride->operating)
                 {
                     if (!t.ride->operating->trains.empty())
@@ -481,9 +481,10 @@ namespace rct3::scene::track
                     begin.options.fixed_speed = o.fixed_speed.transform([](f32 speed) { return units::Pace { speed }; });
                 }
         // Its first train's platform type, where it names one, rather than its kind's (as SetCarKind gives it).
-        const auto car_file = ovl::Overlay::load((begun.train.empty() ? std::nullopt : train_file(&*assets->install, begun.train)).value_or(std::filesystem::path { }));
+        const std::filesystem::path train_path = (begun.train.empty() ? std::nullopt : train_file(&*assets->install, begun.train)).value_or(std::filesystem::path { });
+        const auto car_file = ovl::Overlay::load(&train_path);
         for (const auto part : car_file ? std::array { core::maybe(&car_file->common()), car_file->unique() } : std::array<std::optional<const ovl::Part&>, 2> { })
-            for (const ovl::RideTrainItem& t : part ? ovl::read_ride_trains(*car_file, *part) : std::vector<ovl::RideTrainItem> { })
+            for (const ovl::RideTrainItem& t : part ? ovl::read_ride_trains(&*car_file, &*part) : std::vector<ovl::RideTrainItem> { })
                 if (t.train && !t.train->platform.empty() && strings::equals_ignoring_case(t.name, begun.train))
                     begin.platform_type = t.train->platform;
         // Its platforms come from the folder of tracks/Platforms that has its type.
@@ -1380,9 +1381,9 @@ namespace rct3::scene::track
                 name = strings::to_utf16(trains[b.design_train]);
                 // Named as its file names it, else by its own name.
                 if (const auto file = train_file(&*assets->install, trains[b.design_train]))
-                    if (const auto car_file = ovl::Overlay::load(*file))
+                    if (const auto car_file = ovl::Overlay::load(&*file))
                         for (const auto part : std::array { core::maybe(&car_file->common()), car_file->unique() })
-                            for (const ovl::RideTrainItem& t : part ? ovl::read_ride_trains(*car_file, *part) : std::vector<ovl::RideTrainItem> { })
+                            for (const ovl::RideTrainItem& t : part ? ovl::read_ride_trains(&*car_file, &*part) : std::vector<ovl::RideTrainItem> { })
                                 if (const auto text = t.train ? assets->strings->get(t.train->display_name) : std::u16string_view { }; !text.empty())
                                     name = text;
             }

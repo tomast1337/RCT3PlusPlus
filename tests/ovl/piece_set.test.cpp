@@ -123,7 +123,7 @@ TEST_CASE("path types in the base layout")
     const auto refs = concat({ reference(kBase + 8, "Label:txt"), reference(kBase + 0xc, "Icon:gsi"), reference(kBase + kRow, "Cat:rcg"), reference(kBase + kFirst + 0xd4, "V0:svd"), reference(kBase + kFirst + 0xd8, "V1:svd"), reference(kBase + kFirst + 0x78, "ItemName:txt") });
 
     const auto overlay = make(w.bytes(), "Road:ptd", refs);
-    const auto types = rct3::ovl::read_path_types(overlay, overlay.common());
+    const auto types = rct3::ovl::read_path_types(&overlay, &overlay.common());
     REQUIRE(types.size() == 1);
     REQUIRE(types[0].path.has_value());
     const auto& p = *types[0].path;
@@ -157,7 +157,7 @@ TEST_CASE("path types in the longer layout have no research table")
     w.set(0x258, name_at("PieceB"));
     put_item(w, kHeader, 0x40, 1, 1);
     const auto overlay = make(w.bytes(), "Road:ptd", { });
-    const auto types = rct3::ovl::read_path_types(overlay, overlay.common());
+    const auto types = rct3::ovl::read_path_types(&overlay, &overlay.common());
     REQUIRE(types.size() == 1);
     REQUIRE(types[0].path.has_value());
     const auto& p = *types[0].path;
@@ -180,7 +180,7 @@ TEST_CASE("queue types")
     put_item(w, kItems, 0xc0, 1);
     const auto refs = concat({ reference(kBase + 4, "Label:txt"), reference(kBase + 8, "Icon:gsi"), reference(kBase + 0xc, "Ground:ftx") });
     const auto overlay = make(w.bytes(), "Lane:qtd", refs);
-    const auto types = rct3::ovl::read_queue_types(overlay, overlay.common());
+    const auto types = rct3::ovl::read_queue_types(&overlay, &overlay.common());
     REQUIRE(types.size() == 1);
     REQUIRE(types[0].queue.has_value());
     const auto& q = *types[0].queue;
@@ -207,7 +207,7 @@ TEST_CASE("pool types")
     put_item(w, kItems, 0x40, 1, 1);
     const auto refs = concat({ reference(kBase + 0x1c8, "Spl1:spl"), reference(kBase + 0x1cc, "Spl2:spl"), reference(kBase + 4, "Label:txt") });
     const auto overlay = make(w.bytes(), "Bath:pty", refs);
-    const auto pools = rct3::ovl::read_pool_types(overlay, overlay.common());
+    const auto pools = rct3::ovl::read_pool_types(&overlay, &overlay.common());
     REQUIRE(pools.size() == 1);
     REQUIRE(pools[0].pool.has_value());
     const auto& p = *pools[0].pool;
@@ -239,7 +239,7 @@ TEST_CASE("enclosure types")
     put_item(w, kItems, 0x2040, 1, 2);
     const auto refs = concat({ reference(kBase + 0x40, "Spl1:spl"), reference(kBase + 0x4c, "Spl2:spl") });
     const auto overlay = make(w.bytes(), "Pen:enc", refs);
-    const auto types = rct3::ovl::read_enclosure_types(overlay, overlay.common());
+    const auto types = rct3::ovl::read_enclosure_types(&overlay, &overlay.common());
     REQUIRE(types.size() == 1);
     REQUIRE(types[0].enclosure.has_value());
     const auto& e = *types[0].enclosure;
@@ -260,7 +260,7 @@ TEST_CASE("piece set edge cases")
     {
         Words w(0x20);
         const auto overlay = make(w.bytes(), "Lane:qtd", { });
-        const auto types = rct3::ovl::read_queue_types(overlay, overlay.common());
+        const auto types = rct3::ovl::read_queue_types(&overlay, &overlay.common());
         REQUIRE(types.size() == 1);
         CHECK_FALSE(types[0].queue.has_value());
     }
@@ -270,7 +270,7 @@ TEST_CASE("piece set edge cases")
         Words w(0x34 + 216 + 8);
         put_item(w, 0x34, 0xc0, 1);
         const auto overlay = make(w.bytes(), "Lane:qtd", { });
-        const auto types = rct3::ovl::read_queue_types(overlay, overlay.common());
+        const auto types = rct3::ovl::read_queue_types(&overlay, &overlay.common());
         CHECK_FALSE(types[0].queue.has_value());
     }
 
@@ -278,7 +278,7 @@ TEST_CASE("piece set edge cases")
     {
         Words w(0x34);
         const auto overlay = make(w.bytes(), "Lane:qtd", { });
-        const auto types = rct3::ovl::read_queue_types(overlay, overlay.common());
+        const auto types = rct3::ovl::read_queue_types(&overlay, &overlay.common());
         REQUIRE(types[0].queue.has_value());
         CHECK(types[0].queue->items.empty());
     }
@@ -288,7 +288,7 @@ TEST_CASE("piece set edge cases")
         Words w(0x34 + 216);
         put_item(w, 0x34, 0xc0, 1, 7);
         const auto overlay = make(w.bytes(), "Lane:qtd", { });
-        const auto types = rct3::ovl::read_queue_types(overlay, overlay.common());
+        const auto types = rct3::ovl::read_queue_types(&overlay, &overlay.common());
         CHECK_FALSE(types[0].queue.has_value());
     }
 
@@ -297,7 +297,7 @@ TEST_CASE("piece set edge cases")
         Words w(0x300);
         w.set(0, 0x02000001u);
         const auto overlay = make(w.bytes(), "Road:ptd", { });
-        const auto types = rct3::ovl::read_path_types(overlay, overlay.common());
+        const auto types = rct3::ovl::read_path_types(&overlay, &overlay.common());
         CHECK_FALSE(types[0].path.has_value());
     }
 
@@ -307,7 +307,7 @@ TEST_CASE("piece set edge cases")
         w.set(0, 1);
         w.set(0x148, 0xFFFFFFFFu);
         const auto overlay = make(w.bytes(), "Road:ptd", { });
-        const auto types = rct3::ovl::read_path_types(overlay, overlay.common());
+        const auto types = rct3::ovl::read_path_types(&overlay, &overlay.common());
         CHECK_FALSE(types[0].path.has_value());
     }
 }

@@ -176,7 +176,7 @@ namespace rct3::ovl
     {
     public:
         /// Views in the results point into the overlay's bytes, so the overlay must outlive them.
-        SceneryItemReader(const Overlay& overlay, const Part& part);
+        SceneryItemReader(const Overlay* overlay, const Part* part);
 
         /// The structure at `address`. `allow_compact` accepts the shorter base form, which is only told
         /// apart by its block ending early, so it is off for structures embedded among other data.
@@ -189,7 +189,7 @@ namespace rct3::ovl
 
         /// Research link rows (12 bytes each) at `address`, as stored by scenery items and the types that
         /// embed them. False when the rows do not fit.
-        bool read_research(u32 address, u32 count, std::vector<SceneryItemResearch>& out) const;
+        bool read_research(u32 address, u32 count, std::vector<SceneryItemResearch>* out) const;
 
         /// Address just past the block of the reader's part that holds `address`.
         [[nodiscard]] std::optional<u32> block_end(u32 address) const noexcept;
@@ -209,7 +209,7 @@ namespace rct3::ovl
         }
 
     private:
-        [[nodiscard]] static usize stride_of(const SceneryItem& item) noexcept;
+        [[nodiscard]] static usize stride_of(const SceneryItem* item) noexcept;
         const Part* part_;
         AddressSpace space_;
         ReferenceNames refs_;
@@ -218,6 +218,6 @@ namespace rct3::ovl
 
     /// Scenery items of one part of an overlay: pointer symbols tagged "sid". Views in the result point into
     /// the overlay's bytes.
-    [[nodiscard]] std::vector<SceneryItemEntry> read_scenery_items(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<SceneryItemEntry> read_scenery_items(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

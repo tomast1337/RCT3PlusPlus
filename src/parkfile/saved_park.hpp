@@ -401,78 +401,78 @@ namespace rct3::parkfile
     };
 
     /// A guest's wallet as their saved page keeps it, each sum held to the page's range.
-    [[nodiscard]] save::model::Cash kept_cash(const simulation::Wallet& wallet);
+    [[nodiscard]] save::model::Cash kept_cash(const simulation::Wallet* wallet);
 
     /// The guests and staff of `world` as a save keeps them; `looks` gives the place in `model` of each one
     /// drawn (guests in model.guests, staff in model.staff).
-    [[nodiscard]] SavedPeople keep_people(const simulation::SimWorld& world, save::model::PeopleModel model, const std::unordered_map<entt::entity, i32>& looks);
+    [[nodiscard]] SavedPeople keep_people(const simulation::SimWorld* world, save::model::PeopleModel model, const std::unordered_map<entt::entity, i32>* looks);
 
     /// Adds the saved guests to `world`, standing where they stood, each as the entity they were when it is free;
     /// returns them in the order of people.guests. Call after import_paths in place of import_guests, before
     /// anything else adds entities, then start_guests, then place_parties and place_guest_dice.
-    std::vector<entt::entity> place_guests(simulation::SimWorld& world, const SavedPeople& people);
+    std::vector<entt::entity> place_guests(simulation::SimWorld* world, const SavedPeople* people);
 
     /// Makes the saved parties again of the guests start_guests set walking, `guests` being place_guests's
     /// answer; in place of import_parties.
-    void place_parties(simulation::SimWorld& world, const SavedPeople& people, std::span<const entt::entity> guests);
+    void place_parties(simulation::SimWorld* world, const SavedPeople* people, std::span<const entt::entity> guests);
 
     /// Gives the guests back the dice they had, `guests` being place_guests's answer; after start_guests, which
     /// gives them new ones.
-    void place_guest_dice(simulation::SimWorld& world, const SavedPeople& people, std::span<const entt::entity> guests);
+    void place_guest_dice(simulation::SimWorld* world, const SavedPeople* people, std::span<const entt::entity> guests);
 
     /// Puts the saved swimmers back in the pools of their changing rooms, as they were; `guests` being
     /// place_guests's answer. Call after import_pools and start_guests. Returns how many.
-    usize place_swimmers(simulation::SimWorld& world, const SavedPeople& people, std::span<const entt::entity> guests);
+    usize place_swimmers(simulation::SimWorld* world, const SavedPeople* people, std::span<const entt::entity> guests);
 
     /// Adds the saved staff to `world`, walking, each as the entity and with the dice they had; returns them in the
     /// order of people.staff, null for those not on a path. In place of import_staff.
-    std::vector<entt::entity> place_staff(simulation::SimWorld& world, const SavedPeople& people);
+    std::vector<entt::entity> place_staff(simulation::SimWorld* world, const SavedPeople* people);
 
     /// The enclosures and the animals of `world` as a save keeps them, the keepers named by their place in
     /// keep_people's staff.
-    [[nodiscard]] SavedAnimals keep_animals(const simulation::SimWorld& world, save::model::EnclosureMap enclosures);
+    [[nodiscard]] SavedAnimals keep_animals(const simulation::SimWorld* world, save::model::EnclosureMap enclosures);
 
     /// Adds the saved animal houses, animals and dung to `world`, the houses' keepers being among `staff`,
     /// place_staff's answer.
-    void place_animals(simulation::SimWorld& world, const SavedAnimals& animals, std::span<const entt::entity> staff);
+    void place_animals(simulation::SimWorld* world, const SavedAnimals* animals, std::span<const entt::entity> staff);
 
     /// Where the run of `world` has got, with `unstepped` park seconds left for the next tick.
-    [[nodiscard]] SavedSimulation keep_simulation(const simulation::SimWorld& world, units::Seconds unstepped);
+    [[nodiscard]] SavedSimulation keep_simulation(const simulation::SimWorld* world, units::Seconds unstepped);
 
     /// Puts `world` back where the run saved had got: its tick and gameplay rolls, and the dice of the attractions,
     /// gates and fences. Call once the park is loaded; its seed is set before, as the park is made from it.
-    void place_simulation(simulation::SimWorld& world, const SavedSimulation& saved);
+    void place_simulation(simulation::SimWorld* world, const SavedSimulation* saved);
 
     /// The litter lying on the paths of `world`.
-    [[nodiscard]] std::vector<SavedLitter> keep_litter(const simulation::SimWorld& world);
+    [[nodiscard]] std::vector<SavedLitter> keep_litter(const simulation::SimWorld* world);
 
     /// Lays the saved litter on the path tiles under it, in place of import_litter; returns how many pieces. Call
     /// after import_paths.
-    usize place_litter(simulation::SimWorld& world, std::span<const SavedLitter> litter);
+    usize place_litter(simulation::SimWorld* world, std::span<const SavedLitter> litter);
 
     /// The queues of the rides of `world` that anyone waits in, the guests numbered as keep_people orders them.
-    [[nodiscard]] std::vector<SavedQueue> keep_queues(const simulation::SimWorld& world);
+    [[nodiscard]] std::vector<SavedQueue> keep_queues(const simulation::SimWorld* world);
 
     /// Puts the guests that start_guests set queueing back in the order they waited, with the time they had
     /// waited, `guests` being place_guests's answer. A guest no longer on their ride's queue stays where
     /// start_guests put them; one not saved goes behind those who were. Returns how many were put back.
-    usize place_queues(simulation::SimWorld& world, std::span<const SavedQueue> queues, std::span<const entt::entity> guests);
+    usize place_queues(simulation::SimWorld* world, std::span<const SavedQueue> queues, std::span<const entt::entity> guests);
 
     /// Where the rides of `world` are in their cycles, the guests numbered as keep_people orders them. A ride
     /// whose trains have crashed, are off the track or up a lift tower, or a pool's ride, is left out.
-    [[nodiscard]] std::vector<SavedRun> keep_runs(const simulation::SimWorld& world);
+    [[nodiscard]] std::vector<SavedRun> keep_runs(const simulation::SimWorld* world);
 
     /// Puts the rides back where they were in their cycles, their trains where they were on the track and their
     /// riders on them, `guests` being place_guests's answer. A ride whose trains are not as saved starts its cycle
     /// afresh. Call after start_guests. Returns how many riders were put back.
-    usize place_runs(simulation::SimWorld& world, std::span<const SavedRun> runs, std::span<const entt::entity> guests);
+    usize place_runs(simulation::SimWorld* world, std::span<const SavedRun> runs, std::span<const entt::entity> guests);
 
     /// The objects a save keeps: the first `own` (the park's own), the scenery the player `placed`, and those a
     /// path, a track piece or a ride placed whole stands on, with its entrance and exit (the player's); not
     /// those made by the park itself (supports, railings, fences, cars, trees beyond the edge).
-    [[nodiscard]] std::vector<save::model::PlacedObject> kept_objects(std::span<const save::model::PlacedObject> objects, usize own, const std::unordered_set<u64>& placed, std::span<const save::model::PathTile> paths, const save::model::RideModel& rides);
+    [[nodiscard]] std::vector<save::model::PlacedObject> kept_objects(std::span<const save::model::PlacedObject> objects, usize own, const std::unordered_set<u64>* placed, std::span<const save::model::PathTile> paths, const save::model::RideModel* rides);
 
-    [[nodiscard]] std::vector<std::byte> write_saved_park(const SavedPark& park);
+    [[nodiscard]] std::vector<std::byte> write_saved_park(const SavedPark* park);
 
     /// The saved park `bytes` hold, or why they do not hold one.
     [[nodiscard]] std::expected<SavedPark, std::string> read_saved_park(std::span<const std::byte> bytes);

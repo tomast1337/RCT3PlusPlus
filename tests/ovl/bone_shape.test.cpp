@@ -140,7 +140,7 @@ namespace
 TEST_CASE("bone shapes expose meshes, weights and bones")
 {
     const auto overlay = make(structure());
-    const auto items = read_bone_shapes(overlay, overlay.common());
+    const auto items = read_bone_shapes(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "B");
     REQUIRE(items[0].shape.has_value());
@@ -196,7 +196,7 @@ TEST_CASE("bone shape edge cases")
         Options o;
         o.indices = kBase + kEnd - 4;
         const auto overlay = make(structure(o));
-        const auto items = read_bone_shapes(overlay, overlay.common());
+        const auto items = read_bone_shapes(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].shape.has_value());
     }
@@ -206,7 +206,7 @@ TEST_CASE("bone shape edge cases")
         Options o;
         o.arm_parent = 2;
         const auto overlay = make(structure(o));
-        const auto items = read_bone_shapes(overlay, overlay.common());
+        const auto items = read_bone_shapes(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].shape.has_value());
     }
@@ -216,7 +216,7 @@ TEST_CASE("bone shape edge cases")
         Options o;
         o.arm_parent = 0xFFFFFFFE;
         const auto overlay = make(structure(o));
-        const auto items = read_bone_shapes(overlay, overlay.common());
+        const auto items = read_bone_shapes(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].shape.has_value());
     }
@@ -226,14 +226,14 @@ TEST_CASE("bone shape edge cases")
         Options o;
         o.bone_count = 0x7FFFFFFF;
         auto overlay = make(structure(o));
-        auto items = read_bone_shapes(overlay, overlay.common());
+        auto items = read_bone_shapes(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].shape.has_value());
 
         o = { };
         o.mesh_count = 0x7FFFFFFF;
         overlay = make(structure(o));
-        items = read_bone_shapes(overlay, overlay.common());
+        items = read_bone_shapes(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].shape.has_value());
     }
@@ -241,7 +241,7 @@ TEST_CASE("bone shape edge cases")
     SUBCASE("a reference with the wrong tag is not used")
     {
         const auto overlay = make(structure(), reference_rows(kNameRoot));
-        const auto items = read_bone_shapes(overlay, overlay.common());
+        const auto items = read_bone_shapes(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         REQUIRE(items[0].shape.has_value());
         CHECK(items[0].shape->meshes[0].texture == "Tex");
@@ -252,7 +252,7 @@ TEST_CASE("bone shape edge cases")
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { structure() }, { symbol_row() } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
-        const auto items = read_bone_shapes(*overlay, overlay->common());
+        const auto items = read_bone_shapes(&*overlay, &overlay->common());
         REQUIRE(items.size() == 1);
         REQUIRE(items[0].shape.has_value());
         CHECK(items[0].shape->meshes[0].texture.empty());
@@ -268,7 +268,7 @@ TEST_CASE("bone shape edge cases")
         append_u32(row, 0);
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { structure() }, { row } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
-        const auto items = read_bone_shapes(*overlay, overlay->common());
+        const auto items = read_bone_shapes(&*overlay, &overlay->common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].shape.has_value());
     }

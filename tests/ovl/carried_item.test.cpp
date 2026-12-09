@@ -149,7 +149,7 @@ namespace
 TEST_CASE("carried items expose their fields and extras")
 {
     const auto overlay = make(block(), concat({ symbol("Snack:cid", kSnack), symbol("Wrapper:cid", kWrapper) }));
-    const auto items = read_carried_items(overlay, overlay.common());
+    const auto items = read_carried_items(&overlay, &overlay.common());
     REQUIRE(items.size() == 2);
     CHECK(items[0].name == "Snack");
     REQUIRE(items[0].item.has_value());
@@ -192,7 +192,7 @@ TEST_CASE("carried item string fields that are not relocated are empty")
 {
     // The part name pointers are zero and not relocated, so they are null, not the first string.
     const auto overlay = make(block(), symbol("Wrapper:cid", kWrapper));
-    const auto items = read_carried_items(overlay, overlay.common());
+    const auto items = read_carried_items(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].item.has_value());
     for (const auto& part : items[0].item->part_names)
@@ -208,7 +208,7 @@ TEST_CASE("carried item edge cases")
         data[0x60] = std::byte { 0xFF };
         data[0x61] = std::byte { 0xFF };
         const auto overlay = make(data, symbol("Snack:cid", kSnack));
-        const auto items = read_carried_items(overlay, overlay.common());
+        const auto items = read_carried_items(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].item.has_value());
     }
@@ -219,7 +219,7 @@ TEST_CASE("carried item edge cases")
         for (usize i = 0; i < 4; ++i)
             data[0x5c + i] = std::byte { 0xFF };
         const auto overlay = make(data, symbol("Snack:cid", kSnack));
-        const auto items = read_carried_items(overlay, overlay.common());
+        const auto items = read_carried_items(&overlay, &overlay.common());
         CHECK_FALSE(items[0].item.has_value());
     }
 
@@ -228,7 +228,7 @@ TEST_CASE("carried item edge cases")
         auto data = block();
         data.resize(100);
         const auto overlay = make(data, symbol("Snack:cid", kSnack));
-        const auto items = read_carried_items(overlay, overlay.common());
+        const auto items = read_carried_items(&overlay, &overlay.common());
         CHECK_FALSE(items[0].item.has_value());
     }
 
@@ -236,7 +236,7 @@ TEST_CASE("carried item edge cases")
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block() }, { symbol("Snack:cid", kSnack) } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
-        const auto items = read_carried_items(*overlay, overlay->common());
+        const auto items = read_carried_items(&*overlay, &overlay->common());
         REQUIRE(items[0].item.has_value());
         CHECK(items[0].item->name_text.empty());
         CHECK(items[0].item->extras.size() == 2);
@@ -247,7 +247,7 @@ TEST_CASE("carried item edge cases")
 TEST_CASE("carried item extras")
 {
     const auto overlay = make(block(), concat({ symbol("Sauce:ced", kExtras), symbol("Relish:ced", kExtras + 28) }));
-    const auto extras = read_carried_item_extras(overlay, overlay.common());
+    const auto extras = read_carried_item_extras(&overlay, &overlay.common());
     REQUIRE(extras.size() == 2);
     CHECK(extras[0].name == "Sauce");
     REQUIRE(extras[0].extra.has_value());
@@ -266,7 +266,7 @@ TEST_CASE("carried item extras")
         auto data = block();
         data.resize(kExtras + 10);
         const auto cut = make(data, symbol("Sauce:ced", kExtras));
-        const auto cut_extras = read_carried_item_extras(cut, cut.common());
+        const auto cut_extras = read_carried_item_extras(&cut, &cut.common());
         REQUIRE(cut_extras.size() == 1);
         CHECK_FALSE(cut_extras[0].extra.has_value());
     }

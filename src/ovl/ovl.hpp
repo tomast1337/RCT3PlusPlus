@@ -211,7 +211,7 @@ namespace rct3::ovl
     {
     public:
         /// Registers `file`, whose first block sits at address `base`.
-        void add(const File& file, std::span<const std::byte> bytes, u32 base);
+        void add(const File* file, std::span<const std::byte> bytes, u32 base);
 
         /// `length` bytes at `address`, if they lie inside a single block.
         [[nodiscard]] std::optional<std::span<const std::byte>> bytes_at(u32 address, usize length) const noexcept;
@@ -259,7 +259,7 @@ namespace rct3::ovl
     /// Reads `file`'s symbol table. Names are resolved through `space`, which must contain `file` and, for
     /// a unique file, its common file, because names usually live in the common file's string table.
     /// The returned `name` views point into `bytes` and live as long as it does.
-    [[nodiscard]] std::expected<std::vector<Symbol>, Error> read_symbols(const File& file, std::span<const std::byte> bytes, const AddressSpace& space);
+    [[nodiscard]] std::expected<std::vector<Symbol>, Error> read_symbols(const File* file, std::span<const std::byte> bytes, const AddressSpace* space);
 
     /// One row of the reference table (block type 2, block 2): the 32-bit field at `location` names an item
     /// that another file or another part of this one provides, by symbol name (for example "Wall:ftx"): the item
@@ -276,7 +276,7 @@ namespace rct3::ovl
 
     /// Reads `file`'s reference table. Rows are 12 bytes in v1 and 16 bytes later. A file without the table
     /// has no references. Names are resolved through `space` as in `read_symbols`.
-    [[nodiscard]] std::expected<std::vector<Reference>, Error> read_references(const File& file, std::span<const std::byte> bytes, const AddressSpace& space);
+    [[nodiscard]] std::expected<std::vector<Reference>, Error> read_references(const File* file, std::span<const std::byte> bytes, const AddressSpace* space);
 
     /// One 20-byte row of the loader table (block type 2, block 1), one per loaded item: ties it to its type
     /// handler. The fields are u32 in this order, except that in v5 `extra_count` is only the low 16 bits of its
@@ -314,6 +314,6 @@ namespace rct3::ovl
     /// an item was built from (as text paths on the artists' machines, repeated in a small table format that
     /// starts with the word "FilesAndLines"), and in some files the name of a texture tool. They can be ignored
     /// or dropped safely: stop at `end_offset` and do not insist that the file ends there.
-    [[nodiscard]] std::expected<LoaderTable, Error> read_loaders(const File& file, std::span<const std::byte> bytes);
+    [[nodiscard]] std::expected<LoaderTable, Error> read_loaders(const File* file, std::span<const std::byte> bytes);
 
 } // namespace rct3::ovl

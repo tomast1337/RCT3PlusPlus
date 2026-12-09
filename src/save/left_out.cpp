@@ -77,48 +77,49 @@ namespace rct3::save
 
         /// Sorts the fields of `attributes` into read, skipped and unread, naming the unread ones under `prefix`
         /// in `left`; returns whether any was read.
-        bool sort_fields(const std::vector<Attribute>& attributes, const FieldReads& reads, const std::string& prefix, LeftOutClass& left, LeftOutCount& fields)
+        bool sort_fields(const std::vector<Attribute>* attributes, const FieldReads* reads, const std::string* prefix, LeftOutClass* left, LeftOutCount* fields)
         {
             bool any = false;
-            for (const Attribute& a : attributes)
+            for (const Attribute& a : *attributes)
             {
-                const std::string name = prefix.empty() ? std::string(a.name) : std::format("{}.{}", prefix, a.name);
-                if (!reads.was_read(a.name))
+                const std::string name = prefix->empty() ? std::string(a.name) : std::format("{}.{}", *prefix, a.name);
+                if (!reads->was_read(a.name))
                 {
-                    if (skip_reason(left.name, name))
-                        ++fields.skipped;
+                    if (skip_reason(left->name, name))
+                        ++fields->skipped;
                     else
                     {
-                        left.fields.push_back(name);
-                        ++fields.unread;
+                        left->fields.push_back(name);
+                        ++fields->unread;
                     }
                     continue;
                 }
                 any = true;
-                ++fields.read;
+                ++fields->read;
                 // A list or struct read may still leave some of its parts. The class table's depth is bounded.
                 if (a.children.size() > 1)
-                    sort_fields(a.children, reads, name, left, fields);
+                    sort_fields(&a.children, reads, &name, left, fields);
             }
             return any;
         }
     } // namespace
 
-    LeftOut left_out(const SaveFile& file, const FieldReads& reads)
+    LeftOut left_out(const SaveFile* file, const FieldReads* reads)
     {
-        std::vector<usize> objects(file.classes.size());
-        for (const Object& o : file.objects)
+        std::vector<usize> objects(file->classes.size());
+        for (const Object& o : file->objects)
             if (o.class_index < objects.size())
                 ++objects[o.class_index];
         LeftOut out;
-        for (usize i = 0; i < file.classes.size(); ++i)
+        for (usize i = 0; i < file->classes.size(); ++i)
         {
-            const Class& c = file.classes[i];
+            const Class& c = file->classes[i];
             if (objects[i] == 0 || c.attributes.empty())
                 continue;
             LeftOutClass left { .name = c.name, .objects = objects[i] };
             LeftOutCount fields;
-            left.untouched = !sort_fields(c.attributes, reads, { }, left, fields);
+            const std::string no_prefix;
+            left.untouched = !sort_fields(&c.attributes, reads, &no_prefix, &left, &fields);
             out.totals.fields.unread += fields.unread;
             out.totals.fields.skipped += fields.skipped;
             out.totals.fields.read += fields.read;
@@ -151,13 +152,13 @@ namespace rct3::save
         return kOther;
     }
 
-    std::vector<std::string_view> left_out_groups(const std::vector<LeftOutClass>& classes)
+    std::vector<std::string_view> left_out_groups(const std::vector<LeftOutClass>* classes)
     {
         std::vector<std::string_view> out;
         for (const Group& g : kGroups)
-            if (std::ranges::any_of(classes, [&](const LeftOutClass& c) { return left_out_group(c.name) == g.key; }))
+            if (std::ranges::any_of(*classes, [&](const LeftOutClass& c) { return left_out_group(c.name) == g.key; }))
                 out.push_back(g.key);
-        if (std::ranges::any_of(classes, [](const LeftOutClass& c) { return left_out_group(c.name) == kOther; }))
+        if (std::ranges::any_of(*classes, [](const LeftOutClass& c) { return left_out_group(c.name) == kOther; }))
             out.push_back(kOther);
         return out;
     }

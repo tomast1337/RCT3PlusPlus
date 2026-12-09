@@ -32,9 +32,9 @@ namespace rct3::ovl
     class ReferenceIndex
     {
     public:
-        ReferenceIndex(const Part& part, const AddressSpace& space)
+        ReferenceIndex(const Part* part, const AddressSpace* space)
         {
-            if (auto table = read_references(part.file, part.bytes, space))
+            if (auto table = read_references(&part->file, part->bytes, space))
             {
                 for (const Reference& r : *table)
                 {
@@ -88,9 +88,9 @@ namespace rct3::ovl
     {
     public:
         /// Opens `size` bytes at `address`. Nothing when they do not lie inside one block.
-        [[nodiscard]] static std::optional<ItemRecord> open(const AddressSpace& space, const ReferenceIndex& refs, u32 address, usize size)
+        [[nodiscard]] static std::optional<ItemRecord> open(const AddressSpace* space, const ReferenceIndex* refs, u32 address, usize size)
         {
-            const auto bytes = space.bytes_at(address, size);
+            const auto bytes = space->bytes_at(address, size);
             if (!bytes)
                 return std::nullopt;
             return ItemRecord(space, refs, address, *bytes);
@@ -98,7 +98,7 @@ namespace rct3::ovl
 
         /// Opens as many bytes as lie inside the block, at most `size` and at least `minimum`. For items whose
         /// last fields are missing from some files.
-        [[nodiscard]] static std::optional<ItemRecord> open_up_to(const AddressSpace& space, const ReferenceIndex& refs, u32 address, usize size, usize minimum)
+        [[nodiscard]] static std::optional<ItemRecord> open_up_to(const AddressSpace* space, const ReferenceIndex* refs, u32 address, usize size, usize minimum)
         {
             for (usize n = size; n >= minimum; n -= 4)
             {
@@ -155,9 +155,9 @@ namespace rct3::ovl
         }
 
     private:
-        ItemRecord(const AddressSpace& space, const ReferenceIndex& refs, u32 address, std::span<const std::byte> bytes)
-            : space_(&space)
-            , refs_(&refs)
+        ItemRecord(const AddressSpace* space, const ReferenceIndex* refs, u32 address, std::span<const std::byte> bytes)
+            : space_(space)
+            , refs_(refs)
             , address_(address)
             , bytes_(bytes)
         {

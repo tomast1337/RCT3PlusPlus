@@ -283,7 +283,7 @@ namespace rct3::scene::park::frame
                     continue;
                 save::model::Guest& kept = scene->people.guests[p.saved];
                 if (const auto* wallet = scene->sim.registry.try_get<simulation::Wallet>(p.guest))
-                    kept.cash = parkfile::kept_cash(*wallet);
+                    kept.cash = parkfile::kept_cash(wallet);
                 if (const auto* favourite = scene->sim.registry.try_get<simulation::Favourite>(p.guest); favourite != nullptr && favourite->saved != 0)
                 {
                     kept.favourite_ride = { favourite->saved };

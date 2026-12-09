@@ -119,13 +119,13 @@ namespace rct3::scene::park
             const auto path = install->find(file);
             if (!path)
                 return { };
-            const auto overlay = ovl::Overlay::load(*path);
+            const auto overlay = ovl::Overlay::load(&*path);
             if (!overlay)
             {
                 logging::logger("audio").warning("no park sounds from {}: {}", file, ovl::to_string(overlay.error()));
                 return { };
             }
-            const std::vector<ovl::SoundItem> items = ovl::read_sounds(*overlay, overlay->common());
+            const std::vector<ovl::SoundItem> items = ovl::read_sounds(&*overlay, &overlay->common());
             return sounds_named(&items, names);
         }
 
@@ -150,8 +150,8 @@ namespace rct3::scene::park
             s.music_folder = *folder;
         // The sounds particle effects name, all in the particles' overlay.
         if (const auto path = install->find("Particles/Particles.common.ovl"))
-            if (const auto overlay = ovl::Overlay::load(*path))
-                for (const ovl::SoundItem& item : ovl::read_sounds(*overlay, overlay->common()))
+            if (const auto overlay = ovl::Overlay::load(&*path))
+                for (const ovl::SoundItem& item : ovl::read_sounds(&*overlay, &overlay->common()))
                     if (item.info)
                         if (auto buffer = audio::from_ovl_sound(*item.info))
                             s.effect_sounds.emplace(item.name, std::move(*buffer));
@@ -174,10 +174,10 @@ namespace rct3::scene::park
         s.sound_packs.reserve(kPacks.size()); // The sounds read point into them
         for (const std::string_view pack : kPacks)
             if (const auto path = install->find(pack))
-                if (auto overlay = ovl::Overlay::load(*path))
+                if (auto overlay = ovl::Overlay::load(&*path))
                 {
                     s.sound_packs.push_back(std::move(*overlay));
-                    s.pack_sounds.push_back(ovl::read_sounds(s.sound_packs.back(), s.sound_packs.back().common()));
+                    s.pack_sounds.push_back(ovl::read_sounds(&s.sound_packs.back(), &s.sound_packs.back().common()));
                 }
         if (!s.pack_sounds.empty())
         {
@@ -213,10 +213,10 @@ namespace rct3::scene::park
             const auto path = install->find(std::format("tracks/TrackSounds/{}.common.ovl", audio::file_of(static_cast<audio::TrackSoundSet>(set))));
             if (!path)
                 continue;
-            const auto overlay = ovl::Overlay::load(*path);
+            const auto overlay = ovl::Overlay::load(&*path);
             if (!overlay)
                 continue;
-            const auto items = ovl::read_sounds(*overlay, overlay->common());
+            const auto items = ovl::read_sounds(&*overlay, &overlay->common());
             for (usize sound = 0; sound < audio::kTrackSounds; ++sound)
             {
                 const std::string_view name = audio::name_of(static_cast<audio::TrackSound>(sound));

@@ -67,7 +67,7 @@ namespace rct3::save::model
     /// doors are), with the header `summary` says: read back, read_design_summary gives `summary` again, its
     /// picture packed from the RGBA one (clear where alpha is 0, else the red level). Piece positions are
     /// written as they stand.
-    [[nodiscard]] std::expected<std::vector<std::byte>, DesignError> write_design(const Ride& ride, std::span<const PlacedObject> objects, const DesignSummary& summary);
+    [[nodiscard]] std::expected<std::vector<std::byte>, DesignError> write_design(const Ride* ride, std::span<const PlacedObject> objects, const DesignSummary* summary);
 
     /// The packed form of an RGBA picture as DesignSummary::picture holds it, which design_picture unpacks.
     [[nodiscard]] std::vector<u8> pack_design_picture(std::span<const u8> rgba);

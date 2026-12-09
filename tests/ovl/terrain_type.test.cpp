@@ -97,7 +97,7 @@ namespace
 TEST_CASE("terrain types expose texture, names, colours and parameters")
 {
     const auto overlay = make(block());
-    const auto types = read_terrain_types(overlay, overlay.common());
+    const auto types = read_terrain_types(&overlay, &overlay.common());
     REQUIRE(types.size() == 2);
 
     CHECK(types[0].name == "Ground");
@@ -129,7 +129,7 @@ TEST_CASE("terrain type edge cases")
         auto data = block();
         data.resize(100);
         const auto overlay = make(data);
-        const auto types = read_terrain_types(overlay, overlay.common());
+        const auto types = read_terrain_types(&overlay, &overlay.common());
         REQUIRE(types.size() == 2);
         CHECK(types[0].terrain.has_value());
         CHECK_FALSE(types[1].terrain.has_value());
@@ -138,7 +138,7 @@ TEST_CASE("terrain type edge cases")
     SUBCASE("a missing texture reference leaves the name empty")
     {
         const auto overlay = make(block(), references(false));
-        const auto types = read_terrain_types(overlay, overlay.common());
+        const auto types = read_terrain_types(&overlay, &overlay.common());
         REQUIRE(types[1].terrain.has_value());
         CHECK(types[1].terrain->texture.empty());
         CHECK(types[0].terrain->texture == "Ground");
@@ -150,7 +150,7 @@ TEST_CASE("terrain type edge cases")
         data[0x18] = std::byte { 0xFF };
         data[0x19] = std::byte { 0xFF };
         const auto overlay = make(data);
-        const auto types = read_terrain_types(overlay, overlay.common());
+        const auto types = read_terrain_types(&overlay, &overlay.common());
         REQUIRE(types[0].terrain.has_value());
         CHECK(types[0].terrain->help_name.empty());
     }

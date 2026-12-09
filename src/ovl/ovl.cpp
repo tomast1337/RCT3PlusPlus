@@ -107,22 +107,22 @@ namespace rct3::ovl
     if (!var)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  \
     return std::unexpected(var.error())
 
-        std::expected<std::vector<std::string>, Error> read_string_list(Cursor& c)
+        std::expected<std::vector<std::string>, Error> read_string_list(Cursor* c)
         {
-            RCT3_TRY(count, c.read<u32>());
-            if (!c.plausible_count(*count, sizeof(u16)))
+            RCT3_TRY(count, c->read<u32>());
+            if (!c->plausible_count(*count, sizeof(u16)))
                 return std::unexpected(Error::ImplausibleCount);
             std::vector<std::string> out;
             out.reserve(*count);
             for (u32 i = 0; i < *count; ++i)
             {
-                RCT3_TRY(s, c.read_string());
+                RCT3_TRY(s, c->read_string());
                 out.push_back(std::move(*s));
             }
             return out;
         }
 
-        std::expected<Header, Error> read_header(Cursor& c);
+        std::expected<Header, Error> read_header(Cursor* c);
 
     } // namespace
 
@@ -159,36 +159,36 @@ namespace rct3::ovl
     namespace
     {
 
-        std::expected<Header, Error> read_header(Cursor& c)
+        std::expected<Header, Error> read_header(Cursor* c)
         {
             Header h;
 
-            RCT3_TRY(magic, c.read<u32>());
+            RCT3_TRY(magic, c->read<u32>());
             if (*magic != std::bit_cast<u32>(std::array<char, 4> { 'F', 'G', 'R', 'K' }))
             {
                 return std::unexpected(Error::BadMagic);
             }
 
-            RCT3_TRY(flags, c.read<u8>());
+            RCT3_TRY(flags, c->read<u8>());
             h.flags = *flags;
             for (i32 i = 0; i < 3; ++i)
             {
-                RCT3_TRY(pad, c.read<u8>());
+                RCT3_TRY(pad, c->read<u8>());
             }
 
-            RCT3_TRY(version, c.read<u32>());
+            RCT3_TRY(version, c->read<u32>());
             if (*version != 1 && *version != 4 && *version != 5)
                 return std::unexpected(Error::UnsupportedVersion);
             h.layout = static_cast<OvlLayout>(*version);
 
             if (h.layout != OvlLayout::NoStream)
             {
-                RCT3_TRY(discarded, c.read<u32>()); // always 0x10 in observed files
+                RCT3_TRY(discarded, c->read<u32>()); // always 0x10 in observed files
             }
             if (h.layout == OvlLayout::ManyStreams)
             {
-                RCT3_TRY(sub, c.read<i16>());
-                RCT3_TRY(extra, c.read<i16>());
+                RCT3_TRY(sub, c->read<i16>());
+                RCT3_TRY(extra, c->read<i16>());
                 if (*sub < 0)
                     return std::unexpected(Error::ImplausibleCount);
                 h.stream_count = *sub;
@@ -197,15 +197,15 @@ namespace rct3::ovl
                 {
                     // Self-sized block: u32 size (counted from its own start), two reserved u32, a NUL-terminated
                     // tag, then padding up to the size. Seen with size 20 + tag and size 16 + empty tag.
-                    const usize start = c.position();
-                    RCT3_TRY(size, c.read<u32>());
+                    const usize start = c->position();
+                    RCT3_TRY(size, c->read<u32>());
                     if (*size < 16)
                         return std::unexpected(Error::BadStreamBlock);
-                    RCT3_TRY(reserved_a, c.read<u32>());
-                    RCT3_TRY(reserved_b, c.read<u32>());
-                    RCT3_TRY(tag, c.read_cstring(start + *size));
+                    RCT3_TRY(reserved_a, c->read<u32>());
+                    RCT3_TRY(reserved_b, c->read<u32>());
+                    RCT3_TRY(tag, c->read_cstring(start + *size));
                     h.stream_tag = std::move(*tag);
-                    RCT3_TRY(sought, c.seek(start + *size));
+                    RCT3_TRY(sought, c->seek(start + *size));
                 }
             }
 
@@ -214,18 +214,18 @@ namespace rct3::ovl
             RCT3_TRY(sec, read_string_list(c));
             h.secondary_refs = std::move(*sec);
 
-            RCT3_TRY(loader_count, c.read<u32>());
+            RCT3_TRY(loader_count, c->read<u32>());
             // Smallest entry: 3 empty strings (2 bytes each) + u32.
-            if (!c.plausible_count(*loader_count, 10))
+            if (!c->plausible_count(*loader_count, 10))
                 return std::unexpected(Error::ImplausibleCount);
             h.loaders.reserve(*loader_count);
             for (u32 i = 0; i < *loader_count; ++i)
             {
                 Loader l;
-                RCT3_TRY(loader, c.read_string());
-                RCT3_TRY(name, c.read_string());
-                RCT3_TRY(type, c.read<u32>());
-                RCT3_TRY(tag, c.read_string());
+                RCT3_TRY(loader, c->read_string());
+                RCT3_TRY(name, c->read_string());
+                RCT3_TRY(type, c->read<u32>());
+                RCT3_TRY(tag, c->read_string());
                 l.loader = std::move(*loader);
                 l.name = std::move(*name);
                 l.loader_type = *type;
@@ -238,15 +238,15 @@ namespace rct3::ovl
                 // fileTypeCount x { loaderIdx, symbolCount }, index-mapped.
                 for (u32 i = 0; i < *loader_count; ++i)
                 {
-                    RCT3_TRY(idx, c.read<u32>());
-                    RCT3_TRY(count, c.read<u32>());
+                    RCT3_TRY(idx, c->read<u32>());
+                    RCT3_TRY(count, c->read<u32>());
                     if (*idx >= h.loaders.size())
                         return std::unexpected(Error::BadLoaderIndex);
                     h.loaders[*idx].symbol_count = *count;
                 }
             }
 
-            h.end_offset = c.position();
+            h.end_offset = c->position();
             return h;
         }
 
@@ -255,7 +255,7 @@ namespace rct3::ovl
     std::expected<Header, Error> parse_header(std::span<const std::byte> data)
     {
         Cursor c(data);
-        return read_header(c);
+        return read_header(&c);
     }
 
     std::optional<BlockLocation> File::locate(u32 address, u32 base) const noexcept
@@ -281,7 +281,7 @@ namespace rct3::ovl
     std::expected<File, Error> parse(std::span<const std::byte> data)
     {
         Cursor c(data);
-        RCT3_TRY(header, read_header(c));
+        RCT3_TRY(header, read_header(&c));
 
         File f;
         f.header = std::move(*header);
@@ -401,9 +401,9 @@ namespace rct3::ovl
         return f;
     }
 
-    void AddressSpace::add(const File& file, std::span<const std::byte> bytes, u32 base)
+    void AddressSpace::add(const File* file, std::span<const std::byte> bytes, u32 base)
     {
-        entries_.push_back({ &file, bytes, base });
+        entries_.push_back({ file, bytes, base });
     }
 
     std::optional<std::span<const std::byte>> AddressSpace::bytes_at(u32 address, usize length) const noexcept
@@ -469,15 +469,15 @@ namespace rct3::ovl
         return { full.substr(0, colon), full.substr(colon + 1) };
     }
 
-    std::expected<std::vector<Symbol>, Error> read_symbols(const File& file, std::span<const std::byte> bytes, const AddressSpace& space)
+    std::expected<std::vector<Symbol>, Error> read_symbols(const File* file, std::span<const std::byte> bytes, const AddressSpace* space)
     {
         constexpr usize kSymbolTableType = 2;
-        const auto& blocks = file.block_types[kSymbolTableType].blocks;
+        const auto& blocks = file->block_types[kSymbolTableType].blocks;
         if (blocks.empty())
             return std::vector<Symbol> { };
 
         // v1 rows are {name, data, isPointer:u32}. v4 and v5 rows are {name, data, isPointer:u16, unknown:u16, hash}.
-        const bool wide = file.header.layout != OvlLayout::NoStream;
+        const bool wide = file->header.layout != OvlLayout::NoStream;
         const usize stride = wide ? 16 : 12;
 
         const Block& table = blocks[0];
@@ -510,23 +510,23 @@ namespace rct3::ovl
                 std::memcpy(&is_pointer, row + 8, 4);
                 sym.is_pointer = is_pointer != 0;
             }
-            if (const auto name = space.cstring_at(sym.name_address))
+            if (const auto name = space->cstring_at(sym.name_address))
                 sym.name = *name;
             out.push_back(sym);
         }
         return out;
     }
 
-    std::expected<std::vector<Reference>, Error> read_references(const File& file, std::span<const std::byte> bytes, const AddressSpace& space)
+    std::expected<std::vector<Reference>, Error> read_references(const File* file, std::span<const std::byte> bytes, const AddressSpace* space)
     {
         constexpr usize kTableType = 2;
         constexpr usize kTableBlock = 2;
 
-        const auto& blocks = file.block_types[kTableType].blocks;
+        const auto& blocks = file->block_types[kTableType].blocks;
         if (blocks.size() <= kTableBlock)
             return std::vector<Reference> { };
 
-        const bool wide = file.header.layout != OvlLayout::NoStream;
+        const bool wide = file->header.layout != OvlLayout::NoStream;
         const usize stride = wide ? 16 : 12;
 
         const Block& table = blocks[kTableBlock];
@@ -548,23 +548,23 @@ namespace rct3::ovl
             std::memcpy(&ref.owner, row + 8, 4);
             if (wide)
                 std::memcpy(&ref.hash, row + 12, 4);
-            if (const auto name = space.cstring_at(ref.name_address))
+            if (const auto name = space->cstring_at(ref.name_address))
                 ref.name = *name;
             out.push_back(ref);
         }
         return out;
     }
 
-    std::expected<LoaderTable, Error> read_loaders(const File& file, std::span<const std::byte> bytes)
+    std::expected<LoaderTable, Error> read_loaders(const File* file, std::span<const std::byte> bytes)
     {
         constexpr usize kLoaderTableType = 2;
         constexpr usize kLoaderTableBlock = 1;
         constexpr usize kRowSize = 20;
 
         LoaderTable out;
-        out.end_offset = file.end_offset;
+        out.end_offset = file->end_offset;
 
-        const auto& blocks = file.block_types[kLoaderTableType].blocks;
+        const auto& blocks = file->block_types[kLoaderTableType].blocks;
         if (blocks.size() <= kLoaderTableBlock)
             return out;
 
@@ -576,7 +576,7 @@ namespace rct3::ovl
             return std::unexpected(Error::Truncated);
         }
 
-        const bool v5 = file.header.layout == OvlLayout::ManyStreams;
+        const bool v5 = file->header.layout == OvlLayout::ManyStreams;
         out.entries.reserve(table.size / kRowSize);
         for (usize off = 0; off < table.size; off += kRowSize)
         {
@@ -596,7 +596,7 @@ namespace rct3::ovl
 
         // The chunk stream starts right after the relocation tables.
         Cursor c(bytes);
-        RCT3_TRY(sought, c.seek(file.end_offset));
+        RCT3_TRY(sought, c.seek(file->end_offset));
 
         out.extra.resize(out.entries.size());
         for (usize i = 0; i < out.entries.size(); ++i)

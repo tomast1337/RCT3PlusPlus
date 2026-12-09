@@ -353,7 +353,7 @@ TEST_CASE("a file written from what was read is the same bytes")
         std::vector<ObjectRecord> records;
         for (const Object& o : file->objects)
             records.push_back({ .class_index = o.class_index, .id = o.id, .payload = o.payload() });
-        const auto written = write_save(file->has_header ? std::optional(file->header) : std::nullopt, file->classes, records);
+        const auto written = write_save(file->has_header ? std::optional<const Header&>(file->header) : std::nullopt, file->classes, records);
         REQUIRE(written);
         CHECK(*written == bytes);
     }

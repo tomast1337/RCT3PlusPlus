@@ -180,8 +180,8 @@ namespace
     {
         using namespace rct3::save;
         using namespace rct3::save::model;
-        const ObjectIndex index(file);
-        const auto world = load_world(file, index);
+        const ObjectIndex index(&file);
+        const auto world = load_world(&file, &index);
         if (!world)
         {
             out.info("world {}: load failed: {}", path, to_string(world.error()));
@@ -534,8 +534,8 @@ int main(int argc, char** argv)
                 ++bad;
                 continue;
             }
-            const rct3::save::ObjectIndex index(*file);
-            const auto model = rct3::save::model::load_park(*file, index);
+            const rct3::save::ObjectIndex index(&*file);
+            const auto model = rct3::save::model::load_park(&*file, &index);
             if (!model)
             {
                 out.info("{}: park load error {}", argv[i], rct3::save::to_string(model.error()));
@@ -548,7 +548,7 @@ int main(int argc, char** argv)
             out.info("  park       rating {:g} guests {:g} flags {:x} open {:d}..{:d}", static_cast<f64>(m.park.rating().value_or(-1.0f)), static_cast<f64>(m.park.guests_in_park.latest().value_or(-1.0f)), m.park.flags.raw, m.park.opening_minutes, m.park.closing_minutes);
             out.info("  clock      time {:g} year {:d} month {:d} week {:d}", static_cast<f64>(m.clock.time), static_cast<i64>(date.year), date.month, date.week);
             out.info("  finance    cash {:d} loan {:d}/{:d} ledger periods {:d} sum0 {:d}", m.finance.cash, m.finance.loan, m.finance.max_loan, m.finance.ledger.size(), static_cast<i64>(m.finance.ledger.empty() ? 0 : m.finance.ledger.front().raw_sum()));
-            if (const auto rides = rct3::save::model::load_rides(*file, index))
+            if (const auto rides = rct3::save::model::load_rides(&*file, &index))
                 out.info("  value      saved {:.0f} ours {:d}", static_cast<f64>(m.finance.park_value.latest().value_or(-1.0f)), rct3::simulation::park::park_value(static_cast<i32>(m.park.guests_in_park.latest().value_or(0.0f)), *rides).value);
             out.info(
                 "  scenario   objectives {:d} conditions {:d} challenges {:d} categories {:d} messages {:d}/{:d}"
@@ -557,13 +557,14 @@ int main(int argc, char** argv)
             out.info("  content    requirements {:d} without overlay {:d} invented {:d}", m.content.entries.size(), m.content.entries_without_overlay, m.content.invented_count());
             if (root)
             {
-                const auto rep = rct3::save::model::check_content(m.content, root);
+                const std::filesystem::path install_root = root;
+                const auto rep = rct3::save::model::check_content(&m.content, &install_root);
                 out.info(
                     "  install    resolved {:d} (exact {:d}, other case {:d}, with unique {:d}) missing {:d}"
                     " ({:d} distinct stems)",
                     rep.resolved, rep.exact_case, rep.resolved - rep.exact_case, rep.with_unique, rep.missing, rep.missing_stems.size());
             }
-            for (const auto& v : rct3::save::model::validate(m))
+            for (const auto& v : rct3::save::model::validate(&m))
             {
                 out.info("  VIOLATION  {}", v);
                 ++bad;
@@ -587,10 +588,10 @@ int main(int argc, char** argv)
             const auto file = read_save(std::as_bytes(std::span(raw)), { .verify_checksum = false });
             if (!file)
                 continue;
-            const ObjectIndex index(*file);
-            const auto park = load_park(*file, index);
-            const auto people = load_people(*file, index);
-            const auto ride_model = load_rides(*file, index);
+            const ObjectIndex index(&*file);
+            const auto park = load_park(&*file, &index);
+            const auto people = load_people(&*file, &index);
+            const auto ride_model = load_rides(&*file, &index);
             if (!park || !people || !ride_model || !park->park.rating())
                 continue;
             auto input = rct3::simulation::park::rating_input(*people, *ride_model, park->awards, park->clock.time);
@@ -619,8 +620,8 @@ int main(int argc, char** argv)
             const auto file = read_save(std::as_bytes(std::span(raw)), { .verify_checksum = false });
             if (!file)
                 continue;
-            const ObjectIndex index(*file);
-            const auto model = load_rides(*file, index);
+            const ObjectIndex index(&*file);
+            const auto model = load_rides(&*file, &index);
             if (!model)
                 continue;
             for (const Ride& ride : model->rides)
@@ -690,8 +691,8 @@ int main(int argc, char** argv)
             const auto file = read_save(std::as_bytes(std::span(raw)), { .verify_checksum = false });
             if (!file)
                 continue;
-            const ObjectIndex index(*file);
-            const auto model = load_rides(*file, index);
+            const ObjectIndex index(&*file);
+            const auto model = load_rides(&*file, &index);
             if (!model)
                 continue;
             for (const Ride& ride : model->rides)
@@ -794,8 +795,8 @@ int main(int argc, char** argv)
             const auto file = read_save(std::as_bytes(std::span(raw)), { .verify_checksum = false });
             if (!file)
                 continue;
-            const ObjectIndex index(*file);
-            const auto world = load_world(*file, index);
+            const ObjectIndex index(&*file);
+            const auto world = load_world(&*file, &index);
             if (!world)
                 continue;
             std::map<u64, const PlacedObject*> objects;
@@ -805,7 +806,7 @@ int main(int argc, char** argv)
             {
                 for (const QueueLine& q : world->queue_lines)
                     out.info("line {} {:d} {:d} {:d} {:d} {:d}", argv[i], static_cast<u64>(q.id), static_cast<u64>(q.head_ref), q.length, static_cast<u64>(q.ride_ref), q.station_index);
-                if (const auto rides = load_rides(*file, index))
+                if (const auto rides = load_rides(&*file, &index))
                 {
                     for (const Ride& ride : rides->rides)
                     {
@@ -907,8 +908,8 @@ int main(int argc, char** argv)
                 ++failed;
                 continue;
             }
-            const ObjectIndex index(*file);
-            auto model = load_people(*file, index);
+            const ObjectIndex index(&*file);
+            auto model = load_people(&*file, &index);
             if (!model)
             {
                 out.info("{}: people load error {}", argv[i], to_string(model.error()));
@@ -916,7 +917,7 @@ int main(int argc, char** argv)
                 continue;
             }
             ++files;
-            const auto issues = validate(*model);
+            const auto issues = validate(&*model);
             for (const auto& is : issues)
                 ++issue_counts[to_string(is.kind)];
             out.info(
@@ -1072,7 +1073,7 @@ int main(int argc, char** argv)
     // 6. Decoded values of the objects --values and --object pick.
     {
         const auto print_object = [&](const rct3::save::Object& o) {
-            const auto decoded = rct3::save::decode_object(*file, o);
+            const auto decoded = rct3::save::decode_object(&*file, &o);
             if (!decoded)
             {
                 out.info("object {:d}: {}", static_cast<u64>(o.id), rct3::save::to_string(decoded.error()));
@@ -1091,7 +1092,7 @@ int main(int argc, char** argv)
         }
         if (object_id)
         {
-            const rct3::save::ObjectIndex index(*file);
+            const rct3::save::ObjectIndex index(&*file);
             if (const auto o = index.find(std::strtoull(object_id, nullptr, 10)))
                 print_object(*o);
             else
@@ -1102,13 +1103,13 @@ int main(int argc, char** argv)
     // 7. --check: decode every object and count its references.
     if (check)
     {
-        const rct3::save::ObjectIndex index(*file);
+        const rct3::save::ObjectIndex index(&*file);
         rct3::save::DecodeStats total;
         RefCount refs;
         usize failed = 0;
         for (const auto& o : file->objects)
         {
-            const auto decoded = rct3::save::decode_object(*file, o);
+            const auto decoded = rct3::save::decode_object(&*file, &o);
             if (!decoded)
             {
                 ++failed;
@@ -1130,8 +1131,8 @@ int main(int argc, char** argv)
     // 8. --rides: the ride model in one summary, its validation counters and a line per ride.
     if (rides)
     {
-        const rct3::save::ObjectIndex index(*file);
-        const auto model = rct3::save::model::load_rides(*file, index);
+        const rct3::save::ObjectIndex index(&*file);
+        const auto model = rct3::save::model::load_rides(&*file, &index);
         if (!model)
         {
             out.info("rides          error: {}", rct3::save::to_string(model.error()));

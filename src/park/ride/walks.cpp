@@ -75,7 +75,7 @@ namespace rct3::park::ride
 
     std::expected<Platform, std::string> load_platform(const std::filesystem::path& path)
     {
-        auto overlay = ovl::Overlay::load(path);
+        auto overlay = ovl::Overlay::load(&path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
         Platform platform;
@@ -97,9 +97,9 @@ namespace rct3::park::ride
         {
             if (!part)
                 continue;
-            for (const ovl::FloatItem& f : ovl::read_floats(*overlay, *part))
+            for (const ovl::FloatItem& f : ovl::read_floats(&*overlay, &*part))
                 set(f.name, f.value);
-            for (const ovl::IntegerItem& i : ovl::read_integers(*overlay, *part))
+            for (const ovl::IntegerItem& i : ovl::read_integers(&*overlay, &*part))
                 set(i.name, static_cast<f32>(i.value));
         }
         return platform;

@@ -135,24 +135,24 @@ namespace rct3::ovl::texture
 
     } // namespace
 
-    std::optional<RgbaImage> decode_flexi_frame(const FlexiFrame& frame)
+    std::optional<RgbaImage> decode_flexi_frame(const FlexiFrame* frame)
     {
-        if (!side_ok(frame.width) || !side_ok(frame.height))
+        if (!side_ok(frame->width) || !side_ok(frame->height))
             return std::nullopt;
-        const usize count = usize { frame.width } * frame.height;
-        if (frame.palette.size() < kFlexiPaletteSize || frame.pixels.size() < count)
+        const usize count = usize { frame->width } * frame->height;
+        if (frame->palette.size() < kFlexiPaletteSize || frame->pixels.size() < count)
             return std::nullopt;
-        if (frame.alpha && frame.alpha->size() < count)
+        if (frame->alpha && frame->alpha->size() < count)
             return std::nullopt;
 
-        RgbaImage image = blank(frame.width, frame.height);
+        RgbaImage image = blank(frame->width, frame->height);
         for (usize i = 0; i < count; ++i)
         {
-            const usize entry = usize { read_u8(frame.pixels, i) } * 4;
-            image.pixels[i * 4 + 0] = read_u8(frame.palette, entry + 2);
-            image.pixels[i * 4 + 1] = read_u8(frame.palette, entry + 1);
-            image.pixels[i * 4 + 2] = read_u8(frame.palette, entry + 0);
-            image.pixels[i * 4 + 3] = frame.alpha ? read_u8(*frame.alpha, i) : 255;
+            const usize entry = usize { read_u8(frame->pixels, i) } * 4;
+            image.pixels[i * 4 + 0] = read_u8(frame->palette, entry + 2);
+            image.pixels[i * 4 + 1] = read_u8(frame->palette, entry + 1);
+            image.pixels[i * 4 + 2] = read_u8(frame->palette, entry + 0);
+            image.pixels[i * 4 + 3] = frame->alpha ? read_u8(*frame->alpha, i) : 255;
         }
         return image;
     }
@@ -202,16 +202,16 @@ namespace rct3::ovl::texture
 
     } // namespace
 
-    std::vector<RgbaImage> decode_bitmap(const Bitmap& bitmap)
+    std::vector<RgbaImage> decode_bitmap(const Bitmap* bitmap)
     {
-        return decode_chain(bitmap.format, bitmap.width, bitmap.height, bitmap.levels, bitmap.data);
+        return decode_chain(bitmap->format, bitmap->width, bitmap->height, bitmap->levels, bitmap->data);
     }
 
-    std::vector<RgbaImage> decode_flic_image(const Flic& flic)
+    std::vector<RgbaImage> decode_flic_image(const Flic* flic)
     {
-        if (!flic.image || flic.data.size() < kFlicHeaderSize)
+        if (!flic->image || flic->data.size() < kFlicHeaderSize)
             return { };
-        const FlicImageHeader& h = *flic.image;
+        const FlicImageHeader& h = *flic->image;
         const auto layout = bitmap_layout(h.format);
         if (!layout || h.width == 0 || h.height == 0 || h.level_count == 0 || h.level_count > 16)
             return { };
@@ -220,7 +220,7 @@ namespace rct3::ovl::texture
         // record repeating its size and row geometry. Block formats stop at the last level that still holds a
         // whole block in each direction, smaller levels are not stored. The remaining bytes are padding.
         std::vector<RgbaImage> out;
-        std::span<const std::byte> rest = flic.data.subspan(kFlicHeaderSize);
+        std::span<const std::byte> rest = flic->data.subspan(kFlicHeaderSize);
         for (u32 level = 0; level < h.level_count; ++level)
         {
             const u32 w = std::max<u32>(1, h.width >> level);
@@ -245,33 +245,33 @@ namespace rct3::ovl::texture
         return out;
     }
 
-    std::vector<std::byte> encode_tga(const RgbaImage& image)
+    std::vector<std::byte> encode_tga(const RgbaImage* image)
     {
-        if (image.width == 0 || image.height == 0 || image.width > 0xffff || image.height > 0xffff)
+        if (image->width == 0 || image->height == 0 || image->width > 0xffff || image->height > 0xffff)
             return { };
-        if (image.pixels.size() != usize { image.width } * image.height * 4)
+        if (image->pixels.size() != usize { image->width } * image->height * 4)
             return { };
 
         std::vector<std::byte> out;
-        out.reserve(18 + image.pixels.size());
+        out.reserve(18 + image->pixels.size());
         auto put = [&out](u32 v) { out.push_back(static_cast<std::byte>(v)); };
         // Header: no id, no colour map, uncompressed true colour, then origin, size, 32 bits per pixel and the
         // descriptor with 8 alpha bits and a top-left origin.
         for (i32 i = 0; i < 18; ++i)
             put(0);
         out[2] = std::byte { 2 };
-        out[12] = static_cast<std::byte>(image.width & 0xff);
-        out[13] = static_cast<std::byte>(image.width >> 8);
-        out[14] = static_cast<std::byte>(image.height & 0xff);
-        out[15] = static_cast<std::byte>(image.height >> 8);
+        out[12] = static_cast<std::byte>(image->width & 0xff);
+        out[13] = static_cast<std::byte>(image->width >> 8);
+        out[14] = static_cast<std::byte>(image->height & 0xff);
+        out[15] = static_cast<std::byte>(image->height >> 8);
         out[16] = std::byte { 32 };
         out[17] = std::byte { 0x28 };
-        for (usize i = 0; i < image.pixels.size(); i += 4)
+        for (usize i = 0; i < image->pixels.size(); i += 4)
         {
-            put(image.pixels[i + 2]);
-            put(image.pixels[i + 1]);
-            put(image.pixels[i + 0]);
-            put(image.pixels[i + 3]);
+            put(image->pixels[i + 2]);
+            put(image->pixels[i + 1]);
+            put(image->pixels[i + 0]);
+            put(image->pixels[i + 3]);
         }
         return out;
     }

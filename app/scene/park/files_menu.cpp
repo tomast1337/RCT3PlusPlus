@@ -148,7 +148,7 @@ namespace rct3::scene::park
         if (const auto picked = update_save_browser(device, &park->structures.browser, structure_dialog(park), park->structures.windows_opened, &structures, [park](const std::filesystem::path& path) {
                 save::model::Structure s = park->structures.structure.value_or(save::model::Structure { });
                 s.name = path.stem().string();
-                return parkfile::write_structure_file(s);
+                return parkfile::write_structure_file(&s);
             }))
             (void)start_structure_placing(park, &*picked, &front->assets);
         if (const auto ride = std::exchange(park->designs.asked, std::nullopt); ride && ride->value < park->rides.rides.size())

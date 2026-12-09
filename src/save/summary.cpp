@@ -19,19 +19,19 @@ namespace rct3::save
         constexpr std::string_view kCurrentClass = "GUI2_CurrentDatDesc";
         constexpr std::string_view kCurrent = "CurrDatDesc";
 
-        std::optional<u32> class_index(const SaveFile& file, std::string_view name)
+        std::optional<u32> class_index(const SaveFile* file, std::string_view name)
         {
-            for (usize i = 0; i < file.classes.size(); ++i)
+            for (usize i = 0; i < file->classes.size(); ++i)
             {
-                if (file.classes[i].name == name)
+                if (file->classes[i].name == name)
                     return static_cast<u32>(i);
             }
             return std::nullopt;
         }
 
-        i32 integer(const DecodedObject& o, std::string_view name)
+        i32 integer(const DecodedObject* o, std::string_view name)
         {
-            std::optional<const Value&> v = o.find(name);
+            std::optional<const Value&> v = o->find(name);
             if (!v || v->kind() != ValueKind::Integer)
                 return 0;
             const i64 n = v->as_integer();
@@ -40,15 +40,15 @@ namespace rct3::save
             return static_cast<i32>(n);
         }
 
-        u8 channel(const Value& pixel, std::string_view name)
+        u8 channel(const Value* pixel, std::string_view name)
         {
-            std::optional<const Value&> v = pixel.field(name);
+            std::optional<const Value&> v = pixel->field(name);
             return v && v->kind() == ValueKind::Integer ? static_cast<u8>(v->as_integer()) : 0;
         }
 
-        std::vector<u8> preview(const DecodedObject& o)
+        std::vector<u8> preview(const DecodedObject* o)
         {
-            std::optional<const Value&> v = o.find("DatPreview");
+            std::optional<const Value&> v = o->find("DatPreview");
             constexpr usize kPixels = usize { kPreviewWidth } * kPreviewHeight;
             if (!v || v->kind() != ValueKind::List || v->items().size() != kPixels)
                 return { };
@@ -56,18 +56,18 @@ namespace rct3::save
             rgba.reserve(kPixels * 4);
             for (const Value& pixel : v->items())
             {
-                rgba.push_back(channel(pixel, "R"));
-                rgba.push_back(channel(pixel, "G"));
-                rgba.push_back(channel(pixel, "B"));
+                rgba.push_back(channel(&pixel, "R"));
+                rgba.push_back(channel(&pixel, "G"));
+                rgba.push_back(channel(&pixel, "B"));
                 rgba.push_back(255);
             }
             return rgba;
         }
 
-        std::vector<std::string> packs(const DecodedObject& o)
+        std::vector<std::string> packs(const DecodedObject* o)
         {
             std::vector<std::string> names;
-            std::optional<const Value&> v = o.find("AddOnPacksNeeded");
+            std::optional<const Value&> v = o->find("AddOnPacksNeeded");
             if (!v || v->kind() != ValueKind::List)
                 return names;
             for (const Value& pack : v->items())
@@ -79,10 +79,10 @@ namespace rct3::save
             return names;
         }
 
-        SaveSummary summary(const DecodedObject& o)
+        SaveSummary summary(const DecodedObject* o)
         {
             SaveSummary s;
-            if (std::optional<const Value&> name = o.find("DatParkName"); name && name->kind() == ValueKind::String)
+            if (std::optional<const Value&> name = o->find("DatParkName"); name && name->kind() == ValueKind::String)
                 s.park_name = name->text();
             s.day = integer(o, "DatDay");
             s.month = integer(o, "DatMonth");
@@ -96,23 +96,23 @@ namespace rct3::save
         }
 
         /// The summary the file names as its own.
-        std::optional<DecodedObject> named_summary(const SaveFile& file, u32 summary_class)
+        std::optional<DecodedObject> named_summary(const SaveFile* file, u32 summary_class)
         {
             const auto current_class = class_index(file, kCurrentClass);
             if (!current_class)
                 return std::nullopt;
-            for (const Object& o : file.objects)
+            for (const Object& o : file->objects)
             {
                 if (o.class_index != *current_class)
                     continue;
-                const auto current = decode_object(file, o);
+                const auto current = decode_object(file, &o);
                 std::optional<const Value&> ref = current ? current->find(kCurrent) : std::nullopt;
                 if (!ref || ref->kind() != ValueKind::Reference)
                     return std::nullopt;
                 std::optional<const Object&> target = ObjectIndex(file).find(ref->as_reference());
                 if (!target || target->class_index != summary_class)
                     return std::nullopt;
-                auto decoded = decode_object(file, *target);
+                auto decoded = decode_object(file, &*target);
                 return decoded ? std::optional(std::move(*decoded)) : std::nullopt;
             }
             return std::nullopt;
@@ -132,20 +132,20 @@ namespace rct3::save
         return "unknown";
     }
 
-    std::expected<SaveSummary, SummaryError> read_summary(const SaveFile& file)
+    std::expected<SaveSummary, SummaryError> read_summary(const SaveFile* file)
     {
         const auto summary_class = class_index(file, kSummaryClass);
         if (!summary_class)
             return std::unexpected(SummaryError::NoSummary);
         if (const auto named = named_summary(file, *summary_class))
-            return summary(*named);
-        for (const Object& o : file.objects)
+            return summary(&*named);
+        for (const Object& o : file->objects)
         {
             if (o.class_index != *summary_class)
                 continue;
-            const auto decoded = decode_object(file, o);
-            if (decoded && integer(*decoded, "DatType") == 0)
-                return summary(*decoded);
+            const auto decoded = decode_object(file, &o);
+            if (decoded && integer(&*decoded, "DatType") == 0)
+                return summary(&*decoded);
         }
         return std::unexpected(SummaryError::NoSummary);
     }
@@ -155,7 +155,7 @@ namespace rct3::save
         const auto file = read_save(data, { .verify_checksum = false });
         if (!file)
             return std::unexpected(SummaryError::NotASave);
-        return read_summary(*file);
+        return read_summary(&*file);
     }
 
 } // namespace rct3::save

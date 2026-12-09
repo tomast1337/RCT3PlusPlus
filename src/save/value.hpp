@@ -147,13 +147,13 @@ namespace rct3::save
 
     /// Decodes every attribute of `object` using its class layout. Fails only if the object does not belong to
     /// `file` or its framing is broken, which read_save already rules out for objects it returned.
-    [[nodiscard]] std::expected<DecodedObject, Error> decode_object(const SaveFile& file, const Object& object);
+    [[nodiscard]] std::expected<DecodedObject, Error> decode_object(const SaveFile* file, const Object* object);
 
     /// The inverse of decode_object: `fields`, a Struct with one value per attribute of `cls` in schema order and
     /// named as they are, as the attribute bytes of an object (see ObjectRecord). Raw values are written as they
     /// are; strings with the four byte marker and UTF-16LE. Fails with ValueMismatch when a value's kind, size or
     /// field count does not fit its attribute.
-    [[nodiscard]] std::expected<std::vector<std::byte>, Error> encode_object(const Class& cls, const Value& fields);
+    [[nodiscard]] std::expected<std::vector<std::byte>, Error> encode_object(const Class* cls, const Value* fields);
 
     /// Marks which attributes of a save loaders look up (Value::field) while it lives, so that what a load left
     /// behind can be told afterwards (see save/left_out.hpp). Attribute names are views into the save's bytes,
@@ -187,7 +187,7 @@ namespace rct3::save
     class ObjectIndex
     {
     public:
-        explicit ObjectIndex(const SaveFile& file);
+        explicit ObjectIndex(const SaveFile* file);
         [[nodiscard]] std::optional<const Object&> find(u64 id) const noexcept;
         [[nodiscard]] usize size() const noexcept
         {

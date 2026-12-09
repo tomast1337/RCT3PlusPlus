@@ -35,7 +35,8 @@ namespace rct3::particles
 
     std::expected<Library, std::string> Library::load(const std::filesystem::path& root)
     {
-        auto overlay = ovl::Overlay::load(root / kSprites);
+        const std::filesystem::path file = root / kSprites;
+        auto overlay = ovl::Overlay::load(&file);
         if (!overlay)
             return std::unexpected(std::format("{}: {}", kSprites, ovl::to_string(overlay.error())));
         Library library;
@@ -44,7 +45,7 @@ namespace rct3::particles
         {
             if (!part)
                 continue;
-            for (const ovl::ParticleSkinItem& item : ovl::read_particle_skins(*overlay, *part))
+            for (const ovl::ParticleSkinItem& item : ovl::read_particle_skins(&*overlay, &*part))
             {
                 if (!item.skin || item.skin->texture.empty())
                     continue;
@@ -52,14 +53,14 @@ namespace rct3::particles
                 library.sprites_.insert_or_assign(std::string(item.name), Sprite { .atlas = std::string(item.skin->texture), .frames = item.skin->frames, .blended = item.skin->blended, .animated = item.skin->animated, .loop_time = item.skin->loop_time });
             }
         }
-        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(*overlay);
+        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(&*overlay);
         for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
         {
             if (!part)
                 continue;
             for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(*overlay, *part))
                 if (item.texture && wanted.contains(item.name) && !library.atlases_.contains(std::string(item.name)))
-                    if (auto image = pixels.first_frame(*item.texture))
+                    if (auto image = pixels.first_frame(&*item.texture))
                         library.atlases_.emplace(std::string(item.name), std::move(*image));
         }
         if (library.sprites_.empty())

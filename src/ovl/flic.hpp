@@ -59,6 +59,6 @@ namespace rct3::ovl
 
     /// Flics of one part of an overlay: loader rows whose handler is tagged "flic". Spans in the result
     /// point into the part's bytes. Only common files carry chunks, so unique files give unreadable items.
-    [[nodiscard]] std::vector<FlicItem> read_flics(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<FlicItem> read_flics(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

@@ -23,6 +23,6 @@ namespace rct3::ovl
 
     /// Text items of one part of an overlay: the symbols tagged "txt" that hold a pointer. Names resolve
     /// through `overlay`, which must be the overlay `part` belongs to.
-    [[nodiscard]] std::vector<TextItem> read_texts(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<TextItem> read_texts(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

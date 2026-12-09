@@ -361,16 +361,16 @@ namespace rct3::save::model
             f32 fz = 0;
         };
 
-        std::optional<TilePos> locate(const TerrainGrid& g, f32 x, f32 z) noexcept
+        std::optional<TilePos> locate(const TerrainGrid* g, f32 x, f32 z) noexcept
         {
-            if (g.empty() || !(g.tile_size_x > 0) || !(g.tile_size_z > 0))
+            if (g->empty() || !(g->tile_size_x > 0) || !(g->tile_size_z > 0))
                 return std::nullopt;
-            const f32 tx = (x - g.origin_x) / g.tile_size_x;
-            const f32 tz = (z - g.origin_z) / g.tile_size_z;
-            if (!(tx >= 0) || !(tz >= 0) || !(tx <= static_cast<f32>(g.width)) || !(tz <= static_cast<f32>(g.height)))
+            const f32 tx = (x - g->origin_x) / g->tile_size_x;
+            const f32 tz = (z - g->origin_z) / g->tile_size_z;
+            if (!(tx >= 0) || !(tz >= 0) || !(tx <= static_cast<f32>(g->width)) || !(tz <= static_cast<f32>(g->height)))
                 return std::nullopt;
-            const i32 col = std::min(static_cast<i32>(tx), g.width - 1);
-            const i32 row = std::min(static_cast<i32>(tz), g.height - 1);
+            const i32 col = std::min(static_cast<i32>(tx), g->width - 1);
+            const i32 row = std::min(static_cast<i32>(tz), g->height - 1);
             return TilePos { .col = col, .row = row, .fx = tx - static_cast<f32>(col), .fz = tz - static_cast<f32>(row) };
         }
 
@@ -378,7 +378,7 @@ namespace rct3::save::model
 
     std::optional<f32> TerrainGrid::height_at(f32 x, f32 z) const noexcept
     {
-        const auto p = locate(*this, x, z);
+        const auto p = locate(this, x, z);
         if (!p)
             return std::nullopt;
         const auto& c = at(p->col, p->row).corners;
@@ -389,7 +389,7 @@ namespace rct3::save::model
 
     std::optional<f32> TerrainGrid::height_bilinear_at(f32 x, f32 z) const noexcept
     {
-        const auto p = locate(*this, x, z);
+        const auto p = locate(this, x, z);
         if (!p)
             return std::nullopt;
         const auto& c = at(p->col, p->row).corners;
@@ -478,12 +478,12 @@ namespace rct3::save::model
         return layer;
     }
 
-    std::optional<u8> expected_water_mask(const TerrainGrid& grid, f32 level, Tile tile, i32 triangle) noexcept
+    std::optional<u8> expected_water_mask(const TerrainGrid* grid, f32 level, Tile tile, i32 triangle) noexcept
     {
         const auto [col, row] = tile;
-        if (!grid.contains(col, row) || (triangle != 0 && triangle != 1))
+        if (!grid->contains(col, row) || (triangle != 0 && triangle != 1))
             return std::nullopt;
-        const auto& c = grid.at(col, row).corners;
+        const auto& c = grid->at(col, row).corners;
         const std::array<f32, 3> corner = triangle == 0 ? std::array { c[0], c[1], c[2] } : std::array { c[3], c[2], c[1] };
         u8 mask = 0;
         for (usize i = 0; i < 3; ++i)
@@ -643,35 +643,35 @@ namespace rct3::save::model
         class Resolver
         {
         public:
-            Resolver(const SaveFile& file, const ObjectIndex& index)
-                : file_(file)
-                , index_(index)
+            Resolver(const SaveFile* file, const ObjectIndex* index)
+                : file_(*file)
+                , index_(*index)
             {
             }
 
             const std::string& symbol(u64 ref)
             {
-                return lookup(symbols_, ref, [&](const DecodedObject& o) { return text_of(o, names::kEntrySymbol); });
+                return lookup(&symbols_, ref, [&](const DecodedObject& o) { return text_of(&o, names::kEntrySymbol); });
             }
 
             const std::string& overlay(u64 ref)
             {
-                return lookup(overlays_, ref, [&](const DecodedObject& o) { return text_of(o, names::kEntryOverlay); });
+                return lookup(&overlays_, ref, [&](const DecodedObject& o) { return text_of(&o, names::kEntryOverlay); });
             }
 
             // System name of a path surface. A queue ground surface names its queue style through one more hop.
             const std::string& surface(u64 ref)
             {
-                return lookup(surfaces_, ref, [&](const DecodedObject& o) {
-                    auto s = text_of(o, names::kEntrySystemName);
+                return lookup(&surfaces_, ref, [&](const DecodedObject& o) {
+                    auto s = text_of(&o, names::kEntrySystemName);
                     if (!s.empty())
                         return s;
                     if (const auto next = get_ref(o.find(names::kEntryQueueType)); next && *next != 0 && *next != o.id)
                     {
                         if (const auto obj = index_.find(*next))
                         {
-                            if (const auto d = decode_object(file_, *obj))
-                                return text_of(*d, names::kEntrySystemName);
+                            if (const auto d = decode_object(&file_, &*obj))
+                                return text_of(&*d, names::kEntrySystemName);
                         }
                     }
                     return std::string();
@@ -688,35 +688,35 @@ namespace rct3::save::model
                 std::optional<std::array<i32, 3>> out;
                 if (const auto obj = index_.find(ref))
                 {
-                    if (const auto d = decode_object(file_, *obj))
+                    if (const auto d = decode_object(&file_, &*obj))
                         out = get_colours(d->find(names::kSurfaceColours));
                 }
                 return colours_.emplace(ref, out).first->second;
             }
 
         private:
-            static std::string text_of(const DecodedObject& o, std::string_view attr)
+            static std::string text_of(const DecodedObject* o, std::string_view attr)
             {
-                std::optional<const Value&> v = o.find(attr);
+                std::optional<const Value&> v = o->find(attr);
                 if (v && v->kind() == ValueKind::String)
                     return std::string(v->text());
                 return { };
             }
 
-            template<typename F> const std::string& lookup(std::unordered_map<u64, std::string>& cache, u64 ref, F&& make)
+            template<typename F> const std::string& lookup(std::unordered_map<u64, std::string>* cache, u64 ref, F&& make)
             {
                 static const std::string empty;
                 if (ref == 0)
                     return empty;
-                if (const auto it = cache.find(ref); it != cache.end())
+                if (const auto it = cache->find(ref); it != cache->end())
                     return it->second;
                 std::string s;
                 if (const auto obj = index_.find(ref))
                 {
-                    if (const auto d = decode_object(file_, *obj))
+                    if (const auto d = decode_object(&file_, &*obj))
                         s = make(*d);
                 }
-                return cache.emplace(ref, std::move(s)).first->second;
+                return cache->emplace(ref, std::move(s)).first->second;
             }
 
             const SaveFile& file_;
@@ -754,26 +754,26 @@ namespace rct3::save::model
             return std::nullopt; // the plain tile class carries any kind
         }
 
-        PathTile read_path(const DecodedObject& o, Resolver& res)
+        PathTile read_path(const DecodedObject* o, Resolver* res)
         {
-            const u8 raw_kind = byte_or(o.find(names::kPathType), 0);
-            const u64 surface_ref = get_ref(o.find(names::kPathSurface)).value_or(0);
+            const u8 raw_kind = byte_or(o->find(names::kPathType), 0);
+            const u64 surface_ref = get_ref(o->find(names::kPathSurface)).value_or(0);
             PathTile t {
-                .id = o.id,
+                .id = o->id,
                 .kind = path_kind_of(raw_kind),
                 .raw_kind = raw_kind,
-                .col = byte_or(o.find(names::kPathCol)),
-                .row = byte_or(o.find(names::kPathRow)),
-                .direction = byte_or(o.find(names::kPathDirection), kNoDirection),
-                .surface_variant = byte_or(o.find(names::kPathVariant)),
+                .col = byte_or(o->find(names::kPathCol)),
+                .row = byte_or(o->find(names::kPathRow)),
+                .direction = byte_or(o->find(names::kPathDirection), kNoDirection),
+                .surface_variant = byte_or(o->find(names::kPathVariant)),
                 .surface_ref = surface_ref,
-                .surface_name = res.surface(surface_ref),
-                .surface_colours = res.surface_colours(surface_ref),
+                .surface_name = res->surface(surface_ref),
+                .surface_colours = res->surface_colours(surface_ref),
             };
 
-            std::optional<const Value&> slope = o.find(names::kPathSlope);
-            std::optional<const Value&> quant = o.find(names::kPathQuantised);
-            std::optional<const Value&> base = o.find(names::kPathBaseHeight);
+            std::optional<const Value&> slope = o->find(names::kPathSlope);
+            std::optional<const Value&> quant = o->find(names::kPathQuantised);
+            std::optional<const Value&> base = o->find(names::kPathBaseHeight);
             if (slope || quant || base)
             {
                 const auto b = get_int(base);
@@ -781,43 +781,43 @@ namespace rct3::save::model
                     .slope = byte_or(slope),
                     .base_height = b && *b != -1 ? std::optional(static_cast<i32>(*b)) : std::nullopt,
                     .quantised_height = int_or(quant),
-                    .scenery_ref = get_ref(o.find(names::kPathScenery)).value_or(0),
-                    .underground = get_bool(o.find(names::kPathUnderground)).value_or(false),
+                    .scenery_ref = get_ref(o->find(names::kPathScenery)).value_or(0),
+                    .underground = get_bool(o->find(names::kPathUnderground)).value_or(false),
                 };
             }
-            std::optional<const Value&> fence = o.find(names::kPathFence);
-            std::optional<const Value&> line = o.find(names::kPathQueueLine);
-            if (fence || line || o.find(names::kPathStartDir))
+            std::optional<const Value&> fence = o->find(names::kPathFence);
+            std::optional<const Value&> line = o->find(names::kPathQueueLine);
+            if (fence || line || o->find(names::kPathStartDir))
             {
                 const u64 fence_ref = get_ref(fence).value_or(0);
                 t.queue = PathQueueInfo {
-                    .start_direction = byte_or(o.find(names::kPathStartDir)),
-                    .end_direction = byte_or(o.find(names::kPathEndDir)),
+                    .start_direction = byte_or(o->find(names::kPathStartDir)),
+                    .end_direction = byte_or(o->find(names::kPathEndDir)),
                     .fence_ref = fence_ref,
-                    .fence_symbol = res.symbol(fence_ref),
-                    .fence_overlay = res.overlay(fence_ref),
-                    .fence_colours = get_colours(o.find(names::kPathFenceColours)).value_or(std::array<i32, 3> { }),
+                    .fence_symbol = res->symbol(fence_ref),
+                    .fence_overlay = res->overlay(fence_ref),
+                    .fence_colours = get_colours(o->find(names::kPathFenceColours)).value_or(std::array<i32, 3> { }),
                     .queue_line_ref = get_ref(line).value_or(0),
                 };
             }
             return t;
         }
 
-        PlacedObject read_scenery(const DecodedObject& o)
+        PlacedObject read_scenery(const DecodedObject* o)
         {
             PlacedObject p {
-                .id = o.id,
-                .definition_ref = get_ref(o.find(names::kSceneryDefinition)).value_or(get_ref(o.find(names::kDesignSceneryDefinition)).value_or(0)),
-                .owner_ref = get_ref(o.find(names::kSceneryOwner)).value_or(0),
-                .colours = get_colours(o.find(names::kSceneryColours)).value_or(std::array<i32, 3> { }),
-                .height_offset = int_or(o.find(names::kSceneryHeightOffset)),
-                .frame_offset = int_or(o.find(names::kSceneryFrameOffset)),
-                .force_absolute_height = get_bool(o.find(names::kSceneryAbsolute)).value_or(false),
-                .hidden = get_bool(o.find(names::kSceneryHidden)).value_or(false),
-                .break_flags = int_or(o.find(names::kSceneryBreakFlags)),
-                .break_time = float_or(o.find(names::kSceneryBreakTime)),
+                .id = o->id,
+                .definition_ref = get_ref(o->find(names::kSceneryDefinition)).value_or(get_ref(o->find(names::kDesignSceneryDefinition)).value_or(0)),
+                .owner_ref = get_ref(o->find(names::kSceneryOwner)).value_or(0),
+                .colours = get_colours(o->find(names::kSceneryColours)).value_or(std::array<i32, 3> { }),
+                .height_offset = int_or(o->find(names::kSceneryHeightOffset)),
+                .frame_offset = int_or(o->find(names::kSceneryFrameOffset)),
+                .force_absolute_height = get_bool(o->find(names::kSceneryAbsolute)).value_or(false),
+                .hidden = get_bool(o->find(names::kSceneryHidden)).value_or(false),
+                .break_flags = int_or(o->find(names::kSceneryBreakFlags)),
+                .break_time = float_or(o->find(names::kSceneryBreakTime)),
             };
-            if (std::optional<const Value&> d = o.find(names::kSceneryData); d && d->kind() == ValueKind::Struct)
+            if (std::optional<const Value&> d = o->find(names::kSceneryData); d && d->kind() == ValueKind::Struct)
             {
                 p.col = int_or(d->field(names::kDataCol));
                 p.row = int_or(d->field(names::kDataRow));
@@ -827,38 +827,38 @@ namespace rct3::save::model
                 p.quadrant = int_or(d->field(names::kDataCorner));
                 p.height_adjust = get_float(d->field(names::kDataAdjust));
             }
-            if (std::optional<const Value&> b = o.find(names::kSceneryBehaviours); b && b->kind() == ValueKind::List)
+            if (std::optional<const Value&> b = o->find(names::kSceneryBehaviours); b && b->kind() == ValueKind::List)
                 p.behaviour_count = static_cast<u32>(b->items().size());
-            if (std::optional<const Value&> m = o.find(names::kSceneryMotions); m && m->kind() == ValueKind::List && !m->items().empty() && m->items().front().kind() == ValueKind::Struct)
+            if (std::optional<const Value&> m = o->find(names::kSceneryMotions); m && m->kind() == ValueKind::List && !m->items().empty() && m->items().front().kind() == ValueKind::Struct)
                 p.motion_time = units::Seconds { float_or(m->items().front().field(names::kSceneryMotionTime)) };
             return p;
         }
 
-        Weather read_weather(const DecodedObject& o)
+        Weather read_weather(const DecodedObject* o)
         {
-            const i32 raw_type = int_or(o.find("Type"));
-            const i32 raw_forecast = int_or(o.find("ForecastType"));
+            const i32 raw_type = int_or(o->find("Type"));
+            const i32 raw_forecast = int_or(o->find("ForecastType"));
             Weather w {
                 .type = weather_type_from(raw_type),
                 .raw_type = raw_type,
                 .forecast = weather_type_from(raw_forecast),
                 .raw_forecast = raw_forecast,
-                .climate = int_or(o.find("Climate")),
-                .temperature = { float_or(o.find("Temperature")) },
-                .forecast_temperature = float_or(o.find("ForecastTemperature")),
-                .forecast_delay = float_or(o.find("ForecastDelay")),
-                .sequence_delay = float_or(o.find("SequenceDelay")),
-                .wind_speed = float_or(o.find("WindSpeed")),
-                .wind_acceleration = float_or(o.find("WindAccel")),
-                .overlay = int_or(o.find("Overlay")),
-                .forecast_overlay = int_or(o.find("ForecastOverlay")),
-                .colour = int_or(o.find("Colour")),
-                .forecast_colour = int_or(o.find("ForecastColour")),
-                .sound = int_or(o.find("SoundType")),
-                .forecast_sound = int_or(o.find("ForecastSound")),
-                .thunder_time = get_float(o.find("ThunderTime")),
+                .climate = int_or(o->find("Climate")),
+                .temperature = { float_or(o->find("Temperature")) },
+                .forecast_temperature = float_or(o->find("ForecastTemperature")),
+                .forecast_delay = float_or(o->find("ForecastDelay")),
+                .sequence_delay = float_or(o->find("SequenceDelay")),
+                .wind_speed = float_or(o->find("WindSpeed")),
+                .wind_acceleration = float_or(o->find("WindAccel")),
+                .overlay = int_or(o->find("Overlay")),
+                .forecast_overlay = int_or(o->find("ForecastOverlay")),
+                .colour = int_or(o->find("Colour")),
+                .forecast_colour = int_or(o->find("ForecastColour")),
+                .sound = int_or(o->find("SoundType")),
+                .forecast_sound = int_or(o->find("ForecastSound")),
+                .thunder_time = get_float(o->find("ThunderTime")),
             };
-            if (std::optional<const Value&> f = o.find("FogSetting"); f && f->kind() == ValueKind::Struct)
+            if (std::optional<const Value&> f = o->find("FogSetting"); f && f->kind() == ValueKind::Struct)
             {
                 w.fog = FogSetting {
                     .colour = colour_of(f->field("FColourValue")),
@@ -867,26 +867,26 @@ namespace rct3::save::model
                     .shadow_damper = float_or(f->field("ShadowDamper")),
                 };
             }
-            if (std::optional<const Value&> c = o.find("CloudSetting"); c && c->kind() == ValueKind::Struct)
+            if (std::optional<const Value&> c = o->find("CloudSetting"); c && c->kind() == ValueKind::Struct)
             {
                 w.cloud_colours = { colour_of(c->field("ColourValue1")), colour_of(c->field("ColourValue2")) };
             }
-            if (std::optional<const Value&> c = o.find("ColourSetting"); c && c->kind() == ValueKind::Struct)
+            if (std::optional<const Value&> c = o->find("ColourSetting"); c && c->kind() == ValueKind::Struct)
             {
                 w.light_colours = { colour_of(c->field("AColourValue")), colour_of(c->field("DColourValue")), colour_of(c->field("SColourValue")) };
             }
             return w;
         }
 
-        WorldTime read_time(const DecodedObject& o)
+        WorldTime read_time(const DecodedObject* o)
         {
-            const auto mode = get_int(o.find("DayNightMode"));
+            const auto mode = get_int(o->find("DayNightMode"));
             return WorldTime {
-                .day_fraction = float_or(o.find("DayNightTime")),
-                .time = { float_or(o.find("Time")) },
-                .time_origin = { float_or(o.find("ZeroTime")) },
+                .day_fraction = float_or(o->find("DayNightTime")),
+                .time = { float_or(o->find("Time")) },
+                .time_origin = { float_or(o->find("ZeroTime")) },
                 .day_night_mode = mode ? std::optional(static_cast<i32>(*mode)) : std::nullopt,
-                .day_fraction_as_rendered = get_float(o.find("DayNightTimeAsRendered")),
+                .day_fraction_as_rendered = get_float(o->find("DayNightTimeAsRendered")),
             };
         }
 
@@ -902,18 +902,18 @@ namespace rct3::save::model
 
     } // namespace
 
-    std::expected<WorldModel, Error> load_world(const SaveFile& file, const ObjectIndex& index)
+    std::expected<WorldModel, Error> load_world(const SaveFile* file, const ObjectIndex* index)
     {
         WorldModel m;
         Issues issues;
         Resolver resolver(file, index);
 
         // 1. The kind of object each class holds; a path class also names its kind of path.
-        std::vector<Kind> kinds(file.classes.size(), Kind::None);
-        std::vector<std::optional<PathKind>> path_class_kind(file.classes.size());
-        for (usize i = 0; i < file.classes.size(); ++i)
+        std::vector<Kind> kinds(file->classes.size(), Kind::None);
+        std::vector<std::optional<PathKind>> path_class_kind(file->classes.size());
+        for (usize i = 0; i < file->classes.size(); ++i)
         {
-            const auto name = file.classes[i].name;
+            const auto name = file->classes[i].name;
             if (name == names::kTerrainClass)
                 kinds[i] = Kind::Terrain;
             else if (name == names::kWaterClass)
@@ -971,12 +971,12 @@ namespace rct3::save::model
                 return true;
             };
 
-            for (const auto& obj : file.objects)
+            for (const auto& obj : file->objects)
             {
                 const Kind kind = kinds[obj.class_index];
                 if (kind == Kind::None)
                     continue;
-                auto decoded = decode_object(file, obj);
+                auto decoded = decode_object(file, &obj);
                 if (!decoded)
                     return std::unexpected(decoded.error());
                 const DecodedObject& o = *decoded;
@@ -1040,7 +1040,7 @@ namespace rct3::save::model
                     }
                     case Kind::Path:
                     {
-                        PathTile t = read_path(o, resolver);
+                        PathTile t = read_path(&o, &resolver);
                         const auto expected_kind = path_class_kind[obj.class_index];
                         if (expected_kind && *expected_kind != t.kind)
                             issues.add(WorldIssueKind::PathKindMismatch, o.id);
@@ -1061,7 +1061,7 @@ namespace rct3::save::model
                         break;
                     }
                     case Kind::Scenery:
-                        m.objects.push_back(read_scenery(o));
+                        m.objects.push_back(read_scenery(&o));
                         break;
                     case Kind::Bin:
                     {
@@ -1103,7 +1103,7 @@ namespace rct3::save::model
                         break;
                     case Kind::Weather:
                         if (singleton(have_weather, o))
-                            m.weather = read_weather(o);
+                            m.weather = read_weather(&o);
                         break;
                     case Kind::Sky:
                         if (singleton(have_sky, o))
@@ -1114,7 +1114,7 @@ namespace rct3::save::model
                         break;
                     case Kind::Time:
                         if (singleton(have_time, o))
-                            m.time = read_time(o);
+                            m.time = read_time(&o);
                         break;
                     case Kind::Camera:
                         if (singleton(have_camera, o))
@@ -1220,9 +1220,9 @@ namespace rct3::save::model
         for (auto& t : m.skirt_trees)
         {
             // A skirt tree refers to a placed object, whose own definition names the asset.
-            if (const auto obj = index.find(t.scenery_ref))
+            if (const auto obj = index->find(t.scenery_ref))
             {
-                if (const auto d = decode_object(file, *obj))
+                if (const auto d = decode_object(file, &*obj))
                 {
                     t.symbol = resolver.symbol(get_ref(d->find(names::kSceneryDefinition)).value_or(0));
                 }
@@ -1260,7 +1260,7 @@ namespace rct3::save::model
                     issues.add(WorldIssueKind::WaterTileOutOfRange);
                     continue;
                 }
-                const auto mask = expected_water_mask(g, body.level, { t.col, t.row }, t.triangle);
+                const auto mask = expected_water_mask(&g, body.level, { t.col, t.row }, t.triangle);
                 if (mask && *mask != t.mask)
                     issues.add(WorldIssueKind::WaterMaskMismatch);
             }

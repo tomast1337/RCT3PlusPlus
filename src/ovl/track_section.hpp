@@ -129,6 +129,6 @@ namespace rct3::ovl
 
     /// Track sections of one part of an overlay: pointer symbols tagged "tks". Views in the result point
     /// into the overlay's bytes.
-    [[nodiscard]] std::vector<TrackSectionItem> read_track_sections(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<TrackSectionItem> read_track_sections(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

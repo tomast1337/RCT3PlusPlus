@@ -107,7 +107,7 @@ namespace
 TEST_CASE("fonts expose face, texture and glyphs")
 {
     const auto overlay = make(structure());
-    const auto items = read_fonts(overlay, overlay.common());
+    const auto items = read_fonts(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "F");
     REQUIRE(items[0].font.has_value());
@@ -139,7 +139,7 @@ TEST_CASE("font edge cases")
     SUBCASE("without a code table, codes count up from the first character")
     {
         const auto overlay = make(structure(3, 0, kBase + kGlyphs, 45));
-        const auto items = read_fonts(overlay, overlay.common());
+        const auto items = read_fonts(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         REQUIRE(items[0].font.has_value());
         REQUIRE(items[0].font->glyphs.size() == 3);
@@ -153,7 +153,7 @@ TEST_CASE("font edge cases")
         block[16] = std::byte { 10 }; // end = 10 < first = 45
         block[17] = block[18] = block[19] = std::byte { 0 };
         const auto overlay = make(block);
-        const auto items = read_fonts(overlay, overlay.common());
+        const auto items = read_fonts(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].font.has_value());
     }
@@ -161,7 +161,7 @@ TEST_CASE("font edge cases")
     SUBCASE("a glyph count that cannot fit is refused")
     {
         const auto overlay = make(structure(0x7FFFFFF0));
-        const auto items = read_fonts(overlay, overlay.common());
+        const auto items = read_fonts(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].font.has_value());
     }
@@ -169,7 +169,7 @@ TEST_CASE("font edge cases")
     SUBCASE("a glyph table that leaves its block makes the font unreadable")
     {
         const auto overlay = make(structure(3, kBase + kCodes, kBase + kEnd - 8));
-        const auto items = read_fonts(overlay, overlay.common());
+        const auto items = read_fonts(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].font.has_value());
     }
@@ -177,7 +177,7 @@ TEST_CASE("font edge cases")
     SUBCASE("a code table that leaves its block makes the font unreadable")
     {
         const auto overlay = make(structure(3, kBase + kEnd - 2));
-        const auto items = read_fonts(overlay, overlay.common());
+        const auto items = read_fonts(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].font.has_value());
     }
@@ -188,7 +188,7 @@ TEST_CASE("font edge cases")
         for (usize i = 40; i < 104; ++i)
             block[i] = std::byte { 'x' };
         const auto overlay = make(block);
-        const auto items = read_fonts(overlay, overlay.common());
+        const auto items = read_fonts(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].font.has_value());
     }
@@ -196,7 +196,7 @@ TEST_CASE("font edge cases")
     SUBCASE("a missing texture reference leaves the name empty")
     {
         const auto overlay = make(structure(), reference_row(kBase + 8));
-        const auto items = read_fonts(overlay, overlay.common());
+        const auto items = read_fonts(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         REQUIRE(items[0].font.has_value());
         CHECK(items[0].font->texture.empty());
@@ -229,31 +229,31 @@ TEST_CASE("find_glyph with a code table")
 
     SUBCASE("finds a code")
     {
-        auto g = find_glyph(font, 0x4E2D);
+        auto g = find_glyph(&font, 0x4E2D);
         REQUIRE(g);
         CHECK(&*g == &font.glyphs[2]);
     }
 
     SUBCASE("the first of duplicate codes wins")
     {
-        CHECK(rct3::core::as_pointer(find_glyph(font, 66)) == &font.glyphs[1]);
+        CHECK(rct3::core::as_pointer(find_glyph(&font, 66)) == &font.glyphs[1]);
     }
 
     SUBCASE("a missing code gives no glyph and there is no fallback")
     {
-        CHECK(!find_glyph(font, 67));
-        CHECK(!find_glyph(font, 0xD83D)); // a surrogate half is just another unit
+        CHECK(!find_glyph(&font, 67));
+        CHECK(!find_glyph(&font, 0xD83D)); // a surrogate half is just another unit
     }
 
     SUBCASE("a row with code 0 ends the search")
     {
-        CHECK(!find_glyph(font, 70));
-        CHECK(!find_glyph(font, 0));
+        CHECK(!find_glyph(&font, 70));
+        CHECK(!find_glyph(&font, 0));
     }
 
     SUBCASE("codes above the 16-bit range never match")
     {
-        CHECK(!find_glyph(font, 0x10041));
+        CHECK(!find_glyph(&font, 0x10041));
     }
 }
 
@@ -263,19 +263,19 @@ TEST_CASE("find_glyph with a code range")
 
     SUBCASE("indexes from the first code")
     {
-        CHECK(rct3::core::as_pointer(find_glyph(font, 31)) == &font.glyphs[0]);
-        CHECK(rct3::core::as_pointer(find_glyph(font, 33)) == &font.glyphs[2]);
+        CHECK(rct3::core::as_pointer(find_glyph(&font, 31)) == &font.glyphs[0]);
+        CHECK(rct3::core::as_pointer(find_glyph(&font, 33)) == &font.glyphs[2]);
     }
 
     SUBCASE("outside the range there is no glyph")
     {
-        CHECK(!find_glyph(font, 30));
-        CHECK(!find_glyph(font, 34));
+        CHECK(!find_glyph(&font, 30));
+        CHECK(!find_glyph(&font, 34));
     }
 
     SUBCASE("a range starting at 0 includes code 0")
     {
         const Font zero = synthetic_font(false, 0, { 0, 1 });
-        CHECK(rct3::core::as_pointer(find_glyph(zero, 0)) == &zero.glyphs[0]);
+        CHECK(rct3::core::as_pointer(find_glyph(&zero, 0)) == &zero.glyphs[0]);
     }
 }

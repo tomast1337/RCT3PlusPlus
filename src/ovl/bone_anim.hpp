@@ -51,6 +51,6 @@ namespace rct3::ovl
 
     /// Bone animations of one part of an overlay: pointer symbols tagged "ban". Views in the result point
     /// into the overlay's bytes.
-    [[nodiscard]] std::vector<BoneAnimItem> read_bone_anims(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<BoneAnimItem> read_bone_anims(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

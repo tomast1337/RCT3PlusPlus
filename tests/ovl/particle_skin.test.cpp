@@ -68,7 +68,7 @@ namespace
 TEST_CASE("a particle skin reads its frames, texture, blending and timing")
 {
     const auto overlay = make(structure(2, 1, 0));
-    const auto items = read_particle_skins(overlay, overlay.common());
+    const auto items = read_particle_skins(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "P");
     REQUIRE(items[0].skin.has_value());
@@ -85,11 +85,11 @@ TEST_CASE("a particle skin reads its frames, texture, blending and timing")
 TEST_CASE("a particle skin with frames outside the file is unreadable")
 {
     const auto single = make(structure(1, 0, 1));
-    const auto items = read_particle_skins(single, single.common());
+    const auto items = read_particle_skins(&single, &single.common());
     REQUIRE(items[0].skin.has_value());
     CHECK_FALSE(items[0].skin->blended);
     CHECK_FALSE(items[0].skin->animated);
 
     const auto overlay = make(structure(9, 0, 0)); // The list runs past the block
-    CHECK_FALSE(read_particle_skins(overlay, overlay.common())[0].skin.has_value());
+    CHECK_FALSE(read_particle_skins(&overlay, &overlay.common())[0].skin.has_value());
 }

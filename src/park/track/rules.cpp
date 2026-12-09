@@ -128,14 +128,14 @@ namespace rct3::park::track
     TrackRules load_track_rules(const std::filesystem::path& file, std::string_view symbol)
     {
         const std::string_view name = symbol.substr(0, symbol.find(':'));
-        auto overlay = ovl::Overlay::load(file);
+        auto overlay = ovl::Overlay::load(&file);
         if (!overlay)
             return { };
         for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
         {
             if (!part)
                 continue;
-            for (const ovl::TrackedRideItem& item : ovl::read_tracked_rides(*overlay, *part))
+            for (const ovl::TrackedRideItem& item : ovl::read_tracked_rides(&*overlay, &*part))
             {
                 if (!item.ride || !strings::equals_ignoring_case(item.name, name))
                     continue;

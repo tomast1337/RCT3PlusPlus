@@ -19,11 +19,11 @@ namespace rct3::ovl
     public:
         /// Collects the relocated fields of both parts: a pointer can sit in either one, whichever part the
         /// structure it belongs to is in.
-        explicit PointerFields(const Overlay& overlay)
+        explicit PointerFields(const Overlay* overlay)
         {
-            add(overlay.common());
-            if (const auto unique = overlay.unique())
-                add(*unique);
+            add(&overlay->common());
+            if (const auto unique = overlay->unique())
+                add(&*unique);
         }
 
         /// True when the field at `address` is a relocated pointer.
@@ -33,13 +33,13 @@ namespace rct3::ovl
         }
 
     private:
-        void add(const Part& part)
+        void add(const Part* part)
         {
-            fields_.reserve(fields_.size() + part.file.relocations.size());
-            for (const u32 location : part.file.relocations)
-                fields_.insert(part.base + location);
+            fields_.reserve(fields_.size() + part->file.relocations.size());
+            for (const u32 location : part->file.relocations)
+                fields_.insert(part->base + location);
             // Stream relocations name locations in the shared address space already.
-            for (const auto& table : part.file.stream_relocations)
+            for (const auto& table : part->file.stream_relocations)
             {
                 for (const StreamRelocation& r : table)
                     fields_.insert(r.location);

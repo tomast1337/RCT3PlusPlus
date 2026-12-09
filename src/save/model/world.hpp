@@ -201,7 +201,7 @@ namespace rct3::save::model
 
     /// The submerged mask a triangle should have for a surface `level`: bit i set when the i-th corner of the
     /// triangle is strictly below it. Empty when the tile is outside the grid or `triangle` is not 0 or 1.
-    [[nodiscard]] std::optional<u8> expected_water_mask(const TerrainGrid& grid, f32 level, Tile tile, i32 triangle) noexcept;
+    [[nodiscard]] std::optional<u8> expected_water_mask(const TerrainGrid* grid, f32 level, Tile tile, i32 triangle) noexcept;
 
     // ---- Skirt trees ---------------------------------------------------------------------------------------
 
@@ -609,6 +609,6 @@ namespace rct3::save::model
 
     /// Builds the world model from a read save. Fails only when an object cannot be decoded. Malformed blobs and
     /// inconsistent data are reported in `issues` and leave the affected part empty.
-    [[nodiscard]] std::expected<WorldModel, Error> load_world(const SaveFile& file, const ObjectIndex& index);
+    [[nodiscard]] std::expected<WorldModel, Error> load_world(const SaveFile* file, const ObjectIndex* index);
 
 } // namespace rct3::save::model

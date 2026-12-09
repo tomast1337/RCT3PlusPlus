@@ -50,7 +50,7 @@ namespace
 TEST_CASE("a costume names its sections' part sets, head first")
 {
     const auto overlay = make(5);
-    const auto costumes = read_costumes(overlay, overlay.common());
+    const auto costumes = read_costumes(&overlay, &overlay.common());
     REQUIRE(costumes.size() == 1);
     CHECK(costumes[0].name == "Bear");
     REQUIRE(costumes[0].costume.has_value());
@@ -64,7 +64,7 @@ TEST_CASE("a costume names its sections' part sets, head first")
 TEST_CASE("a costume with a huge section count is unreadable")
 {
     const auto overlay = make(1u << 20);
-    const auto costumes = read_costumes(overlay, overlay.common());
+    const auto costumes = read_costumes(&overlay, &overlay.common());
     REQUIRE(costumes.size() == 1);
     CHECK_FALSE(costumes[0].costume.has_value());
 }

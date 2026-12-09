@@ -181,7 +181,7 @@ namespace rct3::scene::track
             const auto file = install->find(std::format("{}.common.ovl", overlay));
             if (!file)
                 return std::nullopt;
-            const auto loaded = ovl::Overlay::load(*file);
+            const auto loaded = ovl::Overlay::load(&*file);
             if (!loaded)
                 return std::nullopt;
             // By name in any case: types are not spelt as their pieces.

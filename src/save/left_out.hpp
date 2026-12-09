@@ -52,7 +52,7 @@ namespace rct3::save
         LeftOutTotals totals { }; ///< Over every class with objects and fields
     };
 
-    [[nodiscard]] LeftOut left_out(const SaveFile& file, const FieldReads& reads);
+    [[nodiscard]] LeftOut left_out(const SaveFile* file, const FieldReads* reads);
 
     /// Why `field` of `class_name` ("Outer.Inner" when nested) needs no reading, if it is left on purpose.
     [[nodiscard]] std::optional<std::string_view> skip_reason(std::string_view class_name, std::string_view field) noexcept;
@@ -62,6 +62,6 @@ namespace rct3::save
     [[nodiscard]] std::string_view left_out_group(std::string_view class_name) noexcept;
 
     /// The groups of `classes`, each once, in the order left_out_group's table has them.
-    [[nodiscard]] std::vector<std::string_view> left_out_groups(const std::vector<LeftOutClass>& classes);
+    [[nodiscard]] std::vector<std::string_view> left_out_groups(const std::vector<LeftOutClass>* classes);
 
 } // namespace rct3::save

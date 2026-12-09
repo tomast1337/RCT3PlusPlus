@@ -23,6 +23,6 @@ namespace rct3::ovl
     /// Integer values of one part of an overlay: the symbols tagged "int" that hold a value rather than a
     /// pointer. The symbol's data field is the number as a 32-bit two's complement value. Only values from
     /// 0 to 8 are present in files seen, so the signedness is not confirmed.
-    [[nodiscard]] std::vector<IntegerItem> read_integers(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<IntegerItem> read_integers(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

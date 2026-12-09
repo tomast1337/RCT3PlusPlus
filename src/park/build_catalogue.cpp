@@ -153,7 +153,7 @@ namespace rct3::park
                 item.overlay = path;
                 return item;
             };
-            for (const auto& e : ovl::read_enclosure_fences(overlay, part))
+            for (const auto& e : ovl::read_enclosure_fences(&overlay, &part))
             {
                 if (!e.fence)
                     continue;
@@ -167,7 +167,7 @@ namespace rct3::park
                 items.push_back(std::move(item));
             }
             // A shelter is listed as the scenery item it is placed as, which parks record.
-            for (const auto& e : ovl::animal::read_shelters(overlay, part))
+            for (const auto& e : ovl::animal::read_shelters(&overlay, &part))
             {
                 const auto it = placed.find(e.scenery);
                 if (it == placed.end() || it->second->icon.empty())
@@ -185,7 +185,7 @@ namespace rct3::park
                 item.addon = s.addon;
                 items.push_back(std::move(item));
             }
-            for (const auto& e : ovl::animal::read_animal_toys(overlay, part))
+            for (const auto& e : ovl::animal::read_animal_toys(&overlay, &part))
             {
                 if (!e.toy)
                     continue;
@@ -271,7 +271,7 @@ namespace rct3::park
 
         void read_file(const std::filesystem::path& root, const std::filesystem::path& file, std::vector<BuildItem>& items)
         {
-            auto overlay = ovl::Overlay::load(file);
+            auto overlay = ovl::Overlay::load(&file);
             if (!overlay)
                 return;
             std::string path = std::filesystem::relative(file.parent_path(), root).generic_string();
@@ -381,12 +381,12 @@ namespace rct3::park
 
     std::optional<u32> special_attraction_kind(const std::filesystem::path& file, std::string_view name)
     {
-        const auto overlay = ovl::Overlay::load(file);
+        const auto overlay = ovl::Overlay::load(&file);
         if (!overlay)
             return std::nullopt;
         for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
             if (part)
-                for (const auto& e : ovl::read_special_attractions(*overlay, *part))
+                for (const auto& e : ovl::read_special_attractions(&*overlay, &*part))
                     if (e.attraction && strings::equals_ignoring_case(e.name, name))
                         return e.attraction->info.type_id;
         return std::nullopt;
@@ -401,7 +401,7 @@ namespace rct3::park
         std::vector<ovl::SceneryItemEntry> scenery;
         for (const ovl::Part* part : parts)
         {
-            auto more = ovl::read_scenery_items(overlay, *part);
+            auto more = ovl::read_scenery_items(&overlay, part);
             std::ranges::move(more, std::back_inserter(scenery));
         }
         const auto placed = by_name(scenery);
@@ -420,21 +420,21 @@ namespace rct3::park
         }
         for (const ovl::Part* part : parts)
         {
-            for (const auto& e : ovl::read_tracked_rides(overlay, *part))
+            for (const auto& e : ovl::read_tracked_rides(&overlay, part))
             {
                 if (!e.ride)
                     continue;
                 if (const auto list = ride_list(e.ride->info.type_id))
                     items.push_back(attraction_item(*list, BuildKind::TrackedRide, e.name, path, e.ride->info, placed_as(e.ride->info.style, e.name)));
             }
-            for (const auto& e : ovl::read_animated_rides(overlay, *part))
+            for (const auto& e : ovl::read_animated_rides(&overlay, part))
             {
                 if (!e.ride)
                     continue;
                 if (const auto list = ride_list(e.ride->info.type_id))
                     items.push_back(attraction_item(*list, BuildKind::FlatRide, e.name, path, e.ride->info, placed_as(e.ride->info.style, e.name)));
             }
-            for (const auto& e : ovl::read_special_attractions(overlay, *part))
+            for (const auto& e : ovl::read_special_attractions(&overlay, part))
             {
                 if (!e.attraction)
                     continue;
@@ -445,7 +445,7 @@ namespace rct3::park
                     items.push_back(attraction_item(*shop, BuildKind::Shop, e.name, path, info, placed_as(info.style, e.name)));
             }
             add_enclosure_items(overlay, *part, path, placed, items);
-            for (const auto& e : ovl::read_pool_types(overlay, *part))
+            for (const auto& e : ovl::read_pool_types(&overlay, part))
             {
                 if (!e.pool)
                     continue;
@@ -514,7 +514,7 @@ namespace rct3::park
             }
             // Changing rooms are placed as the scenery item they name, and show its icon.
             // shortcut: built free; the room's own price is not read yet, take it once its field is known.
-            for (const auto& e : ovl::read_changing_rooms(overlay, *part))
+            for (const auto& e : ovl::read_changing_rooms(&overlay, part))
             {
                 const ovl::SceneryItem* room = e.room ? placed_as(e.room->scenery_item, e.name) : nullptr;
                 if (room == nullptr || room->icon.empty())
@@ -529,7 +529,7 @@ namespace rct3::park
                 item.group_icon = room->icon;
                 item.group_text = kPoolRoomText;
             }
-            for (const auto& e : ovl::read_stalls(overlay, *part))
+            for (const auto& e : ovl::read_stalls(&overlay, part))
             {
                 if (!e.stall)
                     continue;
@@ -554,12 +554,12 @@ namespace rct3::park
         std::string style, style_title, fence;
         for (const ovl::Part* part : parts)
         {
-            for (const ovl::IntegerItem& i : ovl::read_integers(overlay, *part))
+            for (const ovl::IntegerItem& i : ovl::read_integers(&overlay, part))
             {
                 if (i.name == kStyleIndex)
                     style_index = i.value >= 0 ? std::optional { i.value } : std::nullopt;
             }
-            for (const ovl::TextItem& t : ovl::read_texts(overlay, *part))
+            for (const ovl::TextItem& t : ovl::read_texts(&overlay, part))
             {
                 if (t.value && t.name == kStyleName)
                     style = strings::to_utf8(*t.value);
@@ -630,7 +630,7 @@ namespace rct3::park
             std::vector<std::filesystem::path> files;
             for (auto it = std::filesystem::recursive_directory_iterator(*rides, ec); !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec))
             {
-                if (it->is_regular_file(ec) && is_common(it->path()) && ovl::lists_loader(it->path(), ovl::kTrackedRideTag))
+                if (it->is_regular_file(ec) && is_common(it->path()) && ovl::lists_loader(&it->path(), ovl::kTrackedRideTag))
                     files.push_back(it->path());
             }
             std::ranges::sort(files);

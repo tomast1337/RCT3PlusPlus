@@ -477,12 +477,12 @@ namespace rct3::save::model
         class Loader
         {
         public:
-            Loader(const SaveFile& file, const ObjectIndex& index)
-                : file_(file)
-                , index_(index)
+            Loader(const SaveFile* file, const ObjectIndex* index)
+                : file_(*file)
+                , index_(*index)
             {
-                roles_.reserve(file.classes.size());
-                for (const auto& c : file.classes)
+                roles_.reserve(file->classes.size());
+                for (const auto& c : file->classes)
                     roles_.push_back(role_of(c.name));
             }
 
@@ -495,9 +495,9 @@ namespace rct3::save::model
                 {
                     const Role r = roles_[o.class_index];
                     if (r == Role::TrackedRide || r == Role::FlatRide || r == Role::Special || r == Role::Gallery)
-                        load_ride(o, r);
+                        load_ride(&o, r);
                     else if (r == Role::Stall)
-                        load_stall(o);
+                        load_stall(&o);
                     if (failure_)
                         return std::unexpected(*failure_);
                 }
@@ -533,12 +533,12 @@ namespace rct3::save::model
                 std::optional<const Object&> o = index_.find(oid);
                 if (!o || roles_[o->class_index] != want)
                     return std::nullopt;
-                return decode(*o);
+                return decode(&*o);
             }
 
-            [[nodiscard]] std::optional<DecodedObject> decode(const Object& o)
+            [[nodiscard]] std::optional<DecodedObject> decode(const Object* o)
             {
-                auto d = decode_object(file_, o);
+                auto d = decode_object(&file_, o);
                 if (!d)
                 {
                     failure_ = d.error();
@@ -555,7 +555,7 @@ namespace rct3::save::model
                     const Role r = roles_[o.class_index];
                     if (r != Role::Piece && r != Role::Platform && r != Role::QueueTile)
                         continue;
-                    auto d = decode(o);
+                    auto d = decode(&o);
                     if (!d)
                         return;
                     const View f(d->fields);
@@ -631,7 +631,7 @@ namespace rct3::save::model
                 std::optional<const Object&> o = oid != 0 ? index_.find(oid) : std::nullopt;
                 if (!o)
                     return std::nullopt;
-                const auto d = decode(*o);
+                const auto d = decode(&*o);
                 if (!d)
                     return std::nullopt;
                 const View f(d->fields);
@@ -653,19 +653,19 @@ namespace rct3::save::model
                 std::optional<const Object&> o = oid != 0 ? index_.find(oid) : std::nullopt;
                 if (!o)
                     return { };
-                const auto d = decode(*o);
+                const auto d = decode(&*o);
                 if (!d)
                     return { };
                 const View f(d->fields);
                 return { f[id::kEntrySymbol].text(), f[id::kEntryOverlay].text() };
             }
 
-            AttractionCommon read_common(const DecodedObject& d, std::string_view symbol_key, std::string_view overlay_key)
+            AttractionCommon read_common(const DecodedObject* d, std::string_view symbol_key, std::string_view overlay_key)
             {
-                const View f(d.fields);
+                const View f(d->fields);
                 const ObjectId placement = live(f[id::kPlacement]);
                 return AttractionCommon {
-                    .id = d.id,
+                    .id = d->id,
                     .kind_asset = live(f[id::kKindAsset]),
                     .symbol = f[symbol_key].text(),
                     .overlay_path = f[overlay_key].text(),
@@ -759,7 +759,7 @@ namespace rct3::save::model
                 return out;
             }
 
-            void read_stations(Ride& ride, View f)
+            void read_stations(Ride* ride, View f)
             {
                 View list = f[id::kStations];
                 std::optional<DecodedObject> holder;
@@ -794,18 +794,18 @@ namespace rct3::save::model
                         if (s.queue_size != s.queue_tiles)
                             ++model_.diagnostics.queue_size_mismatch;
                     }
-                    ride.stations.push_back(s);
+                    ride->stations.push_back(s);
                 }
             }
 
-            void read_ride_common(Ride& ride, const DecodedObject& d)
+            void read_ride_common(Ride* ride, const DecodedObject* d)
             {
-                const View f(d.fields);
-                ride.mode = static_cast<OperatingMode>(f[id::kOpMode].read_i32());
-                ride.ticket_price = units::Money { f[id::kTicket].integer() };
-                ride.music = f[id::kMusic].text();
-                ride.intervals = read_intervals(f);
-                ride.thoughts = read_thoughts(f);
+                const View f(d->fields);
+                ride->mode = static_cast<OperatingMode>(f[id::kOpMode].read_i32());
+                ride->ticket_price = units::Money { f[id::kTicket].integer() };
+                ride->music = f[id::kMusic].text();
+                ride->intervals = read_intervals(f);
+                ride->thoughts = read_thoughts(f);
 
                 if (const View a = f[id::kAssessment]; a[id::kAssessValid].boolean())
                 {
@@ -814,7 +814,7 @@ namespace rct3::save::model
                         const f32 x = i < r.size() ? r[i] : 0;
                         return (std::isfinite(x) && std::fabs(x) <= kFloatLimit) ? x : 0.0f;
                     };
-                    ride.assessment = Assessment {
+                    ride->assessment = Assessment {
                         .valid = true,
                         .excitement = at(0),
                         .intensity = at(1),
@@ -827,13 +827,13 @@ namespace rct3::save::model
 
                 const View testing = f[id::kStats][id::kTesting];
                 if (testing[id::kResultsCurrent].present())
-                    ride.stats.current_lap = read_results(testing[id::kResultsCurrent]);
+                    ride->stats.current_lap = read_results(testing[id::kResultsCurrent]);
                 if (testing[id::kResultsSaved].present())
-                    ride.stats.last_lap = read_results(testing[id::kResultsSaved]);
+                    ride->stats.last_lap = read_results(testing[id::kResultsSaved]);
                 if (testing[id::kResultsCombined].present())
-                    ride.stats.combined = read_results(testing[id::kResultsCombined]);
+                    ride->stats.combined = read_results(testing[id::kResultsCombined]);
 
-                ride.graphs = RideGraphs {
+                ride->graphs = RideGraphs {
                     .speed = read_graph(f[id::kGraphSpeed]),
                     .acceleration = read_graph(f[id::kGraphAccel]),
                     .altitude = read_graph(f[id::kGraphAltitude]),
@@ -841,7 +841,7 @@ namespace rct3::save::model
                     .lateral_g = read_graph(f[id::kGraphLateral]),
                 };
 
-                ride.breakdown = Breakdown {
+                ride->breakdown = Breakdown {
                     .current = static_cast<BreakdownKind>(f[id::kBreakdownType].read_i32()),
                     .last = static_cast<BreakdownKind>(f[id::kLastBreakdownType].read_i32()),
                     .station = core::none_if_negative(f[id::kBreakdownStation].read_i32(-1)),
@@ -853,12 +853,12 @@ namespace rct3::save::model
                 };
                 // A ride counts whole minutes since its inspection beside the seconds, and the two agree to the minute
                 // but where the seconds were set back without the minutes (every ride of one park): the minutes win.
-                if (const f32 minutes = f[id::kInspectionMinutes].number(); ride.base.time_since_inspection && minutes > 0)
+                if (const f32 minutes = f[id::kInspectionMinutes].number(); ride->base.time_since_inspection && minutes > 0)
                 {
                     constexpr f32 kMinute = units::kHour.value / 60;
-                    ride.base.time_since_inspection->value = std::max(ride.base.time_since_inspection->value, minutes * kMinute);
+                    ride->base.time_since_inspection->value = std::max(ride->base.time_since_inspection->value, minutes * kMinute);
                 }
-                Breakdown& b = ride.breakdown;
+                Breakdown& b = ride->breakdown;
                 if (f[id::kDowntimePercent].present())
                     b.saved_downtime_percent = std::clamp(f[id::kDowntimePercent].number(), 0.0f, 100.0f);
                 usize i = 0;
@@ -870,7 +870,7 @@ namespace rct3::save::model
                     b.downtime_windows[i++] = static_cast<u8>(w < 0 ? 0 : (w > 20 ? 20 : w));
                 }
 
-                ride.options = OperatingOptions {
+                ride->options = OperatingOptions {
                     .block_sectioned = f[id::kBlockSectioned].boolean(),
                     .sync_trains = f[id::kSyncTrains].boolean(),
                     .leave_if_other_train_enters_station = f[id::kLeaveIfEnters].boolean(),
@@ -885,26 +885,26 @@ namespace rct3::save::model
                     .circuits = f[id::kCircuitsRun].read_i32(1),
                 };
 
-                ride.race = RaceState {
+                ride->race = RaceState {
                     .in_progress = f[id::kRaceInProgress].boolean(),
                     .over = f[id::kRaceOver].boolean(),
                     .winner = core::none_if_negative(f[id::kRaceWinner].read_i32(-1)),
                     .seconds_since_end = f[id::kRaceSince].number(),
                 };
 
-                ride.car_colours = colours_of(f[id::kCarColours]);
-                ride.fence_colours = colours_of(f[id::kFenceColours]);
-                ride.queue_colours = colours_of(f[id::kQueueColours]);
-                ride.fence = live(f[id::kFence]);
-                ride.override_fence = live(f[id::kOverrideFence]);
-                std::tie(ride.fence_symbol, ride.fence_overlay) = asset_of(ride.fence);
-                std::tie(ride.override_fence_symbol, ride.override_fence_overlay) = asset_of(ride.override_fence);
-                ride.platform_style = f[id::kPlatformStyle].text();
-                ride.platform_type = f[id::kPlatformType].text();
+                ride->car_colours = colours_of(f[id::kCarColours]);
+                ride->fence_colours = colours_of(f[id::kFenceColours]);
+                ride->queue_colours = colours_of(f[id::kQueueColours]);
+                ride->fence = live(f[id::kFence]);
+                ride->override_fence = live(f[id::kOverrideFence]);
+                std::tie(ride->fence_symbol, ride->fence_overlay) = asset_of(ride->fence);
+                std::tie(ride->override_fence_symbol, ride->override_fence_overlay) = asset_of(ride->override_fence);
+                ride->platform_style = f[id::kPlatformStyle].text();
+                ride->platform_type = f[id::kPlatformType].text();
                 read_stations(ride, f);
             }
 
-            void load_ride(const Object& obj, Role role)
+            void load_ride(const Object* obj, Role role)
             {
                 auto d = decode(obj);
                 if (!d)
@@ -915,16 +915,16 @@ namespace rct3::save::model
                 {
                     case Role::TrackedRide:
                         ride.kind = RideKind::Tracked;
-                        ride.base = read_common(*d, id::kTrackedSymbol, id::kTrackedOverlay);
+                        ride.base = read_common(&*d, id::kTrackedSymbol, id::kTrackedOverlay);
                         break;
                     case Role::FlatRide:
                         ride.kind = RideKind::Flat;
-                        ride.base = read_common(*d, id::kFlatSymbol, id::kFlatOverlay);
+                        ride.base = read_common(&*d, id::kFlatSymbol, id::kFlatOverlay);
                         break;
                     case Role::Gallery:
                     {
                         ride.kind = RideKind::Gallery;
-                        ride.base = read_common(*d, id::kSpecialSymbol, id::kSpecialOverlay);
+                        ride.base = read_common(&*d, id::kSpecialSymbol, id::kSpecialOverlay);
                         std::tie(ride.base.symbol, ride.base.overlay_path) = asset_of(ride.base.kind_asset);
                         for (const auto& item : f[id::kGalleryPanels].items())
                             if (const ObjectId placement = View(item).ref(); placement != 0)
@@ -936,16 +936,16 @@ namespace rct3::save::model
                             ride.base.spot = ride.panels.front().spot;
                         }
                         if (const std::optional<const Object&> fence = index_.find(live(f[id::kGalleryFence])))
-                            if (const auto e = decode(*fence))
+                            if (const auto e = decode(&*fence))
                                 ride.gallery_fence = View(e->fields)[id::kGalleryFenceName].text();
                         break;
                     }
                     default:
                         ride.kind = RideKind::Special;
-                        ride.base = read_common(*d, id::kSpecialSymbol, id::kSpecialOverlay);
+                        ride.base = read_common(&*d, id::kSpecialSymbol, id::kSpecialOverlay);
                         break;
                 }
-                read_ride_common(ride, *d);
+                read_ride_common(&ride, &*d);
 
                 if (role == Role::TrackedRide)
                 {
@@ -967,7 +967,7 @@ namespace rct3::save::model
                     ride.track_id = live(f[id::kTrack_]);
                     if (auto t = fetch(ride.track_id, Role::Track))
                     {
-                        ride.track = build_track(*t);
+                        ride.track = build_track(&*t);
                         if (ride.track->ride != ride.base.id)
                             ++model_.diagnostics.track_back_link_mismatch;
                     }
@@ -975,7 +975,7 @@ namespace rct3::save::model
                     {
                         ++model_.diagnostics.unresolved_tracks;
                     }
-                    load_trains(ride, f);
+                    load_trains(&ride, f);
                 }
                 else if (role == Role::FlatRide)
                 {
@@ -993,11 +993,11 @@ namespace rct3::save::model
 
             // ---- track ------------------------------------------------------------------------------------------
 
-            Track build_track(const DecodedObject& d)
+            Track build_track(const DecodedObject* d)
             {
-                const View f(d.fields);
+                const View f(d->fields);
                 Track t {
-                    .id = d.id,
+                    .id = d->id,
                     .ride = live(f[id::kTrackRide]),
                     .facing = static_cast<u8>(f[id::kDirection].integer()),
                     .prototype = f[id::kPrototype].boolean(),
@@ -1101,7 +1101,7 @@ namespace rct3::save::model
 
             // ---- trains and cars --------------------------------------------------------------------------------
 
-            void load_trains(Ride& ride, View f)
+            void load_trains(Ride* ride, View f)
             {
                 i32 position = 0;
                 for (const auto& item : f[id::kTrains].items())
@@ -1145,7 +1145,7 @@ namespace rct3::save::model
                         .symbol = tf[id::kTrainSymbol].text(),
                         .overlay_path = tf[id::kTrainOverlay].text(),
                     };
-                    if (t.ride != ride.base.id)
+                    if (t.ride != ride->base.id)
                         ++model_.diagnostics.train_back_link_mismatch;
                     if (t.index != at)
                         ++model_.diagnostics.train_index_mismatch;
@@ -1211,20 +1211,20 @@ namespace rct3::save::model
                             ++model_.diagnostics.car_count_mismatch;
                         t.cars.push_back(car);
                     }
-                    ride.trains.push_back(std::move(t));
+                    ride->trains.push_back(std::move(t));
                 }
             }
 
             // ---- stalls -----------------------------------------------------------------------------------------
 
-            void load_stall(const Object& obj)
+            void load_stall(const Object* obj)
             {
                 auto d = decode(obj);
                 if (!d)
                     return;
                 const View f(d->fields);
                 Stall s {
-                    .base = read_common(*d, id::kStallSymbol, id::kStallOverlay),
+                    .base = read_common(&*d, id::kStallSymbol, id::kStallOverlay),
                     .intervals = read_intervals(f),
                     .thoughts = read_thoughts(f),
                     .sync = f[id::kSyncStalls].boolean(),
@@ -1261,7 +1261,7 @@ namespace rct3::save::model
                         .extras = static_cast<u32>(v[id::kItemExtras].integer()),
                     };
                     if (std::optional<const Object&> kind = si.item_asset != 0 ? index_.find(si.item_asset) : std::nullopt)
-                        if (auto k = decode(*kind))
+                        if (auto k = decode(&*kind))
                             si.kind_symbol = View(k->fields)[id::kItemKindSymbol].text();
                     if (si.stall != s.base.id)
                         ++model_.diagnostics.item_back_link_mismatch;
@@ -1286,7 +1286,7 @@ namespace rct3::save::model
                     const View v(ex->fields);
                     StallExtra se { .id = ex->id, .extra_asset = live(v[id::kItemAsset]), .level = v[id::kExtraSetting].read_i32() };
                     if (std::optional<const Object&> kind = se.extra_asset != 0 ? index_.find(se.extra_asset) : std::nullopt)
-                        if (auto k = decode(*kind))
+                        if (auto k = decode(&*kind))
                             se.kind_symbol = View(k->fields)[id::kItemKindSymbol].text();
                     s.extras.push_back(std::move(se));
                 }
@@ -1306,15 +1306,15 @@ namespace rct3::save::model
         return static_cast<f32>(sum) * 100.0f / 160.0f;
     }
 
-    std::expected<std::vector<RideShow>, Error> load_shows(const SaveFile& file, const ObjectIndex& index)
+    std::expected<std::vector<RideShow>, Error> load_shows(const SaveFile* file, const ObjectIndex* index)
     {
         const auto decoded = [&](const Object& o, std::string_view kind) -> std::expected<std::optional<DecodedObject>, Error> {
-            if (o.class_index >= file.classes.size() || file.classes[o.class_index].name != kind)
+            if (o.class_index >= file->classes.size() || file->classes[o.class_index].name != kind)
                 return std::nullopt;
-            return decode_object(file, o);
+            return decode_object(file, &o);
         };
         std::vector<RideShow> shows;
-        for (const Object& o : file.objects)
+        for (const Object& o : file->objects)
         {
             auto show = decoded(o, id::kShow);
             if (!show)
@@ -1327,7 +1327,7 @@ namespace rct3::save::model
             std::vector<ObjectId> known;
             for (const Value& item : f[id::kShowTricks].items())
             {
-                const auto trick = index.find(View(item).ref());
+                const auto trick = index->find(View(item).ref());
                 if (!trick)
                     continue;
                 auto t = decoded(*trick, id::kTrick);
@@ -1348,7 +1348,7 @@ namespace rct3::save::model
         return shows;
     }
 
-    std::expected<RideModel, Error> load_rides(const SaveFile& file, const ObjectIndex& index)
+    std::expected<RideModel, Error> load_rides(const SaveFile* file, const ObjectIndex* index)
     {
         return Loader(file, index).run();
     }

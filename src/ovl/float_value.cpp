@@ -14,10 +14,10 @@ namespace rct3::ovl
         constexpr std::string_view kFloatTag = "flt";
     }
 
-    std::vector<FloatItem> read_floats(const Overlay& /*overlay*/, const Part& part)
+    std::vector<FloatItem> read_floats(const Overlay* /*overlay*/, const Part* part)
     {
         std::vector<FloatItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (symbol.is_pointer)
                 continue;

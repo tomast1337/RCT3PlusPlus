@@ -25,20 +25,20 @@ namespace rct3::ovl
             return v;
         }
 
-        bool read_list(const AddressSpace& space, u32 address, u32 count, std::vector<u32>& out)
+        bool read_list(const AddressSpace* space, u32 address, u32 count, std::vector<u32>* out)
         {
-            const auto raw = space.bytes_at(address, usize { count } * 4);
+            const auto raw = space->bytes_at(address, usize { count } * 4);
             if (!raw)
                 return false;
-            out.resize(count);
+            out->resize(count);
             if (count != 0)
-                std::memcpy(out.data(), raw->data(), raw->size());
+                std::memcpy(out->data(), raw->data(), raw->size());
             return true;
         }
 
-        std::optional<SimpleSkin> read_skin(const AddressSpace& space, u32 address)
+        std::optional<SimpleSkin> read_skin(const AddressSpace* space, u32 address)
         {
-            const auto header = space.bytes_at(address, kHeaderSize);
+            const auto header = space->bytes_at(address, kHeaderSize);
             if (!header)
                 return std::nullopt;
 
@@ -49,15 +49,15 @@ namespace rct3::ovl
                 return std::nullopt;
 
             SimpleSkin skin;
-            if (!read_list(space, u32_at(*header, 4), parts, skin.part_ids))
+            if (!read_list(space, u32_at(*header, 4), parts, &skin.part_ids))
                 return std::nullopt;
-            if (!read_list(space, u32_at(*header, 8), parts, skin.part_vertex_counts))
+            if (!read_list(space, u32_at(*header, 8), parts, &skin.part_vertex_counts))
                 return std::nullopt;
 
             if (triangles != 0)
             {
                 const usize count = usize { triangles } * 3;
-                const auto raw = space.bytes_at(u32_at(*header, 16), count * 2);
+                const auto raw = space->bytes_at(u32_at(*header, 16), count * 2);
                 if (!raw)
                     return std::nullopt;
                 skin.indices.resize(count);
@@ -66,7 +66,7 @@ namespace rct3::ovl
 
             if (vertex_count != 0)
             {
-                const auto raw = space.bytes_at(u32_at(*header, 24), usize { vertex_count } * kVertexSize);
+                const auto raw = space->bytes_at(u32_at(*header, 24), usize { vertex_count } * kVertexSize);
                 if (!raw)
                     return std::nullopt;
                 skin.vertices.resize(vertex_count);
@@ -95,7 +95,7 @@ namespace rct3::ovl
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag != kSkinTag)
                 continue;
-            items.push_back({ parts.name, read_skin(space, symbol.data) });
+            items.push_back({ parts.name, read_skin(&space, symbol.data) });
         }
         return items;
     }

@@ -23,9 +23,9 @@ namespace rct3::ovl
         // Real items have at most three extras.
         constexpr u32 kMaxExtras = 1u << 10;
 
-        std::optional<CarriedItem> read_item(const AddressSpace& space, const ReferenceNames& refs, const PointerFields& pointers, u32 address)
+        std::optional<CarriedItem> read_item(const AddressSpace* space, const ReferenceNames* refs, const PointerFields* pointers, u32 address)
         {
-            const auto raw = space.bytes_at(address, kItemSize);
+            const auto raw = space->bytes_at(address, kItemSize);
             if (!raw)
                 return std::nullopt;
             const auto b = *raw;
@@ -37,12 +37,12 @@ namespace rct3::ovl
             item.unknown_00 = read_u32(b, 0x00);
             item.unknown_04 = read_u32(b, 0x04);
             item.unknown_08 = read_u32(b, 0x08);
-            item.name_text = refs.find(address + 0x0c, kTextTag);
-            item.plural_text = refs.find(address + 0x10, kTextTag);
-            item.icon = refs.find(address + 0x14, kIconTag);
-            item.shapes = { refs.find(address + 0x18, kShapeTag), refs.find(address + 0x1c, kShapeTag) };
+            item.name_text = refs->find(address + 0x0c, kTextTag);
+            item.plural_text = refs->find(address + 0x10, kTextTag);
+            item.icon = refs->find(address + 0x14, kIconTag);
+            item.shapes = { refs->find(address + 0x18, kShapeTag), refs->find(address + 0x1c, kShapeTag) };
             item.unknown_20 = read_f32(b, 0x20);
-            item.remains = refs.find(address + 0x24, kItemTag);
+            item.remains = refs->find(address + 0x24, kItemTag);
             item.flags = read_u32(b, 0x28);
             item.unknown_2c = read_i32(b, 0x2c);
             item.unknown_30 = read_u32(b, 0x30);
@@ -62,15 +62,15 @@ namespace rct3::ovl
             if (extra_count != 0)
             {
                 const u32 slots = read_u32(b, 0x60);
-                if (!space.bytes_at(slots, usize { extra_count } * 4))
+                if (!space->bytes_at(slots, usize { extra_count } * 4))
                     return std::nullopt;
                 item.extras.reserve(extra_count);
                 for (u32 i = 0; i < extra_count; ++i)
-                    item.extras.push_back(refs.find(slots + i * 4, kExtraTag));
+                    item.extras.push_back(refs->find(slots + i * 4, kExtraTag));
             }
 
             item.unknown_70 = read_u32(b, 0x70);
-            item.texture = refs.find(address + 0x74, kTextureTag);
+            item.texture = refs->find(address + 0x74, kTextureTag);
             item.scale = { read_f32(b, 0x78), read_f32(b, 0x7c) };
             item.unknown_80 = read_u32(b, 0x80);
             for (usize i = 0; i < 4; ++i)
@@ -83,16 +83,16 @@ namespace rct3::ovl
             return item;
         }
 
-        std::optional<CarriedItemExtra> read_extra(const AddressSpace& space, const ReferenceNames& refs, u32 address)
+        std::optional<CarriedItemExtra> read_extra(const AddressSpace* space, const ReferenceNames* refs, u32 address)
         {
-            const auto raw = space.bytes_at(address, kExtraSize);
+            const auto raw = space->bytes_at(address, kExtraSize);
             if (!raw)
                 return std::nullopt;
             const auto b = *raw;
             CarriedItemExtra extra;
             extra.unknown_00 = fields::read_u32(b, 0);
-            extra.name_text = refs.find(address + 4, kTextTag);
-            extra.icon = refs.find(address + 8, kIconTag);
+            extra.name_text = refs->find(address + 4, kTextTag);
+            extra.icon = refs->find(address + 8, kIconTag);
             extra.cost = fields::read_u32(b, 0x0c);
             for (usize i = 0; i < 3; ++i)
                 extra.effects[i] = fields::read_f32(b, 0x10 + i * 4);
@@ -101,39 +101,39 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<CarriedItemEntry> read_carried_items(const Overlay& overlay, const Part& part)
+    std::vector<CarriedItemEntry> read_carried_items(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceNames refs(part, space);
+        const AddressSpace space = overlay->space();
+        const ReferenceNames refs(part, &space);
         const PointerFields pointers(overlay);
 
         std::vector<CarriedItemEntry> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag != kItemTag)
                 continue;
-            items.push_back({ parts.name, read_item(space, refs, pointers, symbol.data) });
+            items.push_back({ parts.name, read_item(&space, &refs, &pointers, symbol.data) });
         }
         return items;
     }
 
-    std::vector<CarriedItemExtraEntry> read_carried_item_extras(const Overlay& overlay, const Part& part)
+    std::vector<CarriedItemExtraEntry> read_carried_item_extras(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceNames refs(part, space);
+        const AddressSpace space = overlay->space();
+        const ReferenceNames refs(part, &space);
 
         std::vector<CarriedItemExtraEntry> extras;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag != kExtraTag)
                 continue;
-            extras.push_back({ parts.name, read_extra(space, refs, symbol.data) });
+            extras.push_back({ parts.name, read_extra(&space, &refs, symbol.data) });
         }
         return extras;
     }

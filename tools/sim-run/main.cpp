@@ -216,17 +216,17 @@ int main(int argc, char** argv)
                 return 1;
             }
             // What the app reads of an original park, so the fields left are those it leaves too.
-            const save::ObjectIndex index(*file);
-            if (!save::model::load_people(*file, index) || !save::model::load_world(*file, index) || !save::model::load_rides(*file, index))
+            const save::ObjectIndex index(&*file);
+            if (!save::model::load_people(&*file, &index) || !save::model::load_world(&*file, &index) || !save::model::load_rides(&*file, &index))
             {
                 out.error("{}: cannot load people, world or rides", p);
                 return 1;
             }
-            (void)save::model::load_park(*file, index);
-            (void)save::model::load_shows(*file, index);
-            (void)save::model::load_tutorial(*file);
+            (void)save::model::load_park(&*file, &index);
+            (void)save::model::load_shows(&*file, &index);
+            (void)save::model::load_tutorial(&*file);
             (void)particles::read_park_displays(*file);
-            const save::LeftOut left = save::left_out(*file, reads);
+            const save::LeftOut left = save::left_out(&*file, &reads);
             for (const save::LeftOutClass& c : left.classes)
             {
                 std::string joined;
@@ -271,10 +271,10 @@ int main(int argc, char** argv)
         out.error("{}: {}", path, save::to_string(file.error()));
         return 1;
     }
-    const save::ObjectIndex index(*file);
-    const auto people = save::model::load_people(*file, index);
-    const auto world_model = save::model::load_world(*file, index);
-    const auto rides = save::model::load_rides(*file, index);
+    const save::ObjectIndex index(&*file);
+    const auto people = save::model::load_people(&*file, &index);
+    const auto world_model = save::model::load_world(&*file, &index);
+    const auto rides = save::model::load_rides(&*file, &index);
     if (!people || !world_model || !rides)
     {
         out.error("{}: cannot load people, world or rides", path);
@@ -311,7 +311,7 @@ int main(int argc, char** argv)
         }
         if (const auto folder = install->find("CarriedItems"))
             for (const std::filesystem::path& overlay_path : park::carried_overlays(*folder))
-                if (const auto overlay = ovl::Overlay::load(overlay_path))
+                if (const auto overlay = ovl::Overlay::load(&overlay_path))
                     park::add_carried_kinds(*overlay, carried);
         if (awards)
         {
@@ -580,7 +580,7 @@ int main(int argc, char** argv)
     const usize seated = simulation::board_saved_riders(world, *people, guests, *rides, ride_entities);
     const usize swimmers = simulation::resume_saved_swimmers(world, *people, guests);
     const usize parties = simulation::import_parties(world, *people, guests);
-    const auto park_model = save::model::load_park(*file, index);
+    const auto park_model = save::model::load_park(&*file, &index);
     const simulation::park::ParkState state = simulation::park::park_state(park_model ? &*park_model : nullptr, *world_model);
     const usize litter = simulation::import_litter(world, *people, state.time);
     const usize items = simulation::import_path_items(world, world_model->objects, world_model->bins, world_model->benches, world_model->signs);
@@ -817,8 +817,8 @@ int main(int argc, char** argv)
         {
             for (const std::string_view lost : simulation::untagged_components(world.registry))
                 out.warning("reload at tick {:d}: {} is not kept", world.tick, lost);
-            const auto bytes = parkfile::write_park_file(world);
-            if (const auto read = parkfile::read_park_file(bytes, world); !read)
+            const auto bytes = parkfile::write_park_file(&world);
+            if (const auto read = parkfile::read_park_file(bytes, &world); !read)
             {
                 out.error("reload at tick {:d}: {}", world.tick, read.error());
                 return 1;

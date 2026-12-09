@@ -47,10 +47,10 @@ namespace rct3::ovl
     /// Build a mesh from a static shape. Triangles with an index outside their part's vertices are dropped,
     /// and a part whose index count is not a multiple of three loses its trailing indices, so the result is
     /// always well formed.
-    [[nodiscard]] Mesh mesh_from_static_shape(const StaticShape& shape);
+    [[nodiscard]] Mesh mesh_from_static_shape(const StaticShape* shape);
 
     /// Build a mesh from a bone shape in its rest pose: vertices exactly as stored, with no bone applied.
-    [[nodiscard]] Mesh mesh_from_bone_shape(const BoneShape& shape);
+    [[nodiscard]] Mesh mesh_from_bone_shape(const BoneShape* shape);
 
     /// Wavefront OBJ text for a mesh. One group and one `usemtl` per part, 1-based indices.
     ///
@@ -61,14 +61,14 @@ namespace rct3::ovl
     /// (1 - v) because OBJ puts the origin of the image at the bottom left. Non-finite numbers are
     /// written as 0. A comment before each `usemtl` line repeats the part's rendering values.
     /// `material_library` is the file name written on the `mtllib` line, omitted when empty.
-    [[nodiscard]] std::string write_obj(const Mesh& mesh, std::string_view material_library);
+    [[nodiscard]] std::string write_obj(const Mesh* mesh, std::string_view material_library);
 
     /// Material library text for the parts of a mesh: one material per distinct texture name, with the
     /// texture file named "<texture>.png". Parts without a texture share the material "untextured".
-    [[nodiscard]] std::string write_mtl(const Mesh& mesh);
+    [[nodiscard]] std::string write_mtl(const Mesh* mesh);
 
     /// Material name used by `write_obj` and `write_mtl` for a part: its texture name with characters other
     /// than letters, digits, '_', '-' and '.' replaced by '_'.
-    [[nodiscard]] std::string material_name(const MeshPart& part);
+    [[nodiscard]] std::string material_name(const MeshPart* part);
 
 } // namespace rct3::ovl

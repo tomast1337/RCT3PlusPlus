@@ -104,13 +104,13 @@ namespace rct3::scene
                 log.warning("no click sounds: {} not found", kClickOverlay);
                 return;
             }
-            const auto overlay = ovl::Overlay::load(*path);
+            const auto overlay = ovl::Overlay::load(&*path);
             if (!overlay)
             {
                 log.warning("no click sounds: {}: {}", kClickOverlay, ovl::to_string(overlay.error()));
                 return;
             }
-            const auto items = ovl::read_sounds(*overlay, overlay->common());
+            const auto items = ovl::read_sounds(&*overlay, &overlay->common());
             menu->presses = sounds_named(&items, kPressSounds);
             menu->releases = sounds_named(&items, kReleaseSounds);
             menu->messages = sounds_named(&items, kMessageSounds);

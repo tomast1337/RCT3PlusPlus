@@ -21,6 +21,6 @@ namespace rct3::ovl
 
     /// Float values of one part of an overlay: the symbols tagged "flt" that hold a value rather than a
     /// pointer. The symbol's data field is the IEEE-754 bit pattern of the number.
-    [[nodiscard]] std::vector<FloatItem> read_floats(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<FloatItem> read_floats(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

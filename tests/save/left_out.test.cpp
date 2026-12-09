@@ -56,14 +56,14 @@ TEST_CASE("a load tells the fields it never looked up")
     const FieldReads reads(bytes);
     const auto file = read_save(bytes);
     REQUIRE(file);
-    const auto queue = decode_object(*file, file->objects.at(0));
+    const auto queue = decode_object(&*file, &file->objects.at(0));
     REQUIRE(queue);
     // Read the length and the spots' places, as a loader would; never the waits, nor the litter.
     CHECK(queue->find("Length"));
     REQUIRE(queue->find("Spots"));
     CHECK(queue->find("Spots")->items().at(0).field("Place"));
 
-    const std::vector<LeftOutClass> left = left_out(*file, reads).classes;
+    const std::vector<LeftOutClass> left = left_out(&*file, &reads).classes;
     REQUIRE(left.size() == 2); // The class with no objects leaves nothing, the cache is left on purpose
     CHECK(left[0].name == "TestQueueLine");
     CHECK(left[0].fields == std::vector<std::string> { "Spots.Wait" });
@@ -72,7 +72,7 @@ TEST_CASE("a load tells the fields it never looked up")
     CHECK(left[1].objects == 1);
     CHECK(left[1].fields == std::vector<std::string> { "Kind" });
     CHECK(left[1].untouched);
-    CHECK(left_out_groups(left) == std::vector<std::string_view> { "Rct3pp_LeftOutQueues", "Rct3pp_LeftOutLitter" });
+    CHECK(left_out_groups(&left) == std::vector<std::string_view> { "Rct3pp_LeftOutQueues", "Rct3pp_LeftOutLitter" });
 }
 
 TEST_CASE("lookups of another file's fields, or after the log is gone, are not counted")
@@ -86,10 +86,10 @@ TEST_CASE("lookups of another file's fields, or after the log is gone, are not c
     {
         const FieldReads before(bytes);
     }
-    (void)decode_object(*file, file->objects.at(1))->find("Kind"); // No log recording
+    (void)decode_object(&*file, &file->objects.at(1))->find("Kind"); // No log recording
     const FieldReads reads(bytes);
-    (void)decode_object(*elsewhere, elsewhere->objects.at(1))->find("Kind");
-    const auto left = left_out(*file, reads).classes;
+    (void)decode_object(&*elsewhere, &elsewhere->objects.at(1))->find("Kind");
+    const auto left = left_out(&*file, &reads).classes;
     REQUIRE(left.size() == 2);
     CHECK(left[1].untouched);
 }
@@ -100,9 +100,9 @@ TEST_CASE("a load's totals count classes and fields unread, left on purpose and 
     const FieldReads reads(bytes);
     const auto file = read_save(bytes);
     REQUIRE(file);
-    (void)decode_object(*file, file->objects.at(0))->find("Spots");
+    (void)decode_object(&*file, &file->objects.at(0))->find("Spots");
 
-    const LeftOutTotals totals = left_out(*file, reads).totals;
+    const LeftOutTotals totals = left_out(&*file, &reads).totals;
     // The queue's list is read, so its two parts count apiece: Spots read, Length, Place and Wait not.
     CHECK(totals.fields.read == 1);
     CHECK(totals.fields.unread == 4); // Length, Spots.Place, Spots.Wait, Kind

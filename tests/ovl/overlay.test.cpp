@@ -115,7 +115,8 @@ TEST_CASE("load finds the pair from either file or the stem")
     for (const auto& name : { "demo.common.ovl", "demo.unique.ovl", "demo" })
     {
         CAPTURE(name);
-        auto overlay = Overlay::load(dir.path / name);
+        const auto path = dir.path / name;
+        auto overlay = Overlay::load(&path);
         REQUIRE(overlay.has_value());
         REQUIRE(overlay->unique());
         CHECK(overlay->unique()->symbols[0].name == "gamma:txt");
@@ -128,12 +129,15 @@ TEST_CASE("load tolerates a missing unique file but not a missing common file")
     write(dir.path / "solo.common.ovl", common_bytes());
     write(dir.path / "orphan.unique.ovl", unique_bytes());
 
-    auto solo = Overlay::load(dir.path / "solo.common.ovl");
+    const auto path_2 = dir.path / "solo.common.ovl";
+    auto solo = Overlay::load(&path_2);
     REQUIRE(solo.has_value());
     CHECK(!solo->unique());
 
-    CHECK(Overlay::load(dir.path / "orphan.unique.ovl").error() == Error::MissingFile);
-    CHECK(Overlay::load(dir.path / "nothing").error() == Error::MissingFile);
+    const auto path_3 = dir.path / "orphan.unique.ovl";
+    CHECK(Overlay::load(&path_3).error() == Error::MissingFile);
+    const auto path_4 = dir.path / "nothing";
+    CHECK(Overlay::load(&path_4).error() == Error::MissingFile);
 }
 
 TEST_CASE("a file's header tells which kinds of items it holds")
@@ -157,8 +161,12 @@ TEST_CASE("a file's header tells which kinds of items it holds")
     write(dir.path / "Ride.common.ovl", header({ "ftx", "trr" }));
     write(dir.path / "Bend_data.common.ovl", header({ "tks" }));
     write(dir.path / "Broken.common.ovl", { std::byte { 'N' }, std::byte { 'O' } });
-    CHECK(rct3::ovl::lists_loader(dir.path / "Ride.common.ovl", "trr"));
-    CHECK_FALSE(rct3::ovl::lists_loader(dir.path / "Bend_data.common.ovl", "trr"));
-    CHECK_FALSE(rct3::ovl::lists_loader(dir.path / "Broken.common.ovl", "trr"));
-    CHECK_FALSE(rct3::ovl::lists_loader(dir.path / "Missing.common.ovl", "trr"));
+    const auto path_5 = dir.path / "Ride.common.ovl";
+    CHECK(rct3::ovl::lists_loader(&path_5, "trr"));
+    const auto path_6 = dir.path / "Bend_data.common.ovl";
+    CHECK_FALSE(rct3::ovl::lists_loader(&path_6, "trr"));
+    const auto path_7 = dir.path / "Broken.common.ovl";
+    CHECK_FALSE(rct3::ovl::lists_loader(&path_7, "trr"));
+    const auto path_8 = dir.path / "Missing.common.ovl";
+    CHECK_FALSE(rct3::ovl::lists_loader(&path_8, "trr"));
 }

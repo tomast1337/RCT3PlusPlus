@@ -11,10 +11,10 @@ namespace rct3::ovl
         constexpr std::string_view kIntegerTag = "int";
     }
 
-    std::vector<IntegerItem> read_integers(const Overlay& /*overlay*/, const Part& part)
+    std::vector<IntegerItem> read_integers(const Overlay* /*overlay*/, const Part* part)
     {
         std::vector<IntegerItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (symbol.is_pointer)
                 continue;

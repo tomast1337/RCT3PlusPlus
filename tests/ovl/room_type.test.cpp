@@ -80,7 +80,7 @@ TEST_CASE("changing rooms")
         refs.insert(refs.end(), r.begin(), r.end());
     }
     const auto overlay = make(data, "Cabin:chg", refs);
-    const auto rooms = rct3::ovl::read_changing_rooms(overlay, overlay.common());
+    const auto rooms = rct3::ovl::read_changing_rooms(&overlay, &overlay.common());
     REQUIRE(rooms.size() == 1);
     REQUIRE(rooms[0].room.has_value());
     const auto& r = *rooms[0].room;
@@ -106,7 +106,7 @@ TEST_CASE("viewing galleries")
         refs.insert(refs.end(), r.begin(), r.end());
     }
     const auto overlay = make(data, "Deck:vwg", refs);
-    const auto galleries = rct3::ovl::read_viewing_galleries(overlay, overlay.common());
+    const auto galleries = rct3::ovl::read_viewing_galleries(&overlay, &overlay.common());
     REQUIRE(galleries.size() == 1);
     REQUIRE(galleries[0].gallery.has_value());
     const auto& g = *galleries[0].gallery;
@@ -123,13 +123,13 @@ TEST_CASE("room structures cut short by their block are unreadable")
 {
     {
         const auto overlay = make(words(72, { }), "Cabin:chg");
-        const auto rooms = rct3::ovl::read_changing_rooms(overlay, overlay.common());
+        const auto rooms = rct3::ovl::read_changing_rooms(&overlay, &overlay.common());
         REQUIRE(rooms.size() == 1);
         CHECK_FALSE(rooms[0].room.has_value());
     }
     {
         const auto overlay = make(words(68, { }), "Deck:vwg");
-        const auto galleries = rct3::ovl::read_viewing_galleries(overlay, overlay.common());
+        const auto galleries = rct3::ovl::read_viewing_galleries(&overlay, &overlay.common());
         REQUIRE(galleries.size() == 1);
         CHECK_FALSE(galleries[0].gallery.has_value());
     }
@@ -138,5 +138,5 @@ TEST_CASE("room structures cut short by their block are unreadable")
 TEST_CASE("symbols of other tags are not room types")
 {
     const auto overlay = make(words(76, { }), "Cabin:chg");
-    CHECK(rct3::ovl::read_viewing_galleries(overlay, overlay.common()).empty());
+    CHECK(rct3::ovl::read_viewing_galleries(&overlay, &overlay.common()).empty());
 }

@@ -42,9 +42,9 @@ namespace rct3::parkfile
         constexpr u32 kChunks = 10;
     } // namespace
 
-    std::vector<save::model::PlacedObject> kept_objects(std::span<const save::model::PlacedObject> objects, usize own, const std::unordered_set<u64>& placed, std::span<const save::model::PathTile> paths, const save::model::RideModel& rides)
+    std::vector<save::model::PlacedObject> kept_objects(std::span<const save::model::PlacedObject> objects, usize own, const std::unordered_set<u64>* placed, std::span<const save::model::PathTile> paths, const save::model::RideModel* rides)
     {
-        std::unordered_set<u64> built = placed;
+        std::unordered_set<u64> built = *placed;
         // A station piece's platform model is owned by its platform record, which the ride keeps.
         std::unordered_set<u64> platforms;
         for (const save::model::PathTile& p : paths)
@@ -52,7 +52,7 @@ namespace rct3::parkfile
             if (p.elevation)
                 built.insert(p.elevation->scenery_ref);
         }
-        for (const save::model::Ride& ride : rides.rides)
+        for (const save::model::Ride& ride : rides->rides)
         {
             if (ride.track)
                 for (const save::model::TrackPiece& piece : ride.track->pieces)
@@ -70,7 +70,7 @@ namespace rct3::parkfile
                     if (spot)
                         built.insert(spot->object);
         }
-        for (const save::model::Stall& stall : rides.stalls)
+        for (const save::model::Stall& stall : rides->stalls)
         {
             if (stall.base.spot)
                 built.insert(stall.base.spot->object);
@@ -84,20 +84,20 @@ namespace rct3::parkfile
         return kept;
     }
 
-    save::model::Cash kept_cash(const simulation::Wallet& wallet)
+    save::model::Cash kept_cash(const simulation::Wallet* wallet)
     {
         const auto clamp_i32 = [](units::Money m) { return static_cast<i32>(std::clamp<i64>(m.value, std::numeric_limits<i32>::min(), std::numeric_limits<i32>::max())); };
-        return { .bank = clamp_i32(wallet.bank), .current = clamp_i32(wallet.cash), .withdrawn = clamp_i32(wallet.withdrawn), .spent_drink = clamp_i32(wallet.spent_drink), .spent_food = clamp_i32(wallet.spent_food), .spent_park_entry = clamp_i32(wallet.spent_entry), .spent_rides = clamp_i32(wallet.spent_rides), .spent_souvenirs = clamp_i32(wallet.spent_souvenirs), .total_spent = clamp_i32(wallet.spent) };
+        return { .bank = clamp_i32(wallet->bank), .current = clamp_i32(wallet->cash), .withdrawn = clamp_i32(wallet->withdrawn), .spent_drink = clamp_i32(wallet->spent_drink), .spent_food = clamp_i32(wallet->spent_food), .spent_park_entry = clamp_i32(wallet->spent_entry), .spent_rides = clamp_i32(wallet->spent_rides), .spent_souvenirs = clamp_i32(wallet->spent_souvenirs), .total_spent = clamp_i32(wallet->spent) };
     }
 
-    SavedPeople keep_people(const simulation::SimWorld& world, save::model::PeopleModel model, const std::unordered_map<entt::entity, i32>& looks)
+    SavedPeople keep_people(const simulation::SimWorld* world, save::model::PeopleModel model, const std::unordered_map<entt::entity, i32>* looks)
     {
         using namespace simulation;
-        const entt::registry& r = world.registry;
+        const entt::registry& r = world->registry;
         SavedPeople out;
         const auto look = [&](entt::entity e, usize count) {
-            const auto found = looks.find(e);
-            return found != looks.end() && found->second >= 0 && static_cast<usize>(found->second) < count ? std::optional(found->second) : std::nullopt;
+            const auto found = looks->find(e);
+            return found != looks->end() && found->second >= 0 && static_cast<usize>(found->second) < count ? std::optional(found->second) : std::nullopt;
         };
         std::unordered_map<entt::entity, i32> parties;
         std::vector<bool> in_park(model.guests.size());
@@ -111,9 +111,9 @@ namespace rct3::parkfile
             const auto* swimmer = r.try_get<Swimmer>(e);
             const auto* errand = r.try_get<Errand>(e);
             const auto* door = swimmer != nullptr && errand != nullptr && errand->kind == ErrandKind::Swimming && r.valid(errand->target) ? r.try_get<PoolDoor>(errand->target) : nullptr;
-            const bool off = door == nullptr && !world.paths.nearest(pose.position) && stride != nullptr && stride->to.value < world.paths.nodes().size();
+            const bool off = door == nullptr && !world->paths.nearest(pose.position) && stride != nullptr && stride->to.value < world->paths.nodes().size();
             const auto* dice = r.try_get<Dice>(e);
-            SavedGuest& g = out.guests.emplace_back(SavedGuest { .look = look(e, model.guests.size()), .entity = entt::to_integral(e), .dice = dice != nullptr ? std::optional(dice->state) : std::nullopt, .visitor = visitor, .position = off ? world.paths.centre(stride->to) : pose.position, .heading = pose.heading.value, .needs = needs, .mood = mood, .cash = wallet.cash.value });
+            SavedGuest& g = out.guests.emplace_back(SavedGuest { .look = look(e, model.guests.size()), .entity = entt::to_integral(e), .dice = dice != nullptr ? std::optional(dice->state) : std::nullopt, .visitor = visitor, .position = off ? world->paths.centre(stride->to) : pose.position, .heading = pose.heading.value, .needs = needs, .mood = mood, .cash = wallet.cash.value });
             if (const auto* taste = r.try_get<Taste>(e))
                 g.taste = *taste;
             // Those going home are only told by where they head.
@@ -137,7 +137,7 @@ namespace rct3::parkfile
                 in_park[static_cast<usize>(*g.look)] = true;
                 // The rest of their money goes with their page, where the original keeps it; so does their favourite.
                 save::model::Guest& page = model.guests[static_cast<usize>(*g.look)];
-                page.cash = kept_cash(wallet);
+                page.cash = kept_cash(&wallet);
                 if (const auto* favourite = r.try_get<Favourite>(e); favourite != nullptr && favourite->saved != 0)
                 {
                     page.favourite_ride = { favourite->saved };
@@ -183,12 +183,12 @@ namespace rct3::parkfile
         return out;
     }
 
-    std::vector<entt::entity> place_guests(simulation::SimWorld& world, const SavedPeople& people)
+    std::vector<entt::entity> place_guests(simulation::SimWorld* world, const SavedPeople* people)
     {
         using namespace simulation;
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
         std::vector<entt::entity> out;
-        for (const SavedGuest& g : people.guests)
+        for (const SavedGuest& g : people->guests)
         {
             const entt::entity e = out.emplace_back(r.create(static_cast<entt::entity>(g.entity)));
             r.emplace<Visitor>(e, g.visitor);
@@ -196,9 +196,9 @@ namespace rct3::parkfile
             r.emplace<Needs>(e, g.needs);
             r.emplace<Mood>(e, g.mood);
             Wallet& wallet = r.emplace<Wallet>(e, g.cash);
-            if (g.look && static_cast<usize>(*g.look) < people.model.guests.size())
+            if (g.look && static_cast<usize>(*g.look) < people->model.guests.size())
             {
-                const save::model::Guest& page = people.model.guests[static_cast<usize>(*g.look)];
+                const save::model::Guest& page = people->model.guests[static_cast<usize>(*g.look)];
                 const save::model::Cash& c = page.cash;
                 wallet = { .cash = { g.cash }, .bank = { c.bank }, .withdrawn = { c.withdrawn }, .spent = { c.total_spent }, .spent_entry = { c.spent_park_entry }, .spent_rides = { c.spent_rides }, .spent_food = { c.spent_food }, .spent_drink = { c.spent_drink }, .spent_souvenirs = { c.spent_souvenirs }, .generosity = page.price_modifier.value_or(1) };
                 if (page.favourite_ride)
@@ -218,21 +218,21 @@ namespace rct3::parkfile
         return out;
     }
 
-    void place_guest_dice(simulation::SimWorld& world, const SavedPeople& people, std::span<const entt::entity> guests)
+    void place_guest_dice(simulation::SimWorld* world, const SavedPeople* people, std::span<const entt::entity> guests)
     {
-        for (usize i = 0; i < people.guests.size() && i < guests.size(); ++i)
-            if (const auto& dice = people.guests[i].dice; dice && world.registry.valid(guests[i]))
-                world.registry.emplace_or_replace<simulation::Dice>(guests[i], *dice);
+        for (usize i = 0; i < people->guests.size() && i < guests.size(); ++i)
+            if (const auto& dice = people->guests[i].dice; dice && world->registry.valid(guests[i]))
+                world->registry.emplace_or_replace<simulation::Dice>(guests[i], *dice);
     }
 
-    void place_parties(simulation::SimWorld& world, const SavedPeople& people, std::span<const entt::entity> guests)
+    void place_parties(simulation::SimWorld* world, const SavedPeople* people, std::span<const entt::entity> guests)
     {
         using namespace simulation;
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
         std::map<i32, Party> parties; // In order, so the entities come out the same each load
-        for (usize i = 0; i < people.guests.size() && i < guests.size(); ++i)
+        for (usize i = 0; i < people->guests.size() && i < guests.size(); ++i)
         {
-            const SavedGuest& g = people.guests[i];
+            const SavedGuest& g = people->guests[i];
             if (!g.party || !r.all_of<Errand>(guests[i]) || r.all_of<Member>(guests[i]))
                 continue;
             Party& party = parties[*g.party];
@@ -257,14 +257,14 @@ namespace rct3::parkfile
         }
     }
 
-    usize place_swimmers(simulation::SimWorld& world, const SavedPeople& people, std::span<const entt::entity> guests)
+    usize place_swimmers(simulation::SimWorld* world, const SavedPeople* people, std::span<const entt::entity> guests)
     {
         using namespace simulation;
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
         usize placed = 0;
-        for (usize i = 0; i < people.guests.size() && i < guests.size(); ++i)
+        for (usize i = 0; i < people->guests.size() && i < guests.size(); ++i)
         {
-            const SavedGuest& g = people.guests[i];
+            const SavedGuest& g = people->guests[i];
             if (!g.swim || !r.all_of<Errand, Pose>(guests[i]))
                 continue;
             for (const auto [room, door] : r.view<const PoolDoor>().each())
@@ -284,25 +284,25 @@ namespace rct3::parkfile
         return placed;
     }
 
-    std::vector<entt::entity> place_staff(simulation::SimWorld& world, const SavedPeople& people)
+    std::vector<entt::entity> place_staff(simulation::SimWorld* world, const SavedPeople* people)
     {
         using namespace simulation;
-        entt::registry& r = world.registry;
-        std::vector<entt::entity> out(people.staff.size(), entt::null);
-        for (usize i = 0; i < people.staff.size(); ++i)
+        entt::registry& r = world->registry;
+        std::vector<entt::entity> out(people->staff.size(), entt::null);
+        for (usize i = 0; i < people->staff.size(); ++i)
         {
-            const SavedWorker& w = people.staff[i];
-            const auto at = world.paths.nearest(w.position);
+            const SavedWorker& w = people->staff[i];
+            const auto at = world->paths.nearest(w.position);
             // A vendor stays in their booth, a keeper in their enclosure, a lifeguard in their chair.
             const bool walks = staff::walks_paths(w.role);
-            if (walks && (!at || world.paths.nodes()[at->value].queue))
+            if (walks && (!at || world->paths.nodes()[at->value].queue))
                 continue;
             const entt::entity e = r.create(static_cast<entt::entity>(w.entity));
             // The tasks the player set are on the worker's page.
-            const bool paged = w.look && static_cast<usize>(*w.look) < people.model.staff.size();
-            Staff staff { .role = w.role, .tasks = paged ? people.model.staff[static_cast<usize>(*w.look)].task_flags : kEveryTask, .wage = { w.wage }, .wage_level = w.wage_level, .training = w.training, .warnings = w.warnings, .happiness = { w.happiness }, .laziness = { w.laziness } };
+            const bool paged = w.look && static_cast<usize>(*w.look) < people->model.staff.size();
+            Staff staff { .role = w.role, .tasks = paged ? people->model.staff[static_cast<usize>(*w.look)].task_flags : kEveryTask, .wage = { w.wage }, .wage_level = w.wage_level, .training = w.training, .warnings = w.warnings, .happiness = { w.happiness }, .laziness = { w.laziness } };
             if (paged)
-                staff::take_saved_work(staff, people.model.staff[static_cast<usize>(*w.look)]);
+                staff::take_saved_work(staff, people->model.staff[static_cast<usize>(*w.look)]);
             staff.mended = w.mended;
             staff.think = w.think;
             staff.miserable = w.miserable;
@@ -328,7 +328,7 @@ namespace rct3::parkfile
             if (w.patrol)
                 r.emplace<staff::Patrol>(e, *w.patrol);
             if (walks)
-                start_walking(world, e, *at);
+                start_walking(*world, e, *at);
             if (w.dice)
                 r.emplace_or_replace<Dice>(e, *w.dice);
             out[i] = e;
@@ -336,10 +336,10 @@ namespace rct3::parkfile
         return out;
     }
 
-    SavedAnimals keep_animals(const simulation::SimWorld& world, save::model::EnclosureMap enclosures)
+    SavedAnimals keep_animals(const simulation::SimWorld* world, save::model::EnclosureMap enclosures)
     {
         using namespace simulation;
-        const entt::registry& r = world.registry;
+        const entt::registry& r = world->registry;
         SavedAnimals out { .enclosures = std::move(enclosures) };
         // The staff in keep_people's order.
         std::map<entt::entity, i32> kept;
@@ -411,25 +411,25 @@ namespace rct3::parkfile
         return out;
     }
 
-    void place_animals(simulation::SimWorld& world, const SavedAnimals& animals, std::span<const entt::entity> staff)
+    void place_animals(simulation::SimWorld* world, const SavedAnimals* animals, std::span<const entt::entity> staff)
     {
         using namespace simulation;
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
         std::vector<entt::entity> homes;
-        for (const SavedAnimalHouse& saved : animals.houses)
+        for (const SavedAnimalHouse& saved : animals->houses)
         {
             homes.push_back(r.create());
             r.emplace<AnimalHouse>(homes.back(), saved.house);
             r.emplace<HouseCare>(homes.back(), saved.care);
         }
         std::vector<entt::entity> placed;
-        for (const SavedAnimal& saved : animals.animals)
+        for (const SavedAnimal& saved : animals->animals)
         {
             const entt::entity e = placed.emplace_back(r.create(static_cast<entt::entity>(saved.entity)));
             r.emplace<Animal>(e, saved.animal);
             r.emplace<AnimalCare>(e, saved.care);
             r.emplace<Pose>(e, saved.position, saved.heading, saved.position, saved.heading);
-            r.emplace<Dice>(e, saved.dice ? Dice { *saved.dice } : dice_for(world, e));
+            r.emplace<Dice>(e, saved.dice ? Dice { *saved.dice } : dice_for(*world, e));
             if (saved.thoughts)
                 r.emplace<AnimalThoughts>(e, *saved.thoughts);
             if (saved.adoption)
@@ -440,40 +440,40 @@ namespace rct3::parkfile
                         adopter.guest = entt::null;
             }
         }
-        for (usize i = 0; i < animals.animals.size(); ++i)
+        for (usize i = 0; i < animals->animals.size(); ++i)
         {
             const auto entity = [&](std::optional<i32> at) { return at && static_cast<usize>(*at) < placed.size() ? placed[static_cast<usize>(*at)] : entt::null; };
             Animal& animal = r.get<Animal>(placed[i]);
-            animal.mother = entity(animals.animals[i].mother);
-            animal.father = entity(animals.animals[i].father);
-            animal.mate = entity(animals.animals[i].mate);
-            animal.partner = entity(animals.animals[i].partner);
+            animal.mother = entity(animals->animals[i].mother);
+            animal.father = entity(animals->animals[i].father);
+            animal.mate = entity(animals->animals[i].mate);
+            animal.partner = entity(animals->animals[i].partner);
             // Its prey, from the species data once the build lists are read, is left for then.
-            if (const entt::entity quarry = entity(animals.animals[i].quarry); quarry != entt::null)
+            if (const entt::entity quarry = entity(animals->animals[i].quarry); quarry != entt::null)
                 r.emplace<Hunter>(placed[i], Hunter { .quarry = quarry });
         }
-        for (const SavedCarcass& saved : animals.carcasses)
+        for (const SavedCarcass& saved : animals->carcasses)
         {
             const entt::entity e = r.create();
             r.emplace<Carcass>(e, saved.carcass);
             r.emplace<Pose>(e, saved.position, saved.heading, saved.position, saved.heading);
         }
-        for (const SavedToy& saved : animals.toys)
+        for (const SavedToy& saved : animals->toys)
         {
-            const entt::entity e = add_toy(world, saved.toy, saved.position);
+            const entt::entity e = add_toy(*world, saved.toy, saved.position);
             if (saved.player && static_cast<usize>(*saved.player) < placed.size())
                 r.get<Toy>(e).player = placed[static_cast<usize>(*saved.player)];
         }
         std::vector<entt::entity> dropped;
-        for (const SavedDung& saved : animals.dung)
+        for (const SavedDung& saved : animals->dung)
         {
             const entt::entity e = dropped.emplace_back(r.create());
             r.emplace<Dung>(e, Dung { saved.enclosure, saved.size });
             r.emplace<Pose>(e, saved.position, 0.0f, saved.position, 0.0f);
         }
-        for (usize i = 0; i < animals.houses.size(); ++i)
+        for (usize i = 0; i < animals->houses.size(); ++i)
         {
-            const SavedAnimalHouse& saved = animals.houses[i];
+            const SavedAnimalHouse& saved = animals->houses[i];
             const entt::entity keeper = saved.keeper && static_cast<usize>(*saved.keeper) < staff.size() ? staff[static_cast<usize>(*saved.keeper)] : entt::null;
             if (keeper == entt::null || !r.valid(keeper))
                 continue;
@@ -484,15 +484,15 @@ namespace rct3::parkfile
             r.emplace_or_replace<KeeperDuty>(keeper, lost ? KeeperDuty { .house = homes[i] } : KeeperDuty { .house = homes[i], .job = saved.job, .goal = saved.goal, .target = target, .busy = units::Seconds { saved.busy } });
             // A keeper rolls on with the dice kept with the staff.
             if (!r.all_of<Dice>(keeper))
-                r.emplace<Dice>(keeper, dice_for(world, keeper));
+                r.emplace<Dice>(keeper, dice_for(*world, keeper));
         }
     }
 
-    SavedSimulation keep_simulation(const simulation::SimWorld& world, units::Seconds unstepped)
+    SavedSimulation keep_simulation(const simulation::SimWorld* world, units::Seconds unstepped)
     {
         using namespace simulation;
-        const entt::registry& r = world.registry;
-        SavedSimulation out { .seed = world.seed, .tick = world.tick, .gameplay = world.gameplay, .unstepped = unstepped };
+        const entt::registry& r = world->registry;
+        SavedSimulation out { .seed = world->seed, .tick = world->tick, .gameplay = world->gameplay, .unstepped = unstepped };
         for (const auto [e, attraction, dice] : r.view<const Attraction, const Dice>().each())
             if (attraction.saved != 0)
                 out.attractions.push_back({ .owner = attraction.saved, .dice = dice.state });
@@ -503,47 +503,47 @@ namespace rct3::parkfile
         return out;
     }
 
-    void place_simulation(simulation::SimWorld& world, const SavedSimulation& saved)
+    void place_simulation(simulation::SimWorld* world, const SavedSimulation* saved)
     {
         using namespace simulation;
-        entt::registry& r = world.registry;
-        world.tick = saved.tick;
-        world.gameplay = saved.gameplay;
+        entt::registry& r = world->registry;
+        world->tick = saved->tick;
+        world->gameplay = saved->gameplay;
         for (const auto [e, attraction] : r.view<const Attraction>().each())
-            if (const auto kept = std::ranges::find(saved.attractions, attraction.saved, &SavedDice::owner); attraction.saved != 0 && kept != saved.attractions.end())
+            if (const auto kept = std::ranges::find(saved->attractions, attraction.saved, &SavedDice::owner); attraction.saved != 0 && kept != saved->attractions.end())
                 r.emplace_or_replace<Dice>(e, kept->dice);
         for (const auto [e, gate] : r.view<const ParkGate>().each())
-            if (const auto kept = std::ranges::find(saved.gates, u64 { gate.node.value }, &SavedDice::owner); kept != saved.gates.end())
+            if (const auto kept = std::ranges::find(saved->gates, u64 { gate.node.value }, &SavedDice::owner); kept != saved->gates.end())
                 r.emplace_or_replace<Dice>(e, kept->dice);
-        if (saved.fences)
-            r.ctx().insert_or_assign(FenceUpkeep { .dice = *saved.fences });
+        if (saved->fences)
+            r.ctx().insert_or_assign(FenceUpkeep { .dice = *saved->fences });
     }
 
-    std::vector<SavedLitter> keep_litter(const simulation::SimWorld& world)
+    std::vector<SavedLitter> keep_litter(const simulation::SimWorld* world)
     {
         std::vector<SavedLitter> out;
-        for (const auto [e, litter] : world.registry.view<const simulation::Litter>().each())
-            if (litter.node.value < world.paths.nodes().size())
-                out.push_back({ .position = world.paths.centre(litter.node), .kind = litter.kind, .age = litter.age, .vomit = litter.vomit });
+        for (const auto [e, litter] : world->registry.view<const simulation::Litter>().each())
+            if (litter.node.value < world->paths.nodes().size())
+                out.push_back({ .position = world->paths.centre(litter.node), .kind = litter.kind, .age = litter.age, .vomit = litter.vomit });
         return out;
     }
 
-    usize place_litter(simulation::SimWorld& world, std::span<const SavedLitter> litter)
+    usize place_litter(simulation::SimWorld* world, std::span<const SavedLitter> litter)
     {
         usize placed = 0;
         for (const SavedLitter& l : litter)
-            if (const auto at = world.paths.nearest(l.position))
+            if (const auto at = world->paths.nearest(l.position))
             {
-                world.registry.emplace<simulation::Litter>(world.registry.create(), simulation::Litter { .node = *at, .kind = l.kind, .age = l.age, .vomit = l.vomit });
+                world->registry.emplace<simulation::Litter>(world->registry.create(), simulation::Litter { .node = *at, .kind = l.kind, .age = l.age, .vomit = l.vomit });
                 ++placed;
             }
         return placed;
     }
 
-    std::vector<SavedQueue> keep_queues(const simulation::SimWorld& world)
+    std::vector<SavedQueue> keep_queues(const simulation::SimWorld* world)
     {
         using namespace simulation;
-        const entt::registry& r = world.registry;
+        const entt::registry& r = world->registry;
         std::unordered_map<entt::entity, i32> numbers;
         for (const entt::entity e : r.view<const Visitor, const Pose, const Needs, const Mood, const Wallet>(entt::exclude<Left>)) // As keep_people goes
             numbers.emplace(e, static_cast<i32>(numbers.size()));
@@ -566,10 +566,10 @@ namespace rct3::parkfile
         return out;
     }
 
-    usize place_queues(simulation::SimWorld& world, std::span<const SavedQueue> queues, std::span<const entt::entity> guests)
+    usize place_queues(simulation::SimWorld* world, std::span<const SavedQueue> queues, std::span<const entt::entity> guests)
     {
         using namespace simulation;
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
         usize placed = 0;
         for (const SavedQueue& saved : queues)
             for (const auto [e, cycle, attraction] : r.view<CycleRide, const Attraction>().each())
@@ -596,10 +596,10 @@ namespace rct3::parkfile
         return placed;
     }
 
-    std::vector<SavedRun> keep_runs(const simulation::SimWorld& world)
+    std::vector<SavedRun> keep_runs(const simulation::SimWorld* world)
     {
         using namespace simulation;
-        const entt::registry& r = world.registry;
+        const entt::registry& r = world->registry;
         std::unordered_map<entt::entity, i32> numbers;
         for (const entt::entity e : r.view<const Visitor, const Pose, const Needs, const Mood, const Wallet>(entt::exclude<Left>)) // As keep_people goes
             numbers.emplace(e, static_cast<i32>(numbers.size()));
@@ -635,10 +635,10 @@ namespace rct3::parkfile
         return out;
     }
 
-    usize place_runs(simulation::SimWorld& world, std::span<const SavedRun> runs, std::span<const entt::entity> guests)
+    usize place_runs(simulation::SimWorld* world, std::span<const SavedRun> runs, std::span<const entt::entity> guests)
     {
         using namespace simulation;
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
         std::unordered_map<u64, entt::entity> rides;
         for (const auto [e, cycle, attraction] : r.view<const CycleRide, const Attraction>().each())
             if (attraction.saved != 0)
@@ -674,7 +674,7 @@ namespace rct3::parkfile
                     if (errand == nullptr || errand->kind == ErrandKind::Riding || errand->kind == ErrandKind::Queueing || (!r.all_of<Stride>(g) && !off))
                         continue;
                     if (!r.all_of<Stride>(g))
-                        start_walking(world, g, *off);
+                        start_walking(*world, g, *off);
                     on.push_back(g);
                     r.get<Errand>(g) = { .kind = ErrandKind::Riding, .target = ride, .station = s.station, .off = s.off };
                     ++seated;
@@ -706,58 +706,58 @@ namespace rct3::parkfile
         return seated;
     }
 
-    std::vector<std::byte> write_saved_park(const SavedPark& park)
+    std::vector<std::byte> write_saved_park(const SavedPark* park)
     {
         Writer w;
-        const bool shows = park.shows && !park.shows->empty();
+        const bool shows = park->shows && !park->shows->empty();
         write_header(
-            w,
-            kChunks + (park.people ? 1 : 0) + (park.no_queue_signs.empty() ? 0 : 1) + (shows ? 1 : 0) + (park.goals ? 1 : 0) + (park.research ? 1 : 0) + (park.broken_items.empty() ? 0 : 1) + (park.waterfalls ? 1 : 0) + (park.animals ? 1 : 0) + (park.day_mode ? 1 : 0) + (park.pools ? 1 : 0) + (park.flower_beds.empty() ? 0 : 1) + (park.litter ? 1 : 0) + (park.queues.empty() ? 0 : 1) + (park.runs.empty() ? 0 : 1) + (park.cheats_used ? 1 : 0) + (park.campaigns.empty() ? 0 : 1) + (park.simulation ? 1 : 0)
-                + (park.world.empty() ? 0 : 1) + (park.displays ? 1 : 0));
-        each_chunk(park, [&](std::string_view tag, const auto& value) { put_chunk(w, tag, 1, value); });
-        if (park.people)
-            put_chunk(w, "PEOP", 8, *park.people);
-        if (!park.no_queue_signs.empty())
-            put_chunk(w, "QSGN", 1, park.no_queue_signs);
+            &w,
+            kChunks + (park->people ? 1 : 0) + (park->no_queue_signs.empty() ? 0 : 1) + (shows ? 1 : 0) + (park->goals ? 1 : 0) + (park->research ? 1 : 0) + (park->broken_items.empty() ? 0 : 1) + (park->waterfalls ? 1 : 0) + (park->animals ? 1 : 0) + (park->day_mode ? 1 : 0) + (park->pools ? 1 : 0) + (park->flower_beds.empty() ? 0 : 1) + (park->litter ? 1 : 0) + (park->queues.empty() ? 0 : 1) + (park->runs.empty() ? 0 : 1) + (park->cheats_used ? 1 : 0) + (park->campaigns.empty() ? 0 : 1)
+                + (park->simulation ? 1 : 0) + (park->world.empty() ? 0 : 1) + (park->displays ? 1 : 0));
+        each_chunk(*park, [&](std::string_view tag, const auto& value) { put_chunk(&w, tag, 1, value); });
+        if (park->people)
+            put_chunk(&w, "PEOP", 8, *park->people);
+        if (!park->no_queue_signs.empty())
+            put_chunk(&w, "QSGN", 1, park->no_queue_signs);
         if (shows)
-            put_chunk(w, "SHOW", 1, *park.shows);
-        if (park.goals)
-            put_chunk(w, "GOAL", 2, *park.goals);
-        if (park.research)
-            put_chunk(w, "RSCH", 2, *park.research);
-        if (!park.broken_items.empty())
-            put_chunk(w, "BRKN", 1, park.broken_items);
-        if (park.waterfalls)
-            put_chunk(w, "FALL", 1, *park.waterfalls);
-        if (!park.flower_beds.empty())
-            put_chunk(w, "BEDS", 1, park.flower_beds);
-        if (park.day_mode)
-            put_chunk(w, "DAYM", 1, *park.day_mode);
-        if (park.animals)
-            put_chunk(w, "ANML", 9, *park.animals);
-        if (park.pools)
-            put_chunk(w, "POOL", 11, *park.pools);
-        if (park.litter)
-            put_chunk(w, "LITR", 1, *park.litter);
-        if (!park.queues.empty())
-            put_chunk(w, "QUEU", 1, park.queues);
-        if (!park.runs.empty())
-            put_chunk(w, "RUNS", 1, park.runs);
-        if (park.cheats_used)
-            put_chunk(w, "CHTS", 1, park.cheats_used);
-        if (!park.campaigns.empty())
-            put_chunk(w, "CAMP", 1, park.campaigns);
-        if (park.simulation)
-            put_chunk(w, "SIMS", 2, *park.simulation);
-        if (!park.world.empty())
+            put_chunk(&w, "SHOW", 1, *park->shows);
+        if (park->goals)
+            put_chunk(&w, "GOAL", 2, *park->goals);
+        if (park->research)
+            put_chunk(&w, "RSCH", 2, *park->research);
+        if (!park->broken_items.empty())
+            put_chunk(&w, "BRKN", 1, park->broken_items);
+        if (park->waterfalls)
+            put_chunk(&w, "FALL", 1, *park->waterfalls);
+        if (!park->flower_beds.empty())
+            put_chunk(&w, "BEDS", 1, park->flower_beds);
+        if (park->day_mode)
+            put_chunk(&w, "DAYM", 1, *park->day_mode);
+        if (park->animals)
+            put_chunk(&w, "ANML", 9, *park->animals);
+        if (park->pools)
+            put_chunk(&w, "POOL", 11, *park->pools);
+        if (park->litter)
+            put_chunk(&w, "LITR", 1, *park->litter);
+        if (!park->queues.empty())
+            put_chunk(&w, "QUEU", 1, park->queues);
+        if (!park->runs.empty())
+            put_chunk(&w, "RUNS", 1, park->runs);
+        if (park->cheats_used)
+            put_chunk(&w, "CHTS", 1, park->cheats_used);
+        if (!park->campaigns.empty())
+            put_chunk(&w, "CAMP", 1, park->campaigns);
+        if (park->simulation)
+            put_chunk(&w, "SIMS", 2, *park->simulation);
+        if (!park->world.empty())
         {
             // A park file of its own, kept as its bytes.
-            const usize at = begin_chunk(w, "SNAP", 1);
-            w.bytes(park.world.data(), park.world.size());
-            end_chunk(w, at);
+            const usize at = begin_chunk(&w, "SNAP", 1);
+            w.bytes(park->world.data(), park->world.size());
+            end_chunk(&w, at);
         }
-        if (park.displays)
-            put_chunk(w, "FWKS", 2, *park.displays);
+        if (park->displays)
+            put_chunk(&w, "FWKS", 2, *park->displays);
         return w.take();
     }
 
@@ -774,19 +774,19 @@ namespace rct3::parkfile
                 // A park saved before is opened as one saved before people were kept.
                 if (version < 8)
                     return { };
-                return get_chunk(tag, body, park.people.emplace());
+                return get_chunk(tag, &body, park.people.emplace());
             }
             if (tag == "QSGN")
             {
                 if (!park.no_queue_signs.empty() || version != 1)
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
-                return get_chunk(tag, body, park.no_queue_signs);
+                return get_chunk(tag, &body, park.no_queue_signs);
             }
             if (tag == "SHOW")
             {
                 if (park.shows || version != 1)
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
-                auto read = get_chunk(tag, body, park.shows.emplace());
+                auto read = get_chunk(tag, &body, park.shows.emplace());
                 // A place naming no trick is dropped, so the show's places can be looked up unchecked.
                 for (save::model::RideShow& show : *park.shows)
                     std::erase_if(show.order, [&](u32 t) { return t >= show.tricks.size(); });
@@ -799,7 +799,7 @@ namespace rct3::parkfile
                 // A park saved before has its goals start again from the original park.
                 if (version == 1)
                     return { };
-                return get_chunk(tag, body, park.goals.emplace());
+                return get_chunk(tag, &body, park.goals.emplace());
             }
             if (tag == "RSCH")
             {
@@ -808,31 +808,31 @@ namespace rct3::parkfile
                 // A park saved before is opened as one saved before research was kept.
                 if (version == 1)
                     return { };
-                return get_chunk(tag, body, park.research.emplace());
+                return get_chunk(tag, &body, park.research.emplace());
             }
             if (tag == "BRKN")
             {
                 if (!park.broken_items.empty() || version != 1)
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
-                return get_chunk(tag, body, park.broken_items);
+                return get_chunk(tag, &body, park.broken_items);
             }
             if (tag == "BEDS")
             {
                 if (!park.flower_beds.empty() || version != 1)
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
-                return get_chunk(tag, body, park.flower_beds);
+                return get_chunk(tag, &body, park.flower_beds);
             }
             if (tag == "FALL")
             {
                 if (park.waterfalls || version != 1)
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
-                return get_chunk(tag, body, park.waterfalls.emplace());
+                return get_chunk(tag, &body, park.waterfalls.emplace());
             }
             if (tag == "DAYM")
             {
                 if (park.day_mode || version != 1)
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
-                auto read = get_chunk(tag, body, park.day_mode.emplace());
+                auto read = get_chunk(tag, &body, park.day_mode.emplace());
                 // A number with no mode keeps the park's hours.
                 park.day_mode = simulation::day_mode(static_cast<i32>(*park.day_mode));
                 return read;
@@ -844,7 +844,7 @@ namespace rct3::parkfile
                 // A park saved before is opened as one saved before the animals were kept.
                 if (version < 9)
                     return { };
-                return get_chunk(tag, body, park.animals.emplace());
+                return get_chunk(tag, &body, park.animals.emplace());
             }
             if (tag == "POOL")
             {
@@ -853,31 +853,31 @@ namespace rct3::parkfile
                 // A park saved before is opened as one saved before the pools were kept.
                 if (version < 11)
                     return { };
-                return get_chunk(tag, body, park.pools.emplace());
+                return get_chunk(tag, &body, park.pools.emplace());
             }
             if (tag == "LITR")
             {
                 if (park.litter || version != 1)
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
-                return get_chunk(tag, body, park.litter.emplace());
+                return get_chunk(tag, &body, park.litter.emplace());
             }
             if (tag == "QUEU")
             {
                 if (!park.queues.empty() || version != 1)
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
-                return get_chunk(tag, body, park.queues);
+                return get_chunk(tag, &body, park.queues);
             }
             if (tag == "RUNS")
             {
                 if (!park.runs.empty() || version != 1)
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
-                return get_chunk(tag, body, park.runs);
+                return get_chunk(tag, &body, park.runs);
             }
             if (tag == "CHTS")
             {
                 if (park.cheats_used || version != 1)
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
-                return get_chunk(tag, body, park.cheats_used);
+                return get_chunk(tag, &body, park.cheats_used);
             }
             if (tag == "SIMS")
             {
@@ -886,7 +886,7 @@ namespace rct3::parkfile
                 // A park saved before is opened as one saved before the run was kept.
                 if (version == 1)
                     return { };
-                return get_chunk(tag, body, park.simulation.emplace());
+                return get_chunk(tag, &body, park.simulation.emplace());
             }
             if (tag == "SNAP")
             {
@@ -900,7 +900,7 @@ namespace rct3::parkfile
             {
                 if (!park.campaigns.empty() || version != 1)
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
-                return get_chunk(tag, body, park.campaigns);
+                return get_chunk(tag, &body, park.campaigns);
             }
             if (tag == "FWKS")
             {
@@ -908,7 +908,7 @@ namespace rct3::parkfile
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
                 if (version < 2)
                     return { };
-                return get_chunk(tag, body, park.displays.emplace());
+                return get_chunk(tag, &body, park.displays.emplace());
             }
             each_chunk(park, [&](std::string_view name, auto& value) {
                 if (name != tag)
@@ -917,7 +917,7 @@ namespace rct3::parkfile
                 if (version != 1)
                     result = std::unexpected(std::format("{}: version {} is not one this build reads", tag, version));
                 else
-                    result = get_chunk(tag, body, value);
+                    result = get_chunk(tag, &body, value);
             });
             return result;
         });

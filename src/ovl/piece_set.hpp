@@ -112,12 +112,12 @@ namespace rct3::ovl
     inline constexpr std::string_view kQueueTypeTag = "qtd";
 
     /// Path types of one part of an overlay: pointer symbols tagged "ptd". Views point into the overlay.
-    [[nodiscard]] std::vector<PathTypeEntry> read_path_types(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<PathTypeEntry> read_path_types(const Overlay* overlay, const Part* part);
     /// Queue types: pointer symbols tagged "qtd".
-    [[nodiscard]] std::vector<QueueTypeEntry> read_queue_types(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<QueueTypeEntry> read_queue_types(const Overlay* overlay, const Part* part);
     /// Pool types: pointer symbols tagged "pty".
-    [[nodiscard]] std::vector<PoolTypeEntry> read_pool_types(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<PoolTypeEntry> read_pool_types(const Overlay* overlay, const Part* part);
     /// Enclosure types: pointer symbols tagged "enc".
-    [[nodiscard]] std::vector<EnclosureTypeEntry> read_enclosure_types(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<EnclosureTypeEntry> read_enclosure_types(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

@@ -34,37 +34,37 @@ namespace rct3::ovl
             return v;
         }
 
-        std::optional<ShapeMesh> read_mesh(const AddressSpace& space, const ReferenceNames& refs, u32 address)
+        std::optional<ShapeMesh> read_mesh(const AddressSpace* space, const ReferenceNames* refs, u32 address)
         {
-            const auto raw = space.bytes_at(address, kMeshSize);
+            const auto raw = space->bytes_at(address, kMeshSize);
             if (!raw)
                 return std::nullopt;
 
             ShapeMesh mesh;
             mesh.support_type = u32_at(*raw, 0);
-            mesh.texture = refs.find(address + 4, kFlexiTag);
-            mesh.style = refs.find(address + 8, kStyleTag);
+            mesh.texture = refs->find(address + 4, kFlexiTag);
+            mesh.style = refs->find(address + 8, kStyleTag);
             mesh.transparency = u32_at(*raw, 12);
             mesh.texture_flags = u32_at(*raw, 16);
             mesh.sides = u32_at(*raw, 20);
             mesh.vertex_count = u32_at(*raw, 24);
             mesh.index_count = u32_at(*raw, 28);
 
-            const auto vertices = space.bytes_at(u32_at(*raw, 32), usize { mesh.vertex_count } * kShapeVertexSize);
+            const auto vertices = space->bytes_at(u32_at(*raw, 32), usize { mesh.vertex_count } * kShapeVertexSize);
             if (!vertices)
                 return std::nullopt;
             mesh.vertices = *vertices;
 
-            const auto indices = space.bytes_at(u32_at(*raw, 36), usize { mesh.index_count } * 4);
+            const auto indices = space->bytes_at(u32_at(*raw, 36), usize { mesh.index_count } * 4);
             if (!indices)
                 return std::nullopt;
             mesh.indices = *indices;
             return mesh;
         }
 
-        std::optional<StaticShape> read_shape(const AddressSpace& space, const ReferenceNames& refs, u32 address)
+        std::optional<StaticShape> read_shape(const AddressSpace* space, const ReferenceNames* refs, u32 address)
         {
-            const auto header = space.bytes_at(address, kHeaderSize);
+            const auto header = space->bytes_at(address, kHeaderSize);
             if (!header)
                 return std::nullopt;
 
@@ -87,7 +87,7 @@ namespace rct3::ovl
                 return std::nullopt;
             if (mesh_count != 0)
             {
-                const auto pointers = space.bytes_at(mesh_array, usize { mesh_count } * 4);
+                const auto pointers = space->bytes_at(mesh_array, usize { mesh_count } * 4);
                 if (!pointers)
                     return std::nullopt;
                 shape.meshes.reserve(mesh_count);
@@ -102,15 +102,15 @@ namespace rct3::ovl
 
             if (effect_count != 0)
             {
-                const auto transforms = space.bytes_at(matrices, usize { effect_count } * kMatrixSize);
-                const auto pointers = space.bytes_at(names, usize { effect_count } * 4);
+                const auto transforms = space->bytes_at(matrices, usize { effect_count } * kMatrixSize);
+                const auto pointers = space->bytes_at(names, usize { effect_count } * 4);
                 if (!transforms || !pointers)
                     return std::nullopt;
                 shape.effects.reserve(effect_count);
                 for (u32 i = 0; i < effect_count; ++i)
                 {
                     ShapeEffect effect;
-                    if (const auto name = space.cstring_at(u32_at(*pointers, usize { i } * 4)))
+                    if (const auto name = space->cstring_at(u32_at(*pointers, usize { i } * 4)))
                         effect.name = *name;
                     for (usize k = 0; k < 16; ++k)
                         effect.transform[k] = f32_at(*transforms, usize { i } * kMatrixSize + k * 4);
@@ -143,21 +143,21 @@ namespace rct3::ovl
         return u32_at(indices, i * 4);
     }
 
-    std::vector<StaticShapeItem> read_static_shapes(const Overlay& overlay, const Part& part)
+    std::vector<StaticShapeItem> read_static_shapes(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
+        const AddressSpace space = overlay->space();
 
-        const ReferenceNames refs(part, space);
+        const ReferenceNames refs(part, &space);
 
         std::vector<StaticShapeItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag != kShapeTag)
                 continue;
-            items.push_back({ parts.name, read_shape(space, refs, symbol.data) });
+            items.push_back({ parts.name, read_shape(&space, &refs, symbol.data) });
         }
         return items;
     }

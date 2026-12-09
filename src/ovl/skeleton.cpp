@@ -16,7 +16,7 @@ namespace rct3::ovl
         constexpr u32 kMaxBones = 256;
         constexpr u32 kMaxAnimations = 4096;
 
-        std::optional<Skeleton> read_skeleton(const AddressSpace& space, const ReferenceIndex& refs, u32 address)
+        std::optional<Skeleton> read_skeleton(const AddressSpace* space, const ReferenceIndex* refs, u32 address)
         {
             const auto record = ItemRecord::open(space, refs, address, kSkeletonSize);
             if (!record)
@@ -61,7 +61,7 @@ namespace rct3::ovl
     std::vector<SkeletonItem> read_skeletons(const Overlay& overlay, const Part& part)
     {
         const AddressSpace space = overlay.space();
-        const ReferenceIndex refs(part, space);
+        const ReferenceIndex refs(&part, &space);
         std::vector<SkeletonItem> items;
         for (const auto& symbol : part.symbols)
         {
@@ -69,7 +69,7 @@ namespace rct3::ovl
                 continue;
             const SymbolName parts = split_symbol_name(symbol.name);
             if (parts.tag == kSkeletonTag)
-                items.push_back({ parts.name, read_skeleton(space, refs, symbol.data) });
+                items.push_back({ parts.name, read_skeleton(&space, &refs, symbol.data) });
         }
         return items;
     }

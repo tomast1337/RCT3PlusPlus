@@ -77,7 +77,7 @@ namespace
 TEST_CASE("manifold meshes expose bounds, vertices and indices")
 {
     const auto overlay = make(structure());
-    const auto items = read_manifold_meshes(overlay, overlay.common());
+    const auto items = read_manifold_meshes(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "A");
     REQUIRE(items[0].mesh.has_value());
@@ -98,19 +98,19 @@ TEST_CASE("manifold mesh edge cases")
     SUBCASE("a vertex count that cannot fit is refused")
     {
         const auto overlay = make(structure(0x7FFFFFFF));
-        CHECK_FALSE(read_manifold_meshes(overlay, overlay.common())[0].mesh.has_value());
+        CHECK_FALSE(read_manifold_meshes(&overlay, &overlay.common())[0].mesh.has_value());
     }
 
     SUBCASE("a triangle list that leaves the block makes the mesh unreadable")
     {
         const auto overlay = make(structure(3, 2));
-        CHECK_FALSE(read_manifold_meshes(overlay, overlay.common())[0].mesh.has_value());
+        CHECK_FALSE(read_manifold_meshes(&overlay, &overlay.common())[0].mesh.has_value());
     }
 
     SUBCASE("a mesh without geometry reads")
     {
         const auto overlay = make(structure(0, 0));
-        const auto items = read_manifold_meshes(overlay, overlay.common());
+        const auto items = read_manifold_meshes(&overlay, &overlay.common());
         REQUIRE(items[0].mesh.has_value());
         CHECK(items[0].mesh->vertices.empty());
         CHECK(items[0].mesh->indices.empty());

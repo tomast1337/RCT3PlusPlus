@@ -52,7 +52,7 @@ TEST_CASE("track sections are read in every file version")
         pool.add("CurveR_WaterSpline:spl");
         const auto bytes = record(version, pool);
         const auto overlay = make_record_overlay(version, pool, "Curve:tks", bytes, { { 4, "Curve:sid" }, { 0x20, "CurveL:spl" }, { 0x24, "CurveR:spl" }, { 0x28, "CurveL:spl" }, { 0x2C, "CurveR:spl" }, { 0x30, "Extra:spl" }, { 0xD8, "CurveL_WaterSpline:spl" }, { 0xDC, "CurveR_WaterSpline:spl" } });
-        const auto items = read_track_sections(overlay, overlay.common());
+        const auto items = read_track_sections(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK(items[0].name == "Curve");
         REQUIRE(items[0].section.has_value());
@@ -86,7 +86,7 @@ TEST_CASE("a track section that does not fit its block is unreadable")
     std::vector<std::byte> bytes;
     put(bytes, { 0, 0, 0, 0 }); // far shorter than a record
     const auto overlay = make_record_overlay(5, pool, "Curve:tks", bytes);
-    const auto items = read_track_sections(overlay, overlay.common());
+    const auto items = read_track_sections(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK_FALSE(items[0].section.has_value());
 }
@@ -98,7 +98,7 @@ TEST_CASE("references of the wrong type are not used")
     pool.add("Curve:ftx");
     std::vector<std::byte> bytes(392, std::byte { 0 });
     const auto overlay = make_record_overlay(5, pool, "Curve:tks", bytes, { { 4, "Curve:ftx" } });
-    const auto items = read_track_sections(overlay, overlay.common());
+    const auto items = read_track_sections(&overlay, &overlay.common());
     REQUIRE(items[0].section.has_value());
     CHECK(items[0].section->scenery_item.empty());
     CHECK(items[0].section->references.size() == 1);
@@ -139,7 +139,7 @@ TEST_CASE("later track sections give their join names, widths, group, tags and s
         for (auto v : w)
             append_u32(bytes, v);
         const auto overlay = make_record_overlay(version, pool, "Base:tks", bytes);
-        const auto items = read_track_sections(overlay, overlay.common());
+        const auto items = read_track_sections(&overlay, &overlay.common());
         REQUIRE(items[0].section.has_value());
         const auto& s = *items[0].section;
         CHECK(s.start_join == "bottom");
@@ -166,7 +166,7 @@ TEST_CASE("a joined piece of side by side tracks names the section of its other 
     for (auto v : w)
         append_u32(bytes, v);
     const auto overlay = make_record_overlay(5, pool, "Joined:tks", bytes, { { 0x170, "Joined_R:tks" } });
-    const auto items = read_track_sections(overlay, overlay.common());
+    const auto items = read_track_sections(&overlay, &overlay.common());
     REQUIRE(items[0].section.has_value());
     CHECK(items[0].section->side == 1);
     CHECK(items[0].section->partner == "Joined_R");

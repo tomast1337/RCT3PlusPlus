@@ -573,7 +573,7 @@ TEST_CASE("a sound item read from an overlay plays through the mixer")
 
     auto overlay = rct3::ovl::Overlay::from_bytes(build_file(5, { { strings }, { info }, { row } }, { }), std::nullopt);
     REQUIRE(overlay.has_value());
-    const auto items = rct3::ovl::read_sounds(*overlay, overlay->common());
+    const auto items = rct3::ovl::read_sounds(&*overlay, &overlay->common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].info.has_value());
     const auto buffer = from_ovl_sound(*items[0].info);

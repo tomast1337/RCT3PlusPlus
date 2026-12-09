@@ -38,8 +38,8 @@ namespace rct3::park::water
             for (i32 k = s == 0 ? 0 : 1; k <= kSteps; ++k)
             {
                 const f32 t = static_cast<f32>(k) / kSteps;
-                lefts.push_back(vec(ovl::spline_point(left, s, t)));
-                rights.push_back(vec(ovl::spline_point(right, s, t)));
+                lefts.push_back(vec(ovl::spline_point(&left, s, t)));
+                rights.push_back(vec(ovl::spline_point(&right, s, t)));
             }
         }
         std::vector<f32> along(lefts.size(), 0.0f);
@@ -156,10 +156,10 @@ namespace rct3::park::water
 
     std::expected<ovl::texture::RgbaImage, std::string> load_flow_picture(const std::filesystem::path& file, std::string_view name)
     {
-        auto overlay = ovl::Overlay::load(file);
+        auto overlay = ovl::Overlay::load(&file);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
-        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(*overlay);
+        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(&*overlay);
         for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
         {
             if (!part)
@@ -168,7 +168,7 @@ namespace rct3::park::water
             {
                 if (item.texture && strings::equals_ignoring_case(item.name, name))
                 {
-                    if (auto image = pixels.first_frame(*item.texture))
+                    if (auto image = pixels.first_frame(&*item.texture))
                         return std::move(*image);
                 }
             }

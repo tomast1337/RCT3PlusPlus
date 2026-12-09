@@ -12,10 +12,10 @@ namespace rct3::ui::skin
 
     std::expected<SkinSet, std::string> load_skin_set(const std::filesystem::path& path, std::span<const std::string_view> whole_textures)
     {
-        auto overlay = ovl::Overlay::load(path);
+        auto overlay = ovl::Overlay::load(&path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
-        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(*overlay);
+        const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(&*overlay);
 
         // Skins do not always spell their picture's name as the picture does.
         std::map<std::string, ovl::texture::Texture, strings::LessIgnoringCase> textures;
@@ -35,7 +35,7 @@ namespace rct3::ui::skin
         {
             if (!part)
                 continue;
-            for (const ovl::GuiSkinItem& item : ovl::read_gui_skins(*overlay, *part))
+            for (const ovl::GuiSkinItem& item : ovl::read_gui_skins(&*overlay, &*part))
             {
                 const auto layout = item.skin ? skin_layout(*item.skin) : std::nullopt;
                 if (!layout)
@@ -47,7 +47,7 @@ namespace rct3::ui::skin
                 if (layout->x_count > 0 && !set.images.contains(texture))
                 {
                     const auto source = textures.find(texture);
-                    auto image = source == textures.end() ? std::nullopt : pixels.first_frame(source->second);
+                    auto image = source == textures.end() ? std::nullopt : pixels.first_frame(&source->second);
                     if (!image)
                     {
                         ++set.skipped;
@@ -64,7 +64,7 @@ namespace rct3::ui::skin
             const auto source = textures.find(name);
             if (source == textures.end() || set.skins.contains(name))
                 continue;
-            auto image = set.images.contains(name) ? std::nullopt : pixels.first_frame(source->second);
+            auto image = set.images.contains(name) ? std::nullopt : pixels.first_frame(&source->second);
             if (image)
                 set.images.emplace(std::string(name), ovl::texture::flipped_vertically(std::move(*image)));
             const auto it = set.images.find(name);

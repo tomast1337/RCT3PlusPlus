@@ -28,6 +28,6 @@ namespace rct3::ovl
     };
 
     /// Costumes of one part of an overlay: pointer symbols tagged "ent". Views point into the overlay's bytes.
-    [[nodiscard]] std::vector<CostumeEntry> read_costumes(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<CostumeEntry> read_costumes(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

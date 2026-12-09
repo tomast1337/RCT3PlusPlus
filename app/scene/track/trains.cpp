@@ -52,9 +52,9 @@ namespace rct3::scene::track
             const auto file = train_file(install, train_name);
             if (!file)
                 return limits;
-            const auto car_file = ovl::Overlay::load(*file);
+            const auto car_file = ovl::Overlay::load(&*file);
             for (const auto part : car_file ? std::array { core::maybe(&car_file->common()), car_file->unique() } : std::array<std::optional<const ovl::Part&>, 2> { })
-                for (const ovl::RideTrainItem& t : part ? ovl::read_ride_trains(*car_file, *part) : std::vector<ovl::RideTrainItem> { })
+                for (const ovl::RideTrainItem& t : part ? ovl::read_ride_trains(&*car_file, &*part) : std::vector<ovl::RideTrainItem> { })
                     if (t.train && strings::equals_ignoring_case(t.name, train_name) && t.train->fewest_cars > 0 && t.train->fewest_cars <= t.train->most_cars)
                         limits = { .fewest_cars = static_cast<i32>(t.train->fewest_cars), .most_cars = static_cast<i32>(t.train->most_cars), .usual_cars = static_cast<i32>(std::clamp(t.train->usual_cars, t.train->fewest_cars, t.train->most_cars)) };
             return limits;
@@ -97,9 +97,10 @@ namespace rct3::scene::track
                     kind.lift_carries = units::Distance { rct3::park::track::carried_length(*carrier) };
             }
             const auto file = train_file(install, train_name);
-            const auto car_file = ovl::Overlay::load(file.value_or(std::filesystem::path { }));
+            const std::filesystem::path train_path = file.value_or(std::filesystem::path { });
+            const auto car_file = ovl::Overlay::load(&train_path);
             for (const auto part : car_file ? std::array { core::maybe(&car_file->common()), car_file->unique() } : std::array<std::optional<const ovl::Part&>, 2> { })
-                for (const ovl::RideTrainItem& t : part ? ovl::read_ride_trains(*car_file, *part) : std::vector<ovl::RideTrainItem> { })
+                for (const ovl::RideTrainItem& t : part ? ovl::read_ride_trains(&*car_file, &*part) : std::vector<ovl::RideTrainItem> { })
                     if (t.train && !t.train->platform.empty() && strings::equals_ignoring_case(t.name, train_name))
                         kind.platform = t.train->platform;
             return kind;
@@ -120,9 +121,9 @@ namespace rct3::scene::track
         const std::string_view kind = std::string_view(ride.base.symbol).substr(0, ride.base.symbol.find(':'));
         if (const auto file = choices.empty() ? install->find(std::format("{}.common.ovl", ride.base.overlay_path)) : std::nullopt)
         {
-            const auto overlay = ovl::Overlay::load(*file);
+            const auto overlay = ovl::Overlay::load(&*file);
             for (const auto part : overlay ? std::array { core::maybe(&overlay->common()), overlay->unique() } : std::array<std::optional<const ovl::Part&>, 2> { })
-                for (const ovl::TrackedRideItem& t : part ? ovl::read_tracked_rides(*overlay, *part) : std::vector<ovl::TrackedRideItem> { })
+                for (const ovl::TrackedRideItem& t : part ? ovl::read_tracked_rides(&*overlay, &*part) : std::vector<ovl::TrackedRideItem> { })
                     if (strings::equals_ignoring_case(t.name, kind) && t.ride && t.ride->operating)
                         choices.assign(t.ride->operating->trains.begin(), t.ride->operating->trains.end());
         }

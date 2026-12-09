@@ -72,7 +72,7 @@ TEST_CASE("a park goes the same way however many threads step it and however oft
             park.run(kEvery);
             if (reload && leg % 3 == 0)
             {
-                const auto read = parkfile::read_park_file(parkfile::write_park_file(park.world()), park.world());
+                const auto read = parkfile::read_park_file(parkfile::write_park_file(&park.world()), &park.world());
                 REQUIRE_MESSAGE(read, read.error());
             }
             lines += std::format("tick {:d}: {:016x}\n", park.world().tick, fingerprint(park.world()));

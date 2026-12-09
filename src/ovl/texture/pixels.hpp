@@ -24,20 +24,20 @@ namespace rct3::ovl::texture
     class TexturePixels
     {
     public:
-        [[nodiscard]] static TexturePixels index(const Overlay& overlay);
+        [[nodiscard]] static TexturePixels index(const Overlay* overlay);
 
         /// The largest mip level of the texture's first frame, rows as stored in the file. Nothing when the
         /// texture has no node, the node is not a flic, or the pixels cannot be decoded.
-        [[nodiscard]] std::optional<RgbaImage> first_frame(const Texture& texture) const
+        [[nodiscard]] std::optional<RgbaImage> first_frame(const Texture* texture) const
         {
             return frame(texture, 0);
         }
 
         /// Frames the texture's flic lists (1 for a flic that carries its own image, 0 without a flic).
-        [[nodiscard]] usize frame_count(const Texture& texture) const;
+        [[nodiscard]] usize frame_count(const Texture* texture) const;
         /// The largest mip level of frame `index`, rows as stored. Nothing when the frame is out of range or
         /// cannot be decoded. Font pages are the frames of the font's texture.
-        [[nodiscard]] std::optional<RgbaImage> frame(const Texture& texture, usize index) const;
+        [[nodiscard]] std::optional<RgbaImage> frame(const Texture* texture, usize index) const;
 
         [[nodiscard]] usize flic_count() const
         {

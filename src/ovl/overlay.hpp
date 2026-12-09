@@ -40,7 +40,7 @@ namespace rct3::ovl
 
         /// Loads the pair that `path` belongs to. `path` may name either file (`X.common.ovl` or
         /// `X.unique.ovl`) or the stem (`X`). The common file is required, the unique file is optional.
-        [[nodiscard]] static std::expected<Overlay, Error> load(const std::filesystem::path& path);
+        [[nodiscard]] static std::expected<Overlay, Error> load(const std::filesystem::path* path);
 
         /// Same as `load` for bytes already in memory, without any file access.
         [[nodiscard]] static std::expected<Overlay, Error> from_bytes(std::vector<std::byte> common, std::optional<std::vector<std::byte>> unique);
@@ -67,6 +67,6 @@ namespace rct3::ovl
 
     /// Whether the header of the OVL file at `file` lists a loader tagged `tag` ("trr", "tks"), which tells what
     /// kind of items the file holds without reading the rest. False when it cannot be read.
-    [[nodiscard]] bool lists_loader(const std::filesystem::path& file, std::string_view tag);
+    [[nodiscard]] bool lists_loader(const std::filesystem::path* file, std::string_view tag);
 
 } // namespace rct3::ovl

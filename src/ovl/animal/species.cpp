@@ -66,7 +66,7 @@ namespace rct3::ovl::animal
     std::vector<AnimalSpeciesItem> read_animal_species(const Overlay& overlay, const Part& part)
     {
         const AddressSpace space = overlay.space();
-        const ReferenceIndex refs(part, space);
+        const ReferenceIndex refs(&part, &space);
         std::vector<AnimalSpeciesItem> items;
         for (const auto& symbol : part.symbols)
         {
@@ -76,7 +76,7 @@ namespace rct3::ovl::animal
             if (parts.tag != kTag)
                 continue;
             AnimalSpeciesItem item { parts.name, std::nullopt };
-            if (const auto record = ItemRecord::open(space, refs, symbol.data, kSize))
+            if (const auto record = ItemRecord::open(&space, &refs, symbol.data, kSize))
             {
                 AnimalSpecies s;
                 s.own_name = record->text(kOwnName);
@@ -86,41 +86,41 @@ namespace rct3::ovl::animal
                 s.shelter = record->text(kShelter);
                 s.fence_strength = record->real(kFenceStrength);
                 if (const u32 at = record->read_u32(kNature); at != 0)
-                    if (const auto nature = ItemRecord::open(space, refs, at, kNatureSize))
+                    if (const auto nature = ItemRecord::open(&space, &refs, at, kNatureSize))
                     {
                         s.care.appetite = nature->read_i32(kAppetite);
                         s.care.sociability = nature->read_i32(kSociability);
                         s.care.appeal = nature->read_i32(kAppeal);
                     }
                 if (const u32 at = record->read_u32(kStatistics); at != 0)
-                    if (const auto stats = ItemRecord::open(space, refs, at, kStatisticsSize))
+                    if (const auto stats = ItemRecord::open(&space, &refs, at, kStatisticsSize))
                     {
                         s.care.space = stats->read_i32(kSpace);
                         const i32 prey = stats->read_i32(kPreyCount);
                         if (prey > 0 && prey <= kMostPrey)
-                            if (const auto list = ItemRecord::open(space, refs, stats->read_u32(kPreyList), 4 * static_cast<usize>(prey)))
+                            if (const auto list = ItemRecord::open(&space, &refs, stats->read_u32(kPreyList), 4 * static_cast<usize>(prey)))
                                 for (usize i = 0; i < static_cast<usize>(prey); ++i)
                                     // Not ItemRecord::text: a pointer of 0 here is the start of the data, not null.
                                     if (const auto name = space.cstring_at(list->read_u32(4 * i)))
                                         s.prey.push_back(*name);
                     }
                 if (const u32 at = record->read_u32(kStatistics); at != 0)
-                    if (const auto stats = ItemRecord::open(space, refs, at, kBreedingSize))
+                    if (const auto stats = ItemRecord::open(&space, &refs, at, kBreedingSize))
                         s.breeding = AnimalBreeding { .contentment = stats->read_i32(kContentment), .rest_months = stats->read_i32(kRestMonths), .litter = stats->read_i32(kLitter), .pregnant_months = stats->read_i32(kPregnantMonths) };
                 for (usize i = 0; i < s.variants.size(); ++i)
                 {
                     const u32 at = record->read_u32(kVariants + 4 * i);
                     if (at == 0)
                         continue;
-                    if (const auto v = ItemRecord::open(space, refs, at, kVariantSize))
+                    if (const auto v = ItemRecord::open(&space, &refs, at, kVariantSize))
                         s.variants[i] = AnimalVariant { v->ref(kVariantModel, "mdl"), v->ref(kVariantMotions, "wad"), v->ref(kVariantDescription, "txt"), v->ref(kVariantIcon, "gsi"), v->read_i32(kVariantPrice), v->real(kVariantRarity) };
-                    const auto v = ItemRecord::open(space, refs, at, kVariantWithSounds);
+                    const auto v = ItemRecord::open(&space, &refs, at, kVariantWithSounds);
                     if (v && s.variants[i])
                         s.variants[i]->danger = v->read_i32(kVariantDanger);
                     const i32 count = v ? v->read_i32(kSoundCount) : 0;
                     if (!s.variants[i] || count <= 0 || count > kMostSounds)
                         continue;
-                    if (const auto list = ItemRecord::open(space, refs, v->read_u32(kSoundList), kSoundSize * static_cast<usize>(count)))
+                    if (const auto list = ItemRecord::open(&space, &refs, v->read_u32(kSoundList), kSoundSize * static_cast<usize>(count)))
                         for (usize k = 0; k < static_cast<usize>(count); ++k)
                         {
                             const usize e = k * kSoundSize;

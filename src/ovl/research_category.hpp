@@ -42,6 +42,6 @@ namespace rct3::ovl
 
     /// Research categories of one part of an overlay: pointer symbols tagged "rcg". Views point into the
     /// overlay's bytes.
-    [[nodiscard]] std::vector<ResearchCategoryEntry> read_research_categories(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<ResearchCategoryEntry> read_research_categories(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

@@ -109,7 +109,7 @@ TEST_CASE("bitmap tables slice the pixel chunk by bitmap")
     // 4x4 32-bit with 2 levels (64 + 16), then 8x4 in 8-byte blocks with 1 level (16).
     const auto pixels = filled(96, 10);
     const auto overlay = load(make_file(2, descriptions({ { 2, 4, 4, 2 }, { 18, 8, 4, 1 } }), pixels));
-    const auto items = read_bitmap_tables(overlay, overlay.common());
+    const auto items = read_bitmap_tables(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].table.has_value());
 
@@ -128,7 +128,7 @@ TEST_CASE("bitmap tables slice the pixel chunk by bitmap")
 TEST_CASE("an empty bitmap table reads")
 {
     const auto overlay = load(make_file(0, descriptions({ }), { }));
-    const auto items = read_bitmap_tables(overlay, overlay.common());
+    const auto items = read_bitmap_tables(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].table.has_value());
     CHECK(items[0].table->bitmaps.empty());
@@ -139,15 +139,15 @@ TEST_CASE("bitmap table edge cases")
     SUBCASE("pixel data that does not match the descriptions is unreadable")
     {
         const auto overlay = load(make_file(1, descriptions({ { 2, 4, 4, 1 } }), filled(63, 0)));
-        CHECK_FALSE(read_bitmap_tables(overlay, overlay.common())[0].table.has_value());
+        CHECK_FALSE(read_bitmap_tables(&overlay, &overlay.common())[0].table.has_value());
         const auto longer = load(make_file(1, descriptions({ { 2, 4, 4, 1 } }), filled(65, 0)));
-        CHECK_FALSE(read_bitmap_tables(longer, longer.common())[0].table.has_value());
+        CHECK_FALSE(read_bitmap_tables(&longer, &longer.common())[0].table.has_value());
     }
 
     SUBCASE("a bitmap count that the description chunk cannot hold is unreadable")
     {
         const auto overlay = load(make_file(0x7FFFFFFF, descriptions({ { 2, 4, 4, 1 } }), filled(64, 0)));
-        CHECK_FALSE(read_bitmap_tables(overlay, overlay.common())[0].table.has_value());
+        CHECK_FALSE(read_bitmap_tables(&overlay, &overlay.common())[0].table.has_value());
     }
 
     SUBCASE("unknown format, oversized side and bad level count are unreadable")
@@ -155,14 +155,14 @@ TEST_CASE("bitmap table edge cases")
         for (const auto& bad : { std::array<u32, 4> { 5, 4, 4, 1 }, { 2, 4096, 4, 1 }, { 2, 4, 4, 0 }, { 2, 4, 4, 12 } })
         {
             const auto overlay = load(make_file(1, descriptions({ bad }), filled(64, 0)));
-            CHECK_FALSE(read_bitmap_tables(overlay, overlay.common())[0].table.has_value());
+            CHECK_FALSE(read_bitmap_tables(&overlay, &overlay.common())[0].table.has_value());
         }
     }
 
     SUBCASE("a row without exactly two chunks is unreadable")
     {
         const auto overlay = load(make_file(0, descriptions({ }), { }, 1));
-        const auto items = read_bitmap_tables(overlay, overlay.common());
+        const auto items = read_bitmap_tables(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].table.has_value());
     }

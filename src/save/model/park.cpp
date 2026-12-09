@@ -347,23 +347,23 @@ namespace rct3::save::model
         }
 
         /// The object id a reference points at, when it is non-null and present in the file.
-        [[nodiscard]] std::optional<u64> ref_of(std::optional<const Value&> v, const ObjectIndex& index) noexcept
+        [[nodiscard]] std::optional<u64> ref_of(std::optional<const Value&> v, const ObjectIndex* index) noexcept
         {
             if (!v || v->kind() != ValueKind::Reference || v->as_reference() == 0)
                 return std::nullopt;
-            if (!index.find(v->as_reference()))
+            if (!index->find(v->as_reference()))
                 return std::nullopt;
             return v->as_reference();
         }
 
         /// An integer that is either the item itself or the named field of a one-field struct.
-        [[nodiscard]] std::optional<i32> item_int(const Value& item, std::string_view field) noexcept
+        [[nodiscard]] std::optional<i32> item_int(const Value* item, std::string_view field) noexcept
         {
-            if (is_numeric(item))
-                return static_cast<i32>(item.as_integer());
-            if (item.kind() == ValueKind::Struct)
+            if (is_numeric(*item))
+                return static_cast<i32>(item->as_integer());
+            if (item->kind() == ValueKind::Struct)
             {
-                if (const auto f = item.field(field); is_numeric(f))
+                if (const auto f = item->field(field); is_numeric(f))
                     return static_cast<i32>(f->as_integer());
             }
             return std::nullopt;
@@ -420,46 +420,46 @@ namespace rct3::save::model
         // Per-section loaders
         // ---------------------------------------------------------------------------------------------------------
 
-        Park park_of(const DecodedObject& o, const ObjectIndex& index)
+        Park park_of(const DecodedObject* o, const ObjectIndex* index)
         {
             using namespace names;
             Park p {
-                .name = string_of(o.find(kName)),
-                .scenario_name = string_of(o.find(kScenarioName)),
-                .scenario_description = string_of(o.find(kScenarioDescription)),
-                .objective_text = string_of(o.find(kObjectiveText)),
+                .name = string_of(o->find(kName)),
+                .scenario_name = string_of(o->find(kScenarioName)),
+                .scenario_description = string_of(o->find(kScenarioDescription)),
+                .objective_text = string_of(o->find(kObjectiveText)),
                 .flags = {
-                    .raw = static_cast<u32>(i32_of(o.find(kFlags), 0)),
+                    .raw = static_cast<u32>(i32_of(o->find(kFlags), 0)),
                 },
-                .opening_minutes = i32_of(o.find(kOpening), 0),
-                .closing_minutes = i32_of(o.find(kClosing), 0),
-                .guest_generation_rate = float_of(o.find(kGenerationRate), 1.0f),
-                .ride_intensity_preference = float_of(o.find(kIntensity), 0.5f),
-                .initial_happiness = float_of(o.find(kInitialHappiness), 0.5f),
-                .initial_hunger = float_of(o.find(kInitialHunger), 1.0f),
-                .initial_thirst = float_of(o.find(kInitialThirst), 1.0f),
-                .rating_penalty = i32_of(o.find(kRatingPenalty), 0),
-                .guest_think_cycle = i32_of(o.find(kThinkCycle), 0),
-                .fence_entry = ref_of(o.find(kFenceEntry), index),
-                .pools_wanted = bool_of(o.find(kPools), false),
-                .allow_adult_animals = bool_of(o.find(kAdultAnimals), true),
-                .allow_baby_animals = bool_of(o.find(kBabyAnimals), true),
-                .rescued_animals = bool_of(o.find(kRescued), false),
-                .guests_in_park = series_of(o.find(kGuestsInPark)),
-                .adults_in_park = series_of(o.find(kAdultsInPark)),
-                .teenagers_in_park = series_of(o.find(kTeenagersInPark)),
-                .children_in_park = series_of(o.find(kChildrenInPark)),
-                .guests_on_way = series_of(o.find(kGuestsOnWay)),
-                .ideal_guests = series_of(o.find(kIdealGuests)),
-                .guest_intake = series_of(o.find(kGuestIntake)),
-                .adult_appeal = series_of(o.find(kAdultAppeal)),
-                .teenager_appeal = series_of(o.find(kTeenagerAppeal)),
-                .children_appeal = series_of(o.find(kChildrenAppeal)),
-                .assessed_entrance_fee = series_of(o.find(kAssessedFee)),
-                .park_rating = series_of(o.find(kParkRating)),
-                .publicity_level = series_of(o.find(kPublicity)),
+                .opening_minutes = i32_of(o->find(kOpening), 0),
+                .closing_minutes = i32_of(o->find(kClosing), 0),
+                .guest_generation_rate = float_of(o->find(kGenerationRate), 1.0f),
+                .ride_intensity_preference = float_of(o->find(kIntensity), 0.5f),
+                .initial_happiness = float_of(o->find(kInitialHappiness), 0.5f),
+                .initial_hunger = float_of(o->find(kInitialHunger), 1.0f),
+                .initial_thirst = float_of(o->find(kInitialThirst), 1.0f),
+                .rating_penalty = i32_of(o->find(kRatingPenalty), 0),
+                .guest_think_cycle = i32_of(o->find(kThinkCycle), 0),
+                .fence_entry = ref_of(o->find(kFenceEntry), index),
+                .pools_wanted = bool_of(o->find(kPools), false),
+                .allow_adult_animals = bool_of(o->find(kAdultAnimals), true),
+                .allow_baby_animals = bool_of(o->find(kBabyAnimals), true),
+                .rescued_animals = bool_of(o->find(kRescued), false),
+                .guests_in_park = series_of(o->find(kGuestsInPark)),
+                .adults_in_park = series_of(o->find(kAdultsInPark)),
+                .teenagers_in_park = series_of(o->find(kTeenagersInPark)),
+                .children_in_park = series_of(o->find(kChildrenInPark)),
+                .guests_on_way = series_of(o->find(kGuestsOnWay)),
+                .ideal_guests = series_of(o->find(kIdealGuests)),
+                .guest_intake = series_of(o->find(kGuestIntake)),
+                .adult_appeal = series_of(o->find(kAdultAppeal)),
+                .teenager_appeal = series_of(o->find(kTeenagerAppeal)),
+                .children_appeal = series_of(o->find(kChildrenAppeal)),
+                .assessed_entrance_fee = series_of(o->find(kAssessedFee)),
+                .park_rating = series_of(o->find(kParkRating)),
+                .publicity_level = series_of(o->find(kPublicity)),
             };
-            if (const auto t = o.find(kBreakdownText); t && t->kind() == ValueKind::String)
+            if (const auto t = o->find(kBreakdownText); t && t->kind() == ValueKind::String)
             {
                 p.rating_breakdown_text = std::string(t->text());
             }
@@ -503,16 +503,16 @@ namespace rct3::save::model
             OptionalCounter { "ViewingGalleryTickets", &LedgerPeriod::viewing_gallery_tickets },
         };
 
-        [[nodiscard]] LedgerPeriod ledger_of(const Value& v)
+        [[nodiscard]] LedgerPeriod ledger_of(const Value* v)
         {
             LedgerPeriod p;
-            if (v.kind() != ValueKind::Struct)
+            if (v->kind() != ValueKind::Struct)
                 return p;
             for (const auto& c : kRequiredCounters)
-                p.*c.member = i32_of(v.field(c.name), 0);
+                p.*c.member = i32_of(v->field(c.name), 0);
             for (const auto& c : kOptionalCounters)
             {
-                if (const auto f = v.field(c.name); is_numeric(f))
+                if (const auto f = v->field(c.name); is_numeric(f))
                     p.*c.member = static_cast<i32>(f->as_integer());
             }
             const auto spending = [](const Value& s) {
@@ -524,9 +524,9 @@ namespace rct3::save::model
                     .other = i32_of(s.field(kAnimalOther), 0),
                 };
             };
-            if (const auto f = v.field(names::kAnimalSpending); f && f->kind() == ValueKind::Struct)
+            if (const auto f = v->field(names::kAnimalSpending); f && f->kind() == ValueKind::Struct)
                 p.animal_spending = spending(*f);
-            if (const auto f = v.field(names::kSpeciesSpending); f && f->kind() == ValueKind::List)
+            if (const auto f = v->field(names::kSpeciesSpending); f && f->kind() == ValueKind::List)
             {
                 for (const Value& s : f->items())
                 {
@@ -537,38 +537,38 @@ namespace rct3::save::model
             return p;
         }
 
-        Finance finance_of(const DecodedObject& o)
+        Finance finance_of(const DecodedObject* o)
         {
             using namespace names;
             Finance f {
-                .cash = i32_of(o.find(kCash), 0),
-                .loan = i32_of(o.find(kLoan), 0),
-                .max_loan = i32_of(o.find(kMaxLoan), 0),
-                .entrance_fee = i32_of(o.find(kEntranceFee), 0),
-                .interest_rate_percent = float_of(o.find(kInterest), 5.0f),
-                .land_buy_cost = i32_of(o.find(kLandBuy), 0),
-                .land_sell_cost = i32_of(o.find(kLandSell), 0),
-                .rights_buy_cost = i32_of(o.find(kRightsBuy), 0),
-                .rights_sell_cost = i32_of(o.find(kRightsSell), 0),
-                .average_guest_cash = i32_of(o.find(kGuestCash), 0),
-                .average_guest_bank_funds = i32_of(o.find(kGuestBank), 0),
-                .flags = static_cast<u32>(i32_of(o.find(kFlags), 0)),
-                .cash_less_loan = series_of(o.find(kCashLessLoan)),
-                .company_value = series_of(o.find(kCompanyValue)),
-                .expenditure = series_of(o.find(kExpenditure)),
-                .income = series_of(o.find(kIncome)),
-                .park_value = series_of(o.find(kParkValue)),
-                .share_price = series_of(o.find(kSharePrice)),
-                .weekly_profit = series_of(o.find(kWeeklyProfit)),
+                .cash = i32_of(o->find(kCash), 0),
+                .loan = i32_of(o->find(kLoan), 0),
+                .max_loan = i32_of(o->find(kMaxLoan), 0),
+                .entrance_fee = i32_of(o->find(kEntranceFee), 0),
+                .interest_rate_percent = float_of(o->find(kInterest), 5.0f),
+                .land_buy_cost = i32_of(o->find(kLandBuy), 0),
+                .land_sell_cost = i32_of(o->find(kLandSell), 0),
+                .rights_buy_cost = i32_of(o->find(kRightsBuy), 0),
+                .rights_sell_cost = i32_of(o->find(kRightsSell), 0),
+                .average_guest_cash = i32_of(o->find(kGuestCash), 0),
+                .average_guest_bank_funds = i32_of(o->find(kGuestBank), 0),
+                .flags = static_cast<u32>(i32_of(o->find(kFlags), 0)),
+                .cash_less_loan = series_of(o->find(kCashLessLoan)),
+                .company_value = series_of(o->find(kCompanyValue)),
+                .expenditure = series_of(o->find(kExpenditure)),
+                .income = series_of(o->find(kIncome)),
+                .park_value = series_of(o->find(kParkValue)),
+                .share_price = series_of(o->find(kSharePrice)),
+                .weekly_profit = series_of(o->find(kWeeklyProfit)),
             };
-            if (const auto l = o.find(kLedger); l && l->kind() == ValueKind::List)
+            if (const auto l = o->find(kLedger); l && l->kind() == ValueKind::List)
             {
                 const auto items = l->items();
                 for (usize i = 0; i < std::min(items.size(), kLedgerPeriods); ++i)
-                    f.ledger.push_back(ledger_of(items[i]));
+                    f.ledger.push_back(ledger_of(&items[i]));
             }
-            if (const auto c = o.find(kCumulative); c && c->kind() == ValueKind::Struct)
-                f.cumulative = ledger_of(*c);
+            if (const auto c = o->find(kCumulative); c && c->kind() == ValueKind::Struct)
+                f.cumulative = ledger_of(&*c);
             return f;
         }
 
@@ -582,36 +582,36 @@ namespace rct3::save::model
             return f;
         }
 
-        GameClock clock_of(const DecodedObject& o)
+        GameClock clock_of(const DecodedObject* o)
         {
             using namespace names;
-            const auto mode = o.find(kDayNightMode);
+            const auto mode = o->find(kDayNightMode);
             return GameClock {
-                .time = float_of(o.find(kTime), 0.0f),
-                .zero_time = float_of(o.find(kZeroTime), 0.0f),
-                .day_night_phase = unset_if_negative(o.find(kDayNight)),
+                .time = float_of(o->find(kTime), 0.0f),
+                .zero_time = float_of(o->find(kZeroTime), 0.0f),
+                .day_night_phase = unset_if_negative(o->find(kDayNight)),
                 .day_night_mode = is_numeric(mode) ? std::optional(static_cast<i32>(mode->as_integer())) : std::nullopt,
-                .day_night_rendered_phase = unset_if_negative(o.find(kDayNightRendered)),
+                .day_night_rendered_phase = unset_if_negative(o->find(kDayNightRendered)),
             };
         }
 
-        [[nodiscard]] std::optional<GroupMix> group_mix_of(const DecodedObject& o)
+        [[nodiscard]] std::optional<GroupMix> group_mix_of(const DecodedObject* o)
         {
             using namespace names;
-            if (!o.find(kGroupWeights[0]))
+            if (!o->find(kGroupWeights[0]))
                 return std::nullopt;
-            GroupMix mix { .single_parent = float_of(o.find(kSingleParent), 0.0f) };
+            GroupMix mix { .single_parent = float_of(o->find(kSingleParent), 0.0f) };
             for (usize k = 0; k < mix.weights.size(); ++k)
-                mix.weights[k] = std::max(float_of(o.find(kGroupWeights[k]), 0.0f), 0.0f);
+                mix.weights[k] = std::max(float_of(o->find(kGroupWeights[k]), 0.0f), 0.0f);
             return mix;
         }
 
-        void load_awards_object(const DecodedObject& o, Awards& a)
+        void load_awards_object(const DecodedObject* o, Awards* a)
         {
             using namespace names;
-            a.available_mask = static_cast<u32>(i32_of(o.find(kAwardsAvailable), 0));
-            a.months_before_start = i32_of(o.find(kMonthsBeforeAwards), 0);
-            if (const auto arr = o.find(kAwardsArray); arr && arr->kind() == ValueKind::List)
+            a->available_mask = static_cast<u32>(i32_of(o->find(kAwardsAvailable), 0));
+            a->months_before_start = i32_of(o->find(kMonthsBeforeAwards), 0);
+            if (const auto arr = o->find(kAwardsArray); arr && arr->kind() == ValueKind::List)
             {
                 for (const auto& cat : arr->items())
                 {
@@ -623,225 +623,225 @@ namespace rct3::save::model
                     {
                         for (const auto& item : list->items())
                         {
-                            if (const auto id = item_int(item, kAwardType))
+                            if (const auto id = item_int(&item, kAwardType))
                                 ids.push_back(*id);
                         }
                     }
-                    a.earned.push_back(std::move(ids));
+                    a->earned.push_back(std::move(ids));
                 }
             }
-            if (const auto arr = o.find(kSettingArray); arr && arr->kind() == ValueKind::List)
+            if (const auto arr = o->find(kSettingArray); arr && arr->kind() == ValueKind::List)
             {
                 for (const auto& item : arr->items())
-                    a.prize_money.push_back(item_int(item, kPrizeMoney).value_or(0));
+                    a->prize_money.push_back(item_int(&item, kPrizeMoney).value_or(0));
             }
-            if (const auto v = o.find(kDangerousCoaster); is_numeric(v))
-                a.dangerous_coaster_events = i32_of(v, 0);
-            if (const auto v = o.find(kDangerousPool); is_numeric(v))
-                a.dangerous_pool_events = i32_of(v, 0);
+            if (const auto v = o->find(kDangerousCoaster); is_numeric(v))
+                a->dangerous_coaster_events = i32_of(v, 0);
+            if (const auto v = o->find(kDangerousPool); is_numeric(v))
+                a->dangerous_pool_events = i32_of(v, 0);
         }
 
-        void load_objective_object(const DecodedObject& o, ObjectiveSet& set)
+        void load_objective_object(const DecodedObject* o, ObjectiveSet* set)
         {
             using namespace names;
-            set.objectives.push_back(
+            set->objectives.push_back(
                 Objective {
-                    .difficulty = i32_of(o.find(kDifficulty), 0),
-                    .objective_id = i32_of(o.find(kObjectiveId), 0),
-                    .prize_id = i32_of(o.find(kPrize), 0),
-                    .success = bool_of(o.find(kSuccess), false),
+                    .difficulty = i32_of(o->find(kDifficulty), 0),
+                    .objective_id = i32_of(o->find(kObjectiveId), 0),
+                    .prize_id = i32_of(o->find(kPrize), 0),
+                    .success = bool_of(o->find(kSuccess), false),
                 });
         }
 
-        void load_condition_object(const SaveFile& file, const DecodedObject& o, const ObjectIndex& index, ObjectiveSet& set)
+        void load_condition_object(const SaveFile* file, const DecodedObject* o, const ObjectIndex* index, ObjectiveSet* set)
         {
             using namespace names;
             Condition c {
-                .class_name = std::string(o.class_name),
-                .id = o.id,
-                .difficulty = i32_of(o.find(kDifficulty), 0),
-                .objective_id = i32_of(o.find(kObjectiveId), 0),
-                .slot = i32_of(o.find(kConditionId), 0),
-                .completed = bool_of(o.find(kCompleted), false),
-                .months_to_hold = i32_of(o.find(kConsistant), 0),
-                .start_time = float_of(o.find(kStartTime), 0.0f),
-                .next_check_time = float_of(o.find(kNextCheckTime), 0.0f),
-                .consistency_flags = static_cast<u32>(i32_of(o.find(kConsistantFlags), 0)),
+                .class_name = std::string(o->class_name),
+                .id = o->id,
+                .difficulty = i32_of(o->find(kDifficulty), 0),
+                .objective_id = i32_of(o->find(kObjectiveId), 0),
+                .slot = i32_of(o->find(kConditionId), 0),
+                .completed = bool_of(o->find(kCompleted), false),
+                .months_to_hold = i32_of(o->find(kConsistant), 0),
+                .start_time = float_of(o->find(kStartTime), 0.0f),
+                .next_check_time = float_of(o->find(kNextCheckTime), 0.0f),
+                .consistency_flags = static_cast<u32>(i32_of(o->find(kConsistantFlags), 0)),
             };
             for (const auto& [name, kind] : kConditionKinds)
             {
-                if (o.class_name == name)
+                if (o->class_name == name)
                     c.kind = kind;
             }
-            if (const auto v = o.find(kValue); is_numeric(v))
+            if (const auto v = o->find(kValue); is_numeric(v))
                 c.value = v->as_integer();
-            if (const auto v = o.find(kGreaterThan); v && v->kind() == ValueKind::Bool)
+            if (const auto v = o->find(kGreaterThan); v && v->kind() == ValueKind::Bool)
                 c.greater_than = v->as_bool();
             if (c.kind == ConditionKind::Coaster)
-                c.coaster = CoasterTarget { .value = float_of(o.find(kCompareValue), 0.0f), .flags = static_cast<u32>(i32_of(o.find(kConditionFlags), 0)), .rides = i32_of(o.find(kRidesRequired), 0) };
+                c.coaster = CoasterTarget { .value = float_of(o->find(kCompareValue), 0.0f), .flags = static_cast<u32>(i32_of(o->find(kConditionFlags), 0)), .rides = i32_of(o->find(kRidesRequired), 0) };
             if (c.kind == ConditionKind::Vip)
                 c.vip = VipTarget {
-                    .wishes = static_cast<u32>(i32_of(o.find(kVipWishes), 0)),
-                    .who = static_cast<u8>(i32_of(o.find(kVipWho), 0)),
-                    .first_visit = float_of(o.find(kVipFirst), 0.0f),
-                    .next_visit = float_of(o.find(kVipNext), 0.0f),
-                    .retry_months = i32_of(o.find(kVipRetry), 0),
-                    .months_to_stay = i32_of(o.find(kVipStay), 0),
-                    .guards = i32_of(o.find(kVipGuards), 0),
-                    .coasters_needed = i32_of(o.find(kVipCoasters), 0),
-                    .min_excitement = float_of(o.find(kVipExcitement), 0.0f),
-                    .theme = i32_of(o.find(kVipTheme), 0),
-                    .scenery_needed = i32_of(o.find(kVipScenery), 0),
-                    .litter_tolerance = float_of(o.find(kVipLitter), 0.0f),
-                    .breakdown_tolerance = float_of(o.find(kVipBreakdowns), 0.0f),
-                    .autograph_tolerance = float_of(o.find(kVipAutographs), 0.0f),
-                    .target_happiness = float_of(o.find(kVipHappiness), 0.0f),
-                    .met = bool_of(o.find(kVipMet), false),
-                    .warned_month = bool_of(o.find(kVipWarnedMonth), false),
-                    .warned_week = bool_of(o.find(kVipWarnedWeek), false),
-                    .started = bool_of(o.find(kVipStarted), false),
-                    .ever_visited = bool_of(o.find(kVipEverVisited), false),
-                    .seen_fireworks = bool_of(o.find(kVipSeenFireworks), false),
-                    .seen_scenery = bool_of(o.find(kVipSeenScenery), false),
-                    .been_to_pool = bool_of(o.find(kVipBeenToPool), false),
-                    .average_happiness = float_of(o.find(kVipAverageHappiness), 0.0f),
-                    .happiness_known = float_of(o.find(kVipHappinessKnown), 0.0f),
-                    .galleries_needed = i32_of(o.find(kVipGalleries), 0),
-                    .min_gallery_excitement = float_of(o.find(kVipGalleryExcitement), 0.0f),
-                    .dung_tolerance = float_of(o.find(kVipDung), 0.0f),
-                    .species = string_of(o.find(kVipSpecies)),
+                    .wishes = static_cast<u32>(i32_of(o->find(kVipWishes), 0)),
+                    .who = static_cast<u8>(i32_of(o->find(kVipWho), 0)),
+                    .first_visit = float_of(o->find(kVipFirst), 0.0f),
+                    .next_visit = float_of(o->find(kVipNext), 0.0f),
+                    .retry_months = i32_of(o->find(kVipRetry), 0),
+                    .months_to_stay = i32_of(o->find(kVipStay), 0),
+                    .guards = i32_of(o->find(kVipGuards), 0),
+                    .coasters_needed = i32_of(o->find(kVipCoasters), 0),
+                    .min_excitement = float_of(o->find(kVipExcitement), 0.0f),
+                    .theme = i32_of(o->find(kVipTheme), 0),
+                    .scenery_needed = i32_of(o->find(kVipScenery), 0),
+                    .litter_tolerance = float_of(o->find(kVipLitter), 0.0f),
+                    .breakdown_tolerance = float_of(o->find(kVipBreakdowns), 0.0f),
+                    .autograph_tolerance = float_of(o->find(kVipAutographs), 0.0f),
+                    .target_happiness = float_of(o->find(kVipHappiness), 0.0f),
+                    .met = bool_of(o->find(kVipMet), false),
+                    .warned_month = bool_of(o->find(kVipWarnedMonth), false),
+                    .warned_week = bool_of(o->find(kVipWarnedWeek), false),
+                    .started = bool_of(o->find(kVipStarted), false),
+                    .ever_visited = bool_of(o->find(kVipEverVisited), false),
+                    .seen_fireworks = bool_of(o->find(kVipSeenFireworks), false),
+                    .seen_scenery = bool_of(o->find(kVipSeenScenery), false),
+                    .been_to_pool = bool_of(o->find(kVipBeenToPool), false),
+                    .average_happiness = float_of(o->find(kVipAverageHappiness), 0.0f),
+                    .happiness_known = float_of(o->find(kVipHappinessKnown), 0.0f),
+                    .galleries_needed = i32_of(o->find(kVipGalleries), 0),
+                    .min_gallery_excitement = float_of(o->find(kVipGalleryExcitement), 0.0f),
+                    .dung_tolerance = float_of(o->find(kVipDung), 0.0f),
+                    .species = string_of(o->find(kVipSpecies)),
                 };
-            if (const auto done = o.find(kVipCoastersDone); c.vip && done && done->kind() == ValueKind::List)
+            if (const auto done = o->find(kVipCoastersDone); c.vip && done && done->kind() == ValueKind::List)
                 for (const auto& ride : done->items())
                     if (const auto id = ref_of(ride, index))
                         c.vip->coasters_done.push_back(*id);
-            if (const auto done = o.find(kVipGalleriesDone); c.vip && done && done->kind() == ValueKind::List)
+            if (const auto done = o->find(kVipGalleriesDone); c.vip && done && done->kind() == ValueKind::List)
                 for (const auto& gallery : done->items())
                     if (const auto id = ref_of(gallery, index))
                         c.vip->galleries_done.push_back(*id);
             // The animals they saw are kept as a list of them; any there means they have seen the species.
-            if (const auto seen = o.find(kVipAnimalsSeen); c.vip && seen && seen->kind() == ValueKind::List)
+            if (const auto seen = o->find(kVipAnimalsSeen); c.vip && seen && seen->kind() == ValueKind::List)
                 c.vip->seen_animals = std::ranges::any_of(seen->items(), [&](const auto& animal) { return ref_of(animal, index).has_value(); });
             if (c.kind == ConditionKind::ItemsBought)
             {
                 // The item and stall are named by their kinds' entries.
                 const auto symbol = [&](std::string_view ref, std::string_view field) {
-                    const std::optional<u64> id = ref_of(o.find(ref), index);
+                    const std::optional<u64> id = ref_of(o->find(ref), index);
                     if (!id)
                         return std::string { };
-                    const auto entry = decode_object(file, *index.find(*id));
+                    const auto entry = decode_object(file, &(*index->find(*id)));
                     return entry ? string_of(entry->find(field)) : std::string { };
                 };
                 c.items = ItemsTarget {
-                    .counts = static_cast<ItemsTarget::Counts>(std::clamp(i32_of(o.find(kItemsCounts), 0), 0, 2)),
+                    .counts = static_cast<ItemsTarget::Counts>(std::clamp(i32_of(o->find(kItemsCounts), 0), 0, 2)),
                     .item = symbol(kItemsItem, kItemSymbol),
                     .stall = symbol(kItemsStall, kStallSymbol),
-                    .bought = i32_of(o.find(kItemsBought), 0),
+                    .bought = i32_of(o->find(kItemsBought), 0),
                 };
             }
             if (c.kind == ConditionKind::ThemedAttractions)
             {
-                c.theme = i32_of(o.find(kTheme), 0);
-                c.value = i32_of(o.find(kThemedNeeded), 0);
+                c.theme = i32_of(o->find(kTheme), 0);
+                c.value = i32_of(o->find(kThemedNeeded), 0);
             }
             if (c.kind == ConditionKind::SceneryItems)
-                c.classification = i32_of(o.find(kClassification), 0);
+                c.classification = i32_of(o->find(kClassification), 0);
             using enum ConditionKind;
             if (c.kind == AnimalsOfSpecies || c.kind == AnimalSalesProfit || c.kind == AnimalsReleased)
-                c.animals = AnimalTarget { .species_number = i32_of(o.find(kSpecies), -1), .bought_count = bool_of(o.find(kAllowBought), true), .done = i32_of(o.find(kReleased), 0) };
+                c.animals = AnimalTarget { .species_number = i32_of(o->find(kSpecies), -1), .bought_count = bool_of(o->find(kAllowBought), true), .done = i32_of(o->find(kReleased), 0) };
             if (c.kind == EscapedAnimals)
-                c.animals = AnimalTarget { .done = i32_of(o.find(kCaptured), 0), .started = bool_of(o.find(kStarted), false) };
+                c.animals = AnimalTarget { .done = i32_of(o->find(kCaptured), 0), .started = bool_of(o->find(kStarted), false) };
             if (c.kind == ViewingGalleries)
-                c.gallery = GalleryTarget { .min_excitement = float_of(o.find(kMinGalleryExcitement), 0.0f) };
+                c.gallery = GalleryTarget { .min_excitement = float_of(o->find(kMinGalleryExcitement), 0.0f) };
             if (c.kind == GalleryVisitors)
             {
                 c.gallery = GalleryTarget { };
-                if (const auto seen = o.find(kGalleriesSeen); seen && seen->kind() == ValueKind::List)
+                if (const auto seen = o->find(kGalleriesSeen); seen && seen->kind() == ValueKind::List)
                 {
                     for (const Value& g : seen->items())
                         c.gallery->visitors += g.kind() == ValueKind::Struct ? i32_of(g.field(kGalleryVisitors), 0) : 0;
                 }
             }
-            if (bool_of(o.find(kForChallenge), false))
-                c.challenge = i32_of(o.find(kChallengeId), 0);
-            set.conditions.push_back(std::move(c));
+            if (bool_of(o->find(kForChallenge), false))
+                c.challenge = i32_of(o->find(kChallengeId), 0);
+            set->conditions.push_back(std::move(c));
         }
 
-        void load_challenge_object(const DecodedObject& o, ObjectiveSet& set)
+        void load_challenge_object(const DecodedObject* o, ObjectiveSet* set)
         {
             using namespace names;
-            set.challenges.push_back(
+            set->challenges.push_back(
                 Challenge {
-                    .name_key = string_of(o.find(kChallengeName)),
-                    .description_key = string_of(o.find(kChallengeDescription)),
-                    .acceptance_key = string_of(o.find(kChallengeAcceptance)),
-                    .completion_key = string_of(o.find(kChallengeCompletion)),
-                    .challenge_id = i32_of(o.find(kChallengeId), 0),
-                    .state = static_cast<ChallengeState>(std::clamp(i32_of(o.find(kChallengeState), 0), 0, static_cast<i32>(ChallengeState::Declined))),
-                    .prize_cash = i32_of(o.find(kChallengePrizeCash), 0),
-                    .prize_publicity = i32_of(o.find(kChallengePrizePublicity), 0),
-                    .prize_research_boost = i32_of(o.find(kChallengePrizeResearch), 0),
-                    .time_limit = float_of(o.find(kChallengeTimeLimit), 0.0f),
-                    .time_remaining = float_of(o.find(kChallengeTimeRemaining), 0.0f),
-                    .times_postponed = i32_of(o.find(kChallengePostponed), 0),
-                    .start_condition = i32_of(o.find(kChallengeStartCondition), 0),
-                    .offer_in = float_of(o.find(kChallengeOfferIn), 0.0f),
-                    .offer_days = { i32_of(o.find(kChallengeOfferDaysFrom), 0), i32_of(o.find(kChallengeOfferDaysTo), 0) },
-                    .postponed_for = float_of(o.find(kChallengePostponedFor), 0.0f),
+                    .name_key = string_of(o->find(kChallengeName)),
+                    .description_key = string_of(o->find(kChallengeDescription)),
+                    .acceptance_key = string_of(o->find(kChallengeAcceptance)),
+                    .completion_key = string_of(o->find(kChallengeCompletion)),
+                    .challenge_id = i32_of(o->find(kChallengeId), 0),
+                    .state = static_cast<ChallengeState>(std::clamp(i32_of(o->find(kChallengeState), 0), 0, static_cast<i32>(ChallengeState::Declined))),
+                    .prize_cash = i32_of(o->find(kChallengePrizeCash), 0),
+                    .prize_publicity = i32_of(o->find(kChallengePrizePublicity), 0),
+                    .prize_research_boost = i32_of(o->find(kChallengePrizeResearch), 0),
+                    .time_limit = float_of(o->find(kChallengeTimeLimit), 0.0f),
+                    .time_remaining = float_of(o->find(kChallengeTimeRemaining), 0.0f),
+                    .times_postponed = i32_of(o->find(kChallengePostponed), 0),
+                    .start_condition = i32_of(o->find(kChallengeStartCondition), 0),
+                    .offer_in = float_of(o->find(kChallengeOfferIn), 0.0f),
+                    .offer_days = { i32_of(o->find(kChallengeOfferDaysFrom), 0), i32_of(o->find(kChallengeOfferDaysTo), 0) },
+                    .postponed_for = float_of(o->find(kChallengePostponedFor), 0.0f),
                 });
         }
 
-        void load_campaign_object(const SaveFile& file, const DecodedObject& o, const ObjectIndex& index, std::vector<Campaign>& campaigns)
+        void load_campaign_object(const SaveFile* file, const DecodedObject* o, const ObjectIndex* index, std::vector<Campaign>* campaigns)
         {
             using namespace names;
-            const i32 kind = i32_of(o.find(kCampaignKind), -1);
+            const i32 kind = i32_of(o->find(kCampaignKind), -1);
             if (kind < 0 || static_cast<usize>(kind) >= kCampaignKinds)
                 return;
             Campaign c {
                 .kind = static_cast<CampaignKind>(kind),
-                .medium = i32_of(o.find(kCampaignMedium), 0),
-                .start = float_of(o.find(kCampaignStart), 0.0f),
-                .end = float_of(o.find(kCampaignEnd), 0.0f),
+                .medium = i32_of(o->find(kCampaignMedium), 0),
+                .start = float_of(o->find(kCampaignStart), 0.0f),
+                .end = float_of(o->find(kCampaignEnd), 0.0f),
             };
-            if (const std::optional<u64> voucher = ref_of(o.find(kCampaignVoucher), index))
-                if (const auto item = decode_object(file, *index.find(*voucher)))
+            if (const std::optional<u64> voucher = ref_of(o->find(kCampaignVoucher), index))
+                if (const auto item = decode_object(file, &(*index->find(*voucher))))
                     c.attraction = ref_of(item->find(kVoucherTarget), index);
-            campaigns.push_back(c);
+            campaigns->push_back(c);
         }
 
-        void load_category_object(const DecodedObject& o, ResearchState& r)
+        void load_category_object(const DecodedObject* o, ResearchState* r)
         {
             using namespace names;
             ResearchCategory c {
-                .name = string_of(o.find(kCategoryName)),
-                .budget = float_of(o.find(kBudget), 0.0f),
-                .current_level = float_of(o.find(kCurrentLevel), 0.0f),
-                .develop_cost = float_of(o.find(kDevelopCost), 0.0f),
-                .available = bool_of(o.find(kIsAvailable), false),
-                .hidden = bool_of(o.find(kIsHidden), false),
+                .name = string_of(o->find(kCategoryName)),
+                .budget = float_of(o->find(kBudget), 0.0f),
+                .current_level = float_of(o->find(kCurrentLevel), 0.0f),
+                .develop_cost = float_of(o->find(kDevelopCost), 0.0f),
+                .available = bool_of(o->find(kIsAvailable), false),
+                .hidden = bool_of(o->find(kIsHidden), false),
             };
-            if (const auto v = o.find(kIsInvented); v && v->kind() == ValueKind::Bool)
+            if (const auto v = o->find(kIsInvented); v && v->kind() == ValueKind::Bool)
                 c.invented = v->as_bool();
-            r.categories.push_back(std::move(c));
+            r->categories.push_back(std::move(c));
         }
 
-        void load_simple_research_object(const DecodedObject& o, const ObjectIndex& index, ResearchState& r)
+        void load_simple_research_object(const DecodedObject* o, const ObjectIndex* index, ResearchState* r)
         {
             using namespace names;
-            r.has_simple_research = true;
-            r.current_item = ref_of(o.find(kCurrentItem), index);
-            r.previous_item = ref_of(o.find(kPreviousItem), index);
-            r.money_spent_on_current = i32_of(o.find(kSpentOnCurrent), 0);
-            r.monthly_budget = i32_of(o.find(kMonthlyBudget), 0);
-            r.time_since_last_spend = float_of(o.find(kSinceLastSpend), 0.0f);
-            if (const auto p = o.find(kPriorities); p && p->kind() == ValueKind::List)
+            r->has_simple_research = true;
+            r->current_item = ref_of(o->find(kCurrentItem), index);
+            r->previous_item = ref_of(o->find(kPreviousItem), index);
+            r->money_spent_on_current = i32_of(o->find(kSpentOnCurrent), 0);
+            r->monthly_budget = i32_of(o->find(kMonthlyBudget), 0);
+            r->time_since_last_spend = float_of(o->find(kSinceLastSpend), 0.0f);
+            if (const auto p = o->find(kPriorities); p && p->kind() == ValueKind::List)
             {
                 for (const auto& item : p->items())
                 {
                     if (item.kind() == ValueKind::Float)
-                        r.priorities.push_back(item.as_float());
+                        r->priorities.push_back(item.as_float());
                     else if (item.kind() == ValueKind::Struct)
-                        r.priorities.push_back(float_of(item.field(kPriority), 0.0f));
+                        r->priorities.push_back(float_of(item.field(kPriority), 0.0f));
                 }
             }
         }
@@ -903,10 +903,10 @@ namespace rct3::save::model
             GroupMix,
         };
 
-        [[nodiscard]] Role role_of(const Class& c)
+        [[nodiscard]] Role role_of(const Class* c)
         {
             using namespace names;
-            const auto n = c.name;
+            const auto n = c->name;
             if (n == kParkClass)
                 return Role::Park;
             if (n == kMoneyClass)
@@ -933,7 +933,7 @@ namespace rct3::save::model
                 return Role::DatabaseEntry;
             if (n.starts_with(kParticlePrefix))
                 return Role::Particle;
-            for (const auto& a : c.attributes)
+            for (const auto& a : c->attributes)
             {
                 if (a.name == kConditionId)
                     return Role::Condition;
@@ -941,54 +941,54 @@ namespace rct3::save::model
             return Role::None;
         }
 
-        void load_entry_object(const DecodedObject& o, RequiredContent& content)
+        void load_entry_object(const DecodedObject* o, RequiredContent* content)
         {
             using namespace names;
-            const auto overlay = o.find(kOverlayFile);
+            const auto overlay = o->find(kOverlayFile);
             std::optional<std::string> stem;
             if (overlay && overlay->kind() == ValueKind::String)
                 stem = normalise_overlay_stem(overlay->text());
-            const AssetKind kind = kind_of_entry(o.class_name);
+            const AssetKind kind = kind_of_entry(o->class_name);
             const bool style = kind == AssetKind::PathType || kind == AssetKind::QueueType;
             if (style)
                 stem = std::string { };
             if (!stem)
             {
-                ++content.entries_without_overlay;
+                ++content->entries_without_overlay;
                 return;
             }
-            content.entries.push_back(
+            content->entries.push_back(
                 AssetRequirement {
                     .kind = kind,
-                    .class_name = std::string(o.class_name),
+                    .class_name = std::string(o->class_name),
                     .overlay_stem = std::move(*stem),
-                    .symbol = string_of(o.find(style ? kEntryStyleName : kSymbolName)),
-                    .available = bool_of(o.find(kEntryAvailable), false),
-                    .hidden = bool_of(o.find(kEntryHidden), false),
-                    .invented = bool_of(o.find(kEntryInvented), false),
-                    .unlocked = bool_of(o.find(kEntryUnlocked), false),
-                    .id = o.id,
+                    .symbol = string_of(o->find(style ? kEntryStyleName : kSymbolName)),
+                    .available = bool_of(o->find(kEntryAvailable), false),
+                    .hidden = bool_of(o->find(kEntryHidden), false),
+                    .invented = bool_of(o->find(kEntryInvented), false),
+                    .unlocked = bool_of(o->find(kEntryUnlocked), false),
+                    .id = o->id,
                 });
         }
 
-        void load_console(const SaveFile& file, const DecodedObject& o, const ObjectIndex& index, MessageLog& log)
+        void load_console(const SaveFile* file, const DecodedObject* o, const ObjectIndex* index, MessageLog* log)
         {
             using namespace names;
-            const auto list = o.find(kMessages);
+            const auto list = o->find(kMessages);
             if (!list || list->kind() != ValueKind::List)
                 return;
             const auto slots = list->items();
-            log.ring_size = slots.size();
-            log.next_write = i32_of(o.find(kNextMessage), 0);
-            for (const auto slot : ring_order(slots.size(), log.next_write))
+            log->ring_size = slots.size();
+            log->next_write = i32_of(o->find(kNextMessage), 0);
+            for (const auto slot : ring_order(slots.size(), log->next_write))
             {
                 const auto& ref = slots[slot];
                 if (ref.kind() != ValueKind::Reference || ref.as_reference() == 0)
                     continue;
-                const auto target = index.find(ref.as_reference());
+                const auto target = index->find(ref.as_reference());
                 if (!target)
                     continue;
-                const auto decoded = decode_object(file, *target);
+                const auto decoded = decode_object(file, &*target);
                 if (!decoded)
                     continue;
                 const auto text = decoded->find(kMessageText);
@@ -1007,7 +1007,7 @@ namespace rct3::save::model
                     m.panel = i32_of(p, 0);
                 if (const auto a = decoded->find(kMessageAward); is_numeric(a))
                     m.award = i32_of(a, 0);
-                log.ordered.push_back(std::move(m));
+                log->ordered.push_back(std::move(m));
             }
         }
 
@@ -1118,13 +1118,13 @@ namespace rct3::save::model
         return out;
     }
 
-    const OverlayResolver::Listing& OverlayResolver::list(const fs::path& dir)
+    const OverlayResolver::Listing& OverlayResolver::list(const fs::path* dir)
     {
-        auto [it, inserted] = cache_.try_emplace(dir.string());
+        auto [it, inserted] = cache_.try_emplace(dir->string());
         if (!inserted)
             return it->second;
         std::error_code ec;
-        fs::directory_iterator iter(dir, fs::directory_options::skip_permission_denied, ec);
+        fs::directory_iterator iter(*dir, fs::directory_options::skip_permission_denied, ec);
         if (ec)
             return it->second;
         it->second.ok = true;
@@ -1141,7 +1141,7 @@ namespace rct3::save::model
         return it->second;
     }
 
-    std::vector<OverlayResolver::Candidate> OverlayResolver::candidates(const fs::path& dir, std::string_view name)
+    std::vector<OverlayResolver::Candidate> OverlayResolver::candidates(const fs::path* dir, std::string_view name)
     {
         std::vector<Candidate> out;
         const auto& l = list(dir);
@@ -1163,14 +1163,15 @@ namespace rct3::save::model
         return out;
     }
 
-    std::optional<OverlayFiles> OverlayResolver::descend(const fs::path& dir, std::span<const std::string_view> parts, bool exact)
+    std::optional<OverlayFiles> OverlayResolver::descend(const fs::path* dir, std::span<const std::string_view> parts, bool exact)
     {
         if (parts.size() > 1)
         {
             // Directories that differ only by case can coexist on a case-sensitive file system, so try each.
             for (const auto& [real, same] : candidates(dir, parts.front()))
             {
-                if (auto r = descend(dir / real, parts.subspan(1), exact && same))
+                const fs::path child = *dir / real;
+                if (auto r = descend(&child, parts.subspan(1), exact && same))
                     return r;
             }
             return std::nullopt;
@@ -1180,13 +1181,13 @@ namespace rct3::save::model
         if (common.empty())
             return std::nullopt;
         OverlayFiles out {
-            .common = dir / common.front().name,
+            .common = *dir / common.front().name,
             .exact_case = exact && common.front().exact,
         };
         const auto unique = candidates(dir, base + std::string(names::kUniquePart) + std::string(names::kOvlExt));
         if (!unique.empty())
         {
-            out.unique = dir / unique.front().name;
+            out.unique = *dir / unique.front().name;
             out.exact_case = out.exact_case && unique.front().exact;
         }
         return out;
@@ -1205,24 +1206,24 @@ namespace rct3::save::model
             parts.emplace_back(std::string_view(*norm).substr(i, end - i));
             i = end + 1;
         }
-        return descend(root_, parts, true);
+        return descend(&root_, parts, true);
     }
 
-    std::optional<fs::path> resolve_overlay(const fs::path& install_root, std::string_view stem)
+    std::optional<fs::path> resolve_overlay(const fs::path* install_root, std::string_view stem)
     {
-        OverlayResolver r(install_root);
+        OverlayResolver r(*install_root);
         if (auto f = r.resolve(stem))
             return std::move(f->common);
         return std::nullopt;
     }
 
-    ContentReport check_content(const RequiredContent& content, const fs::path& install_root)
+    ContentReport check_content(const RequiredContent* content, const fs::path* install_root)
     {
         ContentReport rep;
-        OverlayResolver resolver(install_root);
+        OverlayResolver resolver(*install_root);
         std::set<std::string> missing;
         std::unordered_map<std::string, std::optional<OverlayFiles>> memo;
-        for (const auto& e : content.entries)
+        for (const auto& e : content->entries)
         {
             if (e.overlay_stem.empty())
                 continue; // a path or queue style, which names no overlay
@@ -1246,15 +1247,15 @@ namespace rct3::save::model
         return rep;
     }
 
-    std::expected<ParkModel, Error> load_park(const SaveFile& file, const ObjectIndex& index)
+    std::expected<ParkModel, Error> load_park(const SaveFile* file, const ObjectIndex* index)
     {
-        std::vector<Role> roles(file.classes.size());
-        for (usize i = 0; i < file.classes.size(); ++i)
-            roles[i] = role_of(file.classes[i]);
+        std::vector<Role> roles(file->classes.size());
+        for (usize i = 0; i < file->classes.size(); ++i)
+            roles[i] = role_of(&file->classes[i]);
 
         ParkModel m;
         std::optional<const Object&> console;
-        for (const auto& obj : file.objects)
+        for (const auto& obj : file->objects)
         {
             if (obj.class_index >= roles.size())
                 continue;
@@ -1285,16 +1286,16 @@ namespace rct3::save::model
             if (role == Role::SimpleResearch && m.research.has_simple_research)
                 continue;
 
-            const auto decoded = decode_object(file, obj);
+            const auto decoded = decode_object(file, &obj);
             if (!decoded)
                 return std::unexpected(decoded.error());
             switch (role)
             {
                 case Role::Park:
-                    m.park = park_of(*decoded, index);
-                    if (std::optional<const Object&> fence = m.park.fence_entry ? index.find(*m.park.fence_entry) : std::nullopt)
+                    m.park = park_of(&*decoded, index);
+                    if (std::optional<const Object&> fence = m.park.fence_entry ? index->find(*m.park.fence_entry) : std::nullopt)
                     {
-                        if (const auto entry = decode_object(file, *fence))
+                        if (const auto entry = decode_object(file, &*fence))
                         {
                             m.park.fence_symbol = string_of(entry->find("SYMBOLNAME"));
                             m.park.fence_overlay = string_of(entry->find("OVERLAYFILENAME"));
@@ -1303,40 +1304,40 @@ namespace rct3::save::model
                     m.has_park = true;
                     break;
                 case Role::Money:
-                    m.finance = finance_of(*decoded);
+                    m.finance = finance_of(&*decoded);
                     m.has_finance = true;
                     break;
                 case Role::Clock:
-                    m.clock = clock_of(*decoded);
+                    m.clock = clock_of(&*decoded);
                     m.has_clock = true;
                     break;
                 case Role::Awards:
-                    load_awards_object(*decoded, m.awards);
+                    load_awards_object(&*decoded, &m.awards);
                     m.has_awards = true;
                     break;
                 case Role::GroupMix:
-                    m.group_mix = group_mix_of(*decoded);
+                    m.group_mix = group_mix_of(&*decoded);
                     break;
                 case Role::Objective:
-                    load_objective_object(*decoded, m.objectives);
+                    load_objective_object(&*decoded, &m.objectives);
                     break;
                 case Role::Condition:
-                    load_condition_object(file, *decoded, index, m.objectives);
+                    load_condition_object(file, &*decoded, index, &m.objectives);
                     break;
                 case Role::Challenge:
-                    load_challenge_object(*decoded, m.objectives);
+                    load_challenge_object(&*decoded, &m.objectives);
                     break;
                 case Role::Campaign:
-                    load_campaign_object(file, *decoded, index, m.campaigns);
+                    load_campaign_object(file, &*decoded, index, &m.campaigns);
                     break;
                 case Role::Category:
-                    load_category_object(*decoded, m.research);
+                    load_category_object(&*decoded, &m.research);
                     break;
                 case Role::SimpleResearch:
-                    load_simple_research_object(*decoded, index, m.research);
+                    load_simple_research_object(&*decoded, index, &m.research);
                     break;
                 case Role::DatabaseEntry:
-                    load_entry_object(*decoded, m.content);
+                    load_entry_object(&*decoded, &m.content);
                     break;
                 case Role::None:
                 case Role::Console:
@@ -1359,15 +1360,15 @@ namespace rct3::save::model
         }
         if (console)
         {
-            const auto decoded = decode_object(file, *console);
+            const auto decoded = decode_object(file, &*console);
             if (!decoded)
                 return std::unexpected(decoded.error());
-            load_console(file, *decoded, index, m.messages);
+            load_console(file, &*decoded, index, &m.messages);
         }
         return m;
     }
 
-    std::vector<std::string> validate(const ParkModel& m)
+    std::vector<std::string> validate(const ParkModel* m)
     {
         std::vector<std::string> out;
         const auto add = [&](std::string s) { out.push_back(std::move(s)); };
@@ -1383,14 +1384,14 @@ namespace rct3::save::model
                 }
             }
         };
-        if (!m.has_park)
+        if (!m->has_park)
             add("no park object");
-        if (!m.has_finance)
+        if (!m->has_finance)
             add("no money object");
-        if (!m.has_clock)
+        if (!m->has_clock)
             add("no game time object");
 
-        const Park& p = m.park;
+        const Park& p = m->park;
         for (const f32 v : p.park_rating.samples)
         {
             if (std::isfinite(v) && (v < 0.0f || v > kMaxParkRating))
@@ -1406,12 +1407,12 @@ namespace rct3::save::model
         check_series("guests_in_park", p.guests_in_park);
         check_series("park_rating", p.park_rating);
         check_series("publicity_level", p.publicity_level);
-        check_series("park_value", m.finance.park_value);
-        check_series("cash_less_loan", m.finance.cash_less_loan);
-        check_series("income", m.finance.income);
-        check_series("expenditure", m.finance.expenditure);
+        check_series("park_value", m->finance.park_value);
+        check_series("cash_less_loan", m->finance.cash_less_loan);
+        check_series("income", m->finance.income);
+        check_series("expenditure", m->finance.expenditure);
 
-        const Finance& f = m.finance;
+        const Finance& f = m->finance;
         if (f.loan < 0)
             add("negative loan");
         if (f.max_loan > 0 && f.loan > f.max_loan)
@@ -1419,14 +1420,14 @@ namespace rct3::save::model
         if (!std::isfinite(f.interest_rate_percent))
             add("non-finite interest rate");
 
-        if (!std::isfinite(m.clock.time) || m.clock.time < 0.0f)
+        if (!std::isfinite(m->clock.time) || m->clock.time < 0.0f)
             add("clock time not a non-negative number");
-        for (const auto& o : m.objectives.objectives)
+        for (const auto& o : m->objectives.objectives)
         {
             if (!o.prize_in_range())
                 add("objective prize id outside 0..9");
         }
-        for (const auto& c : m.objectives.conditions)
+        for (const auto& c : m->objectives.conditions)
         {
             if (c.slot < 0 || c.slot > 7)
                 add("condition slot outside 0..7");

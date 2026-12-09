@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "park/moving_meshes.hpp"
 
+#include "core/empty.hpp"
 #include "core/types.hpp"
 
 #include <algorithm>
@@ -26,9 +27,11 @@ namespace rct3::park
         {
             const auto model = models->find(object::model_ref(&o));
             const usize apart = model == models->end() ? 0 : object::pieces_apart(&model->second);
+            // Built where the model stands, for the caller to move.
+            const object::Fitted at_origin { { o.id, glm::mat4(1.0f) } };
             if (apart == 0)
             {
-                alone.push_back(object::object_mesh(std::span(&o, 1), models, grid, { }, { }, { }, { { o.id, glm::mat4(1.0f) } }));
+                alone.push_back(object::object_mesh(std::span(&o, 1), models, grid, { }, &core::kEmpty<object::ColourOverrides>, &core::kEmpty<object::Leans>, &at_origin));
                 continue;
             }
             for (i32 joint = -1; joint < static_cast<i32>(apart); ++joint)
@@ -37,7 +40,7 @@ namespace rct3::park
                 object::ObjectModel& piece = one[model->first] = model->second;
                 for (object::ModelLevel& level : piece.levels)
                     std::erase_if(level.parts, [&](const object::ModelPart& part) { return part.bone != joint; });
-                (joint < 0 ? alone : joints).push_back(object::object_mesh(std::span(&o, 1), &one, grid, { }, { }, { }, { { o.id, glm::mat4(1.0f) } }));
+                (joint < 0 ? alone : joints).push_back(object::object_mesh(std::span(&o, 1), &one, grid, { }, &core::kEmpty<object::ColourOverrides>, &core::kEmpty<object::Leans>, &at_origin));
             }
         }
         alone.insert(alone.end(), std::make_move_iterator(joints.begin()), std::make_move_iterator(joints.end()));
@@ -88,7 +91,8 @@ namespace rct3::park
                 object::ObjectModel& piece = one[object::model_key(object)];
                 piece.positioning = model->positioning;
                 piece.levels = { object::ModelLevel { .distance = 0, .parts = { part }, .billboard = std::nullopt } };
-                alone.push_back(object::object_mesh(std::span(object, 1), &one, grid, { }, { }, { }, { { object->id, glm::mat4(1.0f) } }));
+                const object::Fitted at_origin { { object->id, glm::mat4(1.0f) } };
+                alone.push_back(object::object_mesh(std::span(object, 1), &one, grid, { }, &core::kEmpty<object::ColourOverrides>, &core::kEmpty<object::Leans>, &at_origin));
                 // One part makes one run, so the piece keeps the part's vertex order, unless it was left out.
                 const usize before = skins.size();
                 for (const object::ModelVertex& v : part.vertices)

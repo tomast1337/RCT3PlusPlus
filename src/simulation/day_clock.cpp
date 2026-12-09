@@ -81,63 +81,63 @@ namespace rct3::simulation
         return clock;
     }
 
-    void change_mode(DayClock& clock, DayMode mode)
+    void change_mode(DayClock* clock, DayMode mode)
     {
-        clock.mode = mode;
-        clock.window = day_window(mode, clock.park_hours);
-        if (mode != DayMode::ParkHours || !in_window(clock.window, clock.time))
-            clock.time = clock.window.open;
+        clock->mode = mode;
+        clock->window = day_window(mode, clock->park_hours);
+        if (mode != DayMode::ParkHours || !in_window(clock->window, clock->time))
+            clock->time = clock->window.open;
         // Cycle's shown time catches up by itself; Blend fades from the old look, as when the window starts again.
-        if (clock.transition == DayTransition::Instant)
-            clock.shown = clock.time;
-        else if (clock.transition == DayTransition::Blend)
+        if (clock->transition == DayTransition::Instant)
+            clock->shown = clock->time;
+        else if (clock->transition == DayTransition::Blend)
         {
-            clock.faded = clock.shown;
-            clock.fade = 1;
-            clock.shown = clock.time;
+            clock->faded = clock->shown;
+            clock->fade = 1;
+            clock->shown = clock->time;
         }
     }
 
-    void advance(DayClock& clock, f32 seconds)
+    void advance(DayClock* clock, f32 seconds)
     {
         if (!(seconds > 0))
             return;
         const f32 step = seconds / kSecondsPerHour / kHoursPerDay;
-        const f32 span = length(clock.window);
+        const f32 span = length(clock->window);
         bool restarted = false;
         if (span <= 0)
-            clock.time = wrapped(clock.time + step);
+            clock->time = wrapped(clock->time + step);
         else
         {
-            f32 into = wrapped(clock.time - clock.window.open) + step;
+            f32 into = wrapped(clock->time - clock->window.open) + step;
             if (into >= span)
             {
                 restarted = true;
                 into = std::fmod(into - span, span);
             }
-            clock.time = wrapped(clock.window.open + into);
+            clock->time = wrapped(clock->window.open + into);
         }
 
-        switch (clock.transition)
+        switch (clock->transition)
         {
             case DayTransition::Instant:
-                clock.shown = clock.time;
+                clock->shown = clock->time;
                 break;
             case DayTransition::Blend:
-                clock.fade = std::max(0.0f, clock.fade - seconds / kBlendSeconds);
+                clock->fade = std::max(0.0f, clock->fade - seconds / kBlendSeconds);
                 if (restarted)
                 {
-                    clock.faded = clock.shown;
-                    clock.fade = 1;
+                    clock->faded = clock->shown;
+                    clock->fade = 1;
                 }
-                clock.shown = clock.time;
+                clock->shown = clock->time;
                 break;
             case DayTransition::Cycle:
             {
                 // Always forwards, so the catch-up runs on through the night to the morning.
                 const f32 reach = step + seconds * kCatchUpHoursPerSecond / kHoursPerDay;
-                const f32 behind = wrapped(clock.time - clock.shown);
-                clock.shown = behind <= reach ? clock.time : wrapped(clock.shown + reach);
+                const f32 behind = wrapped(clock->time - clock->shown);
+                clock->shown = behind <= reach ? clock->time : wrapped(clock->shown + reach);
                 break;
             }
         }

@@ -62,7 +62,7 @@ namespace rct3::simulation
     /// Points a guest in `mood` with `taste` gives the ride they took: for how well its intensity and nausea suit
     /// them, what they paid against its worth, how long they waited and whether it was new to them. A ride that
     /// suits them in every way scores 125, one that does in none -122.
-    [[nodiscard]] i32 enjoyment_points(const RideTaken& ride, const Taste& taste, const Mood& mood);
+    [[nodiscard]] i32 enjoyment_points(const RideTaken* ride, Taste taste, const Mood* mood);
 
     /// A guest's score for a ride they gave `points`, to compare with their favourite's.
     [[nodiscard]] f32 favourite_score(units::Share excitement, i32 points);
@@ -70,7 +70,7 @@ namespace rct3::simulation
     /// What a ride the guest gave `points` does to them: happier (or gloomier) by its points, sicker by its
     /// nausea, the less so the happier it left them; and it is their favourite from now on when it beats the one
     /// they have, unless they got on in too low a mood to think so. Returns whether it became their favourite.
-    bool take_ride(Mood& mood, Favourite& favourite, entt::entity ride, u64 saved, const RideTaken& taken, i32 points);
+    bool take_ride(Mood* mood, Favourite* favourite, entt::entity ride, u64 saved, const RideTaken* taken, i32 points);
 
     /// A ride a guest thinks of going on.
     struct RideInMind
@@ -89,7 +89,7 @@ namespace rct3::simulation
     /// suits them, its price against its worth, and whether it would sicken them; more for their favourite, less
     /// for the one they just got off. An untested ride has only a small, flat appeal in place of its ratings and
     /// price. They go only on a ride that reaches the bar in the tuning.
-    [[nodiscard]] f32 ride_appeal(const RideInMind& ride, const Taste& taste, const Mood& mood);
+    [[nodiscard]] f32 ride_appeal(const RideInMind* ride, Taste taste, const Mood* mood);
 
     /// How likely a guest is to pick, among the rides they would go on, one they want as much as `appeal`, `near`
     /// of the way from the edge of their reach to them (1 right here), with `queued` guests waiting for it: likelier

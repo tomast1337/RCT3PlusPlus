@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/build/rows.hpp"
 
+#include "core/empty.hpp"
 #include "core/types.hpp"
 #include "strings/unicode.hpp"
 
@@ -129,7 +130,7 @@ TEST_CASE("an item still to be invented shows locked, and the one under way how 
     }
     const std::vector items { scenery("Old", BuildList::Facilities, "A"), scenery("Next", BuildList::Facilities, "B"), scenery("Later", BuildList::Facilities, "C"), scenery("Secret", BuildList::Facilities, "D") };
     const auto build_offer = BuildOffer(&content);
-    const auto rows = picker_rows(BuildList::Facilities, items, &build_offer, &strings, &kCoins, { }, std::pair { usize { 1 }, 0.25f });
+    const auto rows = picker_rows(BuildList::Facilities, items, &build_offer, &strings, &kCoins, &rct3::core::kEmpty<std::map<std::string, usize, rct3::strings::LessIgnoringCase>>, std::pair { usize { 1 }, 0.25f });
     REQUIRE(rows.size() == 3); // Never the hidden one; by name, which is the symbol here: Later, Next, Old
     CHECK(rows[0].locked);
     CHECK_FALSE(rows[0].progress.has_value());
@@ -249,7 +250,7 @@ TEST_CASE("the animal list sells the ages the park allows, each marked when it c
                 CAPTURE(young);
                 CAPTURE(rescued);
                 const BuildOffer build_offer;
-                const auto rows = picker_rows(BuildList::Animals, items, &build_offer, &strings, &kCoins, { }, std::nullopt, { .adults = adults, .young = young, .rescued = rescued });
+                const auto rows = picker_rows(BuildList::Animals, items, &build_offer, &strings, &kCoins, &rct3::core::kEmpty<std::map<std::string, usize, rct3::strings::LessIgnoringCase>>, std::nullopt, { .adults = adults, .young = young, .rescued = rescued });
                 std::vector<std::u16string> names;
                 for (const PickerRow& heading : rows)
                     for (const PickerRow& row : heading.children)
@@ -317,7 +318,7 @@ TEST_CASE("a tracked ride's row tells how many saved designs its kind has, when 
     items[0].kind = items[1].kind = rct3::park::BuildKind::TrackedRide;
     const std::map<std::string, usize, rct3::strings::LessIgnoringCase> counts { { "giga", 3 } };
     const BuildOffer build_offer;
-    const auto rows = picker_rows(BuildList::Coasters, items, &build_offer, &strings, &kCoins, counts);
+    const auto rows = picker_rows(BuildList::Coasters, items, &build_offer, &strings, &kCoins, &counts);
     REQUIRE(rows.size() == 2);
     CHECK(rows[0].size == u"Designs available: 3");
     CHECK(rows[1].size == u"Custom track");

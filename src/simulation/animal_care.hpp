@@ -106,47 +106,47 @@ namespace rct3::simulation
 
     /// The care of a new animal of a species with `species`' care, eating at the house `house`: its appetite and
     /// sociability and appeal near the species', by `dice`.
-    [[nodiscard]] AnimalCare care_for(const ovl::animal::SpeciesCare& species, std::string_view house, random::RandomState& dice);
+    [[nodiscard]] AnimalCare care_for(ovl::animal::SpeciesCare species, std::string_view house, random::RandomState* dice);
 
     /// Whether the animal `animal` of `r` eats at the house `house`: one of its species' kind, or any for an animal or
     /// house whose kind is not known.
-    [[nodiscard]] bool eats_at(const entt::registry& r, entt::entity animal, entt::entity house);
+    [[nodiscard]] bool eats_at(const entt::registry* r, entt::entity animal, entt::entity house);
 
     /// Others of its kind the animal `animal` of `r` wants about it.
-    [[nodiscard]] i32 wanted_company(const entt::registry& r, entt::entity animal);
+    [[nodiscard]] i32 wanted_company(const entt::registry* r, entt::entity animal);
 
     /// From fed to starving, for the animal `animal` of `r`, by its appetite.
-    [[nodiscard]] units::Seconds hungry_after(const entt::registry& r, entt::entity animal);
+    [[nodiscard]] units::Seconds hungry_after(const entt::registry* r, entt::entity animal);
 
     /// As far as the animal `animal` of `r` mends.
-    [[nodiscard]] units::Share most_health(const entt::registry& r, entt::entity animal);
+    [[nodiscard]] units::Share most_health(const entt::registry* r, entt::entity animal);
 
     /// Whether the way from `from` to `to` over `ground` is never too steep to climb.
-    [[nodiscard]] bool reaches(const AnimalGround& ground, glm::vec3 from, glm::vec3 to);
+    [[nodiscard]] bool reaches(const AnimalGround* ground, glm::vec3 from, glm::vec3 to);
 
     /// Whether the hungry or thirsty animal `animal` of `r` may go to eat at the house `house` now: whether it finds a
     /// trough free and a way up to it over `ground`. Telling the park's `inspector` (null for none) once it went
     /// without a few times in a row; `now` is the game time.
-    [[nodiscard]] bool welcome_at(entt::registry& r, const AnimalGround& ground, entt::entity animal, entt::entity house, entt::entity inspector, f32 now);
+    [[nodiscard]] bool welcome_at(entt::registry* r, const AnimalGround* ground, entt::entity animal, entt::entity house, entt::entity inspector, f32 now);
 
     /// Sends the keeper `keeper` of `r`, just set Filling or Clearing, over `ground` to their house's hut first to swap
     /// tools when they hold the other one. A keeper who cannot reach the hut works on with the tool in hand, and the
     /// park's `inspector` (null for none) tells of it; `now` is the game time.
-    void fetch_tool(entt::registry& r, const AnimalGround& ground, entt::entity keeper, entt::entity inspector, f32 now);
+    void fetch_tool(entt::registry* r, const AnimalGround* ground, entt::entity keeper, entt::entity inspector, f32 now);
 
     /// The keeper `keeper` of `r`, done Swapping at the hut, goes on to the job they fetched the tool for; idle when
     /// what they were after is gone.
-    void tool_swapped(entt::registry& r, entt::entity keeper);
+    void tool_swapped(entt::registry* r, entt::entity keeper);
 
     /// How long a keeper with `training` (0 to staff::kMostTraining) takes at a job a fully trained one does in `job`.
     [[nodiscard]] units::Seconds at_training(units::Seconds job, i32 training);
 
     /// How long the keeper `keeper` of `r` takes filling troughs (`job` Filling) or clearing dung, by their training.
-    [[nodiscard]] units::Seconds job_time(const entt::registry& r, entt::entity keeper, KeeperJob job);
+    [[nodiscard]] units::Seconds job_time(const entt::registry* r, entt::entity keeper, KeeperJob job);
 
     /// Weighs each animal's habitat in `sites` (by enclosure) and company, and so how far its health mends; warns of
     /// and takes away animals neglected too long, posting to `messages`; and leaves what the park's inspector finds
     /// among the Findings.
-    void step_animal_care(SimWorld& world, std::span<const EnclosureSite> sites, units::Seconds dt, park::ParkMessages& messages);
+    void step_animal_care(SimWorld* world, std::span<const EnclosureSite> sites, units::Seconds dt, park::ParkMessages* messages);
 
 } // namespace rct3::simulation

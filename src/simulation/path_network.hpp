@@ -183,7 +183,7 @@ namespace rct3::simulation
         [[nodiscard]] f32 surface(NodeId from, NodeId to, glm::vec2 at) const;
 
         /// Adds a link; a queue tile it starts from is entered on the way only to take it.
-        void link(const PathLink& link);
+        void link(const PathLink* link);
         void clear_links()
         {
             links_.clear();

@@ -45,7 +45,7 @@ namespace rct3::scene::park
             if (o == scene->objects.end() || o->hidden)
                 return std::nullopt;
             const auto model = scene->models.find(rct3::park::object::model_ref(&*o));
-            return glm::vec3(rct3::park::object::placed_transform(&*o, model != scene->models.end() ? &model->second : nullptr, &scene->grid, scene->fitted)[3]);
+            return glm::vec3(rct3::park::object::placed_transform(&*o, model != scene->models.end() ? &model->second : nullptr, &scene->grid, &scene->fitted)[3]);
         }
 
         /// How guests sit on a bench, as the game's motions name them: down onto it, sitting, turned to talk to
@@ -199,7 +199,7 @@ namespace rct3::scene::park
         const auto model = o != scene->objects.end() && !o->hidden ? scene->models.find(rct3::park::object::model_ref(&*o)) : scene->models.end();
         if (model == scene->models.end() || linger->seat >= model->second.seat_places.size())
             return std::nullopt;
-        return rct3::park::object::placed_transform(&*o, &model->second, &scene->grid, scene->fitted) * model->second.seat_places[linger->seat];
+        return rct3::park::object::placed_transform(&*o, &model->second, &scene->grid, &scene->fitted) * model->second.seat_places[linger->seat];
     }
 
     bool own_float(const rct3::park::person::PersonLibrary* library, const rct3::park::person::PlacedPerson* person)
@@ -233,7 +233,7 @@ namespace rct3::scene::park
         if (simulated)
         {
             const auto& r = scene->sim.registry;
-            const simulation::Pose at = simulation::between_steps(r.get<simulation::Pose>(shown.guest), scene->sim_time / simulation::kTickSeconds);
+            const simulation::Pose at = simulation::between_steps(&r.get<simulation::Pose>(shown.guest), scene->sim_time / simulation::kTickSeconds);
             if (r.all_of<simulation::Left>(shown.guest))
                 return std::nullopt; // Gone home
             // A keeper walks about their enclosure off the paths.
@@ -269,7 +269,7 @@ namespace rct3::scene::park
             {
                 // In ShowMove's order.
                 constexpr std::array<std::string_view, 9> kShowMotions { "wave", "idle1", "idle2", "dancelevel1", "dancelevel2", "dancelevel3", "falloverin", "falloverout", "dejection" };
-                const auto [move, into] = simulation::show_move_at(*show);
+                const auto [move, into] = simulation::show_move_at(show);
                 pose.world = glm::rotate(glm::translate(glm::mat4(1.0f), at.position), at.heading.value, glm::vec3(0.0f, 1.0f, 0.0f));
                 pose.motion = rct3::park::person::motion_number(kShowMotions[std::to_underlying(move)]).value_or(rct3::park::person::motion::kIdle);
                 pose.time = into.value + scene->sim_time;
@@ -472,7 +472,7 @@ namespace rct3::scene::park
                     constexpr f32 kRowBack = 0.8f; ///< Chosen by eye: from the view to the row
                     constexpr f32 kFilming = 1.2f; ///< Chosen by eye: from the row's end to the one filming it
                     const auto model = scene->models.find(rct3::park::object::model_ref(&*o));
-                    const glm::mat4 placed = rct3::park::object::placed_transform(&*o, model != scene->models.end() ? &model->second : nullptr, &scene->grid, scene->fitted);
+                    const glm::mat4 placed = rct3::park::object::placed_transform(&*o, model != scene->models.end() ? &model->second : nullptr, &scene->grid, &scene->fitted);
                     // It looks out from the path, from the middle of the path's tile across the item.
                     const glm::vec3 outward = glm::vec3(placed[3]) - scene->sim.paths.centre(item->node);
                     const glm::vec3 ahead = glm::length(glm::vec2(outward.x, outward.z)) > 0.01f ? glm::normalize(glm::vec3(outward.x, 0.0f, outward.z)) : glm::normalize(glm::vec3(placed[2].x, 0.0f, placed[2].z));

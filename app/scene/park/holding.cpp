@@ -29,18 +29,22 @@ namespace rct3::scene::park
         if (shown >= scene->shown_people.size())
             return false;
         const simulation::actions::PickUp up { .who = scene->shown_people[shown].guest };
-        if (!simulation::actions::check(action_world(scene), up))
+        const auto world = action_world(scene);
+        if (!simulation::actions::check(&world, &up))
             return false;
-        simulation::actions::ask(scene->actions, scene->sim, up);
+        simulation::actions::ask(&scene->actions, &scene->sim, up);
         return true;
     }
 
     bool pick_up_animal(ParkScene* scene, entt::entity animal)
     {
         const simulation::actions::PickUp up { .who = animal };
-        if (scene->holding || !simulation::actions::check(action_world(scene), up))
+        if (scene->holding)
             return false;
-        simulation::actions::ask(scene->actions, scene->sim, up);
+        const auto world = action_world(scene);
+        if (!simulation::actions::check(&world, &up))
+            return false;
+        simulation::actions::ask(&scene->actions, &scene->sim, up);
         return true;
     }
 
@@ -68,7 +72,7 @@ namespace rct3::scene::park
         const auto tile_of = [&](glm::vec3 p) { return save::model::Tile { static_cast<i32>(std::floor((p.x - g.origin_x) / g.tile_size_x)), static_cast<i32>(std::floor((p.z - g.origin_z) / g.tile_size_z)) }; };
         if (hold == Hold::GiveBack)
         {
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetDown { .who = held.who, .at = held.from });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetDown { .who = held.who, .at = held.from });
             scene->holding.reset();
             return true;
         }
@@ -106,7 +110,7 @@ namespace rct3::scene::park
                         {
                             const f32 t = (square.y - ray.origin.y) / ray.direction.y;
                             const glm::vec3 hit = ray.origin + ray.direction * t;
-                            if (t <= 0 || t >= nearest || std::abs(hit.x - square.x) > half || std::abs(hit.z - square.z) > half || !simulation::pool_door_at(scene->sim, hit))
+                            if (t <= 0 || t >= nearest || std::abs(hit.x - square.x) > half || std::abs(hit.z - square.z) > half || !simulation::pool_door_at(&scene->sim, hit))
                                 continue;
                             nearest = t;
                             spot = hit;
@@ -130,7 +134,7 @@ namespace rct3::scene::park
         }
         // Let go, they are no longer held once set down (show_changed_zoo).
         if (hold == Hold::PutDown && held.spot && held.allowed)
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetDown { .who = held.who, .at = *held.spot });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetDown { .who = held.who, .at = *held.spot });
         return true;
     }
 

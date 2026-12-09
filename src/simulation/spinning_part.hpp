@@ -79,6 +79,6 @@ namespace rct3::simulation
     };
 
     /// Steps `spin` of `part` on by `seconds`, its car moving as `car` has it.
-    void spin_on(Spin& spin, const SpinningPart& part, const SpinCar& car, f32 seconds);
+    void spin_on(Spin* spin, const SpinningPart* part, const SpinCar* car, f32 seconds);
 
 } // namespace rct3::simulation

@@ -46,7 +46,8 @@ TEST_CASE("a ride too tame for a guest is borne further off their range than one
 TEST_CASE("a ride that suits a guest in every way scores best, one that suits them in none worst")
 {
     const Mood mood { .happiness = { 0 } }; // Nothing nearly suits them
-    CHECK(enjoyment_points(suiting(), kMiddling, mood) == 125);
+    const auto ride_taken = suiting();
+    CHECK(enjoyment_points(&ride_taken, kMiddling, &mood) == 125);
 
     RideTaken awful = suiting();
     awful.intensity = Share { 1.0f };
@@ -54,19 +55,19 @@ TEST_CASE("a ride that suits a guest in every way scores best, one that suits th
     awful.price = Money { 900 };
     awful.waited = Seconds { 900 };
     awful.new_to_them = false;
-    CHECK(enjoyment_points(awful, kMiddling, mood) == -122);
+    CHECK(enjoyment_points(&awful, kMiddling, &mood) == -122);
 
     SUBCASE("each part takes off on its own")
     {
         RideTaken dear = suiting();
         dear.price = Money { 450 };
-        CHECK(enjoyment_points(dear, kMiddling, mood) < 125);
+        CHECK(enjoyment_points(&dear, kMiddling, &mood) < 125);
         RideTaken slow = suiting();
         slow.waited = Seconds { 240 };
-        CHECK(enjoyment_points(slow, kMiddling, mood) < 125);
+        CHECK(enjoyment_points(&slow, kMiddling, &mood) < 125);
         RideTaken again = suiting();
         again.new_to_them = false;
-        CHECK(enjoyment_points(again, kMiddling, mood) == 110);
+        CHECK(enjoyment_points(&again, kMiddling, &mood) == 110);
     }
 }
 
@@ -76,7 +77,7 @@ TEST_CASE("a happy guest takes a ride a little past their range in their stride"
     wild.intensity = Share { 0.75f };
     const Mood glum { .happiness = { 0.1f } };
     const Mood happy { .happiness = { 1.0f } };
-    CHECK(enjoyment_points(wild, kMiddling, happy) > enjoyment_points(wild, kMiddling, glum));
+    CHECK(enjoyment_points(&wild, kMiddling, &happy) > enjoyment_points(&wild, kMiddling, &glum));
 }
 
 TEST_CASE("a weak stomach takes only the mildest rides in comfort")
@@ -92,7 +93,8 @@ TEST_CASE("after a ride a guest is happier by its points and its best one is the
     Favourite favourite { };
     const entt::entity first { 1 };
     const entt::entity second { 2 };
-    CHECK(take_ride(mood, favourite, first, 7, suiting(), 125));
+    const auto ride_taken = suiting();
+    CHECK(take_ride(&mood, &favourite, first, 7, &ride_taken, 125));
     CHECK(mood.happiness.value == doctest::Approx(0.5f + 125.0f / 300));
     CHECK(favourite.ride == first);
     CHECK(favourite.saved == 7);
@@ -100,28 +102,31 @@ TEST_CASE("after a ride a guest is happier by its points and its best one is the
 
     SUBCASE("a worse ride leaves the favourite")
     {
-        CHECK_FALSE(take_ride(mood, favourite, second, 0, suiting(), 60));
+        const auto ride_taken_2 = suiting();
+        CHECK_FALSE(take_ride(&mood, &favourite, second, 0, &ride_taken_2, 60));
         CHECK(favourite.ride == first);
     }
     SUBCASE("a better one takes its place")
     {
         RideTaken thrilling = suiting();
         thrilling.excitement = Share { 0.9f };
-        CHECK(take_ride(mood, favourite, second, 0, thrilling, 125));
+        CHECK(take_ride(&mood, &favourite, second, 0, &thrilling, 125));
         CHECK(favourite.ride == second);
     }
     SUBCASE("a glum guest takes no ride for their favourite")
     {
         Mood glum { .happiness = { 0.1f } };
         Favourite none { };
-        CHECK_FALSE(take_ride(glum, none, second, 0, suiting(), 20));
+        const auto ride_taken_3 = suiting();
+        CHECK_FALSE(take_ride(&glum, &none, second, 0, &ride_taken_3, 20));
         CHECK(none.ride == entt::null);
     }
     SUBCASE("nor does one it only cheered up")
     {
         Mood glum { .happiness = { 0.3f } };
         Favourite none { };
-        CHECK_FALSE(take_ride(glum, none, second, 0, suiting(), 125));
+        const auto ride_taken_4 = suiting();
+        CHECK_FALSE(take_ride(&glum, &none, second, 0, &ride_taken_4, 125));
         CHECK(glum.happiness.value > kTuning.enjoyment.content.value);
         CHECK(none.ride == entt::null);
     }
@@ -134,8 +139,8 @@ TEST_CASE("a ride sickens a guest it left happy less than one it left glum")
     Mood happy { .happiness = { 0.6f } };
     Mood glum { .happiness = { 0.6f } };
     Favourite favourite { };
-    take_ride(happy, favourite, entt::entity { 1 }, 0, sickening, 100);
-    take_ride(glum, favourite, entt::entity { 1 }, 0, sickening, -100);
+    take_ride(&happy, &favourite, entt::entity { 1 }, 0, &sickening, 100);
+    take_ride(&glum, &favourite, entt::entity { 1 }, 0, &sickening, -100);
     CHECK(happy.nausea.value < glum.nausea.value);
     CHECK(happy.nausea.value > 0);
 }
@@ -162,7 +167,8 @@ namespace
 TEST_CASE("a guest wants a ride the more for its thrills, a fair price and suiting them")
 {
     const Mood mood { .happiness = { 0.5f } };
-    const f32 plain = ride_appeal(fair_ride(), kMiddling, mood);
+    const auto ride_in_mind = fair_ride();
+    const f32 plain = ride_appeal(&ride_in_mind, kMiddling, &mood);
     CHECK(plain >= kTuning.choosing.bar);
 
     RideInMind dull = fair_ride();
@@ -177,17 +183,17 @@ TEST_CASE("a guest wants a ride the more for its thrills, a fair price and suiti
     favourite.favourite = true;
     RideInMind again = fair_ride();
     again.just_been = true;
-    CHECK(ride_appeal(dull, kMiddling, mood) < plain);
-    CHECK(ride_appeal(dear, kMiddling, mood) < plain);
-    CHECK(ride_appeal(wild, kMiddling, mood) < plain);
-    CHECK(ride_appeal(sickening, kMiddling, mood) < plain);
-    CHECK(ride_appeal(favourite, kMiddling, mood) > plain);
-    CHECK(ride_appeal(again, kMiddling, mood) < plain);
+    CHECK(ride_appeal(&dull, kMiddling, &mood) < plain);
+    CHECK(ride_appeal(&dear, kMiddling, &mood) < plain);
+    CHECK(ride_appeal(&wild, kMiddling, &mood) < plain);
+    CHECK(ride_appeal(&sickening, kMiddling, &mood) < plain);
+    CHECK(ride_appeal(&favourite, kMiddling, &mood) > plain);
+    CHECK(ride_appeal(&again, kMiddling, &mood) < plain);
 
     RideInMind awful = dull;
     awful.price = Money { 900 };
     awful.intensity = Share { 1 };
-    CHECK(ride_appeal(awful, kMiddling, mood) < kTuning.choosing.bar);
+    CHECK(ride_appeal(&awful, kMiddling, &mood) < kTuning.choosing.bar);
 }
 
 TEST_CASE("an untested ride appeals just enough for a few, far less than the same ride tested")
@@ -195,8 +201,9 @@ TEST_CASE("an untested ride appeals just enough for a few, far less than the sam
     const Mood mood { .happiness = { 0.5f } };
     RideInMind untested = fair_ride();
     untested.untested = true;
-    CHECK(ride_appeal(untested, kMiddling, mood) >= kTuning.choosing.bar);
-    CHECK(ride_appeal(untested, kMiddling, mood) * 2 < ride_appeal(fair_ride(), kMiddling, mood));
+    CHECK(ride_appeal(&untested, kMiddling, &mood) >= kTuning.choosing.bar);
+    const auto ride_in_mind = fair_ride();
+    CHECK(ride_appeal(&untested, kMiddling, &mood) * 2 < ride_appeal(&ride_in_mind, kMiddling, &mood));
 }
 
 TEST_CASE("of two rides alike, guests mostly take the tested one")
@@ -255,7 +262,7 @@ TEST_CASE("guests come with every strength of stomach, the middling ones most")
     const std::array<Newcomer, 1> one { { { .age = AgeGroup::Teen } } };
     std::array<i32, 4> by_level { };
     for (i32 i = 0; i < 2000; ++i)
-        for (const entt::entity g : admit_guests(park.world(), dice, park.world().paths.find({ 0, 0, 0 }).value(), one, kTuning.parties.middle))
+        for (const entt::entity g : admit_guests(&park.world(), &dice, park.world().paths.find({ 0, 0, 0 }).value(), one, &kTuning.parties.middle))
             ++by_level[static_cast<usize>(std::lround(park.world().registry.get<Mood>(g).tolerance.value / kTuning.sickness.tolerance_per_saved_level.value)) - 1];
     CHECK(by_level[0] > 0);
     CHECK(by_level[2] > by_level[1]);
@@ -277,7 +284,7 @@ TEST_CASE("guests come some needing the toilet, liking pools anywhere from least
     constexpr i32 kGuests = 2000;
     auto& r = park.world().registry;
     for (i32 i = 0; i < kGuests; ++i)
-        for (const entt::entity g : admit_guests(park.world(), dice, park.world().paths.find({ 0, 0, 0 }).value(), one, kTuning.parties.middle))
+        for (const entt::entity g : admit_guests(&park.world(), &dice, park.world().paths.find({ 0, 0, 0 }).value(), one, &kTuning.parties.middle))
         {
             const Needs& needs = r.get<Needs>(g);
             const f32 liking = r.get<Taste>(g).pools.value;

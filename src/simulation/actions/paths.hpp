@@ -45,11 +45,11 @@ namespace rct3::simulation::actions
         std::vector<u64> paths { };
     };
 
-    [[nodiscard]] Outcome check(const World& world, const LayPath& action);
-    void apply(World& world, const LayPath& action);
-    [[nodiscard]] Outcome check(const World& world, const PaintPaths& action);
-    void apply(World& world, const PaintPaths& action);
-    [[nodiscard]] Outcome check(const World& world, const RemovePaths& action);
-    void apply(World& world, const RemovePaths& action);
+    [[nodiscard]] Outcome check(const World* world, const LayPath* action);
+    void apply(World* world, const LayPath* action);
+    [[nodiscard]] Outcome check(const World* world, const PaintPaths* action);
+    void apply(World* world, const PaintPaths* action);
+    [[nodiscard]] Outcome check(const World* world, const RemovePaths* action);
+    void apply(World* world, const RemovePaths* action);
 
 } // namespace rct3::simulation::actions

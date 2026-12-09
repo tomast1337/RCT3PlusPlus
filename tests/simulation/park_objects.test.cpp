@@ -215,7 +215,7 @@ TEST_CASE("guests think the scenery round them great, or else the paths tidy")
         std::vector<rct3::save::model::PlacedObject> trees;
         for (i32 i = 0; i < 30; ++i)
             trees.push_back({ .id = static_cast<u64>(i + 1), .col = i % 4, .row = 1 });
-        import_scenery(park.world(), trees, [&](const rct3::save::model::PlacedObject&) { return planted ? 1.0f : 0.0f; });
+        import_scenery(&park.world(), trees, [&](const rct3::save::model::PlacedObject&) { return planted ? 1.0f : 0.0f; });
         const auto g = park.guest({ 0, 0 });
         auto& r = park.world().registry;
         const auto thought = [&](ThoughtKind kind) {
@@ -232,12 +232,12 @@ TEST_CASE("scenery taken away stops counting round the paths at once, never belo
     Sandbox park;
     park.path({ 0, 0 }, { 3, 0 });
     const rct3::save::model::PlacedObject tree { .id = 1, .col = 0, .row = 1 };
-    import_scenery(park.world(), std::span(&tree, 1), [](const rct3::save::model::PlacedObject&) { return 2.0f; });
+    import_scenery(&park.world(), std::span(&tree, 1), [](const rct3::save::model::PlacedObject&) { return 2.0f; });
     const auto& near = park.world().registry.ctx().get<SceneryNear>().by_node;
     REQUIRE(std::ranges::any_of(near, [](f32 w) { return w > 0; }));
-    add_scenery(park.world(), tree, -2.0f);
+    add_scenery(&park.world(), &tree, -2.0f);
     CHECK(std::ranges::all_of(near, [](f32 w) { return w == 0; }));
-    add_scenery(park.world(), tree, -2.0f);
+    add_scenery(&park.world(), &tree, -2.0f);
     CHECK(std::ranges::all_of(near, [](f32 w) { return w == 0; }));
 }
 
@@ -250,7 +250,8 @@ TEST_CASE("a party with the player's guest in it has its photo taken at a photo 
         park.item(PathItemKind::PhotoSpot, { 0, 0 });
         const auto leader = park.guest({ 1, 0 });
         const auto friend_ = park.guest({ 1, 0 });
-        park.party({ leader, friend_ });
+        const auto vector_2 = std::vector<entt::entity> { leader, friend_ };
+        park.party(&vector_2);
         auto& r = park.world().registry;
         r.get<Visitor>(friend_).avatar = avatar;
         CHECK(park.run_until([&] { return r.all_of<Linger>(leader); }, 120));
@@ -453,10 +454,11 @@ TEST_CASE("a party stops together at a view and likes it with scenery round it, 
         std::vector<rct3::save::model::PlacedObject> trees;
         for (i32 i = 0; i < 30; ++i)
             trees.push_back({ .id = static_cast<u64>(i + 1), .col = i % 2, .row = 1 });
-        import_scenery(park.world(), trees, [&](const rct3::save::model::PlacedObject&) { return planted ? 1.0f : 0.0f; });
+        import_scenery(&park.world(), trees, [&](const rct3::save::model::PlacedObject&) { return planted ? 1.0f : 0.0f; });
         const auto leader = park.guest({ 1, 0 });
         const auto friend_ = park.guest({ 1, 0 });
-        park.party({ leader, friend_ });
+        const auto vector_2 = std::vector<entt::entity> { leader, friend_ };
+        park.party(&vector_2);
         auto& r = park.world().registry;
         REQUIRE(park.run_until([&] { return r.all_of<Linger>(leader); }, 120));
         for (const auto g : { leader, friend_ })
@@ -502,7 +504,8 @@ TEST_CASE("a guest stops at a passport post while it stamps their passport, thei
     const auto g = park.guest({ 2, 0 });
     const auto mate = park.guest({ 2, 0 });
     r.emplace<Passport>(mate, Passport { .stamps = { { .post = 7 } } }); // Stamped there before
-    park.party({ g, mate });
+    const auto vector_2 = std::vector<entt::entity> { g, mate };
+    park.party(&vector_2);
     CHECK(park.run_until([&] { return r.all_of<Passport>(g); }, 600));
     REQUIRE(r.all_of<Linger>(g));
     CHECK(r.get<Linger>(g).at == PathItemKind::PassportPost);

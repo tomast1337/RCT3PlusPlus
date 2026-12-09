@@ -285,10 +285,11 @@ int main(int argc, char** argv)
     // 4. Bring over what needs nothing from the game's folder: paths, pools, guests and stalls.
     simulation::SimWorld world;
     world.seed = rct3::random::Seed { seed };
-    simulation::import_paths(world, world_model->paths, world_model->terrain);
-    simulation::import_pools(world, park::pools::saved_pools(&*world_model, world_model->objects));
-    const auto guests = simulation::import_guests(world, *people);
-    const usize shops = simulation::import_stalls(world, *rides);
+    simulation::import_paths(&world, world_model->paths, &world_model->terrain);
+    const auto pool_map = park::pools::saved_pools(&*world_model, world_model->objects);
+    simulation::import_pools(&world, &pool_map);
+    const auto guests = simulation::import_guests(&world, &*people);
+    const usize shops = simulation::import_stalls(&world, &*rides);
 
     // 5. With --game, what the park's objects and rides are, from their models: they stay empty without it.
     std::vector<std::optional<simulation::RideTiming>> timings;
@@ -318,7 +319,7 @@ int main(int argc, char** argv)
         if (awards)
         {
             std::string line;
-            for (const auto& [theme, n] : simulation::themed_attractions(*rides, world_model->objects, park::read_build_catalogue(&install->root())))
+            for (const auto& [theme, n] : simulation::themed_attractions(&*rides, world_model->objects, park::read_build_catalogue(&install->root())))
                 line += std::format(" {} {:d}", theme, n);
             out.info("themes: rides and stalls carrying each:{}", line.empty() ? " none" : line);
         }
@@ -367,12 +368,12 @@ int main(int argc, char** argv)
                     if (const auto kind = park::special_attraction_kind(&*ride_file, std::string_view(ride.base.symbol).substr(0, ride.base.symbol.find(':'))))
                         facility_kinds[ride.base.id] = *kind;
         std::map<std::string, std::optional<park::object::ObjectModel>, std::less<>> models;
-        guests_room = simulation::ride_guests(*rides, [&](std::string_view at) { return install->find(at); });
-        flags = simulation::ride_flags(*rides, [&](std::string_view at) { return install->find(at); });
+        guests_room = simulation::ride_guests(&*rides, [&](std::string_view at) { return install->find(at); });
+        flags = simulation::ride_flags(&*rides, [&](std::string_view at) { return install->find(at); });
         for (usize i = 0; i < rides->rides.size(); ++i)
             if (const auto ride_file = rides->rides[i].kind == save::model::RideKind::Tracked ? install->find(std::format("{}.common.ovl", rides->rides[i].base.overlay_path)) : std::nullopt)
                 track_rules[i] = park::track::load_track_rules(&*ride_file, rides->rides[i].base.symbol);
-        timings = simulation::flat_ride_timings(*rides, world_model->objects, [&](const save::model::PlacedObject& o) -> const park::object::ObjectModel* {
+        timings = simulation::flat_ride_timings(&*rides, world_model->objects, [&](const save::model::PlacedObject& o) -> const park::object::ObjectModel* {
             auto [at, added] = models.try_emplace(o.symbol);
             if (added)
                 at->second = loader.load(o.symbol, o.overlay);
@@ -385,7 +386,7 @@ int main(int argc, char** argv)
                 if (auto model = loader.load(o.symbol, o.overlay))
                     piece_models.emplace(park::object::model_key(&o), std::move(*model));
         const park::object::Fitted unfitted;
-        const usize roofed = simulation::import_cover(world, [&](std::span<const glm::vec3> points) { return park::overheads(points, world_model->objects, &piece_models, &world_model->terrain, &unfitted); });
+        const usize roofed = simulation::import_cover(&world, [&](std::span<const glm::vec3> points) { return park::overheads(points, world_model->objects, &piece_models, &world_model->terrain, &unfitted); });
         out.info("paths under a roof {:d}, in the shade {:d} of {:d}", roofed, static_cast<usize>(std::ranges::count_if(world.paths.nodes(), &simulation::PathNode::shaded)), world.paths.nodes().size());
         std::map<std::string, std::optional<park::track::PieceCatalogue>, std::less<>> catalogues;
         for (usize ride_index = 0; ride_index < rides->rides.size(); ++ride_index)
@@ -487,7 +488,7 @@ int main(int argc, char** argv)
                     }
                 }
             }
-            coasters[ride_index] = simulation::coaster_of(*course, ride);
+            coasters[ride_index] = simulation::coaster_of(&*course, &ride);
             // Its cars open and close at a station as their files have them, the train waiting on its slowest car.
             if (coasters[ride_index] && !ride.trains.empty())
             {
@@ -511,7 +512,7 @@ int main(int argc, char** argv)
             const auto lap = coasters[ride_index] ? simulation::lap_seconds(*coasters[ride_index]) : std::nullopt;
             if (ride.stats.last_lap)
             {
-                const simulation::Ratings ours = simulation::rate(simulation::builtin_rating_model(), ride.base.symbol, *ride.stats.last_lap);
+                const simulation::Ratings ours = simulation::rate(&simulation::builtin_rating_model(), ride.base.symbol, &*ride.stats.last_lap);
                 out.info("  rated {:.1f}/{:.1f}/{:.1f} from its test, saved {:.1f}/{:.1f}/{:.1f}", static_cast<f64>(ours.excitement), static_cast<f64>(ours.intensity), static_cast<f64>(ours.nausea), static_cast<f64>(ride.assessment.excitement), static_cast<f64>(ride.assessment.intensity), static_cast<f64>(ride.assessment.nausea));
             }
             out.info(
@@ -553,7 +554,7 @@ int main(int argc, char** argv)
     }
 
     // 6. The rides, and what joins them to the paths and each other.
-    const auto ride_entities = simulation::import_rides(world, *rides, timings, coasters, guests_room);
+    const auto ride_entities = simulation::import_rides(&world, &*rides, timings, coasters, guests_room);
     usize untested = 0;
     for (usize i = 0; i < ride_entities.size(); ++i)
         if (auto* cycle = ride_entities[i] == entt::null || !track_rules[i] ? nullptr : world.registry.try_get<simulation::CycleRide>(ride_entities[i]))
@@ -561,9 +562,9 @@ int main(int argc, char** argv)
             cycle->untested = park::track::awaits_first_lap(&(*track_rules[i]), &rides->rides[i]);
             untested += cycle->untested;
         }
-    simulation::bar_children(world, ride_entities, flags);
-    simulation::import_boats(world, *rides, ride_entities, courses, world_model->terrain, world_model->water.bodies);
-    simulation::link_stations(world, ride_entities, courses, world_model->terrain);
+    simulation::bar_children(&world, ride_entities, flags);
+    simulation::import_boats(&world, &*rides, ride_entities, courses, &world_model->terrain, world_model->water.bodies);
+    simulation::link_stations(&world, ride_entities, courses, &world_model->terrain);
     const auto ride_count = static_cast<usize>(std::ranges::count_if(ride_entities, [](entt::entity e) { return e != entt::null; }));
 
     // 7. How far the paths' heights are from where the save stands its guests, as a check on both.
@@ -578,41 +579,41 @@ int main(int argc, char** argv)
     }
 
     // 8. Guests where the save left them, then staff, litter and the objects round the paths.
-    const usize walking = simulation::start_guests(world);
-    const usize queued = simulation::keep_saved_queue_order(world, *people, guests, *rides, ride_entities);
-    const usize seated = simulation::board_saved_riders(world, *people, guests, *rides, ride_entities);
-    const usize swimmers = simulation::resume_saved_swimmers(world, *people, guests);
-    const usize parties = simulation::import_parties(world, *people, guests);
+    const usize walking = simulation::start_guests(&world);
+    const usize queued = simulation::keep_saved_queue_order(&world, &*people, guests, &*rides, ride_entities);
+    const usize seated = simulation::board_saved_riders(&world, &*people, guests, &*rides, ride_entities);
+    const usize swimmers = simulation::resume_saved_swimmers(&world, &*people, guests);
+    const usize parties = simulation::import_parties(&world, &*people, guests);
     const auto park_model = save::model::load_park(&*file, &index);
-    const simulation::park::ParkState state = simulation::park::park_state(park_model ? &*park_model : nullptr, *world_model);
-    const usize litter = simulation::import_litter(world, *people, state.time);
-    const usize items = simulation::import_path_items(world, world_model->objects, world_model->bins, world_model->benches, world_model->signs);
-    const auto staff = simulation::import_staff(world, *people);
-    const usize facilities = simulation::import_facilities(world, *rides, [&](const save::model::Ride& ride) -> std::optional<u32> {
+    const simulation::park::ParkState state = simulation::park::park_state(park_model ? &*park_model : nullptr, &*world_model);
+    const usize litter = simulation::import_litter(&world, &*people, state.time);
+    const usize items = simulation::import_path_items(&world, world_model->objects, world_model->bins, world_model->benches, world_model->signs);
+    const auto staff = simulation::import_staff(&world, &*people);
+    const usize facilities = simulation::import_facilities(&world, &*rides, [&](const save::model::Ride& ride) -> std::optional<u32> {
         const auto found = facility_kinds.find(ride.base.id);
         return found != facility_kinds.end() ? std::optional(found->second) : std::nullopt;
     });
-    const usize galleries = simulation::import_galleries(world, *rides, world_model->enclosures);
-    simulation::import_scenery(world, world_model->objects, [&](const save::model::PlacedObject& o) {
+    const usize galleries = simulation::import_galleries(&world, &*rides, &world_model->enclosures);
+    simulation::import_scenery(&world, world_model->objects, [&](const save::model::PlacedObject& o) {
         const auto found = scenery.find(o.id);
         return found != scenery.end() ? found->second : 0.0f;
     });
-    const usize sight_count = simulation::import_sights(world, world_model->objects, [&](const save::model::PlacedObject& o) {
+    const usize sight_count = simulation::import_sights(&world, world_model->objects, [&](const save::model::PlacedObject& o) {
         const auto found = sights.find(o.id);
         return found != sights.end() ? std::optional(found->second) : std::nullopt;
     });
     const bool gate = simulation::import_gate(
-                          world, world_model->objects,
+                          &world, world_model->objects,
                           [&](const save::model::PlacedObject& o) {
                               const auto found = gates.find(o.id);
                               return found != gates.end() ? std::optional(found->second) : std::nullopt;
                           })
         != entt::null;
-    simulation::keep_staff_in(world, world_model->terrain);
+    simulation::keep_staff_in(&world, &world_model->terrain);
     if (park_model && park_model->group_mix)
-        simulation::import_party_mix(world, *park_model->group_mix);
-    const usize uses = simulation::resume_saved_uses(world, *people, guests, staff, world_model->use_points, carried);
-    simulation::import_passport_rules(world, *people, world_model->use_points, carried);
+        simulation::import_party_mix(&world, &*park_model->group_mix);
+    const usize uses = simulation::resume_saved_uses(&world, &*people, guests, staff, world_model->use_points, &carried);
+    simulation::import_passport_rules(&world, &*people, world_model->use_points, &carried);
     out.info("facilities {:d}  galleries {:d}  sights {:d}  gate {}  guests back at a use {:d}", facilities, galleries, sight_count, gate ? "yes" : "none", uses);
 
     // 9. The park's time of day, as its file left it, run through every hour.
@@ -659,7 +660,7 @@ int main(int argc, char** argv)
     // 12. The park's own weather, unless another is asked for, its money and what draws guests in.
     world.registry.ctx().insert_or_assign(simulation::Daylight { day.time });
     {
-        auto& sky = world.registry.ctx().insert_or_assign(simulation::park::guest_weather(state));
+        auto& sky = world.registry.ctx().insert_or_assign(simulation::park::guest_weather(&state));
         const bool has_finance = park_model && park_model->has_finance;
         const i64 fee = has_finance ? park_model->finance.entrance_fee : 0;
         world.registry.ctx().insert_or_assign(simulation::Charges { .loan = state.loan, .rate = has_finance ? park_model->finance.interest_rate_percent : 0 });
@@ -669,9 +670,9 @@ int main(int argc, char** argv)
         else if (weather == "hot" || weather == "cold")
             sky = simulation::Weather { .sunny = weather == "hot", .temperature = { weather == "hot" ? 35.0f : 2.0f } };
         out.info("weather: {}{}{}, {:.0f} degrees; {:.1f} guests an hour come in", sky.rain ? "rain" : "dry", sky.storm ? " (storm)" : "", sky.sunny ? ", sunny" : "", static_cast<f64>(sky.temperature.value), simulation::arrivals_per_second(sky) * 3600);
-        const u32 ideal = simulation::ideal_guests(world);
-        const units::Money fair = simulation::fair_entrance_fee(world);
-        out.info("room for {:d} guests; entrance fee {:d} against {:d} fair; arrivals x{:.2f} with the park empty", ideal, static_cast<i64>(fee), static_cast<i64>(fair.value), simulation::drawn(draw, 0, ideal, fair));
+        const u32 ideal = simulation::ideal_guests(&world);
+        const units::Money fair = simulation::fair_entrance_fee(&world);
+        out.info("room for {:d} guests; entrance fee {:d} against {:d} fair; arrivals x{:.2f} with the park empty", ideal, static_cast<i64>(fee), static_cast<i64>(fair.value), simulation::drawn(&draw, 0, ideal, fair));
     }
 
     // 13. What came over, all told.
@@ -796,7 +797,7 @@ int main(int argc, char** argv)
         for (const auto [e, member, stride, area] : world.registry.view<const simulation::Staff, const simulation::Stride, const simulation::staff::Patrol>().each())
             strays += member.ride == entt::null && stride.route.empty() && stride.from != stride.to && !area.covers(world.paths.nodes()[stride.to.value].tile);
         const auto hour = static_cast<i32>(day.time * simulation::kHoursPerDay);
-        simulation::advance(day, simulation::kTickSeconds);
+        simulation::advance(&day, simulation::kTickSeconds);
         world.registry.ctx().insert_or_assign(simulation::Daylight { day.time });
         if (const auto now = static_cast<i32>(day.time * simulation::kHoursPerDay); now != hour)
         {
@@ -812,13 +813,13 @@ int main(int argc, char** argv)
             const auto& turnstile = world.registry.ctx().emplace<simulation::Turnstile>();
             out.info("{:02d}:00{} in the park: {:d} children, {:d} teens, {:d} adults; came {:d}/{:d}/{:d}, went {:d}/{:d}/{:d}; at a pool {:d}, going to one {:d}", now, simulation::is_night(day.time) ? " (dark)" : "", in[0], in[1], in[2], turnstile.in[0], turnstile.in[1], turnstile.in[2], turnstile.out[0], turnstile.out[1], turnstile.out[2], swimming, to_pool);
         }
-        profiling::section("Step", [&] { simulation::step(world, core::maybe(workers.get())); });
+        profiling::section("Step", [&] { simulation::step(&world, core::maybe(workers.get())); });
         profiling::capture_frame();
         if (hash_every > 0u && world.tick % *hash_every == 0)
-            out.info("hash tick {:d}: {:016x}", world.tick, simulation::fingerprint(world));
+            out.info("hash tick {:d}: {:016x}", world.tick, simulation::fingerprint(&world));
         if (std::ranges::contains(reload_at, world.tick))
         {
-            for (const std::string_view lost : simulation::untagged_components(world.registry))
+            for (const std::string_view lost : simulation::untagged_components(&world.registry))
                 out.warning("reload at tick {:d}: {} is not kept", world.tick, lost);
             const auto bytes = parkfile::write_park_file(&world);
             if (const auto read = parkfile::read_park_file(bytes, &world); !read)
@@ -860,7 +861,7 @@ int main(int argc, char** argv)
     {
         const f64 took = std::chrono::duration<f64>(std::chrono::steady_clock::now() - start).count();
         if (hash_every)
-            out.info("hash end tick {:d}: {:016x}", world.tick, simulation::fingerprint(world));
+            out.info("hash end tick {:d}: {:016x}", world.tick, simulation::fingerprint(&world));
         out.info("ran {:d} ticks ({:.0f} s of park time) in {:.3f} s, {:.1f} us a tick", steps, seconds, took, took * 1e6 / std::max(steps, 1u));
         if (profile)
         {
@@ -926,7 +927,7 @@ int main(int argc, char** argv)
         }
         const auto* vandalism = r.ctx().find<simulation::Vandalism>();
         out.info("litter: {:d} lying on {:d} tiles (most {:d}), {:d} dropped, {:d} swept; bins {:.0f} of {:.0f} full, emptied {:d} times", r.view<const simulation::Litter>().size(), lying.size(), lying.empty() ? 0 : std::ranges::max(lying | std::views::values), tally.dropped, tally.swept, static_cast<f64>(held), static_cast<f64>(room), tally.emptied);
-        out.info("vandalism: {:d} broken, {:d} mended, {:d} warnings; old litter for the rating {:d}", vandalism ? vandalism->broken : 0, tally.mended, vandalism ? vandalism->warnings : 0, simulation::old_litter(world));
+        out.info("vandalism: {:d} broken, {:d} mended, {:d} warnings; old litter for the rating {:d}", vandalism ? vandalism->broken : 0, tally.mended, vandalism ? vandalism->warnings : 0, simulation::old_litter(&world));
     }
 
     // 20. Weather, shelter and what was sold for it.
@@ -1045,7 +1046,7 @@ int main(int argc, char** argv)
         usize away = 0; // Patrolled staff outside their area now
         for (const auto [s, stride, area] : r.view<const simulation::Stride, const simulation::staff::Patrol>().each())
             away += !area.covers(world.paths.nodes()[stride.to.value].tile);
-        out.info("patrols: {:d} staff on 9x9 areas; {:d} ticks walking outside on no job; litter {:d} on handymen's areas, {:d} off them; {:d} outside their area now; paths no handyman patrols {:d}, no mechanic {:d}", patrolled, strays, on, off, away, simulation::staff::uncovered_paths(world, simulation::StaffRole::Handyman), simulation::staff::uncovered_paths(world, simulation::StaffRole::Mechanic));
+        out.info("patrols: {:d} staff on 9x9 areas; {:d} ticks walking outside on no job; litter {:d} on handymen's areas, {:d} off them; {:d} outside their area now; paths no handyman patrols {:d}, no mechanic {:d}", patrolled, strays, on, off, away, simulation::staff::uncovered_paths(&world, simulation::StaffRole::Handyman), simulation::staff::uncovered_paths(&world, simulation::StaffRole::Mechanic));
     }
 
     // 25. The rides' upkeep, then the park's cash over the run.

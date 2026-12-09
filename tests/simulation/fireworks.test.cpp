@@ -73,7 +73,8 @@ TEST_CASE("a party stops together for a shot")
     const entt::entity a = park.guest({ 2, 0 });
     const entt::entity b = park.guest({ 3, 0 });
     const entt::entity c = park.guest({ 4, 0 });
-    park.party({ a, b, c });
+    const auto vector_2 = std::vector<entt::entity> { a, b, c };
+    park.party(&vector_2);
     auto& r = park.world().registry;
     park.run(1);
     REQUIRE(park.run_until(

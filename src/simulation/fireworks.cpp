@@ -24,22 +24,22 @@ namespace rct3::simulation
     {
         /// What a watcher thinks of their display: of what they saw most of, fireworks before lasers before water on
         /// a tie; well when it ran to its end, let down when it was cut short.
-        ThoughtKind thought_of(const FireworkWatcher& watcher, bool ended)
+        ThoughtKind thought_of(const FireworkWatcher* watcher, bool ended)
         {
             constexpr std::array<std::pair<ThoughtKind, ThoughtKind>, 3> kBySight { {
                 { ThoughtKind::GreatFireworks, ThoughtKind::BoringFireworks },
                 { ThoughtKind::LasersGood, ThoughtKind::LasersBad },
                 { ThoughtKind::WaterShowGood, ThoughtKind::WaterShowBad },
             } };
-            const auto most = static_cast<usize>(std::ranges::max_element(watcher.seen) - watcher.seen.begin());
+            const auto most = static_cast<usize>(std::ranges::max_element(watcher->seen) - watcher->seen.begin());
             return ended ? kBySight[most].first : kBySight[most].second;
         }
     } // namespace
 
-    void watch_fireworks(SimWorld& world)
+    void watch_fireworks(SimWorld* world)
     {
-        entt::registry& r = world.registry;
-        const f32 now = static_cast<f32>(world.tick) * kTickSeconds;
+        entt::registry& r = world->registry;
+        const f32 now = static_cast<f32>(world->tick) * kTickSeconds;
         const auto* show = r.ctx().find<FireworkShow>();
         const auto stages = r.view<const Stage, const CycleRide>();
         const auto playing = [&](entt::entity stage) { return stages.contains(stage) && stages.get<const CycleRide>(stage).phase == RidePhase::Running; };
@@ -127,12 +127,12 @@ namespace rct3::simulation
             else if (watcher.let_down)
             {
                 over = --*watcher.let_down == 0;
-                thought = thought_of(watcher, false);
+                thought = thought_of(&watcher, false);
             }
             else if (show != nullptr && std::ranges::contains(show->ended, watcher.display))
             {
                 over = true;
-                thought = thought_of(watcher, true);
+                thought = thought_of(&watcher, true);
             }
             else if (show == nullptr || !std::ranges::contains(show->playing, watcher.display))
                 watcher.let_down = static_cast<u32>(random::between(&r.get<Dice>(g).state, static_cast<i64>(ticks(kLetDownLeast.value)), static_cast<i64>(ticks(kLetDownMost.value))));
@@ -146,7 +146,7 @@ namespace rct3::simulation
                 const bool cheers = watcher.stage != entt::null || (!watcher.let_down && mood->happiness.value > kCheerAbove.value);
                 if (cheers)
                     r.emplace_or_replace<Gesture>(g, GestureKind::Cheer, kTuning.gestures.shown.value);
-                think(r, g, thought, watcher.stage, now);
+                think(&r, g, thought, watcher.stage, now);
             }
             r.remove<FireworkWatcher>(g);
         }

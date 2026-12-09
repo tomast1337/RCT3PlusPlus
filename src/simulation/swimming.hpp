@@ -99,23 +99,23 @@ namespace rct3::simulation
     };
 
     /// How dirty a pool looks, in the six steps the pool's window names, cleanest first.
-    [[nodiscard]] usize dirt_step(const SwimPool& pool);
+    [[nodiscard]] usize dirt_step(const SwimPool* pool);
 
     /// Whether `at` is over the open water of the square `square` of `pool`'s water, `tile` across.
-    [[nodiscard]] bool open_water(const SwimPool& pool, usize square, glm::vec3 at, f32 tile);
+    [[nodiscard]] bool open_water(const SwimPool* pool, usize square, glm::vec3 at, f32 tile);
 
     /// Where something going straight across `pool` (its squares `tile` across) from `from` to `to` is stopped by
     /// its walls: once over its open water, at the last of it on the way; `to` if it never comes out of it.
-    [[nodiscard]] glm::vec2 pool_stop(const SwimPool& pool, glm::vec2 from, glm::vec2 to, f32 tile);
+    [[nodiscard]] glm::vec2 pool_stop(const SwimPool* pool, glm::vec2 from, glm::vec2 to, f32 tile);
 
     /// The walk of `pool` (its squares `tile` across) that `at` is on, the one nearest its height where squares are
     /// stacked; off them, the nearest whose middle is within kTuning.pools.platform squares across and two height
     /// units `level` high, as a slide's station is from the path beside its platform. None further off.
-    [[nodiscard]] std::optional<usize> pool_walk_at(const SwimPool& pool, glm::vec3 at, f32 tile, f32 level);
+    [[nodiscard]] std::optional<usize> pool_walk_at(const SwimPool* pool, glm::vec3 at, f32 tile, f32 level);
 
     /// Of each walk of `pool`, the one before it on the shortest way there from `from` over the joins, crossing no
     /// square that is only gone to; `from` for itself, none where it cannot be reached.
-    [[nodiscard]] std::vector<std::optional<usize>> pool_ways(const SwimPool& pool, usize from);
+    [[nodiscard]] std::vector<std::optional<usize>> pool_ways(const SwimPool* pool, usize from);
 
     /// The cleaning fluids a changing room may keep its pool clean with, mildest first.
     enum class PoolFluid : u8
@@ -259,7 +259,7 @@ namespace rct3::simulation
     };
 
     /// The changing room of the pool complex whose water, paving or spa pool lies under `point`, if any.
-    [[nodiscard]] std::optional<entt::entity> pool_door_at(const SimWorld& world, glm::vec3 point);
+    [[nodiscard]] std::optional<entt::entity> pool_door_at(const SimWorld* world, glm::vec3 point);
 
     /// Where a pool ride's station joins a pool complex.
     struct PoolJoin
@@ -272,20 +272,20 @@ namespace rct3::simulation
     /// pool path or path stairs lie on a square along one of the station's sides, at its level, the nearest when
     /// several do, the track standing up to `raised` over it (a slide's over its platform's deck). Pool rides have no
     /// entrance or exit: their guests board from that square and get off onto it.
-    [[nodiscard]] std::optional<PoolJoin> pool_beside(const SimWorld& world, std::span<const glm::vec3> station, f32 raised = 0);
+    [[nodiscard]] std::optional<PoolJoin> pool_beside(const SimWorld* world, std::span<const glm::vec3> station, f32 raised = 0);
 
     /// The pool complex (its SwimPool) a pool ride belongs to: a lazy river by its joined stations, a slide climbed
     /// on foot by its foot, a slide ending in a pool by that pool, and a slide with no entrance of its own going
     /// round back to its station by the complex its station joins. None for every other ride.
-    [[nodiscard]] std::optional<entt::entity> pool_ride_pool(const SimWorld& world, entt::entity ride);
+    [[nodiscard]] std::optional<entt::entity> pool_ride_pool(const SimWorld* world, entt::entity ride);
 
     /// Whether `person` wears their swimwear now: inside a pool complex, from changing into it till changing
     /// back, and held or falling out of one till they land; their clothes everywhere else.
-    [[nodiscard]] bool in_swimwear(const entt::registry& r, entt::entity person);
+    [[nodiscard]] bool in_swimwear(const entt::registry* r, entt::entity person);
 
     /// One tick of the pools: changing rooms use up their cleaning fluid, swimmers change, swim and dive, and
     /// riders float round lazy rivers and climb and slide down the slides climbed on foot. Times each phase on
     /// `phase`.
-    void step_pools(SimWorld& world, std::optional<profiling::Scope>& phase);
+    void step_pools(SimWorld* world, std::optional<profiling::Scope>& phase);
 
 } // namespace rct3::simulation

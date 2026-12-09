@@ -37,27 +37,27 @@ namespace rct3::simulation
     };
 
     /// The challenge waiting on the player's answer, by its place in `set.challenges`.
-    [[nodiscard]] std::optional<usize> challenge_offered(const save::model::ObjectiveSet& set);
+    [[nodiscard]] std::optional<usize> challenge_offered(const save::model::ObjectiveSet* set);
 
     /// Whether challenge `c` may still be put off: only once.
-    [[nodiscard]] bool may_postpone(const save::model::Challenge& c) noexcept;
+    [[nodiscard]] bool may_postpone(const save::model::Challenge* c) noexcept;
 
     /// Answers offered challenge `which` of `set`. Taken on, its time limit starts and its goals count sales
     /// from nought.
-    void answer_challenge(save::model::ObjectiveSet& set, usize which, ChallengeAnswer answer);
+    void answer_challenge(save::model::ObjectiveSet* set, usize which, ChallengeAnswer answer);
 
     /// Moves the challenges of `set` on by `elapsed` game seconds, the park standing as `figures` says: counts
     /// down to the next offer and judges the one running, posting a week's warning or a failure to `messages`.
     /// Returns the challenge just met, by its place, whose prizes are then the player's.
-    std::optional<usize> step_challenges(save::model::ObjectiveSet& set, const ParkFigures& figures, f32 elapsed, park::ParkMessages& messages);
+    std::optional<usize> step_challenges(save::model::ObjectiveSet* set, const ParkFigures* figures, f32 elapsed, park::ParkMessages* messages);
 
     /// Counts the sale of `item` (a carried item's symbol; empty when not known) at a stall of kind `stall` to the
     /// items-bought goals of the challenge running.
-    void count_sale(save::model::ObjectiveSet& set, std::string_view stall, std::string_view item);
+    void count_sale(save::model::ObjectiveSet* set, std::string_view stall, std::string_view item);
 
     /// Gives challenge `c`'s prizes: cash booked as prize money in `finance`'s ledger (`kept` as for park::book),
     /// a research boost added to `research`'s, and publicity, which draws more parties until
     /// `set.publicity_until`.
-    void give_challenge_prizes(park::ParkState& park, save::model::Finance& finance, std::optional<i64>& kept, Research& research, save::model::ObjectiveSet& set, const save::model::Challenge& c);
+    void give_challenge_prizes(park::ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, Research* research, save::model::ObjectiveSet* set, const save::model::Challenge* c);
 
 } // namespace rct3::simulation

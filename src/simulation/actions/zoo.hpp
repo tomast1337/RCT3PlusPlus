@@ -135,39 +135,39 @@ namespace rct3::simulation::actions
     /// taking them out, what keeps enclosures out, animal houses and the animals.
     /// shortcut: lakes and the rest of an item over several tiles are not kept whole; keep them so once
     /// enclosures may hold water.
-    [[nodiscard]] std::vector<bool> enclosure_kept_tiles(const World& world, std::string_view fence);
+    [[nodiscard]] std::vector<bool> enclosure_kept_tiles(const World* world, std::string_view fence);
 
     /// Gives the animal house just placed as `house` (a placed object's id) its troughs and keeper, and its
     /// keeper's hut beside it, on a free tile of its enclosure, when its model is read.
-    void house_animals(World& world, u64 house);
+    void house_animals(World* world, u64 house);
 
-    [[nodiscard]] Outcome check(const World& world, const BuyAnimal& action);
-    void apply(World& world, const BuyAnimal& action);
-    [[nodiscard]] Outcome check(const World& world, const Enclose& action);
-    void apply(World& world, const Enclose& action);
-    [[nodiscard]] Outcome check(const World& world, const SellAnimal& action);
-    void apply(World& world, const SellAnimal& action);
-    [[nodiscard]] Outcome check(const World& world, const ReleaseAnimal& action);
-    void apply(World& world, const ReleaseAnimal& action);
-    [[nodiscard]] Outcome check(const World& world, const TranquiliseAnimal& action);
-    void apply(World& world, const TranquiliseAnimal& action);
-    [[nodiscard]] Outcome check(const World& world, const OpenCrate& action);
-    void apply(World& world, const OpenCrate& action);
-    [[nodiscard]] Outcome check(const World& world, const RenameAnimal& action);
-    void apply(World& world, const RenameAnimal& action);
-    [[nodiscard]] Outcome check(const World& world, const CallKeeper& action);
-    void apply(World& world, const CallKeeper& action);
-    [[nodiscard]] Outcome check(const World& world, const FeedAnimals& action);
-    void apply(World& world, const FeedAnimals& action);
-    [[nodiscard]] Outcome check(const World& world, const PickUp& action);
-    void apply(World& world, const PickUp& action);
-    [[nodiscard]] Outcome check(const World& world, const SetDown& action);
-    void apply(World& world, const SetDown& action);
-    [[nodiscard]] Outcome check(const World& world, const PlaceToy& action);
-    void apply(World& world, const PlaceToy& action);
-    [[nodiscard]] Outcome check(const World& world, const RemoveToy& action);
-    void apply(World& world, const RemoveToy& action);
-    [[nodiscard]] Outcome check(const World& world, const SetAdoptionFee& action);
-    void apply(World& world, const SetAdoptionFee& action);
+    [[nodiscard]] Outcome check(const World* world, const BuyAnimal* action);
+    void apply(World* world, const BuyAnimal* action);
+    [[nodiscard]] Outcome check(const World* world, const Enclose* action);
+    void apply(World* world, const Enclose* action);
+    [[nodiscard]] Outcome check(const World* world, SellAnimal action);
+    void apply(World* world, SellAnimal action);
+    [[nodiscard]] Outcome check(const World* world, ReleaseAnimal action);
+    void apply(World* world, ReleaseAnimal action);
+    [[nodiscard]] Outcome check(const World* world, TranquiliseAnimal action);
+    void apply(World* world, TranquiliseAnimal action);
+    [[nodiscard]] Outcome check(const World* world, OpenCrate action);
+    void apply(World* world, OpenCrate action);
+    [[nodiscard]] Outcome check(const World* world, const RenameAnimal* action);
+    void apply(World* world, const RenameAnimal* action);
+    [[nodiscard]] Outcome check(const World* world, CallKeeper action);
+    void apply(World* world, CallKeeper action);
+    [[nodiscard]] Outcome check(const World* world, FeedAnimals action);
+    void apply(World* world, FeedAnimals action);
+    [[nodiscard]] Outcome check(const World* world, const PickUp* action);
+    void apply(World* world, const PickUp* action);
+    [[nodiscard]] Outcome check(const World* world, SetDown action);
+    void apply(World* world, SetDown action);
+    [[nodiscard]] Outcome check(const World* world, const PlaceToy* action);
+    void apply(World* world, const PlaceToy* action);
+    [[nodiscard]] Outcome check(const World* world, RemoveToy action);
+    void apply(World* world, RemoveToy action);
+    [[nodiscard]] Outcome check(const World* world, SetAdoptionFee action);
+    void apply(World* world, SetAdoptionFee action);
 
 } // namespace rct3::simulation::actions

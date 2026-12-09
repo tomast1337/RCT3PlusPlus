@@ -28,15 +28,15 @@ namespace rct3::simulation::actions
         bool tell = true; ///< Whether the player is told why, when it cannot be; the park's list puts each it can
     };
 
-    [[nodiscard]] Outcome check(const World& world, const SetAttractionState& action);
-    void apply(World& world, const SetAttractionState& action);
+    [[nodiscard]] Outcome check(const World* world, SetAttractionState action);
+    void apply(World* world, SetAttractionState action);
 
     /// Puts an attraction in `state`, the running park with it: open lets guests on, testing runs it empty. A broken
     /// one stays shut until mended, opening once it is.
-    void put_in_state(SimWorld& sim, save::model::AttractionCommon& attraction, save::model::AttractionState state);
+    void put_in_state(SimWorld* sim, save::model::AttractionCommon* attraction, save::model::AttractionState state);
 
     /// Why attraction `ref` cannot be put in `state`, as a string key: a ride by its track and doors (`building` the
     /// ride under construction, if any), a stall when its menu is empty; nothing when it can.
-    [[nodiscard]] std::optional<std::string> state_refusal(const save::model::RideModel& rides, const SimWorld& sim, const std::vector<rct3::park::track::TrackRules>& track_rules, const std::vector<std::optional<rct3::park::track::TrackCourse>>& courses, const rct3::park::pools::PoolMap& pools, std::optional<save::model::RideIndex> building, rct3::park::AttractionRef ref, save::model::AttractionState state);
+    [[nodiscard]] std::optional<std::string> state_refusal(const save::model::RideModel* rides, const SimWorld* sim, const std::vector<rct3::park::track::TrackRules>* track_rules, const std::vector<std::optional<rct3::park::track::TrackCourse>>* courses, const rct3::park::pools::PoolMap* pools, std::optional<save::model::RideIndex> building, rct3::park::AttractionRef ref, save::model::AttractionState state);
 
 } // namespace rct3::simulation::actions

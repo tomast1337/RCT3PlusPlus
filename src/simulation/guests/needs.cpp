@@ -48,7 +48,7 @@ namespace rct3::simulation::guests
             for (usize i = begin; i < end; ++i)
             {
                 auto [needs, mood] = view.get<Needs, Mood>(guests[i]);
-                mood.nausea.value = clamp01(mood.nausea.value - kTuning.sickness.settle.value * dt / (eating(r, guests[i]) ? kTuning.sickness.full_stomach.value : 1));
+                mood.nausea.value = clamp01(mood.nausea.value - kTuning.sickness.settle.value * dt / (eating(&r, guests[i]) ? kTuning.sickness.full_stomach.value : 1));
                 needs.thirst.value = clamp01(needs.thirst.value + kTuning.needs.thirst.value * thirst * dt);
                 needs.hunger.value = clamp01(needs.hunger.value + kTuning.needs.hunger.value * hunger * dt);
                 // A bite now and then of what they bought, until it is gone.

@@ -40,44 +40,44 @@ namespace rct3::simulation
         return award_is_fine(kind) ? "Award_Fine" : "Award_Award";
     }
 
-    bool award_earned(i32 kind, const AwardFigures& f, u32 lately, random::RandomState& dice)
+    bool award_earned(i32 kind, const AwardFigures* f, u32 lately, random::RandomState* dice)
     {
         const auto had = [&](std::initializer_list<i32> kinds) { return std::ranges::any_of(kinds, [&](i32 k) { return (lately & (1u << k)) != 0; }); };
         using enum ThoughtKind;
         const auto count = [&](ThoughtKind thought) {
-            const auto found = f.thoughts.find(thought);
-            return found != f.thoughts.end() ? found->second : 0;
+            const auto found = f->thoughts.find(thought);
+            return found != f->thoughts.end() ? found->second : 0;
         };
-        const auto share = [&](ThoughtKind thought) { return f.guests > 0 ? static_cast<f32>(count(thought)) / static_cast<f32>(f.guests) : 0.0f; };
-        const auto rand = [&] { return static_cast<f32>(random::unit(&dice)); };
+        const auto share = [&](ThoughtKind thought) { return f->guests > 0 ? static_cast<f32>(count(thought)) / static_cast<f32>(f->guests) : 0.0f; };
+        const auto rand = [&] { return static_cast<f32>(random::unit(dice)); };
         // Litter, vandalism and sick lying about, as guests see it.
         const i32 litter = count(Litter) + count(Vandalism) + count(Vomit);
         const f32 litter_share = share(Litter) + share(Vandalism) + share(Vomit);
-        const auto rides = static_cast<i32>(f.downtime.size());
+        const auto rides = static_cast<i32>(f->downtime.size());
         constexpr i32 kGuestsPerFacility = 128; ///< Guests one food stall or toilet serves, for the awards that count them
-        const auto down_over = [&](f32 percent) { return static_cast<i32>(std::ranges::count_if(f.downtime, [&](f32 d) { return d > percent; })); };
+        const auto down_over = [&](f32 percent) { return static_cast<i32>(std::ranges::count_if(f->downtime, [&](f32 d) { return d > percent; })); };
         switch (kind)
         {
             case 0: // Tidiest
-                return !had({ 1, 7 }) && f.guests >= 200 && static_cast<f32>(f.guests) >= rand() * 500 && f.guests >= 10 * f.old_litter && share(ReallyTidy) > 1.0f / 64 && litter <= 5;
+                return !had({ 1, 7 }) && f->guests >= 200 && static_cast<f32>(f->guests) >= rand() * 500 && f->guests >= 10 * f->old_litter && share(ReallyTidy) > 1.0f / 64 && litter <= 5;
             case 1: // Most untidy
                 return !had({ 0, 8, 10 }) && litter_share >= 1.0f / 16;
             case 2: // Worst value
-                return !had({ 3 }) && f.fee_charged && f.entrance_fee > f.fair_fee;
+                return !had({ 3 }) && f->fee_charged && f->entrance_fee > f->fair_fee;
             case 3: // Best value
-                return !had({ 2, 7 }) && f.fee_charged && f.fair_fee >= units::Money { 100 } && static_cast<f32>(f.entrance_fee.value + 10) < static_cast<f32>(f.fair_fee.value) * 0.5f;
+                return !had({ 2, 7 }) && f->fee_charged && f->fair_fee >= units::Money { 100 } && static_cast<f32>(f->entrance_fee.value + 10) < static_cast<f32>(f->fair_fee.value) * 0.5f;
             case 4: // Best food
-                return !had({ 5 }) && share(Hungry) <= 0.25f && f.food_stalls >= 7 && f.food_kinds >= 4 && f.stalls * kGuestsPerFacility >= f.guests;
+                return !had({ 5 }) && share(Hungry) <= 0.25f && f->food_stalls >= 7 && f->food_kinds >= 4 && f->stalls * kGuestsPerFacility >= f->guests;
             case 5: // Worst food
-                return !had({ 4 }) && f.food_kinds <= 4 && f.stalls * kGuestsPerFacility <= f.guests && share(Hungry) > 0.3f;
+                return !had({ 4 }) && f->food_kinds <= 4 && f->stalls * kGuestsPerFacility <= f->guests && share(Hungry) > 0.3f;
             case 6: // Most thrilling
-                return !had({ 7 }) && f.thrilling >= 6;
+                return !had({ 7 }) && f->thrilling >= 6;
             case 7: // Most disappointing
             {
                 f32 let_down = 0;
                 for (const ThoughtKind thought : { NoPools, MoreRides, NotPaying, AttackedBySeagull, NotPayingToilet, RideNotSafe, PoolBad, Vandalism })
                     let_down += share(thought);
-                return !had({ 3 }) && f.rating <= 500 && let_down > 0.25f;
+                return !had({ 3 }) && f->rating <= 500 && let_down > 0.25f;
             }
             case 8: // Most beautiful
                 return !had({ 1, 7 }) && share(GreatScenery) > 1.0f / 128 && litter <= 15;
@@ -89,26 +89,26 @@ namespace rct3::simulation
                 constexpr i32 kSick = 5;         ///< Guests feeling sick, at most
                 constexpr i32 kDangers = 1;      ///< Dangerous happenings, at most
                 constexpr f32 kReliability = 72; ///< Average reliability, more than
-                return !had({ 22, 23, 24, 25 }) && static_cast<f32>(f.guests) >= rand() * kGuests && rides >= kRides && static_cast<f32>(rides) >= rand() * kManyRides && count(Vandalism) <= kSick && f.coaster_dangers + f.pool_dangers <= kDangers && f.crashed == 0 && f.reliability > kReliability;
+                return !had({ 22, 23, 24, 25 }) && static_cast<f32>(f->guests) >= rand() * kGuests && rides >= kRides && static_cast<f32>(rides) >= rand() * kManyRides && count(Vandalism) <= kSick && f->coaster_dangers + f->pool_dangers <= kDangers && f->crashed == 0 && f->reliability > kReliability;
             }
             case 10: // Best staff
-                return !had({ 1 }) && litter <= 10 && f.every_staff_kind && f.staff * 32 > f.guests && down_over(25) == 0;
+                return !had({ 1 }) && litter <= 10 && f->every_staff_kind && f->staff * 32 > f->guests && down_over(25) == 0;
             case 11: // Best toilets
-                return f.toilets >= 4 && f.toilets * kGuestsPerFacility >= f.guests && share(Toilet) < 0.25f;
+                return f->toilets >= 4 && f->toilets * kGuestsPerFacility >= f->guests && share(Toilet) < 0.25f;
             case 12: // Best roller coasters
-                return !had({ 7 }) && f.coasters >= 6;
+                return !had({ 7 }) && f->coasters >= 6;
             case 13: // Best water rides
-                return f.water_rides >= 6;
+                return f->water_rides >= 6;
             case 14: // Best reliability
             {
                 constexpr i32 kRunning = 7;      ///< Rides running, at least
                 constexpr f32 kManyRunning = 25; ///< Past this a park always has enough
                 constexpr f32 kDown = 10;        ///< No ride out of action more of the time
                 constexpr f32 kReliability = 78; ///< Average reliability, more than
-                return !had({ 15 }) && f.running >= kRunning && static_cast<f32>(f.running) >= rand() * kManyRunning && down_over(kDown) == 0 && f.reliability > kReliability;
+                return !had({ 15 }) && f->running >= kRunning && static_cast<f32>(f->running) >= rand() * kManyRunning && down_over(kDown) == 0 && f->reliability > kReliability;
             }
             case 15: // Worst reliability
-                return !had({ 14 }) && rides >= 3 && static_cast<f32>(rides) >= rand() * 10 && (down_over(75) > 2 || down_over(30) > 6 || f.reliability < 40);
+                return !had({ 14 }) && rides >= 3 && static_cast<f32>(rides) >= rand() * 10 && (down_over(75) > 2 || down_over(30) > 6 || f->reliability < 40);
             case 16: // Themes, each named after its theme
             case 17:
             case 18:
@@ -120,8 +120,8 @@ namespace rct3::simulation
             {
                 constexpr i32 kThemed = 5; ///< Fitted: rides and stalls carrying the theme, at least
                 constexpr std::string_view kTheme = "Award_Theme_";
-                const auto found = f.themed.find(award_name(kind).substr(kTheme.size()));
-                return found != f.themed.end() && found->second >= kThemed;
+                const auto found = f->themed.find(award_name(kind).substr(kTheme.size()));
+                return found != f->themed.end() && found->second >= kThemed;
             }
             case 22: // Most unsanitary
                 return count(PoolBad) > 15;
@@ -131,12 +131,12 @@ namespace rct3::simulation
                 constexpr i32 kCoasterWeight = 5; ///< A coaster happening counts as this many at pools
                 constexpr i32 kDangerous = 25;    ///< Weighted happenings, at least
                 constexpr i32 kExtremely = 60;
-                return f.coaster_dangers * kCoasterWeight + f.pool_dangers >= (kind == 23 ? kDangerous : kExtremely);
+                return f->coaster_dangers * kCoasterWeight + f->pool_dangers >= (kind == 23 ? kDangerous : kExtremely);
             }
             case 24: // Most dangerous pools
             {
                 constexpr i32 kPools = 12; ///< Happenings at pools, at least
-                return f.pool_dangers >= kPools;
+                return f->pool_dangers >= kPools;
             }
             case 28: // Best animals
             {
@@ -146,7 +146,7 @@ namespace rct3::simulation
                 constexpr f32 kBest = 12;  ///< The sum the park must pass
                 f32 sum = 0;
                 // Each animal's part is weighed by its rarity; the sum so far drops its fraction as each is added.
-                for (const AwardFigures::Animal& a : f.animals)
+                for (const AwardFigures::Animal& a : f->animals)
                     sum = std::trunc(sum) + (a.health - kFit) * (a.health > kFit ? kGain : kLoss) * a.rarity;
                 return sum > kBest;
             }
@@ -155,7 +155,7 @@ namespace rct3::simulation
                 constexpr f32 kCutest = 10; ///< The sum the park must pass
                 f32 sum = 0;
                 // Young animals only: the rarer and the healthier, the cuter.
-                for (const AwardFigures::Animal& a : f.animals)
+                for (const AwardFigures::Animal& a : f->animals)
                     sum += a.young ? std::sqrt(a.rarity) * std::sqrt(a.health) : 0;
                 return sum > kCutest;
             }
@@ -163,7 +163,7 @@ namespace rct3::simulation
             {
                 constexpr f32 kPoorly = 0.4f; ///< Health under which an animal is neglected
                 constexpr i32 kMany = 4;      ///< Neglected animals the park gets away with
-                return std::ranges::count_if(f.animals, [&](const AwardFigures::Animal& a) { return a.health < kPoorly; }) > kMany;
+                return std::ranges::count_if(f->animals, [&](const AwardFigures::Animal& a) { return a.health < kPoorly; }) > kMany;
             }
             default:
                 return false;
@@ -182,7 +182,7 @@ namespace rct3::simulation
             std::map<std::string, f32, std::less<>> tiles { };
         };
 
-        std::vector<Surroundings> surroundings(const save::model::RideModel& rides, std::span<const save::model::PlacedObject> objects, std::span<const rct3::park::BuildItem> catalogue)
+        std::vector<Surroundings> surroundings(const save::model::RideModel* rides, std::span<const save::model::PlacedObject> objects, std::span<const rct3::park::BuildItem> catalogue)
         {
             constexpr f32 kReach = 6; ///< Fitted: tiles round a ride or stall its scenery counts within
             constexpr f32 kOwn = 8;   ///< Fitted: a ride or stall of the theme counts as this many tiles of its scenery
@@ -220,9 +220,9 @@ namespace rct3::simulation
                 const auto theme = theme_of.find(key(base.overlay_path));
                 attractions.push_back({ static_cast<f32>(spot->col), static_cast<f32>(spot->row), theme != theme_of.end() ? std::string_view(theme->second) : std::string_view { }, spot->object, base.id });
             };
-            for (const save::model::Ride& ride : rides.rides)
+            for (const save::model::Ride& ride : rides->rides)
                 add(ride.base, ride.stations);
-            for (const save::model::Stall& stall : rides.stalls)
+            for (const save::model::Stall& stall : rides->stalls)
                 add(stall.base, { });
             // Each ride and stall's tiles of each theme's scenery round it, its own theme first.
             std::vector<Surroundings> tiles(attractions.size());
@@ -251,7 +251,7 @@ namespace rct3::simulation
         }
     } // namespace
 
-    std::map<std::string, i32, std::less<>> themed_attractions(const save::model::RideModel& rides, std::span<const save::model::PlacedObject> objects, std::span<const rct3::park::BuildItem> catalogue)
+    std::map<std::string, i32, std::less<>> themed_attractions(const save::model::RideModel* rides, std::span<const save::model::PlacedObject> objects, std::span<const rct3::park::BuildItem> catalogue)
     {
         std::map<std::string, i32, std::less<>> themed;
         for (const Surroundings& round : surroundings(rides, objects, catalogue))
@@ -261,7 +261,7 @@ namespace rct3::simulation
         return themed;
     }
 
-    std::vector<u64> off_theme_attractions(const save::model::RideModel& rides, std::span<const save::model::PlacedObject> objects, std::span<const rct3::park::BuildItem> catalogue)
+    std::vector<u64> off_theme_attractions(const save::model::RideModel* rides, std::span<const save::model::PlacedObject> objects, std::span<const rct3::park::BuildItem> catalogue)
     {
         std::vector<u64> off;
         for (const Surroundings& round : surroundings(rides, objects, catalogue))
@@ -270,38 +270,38 @@ namespace rct3::simulation
         return off;
     }
 
-    std::vector<i32> award_month(save::model::Awards& awards, const AwardFigures& figures, random::RandomState& dice)
+    std::vector<i32> award_month(save::model::Awards* awards, const AwardFigures* figures, random::RandomState* dice)
     {
-        if (awards.months_before_start > 0)
+        if (awards->months_before_start > 0)
         {
-            --awards.months_before_start;
+            --awards->months_before_start;
             return { };
         }
         // The last six months, this one first; what the five before it had keeps those away.
         constexpr usize kMonthsKept = 6;
-        awards.earned.insert(awards.earned.begin(), std::vector<i32> { });
-        awards.earned.resize(kMonthsKept);
+        awards->earned.insert(awards->earned.begin(), std::vector<i32> { });
+        awards->earned.resize(kMonthsKept);
         u32 lately = 0;
-        for (usize m = 1; m < awards.earned.size(); ++m)
-            for (const i32 k : awards.earned[m])
+        for (usize m = 1; m < awards->earned.size(); ++m)
+            for (const i32 k : awards->earned[m])
                 if (k >= 0 && k < kAwardKinds)
                     lately |= 1u << k;
         std::vector<i32> given;
         for (i32 kind = 0; kind < kAwardKinds; ++kind)
         {
-            if ((lately & (1u << kind)) != 0 || (awards.available_mask & (1u << kind)) == 0 || !award_earned(kind, figures, lately, dice))
+            if ((lately & (1u << kind)) != 0 || (awards->available_mask & (1u << kind)) == 0 || !award_earned(kind, figures, lately, dice))
                 continue;
-            awards.earned.front().push_back(kind);
+            awards->earned.front().push_back(kind);
             lately |= 1u << kind;
             given.push_back(kind);
         }
         // Dangerous events are forgotten in time, those at pools sooner.
         constexpr f64 kPoolForgotten = 0.5;     ///< A month's chance one dangerous event at a pool is forgotten
         constexpr f64 kCoasterForgotten = 0.05; ///< And one on a coaster
-        if (awards.dangerous_pool_events && *awards.dangerous_pool_events > 0 && random::chance(&dice, kPoolForgotten))
-            --*awards.dangerous_pool_events;
-        if (awards.dangerous_coaster_events && *awards.dangerous_coaster_events > 0 && random::chance(&dice, kCoasterForgotten))
-            --*awards.dangerous_coaster_events;
+        if (awards->dangerous_pool_events && *awards->dangerous_pool_events > 0 && random::chance(dice, kPoolForgotten))
+            --*awards->dangerous_pool_events;
+        if (awards->dangerous_coaster_events && *awards->dangerous_coaster_events > 0 && random::chance(dice, kCoasterForgotten))
+            --*awards->dangerous_coaster_events;
         return given;
     }
 

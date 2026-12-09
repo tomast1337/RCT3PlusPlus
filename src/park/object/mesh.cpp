@@ -118,10 +118,10 @@ namespace rct3::park::object
         return compare(b, a) > 0;
     }
 
-    glm::mat4 placed_transform(const save::model::PlacedObject* object, const ObjectModel* model, const save::model::TerrainGrid* grid, Fitted fitted)
+    glm::mat4 placed_transform(const save::model::PlacedObject* object, const ObjectModel* model, const save::model::TerrainGrid* grid, const Fitted* fitted)
     {
-        const auto found = fitted.find(object->id);
-        if (found != fitted.end())
+        const auto found = fitted->find(object->id);
+        if (found != fitted->end())
             return found->second;
         if (!model)
             return object_transform(object, Positioning::Tile, grid);
@@ -151,7 +151,7 @@ namespace rct3::park::object
                 const auto found = models->find(model_ref(&o));
                 model = found != models->end() ? &found->second : nullptr;
             }
-            const glm::mat4 transform = placed_transform(&o, model, grid, *fitted);
+            const glm::mat4 transform = placed_transform(&o, model, grid, fitted);
             if (i < had && model == places->models[i] && transform == places->transforms[i])
                 continue;
             places->models[i] = model;
@@ -161,7 +161,7 @@ namespace rct3::park::object
         return changed;
     }
 
-    std::vector<glm::vec3> object_anchors(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, Fitted fitted)
+    std::vector<glm::vec3> object_anchors(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, const Fitted* fitted)
     {
         std::vector<glm::vec3> anchors;
         anchors.reserve(objects.size());
@@ -173,7 +173,7 @@ namespace rct3::park::object
         return anchors;
     }
 
-    std::vector<Lamp> object_lamps(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, Fitted fitted, std::span<const glm::mat4> places, std::span<const ObjectModel* const> found)
+    std::vector<Lamp> object_lamps(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, const Fitted* fitted, std::span<const glm::mat4> places, std::span<const ObjectModel* const> found)
     {
         std::vector<Lamp> lamps;
         for (usize i = 0; i < objects.size(); ++i)
@@ -204,7 +204,7 @@ namespace rct3::park::object
         return lamps;
     }
 
-    std::vector<PlacedEffect> object_effects(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, Fitted fitted, std::span<const glm::mat4> places, std::span<const ObjectModel* const> found)
+    std::vector<PlacedEffect> object_effects(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, const Fitted* fitted, std::span<const glm::mat4> places, std::span<const ObjectModel* const> found)
     {
         std::vector<PlacedEffect> effects;
         for (usize i = 0; i < objects.size(); ++i)
@@ -293,7 +293,7 @@ namespace rct3::park::object
         return levels;
     }
 
-    ObjectMesh object_mesh(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, std::span<const i8> levels, ColourOverrides overrides, Leans leans, Fitted fitted, Broken broken, Chains chains, FlowFades fades, Broken damaged, Broken stepped)
+    ObjectMesh object_mesh(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, std::span<const i8> levels, const ColourOverrides* overrides, const Leans* leans, const Fitted* fitted, const Broken* broken, const Chains* chains, const FlowFades* fades, const Broken* damaged, const Broken* stepped)
     {
         const bool finest = levels.size() != objects.size();
         ObjectMesh mesh;
@@ -314,31 +314,31 @@ namespace rct3::park::object
             if (level < 0 || static_cast<usize>(level) >= model->second.levels.size())
                 continue;
             const ObjectModel& m = model->second;
-            const std::vector<ModelLevel>& look = !m.broken_levels.empty() && broken.contains(object.id) ? m.broken_levels : !m.damaged_levels.empty() && damaged.contains(object.id) ? m.damaged_levels : !m.step_levels.empty() && stepped.contains(object.id) ? m.step_levels : m.levels;
+            const std::vector<ModelLevel>& look = !m.broken_levels.empty() && broken->contains(object.id) ? m.broken_levels : !m.damaged_levels.empty() && damaged->contains(object.id) ? m.damaged_levels : !m.step_levels.empty() && stepped->contains(object.id) ? m.step_levels : m.levels;
             const ModelLevel& shown = look[static_cast<usize>(level)];
             if (shown.parts.empty())
                 continue;
             ++mesh.drawn;
             const glm::mat4 transform = placed_transform(&object, &model->second, grid, fitted);
             // A fitted piece may be stretched: its normals take the inverse transpose to stay square to its faces.
-            const bool stretched = fitted.contains(object.id);
+            const bool stretched = fitted->contains(object.id);
             const glm::mat3 turn = stretched ? glm::transpose(glm::inverse(glm::mat3 { transform })) : glm::mat3 { transform };
-            const FlexiColours colours = colours_of(&object, &overrides);
-            const auto lean = leans.find(object.id);
-            const glm::vec2 rise = lean != leans.end() ? lean->second : glm::vec2(0.0f);
+            const FlexiColours colours = colours_of(&object, overrides);
+            const auto lean = leans->find(object.id);
+            const glm::vec2 rise = lean != leans->end() ? lean->second : glm::vec2(0.0f);
             const glm::vec2 anchor { transform[3].x, transform[3].z };
             // Plants, rocks and the like on the ground bend to it: each point keeps its height above the ground.
             const bool fit = model->second.fits_ground && !stretched && on_ground(&object);
-            const auto chain = chains.find(object.id);
-            const auto fade = fades.find(object.id);
+            const auto chain = chains->find(object.id);
+            const auto fade = fades->find(object.id);
             for (const ModelPart& part : shown.parts)
             {
                 const auto paint = ground_paint_of(part.texture);
-                Run& run = runs[{ part.blend, paint ? ground_texture(*paint, grid, anchor) : painted_name(part.texture, part.slots, colours), part.one_sided, part.chain && chain != chains.end() ? chain->second : 0 }];
+                Run& run = runs[{ part.blend, paint ? ground_texture(*paint, grid, anchor) : painted_name(part.texture, part.slots, colours), part.one_sided, part.chain && chain != chains->end() ? chain->second : 0 }];
                 run.picture = part.texture;
                 run.colours = used_colours(part.slots, colours);
                 const auto base = static_cast<u32>(run.vertices.size());
-                const bool faded = fade != fades.end() && part.flow.size() == part.vertices.size();
+                const bool faded = fade != fades->end() && part.flow.size() == part.vertices.size();
                 for (usize k = 0; k < part.vertices.size(); ++k)
                 {
                     const ModelVertex& v = part.vertices[k];
@@ -362,7 +362,7 @@ namespace rct3::park::object
         return mesh;
     }
 
-    Billboards gather_billboards(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, std::span<const glm::vec3> anchors, std::span<const i8> levels, ColourOverrides overrides)
+    Billboards gather_billboards(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, std::span<const glm::vec3> anchors, std::span<const i8> levels, const ColourOverrides* overrides)
     {
         Billboards boards;
         std::map<Key, Run> runs;
@@ -377,7 +377,7 @@ namespace rct3::park::object
             if (!board)
                 continue;
             ++boards.mesh.drawn;
-            const FlexiColours colours = colours_of(&objects[index], &overrides);
+            const FlexiColours colours = colours_of(&objects[index], overrides);
             Run& run = runs[{ PartBlend::Cutout, painted_name(board->texture, board->slots, colours), false, 0 }];
             run.picture = board->texture;
             run.colours = used_colours(board->slots, colours);
@@ -418,7 +418,7 @@ namespace rct3::park::object
         }
     }
 
-    ObjectMesh billboard_mesh(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, std::span<const glm::vec3> anchors, std::span<const i8> levels, glm::vec3 eye, ColourOverrides overrides)
+    ObjectMesh billboard_mesh(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, std::span<const glm::vec3> anchors, std::span<const i8> levels, glm::vec3 eye, const ColourOverrides* overrides)
     {
         Billboards boards = gather_billboards(objects, models, anchors, levels, overrides);
         face_billboards(&boards, eye);

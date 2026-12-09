@@ -54,15 +54,15 @@ namespace rct3::simulation::actions
         std::vector<u64> objects { };
     };
 
-    [[nodiscard]] Outcome check(const World& world, const PlaceScenery& action);
-    void apply(World& world, const PlaceScenery& action);
-    [[nodiscard]] Outcome check(const World& world, const PlaceStructure& action);
-    void apply(World& world, const PlaceStructure& action);
-    [[nodiscard]] Outcome check(const World& world, const MoveScenery& action);
-    void apply(World& world, const MoveScenery& action);
-    [[nodiscard]] Outcome check(const World& world, const RemoveScenery& action);
-    void apply(World& world, const RemoveScenery& action);
-    [[nodiscard]] Outcome check(const World& world, const TakeBackScenery& action);
-    void apply(World& world, const TakeBackScenery& action);
+    [[nodiscard]] Outcome check(const World* world, const PlaceScenery* action);
+    void apply(World* world, const PlaceScenery* action);
+    [[nodiscard]] Outcome check(const World* world, const PlaceStructure* action);
+    void apply(World* world, const PlaceStructure* action);
+    [[nodiscard]] Outcome check(const World* world, const MoveScenery* action);
+    void apply(World* world, const MoveScenery* action);
+    [[nodiscard]] Outcome check(const World* world, const RemoveScenery* action);
+    void apply(World* world, const RemoveScenery* action);
+    [[nodiscard]] Outcome check(const World* world, const TakeBackScenery* action);
+    void apply(World* world, const TakeBackScenery* action);
 
 } // namespace rct3::simulation::actions

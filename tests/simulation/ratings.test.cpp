@@ -32,16 +32,16 @@ TEST_CASE("a ride's ratings are its family's weights over its test run, each fea
     rct3::save::model::TestResults t;
     t.max_speed = 20;
     t.max_lateral = 2 * 9.81f;
-    const Ratings r = rate(m, "zoom:TRR", t);
+    const Ratings r = rate(&m, "zoom:TRR", &t);
     CHECK(r.excitement == doctest::Approx(5));
     CHECK(r.intensity == doctest::Approx(4));
     CHECK(r.nausea == doctest::Approx(2));
     t.max_speed = 50; // Past the cap
-    CHECK(rate(m, "Zoom:trr", t).excitement == doctest::Approx(7));
+    CHECK(rate(&m, "Zoom:trr", &t).excitement == doctest::Approx(7));
 
     SUBCASE("a type in no family is rated by the default one")
     {
-        CHECK(rate(m, "Other:trr", t).excitement == doctest::Approx(2));
+        CHECK(rate(&m, "Other:trr", &t).excitement == doctest::Approx(2));
     }
 }
 
@@ -51,9 +51,9 @@ TEST_CASE("very intense rides lose excitement at each bound passed")
     rct3::save::model::TestResults t;
     t.max_speed = 20;
     t.max_lateral = 2.5f * 9.81f; // Intensity 5: one bound
-    CHECK(rate(m, "Zoom:trr", t).excitement == doctest::Approx(2.5));
+    CHECK(rate(&m, "Zoom:trr", &t).excitement == doctest::Approx(2.5));
     t.max_lateral = 4 * 9.81f; // Intensity 8: both
-    CHECK(rate(m, "Zoom:trr", t).excitement == doctest::Approx(1.25));
+    CHECK(rate(&m, "Zoom:trr", &t).excitement == doctest::Approx(1.25));
 }
 
 TEST_CASE("a model with an unknown feature or no families is refused")

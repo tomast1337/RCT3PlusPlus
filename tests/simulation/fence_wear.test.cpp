@@ -49,8 +49,9 @@ namespace
     /// `count` animals of `species` out of their crates in the pen.
     void let_in(SimWorld& world, std::string species, i32 count)
     {
+        const Animal animal { .species = species, .enclosure = 0 };
         for (i32 i = 0; i < count; ++i)
-            open_crate(world, add_animal(world, { .species = species, .enclosure = 0 }, { 2, 0, 2 }));
+            open_crate(&world, add_animal(&world, &animal, { 2, 0, 2 }));
     }
 
     usize worn(const save::model::EnclosureMap& map)
@@ -64,7 +65,7 @@ namespace
     {
         rct3::simulation::park::ParkMessages messages;
         for (f32 t = 0; t < seconds; t += 0.25f)
-            step_fence_wear(world, map, kFlat, strength, { 0.25f }, messages);
+            step_fence_wear(&world, &map, &kFlat, strength, { 0.25f }, &messages);
     }
 } // namespace
 
@@ -86,7 +87,8 @@ TEST_CASE("fence wear: an enclosure with no animals out of their crates does not
 {
     SimWorld world;
     save::model::EnclosureMap map = pen("Wood");
-    add_animal(world, { .species = "Lion", .enclosure = 0 }, { 2, 0, 2 }); // Never let out
+    const Animal animal { .species = "Lion", .enclosure = 0 };
+    add_animal(&world, &animal, { 2, 0, 2 }); // Never let out
     run(world, map, 3600);
     CHECK(worn(map) == 0);
 }
@@ -95,13 +97,13 @@ TEST_CASE("fence wear: knocks damage straight panels, then break them; corners n
 {
     save::model::EnclosureMap map = pen("Wood");
     random::RandomState dice = random::seeded(random::Seed { 7 });
-    const auto first = knock_fence(map, 0, dice);
+    const auto first = knock_fence(&map, 0, &dice);
     REQUIRE(first);
     CHECK(map.wear_at(first->col, first->row) == FenceWear::Damaged);
     // Eight tiles have panels (two on each side between the corners); each takes two knocks to break.
     for (i32 i = 1; i < 16; ++i)
-        REQUIRE(knock_fence(map, 0, dice));
-    CHECK_FALSE(knock_fence(map, 0, dice));
+        REQUIRE(knock_fence(&map, 0, &dice));
+    CHECK_FALSE(knock_fence(&map, 0, &dice));
     for (const save::model::Tile corner_or_inside : std::array<save::model::Tile, 5> { { { 1, 1 }, { 4, 1 }, { 1, 4 }, { 4, 4 }, { 2, 2 } } })
         CHECK(map.wear_at(corner_or_inside.col, corner_or_inside.row) == FenceWear::Sound);
     CHECK(map.wear_at(2, 1) == FenceWear::Broken);
@@ -113,7 +115,7 @@ TEST_CASE("fence wear: where the fence is put up again, as a tile is taken out o
     save::model::EnclosureMap map = pen("Wood");
     random::RandomState dice = random::seeded(random::Seed { 7 });
     for (i32 i = 0; i < 16; ++i)
-        (void)knock_fence(map, 0, dice);
+        (void)knock_fence(&map, 0, &dice);
     rct3::park::unenclose(&map, { 2, 1 }, { 2, 1 }, [](save::model::Tile) { return true; });
     CHECK(map.wear_at(2, 1) == FenceWear::Sound);
     CHECK(map.wear_at(3, 1) == FenceWear::Sound); // A corner now
@@ -129,8 +131,8 @@ TEST_CASE("fence wear: knocking the fences by hand wears panels until none are l
 {
     SimWorld world;
     save::model::EnclosureMap map = pen("Wood");
-    CHECK(knock_fences(world, map, 10) == 10);
-    CHECK(knock_fences(world, map, 10) == 6); // Eight panelled tiles, two knocks each
+    CHECK(knock_fences(&world, &map, 10) == 10);
+    CHECK(knock_fences(&world, &map, 10) == 6); // Eight panelled tiles, two knocks each
     CHECK(std::ranges::count(map.wear, FenceWear::Broken) == 8);
 }
 
@@ -161,7 +163,7 @@ namespace
             for (f32 t = 0; t < seconds; t += kTickSeconds)
             {
                 park.run(1);
-                step_fence_wear(park.world(), map, kFlat, strength, { kTickSeconds }, messages);
+                step_fence_wear(&park.world(), &map, &kFlat, strength, { kTickSeconds }, &messages);
                 if (done())
                     return true;
             }
@@ -240,5 +242,5 @@ TEST_CASE("fence wear: a park loaded with a broken fence is not told of it as ne
     MendingPark p;
     p.run_until([] { return false; }, 2);
     CHECK(p.messages.list.empty());
-    CHECK(fence_gap(p.map, 0) == save::model::Tile { 3, 2 });
+    CHECK(fence_gap(&p.map, 0) == save::model::Tile { 3, 2 });
 }

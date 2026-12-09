@@ -20,6 +20,6 @@ namespace rct3::simulation
     /// - Animals set free and escaped animals caught: the counts the goal keeps. A challenge to catch escaped animals
     ///   is not met before they have got out.
     /// - Galleries built, their visitors, and last month's gallery tickets.
-    [[nodiscard]] GoalReading read_zoo_goal(const save::model::Condition& c, const ParkFigures& figures);
+    [[nodiscard]] GoalReading read_zoo_goal(const save::model::Condition* c, const ParkFigures* figures);
 
 } // namespace rct3::simulation

@@ -104,10 +104,12 @@ TEST_CASE("closing the park shuts its gates, and opening it lets guests in again
     Park p;
     const entt::entity gate = p.sim.registry.create();
     p.sim.registry.emplace<simulation::ParkGate>(gate);
-    REQUIRE(simulation::actions::apply(p.world, Action { OpenPark { .open = false } }));
+    const Action action { OpenPark { .open = false } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.sim.registry.get<simulation::ParkGate>(gate).closed);
     CHECK((p.model.park.flags.raw & std::to_underlying(save::model::ParkFlag::Open)) == 0);
-    REQUIRE(simulation::actions::apply(p.world, Action { OpenPark { .open = true } }));
+    const Action action_2 { OpenPark { .open = true } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_2));
     CHECK_FALSE(p.sim.registry.get<simulation::ParkGate>(gate).closed);
     CHECK((p.model.park.flags.raw & std::to_underlying(save::model::ParkFlag::Open)) != 0);
 }
@@ -115,15 +117,18 @@ TEST_CASE("closing the park shuts its gates, and opening it lets guests in again
 TEST_CASE("a research area's priority is set, the areas before it weighing the most")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { SetResearchPriority { .area = 2, .weight = 0.25f } }));
+    const Action action { SetResearchPriority { .area = 2, .weight = 0.25f } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.research.priorities == std::vector { 1.0f, 1.0f, 0.25f });
-    CHECK(simulation::actions::apply(p.world, Action { SetResearchPriority { .area = simulation::kResearchAreas, .weight = 0.5f } }).error() == Refusal::Missing);
+    const Action action_2 { SetResearchPriority { .area = simulation::kResearchAreas, .weight = 0.5f } };
+    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
     CHECK(p.research.priorities.size() == 3);
 }
 
 TEST_CASE("research is not focused before the park knows what it can research")
 {
     Park p;
-    CHECK(simulation::actions::apply(p.world, Action { FocusResearch { .item = 4 } }).error() == Refusal::Missing);
+    const Action action { FocusResearch { .item = 4 } };
+    CHECK(simulation::actions::apply(&p.world, &action).error() == Refusal::Missing);
     CHECK_FALSE(p.research.focus);
 }

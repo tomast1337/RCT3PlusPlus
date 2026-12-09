@@ -25,17 +25,17 @@ TEST_CASE("a level set by hand is kept within 0..1")
     const auto guest = park.guest({ 0, 0 });
     auto& r = park.world().registry;
 
-    CHECK(set_level(r, guest, GuestLevel::Thirst, { 0.7f }));
+    CHECK(set_level(&r, guest, GuestLevel::Thirst, { 0.7f }));
     CHECK(r.get<Needs>(guest).thirst.value == doctest::Approx(0.7f));
-    CHECK(set_level(r, guest, GuestLevel::Happiness, { 3 }));
-    CHECK(level_of(r, guest, GuestLevel::Happiness)->value == doctest::Approx(1));
-    CHECK(set_level(r, guest, GuestLevel::Tolerance, { -1 }));
+    CHECK(set_level(&r, guest, GuestLevel::Happiness, { 3 }));
+    CHECK(level_of(&r, guest, GuestLevel::Happiness)->value == doctest::Approx(1));
+    CHECK(set_level(&r, guest, GuestLevel::Tolerance, { -1 }));
     CHECK(r.get<Mood>(guest).tolerance.value == doctest::Approx(0));
 
     // One gone home has nothing to set.
     r.remove<Mood, Needs>(guest);
-    CHECK_FALSE(set_level(r, guest, GuestLevel::Happiness, { 0.5f }));
-    CHECK_FALSE(level_of(r, guest, GuestLevel::Happiness));
+    CHECK_FALSE(set_level(&r, guest, GuestLevel::Happiness, { 0.5f }));
+    CHECK_FALSE(level_of(&r, guest, GuestLevel::Happiness));
 }
 
 TEST_CASE("a held level stays where it was set while the park runs, and drifts once let go")
@@ -46,18 +46,18 @@ TEST_CASE("a held level stays where it was set while the park runs, and drifts o
     const auto guest = park.guest({ 0, 0 }, { .hunger = 1, .happiness = 0.9f });
     auto& r = park.world().registry;
 
-    hold_level(r, guest, GuestLevel::Happiness, true);
-    CHECK(level_held(r, guest, GuestLevel::Happiness));
-    CHECK_FALSE(level_held(r, guest, GuestLevel::Energy));
+    hold_level(&r, guest, GuestLevel::Happiness, true);
+    CHECK(level_held(&r, guest, GuestLevel::Happiness));
+    CHECK_FALSE(level_held(&r, guest, GuestLevel::Energy));
     park.run_seconds(60);
     CHECK(r.get<Mood>(guest).happiness.value == doctest::Approx(0.9f));
 
     // Set again while held, it is held at the new level.
-    CHECK(set_level(r, guest, GuestLevel::Happiness, { 0.6f }));
+    CHECK(set_level(&r, guest, GuestLevel::Happiness, { 0.6f }));
     park.run_seconds(30);
     CHECK(r.get<Mood>(guest).happiness.value == doctest::Approx(0.6f));
 
-    hold_level(r, guest, GuestLevel::Happiness, false);
+    hold_level(&r, guest, GuestLevel::Happiness, false);
     CHECK_FALSE(r.all_of<HeldLevels>(guest));
     park.run_seconds(60);
     CHECK(r.get<Mood>(guest).happiness.value < 0.6f);
@@ -72,13 +72,13 @@ TEST_CASE("making a guest happy and healthy settles their feelings and needs")
 
     SUBCASE("cure nausea")
     {
-        cure_nausea(r, guest);
+        cure_nausea(&r, guest);
         CHECK(r.get<Mood>(guest).nausea.value == 0);
         CHECK(r.get<Needs>(guest).hunger.value == doctest::Approx(0.9f));
     }
     SUBCASE("happy and healthy")
     {
-        make_happy_and_healthy(r, guest);
+        make_happy_and_healthy(&r, guest);
         const Mood& mood = r.get<Mood>(guest);
         const Needs& needs = r.get<Needs>(guest);
         CHECK(mood.happiness.value == 1);
@@ -99,7 +99,7 @@ TEST_CASE("a guest sent to a stall walks there")
     const auto guest = park.guest({ 0, 0 });
     auto& r = park.world().registry;
 
-    REQUIRE(send_to(park.world(), guest, stall));
+    REQUIRE(send_to(&park.world(), guest, stall));
     CHECK(r.get<Errand>(guest).kind == ErrandKind::Heading);
     CHECK(r.get<Errand>(guest).target == stall);
     const glm::vec3 counter = park.world().paths.centre(*r.get<Attraction>(stall).entrance);
@@ -114,10 +114,11 @@ TEST_CASE("a guest sent home walks out through the gate, with their party")
     r.emplace<ParkGate>(r.create(), ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
     const auto leader = park.guest({ 6, 0 });
     const auto follower = park.guest({ 6, 0 });
-    (void)park.party({ leader, follower });
+    const auto vector_2 = std::vector<entt::entity> { leader, follower };
+    (void)park.party(&vector_2);
 
     // Asking for the follower sends the party, which the leader leads.
-    REQUIRE(send_home(park.world(), follower));
+    REQUIRE(send_home(&park.world(), follower));
     CHECK(r.get<Errand>(leader).kind == ErrandKind::Heading);
     CHECK(park.run_until([&] { return r.all_of<Left>(leader) && r.all_of<Left>(follower); }, 60));
 }
@@ -130,6 +131,6 @@ TEST_CASE("a guest busy elsewhere cannot be sent")
     const auto guest = park.guest({ 0, 0 });
     auto& r = park.world().registry;
     r.get<Errand>(guest).kind = ErrandKind::Riding;
-    CHECK_FALSE(send_to(park.world(), guest, stall));
-    CHECK_FALSE(send_home(park.world(), guest)); // No gate either
+    CHECK_FALSE(send_to(&park.world(), guest, stall));
+    CHECK_FALSE(send_home(&park.world(), guest)); // No gate either
 }

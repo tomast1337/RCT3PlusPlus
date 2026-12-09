@@ -133,15 +133,16 @@ TEST_CASE("a load walks off abreast, each to a side of the way out within the wa
 TEST_CASE("the way through a walk-through runs along its track from the entrance's end to the exit's")
 {
     const WalkThrough open { .track = { { 0, 0, 0 }, { 1, 0, 0 }, { 2, 0, 0 }, { 3, 0, 0 } } };
-    CHECK(way_through(open, { 0.9f, 0, 1 }, { 2.9f, 0, 1 }) == std::vector<glm::vec3> { { 1, 0, 0 }, { 2, 0, 0 }, { 3, 0, 0 } });
+    CHECK(way_through(&open, { 0.9f, 0, 1 }, { 2.9f, 0, 1 }) == std::vector<glm::vec3> { { 1, 0, 0 }, { 2, 0, 0 }, { 3, 0, 0 } });
     // An open track ends where it ends; a circuit goes round past its end.
-    CHECK(way_through(open, { 2, 0, 0 }, { 1, 0, 0 }) == std::vector<glm::vec3> { { 2, 0, 0 }, { 3, 0, 0 } });
+    CHECK(way_through(&open, { 2, 0, 0 }, { 1, 0, 0 }) == std::vector<glm::vec3> { { 2, 0, 0 }, { 3, 0, 0 } });
     WalkThrough circuit = open;
     circuit.circuit = true;
-    CHECK(way_through(circuit, { 2, 0, 0 }, { 1, 0, 0 }) == std::vector<glm::vec3> { { 2, 0, 0 }, { 3, 0, 0 }, { 0, 0, 0 }, { 1, 0, 0 } });
+    CHECK(way_through(&circuit, { 2, 0, 0 }, { 1, 0, 0 }) == std::vector<glm::vec3> { { 2, 0, 0 }, { 3, 0, 0 }, { 0, 0, 0 }, { 1, 0, 0 } });
     // Doors in course order on a circuit still send them round the whole of it.
-    CHECK(way_through(circuit, { 1, 0, 0 }, { 2, 0, 0 }) == std::vector<glm::vec3> { { 1, 0, 0 }, { 2, 0, 0 }, { 3, 0, 0 }, { 0, 0, 0 }, { 1, 0, 0 }, { 2, 0, 0 } });
-    CHECK(way_through(WalkThrough { }, { }, { }).empty());
+    CHECK(way_through(&circuit, { 1, 0, 0 }, { 2, 0, 0 }) == std::vector<glm::vec3> { { 1, 0, 0 }, { 2, 0, 0 }, { 3, 0, 0 }, { 0, 0, 0 }, { 1, 0, 0 }, { 2, 0, 0 } });
+    const WalkThrough walk_through;
+    CHECK(way_through(&walk_through, { }, { }).empty());
 }
 
 TEST_CASE("a walk-through takes guests in one by one while there is room, walks each along its track and lets them out at its exit")

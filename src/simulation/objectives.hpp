@@ -91,10 +91,10 @@ namespace rct3::simulation
     };
 
     /// Reads goal `c` against `figures`. A goal the simulation cannot judge reads as unmet with no figure.
-    [[nodiscard]] GoalReading read_goal(const save::model::Condition& c, const ParkFigures& figures);
+    [[nodiscard]] GoalReading read_goal(const save::model::Condition* c, const ParkFigures* figures);
 
     /// Months goal `c` has been met without a break at calendar `time`; 0 while it is not.
-    [[nodiscard]] f32 months_held(const save::model::Condition& c, f32 time) noexcept;
+    [[nodiscard]] f32 months_held(const save::model::Condition* c, f32 time) noexcept;
 
     /// Whether the simulation can tell if a goal of `kind` is met. Those it cannot are never met.
     [[nodiscard]] bool judged(save::model::ConditionKind kind) noexcept;
@@ -103,12 +103,12 @@ namespace rct3::simulation
     inline constexpr i32 kApprenticePrize = 10;
 
     /// The level being played: the first not yet won, 0 apprentice to 2 tycoon. It stays at tycoon once that is won.
-    [[nodiscard]] i32 level_playing(const save::model::ObjectiveSet& set);
+    [[nodiscard]] i32 level_playing(const save::model::ObjectiveSet* set);
 
     /// Checks the goals of the level being played at calendar `time`, marking those met, and posts what dated
     /// goals tell the player to `messages`. When that makes the level won, marks it and returns the prizes it
     /// gives: the scenario's for the level (0 when none), then the level's own.
-    std::optional<std::array<i32, 2>> check_goals(save::model::ObjectiveSet& set, const ParkFigures& figures, f32 time, std::optional<park::ParkMessages&> messages = std::nullopt);
+    std::optional<std::array<i32, 2>> check_goals(save::model::ObjectiveSet* set, const ParkFigures* figures, f32 time, std::optional<park::ParkMessages&> messages = std::nullopt);
 
     /// Text key naming a goal of `kind`; empty for kinds without one.
     [[nodiscard]] std::string_view condition_name(save::model::ConditionKind kind) noexcept;
@@ -116,7 +116,7 @@ namespace rct3::simulation
     /// Gives the park prize `id`'s reward, cash booked as prize money in `finance`'s ledger (`kept` as for
     /// park::book). The construction rights prize puts the land held back from the park on sale; the research prize
     /// adds to `research`'s boost, counted with the next part of the budget paid.
-    void give_prize(park::ParkState& park, save::model::Finance& finance, std::optional<i64>& kept, save::model::TerrainGrid& land, Research& research, i32 id);
+    void give_prize(park::ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, save::model::TerrainGrid* land, Research* research, i32 id);
 
     /// Text keys of prize `id`'s name and of the message telling the player they have it.
     [[nodiscard]] std::string_view prize_name(i32 id);

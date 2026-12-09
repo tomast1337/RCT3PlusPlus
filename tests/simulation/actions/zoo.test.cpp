@@ -131,7 +131,8 @@ namespace
         /// A zebra standing on tile 1,1, out of its crate.
         entt::entity zebra()
         {
-            const entt::entity e = simulation::add_animal(sim, { .species = "Zebra", .overlay = "Animals", .name = "Zed", .male = true }, { 6, 4, 6 });
+            const simulation::Animal animal { .species = "Zebra", .overlay = "Animals", .name = "Zed", .male = true };
+            const entt::entity e = simulation::add_animal(&sim, &animal, { 6, 4, 6 });
             sim.registry.get<simulation::Animal>(e).job = simulation::AnimalJob::Idle;
             return e;
         }
@@ -142,7 +143,8 @@ TEST_CASE("an animal bought is paid for, named one of its names, and comes down 
 {
     Park p;
     const BuyAnimal buy { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::AdultMale, .at = { 1, 1 }, .names = { "Zak the Zebra", "Zed the Zebra" }, .plain_name = "Zebra" };
-    REQUIRE(simulation::actions::apply(p.world, Action { buy }));
+    const Action action { buy };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.state.cash == units::Money { 1'000'000 - 80'000 });
     const auto animals = p.sim.registry.view<const simulation::Animal>();
     REQUIRE(animals.size() == 1);
@@ -159,12 +161,14 @@ TEST_CASE("an animal bought is paid for, named one of its names, and comes down 
 TEST_CASE("an animal is refused off the park's land, of a kind not sold, or when the park cannot pay")
 {
     Park p;
-    CHECK(check(p.world, BuyAnimal { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::AdultMale, .at = { 5, 1 } }).error() == Refusal::Forbidden);
-    CHECK(check(p.world, BuyAnimal { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::YoungFemale, .at = { 1, 1 } }).error() == Refusal::Missing);
+    const BuyAnimal buy_animal { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::AdultMale, .at = { 5, 1 } };
+    CHECK(check(&p.world, &buy_animal).error() == Refusal::Forbidden);
+    const BuyAnimal buy_animal_2 { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::YoungFemale, .at = { 1, 1 } };
+    CHECK(check(&p.world, &buy_animal_2).error() == Refusal::Missing);
     p.state.cash = units::Money { 100 };
     ActionQueue queue;
-    ask(queue, p.sim, BuyAnimal { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::AdultMale, .at = { 1, 1 } });
-    apply_due(queue, p.world);
+    ask(&queue, &p.sim, BuyAnimal { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::AdultMale, .at = { 1, 1 } });
+    apply_due(&queue, &p.world);
     CHECK(p.sim.registry.view<const simulation::Animal>().empty());
     CHECK(std::ranges::contains(p.state.messages.list, simulation::park::kCannotPayKey, &simulation::park::ParkMessage::text_key));
 }
@@ -172,7 +176,8 @@ TEST_CASE("an animal is refused off the park's land, of a kind not sold, or when
 TEST_CASE("an enclosure drawn takes in the tiles, its fence paid for; taken out, the fence is paid back")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { Enclose { .fence = "Wire", .from = { 1, 0 }, .to = { 2, 1 } } }));
+    const Action action { Enclose { .fence = "Wire", .from = { 1, 0 }, .to = { 2, 1 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.enclosures.at(1, 0).has_value());
     CHECK(p.enclosures.at(2, 1).has_value());
     CHECK_FALSE(p.enclosures.at(3, 1).has_value());
@@ -183,15 +188,19 @@ TEST_CASE("an enclosure drawn takes in the tiles, its fence paid for; taken out,
 
     SUBCASE("taken out")
     {
-        REQUIRE(simulation::actions::apply(p.world, Action { Enclose { .fence = std::string(rct3::park::kEnclosureDelete), .from = { 1, 0 }, .to = { 2, 1 } } }));
+        const Action action_2 { Enclose { .fence = std::string(rct3::park::kEnclosureDelete), .from = { 1, 0 }, .to = { 2, 1 } } };
+        REQUIRE(simulation::actions::apply(&p.world, &action_2));
         CHECK_FALSE(p.enclosures.at(1, 0).has_value());
         CHECK(*p.state.cash > units::Money { 1'000'000 } - paid);
     }
     SUBCASE("refused with a fence not sold, or where nothing would change")
     {
-        CHECK(check(p.world, Enclose { .fence = "Brick", .from = { 3, 0 }, .to = { 3, 0 } }).error() == Refusal::Missing);
-        CHECK(check(p.world, Enclose { .fence = "Wire", .from = { 5, 0 }, .to = { 5, 2 } }).error() == Refusal::NothingToDo); // Not the park's
-        CHECK(check(p.world, Enclose { .fence = "Wire", .from = { 1, 0 }, .to = { 2, 1 } }).error() == Refusal::NothingToDo);
+        const Enclose enclose { .fence = "Brick", .from = { 3, 0 }, .to = { 3, 0 } };
+        CHECK(check(&p.world, &enclose).error() == Refusal::Missing);
+        const Enclose enclose_2 { .fence = "Wire", .from = { 5, 0 }, .to = { 5, 2 } };
+        CHECK(check(&p.world, &enclose_2).error() == Refusal::NothingToDo); // Not the park's
+        const Enclose enclose_3 { .fence = "Wire", .from = { 1, 0 }, .to = { 2, 1 } };
+        CHECK(check(&p.world, &enclose_3).error() == Refusal::NothingToDo);
     }
 }
 
@@ -199,28 +208,32 @@ TEST_CASE("an animal is sold out of its crate, released when grown and well, and
 {
     Park p;
     const entt::entity z = p.zebra();
-    CHECK(check(p.world, RenameAnimal { .animal = z, .name = " " }).error() == Refusal::NothingToDo);
-    REQUIRE(simulation::actions::apply(p.world, Action { RenameAnimal { .animal = z, .name = "Ziggy" } }));
+    const RenameAnimal rename_animal { .animal = z, .name = " " };
+    CHECK(check(&p.world, &rename_animal).error() == Refusal::NothingToDo);
+    const Action action { RenameAnimal { .animal = z, .name = "Ziggy" } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.sim.registry.get<simulation::Animal>(z).name == "Ziggy");
 
     SUBCASE("sold, it is gone and the money comes in")
     {
         p.sim.registry.get<simulation::Animal>(z).job = simulation::AnimalJob::Crated;
-        CHECK(check(p.world, SellAnimal { .animal = z }).error() == Refusal::Forbidden); // Still in its crate
+        CHECK(check(&p.world, SellAnimal { .animal = z }).error() == Refusal::Forbidden); // Still in its crate
         p.sim.registry.get<simulation::Animal>(z).job = simulation::AnimalJob::Idle;
-        REQUIRE(simulation::actions::apply(p.world, Action { SellAnimal { .animal = z } }));
+        const Action action_2 { SellAnimal { .animal = z } };
+        REQUIRE(simulation::actions::apply(&p.world, &action_2));
         CHECK_FALSE(p.sim.registry.valid(z));
         CHECK(*p.state.cash > units::Money { 1'000'000 });
-        CHECK(check(p.world, SellAnimal { .animal = z }).error() == Refusal::Missing);
+        CHECK(check(&p.world, SellAnimal { .animal = z }).error() == Refusal::Missing);
     }
     SUBCASE("released; a young one is not, the player told in a box")
     {
         p.sim.registry.get<simulation::Animal>(z).adult = false;
-        const Outcome refused = check(p.world, ReleaseAnimal { .animal = z });
+        const Outcome refused = check(&p.world, ReleaseAnimal { .animal = z });
         REQUIRE_FALSE(refused);
         CHECK(refused.error().shown == Refusal::Shown::Box);
         p.sim.registry.get<simulation::Animal>(z).adult = true;
-        REQUIRE(simulation::actions::apply(p.world, Action { ReleaseAnimal { .animal = z } }));
+        const Action action_3 { ReleaseAnimal { .animal = z } };
+        REQUIRE(simulation::actions::apply(&p.world, &action_3));
         CHECK_FALSE(p.sim.registry.valid(z));
     }
 }
@@ -229,14 +242,16 @@ TEST_CASE("a dart puts an escaped animal to sleep, and a crate set down opens on
 {
     Park p;
     const entt::entity z = p.zebra();
-    CHECK(check(p.world, TranquiliseAnimal { .animal = z }).error() == Refusal::NothingToDo); // Not escaped
+    CHECK(check(&p.world, TranquiliseAnimal { .animal = z }).error() == Refusal::NothingToDo); // Not escaped
     p.sim.registry.get<simulation::Animal>(z).escaped = true;
-    REQUIRE(simulation::actions::apply(p.world, Action { TranquiliseAnimal { .animal = z } }));
+    const Action action { TranquiliseAnimal { .animal = z } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.sim.registry.get<simulation::Animal>(z).job == simulation::AnimalJob::Tranquilised);
     p.sim.registry.get<simulation::Animal>(z).job = simulation::AnimalJob::Crated;
-    REQUIRE(simulation::actions::apply(p.world, Action { OpenCrate { .animal = z } }));
+    const Action action_2 { OpenCrate { .animal = z } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_2));
     CHECK(p.sim.registry.get<simulation::Animal>(z).job == simulation::AnimalJob::Idle);
-    CHECK(check(p.world, OpenCrate { .animal = z }).error() == Refusal::NothingToDo);
+    CHECK(check(&p.world, OpenCrate { .animal = z }).error() == Refusal::NothingToDo);
 }
 
 TEST_CASE("an animal picked up goes into its crate, carried unseen, and set down into the enclosure under it")
@@ -244,14 +259,18 @@ TEST_CASE("an animal picked up goes into its crate, carried unseen, and set down
     Park p;
     const entt::entity z = p.zebra();
     p.sim.registry.get<simulation::Animal>(z).escaped = true;
-    REQUIRE(simulation::actions::apply(p.world, Action { Enclose { .fence = "Wire", .from = { 3, 0 }, .to = { 4, 2 } } }));
-    CHECK(check(p.world, SetDown { .who = z, .at = { 14, 4, 6 } }).error() == Refusal::Missing); // Not held
-    REQUIRE(simulation::actions::apply(p.world, Action { PickUp { .who = z } }));
+    const Action action { Enclose { .fence = "Wire", .from = { 3, 0 }, .to = { 4, 2 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
+    CHECK(check(&p.world, SetDown { .who = z, .at = { 14, 4, 6 } }).error() == Refusal::Missing); // Not held
+    const Action action_2 { PickUp { .who = z } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_2));
     CHECK(p.sim.registry.all_of<simulation::Held>(z));
     CHECK(p.changed.zoo.back().by == ZooChanged::By::PickedUp);
     CHECK(p.changed.zoo.back().at == glm::vec3 { 6, 4, 6 });
-    CHECK(check(p.world, PickUp { .who = z }).error() == Refusal::Forbidden); // Held already
-    REQUIRE(simulation::actions::apply(p.world, Action { SetDown { .who = z, .at = { 14, 4, 6 } } }));
+    const PickUp pick_up { .who = z };
+    CHECK(check(&p.world, &pick_up).error() == Refusal::Forbidden); // Held already
+    const Action action_3 { SetDown { .who = z, .at = { 14, 4, 6 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_3));
     CHECK_FALSE(p.sim.registry.all_of<simulation::Held>(z));
     const simulation::Animal& a = p.sim.registry.get<simulation::Animal>(z);
     CHECK(a.enclosure == p.enclosures.at(3, 1));
@@ -262,23 +281,29 @@ TEST_CASE("an animal picked up goes into its crate, carried unseen, and set down
 TEST_CASE("an animal house's keeper is called, and its feeding times set, by its placed object")
 {
     Park p;
-    CHECK(check(p.world, CallKeeper { .house = 7 }).error() == Refusal::Missing);
-    CHECK(check(p.world, FeedAnimals { .house = 7, .schedule = simulation::FeedingSchedule::Often }).error() == Refusal::Missing);
-    const entt::entity keeper = simulation::add_animal_house(p.sim, { .object = 7, .troughs = { 6, 4, 6 } }, { 6, 4, 6 });
+    CHECK(check(&p.world, CallKeeper { .house = 7 }).error() == Refusal::Missing);
+    CHECK(check(&p.world, FeedAnimals { .house = 7, .schedule = simulation::FeedingSchedule::Often }).error() == Refusal::Missing);
+    const simulation::AnimalHouse animal_house { .object = 7, .troughs = { 6, 4, 6 } };
+    const entt::entity keeper = simulation::add_animal_house(&p.sim, &animal_house, { 6, 4, 6 });
     const entt::entity house = p.sim.registry.get<simulation::KeeperDuty>(keeper).house;
-    REQUIRE(simulation::actions::apply(p.world, Action { FeedAnimals { .house = 7, .schedule = simulation::FeedingSchedule::Often } }));
+    const Action action { FeedAnimals { .house = 7, .schedule = simulation::FeedingSchedule::Often } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.sim.registry.get<simulation::AnimalHouse>(house).schedule == simulation::FeedingSchedule::Often);
-    CHECK(check(p.world, CallKeeper { .house = 7 }).has_value());
+    CHECK(check(&p.world, CallKeeper { .house = 7 }).has_value());
 }
 
 TEST_CASE("a toy is bought into an enclosure and taken away for nothing")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { Enclose { .fence = "Wire", .from = { 1, 0 }, .to = { 2, 1 } } }));
+    const Action action { Enclose { .fence = "Wire", .from = { 1, 0 }, .to = { 2, 1 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     const units::Money before = *p.state.cash;
-    CHECK(check(p.world, PlaceToy { .symbol = "Ball", .overlay = "Items", .at = { 3, 1 } }).error() == Refusal::Forbidden); // Outside every enclosure
-    CHECK(check(p.world, PlaceToy { .symbol = "Tyre", .overlay = "Items", .at = { 1, 1 } }).error() == Refusal::Missing);
-    REQUIRE(simulation::actions::apply(p.world, Action { PlaceToy { .symbol = "Ball", .overlay = "Items", .at = { 1, 1 } } }));
+    const PlaceToy place_toy { .symbol = "Ball", .overlay = "Items", .at = { 3, 1 } };
+    CHECK(check(&p.world, &place_toy).error() == Refusal::Forbidden); // Outside every enclosure
+    const PlaceToy place_toy_2 { .symbol = "Tyre", .overlay = "Items", .at = { 1, 1 } };
+    CHECK(check(&p.world, &place_toy_2).error() == Refusal::Missing);
+    const Action action_2 { PlaceToy { .symbol = "Ball", .overlay = "Items", .at = { 1, 1 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_2));
     CHECK(*p.state.cash == before - units::Money { 5'000 });
     const auto toys = p.sim.registry.view<const simulation::Toy>();
     REQUIRE(toys.size() == 1);
@@ -290,15 +315,17 @@ TEST_CASE("a toy is bought into an enclosure and taken away for nothing")
 
     SUBCASE("taken away, paying nothing back")
     {
-        REQUIRE(simulation::actions::apply(p.world, Action { RemoveToy { .toy = toy } }));
+        const Action action_3 { RemoveToy { .toy = toy } };
+        REQUIRE(simulation::actions::apply(&p.world, &action_3));
         CHECK_FALSE(p.sim.registry.valid(toy));
         CHECK(*p.state.cash == before - units::Money { 5'000 });
-        CHECK(check(p.world, RemoveToy { .toy = toy }).error() == Refusal::Missing);
+        CHECK(check(&p.world, RemoveToy { .toy = toy }).error() == Refusal::Missing);
     }
     SUBCASE("refused when the park cannot pay")
     {
         p.state.cash = units::Money { 100 };
-        CHECK(check(p.world, PlaceToy { .symbol = "Ball", .overlay = "Items", .at = { 1, 1 } }).error() == Refusal::CannotAfford);
+        const PlaceToy place_toy_3 { .symbol = "Ball", .overlay = "Items", .at = { 1, 1 } };
+        CHECK(check(&p.world, &place_toy_3).error() == Refusal::CannotAfford);
     }
 }
 
@@ -306,13 +333,14 @@ TEST_CASE("an animal's adoption fee is set to one of the fees on offer, and the 
 {
     Park p;
     const entt::entity z = p.zebra();
-    CHECK(check(p.world, SetAdoptionFee { .animal = entt::null, .fee = { 200 } }).error() == Refusal::Missing);
-    CHECK(check(p.world, SetAdoptionFee { .animal = z, .fee = { 100 } }).error() == Refusal::NothingToDo); // Already its fee
-    CHECK(check(p.world, SetAdoptionFee { .animal = z, .fee = { 75 } }).error() == Refusal::Forbidden);
-    CHECK(check(p.world, SetAdoptionFee { .animal = z, .fee = { 1025 } }).error() == Refusal::Forbidden);
-    CHECK(check(p.world, SetAdoptionFee { .animal = z, .fee = { 210 } }).error() == Refusal::Forbidden); // Off the steps
-    REQUIRE(simulation::actions::apply(p.world, Action { SetAdoptionFee { .animal = z, .fee = { 225 } } }));
+    CHECK(check(&p.world, SetAdoptionFee { .animal = entt::null, .fee = { 200 } }).error() == Refusal::Missing);
+    CHECK(check(&p.world, SetAdoptionFee { .animal = z, .fee = { 100 } }).error() == Refusal::NothingToDo); // Already its fee
+    CHECK(check(&p.world, SetAdoptionFee { .animal = z, .fee = { 75 } }).error() == Refusal::Forbidden);
+    CHECK(check(&p.world, SetAdoptionFee { .animal = z, .fee = { 1025 } }).error() == Refusal::Forbidden);
+    CHECK(check(&p.world, SetAdoptionFee { .animal = z, .fee = { 210 } }).error() == Refusal::Forbidden); // Off the steps
+    const Action action { SetAdoptionFee { .animal = z, .fee = { 225 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.sim.registry.get<simulation::Adoption>(z).fee == units::Money { 225 });
     CHECK(p.world.changed.zoo.back().by == ZooChanged::By::Fee);
-    CHECK(check(p.world, SetAdoptionFee { .animal = z, .fee = { 225 } }).error() == Refusal::NothingToDo);
+    CHECK(check(&p.world, SetAdoptionFee { .animal = z, .fee = { 225 } }).error() == Refusal::NothingToDo);
 }

@@ -234,7 +234,7 @@ namespace rct3::scene::park::frame
             if (picked.attraction)
                 ask_demolish(scene, &*assets->strings, &assets->palette, { *picked.attraction });
             else if (const auto room = picked.prop ? pool_room(scene, &scene->objects[picked.prop->value]) : std::nullopt)
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::RemovePoolRoom { .room = { scene->pools.rooms[*room].col, scene->pools.rooms[*room].row } });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::RemovePoolRoom { .room = { scene->pools.rooms[*room].col, scene->pools.rooms[*room].row } });
             else if (picked.prop)
                 ask_delete_props(scene, std::span(&*picked.prop, 1));
             else if (const auto path = footpath_at(scene, at, size))
@@ -293,7 +293,7 @@ namespace rct3::scene::park::frame
                 // to carry home; an animal out of it opens its window.
                 const auto* clicked = picked.animal ? scene->sim.registry.try_get<simulation::Animal>(*picked.animal) : nullptr;
                 if (clicked != nullptr && clicked->job == simulation::AnimalJob::Crated)
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::OpenCrate { .animal = *picked.animal });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::OpenCrate { .animal = *picked.animal });
                 else if (clicked != nullptr && clicked->job == simulation::AnimalJob::AwaitingPickup)
                     (void)pick_up_animal(scene, *picked.animal);
                 else if (picked.animal)

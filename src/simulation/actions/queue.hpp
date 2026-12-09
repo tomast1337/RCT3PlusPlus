@@ -28,11 +28,11 @@ namespace rct3::simulation::actions
     };
 
     /// Queues `action` for the next tick `world` runs.
-    void ask(ActionQueue& queue, const SimWorld& world, Action action);
+    void ask(ActionQueue* queue, const SimWorld* world, Action action);
 
     /// Applies every action due by `world`'s next tick, in the order asked, and drops them; later ones wait. Why one
     /// was refused goes on `told` or `boxed` where the player is to be told; a spend refused
     /// with nothing to tell is told as one booked that the park cannot pay (park::cannot_pay).
-    void apply_due(ActionQueue& queue, World& world);
+    void apply_due(ActionQueue* queue, World* world);
 
 } // namespace rct3::simulation::actions

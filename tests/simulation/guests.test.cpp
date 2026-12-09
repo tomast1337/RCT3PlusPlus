@@ -103,7 +103,8 @@ TEST_CASE("a guest along at a food stall without being hungry says so")
     const auto stall = park.shop("Food", Product::Food, { 4, 0 }, 100);
     const auto parent = park.guest({ 0, 0 }, { .hunger = 0.9f });
     const auto child = park.guest({ 0, 0 });
-    park.party({ parent, child });
+    const auto vector_2 = std::vector<entt::entity> { parent, child };
+    park.party(&vector_2);
     auto& r = park.world().registry;
     CHECK(park.run_until([&] { return r.get<Attraction>(stall).customers == 1; }, 60));
     park.run_seconds(1);
@@ -229,7 +230,7 @@ TEST_CASE("children walk slower than grown-ups, and every step is counted toward
     r.get<Visitor>(adult).age = AgeGroup::Adult;
     const auto child = park.guest({ 0, 0 });
     r.get<Visitor>(child).age = AgeGroup::Child;
-    start_walking(park.world(), child, r.get<Stride>(child).from);
+    start_walking(&park.world(), child, r.get<Stride>(child).from);
     CHECK(r.get<Stride>(child).speed.value < r.get<Stride>(adult).speed.value);
     park.run_seconds(5);
     const Pose& pose = r.get<Pose>(adult);
@@ -405,7 +406,8 @@ TEST_CASE("at a ride not for children a party's children are turned away and wai
     const auto ride = park.flat_ride("Bikes", { 6, 0 }, 100, { .capacity = 4, .cycle_seconds = 20, .exit = glm::ivec2 { 3, 0 } });
     const auto parent = park.guest({ 6, 0 });
     const auto child = park.guest({ 6, 0 });
-    park.party({ parent, child });
+    const auto vector_2 = std::vector<entt::entity> { parent, child };
+    park.party(&vector_2);
     auto& r = park.world().registry;
     r.get<Visitor>(child).age = AgeGroup::Child;
     r.get<CycleRide>(ride).no_children = true;
@@ -834,7 +836,7 @@ TEST_CASE("one walking close behind another is pushed aside, never back against 
 TEST_CASE("between steps a pose is drawn part way, turning the short way round")
 {
     const Pose pose { .position = { 4, 0, 0 }, .heading = { 3.0f }, .was = { 0, 0, 0 }, .was_heading = { -3.0f } };
-    const Pose half = between_steps(pose, 0.5f);
+    const Pose half = between_steps(&pose, 0.5f);
     CHECK(half.position.x == doctest::Approx(2));
     CHECK(std::cos(half.heading.value) == doctest::Approx(-1).epsilon(0.01)); // Through pi, not through 0
 }
@@ -846,7 +848,8 @@ TEST_CASE("a party walks together, goes where its neediest wants, and each buys 
     const auto stand = park.shop("Drinks", Product::Drink, { 8, 0 }, 100);
     const auto parent = park.guest({ 0, 0 }, { .cash = { 1000 } });
     const auto child = park.guest({ 0, 0 }, { .thirst = 0.9f, .cash = { 1000 } });
-    park.party({ parent, child });
+    const auto vector_2 = std::vector<entt::entity> { parent, child };
+    park.party(&vector_2);
     auto& r = park.world().registry;
     for (i32 i = 0; i < 20; ++i)
     {
@@ -866,7 +869,8 @@ TEST_CASE("a follower far from their leader walks back to them rather than jumpi
     park.path({ 0, 0 }, { 8, 0 });
     const auto leader = park.guest({ 0, 0 });
     const auto straggler = park.guest({ 8, 0 });
-    park.party({ leader, straggler });
+    const auto vector_2 = std::vector<entt::entity> { leader, straggler };
+    park.party(&vector_2);
     auto& r = park.world().registry;
     const auto in_step = [&] { return r.get<Stride>(straggler).from == r.get<Stride>(leader).from && r.get<Stride>(straggler).to == r.get<Stride>(leader).to; };
     CHECK_FALSE(in_step());
@@ -889,7 +893,8 @@ TEST_CASE("party members who stay off a ride wait by its exit, and all go on tog
     const auto ride = park.flat_ride("Spinner", { 6, 0 }, 100, { .capacity = 4, .cycle_seconds = 20, .exit = glm::ivec2 { 3, 0 } });
     const auto leader = park.guest({ 6, 0 });
     const auto queasy = park.guest({ 6, 0 }, { .nausea = 0.9f }); // Too sick to ride
-    park.party({ leader, queasy });
+    const auto vector_2 = std::vector<entt::entity> { leader, queasy };
+    park.party(&vector_2);
     auto& r = park.world().registry;
     r.get<Errand>(leader) = { ErrandKind::Heading, ride, 0 };
     park.run(2);
@@ -918,7 +923,8 @@ TEST_CASE("a party in line boards as far as the seats go, the rest of it on the 
         strangers.push_back(park.guest({ 6, 0 }));
     const auto a = park.guest({ 6, 0 });
     const auto b = park.guest({ 6, 0 });
-    park.party({ a, b });
+    const auto vector_2 = std::vector<entt::entity> { a, b };
+    park.party(&vector_2);
     for (const auto g : { strangers[0], strangers[1], strangers[2], a, b })
     {
         r.get<CycleRide>(ride).queue.push_back(g);
@@ -947,7 +953,7 @@ TEST_CASE("those waiting for a ride stand in a ring beside its exit, and go on t
         waiting.push_back(park.guest({ 6, 0 }, { .nausea = 0.9f }));
     std::vector<entt::entity> all { leader };
     all.insert(all.end(), waiting.begin(), waiting.end());
-    park.party(all);
+    park.party(&all);
     auto& r = park.world().registry;
     r.get<Errand>(leader) = { ErrandKind::Heading, ride, 0 };
     park.run_seconds(20);
@@ -977,7 +983,8 @@ TEST_CASE("a party waiting by a ride keeps off the ways out of the rides beside 
     park.flat_ride("Teacups", { 0, 0 }, 100, { .exit = glm::ivec2 { 5, 0 } });
     const auto leader = park.guest({ 8, 0 });
     const auto queasy = park.guest({ 8, 0 }, { .nausea = 0.9f });
-    park.party({ leader, queasy });
+    const auto vector_2 = std::vector<entt::entity> { leader, queasy };
+    park.party(&vector_2);
     auto& r = park.world().registry;
     r.get<Errand>(leader) = { ErrandKind::Heading, ride, 0 };
     park.run_seconds(15);
@@ -1000,7 +1007,7 @@ TEST_CASE("two parties waiting by one exit each stand on a tile of their own")
         std::vector<entt::entity> all { leader };
         for (i32 i = 0; i < 2; ++i)
             all.push_back(those.emplace_back(park.guest({ 6, 0 }, { .nausea = 0.9f })));
-        park.party(all);
+        park.party(&all);
         r.get<Errand>(leader) = { ErrandKind::Heading, ride, 0 };
     }
     park.run_seconds(20);
@@ -1023,7 +1030,8 @@ TEST_CASE("more parties waiting by one exit than there are tiles spread over the
     for (i32 k = 0; k < 9; ++k)
     {
         const auto leader = park.guest({ 6, 0 });
-        parties.push_back(park.party({ leader, park.guest({ 6, 0 }, { .nausea = 0.9f }) }));
+        const auto vector_2 = std::vector<entt::entity> { leader, park.guest({ 6, 0 }, { .nausea = 0.9f }) };
+        parties.push_back(park.party(&vector_2));
         r.get<Errand>(leader) = { ErrandKind::Heading, ride, 0 };
     }
     park.run_seconds(5);
@@ -1050,7 +1058,8 @@ TEST_CASE("two of a party in a queue stand side by side across the line, level w
     const auto a = park.guest({ 5, 2 });
     const auto b = park.guest({ 5, 2 });
     const auto c = park.guest({ 5, 2 });
-    park.party({ a, b, c });
+    const auto vector_2 = std::vector<entt::entity> { a, b, c };
+    park.party(&vector_2);
     auto& cycle = r.get<CycleRide>(ride);
     for (const auto g : { stranger, a, b, c })
     {
@@ -1076,7 +1085,8 @@ TEST_CASE("one of a party following the rest sits on a bench when tired, the oth
     park.item(PathItemKind::Bench, { 4, 0 });
     const auto leader = park.guest({ 0, 0 });
     const auto tired = park.guest({ 0, 0 }, { .energy = 0.1f });
-    park.party({ leader, tired });
+    const auto vector_2 = std::vector<entt::entity> { leader, tired };
+    park.party(&vector_2);
     auto& r = park.world().registry;
     REQUIRE(park.run_until([&] { return r.all_of<Linger>(tired); }, 120));
     CHECK(r.get<Linger>(tired).at == PathItemKind::Bench);
@@ -1096,7 +1106,7 @@ TEST_CASE("a party waits on a tile away from the queue, the bigger party in a wi
         waiting.push_back(park.guest({ 6, 0 }, { .nausea = 0.9f }));
     std::vector<entt::entity> all { leader };
     all.insert(all.end(), waiting.begin(), waiting.end());
-    park.party(all);
+    park.party(&all);
     auto& r = park.world().registry;
     r.get<Errand>(leader) = { ErrandKind::Heading, ride, 0 };
     park.run_seconds(30);
@@ -1122,7 +1132,8 @@ TEST_CASE("at a stall those who buy stay at the counter while the rest of their 
     const auto leader = park.guest({ 4, 0 }, { .thirst = 0.9f });
     const auto thirsty = park.guest({ 4, 0 }, { .thirst = 0.9f });
     const auto others = std::array { park.guest({ 4, 0 }), park.guest({ 4, 0 }) };
-    park.party({ leader, thirsty, others[0], others[1] });
+    const auto vector_2 = std::vector<entt::entity> { leader, thirsty, others[0], others[1] };
+    park.party(&vector_2);
     auto& r = park.world().registry;
     REQUIRE(park.run_until([&] { return r.get<Attraction>(stand).customers == 2; }, 30));
     CHECK(r.get<Errand>(leader).kind == ErrandKind::Buying);
@@ -1167,7 +1178,8 @@ TEST_CASE("while one of a party sits on a bench the others wait nearby, and all 
     park.path({ 0, 0 }, { 8, 0 });
     const auto sitter = park.guest({ 4, 0 });
     const auto others = std::array { park.guest({ 4, 0 }), park.guest({ 4, 0 }) };
-    park.party({ sitter, others[0], others[1] });
+    const auto vector_2 = std::vector<entt::entity> { sitter, others[0], others[1] };
+    park.party(&vector_2);
     auto& r = park.world().registry;
     r.emplace<Linger>(sitter, PathItemKind::Bench, units::Seconds { 5 });
     park.run_seconds(3);
@@ -1239,7 +1251,8 @@ TEST_CASE("a party stops now and then to stand in a ring facing in, then walks o
     const auto a = park.guest({ 4, 0 });
     const auto b = park.guest({ 4, 0 });
     const auto c = park.guest({ 4, 0 });
-    const auto party = park.party({ a, b, c });
+    const auto vector_2 = std::vector<entt::entity> { a, b, c };
+    const auto party = park.party(&vector_2);
     auto& r = park.world().registry;
     r.get<Party>(party).huddle = ticks(5);
     park.run(6); // Time to step across to their places
@@ -1263,36 +1276,39 @@ TEST_CASE("a party stops now and then to stand in a ring facing in, then walks o
 TEST_CASE("a train leaves when its wait is over and its load is in, or after its longest wait whatever its load")
 {
     const Departure half { .wait_for = LoadWait::Half, .min_wait = units::Seconds { 10 }, .max_wait = units::Seconds { 60 } };
-    CHECK_FALSE(departs(half, 8, 8, 5));                                                                      // Full, but not yet waited its least
-    CHECK(departs(half, 4, 8, 10));                                                                           // Half full, waited enough
-    CHECK_FALSE(departs(half, 3, 8, 30));                                                                     // Not half full
-    CHECK(departs(half, 0, 8, 60));                                                                           // Its longest wait: leaves empty
-    CHECK(departs(half, 3, 7, 10));                                                                           // Half of 7 seats is 3, the odd seat left over
-    CHECK(departs({ .wait_for = LoadWait::Quarter }, 1, 3, 0));                                               // A quarter of 3 seats is none, so one rider
-    CHECK_FALSE(departs({ .min_wait = units::Seconds { 20 }, .max_wait = units::Seconds { 10 } }, 0, 8, 15)); // Its least wait comes first
-    CHECK_FALSE(departs({ }, 0, 8, 1000));                                                                    // Any load waits for someone, with no longest wait
-    CHECK(departs({ }, 1, 8, 0));
+    CHECK_FALSE(departs(&half, 8, 8, 5));  // Full, but not yet waited its least
+    CHECK(departs(&half, 4, 8, 10));       // Half full, waited enough
+    CHECK_FALSE(departs(&half, 3, 8, 30)); // Not half full
+    CHECK(departs(&half, 0, 8, 60));       // Its longest wait: leaves empty
+    CHECK(departs(&half, 3, 7, 10));       // Half of 7 seats is 3, the odd seat left over
+    const Departure departure { .wait_for = LoadWait::Quarter };
+    CHECK(departs(&departure, 1, 3, 0)); // A quarter of 3 seats is none, so one rider
+    const Departure departure_2 { .min_wait = units::Seconds { 20 }, .max_wait = units::Seconds { 10 } };
+    CHECK_FALSE(departs(&departure_2, 0, 8, 15)); // Its least wait comes first
+    const Departure departure_3;
+    CHECK_FALSE(departs(&departure_3, 0, 8, 1000)); // Any load waits for someone, with no longest wait
+    CHECK(departs(&departure_3, 1, 8, 0));
 }
 
 TEST_CASE("a flat ride starts, runs its loops and stops, and its riders get off only once it has stopped")
 {
     CycleRide ride { .start = { 2 }, .run = { 3 }, .stop = { 1 }, .loops = 2 };
-    CHECK(cycle_seconds(ride) == 9);
-    CHECK_FALSE(advance_cycle(ride, 5, false)); // Loading stands still
-    CHECK(seconds_into_cycle(ride) == std::nullopt);
+    CHECK(cycle_seconds(&ride) == 9);
+    CHECK_FALSE(advance_cycle(&ride, 5, false)); // Loading stands still
+    CHECK(seconds_into_cycle(&ride) == std::nullopt);
     ride.phase = RidePhase::Starting;
-    CHECK_FALSE(advance_cycle(ride, 1, false));
+    CHECK_FALSE(advance_cycle(&ride, 1, false));
     CHECK(ride.phase == RidePhase::Starting);
-    CHECK_FALSE(advance_cycle(ride, 2.5f, false)); // Half a second into its first loop
+    CHECK_FALSE(advance_cycle(&ride, 2.5f, false)); // Half a second into its first loop
     CHECK(ride.phase == RidePhase::Running);
-    CHECK(seconds_into_cycle(ride) == doctest::Approx(3.5));
-    CHECK_FALSE(advance_cycle(ride, 3, false)); // Into its second loop
+    CHECK(seconds_into_cycle(&ride) == doctest::Approx(3.5));
+    CHECK_FALSE(advance_cycle(&ride, 3, false)); // Into its second loop
     CHECK(ride.loop == 1);
-    CHECK_FALSE(advance_cycle(ride, 1.5f, false)); // Done running, stopping
+    CHECK_FALSE(advance_cycle(&ride, 1.5f, false)); // Done running, stopping
     CHECK(ride.phase == RidePhase::Stopping);
-    CHECK_FALSE(advance_cycle(ride, 5, true)); // Stuck shut: stays stopped
-    CHECK(seconds_into_cycle(ride) == doctest::Approx(9));
-    CHECK(advance_cycle(ride, 0.1f, false));
+    CHECK_FALSE(advance_cycle(&ride, 5, true)); // Stuck shut: stays stopped
+    CHECK(seconds_into_cycle(&ride) == doctest::Approx(9));
+    CHECK(advance_cycle(&ride, 0.1f, false));
     CHECK(ride.phase == RidePhase::Loading);
     CHECK(ride.loop == 0);
 }
@@ -1354,7 +1370,8 @@ TEST_CASE("walkers keep an even pace and a steady way through tiles, their party
     park.path({ 0, 0 }, { 40, 0 });
     const auto lead = park.guest({ 0, 0 });
     const auto follower = park.guest({ 0, 0 });
-    park.party({ lead, follower });
+    const auto vector_2 = std::vector<entt::entity> { lead, follower };
+    park.party(&vector_2);
     auto& r = park.world().registry;
     park.run(4);
     for (i32 t = 0; t < 300; ++t)
@@ -1378,7 +1395,7 @@ TEST_CASE("party members walk each in a place of their own, not inside one anoth
     std::vector<entt::entity> members;
     for (i32 i = 0; i < 6; ++i)
         members.push_back(park.guest({ 0, 0 }));
-    park.party(members);
+    park.party(&members);
     auto& r = park.world().registry;
     park.run_seconds(15); // Time to spread out from where they all came in
     f32 closest = 100;
@@ -1437,7 +1454,7 @@ TEST_CASE("pulling a ride down sends its riders and its queue off on the paths")
     REQUIRE(r.get<Errand>(guests[0]).kind == ErrandKind::Riding);
     REQUIRE(r.get<Errand>(guests[2]).kind == ErrandKind::Queueing);
 
-    pull_down(park.world(), ride);
+    pull_down(&park.world(), ride);
     CHECK_FALSE(r.valid(ride));
     for (const auto g : guests)
     {
@@ -1645,7 +1662,8 @@ TEST_CASE("a party waits on a tile every member can walk to, not behind a no-ent
     paths.set_no_entry(mouth, rct3::park::Side::kRowBefore, true);
     const auto leader = park.guest({ 6, 0 });
     const auto queasy = park.guest({ 6, 0 }, { .nausea = 0.9f }); // Too sick to ride
-    const auto party = park.party({ leader, queasy });
+    const auto vector_2 = std::vector<entt::entity> { leader, queasy };
+    const auto party = park.party(&vector_2);
     auto& r = park.world().registry;
     r.get<Errand>(leader) = { ErrandKind::Heading, ride, 0 };
     REQUIRE(park.run_until([&] { return r.get<Errand>(queasy).kind == ErrandKind::Waiting && r.get<Party>(party).gather && r.get<Party>(party).gather->value < paths.nodes().size(); }, 10));
@@ -1670,11 +1688,12 @@ TEST_CASE("one let go where they find no way to their party is lost a while, the
         const auto a = park.guest({ 3, 2 });
         const auto b = park.guest({ 3, 2 });
         const auto c = park.guest({ 3, 2 });
-        const auto party = park.party({ a, b, c });
+        const auto vector_2 = std::vector<entt::entity> { a, b, c };
+        const auto party = park.party(&vector_2);
         auto& r = park.world().registry;
-        REQUIRE(pick_up(park.world(), c));
+        REQUIRE(pick_up(&park.world(), c));
         const NodeId drop = *paths.find({ one_way ? 6 : 11, 0, 0 });
-        REQUIRE(let_go(park.world(), c, paths.centre(drop)));
+        REQUIRE(let_go(&park.world(), c, paths.centre(drop)));
         const auto together = [&] { return std::ranges::all_of(r.get<Party>(party).members, [&](entt::entity m) { return r.get<Stride>(m).to == r.get<Stride>(a).to; }) && r.get<Party>(party).members.size() == 3; };
         if (one_way)
         {

@@ -25,10 +25,10 @@ namespace rct3::simulation::park
 
     } // namespace
 
-    ParkMessages park_messages(const save::model::MessageLog& log)
+    ParkMessages park_messages(const save::model::MessageLog* log)
     {
         ParkMessages messages;
-        for (const save::model::Message& m : log.ordered)
+        for (const save::model::Message& m : log->ordered)
         {
             ParkMessage message;
             message.text_key = table_key(m.text_key);
@@ -37,24 +37,24 @@ namespace rct3::simulation::park
             message.subject_name = m.object_name;
             message.panel = m.panel;
             message.award = m.award;
-            post(messages, std::move(message));
+            post(&messages, std::move(message));
         }
         return messages;
     }
 
-    void post(ParkMessages& messages, ParkMessage message)
+    void post(ParkMessages* messages, ParkMessage message)
     {
-        message.serial = ++messages.last_serial;
-        messages.list.push_back(std::move(message));
-        while (messages.list.size() > kMessageCapacity)
-            messages.list.pop_front();
+        message.serial = ++messages->last_serial;
+        messages->list.push_back(std::move(message));
+        while (messages->list.size() > kMessageCapacity)
+            messages->list.pop_front();
     }
 
-    void age(ParkMessages& messages, f32 game_seconds)
+    void age(ParkMessages* messages, f32 game_seconds)
     {
-        for (ParkMessage& m : messages.list)
+        for (ParkMessage& m : messages->list)
             m.age.value += game_seconds;
-        std::erase_if(messages.list, [](const ParkMessage& m) { return m.age.value > kMessageLifetime.value; });
+        std::erase_if(messages->list, [](const ParkMessage& m) { return m.age.value > kMessageLifetime.value; });
     }
 
 } // namespace rct3::simulation::park

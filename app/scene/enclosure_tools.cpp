@@ -124,7 +124,10 @@ namespace rct3::scene
             {
                 t.corner = tile;
                 if (!animal)
-                    t.kept = simulation::actions::enclosure_kept_tiles(park::action_world(scene), t.item->symbol);
+                {
+                    const simulation::actions::World world = park::action_world(scene);
+                    t.kept = simulation::actions::enclosure_kept_tiles(&world, t.item->symbol);
+                }
             }
             if (tile)
                 t.other = tile;
@@ -134,9 +137,9 @@ namespace rct3::scene
             // Let go: the animal comes down in its crate when paid for, and the tool stays out for the next. It is
             // named at random among the first names its kind may have.
             if (toy && allowed(*t.other))
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PlaceToy { .symbol = t.item->symbol, .overlay = t.item->overlay, .at = *t.other });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceToy { .symbol = t.item->symbol, .overlay = t.item->overlay, .at = *t.other });
             else if (allowed(*t.other))
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::BuyAnimal { .symbol = t.item->symbol, .overlay = t.item->overlay, .age = t.item->age, .at = *t.other, .rescued = scene->build.animals.rescued, .names = ui::animal_name_choices(&*assets->strings, t.item->symbol, t.item->age), .plain_name = strings::to_utf8(ui::species_word(&*assets->strings, t.item->symbol)) });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::BuyAnimal { .symbol = t.item->symbol, .overlay = t.item->overlay, .age = t.item->age, .at = *t.other, .rescued = scene->build.animals.rescued, .names = ui::animal_name_choices(&*assets->strings, t.item->symbol, t.item->age), .plain_name = strings::to_utf8(ui::species_word(&*assets->strings, t.item->symbol)) });
             t.corner.reset();
             t.other.reset();
         }
@@ -144,7 +147,7 @@ namespace rct3::scene
         {
             // Let go: the tiles go in or out, the fence put up paid for and the fence taken down paid back.
             if (marked_now(scene).enclosures.tiles != scene->enclosures.tiles)
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::Enclose { .fence = t.item->symbol, .from = *t.corner, .to = *t.other });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::Enclose { .fence = t.item->symbol, .from = *t.corner, .to = *t.other });
             t.corner.reset();
             t.other.reset();
             t.marked.reset();

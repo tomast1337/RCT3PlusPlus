@@ -636,7 +636,7 @@ namespace rct3::scene::park
             keep(train.running[2], sound(Fast), level * mix.fast);
 
             // The chain comes in as the train reaches the lift and dies away once all of it is off.
-            const bool chained = t.train->running && simulation::on_chain(*t.train);
+            const bool chained = t.train->running && simulation::on_chain(t.train);
             train.chain_off = chained ? units::Seconds { } : train.chain_off + elapsed;
             const bool was_playing = engine->is_playing(train.chain);
             keep(train.chain, sound(Chain), chained || (was_playing && train.chain_off < kChainFade) ? level : 0.0f);

@@ -33,7 +33,7 @@ TEST_CASE("a park's messages start from its save, oldest first")
     newer.award = 4;
     log.ordered = { older, newer };
 
-    const auto messages = simulation::park::park_messages(log);
+    const auto messages = simulation::park::park_messages(&log);
     REQUIRE(messages.list.size() == 2);
     CHECK(messages.list[0].text_key == "Invented_Thing");
     CHECK(messages.list[0].age.value == 300);
@@ -50,18 +50,18 @@ TEST_CASE("the list keeps the newest messages and lets old ones go")
 {
     simulation::park::ParkMessages messages;
     for (usize i = 0; i < simulation::park::kMessageCapacity + 3; ++i)
-        simulation::park::post(messages, note("Note", static_cast<f32>(i)));
+        simulation::park::post(&messages, note("Note", static_cast<f32>(i)));
     REQUIRE(messages.list.size() == simulation::park::kMessageCapacity);
     CHECK(messages.list.front().serial == 4);
     CHECK(messages.list.back().serial == simulation::park::kMessageCapacity + 3);
 
     simulation::park::ParkMessages few;
-    simulation::park::post(few, note("Old", simulation::park::kMessageLifetime.value - 10));
-    simulation::park::post(few, note("New"));
-    simulation::park::age(few, 5);
+    simulation::park::post(&few, note("Old", simulation::park::kMessageLifetime.value - 10));
+    simulation::park::post(&few, note("New"));
+    simulation::park::age(&few, 5);
     CHECK(few.list.size() == 2);
     CHECK(few.list.back().age.value == 5);
-    simulation::park::age(few, 6);
+    simulation::park::age(&few, 6);
     REQUIRE(few.list.size() == 1);
     CHECK(few.list.front().text_key == "New");
 }

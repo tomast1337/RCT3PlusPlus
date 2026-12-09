@@ -11,29 +11,29 @@
 namespace rct3::simulation::actions
 {
 
-    Outcome check(const World& world, const ChangeRide& action)
+    Outcome check(const World* world, const ChangeRide* action)
     {
-        if (!ride_of(world.rides, action.ride))
+        if (!ride_of(&world->rides, action->ride))
             return std::unexpected(Refusal::Missing);
-        const bool wait = action.setting == RideSetting::MinWait || action.setting == RideSetting::MaxWait;
-        if (!action.value && !wait)
+        const bool wait = action->setting == RideSetting::MinWait || action->setting == RideSetting::MaxWait;
+        if (!action->value && !wait)
             return std::unexpected(Refusal::NothingToDo);
         return Checked { };
     }
 
-    void apply(World& world, const ChangeRide& action)
+    void apply(World* world, const ChangeRide* action)
     {
-        const std::optional<save::model::Ride&> found = ride_of(world.rides, action.ride);
+        const std::optional<save::model::Ride&> found = ride_of(&world->rides, action->ride);
         save::model::Ride& ride = *found;
-        const i32 value = action.value.value_or(0);
-        auto& r = world.sim.registry;
+        const i32 value = action->value.value_or(0);
+        auto& r = world->sim.registry;
         // What the simulation runs of the ride: the attraction saved under its id.
         const auto each_entity = [&](auto&& change) {
             for (const auto [e, a] : r.view<Attraction>().each())
-                if (a.saved == action.ride && a.kind != AttractionKind::Pool)
+                if (a.saved == action->ride && a.kind != AttractionKind::Pool)
                     change(e, a);
         };
-        switch (action.setting)
+        switch (action->setting)
         {
             case RideSetting::TicketPrice:
                 ride.ticket_price = { value };
@@ -44,14 +44,14 @@ namespace rct3::simulation::actions
                 ride.breakdown.inspection_interval = value;
                 each_entity([&](entt::entity e, Attraction&) {
                     if (auto* upkeep = r.try_get<Upkeep>(e))
-                        upkeep->inspect_every = upkeep_of(ride).inspect_every;
+                        upkeep->inspect_every = upkeep_of(&ride).inspect_every;
                 });
                 break;
             case RideSetting::MinWait:
-                ride.options.min_wait = action.value;
+                ride.options.min_wait = action->value;
                 break;
             case RideSetting::MaxWait:
-                ride.options.max_wait = action.value;
+                ride.options.max_wait = action->value;
                 break;
             case RideSetting::WaitForLoad:
                 ride.options.wait_for_load = value;
@@ -86,105 +86,105 @@ namespace rct3::simulation::actions
         // The running ride leaves as its settings now say.
         each_entity([&](entt::entity e, Attraction&) {
             if (auto* departure = r.try_get<Departure>(e))
-                *departure = departure_of(ride.options);
+                *departure = departure_of(&ride.options);
         });
     }
 
-    Outcome check(const World& world, const CallMechanic& action)
+    Outcome check(const World* world, CallMechanic action)
     {
-        if (!ride_of(world.rides, action.ride))
+        if (!ride_of(&world->rides, action.ride))
             return std::unexpected(Refusal::Missing);
-        for (const auto [e, a] : world.sim.registry.view<const Attraction>().each())
-            if (a.saved == action.ride && world.sim.registry.all_of<Upkeep>(e))
+        for (const auto [e, a] : world->sim.registry.view<const Attraction>().each())
+            if (a.saved == action.ride && world->sim.registry.all_of<Upkeep>(e))
                 return Checked { };
         return std::unexpected(Refusal::Missing);
     }
 
-    void apply(World& world, const CallMechanic& action)
+    void apply(World* world, CallMechanic action)
     {
         // shortcut: the game also opens the mechanic's window and puts this job first on a busy one's list; add
         // both with the staff window's job list.
-        for (const auto [e, a] : world.sim.registry.view<const Attraction>().each())
-            if (auto* upkeep = a.saved == action.ride ? world.sim.registry.try_get<Upkeep>(e) : nullptr)
+        for (const auto [e, a] : world->sim.registry.view<const Attraction>().each())
+            if (auto* upkeep = a.saved == action.ride ? world->sim.registry.try_get<Upkeep>(e) : nullptr)
                 upkeep->called = true;
     }
 
-    Outcome check(const World& world, const RenameAttraction& action)
+    Outcome check(const World* world, const RenameAttraction* action)
     {
-        if (!ride_of(world.rides, action.attraction) && !stall_of(world.rides, action.attraction))
+        if (!ride_of(&world->rides, action->attraction) && !stall_of(&world->rides, action->attraction))
             return std::unexpected(Refusal::Missing);
-        if (action.name.find_first_not_of(' ') == std::string::npos)
+        if (action->name.find_first_not_of(' ') == std::string::npos)
             return std::unexpected(Refusal::NothingToDo);
         return Checked { };
     }
 
-    void apply(World& world, const RenameAttraction& action)
+    void apply(World* world, const RenameAttraction* action)
     {
-        if (auto ride = ride_of(world.rides, action.attraction))
-            ride->base.name = action.name;
-        else if (auto stall = stall_of(world.rides, action.attraction))
-            stall->base.name = action.name;
+        if (auto ride = ride_of(&world->rides, action->attraction))
+            ride->base.name = action->name;
+        else if (auto stall = stall_of(&world->rides, action->attraction))
+            stall->base.name = action->name;
     }
 
-    Outcome check(const World& world, const EditShow& action)
+    Outcome check(const World* world, const EditShow* action)
     {
-        const auto show = std::ranges::find(world.shows, action.ride, &save::model::RideShow::ride);
-        if (show == world.shows.end() || (!action.trick && (action.place >= show->order.size() || show->order.size() < 2)))
+        const auto show = std::ranges::find(world->shows, action->ride, &save::model::RideShow::ride);
+        if (show == world->shows.end() || (!action->trick && (action->place >= show->order.size() || show->order.size() < 2)))
             return std::unexpected(Refusal::Missing);
         return Checked { };
     }
 
-    void apply(World& world, const EditShow& action)
+    void apply(World* world, const EditShow* action)
     {
-        save::model::RideShow& show = *std::ranges::find(world.shows, action.ride, &save::model::RideShow::ride);
-        if (!action.trick)
-            show.order.erase(show.order.begin() + static_cast<std::ptrdiff_t>(action.place));
-        else if (action.place < show.order.size())
-            show.order[action.place] = *action.trick;
+        save::model::RideShow& show = *std::ranges::find(world->shows, action->ride, &save::model::RideShow::ride);
+        if (!action->trick)
+            show.order.erase(show.order.begin() + static_cast<std::ptrdiff_t>(action->place));
+        else if (action->place < show.order.size())
+            show.order[action->place] = *action->trick;
         else
-            show.order.push_back(*action.trick);
-        for (auto [e, a, ride] : world.sim.registry.view<Attraction, CycleRide>().each())
-            if (a.saved == action.ride)
-                stage_show(ride, show);
+            show.order.push_back(*action->trick);
+        for (auto [e, a, ride] : world->sim.registry.view<Attraction, CycleRide>().each())
+            if (a.saved == action->ride)
+                stage_show(&ride, &show);
     }
 
-    Outcome check(const World& world, const SetRideSpeed& action)
+    Outcome check(const World* world, SetRideSpeed action)
     {
-        if (!ride_of(world.rides, action.ride))
+        if (!ride_of(&world->rides, action.ride))
             return std::unexpected(Refusal::Missing);
         return Checked { };
     }
 
-    void apply(World& world, const SetRideSpeed& action)
+    void apply(World* world, SetRideSpeed action)
     {
-        const std::optional<save::model::Ride&> found = ride_of(world.rides, action.ride);
+        const std::optional<save::model::Ride&> found = ride_of(&world->rides, action.ride);
         save::model::Ride& ride = *found;
         (action.launch ? ride.options.launch_speed : ride.options.lift_speed) = { action.speed };
-        for (auto [e, a, fleet] : world.sim.registry.view<Attraction, Trains>().each())
+        for (auto [e, a, fleet] : world->sim.registry.view<Attraction, Trains>().each())
         {
             if (a.saved != action.ride || a.kind == AttractionKind::Pool)
                 continue;
             for (Coaster& c : fleet.trains)
             {
                 if (action.launch)
-                    c.launch_speed = launch_of(ride);
+                    c.launch_speed = launch_of(&ride);
                 else
                     c.lift_speed = c.station_speed = action.speed;
             }
         }
     }
 
-    Outcome check(const World& world, const SetRideMusic& action)
+    Outcome check(const World* world, const SetRideMusic* action)
     {
-        if (!ride_of(world.rides, action.ride))
+        if (!ride_of(&world->rides, action->ride))
             return std::unexpected(Refusal::Missing);
         return Checked { };
     }
 
-    void apply(World& world, const SetRideMusic& action)
+    void apply(World* world, const SetRideMusic* action)
     {
-        const std::optional<save::model::Ride&> found = ride_of(world.rides, action.ride);
-        found->music = action.file;
+        const std::optional<save::model::Ride&> found = ride_of(&world->rides, action->ride);
+        found->music = action->file;
     }
 
 } // namespace rct3::simulation::actions

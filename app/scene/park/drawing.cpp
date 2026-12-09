@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "core/empty.hpp"
 #include "core/types.hpp"
 #include "ovl/texture/image.hpp"
 #include "park/chain_lifts.hpp"
@@ -678,7 +679,7 @@ namespace rct3::scene::park
                 if (o.hidden || model == scene->models.end() || !model->second.pour)
                     continue;
                 const rct3::park::object::SlidePour& pour = *model->second.pour;
-                const glm::mat4 place = rct3::park::object::placed_transform(&o, &model->second, &scene->grid, scene->fitted);
+                const glm::mat4 place = rct3::park::object::placed_transform(&o, &model->second, &scene->grid, &scene->fitted);
                 const glm::vec3 left(place * glm::vec4(pour.left, 1));
                 const glm::vec3 right(place * glm::vec4(pour.right, 1));
                 const glm::vec3 way(place * glm::vec4(pour.way, 0));
@@ -771,7 +772,7 @@ namespace rct3::scene::park
             {
                 std::vector<rct3::park::Lamp> lamps = scene->lamps;
                 if (scene->car_lamps)
-                    std::ranges::copy(rct3::park::object::object_lamps(scene->cars, &scene->models, &scene->grid, { }, scene->car_places), std::back_inserter(lamps));
+                    std::ranges::copy(rct3::park::object::object_lamps(scene->cars, &scene->models, &scene->grid, &core::kEmpty<rct3::park::object::Fitted>, scene->car_places), std::back_inserter(lamps));
                 for (rct3::park::Lamp& l : lamps)
                     l.colour *= strength;
                 // After the lamps, so a cell crowded with lamps keeps them all and leaves the bursts out there.

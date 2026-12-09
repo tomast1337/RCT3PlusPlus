@@ -28,7 +28,7 @@ namespace
     void run(Spin& spin, const SpinningPart& part, const SpinCar& car, f32 seconds)
     {
         for (f32 t = 0; t < seconds; t += 0.05f)
-            spin_on(spin, part, car, 0.05f);
+            spin_on(&spin, &part, &car, 0.05f);
     }
 
     constexpr f32 kQuarter = std::numbers::pi_v<f32> / 2;
@@ -84,11 +84,12 @@ TEST_CASE("a spinning part's bearing friction stops a slow spin dead")
     part.damping = { };
     part.friction = 0.5f;
     Spin spin { .rate = { 0.1f } };
-    spin_on(spin, part, SpinCar { }, 0.05f);
+    const SpinCar spin_car;
+    spin_on(&spin, &part, &spin_car, 0.05f);
     CHECK(spin.rate.value == 0);
     // A fast one it only slows.
     Spin fast { .rate = { 5 } };
-    spin_on(fast, part, SpinCar { }, 0.05f);
+    spin_on(&fast, &part, &spin_car, 0.05f);
     CHECK(fast.rate.value > 4.5f);
     CHECK(fast.rate.value < 5);
 }
@@ -137,7 +138,9 @@ TEST_CASE("at a station a spinning part squares up to the nearest of its stops, 
             }
     // All but still, it turns the shorter way back to facing ahead.
     Spin spin { .angle = { 0.6f } };
-    spin_on(spin, tub(), SpinCar { .ground = SpinGround::Station }, 0.05f);
+    const SpinCar spin_car { .ground = SpinGround::Station };
+    const auto spinning_part = tub();
+    spin_on(&spin, &spinning_part, &spin_car, 0.05f);
     CHECK(spin.rate.value < 0);
 }
 
@@ -162,7 +165,8 @@ TEST_CASE("a sprung spinning part is drawn back to face ahead, and held within i
     Spin spin;
     for (i32 k = 0; k < 400; ++k)
     {
-        spin_on(spin, part, turning(), 0.05f);
+        const auto spin_car = turning();
+        spin_on(&spin, &part, &spin_car, 0.05f);
         CHECK(std::abs(spin.angle.value) <= 0.5f + 1e-6f);
         CHECK(std::abs(spin.rate.value) <= 1 + 1e-6f);
     }

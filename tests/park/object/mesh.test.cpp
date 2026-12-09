@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "park/object/mesh.hpp"
 
+#include "core/empty.hpp"
 #include "core/types.hpp"
 #include "park/ground/textures.hpp"
 
@@ -123,7 +124,7 @@ TEST_CASE("objects in other colours get their own batches and paintings")
     const std::vector<save::model::PlacedObject> objects { grey, same, red, custom };
     const ColourOverrides overrides { { 3, { Rgb { 0x12, 0x34, 0x56 }, Rgb { 1, 1, 1 }, Rgb { } } } };
     const auto terrain_grid = flat();
-    const ObjectMesh m = object_mesh(objects, &models, &terrain_grid, { }, overrides);
+    const ObjectMesh m = object_mesh(objects, &models, &terrain_grid, { }, &overrides);
     // Grey is colour 1, red colour 27; batches come in name order.
     REQUIRE(m.batches.size() == 3);
     CHECK(m.batches[0].texture == "bricks#123456#000000#000000");
@@ -287,7 +288,7 @@ TEST_CASE("a leaning object's points rise with their distance from its anchor")
     const std::vector<save::model::PlacedObject> objects { placed_object("Rail", 0) };
     const Leans leans { { 1, glm::vec2(0.25f, 0.5f) } };
     const auto terrain_grid = flat();
-    const ObjectMesh m = object_mesh(objects, &models, &terrain_grid, { }, { }, leans);
+    const ObjectMesh m = object_mesh(objects, &models, &terrain_grid, { }, &core::kEmpty<ColourOverrides>, &leans);
     REQUIRE(m.vertices.size() == 3);
     const glm::vec3 anchor = m.vertices[0].position;
     for (const GroundVertex& v : m.vertices)

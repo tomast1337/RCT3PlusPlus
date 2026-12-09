@@ -84,7 +84,7 @@ namespace rct3::scene::park::frame
             if (!scene->actions.waiting.empty())
                 wait_for_build(scene);
             read_pool_ride_platforms(scene, assets);
-            simulation::actions::apply_due(scene->actions, *action_world);
+            simulation::actions::apply_due(&scene->actions, action_world);
             show_changed_people(scene);
             show_changed_looks(device, scene, assets);
             show_changed_scenery(device, scene, assets);
@@ -101,7 +101,7 @@ namespace rct3::scene::park::frame
             {
                 const auto& course = ride.value < scene->courses.size() ? scene->courses[ride.value] : std::nullopt;
                 const save::model::Ride& r = scene->rides.rides[ride.value];
-                const auto coaster = course ? simulation::coaster_of(*course, r) : std::nullopt;
+                const auto coaster = course ? simulation::coaster_of(&*course, &r) : std::nullopt;
                 // Laid but not run, its lift towers' cars stand at their feet all the same.
                 if (assets->install && r.base.state == save::model::AttractionState::Closed && course && !course->lifts.empty() && ride.value < scene->track_rules.size() && scene->track_rules[ride.value].lift_car && std::ranges::none_of(scene->car_spots, [&](const rct3::park::ride::CarSpot& s) { return s.ride == ride; }))
                     add_ride_cars(device, scene, &*assets->install, ride, 1, RideCarsAdded::LiftsOnly);
@@ -149,7 +149,7 @@ namespace rct3::scene::park::frame
             mix(static_cast<i64>(scene->pools.extras.size() + scene->scenery_pool_extras.size()));
             if (std::exchange(scene->pools_seen, pools) != pools)
             {
-                simulation::import_pools(scene->sim, scene->pools, scene->scenery_pool_extras);
+                simulation::import_pools(&scene->sim, &scene->pools, scene->scenery_pool_extras);
                 scene->machine_waves = rct3::park::pools::machine_waves(&scene->pools, scene->scenery_pool_extras, &scene->grid);
             }
             // What a crashed train's wrecks fly over and into: the ground, and the scenery, stalls and flat rides
@@ -233,7 +233,7 @@ namespace rct3::scene::park::frame
                         pose.heading = pose.was_heading = facing;
                     }
                     else
-                        (void)simulation::add_lifeguard(scene->sim, scene->anchors[c], facing);
+                        (void)simulation::add_lifeguard(&scene->sim, scene->anchors[c], facing);
                 }
             }
         }
@@ -316,14 +316,14 @@ namespace rct3::scene::park::frame
                     // shortcut: the message names what they thought about but cannot take the view to the
                     // person; add it once messages open people.
                     if (std::string key = ui::thought_text_key(&*assets->strings, slots[0].id, slots[0].variant); person.thoughts_to_console && !key.empty())
-                        simulation::park::post(scene->park.messages, { .text_key = std::move(key), .subject = about != nullptr && about->saved != 0 ? std::optional(about->saved) : std::nullopt });
+                        simulation::park::post(&scene->park.messages, { .text_key = std::move(key), .subject = about != nullptr && about->saved != 0 ? std::optional(about->saved) : std::nullopt });
                 }
                 p.thoughts_seen = thoughts->had;
             }
             // The staff's mood into the saved staff, for their windows to show.
             for (const ShownPerson& p : scene->shown_people)
                 if (const auto* staff = p.staff && p.saved < scene->people.staff.size() && scene->sim.registry.valid(p.guest) ? scene->sim.registry.try_get<simulation::Staff>(p.guest) : nullptr)
-                    simulation::actions::copy_mood(*staff, scene->people.staff[p.saved]);
+                    simulation::actions::copy_mood(staff, &scene->people.staff[p.saved]);
             // A train that stalled in testing is told to the player.
             for (usize i = 0; i < scene->ride_entities.size() && i < scene->rides.rides.size(); ++i)
                 if (auto* stalls = scene->ride_entities[i] != entt::null ? scene->sim.registry.try_get<simulation::TrainStalls>(scene->ride_entities[i]) : nullptr)

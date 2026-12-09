@@ -31,7 +31,7 @@ TEST_CASE("only tiles wholly under water float a boat")
 {
     save::model::TerrainGrid grid { .width = 3, .height = 1, .tile_size_x = 4, .tile_size_z = 4 };
     const save::model::WaterBody body { .level = 5, .tris = { { 0, 0, 0, 0b111 }, { 0, 0, 1, 0b111 }, { 1, 0, 0, 0b111 }, { 1, 0, 1, 0b011 } } };
-    const auto water = simulation::water_tiles(grid, std::span { &body, 1 });
+    const auto water = simulation::water_tiles(&grid, std::span { &body, 1 });
     CHECK(water.at(0, 0) == 5.0f);
     CHECK_FALSE(water.at(1, 0)); // One corner out of the water
     CHECK_FALSE(water.at(2, 0));
@@ -48,7 +48,7 @@ TEST_CASE("a rock in the water or a low bridge over it closes its tile to boats,
     solids.tiles[1] = { { .low = 5.5f, .high = 6 } };                                                    // A low bridge
     solids.tiles[2] = { { .low = 9, .high = 10 } };                                                      // A high one
     solids.tiles[3] = { { .low = 2, .high = 6, .room = park::path::edge_room(park::ModelTurn { 0 }) } }; // A fence along its edge
-    const auto water = simulation::water_tiles(grid, std::span { &body, 1 }, solids);
+    const auto water = simulation::water_tiles(&grid, std::span { &body, 1 }, &solids);
     CHECK_FALSE(water.at(0, 0));
     CHECK_FALSE(water.at(1, 0));
     CHECK(water.at(2, 0));
@@ -67,7 +67,7 @@ TEST_CASE("a path bridge low over the water closes its tiles to boats, a high on
     const std::array paths { bridge(0, 2), bridge(1, 6) };
     park::path::SolidTiles solids;
     park::path::add_path_decks(&solids, paths, &grid);
-    const auto water = simulation::water_tiles(grid, std::span { &body, 1 }, solids);
+    const auto water = simulation::water_tiles(&grid, std::span { &body, 1 }, &solids);
     CHECK_FALSE(water.at(0, 0)); // Its deck on the water
     CHECK(water.at(1, 0));       // Four metres over it
     CHECK(water.at(2, 0));
@@ -77,10 +77,11 @@ TEST_CASE("a boat's way goes round land, never cutting a corner past it")
 {
     // A wall down the middle with a gap at the bottom.
     const auto water = lake(3, 3, { { 1, 0 }, { 1, 1 } });
-    const auto way = simulation::water_route(water, { 0, 0 }, { 2, 0 });
+    const auto way = simulation::water_route(&water, { 0, 0 }, { 2, 0 });
     REQUIRE(way);
     CHECK(*way == std::vector<glm::ivec2> { { 0, 1 }, { 0, 2 }, { 1, 2 }, { 2, 2 }, { 2, 1 }, { 2, 0 } });
-    CHECK_FALSE(simulation::water_route(lake(3, 1, { { 1, 0 } }), { 0, 0 }, { 2, 0 }));
+    const auto water_tiles = lake(3, 1, { { 1, 0 } });
+    CHECK_FALSE(simulation::water_route(&water_tiles, { 0, 0 }, { 2, 0 }));
 }
 
 TEST_CASE("a boat roams the lake, keeps to the water and docks once its time is up")
@@ -88,13 +89,13 @@ TEST_CASE("a boat roams the lake, keeps to the water and docks once its time is 
     const auto water = lake(12, 12, { { 5, 5 }, { 5, 6 }, { 6, 5 }, { 6, 6 } }); // An island
     const simulation::Dock dock { .leave = { 2, 2 }, .heading = { 1, 1 }, .enter = { 2, 6 } };
     simulation::Boat boat;
-    simulation::cast_off(boat, dock);
+    simulation::cast_off(&boat, &dock);
     auto dice = random::seeded(random::Seed { 7 });
     bool docked = false;
     f32 seconds = 0;
     for (; seconds < 300 && !docked; seconds += 0.5f)
     {
-        docked = simulation::sail(boat, water, dock, simulation::kMostBoats, 3, 40, 0.5f, dice);
+        docked = simulation::sail(&boat, &water, &dock, &simulation::kMostBoats, 3, 40, 0.5f, &dice);
         const glm::ivec2 t = water.tile_of(boat.at);
         // Turns are wide, so it may stray half a tile past the middles it steers by.
         const bool near_water = water.at(t.x, t.y) || water.at(water.tile_of(boat.at + glm::vec2 { 2, 0 }).x, t.y) || water.at(water.tile_of(boat.at - glm::vec2 { 2, 0 }).x, t.y) || water.at(t.x, water.tile_of(boat.at + glm::vec2 { 0, 2 }).y) || water.at(t.x, water.tile_of(boat.at - glm::vec2 { 0, 2 }).y);
@@ -132,7 +133,7 @@ TEST_CASE("a transport boat makes straight for each dock in turn and home, witho
     const simulation::Dock dock { .leave = { 6, 2 }, .heading = { 1, 0 }, .enter = { 2, 2 } };
     const std::array<glm::vec2, 2> calls { glm::vec2 { 42, 42 }, glm::vec2 { 42, 6 } };
     simulation::Boat boat;
-    simulation::cast_off(boat, dock, false, calls);
+    simulation::cast_off(&boat, &dock, false, calls);
     CHECK(boat.state == simulation::Sailing::Home);
     auto dice = random::seeded(random::Seed { 3 });
     std::array<f32, 2> nearest { 1e9f, 1e9f };
@@ -140,7 +141,7 @@ TEST_CASE("a transport boat makes straight for each dock in turn and home, witho
     f32 seconds = 0;
     for (; seconds < 600 && !docked; seconds += 0.5f)
     {
-        docked = simulation::sail(boat, water, dock, simulation::kMostBoats, 3, 1e9f, 0.5f, dice);
+        docked = simulation::sail(&boat, &water, &dock, &simulation::kMostBoats, 3, 1e9f, 0.5f, &dice);
         for (usize k = 0; k < calls.size(); ++k)
             nearest[k] = std::min(nearest[k], glm::distance(boat.at, calls[k]));
         // Round the island, not over it, though a wide turn may graze a corner.
@@ -157,18 +158,18 @@ TEST_CASE("a boat slows in a hard turn and gains speed again once its mark lies 
     const auto water = lake(20, 20);
     const simulation::Dock dock { .leave = { 40, 40 }, .heading = { 1, 0 }, .enter = { 40, 40 } };
     simulation::Boat boat;
-    simulation::cast_off(boat, dock);
+    simulation::cast_off(&boat, &dock);
     boat.speed = { 3 };
     boat.marks = { { 40, 70 } }; // Off its side, far
     auto dice = random::seeded(random::Seed { 1 });
-    simulation::sail(boat, water, dock, simulation::kMostBoats, 3, 1e9f, 0.5f, dice);
+    simulation::sail(&boat, &water, &dock, &simulation::kMostBoats, 3, 1e9f, 0.5f, &dice);
     CHECK(boat.speed.value < 2.5f);
     CHECK(boat.turning.value == doctest::Approx(simulation::kMostBoats.turn_most));
     for (i32 i = 0; i < 6; ++i)
-        simulation::sail(boat, water, dock, simulation::kMostBoats, 3, 1e9f, 0.5f, dice);
+        simulation::sail(&boat, &water, &dock, &simulation::kMostBoats, 3, 1e9f, 0.5f, &dice);
     const f32 lined_up = boat.speed.value;
     for (i32 i = 0; i < 6; ++i)
-        simulation::sail(boat, water, dock, simulation::kMostBoats, 3, 1e9f, 0.5f, dice);
+        simulation::sail(&boat, &water, &dock, &simulation::kMostBoats, 3, 1e9f, 0.5f, &dice);
     CHECK(boat.speed.value > lined_up);
 }
 
@@ -178,30 +179,30 @@ TEST_CASE("a boat leans into its turn, no further than its handling lets it, and
     const simulation::Dock dock { .leave = { 40, 40 }, .heading = { 1, 0 }, .enter = { 40, 40 } };
     const ovl::BoatHandling ski { .turn_most = 2, .turn_gain = 3, .speed_up = 2, .speed_gain = 0.5f, .turn_slow = 30, .brake = 5, .lean_gain = 0.9f, .lean_most = 0.3f };
     simulation::Boat boat;
-    simulation::cast_off(boat, dock);
+    simulation::cast_off(&boat, &dock);
     boat.marks = { { 40, 70 } };
     auto dice = random::seeded(random::Seed { 1 });
-    simulation::sail(boat, water, dock, ski, 3, 1e9f, 0.25f, dice);
+    simulation::sail(&boat, &water, &dock, &ski, 3, 1e9f, 0.25f, &dice);
     CHECK(boat.turning.value > 0);
     CHECK(boat.lean.value > 0);
     for (i32 i = 0; i < 8; ++i)
-        simulation::sail(boat, water, dock, ski, 3, 1e9f, 0.25f, dice);
+        simulation::sail(&boat, &water, &dock, &ski, 3, 1e9f, 0.25f, &dice);
     CHECK(boat.lean.value <= ski.lean_most);
     boat.marks = { boat.at + boat.heading * 40.0f };
     for (i32 i = 0; i < 12; ++i)
-        simulation::sail(boat, water, dock, ski, 3, 1e9f, 0.25f, dice);
+        simulation::sail(&boat, &water, &dock, &ski, 3, 1e9f, 0.25f, &dice);
     CHECK(std::abs(boat.lean.value) < 0.05f);
 }
 
 TEST_CASE("a boat is drawn between where its last sail began and ended, turning smoothly")
 {
     simulation::Boat boat { .at = { 2, 0 }, .heading = { 0, 1 }, .lean = { 0.2f }, .was = { 0, 0 }, .was_heading = { 1, 0 }, .was_lean = { } };
-    const auto half = simulation::between_sails(boat, 0.5f);
+    const auto half = simulation::between_sails(&boat, 0.5f);
     CHECK(half.at.x == doctest::Approx(1));
     CHECK(half.heading.x == doctest::Approx(std::sqrt(0.5f)));
     CHECK(half.heading.y == doctest::Approx(std::sqrt(0.5f)));
     CHECK(half.lean.value == doctest::Approx(0.1f));
-    CHECK(simulation::between_sails(boat, 1).at == boat.at);
+    CHECK(simulation::between_sails(&boat, 1).at == boat.at);
 }
 
 TEST_CASE("two boats heading at each other steer round and never touch")
@@ -209,8 +210,10 @@ TEST_CASE("two boats heading at each other steer round and never touch")
     const auto water = lake(20, 20);
     const simulation::Dock dock { .leave = { 40, 40 }, .heading = { 1, 0 }, .enter = { 40, 40 } };
     std::array<simulation::Boat, 2> fleet;
-    simulation::cast_off(fleet[0], { .leave = { 20, 40 }, .heading = { 1, 0 }, .enter = { 20, 40 } });
-    simulation::cast_off(fleet[1], { .leave = { 60, 40.5f }, .heading = { -1, 0 }, .enter = { 60, 40 } });
+    const simulation::Dock dock_2 { .leave = { 20, 40 }, .heading = { 1, 0 }, .enter = { 20, 40 } };
+    simulation::cast_off(&fleet[0], &dock_2);
+    const simulation::Dock dock_3 { .leave = { 60, 40.5f }, .heading = { -1, 0 }, .enter = { 60, 40 } };
+    simulation::cast_off(&fleet[1], &dock_3);
     fleet[0].marks = { { 70, 40 } };
     fleet[1].marks = { { 10, 40 } };
     auto dice = random::seeded(random::Seed { 1 });
@@ -218,7 +221,7 @@ TEST_CASE("two boats heading at each other steer round and never touch")
     for (i32 i = 0; i < 160; ++i)
     {
         for (auto& boat : fleet)
-            simulation::sail(boat, water, dock, simulation::kMostBoats, 2, 1e9f, 0.25f, dice, fleet);
+            simulation::sail(&boat, &water, &dock, &simulation::kMostBoats, 2, 1e9f, 0.25f, &dice, fleet);
         closest = std::min(closest, glm::distance(fleet[0].at, fleet[1].at));
     }
     CHECK(fleet[0].at.x > 50); // Past each other
@@ -231,14 +234,16 @@ TEST_CASE("bumper boats run into each other and bounce off")
     const auto water = lake(20, 20);
     const simulation::Dock dock { .leave = { 40, 40 }, .heading = { 1, 0 }, .enter = { 40, 40 } };
     std::array<simulation::Boat, 2> fleet;
-    simulation::cast_off(fleet[0], { .leave = { 36, 40 }, .heading = { 1, 0 }, .enter = { 36, 40 } });
-    simulation::cast_off(fleet[1], { .leave = { 44, 40 }, .heading = { -1, 0 }, .enter = { 44, 40 } });
+    const simulation::Dock dock_2 { .leave = { 36, 40 }, .heading = { 1, 0 }, .enter = { 36, 40 } };
+    simulation::cast_off(&fleet[0], &dock_2);
+    const simulation::Dock dock_3 { .leave = { 44, 40 }, .heading = { -1, 0 }, .enter = { 44, 40 } };
+    simulation::cast_off(&fleet[1], &dock_3);
     fleet[0].marks = { { 70, 40 } };
     fleet[1].marks = { { 10, 40 } };
     auto dice = random::seeded(random::Seed { 1 });
     for (i32 i = 0; i < 16; ++i)
         for (auto& boat : fleet)
-            simulation::sail(boat, water, dock, simulation::kMostBoats, 2, 1e9f, 0.25f, dice, fleet, true);
+            simulation::sail(&boat, &water, &dock, &simulation::kMostBoats, 2, 1e9f, 0.25f, &dice, fleet, true);
     CHECK(fleet[0].at.x < 40); // Thrown back the way it came
     CHECK(fleet[1].at.x > 40);
     CHECK(glm::distance(fleet[0].at, fleet[1].at) >= 1.9f);
@@ -267,7 +272,7 @@ TEST_CASE("a boat ride given boats again has them all back at its dock, as many 
     for (u8 col = 0; col < 2; ++col)
         body.tris.insert(body.tris.end(), { { col, 0, 0, 0b111 }, { col, 0, 1, 0b111 } });
     const std::optional<park::track::TrackCourse> courses[] { course };
-    simulation::import_boats(world, rides, std::span(&ride, 1), courses, grid, std::span(&body, 1));
+    simulation::import_boats(&world, &rides, std::span(&ride, 1), courses, &grid, std::span(&body, 1));
     REQUIRE(r.all_of<simulation::Boats>(ride));
     CHECK(r.get<simulation::Boats>(ride).boats.size() == 2);
     CHECK_FALSE(r.ctx().get<simulation::WaterTiles>().at(2, 0));
@@ -277,7 +282,7 @@ TEST_CASE("a boat ride given boats again has them all back at its dock, as many 
     r.get<simulation::Boats>(ride).handling.turn_most = 3;
     rides.rides.front().trains.emplace_back();
     body.tris.insert(body.tris.end(), { { 2, 0, 0, 0b111 }, { 2, 0, 1, 0b111 } });
-    simulation::import_boats(world, rides, std::span(&ride, 1), courses, grid, std::span(&body, 1));
+    simulation::import_boats(&world, &rides, std::span(&ride, 1), courses, &grid, std::span(&body, 1));
     const auto& boats = r.get<simulation::Boats>(ride);
     CHECK(boats.boats.size() == 3);
     CHECK(std::ranges::all_of(boats.boats, [&](const simulation::Boat& b) { return b.at == boats.dock.enter; }));

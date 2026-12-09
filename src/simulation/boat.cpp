@@ -47,14 +47,14 @@ namespace rct3::simulation
         }
 
         /// Marks along the route to `goal`, `goal` last; empty when the water does not reach it.
-        std::vector<glm::vec2> marks_to(const WaterTiles& water, glm::vec2 from, glm::vec2 goal)
+        std::vector<glm::vec2> marks_to(const WaterTiles* water, glm::vec2 from, glm::vec2 goal)
         {
-            const auto way = water_route(water, water.tile_of(from), water.tile_of(goal));
+            const auto way = water_route(water, water->tile_of(from), water->tile_of(goal));
             if (!way)
                 return { };
             std::vector<glm::vec2> marks;
             for (usize i = 0; i + 1 < way->size(); ++i)
-                marks.push_back(water.middle((*way)[i]));
+                marks.push_back(water->middle((*way)[i]));
             marks.push_back(goal);
             return marks;
         }
@@ -77,10 +77,10 @@ namespace rct3::simulation
         return { origin_x + (static_cast<f32>(tile.x) + 0.5f) * tile_size, origin_z + (static_cast<f32>(tile.y) + 0.5f) * tile_size };
     }
 
-    WaterTiles water_tiles(const save::model::TerrainGrid& grid, std::span<const save::model::WaterBody> bodies, const rct3::park::path::SolidTiles& solids)
+    WaterTiles water_tiles(const save::model::TerrainGrid* grid, std::span<const save::model::WaterBody> bodies, const rct3::park::path::SolidTiles* solids)
     {
-        WaterTiles w { .cols = grid.width, .rows = grid.height, .origin_x = grid.origin_x, .origin_z = grid.origin_z, .tile_size = grid.tile_size_x > 0 ? grid.tile_size_x : 4 };
-        w.level.assign(static_cast<usize>(std::max(grid.width, 0)) * static_cast<usize>(std::max(grid.height, 0)), std::nullopt);
+        WaterTiles w { .cols = grid->width, .rows = grid->height, .origin_x = grid->origin_x, .origin_z = grid->origin_z, .tile_size = grid->tile_size_x > 0 ? grid->tile_size_x : 4 };
+        w.level.assign(static_cast<usize>(std::max(grid->width, 0)) * static_cast<usize>(std::max(grid->height, 0)), std::nullopt);
         for (const save::model::WaterBody& body : bodies)
         {
             // Both triangles with all three corners under the surface.
@@ -96,7 +96,7 @@ namespace rct3::simulation
         // what stands only along a tile's edges a boat slips past.
         constexpr units::Distance kUnder { 1 }; ///< Something may reach up from this far under the surface
         constexpr units::Distance kClear { 1 }; ///< A boat needs this much room over the surface
-        for (const auto& [key, spans] : solids.tiles)
+        for (const auto& [key, spans] : solids->tiles)
         {
             const i32 col = static_cast<i32>(key & 0xFFFF), row = static_cast<i32>(key >> 16);
             const auto level = w.at(col, row);
@@ -106,15 +106,15 @@ namespace rct3::simulation
         return w;
     }
 
-    std::optional<std::vector<glm::ivec2>> water_route(const WaterTiles& water, glm::ivec2 from, glm::ivec2 to)
+    std::optional<std::vector<glm::ivec2>> water_route(const WaterTiles* water, glm::ivec2 from, glm::ivec2 to)
     {
-        if (!water.at(to.x, to.y) || from.x < 0 || from.y < 0 || from.x >= water.cols || from.y >= water.rows)
+        if (!water->at(to.x, to.y) || from.x < 0 || from.y < 0 || from.x >= water->cols || from.y >= water->rows)
             return std::nullopt;
         if (from == to)
             return std::vector<glm::ivec2> { to };
         // Breadth first from the goal, so each tile knows its next step towards it.
-        const auto index = [&](glm::ivec2 t) { return static_cast<usize>(t.y) * static_cast<usize>(water.cols) + static_cast<usize>(t.x); };
-        std::vector<i32> next(water.level.size(), -1);
+        const auto index = [&](glm::ivec2 t) { return static_cast<usize>(t.y) * static_cast<usize>(water->cols) + static_cast<usize>(t.x); };
+        std::vector<i32> next(water->level.size(), -1);
         std::deque<glm::ivec2> open { to };
         next[index(to)] = static_cast<i32>(index(to));
         constexpr std::array<glm::ivec2, 8> kSteps { { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } };
@@ -126,9 +126,9 @@ namespace rct3::simulation
             {
                 const glm::ivec2 n = t + step;
                 // The start may be on the dock's edge; every other tile must float a boat. Corners only past water.
-                if ((n != from && !water.at(n.x, n.y)) || next[index(n)] >= 0)
+                if ((n != from && !water->at(n.x, n.y)) || next[index(n)] >= 0)
                     continue;
-                if (step.x != 0 && step.y != 0 && (!water.at(t.x - step.x, t.y) || !water.at(t.x, t.y - step.y)))
+                if (step.x != 0 && step.y != 0 && (!water->at(t.x - step.x, t.y) || !water->at(t.x, t.y - step.y)))
                     continue;
                 next[index(n)] = static_cast<i32>(index(t));
                 open.push_back(n);
@@ -139,17 +139,17 @@ namespace rct3::simulation
         std::vector<glm::ivec2> way;
         for (usize at = static_cast<usize>(next[index(from)]);; at = static_cast<usize>(next[at]))
         {
-            way.push_back({ static_cast<i32>(at % static_cast<usize>(water.cols)), static_cast<i32>(at / static_cast<usize>(water.cols)) });
+            way.push_back({ static_cast<i32>(at % static_cast<usize>(water->cols)), static_cast<i32>(at / static_cast<usize>(water->cols)) });
             if (at == index(to))
                 break;
         }
         return way;
     }
 
-    BoatPose between_sails(const Boat& boat, f32 along)
+    BoatPose between_sails(const Boat* boat, f32 along)
     {
-        const f32 turn = angle_between(boat.was_heading, boat.heading);
-        return { glm::mix(boat.was, boat.at, along), turned(boat.was_heading, turn * along), { glm::mix(boat.was_lean.value, boat.lean.value, along) } };
+        const f32 turn = angle_between(boat->was_heading, boat->heading);
+        return { glm::mix(boat->was, boat->at, along), turned(boat->was_heading, turn * along), { glm::mix(boat->was_lean.value, boat->lean.value, along) } };
     }
 
     Stroke stroke(units::TurnRate turning)
@@ -157,92 +157,92 @@ namespace rct3::simulation
         return turning.value > kRowRound.value ? Stroke::Left : turning.value < -kRowRound.value ? Stroke::Right : Stroke::Both;
     }
 
-    void cast_off(Boat& boat, const Dock& dock, bool roams, std::span<const glm::vec2> calls)
+    void cast_off(Boat* boat, const Dock* dock, bool roams, std::span<const glm::vec2> calls)
     {
-        boat.at = dock.leave;
-        boat.heading = glm::length(dock.heading) > 0 ? glm::normalize(dock.heading) : glm::vec2 { 0, 1 };
-        boat.speed = kSlowest;
-        boat.state = roams ? Sailing::Out : Sailing::Home;
-        boat.marks.clear();
-        boat.calls.clear();
+        boat->at = dock->leave;
+        boat->heading = glm::length(dock->heading) > 0 ? glm::normalize(dock->heading) : glm::vec2 { 0, 1 };
+        boat->speed = kSlowest;
+        boat->state = roams ? Sailing::Out : Sailing::Home;
+        boat->marks.clear();
+        boat->calls.clear();
         if (!roams)
-            boat.calls.assign(calls.begin(), calls.end());
-        boat.calls.push_back(dock.enter);
-        boat.out = { };
-        boat.on_mark = { };
-        boat.turning = { };
-        boat.lean = { };
-        boat.was = boat.at;
-        boat.was_heading = boat.heading;
-        boat.was_lean = { };
+            boat->calls.assign(calls.begin(), calls.end());
+        boat->calls.push_back(dock->enter);
+        boat->out = { };
+        boat->on_mark = { };
+        boat->turning = { };
+        boat->lean = { };
+        boat->was = boat->at;
+        boat->was_heading = boat->heading;
+        boat->was_lean = { };
     }
 
-    bool sail(Boat& boat, const WaterTiles& water, const Dock& dock, const ovl::BoatHandling& handling, f32 top, f32 roam, f32 seconds, random::RandomState& dice, std::span<const Boat> fleet, bool bumps)
+    bool sail(Boat* boat, const WaterTiles* water, const Dock* dock, const ovl::BoatHandling* handling, f32 top, f32 roam, f32 seconds, random::RandomState* dice, std::span<const Boat> fleet, bool bumps)
     {
-        if (boat.state == Sailing::Docked)
+        if (boat->state == Sailing::Docked)
             return false;
-        boat.was = boat.at;
-        boat.was_heading = boat.heading;
-        boat.was_lean = boat.lean;
+        boat->was = boat->at;
+        boat->was_heading = boat->heading;
+        boat->was_lean = boat->lean;
         const auto wet = [&](glm::vec2 p) {
-            const glm::ivec2 t = water.tile_of(p);
-            return water.at(t.x, t.y).has_value();
+            const glm::ivec2 t = water->tile_of(p);
+            return water->at(t.x, t.y).has_value();
         };
         const i32 steps = static_cast<i32>(std::ceil(seconds / kStep.value));
         for (i32 step = 0; step < steps; ++step)
         {
             const f32 dt = std::min(seconds - static_cast<f32>(step) * kStep.value, kStep.value);
-            boat.out.value += dt;
-            boat.on_mark.value += dt;
-            if (boat.state == Sailing::Out && boat.out.value >= roam)
+            boat->out.value += dt;
+            boat->on_mark.value += dt;
+            if (boat->state == Sailing::Out && boat->out.value >= roam)
             {
-                boat.state = Sailing::Home;
-                boat.marks.clear();
+                boat->state = Sailing::Home;
+                boat->marks.clear();
             }
-            while (!boat.marks.empty() && glm::distance(boat.at, boat.marks.front()) < kReached.value)
+            while (!boat->marks.empty() && glm::distance(boat->at, boat->marks.front()) < kReached.value)
             {
-                boat.marks.erase(boat.marks.begin());
-                boat.on_mark = { };
+                boat->marks.erase(boat->marks.begin());
+                boat->on_mark = { };
             }
-            if (boat.state == Sailing::Home && boat.marks.empty() && !boat.calls.empty())
+            if (boat->state == Sailing::Home && boat->marks.empty() && !boat->calls.empty())
             {
                 // On to the next dock by water, or straight for it when the water does not join them.
-                boat.marks = marks_to(water, boat.at, boat.calls.front());
-                if (boat.marks.empty())
-                    boat.marks = { boat.calls.front() };
-                boat.calls.erase(boat.calls.begin());
-                boat.on_mark = { };
+                boat->marks = marks_to(water, boat->at, boat->calls.front());
+                if (boat->marks.empty())
+                    boat->marks = { boat->calls.front() };
+                boat->calls.erase(boat->calls.begin());
+                boat->on_mark = { };
             }
-            if (boat.state == Sailing::Home && boat.marks.empty())
+            if (boat->state == Sailing::Home && boat->marks.empty())
             {
-                boat.at = dock.enter;
-                boat.speed = { };
-                boat.state = Sailing::Docked;
+                boat->at = dock->enter;
+                boat->speed = { };
+                boat->state = Sailing::Docked;
                 return true;
             }
-            if (boat.state == Sailing::Out && (boat.marks.empty() || boat.on_mark > kGiveUp))
+            if (boat->state == Sailing::Out && (boat->marks.empty() || boat->on_mark > kGiveUp))
             {
                 // Somewhere ahead, near enough; any water near when nothing ahead is.
-                const glm::ivec2 here = water.tile_of(boat.at);
-                boat.marks.clear();
-                for (i32 k = 0; k < kTries && boat.marks.empty(); ++k)
+                const glm::ivec2 here = water->tile_of(boat->at);
+                boat->marks.clear();
+                for (i32 k = 0; k < kTries && boat->marks.empty(); ++k)
                 {
-                    const glm::ivec2 pick = here + glm::ivec2 { static_cast<i32>(random::between(&dice, i64 { -kReach }, i64 { kReach })), static_cast<i32>(random::between(&dice, i64 { -kReach }, i64 { kReach })) };
-                    if (pick == here || !water.at(pick.x, pick.y) || (k < kTries / 2 && glm::dot(water.middle(pick) - boat.at, boat.heading) <= 0))
+                    const glm::ivec2 pick = here + glm::ivec2 { static_cast<i32>(random::between(dice, i64 { -kReach }, i64 { kReach })), static_cast<i32>(random::between(dice, i64 { -kReach }, i64 { kReach })) };
+                    if (pick == here || !water->at(pick.x, pick.y) || (k < kTries / 2 && glm::dot(water->middle(pick) - boat->at, boat->heading) <= 0))
                         continue;
-                    boat.marks = marks_to(water, boat.at, water.middle(pick));
+                    boat->marks = marks_to(water, boat->at, water->middle(pick));
                 }
-                boat.on_mark = { };
+                boat->on_mark = { };
             }
             // Steer for the mark, turning only so fast; turned round, the long way when only that side has water.
             f32 off = 0;
-            if (!boat.marks.empty() && boat.marks.front() != boat.at)
+            if (!boat->marks.empty() && boat->marks.front() != boat->at)
             {
-                off = angle_between(boat.heading, glm::normalize(boat.marks.front() - boat.at));
-                const glm::vec2 left = turned(boat.heading, glm::half_pi<f32>());
+                off = angle_between(boat->heading, glm::normalize(boat->marks.front() - boat->at));
+                const glm::vec2 left = turned(boat->heading, glm::half_pi<f32>());
                 if (std::abs(off) > kTurnedRound * glm::pi<f32>())
                 {
-                    const bool wet_left = wet(boat.at + left * kBeam.value), wet_right = wet(boat.at - left * kBeam.value);
+                    const bool wet_left = wet(boat->at + left * kBeam.value), wet_right = wet(boat->at - left * kBeam.value);
                     if (off > 0 && !wet_left && wet_right)
                         off -= glm::two_pi<f32>();
                     else if (off < 0 && !wet_right && wet_left)
@@ -253,45 +253,45 @@ namespace rct3::simulation
             if (!bumps)
                 for (const Boat& other : fleet)
                 {
-                    const glm::vec2 to = other.at - boat.at;
+                    const glm::vec2 to = other.at - boat->at;
                     const f32 apart = glm::length(to);
-                    if (&other == &boat || other.state == Sailing::Docked || apart >= kKeepClear.value || apart <= 0 || glm::dot(to, boat.heading) <= 0)
+                    if (&other == boat || other.state == Sailing::Docked || apart >= kKeepClear.value || apart <= 0 || glm::dot(to, boat->heading) <= 0)
                         continue;
-                    const f32 side = boat.heading.x * to.y - boat.heading.y * to.x; // Over 0 on its left
+                    const f32 side = boat->heading.x * to.y - boat->heading.y * to.x; // Over 0 on its left
                     off += (side > 0 ? -kDodge.value : kDodge.value) * (1 - apart / kKeepClear.value);
                 }
-            const f32 turning = std::clamp(handling.turn_gain * off, -handling.turn_most, handling.turn_most);
-            const f32 lean = std::clamp(handling.lean_gain * turning, -handling.lean_most, handling.lean_most);
-            boat.turning = { turning };
-            boat.heading = glm::normalize(turned(boat.heading, turning * dt));
-            boat.lean.value += (lean - boat.lean.value) * std::min(dt / kLeanSettle.value, 1.0f);
+            const f32 turning = std::clamp(handling->turn_gain * off, -handling->turn_most, handling->turn_most);
+            const f32 lean = std::clamp(handling->lean_gain * turning, -handling->lean_most, handling->lean_most);
+            boat->turning = { turning };
+            boat->heading = glm::normalize(turned(boat->heading, turning * dt));
+            boat->lean.value += (lean - boat->lean.value) * std::min(dt / kLeanSettle.value, 1.0f);
             // It gains speed only with its mark ahead, loses it the more it must turn, and brakes near its last mark
             // and for each way ahead that runs out of water.
-            const f32 want = boat.marks.empty() ? 0.0f : top;
-            f32 push = std::abs(off) < kAhead.value ? (want - boat.speed.value) * handling.speed_gain : 0.0f;
-            push = std::clamp(push - handling.turn_slow * std::abs(off), -2 * handling.speed_up, handling.speed_up);
-            if (boat.marks.size() == 1 && glm::distance(boat.at, boat.marks.front()) < kSlowNear.value)
-                push -= handling.brake;
+            const f32 want = boat->marks.empty() ? 0.0f : top;
+            f32 push = std::abs(off) < kAhead.value ? (want - boat->speed.value) * handling->speed_gain : 0.0f;
+            push = std::clamp(push - handling->turn_slow * std::abs(off), -2 * handling->speed_up, handling->speed_up);
+            if (boat->marks.size() == 1 && glm::distance(boat->at, boat->marks.front()) < kSlowNear.value)
+                push -= handling->brake;
             for (const f32 side : { -kLookWide.value, 0.0f, kLookWide.value })
-                if (!wet(boat.at + turned(boat.heading, side) * kLookAhead.value))
-                    push -= handling.brake;
-            boat.speed.value = std::max(boat.speed.value + push * dt, boat.marks.empty() ? 0.0f : kSlowest.value);
-            boat.at += boat.heading * boat.speed.value * dt;
+                if (!wet(boat->at + turned(boat->heading, side) * kLookAhead.value))
+                    push -= handling->brake;
+            boat->speed.value = std::max(boat->speed.value + push * dt, boat->marks.empty() ? 0.0f : kSlowest.value);
+            boat->at += boat->heading * boat->speed.value * dt;
             // Touching another boat, it is pushed clear, onto water only; a bumping boat heading into it bounces off.
             for (const Boat& other : fleet)
             {
-                const glm::vec2 away = boat.at - other.at;
+                const glm::vec2 away = boat->at - other.at;
                 const f32 apart = glm::length(away);
-                if (&other == &boat || other.state == Sailing::Docked || apart >= kHull.value)
+                if (&other == boat || other.state == Sailing::Docked || apart >= kHull.value)
                     continue;
                 // Two boats on the very same spot, as they are leaving the dock together, part to either side.
-                const glm::vec2 out = apart > 0.01f ? away / apart : turned(boat.heading, &boat < &other ? glm::half_pi<f32>() : -glm::half_pi<f32>());
-                if (const glm::vec2 to = boat.at + out * (kHull.value - apart) / 2.0f; wet(to))
-                    boat.at = to;
-                if (bumps && glm::dot(boat.heading, out) < 0)
+                const glm::vec2 out = apart > 0.01f ? away / apart : turned(boat->heading, boat < &other ? glm::half_pi<f32>() : -glm::half_pi<f32>());
+                if (const glm::vec2 to = boat->at + out * (kHull.value - apart) / 2.0f; wet(to))
+                    boat->at = to;
+                if (bumps && glm::dot(boat->heading, out) < 0)
                 {
-                    boat.heading = glm::normalize(boat.heading - 2 * glm::dot(boat.heading, out) * out);
-                    boat.speed.value *= kBounce;
+                    boat->heading = glm::normalize(boat->heading - 2 * glm::dot(boat->heading, out) * out);
+                    boat->speed.value *= kBounce;
                 }
             }
         }

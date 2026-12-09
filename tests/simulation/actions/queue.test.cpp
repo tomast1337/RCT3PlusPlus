@@ -106,13 +106,13 @@ TEST_CASE("an action queued for a tick applies at the start of that tick, not be
     ActionQueue queue;
     p.sim.tick = 3;
     queue.waiting.push_back({ .tick = 5, .action = LoanStep { .move = simulation::park::LoanMove::Borrow } });
-    apply_due(queue, p.world);
+    apply_due(&queue, &p.world);
     CHECK(p.state.loan == units::Money { 300'000 });
     p.sim.tick = 4;
-    apply_due(queue, p.world);
+    apply_due(&queue, &p.world);
     CHECK(p.state.loan == units::Money { 300'000 });
     p.sim.tick = 5;
-    apply_due(queue, p.world);
+    apply_due(&queue, &p.world);
     CHECK(p.state.loan == units::Money { 400'000 });
     CHECK(*p.state.cash == units::Money { 600'000 });
     CHECK(queue.waiting.empty());
@@ -123,10 +123,10 @@ TEST_CASE("actions asked while paused apply though no tick runs, in the order as
     Park p;
     ActionQueue queue;
     p.sim.tick = 7;
-    ask(queue, p.sim, SetLoan { .to = units::Money { 0 } });
-    ask(queue, p.sim, LoanStep { .move = simulation::park::LoanMove::Borrow });
+    ask(&queue, &p.sim, SetLoan { .to = units::Money { 0 } });
+    ask(&queue, &p.sim, LoanStep { .move = simulation::park::LoanMove::Borrow });
     // A paused turn: the tick stays where it is, and the actions apply all the same.
-    apply_due(queue, p.world);
+    apply_due(&queue, &p.world);
     CHECK(p.sim.tick == 7);
     CHECK(p.state.loan == units::Money { 100'000 });
     CHECK(*p.state.cash == units::Money { 300'000 });
@@ -139,14 +139,16 @@ TEST_CASE("an action refused by its check changes nothing")
     SUBCASE("repaying more than the cash in hand")
     {
         p.state.cash = units::Money { 50 };
-        CHECK(simulation::actions::apply(p.world, Action { LoanStep { .move = simulation::park::LoanMove::Repay } }).error() == Refusal::NothingToDo);
+        const Action action_2 { LoanStep { .move = simulation::park::LoanMove::Repay } };
+        CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::NothingToDo);
         CHECK(p.state.loan == units::Money { 300'000 });
         CHECK(*p.state.cash == units::Money { 50 });
     }
     SUBCASE("borrowing past the most the park may")
     {
         p.state.loan = units::Money { 1'000'000 };
-        CHECK(simulation::actions::apply(p.world, Action { SetLoan { .to = units::Money { 2'000'000 } } }).error() == Refusal::NothingToDo);
+        const Action action_3 { SetLoan { .to = units::Money { 2'000'000 } } };
+        CHECK(simulation::actions::apply(&p.world, &action_3).error() == Refusal::NothingToDo);
         CHECK(p.state.loan == units::Money { 1'000'000 });
         CHECK(*p.state.cash == units::Money { 500'000 });
     }

@@ -31,9 +31,9 @@ namespace rct3::simulation::actions
         std::string train { };
     };
 
-    [[nodiscard]] Outcome check(const World& world, const SetTrains& action);
-    void apply(World& world, const SetTrains& action);
-    [[nodiscard]] Outcome check(const World& world, const SetCarKind& action);
-    void apply(World& world, const SetCarKind& action);
+    [[nodiscard]] Outcome check(const World* world, SetTrains action);
+    void apply(World* world, SetTrains action);
+    [[nodiscard]] Outcome check(const World* world, const SetCarKind* action);
+    void apply(World* world, const SetCarKind* action);
 
 } // namespace rct3::simulation::actions

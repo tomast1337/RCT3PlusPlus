@@ -26,7 +26,7 @@ TEST_CASE("a stall's item that is kept, neither eaten nor drunk nor a map, and h
     s.base.symbol = "Odd:sta";
     s.base.spot = save::model::PlacementSpot { .col = 0, .row = 1 };
     s.items.push_back({ .kind_symbol = "Cap:cid", .price = { 400 }, .name = "%ME%" });
-    REQUIRE(import_stalls(world, rides, kinds) == 1);
+    REQUIRE(import_stalls(&world, &rides, &kinds) == 1);
     for (const auto [_, shop] : world.registry.view<const Shop>().each())
     {
         CHECK(shop.product == Product::Souvenir);
@@ -53,7 +53,7 @@ TEST_CASE("a guest who came for a souvenir buys one; their party now and then bu
                 r.emplace<Ridden>(g, Ridden { .rides = { r.create(), r.create(), r.create() } });
                 members.push_back(g);
             }
-            park.party(members);
+            park.party(&members);
             r.get<Errand>(members.front()) = { ErrandKind::Heading, stall, 0 };
             guests.insert(guests.end(), members.begin(), members.end());
         }

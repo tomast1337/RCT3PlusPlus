@@ -41,9 +41,9 @@ namespace rct3::scene::park::frame
     {
         ui::Desktop& desktop = *scene->desktop;
         if (const auto asked = bar->take_speed())
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetSpeed { .speed = *asked });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetSpeed { .speed = *asked });
         if (const auto mode = bar->take_day_mode())
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetDayMode { .mode = *mode });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetDayMode { .mode = *mode });
         if (bar->objective_button().take_click())
         {
             const ui::screens::management::ManagementFacts facts = management_facts(scene);

@@ -342,7 +342,7 @@ namespace rct3::ui::screens::management
                 if (c.attraction && f->rides != nullptr)
                     if (const auto ride = std::ranges::find(f->rides->rides, *c.attraction, [](const save::model::Ride& r) { return r.base.id; }); ride != f->rides->rides.end())
                         name += u": " + info::attraction_name(&ride->base, strings);
-                page->lines.push_back({ std::move(name), u"(" + weeks_text(strings, simulation::park::campaign_weeks_left(c, now)) + text(strings, "Campaign_Remaining"), false, std::string(simulation::park::campaign_name_key(c.kind)) });
+                page->lines.push_back({ std::move(name), u"(" + weeks_text(strings, simulation::park::campaign_weeks_left(&c, now)) + text(strings, "Campaign_Remaining"), false, std::string(simulation::park::campaign_name_key(c.kind)) });
             }
             if (running.empty())
                 page->lines.push_back({ text(strings, "Campaign_NoActive"), { }, false, "Campaign_NoActive" });
@@ -504,7 +504,7 @@ namespace rct3::ui::screens::management
             std::u16string company(kDash);
             if (f->state != nullptr && f->rides != nullptr)
             {
-                const units::Money worth = simulation::park::park_value(f->state->guests, *f->rides);
+                const units::Money worth = simulation::park::park_value(f->state->guests, &*f->rides);
                 value = money(units, worth);
                 company = money(units, f->state->cash.value_or(units::Money { }) - f->state->loan + worth);
             }
@@ -516,7 +516,7 @@ namespace rct3::ui::screens::management
             line("FinancialSummary_ParkValue", value);
             line("FinancialSummary_CompanyValue", company);
             const auto loan_button = [&](std::string_view key, std::string_view help, simulation::park::LoanMove move) {
-                const bool movable = f->state != nullptr && m != nullptr && simulation::park::loan_step(*f->state, { m->max_loan }, move) > units::Money { };
+                const bool movable = f->state != nullptr && m != nullptr && simulation::park::loan_step(&*f->state, { m->max_loan }, move) > units::Money { };
                 page->buttons.push_back({ { }, text(strings, key), text(strings, help), movable, { }, std::string(key) });
             };
             loan_button("Rct3pp_Borrow", "Rct3pp_BorrowHelp", simulation::park::LoanMove::Borrow);
@@ -929,7 +929,7 @@ namespace rct3::ui::screens::management
             if (reading->now)
                 page->lines.push_back({ text(strings, kGoalNow), goal_figure(c, *reading->now, units) });
             if (c->months_to_hold > 0 && f->state != nullptr && reading->met)
-                page->lines.push_back({ text(strings, kGoalHeld), ascii(std::format("{:.1f}", simulation::months_held(*c, f->state->time))) });
+                page->lines.push_back({ text(strings, kGoalHeld), ascii(std::format("{:.1f}", simulation::months_held(&*c, f->state->time))) });
         }
 
         void objectives(ManagementPage* page, usize difficulty, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
@@ -998,7 +998,7 @@ namespace rct3::ui::screens::management
             }
             // What is under way, how far it has got and about how long it has to go at this budget, or that nothing is
             // left.
-            const auto progress = f->research_left ? simulation::research_progress(r, *f->research_left) : std::nullopt;
+            const auto progress = f->research_left ? simulation::research_progress(&r, *f->research_left) : std::nullopt;
             const bool done = f->research_left && f->research_left->empty();
             page->lines.push_back({ text(strings, r.focus ? kFocused : kResearching), done ? text(strings, kNothingLeft) : progress ? name(progress->id) : std::u16string(kDash), false, std::string(kResearching) });
             if (progress && !done)
@@ -1017,13 +1017,13 @@ namespace rct3::ui::screens::management
                     { text(strings, "Rct3pp_Research_Area"), 130, Align::Start, true },
                     { text(strings, "Rct3pp_Research_Cost"), 60, Align::End, true },
                 };
-                const std::vector<simulation::ResearchItem> coming = f->research_left ? simulation::research_preview(r, *f->research_left, kComingPerArea) : std::vector<simulation::ResearchItem> { };
+                const std::vector<simulation::ResearchItem> coming = f->research_left ? simulation::research_preview(&r, *f->research_left, kComingPerArea) : std::vector<simulation::ResearchItem> { };
                 for (const simulation::ResearchItem& i : coming)
                     page->rows.push_back({ { name(i.id), text(strings, kResearchAreas.at(static_cast<usize>(i.area))), money(units, i.cost) }, { std::nullopt, static_cast<f64>(i.area), static_cast<f64>(i.cost.value) }, row_id(i.id) });
                 const auto picked = std::ranges::find(coming, f->research_pick, [](const simulation::ResearchItem& i) { return std::optional(i.id); });
                 std::u16string focus = text(strings, kFocus);
                 if (const auto at = focus.find(u"%AMOUNT%"); at != std::u16string::npos)
-                    focus.replace(at, 8, picked != coming.end() ? money(units, simulation::research_cost(*picked, true)) : std::u16string(kDash));
+                    focus.replace(at, 8, picked != coming.end() ? money(units, simulation::research_cost(&*picked, true)) : std::u16string(kDash));
                 page->buttons.push_back({ .text = std::move(focus), .enabled = picked != coming.end(), .key = std::string(kFocus) });
                 page->buttons.push_back({ .text = text(strings, kUnfocus), .enabled = r.focus.has_value(), .key = std::string(kUnfocus) });
                 if (done)
@@ -1275,7 +1275,7 @@ namespace rct3::ui::screens::management
         simulation::park::CampaignOrder order { .kind = *kind, .weeks = facts->campaign.weeks };
         if (*kind == save::model::CampaignKind::AttractionVouchers && facts->rides != nullptr && !facts->rides->rides.empty())
             order.attraction = facts->rides->rides[std::min(facts->campaign.ride, facts->rides->rides.size() - 1)].base.id;
-        if (!simulation::park::may_start_campaign(facts->park->campaigns, order))
+        if (!simulation::park::may_start_campaign(facts->park->campaigns, &order))
             return std::nullopt;
         return order;
     }

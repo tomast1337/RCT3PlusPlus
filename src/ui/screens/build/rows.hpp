@@ -3,6 +3,7 @@
 // The rows of the build lists (picker.hpp), made from the items the install offers.
 #pragma once
 
+#include "core/empty.hpp"
 #include "core/types.hpp"
 #include "park/build_catalogue.hpp"
 #include "strings/ascii.hpp"
@@ -45,6 +46,6 @@ namespace rct3::ui::screens::build
     /// ride's row tells how many saved designs `design_counts` gives its kind, by symbol, when it has any.
     /// Items still to be invented show locked; `researching` is the one under way, by its index, and how far
     /// it has got. Of the animals, only the ages `animals` sells show, each marked when it comes rescued.
-    [[nodiscard]] std::vector<PickerRow> picker_rows(park::BuildList list, std::span<const park::BuildItem> items, const park::BuildOffer* offer, const StringTable* strings, const Currency* currency, std::map<std::string, usize, strings::LessIgnoringCase> design_counts = { }, std::optional<std::pair<usize, f32>> researching = std::nullopt, park::AnimalRules animals = { });
+    [[nodiscard]] std::vector<PickerRow> picker_rows(park::BuildList list, std::span<const park::BuildItem> items, const park::BuildOffer* offer, const StringTable* strings, const Currency* currency, const std::map<std::string, usize, strings::LessIgnoringCase>* design_counts = &core::kEmpty<std::map<std::string, usize, strings::LessIgnoringCase>>, std::optional<std::pair<usize, f32>> researching = std::nullopt, park::AnimalRules animals = { });
 
 } // namespace rct3::ui::screens::build

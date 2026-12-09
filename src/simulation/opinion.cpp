@@ -23,24 +23,24 @@ namespace rct3::simulation
         }
     } // namespace
 
-    void took(Opinion& opinion)
+    void took(Opinion* opinion)
     {
-        opinion.popularity = step(opinion.popularity, units::kPercent, kPopularityGuests);
+        opinion->popularity = step(opinion->popularity, units::kPercent, kPopularityGuests);
     }
 
-    void turned_away(Opinion& opinion)
+    void turned_away(Opinion* opinion)
     {
-        opinion.popularity = step(opinion.popularity, 0, kPopularityGuests);
+        opinion->popularity = step(opinion->popularity, 0, kPopularityGuests);
     }
 
-    void rode(Opinion& opinion, i32 points)
+    void rode(Opinion* opinion, i32 points)
     {
-        opinion.satisfaction = step(opinion.satisfaction, std::clamp(2.0f * static_cast<f32>(points), 0.0f, units::kPercent), kSatisfactionRiders);
+        opinion->satisfaction = step(opinion->satisfaction, std::clamp(2.0f * static_cast<f32>(points), 0.0f, units::kPercent), kSatisfactionRiders);
     }
 
-    void used(Opinion& opinion)
+    void used(Opinion* opinion)
     {
-        opinion.satisfaction = step(opinion.satisfaction, units::kPercent, kSatisfactionRiders);
+        opinion->satisfaction = step(opinion->satisfaction, units::kPercent, kSatisfactionRiders);
     }
 
 } // namespace rct3::simulation

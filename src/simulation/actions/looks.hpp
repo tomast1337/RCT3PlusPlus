@@ -46,13 +46,13 @@ namespace rct3::simulation::actions
         std::string overlay { };
     };
 
-    [[nodiscard]] Outcome check(const World& world, const PaintObject& action);
-    void apply(World& world, const PaintObject& action);
-    [[nodiscard]] Outcome check(const World& world, const PaintAttraction& action);
-    void apply(World& world, const PaintAttraction& action);
-    [[nodiscard]] Outcome check(const World& world, const SetRideFence& action);
-    void apply(World& world, const SetRideFence& action);
-    [[nodiscard]] Outcome check(const World& world, const SetRideDoors& action);
-    void apply(World& world, const SetRideDoors& action);
+    [[nodiscard]] Outcome check(const World* world, const PaintObject* action);
+    void apply(World* world, const PaintObject* action);
+    [[nodiscard]] Outcome check(const World* world, const PaintAttraction* action);
+    void apply(World* world, const PaintAttraction* action);
+    [[nodiscard]] Outcome check(const World* world, const SetRideFence* action);
+    void apply(World* world, const SetRideFence* action);
+    [[nodiscard]] Outcome check(const World* world, const SetRideDoors* action);
+    void apply(World* world, const SetRideDoors* action);
 
 } // namespace rct3::simulation::actions

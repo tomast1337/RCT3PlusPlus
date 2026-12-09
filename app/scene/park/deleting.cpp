@@ -42,7 +42,7 @@ namespace rct3::scene::park
                 going.push_back(scene->objects[i.value].id);
         }
         if (!going.empty())
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::RemoveScenery { .objects = std::move(going) });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::RemoveScenery { .objects = std::move(going) });
     }
 
     void demolish(ParkScene* scene, const ui::InterfaceAssets* assets, rct3::park::AttractionRef ref)
@@ -57,7 +57,7 @@ namespace rct3::scene::park
         // A tracked ride is worth its pieces, as its track's file prices them.
         if (const auto overlay = ride ? track::ride_track_overlay(scene, ref.ride()) : std::nullopt)
             (void)track::load_catalogue(&scene->building, &*overlay, assets);
-        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::DemolishAttraction { .attraction = base->id, .stall = !ride });
+        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::DemolishAttraction { .attraction = base->id, .stall = !ride });
     }
 
     void show_changed_demolished(ParkScene* scene, const ui::InterfaceAssets* assets)

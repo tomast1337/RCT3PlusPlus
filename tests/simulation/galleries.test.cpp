@@ -25,40 +25,40 @@ namespace
 TEST_CASE("an enclosure rates higher as it grows, greens, holds water and its animals are well")
 {
     const EnclosureLook base = plain();
-    const f32 rating = enclosure_rating(base).value;
+    const f32 rating = enclosure_rating(&base).value;
     CHECK(rating > 0);
     CHECK(rating < 1);
 
     EnclosureLook bigger = base;
     bigger.site.tiles = bigger.site.level = 100;
-    CHECK(enclosure_rating(bigger).value > rating);
+    CHECK(enclosure_rating(&bigger).value > rating);
 
     EnclosureLook greener = base;
     greener.site.plants = 30;
-    CHECK(enclosure_rating(greener).value > rating);
+    CHECK(enclosure_rating(&greener).value > rating);
 
     EnclosureLook watery = base;
     watery.site.water = 6;
-    CHECK(enclosure_rating(watery).value > rating);
+    CHECK(enclosure_rating(&watery).value > rating);
 
     EnclosureLook livelier = base;
     livelier.animals = 4;
-    CHECK(enclosure_rating(livelier).value > rating);
+    CHECK(enclosure_rating(&livelier).value > rating);
 
     EnclosureLook unwell = base;
     unwell.health = { 0.3f };
-    CHECK(enclosure_rating(unwell).value < rating);
+    CHECK(enclosure_rating(&unwell).value < rating);
 
     EnclosureLook crowded = base;
     crowded.room_wanted = 200;
-    CHECK(enclosure_rating(crowded).value < rating);
+    CHECK(enclosure_rating(&crowded).value < rating);
 }
 
 TEST_CASE("an enclosure with no animals has nothing to see")
 {
     EnclosureLook empty = plain();
     empty.animals = 0;
-    CHECK(enclosure_rating(empty).value == 0);
+    CHECK(enclosure_rating(&empty).value == 0);
 }
 
 TEST_CASE("a gallery takes the rating of the enclosure it looks into from the animals living there")
@@ -82,7 +82,7 @@ TEST_CASE("a gallery takes the rating of the enclosure it looks into from the an
     const entt::entity lost = r.create();
     r.emplace<Gallery>(lost, Gallery { .enclosure = 5 });
 
-    rate_galleries(world, sites);
+    rate_galleries(&world, sites);
     CHECK(r.get<Gallery>(fine).excitement.value > r.get<Gallery>(poor).excitement.value);
     CHECK(r.get<Gallery>(fine).animals_health.value == doctest::Approx(0.95f));
     CHECK(r.get<Gallery>(poor).animals_health.value == doctest::Approx(0.2f));

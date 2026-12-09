@@ -61,9 +61,9 @@ namespace rct3::simulation
 
     /// How many times slower than the park guests live now: the developer's slow motion, quickened while guests
     /// are in a hurry.
-    [[nodiscard]] inline f32 current_guest_slowdown(const SimWorld& world)
+    [[nodiscard]] inline f32 current_guest_slowdown(const SimWorld* world)
     {
-        return world.guest_slowdown / (world.cheats.hurry.value > 0 ? kHurryPace : 1.0f);
+        return world->guest_slowdown / (world->cheats.hurry.value > 0 ? kHurryPace : 1.0f);
     }
 
 } // namespace rct3::simulation

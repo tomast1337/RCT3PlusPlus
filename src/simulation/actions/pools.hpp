@@ -90,17 +90,17 @@ namespace rct3::simulation::actions
         std::string text { };
     };
 
-    [[nodiscard]] Outcome check(const World& world, const LayPool& action);
-    void apply(World& world, const LayPool& action);
-    [[nodiscard]] Outcome check(const World& world, const TakeUpPool& action);
-    void apply(World& world, const TakeUpPool& action);
-    [[nodiscard]] Outcome check(const World& world, const PutPoolExtra& action);
-    void apply(World& world, const PutPoolExtra& action);
-    [[nodiscard]] Outcome check(const World& world, const RemovePoolRoom& action);
-    void apply(World& world, const RemovePoolRoom& action);
-    [[nodiscard]] Outcome check(const World& world, const SellPoolComplex& action);
-    void apply(World& world, const SellPoolComplex& action);
-    [[nodiscard]] Outcome check(const World& world, const ChangePoolComplex& action);
-    void apply(World& world, const ChangePoolComplex& action);
+    [[nodiscard]] Outcome check(const World* world, const LayPool* action);
+    void apply(World* world, const LayPool* action);
+    [[nodiscard]] Outcome check(const World* world, const TakeUpPool* action);
+    void apply(World* world, const TakeUpPool* action);
+    [[nodiscard]] Outcome check(const World* world, const PutPoolExtra* action);
+    void apply(World* world, const PutPoolExtra* action);
+    [[nodiscard]] Outcome check(const World* world, RemovePoolRoom action);
+    void apply(World* world, RemovePoolRoom action);
+    [[nodiscard]] Outcome check(const World* world, SellPoolComplex action);
+    void apply(World* world, SellPoolComplex action);
+    [[nodiscard]] Outcome check(const World* world, const ChangePoolComplex* action);
+    void apply(World* world, const ChangePoolComplex* action);
 
 } // namespace rct3::simulation::actions

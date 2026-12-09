@@ -78,9 +78,9 @@ namespace rct3::simulation
 
         /// Whether an item of kind `k` is kept rather than used up: a souvenir, sold for a price, neither eaten nor
         /// drunk, nor a map or an empty.
-        bool keepsake(const rct3::park::CarriedKind& k)
+        bool keepsake(const rct3::park::CarriedKind* k)
         {
-            return !k.empty && !k.map && std::ranges::all_of(k.effects, [](f32 e) { return e == 0; }) && std::ranges::any_of(k.worth, [](i64 w) { return w > 0; });
+            return !k->empty && !k->map && std::ranges::all_of(k->effects, [](f32 e) { return e == 0; }) && std::ranges::any_of(k->worth, [](i64 w) { return w > 0; });
         }
 
         /// Whether food or drink by that name is served cold or hot, guessed from the name as product_named does.
@@ -110,7 +110,7 @@ namespace rct3::simulation
             Shop shop;
             units::Money price { };
         };
-        std::optional<Sale> sale_of(const save::model::Stall& stall, const rct3::park::CarriedKinds& kinds)
+        std::optional<Sale> sale_of(const save::model::Stall* stall, const rct3::park::CarriedKinds* kinds)
         {
             const auto kind_of = [](std::span<const rct3::park::CarriedKind> of, std::string_view symbol) {
                 const auto it = std::ranges::find_if(of, [&](const rct3::park::CarriedKind& k) { return strings::equals_ignoring_case(k.symbol, symbol); });
@@ -118,12 +118,12 @@ namespace rct3::simulation
             };
             std::optional<Sale> sale;
             std::vector<Ware> menu;
-            for (const save::model::StallItem& item : stall.items)
+            for (const save::model::StallItem& item : stall->items)
             {
                 const std::string_view name = product_named(item.name) ? std::string_view(item.name) : std::string_view(item.kind_symbol);
-                const rct3::park::CarriedKind* kind = kind_of(kinds.items, item.kind_symbol);
+                const rct3::park::CarriedKind* kind = kind_of(kinds->items, item.kind_symbol);
                 // What it feeds or quenches says what it is; a name only where its kind is unknown or does neither.
-                const auto product = kind && kind->map ? std::optional(Product::Map) : kind && kind->effects[0] > 0 ? std::optional(Product::Food) : kind && kind->effects[1] > 0 ? std::optional(Product::Drink) : product_named(name) ? product_named(name) : kind && keepsake(*kind) ? std::optional(Product::Souvenir) : std::nullopt;
+                const auto product = kind && kind->map ? std::optional(Product::Map) : kind && kind->effects[0] > 0 ? std::optional(Product::Food) : kind && kind->effects[1] > 0 ? std::optional(Product::Drink) : product_named(name) ? product_named(name) : kind && keepsake(kind) ? std::optional(Product::Souvenir) : std::nullopt;
                 if (!product)
                     continue;
                 Ware& ware = menu.emplace_back(Ware { *product, serve_named(name), item.price, item.kind_symbol });
@@ -133,12 +133,12 @@ namespace rct3::simulation
                     ware.extras = static_cast<u8>(std::min<usize>(kind->extras.size(), 32));
                     for (usize i = 0; i < ware.extras; ++i)
                     {
-                        const auto offered = std::ranges::find_if(stall.extras, [&](const save::model::StallExtra& e) { return strings::equals_ignoring_case(e.kind_symbol, kind->extras[i]); });
-                        const i32 level = offered == stall.extras.end() ? save::model::StallExtra::kNone : offered->level;
+                        const auto offered = std::ranges::find_if(stall->extras, [&](const save::model::StallExtra& e) { return strings::equals_ignoring_case(e.kind_symbol, kind->extras[i]); });
+                        const i32 level = offered == stall->extras.end() ? save::model::StallExtra::kNone : offered->level;
                         if (level <= save::model::StallExtra::kNone || std::cmp_greater_equal(level, kTuning.eating.extra_amounts.size()) || (level != save::model::StallExtra::kGuestChoice && (item.extras >> i & 1) == 0))
                             continue;
                         ++ware.topped;
-                        if (const rct3::park::CarriedKind* extra = kind_of(kinds.extras, kind->extras[i]))
+                        if (const rct3::park::CarriedKind* extra = kind_of(kinds->extras, kind->extras[i]))
                         {
                             const f32 amount = kTuning.eating.extra_amounts[static_cast<usize>(level)];
                             for (usize e = 0; e < ware.topping.size(); ++e)
@@ -158,47 +158,47 @@ namespace rct3::simulation
             }
             if (!sale && !menu.empty())
                 sale = Sale { { menu.front().product, menu.front().serve }, menu.front().price };
-            if (const auto product = product_named(stall.base.symbol); !sale && product && !stall.items.empty())
-                sale = Sale { { *product, serve_named(stall.base.symbol) }, stall.items.front().price };
+            if (const auto product = product_named(stall->base.symbol); !sale && product && !stall->items.empty())
+                sale = Sale { { *product, serve_named(stall->base.symbol) }, stall->items.front().price };
             if (sale)
                 sale->shop.menu = std::move(menu);
             return sale;
         }
         /// The footpath node on the tile `o` stands on, or on one beside it.
-        std::optional<NodeId> path_by(const PathNetwork& paths, const save::model::PlacedObject& o)
+        std::optional<NodeId> path_by(const PathNetwork* paths, const save::model::PlacedObject* o)
         {
             constexpr std::array<glm::vec2, 5> kAround { { { 0, 0 }, { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } } };
             for (const glm::vec2 d : kAround)
             {
-                const glm::vec3 middle { paths.origin.x + (static_cast<f32>(o.col) + 0.5f + d.x) * paths.tile_size, static_cast<f32>(o.base_height.value_or(0)) * paths.level_height, paths.origin.y + (static_cast<f32>(o.row) + 0.5f + d.y) * paths.tile_size };
-                if (const auto at = paths.nearest(middle); at && !paths.nodes()[at->value].queue)
+                const glm::vec3 middle { paths->origin.x + (static_cast<f32>(o->col) + 0.5f + d.x) * paths->tile_size, static_cast<f32>(o->base_height.value_or(0)) * paths->level_height, paths->origin.y + (static_cast<f32>(o->row) + 0.5f + d.y) * paths->tile_size };
+                if (const auto at = paths->nearest(middle); at && !paths->nodes()[at->value].queue)
                     return at;
             }
             return std::nullopt;
         }
 
         /// Whether staff are kept off node `n`: off the park's land, or under one of its entrances.
-        bool kept_from_staff(const SimWorld& world, const save::model::TerrainGrid& grid, NodeId n)
+        bool kept_from_staff(const SimWorld* world, const save::model::TerrainGrid* grid, NodeId n)
         {
-            const PathTileSpot& t = world.paths.nodes()[n.value].tile;
+            const PathTileSpot& t = world->paths.nodes()[n.value].tile;
             // Without terrain the whole park is its own.
-            if (!grid.empty() && (!grid.contains(t.col, t.row) || (grid.at(t.col, t.row).ownership() != save::model::Ownership::Owned && grid.at(t.col, t.row).ownership() != save::model::Ownership::OwnedRights)))
+            if (!grid->empty() && (!grid->contains(t.col, t.row) || (grid->at(t.col, t.row).ownership() != save::model::Ownership::Owned && grid->at(t.col, t.row).ownership() != save::model::Ownership::OwnedRights)))
                 return true;
-            const auto* under = world.registry.ctx().find<EntrancePaths>();
+            const auto* under = world->registry.ctx().find<EntrancePaths>();
             return under != nullptr && std::ranges::contains(under->nodes, n);
         }
 
         /// The tiles of the queue line `front` belongs to, from `front` back along the line to its far end.
         // shortcut: follows the first way on at a fork, upgrade if lines that split are ever met.
-        std::vector<NodeId> queue_line(const PathNetwork& paths, NodeId front)
+        std::vector<NodeId> queue_line(const PathNetwork* paths, NodeId front)
         {
-            const u64 id = paths.nodes()[front.value].line;
+            const u64 id = paths->nodes()[front.value].line;
             std::vector<NodeId> line { front };
             for (NodeId at = front;;)
             {
                 std::optional<NodeId> next;
-                for (const std::optional<NodeId> n : paths.nodes()[at.value].next)
-                    if (n && paths.nodes()[n->value].queue && paths.nodes()[n->value].line == id && !std::ranges::contains(line, *n))
+                for (const std::optional<NodeId> n : paths->nodes()[at.value].next)
+                    if (n && paths->nodes()[n->value].queue && paths->nodes()[n->value].line == id && !std::ranges::contains(line, *n))
                     {
                         next = n;
                         break;
@@ -211,22 +211,22 @@ namespace rct3::simulation
         }
 
         /// Where `path` on `grid` sits in the network: its tile and level, and the height of its middle.
-        std::pair<PathTileSpot, f32> node_spot(const PathNetwork& paths, const save::model::PathTile& p, const save::model::TerrainGrid& grid)
+        std::pair<PathTileSpot, f32> node_spot(const PathNetwork* paths, const save::model::PathTile* p, const save::model::TerrainGrid* grid)
         {
             f32 height = 0;
-            if (p.elevation && p.elevation->slope != save::model::kSlopeOnGround)
+            if (p->elevation && p->elevation->slope != save::model::kSlopeOnGround)
             {
                 // The stored height is at one end of a sloped piece; its middle is half the rise up or down.
-                const f32 rise = rct3::park::ground::path_rise(p.elevation->slope);
-                height = static_cast<f32>(p.elevation->quantised_height) + (rct3::park::slope_falls(p.elevation->slope) ? -rise : rise) / 2;
+                const f32 rise = rct3::park::ground::path_rise(p->elevation->slope);
+                height = static_cast<f32>(p->elevation->quantised_height) + (rct3::park::slope_falls(p->elevation->slope) ? -rise : rise) / 2;
             }
             else
             {
-                const f32 x = paths.origin.x + (static_cast<f32>(p.col) + 0.5f) * paths.tile_size;
-                const f32 z = paths.origin.y + (static_cast<f32>(p.row) + 0.5f) * paths.tile_size;
-                height = grid.height_at(x, z).value_or(0.0f);
+                const f32 x = paths->origin.x + (static_cast<f32>(p->col) + 0.5f) * paths->tile_size;
+                const f32 z = paths->origin.y + (static_cast<f32>(p->row) + 0.5f) * paths->tile_size;
+                height = grid->height_at(x, z).value_or(0.0f);
             }
-            return { { p.col, p.row, static_cast<i32>(std::lround(height / paths.level_height)) }, height };
+            return { { p->col, p->row, static_cast<i32>(std::lround(height / paths->level_height)) }, height };
         }
 
         /// How a ride's station meets the paths.
@@ -241,16 +241,16 @@ namespace rct3::simulation
         /// further off than a path that sets a paving's style; queue tiles only with `queues`, otherwise footpaths
         /// only. None when none: a ride door or a stall joins only the path on the side it opens to, not one
         /// beside it.
-        std::optional<NodeId> path_at(const PathNetwork& paths, const save::model::PlacementSpot& spot, glm::vec2 way, bool queues)
+        std::optional<NodeId> path_at(const PathNetwork* paths, const save::model::PlacementSpot* spot, glm::vec2 way, bool queues)
         {
-            const i32 col = spot.col + static_cast<i32>(way.x);
-            const i32 row = spot.row + static_cast<i32>(way.y);
+            const i32 col = spot->col + static_cast<i32>(way.x);
+            const i32 row = spot->row + static_cast<i32>(way.y);
             std::optional<NodeId> found;
             i32 gap = 0;
-            for (u32 n = 0; n < paths.nodes().size(); ++n)
+            for (u32 n = 0; n < paths->nodes().size(); ++n)
             {
-                const PathNode& node = paths.nodes()[n];
-                const i32 g = std::abs(node.tile.level - spot.height);
+                const PathNode& node = paths->nodes()[n];
+                const i32 g = std::abs(node.tile.level - spot->height);
                 if (node.removed || node.queue != queues || node.tile.col != col || node.tile.row != row || static_cast<f32>(g) > rct3::park::ground::kPavingReach)
                     continue;
                 if (!found || g < gap)
@@ -263,14 +263,14 @@ namespace rct3::simulation
         }
 
         /// The path behind the ride door `door`, on the tile away from the ride.
-        std::optional<NodeId> behind_door(const PathNetwork& paths, const save::model::PlacementSpot& door, bool queues)
+        std::optional<NodeId> behind_door(const PathNetwork* paths, const save::model::PlacementSpot* door, bool queues)
         {
-            return path_at(paths, door, rct3::park::object::turned_x(rct3::park::ModelTurn::from(door.direction).turned(2)), queues);
+            return path_at(paths, door, rct3::park::object::turned_x(rct3::park::ModelTurn::from(door->direction).turned(2)), queues);
         }
 
         /// The path a facility such as a toilet opens onto: it opens onto every side, so the first side with a path.
         // shortcut: guests go in from the first side found with a path, upgrade if a facility ever needs several ways in.
-        std::optional<NodeId> facility_door(const PathNetwork& paths, const save::model::PlacementSpot& spot)
+        std::optional<NodeId> facility_door(const PathNetwork* paths, const save::model::PlacementSpot* spot)
         {
             std::optional<NodeId> entrance;
             for (i32 side = 0; side < 4 && !entrance; ++side)
@@ -280,9 +280,9 @@ namespace rct3::simulation
 
         /// The path in front of a stall placed at `spot`, on the side it serves; its turns point that side at -row,
         /// -col, +row, +col.
-        std::optional<NodeId> stall_front(const PathNetwork& paths, const save::model::PlacementSpot& spot)
+        std::optional<NodeId> stall_front(const PathNetwork* paths, const save::model::PlacementSpot* spot)
         {
-            return path_at(paths, spot, rct3::park::object::turned_x(rct3::park::ModelTurn::from(spot.direction).turned(3)), false);
+            return path_at(paths, spot, rct3::park::object::turned_x(rct3::park::ModelTurn::from(spot->direction).turned(3)), false);
         }
 
         /// Where guests come to a viewing gallery: a footpath on a tile beside one of its panels, the first found from
@@ -293,16 +293,16 @@ namespace rct3::simulation
             glm::vec2 window { 0.0f };
         };
 
-        std::optional<GalleryDoor> gallery_door(const PathNetwork& paths, const save::model::Ride& gallery)
+        std::optional<GalleryDoor> gallery_door(const PathNetwork* paths, const save::model::Ride* gallery)
         {
             // shortcut: any path beside a panel, at any height; upgrade when galleries stand on raised ground beside
             // raised paths.
             constexpr std::array<glm::ivec2, 4> kSides { glm::ivec2 { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
-            for (const save::model::Ride::GalleryPanel& panel : gallery.panels)
+            for (const save::model::Ride::GalleryPanel& panel : gallery->panels)
                 for (const glm::ivec2 side : kSides)
-                    for (u32 n = 0; n < paths.nodes().size(); ++n)
+                    for (u32 n = 0; n < paths->nodes().size(); ++n)
                     {
-                        const PathNode& node = paths.nodes()[n];
+                        const PathNode& node = paths->nodes()[n];
                         if (!node.removed && !node.queue && node.tile.col == panel.spot.col + side.x && node.tile.row == panel.spot.row + side.y)
                             return GalleryDoor { .path = NodeId { n }, .window = glm::vec2(-side) };
                     }
@@ -311,40 +311,40 @@ namespace rct3::simulation
 
         /// Guests line up on the queue that reaches the entrance, or walk straight in from a path; none when
         /// neither reaches it.
-        std::optional<RideLinks> ride_links(const PathNetwork& paths, const save::model::Station& station)
+        std::optional<RideLinks> ride_links(const PathNetwork* paths, const save::model::Station* station)
         {
-            if (!station.entrance_spot)
+            if (!station->entrance_spot)
                 return std::nullopt;
-            const save::model::PlacementSpot& at = *station.entrance_spot;
+            const save::model::PlacementSpot& at = *station->entrance_spot;
             RideLinks links;
-            if (const std::optional<NodeId> front = behind_door(paths, at, true); front && station.queue_line != 0 && paths.nodes()[front->value].line == station.queue_line)
+            if (const std::optional<NodeId> front = behind_door(paths, &at, true); front && station->queue_line != 0 && paths->nodes()[front->value].line == station->queue_line)
                 links.line = queue_line(paths, *front);
-            links.entrance = links.line.empty() ? behind_door(paths, at, false) : links.line.back();
+            links.entrance = links.line.empty() ? behind_door(paths, &at, false) : links.line.back();
             if (!links.entrance)
                 return std::nullopt;
-            if (station.exit_spot)
-                links.exit = behind_door(paths, *station.exit_spot, false);
+            if (station->exit_spot)
+                links.exit = behind_door(paths, &*station->exit_spot, false);
             return links;
         }
 
         /// A walk-through's doors as one station: its first station's entrance, and the exit it is walked on to,
         /// at the first station that has one.
-        save::model::Station walked_doors(const save::model::Ride& ride)
+        save::model::Station walked_doors(const save::model::Ride* ride)
         {
-            save::model::Station doors = ride.stations.front();
-            if (const auto out = std::ranges::find_if(ride.stations, [](const save::model::Station& s) { return s.exit_spot.has_value(); }); out != ride.stations.end())
+            save::model::Station doors = ride->stations.front();
+            if (const auto out = std::ranges::find_if(ride->stations, [](const save::model::Station& s) { return s.exit_spot.has_value(); }); out != ride->stations.end())
                 doors.exit_spot = out->exit_spot;
             return doors;
         }
 
         /// Of `platforms`, the one with track nearest `station`'s entrance, or its exit when it has only that, its
         /// points taken by `points`; none for a station without doors.
-        std::optional<usize> nearest_platform(const PathNetwork& paths, const save::model::Station& station, const auto& platforms, auto points)
+        std::optional<usize> nearest_platform(const PathNetwork* paths, const save::model::Station* station, const auto& platforms, auto points)
         {
-            const auto& door = station.entrance_spot ? station.entrance_spot : station.exit_spot;
+            const auto& door = station->entrance_spot ? station->entrance_spot : station->exit_spot;
             if (!door)
                 return std::nullopt;
-            const glm::vec2 at = paths.origin + (glm::vec2(door->col, door->row) + 0.5f) * paths.tile_size;
+            const glm::vec2 at = paths->origin + (glm::vec2(door->col, door->row) + 0.5f) * paths->tile_size;
             std::optional<usize> best;
             f32 nearest = std::numeric_limits<f32>::max();
             for (usize k = 0; k < platforms.size(); ++k)
@@ -360,15 +360,15 @@ namespace rct3::simulation
         /// The path node, not a queue, nearest `at` anywhere in the park.
         // shortcut: guests saved on a ride we do not bring over or in its queue step out to the nearest path, as
         // nothing moves them there; upgrade when those rides are simulated.
-        std::optional<NodeId> walkway_near(const PathNetwork& paths, glm::vec3 at)
+        std::optional<NodeId> walkway_near(const PathNetwork* paths, glm::vec3 at)
         {
             std::optional<NodeId> best;
             f32 gap = std::numeric_limits<f32>::max();
-            for (u32 n = 0; n < paths.nodes().size(); ++n)
+            for (u32 n = 0; n < paths->nodes().size(); ++n)
             {
-                if (paths.nodes()[n].removed || paths.nodes()[n].queue)
+                if (paths->nodes()[n].removed || paths->nodes()[n].queue)
                     continue;
-                if (const f32 g = glm::distance(paths.centre(NodeId { n }), at); g < gap)
+                if (const f32 g = glm::distance(paths->centre(NodeId { n }), at); g < gap)
                 {
                     gap = g;
                     best = NodeId { n };
@@ -398,25 +398,25 @@ namespace rct3::simulation
         return RideTiming { .seats = seats, .run = longest, .loops = 1 };
     }
 
-    void stage_show(CycleRide& ride, const save::model::RideShow& show)
+    void stage_show(CycleRide* ride, const save::model::RideShow* show)
     {
         f32 seconds = 0;
-        for (const u32 t : show.order)
-            if (t < show.tricks.size())
-                seconds += show.tricks[t].seconds;
+        for (const u32 t : show->order)
+            if (t < show->tricks.size())
+                seconds += show->tricks[t].seconds;
         if (seconds <= 0)
             return; // Nothing to put on: the ride keeps its own timing
-        ride.start.value = ride.stop.value = 0;
-        ride.run.value = seconds;
-        ride.loops = 1;
+        ride->start.value = ride->stop.value = 0;
+        ride->run.value = seconds;
+        ride->loops = 1;
     }
 
-    std::vector<std::optional<RideTiming>> flat_ride_timings(const save::model::RideModel& rides, std::span<const save::model::PlacedObject> objects, const std::function<const rct3::park::object::ObjectModel*(const save::model::PlacedObject&)>& model_of)
+    std::vector<std::optional<RideTiming>> flat_ride_timings(const save::model::RideModel* rides, std::span<const save::model::PlacedObject> objects, const std::function<const rct3::park::object::ObjectModel*(const save::model::PlacedObject&)>& model_of)
     {
-        std::vector<std::optional<RideTiming>> out(rides.rides.size());
-        for (usize i = 0; i < rides.rides.size(); ++i)
+        std::vector<std::optional<RideTiming>> out(rides->rides.size());
+        for (usize i = 0; i < rides->rides.size(); ++i)
         {
-            const save::model::Ride& ride = rides.rides[i];
+            const save::model::Ride& ride = rides->rides[i];
             if (ride.kind != save::model::RideKind::Flat || ride.base.placement == 0)
                 continue;
             // The ride stands as the objects hanging from its placement; the one with seats is the ride itself.
@@ -435,14 +435,14 @@ namespace rct3::simulation
     namespace
     {
         /// What `pick` reads from each ride's item in its overlay, by the ride's place in `rides.rides`.
-        template<typename Pick> std::vector<std::optional<u32>> from_ride_items(const save::model::RideModel& rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find, Pick pick)
+        template<typename Pick> std::vector<std::optional<u32>> from_ride_items(const save::model::RideModel* rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find, Pick pick)
         {
             // Each overlay's rides by symbol (tag included), read once.
             std::unordered_map<std::string, std::map<std::string, u32, strings::LessIgnoringCase>> loaded;
-            std::vector<std::optional<u32>> out(rides.rides.size());
-            for (usize i = 0; i < rides.rides.size(); ++i)
+            std::vector<std::optional<u32>> out(rides->rides.size());
+            for (usize i = 0; i < rides->rides.size(); ++i)
             {
-                const save::model::Ride& ride = rides.rides[i];
+                const save::model::Ride& ride = rides->rides[i];
                 auto [at, added] = loaded.try_emplace(ride.base.overlay_path);
                 const auto file = added ? find(std::format("{}.common.ovl", ride.base.overlay_path)) : std::nullopt;
                 if (auto overlay = file ? ovl::Overlay::load(&*file) : std::unexpected(ovl::Error::MissingFile))
@@ -466,17 +466,17 @@ namespace rct3::simulation
         }
     } // namespace
 
-    std::vector<std::optional<u32>> ride_guests(const save::model::RideModel& rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find)
+    std::vector<std::optional<u32>> ride_guests(const save::model::RideModel* rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find)
     {
         return from_ride_items(rides, find, [](const auto& ride) { return ride.guests; });
     }
 
-    std::vector<std::optional<u32>> ride_kinds(const save::model::RideModel& rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find)
+    std::vector<std::optional<u32>> ride_kinds(const save::model::RideModel* rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find)
     {
         return from_ride_items(rides, find, [](const auto& ride) { return std::optional(ride.info.type_id); });
     }
 
-    std::vector<std::optional<u32>> ride_seatings(const save::model::RideModel& rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find)
+    std::vector<std::optional<u32>> ride_seatings(const save::model::RideModel* rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find)
     {
         return from_ride_items(rides, find, [](const auto& ride) -> std::optional<u32> {
             if constexpr (requires { ride.seating; })
@@ -485,22 +485,22 @@ namespace rct3::simulation
         });
     }
 
-    std::vector<std::optional<u32>> ride_flags(const save::model::RideModel& rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find)
+    std::vector<std::optional<u32>> ride_flags(const save::model::RideModel* rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find)
     {
         return from_ride_items(rides, find, [](const auto& ride) { return std::optional(ride.info.flags); });
     }
 
-    void bar_children(SimWorld& world, std::span<const entt::entity> added, std::span<const std::optional<u32>> flags)
+    void bar_children(SimWorld* world, std::span<const entt::entity> added, std::span<const std::optional<u32>> flags)
     {
         constexpr u32 kNotForChildren = 0x1; ///< Of an attraction item's flags
         for (usize i = 0; i < flags.size() && i < added.size(); ++i)
-            if (auto* cycle = flags[i] && added[i] != entt::null ? world.registry.try_get<CycleRide>(added[i]) : nullptr)
+            if (auto* cycle = flags[i] && added[i] != entt::null ? world->registry.try_get<CycleRide>(added[i]) : nullptr)
                 cycle->no_children = (*flags[i] & kNotForChildren) != 0;
     }
 
-    usize import_cover(SimWorld& world, const std::function<std::vector<rct3::park::Overhead>(std::span<const glm::vec3>)>& overhead)
+    usize import_cover(SimWorld* world, const std::function<std::vector<rct3::park::Overhead>(std::span<const glm::vec3>)>& overhead)
     {
-        PathNetwork& paths = world.paths;
+        PathNetwork& paths = world->paths;
         std::vector<glm::vec3> middles;
         for (u32 n = 0; n < paths.nodes().size(); ++n)
             middles.push_back(paths.centre(NodeId { n }));
@@ -514,40 +514,40 @@ namespace rct3::simulation
         return roofed;
     }
 
-    void import_paths(SimWorld& world, std::span<const save::model::PathTile> tiles, const save::model::TerrainGrid& grid)
+    void import_paths(SimWorld* world, std::span<const save::model::PathTile> tiles, const save::model::TerrainGrid* grid)
     {
-        PathNetwork& paths = world.paths;
-        paths.tile_size = grid.tile_size_x > 0 ? grid.tile_size_x : paths.tile_size;
-        paths.origin = { grid.origin_x, grid.origin_z };
+        PathNetwork& paths = world->paths;
+        paths.tile_size = grid->tile_size_x > 0 ? grid->tile_size_x : paths.tile_size;
+        paths.origin = { grid->origin_x, grid->origin_z };
         paths.level_height = 1;
         // A steep slope climbs two units across a tile, and so may the ground under paths laid on it.
         // shortcut: joins tiles by the levels at their middles, upgrade to matching the heights of shared edges
         // if stacked paths two units apart ever join wrongly.
         paths.max_step = 2;
         for (const save::model::PathTile& p : tiles)
-            (void)add_path(world, p, grid);
+            (void)add_path(world, &p, grid);
     }
 
-    std::optional<NodeId> add_path(SimWorld& world, const save::model::PathTile& path, const save::model::TerrainGrid& grid)
+    std::optional<NodeId> add_path(SimWorld* world, const save::model::PathTile* path, const save::model::TerrainGrid* grid)
     {
-        if (path.kind == save::model::PathKind::Unknown)
+        if (path->kind == save::model::PathKind::Unknown)
             return std::nullopt;
-        const auto [spot, height] = node_spot(world.paths, path, grid);
-        const u64 line = path.queue ? path.queue->queue_line_ref : 0;
-        const NodeId id = world.paths.add(spot, path.kind == save::model::PathKind::Queue, height, line);
-        world.paths.set_line(id, line);
+        const auto [spot, height] = node_spot(&world->paths, path, grid);
+        const u64 line = path->queue ? path->queue->queue_line_ref : 0;
+        const NodeId id = world->paths.add(spot, path->kind == save::model::PathKind::Queue, height, line);
+        world->paths.set_line(id, line);
         // Its surface: the ground's own corners under a path on the ground, a ramp from the height of the edge behind
         // it to that of the edge it faces, else flat.
         std::array<f32, 4> corners { height, height, height, height };
-        if ((rct3::park::ground::is_ground_queue(&path) || (!path.elevation && path.kind == save::model::PathKind::Ground)) && grid.contains(path.col, path.row))
-            corners = grid.at(path.col, path.row).corners;
-        else if (path.elevation && rct3::park::ground::path_rise(path.elevation->slope) > 0)
+        if ((rct3::park::ground::is_ground_queue(path) || (!path->elevation && path->kind == save::model::PathKind::Ground)) && grid->contains(path->col, path->row))
+            corners = grid->at(path->col, path->row).corners;
+        else if (path->elevation && rct3::park::ground::path_rise(path->elevation->slope) > 0)
         {
             // A ramp without a stored heading meets no edge ahead, so it keeps its flat corners.
-            if (const auto ahead = rct3::park::path::stored_heading(path.direction))
+            if (const auto ahead = rct3::park::path::stored_heading(path->direction))
             {
                 const rct3::park::Side behind = ahead->opposite();
-                if (const auto up = rct3::park::path::edge_height(&path, &grid, *ahead), down = rct3::park::path::edge_height(&path, &grid, behind); up && down)
+                if (const auto up = rct3::park::path::edge_height(path, grid, *ahead), down = rct3::park::path::edge_height(path, grid, behind); up && down)
                     for (const rct3::park::Side side : { *ahead, behind })
                         for (const usize k : rct3::park::path::edge_corners(side))
                             corners[k] = side == *ahead ? *up : *down;
@@ -555,26 +555,26 @@ namespace rct3::simulation
         }
         // A queue joins only across the two ends its line passes through.
         u8 open = 0b1111;
-        if (path.queue)
+        if (path->queue)
         {
             open = 0;
             for (const rct3::park::Side side : rct3::park::kSides)
-                if (rct3::park::path::edge_height(&path, &grid, side))
+                if (rct3::park::path::edge_height(path, grid, side))
                     open |= static_cast<u8>(1U << simulation::network_side(side));
         }
-        world.paths.set_corners(id, corners, open);
-        world.paths.keep_staff_off(id, kept_from_staff(world, grid, id));
+        world->paths.set_corners(id, corners, open);
+        world->paths.keep_staff_off(id, kept_from_staff(world, grid, id));
         return id;
     }
 
-    void remove_path(SimWorld& world, const save::model::PathTile& path, const save::model::TerrainGrid& grid)
+    void remove_path(SimWorld* world, const save::model::PathTile* path, const save::model::TerrainGrid* grid)
     {
-        PathNetwork& paths = world.paths;
-        const auto gone = paths.find(node_spot(paths, path, grid).first);
+        PathNetwork& paths = world->paths;
+        const auto gone = paths.find(node_spot(&paths, path, grid).first);
         if (!gone)
             return;
         paths.remove(*gone);
-        auto& r = world.registry;
+        auto& r = world->registry;
         for (const auto [e, stride, pose] : r.view<Stride, const Pose>().each())
         {
             const bool crossing = std::ranges::contains(stride.route, *gone);
@@ -601,36 +601,36 @@ namespace rct3::simulation
         r.destroy(swept.begin(), swept.end());
     }
 
-    void change_paths(SimWorld& world, std::span<const save::model::PathTile> laid, std::span<const save::model::PathTile> gone, const save::model::TerrainGrid& grid, const save::model::RideModel& rides, const rct3::park::pools::PoolMap& pools, std::span<const rct3::park::pools::PoolExtra> pool_extras, std::span<const save::model::WaterBody> water, const rct3::park::path::SolidTiles& boat_obstacles)
+    void change_paths(SimWorld* world, std::span<const save::model::PathTile> laid, std::span<const save::model::PathTile> gone, const save::model::TerrainGrid* grid, const save::model::RideModel* rides, const rct3::park::pools::PoolMap* pools, std::span<const rct3::park::pools::PoolExtra> pool_extras, std::span<const save::model::WaterBody> water, const rct3::park::path::SolidTiles* boat_obstacles)
     {
         for (const save::model::PathTile& p : gone)
-            remove_path(world, p, grid);
+            remove_path(world, &p, grid);
         for (const save::model::PathTile& p : laid)
-            (void)add_path(world, p, grid);
+            (void)add_path(world, &p, grid);
         (void)relink_attractions(world, rides);
         import_pools(world, pools, pool_extras);
         // Boats keep out from under the paths laid low over their water.
-        boat_water(world, grid, water, boat_obstacles);
+        boat_water(world, grid, water, &*boat_obstacles);
     }
 
-    void follow_ground(SimWorld& world, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& was, const save::model::TerrainGrid& grid, save::model::Tile first, save::model::Tile last)
+    void follow_ground(SimWorld* world, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* was, const save::model::TerrainGrid* grid, save::model::Tile first, save::model::Tile last)
     {
         const auto inside = [&](i32 col, i32 row) { return col >= first.col && col <= last.col && row >= first.row && row <= last.row; };
         for (const save::model::PathTile& p : paths)
         {
             if (!inside(p.col, p.row) || !(rct3::park::ground::is_ground_queue(&p) || (!p.elevation && p.kind == save::model::PathKind::Ground)))
                 continue;
-            const auto node = world.paths.find(node_spot(world.paths, p, was).first);
+            const auto node = world->paths.find(node_spot(&world->paths, &p, was).first);
             if (!node)
                 continue;
-            const auto [spot, height] = node_spot(world.paths, p, grid);
-            world.paths.set_height(*node, spot.level, height);
-            (void)add_path(world, p, grid); // Lays its corners on the new ground and joins it again
+            const auto [spot, height] = node_spot(&world->paths, &p, grid);
+            world->paths.set_height(*node, spot.level, height);
+            (void)add_path(world, &p, grid); // Lays its corners on the new ground and joins it again
         }
         // People walking or standing on those paths keep to them; guests free to, reel while the ground moves. Staff
         // have no motion for it, so they only keep to the paths.
-        auto& r = world.registry;
-        const auto& nodes = world.paths.nodes();
+        auto& r = world->registry;
+        const auto& nodes = world->paths.nodes();
         constexpr f32 kFelt = 0.01f; ///< Chosen by eye: the least rise or fall under their feet they react to
         // Ground tipped past steep under their feet sends them sliding down it.
         const auto steepness = [](const save::model::TerrainGrid& g, glm::vec3 p) { return glm::length(slope([&g](glm::vec2 q) { return g.height_at(q.x, q.y).value_or(0.0f); }, { p.x, p.z })); };
@@ -642,9 +642,9 @@ namespace rct3::simulation
             const PathTileSpot& at = nodes[stride.from.value].tile;
             if (!inside(at.col, at.row) && !inside(nodes[stride.to.value].tile.col, nodes[stride.to.value].tile.row))
                 continue;
-            if (const f32 now = steepness(grid, pose.position); now > kTuning.slides.steep && now > steepness(was, pose.position))
+            if (const f32 now = steepness(*grid, pose.position); now > kTuning.slides.steep && now > steepness(*was, pose.position))
                 sliding.push_back(e);
-            const f32 rise = world.paths.surface(stride.from, stride.to, { pose.position.x, pose.position.z }) - pose.position.y;
+            const f32 rise = world->paths.surface(stride.from, stride.to, { pose.position.x, pose.position.z }) - pose.position.y;
             if (std::abs(rise) < kFelt)
                 continue;
             pose.position.y += rise;
@@ -658,11 +658,11 @@ namespace rct3::simulation
         // Keepers about their enclosures stand on the ground itself.
         for (const auto [e, duty, pose] : r.view<const KeeperDuty, Pose>().each())
         {
-            const i32 col = static_cast<i32>(std::floor((pose.position.x - grid.origin_x) / grid.tile_size_x));
-            const i32 row = static_cast<i32>(std::floor((pose.position.z - grid.origin_z) / grid.tile_size_z));
+            const i32 col = static_cast<i32>(std::floor((pose.position.x - grid->origin_x) / grid->tile_size_x));
+            const i32 row = static_cast<i32>(std::floor((pose.position.z - grid->origin_z) / grid->tile_size_z));
             if (!inside(col, row))
                 continue;
-            if (const auto ground = grid.height_at(pose.position.x, pose.position.z))
+            if (const auto ground = grid->height_at(pose.position.x, pose.position.z))
             {
                 pose.was.y += *ground - pose.position.y;
                 pose.position.y = *ground;
@@ -670,9 +670,9 @@ namespace rct3::simulation
         }
     }
 
-    usize relink_attractions(SimWorld& world, const save::model::RideModel& rides)
+    usize relink_attractions(SimWorld* world, const save::model::RideModel* rides)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         usize changed = 0;
         for (const auto [e, attraction] : r.view<Attraction>().each())
         {
@@ -680,18 +680,18 @@ namespace rct3::simulation
                 continue;
             if (auto* cycle = r.try_get<CycleRide>(e))
             {
-                const auto ride = std::ranges::find(rides.rides, attraction.saved, [](const save::model::Ride& x) { return x.base.id; });
-                if (ride == rides.rides.end() || ride->stations.empty())
+                const auto ride = std::ranges::find(rides->rides, attraction.saved, [](const save::model::Ride& x) { return x.base.id; });
+                if (ride == rides->rides.end() || ride->stations.empty())
                     continue;
                 // A station given doors since takes the stop nearest them.
                 for (usize k = 1; k < ride->stations.size(); ++k)
                     if (std::ranges::none_of(cycle->stops, [&](const Stop& stop) { return stop.saved == k; }))
-                        if (const auto near = nearest_platform(world.paths, ride->stations[k], cycle->stops, &Stop::platform); near && !cycle->stops[*near].saved)
+                        if (const auto near = nearest_platform(&world->paths, &ride->stations[k], cycle->stops, &Stop::platform); near && !cycle->stops[*near].saved)
                             cycle->stops[*near].saved.emplace(k);
                 // The way in changes only while no one queues on it; the way out at once, so riders already
                 // aboard leave by a path laid to the exit while the ride is busy.
                 const auto relink = [&](const save::model::Station& station, std::optional<NodeId>& entrance, std::vector<NodeId>& line, std::optional<NodeId>& exit, bool queued) {
-                    const auto links = ride_links(world.paths, station);
+                    const auto links = ride_links(&world->paths, &station);
                     if (!links)
                         return;
                     if (!queued && (links->entrance != entrance || links->line != line))
@@ -715,19 +715,19 @@ namespace rct3::simulation
                     }
                 cycle->entrance_placed = ride->stations.front().entrance_spot.has_value();
                 cycle->exit_placed = ride->stations.front().exit_spot.has_value();
-                relink(r.all_of<WalkThrough>(e) ? walked_doors(*ride) : ride->stations.front(), attraction.entrance, cycle->line, cycle->exit, !cycle->queue.empty());
+                relink(r.all_of<WalkThrough>(e) ? walked_doors(&*ride) : ride->stations.front(), attraction.entrance, cycle->line, cycle->exit, !cycle->queue.empty());
                 continue;
             }
             // A stall, or a facility standing on its own.
-            const auto stall = std::ranges::find(rides.stalls, attraction.saved, [](const save::model::Stall& x) { return x.base.id; });
-            const auto facility = std::ranges::find(rides.rides, attraction.saved, [](const save::model::Ride& x) { return x.base.id; });
+            const auto stall = std::ranges::find(rides->stalls, attraction.saved, [](const save::model::Stall& x) { return x.base.id; });
+            const auto facility = std::ranges::find(rides->rides, attraction.saved, [](const save::model::Ride& x) { return x.base.id; });
             std::optional<NodeId> entrance;
-            if (stall != rides.stalls.end() && stall->base.spot)
-                entrance = stall_front(world.paths, *stall->base.spot);
-            else if (facility != rides.rides.end() && facility->kind == save::model::RideKind::Special && facility->base.spot)
-                entrance = facility_door(world.paths, *facility->base.spot);
-            else if (auto* gallery = r.try_get<Gallery>(e); gallery != nullptr && facility != rides.rides.end())
-                if (const auto door = gallery_door(world.paths, *facility))
+            if (stall != rides->stalls.end() && stall->base.spot)
+                entrance = stall_front(&world->paths, &*stall->base.spot);
+            else if (facility != rides->rides.end() && facility->kind == save::model::RideKind::Special && facility->base.spot)
+                entrance = facility_door(&world->paths, &*facility->base.spot);
+            else if (auto* gallery = r.try_get<Gallery>(e); gallery != nullptr && facility != rides->rides.end())
+                if (const auto door = gallery_door(&world->paths, &*facility))
                 {
                     entrance = door->path;
                     gallery->window = door->window;
@@ -740,10 +740,10 @@ namespace rct3::simulation
         return changed;
     }
 
-    void import_pools(SimWorld& world, const rct3::park::pools::PoolMap& pools, std::span<const rct3::park::pools::PoolExtra> scenery)
+    void import_pools(SimWorld* world, const rct3::park::pools::PoolMap* pools, std::span<const rct3::park::pools::PoolExtra> scenery)
     {
-        entt::registry& r = world.registry;
-        const PathNetwork& paths = world.paths;
+        entt::registry& r = world->registry;
+        const PathNetwork& paths = world->paths;
         const auto middle = [&](i32 col, i32 row, f32 height) { return glm::vec3 { paths.origin.x + (static_cast<f32>(col) + 0.5f) * paths.tile_size, height * paths.level_height, paths.origin.y + (static_cast<f32>(row) + 0.5f) * paths.tile_size }; };
         // 1. Each square's complex, found by spreading from square to square side by side, at any level.
         std::map<const rct3::park::pools::PoolSquare*, usize> complex_of;
@@ -751,9 +751,9 @@ namespace rct3::simulation
         std::vector<std::vector<rct3::park::pools::PoolSquare>> members; // By complex
         {
             std::multimap<std::pair<i32, i32>, const rct3::park::pools::PoolSquare*> squares;
-            for (const rct3::park::pools::PoolSquare& s : pools.squares)
+            for (const rct3::park::pools::PoolSquare& s : pools->squares)
                 squares.emplace(std::pair { s.col, s.row }, &s);
-            for (const rct3::park::pools::PoolSquare& first : pools.squares)
+            for (const rct3::park::pools::PoolSquare& first : pools->squares)
             {
                 if (!complex_of.try_emplace(&first, complexes.size()).second)
                     continue;
@@ -771,7 +771,7 @@ namespace rct3::simulation
                         for (usize i = 0; i < open.size(); ++i)
                         {
                             const auto mark = [](usize step) { return (static_cast<f32>(step) + 0.5f) / static_cast<f32>(kOpenSteps) - 0.5f; };
-                            open[i] = rct3::park::pools::pool_water_at(&pools, &s, mark(i % kOpenSteps), mark(i / kOpenSteps));
+                            open[i] = rct3::park::pools::pool_water_at(pools, &s, mark(i % kOpenSteps), mark(i / kOpenSteps));
                         }
                     }
                     else if (s.kind == rct3::park::pools::PoolKind::Jacuzzi)
@@ -788,9 +788,9 @@ namespace rct3::simulation
             }
         }
         // 2. Swimmers lie on loungers, stand under showers and stand by the other extras a while.
-        for (const auto& extras : { std::span(pools.extras), scenery })
+        for (const auto& extras : { std::span(pools->extras), scenery })
             for (const rct3::park::pools::PoolExtra& extra : extras)
-                if (const auto square = pools.at(extra.col, extra.row); square && square->kind == rct3::park::pools::PoolKind::Tile && extra.fit.step > 0)
+                if (const auto square = pools->at(extra.col, extra.row); square && square->kind == rct3::park::pools::PoolKind::Tile && extra.fit.step > 0)
                     continue; // A ramp, a way between two squares, not a spot of its own
                 else if (square && square->kind == rct3::park::pools::PoolKind::Tile)
                 {
@@ -819,7 +819,7 @@ namespace rct3::simulation
                 }
         // 3. A high diving board's ladder rises at the back of its tower, which stands at the front of its square; its
         // boards, one a level, reach out over the water it faces.
-        for (const rct3::park::pools::PoolSquare& s : pools.squares)
+        for (const rct3::park::pools::PoolSquare& s : pools->squares)
             if (s.kind == rct3::park::pools::PoolKind::HighDive)
             {
                 const auto [dc, dr] = s.side.step();
@@ -888,9 +888,9 @@ namespace rct3::simulation
                         walks[a.walk].joins.push_back({ .to = b.walk, .via = { meet } });
                     }
         // 6. A ramp climbs from its foot on its square to its side, where the square it meets is as much higher.
-        for (const auto& extras : { std::span(pools.extras), scenery })
+        for (const auto& extras : { std::span(pools->extras), scenery })
             for (const rct3::park::pools::PoolExtra& extra : extras)
-                if (const auto square = pools.at(extra.col, extra.row); square && square->kind == rct3::park::pools::PoolKind::Tile && extra.fit.step > 0)
+                if (const auto square = pools->at(extra.col, extra.row); square && square->kind == rct3::park::pools::PoolKind::Tile && extra.fit.step > 0)
                 {
                     const auto [dc, dr] = extra.side.step();
                     const i32 top = square->surface + extra.fit.step;
@@ -915,7 +915,7 @@ namespace rct3::simulation
                 }
         // 7. What each complex holds.
         {
-            std::vector<rct3::park::pools::PoolExtra> all_extras(pools.extras.begin(), pools.extras.end());
+            std::vector<rct3::park::pools::PoolExtra> all_extras(pools->extras.begin(), pools->extras.end());
             all_extras.append_range(scenery);
             for (usize c = 0; c < complexes.size(); ++c)
                 complexes[c].tally = rct3::park::pools::pool_tally(members[c], all_extras);
@@ -927,10 +927,10 @@ namespace rct3::simulation
         std::vector<entt::entity> pool_entities(complexes.size(), entt::null);
         std::vector<f32> saved_dirt(complexes.size(), 0.0f);
         std::vector<entt::entity> kept;
-        for (const rct3::park::pools::PoolRoom& room : pools.rooms)
+        for (const rct3::park::pools::PoolRoom& room : pools->rooms)
         {
             const auto [dc, dr] = room.side.step();
-            const auto square = pools.at(room.col + dc, room.row + dr);
+            const auto square = pools->at(room.col + dc, room.row + dr);
             if (!square)
                 continue;
             const usize complex = complex_of.at(&*square);
@@ -993,23 +993,23 @@ namespace rct3::simulation
         r.destroy(gone.begin(), gone.end());
     }
 
-    usize import_stalls(SimWorld& world, const save::model::RideModel& rides, const rct3::park::CarriedKinds& kinds)
+    usize import_stalls(SimWorld* world, const save::model::RideModel* rides, const rct3::park::CarriedKinds* kinds)
     {
         usize added = 0;
-        for (const save::model::Stall& stall : rides.stalls)
+        for (const save::model::Stall& stall : rides->stalls)
         {
-            const auto sale = sale_of(stall, kinds);
+            const auto sale = sale_of(&stall, kinds);
             if (!sale || !stall.base.spot)
                 continue;
-            const std::optional<NodeId> entrance = stall_front(world.paths, *stall.base.spot);
+            const std::optional<NodeId> entrance = stall_front(&world->paths, &*stall.base.spot);
             if (!entrance)
                 continue;
-            auto& r = world.registry;
+            auto& r = world->registry;
             const entt::entity e = r.create();
             const bool broken = (stall.base.flags & save::model::AttractionCommon::kBrokenDown) != 0;
             r.emplace<Attraction>(e, Attraction { .kind = AttractionKind::Shop, .name = stall.base.name, .entrance = entrance, .price = sale->price, .open = stall.base.state == save::model::AttractionState::Open && !broken, .saved = stall.base.id });
             r.emplace<Upkeep>(e, Upkeep { .broken = broken, .inspect_every = std::nullopt, .break_in = units::Seconds { 0 } });
-            const PathTileSpot& tile = world.paths.nodes()[entrance->value].tile;
+            const PathTileSpot& tile = world->paths.nodes()[entrance->value].tile;
             Shop shop = sale->shop;
             shop.counter = { static_cast<f32>(stall.base.spot->col - tile.col), static_cast<f32>(stall.base.spot->row - tile.row) };
             r.emplace<Shop>(e, shop);
@@ -1018,35 +1018,35 @@ namespace rct3::simulation
         return added;
     }
 
-    void restock(SimWorld& world, const save::model::Stall& stall, const rct3::park::CarriedKinds& kinds)
+    void restock(SimWorld* world, const save::model::Stall* stall, const rct3::park::CarriedKinds* kinds)
     {
         const auto sale = sale_of(stall, kinds);
-        for (const auto [e, a] : world.registry.view<Attraction>().each())
-            if (a.saved == stall.base.id && sale)
+        for (const auto [e, a] : world->registry.view<Attraction>().each())
+            if (a.saved == stall->base.id && sale)
             {
                 a.price = sale->price;
-                auto& shop = world.registry.get_or_emplace<Shop>(e);
+                auto& shop = world->registry.get_or_emplace<Shop>(e);
                 shop.product = sale->shop.product;
                 shop.serve = sale->shop.serve;
                 shop.menu = sale->shop.menu;
             }
     }
 
-    std::optional<f32> launch_of(const save::model::Ride& ride)
+    std::optional<f32> launch_of(const save::model::Ride* ride)
     {
         using enum save::model::OperatingMode;
         constexpr std::array kLaunched { PoweredLaunch, MultiplePoweredLaunch, ReverseInclinedLaunch, UpwardsLaunch, FreefallDrop };
-        if (!std::ranges::contains(kLaunched, ride.mode) || ride.options.launch_speed.value <= 0)
+        if (!std::ranges::contains(kLaunched, ride->mode) || ride->options.launch_speed.value <= 0)
             return std::nullopt;
-        return ride.options.launch_speed.value;
+        return ride->options.launch_speed.value;
     }
 
-    std::optional<Coaster> coaster_of(const rct3::park::track::TrackCourse& course, const save::model::Ride& ride)
+    std::optional<Coaster> coaster_of(const rct3::park::track::TrackCourse* course, const save::model::Ride* ride)
     {
-        if (!std::ranges::contains(course.kinds, rct3::park::track::CourseKind::Station))
+        if (!std::ranges::contains(course->kinds, rct3::park::track::CourseKind::Station))
             return std::nullopt;
         Coaster c;
-        if (!course.closed)
+        if (!course->closed)
         {
             // A track with two ends runs back and forth: how depends on the ride's mode, how long on its circuits.
             // In a mode that goes round, the track is unfinished, and its train runs on off the end; a pool slide's
@@ -1054,10 +1054,10 @@ namespace rct3::simulation
             // shortcut: a drop tower's car is pushed up like a launched tower's, not hauled up; plain shuttle mode
             // and the other modes run no train; upgrade when a park has them.
             using enum save::model::OperatingMode;
-            const i32 circuits = std::max(ride.options.circuits, 1);
+            const i32 circuits = std::max(ride->options.circuits, 1);
             c.closed = false;
-            c.splash_out = course.splash_end && ride.mode == ContinuousCircuit;
-            switch (ride.mode)
+            c.splash_out = course->splash_end && ride->mode == ContinuousCircuit;
+            switch (ride->mode)
             {
                 case ContinuousCircuit:
                 case PoweredLaunch:
@@ -1066,7 +1066,7 @@ namespace rct3::simulation
                 case ReverseCableLiftHill:
                     // Eased off backwards, its cable pulls it up the hill behind the station; let go at the top, it
                     // runs forward through the station to the far end and back, as a train launched backwards does.
-                    if (course.reverse_lift)
+                    if (course->reverse_lift)
                     {
                         c.shuttle = Shuttle::Back;
                         c.passes = 2 * circuits;
@@ -1084,58 +1084,58 @@ namespace rct3::simulation
                     break;
                 case UpwardsLaunch:
                 case FreefallDrop:
-                    c.shuttle = ride.mode == FreefallDrop ? Shuttle::Drop : Shuttle::Tower;
+                    c.shuttle = ride->mode == FreefallDrop ? Shuttle::Drop : Shuttle::Tower;
                     c.passes = circuits; // One fall back into the station, each circuit
                     break;
                 default:
                     return std::nullopt;
             }
-            if (c.shuttle != Shuttle::None && ride.mode != ReverseCableLiftHill && !launch_of(ride))
+            if (c.shuttle != Shuttle::None && ride->mode != ReverseCableLiftHill && !launch_of(ride))
                 return std::nullopt;
         }
         else
-            c.passes = std::max(ride.options.circuits, 1);
-        c.distance = course.distance;
-        c.drop_offs = course.drop_offs;
-        c.wades = course.wades;
-        c.piece_starts = course.piece_starts;
-        c.water = course.water;
-        c.level = course.level;
-        for (const auto& pushes : course.pushes)
+            c.passes = std::max(ride->options.circuits, 1);
+        c.distance = course->distance;
+        c.drop_offs = course->drop_offs;
+        c.wades = course->wades;
+        c.piece_starts = course->piece_starts;
+        c.water = course->water;
+        c.level = course->level;
+        for (const auto& pushes : course->pushes)
         {
             auto& out = c.pushes.emplace_back();
             for (const rct3::park::track::PiecePush& p : pushes)
                 out.push_back({ .from = p.from, .to = p.to, .least = p.least, .most = p.most, .force = p.force, .hold = p.hold });
         }
-        c.points = course.points;
-        c.ups = course.ups;
-        for (const glm::vec3& p : course.points)
+        c.points = course->points;
+        c.ups = course->ups;
+        for (const glm::vec3& p : course->points)
             c.height.push_back(p.y);
-        for (const f32 d : course.distance)
+        for (const f32 d : course->distance)
         {
-            const auto piece = std::ranges::upper_bound(course.piece_starts, d) - course.piece_starts.begin() - 1;
-            c.covered.push_back(piece >= 0 && static_cast<usize>(piece) < course.covered.size() && course.covered[static_cast<usize>(piece)]);
-            c.steady.push_back(piece >= 0 && static_cast<usize>(piece) < course.steady.size() && course.steady[static_cast<usize>(piece)]);
+            const auto piece = std::ranges::upper_bound(course->piece_starts, d) - course->piece_starts.begin() - 1;
+            c.covered.push_back(piece >= 0 && static_cast<usize>(piece) < course->covered.size() && course->covered[static_cast<usize>(piece)]);
+            c.steady.push_back(piece >= 0 && static_cast<usize>(piece) < course->steady.size() && course->steady[static_cast<usize>(piece)]);
         }
-        for (const rct3::park::track::CourseKind k : course.kinds)
+        for (const rct3::park::track::CourseKind k : course->kinds)
         {
             using enum rct3::park::track::CourseKind;
             c.kinds.push_back(k == Chain || k == Cable ? Stretch::Chain : k == Station ? Stretch::Station : k == BlockBrake ? Stretch::BlockBrake : k == Launch ? Stretch::Launch : k == Brake ? Stretch::Brake : k == Booster ? Stretch::Booster : k == Lift ? Stretch::Lift : Stretch::Plain);
         }
         // How long the track each lift's car carries is, and how fast it goes, are its model's and its kind's: none
         // till those are known.
-        for (const rct3::park::track::LiftRun& run : course.lifts)
+        for (const rct3::park::track::LiftRun& run : course->lifts)
             c.lifts.push_back({ .entry = run.entry, .from = run.from, .to = run.to });
-        for (const rct3::park::track::CapRun& cap : course.caps)
+        for (const rct3::park::track::CapRun& cap : course->caps)
             c.caps.push_back({ .from = cap.from, .stop = cap.stop, .hold = cap.hold });
         // A brake or block brake with no speed of its own, under 1 m/s, slows to the ride's for its kind.
         // shortcut: a booster with no speed of its own pushes up to the lift speed, upgrade when the speed a newly
         // built booster gets is known.
-        for (usize i = 0; i < course.brake_speeds.size(); ++i)
+        for (usize i = 0; i < course->brake_speeds.size(); ++i)
         {
-            const f32 speed = course.brake_speeds[i];
+            const f32 speed = course->brake_speeds[i];
             const Stretch kind = i < c.kinds.size() ? c.kinds[i] : Stretch::Plain;
-            const f32 ride_speed = (kind == Stretch::BlockBrake ? ride.options.block_brake_off_speed : kind == Stretch::Booster ? ride.options.lift_speed : ride.options.brake_speed).value;
+            const f32 ride_speed = (kind == Stretch::BlockBrake ? ride->options.block_brake_off_speed : kind == Stretch::Booster ? ride->options.lift_speed : ride->options.brake_speed).value;
             c.brake_speeds.push_back(speed < 0 ? -1.0f : speed >= 1 ? speed : ride_speed);
         }
         // Trains set off from where a station stretch ends.
@@ -1146,17 +1146,17 @@ namespace rct3::simulation
                 break;
             }
         c.at = c.start;
-        c.lift_speed = ride.options.lift_speed.value;
+        c.lift_speed = ride->options.lift_speed.value;
         // shortcut: stations push at the lift speed, upgrade when the station's own speed is read.
-        c.station_speed = ride.options.lift_speed.value;
-        if (ride.options.fixed_speed > units::Pace { } && c.shuttle == Shuttle::None)
-            c.fixed_speed = ride.options.fixed_speed->value;
+        c.station_speed = ride->options.lift_speed.value;
+        if (ride->options.fixed_speed > units::Pace { } && c.shuttle == Shuttle::None)
+            c.fixed_speed = ride->options.fixed_speed->value;
         c.launch_speed = launch_of(ride);
-        c.blocks = ride.options.block_sectioned;
-        if (!ride.trains.empty() && ride.trains[0].length.value > 0)
-            c.train_length = ride.trains[0].length.value;
-        if (!ride.trains.empty() && !ride.trains[0].cars.empty())
-            c.cars = static_cast<i32>(ride.trains[0].cars.size());
+        c.blocks = ride->options.block_sectioned;
+        if (!ride->trains.empty() && ride->trains[0].length.value > 0)
+            c.train_length = ride->trains[0].length.value;
+        if (!ride->trains.empty() && !ride->trains[0].cars.empty())
+            c.cars = static_cast<i32>(ride->trains[0].cars.size());
         // Brakes hold each car over them back with the force the ride's file gives (every tracked ride the game
         // ships sets 5000 N), against the whole train's mass as the park keeps it.
         // shortcut: one brake force for every ride and a train built here weighs 500 kg a car, chosen by eye
@@ -1164,33 +1164,33 @@ namespace rct3::simulation
         constexpr f32 kBrakeForce = 5000;
         constexpr f32 kBoostForce = 10000; ///< A block brake's push on each car, as every ride file gives it
         constexpr f32 kCarMass = 500;
-        const f32 mass = !ride.trains.empty() && ride.trains[0].mass > 0 ? ride.trains[0].mass : kCarMass * static_cast<f32>(c.cars);
+        const f32 mass = !ride->trains.empty() && ride->trains[0].mass > 0 ? ride->trains[0].mass : kCarMass * static_cast<f32>(c.cars);
         c.mass = units::Mass { mass };
         // A saved train keeps how it grips the rails; how the air holds it back is its file's alone.
-        if (!ride.trains.empty() && ride.trains[0].dynamic_friction > 0)
+        if (!ride->trains.empty() && ride->trains[0].dynamic_friction > 0)
         {
-            c.rolling = ride.trains[0].dynamic_friction;
-            c.resting = ride.trains[0].static_friction;
+            c.rolling = ride->trains[0].dynamic_friction;
+            c.resting = ride->trains[0].static_friction;
         }
         c.brake_pull = kBrakeForce * static_cast<f32>(c.cars) / mass;
         c.boost_pull = kBoostForce * static_cast<f32>(c.cars) / mass;
         // The cable up a reverse lift hill pulls as a chain does, from the station till the train's back reaches the
         // hill's top: a chain pulls a train till its last car is off, and here that is its front.
-        if (c.shuttle == Shuttle::Back && ride.mode == save::model::OperatingMode::ReverseCableLiftHill)
-            for (auto i = static_cast<usize>(std::ranges::lower_bound(c.distance, *course.reverse_lift + c.train_length) - c.distance.begin()); i + 1 < c.kinds.size() && c.kinds[i] != Stretch::Station; ++i)
+        if (c.shuttle == Shuttle::Back && ride->mode == save::model::OperatingMode::ReverseCableLiftHill)
+            for (auto i = static_cast<usize>(std::ranges::lower_bound(c.distance, *course->reverse_lift + c.train_length) - c.distance.begin()); i + 1 < c.kinds.size() && c.kinds[i] != Stretch::Station; ++i)
                 c.kinds[i] = Stretch::Chain;
         return c;
     }
 
-    Trains trains_of(const Coaster& coaster, const save::model::Ride& ride)
+    Trains trains_of(const Coaster* coaster, const save::model::Ride* ride)
     {
         Trains out;
-        for (const save::model::Train& saved : ride.trains)
+        for (const save::model::Train& saved : ride->trains)
         {
             // Where the park kept it; a train away from the start runs on round to it, empty.
-            Coaster train = coaster;
+            Coaster train = *coaster;
             const f32 length = train.length();
-            if (coaster.shuttle != Shuttle::None)
+            if (coaster->shuttle != Shuttle::None)
             {
                 // shortcut: a shuttle runs its first train only, and one saved away from the station heads back to it
                 // on its next pass, upgrade if a park keeps more than one or its passes.
@@ -1207,7 +1207,7 @@ namespace rct3::simulation
             // One kept at or past a pool slide's open end is out of sight, as if gone off it, till the station is clear;
             // so is one the park held out of sight, waiting its turn or gone into the pool, wherever its cars were left.
             const bool held = saved.state == save::model::TrainState::Parked || std::ranges::any_of(saved.cars, [](const save::model::Car& car) { return car.crash != save::model::CarCrash::None; });
-            if (coaster.splash_out && length > 0 && (held || saved.distance.value >= length))
+            if (coaster->splash_out && length > 0 && (held || saved.distance.value >= length))
             {
                 train.at = length;
                 train.running = false;
@@ -1249,7 +1249,7 @@ namespace rct3::simulation
             out.trains.push_back(train);
         }
         if (out.trains.empty())
-            out.trains.push_back(coaster);
+            out.trains.push_back(*coaster);
         out.carriages = carriages_of(coaster);
         for (Coaster& train : out.trains)
             train.was_at = train.at;
@@ -1274,19 +1274,19 @@ namespace rct3::simulation
         }
     }
 
-    usize import_facilities(SimWorld& world, const save::model::RideModel& rides, const std::function<std::optional<u32>(const save::model::Ride&)>& kind_of)
+    usize import_facilities(SimWorld* world, const save::model::RideModel* rides, const std::function<std::optional<u32>(const save::model::Ride&)>& kind_of)
     {
         usize added = 0;
-        for (const save::model::Ride& ride : rides.rides)
+        for (const save::model::Ride& ride : rides->rides)
         {
             if (ride.kind != save::model::RideKind::Special || !ride.base.spot || ride.base.demolished)
                 continue;
             const auto kind = kind_of(ride);
             const auto product = kind ? facility_of(*kind) : std::nullopt;
-            const std::optional<NodeId> entrance = product ? facility_door(world.paths, *ride.base.spot) : std::nullopt;
+            const std::optional<NodeId> entrance = product ? facility_door(&world->paths, &*ride.base.spot) : std::nullopt;
             if (!entrance)
                 continue;
-            auto& r = world.registry;
+            auto& r = world->registry;
             const entt::entity e = r.create();
             // Cash machines break down as stalls do; toilets and first aid do not.
             const bool breaks = *product == Product::CashMachine;
@@ -1300,22 +1300,22 @@ namespace rct3::simulation
         return added;
     }
 
-    usize import_galleries(SimWorld& world, const save::model::RideModel& rides, const save::model::EnclosureMap& enclosures)
+    usize import_galleries(SimWorld* world, const save::model::RideModel* rides, const save::model::EnclosureMap* enclosures)
     {
         usize added = 0;
-        for (const save::model::Ride& ride : rides.rides)
+        for (const save::model::Ride& ride : rides->rides)
         {
             if (ride.kind != save::model::RideKind::Gallery || ride.panels.empty() || ride.base.demolished)
                 continue;
-            const auto door = gallery_door(world.paths, ride);
+            const auto door = gallery_door(&world->paths, &ride);
             if (!door)
                 continue;
             // Its panels stand on the enclosure's edge tiles, or just outside them.
             const save::model::PlacementSpot& panel = ride.panels.front().spot;
-            std::optional<i32> enclosure = enclosures.at(panel.col, panel.row);
+            std::optional<i32> enclosure = enclosures->at(panel.col, panel.row);
             if (!enclosure)
-                enclosure = enclosures.at(panel.col + static_cast<i32>(door->window.x), panel.row + static_cast<i32>(door->window.y));
-            auto& r = world.registry;
+                enclosure = enclosures->at(panel.col + static_cast<i32>(door->window.x), panel.row + static_cast<i32>(door->window.y));
+            auto& r = world->registry;
             const entt::entity e = r.create();
             r.emplace<Attraction>(e, Attraction { .kind = AttractionKind::Gallery, .name = ride.base.name, .entrance = door->path, .price = units::Money { std::max<i64>(ride.ticket_price.value, 0) }, .open = ride.base.state == save::model::AttractionState::Open, .saved = ride.base.id, .running_cost = ride.base.running_cost });
             r.emplace<Gallery>(e, Gallery { .enclosure = enclosure, .windows = kGalleryRates.windows_per_panel * static_cast<u32>(ride.panels.size()), .window = door->window });
@@ -1362,13 +1362,13 @@ namespace rct3::simulation
         return 0;
     }
 
-    void import_scenery(SimWorld& world, std::span<const save::model::PlacedObject> objects, const std::function<f32(const save::model::PlacedObject&)>& weight_of)
+    void import_scenery(SimWorld* world, std::span<const save::model::PlacedObject> objects, const std::function<f32(const save::model::PlacedObject&)>& weight_of)
     {
         std::map<std::pair<i32, i32>, f32> by_tile;
         for (const save::model::PlacedObject& o : objects)
             if (const f32 weight = o.hidden ? 0 : weight_of(o); weight > 0)
                 by_tile[{ o.col, o.row }] += weight;
-        const auto& nodes = world.paths.nodes();
+        const auto& nodes = world->paths.nodes();
         SceneryNear near { .by_node = std::vector<f32>(nodes.size(), 0.0f) };
         const i32 reach = kTuning.surroundings.reach;
         for (usize n = 0; n < nodes.size(); ++n)
@@ -1376,51 +1376,51 @@ namespace rct3::simulation
                 for (i32 dr = -reach; dr <= reach; ++dr)
                     if (const auto found = by_tile.find({ nodes[n].tile.col + dc, nodes[n].tile.row + dr }); found != by_tile.end())
                         near.by_node[n] += found->second;
-        world.registry.ctx().insert_or_assign(std::move(near));
+        world->registry.ctx().insert_or_assign(std::move(near));
     }
 
-    void add_scenery(SimWorld& world, const save::model::PlacedObject& object, f32 weight)
+    void add_scenery(SimWorld* world, const save::model::PlacedObject* object, f32 weight)
     {
-        if (weight == 0 || object.hidden)
+        if (weight == 0 || object->hidden)
             return;
-        const auto& nodes = world.paths.nodes();
-        auto& near = world.registry.ctx().emplace<SceneryNear>().by_node;
+        const auto& nodes = world->paths.nodes();
+        auto& near = world->registry.ctx().emplace<SceneryNear>().by_node;
         near.resize(std::max(near.size(), nodes.size()), 0.0f);
         for (usize n = 0; n < nodes.size(); ++n)
-            if (std::abs(nodes[n].tile.col - object.col) <= kTuning.surroundings.reach && std::abs(nodes[n].tile.row - object.row) <= kTuning.surroundings.reach)
+            if (std::abs(nodes[n].tile.col - object->col) <= kTuning.surroundings.reach && std::abs(nodes[n].tile.row - object->row) <= kTuning.surroundings.reach)
                 near[n] = std::max(near[n] + weight, 0.0f); // A tile laid after it was placed never counted it
     }
 
-    usize import_sights(SimWorld& world, std::span<const save::model::PlacedObject> objects, const std::function<std::optional<PathItemKind>(const save::model::PlacedObject&)>& sight_of)
+    usize import_sights(SimWorld* world, std::span<const save::model::PlacedObject> objects, const std::function<std::optional<PathItemKind>(const save::model::PlacedObject&)>& sight_of)
     {
         usize added = 0;
         for (const save::model::PlacedObject& o : objects)
         {
             if (const auto kind = o.hidden ? std::nullopt : sight_of(o))
-                added += add_path_item(world, o, *kind) != entt::null ? 1 : 0;
+                added += add_path_item(world, &o, *kind) != entt::null ? 1 : 0;
         }
         return added;
     }
 
-    entt::entity import_gate(SimWorld& world, std::span<const save::model::PlacedObject> objects, const std::function<std::optional<std::array<i32, 2>>(const save::model::PlacedObject&)>& squares_of)
+    entt::entity import_gate(SimWorld* world, std::span<const save::model::PlacedObject> objects, const std::function<std::optional<std::array<i32, 2>>(const save::model::PlacedObject&)>& squares_of)
     {
-        const PathNetwork& paths = world.paths;
+        const PathNetwork& paths = world->paths;
         entt::entity gate = entt::null;
         EntrancePaths under;
         for (const save::model::PlacedObject& o : objects)
         {
             // A spawn point is an asset of its own, placed on the road outside the park and kept out of sight.
             if (o.symbol == "InjectionPoint")
-                if (const auto at = path_by(paths, o))
-                    world.registry.emplace<GuestSpawn>(world.registry.create(), *at);
+                if (const auto at = path_by(&paths, &o))
+                    world->registry.emplace<GuestSpawn>(world->registry.create(), *at);
             const auto squares = o.hidden ? std::nullopt : squares_of(o);
             if (!squares)
                 continue;
-            const auto at = path_by(paths, o);
+            const auto at = path_by(&paths, &o);
             if (at && gate == entt::null)
             {
-                gate = world.registry.create();
-                world.registry.emplace<ParkGate>(gate, *at);
+                gate = world->registry.create();
+                world->registry.emplace<ParkGate>(gate, *at);
             }
             if (at)
                 under.nodes.push_back(*at);
@@ -1435,52 +1435,52 @@ namespace rct3::simulation
                     under.nodes.emplace_back(k);
             }
         }
-        world.registry.ctx().insert_or_assign(std::move(under));
+        world->registry.ctx().insert_or_assign(std::move(under));
         return gate;
     }
 
-    void keep_staff_in(SimWorld& world, const save::model::TerrainGrid& grid)
+    void keep_staff_in(SimWorld* world, const save::model::TerrainGrid* grid)
     {
-        for (u32 n = 0; n < world.paths.nodes().size(); ++n)
-            world.paths.keep_staff_off(NodeId { n }, kept_from_staff(world, grid, NodeId { n }));
+        for (u32 n = 0; n < world->paths.nodes().size(); ++n)
+            world->paths.keep_staff_off(NodeId { n }, kept_from_staff(world, grid, NodeId { n }));
     }
 
-    rct3::park::Side no_entry_side(const save::model::PlacedObject& sign)
+    rct3::park::Side no_entry_side(const save::model::PlacedObject* sign)
     {
-        return rct3::park::object::faced_side(rct3::park::ModelTurn::from(sign.rotation));
+        return rct3::park::object::faced_side(rct3::park::ModelTurn::from(sign->rotation));
     }
 
-    void import_party_mix(SimWorld& world, const save::model::GroupMix& mix)
+    void import_party_mix(SimWorld* world, const save::model::GroupMix* mix)
     {
         // The save lists the kinds in PartyKind's order.
-        world.registry.ctx().insert_or_assign(PartyMix { .weights = mix.weights, .single_parent = { mix.single_parent } });
+        world->registry.ctx().insert_or_assign(PartyMix { .weights = mix->weights, .single_parent = { mix->single_parent } });
     }
 
-    Upkeep upkeep_of(const save::model::Ride& ride)
+    Upkeep upkeep_of(const save::model::Ride* ride)
     {
         constexpr auto& kIntervals = kInspectionSeconds;
-        const i32 interval = ride.breakdown.inspection_interval;
+        const i32 interval = ride->breakdown.inspection_interval;
         // Broken by its flag alone: saves keep a breakdown kind on most open, running rides too, and a repair
         // status on some fixed ones.
-        const bool broken = (ride.base.flags & save::model::AttractionCommon::kBrokenDown) != 0;
+        const bool broken = (ride->base.flags & save::model::AttractionCommon::kBrokenDown) != 0;
         return {
-            .reliability = { std::clamp(ride.breakdown.reliability / 100, 0.0f, 1.0f) },
+            .reliability = { std::clamp(ride->breakdown.reliability / 100, 0.0f, 1.0f) },
             .broken = broken,
-            .since_inspection = ride.base.time_since_inspection,
+            .since_inspection = ride->base.time_since_inspection,
             .inspect_every = interval >= 0 && std::cmp_less(interval, kIntervals.size()) ? kIntervals[static_cast<usize>(interval)] : Upkeep { }.inspect_every,
-            .called = ride.base.mechanic_asked,
-            .kind = broken ? static_cast<Breakdown>(std::to_underlying(ride.breakdown.current)) : Breakdown::None,
-            .last = static_cast<Breakdown>(std::to_underlying(ride.breakdown.last)),
-            .downtime = ride.breakdown.downtime_windows,
+            .called = ride->base.mechanic_asked,
+            .kind = broken ? static_cast<Breakdown>(std::to_underlying(ride->breakdown.current)) : Breakdown::None,
+            .last = static_cast<Breakdown>(std::to_underlying(ride->breakdown.last)),
+            .downtime = ride->breakdown.downtime_windows,
         };
     }
 
-    entt::entity import_climb_slide(SimWorld& world, const save::model::Ride& ride, const rct3::park::track::TrackCourse& course)
+    entt::entity import_climb_slide(SimWorld* world, const save::model::Ride* ride, const rct3::park::track::TrackCourse* course)
     {
-        if (ride.kind != save::model::RideKind::Tracked || course.climbs.empty())
+        if (ride->kind != save::model::RideKind::Tracked || course->climbs.empty())
             return entt::null;
         ClimbSlide slide;
-        for (const auto& points : course.climbs)
+        for (const auto& points : course->climbs)
         {
             if (points.size() < 2)
                 continue;
@@ -1499,15 +1499,15 @@ namespace rct3::simulation
         }
         if (slide.ways.empty())
             return entt::null;
-        auto& r = world.registry;
+        auto& r = world->registry;
         const entt::entity e = r.create();
-        r.emplace<Attraction>(e, Attraction { .kind = AttractionKind::Ride, .name = ride.base.name, .entrance = std::nullopt, .open = ride.base.state == save::model::AttractionState::Open, .testing = ride.base.state == save::model::AttractionState::Testing, .saved = ride.base.id, .running_cost = ride.base.running_cost });
+        r.emplace<Attraction>(e, Attraction { .kind = AttractionKind::Ride, .name = ride->base.name, .entrance = std::nullopt, .open = ride->base.state == save::model::AttractionState::Open, .testing = ride->base.state == save::model::AttractionState::Testing, .saved = ride->base.id, .running_cost = ride->base.running_cost });
         const auto& rated = kTuning.climbs.rated;
-        const bool valid = ride.assessment.valid;
+        const bool valid = ride->assessment.valid;
         CycleRide cycle { .capacity = 0, .splash = true };
-        cycle.excitement.value = rating_share(valid ? ride.assessment.excitement : rated[0]);
-        cycle.intensity.value = rating_share(valid ? ride.assessment.intensity : rated[1]);
-        cycle.nausea.value = rating_share(valid ? ride.assessment.nausea : rated[2]);
+        cycle.excitement.value = rating_share(valid ? ride->assessment.excitement : rated[0]);
+        cycle.intensity.value = rating_share(valid ? ride->assessment.intensity : rated[1]);
+        cycle.nausea.value = rating_share(valid ? ride->assessment.nausea : rated[2]);
         r.emplace<CycleRide>(e, std::move(cycle));
         r.emplace<ClimbSlide>(e, std::move(slide));
         r.emplace<Upkeep>(e, upkeep_of(ride));
@@ -1516,37 +1516,39 @@ namespace rct3::simulation
         return e;
     }
 
-    entt::entity import_walk_through(SimWorld& world, const save::model::Ride& ride, const rct3::park::track::TrackCourse& course, std::optional<u32> crowd)
+    entt::entity import_walk_through(SimWorld* world, const save::model::Ride* ride, const rct3::park::track::TrackCourse* course, std::optional<u32> crowd)
     {
-        if (ride.kind != save::model::RideKind::Tracked || ride.mode != save::model::OperatingMode::Aquarium || course.points.empty() || ride.stations.empty())
+        if (ride->kind != save::model::RideKind::Tracked || ride->mode != save::model::OperatingMode::Aquarium || course->points.empty() || ride->stations.empty())
             return entt::null;
-        const auto links = ride_links(world.paths, walked_doors(ride));
-        auto& r = world.registry;
+        const auto station_2 = walked_doors(ride);
+        const auto links = ride_links(&world->paths, &station_2);
+        auto& r = world->registry;
         const entt::entity e = r.create();
-        r.emplace<Attraction>(e, Attraction { .kind = AttractionKind::Ride, .name = ride.base.name, .entrance = links ? links->entrance : std::nullopt, .price = ride.ticket_price, .open = ride.base.state == save::model::AttractionState::Open, .testing = ride.base.state == save::model::AttractionState::Testing, .saved = ride.base.id, .running_cost = ride.base.running_cost });
+        r.emplace<Attraction>(e, Attraction { .kind = AttractionKind::Ride, .name = ride->base.name, .entrance = links ? links->entrance : std::nullopt, .price = ride->ticket_price, .open = ride->base.state == save::model::AttractionState::Open, .testing = ride->base.state == save::model::AttractionState::Testing, .saved = ride->base.id, .running_cost = ride->base.running_cost });
         // Rated as the park has it, else with nothing measured: there is no lap to measure.
-        const Ratings rated = ride.assessment.valid ? Ratings { ride.assessment.excitement, ride.assessment.intensity, ride.assessment.nausea } : rate(world.ratings, ride.base.symbol, { });
+        const save::model::TestResults test_results;
+        const Ratings rated = ride->assessment.valid ? Ratings { ride->assessment.excitement, ride->assessment.intensity, ride->assessment.nausea } : rate(&world->ratings, ride->base.symbol, &test_results);
         const u32 inside = crowd.value_or(kTuning.walk_throughs.crowd);
         CycleRide cycle { .capacity = inside, .room = inside, .line = links ? links->line : std::vector<NodeId> { }, .exit = links ? links->exit : std::nullopt };
         cycle.excitement.value = rating_share(rated.excitement);
         cycle.intensity.value = rating_share(rated.intensity);
         cycle.nausea.value = rating_share(rated.nausea);
-        if (ride.assessment.valid)
-            cycle.cover.value = std::clamp(ride.assessment.under_cover.value, 0.0f, 1.0f);
+        if (ride->assessment.valid)
+            cycle.cover.value = std::clamp(ride->assessment.under_cover.value, 0.0f, 1.0f);
         r.emplace<CycleRide>(e, std::move(cycle));
-        r.emplace<WalkThrough>(e, WalkThrough { .track = course.points, .circuit = course.closed });
+        r.emplace<WalkThrough>(e, WalkThrough { .track = course->points, .circuit = course->closed });
         r.emplace<Upkeep>(e, upkeep_of(ride));
         if (r.get<Upkeep>(e).broken)
             r.get<Attraction>(e).open = false;
         return e;
     }
 
-    std::vector<entt::entity> import_rides(SimWorld& world, const save::model::RideModel& rides, std::span<const std::optional<RideTiming>> flat_timings, std::span<const std::optional<Coaster>> coasters, std::span<const std::optional<u32>> guests)
+    std::vector<entt::entity> import_rides(SimWorld* world, const save::model::RideModel* rides, std::span<const std::optional<RideTiming>> flat_timings, std::span<const std::optional<Coaster>> coasters, std::span<const std::optional<u32>> guests)
     {
-        std::vector<entt::entity> added(rides.rides.size(), entt::null);
-        for (usize i = 0; i < rides.rides.size(); ++i)
+        std::vector<entt::entity> added(rides->rides.size(), entt::null);
+        for (usize i = 0; i < rides->rides.size(); ++i)
         {
-            const save::model::Ride& ride = rides.rides[i];
+            const save::model::Ride& ride = rides->rides[i];
             std::optional<RideTiming> timing;
             const Coaster* coaster = i < coasters.size() && coasters[i] ? &*coasters[i] : nullptr;
             // Walked through on foot (import_walk_through), its room made there.
@@ -1565,7 +1567,7 @@ namespace rct3::simulation
             // at its stations. Rated as the park has it, else as a saved park rates its river.
             if (ride.kind == save::model::RideKind::Tracked && ride.mode == save::model::OperatingMode::LazyRiver && coaster != nullptr && coaster->closed && coaster->points.size() == coaster->kinds.size())
             {
-                auto& r = world.registry;
+                auto& r = world->registry;
                 const entt::entity e = r.create();
                 r.emplace<Attraction>(e, Attraction { .kind = AttractionKind::Ride, .name = ride.base.name, .entrance = std::nullopt, .open = ride.base.state == save::model::AttractionState::Open, .testing = ride.base.state == save::model::AttractionState::Testing, .saved = ride.base.id, .running_cost = ride.base.running_cost });
                 const auto& rated = kTuning.rivers.rated;
@@ -1596,7 +1598,7 @@ namespace rct3::simulation
                     river.stations.back().at = (from + coaster->distance[k + 1]) / 2;
                 }
                 r.emplace<River>(e, std::move(river));
-                r.emplace<Upkeep>(e, upkeep_of(ride));
+                r.emplace<Upkeep>(e, upkeep_of(&ride));
                 if (r.get<Upkeep>(e).broken)
                     r.get<Attraction>(e).open = false;
                 added[i] = e;
@@ -1605,14 +1607,14 @@ namespace rct3::simulation
             // Rides left out still make room in the park while open and working.
             const auto elsewhere = [&] {
                 if (i < guests.size() && guests[i] && ride.base.state == save::model::AttractionState::Open && (ride.base.flags & save::model::AttractionCommon::kBrokenDown) == 0)
-                    world.registry.ctx().emplace<RoomElsewhere>().guests += *guests[i];
+                    world->registry.ctx().emplace<RoomElsewhere>().guests += *guests[i];
             };
             // Tested or open, a tracked ride's trains run its track without doors or paths, round a whole circuit, a
             // shuttle's track, or an unfinished one to its end, as a test run needs neither; guests come once its doors
             // are on the paths (relink_attractions). Boats that sail off their dock test the same way.
             const bool boats = ride.mode == save::model::OperatingMode::Boat || ride.mode == save::model::OperatingMode::WaterTransport;
             const bool runs_alone = (coaster != nullptr || boats) && ride.base.state != save::model::AttractionState::Closed;
-            auto links = timing && !ride.stations.empty() && ride.stations.front().entrance_spot ? ride_links(world.paths, ride.stations.front()) : std::nullopt;
+            auto links = timing && !ride.stations.empty() && ride.stations.front().entrance_spot ? ride_links(&world->paths, &ride.stations.front()) : std::nullopt;
             if (!timing || (!links && !runs_alone))
             {
                 elsewhere();
@@ -1621,7 +1623,7 @@ namespace rct3::simulation
             const std::optional<NodeId> entrance = links ? links->entrance : std::nullopt;
             const std::optional<NodeId> exit = links ? links->exit : std::nullopt;
             std::vector<NodeId> line = links ? std::move(links->line) : std::vector<NodeId> { };
-            auto& r = world.registry;
+            auto& r = world->registry;
             const entt::entity e = r.create();
             r.emplace<Attraction>(e, Attraction { .kind = AttractionKind::Ride, .name = ride.base.name, .entrance = entrance, .price = ride.ticket_price, .open = ride.base.state == save::model::AttractionState::Open, .testing = ride.base.state == save::model::AttractionState::Testing, .saved = ride.base.id, .running_cost = ride.base.running_cost });
             // Rated as the park has it; else from its last test, or a test run of our own.
@@ -1629,12 +1631,15 @@ namespace rct3::simulation
             if (ride.assessment.valid)
                 rated = Ratings { ride.assessment.excitement, ride.assessment.intensity, ride.assessment.nausea };
             else if (ride.stats.last_lap)
-                rated = rate(world.ratings, ride.base.symbol, *ride.stats.last_lap);
+                rated = rate(&world->ratings, ride.base.symbol, &*ride.stats.last_lap);
             else if (const auto test = coaster ? test_lap(*coaster) : std::nullopt)
-                rated = rate(world.ratings, ride.base.symbol, *test);
+                rated = rate(&world->ratings, ride.base.symbol, &*test);
             // Boats off their dock have no lap to measure: rated with nothing measured.
             else if (coaster == nullptr)
-                rated = rate(world.ratings, ride.base.symbol, { });
+            {
+                const save::model::TestResults unmeasured;
+                rated = rate(&world->ratings, ride.base.symbol, &unmeasured);
+            }
             CycleRide cycle { .capacity = timing->seats, .start = { timing->start }, .run = { timing->run }, .stop = { timing->stop }, .loops = timing->loops, .line = std::move(line), .exit = exit };
             if (rated)
             {
@@ -1687,7 +1692,7 @@ namespace rct3::simulation
                 std::erase_if(runs, [](const Run& run) { return !run.end; });
                 // Before any doors are placed (a test of a newly laid track), trains set off from the first station
                 // along the track, and stop at the others all the same.
-                const auto first = runs.size() > 1 ? (ride.stations.empty() ? std::nullopt : nearest_platform(world.paths, ride.stations.front(), runs, &Run::points)).value_or(0) : std::optional<usize> { };
+                const auto first = runs.size() > 1 ? (ride.stations.empty() ? std::nullopt : nearest_platform(&world->paths, &ride.stations.front(), runs, &Run::points)).value_or(0) : std::optional<usize> { };
                 if (first)
                 {
                     const f32 start = *runs[*first].end;
@@ -1699,13 +1704,13 @@ namespace rct3::simulation
                     std::ranges::sort(others, { }, &std::pair<f32, Stop>::first);
                     // A station no path reaches yet is stopped at empty till one does (relink_attractions).
                     for (usize k = 1; k < ride.stations.size(); ++k)
-                        if (const auto run = nearest_platform(world.paths, ride.stations[k], others, [](const auto& o) -> const auto& { return o.second.platform; }))
+                        if (const auto run = nearest_platform(&world->paths, &ride.stations[k], others, [](const auto& o) -> const auto& { return o.second.platform; }))
                             if (Stop& stop = others[*run].second; !stop.saved)
                             {
                                 stop.saved = k;
                                 stop.entrance_placed = ride.stations[k].entrance_spot.has_value();
                                 stop.exit_placed = ride.stations[k].exit_spot.has_value();
-                                if (auto station = ride_links(world.paths, ride.stations[k]))
+                                if (auto station = ride_links(&world->paths, &ride.stations[k]))
                                 {
                                     stop.entrance = station->entrance;
                                     stop.line = std::move(station->line);
@@ -1728,27 +1733,27 @@ namespace rct3::simulation
             }
             r.emplace<CycleRide>(e, std::move(cycle));
             if (stopping)
-                r.emplace<Trains>(e, trains_of(*stopping, ride));
+                r.emplace<Trains>(e, trains_of(&*stopping, &ride));
             if (ride.base.time_since_crash)
                 r.emplace<Wrecks>(e, Wrecks { .since = ride.base.time_since_crash });
-            r.emplace<Upkeep>(e, upkeep_of(ride));
+            r.emplace<Upkeep>(e, upkeep_of(&ride));
             if (r.get<Upkeep>(e).broken)
                 r.get<Attraction>(e).open = false;
             // The game offers the settings to tracked rides only, but a flat ride goes by the ones it holds too.
             if (ride.kind == save::model::RideKind::Tracked || ride.kind == save::model::RideKind::Flat)
-                r.emplace<Departure>(e, departure_of(ride.options));
+                r.emplace<Departure>(e, departure_of(&ride.options));
             added[i] = e;
         }
         return added;
     }
 
-    void import_boats(SimWorld& world, const save::model::RideModel& rides, std::span<const entt::entity> added, std::span<const std::optional<rct3::park::track::TrackCourse>> courses, const save::model::TerrainGrid& grid, std::span<const save::model::WaterBody> water, const rct3::park::path::SolidTiles& solids)
+    void import_boats(SimWorld* world, const save::model::RideModel* rides, std::span<const entt::entity> added, std::span<const std::optional<rct3::park::track::TrackCourse>> courses, const save::model::TerrainGrid* grid, std::span<const save::model::WaterBody> water, const rct3::park::path::SolidTiles* solids)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         bool any = false;
-        for (usize i = 0; i < std::min({ rides.rides.size(), added.size(), courses.size() }); ++i)
+        for (usize i = 0; i < std::min({ rides->rides.size(), added.size(), courses.size() }); ++i)
         {
-            const save::model::Ride& ride = rides.rides[i];
+            const save::model::Ride& ride = rides->rides[i];
             const auto& course = courses[i];
             if ((ride.mode != save::model::OperatingMode::Boat && ride.mode != save::model::OperatingMode::WaterTransport) || !r.valid(added[i]) || r.all_of<Trains>(added[i]) || !course || course->points.empty() || ride.trains.empty())
                 continue;
@@ -1774,9 +1779,9 @@ namespace rct3::simulation
             boat_water(world, grid, water, solids);
     }
 
-    void boat_water(SimWorld& world, const save::model::TerrainGrid& grid, std::span<const save::model::WaterBody> water, const rct3::park::path::SolidTiles& solids)
+    void boat_water(SimWorld* world, const save::model::TerrainGrid* grid, std::span<const save::model::WaterBody> water, const rct3::park::path::SolidTiles* solids)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         if (r.view<const Boats>().empty())
             return;
         // Each dock's own water stays open, whatever stands over it.
@@ -1791,9 +1796,9 @@ namespace rct3::simulation
         r.ctx().insert_or_assign(std::move(tiles));
     }
 
-    void link_stations(SimWorld& world, std::span<const entt::entity> added, std::span<const std::optional<rct3::park::track::TrackCourse>> courses, const save::model::TerrainGrid& grid)
+    void link_stations(SimWorld* world, std::span<const entt::entity> added, std::span<const std::optional<rct3::park::track::TrackCourse>> courses, const save::model::TerrainGrid* grid)
     {
-        if (grid.tile_size_x <= 0 || grid.tile_size_z <= 0)
+        if (grid->tile_size_x <= 0 || grid->tile_size_z <= 0)
             return;
         constexpr f32 kSameLevel = 0.5f; // Metres apart that still count as one level
         struct Tile
@@ -1805,7 +1810,7 @@ namespace rct3::simulation
         // The tiles of each ride's stations, by the middle of each stretch of them.
         const usize count = std::min(added.size(), courses.size());
         std::vector<std::vector<Tile>> stations(count);
-        auto& r = world.registry;
+        auto& r = world->registry;
         for (usize i = 0; i < count; ++i)
         {
             const auto& course = courses[i];
@@ -1816,7 +1821,7 @@ namespace rct3::simulation
                 if (course->kinds[k] != rct3::park::track::CourseKind::Station)
                     continue;
                 const glm::vec3 middle = (course->points[k] + course->points[k + 1]) / 2.0f;
-                stations[i].push_back({ static_cast<i32>(std::floor((middle.x - grid.origin_x) / grid.tile_size_x)), static_cast<i32>(std::floor((middle.z - grid.origin_z) / grid.tile_size_z)), middle.y });
+                stations[i].push_back({ static_cast<i32>(std::floor((middle.x - grid->origin_x) / grid->tile_size_x)), static_cast<i32>(std::floor((middle.z - grid->origin_z) / grid->tile_size_z)), middle.y });
             }
         }
         for (usize i = 0; i < count; ++i)
@@ -1830,32 +1835,32 @@ namespace rct3::simulation
             }
     }
 
-    usize import_litter(SimWorld& world, const save::model::PeopleModel& people, f32 now)
+    usize import_litter(SimWorld* world, const save::model::PeopleModel* people, f32 now)
     {
         usize added = 0;
-        for (const save::model::Litter& l : people.litter)
+        for (const save::model::Litter& l : people->litter)
         {
             // Dung is the animals' (import_dung).
-            const auto at = l.state == save::model::LitterState::OnGround && l.type < save::model::kFirstDungType ? world.paths.nearest({ l.position.x, l.position.y, l.position.z }) : std::nullopt;
+            const auto at = l.state == save::model::LitterState::OnGround && l.type < save::model::kFirstDungType ? world->paths.nearest({ l.position.x, l.position.y, l.position.z }) : std::nullopt;
             if (!at)
                 continue;
             const f32 age = std::max(now - l.create_time, 0.0f) * kSecondsPerHour / park::kCalendarUnitsPerHour;
-            world.registry.emplace<Litter>(world.registry.create(), Litter { *at, l.type, age });
+            world->registry.emplace<Litter>(world->registry.create(), Litter { *at, l.type, age });
             ++added;
         }
         return added;
     }
 
-    usize import_path_items(SimWorld& world, std::span<const save::model::PlacedObject> placed, std::span<const save::model::BinState> bins, std::span<const u64> benches, std::span<const save::model::SignState> signs)
+    usize import_path_items(SimWorld* world, std::span<const save::model::PlacedObject> placed, std::span<const save::model::BinState> bins, std::span<const u64> benches, std::span<const save::model::SignState> signs)
     {
         std::unordered_map<u64, const save::model::PlacedObject*> objects;
         for (const save::model::PlacedObject& o : placed)
             objects.emplace(o.id, &o);
-        auto& r = world.registry;
+        auto& r = world->registry;
         usize added = 0;
         const auto add = [&](u64 object, PathItemKind kind) -> entt::entity {
             const auto found = objects.find(object);
-            const entt::entity e = found == objects.end() ? entt::null : add_path_item(world, *found->second, kind);
+            const entt::entity e = found == objects.end() ? entt::null : add_path_item(world, found->second, kind);
             added += e != entt::null ? 1 : 0;
             return e;
         };
@@ -1866,83 +1871,83 @@ namespace rct3::simulation
             add(bench, PathItemKind::Bench);
         for (const save::model::SignState& s : signs)
             if (const entt::entity e = add(s.object_ref, PathItemKind::Sign); e != entt::null && s.kind == 1)
-                world.paths.set_no_entry(r.get<PathItem>(e).node, no_entry_side(*objects.at(s.object_ref)), true);
+                world->paths.set_no_entry(r.get<PathItem>(e).node, no_entry_side(objects.at(s.object_ref)), true);
         return added;
     }
 
-    void set_wall(SimWorld& world, const rct3::park::EdgeWall& wall, bool standing)
+    void set_wall(SimWorld* world, const rct3::park::EdgeWall* wall, bool standing)
     {
         if (standing)
-            world.paths.add_wall(wall.tile.col, wall.tile.row, wall.side, wall.low, wall.high);
+            world->paths.add_wall(wall->tile.col, wall->tile.row, wall->side, wall->low, wall->high);
         else
-            world.paths.remove_wall(wall.tile.col, wall.tile.row, wall.side, wall.low, wall.high);
+            world->paths.remove_wall(wall->tile.col, wall->tile.row, wall->side, wall->low, wall->high);
     }
 
-    entt::entity add_path_item(SimWorld& world, const save::model::PlacedObject& o, PathItemKind kind)
+    entt::entity add_path_item(SimWorld* world, const save::model::PlacedObject* o, PathItemKind kind)
     {
-        const PathNetwork& paths = world.paths;
-        if (o.hidden)
+        const PathNetwork& paths = world->paths;
+        if (o->hidden)
             return entt::null;
-        const glm::vec3 middle { paths.origin.x + (static_cast<f32>(o.col) + 0.5f) * paths.tile_size, static_cast<f32>(o.base_height.value_or(0)) * paths.level_height, paths.origin.y + (static_cast<f32>(o.row) + 0.5f) * paths.tile_size };
+        const glm::vec3 middle { paths.origin.x + (static_cast<f32>(o->col) + 0.5f) * paths.tile_size, static_cast<f32>(o->base_height.value_or(0)) * paths.level_height, paths.origin.y + (static_cast<f32>(o->row) + 0.5f) * paths.tile_size };
         // Sights and path features may stand on the grass beside the path guests come to them by.
-        const auto at = breakable(kind) ? paths.nearest(middle) : path_by(paths, o);
+        const auto at = breakable(kind) ? paths.nearest(middle) : path_by(&paths, o);
         if (!at)
             return entt::null;
-        auto& r = world.registry;
+        auto& r = world->registry;
         const entt::entity e = r.create();
-        const glm::vec2 x = rct3::park::object::turned_x(rct3::park::ModelTurn::from(o.rotation));
-        r.emplace<PathItem>(e, PathItem { .node = *at, .kind = kind, .object = o.id, .heading = math::atan2(x.x, x.y) });
+        const glm::vec2 x = rct3::park::object::turned_x(rct3::park::ModelTurn::from(o->rotation));
+        r.emplace<PathItem>(e, PathItem { .node = *at, .kind = kind, .object = o->id, .heading = math::atan2(x.x, x.y) });
         if (kind == PathItemKind::Bin)
             r.emplace<Bin>(e, Bin { kNewBinPieces, 0 });
         return e;
     }
 
-    entt::entity add_flower_bed(SimWorld& world, const save::model::PlacedObject& o, f32 capacity, std::optional<f32> water)
+    entt::entity add_flower_bed(SimWorld* world, const save::model::PlacedObject* o, f32 capacity, std::optional<f32> water)
     {
-        const auto at = o.hidden ? std::nullopt : path_by(world.paths, o);
+        const auto at = o->hidden ? std::nullopt : path_by(&world->paths, o);
         if (!at)
             return entt::null;
-        const entt::entity e = world.registry.create();
-        world.registry.emplace<FlowerBed>(e, FlowerBed { .node = *at, .object = o.id, .capacity = capacity, .water = water && *water >= 0 ? std::min(*water, capacity) : capacity });
+        const entt::entity e = world->registry.create();
+        world->registry.emplace<FlowerBed>(e, FlowerBed { .node = *at, .object = o->id, .capacity = capacity, .water = water && *water >= 0 ? std::min(*water, capacity) : capacity });
         return e;
     }
 
-    usize import_flower_beds(SimWorld& world, std::span<const save::model::PlacedObject> objects, std::span<const save::model::FlowerBedState> beds, const std::function<std::optional<f32>(const save::model::PlacedObject&)>& capacity_of)
+    usize import_flower_beds(SimWorld* world, std::span<const save::model::PlacedObject> objects, std::span<const save::model::FlowerBedState> beds, const std::function<std::optional<f32>(const save::model::PlacedObject&)>& capacity_of)
     {
         usize added = 0;
         for (const save::model::PlacedObject& o : objects)
             if (const auto capacity = capacity_of(o))
             {
                 const auto saved = std::ranges::find(beds, o.id, &save::model::FlowerBedState::object_ref);
-                added += add_flower_bed(world, o, *capacity, saved != beds.end() ? std::optional(saved->water) : std::nullopt) != entt::null ? 1 : 0;
+                added += add_flower_bed(world, &o, *capacity, saved != beds.end() ? std::optional(saved->water) : std::nullopt) != entt::null ? 1 : 0;
             }
         return added;
     }
 
-    std::vector<entt::entity> import_staff(SimWorld& world, const save::model::PeopleModel& people)
+    std::vector<entt::entity> import_staff(SimWorld* world, const save::model::PeopleModel* people)
     {
-        auto& r = world.registry;
-        std::vector<entt::entity> out(people.staff.size(), entt::null);
-        for (usize i = 0; i < people.staff.size(); ++i)
+        auto& r = world->registry;
+        std::vector<entt::entity> out(people->staff.size(), entt::null);
+        for (usize i = 0; i < people->staff.size(); ++i)
         {
-            const save::model::Person& p = people.staff[i].person;
+            const save::model::Person& p = people->staff[i].person;
             const glm::vec3 position { p.position.x, p.position.y, p.position.z };
-            const StaffRole role = staff::staff_role(people.staff[i].kind);
+            const StaffRole role = staff::staff_role(people->staff[i].kind);
             // A vendor stays in their booth, a keeper in their enclosure (import_animal_houses gives them their work), a
             // lifeguard in their chair, where the park left them. A lifeguard comes and goes with their chair.
             const bool walks = staff::walks_paths(role);
-            if (const auto* guard = std::get_if<save::model::LifeGuardWork>(&people.staff[i].work); guard != nullptr && guard->chair.is_none())
+            if (const auto* guard = std::get_if<save::model::LifeGuardWork>(&people->staff[i].work); guard != nullptr && guard->chair.is_none())
                 continue;
-            auto at = world.paths.nearest(position);
-            if (!at || world.paths.nodes()[at->value].queue)
-                at = walkway_near(world.paths, position);
+            auto at = world->paths.nearest(position);
+            if (!at || world->paths.nodes()[at->value].queue)
+                at = walkway_near(&world->paths, position);
             if (!at && walks)
                 continue;
             const entt::entity e = r.create();
-            const save::model::Staff& saved = people.staff[i];
+            const save::model::Staff& saved = people->staff[i];
             Staff staff { .role = role, .tasks = saved.task_flags, .training = std::clamp(saved.training, 0, staff::kMostTraining), .warnings = saved.warnings, .happiness = { std::clamp(saved.happiness, 0.0f, 1.0f) }, .laziness = { std::clamp(saved.laziness, 0.0f, 1.0f) } };
-            staff::set_wage_level(staff, saved.wage_level);
-            staff::take_saved_work(staff, saved);
+            staff::set_wage_level(&staff, saved.wage_level);
+            staff::take_saved_work(&staff, &saved);
             r.emplace<Staff>(e, staff);
             // A mechanic keeps the rides on their list, the one they were going to first; one they were to inspect
             // is due its inspection.
@@ -1971,7 +1976,7 @@ namespace rct3::simulation
             if (const auto door = walks && role == StaffRole::Inspector && p.state == save::model::PersonState::Swimming ? pool_door_at(world, position) : std::nullopt)
             {
                 const SwimPool& pool = r.get<SwimPool>(r.get<PoolDoor>(*door).pool);
-                const f32 half = world.paths.tile_size / 2;
+                const f32 half = world->paths.tile_size / 2;
                 const auto within = [&](const glm::vec3& w) { return std::abs(position.x - w.x) <= half && std::abs(position.z - w.z) <= half; };
                 r.emplace<Needs>(e);
                 r.emplace<Mood>(e);
@@ -1988,49 +1993,49 @@ namespace rct3::simulation
         return out;
     }
 
-    entt::entity add_vendor(SimWorld& world, glm::vec3 at)
+    entt::entity add_vendor(SimWorld* world, glm::vec3 at)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         const entt::entity e = r.create();
         Staff staff { .role = StaffRole::Vendor };
-        staff::set_wage_level(staff, staff.wage_level);
+        staff::set_wage_level(&staff, staff.wage_level);
         r.emplace<Staff>(e, staff);
         r.emplace<Pose>(e, Pose { .position = at, .was = at });
         return e;
     }
 
-    entt::entity add_lifeguard(SimWorld& world, glm::vec3 at, units::Radians heading)
+    entt::entity add_lifeguard(SimWorld* world, glm::vec3 at, units::Radians heading)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         const entt::entity e = r.create();
         Staff staff { .role = StaffRole::Other };
-        staff::set_wage_level(staff, staff.wage_level);
+        staff::set_wage_level(&staff, staff.wage_level);
         r.emplace<Staff>(e, staff);
         r.emplace<Pose>(e, Pose { .position = at, .heading = heading, .was = at, .was_heading = heading });
         return e;
     }
 
-    entt::entity add_staff(SimWorld& world, StaffRole role, NodeId at)
+    entt::entity add_staff(SimWorld* world, StaffRole role, NodeId at)
     {
-        const entt::entity e = world.registry.create();
+        const entt::entity e = world->registry.create();
         // An inspector's mood never changes; saved ones are all half content.
         Staff staff { .role = role, .happiness = { role == StaffRole::Inspector ? 0.5f : 1.0f } };
-        staff::set_wage_level(staff, staff.wage_level);
-        world.registry.emplace<Staff>(e, staff);
+        staff::set_wage_level(&staff, staff.wage_level);
+        world->registry.emplace<Staff>(e, staff);
         start_walking(world, e, at);
         return e;
     }
 
-    Departure departure_of(const save::model::OperatingOptions& options)
+    Departure departure_of(const save::model::OperatingOptions* options)
     {
-        const bool listed = options.wait_for_load >= 0 && options.wait_for_load <= static_cast<i32>(LoadWait::Any);
+        const bool listed = options->wait_for_load >= 0 && options->wait_for_load <= static_cast<i32>(LoadWait::Any);
         const auto wait_of = [](std::optional<i32> seconds) { return seconds.transform([](i32 s) { return units::Seconds { static_cast<f32>(s) }; }); };
-        return { .wait_for = listed ? static_cast<LoadWait>(options.wait_for_load) : LoadWait::Any, .min_wait = wait_of(options.min_wait), .max_wait = wait_of(options.max_wait), .leave_on_arrival = options.leave_if_other_train_enters_station, .sync = options.sync_trains };
+        return { .wait_for = listed ? static_cast<LoadWait>(options->wait_for_load) : LoadWait::Any, .min_wait = wait_of(options->min_wait), .max_wait = wait_of(options->max_wait), .leave_on_arrival = options->leave_if_other_train_enters_station, .sync = options->sync_trains };
     }
 
-    usize board_saved_riders(SimWorld& world, const save::model::PeopleModel& people, std::span<const entt::entity> guests, const save::model::RideModel& saved, std::span<const entt::entity> rides)
+    usize board_saved_riders(SimWorld* world, const save::model::PeopleModel* people, std::span<const entt::entity> guests, const save::model::RideModel* saved, std::span<const entt::entity> rides)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         std::unordered_map<save::model::ObjectId, entt::entity> ride_of;
         // Not a ride run with no doors on the paths, as its riders would have nowhere to get off, but for a pool
         // slide, whose riders swim on in the pool it ends in or lets them off into.
@@ -2044,13 +2049,13 @@ namespace rct3::simulation
                     return door;
             return std::nullopt;
         };
-        for (usize i = 0; i < saved.rides.size() && i < rides.size(); ++i)
+        for (usize i = 0; i < saved->rides.size() && i < rides.size(); ++i)
             if (rides[i] != entt::null && (r.get<Attraction>(rides[i]).entrance || slide_room(rides[i]) || r.all_of<River>(rides[i])))
-                ride_of.emplace(saved.rides[i].base.id, rides[i]);
+                ride_of.emplace(saved->rides[i].base.id, rides[i]);
         usize seated = 0;
-        for (usize i = 0; i < people.guests.size() && i < guests.size(); ++i)
+        for (usize i = 0; i < people->guests.size() && i < guests.size(); ++i)
         {
-            const save::model::Person& p = people.guests[i].person;
+            const save::model::Person& p = people->guests[i].person;
             const auto ride = ride_of.find(p.state_target.id);
             const entt::entity e = guests[i];
             if (e == entt::null || p.state != save::model::PersonState::OnRide || ride == ride_of.end())
@@ -2122,19 +2127,19 @@ namespace rct3::simulation
         return seated;
     }
 
-    usize keep_saved_queue_order(SimWorld& world, const save::model::PeopleModel& people, std::span<const entt::entity> guests, const save::model::RideModel& saved, std::span<const entt::entity> rides)
+    usize keep_saved_queue_order(SimWorld* world, const save::model::PeopleModel* people, std::span<const entt::entity> guests, const save::model::RideModel* saved, std::span<const entt::entity> rides)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         std::unordered_map<entt::entity, save::model::ObjectId> saved_as;
-        for (usize i = 0; i < people.guests.size() && i < guests.size(); ++i)
-            saved_as.emplace(guests[i], people.guests[i].person.id);
+        for (usize i = 0; i < people->guests.size() && i < guests.size(); ++i)
+            saved_as.emplace(guests[i], people->guests[i].person.id);
         usize kept = 0;
-        for (usize i = 0; i < saved.rides.size() && i < rides.size(); ++i)
+        for (usize i = 0; i < saved->rides.size() && i < rides.size(); ++i)
         {
             auto* cycle = rides[i] != entt::null ? r.try_get<CycleRide>(rides[i]) : nullptr;
             if (cycle == nullptr)
                 continue;
-            const auto& stations = saved.rides[i].stations;
+            const auto& stations = saved->rides[i].stations;
             for (usize station = 0; station <= cycle->stops.size(); ++station)
             {
                 // The first station's line is the ride's own; each other keeps its place among the saved stations.
@@ -2164,14 +2169,14 @@ namespace rct3::simulation
         return kept;
     }
 
-    usize resume_saved_swimmers(SimWorld& world, const save::model::PeopleModel& people, std::span<const entt::entity> guests)
+    usize resume_saved_swimmers(SimWorld* world, const save::model::PeopleModel* people, std::span<const entt::entity> guests)
     {
-        auto& r = world.registry;
-        const f32 half = world.paths.tile_size / 2;
+        auto& r = world->registry;
+        const f32 half = world->paths.tile_size / 2;
         usize resumed = 0;
-        for (usize i = 0; i < people.guests.size() && i < guests.size(); ++i)
+        for (usize i = 0; i < people->guests.size() && i < guests.size(); ++i)
         {
-            const save::model::Guest& saved = people.guests[i];
+            const save::model::Guest& saved = people->guests[i];
             const save::model::PersonState state = saved.person.state;
             const entt::entity e = guests[i];
             if (e == entt::null || (state != save::model::PersonState::Swimming && state != save::model::PersonState::Jacuzzi && state != save::model::PersonState::HighDive))
@@ -2195,9 +2200,9 @@ namespace rct3::simulation
         return resumed;
     }
 
-    usize resume_saved_uses(SimWorld& world, const save::model::PeopleModel& people, std::span<const entt::entity> guests, std::span<const entt::entity> staff, std::span<const save::model::UsePoint> points, const rct3::park::CarriedKinds& kinds, std::span<const u64> displays)
+    usize resume_saved_uses(SimWorld* world, const save::model::PeopleModel* people, std::span<const entt::entity> guests, std::span<const entt::entity> staff, std::span<const save::model::UsePoint> points, const rct3::park::CarriedKinds* kinds, std::span<const u64> displays)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         using save::model::GuestState;
         // The path item each saved use point stands as.
         std::unordered_map<u64, entt::entity> item_of;
@@ -2209,18 +2214,18 @@ namespace rct3::simulation
             if (const auto found = item_of.find(p.object_ref); found != item_of.end())
                 point_item.emplace(p.id, found->second);
         std::unordered_map<save::model::PeopleObjectId, const save::model::CarriedItem*> items;
-        for (const save::model::CarriedItem& c : people.carried_items)
+        for (const save::model::CarriedItem& c : people->carried_items)
             items.emplace(c.id, &c);
         std::unordered_map<save::model::PeopleObjectId, const save::model::ItemHolder*> holders;
-        for (const save::model::ItemHolder& h : people.holders)
+        for (const save::model::ItemHolder& h : people->holders)
             holders.emplace(h.owner.id, &h);
-        const auto empty = [&](const save::model::CarriedItem& c) { return std::ranges::any_of(kinds.items, [&](const rct3::park::CarriedKind& k) { return k.empty && k.symbol == c.kind_symbol; }); };
-        const auto map = [&](const save::model::CarriedItem& c) { return std::ranges::any_of(kinds.items, [&](const rct3::park::CarriedKind& k) { return k.map && k.symbol == c.kind_symbol; }); };
+        const auto empty = [&](const save::model::CarriedItem& c) { return std::ranges::any_of(kinds->items, [&](const rct3::park::CarriedKind& k) { return k.empty && k.symbol == c.kind_symbol; }); };
+        const auto map = [&](const save::model::CarriedItem& c) { return std::ranges::any_of(kinds->items, [&](const rct3::park::CarriedKind& k) { return k.map && k.symbol == c.kind_symbol; }); };
 
         usize resumed = 0;
-        for (usize i = 0; i < people.guests.size() && i < guests.size(); ++i)
+        for (usize i = 0; i < people->guests.size() && i < guests.size(); ++i)
         {
-            const save::model::Guest& saved = people.guests[i];
+            const save::model::Guest& saved = people->guests[i];
             const entt::entity g = guests[i];
             if (g == entt::null)
                 continue;
@@ -2305,7 +2310,7 @@ namespace rct3::simulation
                 // At their bin or nearly there: what they carried over goes in, as far as it has room.
                 if (Carried& rubbish = r.get<Carried>(g); (rubbish.held && rubbish.bites == 0) || rubbish.pocketed > 0)
                 {
-                    bin_empties(r, g, rubbish, at);
+                    bin_empties(&r, g, &rubbish, at);
                     ++resumed;
                 }
             }
@@ -2322,16 +2327,16 @@ namespace rct3::simulation
             else if (state == std::to_underlying(GuestState::WatchingEntertainer))
             {
                 // The entertainer they watched puts their show on again, for them among others.
-                const auto found = std::ranges::find_if(people.staff, [&](const save::model::Staff& s) { return s.person.id == saved.person.state_target.id; });
-                const auto place = static_cast<usize>(found - people.staff.begin());
+                const auto found = std::ranges::find_if(people->staff, [&](const save::model::Staff& s) { return s.person.id == saved.person.state_target.id; });
+                const auto place = static_cast<usize>(found - people->staff.begin());
                 const entt::entity star = place < staff.size() ? staff[place] : entt::null;
                 if (star == entt::null || !r.all_of<Staff, Pose, Dice>(star) || r.get<Staff>(star).role != StaffRole::Entertainer)
                     continue;
                 if (Show& show = r.get_or_emplace<Show>(star); show.moves.empty())
                 {
                     Staff& s = r.get<Staff>(star);
-                    show.poor = poor_show(s);
-                    show.moves = show_moves(show_quality(s), show.poor, r.get<Dice>(star).state);
+                    show.poor = poor_show(&s);
+                    show.moves = show_moves(show_quality(&s), show.poor, &r.get<Dice>(star).state);
                     show.into = { };
                     s.busy.value = std::max(s.busy.value, kTickSeconds);
                 }
@@ -2353,43 +2358,43 @@ namespace rct3::simulation
         return resumed;
     }
 
-    std::vector<const rct3::park::CarriedKind*> passport_gifts(const rct3::park::CarriedKinds& kinds)
+    std::vector<const rct3::park::CarriedKind*> passport_gifts(const rct3::park::CarriedKinds* kinds)
     {
         std::vector<const rct3::park::CarriedKind*> gifts;
-        for (const rct3::park::CarriedKind& k : kinds.items)
-            if (keepsake(k))
+        for (const rct3::park::CarriedKind& k : kinds->items)
+            if (keepsake(&k))
                 gifts.push_back(&k);
         return gifts;
     }
 
-    void set_passport_gift(PassportRules& rules, std::string_view symbol, const rct3::park::CarriedKinds& kinds)
+    void set_passport_gift(PassportRules* rules, std::string_view symbol, const rct3::park::CarriedKinds* kinds)
     {
-        const auto kind = std::ranges::find(kinds.items, symbol, &rct3::park::CarriedKind::symbol);
-        rules.gift = symbol;
-        rules.gift_cost = { kind != kinds.items.end() ? kind->cost : 0 };
+        const auto kind = std::ranges::find(kinds->items, symbol, &rct3::park::CarriedKind::symbol);
+        rules->gift = symbol;
+        rules->gift_cost = { kind != kinds->items.end() ? kind->cost : 0 };
     }
 
-    void import_passport_rules(SimWorld& world, const save::model::PeopleModel& people, std::span<const save::model::UsePoint> points, const rct3::park::CarriedKinds& kinds)
+    void import_passport_rules(SimWorld* world, const save::model::PeopleModel* people, std::span<const save::model::UsePoint> points, const rct3::park::CarriedKinds* kinds)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         for (const auto [item, placed] : r.view<const PathItem>().each())
             if (const auto point = std::ranges::find(points, placed.object, &save::model::UsePoint::object_ref); point != points.end() && point->stamp_colour)
                 r.emplace_or_replace<StampColour>(item, *point->stamp_colour);
         PassportRules rules { .stamps_for_gift = kTuning.surroundings.stamps_for_gift };
-        if (people.passport && people.passport->stamps_for_gift > 0)
+        if (people->passport && people->passport->stamps_for_gift > 0)
         {
-            const auto gift = std::ranges::find(people.carried_items, people.passport->gift.id, &save::model::CarriedItem::id);
-            rules.stamps_for_gift = static_cast<u32>(people.passport->stamps_for_gift);
-            set_passport_gift(rules, gift != people.carried_items.end() ? std::string_view(gift->kind_symbol) : std::string_view { }, kinds);
+            const auto gift = std::ranges::find(people->carried_items, people->passport->gift.id, &save::model::CarriedItem::id);
+            rules.stamps_for_gift = static_cast<u32>(people->passport->stamps_for_gift);
+            set_passport_gift(&rules, gift != people->carried_items.end() ? std::string_view(gift->kind_symbol) : std::string_view { }, kinds);
         }
         else if (const auto gifts = passport_gifts(kinds); !gifts.empty())
-            set_passport_gift(rules, std::ranges::min(gifts, { }, [](const rct3::park::CarriedKind* k) { return std::pair { k->cost, k->symbol }; })->symbol, kinds);
+            set_passport_gift(&rules, std::ranges::min(gifts, { }, [](const rct3::park::CarriedKind* k) { return std::pair { k->cost, k->symbol }; })->symbol, kinds);
         r.ctx().insert_or_assign(std::move(rules));
     }
 
-    usize start_guests(SimWorld& world)
+    usize start_guests(SimWorld* world)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         const auto view = r.view<const Pose, const Visitor>();
         auto guests = view | std::ranges::to<std::vector<entt::entity>>();
         std::ranges::sort(guests);
@@ -2414,9 +2419,9 @@ namespace rct3::simulation
         for (const entt::entity e : guests)
         {
             const glm::vec3 position = r.get<Pose>(e).position;
-            auto at = world.paths.nearest(position);
-            if (!at || (world.paths.nodes()[at->value].queue && !lines.contains(*at)))
-                at = walkway_near(world.paths, position);
+            auto at = world->paths.nearest(position);
+            if (!at || (world->paths.nodes()[at->value].queue && !lines.contains(*at)))
+                at = walkway_near(&world->paths, position);
             if (!at)
                 continue;
             const auto on = lines.find(*at);

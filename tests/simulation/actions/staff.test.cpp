@@ -115,7 +115,8 @@ namespace
 
         save::model::PeopleObjectId hire(save::model::StaffKind kind)
         {
-            REQUIRE(simulation::actions::apply(world, Action { HireStaff { .kind = kind } }));
+            const Action action { HireStaff { .kind = kind } };
+            REQUIRE(simulation::actions::apply(&world, &action));
             return people.staff.back().person.id;
         }
     };
@@ -156,13 +157,17 @@ TEST_CASE("entertainers hired wear the costumes in turn")
 TEST_CASE("nobody is hired where there is no path, no simulation or no such job to hire for")
 {
     Park p;
-    CHECK(simulation::actions::apply(p.world, Action { HireStaff { .kind = save::model::StaffKind::Vendor } }).error() == Refusal::Forbidden);
-    CHECK(simulation::actions::apply(p.world, Action { HireStaff { .kind = save::model::StaffKind::AnimalKeeper } }).error() == Refusal::NothingToDo);
-    CHECK(simulation::actions::apply(p.world, Action { HireStaff { .kind = save::model::StaffKind::Mechanic } }).error() == Refusal::NothingToDo); // No uniform
+    const Action action { HireStaff { .kind = save::model::StaffKind::Vendor } };
+    CHECK(simulation::actions::apply(&p.world, &action).error() == Refusal::Forbidden);
+    const Action action_2 { HireStaff { .kind = save::model::StaffKind::AnimalKeeper } };
+    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::NothingToDo);
+    const Action action_3 { HireStaff { .kind = save::model::StaffKind::Mechanic } };
+    CHECK(simulation::actions::apply(&p.world, &action_3).error() == Refusal::NothingToDo); // No uniform
     p.simulating = false;
-    CHECK(simulation::actions::apply(p.world, Action { HireStaff { .kind = save::model::StaffKind::Handyman } }).error() == Refusal::Forbidden);
+    const Action action_4 { HireStaff { .kind = save::model::StaffKind::Handyman } };
+    CHECK(simulation::actions::apply(&p.world, &action_4).error() == Refusal::Forbidden);
     Park pathless { true };
-    CHECK(simulation::actions::apply(pathless.world, Action { HireStaff { .kind = save::model::StaffKind::Handyman } }).error() == Refusal::NothingToDo);
+    CHECK(simulation::actions::apply(&pathless.world, &action_4).error() == Refusal::NothingToDo);
     CHECK(p.people.staff.empty());
     CHECK(pathless.people.staff.empty());
 }
@@ -173,13 +178,14 @@ TEST_CASE("a worker sacked leaves the park, and their place goes on the record")
     const save::model::PeopleObjectId first = p.hire(save::model::StaffKind::Handyman);
     const save::model::PeopleObjectId second = p.hire(save::model::StaffKind::Handyman);
     const entt::entity walker = p.staff_walkers[0];
-    REQUIRE(simulation::actions::apply(p.world, Action { FireStaff { .worker = first } }));
+    const Action action { FireStaff { .worker = first } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK_FALSE(p.sim.registry.valid(walker));
     REQUIRE(p.people.staff.size() == 1);
     CHECK(p.people.staff[0].person.id == second);
     CHECK(p.staff_walkers.size() == 1);
     CHECK(p.changed.sacked_staff == std::vector<usize> { 0 });
-    CHECK(simulation::actions::apply(p.world, Action { FireStaff { .worker = first } }).error() == Refusal::Missing);
+    CHECK(simulation::actions::apply(&p.world, &action).error() == Refusal::Missing);
 }
 
 TEST_CASE("a worker's page changes them: name, switches, tasks and patrol")
@@ -187,20 +193,27 @@ TEST_CASE("a worker's page changes them: name, switches, tasks and patrol")
     Park p;
     const save::model::PeopleObjectId id = p.hire(save::model::StaffKind::Handyman);
     const save::model::Staff& kept = p.people.staff[0];
-    REQUIRE(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::Name, .text = "Sam" } }));
+    const Action action { ChangeStaff { .worker = id, .setting = StaffSetting::Name, .text = "Sam" } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(kept.person.name == "Sam");
-    CHECK(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::Name } }).error() == Refusal::NothingToDo);
+    const Action action_2 { ChangeStaff { .worker = id, .setting = StaffSetting::Name } };
+    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::NothingToDo);
     CHECK(kept.person.name == "Sam");
-    REQUIRE(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::Highlight } }));
+    const Action action_3 { ChangeStaff { .worker = id, .setting = StaffSetting::Highlight } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_3));
     CHECK(kept.person.highlight);
-    REQUIRE(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::ToConsole } }));
+    const Action action_4 { ChangeStaff { .worker = id, .setting = StaffSetting::ToConsole } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_4));
     CHECK(kept.person.thoughts_to_console);
     const i32 tasks = kept.task_flags;
-    REQUIRE(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::Task, .value = 1 } }));
+    const Action action_5 { ChangeStaff { .worker = id, .setting = StaffSetting::Task, .value = 1 } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_5));
     CHECK(kept.task_flags == (tasks ^ 2));
     CHECK(p.sim.registry.get<simulation::Staff>(p.staff_walkers[0]).tasks == kept.task_flags);
-    REQUIRE(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::PatrolZone, .value = 3 } }));
-    CHECK(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = 12345, .setting = StaffSetting::Highlight } }).error() == Refusal::Missing);
+    const Action action_6 { ChangeStaff { .worker = id, .setting = StaffSetting::PatrolZone, .value = 3 } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_6));
+    const Action action_7 { ChangeStaff { .worker = 12345, .setting = StaffSetting::Highlight } };
+    CHECK(simulation::actions::apply(&p.world, &action_7).error() == Refusal::Missing);
 }
 
 TEST_CASE("pay, training and warnings change the walker, and the saved worker shows it")
@@ -209,22 +222,25 @@ TEST_CASE("pay, training and warnings change the walker, and the saved worker sh
     const save::model::PeopleObjectId id = p.hire(save::model::StaffKind::Handyman);
     const save::model::Staff& kept = p.people.staff[0];
     const simulation::Staff& walker = p.sim.registry.get<simulation::Staff>(p.staff_walkers[0]);
-    REQUIRE(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::Wage, .value = 2 } }));
+    const Action action { ChangeStaff { .worker = id, .setting = StaffSetting::Wage, .value = 2 } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(walker.wage_level == 2);
     CHECK(kept.wage_level == 2);
+    const Action warn { ChangeStaff { .worker = id, .setting = StaffSetting::Warn } };
     for (i32 n = 0; n < simulation::staff::kMostWarnings; ++n)
-        REQUIRE(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::Warn } }));
+        REQUIRE(simulation::actions::apply(&p.world, &warn));
     CHECK(kept.warnings == simulation::staff::kMostWarnings);
-    CHECK(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::Warn } }).error() == Refusal::NothingToDo);
+    CHECK(simulation::actions::apply(&p.world, &warn).error() == Refusal::NothingToDo);
 
     SUBCASE("training is paid for, and not given where the park cannot pay")
     {
         p.state.cash = units::Money { 0 };
         p.sim.registry.get<simulation::Staff>(p.staff_walkers[0]).training = 0;
-        REQUIRE(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::Train } }));
+        const Action action_4 { ChangeStaff { .worker = id, .setting = StaffSetting::Train } };
+        REQUIRE(simulation::actions::apply(&p.world, &action_4));
         CHECK(walker.training == 0);
         p.state.cash = units::Money { 1'000'000 };
-        REQUIRE(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::Train } }));
+        REQUIRE(simulation::actions::apply(&p.world, &action_4));
         CHECK(walker.training == 1);
         CHECK(kept.training == 1);
         CHECK(*p.state.cash < units::Money { 1'000'000 });
@@ -232,10 +248,12 @@ TEST_CASE("pay, training and warnings change the walker, and the saved worker sh
     SUBCASE("a worker with no walker is changed as saved")
     {
         p.staff_walkers[0] = entt::null;
-        REQUIRE(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::Wage, .value = 0 } }));
+        const Action action_6 { ChangeStaff { .worker = id, .setting = StaffSetting::Wage, .value = 0 } };
+        REQUIRE(simulation::actions::apply(&p.world, &action_6));
         CHECK(kept.wage_level == 0);
         CHECK(walker.wage_level == 2);
-        CHECK(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::ClearPatrol } }).error() == Refusal::Missing);
+        const Action action_7 { ChangeStaff { .worker = id, .setting = StaffSetting::ClearPatrol } };
+        CHECK(simulation::actions::apply(&p.world, &action_7).error() == Refusal::Missing);
     }
 }
 
@@ -244,10 +262,13 @@ TEST_CASE("a worker's colours and costume change their clothes, and go on the re
     Park p;
     const save::model::PeopleObjectId id = p.hire(save::model::StaffKind::Entertainer);
     const save::model::Person& kept = p.people.staff[0].person;
-    REQUIRE(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::Colour, .value = 7, .pot = 2 } }));
+    const Action action { ChangeStaff { .worker = id, .setting = StaffSetting::Colour, .value = 7, .pot = 2 } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(kept.appearance.palettes[2] == 7);
-    CHECK(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::Colour, .value = 7, .pot = kept.appearance.palettes.size() } }).error() == Refusal::Missing);
-    REQUIRE(simulation::actions::apply(p.world, Action { ChangeStaff { .worker = id, .setting = StaffSetting::Costume, .value = 2 } }));
+    const Action action_2 { ChangeStaff { .worker = id, .setting = StaffSetting::Colour, .value = 7, .pot = kept.appearance.palettes.size() } };
+    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+    const Action action_3 { ChangeStaff { .worker = id, .setting = StaffSetting::Costume, .value = 2 } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_3));
     CHECK(kept.sub_type == 2);
     CHECK(kept.appearance.head.id == 40);
     CHECK(p.changed.dressed_staff == std::vector<save::model::PeopleObjectId> { id, id });
@@ -261,14 +282,19 @@ TEST_CASE("a stroke's step paints a worker's patrol area, and a copy gives it to
     const save::model::PeopleObjectId first = p.hire(save::model::StaffKind::Handyman);
     (void)p.hire(save::model::StaffKind::Handyman);
     const auto& r = p.sim.registry;
-    REQUIRE(simulation::actions::apply(p.world, Action { PaintPatrol { .worker = first, .tile = { 2, 2 }, .across = 3 } }));
+    const Action action { PaintPatrol { .worker = first, .tile = { 2, 2 }, .across = 3 } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     REQUIRE(r.all_of<simulation::staff::Patrol>(p.staff_walkers[0]));
     CHECK(r.get<simulation::staff::Patrol>(p.staff_walkers[0]).tiles.size() == 9);
-    REQUIRE(simulation::actions::apply(p.world, Action { PaintPatrol { .worker = first, .tile = { 2, 2 }, .across = 1, .add = false } }));
+    const Action action_2 { PaintPatrol { .worker = first, .tile = { 2, 2 }, .across = 1, .add = false } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_2));
     CHECK(r.get<simulation::staff::Patrol>(p.staff_walkers[0]).tiles.size() == 8);
     CHECK_FALSE(r.all_of<simulation::staff::Patrol>(p.staff_walkers[1]));
-    REQUIRE(simulation::actions::apply(p.world, Action { CopyPatrol { .worker = first } }));
+    const Action action_3 { CopyPatrol { .worker = first } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_3));
     CHECK(r.get<simulation::staff::Patrol>(p.staff_walkers[1]).tiles == r.get<simulation::staff::Patrol>(p.staff_walkers[0]).tiles);
-    CHECK(simulation::actions::apply(p.world, Action { PaintPatrol { .worker = first, .tile = { 9, 2 } } }).error() == Refusal::Missing);
-    CHECK(simulation::actions::apply(p.world, Action { CopyPatrol { .worker = 12345 } }).error() == Refusal::Missing);
+    const Action action_4 { PaintPatrol { .worker = first, .tile = { 9, 2 } } };
+    CHECK(simulation::actions::apply(&p.world, &action_4).error() == Refusal::Missing);
+    const Action action_5 { CopyPatrol { .worker = 12345 } };
+    CHECK(simulation::actions::apply(&p.world, &action_5).error() == Refusal::Missing);
 }

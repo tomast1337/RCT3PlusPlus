@@ -55,15 +55,15 @@ namespace rct3::simulation::actions
         bool stall = false;
     };
 
-    [[nodiscard]] Outcome check(const World& world, const PlaceAttraction& action);
-    void apply(World& world, const PlaceAttraction& action);
-    [[nodiscard]] Outcome check(const World& world, const PlaceRideDoor& action);
-    void apply(World& world, const PlaceRideDoor& action);
-    [[nodiscard]] Outcome check(const World& world, const DemolishAttraction& action);
-    void apply(World& world, const DemolishAttraction& action);
+    [[nodiscard]] Outcome check(const World* world, const PlaceAttraction* action);
+    void apply(World* world, const PlaceAttraction* action);
+    [[nodiscard]] Outcome check(const World* world, const PlaceRideDoor* action);
+    void apply(World* world, const PlaceRideDoor* action);
+    [[nodiscard]] Outcome check(const World* world, DemolishAttraction action);
+    void apply(World* world, DemolishAttraction action);
 
     /// The build lists' item a ride or stall saved as `base` was built from; none when the lists are not read or
     /// hold no such item.
-    [[nodiscard]] std::optional<const rct3::park::BuildItem&> built_from(const World& world, const save::model::AttractionCommon& base);
+    [[nodiscard]] std::optional<const rct3::park::BuildItem&> built_from(const World* world, const save::model::AttractionCommon* base);
 
 } // namespace rct3::simulation::actions

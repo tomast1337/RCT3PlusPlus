@@ -73,6 +73,6 @@ namespace rct3::simulation::staff
 
     /// One tick of the staff's work, after the guests have walked and dropped their litter. Run as part of the
     /// "Tidy" phase.
-    void step_work(SimWorld& world);
+    void step_work(SimWorld* world);
 
 } // namespace rct3::simulation::staff

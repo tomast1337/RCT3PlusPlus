@@ -32,7 +32,8 @@ namespace
         {
             const entt::entity leader = park.guest({ i % 10, 0 }, { .thirst = 0.6f, .hunger = 0.5f });
             park.world().registry.emplace<ParkMap>(leader);
-            park.party({ leader, park.guest({ i % 10, 0 }), park.guest({ i % 10, 0 }) });
+            const auto vector_2 = std::vector<entt::entity> { leader, park.guest({ i % 10, 0 }), park.guest({ i % 10, 0 }) };
+            park.party(&vector_2);
         }
     }
 
@@ -42,7 +43,7 @@ namespace
         Sandbox park(seed);
         lay_park(park, 4);
         park.run(ticks);
-        return fingerprint(park.world());
+        return fingerprint(&park.world());
     }
 } // namespace
 
@@ -75,7 +76,7 @@ TEST_CASE("a park goes the same way however many threads step it and however oft
                 const auto read = parkfile::read_park_file(parkfile::write_park_file(&park.world()), &park.world());
                 REQUIRE_MESSAGE(read, read.error());
             }
-            lines += std::format("tick {:d}: {:016x}\n", park.world().tick, fingerprint(park.world()));
+            lines += std::format("tick {:d}: {:016x}\n", park.world().tick, fingerprint(&park.world()));
         }
         return lines;
     };

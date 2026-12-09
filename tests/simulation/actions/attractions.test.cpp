@@ -156,7 +156,8 @@ namespace
 TEST_CASE("a stall set down is a new attraction past every id, built closed, and paid for at its item's price")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { Park::at("booth", 1) }));
+    const Action action { Park::at("booth", 1) };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.state.cash == units::Money { 98'000 });
     REQUIRE(p.objects.size() == 2);
     CHECK(p.objects[1].id == kTree + 1);
@@ -176,31 +177,38 @@ TEST_CASE("a stall set down is a new attraction past every id, built closed, and
 
     SUBCASE("pulled down, it is marked and gives back what it is worth, its building gone")
     {
-        REQUIRE(simulation::actions::apply(p.world, Action { DemolishAttraction { .attraction = kTree + 2, .stall = true } }));
+        const Action action_2 { DemolishAttraction { .attraction = kTree + 2, .stall = true } };
+        REQUIRE(simulation::actions::apply(&p.world, &action_2));
         CHECK(p.rides.stalls[0].base.demolished);
         CHECK(p.objects[1].hidden);
         REQUIRE(p.changed.demolished.size() == 1);
         CHECK(p.changed.demolished[0].objects == std::vector<u64> { kTree + 1 });
         CHECK(p.state.cash == units::Money { 98'000 } + rct3::park::demolish_refund(units::Money { 0 }, false));
-        CHECK(check(p.world, DemolishAttraction { .attraction = kTree + 7, .stall = true }).error() == Refusal::Missing);
+        CHECK(check(&p.world, DemolishAttraction { .attraction = kTree + 7, .stall = true }).error() == Refusal::Missing);
     }
 }
 
 TEST_CASE("an attraction needs its item, room, and the money")
 {
     Park p;
-    CHECK(check(p.world, Park::at("kiosk", 1)).error() == Refusal::Missing);
-    CHECK(check(p.world, Park::at("booth", 0)).error() == Refusal::Forbidden); // The tree stands there
-    CHECK(check(p.world, Park::at("booth", 3)).error() == Refusal::Forbidden); // Not the park's land
+    const auto place_attraction = Park::at("kiosk", 1);
+    CHECK(check(&p.world, &place_attraction).error() == Refusal::Missing);
+    const auto place_attraction_2 = Park::at("booth", 0);
+    CHECK(check(&p.world, &place_attraction_2).error() == Refusal::Forbidden); // The tree stands there
+    const auto place_attraction_3 = Park::at("booth", 3);
+    CHECK(check(&p.world, &place_attraction_3).error() == Refusal::Forbidden); // Not the park's land
     p.state.cash = units::Money { 1'000 };
-    CHECK(check(p.world, Park::at("booth", 1)).error() == Refusal::CannotAfford);
+    const auto place_attraction_4 = Park::at("booth", 1);
+    CHECK(check(&p.world, &place_attraction_4).error() == Refusal::CannotAfford);
 }
 
 TEST_CASE("a facility is a special ride; a ride placed whole waits for its doors")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { Park::at("toilet", 1) }));
-    REQUIRE(simulation::actions::apply(p.world, Action { Park::at("swing", 2) }));
+    const Action action { Park::at("toilet", 1) };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
+    const Action action_2 { Park::at("swing", 2) };
+    REQUIRE(simulation::actions::apply(&p.world, &action_2));
     REQUIRE(p.rides.rides.size() == 2);
     CHECK(p.rides.rides[0].kind == save::model::RideKind::Special);
     CHECK(p.rides.rides[0].base.symbol == "toilet:sat");
@@ -213,15 +221,17 @@ TEST_CASE("a facility is a special ride; a ride placed whole waits for its doors
     SUBCASE("its entrance goes round it, on the park's land and clear of what stands there")
     {
         const PlaceRideDoor door { .ride = swing.base.id, .door = { .col = 1, .row = 0, .turn = { }, .height = 0 }, .exit = false, .station = 0 };
-        CHECK(check(p.world, door).error() == Refusal::Forbidden); // The toilet stands there
+        CHECK(check(&p.world, &door).error() == Refusal::Forbidden); // The toilet stands there
         const PlaceRideDoor beyond { .ride = swing.base.id, .door = { .col = 3, .row = 0, .turn = { }, .height = 0 }, .exit = false, .station = 0 };
-        CHECK(check(p.world, beyond).error() == Refusal::Forbidden);
-        CHECK(check(p.world, PlaceRideDoor { .ride = 999 }).error() == Refusal::Missing);
+        CHECK(check(&p.world, &beyond).error() == Refusal::Forbidden);
+        const PlaceRideDoor place_ride_door { .ride = 999 };
+        CHECK(check(&p.world, &place_ride_door).error() == Refusal::Missing);
     }
     SUBCASE("pulled down, it gives back from its item's price")
     {
         const units::Money before = *p.state.cash;
-        REQUIRE(simulation::actions::apply(p.world, Action { DemolishAttraction { .attraction = swing.base.id } }));
+        const Action action_3 { DemolishAttraction { .attraction = swing.base.id } };
+        REQUIRE(simulation::actions::apply(&p.world, &action_3));
         CHECK(*p.state.cash == before + rct3::park::demolish_refund(units::Money { 5'000 }, false));
         CHECK(p.changed.demolished[0].back == rct3::park::demolish_refund(units::Money { 5'000 }, false));
     }
@@ -231,8 +241,10 @@ TEST_CASE("a tracked ride begins with no track, past every id, and is built on s
 {
     Park p;
     p.build_items.push_back({ .symbol = "coaster", .overlay = "Kit", .kind = rct3::park::BuildKind::TrackedRide });
-    CHECK(check(p.world, NewTrackedRide { .item = "flume", .overlay = "Kit" }).error() == Refusal::Missing);
-    REQUIRE(simulation::actions::apply(p.world, Action { NewTrackedRide { .item = "coaster", .overlay = "Kit", .mode = save::model::OperatingMode::PoweredLaunch } }));
+    const NewTrackedRide new_tracked_ride { .item = "flume", .overlay = "Kit" };
+    CHECK(check(&p.world, &new_tracked_ride).error() == Refusal::Missing);
+    const Action action { NewTrackedRide { .item = "coaster", .overlay = "Kit", .mode = save::model::OperatingMode::PoweredLaunch } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     REQUIRE(p.rides.rides.size() == 1);
     const save::model::Ride& ride = p.rides.rides[0];
     CHECK(ride.base.id == kTree + 1);
@@ -246,13 +258,17 @@ TEST_CASE("a tracked ride begins with no track, past every id, and is built on s
     CHECK(p.changed.built_attractions[0].kind == BuiltAttraction::Kind::TrackedRide);
 
     // With no piece yet there is nothing to take away, and a piece of no catalogue read is refused.
-    CHECK(check(p.world, RemoveTrackPiece { .ride = ride.base.id }).error() == Refusal::NothingToDo);
-    CHECK(check(p.world, LayTrackPiece { .ride = ride.base.id, .laid = { .piece = "Straight" } }).error() == Refusal::Missing);
-    CHECK(check(p.world, SetArmAngles { .ride = ride.base.id, .piece = 5 }).error() == Refusal::Missing);
+    const RemoveTrackPiece remove_track_piece { .ride = ride.base.id };
+    CHECK(check(&p.world, &remove_track_piece).error() == Refusal::NothingToDo);
+    const LayTrackPiece lay_track_piece { .ride = ride.base.id, .laid = { .piece = "Straight" } };
+    CHECK(check(&p.world, &lay_track_piece).error() == Refusal::Missing);
+    const SetArmAngles set_arm_angles { .ride = ride.base.id, .piece = 5 };
+    CHECK(check(&p.world, &set_arm_angles).error() == Refusal::Missing);
 
-    REQUIRE(simulation::actions::apply(p.world, Action { NewTrackStretch { .ride = ride.base.id } }));
+    const Action action_2 { NewTrackStretch { .ride = ride.base.id } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_2));
     CHECK(ride.track->segments.size() == 2);
-    CHECK(check(p.world, NewTrackStretch { .ride = kTree }).error() == Refusal::Missing);
+    CHECK(check(&p.world, NewTrackStretch { .ride = kTree }).error() == Refusal::Missing);
 }
 
 TEST_CASE("a tracked ride's stations take platforms of its type, each a new object, hidden where its type has none")
@@ -274,7 +290,7 @@ TEST_CASE("a tracked ride's stations take platforms of its type, each a new obje
     // Only the one platform kind stands at each end of the station; a type unread builds none.
     p.platform_names[platform_file("Wood", "Plat")] = { "Platstart", "Platend" };
     const save::model::RideIndex index { 0 };
-    update_platforms(p.world, index);
+    update_platforms(&p.world, index);
     REQUIRE(p.changed.replatformed_rides.size() == 1);
     std::vector<std::string> shown;
     for (const save::model::TrackPiece& piece : ride.track->pieces)
@@ -289,12 +305,12 @@ TEST_CASE("a tracked ride's stations take platforms of its type, each a new obje
     CHECK(shown == std::vector<std::string> { "Platstart", "Platend" });
     // Built again as it is, nothing changes; a type with no platform for a station hides them.
     p.changed.replatformed_rides.clear();
-    update_platforms(p.world, index);
+    update_platforms(&p.world, index);
     CHECK(p.changed.replatformed_rides.empty());
     p.platform_names[platform_file("Wood", "Plat")] = { "Other" };
-    update_platforms(p.world, index);
+    update_platforms(&p.world, index);
     CHECK(p.changed.replatformed_rides.size() == 1);
     CHECK(std::ranges::count_if(p.objects, [](const save::model::PlacedObject& o) { return o.overlay == "Tracks/Platforms/Wood/Plat" && o.hidden; }) == 2);
     // There is no side to build on of a track never split.
-    CHECK(check(p.world, SetTrackSplit { .ride = 60 }).error() == Refusal::NothingToDo);
+    CHECK(check(&p.world, SetTrackSplit { .ride = 60 }).error() == Refusal::NothingToDo);
 }

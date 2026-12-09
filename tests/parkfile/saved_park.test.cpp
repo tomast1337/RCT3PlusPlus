@@ -610,8 +610,10 @@ TEST_CASE("a save keeps the enclosures with their fences' wear, animal houses wi
     const entt::entity sweeper = r.create();
     r.emplace<Staff>(sweeper, Staff { .role = StaffRole::Handyman });
     r.emplace<Pose>(sweeper);
-    const entt::entity keeper = add_animal_house(world, { .object = 7, .enclosure = std::optional { 0 }, .troughs = { 2, 0, 2 }, .food = { 0.5f } }, { 1, 0, 1 });
-    const entt::entity yak = add_animal(world, { .species = "yak", .name = "Yak", .enclosure = std::optional { 0 } }, { 3, 0, 1 });
+    const simulation::AnimalHouse animal_house { .object = 7, .enclosure = std::optional { 0 }, .troughs = { 2, 0, 2 }, .food = { 0.5f } };
+    const entt::entity keeper = add_animal_house(&world, &animal_house, { 1, 0, 1 });
+    const simulation::Animal animal_2 { .species = "yak", .name = "Yak", .enclosure = std::optional { 0 } };
+    const entt::entity yak = add_animal(&world, &animal_2, { 3, 0, 1 });
     r.get<Animal>(yak).hunger = { 0.25f };
     const entt::entity dung = r.create();
     r.emplace<Dung>(dung, Dung { 0 });
@@ -660,10 +662,12 @@ TEST_CASE("a save keeps an animal's toys, the thoughts guests had about it and i
     using namespace simulation;
     SimWorld world;
     auto& r = world.registry;
-    const entt::entity yak = add_animal(world, { .species = "yak", .name = "Yak", .enclosure = std::optional { 0 } }, { 3, 0, 1 });
+    const simulation::Animal animal_2 { .species = "yak", .name = "Yak", .enclosure = std::optional { 0 } };
+    const entt::entity yak = add_animal(&world, &animal_2, { 3, 0, 1 });
     r.emplace<AnimalThoughts>(yak, AnimalThoughts { .recent = { { .kind = ThoughtKind::AnimalLooksLike, .guest = "Ann B", .like = "Bob C" } } });
     r.emplace<Adoption>(yak, Adoption { .fee = { 250 }, .adopters = { { .name = "Ann B", .signed_at = { 200 } } } });
-    const entt::entity ball = add_toy(world, { .symbol = "Ball", .overlay = "Items", .wear = { 0.1f }, .condition = { 0.6f }, .enclosure = std::optional { 0 } }, { 2, 0, 2 });
+    const simulation::Toy toy_2 { .symbol = "Ball", .overlay = "Items", .wear = { 0.1f }, .condition = { 0.6f }, .enclosure = std::optional { 0 } };
+    const entt::entity ball = add_toy(&world, &toy_2, { 2, 0, 2 });
     r.get<Toy>(ball).player = yak;
 
     parkfile::SavedPark park = small_park();
@@ -706,8 +710,10 @@ TEST_CASE("a save keeps the house a keeper is filling the troughs of")
     using namespace simulation;
     SimWorld world;
     auto& r = world.registry;
-    const entt::entity keeper = add_animal_house(world, { .object = 7, .enclosure = std::optional { 0 }, .troughs = { 2, 0, 2 } }, { 1, 0, 1 });
-    const entt::entity other = r.get<KeeperDuty>(add_animal_house(world, { .object = 8, .enclosure = std::optional { 0 }, .troughs = { 3, 0, 3 } }, { 3, 0, 1 })).house;
+    const simulation::AnimalHouse animal_house { .object = 7, .enclosure = std::optional { 0 }, .troughs = { 2, 0, 2 } };
+    const entt::entity keeper = add_animal_house(&world, &animal_house, { 1, 0, 1 });
+    const simulation::AnimalHouse animal_house_2 { .object = 8, .enclosure = std::optional { 0 }, .troughs = { 3, 0, 3 } };
+    const entt::entity other = r.get<KeeperDuty>(add_animal_house(&world, &animal_house_2, { 3, 0, 1 })).house;
     r.get<KeeperDuty>(keeper) = { .house = r.get<KeeperDuty>(keeper).house, .job = KeeperJob::Filling, .goal = { 3, 0, 3 }, .target = other, .busy = { 2 } };
     parkfile::SavedPark park = small_park();
     const std::unordered_map<entt::entity, i32> no_looks;
@@ -728,10 +734,13 @@ TEST_CASE("a save keeps the animals' families, ages, pregnancies and births unde
     using namespace simulation;
     SimWorld world;
     auto& r = world.registry;
-    const entt::entity father = add_animal(world, { .species = "zebu", .name = "Zack", .male = true }, { 1, 0, 1 });
-    const entt::entity mother = add_animal(world, { .species = "zebu", .name = "Zoe", .due = units::Seconds { 30 }, .litter = 2, .mate = father, .rest = units::Seconds { 5 }, .missed_house = 2 }, { 2, 0, 1 });
+    const simulation::Animal animal { .species = "zebu", .name = "Zack", .male = true };
+    const entt::entity father = add_animal(&world, &animal, { 1, 0, 1 });
+    const simulation::Animal animal_2 { .species = "zebu", .name = "Zoe", .due = units::Seconds { 30 }, .litter = 2, .mate = father, .rest = units::Seconds { 5 }, .missed_house = 2 };
+    const entt::entity mother = add_animal(&world, &animal_2, { 2, 0, 1 });
     r.get<Animal>(mother).job = AnimalJob::Birthing;
-    (void)add_animal(world, { .species = "zebu", .name = "Zack Jr", .adult = false, .male = true, .mother = mother, .father = father, .generation = 2, .age = units::Seconds { 40 }, .grows_up = units::Seconds { 90 }, .origin = AnimalOrigin::Bred }, { 3, 0, 1 });
+    const simulation::Animal animal_3 { .species = "zebu", .name = "Zack Jr", .adult = false, .male = true, .mother = mother, .father = father, .generation = 2, .age = units::Seconds { 40 }, .grows_up = units::Seconds { 90 }, .origin = AnimalOrigin::Bred };
+    (void)add_animal(&world, &animal_3, { 3, 0, 1 });
     r.destroy(father);
     parkfile::SavedPark park = small_park();
     park.animals = parkfile::keep_animals(&world, { });
@@ -770,8 +779,10 @@ TEST_CASE("a save keeps a chase under way and the bodies of killed animals, sink
     using namespace simulation;
     SimWorld world;
     auto& r = world.registry;
-    const entt::entity lion = add_animal(world, { .species = "lion", .name = "Leo" }, { 1, 0, 1 });
-    const entt::entity zebra = add_animal(world, { .species = "zebra", .name = "Stripes" }, { 5, 0, 1 });
+    const simulation::Animal animal { .species = "lion", .name = "Leo" };
+    const entt::entity lion = add_animal(&world, &animal, { 1, 0, 1 });
+    const simulation::Animal animal_2 { .species = "zebra", .name = "Stripes" };
+    const entt::entity zebra = add_animal(&world, &animal_2, { 5, 0, 1 });
     r.emplace<Hunter>(lion, Hunter { .prey = { "zebra" }, .quarry = zebra });
     const entt::entity body = r.create();
     r.emplace<Carcass>(body, Carcass { .species = "gnu", .adult = false, .male = true, .left = units::Seconds { 300 }, .sunk = units::Distance { 0.5f } });
@@ -806,7 +817,8 @@ TEST_CASE("a save keeps a chase under way and the bodies of killed animals, sink
     // Till its species names its prey, the lion keeps after the zebra.
     l.get<Animal>(named("Leo")).job = l.get<Animal>(named("Stripes")).job = AnimalJob::Idle;
     simulation::park::ParkMessages messages;
-    (void)step_animals(loaded, { }, { 0.25f }, messages);
+    const simulation::AnimalGround animal_ground;
+    (void)step_animals(&loaded, &animal_ground, { 0.25f }, &messages);
     CHECK(l.get<Hunter>(named("Leo")).quarry == named("Stripes"));
 }
 
@@ -865,7 +877,7 @@ TEST_CASE("a save keeps a person's switches and a ride's call for a mechanic")
     CHECK_FALSE(read->people->model.guests[0].person.highlight);
     CHECK(read->people->model.staff[0].person.highlight);
     REQUIRE(read->rides.rides.size() == 1);
-    CHECK(simulation::upkeep_of(read->rides.rides[0]).called);
+    CHECK(simulation::upkeep_of(&read->rides.rides[0]).called);
 }
 
 TEST_CASE("a save keeps the litter on the paths, and loading lays it again")
@@ -948,7 +960,7 @@ TEST_CASE("a save keeps who waits in a ride's queue, in order, and how long they
     SimWorld loaded;
     const auto [again, _] = make_world(loaded);
     const auto guests = parkfile::place_guests(&loaded, &*read->people);
-    start_guests(loaded);
+    start_guests(&loaded);
     CHECK(parkfile::place_queues(&loaded, read->queues, guests) == 2);
     // Guests are numbered as the save goes through them, so they are told by name.
     const auto& line = loaded.registry.get<CycleRide>(again).queue;
@@ -1059,7 +1071,7 @@ TEST_CASE("a save keeps where a ride is in its cycle, its trains on the track an
     SimWorld loaded;
     const entt::entity again = make_world(loaded, 2);
     const auto guests = parkfile::place_guests(&loaded, &*read->people);
-    start_guests(loaded);
+    start_guests(&loaded);
     CHECK(parkfile::place_runs(&loaded, read->runs, guests) == 1);
     auto& l = loaded.registry;
     const auto& cycle2 = l.get<CycleRide>(again);
@@ -1083,7 +1095,7 @@ TEST_CASE("a save keeps where a ride is in its cycle, its trains on the track an
     SimWorld rebuilt;
     const entt::entity other = make_world(rebuilt, 1);
     const auto guests3 = parkfile::place_guests(&rebuilt, &*read->people);
-    start_guests(rebuilt);
+    start_guests(&rebuilt);
     CHECK(parkfile::place_runs(&rebuilt, read->runs, guests3) == 0);
     CHECK(rebuilt.registry.get<CycleRide>(other).phase == RidePhase::Loading);
 
@@ -1145,7 +1157,7 @@ TEST_CASE("a save keeps where the run has got: its tick, its rolls, and each one
     auto& l = loaded.registry;
     const auto placed = parkfile::place_guests(&loaded, &*read->people);
     const auto [stall2, gate2] = make_world(loaded);
-    start_guests(loaded); // Which gives them fresh dice
+    start_guests(&loaded); // Which gives them fresh dice
     parkfile::place_guest_dice(&loaded, &*read->people, placed);
     parkfile::place_simulation(&loaded, &*read->simulation);
     CHECK(loaded.tick == 1234);

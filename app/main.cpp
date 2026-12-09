@@ -870,7 +870,7 @@ int main(int argc, char** argv)
         }
         log.info("picture: {}", saved->string());
         if (park)
-            rct3::simulation::park::post(park->park.messages, { .text_key = std::string { told }, .subject_name = saved->filename().string() });
+            rct3::simulation::park::post(&park->park.messages, { .text_key = std::string { told }, .subject_name = saved->filename().string() });
     };
     // The menus' sound starts with the first front screen and goes on through language changes. The options it
     // reads are the front end's once there is one; until then, those in the file.
@@ -1097,7 +1097,7 @@ int main(int argc, char** argv)
             // Outside a sandbox the day keeps the park's hours, whatever mode the file asks for.
             if (!park_game.sandbox && park->day_clock.mode != rct3::simulation::DayMode::ParkHours)
             {
-                rct3::simulation::change_mode(park->day_clock, rct3::simulation::DayMode::ParkHours);
+                rct3::simulation::change_mode(&park->day_clock, rct3::simulation::DayMode::ParkHours);
                 park->day_clock.shown = park->day_clock.time; // no fade at load
                 park->day_clock.fade = 0;
             }
@@ -1178,7 +1178,7 @@ int main(int argc, char** argv)
         if (audio)
             audio->set_captured(false);
         if (park)
-            rct3::simulation::park::post(park->park.messages, { .text_key = result.problem ? "Rct3pp_RecordingStopped" : "Rct3pp_RecordingSaved", .subject_name = result.problem ? *result.problem : result.path.filename().string() });
+            rct3::simulation::park::post(&park->park.messages, { .text_key = result.problem ? "Rct3pp_RecordingStopped" : "Rct3pp_RecordingSaved", .subject_name = result.problem ? *result.problem : result.path.filename().string() });
         if (script)
             script->recorded(&result);
     };

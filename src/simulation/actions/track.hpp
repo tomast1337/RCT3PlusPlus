@@ -133,35 +133,35 @@ namespace rct3::simulation::actions
         rct3::park::track::SplitState state = rct3::park::track::SplitState::None;
     };
 
-    [[nodiscard]] Outcome check(const World& world, const NewTrackedRide& action);
-    void apply(World& world, const NewTrackedRide& action);
-    [[nodiscard]] Outcome check(const World& world, const LayTrackPiece& action);
-    void apply(World& world, const LayTrackPiece& action);
-    [[nodiscard]] Outcome check(const World& world, const CompleteTrack& action);
-    void apply(World& world, const CompleteTrack& action);
-    [[nodiscard]] Outcome check(const World& world, const LayDesign& action);
-    void apply(World& world, const LayDesign& action);
-    [[nodiscard]] Outcome check(const World& world, const RemoveTrackPiece& action);
-    void apply(World& world, const RemoveTrackPiece& action);
-    [[nodiscard]] Outcome check(const World& world, const NewTrackStretch& action);
-    void apply(World& world, const NewTrackStretch& action);
-    [[nodiscard]] Outcome check(const World& world, const SetArmAngles& action);
-    void apply(World& world, const SetArmAngles& action);
-    [[nodiscard]] Outcome check(const World& world, const SetTrackSplit& action);
-    void apply(World& world, const SetTrackSplit& action);
+    [[nodiscard]] Outcome check(const World* world, const NewTrackedRide* action);
+    void apply(World* world, const NewTrackedRide* action);
+    [[nodiscard]] Outcome check(const World* world, const LayTrackPiece* action);
+    void apply(World* world, const LayTrackPiece* action);
+    [[nodiscard]] Outcome check(const World* world, const CompleteTrack* action);
+    void apply(World* world, const CompleteTrack* action);
+    [[nodiscard]] Outcome check(const World* world, const LayDesign* action);
+    void apply(World* world, const LayDesign* action);
+    [[nodiscard]] Outcome check(const World* world, const RemoveTrackPiece* action);
+    void apply(World* world, const RemoveTrackPiece* action);
+    [[nodiscard]] Outcome check(const World* world, NewTrackStretch action);
+    void apply(World* world, NewTrackStretch action);
+    [[nodiscard]] Outcome check(const World* world, const SetArmAngles* action);
+    void apply(World* world, const SetArmAngles* action);
+    [[nodiscard]] Outcome check(const World* world, SetTrackSplit action);
+    void apply(World* world, SetTrackSplit action);
 
     /// The role of a piece that holds a train for a time (PieceRecord::role).
     inline constexpr u32 kHoldingRole = 24;
 
     /// Hides the platform built on `piece`, a station's, but for the object the platform's records keep.
-    void hide_platform(World& world, const save::model::TrackPiece& piece);
+    void hide_platform(World* world, const save::model::TrackPiece* piece);
 
     /// Whether a piece of `shape` stands beside a platform.
-    [[nodiscard]] bool has_platform(const rct3::park::track::PieceShape& shape);
+    [[nodiscard]] bool has_platform(const rct3::park::track::PieceShape* shape);
 
     /// Where a station piece of `shape` stands, from `neighbours`: which pieces beside it are stations and whether
     /// it has any (their run and side are not read).
-    [[nodiscard]] rct3::park::ride::PlatformPlace platform_place(const rct3::park::track::PieceShape& shape, const rct3::park::ride::PlatformPlace& neighbours);
+    [[nodiscard]] rct3::park::ride::PlatformPlace platform_place(const rct3::park::track::PieceShape* shape, const rct3::park::ride::PlatformPlace* neighbours);
 
     /// The file of the platform type `type` in `style`, as a park names it; empty for no type.
     [[nodiscard]] std::string platform_file(std::string_view style, std::string_view type);
@@ -170,15 +170,15 @@ namespace rct3::simulation::actions
     /// its neighbours have them, each a new object where it had none, and hides those it has no platform for. Done
     /// once its track's pieces and its platform type's are read; a ride whose platforms changed is told in
     /// Changed::replatformed_rides.
-    void update_platforms(World& world, save::model::RideIndex ride);
+    void update_platforms(World* world, save::model::RideIndex ride);
 
     /// The track overlay the ride kept at `ride`'s built pieces are of, as their objects name it; none before it has pieces.
-    [[nodiscard]] std::optional<std::string> ride_track_overlay(const World& world, save::model::RideIndex ride);
+    [[nodiscard]] std::optional<std::string> ride_track_overlay(const World* world, save::model::RideIndex ride);
 
     /// What a piece of `shape`, standing as `object` (its model read), costs to lay on the ride kept at `ride`.
-    [[nodiscard]] units::Money piece_price(const World& world, save::model::RideIndex ride, const rct3::park::track::PieceShape& shape, const save::model::PlacedObject& object);
+    [[nodiscard]] units::Money piece_price(const World* world, save::model::RideIndex ride, const rct3::park::track::PieceShape* shape, const save::model::PlacedObject* object);
 
     /// What the ride kept at `ride`'s track pieces cost to lay; nothing when its overlay's pieces are not read.
-    [[nodiscard]] units::Money track_cost(const World& world, save::model::RideIndex ride);
+    [[nodiscard]] units::Money track_cost(const World* world, save::model::RideIndex ride);
 
 } // namespace rct3::simulation::actions

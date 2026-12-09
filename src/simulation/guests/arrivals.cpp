@@ -30,22 +30,22 @@ namespace rct3::simulation::guests
     namespace
     {
         /// How many guests a ride's queue `line` holds; no limit for a ride guests walk straight into.
-        usize queue_room(const std::vector<NodeId>& line)
+        usize queue_room(const std::vector<NodeId>* line)
         {
-            if (line.empty())
+            if (line->empty())
                 return std::numeric_limits<usize>::max();
             // Up to the middle of the line's far tile.
-            return static_cast<usize>(static_cast<f32>(line.size() - 1) / kTuning.queues.spacing.value) + 1;
+            return static_cast<usize>(static_cast<f32>(line->size() - 1) / kTuning.queues.spacing.value) + 1;
         }
 
         /// The guest goes home: they stop needing, feeling and walking, and leave their party.
-        void leave(entt::registry& r, entt::entity guest)
+        void leave(entt::registry* r, entt::entity guest)
         {
             // Those turned away at the gate never came in.
-            if (const auto* outside = r.try_get<Outside>(guest); outside == nullptr || outside->way != Outside::Way::TurnedAway)
-                ++r.ctx().emplace<Turnstile>().out[static_cast<usize>(age_of(r, guest))];
-            r.remove<Needs, Mood, Wallet, Errand, Stride, Dice, Member, Linger, Gesture, Glance, Watching, Carried, RideWalk, Crossing, Swimmer, PoolRoute, Outside>(guest);
-            r.emplace<Left>(guest);
+            if (const auto* outside = r->try_get<Outside>(guest); outside == nullptr || outside->way != Outside::Way::TurnedAway)
+                ++r->ctx().emplace<Turnstile>().out[static_cast<usize>(age_of(r, guest))];
+            r->remove<Needs, Mood, Wallet, Errand, Stride, Dice, Member, Linger, Gesture, Glance, Watching, Carried, RideWalk, Crossing, Swimmer, PoolRoute, Outside>(guest);
+            r->emplace<Left>(guest);
         }
 
         /// How a guest came to a stall: for something there, or along with their party.
@@ -69,13 +69,13 @@ namespace rct3::simulation::guests
             const bool meal = shop->product == Product::Food || shop->product == Product::Drink;
             const bool souvenir = shop->product == Product::Souvenir;
             // Where maps are sold, a party with none buys one, whatever else it came for.
-            if (const auto map = std::ranges::find(shop->menu, Product::Map, &Ware::product); map != shop->menu.end() && attraction.open && !party_map(&r, guest) && wallet.cash.value >= map->price.value && pay(r, guest, map->price, &Wallet::spent_souvenirs, park::LedgerLine::ShopSales))
+            if (const auto map = std::ranges::find(shop->menu, Product::Map, &Ware::product); map != shop->menu.end() && attraction.open && !party_map(&r, guest) && wallet.cash.value >= map->price.value && pay(&r, guest, map->price, &Wallet::spent_souvenirs, park::LedgerLine::ShopSales))
             {
                 r.emplace<ParkMap>(guest);
                 attraction.income.value += map->price.value;
                 ++attraction.customers;
                 if (auto* opinion = r.try_get<Opinion>(at))
-                    took(*opinion);
+                    took(&*opinion);
                 if (auto* sales = r.ctx().find<Sales>())
                     sales->sold.push_back({ at, static_cast<usize>(map - shop->menu.begin()) });
                 r.ctx().emplace<Supplies>().paid[std::to_underlying(park::LedgerLine::ShopStock)].value += map->cost.value;
@@ -86,9 +86,9 @@ namespace rct3::simulation::guests
             // nothing.
             if (souvenir && !chose && !random::chance(&r.get<Dice>(guest).state, souvenir_chance(souvenir_keenness_of(&r, guest), std::max<usize>(static_cast<usize>(std::ranges::count(shop->menu, Product::Souvenir, &Ware::product)), 1), std::max<usize>(shop->menu.size(), 1)).value))
                 return false;
-            if (meal && munching(r, guest))
+            if (meal && munching(&r, guest))
             {
-                think(r, guest, ThoughtKind::HaventFinished, at, now);
+                think(&r, guest, ThoughtKind::HaventFinished, at, now);
                 return false;
             }
             const bool cools = shop->serve == Serve::Cold && mood.heat.value >= kTuning.needs.want.value;
@@ -96,9 +96,9 @@ namespace rct3::simulation::guests
             {
                 // Came along without wanting anything.
                 if (meal)
-                    think(r, guest, shop->product == Product::Food ? ThoughtKind::NotHungry : ThoughtKind::NotThirsty, at, now);
+                    think(&r, guest, shop->product == Product::Food ? ThoughtKind::NotHungry : ThoughtKind::NotThirsty, at, now);
                 else if (umbrella && r.all_of<Umbrella>(guest))
-                    think(r, guest, ThoughtKind::AlreadyGot, at, now);
+                    think(&r, guest, ThoughtKind::AlreadyGot, at, now);
                 return false;
             }
             // Food or drink they pick off the menu: one of its kind they can afford at no more than it is worth to
@@ -106,7 +106,7 @@ namespace rct3::simulation::guests
             // item's for the weather, more in the cold for a hot drink and in the heat for an ice cream; where that
             // is not known, the same for every food or drink.
             const units::Money flat_worth = souvenir ? kSouvenirWorth : shop->product == Product::Food ? kTuning.eating.food_worth : kTuning.eating.drink_worth;
-            const auto worth = [&](const Ware& w) { return worth_of(w, flat_worth, weather.temperature.value); };
+            const auto worth = [&](const Ware& w) { return worth_of(&w, flat_worth, weather.temperature.value); };
             usize ware = shop->menu.size();
             units::Money price = attraction.price;
             if ((meal || souvenir) && !shop->menu.empty())
@@ -129,7 +129,7 @@ namespace rct3::simulation::guests
                 else if (affordable > 0 && attraction.open)
                 {
                     mood.happiness.value = clamp01(mood.happiness.value - kTuning.needs.treat.value);
-                    think(r, guest, ThoughtKind::NotPaying, at, now);
+                    think(&r, guest, ThoughtKind::NotPaying, at, now);
                     return false;
                 }
                 else
@@ -138,36 +138,36 @@ namespace rct3::simulation::guests
             else if ((meal || souvenir) && price.value > flat_worth.value && price.value <= wallet.cash.value && attraction.open)
             {
                 mood.happiness.value = clamp01(mood.happiness.value - kTuning.needs.treat.value);
-                think(r, guest, ThoughtKind::NotPaying, at, now);
+                think(&r, guest, ThoughtKind::NotPaying, at, now);
                 return false;
             }
             else if (shop->product == Product::Toilet && static_cast<f32>(price.value) > static_cast<f32>(kTuning.facilities.toilet_worth.value) * needs.bladder.value && attraction.open)
             {
                 // Worth more the more they need it.
                 mood.happiness.value = clamp01(mood.happiness.value - kTuning.needs.treat.value);
-                think(r, guest, ThoughtKind::NotPayingToilet, at, now);
+                think(&r, guest, ThoughtKind::NotPayingToilet, at, now);
                 return false;
             }
             units::Money Wallet::* const on = shop->product == Product::Drink ? &Wallet::spent_drink : shop->product == Product::Food ? &Wallet::spent_food : umbrella || souvenir ? &Wallet::spent_souvenirs : nullptr;
-            if (!attraction.open || wallet.cash.value < price.value || !pay(r, guest, price, on, meal ? park::LedgerLine::FoodDrinkSales : park::LedgerLine::ShopSales))
+            if (!attraction.open || wallet.cash.value < price.value || !pay(&r, guest, price, on, meal ? park::LedgerLine::FoodDrinkSales : park::LedgerLine::ShopSales))
             {
                 mood.happiness.value = clamp01(mood.happiness.value - kTuning.needs.treat.value);
                 if (attraction.open)
                 {
-                    think(r, guest, ThoughtKind::CantAfford, at, now);
+                    think(&r, guest, ThoughtKind::CantAfford, at, now);
                     wallet.needs_cash = true;
                 }
                 return false;
             }
             if (meal && price.value <= kTuning.eating.good_value.value * static_cast<f32>((ware < shop->menu.size() ? worth(shop->menu[ware]) : flat_worth).value))
-                think(r, guest, ThoughtKind::GoodValue, at, now);
+                think(&r, guest, ThoughtKind::GoodValue, at, now);
             attraction.income.value += price.value;
             ++attraction.customers;
             if (auto* opinion = r.try_get<Opinion>(at))
             {
-                took(*opinion);
+                took(&*opinion);
                 if (shop->product == Product::Toilet || shop->product == Product::FirstAid || shop->product == Product::CashMachine)
-                    used(*opinion);
+                    used(&*opinion);
             }
             if (auto* sales = r.ctx().find<Sales>())
                 sales->sold.push_back({ at, ware });
@@ -182,7 +182,7 @@ namespace rct3::simulation::guests
                 if (auto* old = r.try_get<Carried>(guest))
                 {
                     if (old->held)
-                        free_hand(r, guest, *old, r.get<Stride>(guest).to);
+                        free_hand(&r, guest, old, r.get<Stride>(guest).to);
                     pocketed = r.all_of<Carried>(guest) ? old->pocketed : 0;
                 }
                 r.emplace_or_replace<Carried>(guest, Carried { .stall = at, .ware = static_cast<u8>(ware), .kind = u8 { shop->product == Product::Drink }, .food = shop->product == Product::Food, .bites = kTuning.eating.bites, .fill = { *need / kTuning.eating.bites }, .pocketed = pocketed });
@@ -198,7 +198,7 @@ namespace rct3::simulation::guests
                     {
                         const bool none = w.topped == 0;
                         mood.happiness.value = clamp01(mood.happiness.value + (none ? -kTuning.needs.treat.value : kTuning.needs.treat.value));
-                        think(r, guest, none ? ThoughtKind::StingyToppings : ThoughtKind::MassesOfToppings, at, now);
+                        think(&r, guest, none ? ThoughtKind::StingyToppings : ThoughtKind::MassesOfToppings, at, now);
                     }
                 }
             }
@@ -295,7 +295,7 @@ namespace rct3::simulation::guests
                     auto& pose = r.get<Pose>(m);
                     if (glm::length(shop->counter) > 0)
                         pose.heading.value = math::atan2(shop->counter.x, shop->counter.y);
-                    place(paths, stride, pose);
+                    place(&paths, &stride, &pose);
                 };
                 // An inspector only stands at the counter a while; they judged its prices on the way.
                 // Each who goes away with nothing makes the stall less popular.
@@ -303,12 +303,12 @@ namespace rct3::simulation::guests
                 if (const f32 needed = need(guest); r.all_of<Staff>(guest) || buy(&r, guest, arrived[i], shop, r.all_of<Member>(guest) ? Came::WithParty : Came::ByChoice, weather, now))
                     served(guest, needed);
                 else if (opinion != nullptr)
-                    turned_away(*opinion);
+                    turned_away(&*opinion);
                 for (const entt::entity m : followers)
                     if (const f32 needed = need(m); buy(&r, m, arrived[i], shop, Came::WithParty, weather, now))
                         served(m, needed);
                     else if (opinion != nullptr)
-                        turned_away(*opinion);
+                        turned_away(&*opinion);
             }
             else if (r.any_of<ParkGate, GuestSpawn>(arrived[i]))
             {
@@ -321,15 +321,15 @@ namespace rct3::simulation::guests
                     r.destroy(member->party);
                 }
                 for (const entt::entity m : followers)
-                    leave(r, m);
-                leave(r, guest);
+                    leave(&r, m);
+                leave(&r, guest);
             }
             else if (r.all_of<PoolDoor>(arrived[i]))
             {
                 // Each pays at the door and goes in to change, at no more than the complex is worth to them, its
                 // slides too; those of the party who would rather not wait (step_parties).
                 const entt::entity pool = r.get<PoolDoor>(arrived[i]).pool;
-                const auto slides = static_cast<usize>(std::ranges::count_if(r.view<const Trains>(), [&](entt::entity e) { return pool_ride_pool(*world, e) == pool; }));
+                const auto slides = static_cast<usize>(std::ranges::count_if(r.view<const Trains>(), [&](entt::entity e) { return pool_ride_pool(&*world, e) == pool; }));
                 // And lazy rivers with a station joined to it.
                 const auto rivers = static_cast<usize>(std::ranges::count_if(r.view<const River>(), [&](entt::entity e) { return std::ranges::any_of(r.get<River>(e).stations, [&](const River::Station& s) { return s.pool == pool; }); }));
                 const auto* swim_pool = r.valid(pool) ? r.try_get<SwimPool>(pool) : nullptr;
@@ -343,20 +343,20 @@ namespace rct3::simulation::guests
                         r.get<Errand>(g) = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
                         return;
                     }
-                    const units::Money price = ride_price(r, attraction);
+                    const units::Money price = ride_price(&r, &attraction);
                     if (attraction.open && !inspector && price.value > worth && price.value <= r.get<Wallet>(g).cash.value)
                     {
                         auto& happiness = r.get<Mood>(g).happiness.value;
                         happiness = clamp01(happiness - kTuning.needs.treat.value);
-                        think(r, g, ThoughtKind::NotPaying, arrived[i], now);
+                        think(&r, g, ThoughtKind::NotPaying, arrived[i], now);
                         r.get<Errand>(g) = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
                         return;
                     }
-                    if (!attraction.open || (!inspector && !pay(r, g, price, &Wallet::spent_rides, park::LedgerLine::PoolTickets)))
+                    if (!attraction.open || (!inspector && !pay(&r, g, price, &Wallet::spent_rides, park::LedgerLine::PoolTickets)))
                     {
                         if (attraction.open)
                         {
-                            think(r, g, ThoughtKind::CantAfford, arrived[i], now);
+                            think(&r, g, ThoughtKind::CantAfford, arrived[i], now);
                             r.get<Wallet>(g).needs_cash = true;
                         }
                         r.get<Errand>(g) = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
@@ -385,19 +385,19 @@ namespace rct3::simulation::guests
                     auto& attraction = r.get<Attraction>(arrived[i]);
                     const bool inspector = r.all_of<Staff>(g);
                     r.get<Errand>(g) = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
-                    if (!attraction.open || watching(r, arrived[i]) >= gallery->windows)
+                    if (!attraction.open || watching(&r, arrived[i]) >= gallery->windows)
                         return;
-                    const units::Money price = ride_price(r, attraction);
-                    if (!inspector && price.value > gallery_worth(*gallery).value && price.value <= r.get<Wallet>(g).cash.value)
+                    const units::Money price = ride_price(&r, &attraction);
+                    if (!inspector && price.value > gallery_worth(&*gallery).value && price.value <= r.get<Wallet>(g).cash.value)
                     {
                         auto& happiness = r.get<Mood>(g).happiness.value;
                         happiness = clamp01(happiness - kTuning.needs.treat.value);
-                        think(r, g, ThoughtKind::NotPaying, arrived[i], now);
+                        think(&r, g, ThoughtKind::NotPaying, arrived[i], now);
                         return;
                     }
-                    if (!inspector && !pay(r, g, price, &Wallet::spent_rides, park::LedgerLine::ViewingGalleryTickets))
+                    if (!inspector && !pay(&r, g, price, &Wallet::spent_rides, park::LedgerLine::ViewingGalleryTickets))
                     {
-                        think(r, g, ThoughtKind::CantAfford, arrived[i], now);
+                        think(&r, g, ThoughtKind::CantAfford, arrived[i], now);
                         r.get<Wallet>(g).needs_cash = true;
                         return;
                     }
@@ -405,7 +405,7 @@ namespace rct3::simulation::guests
                     {
                         attraction.income.value += price.value;
                         ++attraction.customers;
-                        watch_animals(r, g, arrived[i], now);
+                        watch_animals(&r, g, arrived[i], now);
                     }
                     const units::Seconds turn = kGalleryRates.watch;
                     r.get<Errand>(g) = { .kind = ErrandKind::Buying, .target = arrived[i], .rest = ticks(turn.value), .turn = turn };
@@ -416,7 +416,7 @@ namespace rct3::simulation::guests
                     stride.lane_from = stride.lane_to = counter_lane(gallery->window, g);
                     auto& pose = r.get<Pose>(g);
                     pose.heading.value = math::atan2(gallery->window.x, gallery->window.y);
-                    place(paths, stride, pose);
+                    place(&paths, &stride, &pose);
                 };
                 watch(guest);
                 for (const entt::entity m : followers)
@@ -435,14 +435,14 @@ namespace rct3::simulation::guests
                 const auto& line = station == 0 ? ride->line : ride->stops[station - 1].line;
                 std::vector<usize> offs;
                 for (usize k = 0; k <= ride->stops.size(); ++k)
-                    if (k != station && (k == 0 ? exit_of(r, arrived[i], 0).has_value() : ride->stops[k - 1].exit.has_value()))
+                    if (k != station && (k == 0 ? exit_of(&r, arrived[i], 0).has_value() : ride->stops[k - 1].exit.has_value()))
                         offs.push_back(k);
                 auto off = static_cast<u8>(offs.empty() ? station : offs.size() == 1 ? offs[0] : offs[random::below(&r.get<Dice>(guest).state, offs.size())]);
                 // Riding across the park: off where their way goes on.
                 if (!crossing[i].empty())
                 {
                     for (usize k = 0; k <= ride->stops.size(); ++k)
-                        if (k != station && exit_of(r, arrived[i], k) == crossing[i].front())
+                        if (k != station && exit_of(&r, arrived[i], k) == crossing[i].front())
                             off = static_cast<u8>(k);
                     crossing[i].erase(crossing[i].begin());
                     r.emplace_or_replace<Crossing>(guest, Crossing { .ride = arrived[i], .errand = errand, .route = std::move(crossing[i]) });
@@ -451,16 +451,16 @@ namespace rct3::simulation::guests
                     r.remove<Crossing>(guest);
                 // A child at a ride not for children (come to it on their way across the park) goes elsewhere, and
                 // the party with them.
-                if (ride->no_children && age_of(r, guest) == AgeGroup::Child)
+                if (ride->no_children && age_of(&r, guest) == AgeGroup::Child)
                 {
-                    think(r, guest, ThoughtKind::Barred, arrived[i], now);
+                    think(&r, guest, ThoughtKind::Barred, arrived[i], now);
                     errand = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
                     continue;
                 }
                 // A full line puts them off: they think so and go elsewhere, and the party with them.
-                if (queue.size() >= queue_room(line))
+                if (queue.size() >= queue_room(&line))
                 {
-                    think(r, guest, ThoughtKind::QueueTooLong, arrived[i], now);
+                    think(&r, guest, ThoughtKind::QueueTooLong, arrived[i], now);
                     errand = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
                     continue;
                 }
@@ -468,7 +468,7 @@ namespace rct3::simulation::guests
                 // Each stands to the other side of the line's middle from the guest ahead.
                 const auto join = [&](entt::entity g) {
                     const f32 ahead = queue.empty() || !r.valid(queue.back()) ? 0 : r.get<Stride>(queue.back()).side.value;
-                    const f32 side = side_after(r.get<Dice>(g).state, ahead);
+                    const f32 side = side_after(&r.get<Dice>(g).state, ahead);
                     queue.push_back(g);
                     r.get<Errand>(g) = { .kind = ErrandKind::Queueing, .target = arrived[i], .station = static_cast<u8>(station), .off = off };
                     auto& stride = r.get<Stride>(g);
@@ -479,8 +479,8 @@ namespace rct3::simulation::guests
                 for (const entt::entity m : followers)
                 {
                     // The children of a party at a ride not for children are turned away, and wait with the rest.
-                    if (ride->no_children && age_of(r, m) == AgeGroup::Child)
-                        think(r, m, ThoughtKind::Barred, arrived[i], now);
+                    if (ride->no_children && age_of(&r, m) == AgeGroup::Child)
+                        think(&r, m, ThoughtKind::Barred, arrived[i], now);
                     else if (r.get<Mood>(m).nausea.value < kTuning.needs.max_nausea.value && random::chance(&r.get<Dice>(m).state, kTuning.walking.join_chance.value))
                         join(m);
                 }

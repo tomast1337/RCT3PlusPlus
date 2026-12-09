@@ -57,19 +57,19 @@ namespace rct3::simulation
     };
 
     /// What `train` of `kind` weighs empty: each of its cars and links as heavy as its design.
-    [[nodiscard]] units::Mass train_mass(const TrainKind& kind, const save::model::Train& train);
+    [[nodiscard]] units::Mass train_mass(const TrainKind* kind, const save::model::Train* train);
 
     /// Gives `ride` `trains` trains of `cars` cars of `kind`, named as its first train already is, with their seats.
     /// On `course`, where it has a station, the cars are as many as its shortest station takes (the fewest the kind
     /// allows where even those do not fit), and no train outgrows the track a lift's car carries; a train whose cars
     /// would have no seat gets one more. The trains are as many as the course takes, no more than `most_trains`; a
     /// shuttle runs one. Nothing, and the ride unchanged, when it has no train or no trains or cars are asked for.
-    [[nodiscard]] std::optional<FittedTrains> fit_trains(save::model::Ride& ride, const TrainKind& kind, std::optional<const rct3::park::track::TrackCourse&> course, std::optional<u32> most_trains, i32 trains, i32 cars);
+    [[nodiscard]] std::optional<FittedTrains> fit_trains(save::model::Ride* ride, const TrainKind* kind, std::optional<const rct3::park::track::TrackCourse&> course, std::optional<u32> most_trains, i32 trains, i32 cars);
 
     /// Stands `ride`'s trains, their cars fitted as `fits` has them (by car), on `course`: a coaster's spread over its
     /// stations and blocks from where trains set off, those with no room left out with their seats; a pool slide's
     /// first at the station and the rest past the open end; boats back along their dock from its end. Nothing for a
     /// course that runs no train.
-    void stand_trains(save::model::Ride& ride, const rct3::park::track::TrackCourse& course, std::span<const rct3::park::object::CarFit> fits);
+    void stand_trains(save::model::Ride* ride, const rct3::park::track::TrackCourse* course, std::span<const rct3::park::object::CarFit> fits);
 
 } // namespace rct3::simulation

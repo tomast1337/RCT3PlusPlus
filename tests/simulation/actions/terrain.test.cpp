@@ -130,7 +130,8 @@ TEST_CASE("the ground is shaped where the park owns it, paid by how far its corn
     Park p;
     SUBCASE("a tile raised a unit at each corner")
     {
-        REQUIRE(simulation::actions::apply(p.world, Action { ShapeGround { .cuts = { { .tile = { 0, 0 }, .corners = { 1, 1, 1, 1 } } } } }));
+        const Action action { ShapeGround { .cuts = { { .tile = { 0, 0 }, .corners = { 1, 1, 1, 1 } } } } };
+        REQUIRE(simulation::actions::apply(&p.world, &action));
         CHECK(p.grid.at(0, 0).corners == std::array { 1.0f, 1.0f, 1.0f, 1.0f });
         CHECK(p.state.cash == units::Money { 99'900 });
         REQUIRE(p.changed.ground.size() == 1);
@@ -139,12 +140,14 @@ TEST_CASE("the ground is shaped where the park owns it, paid by how far its corn
     }
     SUBCASE("a step however small is never free")
     {
-        REQUIRE(simulation::actions::apply(p.world, Action { ShapeGround { .cuts = { { .tile = { 0, 0 }, .corners = { 0.01f, 0, 0, 0 } } } } }));
+        const Action action_2 { ShapeGround { .cuts = { { .tile = { 0, 0 }, .corners = { 0.01f, 0, 0, 0 } } } } };
+        REQUIRE(simulation::actions::apply(&p.world, &action_2));
         CHECK(p.state.cash == units::Money { 99'999 });
     }
     SUBCASE("land the park does not own stays")
     {
-        const auto done = simulation::actions::apply(p.world, Action { ShapeGround { .cuts = { { .tile = { 0, 0 }, .corners = { 1, 1, 1, 1 } }, { .tile = { 0, 2 }, .corners = { 1, 1, 1, 1 } } } } });
+        const Action action_3 { ShapeGround { .cuts = { { .tile = { 0, 0 }, .corners = { 1, 1, 1, 1 } }, { .tile = { 0, 2 }, .corners = { 1, 1, 1, 1 } } } } };
+        const auto done = simulation::actions::apply(&p.world, &action_3);
         REQUIRE(!done);
         CHECK(done.error() == Refusal::Forbidden);
         CHECK(p.grid.at(0, 0).corners == std::array { 0.0f, 0.0f, 0.0f, 0.0f });
@@ -153,8 +156,8 @@ TEST_CASE("the ground is shaped where the park owns it, paid by how far its corn
     {
         p.state.cash = units::Money { 50 };
         ActionQueue queue;
-        ask(queue, p.sim, ShapeGround { .cuts = { { .tile = { 0, 0 }, .corners = { 1, 1, 1, 1 } } } });
-        apply_due(queue, p.world);
+        ask(&queue, &p.sim, ShapeGround { .cuts = { { .tile = { 0, 0 }, .corners = { 1, 1, 1, 1 } } } });
+        apply_due(&queue, &p.world);
         CHECK(p.grid.at(0, 0).corners == std::array { 0.0f, 0.0f, 0.0f, 0.0f });
         CHECK(told(p, simulation::park::kCannotPayKey));
     }
@@ -163,19 +166,21 @@ TEST_CASE("the ground is shaped where the park owns it, paid by how far its corn
 TEST_CASE("the ground is painted where the park owns it, for nothing")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { PaintGround { .tiles = { { 0, 0 }, { 0, 2 } }, .surface = 3 } }));
+    const Action action { PaintGround { .tiles = { { 0, 0 }, { 0, 2 } }, .surface = 3 } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.grid.at(0, 0).surface == 3);
     CHECK(p.grid.at(0, 2).surface == 0);
     CHECK(p.state.cash == units::Money { 100'000 });
     SUBCASE("cliffs apart from the surface")
     {
-        REQUIRE(simulation::actions::apply(p.world, Action { PaintGround { .tiles = { { 0, 0 } }, .surface = 2, .cliff = true } }));
+        const Action action_2 { PaintGround { .tiles = { { 0, 0 } }, .surface = 2, .cliff = true } };
+        REQUIRE(simulation::actions::apply(&p.world, &action_2));
         CHECK(p.grid.at(0, 0).cliff_style == 2);
         CHECK(p.grid.at(0, 0).surface == 3);
     }
     SUBCASE("nothing to paint: refused")
     {
-        CHECK(simulation::actions::apply(p.world, Action { PaintGround { .tiles = { { 0, 0 }, { 0, 2 } }, .surface = 3 } }).error() == Refusal::Missing);
+        CHECK(simulation::actions::apply(&p.world, &action).error() == Refusal::Missing);
     }
 }
 
@@ -184,7 +189,8 @@ TEST_CASE("land on sale is bought at the park's price")
     Park p;
     SUBCASE("bought, and the park's fence follows")
     {
-        REQUIRE(simulation::actions::apply(p.world, Action { BuyLand { .tiles = { { 0, 2 }, { 1, 2 } } } }));
+        const Action action { BuyLand { .tiles = { { 0, 2 }, { 1, 2 } } } };
+        REQUIRE(simulation::actions::apply(&p.world, &action));
         CHECK(rct3::park::owned_outright(&p.grid.at(1, 2)));
         CHECK(!rct3::park::owned_outright(&p.grid.at(0, 2)));
         CHECK(p.state.cash == units::Money { 98'000 });
@@ -192,12 +198,14 @@ TEST_CASE("land on sale is bought at the park's price")
     }
     SUBCASE("nothing on sale: refused")
     {
-        CHECK(simulation::actions::apply(p.world, Action { BuyLand { .tiles = { { 0, 2 } } } }).error() == Refusal::Missing);
+        const Action action_2 { BuyLand { .tiles = { { 0, 2 } } } };
+        CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
     }
     SUBCASE("the park cannot pay: refused")
     {
         p.state.cash = units::Money { 1'000 };
-        CHECK(simulation::actions::apply(p.world, Action { BuyLand { .tiles = { { 1, 2 } } } }).error() == Refusal::CannotAfford);
+        const Action action_3 { BuyLand { .tiles = { { 1, 2 } } } };
+        CHECK(simulation::actions::apply(&p.world, &action_3).error() == Refusal::CannotAfford);
         CHECK(!rct3::park::owned_outright(&p.grid.at(1, 2)));
     }
 }
@@ -205,20 +213,22 @@ TEST_CASE("land on sale is bought at the park's price")
 TEST_CASE("water is poured where the ground holds it, and taken away")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { PourWater { .tile = { 1, 1 }, .level = -1 } }));
+    const Action action { PourWater { .tile = { 1, 1 }, .level = -1 } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     REQUIRE(p.water.bodies.size() == 1);
     CHECK(p.changed.ground.back().water);
-    REQUIRE(simulation::actions::apply(p.world, Action { RemoveLake { .tile = { 1, 1 } } }));
+    const Action action_2 { RemoveLake { .tile = { 1, 1 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_2));
     CHECK(p.water.bodies.empty());
     SUBCASE("no lake to take away: refused")
     {
-        CHECK(simulation::actions::apply(p.world, Action { RemoveLake { .tile = { 1, 1 } } }).error() == Refusal::Missing);
+        CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
     }
     SUBCASE("not on land the park does not own, and the park says so")
     {
         ActionQueue queue;
-        ask(queue, p.sim, PourWater { .tile = { 0, 2 }, .level = 1 });
-        apply_due(queue, p.world);
+        ask(&queue, &p.sim, PourWater { .tile = { 0, 2 }, .level = 1 });
+        apply_due(&queue, &p.world);
         CHECK(p.water.bodies.empty());
         CHECK(told(p, kWaterRefused));
     }
@@ -227,6 +237,8 @@ TEST_CASE("water is poured where the ground holds it, and taken away")
 TEST_CASE("waterfalls need lakes at both ends, and to be there to go")
 {
     Park p;
-    CHECK(simulation::actions::apply(p.world, Action { MakeWaterfall { .upper = { 0, 0 }, .lower = { 1, 1 } } }).error() == Refusal::Missing);
-    CHECK(simulation::actions::apply(p.world, Action { RemoveWaterfalls { .tops = { { 1, 2, 3 } } } }).error() == Refusal::Missing);
+    const Action action { MakeWaterfall { .upper = { 0, 0 }, .lower = { 1, 1 } } };
+    CHECK(simulation::actions::apply(&p.world, &action).error() == Refusal::Missing);
+    const Action action_2 { RemoveWaterfalls { .tops = { { 1, 2, 3 } } } };
+    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
 }

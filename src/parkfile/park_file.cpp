@@ -150,7 +150,7 @@ namespace rct3::parkfile
                     return read;
                 world->paths.clear_links();
                 for (const simulation::PathLink& link : links)
-                    world->paths.link(link);
+                    world->paths.link(&link);
                 return { };
             }
             std::expected<void, std::string> result;

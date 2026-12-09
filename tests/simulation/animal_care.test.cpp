@@ -43,8 +43,8 @@ namespace
     {
         for (f32 t = 0; t < seconds; t += 0.25f)
         {
-            step_animals(world, ground, { 0.25f }, messages);
-            step_animal_care(world, sites, { 0.25f }, messages);
+            step_animals(&world, &ground, { 0.25f }, &messages);
+            step_animal_care(&world, sites, { 0.25f }, &messages);
             ++world.tick;
         }
     }
@@ -58,7 +58,8 @@ namespace
     /// A house of kind `kind` in enclosure 0 with its troughs at (5, 5) and its keeper's hut at (9, 9). Returns its keeper.
     entt::entity house_of(SimWorld& world, std::string kind)
     {
-        const entt::entity keeper = add_animal_house(world, { .enclosure = std::optional { 0 }, .troughs = { 5, 0, 5 }, .low = { 4, 4 }, .high = { 6, 6 } }, { 5, 0, 6 });
+        const AnimalHouse animal_house { .enclosure = std::optional { 0 }, .troughs = { 5, 0, 5 }, .low = { 4, 4 }, .high = { 6, 6 } };
+        const entt::entity keeper = add_animal_house(&world, &animal_house, { 5, 0, 6 });
         world.registry.emplace<HouseCare>(world.registry.get<KeeperDuty>(keeper).house, HouseCare { .kind = std::move(kind), .hut = glm::vec3 { 9, 0, 9 } });
         return keeper;
     }
@@ -67,9 +68,10 @@ namespace
     /// its crate.
     entt::entity animal(SimWorld& world, std::string species, std::string house, i32 space, i32 sociability, glm::vec3 at)
     {
-        const entt::entity e = add_animal(world, { .species = std::move(species), .enclosure = std::optional { 0 } }, at);
+        const Animal animal_2 { .species = std::move(species), .enclosure = std::optional { 0 } };
+        const entt::entity e = add_animal(&world, &animal_2, at);
         world.registry.emplace<AnimalCare>(e, AnimalCare { .house = std::move(house), .space = space, .sociability = sociability });
-        (void)open_crate(world, e);
+        (void)open_crate(&world, e);
         return e;
     }
 
@@ -227,7 +229,7 @@ TEST_CASE("animal care: an animal finding every trough of its house taken goes w
     {
         r.get<Animal>(late).job = AnimalJob::Idle;
         r.get<Animal>(late).busy = { };
-        step_animals(world, ground, { 0.25f }, messages);
+        step_animals(&world, &ground, { 0.25f }, &messages);
     }
     CHECK(r.get<Animal>(late).job != AnimalJob::Feeding);
     CHECK(found(world, Finding::HouseFull, late));
@@ -249,7 +251,7 @@ TEST_CASE("animal care: an animal with a cliff between it and its house cannot r
         r.get<Animal>(e).job = AnimalJob::Idle;
         r.get<Animal>(e).busy = { };
         r.get<Pose>(e).position = { 1, 0, 5 };
-        step_animals(world, ground, { 0.25f }, messages);
+        step_animals(&world, &ground, { 0.25f }, &messages);
         CHECK(r.get<Animal>(e).job != AnimalJob::Feeding);
     }
     CHECK(found(world, Finding::CannotReachHouse, e));
@@ -269,7 +271,7 @@ TEST_CASE("animal care: a keeper changing from filling troughs to clearing dung 
     ParkMessages messages;
     for (i32 i = 0; i < 400 && r.valid(d); ++i)
     {
-        step_animals(world, ground, { 0.25f }, messages);
+        step_animals(&world, &ground, { 0.25f }, &messages);
         const KeeperDuty& duty = r.get<KeeperDuty>(keeper);
         if (duty.job == KeeperJob::Swapping)
         {
@@ -297,7 +299,7 @@ TEST_CASE("animal care: a keeper with no hut to reach clears with the tool in ha
     ParkMessages messages;
     for (i32 i = 0; i < 400 && r.valid(d); ++i)
     {
-        step_animals(world, ground, { 0.25f }, messages);
+        step_animals(&world, &ground, { 0.25f }, &messages);
         REQUIRE(r.get<KeeperDuty>(keeper).job != KeeperJob::Swapping);
     }
     CHECK_FALSE(r.valid(d));
@@ -317,7 +319,7 @@ TEST_CASE("animal care: animals of a species differ a little in appetite and soc
     std::vector<i32> appetites;
     for (i32 i = 0; i < 40; ++i)
     {
-        const AnimalCare care = care_for({ .space = 60, .appetite = 8, .sociability = 14 }, "Stable", dice);
+        const AnimalCare care = care_for({ .space = 60, .appetite = 8, .sociability = 14 }, "Stable", &dice);
         CHECK(care.space == 60);
         CHECK(care.house == "Stable");
         CHECK(std::abs(care.appetite - 8) <= kAnimalCareRates.spread);
@@ -327,9 +329,10 @@ TEST_CASE("animal care: animals of a species differ a little in appetite and soc
     CHECK(std::ranges::min(appetites) != std::ranges::max(appetites));
     // A hungrier animal is hungry sooner.
     SimWorld world;
-    const entt::entity big = add_animal(world, { }, { });
-    const entt::entity small = add_animal(world, { }, { });
+    const Animal animal_2;
+    const entt::entity big = add_animal(&world, &animal_2, { });
+    const entt::entity small = add_animal(&world, &animal_2, { });
     world.registry.emplace<AnimalCare>(big, AnimalCare { .appetite = 15 });
     world.registry.emplace<AnimalCare>(small, AnimalCare { .appetite = 5 });
-    CHECK(hungry_after(world.registry, big) < hungry_after(world.registry, small));
+    CHECK(hungry_after(&world.registry, big) < hungry_after(&world.registry, small));
 }

@@ -45,6 +45,6 @@ namespace rct3::simulation
 
     /// Steps `swing` of `part` on by `seconds`, its car's axes in the world `car` (columns: the car's +X, up and
     /// ahead) and the car speeding up at `acceleration` (world, m/s²).
-    void swing_on(Swing& swing, const SwingingPart& part, const glm::mat3& car, glm::vec3 acceleration, f32 seconds);
+    void swing_on(Swing* swing, const SwingingPart* part, const glm::mat3* car, glm::vec3 acceleration, f32 seconds);
 
 } // namespace rct3::simulation

@@ -40,19 +40,19 @@ namespace rct3::simulation
         /// once the next step would leave walkable ground for ground that is not.
         // shortcut: walks straight and stops at whatever keeps it off, a tree or rock between it and its goal included;
         // find a way round once animals get stuck in sight of the player.
-        bool walk_towards(Pose& pose, glm::vec3 goal, units::Pace pace, units::Seconds dt, const AnimalGround& ground, Footing footing = Footing::Anywhere)
+        bool walk_towards(Pose* pose, glm::vec3 goal, units::Pace pace, units::Seconds dt, const AnimalGround* ground, Footing footing = Footing::Anywhere)
         {
-            const glm::vec2 from { pose.position.x, pose.position.z };
+            const glm::vec2 from { pose->position.x, pose->position.z };
             const glm::vec2 to { goal.x, goal.z };
             const f32 left = glm::distance(from, to);
             const f32 step = pace.value * dt.value;
             const glm::vec2 at = left <= step ? to : from + (to - from) * (step / left);
-            if (footing == Footing::Walkable && ground.walkable && ground.walkable(from) && !ground.walkable(at))
+            if (footing == Footing::Walkable && ground->walkable && ground->walkable(from) && !ground->walkable(at))
                 return true;
             if (left > 0)
-                pose.heading.value = math::atan2(to.x - from.x, to.y - from.y);
-            pose.position = { at.x, ground.height ? ground.height(at) : pose.position.y, at.y };
-            pose.walked.value += glm::distance(from, at);
+                pose->heading.value = math::atan2(to.x - from.x, to.y - from.y);
+            pose->position = { at.x, ground->height ? ground->height(at) : pose->position.y, at.y };
+            pose->walked.value += glm::distance(from, at);
             return left <= step;
         }
 
@@ -60,14 +60,14 @@ namespace rct3::simulation
         /// near enough; none when there is none.
         // shortcut: which animals the game lets play together beyond these is unknown (same species or any, young
         // or grown); narrow it once a park shows pairs of different kinds never playing.
-        entt::entity playmate(const entt::registry& r, entt::entity e, const Animal& animal, glm::vec3 at)
+        entt::entity playmate(const entt::registry* r, entt::entity e, const Animal* animal, glm::vec3 at)
         {
             entt::entity best = entt::null;
             f32 nearest = 0;
-            for (const auto [o, other, pose] : r.view<const Animal, const Pose>().each())
+            for (const auto [o, other, pose] : r->view<const Animal, const Pose>().each())
             {
                 const glm::vec3 off = pose.position - at;
-                if (o == e || other.job != AnimalJob::Idle || other.escaped || other.enclosure != animal.enclosure || (other.due && other.due->value <= 0))
+                if (o == e || other.job != AnimalJob::Idle || other.escaped || other.enclosure != animal->enclosure || (other.due && other.due->value <= 0))
                     continue;
                 if (std::abs(off.x) > kRates.play_reach.value || std::abs(off.z) > kRates.play_reach.value || std::abs(off.y) > kRates.play_height.value)
                     continue;
@@ -81,14 +81,14 @@ namespace rct3::simulation
         }
 
         /// A spot to stroll to in `enclosure`, off the houses; nothing when none turns up.
-        std::optional<glm::vec3> stroll_spot(const entt::registry& r, const AnimalGround& ground, std::optional<i32> enclosure, random::RandomState& dice)
+        std::optional<glm::vec3> stroll_spot(const entt::registry* r, const AnimalGround* ground, std::optional<i32> enclosure, random::RandomState* dice)
         {
-            if (!ground.somewhere)
+            if (!ground->somewhere)
                 return std::nullopt;
-            const auto houses = r.view<const AnimalHouse>();
+            const auto houses = r->view<const AnimalHouse>();
             for (i32 i = 0; i < kRates.stroll_tries; ++i)
             {
-                const auto spot = ground.somewhere(enclosure, dice);
+                const auto spot = ground->somewhere(enclosure, *dice);
                 if (!spot)
                     return std::nullopt;
                 const auto on = [&](entt::entity h) {
@@ -101,57 +101,57 @@ namespace rct3::simulation
             return std::nullopt;
         }
 
-        f32 idle_seconds(random::RandomState& dice)
+        f32 idle_seconds(random::RandomState* dice)
         {
-            return static_cast<f32>(random::between(&dice, 1.0, static_cast<f64>(kRates.idle.value)));
+            return static_cast<f32>(random::between(dice, 1.0, static_cast<f64>(kRates.idle.value)));
         }
 
         /// A spot an escaped animal at `at` wanders to, anywhere near.
-        glm::vec3 roam_spot(glm::vec3 at, random::RandomState& dice)
+        glm::vec3 roam_spot(glm::vec3 at, random::RandomState* dice)
         {
-            const auto off = [&] { return static_cast<f32>(random::between(&dice, -static_cast<f64>(kRates.roam.value), static_cast<f64>(kRates.roam.value))); };
+            const auto off = [&] { return static_cast<f32>(random::between(dice, -static_cast<f64>(kRates.roam.value), static_cast<f64>(kRates.roam.value))); };
             return { at.x + off(), 0.0f, at.z + off() };
         }
 
         /// A spot near the mother of the young `animal`, in their enclosure; nothing for an adult, or for a young one
         /// whose mother is gone or lives elsewhere.
-        std::optional<glm::vec3> beside_mother(const entt::registry& r, const AnimalGround& ground, const Animal& animal, random::RandomState& dice)
+        std::optional<glm::vec3> beside_mother(const entt::registry* r, const AnimalGround* ground, const Animal* animal, random::RandomState* dice)
         {
-            if (animal.adult || !r.valid(animal.mother) || !r.all_of<Animal, Pose>(animal.mother) || r.get<const Animal>(animal.mother).enclosure != animal.enclosure)
+            if (animal->adult || !r->valid(animal->mother) || !r->all_of<Animal, Pose>(animal->mother) || r->get<const Animal>(animal->mother).enclosure != animal->enclosure)
                 return std::nullopt;
-            const glm::vec3 at = r.get<const Pose>(animal.mother).position;
-            const auto off = [&] { return static_cast<f32>(random::between(&dice, -static_cast<f64>(kRates.following.value), static_cast<f64>(kRates.following.value))); };
+            const glm::vec3 at = r->get<const Pose>(animal->mother).position;
+            const auto off = [&] { return static_cast<f32>(random::between(dice, -static_cast<f64>(kRates.following.value), static_cast<f64>(kRates.following.value))); };
             const glm::vec3 spot { at.x + off(), 0.0f, at.z + off() };
-            if ((ground.enclosure && ground.enclosure({ spot.x, spot.z }) != animal.enclosure) || (ground.walkable && !ground.walkable({ spot.x, spot.z })))
+            if ((ground->enclosure && ground->enclosure({ spot.x, spot.z }) != animal->enclosure) || (ground->walkable && !ground->walkable({ spot.x, spot.z })))
                 return std::nullopt;
             return spot;
         }
 
-        void rise(units::Share& need, units::Seconds dt, units::Seconds full)
+        void rise(units::Share* need, units::Seconds dt, units::Seconds full)
         {
-            need.value = std::min(1.0f, need.value + dt.value / full.value);
+            need->value = std::min(1.0f, need->value + dt.value / full.value);
         }
     } // namespace
 
-    Dice dice_for(const SimWorld& world, entt::entity e)
+    Dice dice_for(const SimWorld* world, entt::entity e)
     {
-        u64 mix = world.seed.value ^ (u64 { entt::to_integral(e) } << 32);
+        u64 mix = world->seed.value ^ (u64 { entt::to_integral(e) } << 32);
         return { random::seeded(random::Seed { random::split_mix(&mix) }) };
     }
 
-    entt::entity add_animal_house(SimWorld& world, const AnimalHouse& house, glm::vec3 at)
+    entt::entity add_animal_house(SimWorld* world, const AnimalHouse* house, glm::vec3 at)
     {
-        const entt::entity home = world.registry.create();
-        world.registry.emplace<AnimalHouse>(home, house);
+        const entt::entity home = world->registry.create();
+        world->registry.emplace<AnimalHouse>(home, *house);
         return add_keeper(world, home, at);
     }
 
-    entt::entity add_keeper(SimWorld& world, entt::entity home, glm::vec3 at)
+    entt::entity add_keeper(SimWorld* world, entt::entity home, glm::vec3 at)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         const entt::entity keeper = r.create();
         Staff staff { .role = StaffRole::Keeper, .tasks = kClearDungTask | kFillTroughsTask };
-        staff::set_wage_level(staff, staff.wage_level); // Paid as other new staff are
+        staff::set_wage_level(&staff, staff.wage_level); // Paid as other new staff are
         r.emplace<Staff>(keeper, staff);
         r.emplace<Pose>(keeper, Pose { .position = at, .was = at });
         r.emplace<KeeperDuty>(keeper, KeeperDuty { .house = home });
@@ -159,11 +159,11 @@ namespace rct3::simulation
         return keeper;
     }
 
-    entt::entity add_animal(SimWorld& world, const Animal& animal, glm::vec3 at)
+    entt::entity add_animal(SimWorld* world, const Animal* animal, glm::vec3 at)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         const entt::entity e = r.create();
-        Animal a = animal;
+        Animal a = *animal;
         a.job = AnimalJob::Crated;
         a.busy = kRates.crated;
         a.dung_in = kRates.dung;
@@ -175,9 +175,9 @@ namespace rct3::simulation
         return e;
     }
 
-    bool open_crate(SimWorld& world, entt::entity animal)
+    bool open_crate(SimWorld* world, entt::entity animal)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         Animal* a = r.try_get<Animal>(animal);
         if (a == nullptr || a->job != AnimalJob::Crated || r.all_of<Held>(animal) || a->flying.value > 0)
             return false;
@@ -186,9 +186,9 @@ namespace rct3::simulation
         return true;
     }
 
-    bool lift_animal(SimWorld& world, entt::entity animal)
+    bool lift_animal(SimWorld* world, entt::entity animal)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         Animal* a = r.valid(animal) ? r.try_get<Animal>(animal) : nullptr;
         if (a == nullptr || r.all_of<Held>(animal) || a->flying.value > 0)
             return false;
@@ -198,15 +198,15 @@ namespace rct3::simulation
         return true;
     }
 
-    bool set_down_animal(SimWorld& world, entt::entity animal, glm::vec3 at, std::optional<i32> enclosure, std::optional<save::model::ObjectiveSet&> goals)
+    bool set_down_animal(SimWorld* world, entt::entity animal, glm::vec3 at, std::optional<i32> enclosure, std::optional<save::model::ObjectiveSet&> goals)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         if (!r.valid(animal) || !r.all_of<Held, Animal, Pose>(animal))
             return false;
         r.remove<Held>(animal);
         Animal& a = r.get<Animal>(animal);
         if (a.escaped && enclosure && goals)
-            count_capture(*goals);
+            count_capture(&*goals);
         a.enclosure = enclosure;
         a.escaped = a.escaped && !enclosure;
         a.busy = kRates.crated;
@@ -215,9 +215,9 @@ namespace rct3::simulation
         return true;
     }
 
-    bool tranquilise(SimWorld& world, entt::entity animal)
+    bool tranquilise(SimWorld* world, entt::entity animal)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         Animal* a = r.valid(animal) ? r.try_get<Animal>(animal) : nullptr;
         if (a == nullptr || !a->escaped || r.all_of<Held>(animal) || a->job == AnimalJob::Crated || a->job == AnimalJob::Tranquilised || a->job == AnimalJob::AwaitingPickup)
             return false;
@@ -226,9 +226,9 @@ namespace rct3::simulation
         return true;
     }
 
-    entt::entity call_keeper(SimWorld& world, entt::entity house)
+    entt::entity call_keeper(SimWorld* world, entt::entity house)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         const AnimalHouse* called = r.valid(house) ? r.try_get<AnimalHouse>(house) : nullptr;
         if (called == nullptr)
             return entt::null;
@@ -244,13 +244,13 @@ namespace rct3::simulation
                 nearest = k;
         }
         if (nearest != entt::null)
-            r.get<KeeperDuty>(nearest) = { .house = r.get<KeeperDuty>(nearest).house, .job = KeeperJob::Filling, .goal = called->troughs, .target = house, .busy = job_time(r, nearest, KeeperJob::Filling) };
+            r.get<KeeperDuty>(nearest) = { .house = r.get<KeeperDuty>(nearest).house, .job = KeeperJob::Filling, .goal = called->troughs, .target = house, .busy = job_time(&r, nearest, KeeperJob::Filling) };
         return nearest;
     }
 
-    void import_animal_houses(SimWorld& world, std::span<const AnimalHouse> houses, std::span<const KeeperPost> keepers)
+    void import_animal_houses(SimWorld* world, std::span<const AnimalHouse> houses, std::span<const KeeperPost> keepers)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         std::vector<entt::entity> homes;
         for (const AnimalHouse& house : houses)
         {
@@ -276,7 +276,7 @@ namespace rct3::simulation
         }
     }
 
-    void import_animals(SimWorld& world, std::span<const save::model::ZooAnimal> saved, const std::function<std::optional<i32>(glm::vec2)>& enclosure, const std::function<std::string(const save::model::ZooAnimal&)>& name, f32 now, std::span<const save::model::Guest> saved_guests, std::span<const entt::entity> guests)
+    void import_animals(SimWorld* world, std::span<const save::model::ZooAnimal> saved, const std::function<std::optional<i32>(glm::vec2)>& enclosure, const std::function<std::string(const save::model::ZooAnimal&)>& name, f32 now, std::span<const save::model::Guest> saved_guests, std::span<const entt::entity> guests)
     {
         // The park keeps times in calendar units.
         const auto months = [](f32 units) { return units::Seconds { units / save::model::GameClock::kUnitsPerMonth * kAnimalMonth.value }; };
@@ -301,8 +301,9 @@ namespace rct3::simulation
             const std::optional<i32> in = enclosure ? enclosure({ at.x, at.z }) : std::nullopt;
             // The park keeps how fed, watered and in company it is, where we keep how much it wants each.
             const auto share = [](f32 v) { return units::Share { std::clamp(v, 0.0f, 1.0f) }; };
-            const entt::entity e = add_animal(world, { .species = z.species, .name = name(z), .adult = z.is_adult, .male = z.is_male, .enclosure = in, .hunger = share(1 - z.food), .thirst = share(1 - z.drink), .tiredness = share(z.tiredness), .loneliness = share(1 - z.social), .health = share(z.health) }, at);
-            auto& r = world.registry;
+            const Animal animal_2 { .species = z.species, .name = name(z), .adult = z.is_adult, .male = z.is_male, .enclosure = in, .hunger = share(1 - z.food), .thirst = share(1 - z.drink), .tiredness = share(z.tiredness), .loneliness = share(1 - z.social), .health = share(z.health) };
+            const entt::entity e = add_animal(world, &animal_2, at);
+            auto& r = world->registry;
             r.get<Pose>(e).heading.value = r.get<Pose>(e).was_heading.value = math::atan2(z.world[8], z.world[10]);
             Animal& animal = r.get<Animal>(e);
             if (!z.in_crate)
@@ -351,14 +352,14 @@ namespace rct3::simulation
         };
         for (usize i = 0; i < saved.size(); ++i)
         {
-            Animal& animal = world.registry.get<Animal>(placed[i]);
+            Animal& animal = world->registry.get<Animal>(placed[i]);
             animal.mother = entity_of(saved[i].mother);
             animal.father = entity_of(saved[i].father);
             animal.mate = animal.due ? entity_of(saved[i].mate) : entt::null;
         }
     }
 
-    usize import_dung(SimWorld& world, std::span<const save::model::Litter> litter, const std::function<std::optional<i32>(glm::vec2)>& enclosure)
+    usize import_dung(SimWorld* world, std::span<const save::model::Litter> litter, const std::function<std::optional<i32>(glm::vec2)>& enclosure)
     {
         usize added = 0;
         for (const save::model::Litter& l : litter)
@@ -366,18 +367,18 @@ namespace rct3::simulation
             if (l.type < save::model::kFirstDungType || l.state != save::model::LitterState::OnGround)
                 continue;
             const glm::vec3 at { l.position.x, l.position.y, l.position.z };
-            const entt::entity d = world.registry.create();
-            world.registry.emplace<Dung>(d, Dung { .enclosure = enclosure ? enclosure({ at.x, at.z }) : std::nullopt, .size = static_cast<u8>(std::min(l.type - save::model::kFirstDungType, 2)) });
-            world.registry.emplace<Pose>(d, Pose { .position = at, .was = at });
+            const entt::entity d = world->registry.create();
+            world->registry.emplace<Dung>(d, Dung { .enclosure = enclosure ? enclosure({ at.x, at.z }) : std::nullopt, .size = static_cast<u8>(std::min(l.type - save::model::kFirstDungType, 2)) });
+            world->registry.emplace<Pose>(d, Pose { .position = at, .was = at });
             ++added;
         }
         return added;
     }
 
-    usize step_animals(SimWorld& world, const AnimalGround& ground, units::Seconds dt, park::ParkMessages& messages)
+    usize step_animals(SimWorld* world, const AnimalGround* ground, units::Seconds dt, park::ParkMessages* messages)
     {
-        auto& r = world.registry;
-        const f32 now = static_cast<f32>(world.tick) * kTickSeconds;
+        auto& r = world->registry;
+        const f32 now = static_cast<f32>(world->tick) * kTickSeconds;
 
         // 1. What the rest needs: the park's inspector, the houses with their clocks, and the dung in each enclosure.
         // The park's inspector, who tells the player what is wrong; null when it has none.
@@ -394,7 +395,7 @@ namespace rct3::simulation
             for (const auto [h, house] : houses.each())
             {
                 const f32 d = glm::distance(house.troughs, at);
-                if (house.enclosure == enclosure && eats_at(r, animal, h) && (best == entt::null || d < nearest))
+                if (house.enclosure == enclosure && eats_at(&r, animal, h) && (best == entt::null || d < nearest))
                 {
                     best = h;
                     nearest = d;
@@ -423,7 +424,7 @@ namespace rct3::simulation
         for (auto [g, drop, at, visitor] : r.view<Dropped, const Pose, const Visitor>().each())
         {
             const glm::vec2 here { at.position.x, at.position.z };
-            const std::optional<i32> region = ground.enclosure ? ground.enclosure(here) : std::nullopt;
+            const std::optional<i32> region = ground->enclosure ? ground->enclosure(here) : std::nullopt;
             f32 nearest = std::numeric_limits<f32>::max();
             for (const auto [a, animal, danger, pose] : r.view<const Animal, const Danger, const Pose>(entt::exclude<Held>).each())
             {
@@ -483,23 +484,23 @@ namespace rct3::simulation
                 }
 
                 // 2. Where it stands decides its enclosure; in none, it is out. Its needs grow, and its health follows them.
-                const std::optional<i32> standing = ground.enclosure ? ground.enclosure({ pose.position.x, pose.position.z }) : animal.enclosure;
+                const std::optional<i32> standing = ground->enclosure ? ground->enclosure({ pose.position.x, pose.position.z }) : animal.enclosure;
                 if (!standing && !animal.escaped)
                     park::post(messages, { .text_key = std::string(kAnimalEscaped), .subject_name = animal.name });
                 animal.escaped = !standing;
                 animal.enclosure = standing;
-                rise(animal.hunger, dt, hungry_after(r, e));
-                rise(animal.thirst, dt, kRates.thirsty);
+                rise(&animal.hunger, dt, hungry_after(&r, e));
+                rise(&animal.thirst, dt, kRates.thirsty);
                 if (animal.job != AnimalJob::Sleeping)
-                    rise(animal.tiredness, dt, kRates.sleepy);
+                    rise(&animal.tiredness, dt, kRates.sleepy);
                 const auto company = std::ranges::count_if(animals, [&](entt::entity o) {
                     const Animal& other = animals.get<Animal>(o);
                     return o != e && other.enclosure == animal.enclosure && other.species == animal.species && other.job != AnimalJob::Crated;
                 });
-                if (company >= wanted_company(r, e))
+                if (company >= wanted_company(&r, e))
                     animal.loneliness.value = std::max(0.0f, animal.loneliness.value - dt.value / kRates.lonely.value);
                 else
-                    rise(animal.loneliness, dt, kRates.lonely);
+                    rise(&animal.loneliness, dt, kRates.lonely);
                 animal.dung_in.value -= dt.value;
                 if (animal.dung_in.value <= 0 && !animal.escaped)
                 {
@@ -508,7 +509,7 @@ namespace rct3::simulation
                 }
                 // Health sinks while something ails it, and otherwise mends as far as its habitat and company let it.
                 const bool ailing = animal.hunger.value >= 1 || animal.thirst.value >= 1 || dung_over(animal.enclosure) > 0;
-                const f32 most = most_health(r, e).value;
+                const f32 most = most_health(&r, e).value;
                 if (ailing || animal.health.value > most)
                     animal.health.value = std::max(ailing ? 0.0f : most, animal.health.value - dt.value / kRates.sickening.value);
                 else
@@ -519,7 +520,7 @@ namespace rct3::simulation
                 const auto preys_on = [&](const Hunter& hunter, const Animal& prey) { return std::ranges::any_of(hunter.prey, [&](const std::string& p) { return strings::equals_ignoring_case(p, prey.species); }); };
                 const auto ready_to_hunt = [&](const Animal& a) { return a.adult && !a.escaped && (a.job == AnimalJob::Strolling || (a.job == AnimalJob::Idle && a.busy.value <= 0)); };
                 const auto chased = [&](entt::entity prey) { return std::ranges::any_of(hunters, [&](entt::entity h) { return hunters.get<Hunter>(h).quarry == prey; }); };
-                const bool on_walkable = !ground.walkable || ground.walkable({ pose.position.x, pose.position.z });
+                const bool on_walkable = !ground->walkable || ground->walkable({ pose.position.x, pose.position.z });
                 if (!animal.escaped && on_walkable && (animal.job == AnimalJob::Idle || animal.job == AnimalJob::Strolling) && !chased(e) && !std::ranges::contains(killed, e))
                     for (const entt::entity h : hunters)
                     {
@@ -536,7 +537,7 @@ namespace rct3::simulation
                 const auto chaser = std::ranges::find_if(hunters, [&](entt::entity h) { return hunters.get<Hunter>(h).quarry == e; });
                 if (chaser != hunters.end())
                 {
-                    const bool arrived = animal.job == AnimalJob::Strolling && walk_towards(pose, animal.goal, kRates.flee_pace, dt, ground, Footing::Walkable);
+                    const bool arrived = animal.job == AnimalJob::Strolling && walk_towards(&pose, animal.goal, kRates.flee_pace, dt, ground, Footing::Walkable);
                     if (animal.job != AnimalJob::Strolling || arrived)
                     {
                         const glm::vec3 from = r.get<Pose>(*chaser).position;
@@ -544,10 +545,10 @@ namespace rct3::simulation
                         const glm::vec2 here { pose.position.x, pose.position.z };
                         const glm::vec2 straight_on = here + (glm::length(away) > 0 ? glm::normalize(away) : glm::vec2(1, 0)) * kRates.roam.value;
                         // Straight on only while that stays in its enclosure on ground it walks; never out of it.
-                        const bool stays_in = (!ground.enclosure || ground.enclosure(straight_on) == animal.enclosure) && (!ground.walkable || ground.walkable(straight_on));
+                        const bool stays_in = (!ground->enclosure || ground->enclosure(straight_on) == animal.enclosure) && (!ground->walkable || ground->walkable(straight_on));
                         glm::vec2 best = stays_in ? straight_on : here;
-                        for (i32 i = 0; ground.somewhere && i < kRates.stroll_tries; ++i)
-                            if (const auto spot = ground.somewhere(animal.enclosure, dice.state); spot && (i == 0 || glm::distance(*spot, { from.x, from.z }) > glm::distance(best, { from.x, from.z })))
+                        for (i32 i = 0; ground->somewhere && i < kRates.stroll_tries; ++i)
+                            if (const auto spot = ground->somewhere(animal.enclosure, dice.state); spot && (i == 0 || glm::distance(*spot, { from.x, from.z }) > glm::distance(best, { from.x, from.z })))
                                 best = *spot;
                         animal.job = AnimalJob::Strolling;
                         animal.goal = { best.x, 0.0f, best.y };
@@ -567,7 +568,7 @@ namespace rct3::simulation
                     if (hunter->quarry == entt::null && ready_to_hunt(animal))
                     {
                         for (const auto [o, other, at] : r.view<const Animal, const Pose>().each())
-                            if (huntable(o) && !chased(o) && (!ground.walkable || ground.walkable({ at.position.x, at.position.z })) && glm::distance(at.position, pose.position) <= kRates.hunt_reach.value && (hunter->quarry == entt::null || glm::distance(at.position, pose.position) < glm::distance(r.get<Pose>(hunter->quarry).position, pose.position)))
+                            if (huntable(o) && !chased(o) && (!ground->walkable || ground->walkable({ at.position.x, at.position.z })) && glm::distance(at.position, pose.position) <= kRates.hunt_reach.value && (hunter->quarry == entt::null || glm::distance(at.position, pose.position) < glm::distance(r.get<Pose>(hunter->quarry).position, pose.position)))
                                 hunter->quarry = o;
                         if (hunter->quarry != entt::null)
                             r.get<Animal>(hunter->quarry).job = AnimalJob::Idle; // Off what it was doing, to run
@@ -576,7 +577,7 @@ namespace rct3::simulation
                     {
                         animal.job = AnimalJob::Strolling;
                         animal.goal = r.get<Pose>(hunter->quarry).position;
-                        walk_towards(pose, animal.goal, kRates.chase_pace, dt, ground, Footing::Walkable);
+                        walk_towards(&pose, animal.goal, kRates.chase_pace, dt, ground, Footing::Walkable);
                         if (glm::distance(pose.position, animal.goal) <= kRates.pounce.value)
                         {
                             killed.push_back(hunter->quarry);
@@ -626,9 +627,9 @@ namespace rct3::simulation
                         {
                             animal.empty_troughs = 0;
                             if (inspector != entt::null)
-                                tell(r, inspector, Finding::TroughsEmpty, e, now);
+                                tell(&r, inspector, Finding::TroughsEmpty, e, now);
                         }
-                        if (house != nullptr && (animal.hunger.value >= kRates.wants.value || animal.thirst.value >= kRates.wants.value) && (house->food.value > 0 || house->water.value > 0) && welcome_at(r, ground, e, home, inspector, now))
+                        if (house != nullptr && (animal.hunger.value >= kRates.wants.value || animal.thirst.value >= kRates.wants.value) && (house->food.value > 0 || house->water.value > 0) && welcome_at(&r, ground, e, home, inspector, now))
                         {
                             animal.job = AnimalJob::Feeding;
                             animal.goal = house->troughs;
@@ -640,7 +641,7 @@ namespace rct3::simulation
                             animal.goal = house->troughs;
                             animal.busy = kRates.sleeping;
                         }
-                        else if (const entt::entity other = !animal.escaped && random::chance(&dice.state, kRates.play_chance.value) ? playmate(r, e, animal, pose.position) : entt::null; other != entt::null)
+                        else if (const entt::entity other = !animal.escaped && random::chance(&dice.state, kRates.play_chance.value) ? playmate(&r, e, &animal, pose.position) : entt::null; other != entt::null)
                         {
                             // Off to play beside the other, which waits where it stands.
                             Animal& them = r.get<Animal>(other);
@@ -649,14 +650,14 @@ namespace rct3::simulation
                             const f32 far = glm::length(glm::vec2(apart.x, apart.z));
                             // Beside it on this side, or where it stands when that is past the fence.
                             const glm::vec3 beside = far > 0 ? there + apart * (kRates.play_apart.value / far) : pose.position;
-                            animal.goal = !ground.enclosure || ground.enclosure({ beside.x, beside.z }) == animal.enclosure ? beside : pose.position;
+                            animal.goal = !ground->enclosure || ground->enclosure({ beside.x, beside.z }) == animal.enclosure ? beside : pose.position;
                             animal.job = them.job = AnimalJob::Playing;
                             animal.busy = them.busy = kRates.playing;
                             animal.partner = other;
                             them.partner = e;
                             them.goal = there;
                         }
-                        else if (const auto spot = animal.escaped ? std::optional(roam_spot(pose.position, dice.state)) : beside_mother(r, ground, animal, dice.state).or_else([&] { return stroll_spot(r, ground, animal.enclosure, dice.state); }))
+                        else if (const auto spot = animal.escaped ? std::optional(roam_spot(pose.position, &dice.state)) : beside_mother(&r, ground, &animal, &dice.state).or_else([&] { return stroll_spot(&r, ground, animal.enclosure, &dice.state); }))
                         {
                             animal.job = AnimalJob::Strolling;
                             animal.goal = *spot;
@@ -667,15 +668,15 @@ namespace rct3::simulation
                     case AnimalJob::Strolling:
                         if (const f32 off = std::remainder(math::atan2(animal.goal.x - pose.position.x, animal.goal.z - pose.position.z) - pose.heading.value, 2 * std::numbers::pi_v<f32>); std::abs(off) > kRates.facing_slack.value && glm::vec2(animal.goal.x, animal.goal.z) != glm::vec2(pose.position.x, pose.position.z))
                             pose.heading.value += std::copysign(std::min(std::abs(off), kRates.turning.value * dt.value), off);
-                        else if (walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable))
+                        else if (walk_towards(&pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable))
                         {
                             animal.job = AnimalJob::Idle;
-                            animal.busy.value = idle_seconds(dice.state);
+                            animal.busy.value = idle_seconds(&dice.state);
                         }
                         break;
                     case AnimalJob::Feeding:
                     case AnimalJob::Sleeping:
-                        if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable))
+                        if (!walk_towards(&pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable))
                             break;
                         animal.busy.value -= dt.value;
                         if (animal.busy.value > 0)
@@ -697,18 +698,18 @@ namespace rct3::simulation
                             take(house->water, animal.thirst);
                         }
                         animal.job = AnimalJob::Idle;
-                        animal.busy.value = std::max(idle_seconds(dice.state), kRates.getting_up.value);
+                        animal.busy.value = std::max(idle_seconds(&dice.state), kRates.getting_up.value);
                         break;
                     case AnimalJob::Playing:
                     {
-                        if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground))
+                        if (!walk_towards(&pose, animal.goal, kRates.animal_pace, dt, ground))
                             break;
                         const Animal* them = r.valid(animal.partner) ? r.try_get<Animal>(animal.partner) : nullptr;
                         if (them == nullptr || them->job != AnimalJob::Playing || them->partner != e)
                         {
                             animal.job = AnimalJob::Idle;
                             animal.partner = entt::null;
-                            animal.busy.value = idle_seconds(dice.state);
+                            animal.busy.value = idle_seconds(&dice.state);
                             break;
                         }
                         // Facing each other, they play once both stand.
@@ -721,7 +722,7 @@ namespace rct3::simulation
                             break;
                         animal.job = AnimalJob::Idle;
                         animal.partner = entt::null;
-                        animal.busy.value = idle_seconds(dice.state);
+                        animal.busy.value = idle_seconds(&dice.state);
                         break;
                     }
                     case AnimalJob::PlayingWithToy:
@@ -732,10 +733,10 @@ namespace rct3::simulation
                             animal.busy = { };
                         }
                         else if (glm::distance(glm::vec2(pose.position.x, pose.position.z), glm::vec2(animal.goal.x, animal.goal.z)) > kToyRates.touch.value)
-                            walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable);
+                            walk_towards(&pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable);
                         break;
                     case AnimalJob::Birthing:
-                        if (!walk_towards(pose, animal.goal, kRates.animal_pace, dt, ground))
+                        if (!walk_towards(&pose, animal.goal, kRates.animal_pace, dt, ground))
                             break;
                         animal.busy.value -= dt.value;
                         if (animal.busy.value > 0)
@@ -762,7 +763,7 @@ namespace rct3::simulation
             park::post(messages, { .text_key = std::string(kAnimalKilled), .subject_name = dead.name, .place = fell.position });
             for (const auto [g, at, visitor, dice] : r.view<const Pose, const Visitor, const Dice>().each())
                 if (glm::distance(at.position, fell.position) < kRates.seen.value)
-                    think(r, g, ThoughtKind::AnimalKilled, entt::null, now);
+                    think(&r, g, ThoughtKind::AnimalKilled, entt::null, now);
             const entt::entity body = r.create();
             r.emplace<Carcass>(body, Carcass { .species = dead.species, .adult = dead.adult, .male = dead.male, .left = kRates.carcass });
             r.emplace<Pose>(body, Pose { .position = fell.position, .heading = fell.heading, .was = fell.position, .was_heading = fell.heading });
@@ -798,17 +799,17 @@ namespace rct3::simulation
                 }
                 if (animal.due)
                     animal.due->value = std::max(0.0f, animal.due->value - dt.value);
-                if (!animal.adult || !animal.male || animal.job == AnimalJob::Crated || !animal.enclosure || animal.rest.value > 0 || !ground.breeding || !random::chance(&dice.state, dt.value / kRates.courting.value))
+                if (!animal.adult || !animal.male || animal.job == AnimalJob::Crated || !animal.enclosure || animal.rest.value > 0 || !ground->breeding || !random::chance(&dice.state, dt.value / kRates.courting.value))
                     continue;
-                const std::optional<AnimalBreeding> facts = ground.breeding(animal.species);
+                const std::optional<AnimalBreeding> facts = ground->breeding(animal.species);
                 if (!facts || content(animal) < facts->contentment.value)
                     continue;
-                if (ground.tiles)
+                if (ground->tiles)
                 {
-                    i32 left = ground.tiles(*animal.enclosure);
+                    i32 left = ground->tiles(*animal.enclosure);
                     for (const auto [o, other] : r.view<const Animal>().each())
                         if (other.enclosure == animal.enclosure)
-                            left -= other.species == animal.species ? facts->room : ground.breeding(other.species).value_or(AnimalBreeding { }).room;
+                            left -= other.species == animal.species ? facts->room : ground->breeding(other.species).value_or(AnimalBreeding { }).room;
                     if (left < facts->room)
                         continue;
                 }
@@ -850,10 +851,10 @@ namespace rct3::simulation
                                    });
             if (first_son)
                 young.generation = r.get<const Animal>(father).generation + 1;
-            if (ground.name)
-                young.name = ground.name(young, first_son ? std::optional<const Animal&>(r.get<const Animal>(father)) : std::nullopt);
+            if (ground->name)
+                young.name = ground->name(young, first_son ? std::optional<const Animal&>(r.get<const Animal>(father)) : std::nullopt);
             const glm::vec3 beside = at + glm::vec3 { static_cast<f32>(random::between(&dice, -0.5, 0.5)), 0, static_cast<f32>(random::between(&dice, -0.5, 0.5)) };
-            const entt::entity y = add_animal(world, young, beside);
+            const entt::entity y = add_animal(world, &young, beside);
             if (const auto* danger = r.try_get<Danger>(m))
                 r.emplace<Danger>(y, *danger);
             if (const auto* hunter = r.try_get<Hunter>(m))
@@ -876,7 +877,7 @@ namespace rct3::simulation
             her.missed_house = 0;
             her.due.reset();
             her.mate = entt::null;
-            her.rest = ground.breeding ? ground.breeding(her.species).value_or(AnimalBreeding { }).rest : units::Seconds { };
+            her.rest = ground->breeding ? ground->breeding(her.species).value_or(AnimalBreeding { }).rest : units::Seconds { };
         }
 
         // 8. The keepers. Each keeps to the enclosure of their house and fills the troughs of any house in it, as
@@ -888,7 +889,7 @@ namespace rct3::simulation
         };
         const auto covers = [&](entt::entity k, glm::vec3 at) {
             const auto* patrol = r.try_get<staff::Patrol>(k);
-            return patrol == nullptr || patrol->tiles.empty() || std::ranges::contains(patrol->tiles, glm::ivec2(glm::floor((glm::vec2(at.x, at.z) - world.paths.origin) / world.paths.tile_size)));
+            return patrol == nullptr || patrol->tiles.empty() || std::ranges::contains(patrol->tiles, glm::ivec2(glm::floor((glm::vec2(at.x, at.z) - world->paths.origin) / world->paths.tile_size)));
         };
         const auto keepers = r.view<KeeperDuty>();
         const auto being_filled = [&](entt::entity h) { return std::ranges::any_of(keepers, [&](entt::entity k) { return (keepers.get<KeeperDuty>(k).job == KeeperJob::Filling || keepers.get<KeeperDuty>(k).job == KeeperJob::Swapping) && keepers.get<KeeperDuty>(k).target == h; }); };
@@ -920,8 +921,8 @@ namespace rct3::simulation
                         duty.job = KeeperJob::Filling;
                         duty.target = fill;
                         duty.goal = houses.get<AnimalHouse>(fill).troughs;
-                        duty.busy = job_time(r, e, duty.job);
-                        fetch_tool(r, ground, e, inspector, now);
+                        duty.busy = job_time(&r, e, duty.job);
+                        fetch_tool(&r, ground, e, inspector, now);
                         break;
                     }
                     entt::entity nearest = entt::null;
@@ -934,10 +935,10 @@ namespace rct3::simulation
                         duty.job = KeeperJob::Clearing;
                         duty.target = nearest;
                         duty.goal = r.get<Pose>(nearest).position;
-                        duty.busy = job_time(r, e, duty.job);
-                        fetch_tool(r, ground, e, inspector, now);
+                        duty.busy = job_time(&r, e, duty.job);
+                        fetch_tool(&r, ground, e, inspector, now);
                     }
-                    else if (const auto spot = stroll_spot(r, ground, house->enclosure, dice.state))
+                    else if (const auto spot = stroll_spot(&r, ground, house->enclosure, &dice.state))
                     {
                         duty.job = KeeperJob::Strolling;
                         duty.goal = *spot;
@@ -947,18 +948,18 @@ namespace rct3::simulation
                     break;
                 }
                 case KeeperJob::Strolling:
-                    if (walk_towards(pose, duty.goal, kRates.keeper_pace, dt, ground))
+                    if (walk_towards(&pose, duty.goal, kRates.keeper_pace, dt, ground))
                     {
                         duty.job = KeeperJob::Idle;
-                        duty.busy.value = idle_seconds(dice.state);
+                        duty.busy.value = idle_seconds(&dice.state);
                     }
                     break;
                 case KeeperJob::Swapping:
-                    if (!walk_towards(pose, duty.goal, kRates.keeper_pace, dt, ground))
+                    if (!walk_towards(&pose, duty.goal, kRates.keeper_pace, dt, ground))
                         break;
                     duty.busy.value -= dt.value;
                     if (duty.busy.value <= 0)
-                        tool_swapped(r, e);
+                        tool_swapped(&r, e);
                     break;
                 case KeeperJob::Filling:
                 case KeeperJob::Clearing:
@@ -971,7 +972,7 @@ namespace rct3::simulation
                         duty.target = entt::null;
                         break;
                     }
-                    if (!walk_towards(pose, duty.goal, kRates.keeper_pace, dt, ground))
+                    if (!walk_towards(&pose, duty.goal, kRates.keeper_pace, dt, ground))
                         break;
                     duty.busy.value -= dt.value;
                     if (duty.busy.value > 0)
@@ -993,7 +994,7 @@ namespace rct3::simulation
                     }
                     duty.target = entt::null;
                     duty.job = KeeperJob::Idle;
-                    duty.busy.value = idle_seconds(dice.state);
+                    duty.busy.value = idle_seconds(&dice.state);
                     break;
                 }
             }
@@ -1019,14 +1020,14 @@ namespace rct3::simulation
                         reach = reach || covers(k, house.troughs);
                     }
                 if (!any)
-                    tell(r, inspector, Finding::NoKeeperCanReach, h, now);
+                    tell(&r, inspector, Finding::NoKeeperCanReach, h, now);
                 else if (!reach)
-                    tell(r, inspector, Finding::KeeperBadZones, h, now);
+                    tell(&r, inspector, Finding::KeeperBadZones, h, now);
             }
             if ((r.get<const Staff>(inspector).tasks & kGalleriesTask) != 0 && dung_over(house.enclosure) > 0 && !std::ranges::contains(dung_told, *house.enclosure))
             {
                 dung_told.push_back(*house.enclosure);
-                tell(r, inspector, Finding::TooMuchDung, h, now);
+                tell(&r, inspector, Finding::TooMuchDung, h, now);
             }
         }
         return changed;

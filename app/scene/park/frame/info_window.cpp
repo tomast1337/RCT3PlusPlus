@@ -236,11 +236,11 @@ namespace rct3::scene::park::frame
         else if (change && scene->shown_prop && (change->id == ui::screens::info::kPassportStampsControl || change->id == ui::screens::info::kPassportGiftControl) && scene->sim.registry.ctx().contains<simulation::PassportRules>())
         {
             // The rules are the park's, whichever post's window sets them.
-            const auto gifts = simulation::passport_gifts(scene->carried);
+            const auto gifts = simulation::passport_gifts(&scene->carried);
             if (change->id == ui::screens::info::kPassportStampsControl)
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetPassportRules { .stamps = static_cast<u32>(std::clamp<i32>(change->value, 1, static_cast<i32>(simulation::kTuning.surroundings.most_stamps))) });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetPassportRules { .stamps = static_cast<u32>(std::clamp<i32>(change->value, 1, static_cast<i32>(simulation::kTuning.surroundings.most_stamps))) });
             else if (change->value >= 0 && std::cmp_less(change->value, gifts.size()))
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetPassportRules { .gift = gifts[static_cast<usize>(change->value)]->symbol });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetPassportRules { .gift = gifts[static_cast<usize>(change->value)]->symbol });
             scene->info_after_actions = true;
         }
         else if (const entt::entity home = change && scene->shown_prop ? animal_house_of(scene, &scene->objects[scene->shown_prop->value]) : entt::null; home != entt::null)
@@ -249,9 +249,9 @@ namespace rct3::scene::park::frame
             if (change->id == ui::screens::info::kHouseLocateControl)
                 scene->camera.target = house.troughs;
             else if (change->id == ui::screens::info::kHouseCallKeeperControl)
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::CallKeeper { .house = house.object });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::CallKeeper { .house = house.object });
             else if (change->id == ui::screens::info::kHouseScheduleControl && change->value >= 0 && change->value <= std::to_underlying(simulation::FeedingSchedule::Often))
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::FeedAnimals { .house = house.object, .schedule = static_cast<simulation::FeedingSchedule>(change->value) });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::FeedAnimals { .house = house.object, .schedule = static_cast<simulation::FeedingSchedule>(change->value) });
         }
         else if (const auto room = change && scene->shown_prop ? pool_room(scene, &scene->objects[scene->shown_prop->value]) : std::nullopt)
         {
@@ -274,7 +274,7 @@ namespace rct3::scene::park::frame
             const auto edit = std::ranges::find(kEdits, change->id, &std::pair<i32, PoolEdit>::first);
             if (change->id == ui::screens::info::kPoolDeleteRoomControl)
             {
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::RemovePoolRoom { .room = at });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::RemovePoolRoom { .room = at });
                 scene->shown_prop.reset();
                 info->hide();
             }
@@ -283,10 +283,10 @@ namespace rct3::scene::park::frame
             else if (change->id == ui::screens::info::kPoolLocateControl)
             {
                 const auto model = scene->models.find(rct3::park::object::model_ref(&o));
-                scene->camera.target = glm::vec3(rct3::park::object::placed_transform(&o, model == scene->models.end() ? nullptr : &model->second, &scene->grid, scene->fitted)[3]);
+                scene->camera.target = glm::vec3(rct3::park::object::placed_transform(&o, model == scene->models.end() ? nullptr : &model->second, &scene->grid, &scene->fitted)[3]);
             }
             else if (edit != kEdits.end())
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::ChangePoolComplex { .room = at, .edit = edit->second, .value = change->value, .text = strings::to_utf8(change->text) });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::ChangePoolComplex { .room = at, .edit = edit->second, .value = change->value, .text = strings::to_utf8(change->text) });
             else
                 open_prop(scene, info, *scene->shown_prop, assets, options, scene->prop_tab);
         }
@@ -295,13 +295,13 @@ namespace rct3::scene::park::frame
             if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Locate))
                 scene->camera.target = scene->sim.registry.get<simulation::Pose>(*scene->shown_animal).position;
             else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Remove))
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::RemoveToy { .toy = *scene->shown_animal });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::RemoveToy { .toy = *scene->shown_animal });
         }
         else if (change && scene->shown_animal && scene->sim.registry.valid(*scene->shown_animal) && scene->sim.registry.all_of<simulation::Animal>(*scene->shown_animal))
         {
             // A blank name keeps the old one, as a person's does.
             if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Name))
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::RenameAnimal { .animal = *scene->shown_animal, .name = strings::to_utf8(change->text) });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::RenameAnimal { .animal = *scene->shown_animal, .name = strings::to_utf8(change->text) });
             else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Locate))
                 scene->camera.target = scene->sim.registry.get<simulation::Pose>(*scene->shown_animal).position;
             else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Camera))
@@ -316,7 +316,7 @@ namespace rct3::scene::park::frame
             else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Move))
                 (void)pick_up_animal(scene, *scene->shown_animal); // Its window shows it in its crate on the next frame
             else if (change->id == ui::screens::info::animal_control(ui::screens::info::AnimalControl::Fee))
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetAdoptionFee { .animal = *scene->shown_animal, .fee = { change->value } });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetAdoptionFee { .animal = *scene->shown_animal, .fee = { change->value } });
         }
         else if (change && !scene->shown_party.empty())
         {
@@ -329,10 +329,10 @@ namespace rct3::scene::park::frame
             {
                 // Only those walking in the park; riders are left be.
                 if (!pick_up_person(scene, *scene->shown_person) && (scene->shown_people[*scene->shown_person].guest == entt::null || scene->sim.registry.all_of<simulation::Left>(scene->shown_people[*scene->shown_person].guest)))
-                    simulation::park::post(scene->park.messages, { .text_key = "Pincer_NotOwned" });
+                    simulation::park::post(&scene->park.messages, { .text_key = "Pincer_NotOwned" });
             }
             else if (const ShownPerson& p = scene->shown_people[*scene->shown_person]; change->id == ui::screens::info::person_control(ui::screens::info::PersonControl::Sack) && p.staff && p.saved < scene->people.staff.size())
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::FireStaff { .worker = scene->people.staff[p.saved].person.id });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::FireStaff { .worker = scene->people.staff[p.saved].person.id });
             else if (change_person(scene, *scene->shown_person, &*change))
             {
                 show_info_page(scene, info, assets, options);
@@ -353,7 +353,7 @@ namespace rct3::scene::park::frame
             const auto scenery_facts = prop_facts(scene, *scene->shown_prop, &*assets->strings);
             const std::vector<usize> slots = ui::screens::info::scenery_paint_slots(&scenery_facts);
             if (paint->pot < slots.size())
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PaintObject { .object = scene->objects[scene->shown_prop->value].id, .slot = slots[paint->pot], .colour = static_cast<i32>(paint->colour) });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PaintObject { .object = scene->objects[scene->shown_prop->value].id, .slot = slots[paint->pot], .colour = static_cast<i32>(paint->colour) });
         }
         if (const auto tab = info->take_picked(); tab && scene->shown_prop)
         {
@@ -407,7 +407,7 @@ namespace rct3::scene::park::frame
             // the change applies.
             const std::vector<ui::screens::info::StateChoice> states = ui::screens::info::state_choices(ui::screens::info::AttractionKind::Stall);
             if (choice->choice < states.size())
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::ChangePoolComplex { .room = { scene->pools.rooms[*room].col, scene->pools.rooms[*room].row }, .edit = simulation::actions::PoolEdit::Open, .value = states[choice->choice].state == save::model::AttractionState::Open ? 1 : 0 });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::ChangePoolComplex { .room = { scene->pools.rooms[*room].col, scene->pools.rooms[*room].row }, .edit = simulation::actions::PoolEdit::Open, .value = states[choice->choice].state == save::model::AttractionState::Open ? 1 : 0 });
             open_prop(scene, info, *scene->shown_prop, assets, options, scene->prop_tab);
         }
         if (choice && scene->shown)
@@ -419,7 +419,7 @@ namespace rct3::scene::park::frame
             {
                 const save::model::AttractionState state = states[choice->choice].state;
                 scene->refusal.clear();
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetAttractionState { .attraction = common->id, .state = state });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetAttractionState { .attraction = common->id, .state = state });
                 scene->info_after_actions = true;
                 open_info(scene, info, *scene->shown, assets, options);
             }

@@ -30,7 +30,7 @@ namespace
     void run(Swing& swing, const SwingingPart& part, glm::vec3 acceleration, f32 seconds)
     {
         for (f32 t = 0; t < seconds; t += 0.05f)
-            swing_on(swing, part, kLevel, acceleration, 0.05f);
+            swing_on(&swing, &part, &kLevel, acceleration, 0.05f);
     }
 } // namespace
 
@@ -92,7 +92,7 @@ TEST_CASE("a swinging part swings no further than its furthest angle, and turns 
     Swing swing;
     for (i32 k = 0; k < 400; ++k)
     {
-        swing_on(swing, part, kLevel, { 20, 0, 0 }, 0.05f);
+        swing_on(&swing, &part, &kLevel, { 20, 0, 0 }, 0.05f);
         CHECK(std::abs(swing.angle.value) <= 0.3f + 1e-6f);
         CHECK(std::abs(swing.rate.value) <= 0.5f + 1e-6f);
     }
@@ -105,7 +105,7 @@ TEST_CASE("a swinging part's bearing friction stops a slow swing dead rather tha
     part.damping = { };
     part.friction = 0.5f;
     Swing swing { .angle = { 0.05f }, .rate = { 0.01f } };
-    swing_on(swing, part, kLevel, glm::vec3(0.0f), 0.05f);
+    swing_on(&swing, &part, &kLevel, glm::vec3(0.0f), 0.05f);
     CHECK(swing.rate.value == 0);
 }
 
@@ -122,7 +122,7 @@ TEST_CASE("a part swinging forward and back swings back as its car speeds up, an
     Swing still;
     const glm::mat3 climbing(glm::rotate(glm::mat4(1.0f), -0.4f, glm::vec3(1, 0, 0)));
     for (i32 k = 0; k < 100; ++k)
-        swing_on(still, part, climbing, glm::vec3(0.0f), 0.05f);
+        swing_on(&still, &part, &climbing, glm::vec3(0.0f), 0.05f);
     CHECK(still.angle.value == doctest::Approx(0));
 }
 
@@ -133,7 +133,7 @@ TEST_CASE("a part sprung to its car rests on the car, banked with it")
     Swing swing;
     const glm::mat3 banked(glm::rotate(glm::mat4(1.0f), 0.5f, glm::vec3(0, 0, 1)));
     for (i32 k = 0; k < 400; ++k)
-        swing_on(swing, part, banked, glm::vec3(0.0f), 0.05f);
+        swing_on(&swing, &part, &banked, glm::vec3(0.0f), 0.05f);
     // Gravity pulls it towards straight down, half a radian off the car's own down; the spring holds it near the car.
     CHECK(std::abs(swing.angle.value) < 0.5f);
     CHECK(std::abs(swing.angle.value) > 0.01f);

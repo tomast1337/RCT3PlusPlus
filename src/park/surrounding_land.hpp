@@ -20,6 +20,7 @@
 // down to it over kShorePoints edge points, under the same water, so the shore is a slope and not a wall.
 #pragma once
 
+#include "core/empty.hpp"
 #include "core/types.hpp"
 #include "park/terrain_mesh.hpp"
 #include "save/model/world.hpp"
@@ -63,7 +64,7 @@ namespace rct3::park
         std::vector<f32> shore;
     };
 
-    [[nodiscard]] LandRings land_rings(const save::model::TerrainGrid* grid, save::model::WaterLayer water = { });
+    [[nodiscard]] LandRings land_rings(const save::model::TerrainGrid* grid, const save::model::WaterLayer* water = &core::kEmpty<save::model::WaterLayer>);
 
     /// The land's height at world (x, z) beyond the map's edge, between its points. Nothing on the map, past
     /// the land's reach, or under the sea or the water by its shore.
@@ -74,6 +75,6 @@ namespace rct3::park
 
     /// The land round `grid`, batched by surface as terrain_mesh's ground is, and the sea where `water` goes
     /// on past the edge. Empty for an empty grid.
-    [[nodiscard]] TerrainMesh surrounding_land(const save::model::TerrainGrid* grid, save::model::WaterLayer water = { });
+    [[nodiscard]] TerrainMesh surrounding_land(const save::model::TerrainGrid* grid, const save::model::WaterLayer* water = &core::kEmpty<save::model::WaterLayer>);
 
 } // namespace rct3::park

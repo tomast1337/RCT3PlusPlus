@@ -17,11 +17,11 @@
 namespace rct3::simulation::park
 {
 
-    save::model::LedgerPeriod& ledger_month(save::model::Finance& finance, std::optional<i64>& kept, const save::model::CalendarDate& date)
+    save::model::LedgerPeriod& ledger_month(save::model::Finance* finance, std::optional<i64>& kept, const save::model::CalendarDate* date)
     {
         constexpr auto kMonthsPerYear = static_cast<i64>(save::model::GameClock::kUnitsPerYear / save::model::GameClock::kUnitsPerMonth);
-        const i64 month = date.year * kMonthsPerYear + date.month;
-        auto& ledger = finance.ledger;
+        const i64 month = date->year * kMonthsPerYear + date->month;
+        auto& ledger = finance->ledger;
         if (ledger.empty())
             ledger.emplace_back();
         for (i64 n = std::min<i64>(month - kept.value_or(month), save::model::kKeptMonths); n > 0; --n)
@@ -30,7 +30,7 @@ namespace rct3::simulation::park
             const save::model::LedgerPeriod& before = ledger.front();
             // The month ending joins the all-time total, which the goal on profit from selling animals counts.
             // shortcut: only the animal lines are carried into the total; carry the rest once something reads them.
-            save::model::LedgerPeriod& total = finance.cumulative ? *finance.cumulative : finance.cumulative.emplace();
+            save::model::LedgerPeriod& total = finance->cumulative ? *finance->cumulative : finance->cumulative.emplace();
             const auto add = [](save::model::AnimalSpending& to, const save::model::AnimalSpending& from) {
                 to.purchase_sale += from.purchase_sale;
                 to.food += from.food;
@@ -56,23 +56,23 @@ namespace rct3::simulation::park
         return ledger.front();
     }
 
-    void cannot_pay(ParkState& park)
+    void cannot_pay(ParkState* park)
     {
-        if (std::ranges::none_of(park.messages.list, [](const ParkMessage& m) { return m.text_key == kCannotPayKey && m.age.value < kCannotPayGap.value; }))
-            post(park.messages, { .text_key = std::string(kCannotPayKey) });
+        if (std::ranges::none_of(park->messages.list, [](const ParkMessage& m) { return m.text_key == kCannotPayKey && m.age.value < kCannotPayGap.value; }))
+            post(&park->messages, { .text_key = std::string(kCannotPayKey) });
     }
 
-    bool book(ParkState& park, save::model::Finance& finance, std::optional<i64>& kept, units::Money cost, LedgerLine line, Charge charge, std::string_view species)
+    bool book(ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, units::Money cost, LedgerLine line, Charge charge, std::string_view species)
     {
-        if (!park.cash)
+        if (!park->cash)
             return true;
-        if (charge == Charge::IfAffordable && cost > units::Money { } && *park.cash < cost)
+        if (charge == Charge::IfAffordable && cost > units::Money { } && *park->cash < cost)
         {
             cannot_pay(park);
             return false;
         }
-        *park.cash -= cost;
-        save::model::LedgerPeriod& p = ledger_month(finance, kept, park.date);
+        *park->cash -= cost;
+        save::model::LedgerPeriod& p = ledger_month(finance, kept, &park->date);
         const auto c = static_cast<i32>(cost.value); // The ledger keeps 32-bit counters, as the park file does
         switch (line)
         {
@@ -160,30 +160,30 @@ namespace rct3::simulation::park
         return true;
     }
 
-    units::Money loan_step(const ParkState& park, units::Money max_loan, LoanMove move)
+    units::Money loan_step(const ParkState* park, units::Money max_loan, LoanMove move)
     {
-        if (!park.cash)
+        if (!park->cash)
             return { };
         if (move == LoanMove::Borrow)
-            return std::clamp(max_loan - park.loan, units::Money { }, kLoanStep);
-        const units::Money step = std::clamp(park.loan, units::Money { }, kLoanStep);
-        return *park.cash >= step ? step : units::Money { };
+            return std::clamp(max_loan - park->loan, units::Money { }, kLoanStep);
+        const units::Money step = std::clamp(park->loan, units::Money { }, kLoanStep);
+        return *park->cash >= step ? step : units::Money { };
     }
 
-    bool change_loan(ParkState& park, units::Money max_loan, LoanMove move)
+    bool change_loan(ParkState* park, units::Money max_loan, LoanMove move)
     {
         const units::Money step = loan_step(park, max_loan, move);
         if (step == units::Money { })
             return false;
-        *park.cash += move == LoanMove::Borrow ? step : -step;
-        park.loan += move == LoanMove::Borrow ? step : -step;
+        *park->cash += move == LoanMove::Borrow ? step : -step;
+        park->loan += move == LoanMove::Borrow ? step : -step;
         return true;
     }
 
-    units::Money park_value(i32 guests, const save::model::RideModel& rides)
+    units::Money park_value(i32 guests, const save::model::RideModel* rides)
     {
         f32 worth = 0;
-        for (const save::model::Ride& ride : rides.rides)
+        for (const save::model::Ride& ride : rides->rides)
             if (ride.kind != save::model::RideKind::Special && ride.kind != save::model::RideKind::Gallery && !ride.base.demolished && ride.base.state == save::model::AttractionState::Open && ride.assessment.valid)
                 worth += ride.assessment.excitement * ride.assessment.excitement;
         return { std::max(guests, 0) * kTuning.park_value.per_guest.value + std::llround(worth * static_cast<f32>(kTuning.park_value.per_excitement.value)) };
@@ -199,9 +199,9 @@ namespace rct3::simulation::park
         return { std::llround(static_cast<f64>(build_cost.value) * (tracked ? kTuning.charges.tracked_running_share : kTuning.charges.flat_running_share)) };
     }
 
-    void step_charges(SimWorld& world)
+    void step_charges(SimWorld* world)
     {
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
         for (const auto [e, a] : r.view<const Attraction>().each())
         {
             TakingsRate& rate = r.get_or_emplace<TakingsRate>(e);

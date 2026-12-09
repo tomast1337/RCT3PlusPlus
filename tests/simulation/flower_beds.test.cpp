@@ -16,7 +16,8 @@ namespace
     /// A bed on the tile at `col`, `row`, holding `water` of 300.
     entt::entity bed(Sandbox& park, i32 col, i32 row, f32 water)
     {
-        return add_flower_bed(park.world(), rct3::save::model::PlacedObject { .id = 7, .col = col, .row = row }, 300, water);
+        const rct3::save::model::PlacedObject placed_object { .id = 7, .col = col, .row = row };
+        return add_flower_bed(&park.world(), &placed_object, 300, water);
     }
 } // namespace
 

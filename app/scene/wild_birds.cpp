@@ -79,7 +79,7 @@ namespace rct3::scene
             const auto& model = bird.kind == simulation::BirdKind::Duck ? drawn.duck : drawn.gull;
             if (!model)
                 continue;
-            const simulation::Pose at = simulation::between_steps(pose, scene->sim_time / simulation::kTickSeconds);
+            const simulation::Pose at = simulation::between_steps(&pose, scene->sim_time / simulation::kTickSeconds);
             const f32 offset = static_cast<f32>(entt::to_entity(e)) * kMotionSpread;
             const f32 clock = scene->park_clock + offset;
             const rct3::park::BirdMotion motion = motion_of(&bird, clock);

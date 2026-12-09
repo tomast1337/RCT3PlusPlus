@@ -33,12 +33,12 @@ namespace rct3::simulation
         }
 
         /// The features named in `object`, as numbers; an error for a name the model does not know.
-        std::expected<RatingFeatures, std::string> read_features(const config::Json& object, std::string_view what)
+        std::expected<RatingFeatures, std::string> read_features(const config::Json* object, std::string_view what)
         {
             RatingFeatures out { };
-            if (!object.is_object())
+            if (!object->is_object())
                 return std::unexpected(std::format("{} is not an object", what));
-            for (const auto& [name, value] : object.items())
+            for (const auto& [name, value] : object->items())
             {
                 const auto at = feature_index(name);
                 if (!at)
@@ -66,7 +66,7 @@ namespace rct3::simulation
             return std::unexpected("needs features and families");
         // Every feature has a cap; one left out reads as no cap.
         model.caps.fill(std::numeric_limits<f32>::max());
-        const auto caps = read_features((*root)["features"], "features");
+        const auto caps = read_features(&(*root)["features"], "features");
         if (!caps)
             return std::unexpected(caps.error());
         for (const auto& [name, _] : (*root)["features"].items())
@@ -93,7 +93,7 @@ namespace rct3::simulation
             {
                 if (!family.contains(kRatingNames[k]))
                     continue;
-                const auto weights = read_features(family[kRatingNames[k]], std::format("{} {}", name, kRatingNames[k]));
+                const auto weights = read_features(&family[kRatingNames[k]], std::format("{} {}", name, kRatingNames[k]));
                 if (!weights)
                     return std::unexpected(weights.error());
                 out.weights[k] = *weights;
@@ -115,32 +115,32 @@ namespace rct3::simulation
         return model;
     }
 
-    RatingFeatures rating_features(const save::model::TestResults& t)
+    RatingFeatures rating_features(const save::model::TestResults* t)
     {
         return {
-            1, t.max_speed, t.average_speed, t.ride_time.value, t.ride_length.value, std::max(t.max_positive_vertical / kGravity.value - 1, 0.0f), std::abs(t.max_negative_vertical) / kGravity.value, std::abs(t.max_lateral) / kGravity.value, t.air_time.value, static_cast<f32>(t.drop_count), t.highest_drop.value, static_cast<f32>(t.inversion_count), static_cast<f32>(t.lift_hill_count),
+            1, t->max_speed, t->average_speed, t->ride_time.value, t->ride_length.value, std::max(t->max_positive_vertical / kGravity.value - 1, 0.0f), std::abs(t->max_negative_vertical) / kGravity.value, std::abs(t->max_lateral) / kGravity.value, t->air_time.value, static_cast<f32>(t->drop_count), t->highest_drop.value, static_cast<f32>(t->inversion_count), static_cast<f32>(t->lift_hill_count),
         };
     }
 
     // An approximation of the original's ratings, not a copy: weights fitted to saved parks, so expect a ride's
     // ratings to differ from what the same ride showed in the original game.
-    Ratings rate(const RatingModel& model, std::string_view type, const save::model::TestResults& test)
+    Ratings rate(const RatingModel* model, std::string_view type, const save::model::TestResults* test)
     {
         const auto in = [&](const RatingModel::Family& f) { return std::ranges::any_of(f.types, [&](const std::string& t) { return same_ignoring_case(t, type); }); };
-        auto family = std::ranges::find_if(model.families, in);
-        if (family == model.families.end())
-            family = std::ranges::find(model.families, kFallbackFamily, &RatingModel::Family::name);
-        if (family == model.families.end())
+        auto family = std::ranges::find_if(model->families, in);
+        if (family == model->families.end())
+            family = std::ranges::find(model->families, kFallbackFamily, &RatingModel::Family::name);
+        if (family == model->families.end())
             return { };
         const RatingFeatures raw = rating_features(test);
         std::array<f32, 3> sums { };
         for (usize k = 0; k < sums.size(); ++k)
             for (usize i = 0; i < raw.size(); ++i)
-                sums[k] += family->weights[k][i] * std::min(raw[i], model.caps[i]);
+                sums[k] += family->weights[k][i] * std::min(raw[i], model->caps[i]);
         Ratings r { std::max(sums[0], 0.0f), std::max(sums[1], 0.0f), std::max(sums[2], 0.0f) };
-        for (const f32 bound : model.penalty_bounds)
+        for (const f32 bound : model->penalty_bounds)
             if (r.intensity >= bound)
-                r.excitement *= model.penalty_keep;
+                r.excitement *= model->penalty_keep;
         return r;
     }
 
@@ -168,12 +168,12 @@ namespace rct3::simulation
                 t.highest_drop.value = std::max(t.highest_drop.value, top - last);
             }
         };
-        std::vector<Carriage> carriages = carriages_of(c);
+        std::vector<Carriage> carriages = carriages_of(&c);
         for (i32 step = 1; static_cast<f32>(step) * kStep <= most; ++step)
         {
             const f32 time = static_cast<f32>(step) * kStep;
-            lower_carriages(c, carriages, kStep);
-            const bool back = drive(c, kStep, std::numeric_limits<f32>::infinity(), carriages);
+            lower_carriages(&c, carriages, kStep);
+            const bool back = drive(&c, kStep, std::numeric_limits<f32>::infinity(), carriages);
             t.max_speed = std::max(t.max_speed, std::abs(c.speed));
             const f32 h = height();
             if (first || h > last)

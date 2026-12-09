@@ -63,9 +63,9 @@ namespace rct3::simulation
         Sandbox& queue(glm::ivec2 from, glm::ivec2 to, i32 level = 0);
 
         entt::entity shop(std::string name, Product product, glm::ivec2 entrance, i64 price, i32 level = 0);
-        entt::entity flat_ride(std::string name, glm::ivec2 entrance, i64 price, const RideSetup& setup = { }, i32 level = 0);
+        entt::entity flat_ride(std::string name, glm::ivec2 entrance, i64 price, RideSetup setup = { }, i32 level = 0);
         /// A guest standing on the path tile `at`, wandering.
-        entt::entity guest(glm::ivec2 at, const GuestSetup& setup = { }, i32 level = 0);
+        entt::entity guest(glm::ivec2 at, GuestSetup setup = { }, i32 level = 0);
         /// A bench, sign or bin standing on the path tile `at`; a bin holds `capacity` pieces of rubbish.
         entt::entity item(PathItemKind kind, glm::ivec2 at, f32 capacity = 40, i32 level = 0);
         /// A member of staff on the path tile `at`, walking the paths at their work.
@@ -73,7 +73,7 @@ namespace rct3::simulation
         /// `count` pieces of litter lying on the path tile `at`.
         Sandbox& litter(glm::ivec2 at, i32 count = 1, i32 level = 0);
         /// Makes `members` a party led by the first; the others follow.
-        entt::entity party(const std::vector<entt::entity>& members);
+        entt::entity party(const std::vector<entt::entity>* members);
 
         void run(u32 ticks);
         void run_seconds(f32 seconds);

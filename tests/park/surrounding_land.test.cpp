@@ -184,7 +184,7 @@ TEST_CASE("water over the ground at the edge goes on out as a sea, with the land
     for (u8 c = 0; c < 16; ++c)
         for (u8 t = 0; t < 2; ++t)
             lake.tris.push_back({ .col = c, .row = 0, .triangle = t });
-    const LandRings rings = land_rings(&g, water);
+    const LandRings rings = land_rings(&g, &water);
     CHECK(rings.sea[1] == 3);
     CHECK(std::isnan(rings.sea[20]));
     // The land beside it comes down to it over the next few points round the corner, under its water.
@@ -196,7 +196,7 @@ TEST_CASE("water over the ground at the edge goes on out as a sea, with the land
     CHECK_FALSE(land_height(&rings, &g, 30, -50)); // Out at sea: no land for trees
     CHECK(land_height(&rings, &g, 30, 64 + 50));
 
-    const TerrainMesh m = surrounding_land(&g, water);
+    const TerrainMesh m = surrounding_land(&g, &water);
     REQUIRE_FALSE(m.water.empty());
     CHECK(m.water.size() % 3 == 0);
     CHECK(std::ranges::all_of(m.water, [](const WaterVertex& v) { return v.position.y == 3 && v.position.z < 64; }));

@@ -38,14 +38,14 @@ namespace rct3::simulation
     namespace
     {
         /// What a guest does once let go by a ride: a party member waits for the rest, others wander on.
-        Errand after_ride(const entt::registry& r, entt::entity guest, entt::entity ride)
+        Errand after_ride(const entt::registry* r, entt::entity guest, entt::entity ride)
         {
             // Out of a pool slide's queue, a swimmer swims on.
-            if (const auto* swimmer = r.try_get<Swimmer>(guest); swimmer != nullptr && r.valid(swimmer->room))
+            if (const auto* swimmer = r->try_get<Swimmer>(guest); swimmer != nullptr && r->valid(swimmer->room))
                 return { .kind = ErrandKind::Swimming, .target = swimmer->room };
-            if (r.all_of<Member>(guest))
+            if (r->all_of<Member>(guest))
             {
-                const Errand& was = r.get<Errand>(guest);
+                const Errand& was = r->get<Errand>(guest);
                 return { .kind = ErrandKind::Waiting, .target = ride, .station = was.station, .off = was.off };
             }
             return { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
@@ -122,72 +122,72 @@ namespace rct3::simulation
         return room;
     }
 
-    bool departs(const Departure& departure, usize riders, usize capacity, f32 waited)
+    bool departs(const Departure* departure, usize riders, usize capacity, f32 waited)
     {
-        if (departure.min_wait && waited < departure.min_wait->value)
+        if (departure->min_wait && waited < departure->min_wait->value)
             return false;
-        if (departure.max_wait && waited >= departure.max_wait->value)
+        if (departure->max_wait && waited >= departure->max_wait->value)
             return true;
         // Quarters of the seats it waits for, the odd seat left over; any load is one rider.
-        const auto quarters = 4 - static_cast<usize>(departure.wait_for);
+        const auto quarters = 4 - static_cast<usize>(departure->wait_for);
         return riders >= std::max<usize>(capacity * quarters / 4, 1);
     }
 
-    f32 cycle_seconds(const CycleRide& ride)
+    f32 cycle_seconds(const CycleRide* ride)
     {
-        return ride.start.value + static_cast<f32>(ride.loops) * ride.run.value + ride.stop.value;
+        return ride->start.value + static_cast<f32>(ride->loops) * ride->run.value + ride->stop.value;
     }
 
-    std::optional<f32> seconds_into_cycle(const CycleRide& ride)
+    std::optional<f32> seconds_into_cycle(const CycleRide* ride)
     {
-        switch (ride.phase)
+        switch (ride->phase)
         {
             case RidePhase::Loading:
                 return std::nullopt;
             case RidePhase::Starting:
-                return ride.in_phase.value;
+                return ride->in_phase.value;
             case RidePhase::Running:
-                return ride.start.value + static_cast<f32>(ride.loop) * ride.run.value + ride.in_phase.value;
+                return ride->start.value + static_cast<f32>(ride->loop) * ride->run.value + ride->in_phase.value;
             case RidePhase::Stopping:
-                return ride.start.value + static_cast<f32>(ride.loops) * ride.run.value + std::min(ride.in_phase.value, ride.stop.value);
+                return ride->start.value + static_cast<f32>(ride->loops) * ride->run.value + std::min(ride->in_phase.value, ride->stop.value);
         }
         return std::nullopt;
     }
 
-    bool advance_cycle(CycleRide& ride, f32 dt, bool held)
+    bool advance_cycle(CycleRide* ride, f32 dt, bool held)
     {
-        if (ride.phase == RidePhase::Loading)
+        if (ride->phase == RidePhase::Loading)
             return false;
-        ride.in_phase.value += dt;
+        ride->in_phase.value += dt;
         // Time left over from one phase goes on into the next, so a cycle lasts as long as its parts add up to.
-        if (ride.phase == RidePhase::Starting && ride.in_phase.value >= ride.start.value)
+        if (ride->phase == RidePhase::Starting && ride->in_phase.value >= ride->start.value)
         {
-            ride.in_phase.value -= ride.start.value;
-            ride.phase = RidePhase::Running;
-            ride.loop = 0;
+            ride->in_phase.value -= ride->start.value;
+            ride->phase = RidePhase::Running;
+            ride->loop = 0;
         }
-        if (ride.phase == RidePhase::Running)
+        if (ride->phase == RidePhase::Running)
         {
-            const auto passed = ride.run.value > 0 ? static_cast<u32>(ride.in_phase.value / ride.run.value) : ride.loops;
-            const u32 done = std::min(passed, ride.loops - std::min(ride.loop, ride.loops));
-            ride.loop += done;
-            ride.in_phase.value -= static_cast<f32>(done) * ride.run.value;
-            if (ride.loop >= ride.loops)
-                ride.phase = RidePhase::Stopping;
+            const auto passed = ride->run.value > 0 ? static_cast<u32>(ride->in_phase.value / ride->run.value) : ride->loops;
+            const u32 done = std::min(passed, ride->loops - std::min(ride->loop, ride->loops));
+            ride->loop += done;
+            ride->in_phase.value -= static_cast<f32>(done) * ride->run.value;
+            if (ride->loop >= ride->loops)
+                ride->phase = RidePhase::Stopping;
         }
-        if (ride.phase == RidePhase::Stopping && ride.in_phase.value >= ride.stop.value && !held)
+        if (ride->phase == RidePhase::Stopping && ride->in_phase.value >= ride->stop.value && !held)
         {
-            ride.phase = RidePhase::Loading;
-            ride.in_phase.value = 0;
-            ride.loop = 0;
+            ride->phase = RidePhase::Loading;
+            ride->in_phase.value = 0;
+            ride->loop = 0;
             return true;
         }
         return false;
     }
 
-    std::vector<glm::vec3> way_through(const WalkThrough& walk, glm::vec3 in, glm::vec3 out)
+    std::vector<glm::vec3> way_through(const WalkThrough* walk, glm::vec3 in, glm::vec3 out)
     {
-        const std::vector<glm::vec3>& track = walk.track;
+        const std::vector<glm::vec3>& track = walk->track;
         if (track.empty())
             return { };
         const auto nearest = [&](glm::vec3 to) { return static_cast<usize>(std::ranges::min_element(track, { }, [&](const glm::vec3& p) { return glm::distance(p, to); }) - track.begin()); };
@@ -195,34 +195,34 @@ namespace rct3::simulation
         std::vector<glm::vec3> way;
         // A circuit's doors stand on its station, where the course starts: round past that start, so the whole
         // course is walked whichever door comes first along it.
-        bool round = !walk.circuit;
+        bool round = !walk->circuit;
         for (usize k = nearest(in);; k = (k + 1) % track.size())
         {
             way.push_back(track[k]);
-            if ((k == last && round) || (!walk.circuit && k + 1 == track.size()))
+            if ((k == last && round) || (!walk->circuit && k + 1 == track.size()))
                 break;
             round = round || k + 1 == track.size();
         }
         return way;
     }
 
-    bool take_lap(SimWorld& world, entt::entity e, save::model::Ride& saved)
+    bool take_lap(SimWorld* world, entt::entity e, save::model::Ride* saved)
     {
-        auto* fleet = world.registry.try_get<Trains>(e);
+        auto* fleet = world->registry.try_get<Trains>(e);
         if (fleet == nullptr || !fleet->lap_done)
             return false;
-        saved.graphs = *std::exchange(fleet->lap_done, std::nullopt);
+        saved->graphs = *std::exchange(fleet->lap_done, std::nullopt);
         const auto results = std::exchange(fleet->lap_results, std::nullopt);
-        const auto* attraction = world.registry.try_get<Attraction>(e);
-        if (!results || !results->valid || (saved.assessment.valid && !(attraction && attraction->testing)))
+        const auto* attraction = world->registry.try_get<Attraction>(e);
+        if (!results || !results->valid || (saved->assessment.valid && !(attraction && attraction->testing)))
             return true;
-        saved.stats.last_lap = *results;
-        const Ratings rated = rate(world.ratings, saved.base.symbol, *results);
-        saved.assessment.valid = true;
-        saved.assessment.excitement = rated.excitement;
-        saved.assessment.intensity = rated.intensity;
-        saved.assessment.nausea = rated.nausea;
-        if (auto* cycle = world.registry.try_get<CycleRide>(e))
+        saved->stats.last_lap = *results;
+        const Ratings rated = rate(&world->ratings, saved->base.symbol, &*results);
+        saved->assessment.valid = true;
+        saved->assessment.excitement = rated.excitement;
+        saved->assessment.intensity = rated.intensity;
+        saved->assessment.nausea = rated.nausea;
+        if (auto* cycle = world->registry.try_get<CycleRide>(e))
         {
             cycle->excitement.value = rating_share(rated.excitement);
             cycle->intensity.value = rating_share(rated.intensity);
@@ -231,12 +231,12 @@ namespace rct3::simulation
         return true;
     }
 
-    void step_rides(SimWorld& world, const Weather& weather, bool night, std::optional<profiling::Scope>& phase)
+    void step_rides(SimWorld* world, Weather weather, bool night, std::optional<profiling::Scope>& phase)
     {
-        entt::registry& r = world.registry;
-        const PathNetwork& paths = world.paths;
+        entt::registry& r = world->registry;
+        const PathNetwork& paths = world->paths;
         constexpr f32 dt = kTickSeconds;
-        const f32 now = static_cast<f32>(world.tick) * kTickSeconds;
+        const f32 now = static_cast<f32>(world->tick) * kTickSeconds;
 
         phase.emplace("Rides");
         // Rides, in entity order: queues shuffle forward, riders get off, the next ones board.
@@ -270,9 +270,9 @@ namespace rct3::simulation
             // Out of the queue at the station's entrance; a swimmer out of a pool slide's swims on from where they stand.
             const auto leave_queue = [&](entt::entity guest, std::optional<NodeId> entrance) {
                 Errand& errand = r.get<Errand>(guest);
-                errand = after_ride(r, guest, e);
+                errand = after_ride(&r, guest, e);
                 if (errand.kind != ErrandKind::Swimming)
-                    stop_at(paths, *entrance, r.get<Stride>(guest), r.get<Pose>(guest));
+                    stop_at(&paths, *entrance, &r.get<Stride>(guest), &r.get<Pose>(guest));
             };
 
             // 2. Each station's queue in turn: long waits noted, the unhappy giving up, the rest shuffling forward.
@@ -280,15 +280,15 @@ namespace rct3::simulation
             {
                 auto& queue = station == 0 ? ride.queue : ride.stops[station - 1].queue;
                 const auto& line = station == 0 ? ride.line : ride.stops[station - 1].line;
-                const std::optional<NodeId> entrance = entrance_of(r, e, station);
+                const std::optional<NodeId> entrance = entrance_of(&r, e, station);
                 for (const entt::entity guest : queue)
                     if (r.valid(guest) && (r.get<Errand>(guest).queued.value += dt) >= kLongQueue.value)
-                        think(r, guest, ThoughtKind::QueueingForAges, e, now);
+                        think(&r, guest, ThoughtKind::QueueingForAges, e, now);
                 // Unhappy guests who have waited very long now and then give up and walk off.
                 std::erase_if(queue, [&](entt::entity guest) {
                     if (!r.valid(guest) || r.get<Errand>(guest).queued.value < kTuning.queues.give_up_after.value || r.get<Mood>(guest).happiness.value >= kTuning.queues.give_up_mood.value || !random::chance(&r.get<Dice>(guest).state, kTuning.queues.give_up.value * dt))
                         return false;
-                    think(r, guest, ThoughtKind::GaveUpQueue, e, now);
+                    think(&r, guest, ThoughtKind::GaveUpQueue, e, now);
                     leave_queue(guest, entrance);
                     return true;
                 });
@@ -384,18 +384,18 @@ namespace rct3::simulation
                         continue;
                     off[seat] = true;
                     auto& mood = r.get<Mood>(guest);
-                    const f32 felt = felt_excitement(ride.excitement.value, r.all_of<Trains>(e), age_of(r, guest), night);
+                    const f32 felt = felt_excitement(ride.excitement.value, r.all_of<Trains>(e), age_of(&r, guest), night);
                     Ridden& been = r.get_or_emplace<Ridden>(guest);
                     auto& ridden = been.rides;
                     been.last = e;
                     const bool new_to_them = !std::ranges::contains(ridden, e);
                     if (new_to_them)
                         ridden.push_back(e);
-                    const RideTaken taken { .excitement = { felt }, .intensity = ride.intensity, .nausea = ride.nausea, .price = ride_price(r, attraction), .worth = ride_worth(ride), .waited = riding.queued, .new_to_them = new_to_them, .eating = eating(r, guest) };
-                    const i32 points = enjoyment_points(taken, taste_of(r, guest), mood);
-                    take_ride(mood, r.get_or_emplace<Favourite>(guest), e, attraction.saved, taken, points);
+                    const RideTaken taken { .excitement = { felt }, .intensity = ride.intensity, .nausea = ride.nausea, .price = ride_price(&r, &attraction), .worth = ride_worth(&ride), .waited = riding.queued, .new_to_them = new_to_them, .eating = eating(&r, guest) };
+                    const i32 points = enjoyment_points(&taken, taste_of(&r, guest), &mood);
+                    take_ride(&mood, &r.get_or_emplace<Favourite>(guest), e, attraction.saved, &taken, points);
                     if (auto* opinion = r.try_get<Opinion>(e))
-                        rode(*opinion, points);
+                        rode(opinion, points);
                     if (auto* taste = r.try_get<Taste>(guest); taste != nullptr && mood.happiness.value >= kTuning.enjoyment.delighted.value && taste->most.value < kTuning.enjoyment.boldest.value)
                         taste->most.value += kTuning.enjoyment.braver.value;
                     // shortcut: soaked as they get off, not the moment their car splashes (park/car_splashes.hpp);
@@ -407,12 +407,12 @@ namespace rct3::simulation
                     }
                     auto& dice = r.get<Dice>(guest).state;
                     std::optional<GestureKind> gesture;
-                    const Taste taste = taste_of(r, guest);
+                    const Taste taste = taste_of(&r, guest);
                     // Delighted, settled and well within what they take, they think they enjoyed it, the surer the more it thrilled them.
                     const auto& enjoyed = kTuning.thoughts;
                     if (mood.happiness.value >= kTuning.enjoyment.delighted.value && mood.nausea.value <= enjoyed.settled.value && ride.intensity.value <= taste.most.value - enjoyed.headroom.value && random::chance(&dice, felt / enjoyed.sure_thrill.value))
                     {
-                        think(r, guest, ThoughtKind::Enjoyed, e, now);
+                        think(&r, guest, ThoughtKind::Enjoyed, e, now);
                         constexpr std::array kGlad { GestureKind::Cheer, GestureKind::Cheer, GestureKind::Laugh };
                         gesture = kGlad[random::below(&dice, kGlad.size())];
                     }
@@ -420,12 +420,12 @@ namespace rct3::simulation
                         gesture = GestureKind::Nod;
                     if (ride.intensity.value > std::min(mood.tolerance.value + kTuning.sickness.wildest.value, taste.most.value))
                     {
-                        think(r, guest, ThoughtKind::TooIntense, e, now);
+                        think(&r, guest, ThoughtKind::TooIntense, e, now);
                         gesture = GestureKind::Dizzy;
                     }
                     else if (ride.intensity.value < taste.least.value)
                     {
-                        think(r, guest, ThoughtKind::TooTame, e, now);
+                        think(&r, guest, ThoughtKind::TooTame, e, now);
                         gesture = GestureKind::Grumble;
                     }
                     if (const auto* member = r.try_get<Member>(guest))
@@ -435,7 +435,7 @@ namespace rct3::simulation
                             return with != nullptr && with->party == member->party;
                         };
                         if (std::ranges::any_of(riders, same_party))
-                            think(r, guest, ThoughtKind::RodeTogether, e, now);
+                            think(&r, guest, ThoughtKind::RodeTogether, e, now);
                     }
                     // Off the seat and out on foot where the ride has a way out; still riding till on the paths.
                     // shortcut: only the first station has ways off worked out, upgrade when the others' are
@@ -443,10 +443,10 @@ namespace rct3::simulation
                     {
                         RideWalk walk { .points = walks->off[seat], .off = true, .gesture = gesture };
                         walk.points.front() += shift;
-                        walk.points.push_back(paths.centre(*exit_of(r, e)));
+                        walk.points.push_back(paths.centre(*exit_of(&r, e)));
                         // Each to a side of the way out as in a queue, so a load spills out abreast, not in one file:
                         // from past the seat, across the way on from each point, back to the middle on the path.
-                        side_ahead = side_after(dice, side_ahead);
+                        side_ahead = side_after(&dice, side_ahead);
                         for (usize k = 1; k + 1 < walk.points.size(); ++k)
                         {
                             const glm::vec3 d = walk.points[k + 1] - walk.points[k];
@@ -463,14 +463,14 @@ namespace rct3::simulation
                     {
                         // Off the end of a pool slide they fly on as fast as their car went, splash down into the
                         // water and swim on there; with no pool under the end, they land on the ground.
-                        const glm::vec3 at = track_point(*splashed, splashed->at);
-                        const glm::vec3 velocity = track_way(*splashed, splashed->at) * splashed->speed;
-                        const std::optional<NodeId> node = path_to_rejoin(paths, at);
+                        const glm::vec3 at = track_point(splashed, splashed->at);
+                        const glm::vec3 velocity = track_way(splashed, splashed->at) * splashed->speed;
+                        const std::optional<NodeId> node = path_to_rejoin(&paths, at);
                         const auto door = pool_door_at(world, at);
                         const auto* pool = door ? r.try_get<SwimPool>(r.get<PoolDoor>(*door).pool) : nullptr;
                         if (pool == nullptr || pool->water.empty() || !node)
                         {
-                            throw_person(r, guest, at, velocity, node);
+                            throw_person(&r, guest, at, velocity, node);
                             // Thrown onto hard ground, not into water: a dangerous happening, the slide is shut as
                             // dangerous, and the park's inspector, if it has one, says so.
                             if (pool != nullptr && !pool->water.empty())
@@ -480,23 +480,23 @@ namespace rct3::simulation
                                 for (const auto [i, staff] : r.view<const Staff>().each())
                                     if (staff.role == StaffRole::Inspector)
                                     {
-                                        tell(r, i, Finding::DangerousFlume, e, now);
+                                        tell(&r, i, Finding::DangerousFlume, e, now);
                                         break;
                                     }
                             attraction.open = false;
                             continue;
                         }
                         const auto nearest = std::ranges::min_element(pool->water, { }, [&](const glm::vec3& w) { return glm::distance(glm::vec2(w.x, w.z), glm::vec2(at.x, at.z)); });
-                        step_out(r, guest);
+                        step_out(&r, guest);
                         r.remove<Errand, Stride, Linger, Gesture, Watching, RideWalk>(guest);
                         auto& pose = r.get<Pose>(guest);
                         // From where their car was as the step began, as it is drawn, not still at the end for a step.
-                        pose.was = track_point(*splashed, splashed->was_at);
+                        pose.was = track_point(splashed, splashed->was_at);
                         pose.position = at + velocity * off_for(*splashed);
                         pose.heading.value = math::atan2(velocity.x, velocity.z);
                         r.emplace<Dropped>(guest, Dropped { .ground = nearest->y, .fall = { -velocity.y }, .drift = { velocity.x, velocity.z }, .node = *node, .swimwear = true, .pool = *door, .slide = e });
                     }
-                    else if (auto* swimmer = !exit_of(r, e, station) ? r.try_get<Swimmer>(guest) : nullptr; swimmer != nullptr && r.valid(swimmer->room))
+                    else if (auto* swimmer = !exit_of(&r, e, station) ? r.try_get<Swimmer>(guest) : nullptr; swimmer != nullptr && r.valid(swimmer->room))
                     {
                         // Back round to the station of a slide with no way out to the paths: off onto the paving or
                         // steps they got on from, to swim on.
@@ -505,7 +505,7 @@ namespace rct3::simulation
                         swimmer->in_water = false;
                     }
                     else
-                        let_out(r, paths, guest, e, gesture);
+                        let_out(&r, &paths, guest, e, gesture);
                 }
                 usize seat = 0;
                 std::erase_if(riders, [&](entt::entity) { return off[seat++]; });
@@ -525,7 +525,7 @@ namespace rct3::simulation
                 // Each run with riders wears the ride, and may end in a breakdown that closes it.
                 if (riding == 0)
                     return;
-                if (world.cheats.unbreakable)
+                if (world->cheats.unbreakable)
                 {
                     upkeep.reliability.value = 1;
                     return;
@@ -559,12 +559,12 @@ namespace rct3::simulation
                 for (std::vector<Wreck>& cars : wrecks->trains)
                 {
                     for (Wreck& wreck : cars)
-                        if (fly(wreck, dt, around) == WreckEvent::BlewUp && !wreck.ghost)
+                        if (fly(&wreck, dt, &around) == WreckEvent::BlewUp && !wreck.ghost)
                         {
                             // Thrown outwards and up, they land knocked over and walk back to the path they were on.
                             std::vector<entt::entity> blown;
                             for (const auto [g, pose, errand, visitor] : r.view<const Pose, const Errand, const Visitor>().each())
-                                if (errand.kind != ErrandKind::Riding && errand.kind != ErrandKind::Queueing && glm::distance(pose.position, wreck.at) < crashes.blast.value * (world.cheats.big_blasts ? kBlastReach : 1.0f))
+                                if (errand.kind != ErrandKind::Riding && errand.kind != ErrandKind::Queueing && glm::distance(pose.position, wreck.at) < crashes.blast.value * (world->cheats.big_blasts ? kBlastReach : 1.0f))
                                     blown.push_back(g);
                             auto& dice = r.get<Dice>(e).state;
                             for (const entt::entity g : blown)
@@ -572,10 +572,10 @@ namespace rct3::simulation
                                 const glm::vec3 at = r.get<Pose>(g).position;
                                 glm::vec2 away(at.x - wreck.at.x, at.z - wreck.at.z);
                                 away = glm::length(away) > 0.01f ? glm::normalize(away) : glm::vec2(1, 0);
-                                const f32 push = static_cast<f32>(random::between(&dice, 0.5, 1.0)) * (world.cheats.big_blasts ? kBlastPush : 1.0f);
+                                const f32 push = static_cast<f32>(random::between(&dice, 0.5, 1.0)) * (world->cheats.big_blasts ? kBlastPush : 1.0f);
                                 const glm::vec3 velocity(away.x * crashes.blown.value * push, crashes.lofted.value * push, away.y * crashes.blown.value * push);
-                                throw_person(r, g, at, velocity, r.get<Stride>(g).to);
-                                think(r, g, ThoughtKind::BeenInjured, e, now);
+                                throw_person(&r, g, at, velocity, r.get<Stride>(g).to);
+                                think(&r, g, ThoughtKind::BeenInjured, e, now);
                             }
                         }
                     if (std::ranges::all_of(cars, [](const Wreck& w) { return w.state == WreckState::Gone; }))
@@ -589,7 +589,7 @@ namespace rct3::simulation
             if (fleet != nullptr)
             {
                 if (!fleet->trains.empty() && !(upkeep.broken && upkeep.kind == Breakdown::EmergencyStop))
-                    lower_carriages(fleet->trains.front(), fleet->carriages, dt);
+                    lower_carriages(&fleet->trains.front(), fleet->carriages, dt);
                 for (usize t = 0; t < fleet->trains.size(); ++t)
                 {
                     Coaster& train = fleet->trains[t];
@@ -608,7 +608,7 @@ namespace rct3::simulation
                     // shortcut: it is back the moment its start is clear, as if carried there; upgrade if a park
                     // shows the way back.
                     // Its car flies on off the end and floats, till it is gone.
-                    if (train.flight && !fly(*train.flight, dt))
+                    if (train.flight && !fly(&*train.flight, dt))
                         train.flight.reset();
                     const auto in_station = [&](const Coaster& other) { return &other != &train && !other.splashed && !other.crashed && std::abs(other.at - train.start) < train.train_length + kBlockGap; };
                     if (train.splashed && (train.flight || !(attraction.open || attraction.testing) || std::ranges::any_of(fleet->trains, in_station)))
@@ -639,13 +639,13 @@ namespace rct3::simulation
                     const bool was_running = train.running;
                     const bool was_moving = train.speed != 0;
                     // Opened up, it stands where it is till they are shut again, one held short in its station too.
-                    const bool round = drive(train, dt, train.doors == Doors::Shut ? room_ahead(fleet->trains, t) : 0.0f, fleet->carriages);
+                    const bool round = drive(&train, dt, train.doors == Doors::Shut ? room_ahead(fleet->trains, t) : 0.0f, fleet->carriages);
 
                     // 4. A stall while the ride is tested is told, once for each place in a test.
                     if (!attraction.testing)
                         train.stalls_told.clear();
                     if (const auto at = std::exchange(train.stalled, std::nullopt); at && attraction.testing)
-                        r.get_or_emplace<TrainStalls>(e).found.push_back(track_point(train, *at));
+                        r.get_or_emplace<TrainStalls>(e).found.push_back(track_point(&train, *at));
 
                     // 5. The first train's laps, while tested or open, make the ride's graphs; a test train's on
                     // unfinished track never comes round. On a circuit with more than one station, each run from one
@@ -653,29 +653,29 @@ namespace rct3::simulation
                     // are those of the first run. While tested every station ends a run; while open only one with an
                     // exit does, and the run counts only if it began at one with an entrance, a path to its doors or
                     // not.
-                    const auto at_station = standing_at(train);
+                    const auto at_station = standing_at(&train);
                     {
                         const bool arrived = train.stops.empty() ? round : was_running && at_station.has_value();
                         const usize here = at_station.value_or(0);
                         const bool every = attraction.testing || train.stops.empty();
                         const bool has_exit = here == 0 ? ride.exit_placed || ride.exit : ride.stops[here - 1].exit_placed || ride.stops[here - 1].exit;
-                        const bool has_entrance = (here == 0 ? ride.entrance_placed : ride.stops[here - 1].entrance_placed) || entrance_of(r, e, here);
+                        const bool has_entrance = (here == 0 ? ride.entrance_placed : ride.stops[here - 1].entrance_placed) || entrance_of(&r, e, here);
                         const bool way_out = every || has_exit;
                         const bool way_in = every || has_entrance;
                         const bool leg_end = arrived && way_out;
                         if (t == 0 && arrived && !way_out)
                             fleet->leg_counts = fleet->leg_counts || way_in;
                         if (t == 0 && (train.running || arrived))
-                            record(fleet->lap, train, dt);
+                            record(&fleet->lap, &train, dt);
                         const bool counted = t == 0 && leg_end && std::exchange(fleet->leg_counts, way_in);
                         if (t == 0 && leg_end && !counted)
                             fleet->lap = { };
                         if (counted)
                         {
-                            const save::model::TestResults leg = lap_results(fleet->lap);
+                            const save::model::TestResults leg = lap_results(&fleet->lap);
                             const f32 leg_time = fleet->lap.under_way;
                             const usize samples = fleet->lap.speed.size();
-                            save::model::RideGraphs graphs = end_lap(fleet->lap);
+                            save::model::RideGraphs graphs = end_lap(&fleet->lap);
                             if (fleet->legs == 0)
                             {
                                 fleet->first_leg = std::move(graphs);
@@ -752,9 +752,9 @@ namespace rct3::simulation
                             Brace = 22,
                             Eyes = 23
                         };
-                        const Felt feel = felt(train);
+                        const Felt feel = felt(&train);
                         const bool moving = train.running && std::abs(train.speed) >= kTuning.reactions.still.value;
-                        const TrainRun run = !moving ? TrainRun::Standing : on_chain(train) ? TrainRun::Lifting : TrainRun::Free;
+                        const TrainRun run = !moving ? TrainRun::Standing : on_chain(&train) ? TrainRun::Lifting : TrainRun::Free;
                         const usize per_car = std::max<usize>(ride.capacity / static_cast<usize>(std::max(train.cars, 1)), 1);
                         for (usize seat = 0; seat < riders.size(); ++seat)
                         {
@@ -766,7 +766,7 @@ namespace rct3::simulation
                             const f32 over = ride.intensity.value - (taste != nullptr ? taste->most.value : 1.0f);
                             const Leanings leanings { .hands = fixed_share(guest, Hands), .brace = fixed_share(guest, Brace), .eyes = fixed_share(guest, Eyes) };
                             auto& thrill = r.get_or_emplace<Thrill>(guest);
-                            thrill.reaction = react(thrill.reaction, feel, run, mood->happiness, over, leanings, seat < per_car ? CarPlace::Front : CarPlace::Behind, r.get<Dice>(guest).state, dt);
+                            thrill.reaction = react(thrill.reaction, feel, run, mood->happiness, over, leanings, seat < per_car ? CarPlace::Front : CarPlace::Behind, &r.get<Dice>(guest).state, dt);
                         }
                     }
 
@@ -774,14 +774,14 @@ namespace rct3::simulation
                     // under the end, or the ground with no pool there.
                     if (round && train.splashed)
                     {
-                        const glm::vec3 at = track_point(train, train.at);
+                        const glm::vec3 at = track_point(&train, train.at);
                         const auto door = pool_door_at(world, at);
                         const auto* pool = door ? r.try_get<SwimPool>(r.get<PoolDoor>(*door).pool) : nullptr;
                         const auto* surroundings = r.ctx().find<WreckSurroundings>();
                         f32 water = surroundings != nullptr && surroundings->ground ? surroundings->ground({ at.x, at.z }) : 0.0f;
                         if (pool != nullptr && !pool->water.empty())
                             water = std::ranges::min(pool->water, { }, [&](const glm::vec3& w) { return glm::distance(glm::vec2(w.x, w.z), glm::vec2(at.x, at.z)); }).y;
-                        const glm::vec3 way = track_way(train, train.at);
+                        const glm::vec3 way = track_way(&train, train.at);
                         train.flight = Flight { .from = at, .way = way, .at = at, .velocity = way * train.speed, .water = std::min(water, at.y), .speed = { train.speed } };
                         // A pool's far wall stops it, its middle half a car short of it, however far it would fly.
                         constexpr units::Distance kFar { 100 };   ///< On it looks for the wall. Chosen by eye: past any slide's throw
@@ -790,11 +790,11 @@ namespace rct3::simulation
                         {
                             const glm::vec2 from { at.x, at.z };
                             const glm::vec2 far = from + glm::normalize(level) * kFar.value;
-                            if (const glm::vec2 stop = pool_stop(*pool, from, far, world.paths.tile_size); stop != far)
+                            if (const glm::vec2 stop = pool_stop(pool, from, far, world->paths.tile_size); stop != far)
                                 train.flight->reach.value = std::max(glm::distance(from, stop) - kHalfCar.value, 0.0f);
                         }
                         // It flies the rest of the step it ran off in.
-                        fly(*train.flight, off_for(train));
+                        fly(&*train.flight, off_for(train));
                         unload(fleet->riders[t], 0, glm::vec3(0.0f), &train);
                     }
 
@@ -803,7 +803,7 @@ namespace rct3::simulation
                     // each time. Its riders get off once they are open, every car at once. Held short, it shuts up again
                     // and moves up to load at the station's end; there it loads open, and shuts up before it goes.
                     {
-                        const auto held = at_station ? std::nullopt : held_in_station(train);
+                        const auto held = at_station ? std::nullopt : held_in_station(&train);
                         const auto off_here = [&](entt::entity g) { return r.valid(g) && (r.get<Errand>(g).off == *held || r.get<Errand>(g).station == *held); };
                         if (train.doors == Doors::Shut && (at_station || (held && was_moving && std::ranges::any_of(fleet->riders[t], off_here))))
                         {
@@ -819,7 +819,7 @@ namespace rct3::simulation
                         if (train.doors == Doors::Opening && train.doors_for.value >= train.opening.value)
                         {
                             const f32 end = !held || *held == 0 ? train.start : train.start + train.stops[*held - 1];
-                            unload(fleet->riders[t], at_station.value_or(held.value_or(0)), held ? track_point(train, train.at) - track_point(train, end) : glm::vec3(0.0f));
+                            unload(fleet->riders[t], at_station.value_or(held.value_or(0)), held ? track_point(&train, train.at) - track_point(&train, end) : glm::vec3(0.0f));
                             train.doors = at_station ? Doors::Open : Doors::Closing;
                             train.doors_for = { };
                         }
@@ -834,7 +834,7 @@ namespace rct3::simulation
                         wrecks->trains.resize(fleet->trains.size());
                         std::vector<Wreck>& thrown = wrecks->trains[t];
                         auto& dice = r.get<Dice>(e).state;
-                        thrown = thrown_cars(train, dice);
+                        thrown = thrown_cars(&train, &dice);
                         if (train.ghost)
                             continue;
                         const auto spread = [&] { return static_cast<f32>(random::between(&dice, -1.0, 1.0)); };
@@ -854,24 +854,24 @@ namespace rct3::simulation
                             const entt::entity guest = riders[seat];
                             if (!r.valid(guest))
                                 continue;
-                            let_out(r, paths, guest, e, std::nullopt);
+                            let_out(&r, &paths, guest, e, std::nullopt);
                             const Wreck& car = thrown[std::min(seat / seats, cars - 1)];
                             glm::vec3 velocity = car.velocity + glm::vec3(spread(), spread(), spread()) * crashes.scatter.value;
                             velocity.y = std::max(velocity.y, 0.0f);
-                            throw_person(r, guest, car.at, velocity, r.get<Stride>(guest).to);
-                            think(r, guest, ThoughtKind::BeenInjured, e, now);
+                            throw_person(&r, guest, car.at, velocity, r.get<Stride>(guest).to);
+                            think(&r, guest, ThoughtKind::BeenInjured, e, now);
                             ++wrecks->injured;
                         }
                         riders.clear();
                         for (const auto [g, pose, visitor, dice] : r.view<const Pose, const Visitor, const Dice>().each())
                             if (glm::distance(pose.position, thrown.front().at) < crashes.seen.value)
-                                think(r, g, ThoughtKind::Disaster, e, now);
+                                think(&r, g, ThoughtKind::Disaster, e, now);
                         attraction.open = false;
                         attraction.testing = false;
                     }
 
                     // 11. The first train standing at a station is the one there to load.
-                    if (const auto stop = standing_at(train); stop && *stop < standing.size() && !standing[*stop])
+                    if (const auto stop = standing_at(&train); stop && *stop < standing.size() && !standing[*stop])
                         standing[*stop] = t;
                 }
             }
@@ -886,13 +886,13 @@ namespace rct3::simulation
                 if (boats != nullptr && water != nullptr)
                     for (Boat& boat : boats->boats)
                     {
-                        sail(boat, *water, boats->dock, boats->handling, boats->top.value_or(kTuning.boats.top_speed).value, ride.run.value, dt, r.get<Dice>(e).state, boats->boats, boats->bumps);
+                        sail(&boat, water, &boats->dock, &boats->handling, boats->top.value_or(kTuning.boats.top_speed).value, ride.run.value, dt, &r.get<Dice>(e).state, boats->boats, boats->bumps);
                         sailing = sailing || boat.state != Sailing::Docked;
                     }
                 const RidePhase was = ride.phase;
                 // Gone at its longest wait with some still walking to their seats, it starts once they sit.
                 const bool seating = ride.phase == RidePhase::Starting && std::ranges::any_of(ride.riders, [&](entt::entity g) { return r.valid(g) && r.all_of<RideWalk>(g) && !r.get<RideWalk>(g).off; });
-                if (!seating && advance_cycle(ride, dt, held || sailing))
+                if (!seating && advance_cycle(&ride, dt, held || sailing))
                     unload(ride.riders, 0);
                 // Walked through to its end, out at the exit.
                 if (through != nullptr)
@@ -918,7 +918,7 @@ namespace rct3::simulation
                         const auto* taste = r.try_get<Taste>(guest);
                         const f32 over = ride.intensity.value - (taste != nullptr ? taste->most.value : 1.0f);
                         auto& thrill = r.get_or_emplace<Thrill>(guest);
-                        thrill.reaction = react_flat(thrill.reaction, ride.phase == RidePhase::Running, mood->happiness, over, Leanings { .hands = fixed_share(guest, Hands), .eyes = fixed_share(guest, Eyes) }, r.get<Dice>(guest).state, dt);
+                        thrill.reaction = react_flat(thrill.reaction, ride.phase == RidePhase::Running, mood->happiness, over, Leanings { .hands = fixed_share(guest, Hands), .eyes = fixed_share(guest, Eyes) }, &r.get<Dice>(guest).state, dt);
                     }
                 // Its boats cast off one after another, each once the one before is clear of the dock.
                 // shortcut: empty boats go too, and a transport boat's riders stay on past its other docks back to
@@ -927,7 +927,7 @@ namespace rct3::simulation
                     boats->launched = 0;
                 if (boats != nullptr && water != nullptr && ride.phase == RidePhase::Running && boats->launched < boats->boats.size())
                     if (boats->launched == 0 || glm::distance(boats->boats[boats->launched - 1].at, boats->dock.leave) > kTuning.boats.clear_of_dock.value)
-                        cast_off(boats->boats[boats->launched++], boats->dock, boats->roams, boats->calls);
+                        cast_off(&boats->boats[boats->launched++], &boats->dock, boats->roams, boats->calls);
             }
 
             // On a ride with ways on, riders walk to their seats one by one past the ticket spot, the next
@@ -988,17 +988,17 @@ namespace rct3::simulation
                             r.remove<Coupon>(guest);
                             ++r.ctx().emplace<CouponsUsed>().rides;
                         }
-                        const units::Money price = free || r.all_of<Swimmer>(guest) ? units::Money { } : ride_price(r, attraction);
-                        if (!attraction.open || (!inspector && !pay(r, guest, price, &Wallet::spent_rides, park::LedgerLine::RideTickets)))
+                        const units::Money price = free || r.all_of<Swimmer>(guest) ? units::Money { } : ride_price(&r, &attraction);
+                        if (!attraction.open || (!inspector && !pay(&r, guest, price, &Wallet::spent_rides, park::LedgerLine::RideTickets)))
                         {
                             if (attraction.open)
                             {
-                                think(r, guest, ThoughtKind::CantAfford, e, now);
+                                think(&r, guest, ThoughtKind::CantAfford, e, now);
                                 r.get<Wallet>(guest).needs_cash = true;
                                 if (auto* opinion = r.try_get<Opinion>(e))
-                                    turned_away(*opinion);
+                                    turned_away(opinion);
                             }
-                            r.get<Errand>(guest) = after_ride(r, guest, e);
+                            r.get<Errand>(guest) = after_ride(&r, guest, e);
                             continue;
                         }
                         if (!inspector)
@@ -1006,15 +1006,15 @@ namespace rct3::simulation
                             attraction.income.value += price.value;
                             ++attraction.customers;
                             if (auto* opinion = r.try_get<Opinion>(e))
-                                took(*opinion);
+                                took(opinion);
                         }
                         else if (r.get<Errand>(guest).queued.value >= kLongQueue.value)
-                            tell(r, guest, Finding::LongQueue, e, now);
+                            tell(&r, guest, Finding::LongQueue, e, now);
                         r.get<Errand>(guest).kind = ErrandKind::Riding;
                         if (through != nullptr)
                         {
-                            const std::optional<NodeId> out = exit_of(r, e);
-                            RideWalk walk { .points = way_through(*through, paths.centre(*entrance_of(r, e, 0)), paths.centre(*out)), .pause = { kTuning.queues.ticket.value } };
+                            const std::optional<NodeId> out = exit_of(&r, e);
+                            RideWalk walk { .points = way_through(through, paths.centre(*entrance_of(&r, e, 0)), paths.centre(*out)), .pause = { kTuning.queues.ticket.value } };
                             walk.points.push_back(paths.centre(*out));
                             r.emplace_or_replace<RideWalk>(guest, std::move(walk));
                         }
@@ -1038,7 +1038,7 @@ namespace rct3::simulation
                     const Departure& rules = departure != nullptr ? *departure : Departure { };
                     const bool walking = std::ranges::any_of(*riders, on_their_way);
                     const bool out_of_wait = fleet == nullptr && rules.max_wait && timer.value >= rules.max_wait->value;
-                    bool go = attraction.testing ? !walking : departs(rules, riders->size(), ride.capacity, timer.value) && (!walking || out_of_wait);
+                    bool go = attraction.testing ? !walking : departs(&rules, riders->size(), ride.capacity, timer.value) && (!walking || out_of_wait);
                     // Told to, a ready train waits for one ready at each station beside it told the same; then all go.
                     // shortcut: only the stations right beside count, not those beside them in turn; upgrade if a row of
                     // three or more synced stations turns up in a park.
@@ -1084,14 +1084,14 @@ namespace rct3::simulation
             for (usize station = 0; station <= ride.stops.size(); ++station)
             {
                 auto& queue = station == 0 ? ride.queue : ride.stops[station - 1].queue;
-                const std::optional<NodeId> entrance = entrance_of(r, e, station);
+                const std::optional<NodeId> entrance = entrance_of(&r, e, station);
                 // In the rain, guests with nothing over them leave an open-air ride's queue.
                 if (weather.rain && ride.cover.value < kTuning.weather.covered.value)
                 {
                     std::erase_if(queue, [&](entt::entity guest) {
                         if (!r.valid(guest) || r.all_of<Umbrella>(guest) || paths.nodes()[r.get<Stride>(guest).from.value].covered || !random::chance(&r.get<Dice>(guest).state, kTuning.weather.rain_leave.value * (weather.storm ? 3 : 1) * dt))
                             return false;
-                        think(r, guest, ThoughtKind::RainKeepsMeOff, e, now);
+                        think(&r, guest, ThoughtKind::RainKeepsMeOff, e, now);
                         leave_queue(guest, entrance);
                         return true;
                     });
@@ -1128,41 +1128,41 @@ namespace rct3::simulation
         }
     }
 
-    std::optional<NodeId> entrance_of(const entt::registry& r, entt::entity ride, usize station)
+    std::optional<NodeId> entrance_of(const entt::registry* r, entt::entity ride, usize station)
     {
-        const CycleRide& cycle = r.get<CycleRide>(ride);
-        return station > 0 && station <= cycle.stops.size() ? cycle.stops[station - 1].entrance : r.get<Attraction>(ride).entrance;
+        const CycleRide& cycle = r->get<CycleRide>(ride);
+        return station > 0 && station <= cycle.stops.size() ? cycle.stops[station - 1].entrance : r->get<Attraction>(ride).entrance;
     }
 
-    std::optional<NodeId> exit_of(const entt::registry& r, entt::entity ride, usize station)
+    std::optional<NodeId> exit_of(const entt::registry* r, entt::entity ride, usize station)
     {
-        const CycleRide& cycle = r.get<CycleRide>(ride);
+        const CycleRide& cycle = r->get<CycleRide>(ride);
         if (station > 0 && station <= cycle.stops.size())
             return cycle.stops[station - 1].exit.or_else([&] { return cycle.stops[station - 1].entrance; });
-        return cycle.exit.or_else([&] { return r.get<Attraction>(ride).entrance; });
+        return cycle.exit.or_else([&] { return r->get<Attraction>(ride).entrance; });
     }
 
-    void let_out(entt::registry& r, const PathNetwork& paths, entt::entity guest, entt::entity ride, std::optional<GestureKind> gesture)
+    void let_out(entt::registry* r, const PathNetwork* paths, entt::entity guest, entt::entity ride, std::optional<GestureKind> gesture)
     {
-        const NodeId out = *exit_of(r, ride, r.get<Errand>(guest).off);
-        r.get<Errand>(guest) = after_ride(r, guest, ride);
-        stop_at(paths, out, r.get<Stride>(guest), r.get<Pose>(guest));
+        const NodeId out = *exit_of(r, ride, r->get<Errand>(guest).off);
+        r->get<Errand>(guest) = after_ride(r, guest, ride);
+        stop_at(paths, out, &r->get<Stride>(guest), &r->get<Pose>(guest));
         // Riding across the park, they walk on where they were going; one in a party waits for the others
         // first (phase 5).
-        if (auto* crossing = r.try_get<Crossing>(guest); crossing != nullptr && crossing->ride == ride && !r.all_of<Member>(guest))
+        if (auto* crossing = r->try_get<Crossing>(guest); crossing != nullptr && crossing->ride == ride && !r->all_of<Member>(guest))
         {
-            r.get<Errand>(guest) = crossing->errand;
-            r.get<Stride>(guest).route = std::move(crossing->route);
-            r.remove<Crossing>(guest);
+            r->get<Errand>(guest) = crossing->errand;
+            r->get<Stride>(guest).route = std::move(crossing->route);
+            r->remove<Crossing>(guest);
         }
-        auto& dice = r.get<Dice>(guest).state;
+        auto& dice = r->get<Dice>(guest).state;
         if (gesture && random::chance(&dice, kTuning.gestures.chance.value))
-            r.emplace_or_replace<Gesture>(guest, *gesture, kTuning.gestures.shown.value);
-        if (r.get<Mood>(guest).nausea.value >= kTuning.sickness.sick.value && random::chance(&dice, kTuning.sickness.sick_after_ride.value))
+            r->emplace_or_replace<Gesture>(guest, *gesture, kTuning.gestures.shown.value);
+        if (r->get<Mood>(guest).nausea.value >= kTuning.sickness.sick.value && random::chance(&dice, kTuning.sickness.sick_after_ride.value))
             be_sick(r, guest, out);
     }
 
-    RideReaction react(RideReaction now, const Felt& feel, TrainRun run, units::Share happiness, f32 over, const Leanings& leanings, CarPlace car, random::RandomState& dice, f32 dt)
+    RideReaction react(RideReaction now, Felt feel, TrainRun run, units::Share happiness, f32 over, Leanings leanings, CarPlace car, random::RandomState* dice, f32 dt)
     {
         const auto& k = kTuning.reactions;
         if (run != TrainRun::Free)
@@ -1175,14 +1175,14 @@ namespace rct3::simulation
         if (!hands && leanings.hands >= (car == CarPlace::Front ? k.timid_front : k.timid).value)
         {
             if (happiness.value > k.thrilled.value)
-                hands = random::chance(&dice, k.hands_up.value * dt);
+                hands = random::chance(dice, k.hands_up.value * dt);
             else if (feel.vertical < k.airtime)
-                hands = random::chance(&dice, k.floating.value * dt);
+                hands = random::chance(dice, k.floating.value * dt);
         }
         return hands ? RideReaction::HandsUp : RideReaction::Calm;
     }
 
-    RideReaction react_flat(RideReaction now, bool running, units::Share happiness, f32 over, const Leanings& leanings, random::RandomState& dice, f32 dt)
+    RideReaction react_flat(RideReaction now, bool running, units::Share happiness, f32 over, Leanings leanings, random::RandomState* dice, f32 dt)
     {
         const auto& k = kTuning.reactions;
         if (!running)
@@ -1192,7 +1192,7 @@ namespace rct3::simulation
         if (now == RideReaction::HandsUp)
             return now;
         const bool thrilled = happiness.value > k.thrilled.value || over > -k.suits.value;
-        return thrilled && leanings.hands >= k.timid.value && random::chance(&dice, k.hands_up.value * dt) ? RideReaction::HandsUp : RideReaction::Calm;
+        return thrilled && leanings.hands >= k.timid.value && random::chance(dice, k.hands_up.value * dt) ? RideReaction::HandsUp : RideReaction::Calm;
     }
 
     f32 felt_excitement(f32 excitement, bool coaster, AgeGroup age, bool night)
@@ -1202,11 +1202,11 @@ namespace rct3::simulation
         return excitement * (age == AgeGroup::Teen ? 1 + kTuning.night.thrill.value : 1 - kTuning.night.dread.value);
     }
 
-    units::Money ride_worth(const CycleRide& ride)
+    units::Money ride_worth(const CycleRide* ride)
     {
         const auto& k = kTuning.arrivals;
-        const f32 worth = k.ride_worth.value * (ride.excitement.value + k.intensity_worth.value * ride.intensity.value);
-        return { std::lround(ride.intensity.value > k.too_intense.value ? worth / 2 : worth) };
+        const f32 worth = k.ride_worth.value * (ride->excitement.value + k.intensity_worth.value * ride->intensity.value);
+        return { std::lround(ride->intensity.value > k.too_intense.value ? worth / 2 : worth) };
     }
 
 } // namespace rct3::simulation

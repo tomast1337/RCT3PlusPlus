@@ -50,42 +50,42 @@
 namespace rct3::simulation
 {
 
-    void think(entt::registry& r, entt::entity guest, ThoughtKind kind, entt::entity about, f32 now)
+    void think(entt::registry* r, entt::entity guest, ThoughtKind kind, entt::entity about, f32 now)
     {
-        auto& thoughts = r.get_or_emplace<Thoughts>(guest);
+        auto& thoughts = r->get_or_emplace<Thoughts>(guest);
         if (std::ranges::any_of(thoughts.recent, [&](const Thought& t) { return t.kind == kind && t.about == about && now - t.time.value < kTuning.thoughts.rethink.value; }))
             return;
-        const auto variant = static_cast<u32>(random::next(&r.get<Dice>(guest).state));
+        const auto variant = static_cast<u32>(random::next(&r->get<Dice>(guest).state));
         thoughts.recent.insert(thoughts.recent.begin(), Thought { kind, about, now, variant });
         if (thoughts.recent.size() > kTuning.thoughts.kept)
             thoughts.recent.pop_back();
         ++thoughts.had;
     }
 
-    void stop_at(const PathNetwork& paths, NodeId node, Stride& stride, Pose& pose)
+    void stop_at(const PathNetwork* paths, NodeId node, Stride* stride, Pose* pose)
     {
-        stride.from = node;
-        stride.to = node;
-        stride.progress.value = 1;
-        stride.route.clear();
+        stride->from = node;
+        stride->to = node;
+        stride->progress.value = 1;
+        stride->route.clear();
         place(paths, stride, pose);
     }
 
-    void tell(entt::registry& r, entt::entity inspector, Finding finding, entt::entity about, f32 now)
+    void tell(entt::registry* r, entt::entity inspector, Finding finding, entt::entity about, f32 now)
     {
-        auto& told = r.get_or_emplace<staff::Rounds>(inspector).told;
+        auto& told = r->get_or_emplace<staff::Rounds>(inspector).told;
         std::erase_if(told, [&](const auto& t) { return now - t.when.value >= kTuning.inspector.quiet.value; });
         if (std::ranges::any_of(told, [&](const auto& t) { return t.about == about && t.finding == finding; }))
             return;
         told.emplace_back(about, finding, units::Seconds { now });
-        r.ctx().emplace<Findings>().found.emplace_back(finding, about);
+        r->ctx().emplace<Findings>().found.emplace_back(finding, about);
     }
 
-    Pose between_steps(const Pose& pose, f32 along)
+    Pose between_steps(const Pose* pose, f32 along)
     {
-        const f32 turn = std::remainder(pose.heading.value - pose.was_heading.value, 2 * glm::pi<f32>());
-        const f32 walked = pose.walked.value + along * glm::distance(glm::vec2(pose.was.x, pose.was.z), glm::vec2(pose.position.x, pose.position.z));
-        return { glm::mix(pose.was, pose.position, along), pose.was_heading.value + turn * along, pose.was, pose.was_heading.value, walked };
+        const f32 turn = std::remainder(pose->heading.value - pose->was_heading.value, 2 * glm::pi<f32>());
+        const f32 walked = pose->walked.value + along * glm::distance(glm::vec2(pose->was.x, pose->was.z), glm::vec2(pose->position.x, pose->position.z));
+        return { glm::mix(pose->was, pose->position, along), pose->was_heading.value + turn * along, pose->was, pose->was_heading.value, walked };
     }
 
     std::optional<f32> cannon_turn(f32 heading, glm::vec2 way, f32 most)
@@ -116,13 +116,13 @@ namespace rct3::simulation
 
         /// The gates, litter, path items and vandals, then the staff and the crowds, for one tick: after the guests
         /// have walked and bought.
-        void tidy(SimWorld& world)
+        void tidy(SimWorld* world)
         {
-            entt::registry& r = world.registry;
-            const PathNetwork& paths = world.paths;
+            entt::registry& r = world->registry;
+            const PathNetwork& paths = world->paths;
             constexpr f32 dt = kTickSeconds;
-            const f32 now = static_cast<f32>(world.tick) * kTickSeconds;
-            const Weather weather = weather_in(r);
+            const f32 now = static_cast<f32>(world->tick) * kTickSeconds;
+            const Weather weather = weather_in(&r);
             auto& vandalism = r.ctx().emplace<Vandalism>();
             // 1. Guests outside the park walk to the gate, and new parties come (simulation/guests.cpp); vandalism
             // fades from memory.
@@ -132,7 +132,7 @@ namespace rct3::simulation
                 vandalism.since_warning->value += dt;
 
             // 2. What lies and stands on each tile, in entity order. Emptying a tile's list keeps its memory for the next tick.
-            StepBuffers& buffers = world.buffers;
+            StepBuffers& buffers = world->buffers;
             auto& litter_at = buffers.litter_at;
             auto& items_at = buffers.items_at;
             for (auto& [node, list] : litter_at)
@@ -222,12 +222,12 @@ namespace rct3::simulation
                         const bool whole = std::ranges::none_of(items(here), [&](entt::entity i) { return r.get<PathItem>(i).broken; });
                         if (near != nullptr && here.value < near->by_node.size() && near->by_node[here.value] >= kTuning.surroundings.great)
                         {
-                            think(r, g, ThoughtKind::GreatScenery, entt::null, now);
+                            think(&r, g, ThoughtKind::GreatScenery, entt::null, now);
                             mood.happiness.value = clamp01(mood.happiness.value + kTuning.surroundings.great_cheer.value);
                         }
                         else if (clean && whole)
                         {
-                            think(r, g, ThoughtKind::ReallyTidy, entt::null, now);
+                            think(&r, g, ThoughtKind::ReallyTidy, entt::null, now);
                             mood.happiness.value = clamp01(mood.happiness.value + kTuning.surroundings.tidy_cheer.value);
                         }
                     }
@@ -241,8 +241,8 @@ namespace rct3::simulation
                         if (now >= watch.next.value)
                         {
                             watch.next = again();
-                            if (const auto seen = animal_in_sight(r, r.get<Pose>(g).position))
-                                (void)look_at_animal(r, g, *seen, k.walking, now);
+                            if (const auto seen = animal_in_sight(&r, r.get<Pose>(g).position))
+                                (void)look_at_animal(&r, g, *seen, &k.walking, now);
                         }
                     }
                     // 3. Sitting rests a guest, watching cheers them; then they walk on.
@@ -273,7 +273,7 @@ namespace rct3::simulation
                                     if (const auto* fleet = r.try_get<Trains>(errand->target))
                                         for (usize k = 0; k < fleet->trains.size() && k < fleet->riders.size(); ++k)
                                             if (const Coaster& train = fleet->trains[k]; train.points.size() >= 2 && train.points.size() == train.distance.size() && std::ranges::contains(fleet->riders[k], t))
-                                                return track_point(train, train.at - train.train_length / 2);
+                                                return track_point(&train, train.at - train.train_length / 2);
                                     // shortcut: a boat's riders are taken to fill its boats in turn, as many to each as
                                     // its seats share out; upgrade when each boat keeps its own riders. Boats are on the
                                     // firer's level.
@@ -327,7 +327,7 @@ namespace rct3::simulation
                         }
                         // Up once no longer worn out or sick and done eating, the more rested the sooner; someone beside them
                         // keeps them chatting.
-                        const bool needy = mood.energy.value < kTuning.facilities.tired.value || mood.nausea.value >= kTuning.needs.want.value || munching(r, g);
+                        const bool needy = mood.energy.value < kTuning.facilities.tired.value || mood.nausea.value >= kTuning.needs.want.value || munching(&r, g);
                         const auto mate = [&](i32 seat) { return r.valid(linger->bench) && seat >= 0 && sitter(linger->bench, seat) && !sitter(linger->bench, seat)->rising; };
                         const f32 chat = mate(linger->seat - 1) || mate(linger->seat + 1) ? kTuning.facilities.chatting : 1;
                         if (linger->left.value <= 0 && !needy && random::chance(&dice.state, kTuning.facilities.stand.value * dt * mood.energy.value / chat))
@@ -342,7 +342,7 @@ namespace rct3::simulation
                     {
                         const auto about = [&](ThoughtKind kind, bool when) {
                             if (when)
-                                think(r, g, kind, entt::null, now);
+                                think(&r, g, kind, entt::null, now);
                         };
                         about(ThoughtKind::Hungry, needs.hunger.value >= kTuning.needs.want.value);
                         about(ThoughtKind::Thirsty, needs.thirst.value >= kTuning.needs.want.value);
@@ -374,7 +374,7 @@ namespace rct3::simulation
                         const auto* thoughts = r.try_get<Thoughts>(g);
                         const bool lately = thoughts != nullptr && std::ranges::any_of(thoughts->recent, [&](const Thought& t) { return t.kind == ThoughtKind::NiceMusic && now - t.time.value < kTuning.thoughts.rethink.value; });
                         if (heard != speakers.end() && !lately && random::chance(&dice.state, kTuning.surroundings.music_thought.value))
-                            think(r, g, ThoughtKind::NiceMusic, *heard, now);
+                            think(&r, g, ThoughtKind::NiceMusic, *heard, now);
                     }
                     // 5. Every guest walking by a passport post they have no stamp from stops at it to have their passport
                     // stamped, their party waiting, but VIPs and those already given the park's gift. With enough stamps
@@ -421,7 +421,7 @@ namespace rct3::simulation
                             r.emplace_or_replace<Glance>(g, Glance { .at = *fountain, .left = kTuning.surroundings.glancing });
                             if (random::chance(&dice.state, kTuning.surroundings.fountain_thought.value))
                             {
-                                think(r, g, ThoughtKind::JumpingFountainsGood, entt::null, now);
+                                think(&r, g, ThoughtKind::JumpingFountainsGood, entt::null, now);
                                 mood.happiness.value = clamp01(mood.happiness.value + kTuning.surroundings.fountain_cheer.value);
                             }
                             continue;
@@ -449,7 +449,7 @@ namespace rct3::simulation
                         };
                         // Worn out, sick, or with something to eat or drink in hand.
                         const bool worn_out = mood.energy.value < kTuning.facilities.tired.value;
-                        if (worn_out || mood.nausea.value >= kTuning.needs.want.value || munching(r, g))
+                        if (worn_out || mood.nausea.value >= kTuning.needs.want.value || munching(&r, g))
                             if (const auto free = seat(); free && (worn_out || random::chance(&dice.state, kTuning.facilities.sit_chance.value)))
                             {
                                 r.emplace<Linger>(g, Linger { .at = PathItemKind::Bench, .left = kTuning.facilities.sit, .bench = free->bench, .seat = free->place });
@@ -483,21 +483,21 @@ namespace rct3::simulation
                                         r.emplace_or_replace<Gesture>(m, GestureKind::Disapproval, kTuning.gestures.shown.value);
                                         continue;
                                     }
-                                    think(r, m, ThoughtKind::PhotoSpotGood, entt::null, now);
+                                    think(&r, m, ThoughtKind::PhotoSpotGood, entt::null, now);
                                     auto& happiness = r.get<Mood>(m).happiness.value;
                                     happiness = clamp01(happiness + kTuning.surroundings.view_cheer.value);
                                 }
                                 if (avatar != entt::null)
                                 {
                                     r.ctx().emplace<Photos>().taken.push_back({ avatar, here });
-                                    think(r, avatar, ThoughtKind::Photographee, entt::null, now);
+                                    think(&r, avatar, ThoughtKind::Photographee, entt::null, now);
                                 }
                                 // One of a party films the rest: the player's guest's party has their photo taken.
                                 const entt::entity posing = avatar != entt::null ? avatar : g;
                                 if (const auto other = std::ranges::find_if(party, [&](entt::entity m) { return m != posing; }); other != party.end())
                                 {
                                     if (avatar != entt::null)
-                                        think(r, *other, ThoughtKind::Photographer, entt::null, now);
+                                        think(&r, *other, ThoughtKind::Photographer, entt::null, now);
                                     if (auto* taking = r.try_get<Linger>(*other); taking != nullptr && taking->bench == *sight)
                                         taking->camera = true;
                                 }
@@ -517,7 +517,7 @@ namespace rct3::simulation
                     }
                     if (mood.nausea.value >= kTuning.sickness.sick.value && random::chance(&dice.state, kTuning.sickness.sick_walking.value * dt))
                     {
-                        litter_at[at].push_back(be_sick(r, g, at));
+                        litter_at[at].push_back(be_sick(&r, g, at));
                     }
                     if (std::ranges::any_of(items(at), [&](entt::entity i) { return r.get<PathItem>(i).broken; }))
                         mood.happiness.value = clamp01(mood.happiness.value - kTuning.vandals.gloom.value * dt);
@@ -531,9 +531,9 @@ namespace rct3::simulation
                             rubbish->since.value += dt;
                         const auto bin = std::ranges::find_if(items(at), [&](entt::entity i) { return r.all_of<Bin>(i) && !r.get<PathItem>(i).broken && r.get<Bin>(i).contents + 1 <= r.get<Bin>(i).capacity; });
                         if (bin != items(at).end())
-                            bin_empties(r, g, *rubbish, *bin);
+                            bin_empties(&r, g, rubbish, *bin);
                         else if (in_hand && rubbish->since.value >= kTuning.litter.carry.value && rubbish->pocketed < Carried::kPockets)
-                            free_hand(r, g, *rubbish, at);
+                            free_hand(&r, g, rubbish, at);
                         else if (random::chance(&dice.state, littering * dt))
                         {
                             r.emplace<Litter>(r.create(), Litter { at, rubbish->kind, 0 });
@@ -576,10 +576,10 @@ namespace rct3::simulation
         }
     } // namespace
 
-    Replacement replacement(const SimWorld& world, const std::function<units::Money(u64 object)>& price)
+    Replacement replacement(const SimWorld* world, const std::function<units::Money(u64 object)>& price)
     {
         Replacement out;
-        for (const auto [e, item] : world.registry.view<const PathItem>().each())
+        for (const auto [e, item] : world->registry.view<const PathItem>().each())
             if (item.broken)
             {
                 ++out.items;
@@ -588,15 +588,15 @@ namespace rct3::simulation
         return out;
     }
 
-    void replace_broken(SimWorld& world)
+    void replace_broken(SimWorld* world)
     {
-        for (const auto [e, item] : world.registry.view<PathItem>().each())
+        for (const auto [e, item] : world->registry.view<PathItem>().each())
             item.broken = false;
     }
 
-    void pull_down(SimWorld& world, entt::entity attraction)
+    void pull_down(SimWorld* world, entt::entity attraction)
     {
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
         if (!r.valid(attraction) || !r.all_of<Attraction>(attraction))
             return;
         const bool ride = r.all_of<CycleRide>(attraction);
@@ -605,8 +605,8 @@ namespace rct3::simulation
             if (errand.target != attraction)
                 continue;
             const ErrandKind was = errand.kind;
-            const std::optional<NodeId> entrance = ride ? entrance_of(r, attraction, errand.station) : r.get<Attraction>(attraction).entrance;
-            const std::optional<NodeId> exit = ride ? exit_of(r, attraction, errand.off) : entrance;
+            const std::optional<NodeId> entrance = ride ? entrance_of(&r, attraction, errand.station) : r.get<Attraction>(attraction).entrance;
+            const std::optional<NodeId> exit = ride ? exit_of(&r, attraction, errand.off) : entrance;
             // A party goes on together behind its leader, who picks somewhere else to go.
             const auto* member = r.try_get<Member>(guest);
             const bool follows = member != nullptr && r.valid(member->party) && r.get<Party>(member->party).leader != guest;
@@ -615,31 +615,31 @@ namespace rct3::simulation
             // Out of the queue at its entrance, riders off at its exit, swimmers out at the door; those on their
             // way walk on from where they are.
             if ((was == ErrandKind::Queueing || was == ErrandKind::Swimming) && entrance)
-                stop_at(world.paths, *entrance, stride, pose);
+                stop_at(&world->paths, *entrance, &stride, &pose);
             else if (was == ErrandKind::Riding && exit)
-                stop_at(world.paths, *exit, stride, pose);
+                stop_at(&world->paths, *exit, &stride, &pose);
             else
                 stride.route.clear();
         }
         r.destroy(attraction);
     }
 
-    i32 old_litter(const SimWorld& world)
+    i32 old_litter(const SimWorld* world)
     {
-        const auto view = world.registry.view<const Litter>();
+        const auto view = world->registry.view<const Litter>();
         return static_cast<i32>(std::ranges::count_if(view, [&](entt::entity e) { return view.get<const Litter>(e).age.value >= kTuning.litter.old.value; }));
     }
 
-    void step(SimWorld& world, std::optional<Workers&> workers)
+    void step(SimWorld* world, std::optional<Workers&> workers)
     {
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
 
         std::optional<profiling::Scope> phase; // Each phase timed in turn, for the profiler's table
-        const Weather weather = weather_in(r);
-        const bool night = is_night(time_of_day(r));
+        const Weather weather = weather_in(&r);
+        const bool night = is_night(time_of_day(&r));
 
         // Guests: their needs, walking, following, spacing out and arriving (simulation/guests.cpp).
-        step_guests(&world, workers, weather, night, &phase);
+        step_guests(world, workers, weather, night, &phase);
 
         // Stalls and cash machines wear and break down (simulation/stalls.cpp).
         step_stalls(world, phase);
@@ -666,8 +666,8 @@ namespace rct3::simulation
         tidy(world);
         phase.reset();
         // Levels held by hand from the developer windows (simulation/guest_edits.hpp).
-        keep_held_levels(r);
-        ++world.tick;
+        keep_held_levels(&r);
+        ++world->tick;
     }
 
 } // namespace rct3::simulation

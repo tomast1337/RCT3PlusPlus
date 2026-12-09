@@ -104,15 +104,15 @@ namespace rct3::simulation::actions
         std::string text { };
     };
 
-    [[nodiscard]] Outcome check(const World& world, const UseDeveloperTool& action);
+    [[nodiscard]] Outcome check(const World* world, UseDeveloperTool action);
     /// Returns how many things it changed: tiles, inventions, guests, rides, animals, pieces, knocks, parties or
     /// stall items, or 1 for money added or a switch turned.
-    usize apply(World& world, const UseDeveloperTool& action);
-    [[nodiscard]] Outcome check(const World& world, const SetParkValues& action);
-    void apply(World& world, const SetParkValues& action);
-    [[nodiscard]] Outcome check(const World& world, const CloseGate& action);
-    void apply(World& world, const CloseGate& action);
-    [[nodiscard]] Outcome check(const World& world, const EditGuest& action);
-    void apply(World& world, const EditGuest& action);
+    usize apply(World* world, UseDeveloperTool action);
+    [[nodiscard]] Outcome check(const World* world, const SetParkValues* action);
+    void apply(World* world, const SetParkValues* action);
+    [[nodiscard]] Outcome check(const World* world, CloseGate action);
+    void apply(World* world, CloseGate action);
+    [[nodiscard]] Outcome check(const World* world, const EditGuest* action);
+    void apply(World* world, const EditGuest* action);
 
 } // namespace rct3::simulation::actions

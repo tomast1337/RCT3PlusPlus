@@ -55,7 +55,7 @@ TEST_CASE("guests bring cash and bank around the park's averages, or the tuning'
         f64 sum = 0;
         usize count = 0;
         for (i32 i = 0; i < 100; ++i)
-            for (const entt::entity g : admit_party(park.world(), dice, NodeId { 0 }))
+            for (const entt::entity g : admit_party(&park.world(), &dice, NodeId { 0 }))
             {
                 const Wallet& w = r.get<Wallet>(g);
                 const f64 spread = kTuning.arrivals.cash_spread.value;
@@ -129,7 +129,8 @@ TEST_CASE("a guest short of a ride's price is helped out by their party")
     const auto ride = park.flat_ride("Spinner", { 8, 0 }, 300, { .capacity = 8, .cycle_seconds = 5, .excitement = 0.6f });
     const auto child = park.guest({ 0, 0 }, { .cash = { 100 } });
     const auto parent = park.guest({ 0, 0 }, { .cash = { 1000 } });
-    park.party({ child, parent });
+    const auto vector_2 = std::vector<entt::entity> { child, parent };
+    park.party(&vector_2);
     auto& r = park.world().registry;
     r.get<Errand>(child) = { ErrandKind::Heading, ride, 0 };
     CHECK(park.run_until([&] { return r.get<Attraction>(ride).customers >= 1; }, 60));
@@ -146,7 +147,8 @@ TEST_CASE("at a stall each member of a party pays for their own, and one short o
     const auto parent = park.guest({ 0, 0 }, { .cash = { 1000 } });
     const auto child = park.guest({ 0, 0 }, { .thirst = 0.9f, .cash = { 100 } });
     const auto teen = park.guest({ 0, 0 }, { .thirst = 0.9f, .cash = { 350 } });
-    park.party({ parent, child, teen });
+    const auto vector_2 = std::vector<entt::entity> { parent, child, teen };
+    park.party(&vector_2);
     auto& r = park.world().registry;
     CHECK(park.run_until([&] { return r.get<Attraction>(stand).customers >= 1; }, 60));
     park.run(1);

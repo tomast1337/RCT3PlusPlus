@@ -28,7 +28,7 @@ namespace
             s.date.month = m % 8;
             for (i32 h = 0; h < 15 * 24; ++h) // About a month of game hours
             {
-                advance_weather(s, kHour, dice, false);
+                advance_weather(&s, kHour, &dice, false);
                 ++seen.at(static_cast<usize>(s.weather));
             }
         }
@@ -66,10 +66,10 @@ TEST_CASE("the forecast arrives when the weather's hold runs out, and a new one 
     s.weather_hold = 10;
     s.temperature = units::Degrees { 20 };
     auto dice = random::seeded({ 3 });
-    advance_weather(s, 5, dice, false);
+    advance_weather(&s, 5, &dice, false);
     CHECK(s.weather == save::model::WeatherType::Sunny);
     CHECK(s.weather_hold == doctest::Approx(5));
-    advance_weather(s, 6, dice, false);
+    advance_weather(&s, 6, &dice, false);
     CHECK(s.weather == save::model::WeatherType::HeavyRain);
     CHECK(s.forecast);
     CHECK(s.weather_hold > 0);
@@ -85,11 +85,11 @@ TEST_CASE("the temperature eases towards what the weather and month bring")
     s.temperature = units::Degrees { 0 };
     auto dice = random::seeded({ 1 });
     const f32 goal = weather_temperature(s.climate, 0, save::model::WeatherType::Sunny).value;
-    advance_weather(s, 1, dice, false);
+    advance_weather(&s, 1, &dice, false);
     CHECK(s.temperature->value > 0);
     CHECK(s.temperature->value < goal);
     for (i32 i = 0; i < 1000; ++i)
-        advance_weather(s, 1, dice, false);
+        advance_weather(&s, 1, &dice, false);
     CHECK(s.temperature->value == doctest::Approx(goal));
     CHECK(s.wind >= 0);
     CHECK(s.wind <= 1);
@@ -104,7 +104,7 @@ TEST_CASE("frozen weather stays as it is")
     s.temperature = units::Degrees { 14 };
     s.wind = 0.5f;
     auto dice = random::seeded({ 5 });
-    advance_weather(s, 1000, dice, true);
+    advance_weather(&s, 1000, &dice, true);
     CHECK(s.weather == save::model::WeatherType::LightRain);
     CHECK(s.forecast == save::model::WeatherType::Sunny);
     CHECK(s.temperature->value == 14);

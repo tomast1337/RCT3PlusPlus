@@ -302,7 +302,7 @@ namespace rct3::parkfile
             const bool paged = w.look && static_cast<usize>(*w.look) < people->model.staff.size();
             Staff staff { .role = w.role, .tasks = paged ? people->model.staff[static_cast<usize>(*w.look)].task_flags : kEveryTask, .wage = { w.wage }, .wage_level = w.wage_level, .training = w.training, .warnings = w.warnings, .happiness = { w.happiness }, .laziness = { w.laziness } };
             if (paged)
-                staff::take_saved_work(staff, people->model.staff[static_cast<usize>(*w.look)]);
+                staff::take_saved_work(&staff, &people->model.staff[static_cast<usize>(*w.look)]);
             staff.mended = w.mended;
             staff.think = w.think;
             staff.miserable = w.miserable;
@@ -328,7 +328,7 @@ namespace rct3::parkfile
             if (w.patrol)
                 r.emplace<staff::Patrol>(e, *w.patrol);
             if (walks)
-                start_walking(*world, e, *at);
+                start_walking(world, e, *at);
             if (w.dice)
                 r.emplace_or_replace<Dice>(e, *w.dice);
             out[i] = e;
@@ -429,7 +429,7 @@ namespace rct3::parkfile
             r.emplace<Animal>(e, saved.animal);
             r.emplace<AnimalCare>(e, saved.care);
             r.emplace<Pose>(e, saved.position, saved.heading, saved.position, saved.heading);
-            r.emplace<Dice>(e, saved.dice ? Dice { *saved.dice } : dice_for(*world, e));
+            r.emplace<Dice>(e, saved.dice ? Dice { *saved.dice } : dice_for(world, e));
             if (saved.thoughts)
                 r.emplace<AnimalThoughts>(e, *saved.thoughts);
             if (saved.adoption)
@@ -460,7 +460,7 @@ namespace rct3::parkfile
         }
         for (const SavedToy& saved : animals->toys)
         {
-            const entt::entity e = add_toy(*world, saved.toy, saved.position);
+            const entt::entity e = add_toy(world, &saved.toy, saved.position);
             if (saved.player && static_cast<usize>(*saved.player) < placed.size())
                 r.get<Toy>(e).player = placed[static_cast<usize>(*saved.player)];
         }
@@ -484,7 +484,7 @@ namespace rct3::parkfile
             r.emplace_or_replace<KeeperDuty>(keeper, lost ? KeeperDuty { .house = homes[i] } : KeeperDuty { .house = homes[i], .job = saved.job, .goal = saved.goal, .target = target, .busy = units::Seconds { saved.busy } });
             // A keeper rolls on with the dice kept with the staff.
             if (!r.all_of<Dice>(keeper))
-                r.emplace<Dice>(keeper, dice_for(*world, keeper));
+                r.emplace<Dice>(keeper, dice_for(world, keeper));
         }
     }
 
@@ -674,7 +674,7 @@ namespace rct3::parkfile
                     if (errand == nullptr || errand->kind == ErrandKind::Riding || errand->kind == ErrandKind::Queueing || (!r.all_of<Stride>(g) && !off))
                         continue;
                     if (!r.all_of<Stride>(g))
-                        start_walking(*world, g, *off);
+                        start_walking(world, g, *off);
                     on.push_back(g);
                     r.get<Errand>(g) = { .kind = ErrandKind::Riding, .target = ride, .station = s.station, .off = s.off };
                     ++seated;

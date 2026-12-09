@@ -293,7 +293,7 @@ namespace rct3::scene
         if (t.ghost_items.empty() || t.problem != rct3::park::StructureProblem::None)
             return true;
         // The tool stays out for another, as in the game.
-        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PlaceStructure { .pieces = t.ghost_items });
+        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceStructure { .pieces = t.ghost_items });
         logging::logger("park").info("structures: building {} ({} items) at {},{} height {} turned {}", t.structure->name, t.ghost_items.size(), t.pointed_tile->col, t.pointed_tile->row, t.height, t.turn.value);
         t.ghost_mesh = { };
         return true;

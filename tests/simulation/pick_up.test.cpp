@@ -29,7 +29,7 @@ TEST_CASE("a guest picked up out of a queue leaves it, and those behind move up"
     }
     CHECK(park.run_until([&] { return r.get<CycleRide>(ride).queue.size() == 2; }, 60));
     const entt::entity held = r.get<CycleRide>(ride).queue.front();
-    REQUIRE(pick_up(park.world(), held));
+    REQUIRE(pick_up(&park.world(), held));
     CHECK(r.all_of<Held>(held));
     CHECK_FALSE(r.any_of<Errand, Stride>(held));
     const auto& queue = r.get<CycleRide>(ride).queue;
@@ -48,12 +48,12 @@ TEST_CASE("a rider cannot be picked up, and a guest picked up thinks of it")
     const auto rider = park.guest({ 2, 0 });
     r.get<Errand>(rider) = { ErrandKind::Heading, ride, 0 };
     CHECK(park.run_until([&] { return r.get<Errand>(rider).kind == ErrandKind::Riding; }, 20));
-    CHECK_FALSE(pick_up(park.world(), rider));
+    CHECK_FALSE(pick_up(&park.world(), rider));
     CHECK_FALSE(r.all_of<Held>(rider));
 
     const auto walker = park.guest({ 0, 0 });
-    REQUIRE(pick_up(park.world(), walker));
-    CHECK_FALSE(pick_up(park.world(), walker)); // Held already
+    REQUIRE(pick_up(&park.world(), walker));
+    CHECK_FALSE(pick_up(&park.world(), walker)); // Held already
     const auto kind = r.get<Thoughts>(walker).recent.front().kind;
     CHECK((kind == ThoughtKind::PickedUpHappy || kind == ThoughtKind::PickedUpNeutral || kind == ThoughtKind::PickedUpSad));
     CHECK(r.get<Held>(walker).height.value >= 3);
@@ -68,10 +68,11 @@ TEST_CASE("a party member picked up or sliding away stays in the party, which wa
         const auto a = park.guest({ 0, 0 });
         const auto b = park.guest({ 0, 0 });
         const auto c = park.guest({ 0, 0 });
-        const auto party = park.party({ a, b, c });
+        const auto vector_2 = std::vector<entt::entity> { a, b, c };
+        const auto party = park.party(&vector_2);
         auto& r = park.world().registry;
         park.run(2);
-        REQUIRE((held ? pick_up(park.world(), c) : slide(park.world(), c)));
+        REQUIRE((held ? pick_up(&park.world(), c) : slide(&park.world(), c)));
         CHECK(r.get<Party>(party).members == std::vector<entt::entity> { a, b });
         CHECK(r.get<Party>(party).away == std::vector<entt::entity> { c });
         CHECK_FALSE(r.any_of<Member>(c));
@@ -82,7 +83,7 @@ TEST_CASE("a party member picked up or sliding away stays in the party, which wa
         {
             const glm::vec3 ground = park.world().paths.centre(*park.world().paths.nearest({ 30, 0, 1 }));
             r.get<Pose>(c).position = ground + glm::vec3 { 0, r.get<Held>(c).height.value, 0 };
-            REQUIRE(let_go(park.world(), c, ground));
+            REQUIRE(let_go(&park.world(), c, ground));
         }
         CHECK(park.run_until([&] { return r.all_of<Member>(c); }, 60));
         CHECK(r.get<Party>(party).away.empty());
@@ -98,16 +99,17 @@ TEST_CASE("a party's leader picked up hands the lead to the next, whom the rest 
     park.path({ 0, 0 }, { 8, 0 });
     const auto a = park.guest({ 0, 0 });
     const auto b = park.guest({ 0, 0 });
-    const auto party = park.party({ a, b });
+    const auto vector_2 = std::vector<entt::entity> { a, b };
+    const auto party = park.party(&vector_2);
     auto& r = park.world().registry;
-    REQUIRE(pick_up(park.world(), a));
+    REQUIRE(pick_up(&park.world(), a));
     REQUIRE(r.valid(party));
     CHECK(r.get<Party>(party).leader == b);
     CHECK(r.get<Party>(party).members == std::vector<entt::entity> { b });
     park.run_seconds(30); // Waiting, not going on alone
     CHECK(r.get<Errand>(b).kind == ErrandKind::Waiting);
     const glm::vec3 ground = park.world().paths.centre(*park.world().paths.nearest({ 30, 0, 1 }));
-    REQUIRE(let_go(park.world(), a, ground));
+    REQUIRE(let_go(&park.world(), a, ground));
     CHECK(park.run_until([&] { return r.all_of<Member>(a) && r.get<Errand>(a).kind == ErrandKind::Following; }, 120));
     CHECK(r.get<Party>(party).leader == b);
 }
@@ -120,11 +122,11 @@ TEST_CASE("a person let go of falls to the ground and walks on from the nearest 
         park.path({ 0, 0 }, { 4, 0 });
         auto& r = park.world().registry;
         const auto g = park.guest({ 0, 0 });
-        REQUIRE(pick_up(park.world(), g));
+        REQUIRE(pick_up(&park.world(), g));
         // Hung over the spot, as the player holds them.
         const glm::vec3 ground = on_path ? park.world().paths.centre(*park.world().paths.nearest({ 9, 0, 1 })) : park.world().paths.centre(*park.world().paths.nearest({ 9, 0, 1 })) + glm::vec3 { 0, 0, 12 };
         r.get<Pose>(g).position = ground + glm::vec3 { 0, r.get<Held>(g).height.value, 0 };
-        REQUIRE(let_go(park.world(), g, ground));
+        REQUIRE(let_go(&park.world(), g, ground));
         CHECK(r.all_of<Dropped>(g));
         park.run(2);
         CHECK(r.get<Pose>(g).position.y > ground.y); // Still falling
@@ -148,7 +150,7 @@ TEST_CASE("a mechanic picked up drops their job, and another is sent")
     const auto second = park.staff(StaffRole::Mechanic, { 0, 0 });
     CHECK(park.run_until([&] { return r.get<Upkeep>(ride).mechanic != entt::null; }, 30));
     const entt::entity sent = r.get<Upkeep>(ride).mechanic;
-    REQUIRE(pick_up(park.world(), sent));
+    REQUIRE(pick_up(&park.world(), sent));
     CHECK(r.get<Staff>(sent).ride == entt::null);
     CHECK(park.run_until([&] { return r.get<Upkeep>(ride).mechanic == (sent == first ? second : first); }, 30));
 }
@@ -158,11 +160,11 @@ TEST_CASE("a hire given back goes to the walkway staff may use nearest the park'
     Sandbox park;
     park.path({ 0, 0 }, { 5, 0 });
     SimWorld& world = park.world();
-    CHECK_FALSE(entrance_drop(world)); // No entrance
+    CHECK_FALSE(entrance_drop(&world)); // No entrance
     const NodeId gate = *world.paths.find({ 0, 0, 0 });
     world.registry.emplace<ParkGate>(world.registry.create(), gate);
     world.paths.keep_staff_off(gate, true); // Under the entrance
-    const auto drop = entrance_drop(world);
+    const auto drop = entrance_drop(&world);
     REQUIRE(drop);
     CHECK(*drop == world.paths.centre(*world.paths.find({ 1, 0, 0 })));
 }
@@ -174,10 +176,10 @@ TEST_CASE("a guest let go on open ground runs from the animal that frightened th
     const auto guest = park.guest({ 0, 0 });
     auto& r = park.world().registry;
     park.run(2);
-    REQUIRE(pick_up(park.world(), guest));
+    REQUIRE(pick_up(&park.world(), guest));
     const glm::vec3 ground = park.world().paths.centre(*park.world().paths.nearest({ 0, 0, 0 })) + glm::vec3 { 0, 0, 12 };
     r.get<Pose>(guest).position = ground;
-    REQUIRE(let_go(park.world(), guest, ground));
+    REQUIRE(let_go(&park.world(), guest, ground));
     const glm::vec2 lion { ground.x + 3, ground.z };
     r.get<Dropped>(guest).fled = lion;
     r.get<Dropped>(guest).fleeing = kAnimalRates.scared;

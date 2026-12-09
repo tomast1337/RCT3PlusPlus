@@ -301,36 +301,36 @@ namespace rct3::simulation
     inline constexpr AnimalRates kAnimalRates { };
 
     /// The dice an animal or keeper `e` of `world` throws.
-    [[nodiscard]] Dice dice_for(const SimWorld& world, entt::entity e);
+    [[nodiscard]] Dice dice_for(const SimWorld* world, entt::entity e);
 
     /// A house for `house` and a keeper for it, standing at `at`. Returns the keeper.
-    entt::entity add_animal_house(SimWorld& world, const AnimalHouse& house, glm::vec3 at);
+    entt::entity add_animal_house(SimWorld* world, const AnimalHouse* house, glm::vec3 at);
 
     /// Another keeper for the house `home`, standing at `at`. Returns them.
-    entt::entity add_keeper(SimWorld& world, entt::entity home, glm::vec3 at);
+    entt::entity add_keeper(SimWorld* world, entt::entity home, glm::vec3 at);
 
     /// `animal` in its crate at `at`. Returns it.
-    entt::entity add_animal(SimWorld& world, const Animal& animal, glm::vec3 at);
+    entt::entity add_animal(SimWorld* world, const Animal* animal, glm::vec3 at);
 
     /// Lets `animal` out of its crate now, as the player opening it does, unless it is carried or the helicopter is
     /// still lowering it.
     /// Returns whether it came out.
-    bool open_crate(SimWorld& world, entt::entity animal);
+    bool open_crate(SimWorld* world, entt::entity animal);
 
     /// The player lifts `animal` into its crate to carry it elsewhere (Held), out of whatever it was doing; the crate
     /// stays shut while carried. False, and nothing done, for one carried already or one the helicopter is
     /// still lowering.
-    bool lift_animal(SimWorld& world, entt::entity animal);
+    bool lift_animal(SimWorld* world, entt::entity animal);
 
     /// The player sets the carried `animal`'s crate down at `at`, in `enclosure`, or with none outside every
     /// enclosure, where the animal escapes once out; one escaped set down in an enclosure is home again, captured,
     /// counted on the escaped-animals goals of `goals` taken on. The crate opens after its usual wait. False for one
     /// not carried.
-    bool set_down_animal(SimWorld& world, entt::entity animal, glm::vec3 at, std::optional<i32> enclosure, std::optional<save::model::ObjectiveSet&> goals = std::nullopt);
+    bool set_down_animal(SimWorld* world, entt::entity animal, glm::vec3 at, std::optional<i32> enclosure, std::optional<save::model::ObjectiveSet&> goals = std::nullopt);
 
     /// A tranquiliser dart hits `animal`: an escaped one, awake and out of its crate, falls asleep where it stands
     /// (Tranquilised), and a crate comes round it to wait for the player (AwaitingPickup). Returns whether it took.
-    bool tranquilise(SimWorld& world, entt::entity animal);
+    bool tranquilise(SimWorld* world, entt::entity animal);
 
     /// The message posted as an animal escapes; its subject's name is the animal's.
     inline constexpr std::string_view kAnimalEscaped = "Thought_PI_AnimalEscaped1";
@@ -354,12 +354,12 @@ namespace rct3::simulation
 
     /// Sends the nearest keeper in `house`'s enclosure who is free (standing about or strolling) and fills troughs to
     /// fill its troughs at once. Returns the keeper, or the one already on the way; entt::null when nobody is free.
-    entt::entity call_keeper(SimWorld& world, entt::entity house);
+    entt::entity call_keeper(SimWorld* world, entt::entity house);
 
     /// A park's own animal houses, and its keepers: each keeper, with the enclosure the park gave them, keeps
     /// the nearest house in it that no other keeper has yet, else the nearest in it. A keeper with no house in
     /// their enclosure is left without work.
-    void import_animal_houses(SimWorld& world, std::span<const AnimalHouse> houses, std::span<const KeeperPost> keepers);
+    void import_animal_houses(SimWorld* world, std::span<const AnimalHouse> houses, std::span<const KeeperPost> keepers);
 
     /// The zoo animals a park was saved with, where they stood, each in the enclosure `enclosure` says its spot is in
     /// and named as `name` makes its saved name in the player's language, with their ages as of the park's calendar
@@ -367,15 +367,15 @@ namespace rct3::simulation
     /// which were born in the park, and their families. Each keeps its adoption fee, its adopters and guests' latest
     /// thoughts about it, those guests found among `saved_guests` and brought over as `guests` (import_guests's
     /// answer); one not found keeps only their name.
-    void import_animals(SimWorld& world, std::span<const save::model::ZooAnimal> saved, const std::function<std::optional<i32>(glm::vec2)>& enclosure, const std::function<std::string(const save::model::ZooAnimal&)>& name, f32 now, std::span<const save::model::Guest> saved_guests = { }, std::span<const entt::entity> guests = { });
+    void import_animals(SimWorld* world, std::span<const save::model::ZooAnimal> saved, const std::function<std::optional<i32>(glm::vec2)>& enclosure, const std::function<std::string(const save::model::ZooAnimal&)>& name, f32 now, std::span<const save::model::Guest> saved_guests = { }, std::span<const entt::entity> guests = { });
 
     /// The dung among the litter a park was saved with, lying where it lay, each in the enclosure `enclosure` says
     /// its spot is in; returns how many pieces.
-    usize import_dung(SimWorld& world, std::span<const save::model::Litter> litter, const std::function<std::optional<i32>(glm::vec2)>& enclosure);
+    usize import_dung(SimWorld* world, std::span<const save::model::Litter> litter, const std::function<std::optional<i32>(glm::vec2)>& enclosure);
 
     /// Moves the animals and their keepers on by `dt`, posting to `messages` as animals escape, are killed, breed, are
     /// born and grow up, and leaving what the park's inspector finds among the Findings. Returns how many animals were
     /// born or grew up, whose looks the park must take in.
-    usize step_animals(SimWorld& world, const AnimalGround& ground, units::Seconds dt, park::ParkMessages& messages);
+    usize step_animals(SimWorld* world, const AnimalGround* ground, units::Seconds dt, park::ParkMessages* messages);
 
 } // namespace rct3::simulation

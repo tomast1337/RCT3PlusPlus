@@ -96,9 +96,9 @@ namespace rct3::simulation
 
     /// Switches the clock to `mode`'s window. The Day and Night modes start their window from the beginning;
     /// the park's hours keep the time when it lies in them. The look gets there as the transition says.
-    void change_mode(DayClock& clock, DayMode mode);
+    void change_mode(DayClock* clock, DayMode mode);
 
     /// Moves the clock on by `seconds` of real time at normal speed.
-    void advance(DayClock& clock, f32 seconds);
+    void advance(DayClock* clock, f32 seconds);
 
 } // namespace rct3::simulation

@@ -16,34 +16,34 @@ namespace rct3::simulation::staff
     namespace
     {
         /// `staff` and everyone sharing their zone.
-        std::vector<entt::entity> zone_of(const entt::registry& r, entt::entity staff)
+        std::vector<entt::entity> zone_of(const entt::registry* r, entt::entity staff)
         {
-            const auto* patrol = r.try_get<Patrol>(staff);
+            const auto* patrol = r->try_get<Patrol>(staff);
             if (patrol == nullptr || patrol->zone == 0)
                 return { staff };
             std::vector<entt::entity> all;
-            for (const auto [e, p] : r.view<const Patrol>().each())
+            for (const auto [e, p] : r->view<const Patrol>().each())
                 if (p.zone == patrol->zone)
                     all.push_back(e);
             return all;
         }
 
         /// Sets the tiles of `staff`'s zone; with none left, the zone keeps them only as members.
-        void set_tiles(entt::registry& r, entt::entity staff, const std::vector<glm::ivec2>& tiles)
+        void set_tiles(entt::registry* r, entt::entity staff, const std::vector<glm::ivec2>* tiles)
         {
             for (const entt::entity e : zone_of(r, staff))
             {
-                if (tiles.empty() && r.get_or_emplace<Patrol>(e).zone == 0)
-                    r.remove<Patrol>(e);
+                if (tiles->empty() && r->get_or_emplace<Patrol>(e).zone == 0)
+                    r->remove<Patrol>(e);
                 else
-                    r.get_or_emplace<Patrol>(e).tiles = tiles;
+                    r->get_or_emplace<Patrol>(e).tiles = *tiles;
             }
         }
     } // namespace
 
-    void paint_patrol(entt::registry& r, entt::entity staff, glm::ivec2 at, i32 across, bool add)
+    void paint_patrol(entt::registry* r, entt::entity staff, glm::ivec2 at, i32 across, bool add)
     {
-        const auto* patrol = r.try_get<Patrol>(staff);
+        const auto* patrol = r->try_get<Patrol>(staff);
         std::vector<glm::ivec2> tiles = patrol != nullptr ? patrol->tiles : std::vector<glm::ivec2> { };
         for (i32 dc = -across / 2; dc <= across / 2; ++dc)
             for (i32 dr = -across / 2; dr <= across / 2; ++dr)
@@ -55,17 +55,18 @@ namespace rct3::simulation::staff
                 else if (!add && in != tiles.end())
                     tiles.erase(in);
             }
-        set_tiles(r, staff, tiles);
+        set_tiles(r, staff, &tiles);
     }
 
-    void clear_patrol(entt::registry& r, entt::entity staff)
+    void clear_patrol(entt::registry* r, entt::entity staff)
     {
-        set_tiles(r, staff, { });
+        const auto vector_2 = std::vector<glm::ivec2> { };
+        set_tiles(r, staff, &vector_2);
     }
 
-    void fill_patrol(entt::registry& r, entt::entity staff)
+    void fill_patrol(entt::registry* r, entt::entity staff)
     {
-        const auto* patrol = r.try_get<Patrol>(staff);
+        const auto* patrol = r->try_get<Patrol>(staff);
         if (patrol == nullptr || patrol->tiles.empty())
             return;
         glm::ivec2 low = patrol->tiles.front();
@@ -79,46 +80,46 @@ namespace rct3::simulation::staff
         for (i32 col = low.x; col <= high.x; ++col)
             for (i32 row = low.y; row <= high.y; ++row)
                 tiles.emplace_back(col, row);
-        set_tiles(r, staff, tiles);
+        set_tiles(r, staff, &tiles);
     }
 
-    void join_zone(entt::registry& r, entt::entity staff, u32 zone)
+    void join_zone(entt::registry* r, entt::entity staff, u32 zone)
     {
         if (zone == 0)
         {
-            if (auto* patrol = r.try_get<Patrol>(staff))
+            if (auto* patrol = r->try_get<Patrol>(staff))
             {
                 patrol->zone = 0;
                 if (patrol->tiles.empty())
-                    r.remove<Patrol>(staff);
+                    r->remove<Patrol>(staff);
             }
             return;
         }
         std::optional<std::vector<glm::ivec2>> tiles;
-        for (const auto [e, p] : r.view<const Patrol>().each())
+        for (const auto [e, p] : r->view<const Patrol>().each())
             if (e != staff && p.zone == zone)
                 tiles = p.tiles;
-        auto& patrol = r.get_or_emplace<Patrol>(staff);
+        auto& patrol = r->get_or_emplace<Patrol>(staff);
         patrol.zone = zone;
         if (tiles)
             patrol.tiles = std::move(*tiles);
     }
 
-    usize uncovered_paths(const SimWorld& world, StaffRole role)
+    usize uncovered_paths(const SimWorld* world, StaffRole role)
     {
         std::vector<const Patrol*> areas;
-        for (const auto [e, staff] : world.registry.view<const Staff>().each())
+        for (const auto [e, staff] : world->registry.view<const Staff>().each())
         {
             if (staff.role != role)
                 continue;
-            const auto* patrol = world.registry.try_get<Patrol>(e);
+            const auto* patrol = world->registry.try_get<Patrol>(e);
             if (patrol == nullptr || patrol->tiles.empty())
                 return 0;
             areas.push_back(patrol);
         }
         if (areas.empty())
             return 0;
-        return static_cast<usize>(std::ranges::count_if(world.paths.nodes(), [&](const PathNode& n) { return !n.queue && !n.removed && std::ranges::none_of(areas, [&](const Patrol* a) { return a->covers(n.tile); }); }));
+        return static_cast<usize>(std::ranges::count_if(world->paths.nodes(), [&](const PathNode& n) { return !n.queue && !n.removed && std::ranges::none_of(areas, [&](const Patrol* a) { return a->covers(n.tile); }); }));
     }
 
 } // namespace rct3::simulation::staff

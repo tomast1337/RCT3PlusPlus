@@ -129,7 +129,7 @@ int main(int argc, char** argv)
             out.error("{}: people: {}", path, save::to_string(people.error()));
             return 1;
         }
-        simulation::import_guests(world, *people);
+        simulation::import_guests(&world, &*people);
     }
     else
     {

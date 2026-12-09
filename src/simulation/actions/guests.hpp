@@ -59,15 +59,15 @@ namespace rct3::simulation::actions
         bool shown = true;
     };
 
-    [[nodiscard]] Outcome check(const World& world, const ChangeGuest& action);
-    void apply(World& world, const ChangeGuest& action);
-    [[nodiscard]] Outcome check(const World& world, const UseNameCheat& action);
-    void apply(World& world, const UseNameCheat& action);
-    [[nodiscard]] Outcome check(const World& world, const SetPassportRules& action);
-    void apply(World& world, const SetPassportRules& action);
-    [[nodiscard]] Outcome check(const World& world, const ReplaceBrokenItems& action);
-    void apply(World& world, const ReplaceBrokenItems& action);
-    [[nodiscard]] Outcome check(const World& world, const ShowQueueSigns& action);
-    void apply(World& world, const ShowQueueSigns& action);
+    [[nodiscard]] Outcome check(const World* world, const ChangeGuest* action);
+    void apply(World* world, const ChangeGuest* action);
+    [[nodiscard]] Outcome check(const World* world, UseNameCheat action);
+    void apply(World* world, UseNameCheat action);
+    [[nodiscard]] Outcome check(const World* world, const SetPassportRules* action);
+    void apply(World* world, const SetPassportRules* action);
+    [[nodiscard]] Outcome check(const World* world, ReplaceBrokenItems action);
+    void apply(World* world, ReplaceBrokenItems action);
+    [[nodiscard]] Outcome check(const World* world, ShowQueueSigns action);
+    void apply(World* world, ShowQueueSigns action);
 
 } // namespace rct3::simulation::actions

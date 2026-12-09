@@ -76,16 +76,16 @@ namespace rct3::simulation
             return i >= 0 && i < static_cast<i32>(kRolledWeathers) ? static_cast<usize>(i) : static_cast<usize>(save::model::WeatherType::Cloudy);
         }
 
-        save::model::WeatherType roll(i32 climate, i32 month, random::RandomState& dice)
+        save::model::WeatherType roll(i32 climate, i32 month, random::RandomState* dice)
         {
             const ClimateMonth m = climate_month(climate, month);
             const auto picked = pick_weighted(dice, m.odds);
             return static_cast<save::model::WeatherType>(picked.value_or(0));
         }
 
-        f32 hold(random::RandomState& dice)
+        f32 hold(random::RandomState* dice)
         {
-            return static_cast<f32>(random::between(&dice, f64 { kShortestHold }, f64 { kLongestHold }));
+            return static_cast<f32>(random::between(dice, f64 { kShortestHold }, f64 { kLongestHold }));
         }
 
     } // namespace
@@ -136,46 +136,46 @@ namespace rct3::simulation
         return static_cast<i32>(found->second);
     }
 
-    void advance_weather(park::ParkState& state, f32 units, random::RandomState& dice, bool frozen)
+    void advance_weather(park::ParkState* state, f32 units, random::RandomState* dice, bool frozen)
     {
         if (frozen || !(units > 0))
             return;
-        const i32 month = state.date.month;
+        const i32 month = state->date.month;
         // A park without weather starts with some, and with its forecast.
-        if (state.weather == save::model::WeatherType::Unknown)
-            state.weather = roll(state.climate, month, dice);
-        if (!state.forecast || *state.forecast == save::model::WeatherType::Unknown)
+        if (state->weather == save::model::WeatherType::Unknown)
+            state->weather = roll(state->climate, month, dice);
+        if (!state->forecast || *state->forecast == save::model::WeatherType::Unknown)
         {
-            state.forecast = roll(state.climate, month, dice);
-            state.weather_hold = hold(dice);
+            state->forecast = roll(state->climate, month, dice);
+            state->weather_hold = hold(dice);
         }
 
-        state.weather_hold -= units;
-        if (state.weather_hold <= 0)
+        state->weather_hold -= units;
+        if (state->weather_hold <= 0)
         {
-            state.weather = *state.forecast;
-            state.forecast = roll(state.climate, month, dice);
-            state.weather_hold = std::max(state.weather_hold + hold(dice), 0.0f);
+            state->weather = *state->forecast;
+            state->forecast = roll(state->climate, month, dice);
+            state->weather_hold = std::max(state->weather_hold + hold(dice), 0.0f);
         }
 
         // The temperature follows the weather and the month.
-        const f32 goal = weather_temperature(state.climate, month, state.weather).value;
-        const f32 now = state.temperature ? state.temperature->value : goal;
+        const f32 goal = weather_temperature(state->climate, month, state->weather).value;
+        const f32 now = state->temperature ? state->temperature->value : goal;
         const f32 step = kWarming * units;
-        state.temperature = units::Degrees { std::abs(goal - now) <= step ? goal : now + std::copysign(step, goal - now) };
+        state->temperature = units::Degrees { std::abs(goal - now) <= step ? goal : now + std::copysign(step, goal - now) };
 
         // The wind wanders round what the weather usually blows, a step at a time.
-        state.wind_wait -= units;
-        const f32 steps = std::min(std::ceil(-state.wind_wait / kWindStep), kWindMostSteps);
+        state->wind_wait -= units;
+        const f32 steps = std::min(std::ceil(-state->wind_wait / kWindStep), kWindMostSteps);
         if (steps > 0)
         {
-            const f32 usual = kKindWind[kind_index(state.weather)];
+            const f32 usual = kKindWind[kind_index(state->weather)];
             for (i32 i = 0; i < static_cast<i32>(steps); ++i)
             {
-                state.wind_change += static_cast<f32>(random::between(&dice, -1.0, 1.0)) * kGust - state.wind_change * kWindCalm;
-                state.wind = std::clamp(state.wind + state.wind_change + (usual - state.wind) * kWindPull, 0.0f, 1.0f);
+                state->wind_change += static_cast<f32>(random::between(dice, -1.0, 1.0)) * kGust - state->wind_change * kWindCalm;
+                state->wind = std::clamp(state->wind + state->wind_change + (usual - state->wind) * kWindPull, 0.0f, 1.0f);
             }
-            state.wind_wait = std::max(state.wind_wait + steps * kWindStep, 0.0f);
+            state->wind_wait = std::max(state->wind_wait + steps * kWindStep, 0.0f);
         }
     }
 

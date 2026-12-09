@@ -76,11 +76,11 @@ namespace rct3::simulation::park
         bool operator==(const RatingParts&) const = default;
     };
 
-    [[nodiscard]] RatingParts rate_park(const RatingInput& input);
+    [[nodiscard]] RatingParts rate_park(const RatingInput* input);
 
     /// The score's inputs gathered from the park's people, rides and awards at calendar time `now`. The guest
     /// count, the harder flag and the prize are left for the caller.
-    [[nodiscard]] RatingInput rating_input(const save::model::PeopleModel& people, const save::model::RideModel& rides, const save::model::Awards& awards, f32 now);
+    [[nodiscard]] RatingInput rating_input(const save::model::PeopleModel* people, const save::model::RideModel* rides, const save::model::Awards* awards, f32 now);
 
     /// The rating after a week: `before` (0..1, none for a park not rated yet) moved part of the way towards
     /// `score` (0..kMaxRating).

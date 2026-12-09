@@ -26,63 +26,63 @@
 namespace rct3::simulation
 {
 
-    void throw_person(entt::registry& r, entt::entity person, glm::vec3 at, glm::vec3 velocity, std::optional<NodeId> node)
+    void throw_person(entt::registry* r, entt::entity person, glm::vec3 at, glm::vec3 velocity, std::optional<NodeId> node)
     {
-        if (!r.valid(person) || r.any_of<Left, Held, Dropped>(person) || !r.all_of<Errand, Stride, Pose>(person) || !node)
+        if (!r->valid(person) || r->any_of<Left, Held, Dropped>(person) || !r->all_of<Errand, Stride, Pose>(person) || !node)
             return;
         step_out(r, person);
-        r.remove<Errand, Stride, Linger, Gesture, Watching, RideWalk>(person);
-        auto& pose = r.get<Pose>(person);
+        r->remove<Errand, Stride, Linger, Gesture, Watching, RideWalk>(person);
+        auto& pose = r->get<Pose>(person);
         pose.position = pose.was = at;
-        const auto* surroundings = r.ctx().find<WreckSurroundings>();
+        const auto* surroundings = r->ctx().find<WreckSurroundings>();
         const f32 ground = surroundings != nullptr && surroundings->ground ? surroundings->ground({ at.x, at.z }) : 0.0f;
-        r.emplace<Dropped>(person, Dropped { .ground = ground, .fall = { -velocity.y }, .drift = { velocity.x, velocity.z }, .thrown = true, .node = node });
+        r->emplace<Dropped>(person, Dropped { .ground = ground, .fall = { -velocity.y }, .drift = { velocity.x, velocity.z }, .thrown = true, .node = node });
     }
 
-    void step_out(entt::registry& r, entt::entity person)
+    void step_out(entt::registry* r, entt::entity person)
     {
-        const Errand& errand = r.get<Errand>(person);
-        if (errand.kind == ErrandKind::Queueing && r.valid(errand.target))
-            if (auto* ride = r.try_get<CycleRide>(errand.target))
+        const Errand& errand = r->get<Errand>(person);
+        if (errand.kind == ErrandKind::Queueing && r->valid(errand.target))
+            if (auto* ride = r->try_get<CycleRide>(errand.target))
                 std::erase(ride->queue, person);
         // The next member leads meanwhile; the others wait for them (5.).
-        if (const auto* member = r.try_get<Member>(person); member != nullptr && r.valid(member->party))
+        if (const auto* member = r->try_get<Member>(person); member != nullptr && r->valid(member->party))
         {
-            Party& party = r.get<Party>(member->party);
+            Party& party = r->get<Party>(member->party);
             std::erase(party.members, person);
             party.away.push_back(person);
             if (party.leader == person)
             {
                 party.leader = party.members.empty() ? entt::null : party.members.front();
                 if (party.leader != entt::null)
-                    if (Errand& next = r.get<Errand>(party.leader); next.kind == ErrandKind::Following)
+                    if (Errand& next = r->get<Errand>(party.leader); next.kind == ErrandKind::Following)
                         next = { ErrandKind::Wandering, entt::null, 0 };
             }
         }
-        r.remove<Lost>(person);
-        r.remove<Member>(person);
+        r->remove<Lost>(person);
+        r->remove<Member>(person);
         // A mechanic drops the job in hand, and another is sent.
-        if (auto* staff = r.try_get<Staff>(person))
+        if (auto* staff = r->try_get<Staff>(person))
         {
-            if (auto* upkeep = r.valid(staff->ride) ? r.try_get<Upkeep>(staff->ride) : nullptr; upkeep != nullptr && upkeep->mechanic == person)
+            if (auto* upkeep = r->valid(staff->ride) ? r->try_get<Upkeep>(staff->ride) : nullptr; upkeep != nullptr && upkeep->mechanic == person)
                 upkeep->mechanic = entt::null;
             staff->ride = entt::null;
-            r.remove<staff::FenceMending>(person);
+            r->remove<staff::FenceMending>(person);
             staff->busy = { };
             staff->job = StaffJob::None;
         }
     }
 
-    std::optional<NodeId> path_to_rejoin(const PathNetwork& paths, glm::vec3 ground)
+    std::optional<NodeId> path_to_rejoin(const PathNetwork* paths, glm::vec3 ground)
     {
-        std::optional<NodeId> node = paths.nearest(ground);
-        const auto& nodes = paths.nodes();
+        std::optional<NodeId> node = paths->nearest(ground);
+        const auto& nodes = paths->nodes();
         if (node && !nodes[node->value].queue && !nodes[node->value].removed && std::abs(nodes[node->value].height - ground.y) <= 1)
             return node;
         node.reset();
         f32 best = std::numeric_limits<f32>::max();
         for (u32 k = 0; k < nodes.size(); ++k)
-            if (const f32 d = glm::distance(paths.centre(NodeId { k }), ground); !nodes[k].queue && !nodes[k].removed && d < best)
+            if (const f32 d = glm::distance(paths->centre(NodeId { k }), ground); !nodes[k].queue && !nodes[k].removed && d < best)
             {
                 best = d;
                 node = NodeId { k };
@@ -90,35 +90,35 @@ namespace rct3::simulation
         return node;
     }
 
-    bool pick_up(SimWorld& world, entt::entity person)
+    bool pick_up(SimWorld* world, entt::entity person)
     {
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
         if (!r.valid(person) || r.any_of<Left, Held, Dropped, RideWalk>(person) || !r.all_of<Errand, Stride, Pose, Dice>(person))
             return false;
         Errand& errand = r.get<Errand>(person);
         const auto* swimmer = r.try_get<Swimmer>(person);
         if (errand.kind == ErrandKind::Riding || (errand.kind == ErrandKind::Swimming && (swimmer == nullptr || swimmer->changing.value > 0)))
             return false;
-        step_out(r, person);
+        step_out(&r, person);
         auto& dice = r.get<Dice>(person).state;
         const auto& holding = kTuning.holding;
-        const Held held { .height = { static_cast<f32>(random::between(&dice, holding.lowest.value, holding.highest.value)) }, .happy = random::chance(&dice, holding.happy.value), .swimwear = in_swimwear(r, person) };
+        const Held held { .height = { static_cast<f32>(random::between(&dice, holding.lowest.value, holding.highest.value)) }, .happy = random::chance(&dice, holding.happy.value), .swimwear = in_swimwear(&r, person) };
         if (r.all_of<Visitor>(person))
         {
             constexpr std::array kSay { ThoughtKind::PickedUpHappy, ThoughtKind::PickedUpNeutral, ThoughtKind::PickedUpSad };
-            think(r, person, kSay[random::below(&dice, kSay.size())], entt::null, static_cast<f32>(world.tick) * kTickSeconds);
+            think(&r, person, kSay[random::below(&dice, kSay.size())], entt::null, static_cast<f32>(world->tick) * kTickSeconds);
         }
         r.remove<Errand, Stride, Linger, Gesture, Watching, Swimmer, PoolRoute>(person);
         r.emplace<Held>(person, held);
         return true;
     }
 
-    bool let_go(SimWorld& world, entt::entity person, glm::vec3 ground)
+    bool let_go(SimWorld* world, entt::entity person, glm::vec3 ground)
     {
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
         if (!r.valid(person) || !r.all_of<Held, Pose>(person))
             return false;
-        const std::optional<NodeId> node = path_to_rejoin(world.paths, ground);
+        const std::optional<NodeId> node = path_to_rejoin(&world->paths, ground);
         if (!node)
             return false;
         // Only guests swim; staff let go over a pool walk off it to the paths.
@@ -129,29 +129,29 @@ namespace rct3::simulation
         return true;
     }
 
-    std::optional<glm::vec3> entrance_drop(const SimWorld& world)
+    std::optional<glm::vec3> entrance_drop(const SimWorld* world)
     {
-        const auto gates = world.registry.view<const ParkGate>();
+        const auto gates = world->registry.view<const ParkGate>();
         if (gates.empty())
             return std::nullopt;
-        const glm::vec3 gate = world.paths.centre(gates.get<const ParkGate>(gates.front()).node);
+        const glm::vec3 gate = world->paths.centre(gates.get<const ParkGate>(gates.front()).node);
         std::optional<glm::vec3> best;
-        for (u32 k = 0; k < world.paths.nodes().size(); ++k)
+        for (u32 k = 0; k < world->paths.nodes().size(); ++k)
         {
             const NodeId n { k };
-            const PathNode& node = world.paths.nodes()[k];
+            const PathNode& node = world->paths.nodes()[k];
             if (node.removed || node.queue || node.staff_kept_off)
                 continue;
-            const glm::vec3 at = world.paths.centre(n);
+            const glm::vec3 at = world->paths.centre(n);
             if (!best || glm::distance(at, gate) < glm::distance(*best, gate))
                 best = at;
         }
         return best;
     }
 
-    bool slide(SimWorld& world, entt::entity person)
+    bool slide(SimWorld* world, entt::entity person)
     {
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
         if (!r.valid(person) || r.any_of<Linger, Swimmer>(person) || !r.all_of<Errand>(person))
             return false;
         if (const ErrandKind kind = r.get<Errand>(person).kind; kind == ErrandKind::Riding || kind == ErrandKind::Swimming)
@@ -159,7 +159,7 @@ namespace rct3::simulation
         if (const auto* staff = r.try_get<Staff>(person); staff != nullptr && staff->role == StaffRole::Vendor)
             return false;
         const Pose& pose = r.get<Pose>(person);
-        throw_person(r, person, pose.position, { }, r.get<Stride>(person).to);
+        throw_person(&r, person, pose.position, { }, r.get<Stride>(person).to);
         auto* drop = r.try_get<Dropped>(person);
         if (drop == nullptr)
             return false;
@@ -168,10 +168,10 @@ namespace rct3::simulation
         return true;
     }
 
-    void step_let_go(SimWorld& world, std::optional<profiling::Scope>& phase)
+    void step_let_go(SimWorld* world, std::optional<profiling::Scope>& phase)
     {
-        entt::registry& r = world.registry;
-        const PathNetwork& paths = world.paths;
+        entt::registry& r = world->registry;
+        const PathNetwork& paths = world->paths;
         constexpr f32 dt = kTickSeconds;
 
         phase.emplace("Let go");
@@ -201,7 +201,7 @@ namespace rct3::simulation
                 {
                     drop.sliding = false;
                     drop.drift = { };
-                    drop.node = path_to_rejoin(paths, pose.position).or_else([&] { return drop.node; });
+                    drop.node = path_to_rejoin(&paths, pose.position).or_else([&] { return drop.node; });
                     // Staff have no motion for lying down, so they only stand up again.
                     if (r.all_of<Visitor>(e))
                         r.emplace_or_replace<Gesture>(e, GestureKind::Down, kTuning.crashes.knocked);
@@ -217,7 +217,7 @@ namespace rct3::simulation
                 // Off a slide's end into a pool, its far wall stops them, and they go on only down.
                 const auto* door = r.valid(drop.pool) ? r.try_get<PoolDoor>(drop.pool) : nullptr;
                 if (const auto* pool = door != nullptr && r.valid(door->pool) ? r.try_get<SwimPool>(door->pool) : nullptr; pool != nullptr && r.valid(drop.slide))
-                    if (const glm::vec2 stop = pool_stop(*pool, { pose.position.x, pose.position.z }, across, paths.tile_size); stop != across)
+                    if (const glm::vec2 stop = pool_stop(pool, { pose.position.x, pose.position.z }, across, paths.tile_size); stop != across)
                     {
                         across = stop;
                         drop.drift = { };

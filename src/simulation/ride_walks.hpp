@@ -46,6 +46,6 @@ namespace rct3::simulation
 
     /// One tick of the riders on their feet: they walk on along their points, standing a moment at the ticket
     /// spot, and once off a ride go on from its exit. Times the phase on `phase`.
-    void step_ride_walks(SimWorld& world, std::optional<profiling::Scope>& phase);
+    void step_ride_walks(SimWorld* world, std::optional<profiling::Scope>& phase);
 
 } // namespace rct3::simulation

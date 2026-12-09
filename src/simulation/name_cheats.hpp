@@ -106,6 +106,6 @@ namespace rct3::simulation
 
     /// Sets `cheat` off in `world`; Money and GuestCamera are the scene's and do nothing here. Returns how many
     /// guests it acted on for those that act on guests at once.
-    usize set_off(SimWorld& world, NameCheat cheat);
+    usize set_off(SimWorld* world, NameCheat cheat);
 
 } // namespace rct3::simulation

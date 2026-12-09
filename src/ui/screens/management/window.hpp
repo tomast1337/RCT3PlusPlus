@@ -127,7 +127,7 @@ namespace rct3::ui::screens::management
     {
     public:
         /// `width` x `height` with the frame, centred on the desktop, `tabs` along the top; `picked` open.
-        ManagementWindow(std::string name, const ManagementWindowStyle& style, f32 width, f32 height, std::vector<ManagementTab> tabs, usize picked);
+        ManagementWindow(std::string name, const ManagementWindowStyle* style, f32 width, f32 height, std::vector<ManagementTab> tabs, usize picked);
 
         [[nodiscard]] usize tab() const
         {
@@ -178,7 +178,7 @@ namespace rct3::ui::screens::management
             return std::exchange(row_now_, std::nullopt);
         }
 
-        void show_page(const ManagementPage& page);
+        void show_page(const ManagementPage* page);
         /// Since the last page came.
         [[nodiscard]] units::Seconds page_age() const
         {

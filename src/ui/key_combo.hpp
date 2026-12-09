@@ -38,21 +38,21 @@ namespace rct3::ui
     };
 
     /// The combination `press` makes, if it is one that can be bound.
-    [[nodiscard]] std::optional<KeyCombo> key_combo(const KeyPress& press);
+    [[nodiscard]] std::optional<KeyCombo> key_combo(const KeyPress* press);
 
-    [[nodiscard]] bool matches(const KeyCombo& combo, const KeyPress& press);
+    [[nodiscard]] bool matches(KeyCombo combo, const KeyPress* press);
 
     /// The combination `press` makes for a game key: any key but typed text and the clipboard commands. A
     /// letter or digit is a Letter whether Control is held or not.
-    [[nodiscard]] std::optional<KeyCombo> play_key_combo(const KeyPress& press);
+    [[nodiscard]] std::optional<KeyCombo> play_key_combo(const KeyPress* press);
 
-    [[nodiscard]] bool play_matches(const KeyCombo& combo, const KeyPress& press);
+    [[nodiscard]] bool play_matches(KeyCombo combo, const KeyPress* press);
 
     /// As written in files.
-    [[nodiscard]] std::string to_string(const KeyCombo& combo);
+    [[nodiscard]] std::string to_string(KeyCombo combo);
 
     /// As shown to the user.
-    [[nodiscard]] std::string key_text(const KeyCombo& combo);
+    [[nodiscard]] std::string key_text(KeyCombo combo);
 
     /// Nothing when `text` is not a combination that can be bound.
     [[nodiscard]] std::optional<KeyCombo> parse_key_combo(std::string_view text);

@@ -28,62 +28,62 @@ namespace rct3::ui::screens::dialogs
         constexpr std::array<std::string_view, 2> kPackNames = { "ContentPackName_SoakedAddOn", "ContentPackName_WildAddOn" };
 
         /// The credits under one key prefix, numbered from 0 until one is missing.
-        void add_credits(std::vector<CreditLine>& out, const StringTable& strings, std::u16string heading, const std::string& prefix, random::RandomState& random, i32& gaps, i32& row)
+        void add_credits(std::vector<CreditLine>* out, const StringTable* strings, std::u16string heading, std::string_view prefix, random::RandomState* random, i32* gaps, i32* row)
         {
-            if (!strings.contains(std::format("{}0", prefix)))
+            if (!strings->contains(std::format("{}0", prefix)))
                 return;
-            ++gaps;
-            out.push_back({ std::move(heading), CreditLine::Kind::Heading, Align::Centre, 0, gaps, row++ });
+            ++*gaps;
+            out->push_back({ std::move(heading), CreditLine::Kind::Heading, Align::Centre, 0, *gaps, (*row)++ });
             for (i32 k = 0;; ++k)
             {
-                const std::string key = prefix + std::to_string(k);
-                if (!strings.contains(key))
+                const std::string key = std::string(prefix) + std::to_string(k);
+                if (!strings->contains(key))
                     break;
-                ++gaps;
+                ++*gaps;
                 // Alternately from the right and the left edge, moved in by a random amount.
                 const Align align = k % 2 == 0 ? Align::End : Align::Start;
-                const auto inset = static_cast<f32>(random::unit(&random));
+                const auto inset = static_cast<f32>(random::unit(random));
                 bool first = true;
-                for (const auto part : std::views::split(strings.get(key), u'|'))
+                for (const auto part : std::views::split(strings->get(key), u'|'))
                 {
                     std::u16string text(part.begin(), part.end());
-                    out.push_back({ std::move(text), first ? CreditLine::Kind::Role : CreditLine::Kind::Name, align, inset, gaps, row++ });
+                    out->push_back({ std::move(text), first ? CreditLine::Kind::Role : CreditLine::Kind::Name, align, inset, *gaps, (*row)++ });
                     first = false;
                 }
             }
         }
 
         /// Copies `prefix` + first, + first + 1, ... from `from` until one is missing.
-        void copy_numbered(StringTable& to, const StringTable& from, const std::string& prefix, i32 first)
+        void copy_numbered(StringTable* to, const StringTable* from, std::string_view prefix, i32 first)
         {
-            for (i32 k = first; from.contains(prefix + std::to_string(k)); ++k)
-                to.add(prefix + std::to_string(k), std::u16string(from.get(prefix + std::to_string(k))));
+            for (i32 k = first; from->contains(std::string(prefix) + std::to_string(k)); ++k)
+                to->add(std::string(prefix) + std::to_string(k), std::u16string(from->get(std::string(prefix) + std::to_string(k))));
         }
 
     } // namespace
 
-    void add_game_credits(StringTable& to, const StringTable& game)
+    void add_game_credits(StringTable* to, const StringTable* game)
     {
-        copy_numbered(to, game, std::string(kCopyright), 1);
-        copy_numbered(to, game, std::string(kBaseCredits), 0);
+        copy_numbered(to, game, kCopyright, 1);
+        copy_numbered(to, game, kBaseCredits, 0);
         for (usize pack = 0; pack < kPackNames.size(); ++pack)
             copy_numbered(to, game, std::format("{}{}_", kPackCredits, pack), 0);
     }
 
-    std::vector<std::u16string> about_info_lines(const StringTable& strings)
+    std::vector<std::u16string> about_info_lines(const StringTable* strings)
     {
-        std::vector<std::u16string> lines { std::u16string(strings.get(kGameName)) };
+        std::vector<std::u16string> lines { std::u16string(strings->get(kGameName)) };
         for (i32 n = 1;; ++n)
         {
             const std::string key = std::string(kCopyright) + std::to_string(n);
-            if (!strings.contains(key))
+            if (!strings->contains(key))
                 break;
-            lines.emplace_back(strings.get(key));
+            lines.emplace_back(strings->get(key));
         }
         return lines;
     }
 
-    std::vector<CreditLine> credit_lines(const StringTable& strings, std::span<const i32> packs, random::RandomState& random)
+    std::vector<CreditLine> credit_lines(const StringTable* strings, std::span<const i32> packs, random::RandomState* random)
     {
         auto newest_first = packs | std::ranges::to<std::vector<i32>>();
         std::ranges::sort(newest_first, std::greater { });
@@ -95,31 +95,31 @@ namespace rct3::ui::screens::dialogs
             if (pack < 0 || static_cast<usize>(pack) >= kPackNames.size())
                 continue;
             const std::string prefix = std::format("{}{}_", kPackCredits, pack);
-            add_credits(out, strings, std::u16string(strings.get(kPackNames.at(static_cast<usize>(pack)))), prefix, random, gaps, row);
+            add_credits(&out, strings, std::u16string(strings->get(kPackNames.at(static_cast<usize>(pack)))), prefix, random, &gaps, &row);
         }
-        add_credits(out, strings, std::u16string(strings.get(kBaseName)), std::string(kBaseCredits), random, gaps, row);
+        add_credits(&out, strings, std::u16string(strings->get(kBaseName)), kBaseCredits, random, &gaps, &row);
         return out;
     }
 
-    CreditsScroller::CreditsScroller(std::string name, std::vector<CreditLine> lines, const AboutWindowStyle& style)
+    CreditsScroller::CreditsScroller(std::string name, std::vector<CreditLine> lines, const AboutWindowStyle* style)
         : Widget(std::move(name))
         , lines_(std::move(lines))
-        , style_(style)
+        , style_(*style)
     {
         clip_children = true;
     }
 
-    f32 CreditsScroller::line_y(const CreditLine& line, f32 line_height) const
+    f32 CreditsScroller::line_y(const CreditLine* line, f32 line_height) const
     {
         // No gap above the first credit: the roll starts with it at the top.
-        return static_cast<f32>(std::max(0, line.gaps - 1)) * style_.credit_gap + static_cast<f32>(line.row) * line_height;
+        return static_cast<f32>(std::max(0, line->gaps - 1)) * style_.credit_gap + static_cast<f32>(line->row) * line_height;
     }
 
     void CreditsScroller::update(const UpdateContext& context)
     {
         const auto f = context.fonts ? context.fonts->get(style_.font) : std::nullopt;
         if (f && !lines_.empty())
-            length_ = line_y(lines_.back(), f->line_height()) + f->line_height();
+            length_ = line_y(&lines_.back(), f->line_height()) + f->line_height();
 
         // Up until the last line is in sight at the bottom, then from the top again.
         const f32 end = length_ - rect().height();
@@ -148,7 +148,7 @@ namespace rct3::ui::screens::dialogs
         const f32 top = std::round(r.y0 - offset_);
         for (const CreditLine& line : lines_)
         {
-            const f32 y = top + line_y(line, f->line_height());
+            const f32 y = top + line_y(&line, f->line_height());
             if (y + f->line_height() < r.y0)
                 continue;
             if (y > r.y1)
@@ -160,38 +160,38 @@ namespace rct3::ui::screens::dialogs
             else if (line.align == Align::End)
                 box.x1 -= in;
             const Color colour = line.kind == CreditLine::Kind::Name ? style_.text_colour : style_.role_colour;
-            draw_text(context.list, *f, line.text, box, { colour, line.align, Align::Start, false });
+            draw_text(&context.list, &*f, line.text, box, { colour, line.align, Align::Start, false });
         }
         context.list.pop_clip();
     }
 
-    GameInfoBox::GameInfoBox(std::string name, const AboutWindowStyle& style, const StringTable& strings, const AddOnPacks& packs, random::Seed seed)
-        : widgets::Window(std::move(name), style.window, style.page_width + style.window.content_inset.x0 + style.window.content_inset.x1, style.tab_bar_height + style.page_height + style.window.content_inset.y0 + style.window.content_inset.y1)
-        , style_(style)
+    GameInfoBox::GameInfoBox(std::string name, const AboutWindowStyle* style, const StringTable* strings, const AddOnPacks* packs, random::Seed seed)
+        : widgets::Window(std::move(name), style->window, style->page_width + style->window.content_inset.x0 + style->window.content_inset.x1, style->tab_bar_height + style->page_height + style->window.content_inset.y0 + style->window.content_inset.y1)
+        , style_(*style)
     {
-        title = strings.get(kTitle);
-        icon = style.icon;
+        title = strings->get(kTitle);
+        icon = style->icon;
         Widget& body = content();
 
-        caption_ = &body.add<widgets::Label>("caption", std::u16string { }, style.caption_font);
+        caption_ = &body.add<widgets::Label>("caption", std::u16string { }, style->caption_font);
         caption_->style.vertical = Align::Centre;
-        caption_->style.colour = style.caption_colour;
-        caption_->placement = top_left(style.caption_x, 0, style.caption_width, style.tab_size);
+        caption_->style.colour = style->caption_colour;
+        caption_->placement = top_left(style->caption_x, 0, style->caption_width, style->tab_size);
 
-        const std::array<std::pair<std::string, std::string_view>, kAboutPageCount> tabs = { { { style.icon, kInfoTab }, { style.credits_icon, kCreditsTab } } };
+        const std::array<std::pair<std::string, std::string_view>, kAboutPageCount> tabs = { { { style->icon, kInfoTab }, { style->credits_icon, kCreditsTab } } };
         for (usize i = 0; i < kAboutPageCount; ++i)
         {
             // The picture is the button, drawn at the tab's size.
             auto& tab = body.add<widgets::Button>(tabs.at(i).first, tabs.at(i).first);
             tab.toggle = true;
-            tab.tooltip = strings.get(tabs.at(i).second);
-            const f32 right = style.tab_size * static_cast<f32>(kAboutPageCount - i);
-            tab.placement = top_left(style.page_width - right, 0, style.tab_size, style.tab_size);
+            tab.tooltip = strings->get(tabs.at(i).second);
+            const f32 right = style->tab_size * static_cast<f32>(kAboutPageCount - i);
+            tab.placement = top_left(style->page_width - right, 0, style->tab_size, style->tab_size);
             tabs_.at(i) = &tab;
             captions_.at(i) = tab.tooltip;
 
             auto& page = body.add<Widget>(std::string(tabs.at(i).second));
-            page.placement = top_left(0, style.tab_bar_height, style.page_width, style.page_height);
+            page.placement = top_left(0, style->tab_bar_height, style->page_width, style->page_height);
             pages_.at(i) = &page;
         }
 
@@ -199,15 +199,15 @@ namespace rct3::ui::screens::dialogs
         const std::vector<std::u16string> lines = about_info_lines(strings);
         for (usize i = 0; i < lines.size(); ++i)
         {
-            auto& label = info.add<widgets::Label>(std::format("line{}", i), lines[i], i == 0 ? style.title_font : style.font);
-            label.style.colour = style.text_colour;
+            auto& label = info.add<widgets::Label>(std::format("line{}", i), lines[i], i == 0 ? style->title_font : style->font);
+            label.style.colour = style->text_colour;
             label.style.wrap = true;
             info_.push_back(&label);
         }
         place_info();
 
         random::RandomState random = random::seeded(seed);
-        credits_ = &pages_.at(static_cast<usize>(AboutPage::Credits))->add<CreditsScroller>("roll", credit_lines(strings, packs, random), style);
+        credits_ = &pages_.at(static_cast<usize>(AboutPage::Credits))->add<CreditsScroller>("roll", credit_lines(strings, *packs, &random), style);
         credits_->placement = fill();
         show_page(AboutPage::Info);
     }

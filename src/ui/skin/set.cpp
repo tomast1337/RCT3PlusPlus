@@ -10,9 +10,9 @@
 namespace rct3::ui::skin
 {
 
-    std::expected<SkinSet, std::string> load_skin_set(const std::filesystem::path& path, std::span<const std::string_view> whole_textures)
+    std::expected<SkinSet, std::string> load_skin_set(const std::filesystem::path* path, std::span<const std::string_view> whole_textures)
     {
-        auto overlay = ovl::Overlay::load(&path);
+        auto overlay = ovl::Overlay::load(path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
         const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(&*overlay);
@@ -37,7 +37,7 @@ namespace rct3::ui::skin
                 continue;
             for (const ovl::GuiSkinItem& item : ovl::read_gui_skins(&*overlay, &*part))
             {
-                const auto layout = item.skin ? skin_layout(*item.skin) : std::nullopt;
+                const auto layout = item.skin ? skin_layout(&*item.skin) : std::nullopt;
                 if (!layout)
                 {
                     ++set.skipped;

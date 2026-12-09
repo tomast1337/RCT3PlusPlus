@@ -350,7 +350,8 @@ namespace rct3::scene::park::frame
         if (paint && scene->shown_prop)
         {
             // Pot k paints the k-th slot the prop takes; free, as in the game.
-            const std::vector<usize> slots = ui::screens::info::scenery_paint_slots(prop_facts(scene, *scene->shown_prop, &*assets->strings));
+            const auto scenery_facts = prop_facts(scene, *scene->shown_prop, &*assets->strings);
+            const std::vector<usize> slots = ui::screens::info::scenery_paint_slots(&scenery_facts);
             if (paint->pot < slots.size())
                 simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PaintObject { .object = scene->objects[scene->shown_prop->value].id, .slot = slots[paint->pot], .colour = static_cast<i32>(paint->colour) });
         }

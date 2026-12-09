@@ -17,9 +17,9 @@ namespace rct3::ui::widgets
 
         constexpr f32 kUnmeasuredWidth = 60; ///< A title's width before there are fonts
 
-        Widget& root_of(Widget& w)
+        Widget& root_of(Widget* w)
         {
-            Widget* r = &w;
+            Widget* r = w;
             while (r->parent())
                 r = r->parent();
             return *r;
@@ -65,7 +65,7 @@ namespace rct3::ui::widgets
 
     void MenuBar::open(usize index)
     {
-        Widget& root = root_of(*this);
+        Widget& root = root_of(this);
         if (&root == this || index >= menus.size())
             return;
         if (menu_ != nullptr)
@@ -145,13 +145,13 @@ namespace rct3::ui::widgets
             return;
         widths_.clear();
         for (const MenuBarEntry& m : menus)
-            widths_.push_back(std::ceil(text_width(*f, m.title) + 2 * style.title_padding));
+            widths_.push_back(std::ceil(text_width(&*f, m.title) + 2 * style.title_padding));
     }
 
     void MenuBar::draw(DrawContext& context) const
     {
         if (!style.background.empty())
-            skin::draw_skin(context.list, context.skins.find(style.background), rect());
+            skin::draw_skin(&context.list, context.skins.find(style.background), rect());
         const auto f = context.fonts.get(style.font);
         for (usize i = 0; i < menus.size(); ++i)
         {
@@ -160,12 +160,12 @@ namespace rct3::ui::widgets
             if (lit)
             {
                 if (const auto s = style.highlight_skin.empty() ? std::nullopt : context.skins.find(style.highlight_skin))
-                    skin::draw_skin(context.list, s, title);
+                    skin::draw_skin(&context.list, s, title);
                 else
                     context.list.fill(title, style.highlight_colour);
             }
             if (f)
-                draw_text(context.list, *f, menus[i].title, title, { style.text_colour, Align::Centre, Align::Centre, false });
+                draw_text(&context.list, &*f, menus[i].title, title, { style.text_colour, Align::Centre, Align::Centre, false });
         }
     }
 

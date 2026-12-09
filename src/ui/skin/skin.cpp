@@ -78,19 +78,19 @@ namespace rct3::ui::skin
 
     } // namespace
 
-    std::optional<SkinLayout> skin_layout(const ovl::GuiSkin& skin)
+    std::optional<SkinLayout> skin_layout(const ovl::GuiSkin* skin)
     {
-        const auto kind = static_cast<ovl::GuiSkinKind>(skin.kind);
+        const auto kind = static_cast<ovl::GuiSkinKind>(skin->kind);
         const auto counts = line_counts(kind);
-        if (!counts || skin.coordinates.size() != counts->x + counts->y)
+        if (!counts || skin->coordinates.size() != counts->x + counts->y)
             return std::nullopt;
 
         SkinLayout layout { kind, { }, { }, counts->x, counts->y };
         // A Rect lists x0, y0, x1, y1; the other kinds list all x lines, then all y lines.
         if (kind == ovl::GuiSkinKind::Rect)
         {
-            layout.xs = { static_cast<f32>(skin.coordinates[0]), static_cast<f32>(skin.coordinates[2]) };
-            layout.ys = { static_cast<f32>(skin.coordinates[1]), static_cast<f32>(skin.coordinates[3]) };
+            layout.xs = { static_cast<f32>(skin->coordinates[0]), static_cast<f32>(skin->coordinates[2]) };
+            layout.ys = { static_cast<f32>(skin->coordinates[1]), static_cast<f32>(skin->coordinates[3]) };
             layout.mirror_x = layout.xs[0] > layout.xs[1];
             layout.mirror_y = layout.ys[0] > layout.ys[1];
             if (layout.mirror_x)
@@ -101,40 +101,40 @@ namespace rct3::ui::skin
         else
         {
             for (usize i = 0; i < counts->x; ++i)
-                layout.xs[i] = static_cast<f32>(skin.coordinates[i]);
+                layout.xs[i] = static_cast<f32>(skin->coordinates[i]);
             for (usize i = 0; i < counts->y; ++i)
-                layout.ys[i] = static_cast<f32>(skin.coordinates[counts->x + i]);
+                layout.ys[i] = static_cast<f32>(skin->coordinates[counts->x + i]);
         }
         if (!std::ranges::is_sorted(std::span(layout.xs).first(layout.x_count)) || !std::ranges::is_sorted(std::span(layout.ys).first(layout.y_count)))
             return std::nullopt;
         return layout;
     }
 
-    SkinLayout flipped_vertically(const SkinLayout& layout, f32 texture_height)
+    SkinLayout flipped_vertically(const SkinLayout* layout, f32 texture_height)
     {
-        SkinLayout flipped = layout;
-        for (usize i = 0; i < layout.y_count; ++i)
-            flipped.ys[i] = texture_height - layout.ys[layout.y_count - 1 - i];
+        SkinLayout flipped = *layout;
+        for (usize i = 0; i < layout->y_count; ++i)
+            flipped.ys[i] = texture_height - layout->ys[layout->y_count - 1 - i];
         return flipped;
     }
 
-    SkinPieces skin_pieces(const SkinLayout& layout, const Rect& target, f32 texture_width, f32 texture_height)
+    SkinPieces skin_pieces(const SkinLayout* layout, Rect target, f32 texture_width, f32 texture_height)
     {
         SkinPieces out;
-        if (layout.x_count == 0 || layout.y_count == 0 || texture_width <= 0 || texture_height <= 0)
+        if (layout->x_count == 0 || layout->y_count == 0 || texture_width <= 0 || texture_height <= 0)
             return out;
-        const Axis xs = cut(std::span(layout.xs).first(layout.x_count), target.x0, target.x1);
-        const Axis ys = cut(std::span(layout.ys).first(layout.y_count), target.y0, target.y1);
+        const Axis xs = cut(std::span(layout->xs).first(layout->x_count), target.x0, target.x1);
+        const Axis ys = cut(std::span(layout->ys).first(layout->y_count), target.y0, target.y1);
         for (usize row = 0; row < ys.count; ++row)
         {
             for (usize column = 0; column < xs.count; ++column)
             {
-                if (layout.kind == ovl::GuiSkinKind::Frame && row == 1 && column == 1)
+                if (layout->kind == ovl::GuiSkinKind::Frame && row == 1 && column == 1)
                     continue;
                 Rect uv { xs.source[column].from / texture_width, ys.source[row].from / texture_height, xs.source[column].to / texture_width, ys.source[row].to / texture_height };
-                if (layout.mirror_x)
+                if (layout->mirror_x)
                     std::swap(uv.x0, uv.x1);
-                if (layout.mirror_y)
+                if (layout->mirror_y)
                     std::swap(uv.y0, uv.y1);
                 out.items[out.count++] = { { xs.target[column].from, ys.target[row].from, xs.target[column].to, ys.target[row].to }, uv };
             }
@@ -142,11 +142,11 @@ namespace rct3::ui::skin
         return out;
     }
 
-    void draw_skin(DrawList& list, const SkinLayout& layout, const Rect& target, TextureId texture, f32 texture_width, f32 texture_height, Color tint)
+    void draw_skin(DrawList* list, const SkinLayout* layout, Rect target, TextureId texture, f32 texture_width, f32 texture_height, Color tint)
     {
         const SkinPieces pieces = skin_pieces(layout, target, texture_width, texture_height);
         for (const SkinPiece& piece : pieces.pieces())
-            list.image(piece.target, texture, piece.uv, tint);
+            list->image(piece.target, texture, piece.uv, tint);
     }
 
 } // namespace rct3::ui::skin

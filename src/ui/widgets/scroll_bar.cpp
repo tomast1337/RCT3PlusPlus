@@ -176,20 +176,20 @@ namespace rct3::ui::widgets
     {
         const ScrollBarParts p = parts();
         const bool idle = range() <= 0 || !enabled;
-        skin::draw_skin(context.list, context.skins.find(style_.rail), p.track);
+        skin::draw_skin(&context.list, context.skins.find(style_.rail), p.track);
         const auto arrow_tint = [&](Part part) {
             if (idle)
                 return kIdleTint;
             return held_ == part && pressed() ? kHeldTint : kWhite;
         };
-        skin::draw_skin(context.list, context.skins.find(style_.back_arrow), p.back, arrow_tint(Part::Back));
-        skin::draw_skin(context.list, context.skins.find(style_.forward_arrow), p.forward, arrow_tint(Part::Forward));
+        skin::draw_skin(&context.list, context.skins.find(style_.back_arrow), p.back, arrow_tint(Part::Back));
+        skin::draw_skin(&context.list, context.skins.find(style_.forward_arrow), p.forward, arrow_tint(Part::Forward));
         if (p.rider.empty())
             return;
         skin::SkinState state = hovered() ? skin::SkinState::UpOver : skin::SkinState::Up;
         if (held_ == Part::Rider)
             state = skin::SkinState::Pressed;
-        skin::draw_skin(context.list, context.skins.find(style_.rider, state), p.rider);
+        skin::draw_skin(&context.list, context.skins.find(style_.rider, state), p.rider);
     }
 
 } // namespace rct3::ui::widgets

@@ -43,7 +43,8 @@ namespace
 
 TEST_CASE("the primary font's own glyphs win; the fallback fills the gaps")
 {
-    const Font f = primary().with_fallback(fallback());
+    const auto font_2 = fallback();
+    const Font f = primary().with_fallback(&font_2);
     REQUIRE(f.find(u'a'));
     CHECK(f.find(u'a')->page == 1);
     REQUIRE(f.find(u'b'));
@@ -66,9 +67,10 @@ TEST_CASE("first glyph with a code wins when building from glyphs")
 
 TEST_CASE("borrowed glyphs sit on the primary baseline")
 {
-    const Font f = primary().with_fallback(fallback());
+    const auto font = fallback();
+    const Font f = primary().with_fallback(&font);
     DrawList list;
-    draw_text(list, f, u"ab", { 0, 0, 100, 100 }, { });
+    draw_text(&list, &f, u"ab", { 0, 0, 100, 100 }, { });
     REQUIRE(list.vertices().size() == 8);
     // Baseline at the primary ascent, 15: 'a' is 6 tall, 'b' 8 tall, both end on it.
     CHECK(list.vertices()[0].y == 9);
@@ -82,10 +84,11 @@ TEST_CASE("borrowed glyphs sit on the primary baseline")
 
 TEST_CASE("width and line breaks count borrowed glyphs")
 {
-    const Font f = primary().with_fallback(fallback());
-    CHECK(text_width(f, u"abc") == 34);
+    const auto font = fallback();
+    const Font f = primary().with_fallback(&font);
+    CHECK(text_width(&f, u"abc") == 34);
     using V = std::vector<std::u16string_view>;
-    CHECK(texts(break_lines(f, u"abcab", 30)) == V { u"ab", u"ca", u"b" });
+    CHECK(texts(break_lines(&f, u"abcab", 30)) == V { u"ab", u"ca", u"b" });
 }
 
 TEST_CASE("the fallback is sized by capital height")

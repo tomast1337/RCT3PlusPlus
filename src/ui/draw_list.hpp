@@ -67,7 +67,7 @@ namespace rct3::ui
         bool operator==(const Rect&) const = default;
     };
 
-    [[nodiscard]] Rect intersect(const Rect& a, const Rect& b);
+    [[nodiscard]] Rect intersect(Rect a, Rect b);
 
     /// Renderer texture the quads sample. 0 means none: the quad is drawn in its colour alone (the renderer
     /// binds a white texture for it).
@@ -142,16 +142,16 @@ namespace rct3::ui
             return scale_;
         }
 
-        void fill(const Rect& rect, Color color);
-        void gradient(const Rect& rect, const CornerColors& colors);
+        void fill(Rect rect, Color color);
+        void gradient(Rect rect, CornerColors colors);
         /// `uv` is the part of the texture to show, in 0..1 texture coordinates; `tint` multiplies it.
-        void image(const Rect& rect, TextureId texture, const Rect& uv, Color tint = kWhite);
-        void quad(const Rect& rect, TextureId texture, const Rect& uv, const CornerColors& colors);
+        void image(Rect rect, TextureId texture, Rect uv, Color tint = kWhite);
+        void quad(Rect rect, TextureId texture, Rect uv, CornerColors colors);
         /// The round part of an image: the ellipse that fits in `rect`, showing the same part of the texture
         /// image() would. It is not cut by the clip, so it is left out unless it lies wholly inside it.
-        void disc_image(const Rect& rect, TextureId texture, const Rect& uv, Color tint = kWhite);
+        void disc_image(Rect rect, TextureId texture, Rect uv, Color tint = kWhite);
         /// A shape drawn in code (shape.hpp), cut to the clip like a quad.
-        void shape(const Shape& shape);
+        void shape(const Shape* shape);
         /// A convex polygon in one colour, its corners (x, y) in order either way round, cut to the clip. Its
         /// edges are not smoothed; for outlines and markers over pictures, such as a view drawn on a map.
         void polygon(std::span<const std::array<f32, 2>> corners, Color color);
@@ -172,7 +172,7 @@ namespace rct3::ui
 
         /// Narrows drawing to `rect` within the current clip until the matching pop_clip. Returns false when
         /// nothing would be visible, so the caller may skip what it was about to draw (it still has to pop).
-        bool push_clip(const Rect& rect);
+        bool push_clip(Rect rect);
         void pop_clip();
         /// The rectangle drawing is limited to, or nothing when no clip is pushed.
         [[nodiscard]] std::optional<const Rect&> clip() const;

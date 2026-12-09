@@ -83,7 +83,7 @@ namespace
 
 int main(int argc, char** argv)
 {
-    const rct3::logging::Config config { .memory_capacity = 0, .plain = true };
+    const logging::Config config { .memory_capacity = 0, .plain = true };
     rct3::logging::configure(&config);
 
     // 1. Read the arguments: a park file, or a save to import.

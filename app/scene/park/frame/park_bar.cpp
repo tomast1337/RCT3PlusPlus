@@ -69,17 +69,17 @@ namespace rct3::scene::park::frame
     void show_park_bar(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::park_view::ParkBar* bar)
     {
         ui::screens::park_view::ParkBarUnits units;
-        units.currency = ui::currency(*assets->strings, options->choice(config::game::GameOption::Currency));
+        units.currency = ui::currency(&*assets->strings, options->choice(config::game::GameOption::Currency));
         units.fahrenheit = options->choice(config::game::GameOption::TemperatureUnits) == kFahrenheit;
         // The game writes its times with am and pm in English only.
         units.twelve_hour = assets->fonts.language == ui::kDefaultLanguage;
         const auto& ledger = scene->park_model.finance.ledger;
-        ui::screens::park_view::ParkBarValues values = ui::screens::park_view::park_bar_values(scene->park, scene->day_clock.time, *assets->strings, units, ledger.size() > 1 ? std::optional(-ledger[1].raw_sum()) : std::nullopt);
+        ui::screens::park_view::ParkBarValues values = ui::screens::park_view::park_bar_values(&scene->park, scene->day_clock.time, &*assets->strings, &units, ledger.size() > 1 ? std::optional(-ledger[1].raw_sum()) : std::nullopt);
         // The player chooses how the day goes in a sandbox, whatever its money.
         if (scene->game.sandbox)
             values.day_mode = scene->day_clock.mode;
         values.animals_loose = !loose_animals(scene).empty();
-        bar->show(values);
+        bar->show(&values);
     }
 
 } // namespace rct3::scene::park::frame

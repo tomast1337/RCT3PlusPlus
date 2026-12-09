@@ -59,7 +59,7 @@ namespace rct3::scene::park
         namespace loading = ui::screens::loading_screen;
         const auto log = logging::logger("ui");
         const auto path = install->find(loading::kLogoFile);
-        auto images = path ? ui::load_image_set(*path) : std::unexpected(std::string("not found"));
+        auto images = path ? ui::load_image_set(&*path) : std::unexpected(std::string("not found"));
         if (!images)
         {
             log.warning("loading screen logo, {}: {}", loading::kLogoFile, images.error());
@@ -120,7 +120,8 @@ namespace rct3::scene::park
         const std::u16string warning = warnings == 0 ? std::u16string { } : ui::format_string(assets->strings->get("Rct3pp_LoadingWarnings"), count);
 
         const f32 progress = loading::stage_progress(static_cast<usize>(stage), kParkLoadStages);
-        loading::draw(*list, screen, look, { assets->strings->get(loading::kHeadingText), stages, detail, warning, progress });
+        const ui::screens::loading_screen::Content content { assets->strings->get(loading::kHeadingText), stages, detail, warning, progress };
+        loading::draw(list, screen, &look, &content);
         ui::render_draw_list(*device, assets->renderer, *list);
     }
 

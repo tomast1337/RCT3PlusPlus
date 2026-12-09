@@ -59,29 +59,29 @@ namespace rct3::ui::screens::park_view
 
         /// Removes `field` (with its percent signs) from `text` at `at`, with the space before it, and the
         /// separator before that when the field ended the text.
-        void drop_field(std::u16string& text, usize at, usize length)
+        void drop_field(std::u16string* text, usize at, usize length)
         {
-            text.erase(at, length);
-            if (at > 0 && text[at - 1] == u' ')
-                text.erase(--at, 1);
-            if (at == text.size())
+            text->erase(at, length);
+            if (at > 0 && (*text)[at - 1] == u' ')
+                text->erase(--at, 1);
+            if (at == text->size())
             {
-                while (!text.empty() && (text.back() == u':' || text.back() == u' '))
-                    text.pop_back();
+                while (!text->empty() && (text->back() == u':' || text->back() == u' '))
+                    text->pop_back();
             }
         }
 
     } // namespace
 
-    std::u16string message_text(const simulation::park::ParkMessage& message, const StringTable& strings)
+    std::u16string message_text(const simulation::park::ParkMessage* message, const StringTable* strings)
     {
-        std::u16string text(strings.get(message.text_key));
+        std::u16string text(strings->get(message->text_key));
         // An award's message is named by the award.
-        std::u16string name = message.award ? std::u16string(strings.get(simulation::award_name(*message.award))) : strings::to_utf16(message.subject_name);
-        if (message.text_key.starts_with(kDisplayKeys) && name.starts_with(kOwnName))
-            name.replace(0, kOwnName.size(), strings.get(kDisplayDefaultName));
-        if (const auto at = text.find(u"%d"); message.number && at != std::u16string::npos)
-            text.replace(at, 2, strings::to_utf16(std::to_string(*message.number)));
+        std::u16string name = message->award ? std::u16string(strings->get(simulation::award_name(*message->award))) : strings::to_utf16(message->subject_name);
+        if (message->text_key.starts_with(kDisplayKeys) && name.starts_with(kOwnName))
+            name.replace(0, kOwnName.size(), strings->get(kDisplayDefaultName));
+        if (const auto at = text.find(u"%d"); message->number && at != std::u16string::npos)
+            text.replace(at, 2, strings::to_utf16(std::to_string(*message->number)));
         // Fields are words between percent signs. The subject's name fills %NAME%, the field key any other.
         usize from = 0;
         while (from < text.size())
@@ -104,29 +104,29 @@ namespace rct3::ui::screens::park_view
                 from = open + name.size();
                 continue;
             }
-            if (field == kOtherNameField && !message.other_name.empty())
+            if (field == kOtherNameField && !message->other_name.empty())
             {
-                const std::u16string other = strings::to_utf16(message.other_name);
+                const std::u16string other = strings::to_utf16(message->other_name);
                 text.replace(open, close - open + 1, other);
                 from = open + other.size();
                 continue;
             }
-            if (!message.field_key.empty())
+            if (!message->field_key.empty())
             {
-                const std::u16string_view value = strings.get(message.field_key);
+                const std::u16string_view value = strings->get(message->field_key);
                 text.replace(open, close - open + 1, value);
                 from = open + value.size();
                 continue;
             }
-            drop_field(text, open, close - open + 1);
+            drop_field(&text, open, close - open + 1);
             from = std::min(open, text.size());
         }
         return text;
     }
 
-    void name_subjects(simulation::park::ParkMessages& messages, std::span<const save::model::Ride> rides, std::span<const save::model::Stall> stalls, const StringTable& strings)
+    void name_subjects(simulation::park::ParkMessages* messages, std::span<const save::model::Ride> rides, std::span<const save::model::Stall> stalls, const StringTable* strings)
     {
-        for (simulation::park::ParkMessage& m : messages.list)
+        for (simulation::park::ParkMessage& m : messages->list)
         {
             if (!m.subject)
                 continue;
@@ -134,34 +134,34 @@ namespace rct3::ui::screens::park_view
             const auto stall = std::ranges::find(stalls, *m.subject, [](const save::model::Stall& s) { return s.base.id; });
             const save::model::AttractionCommon* base = ride != rides.end() ? &ride->base : stall != stalls.end() ? &stall->base : nullptr;
             if (base != nullptr && (m.subject_name.empty() || m.subject_name == base->name))
-                m.subject_name = strings::to_utf8(info::attraction_name(*base, strings));
+                m.subject_name = strings::to_utf8(info::attraction_name(base, strings));
         }
     }
 
-    std::vector<DrawerMessage> drawer_messages(const simulation::park::ParkMessages& messages, const StringTable& strings, const MessageDrawerStyle& style)
+    std::vector<DrawerMessage> drawer_messages(const simulation::park::ParkMessages* messages, const StringTable* strings, const MessageDrawerStyle* style)
     {
         std::vector<DrawerMessage> out;
-        out.reserve(messages.list.size());
-        for (const auto& m : messages.list)
+        out.reserve(messages->list.size());
+        for (const auto& m : messages->list)
         {
-            const std::string& icon = m.award ? style.award : m.text_key.starts_with(kGoalKeys) ? style.objective : m.text_key.starts_with(kInspectorKeys) ? style.inspector : style.locate;
+            const std::string& icon = m.award ? style->award : m.text_key.starts_with(kGoalKeys) ? style->objective : m.text_key.starts_with(kInspectorKeys) ? style->inspector : style->locate;
             const auto mood = key_mood(m.text_key);
-            out.push_back({ .serial = m.serial, .text = message_text(m, strings), .icon = icon, .mood = mood ? mood_icon(*mood) : std::string { }, .clickable = m.award.has_value() });
+            out.push_back({ .serial = m.serial, .text = message_text(&m, strings), .icon = icon, .mood = mood ? mood_icon(*mood) : std::string { }, .clickable = m.award.has_value() });
         }
         return out;
     }
 
-    MessageDrawer::MessageDrawer(std::string name, MessageDrawerStyle style, const StringTable& strings)
+    MessageDrawer::MessageDrawer(std::string name, MessageDrawerStyle style, const StringTable* strings)
         : Widget(std::move(name))
         , style_(std::move(style))
     {
-        tooltip = strings.get(kDragHelp);
+        tooltip = strings->get(kDragHelp);
         newer_ = &add<widgets::Button>("newer", style_.newer);
         newer_->placement = bottom_left(kNewerLeft, kArrowBottom, kArrowSize, kArrowSize);
-        newer_->tooltip = strings.get(kNewerHelp);
+        newer_->tooltip = strings->get(kNewerHelp);
         older_ = &add<widgets::Button>("older", style_.older);
         older_->placement = bottom_left(kOlderLeft, kArrowBottom, kArrowSize, kArrowSize);
-        older_->tooltip = strings.get(kOlderHelp);
+        older_->tooltip = strings->get(kOlderHelp);
         set_height(kClosed);
     }
 
@@ -283,7 +283,7 @@ namespace rct3::ui::screens::park_view
             f32 height = kEmptyRow;
             if (font)
             {
-                if (const auto lines = break_lines(*font, m.text, kTextRight - kTextLeft - (m.mood.empty() ? 0 : kMoodShift)).size(); lines > 0)
+                if (const auto lines = break_lines(&*font, m.text, kTextRight - kTextLeft - (m.mood.empty() ? 0 : kMoodShift)).size(); lines > 0)
                     height = static_cast<f32>(lines) * font->line_height() + kRowPadding;
             }
             row_heights_.push_back(height);
@@ -333,48 +333,48 @@ namespace rct3::ui::screens::park_view
         }
     }
 
-    void draw_drawer_frame(DrawContext& context, const MessageDrawerStyle& style, const Rect& r)
+    void draw_drawer_frame(DrawContext* context, const MessageDrawerStyle* style, Rect r)
     {
         // The lip along the bottom in two halves, the back repeated above it.
         const f32 lip = r.y1 - kLipHeight;
-        skin::draw_skin(context.list, context.skins.find(style.lip_left), { r.x0, lip, r.x0 + kLipSplit, r.y1 });
-        skin::draw_skin(context.list, context.skins.find(style.lip_right), { r.x0 + kLipSplit, lip, r.x0 + kWidth, r.y1 });
-        const auto back = context.skins.find(style.back);
+        skin::draw_skin(&context->list, context->skins.find(style->lip_left), { r.x0, lip, r.x0 + kLipSplit, r.y1 });
+        skin::draw_skin(&context->list, context->skins.find(style->lip_right), { r.x0 + kLipSplit, lip, r.x0 + kWidth, r.y1 });
+        const auto back = context->skins.find(style->back);
         for (f32 y = lip; y > lip - kBackReach && y > r.y0; y -= kBackHeight)
-            skin::draw_skin(context.list, back, { r.x0, y - kBackHeight, r.x0 + kWidth, y });
+            skin::draw_skin(&context->list, back, { r.x0, y - kBackHeight, r.x0 + kWidth, y });
     }
 
     void MessageDrawer::draw(DrawContext& context) const
     {
         const Rect r = rect();
         if (context.list.push_clip(r))
-            draw_inside(context, r);
+            draw_inside(&context, r);
         context.list.pop_clip();
     }
 
-    void MessageDrawer::draw_inside(DrawContext& context, const Rect& r) const
+    void MessageDrawer::draw_inside(DrawContext* context, Rect r) const
     {
-        draw_drawer_frame(context, style_, r);
+        draw_drawer_frame(context, &style_, r);
 
         // The newest message at the bottom, older ones above it.
-        const auto font = context.fonts.get(font::FontRole::Small);
+        const auto font = context->fonts.get(font::FontRole::Small);
         f32 bottom = r.y1 - kFirstRow;
         for (usize i = skipped_; i < messages_.size() && i < row_heights_.size() && bottom > r.y0; ++i)
         {
             const f32 top = bottom - row_heights_[i];
             const bool even = (i - skipped_) % 2 == 0;
-            context.list.fill({ r.x0 + kStripeLeft, top, r.x0 + kStripeRight, bottom }, even ? style_.stripe : style_.stripe_alt);
+            context->list.fill({ r.x0 + kStripeLeft, top, r.x0 + kStripeRight, bottom }, even ? style_.stripe : style_.stripe_alt);
             if (!messages_[i].icon.empty())
-                skin::draw_skin(context.list, context.skins.find(messages_[i].icon), { r.x0 + kIconLeft, top, r.x0 + kIconLeft + kIconSize, top + kIconSize });
+                skin::draw_skin(&context->list, context->skins.find(messages_[i].icon), { r.x0 + kIconLeft, top, r.x0 + kIconLeft + kIconSize, top + kIconSize });
             f32 text_left = kTextLeft;
             if (!messages_[i].mood.empty())
             {
                 const f32 y = top + kRowPadding / 2 + 1;
-                skin::draw_skin(context.list, context.skins.find(messages_[i].mood), { r.x0 + kTextLeft, y, r.x0 + kTextLeft + kMoodSize, y + kMoodSize });
+                skin::draw_skin(&context->list, context->skins.find(messages_[i].mood), { r.x0 + kTextLeft, y, r.x0 + kTextLeft + kMoodSize, y + kMoodSize });
                 text_left += kMoodShift;
             }
             if (font)
-                draw_text(context.list, *font, messages_[i].text, { r.x0 + text_left, top + kRowPadding / 2, r.x0 + kTextRight, bottom }, { style_.text_colour, Align::Start, Align::Start, true });
+                draw_text(&context->list, &*font, messages_[i].text, { r.x0 + text_left, top + kRowPadding / 2, r.x0 + kTextRight, bottom }, { style_.text_colour, Align::Start, Align::Start, true });
             bottom = top;
         }
     }

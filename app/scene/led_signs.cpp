@@ -220,7 +220,7 @@ namespace rct3::scene
             {
                 const std::string relative = ui::font::font_overlay(assets->fonts.language, ui::font::kFontSetWidths.back());
                 const auto path = assets->install->find(relative);
-                auto loaded = path ? ui::font::load_font_images(*path) : std::unexpected(std::format("{} not found", relative));
+                auto loaded = path ? ui::font::load_font_images(&*path) : std::unexpected(std::format("{} not found", relative));
                 if (!loaded)
                     logging::logger("park").warning("LED signs: {}", loaded.error());
                 for (ui::font::FontImages& f : loaded ? *loaded : std::vector<ui::font::FontImages> { })
@@ -230,7 +230,7 @@ namespace rct3::scene
                     std::vector<ui::font::Font::Page> pages;
                     for (usize i = 0; i < f.pages.size(); ++i)
                         pages.push_back({ static_cast<ui::TextureId>(i), static_cast<f32>(f.pages[i].width), static_cast<f32>(f.pages[i].height) });
-                    q->font = ui::font::Font::from(f.font, pages, f.face);
+                    q->font = ui::font::Font::from(&f.font, pages, f.face);
                     q->font_pages = std::move(f.pages);
                 }
             }
@@ -276,16 +276,16 @@ namespace rct3::scene
                 words = no_entry ? std::u16string(assets->strings->get("Sign_NoEntry")) : placed.kind == 0 || placed.kind == 1 ? strings::to_utf16(placed.text) : std::u16string { };
             }
             else if (!sign.ride)
-                words = park.flags.has(save::model::ParkFlag::Open) ? ui::screens::management::park_name(park, *assets->strings) : std::u16string(assets->strings->get("AttractionStatusClosed"));
+                words = park.flags.has(save::model::ParkFlag::Open) ? ui::screens::management::park_name(&park, &*assets->strings) : std::u16string(assets->strings->get("AttractionStatusClosed"));
             else
             {
                 const save::model::AttractionCommon& ride = scene->rides.rides[sign.ride->value].base;
-                words = ride.state == save::model::AttractionState::Open && ride.repair_status == save::model::RepairStatus::Fine ? ui::screens::info::attraction_name(ride, *assets->strings) : ui::screens::info::attraction_status(ride, *assets->strings);
+                words = ride.state == save::model::AttractionState::Open && ride.repair_status == save::model::RepairStatus::Fine ? ui::screens::info::attraction_name(&ride, &*assets->strings) : ui::screens::info::attraction_status(&ride, &*assets->strings);
             }
             if (words == sign.shown)
                 continue;
             sign.shown = std::move(words);
-            sign.loop = ui::sign_text_loop(*font, q.font_pages, sign.shown, rct3::park::kSignTextHeight);
+            sign.loop = ui::sign_text_loop(font, q.font_pages, sign.shown, rct3::park::kSignTextHeight);
             sign.shift = UINT32_MAX;
         }
     }

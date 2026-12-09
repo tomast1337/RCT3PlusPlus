@@ -39,7 +39,7 @@ namespace rct3::ui::screens::build
     class DeleteAreaPanel : public Widget
     {
     public:
-        DeleteAreaPanel(std::string name, const DeleteAreaPanelStyle& style, const StringTable& strings);
+        DeleteAreaPanel(std::string name, const DeleteAreaPanelStyle* style, const StringTable* strings);
 
         /// What a button asked for since the last call.
         [[nodiscard]] std::optional<DeleteAreaAction> take_action()

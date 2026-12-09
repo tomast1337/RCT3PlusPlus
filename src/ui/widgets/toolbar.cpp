@@ -19,9 +19,9 @@ namespace rct3::ui::widgets
             using Widget::Widget;
         };
 
-        bool is_separator(const Widget& w)
+        bool is_separator(const Widget* w)
         {
-            return dynamic_cast<const Separator*>(&w) != nullptr;
+            return dynamic_cast<const Separator*>(w) != nullptr;
         }
 
     } // namespace
@@ -59,7 +59,7 @@ namespace rct3::ui::widgets
                 continue;
             if (!first)
                 along += style_.gap;
-            along += is_separator(*c) ? style_.separator_room : style_.button_size;
+            along += is_separator(&*c) ? style_.separator_room : style_.button_size;
             first = false;
         }
         return along;
@@ -73,7 +73,7 @@ namespace rct3::ui::widgets
         {
             if (!c->visible)
                 continue;
-            const f32 size = is_separator(*c) ? style_.separator_room : style_.button_size;
+            const f32 size = is_separator(&*c) ? style_.separator_room : style_.button_size;
             c->placement = horizontal ? top_left(along, style_.padding.y0, size, style_.button_size) : top_left(style_.padding.x0, along, style_.button_size, size);
             along += size + style_.gap;
         }
@@ -87,11 +87,11 @@ namespace rct3::ui::widgets
     void Toolbar::draw(DrawContext& context) const
     {
         if (!style_.background.empty())
-            skin::draw_skin(context.list, context.skins.find(style_.background), rect());
+            skin::draw_skin(&context.list, context.skins.find(style_.background), rect());
         const bool horizontal = orientation_ == Orientation::Horizontal;
         for (const auto& c : children())
         {
-            if (!c->visible || !is_separator(*c))
+            if (!c->visible || !is_separator(&*c))
                 continue;
             const Rect& r = c->rect();
             if (horizontal)

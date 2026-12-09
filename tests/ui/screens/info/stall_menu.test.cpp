@@ -31,7 +31,7 @@ namespace
 
         explicit Fixture(StallMenuView view)
         {
-            menu = &desktop.root().add<StallMenu>("menu", game_skins::info_panel_style(kGamePalette).menu, std::move(view));
+            menu = &desktop.root().add<StallMenu>("menu", game_skins::info_panel_style(&kGamePalette).menu, std::move(view));
             menu->placement = top_left(10, 10, 300, 200);
             desktop.layout({ 0, 0, 1280, 720 });
             desktop.update({ });
@@ -62,7 +62,8 @@ namespace
 
 TEST_CASE("a band goes over each run of lines that take the same extras")
 {
-    const std::vector<MenuRow> rows = menu_rows(three_lines());
+    const auto stall_menu_view = three_lines();
+    const std::vector<MenuRow> rows = menu_rows(&stall_menu_view);
     REQUIRE(rows.size() == 5);
     CHECK_FALSE(rows[0].line);
     CHECK(rows[0].extras == std::vector<usize> { 0 });
@@ -74,7 +75,7 @@ TEST_CASE("a band goes over each run of lines that take the same extras")
     // Lines that take no extras go without a band.
     StallMenuView plain;
     plain.lines.resize(2);
-    CHECK(menu_rows(plain).size() == 2);
+    CHECK(menu_rows(&plain).size() == 2);
 }
 
 TEST_CASE("a line dropped further down goes in once it is out of its place")

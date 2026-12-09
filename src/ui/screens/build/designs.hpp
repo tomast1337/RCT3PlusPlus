@@ -59,7 +59,7 @@ namespace rct3::ui::screens::build
     {
     public:
         /// `title` on the frame, `icon` in its corner; `columns` over `rows`, sorted by the first column.
-        DesignBrowser(std::string name, const DesignBrowserStyle& style, std::u16string title, std::string icon, std::vector<widgets::TableColumn> columns, std::vector<widgets::TableRow> rows, std::u16string build_text, std::u16string cancel_text);
+        DesignBrowser(std::string name, const DesignBrowserStyle* style, std::u16string title, std::string icon, std::vector<widgets::TableColumn> columns, std::vector<widgets::TableRow> rows, std::u16string build_text, std::u16string cancel_text);
 
         /// The id of the row picked since the last call.
         [[nodiscard]] std::optional<usize> take_picked()

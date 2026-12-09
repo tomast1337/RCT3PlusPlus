@@ -73,7 +73,7 @@ namespace rct3::scene::park
 
         ui::Currency currency_of(const ui::InterfaceAssets* assets, const config::game::GameOptions* options)
         {
-            return ui::currency(*assets->strings, options->choice(config::game::GameOption::Currency));
+            return ui::currency(&*assets->strings, options->choice(config::game::GameOption::Currency));
         }
 
         std::u16string name_of(const ui::InterfaceAssets* assets, const rct3::park::path::PathStyle* style)
@@ -107,7 +107,7 @@ namespace rct3::scene::park
             for (const rct3::park::path::PathStyle& s : f->styles)
             {
                 if (offered(offer, &s))
-                    (s.queue ? out.second : out.first).push_back({ s.icon, name_of(assets, &s), ui::money_text(money, next_cost(&s)) });
+                    (s.queue ? out.second : out.first).push_back({ s.icon, name_of(assets, &s), ui::money_text(&money, next_cost(&s)) });
             }
             return out;
         }
@@ -812,19 +812,20 @@ namespace rct3::scene::park
             f.plan = stroke_plan(scene);
             std::tie(f.route, f.route_blocked) = route_for(scene);
         }
+        const ui::Currency currency = currency_of(assets, options);
         if (const auto& plan = f.plan)
-            status = name_of(assets, &f.styles[*f.style]) + u"  " + ui::money_text(currency_of(assets, options), stroke_cost(&f, &*plan));
+            status = name_of(assets, &f.styles[*f.style]) + u"  " + ui::money_text(&currency, stroke_cost(&f, &*plan));
         else if (f.route && f.route_blocked)
             status = std::u16string(assets->strings->get(kBlocked));
         else if (f.route)
-            status = name_of(assets, &f.styles[*f.style]) + u"  " + ui::money_text(currency_of(assets, options), route_cost(scene, &*f.route));
+            status = name_of(assets, &f.styles[*f.style]) + u"  " + ui::money_text(&currency, route_cost(scene, &*f.route));
         else if (f.route_goal && f.routing && f.notice.empty())
             status = std::u16string(assets->strings->get(kNoRoute));
         else if (status.empty() && f.style && *f.style < f.styles.size())
         {
             const auto piece = rct3::park::next_piece(f.builder, scene->grid);
             const units::Money cost = piece ? piece_price(&f.styles[*f.style], &*piece, &scene->grid) : next_cost(&f.styles[*f.style]);
-            status = name_of(assets, &f.styles[*f.style]) + u"  " + ui::money_text(currency_of(assets, options), cost);
+            status = name_of(assets, &f.styles[*f.style]) + u"  " + ui::money_text(&currency, cost);
         }
         panel->set_status(std::move(status));
 

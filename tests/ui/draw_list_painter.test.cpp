@@ -25,7 +25,8 @@ TEST_CASE("a filled quad covers exactly the pixels inside it")
     DrawList list;
     list.fill({ 2, 1, 5, 3 }, { 255, 0, 0, 255 });
     auto picture = blank_picture(8, 4, kBlack);
-    paint_draw_list(list, { }, picture);
+    const PainterTextures painter_textures;
+    paint_draw_list(&list, &painter_textures, &picture);
     CHECK(at(picture, 2, 1) == Color { 255, 0, 0, 255 });
     CHECK(at(picture, 4, 2) == Color { 255, 0, 0, 255 });
     CHECK(at(picture, 1, 1) == kBlack);
@@ -38,7 +39,8 @@ TEST_CASE("half-clear quads blend once, also along the diagonal their triangles 
     DrawList list;
     list.fill({ 0, 0, 6, 6 }, { 255, 255, 255, 128 });
     auto picture = blank_picture(6, 6, kBlack);
-    paint_draw_list(list, { }, picture);
+    const PainterTextures painter_textures;
+    paint_draw_list(&list, &painter_textures, &picture);
     for (u32 i = 0; i < 6; ++i)
         CHECK(at(picture, i, i) == Color { 128, 128, 128, 255 });
 }
@@ -52,7 +54,7 @@ TEST_CASE("a textured quad samples its texture, tinted")
     list.image({ 0, 0, 4, 1 }, 3, { 0, 0, 1, 1 }, { 255, 255, 255, 255 });
     list.image({ 0, 1, 4, 2 }, 3, { 0, 0, 1, 1 }, { 255, 255, 255, 128 });
     auto picture = blank_picture(4, 2, kBlack);
-    paint_draw_list(list, textures, picture);
+    paint_draw_list(&list, &textures, &picture);
     CHECK(at(picture, 0, 0) == Color { 255, 0, 0, 255 });
     CHECK(at(picture, 3, 0) == Color { 0, 0, 255, 255 });
     // Between the texel centres, a mix.
@@ -68,9 +70,10 @@ TEST_CASE("a shape is shaded pixel by pixel, smooth at its edge")
     Shape disc;
     disc.rect = { 0, 0, 20, 20 };
     disc.corners = round_corners(10);
-    list.shape(disc);
+    list.shape(&disc);
     auto picture = blank_picture(20, 20, kBlack);
-    paint_draw_list(list, { }, picture);
+    const PainterTextures painter_textures;
+    paint_draw_list(&list, &painter_textures, &picture);
     CHECK(at(picture, 10, 10) == kWhite);
     CHECK(at(picture, 0, 0) == kBlack);
     // A pixel the edge crosses is part covered.

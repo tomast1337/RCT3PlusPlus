@@ -29,12 +29,12 @@ namespace rct3::ui::widgets
         }
     }
 
-    Point ColourPalette::size(const ColourPaletteStyle& style, usize count, usize columns)
+    Point ColourPalette::size(const ColourPaletteStyle* style, usize count, usize columns)
     {
         columns = std::max<usize>(columns, 1);
         const usize rows = (count + columns - 1) / columns;
-        const auto span = [&](usize n) { return n == 0 ? 0.0f : style.pitch * static_cast<f32>(n - 1) + style.swatch; };
-        return { 2 * style.margin + span(std::min(count, columns)), 2 * style.margin + span(rows) };
+        const auto span = [&](usize n) { return n == 0 ? 0.0f : style->pitch * static_cast<f32>(n - 1) + style->swatch; };
+        return { 2 * style->margin + span(std::min(count, columns)), 2 * style->margin + span(rows) };
     }
 
     std::optional<usize> ColourPalette::take_pick()
@@ -52,7 +52,7 @@ namespace rct3::ui::widgets
     void ColourPalette::draw(DrawContext& context) const
     {
         if (!style_.back.empty())
-            skin::draw_skin(context.list, context.skins.find(style_.back), rect());
+            skin::draw_skin(&context.list, context.skins.find(style_.back), rect());
     }
 
 } // namespace rct3::ui::widgets

@@ -42,7 +42,7 @@ namespace
             f.glyphs.push_back({ c, 1, 0, { 0, 0, 0.1f, 0.1f }, { 0, 0 }, 0 });
         f.glyphs.push_back({ u' ', 0.5f, 0, { 0, 1, 0, 1 }, { 0, 0 }, 0 });
         const std::array<Font::Page, 1> pages = { { { 3, 100, 100 } } };
-        return Font::from(f, pages);
+        return Font::from(&f, pages);
     }
 
     PointerState at(f32 x, f32 y, bool down = false)
@@ -62,7 +62,8 @@ namespace
             fonts.set(FontRole::Small, test_font());
             strings.add("TutorialText_Lessons_Step1_Text", u"Regardez.");
             strings.add("TutorialWindow_Continue", u"On");
-            window = &desktop.root().add<TutorialGuide>("tutorial", game_skins::tutorial_guide_style(kGamePalette), strings, std::move(script));
+            const auto tutorial_guide_style_2 = game_skins::tutorial_guide_style(&kGamePalette);
+            window = &desktop.root().add<TutorialGuide>("tutorial", &tutorial_guide_style_2, &strings, std::move(script));
             desktop.layout(kView);
             update();
         }
@@ -79,20 +80,20 @@ TEST_CASE("a step's text is the language's where the strings have it, else the p
     StringTable strings;
     strings.add("TutorialText_Lessons_Step2_StepTitle", u"Deux");
     const save::model::TutorialScript s = lessons();
-    const TutorialStepText first = tutorial_step_text(strings, s, 0);
+    const TutorialStepText first = tutorial_step_text(&strings, &s, 0);
     CHECK(first.title == u"Step 1");
     CHECK(first.text == u"Look around.");
-    CHECK(tutorial_step_text(strings, s, 1).title == u"Deux");
-    CHECK(tutorial_step_text(strings, s, 5).text.empty());
+    CHECK(tutorial_step_text(&strings, &s, 1).title == u"Deux");
+    CHECK(tutorial_step_text(&strings, &s, 5).text.empty());
 }
 
 TEST_CASE("the tutorial's name is the language's where the strings have it, else the park's")
 {
     StringTable strings;
     const save::model::TutorialScript s = lessons();
-    CHECK(tutorial_title(strings, s) == u"Looking about");
+    CHECK(tutorial_title(&strings, &s) == u"Looking about");
     strings.add("TutorialText_Lessons_Title", u"Regarder");
-    CHECK(tutorial_title(strings, s) == u"Regarder");
+    CHECK(tutorial_title(&strings, &s) == u"Regarder");
 }
 
 TEST_CASE("a step's stored place: the top-right or bottom-right corner, else the middle")
@@ -119,7 +120,7 @@ TEST_CASE("the page is at least the floor wide and tall, and grows with the text
     {
         for (const f32 stored : { 0.0f, -1000.0f, 100.0f })
         {
-            const TutorialGuideSize s = tutorial_guide_size(style, stored, 20);
+            const TutorialGuideSize s = tutorial_guide_size(&style, stored, 20);
             CHECK(s.page.x == doctest::Approx(281));
             CHECK(s.page.y == doctest::Approx(220));
             CHECK(s.window.x == doctest::Approx(281 + 21));
@@ -128,7 +129,7 @@ TEST_CASE("the page is at least the floor wide and tall, and grows with the text
     }
     SUBCASE("a wider page and longer text")
     {
-        const TutorialGuideSize s = tutorial_guide_size(style, 400, 300);
+        const TutorialGuideSize s = tutorial_guide_size(&style, 400, 300);
         CHECK(s.page.x == doctest::Approx(400));
         CHECK(s.page.y == doctest::Approx(5 + 300 + 15 + 30));
         CHECK(s.window.x == doctest::Approx(421));
@@ -137,9 +138,10 @@ TEST_CASE("the page is at least the floor wide and tall, and grows with the text
     SUBCASE("the window never gets narrower than its own floor")
     {
         style.min_page_width = 200;
-        CHECK(tutorial_guide_size(style, 0, 0).window.x == doctest::Approx(282));
+        CHECK(tutorial_guide_size(&style, 0, 0).window.x == doctest::Approx(282));
     }
-    CHECK(tutorial_guide_text_width(TutorialGuideStyle { }, 281) == doctest::Approx(275));
+    const TutorialGuideStyle tutorial_guide_style;
+    CHECK(tutorial_guide_text_width(&tutorial_guide_style, 281) == doctest::Approx(275));
 }
 
 TEST_CASE("the corners keep the margin from the desktop's edges")
@@ -147,9 +149,12 @@ TEST_CASE("the corners keep the margin from the desktop's edges")
     TutorialGuideStyle style;
     style.screen_margin = 24;
     const Point size { 300, 400 };
-    CHECK(place(tutorial_guide_placement(style, TutorialGuidePlace::Centre, size), kView) == Rect { 362, 184, 662, 584 });
-    CHECK(place(tutorial_guide_placement(style, TutorialGuidePlace::TopRight, size), kView) == Rect { 700, 24, 1000, 424 });
-    CHECK(place(tutorial_guide_placement(style, TutorialGuidePlace::BottomRight, size), kView) == Rect { 700, 344, 1000, 744 });
+    const auto placement = tutorial_guide_placement(&style, TutorialGuidePlace::Centre, size);
+    CHECK(place(&placement, kView) == Rect { 362, 184, 662, 584 });
+    const auto placement_2 = tutorial_guide_placement(&style, TutorialGuidePlace::TopRight, size);
+    CHECK(place(&placement_2, kView) == Rect { 700, 24, 1000, 424 });
+    const auto placement_3 = tutorial_guide_placement(&style, TutorialGuidePlace::BottomRight, size);
+    CHECK(place(&placement_3, kView) == Rect { 700, 344, 1000, 744 });
 }
 
 TEST_CASE("the window shows the tutorial's name, the step line and the text, with no close button")
@@ -162,7 +167,7 @@ TEST_CASE("the window shows the tutorial's name, the step line and the text, wit
     CHECK_FALSE(f.window->find("close")->visible);
     CHECK(f.window->icon == game_skins::kTutorialGuide);
 
-    const TutorialGuideStyle style = game_skins::tutorial_guide_style(kGamePalette);
+    const TutorialGuideStyle style = game_skins::tutorial_guide_style(&kGamePalette);
     const Rect page = f.window->content().rect();
     const Rect quit = f.window->quit_button().rect();
     const Rect go = f.window->continue_button().rect();
@@ -178,10 +183,10 @@ TEST_CASE("the window shows the tutorial's name, the step line and the text, wit
 TEST_CASE("each step goes to its own place, and stays put within the step")
 {
     Fixture f;
-    const TutorialGuideStyle style = game_skins::tutorial_guide_style(kGamePalette);
+    const TutorialGuideStyle style = game_skins::tutorial_guide_style(&kGamePalette);
 
     // Step one goes in the middle at the floor size.
-    const TutorialGuideSize first = tutorial_guide_size(style, 0, 20);
+    const TutorialGuideSize first = tutorial_guide_size(&style, 0, 20);
     Rect r = f.window->rect();
     CHECK(r.width() == doctest::Approx(first.window.x));
     CHECK(r.height() == doctest::Approx(first.window.y));
@@ -230,7 +235,8 @@ TEST_CASE("a long text makes the window taller, keeping it in its place")
         s.steps[0].text += "word word word word ";
     Fixture f(std::move(s));
     const Rect r = f.window->rect();
-    CHECK(r.height() > tutorial_guide_size(game_skins::tutorial_guide_style(kGamePalette), 0, 0).window.y);
+    const auto tutorial_guide_style_2 = game_skins::tutorial_guide_style(&kGamePalette);
+    CHECK(r.height() > tutorial_guide_size(&tutorial_guide_style_2, 0, 0).window.y);
     CHECK(r.y0 + r.y1 == doctest::Approx(768));
 }
 
@@ -272,12 +278,12 @@ TEST_CASE("a step moves on once what it waits for happens")
         Fixture f(waiting_for(TutorialTriggerKind::Opened, kPathTool, 1));
         Widget& panel = f.desktop.root().add<Widget>(std::string(kPathPanel));
         panel.visible = false;
-        f.window->lead(f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
         for (const bool open : { true, false, true })
         {
             CHECK(f.window->step() == 0);
             panel.visible = open;
-            f.window->lead(f.desktop, 0);
+            f.window->lead(&f.desktop, 0);
         }
         CHECK(f.window->step() == 1);
         CHECK(f.window->continue_button().visible);
@@ -286,20 +292,20 @@ TEST_CASE("a step moves on once what it waits for happens")
     {
         Fixture f(waiting_for(TutorialTriggerKind::Closed, kPathTool));
         Widget& panel = f.desktop.root().add<Widget>(std::string(kPathPanel));
-        f.window->lead(f.desktop, 0);
-        f.window->lead(f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
         CHECK(f.window->step() == 0);
         panel.close();
-        f.window->lead(f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
         CHECK(f.window->step() == 1);
     }
     SUBCASE("anything placed")
     {
         Fixture f(waiting_for(TutorialTriggerKind::Placed, "Anything"));
-        f.window->lead(f.desktop, 4);
-        f.window->lead(f.desktop, 4);
+        f.window->lead(&f.desktop, 4);
+        f.window->lead(&f.desktop, 4);
         CHECK(f.window->step() == 0);
-        f.window->lead(f.desktop, 5);
+        f.window->lead(&f.desktop, 5);
         CHECK(f.window->step() == 1);
     }
     SUBCASE("a control shown already, once pressed")
@@ -316,11 +322,11 @@ TEST_CASE("a step moves on once what it waits for happens")
         Widget& panel = f.desktop.root().add<Pad>(std::string(kPathPanel));
         panel.placement = top_left(0, 600, 100, 100);
         f.desktop.layout(kView);
-        f.window->lead(f.desktop, 0);
-        f.window->lead(f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
         CHECK(f.window->step() == 0);
         f.update(at(50, 650, true));
-        f.window->lead(f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
         CHECK(f.window->step() == 1);
     }
     SUBCASE("one of the widgets a key names opening as another closes")
@@ -331,19 +337,19 @@ TEST_CASE("a step moves on once what it waits for happens")
         Widget& design = f.desktop.root().add<Widget>("design_placing");
         design.add<Widget>("IconAttractionEditorRotate");
         design.visible = false;
-        f.window->lead(f.desktop, 0);
-        f.window->lead(f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
         CHECK(f.window->step() == 0);
         design.visible = true;
         placing.visible = false;
-        f.window->lead(f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
         CHECK(f.window->step() == 1);
     }
     SUBCASE("a window already open as the step starts")
     {
         Fixture f(waiting_for(TutorialTriggerKind::AlreadyShown, kPathTool));
         f.desktop.root().add<Widget>(std::string(kPathPanel));
-        f.window->lead(f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
         CHECK(f.window->step() == 1);
     }
 }
@@ -351,7 +357,7 @@ TEST_CASE("a step moves on once what it waits for happens")
 TEST_CASE("a step waiting on a control we lack offers Continue instead")
 {
     Fixture f(waiting_for(TutorialTriggerKind::Opened, "WindowArea:Nothing.LikeThis"));
-    f.window->lead(f.desktop, 0);
+    f.window->lead(&f.desktop, 0);
     CHECK(f.window->continue_button().visible);
 }
 
@@ -362,7 +368,7 @@ TEST_CASE("a step limits the desktop to what it leaves usable")
     SUBCASE("nothing listed shuts all but the guide, the park included")
     {
         Fixture f(s);
-        f.window->lead(f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
         REQUIRE(f.desktop.limit);
         CHECK_FALSE(f.desktop.limit->park_view);
     }
@@ -372,7 +378,7 @@ TEST_CASE("a step limits the desktop to what it leaves usable")
         s.steps[0].flashing = kPathTool;
         Fixture f(s);
         Widget& panel = f.desktop.root().add<Widget>(std::string(kPathPanel));
-        f.window->lead(f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
         REQUIRE(f.desktop.limit);
         CHECK(f.desktop.limit->park_view);
         CHECK(panel.guidance.usable);
@@ -383,7 +389,7 @@ TEST_CASE("a step limits the desktop to what it leaves usable")
     {
         s.allowed.push_back({ .target = std::string(kParkView) });
         Fixture f(s);
-        f.window->lead(f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
         REQUIRE(f.desktop.limit);
         CHECK(f.desktop.limit->park_view);
     }
@@ -391,7 +397,7 @@ TEST_CASE("a step limits the desktop to what it leaves usable")
     {
         s.steps[0].allowed.push_back({ .target = "WindowArea:Nothing.LikeThis" });
         Fixture f(s);
-        f.window->lead(f.desktop, 0);
+        f.window->lead(&f.desktop, 0);
         CHECK_FALSE(f.desktop.limit);
     }
 }
@@ -403,7 +409,7 @@ TEST_CASE("a step may keep the guide on top and put the camera back")
     s.steps[0].normal_camera = true;
     Fixture f(s);
     Widget& other = f.desktop.root().add<Widget>("other");
-    f.window->lead(f.desktop, 0);
+    f.window->lead(&f.desktop, 0);
     CHECK(f.desktop.root().children().back().get() == f.window);
     CHECK(f.window->take_normal_camera());
     CHECK_FALSE(f.window->take_normal_camera());
@@ -411,8 +417,8 @@ TEST_CASE("a step may keep the guide on top and put the camera back")
     SUBCASE("not above a question")
     {
         other.modal = true;
-        f.desktop.root().raise(other);
-        f.window->lead(f.desktop, 0);
+        f.desktop.root().raise(&other);
+        f.window->lead(&f.desktop, 0);
         CHECK(f.desktop.root().children().back().get() == &other);
     }
 }
@@ -422,15 +428,15 @@ TEST_CASE("a step that shuts all the player could act on offers Continue")
     constexpr std::string_view kRaise = "WindowArea:Button:PopUpButton:RaiseButton.GUI2_TerrainMaster";
     save::model::TutorialScript s = waiting_for(TutorialTriggerKind::Pressed, kRaise);
     Fixture f(s);
-    f.window->lead(f.desktop, 0);
+    f.window->lead(&f.desktop, 0);
     CHECK(f.window->continue_button().visible);
 
     Widget& raise = f.desktop.root().add<Widget>("land_panel").add<Widget>("Land_Brush_Height_Raise");
-    f.window->lead(f.desktop, 0);
+    f.window->lead(&f.desktop, 0);
     CHECK_FALSE(f.window->continue_button().visible);
 
     raise.enabled = false;
-    f.window->lead(f.desktop, 0);
+    f.window->lead(&f.desktop, 0);
     CHECK(f.window->continue_button().visible);
 }
 
@@ -438,11 +444,11 @@ TEST_CASE("a step leaving the park usable offers Continue while what works in it
 {
     constexpr std::string_view kTrack = "WindowArea:Editor:AttractionEditor:Editor.PlaceTrackArea";
     Fixture f(waiting_for(TutorialTriggerKind::Pressed, kTrack));
-    f.window->lead(f.desktop, 0);
+    f.window->lead(&f.desktop, 0);
     CHECK(f.window->continue_button().visible);
 
     f.desktop.root().add<Widget>("placing").add<Widget>("body").add<Widget>("construction");
-    f.window->lead(f.desktop, 0);
+    f.window->lead(&f.desktop, 0);
     CHECK_FALSE(f.window->continue_button().visible);
 }
 
@@ -453,11 +459,11 @@ TEST_CASE("a step whose only usable control is a tab already open, while what it
     Fixture f(s);
     widgets::Button& tab = f.desktop.root().add<Widget>("pool_panel").add<widgets::Button>("Pool_PathPanel", std::string { }, std::string { });
     tab.toggle = true;
-    f.window->lead(f.desktop, 0);
+    f.window->lead(&f.desktop, 0);
     CHECK_FALSE(f.window->continue_button().visible);
 
     tab.on = true;
-    f.window->lead(f.desktop, 0);
+    f.window->lead(&f.desktop, 0);
     CHECK(f.window->continue_button().visible);
 }
 
@@ -467,7 +473,7 @@ TEST_CASE("a step leaving usable a control we lack shuts nothing and offers Cont
     s.steps[0].allowed.push_back({ .target = "WindowArea:Nothing.LikeThis" });
     Fixture f(s);
     f.desktop.root().add<Widget>("land_panel").add<Widget>("Land_Brush_Height_Raise");
-    f.window->lead(f.desktop, 0);
+    f.window->lead(&f.desktop, 0);
     CHECK_FALSE(f.desktop.limit.has_value());
     CHECK(f.window->continue_button().visible);
 }
@@ -481,11 +487,11 @@ TEST_CASE("a step whose awaited control shows only greyed out offers Continue, t
     Fixture f(s);
     Widget& panel = f.desktop.root().add<Widget>("land_panel");
     panel.add<Widget>("Land_Brush_Paint_Base");
-    f.window->lead(f.desktop, 0);
+    f.window->lead(&f.desktop, 0);
     CHECK_FALSE(f.window->continue_button().visible); // The awaited control may show yet
 
     Widget& raise = panel.add<Widget>("Land_Brush_Height_Raise");
     raise.enabled = false;
-    f.window->lead(f.desktop, 0);
+    f.window->lead(&f.desktop, 0);
     CHECK(f.window->continue_button().visible);
 }

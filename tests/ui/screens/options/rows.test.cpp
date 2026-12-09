@@ -30,7 +30,7 @@ TEST_CASE("controls start at their option and write changes straight back")
     options.set(O::Clouds, 0);
     options.set(O::Shadows, 1);
     Widget page("page");
-    OptionRows rows(page, 400, style(), options);
+    OptionRows rows(&page, 400, style(), &options);
     Tickbox& clouds = rows.tick(O::Clouds, u"Clouds");
     Dropdown& shadows = rows.choice(O::Shadows, u"Shadows", { u"None", u"Static", u"Dynamic" });
     Slider& volume = rows.level(O::MusicVolume, u"Music");
@@ -52,7 +52,7 @@ TEST_CASE("rows run down the page, hidden rows take no room")
     config::game::GameOptions options;
     options.set(O::ReflectiveWater, 0);
     Widget page("page");
-    OptionRows rows(page, 400, style(), options);
+    OptionRows rows(&page, 400, style(), &options);
     rows.tick(O::ReflectiveWater, u"Water");
     Tickbox& terrain = rows.tick(O::ReflectTerrain, u"Terrain");
     rows.indent();
@@ -78,7 +78,7 @@ TEST_CASE("a row can be usable only while another option is on")
     config::game::GameOptions options;
     options.set(O::AllPhotos, 0);
     Widget page("page");
-    OptionRows rows(page, 400, style(), options);
+    OptionRows rows(&page, 400, style(), &options);
     rows.tick(O::AllPhotos, u"All photos");
     Tickbox& spots = rows.tick(O::PhotoSpotPhotos, u"Photo spots");
     rows.enabled_when({ O::AllPhotos, 1 });
@@ -94,7 +94,7 @@ TEST_CASE("pairs of sliders write both their options")
 {
     config::game::GameOptions options;
     Widget page("page");
-    OptionRows rows(page, 400, style(), options);
+    OptionRows rows(&page, 400, style(), &options);
     rows.pair(config::game::kDetailPairs[0], u"People");
     rows.update();
     REQUIRE(page.children().size() == 3); // The name and two sliders

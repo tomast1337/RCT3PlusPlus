@@ -17,13 +17,13 @@ namespace rct3::ui
     namespace
     {
 
-        std::expected<stbtt_fontinfo, std::string> open(const std::vector<u8>& data)
+        std::expected<stbtt_fontinfo, std::string> open(const std::vector<u8>* data)
         {
-            if (data.size() < 12)
+            if (data->size() < 12)
                 return std::unexpected("not a TrueType file");
-            const int offset = stbtt_GetFontOffsetForIndex(data.data(), 0); // c-api
+            const int offset = stbtt_GetFontOffsetForIndex(data->data(), 0); // c-api
             stbtt_fontinfo info { };
-            if (offset < 0 || stbtt_InitFont(&info, data.data(), offset) == 0)
+            if (offset < 0 || stbtt_InitFont(&info, data->data(), offset) == 0)
                 return std::unexpected("not a TrueType file");
             return info;
         }
@@ -32,7 +32,7 @@ namespace rct3::ui
 
     std::expected<TrueTypeFile, std::string> read_truetype(std::vector<u8> data)
     {
-        const auto info = open(data);
+        const auto info = open(&data);
         if (!info)
             return std::unexpected(info.error());
         i32 ascent = 0;
@@ -53,28 +53,28 @@ namespace rct3::ui
         return file;
     }
 
-    std::expected<TrueTypeFile, std::string> load_truetype(const std::filesystem::path& path)
+    std::expected<TrueTypeFile, std::string> load_truetype(const std::filesystem::path* path)
     {
-        std::ifstream in(path, std::ios::binary);
+        std::ifstream in(*path, std::ios::binary);
         if (!in)
-            return std::unexpected(std::format("cannot open {}", path.string()));
+            return std::unexpected(std::format("cannot open {}", path->string()));
         std::vector<u8> data { std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
         return read_truetype(std::move(data));
     }
 
-    std::expected<BakedFont, std::string> bake_truetype(const TrueTypeFile& file, f32 em_pixels, std::span<const CodeRange> ranges, const BakeOptions& options)
+    std::expected<BakedFont, std::string> bake_truetype(const TrueTypeFile* file, f32 em_pixels, std::span<const CodeRange> ranges, BakeOptions options)
     {
         const u32 page_side = options.page_side;
         if (!(em_pixels > 0) || page_side == 0)
             return std::unexpected("bad font size or page size");
-        auto info = open(file.data);
+        auto info = open(&file->data);
         if (!info)
             return std::unexpected(info.error());
         const f32 scale = stbtt_ScaleForMappingEmToPixels(&*info, em_pixels);
 
         BakedFont out;
-        out.line_height = std::round((file.ascent_per_em + file.descent_per_em) * em_pixels);
-        out.descent = std::round(file.descent_per_em * em_pixels);
+        out.line_height = std::round((file->ascent_per_em + file->descent_per_em) * em_pixels);
+        out.descent = std::round(file->descent_per_em * em_pixels);
         std::vector<CoverageBitmap> bitmaps;
         std::vector<AtlasSize> sizes;
         for (const CodeRange& range : ranges)
@@ -138,11 +138,11 @@ namespace rct3::ui
         return out;
     }
 
-    font::Font font_from_baked(const BakedFont& baked, std::span<const font::Font::Page> pages)
+    font::Font font_from_baked(const BakedFont* baked, std::span<const font::Font::Page> pages)
     {
         std::vector<font::CodedGlyph> glyphs;
-        glyphs.reserve(baked.glyphs.size());
-        for (const BakedGlyph& b : baked.glyphs)
+        glyphs.reserve(baked->glyphs.size());
+        for (const BakedGlyph& b : baked->glyphs)
         {
             font::CodedGlyph g { b.code, { } };
             g.glyph.advance = b.advance;
@@ -154,7 +154,7 @@ namespace rct3::ui
             }
             glyphs.push_back(g);
         }
-        return font::Font::from_glyphs(glyphs, baked.line_height, baked.descent);
+        return font::Font::from_glyphs(glyphs, baked->line_height, baked->descent);
     }
 
 } // namespace rct3::ui

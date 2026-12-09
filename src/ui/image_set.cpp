@@ -7,9 +7,9 @@
 namespace rct3::ui
 {
 
-    std::expected<ImageSet, std::string> load_image_set(const std::filesystem::path& path)
+    std::expected<ImageSet, std::string> load_image_set(const std::filesystem::path* path)
     {
-        auto overlay = ovl::Overlay::load(&path);
+        auto overlay = ovl::Overlay::load(path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
         const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(&*overlay);

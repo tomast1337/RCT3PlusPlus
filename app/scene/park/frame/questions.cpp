@@ -119,19 +119,19 @@ namespace rct3::scene::park::frame
             for (const std::string_view key : std::exchange(scene->left_out, { }))
                 groups += u"\n- " + std::u16string(assets->strings->get(key));
             const std::array<ui::FormatArg, 1> args { { { u"groups", groups } } };
-            const ui::widgets::QuestionBoxStyle style = skins::question_box_style(assets->palette);
-            desktop.root().add<ui::widgets::QuestionBox>(std::string(kPrizeName), style, ui::format_string(assets->strings->get("Rct3pp_LeftOut"), args), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(assets->strings->get(kOk)), style.confirm_icon } });
+            const ui::widgets::QuestionBoxStyle style = skins::question_box_style(&assets->palette);
+            desktop.root().add<ui::widgets::QuestionBox>(std::string(kPrizeName), &style, ui::format_string(assets->strings->get("Rct3pp_LeftOut"), args), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(assets->strings->get(kOk)), style.confirm_icon } });
         }
         else if (!scene->prizes.empty())
         {
-            const ui::widgets::QuestionBoxStyle style = skins::question_box_style(assets->palette);
-            desktop.root().add<ui::widgets::QuestionBox>(std::string(kPrizeName), style, std::u16string(assets->strings->get(scene->prizes.front())), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(assets->strings->get(kOk)), style.confirm_icon } });
+            const ui::widgets::QuestionBoxStyle style = skins::question_box_style(&assets->palette);
+            desktop.root().add<ui::widgets::QuestionBox>(std::string(kPrizeName), &style, std::u16string(assets->strings->get(scene->prizes.front())), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(assets->strings->get(kOk)), style.confirm_icon } });
             scene->prizes.erase(scene->prizes.begin());
         }
         else if (!scene->challenge_notes.empty())
         {
-            const ui::widgets::QuestionBoxStyle style = skins::question_box_style(assets->palette);
-            desktop.root().add<ui::widgets::QuestionBox>(std::string(kPrizeName), style, std::move(scene->challenge_notes.front()), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(assets->strings->get(kOk)), style.confirm_icon } });
+            const ui::widgets::QuestionBoxStyle style = skins::question_box_style(&assets->palette);
+            desktop.root().add<ui::widgets::QuestionBox>(std::string(kPrizeName), &style, std::move(scene->challenge_notes.front()), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(assets->strings->get(kOk)), style.confirm_icon } });
             scene->challenge_notes.erase(scene->challenge_notes.begin());
         }
         // A challenge offered asks in a box of its own: take it on, put it off (only once) or turn it down. Closing
@@ -154,14 +154,15 @@ namespace rct3::scene::park::frame
         }
         else if (offered && !desktop.root().find_as<ui::widgets::QuestionBox>(kPrizeName))
         {
-            const ui::widgets::QuestionBoxStyle style = skins::question_box_style(assets->palette);
-            std::u16string asked = std::u16string(assets->strings->get("ChallengeWindow_NewChallenge")) + u"\n\n" + ui::screens::management::challenge_text(goals, *offered, *assets->strings, info_units(assets, options)) + u"\n\n" + std::u16string(assets->strings->get("ChallengeWindow_DoYouAccept"));
+            const ui::widgets::QuestionBoxStyle style = skins::question_box_style(&assets->palette);
+            const auto info_units_2 = info_units(assets, options);
+            std::u16string asked = std::u16string(assets->strings->get("ChallengeWindow_NewChallenge")) + u"\n\n" + ui::screens::management::challenge_text(&goals, *offered, &*assets->strings, &info_units_2) + u"\n\n" + std::u16string(assets->strings->get("ChallengeWindow_DoYouAccept"));
             if (!simulation::may_postpone(goals.challenges[*offered]))
                 asked += u"\n" + std::u16string(assets->strings->get("ChallengeWindow_PostponeOnce"));
             std::vector<ui::widgets::QuestionAnswer> named;
             for (const simulation::ChallengeAnswer a : answers)
                 named.push_back(a == simulation::ChallengeAnswer::Accept ? ui::widgets::QuestionAnswer { std::u16string(assets->strings->get(kYes)), style.confirm_icon } : a == simulation::ChallengeAnswer::Postpone ? ui::widgets::QuestionAnswer { std::u16string(assets->strings->get("ChallengeWindow_Postpone")), { } } : ui::widgets::QuestionAnswer { std::u16string(assets->strings->get(kNo)), style.cancel_icon });
-            desktop.root().add<ui::widgets::QuestionBox>(std::string(kChallengeName), style, std::move(asked), named);
+            desktop.root().add<ui::widgets::QuestionBox>(std::string(kChallengeName), &style, std::move(asked), named);
         }
     }
 

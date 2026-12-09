@@ -53,14 +53,14 @@ namespace rct3::ui::font
 
         Font() = default;
         /// Glyphs on pages that are missing still advance the pen but draw nothing.
-        [[nodiscard]] static Font from(const ovl::Font& font, std::span<const Page> pages);
+        [[nodiscard]] static Font from(const ovl::Font* font, std::span<const Page> pages);
         /// The same, for a font item whose face is no longer at hand: `face` names it.
-        [[nodiscard]] static Font from(const ovl::Font& font, std::span<const Page> pages, std::string_view face);
+        [[nodiscard]] static Font from(const ovl::Font* font, std::span<const Page> pages, std::string_view face);
         /// A font from ready glyphs; the first glyph with a code wins. `line_height` is also the cell.
         [[nodiscard]] static Font from_glyphs(std::span<const CodedGlyph> glyphs, f32 line_height, f32 descent);
 
         /// This font with the glyphs of `fallback` added for every code it does not have.
-        [[nodiscard]] Font with_fallback(const Font& fallback) const;
+        [[nodiscard]] Font with_fallback(const Font* fallback) const;
 
         /// The glyph for a UTF-16 code unit, with the lookup rules of ovl::find_glyph. Nothing for a unit the
         /// font does not have; such units draw nothing and do not advance.

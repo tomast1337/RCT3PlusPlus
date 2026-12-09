@@ -10,9 +10,9 @@
 namespace rct3::ui::font
 {
 
-    std::expected<std::vector<FontImages>, std::string> load_font_images(const std::filesystem::path& path)
+    std::expected<std::vector<FontImages>, std::string> load_font_images(const std::filesystem::path* path)
     {
-        auto overlay = ovl::Overlay::load(&path);
+        auto overlay = ovl::Overlay::load(path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
         const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(&*overlay);

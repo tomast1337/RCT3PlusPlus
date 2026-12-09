@@ -23,7 +23,7 @@ namespace rct3::ui
             return std::floor(v + 0.5f);
         }
 
-        Rect snapped(const Rect& r, f32 scale)
+        Rect snapped(Rect r, f32 scale)
         {
             return { snap(r.x0 * scale), snap(r.y0 * scale), snap(r.x1 * scale), snap(r.y1 * scale) };
         }
@@ -40,7 +40,7 @@ namespace rct3::ui
         }
 
         // Colour of the gradient at fractions (fx, fy) of the rectangle, measured from the top-left.
-        Color sample(const CornerColors& c, f32 fx, f32 fy)
+        Color sample(CornerColors c, f32 fx, f32 fy)
         {
             return lerp(lerp(c.top_left, c.top_right, fx), lerp(c.bottom_left, c.bottom_right, fx), fy);
         }
@@ -55,7 +55,7 @@ namespace rct3::ui
 
     } // namespace
 
-    Rect intersect(const Rect& a, const Rect& b)
+    Rect intersect(Rect a, Rect b)
     {
         return { std::max(a.x0, b.x0), std::max(a.y0, b.y0), std::min(a.x1, b.x1), std::min(a.y1, b.y1) };
     }
@@ -84,22 +84,22 @@ namespace rct3::ui
         clips_.clear();
     }
 
-    void DrawList::fill(const Rect& rect, Color color)
+    void DrawList::fill(Rect rect, Color color)
     {
         quad(rect, 0, { }, { color, color, color, color });
     }
 
-    void DrawList::gradient(const Rect& rect, const CornerColors& colors)
+    void DrawList::gradient(Rect rect, CornerColors colors)
     {
         quad(rect, 0, { }, colors);
     }
 
-    void DrawList::image(const Rect& rect, TextureId texture, const Rect& uv, Color tint)
+    void DrawList::image(Rect rect, TextureId texture, Rect uv, Color tint)
     {
         quad(rect, texture, uv, { tint, tint, tint, tint });
     }
 
-    void DrawList::quad(const Rect& rect, TextureId texture, const Rect& uv, const CornerColors& colors)
+    void DrawList::quad(Rect rect, TextureId texture, Rect uv, CornerColors colors)
     {
         const Rect full = snapped(rect, scale_);
         if (full.empty())
@@ -128,7 +128,7 @@ namespace rct3::ui
         add_indices(BatchKind::Quads, texture, base, kQuadCorners);
     }
 
-    void DrawList::disc_image(const Rect& rect, TextureId texture, const Rect& uv, Color tint)
+    void DrawList::disc_image(Rect rect, TextureId texture, Rect uv, Color tint)
     {
         // Enough sides that the edge looks round at the sizes the interface draws.
         constexpr i32 kSides = 48;
@@ -160,15 +160,15 @@ namespace rct3::ui
         add_indices(BatchKind::Quads, texture, base, fan);
     }
 
-    void DrawList::shape(const Shape& shape)
+    void DrawList::shape(const Shape* shape)
     {
         const ShapeMetrics m = shape_metrics(shape, scale_);
         if (m.half_width <= 0 || m.half_height <= 0)
             return;
-        const f32 cx = (shape.rect.x0 + shape.rect.x1) / 2 * scale_;
-        const f32 cy = (shape.rect.y0 + shape.rect.y1) / 2 * scale_;
+        const f32 cx = (shape->rect.x0 + shape->rect.x1) / 2 * scale_;
+        const f32 cy = (shape->rect.y0 + shape->rect.y1) / 2 * scale_;
         // Out to whole pixels past the soft edge, so no coloured pixel is cut off.
-        const f32 margin = shape_margin(m);
+        const f32 margin = shape_margin(&m);
         const Rect full { std::floor(cx - m.half_width - margin), std::floor(cy - m.half_height - margin), std::ceil(cx + m.half_width + margin), std::ceil(cy + m.half_height + margin) };
         const Rect visible = clips_.empty() ? full : intersect(full, clips_.back());
         if (visible.empty())
@@ -177,10 +177,10 @@ namespace rct3::ui
         ShapeVertex v;
         v.radii = { m.corners.top_left, m.corners.top_right, m.corners.bottom_right, m.corners.bottom_left };
         v.edge = { m.softness, m.outline_width, m.light_width, m.ring };
-        v.top = packed(shape.top);
-        v.bottom = packed(shape.bottom);
-        v.outline = packed(shape.outline);
-        v.light = packed(shape.light);
+        v.top = packed(shape->top);
+        v.bottom = packed(shape->bottom);
+        v.outline = packed(shape->outline);
+        v.light = packed(shape->light);
         v.cut = { m.cut_x, m.cut_y, m.cut_radius, 0 };
         v.fill = { m.fill_from, m.fill_to };
         const auto base = static_cast<u32>(shape_vertices_.size());
@@ -248,7 +248,7 @@ namespace rct3::ui
         batches_.back().index_count += static_cast<u32>(corners.size());
     }
 
-    bool DrawList::push_clip(const Rect& rect)
+    bool DrawList::push_clip(Rect rect)
     {
         const Rect r = snapped(rect, scale_);
         clips_.push_back(clips_.empty() ? r : intersect(r, clips_.back()));

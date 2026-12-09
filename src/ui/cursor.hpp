@@ -81,7 +81,7 @@ namespace rct3::ui
     [[nodiscard]] std::span<const StandardCursor> cursor_shapes(CursorKind kind);
 
     /// The first of `kind`'s shapes that `available` has.
-    [[nodiscard]] StandardCursor resolve_cursor(CursorKind kind, const StandardCursorSet& available);
+    [[nodiscard]] StandardCursor resolve_cursor(CursorKind kind, const StandardCursorSet* available);
 
     /// What a platform backend provides: which standard cursors it has, and showing one of them.
     template<class Backend>
@@ -97,7 +97,8 @@ namespace rct3::ui
         /// Shows `kind`'s shape. Returns the shape when it changed, nothing when it was already shown.
         template<CursorBackend Backend> std::optional<StandardCursor> set(Backend& backend, CursorKind kind)
         {
-            const StandardCursor shape = resolve_cursor(kind, backend.available());
+            const auto standard_cursor_set = backend.available();
+            const StandardCursor shape = resolve_cursor(kind, &standard_cursor_set);
             if (shown_ == shape)
                 return std::nullopt;
             backend.show(shape);

@@ -14,16 +14,16 @@ namespace rct3::ui::screens::build
 
     namespace
     {
-        Point middle_of(const Rect& r)
+        Point middle_of(Rect r)
         {
             return { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 };
         }
     } // namespace
 
-    LandPanel::LandPanel(std::string name, LandPanelStyle style, const StringTable& strings)
+    LandPanel::LandPanel(std::string name, LandPanelStyle style, const StringTable* strings)
         : Widget(std::move(name))
         , style_(std::move(style))
-        , strings_(strings)
+        , strings_(*strings)
     {
         // Spans the screen so its parts can sit by its corner; it lets the pointer through elsewhere.
         placement = fill();
@@ -42,7 +42,7 @@ namespace rct3::ui::screens::build
     void LandPanel::show(std::vector<LandTab> tabs, LandPick chosen, i32 size, i32 largest)
     {
         for (widgets::Button* b : tabs_)
-            (void)remove(*b);
+            (void)remove(b);
         tabs_.clear();
         data_ = std::move(tabs);
         for (const LandTab& t : data_)
@@ -72,10 +72,10 @@ namespace rct3::ui::screens::build
     {
         page_ = page;
         for (widgets::Button* b : tools_)
-            (void)body_->remove(*b);
+            (void)body_->remove(b);
         tools_.clear();
         if (number_)
-            (void)body_->remove(*std::exchange(number_, nullptr));
+            (void)body_->remove(std::exchange(number_, nullptr));
         if (page_ && !data_[*page_].number.empty())
         {
             const LandTab& t = data_[*page_];
@@ -221,7 +221,7 @@ namespace rct3::ui::screens::build
             s.corners = corners;
             s.top = colour;
             s.bottom = colour;
-            list.shape(s);
+            list.shape(&s);
         };
 
         const Rect d = disc();
@@ -249,7 +249,7 @@ namespace rct3::ui::screens::build
         rim.top = c.disc;
         rim.bottom = c.disc;
         rim.ring = c.rim;
-        list.shape(rim);
+        list.shape(&rim);
         // Inside, on grey, the brush: a circle as wide as its size allows, with a dot at its middle.
         const Rect back { d.x0 + c.rim, d.y0 + c.rim, d.x1 - c.rim, d.y1 - c.rim };
         plain(back, round_corners(back.width() / 2), c.view_back);

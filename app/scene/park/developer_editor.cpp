@@ -326,7 +326,7 @@ namespace rct3::scene::park
 
                 if (ed.thoughts.empty())
                     for (i32 id = 1; id < 256; ++id)
-                        if (const std::u16string words = ui::thought_text(*strings, id, 0, u"..."); !words.empty())
+                        if (const std::u16string words = ui::thought_text(strings, id, 0, u"..."); !words.empty())
                             ed.thoughts.push_back({ .id = id, .text = std::format("{}: {}", id, strings::to_utf8(words)) });
                 const auto thought = std::ranges::find(ed.thoughts, ed.thought, &DeveloperEditor::ThoughtText::id);
                 ImGui::SetNextItemWidth(260);

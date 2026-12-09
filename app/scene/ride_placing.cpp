@@ -474,7 +474,8 @@ namespace rct3::scene
                     turn.slot = kTurnSlot;
                     turn.action = true;
                 }
-                for (const ui::screens::info::SceneryTabInfo& t : ui::screens::info::scenery_tabs({ .colour_slots = rct3::park::object::colour_slots(scene->models.at(rct3::park::object::model_key(alone))), .colours = p.colours }))
+                const ui::screens::info::SceneryFacts scenery_facts { .colour_slots = rct3::park::object::colour_slots(scene->models.at(rct3::park::object::model_key(alone))), .colours = p.colours };
+                for (const ui::screens::info::SceneryTabInfo& t : ui::screens::info::scenery_tabs(&scenery_facts))
                 {
                     // A ride takes its own colours when placed.
                     if (t.tab != ui::screens::info::SceneryTab::Colour || !scenery)
@@ -530,7 +531,8 @@ namespace rct3::scene
                 }
                 if (const auto paint = panel->take_paint())
                 {
-                    const auto slots = ui::screens::info::scenery_paint_slots({ .colour_slots = rct3::park::object::colour_slots(scene->models.at(rct3::park::object::model_key(alone))), .colours = p.colours });
+                    const ui::screens::info::SceneryFacts scenery_facts_2 { .colour_slots = rct3::park::object::colour_slots(scene->models.at(rct3::park::object::model_key(alone))), .colours = p.colours };
+                    const auto slots = ui::screens::info::scenery_paint_slots(&scenery_facts_2);
                     if (paint->pot < slots.size())
                     {
                         p.colours.at(slots[paint->pot]) = static_cast<i32>(paint->colour);

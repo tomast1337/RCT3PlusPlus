@@ -41,7 +41,7 @@ namespace rct3::ui::widgets
         {
             waiting_ = false;
         }
-        else if (const auto made = game_key ? play_key_combo(key) : key_combo(key))
+        else if (const auto made = game_key ? play_key_combo(&key) : key_combo(&key))
         {
             waiting_ = false;
             if (combos != std::vector { *made })
@@ -63,7 +63,7 @@ namespace rct3::ui::widgets
     {
         const std::string& back = has_keyboard_focus() && !focused_skin.empty() ? focused_skin : skin;
         if (!back.empty())
-            skin::draw_skin(context.list, context.skins.find(back), rect());
+            skin::draw_skin(&context.list, context.skins.find(back), rect());
         const auto f = context.fonts.get(font);
         if (!f)
             return;
@@ -78,7 +78,7 @@ namespace rct3::ui::widgets
             shown = text.empty() ? none : std::u16string(text.begin(), text.end());
         }
         if (context.list.push_clip(box))
-            draw_text(context.list, *f, shown, box, { enabled ? text_colour : disabled_text_colour, Align::Start, Align::Centre, false });
+            draw_text(&context.list, &*f, shown, box, { enabled ? text_colour : disabled_text_colour, Align::Start, Align::Centre, false });
         context.list.pop_clip(); // Pushed even when nothing shows
     }
 

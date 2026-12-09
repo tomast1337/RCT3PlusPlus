@@ -33,7 +33,7 @@ namespace
             f.glyphs.push_back({ c, 1, 0, { 0, 0, 0.1f, 0.1f }, { 0, 0 }, 0 });
         f.glyphs.push_back({ u' ', 1, 0, { 0, 1, 0, 1 }, { 0, 0 }, 0 });
         const std::array<Font::Page, 1> pages = { { { 4, 100, 100 } } };
-        return Font::from(f, pages);
+        return Font::from(&f, pages);
     }
 
     TooltipStyle style()
@@ -69,49 +69,49 @@ TEST_CASE("a tooltip shows after the pointer rests")
     Tooltip t;
     const TooltipStyle s = style();
 
-    t.update(&w, { 10, 10 }, false, units::Seconds { 0.3f }, s); // Arriving is a move: the wait starts now
-    t.update(&w, { 10, 10 }, false, units::Seconds { 0.3f }, s);
+    t.update(&w, { 10, 10 }, false, units::Seconds { 0.3f }, &s); // Arriving is a move: the wait starts now
+    t.update(&w, { 10, 10 }, false, units::Seconds { 0.3f }, &s);
     CHECK_FALSE(t.shown());
     SUBCASE("moving starts the wait again")
     {
-        t.update(&w, { 15, 10 }, false, units::Seconds { 0.3f }, s);
+        t.update(&w, { 15, 10 }, false, units::Seconds { 0.3f }, &s);
         CHECK_FALSE(t.shown());
-        t.update(&w, { 15, 10 }, false, units::Seconds { 0.3f }, s);
+        t.update(&w, { 15, 10 }, false, units::Seconds { 0.3f }, &s);
         CHECK_FALSE(t.shown());
-        t.update(&w, { 15, 10 }, false, units::Seconds { 0.3f }, s);
+        t.update(&w, { 15, 10 }, false, units::Seconds { 0.3f }, &s);
         REQUIRE(t.shown());
         CHECK(t.text() == u"help");
         CHECK(t.anchor().x == 15);
     }
     SUBCASE("it stays while the pointer moves over the same text")
     {
-        t.update(&w, { 10, 10 }, false, units::Seconds { 0.3f }, s);
+        t.update(&w, { 10, 10 }, false, units::Seconds { 0.3f }, &s);
         REQUIRE(t.shown());
-        t.update(&w, { 30, 12 }, false, units::Seconds { 0.1f }, s);
+        t.update(&w, { 30, 12 }, false, units::Seconds { 0.1f }, &s);
         CHECK(t.shown());
         CHECK(t.anchor().x == 10);
     }
     SUBCASE("other text or none hides it")
     {
-        t.update(&w, { 10, 10 }, false, units::Seconds { 0.3f }, s);
+        t.update(&w, { 10, 10 }, false, units::Seconds { 0.3f }, &s);
         REQUIRE(t.shown());
         Widget other("other");
         other.tooltip = u"other";
-        t.update(&other, { 10, 10 }, false, units::Seconds { 0.1f }, s);
+        t.update(&other, { 10, 10 }, false, units::Seconds { 0.1f }, &s);
         CHECK_FALSE(t.shown());
-        t.update(nullptr, { 10, 10 }, false, units::Seconds { 1 }, s);
+        t.update(nullptr, { 10, 10 }, false, units::Seconds { 1 }, &s);
         CHECK_FALSE(t.shown());
     }
     SUBCASE("a press hides it until the text under the pointer changes")
     {
-        t.update(&w, { 10, 10 }, false, units::Seconds { 0.3f }, s);
+        t.update(&w, { 10, 10 }, false, units::Seconds { 0.3f }, &s);
         REQUIRE(t.shown());
-        t.update(&w, { 10, 10 }, true, units::Seconds { 0.1f }, s);
+        t.update(&w, { 10, 10 }, true, units::Seconds { 0.1f }, &s);
         CHECK_FALSE(t.shown());
-        t.update(&w, { 10, 10 }, false, units::Seconds { 2 }, s);
+        t.update(&w, { 10, 10 }, false, units::Seconds { 2 }, &s);
         CHECK_FALSE(t.shown());
-        t.update(nullptr, { 10, 10 }, false, units::Seconds { 0.1f }, s);
-        t.update(&w, { 10, 10 }, false, units::Seconds { 0.6f }, s);
+        t.update(nullptr, { 10, 10 }, false, units::Seconds { 0.1f }, &s);
+        t.update(&w, { 10, 10 }, false, units::Seconds { 0.6f }, &s);
         CHECK(t.shown());
     }
 }
@@ -123,17 +123,23 @@ TEST_CASE("the box fits the wrapped text and stays in the view")
     Widget w("w");
     w.tooltip = u"abc defg";
     Tooltip t;
-    t.update(&w, { 20, 30 }, false, units::Seconds { }, style());
-    t.update(&w, { 20, 30 }, false, units::Seconds { 1 }, style());
+    const auto tooltip_style = style();
+    t.update(&w, { 20, 30 }, false, units::Seconds { }, &tooltip_style);
+    const auto tooltip_style_2 = style();
+    t.update(&w, { 20, 30 }, false, units::Seconds { 1 }, &tooltip_style_2);
     REQUIRE(t.shown());
 
     // "abc defg" is 80 wide: it wraps to "abc" and "defg" (40) under a 50 limit.
-    const Rect r = t.box(style(), fonts, { 0, 0, 200, 200 });
+    const auto tooltip_style_3 = style();
+    const Rect r = t.box(&tooltip_style_3, &fonts, { 0, 0, 200, 200 });
     CHECK(r == Rect { 20, 40, 20 + 40 + 6, 40 + 40 + 8 });
-    const Rect corner = t.box(style(), fonts, { 0, 0, 50, 60 });
+    const auto tooltip_style_4 = style();
+    const Rect corner = t.box(&tooltip_style_4, &fonts, { 0, 0, 50, 60 });
     CHECK(corner.x1 == 50);
     CHECK(corner.y1 == 60);
-    CHECK(t.box(style(), FontSet { }, { 0, 0, 200, 200 }).empty());
+    const FontSet font_set;
+    const auto tooltip_style_5 = style();
+    CHECK(t.box(&tooltip_style_5, &font_set, { 0, 0, 200, 200 }).empty());
 }
 
 TEST_CASE("the desktop draws the tooltip over the tree")
@@ -149,7 +155,7 @@ TEST_CASE("the desktop draws the tooltip over the tree")
     tip.texture = 7;
     tip.texture_width = 16;
     tip.texture_height = 16;
-    skins.add("Tip", tip);
+    skins.add("Tip", &tip);
 
     Desktop desktop;
     desktop.tooltip_style = style();
@@ -166,7 +172,7 @@ TEST_CASE("the desktop draws the tooltip over the tree")
 
     DrawList list;
     DrawContext context { list, skins, fonts };
-    desktop.draw(context);
+    desktop.draw(&context);
     REQUIRE(list.batches().size() == 2);
     CHECK(list.batches()[0].texture == 7);
     CHECK(list.batches()[1].texture == 4);

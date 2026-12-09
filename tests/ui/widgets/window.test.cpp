@@ -127,7 +127,7 @@ TEST_CASE("the title is drawn in the title font, clipped to the title box")
     f.glyphs.push_back({ u'x', 1, 0, { 0, 0, 0.1f, 0.1f }, { 0, 0 }, 0 });
     const std::array<Font::Page, 1> pages = { { { 9, 100, 100 } } };
     FontSet fonts;
-    fonts.set(style().title_font, Font::from(f, pages));
+    fonts.set(style().title_font, Font::from(&f, pages));
 
     Desktop desktop;
     Window& w = desktop.root().add<Window>("w", style(), 200, 100);
@@ -137,7 +137,7 @@ TEST_CASE("the title is drawn in the title font, clipped to the title box")
     DrawList list;
     const SkinLibrary skins;
     DrawContext context { list, skins, fonts };
-    desktop.draw(context);
+    desktop.draw(&context);
     REQUIRE(list.batches().size() == 1);
     CHECK(list.batches()[0].texture == 9);
     const f32 right = w.rect().x1 - style().title_box.x1;
@@ -234,7 +234,7 @@ TEST_CASE("escape closes the top-most window")
     desktop.layout(kView);
     KeyboardState keys;
     keys.presses.push_back({ Key::Escape });
-    desktop.update(at(0, 0), keys);
+    desktop.update(at(0, 0), &keys);
     REQUIRE(desktop.root().children().size() == 1);
     CHECK(desktop.root().children().front()->name() == "a");
 }
@@ -251,7 +251,7 @@ TEST_CASE("enter clicks the default button and escape the cancel button")
 
     KeyboardState keys;
     keys.presses = { { Key::Enter }, { Key::Escape } };
-    desktop.update(at(0, 0), keys);
+    desktop.update(at(0, 0), &keys);
     CHECK(ok.take_click());
     CHECK(no.take_click());
     CHECK_FALSE(w.closing());
@@ -261,10 +261,10 @@ TEST_CASE("enter clicks the default button and escape the cancel button")
         ok.enabled = false;
         no.visible = false;
         keys.presses = { { Key::Enter } };
-        desktop.update(at(0, 0), keys);
+        desktop.update(at(0, 0), &keys);
         CHECK_FALSE(ok.take_click());
         keys.presses = { { Key::Escape } };
-        desktop.update(at(0, 0), keys);
+        desktop.update(at(0, 0), &keys);
         CHECK(desktop.root().children().empty()); // Escape closed the window instead
     }
 }

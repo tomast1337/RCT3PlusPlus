@@ -161,20 +161,20 @@ namespace rct3::ui::screens::info
             return { s.begin(), s.end() };
         }
 
-        std::u16string text(const StringTable& strings, std::string_view key)
+        std::u16string text(const StringTable* strings, std::string_view key)
         {
-            return std::u16string(strings.get(key));
+            return std::u16string(strings->get(key));
         }
 
-        void add(InfoPage& page, const StringTable& strings, std::string_view label, std::u16string value)
+        void add(InfoPage* page, const StringTable* strings, std::string_view label, std::u16string value)
         {
-            page.lines.push_back({ text(strings, label), std::move(value), false, std::string(label) });
+            page->lines.push_back({ text(strings, label), std::move(value), false, std::string(label) });
         }
 
         /// A line that shares its row with the one beside it.
-        void add_half(InfoPage& page, const StringTable& strings, std::string_view label, std::u16string value)
+        void add_half(InfoPage* page, const StringTable* strings, std::string_view label, std::u16string value)
         {
-            page.lines.push_back({ text(strings, label), std::move(value), true, std::string(label) });
+            page->lines.push_back({ text(strings, label), std::move(value), true, std::string(label) });
         }
 
         std::u16string percent(f32 fraction)
@@ -188,16 +188,16 @@ namespace rct3::ui::screens::info
         }
 
         /// The attraction with the id `id`, if the park has it.
-        const save::model::AttractionCommon* attraction(const PersonFacts& f, save::model::PeopleObjectId id)
+        const save::model::AttractionCommon* attraction(const PersonFacts* f, save::model::PeopleObjectId id)
         {
-            if (f.rides == nullptr || id == 0)
+            if (f->rides == nullptr || id == 0)
                 return nullptr;
-            for (const save::model::Ride& r : f.rides->rides)
+            for (const save::model::Ride& r : f->rides->rides)
             {
                 if (r.base.id == id)
                     return &r.base;
             }
-            for (const save::model::Stall& s : f.rides->stalls)
+            for (const save::model::Stall& s : f->rides->stalls)
             {
                 if (s.base.id == id)
                     return &s.base;
@@ -205,25 +205,28 @@ namespace rct3::ui::screens::info
             return nullptr;
         }
 
-        std::u16string attraction_called(const PersonFacts& f, save::model::PeopleObjectId id, const StringTable& strings)
+        std::u16string attraction_called(const PersonFacts* f, save::model::PeopleObjectId id, const StringTable* strings)
         {
             if (const save::model::AttractionCommon* a = attraction(f, id))
-                return attraction_name(*a, strings);
+                return attraction_name(a, strings);
             // A thought about a path item, such as a loudspeaker, names it as its own window does.
-            const auto object = id == 0 ? f.objects.end() : std::ranges::find(f.objects, id, &save::model::PlacedObject::id);
-            return object != f.objects.end() ? scenery_name({ .symbol = object->symbol }, strings) : std::u16string { };
+            const auto object = id == 0 ? f->objects.end() : std::ranges::find(f->objects, id, &save::model::PlacedObject::id);
+            if (object == f->objects.end())
+                return { };
+            const SceneryFacts scenery_facts { .symbol = object->symbol };
+            return scenery_name(&scenery_facts, strings);
         }
 
-        std::u16string job(const save::model::Staff& s, const StringTable& strings)
+        std::u16string job(const save::model::Staff* s, const StringTable* strings)
         {
-            const auto kind = static_cast<usize>(s.kind);
+            const auto kind = static_cast<usize>(s->kind);
             return kind < kJobNames.size() ? text(strings, kJobNames[kind]) : std::u16string { };
         }
 
-        std::string_view state_key(const save::model::Person& p, bool guest)
+        std::string_view state_key(const save::model::Person* p, bool guest)
         {
             using enum save::model::PersonState;
-            switch (p.state)
+            switch (p->state)
             {
                 case Decision:
                     return "PersonState_Decision";
@@ -264,7 +267,7 @@ namespace rct3::ui::screens::info
             }
             if (!guest)
                 return { };
-            const auto own = p.guest_state();
+            const auto own = p->guest_state();
             if (!own)
                 return { };
             using enum save::model::GuestState;
@@ -292,10 +295,10 @@ namespace rct3::ui::screens::info
             return { };
         }
 
-        std::string_view activity_key(const StaffActivity& a)
+        std::string_view activity_key(const StaffActivity* a)
         {
             using enum simulation::StaffJob;
-            switch (a.job)
+            switch (a->job)
             {
                 case Sweep:
                     return "PersonState_SweepingLitter";
@@ -316,9 +319,9 @@ namespace rct3::ui::screens::info
                 case None:
                     break;
             }
-            if (a.ride_broken)
-                return *a.ride_broken ? "PersonState_HeadForBrokenRide" : "PersonState_HeadForInspectRide";
-            return a.showing ? "PersonState_Entertaining" : "PersonState_Wandering";
+            if (a->ride_broken)
+                return *a->ride_broken ? "PersonState_HeadForBrokenRide" : "PersonState_HeadForInspectRide";
+            return a->showing ? "PersonState_Entertaining" : "PersonState_Wandering";
         }
 
         std::u16string time_in_park(i32 minutes)
@@ -327,10 +330,10 @@ namespace rct3::ui::screens::info
             return ascii(std::format("{}:{:02}", m / kMinutesPerHour, m % kMinutesPerHour));
         }
 
-        void thoughts(InfoPage& page, const PersonFacts& f, const StringTable& strings)
+        void thoughts(InfoPage* page, const PersonFacts* f, const StringTable* strings)
         {
             std::vector<const save::model::Thought*> latest;
-            for (const save::model::Thought& t : f.person()->thoughts)
+            for (const save::model::Thought& t : f->person()->thoughts)
             {
                 if (!t.empty())
                     latest.push_back(&t);
@@ -338,49 +341,49 @@ namespace rct3::ui::screens::info
             std::ranges::stable_sort(latest, std::ranges::greater { }, &save::model::Thought::time);
             for (const save::model::Thought* t : latest)
             {
-                if (page.lines.size() == kListLines)
+                if (page->lines.size() == kListLines)
                     break;
                 if (std::u16string said = thought_text(strings, t->id, t->variant, attraction_called(f, t->about.id, strings)); !said.empty())
-                    page.lines.push_back({ .label = u"\"" + said + u"\"", .value = { }, .icon = mood_icon(thought_mood(t->id)) });
+                    page->lines.push_back({ .label = u"\"" + said + u"\"", .value = { }, .icon = mood_icon(thought_mood(t->id)) });
             }
         }
 
-        void rides(InfoPage& page, const save::model::Guest& g, const PersonFacts& f, const StringTable& strings)
+        void rides(InfoPage* page, const save::model::Guest* g, const PersonFacts* f, const StringTable* strings)
         {
-            std::u16string favourite = attraction_called(f, g.favourite_ride.id, strings);
+            std::u16string favourite = attraction_called(f, g->favourite_ride.id, strings);
             add(page, strings, "Guest_FavouriteRide", favourite.empty() ? text(strings, "Guest_NoFavouriteRide") : std::move(favourite));
-            add(page, strings, "Guest_RidesBeenOn", count(g.counters.rides));
+            add(page, strings, "Guest_RidesBeenOn", count(g->counters.rides));
             // The latest first, each once.
             std::vector<save::model::PeopleObjectId> listed;
-            for (auto it = g.person.attractions_visited.rbegin(); it != g.person.attractions_visited.rend() && page.lines.size() < kListLines; ++it)
+            for (auto it = g->person.attractions_visited.rbegin(); it != g->person.attractions_visited.rend() && page->lines.size() < kListLines; ++it)
             {
                 if (std::ranges::contains(listed, it->id))
                     continue;
                 listed.push_back(it->id);
                 if (std::u16string name = attraction_called(f, it->id, strings); !name.empty())
-                    page.lines.push_back({ std::move(name), { } });
+                    page->lines.push_back({ std::move(name), { } });
             }
         }
 
-        std::u16string item_called(const PersonFacts& f, const save::model::PeopleRef& ref, const StringTable& strings)
+        std::u16string item_called(const PersonFacts* f, save::model::PeopleRef ref, const StringTable* strings)
         {
-            if (f.people == nullptr || ref.is_none())
+            if (f->people == nullptr || ref.is_none())
                 return { };
-            const auto item = std::ranges::find(f.people->carried_items, ref.id, &save::model::CarriedItem::id);
-            if (item == f.people->carried_items.end())
+            const auto item = std::ranges::find(f->people->carried_items, ref.id, &save::model::CarriedItem::id);
+            if (item == f->people->carried_items.end())
                 return { };
-            if (const auto found = strings.get(item->name); !found.empty())
+            if (const auto found = strings->get(item->name); !found.empty())
                 return std::u16string(found);
             return strings::to_utf16(item->name);
         }
 
-        void carrying(InfoPage& page, const save::model::Guest& g, const PersonFacts& f, const StringTable& strings)
+        void carrying(InfoPage* page, const save::model::Guest* g, const PersonFacts* f, const StringTable* strings)
         {
             const save::model::ItemHolder* holder = nullptr;
-            if (f.people != nullptr && !g.person.holder.is_none())
+            if (f->people != nullptr && !g->person.holder.is_none())
             {
-                const auto it = std::ranges::find(f.people->holders, g.person.holder.id, &save::model::ItemHolder::id);
-                if (it != f.people->holders.end())
+                const auto it = std::ranges::find(f->people->holders, g->person.holder.id, &save::model::ItemHolder::id);
+                if (it != f->people->holders.end())
                     holder = &*it;
             }
             const std::array<std::pair<std::string_view, save::model::PeopleRef>, 5> slots { {
@@ -397,33 +400,33 @@ namespace rct3::ui::screens::info
             }
         }
 
-        void guest_stats(InfoPage& page, const save::model::Guest& g, const StringTable& strings)
+        void guest_stats(InfoPage* page, const save::model::Guest* g, const StringTable* strings)
         {
-            add_half(page, strings, "Guest_Happiness", percent(g.mood_now.happiness));
-            add_half(page, strings, "Guest_Energy", percent(g.mood_now.energy));
-            add_half(page, strings, "Guest_Hunger", percent(1 - g.needs.food));
-            add_half(page, strings, "Guest_Thirst", percent(1 - g.needs.drink));
-            add_half(page, strings, "Guest_Toilet", percent(g.needs.toilet));
-            add_half(page, strings, "Guest_Nausea", percent(g.mood_now.nausea));
-            if (g.mood_now.sunburn)
-                add_half(page, strings, "Guest_SunBurn", percent(*g.mood_now.sunburn));
+            add_half(page, strings, "Guest_Happiness", percent(g->mood_now.happiness));
+            add_half(page, strings, "Guest_Energy", percent(g->mood_now.energy));
+            add_half(page, strings, "Guest_Hunger", percent(1 - g->needs.food));
+            add_half(page, strings, "Guest_Thirst", percent(1 - g->needs.drink));
+            add_half(page, strings, "Guest_Toilet", percent(g->needs.toilet));
+            add_half(page, strings, "Guest_Nausea", percent(g->mood_now.nausea));
+            if (g->mood_now.sunburn)
+                add_half(page, strings, "Guest_SunBurn", percent(*g->mood_now.sunburn));
         }
 
-        void guest_general(InfoPage& page, const save::model::Guest& g, const StringTable& strings)
+        void guest_general(InfoPage* page, const save::model::Guest* g, const StringTable* strings)
         {
-            const auto liking = static_cast<usize>(g.ride_preference.intensity);
+            const auto liking = static_cast<usize>(g->ride_preference.intensity);
             if (liking < kIntensityWords.size())
                 add(page, strings, "Guest_PreferredRideIntensity", text(strings, kIntensityWords[liking]));
-            add(page, strings, "Guest_NauseaTolerance", text(strings, std::format("{}{}", kToleranceWord, static_cast<i32>(g.nausea_tolerance))));
-            add(page, strings, "Guest_TimeInPark", time_in_park(g.counters.minutes_in_park));
+            add(page, strings, "Guest_NauseaTolerance", text(strings, std::format("{}{}", kToleranceWord, static_cast<i32>(g->nausea_tolerance))));
+            add(page, strings, "Guest_TimeInPark", time_in_park(g->counters.minutes_in_park));
         }
 
-        void staff_stats(InfoPage& page, const PersonFacts& f, const StringTable& strings, const InfoUnits& units)
+        void staff_stats(InfoPage* page, const PersonFacts* f, const StringTable* strings, const InfoUnits* units)
         {
-            const save::model::Staff& s = *f.staff;
-            const std::optional<u32> items_mended = f.items_mended;
+            const save::model::Staff& s = *f->staff;
+            const std::optional<u32> items_mended = f->items_mended;
             // Staff a scenario starts with were hired before its calendar began: they show its first day.
-            const save::model::CalendarDate hired = save::model::GameClock::date_at(s.person.start_time, f.zero_time);
+            const save::model::CalendarDate hired = save::model::GameClock::date_at(s.person.start_time, f->zero_time);
             add(page, strings, "Employee_DateHired", date_text(strings, hired.day, hired.month, static_cast<i32>(hired.year + 1)));
             // The wage as money, stepped a level at a time by the arrows after it.
             InfoControl wage;
@@ -433,15 +436,15 @@ namespace rct3::ui::screens::info
             wage.label = text(strings, "Employee_Wage");
             wage.value = std::clamp(s.wage_level, 0, 2);
             wage.maximum = 2;
-            if (f.wage)
-                wage.shown = money_text(units.currency, *f.wage);
-            page.controls.push_back(std::move(wage));
-            page.controls_after = page.lines.size();
+            if (f->wage)
+                wage.shown = money_text(&units->currency, *f->wage);
+            page->controls.push_back(std::move(wage));
+            page->controls_after = page->lines.size();
             add(page, strings, "StaffWindow_LazinessColumnHelp", percent(s.laziness));
             // How they feel, as a face, as the staff list shows it.
             constexpr std::array<std::string_view, 3> kFaces { "Staff_MoodOKIcon", "Staff_MoodHappyIcon", "Staff_MoodSadIcon" }; // By Mood
             const auto mood = std::to_underlying(happiness_mood(s.happiness));
-            page.lines.push_back({ .label = text(strings, "Guest_Happiness"), .value = { }, .name = "Guest_Happiness", .value_icon = std::string(kFaces[mood]) });
+            page->lines.push_back({ .label = text(strings, "Guest_Happiness"), .value = { }, .name = "Guest_Happiness", .value_icon = std::string(kFaces[mood]) });
             add(page, strings, "StaffWindow_SortBy_Warnings", count(s.warnings));
             if (const auto* w = std::get_if<save::model::HandymanWork>(&s.work))
             {
@@ -463,15 +466,15 @@ namespace rct3::ui::screens::info
                 add(page, strings, "AnimalKeeper_TroughsFilled", count(k->troughs_filled));
             }
             // The patrol area of one the simulation walks, and the paths no one in their job covers.
-            if (f.patrol_tiles)
+            if (f->patrol_tiles)
             {
-                add(page, strings, "Rct3pp_PatrolTiles", *f.patrol_tiles > 0 ? ascii(std::to_string(*f.patrol_tiles)) : text(strings, "Rct3pp_PatrolWholePark"));
-                if (f.uncovered_paths > 0)
-                    add(page, strings, "Rct3pp_PatrolUncovered", ascii(std::to_string(f.uncovered_paths)));
+                add(page, strings, "Rct3pp_PatrolTiles", *f->patrol_tiles > 0 ? ascii(std::to_string(*f->patrol_tiles)) : text(strings, "Rct3pp_PatrolWholePark"));
+                if (f->uncovered_paths > 0)
+                    add(page, strings, "Rct3pp_PatrolUncovered", ascii(std::to_string(f->uncovered_paths)));
             }
         }
 
-        InfoControl name_control(const PersonFacts& f, const StringTable& strings)
+        InfoControl name_control(const PersonFacts* f, const StringTable* strings)
         {
             InfoControl name;
             name.id = person_control(PersonControl::Name);
@@ -485,15 +488,15 @@ namespace rct3::ui::screens::info
 
         /// Under the name, what they are doing; then the round buttons every person has: pick up, their thoughts
         /// to the messages and the highlight over them, the last two showing on or off.
-        void person_buttons(InfoPage& page, const PersonFacts& f, const StringTable& strings, std::string_view pincer_help, std::string_view console_help)
+        void person_buttons(InfoPage* page, const PersonFacts* f, const StringTable* strings, std::string_view pincer_help, std::string_view console_help)
         {
-            const save::model::Person& p = *core::as_pointer(f.person());
-            InfoControl& doing = page.controls.emplace_back();
+            const save::model::Person& p = *core::as_pointer(f->person());
+            InfoControl& doing = page->controls.emplace_back();
             doing.name = "PersonDoing";
             doing.kind = InfoControlKind::Words;
             doing.label = person_doing(f, strings);
             const auto button = [&](PersonControl id, std::string name, std::string icon, std::string_view help) {
-                InfoControl& b = page.controls.emplace_back();
+                InfoControl& b = page->controls.emplace_back();
                 b.id = person_control(id);
                 b.name = std::move(name);
                 b.kind = InfoControlKind::Button;
@@ -508,7 +511,7 @@ namespace rct3::ui::screens::info
 
         /// While their patrol area is painted, rows under the buttons: how wide a stroke is, the shared zone
         /// they are on, then buttons filling the area's box and giving it to the rest of their job.
-        void patrol(InfoPage& page, const PersonFacts& facts, const StringTable& strings)
+        void patrol(InfoPage* page, const PersonFacts* facts, const StringTable* strings)
         {
             InfoControl brush;
             brush.id = person_control(PersonControl::PatrolBrush);
@@ -517,9 +520,9 @@ namespace rct3::ui::screens::info
             brush.label = text(strings, "Rct3pp_PatrolBrush");
             for (const i32 across : kPatrolBrushes)
                 brush.items.push_back(ascii(std::format("{0} x {0}", across)));
-            brush.value = facts.patrol_brush;
+            brush.value = facts->patrol_brush;
             brush.width = kPatrolChoiceWidth;
-            page.controls.push_back(std::move(brush));
+            page->controls.push_back(std::move(brush));
             InfoControl zone;
             zone.id = person_control(PersonControl::PatrolZone);
             zone.name = "Rct3pp_PatrolZone";
@@ -528,10 +531,10 @@ namespace rct3::ui::screens::info
             zone.items.push_back(text(strings, "Rct3pp_PatrolNoZone"));
             for (u32 z = 1; z <= kPatrolZones; ++z)
                 zone.items.push_back(ascii(std::to_string(z)));
-            zone.value = static_cast<i32>(facts.patrol_zone);
+            zone.value = static_cast<i32>(facts->patrol_zone);
             zone.width = kPatrolChoiceWidth;
             zone.beside = true;
-            page.controls.push_back(std::move(zone));
+            page->controls.push_back(std::move(zone));
             for (const auto& [id, key] : { std::pair { PersonControl::PatrolFill, "Rct3pp_PatrolFill" }, std::pair { PersonControl::PatrolCopy, "Rct3pp_PatrolCopy" } })
             {
                 InfoControl button;
@@ -541,25 +544,25 @@ namespace rct3::ui::screens::info
                 button.text = text(strings, key);
                 button.width = kPatrolButtonWidth;
                 button.beside = id == PersonControl::PatrolCopy; // A row of their own, under the lists
-                page.controls.push_back(std::move(button));
+                page->controls.push_back(std::move(button));
             }
         }
 
-        void staff_general(InfoPage& page, const PersonFacts& f, const StringTable& strings, const InfoUnits& units)
+        void staff_general(InfoPage* page, const PersonFacts* f, const StringTable* strings, const InfoUnits* units)
         {
-            const save::model::Staff& s = *f.staff;
-            page.bare = true;
-            page.controls.push_back(name_control(f, strings));
+            const save::model::Staff& s = *f->staff;
+            page->bare = true;
+            page->controls.push_back(name_control(f, strings));
             // One row of round buttons under the name and what they are doing.
             person_buttons(page, f, strings, "Employee_Name_Pincer", "Employee_Name_ThoughtsToConsole");
-            const auto button = [&](PersonControl id, std::string_view icon, std::string_view help, bool enabled = true) -> InfoControl& { return page.controls.emplace_back(InfoControl { .id = person_control(id), .name = std::string(icon), .kind = InfoControlKind::Button, .icon = std::string(icon), .enabled = enabled, .beside = true, .help = text(strings, help) }); };
+            const auto button = [&](PersonControl id, std::string_view icon, std::string_view help, bool enabled = true) -> InfoControl& { return page->controls.emplace_back(InfoControl { .id = person_control(id), .name = std::string(icon), .kind = InfoControlKind::Button, .icon = std::string(icon), .enabled = enabled, .beside = true, .help = text(strings, help) }); };
             // The park's inspector is not the player's to manage: no patrol, warning, sacking or training.
             if (s.kind == save::model::StaffKind::ParkInspector)
                 return;
             // Held down while their area is being painted, with the button that clears it beside it.
-            if (f.patrol_tiles)
-                button(PersonControl::PatrolEdit, "Staff_PatrolAreaLarge", f.painting_patrol ? "StaffWindow_FinishEditingPatrolAreaHelp" : "StaffWindow_EditPatrolAreaHelp").value = f.painting_patrol ? 1 : 0;
-            if (f.patrol_tiles && f.painting_patrol)
+            if (f->patrol_tiles)
+                button(PersonControl::PatrolEdit, "Staff_PatrolAreaLarge", f->painting_patrol ? "StaffWindow_FinishEditingPatrolAreaHelp" : "StaffWindow_EditPatrolAreaHelp").value = f->painting_patrol ? 1 : 0;
+            if (f->patrol_tiles && f->painting_patrol)
                 button(PersonControl::PatrolClear, "PathEditor_Freeform", "StaffWindow_ClearPatrolAreaHelp");
             button(PersonControl::Warn, "Staff_WarnIconLarge", "StaffWindow_DisciplineHelp", s.warnings < kMostWarnings);
             button(PersonControl::Sack, "Staff_SackIconLarge", "StaffWindow_SackHelp");
@@ -571,16 +574,16 @@ namespace rct3::ui::screens::info
             {
                 std::u16string cost = text(strings, "StaffWindow_TrainingText1");
                 if (const auto at = cost.find(u"%AMOUNT%"); at != std::u16string::npos)
-                    cost.replace(at, std::u16string_view(u"%AMOUNT%").size(), money_text(units.currency, f.training_cost));
+                    cost.replace(at, std::u16string_view(u"%AMOUNT%").size(), money_text(&units->currency, f->training_cost));
                 train.help += u" " + cost;
             }
-            if (f.patrol_tiles && f.painting_patrol)
+            if (f->patrol_tiles && f->painting_patrol)
                 patrol(page, f, strings);
         }
 
-        void staff_tasks(InfoPage& page, const save::model::Staff& s, const StringTable& strings)
+        void staff_tasks(InfoPage* page, const save::model::Staff* s, const StringTable* strings)
         {
-            for (const Task& t : tasks(s.kind))
+            for (const Task& t : tasks(s->kind))
             {
                 InfoControl tick;
                 tick.id = person_control(PersonControl::Task, t.bit);
@@ -589,12 +592,12 @@ namespace rct3::ui::screens::info
                 tick.label = text(strings, t.label);
                 tick.icon = t.icon;
                 tick.help = text(strings, t.help);
-                tick.value = ((s.task_flags >> t.bit) & 1) != (t.inverted ? 1 : 0);
-                page.controls.push_back(std::move(tick));
+                tick.value = ((s->task_flags >> t.bit) & 1) != (t.inverted ? 1 : 0);
+                page->controls.push_back(std::move(tick));
             }
         }
 
-        void costume(InfoPage& page, const save::model::Staff& s, const StringTable& strings)
+        void costume(InfoPage* page, const save::model::Staff* s, const StringTable* strings)
         {
             InfoControl c;
             c.id = person_control(PersonControl::Costume);
@@ -603,45 +606,45 @@ namespace rct3::ui::screens::info
             c.label = text(strings, "Entertainer_Costume_Text");
             for (const Costume& costume : kCostumes)
                 c.items.push_back(text(strings, costume.name));
-            c.value = s.person.sub_type < kCostumes.size() ? s.person.sub_type : -1;
-            page.controls.push_back(std::move(c));
+            c.value = s->person.sub_type < kCostumes.size() ? s->person.sub_type : -1;
+            page->controls.push_back(std::move(c));
         }
 
-        void passport(InfoPage& page, const PersonFacts::Passport& passport, const StringTable& strings)
+        void passport(InfoPage* page, const PersonFacts::Passport* passport, const StringTable* strings)
         {
             // The page of stamps, then the gift: had, still so many stamps off, or no posts to get them at.
-            page.stamps = passport.stamps;
-            if (passport.gift)
-                page.note = text(strings, "Passport_AlreadyGotGift");
-            else if (!passport.posts)
-                page.note = text(strings, "Passport_PlacePostsToGetStamps");
+            page->stamps = passport->stamps;
+            if (passport->gift)
+                page->note = text(strings, "Passport_AlreadyGotGift");
+            else if (!passport->posts)
+                page->note = text(strings, "Passport_PlacePostsToGetStamps");
             else
             {
-                page.note = text(strings, "Passport_NeedXMoreStampsToGetGift");
+                page->note = text(strings, "Passport_NeedXMoreStampsToGetGift");
                 const auto fill = [&](std::u16string_view mark, std::u16string_view value) {
-                    if (const auto at = page.note.find(mark); at != std::u16string::npos)
-                        page.note.replace(at, mark.size(), value);
+                    if (const auto at = page->note.find(mark); at != std::u16string::npos)
+                        page->note.replace(at, mark.size(), value);
                 };
-                fill(u"%GIFT%", strings.get(passport.gift_name));
-                const std::string more = std::to_string(passport.stamps_for_gift - std::min(passport.stamps.size(), passport.stamps_for_gift));
+                fill(u"%GIFT%", strings->get(passport->gift_name));
+                const std::string more = std::to_string(passport->stamps_for_gift - std::min(passport->stamps.size(), passport->stamps_for_gift));
                 fill(u"%NUMBER%", std::u16string(more.begin(), more.end()));
             }
         }
 
     } // namespace
 
-    std::vector<PersonTabInfo> person_tabs(const PersonFacts& facts)
+    std::vector<PersonTabInfo> person_tabs(const PersonFacts* facts)
     {
-        if (facts.staff == nullptr)
+        if (facts->staff == nullptr)
             return { kGuestTabs.begin(), kGuestTabs.end() };
         std::vector<PersonTabInfo> tabs { kStaffTabs.begin(), kStaffTabs.end() };
-        const save::model::StaffKind kind = facts.staff->kind;
+        const save::model::StaffKind kind = facts->staff->kind;
         i32 slot = 3;
         if (!tasks(kind).empty())
             tabs.push_back({ PersonTab::Tasks, slot++, "Staff_Tools", "Staff_Tasks" });
         if (kind == save::model::StaffKind::Entertainer)
         {
-            const usize worn = facts.staff->person.sub_type;
+            const usize worn = facts->staff->person.sub_type;
             tabs.push_back({ PersonTab::Costume, slot++, worn < kCostumes.size() ? kCostumes[worn].icon : kCostumes[0].icon, "Entertainer_Costume_Menu" });
         }
         if (const usize pots = uniform_pots(kind); pots > 0)
@@ -649,12 +652,12 @@ namespace rct3::ui::screens::info
         return tabs;
     }
 
-    std::u16string person_name(const PersonFacts& facts, const StringTable& strings)
+    std::u16string person_name(const PersonFacts* facts, const StringTable* strings)
     {
-        const auto p = facts.person();
+        const auto p = facts->person();
         if (!p)
             return { };
-        const std::u16string work = facts.staff != nullptr ? job(*facts.staff, strings) : std::u16string { };
+        const std::u16string work = facts->staff != nullptr ? job(facts->staff, strings) : std::u16string { };
         const std::string_view name = p->name;
         if (const auto mark = name.find(kJobMark); mark != std::string_view::npos)
             return strings::to_utf16(name.substr(0, mark)) + work + strings::to_utf16(name.substr(mark + kJobMark.size()));
@@ -663,12 +666,12 @@ namespace rct3::ui::screens::info
         return strings::to_utf16(name);
     }
 
-    std::u16string person_doing(const PersonFacts& facts, const StringTable& strings)
+    std::u16string person_doing(const PersonFacts* facts, const StringTable* strings)
     {
-        const auto p = facts.person();
+        const auto p = facts->person();
         if (!p)
             return { };
-        const std::string_view key = facts.activity ? activity_key(*facts.activity) : state_key(*p, facts.guest != nullptr);
+        const std::string_view key = facts->activity ? activity_key(&*facts->activity) : state_key(&*p, facts->guest != nullptr);
         if (key.empty())
             return { };
         std::u16string doing = text(strings, key);
@@ -680,13 +683,13 @@ namespace rct3::ui::screens::info
         return doing;
     }
 
-    void cash_lines(InfoPage& page, std::span<const PersonFacts> who, const StringTable& strings, const InfoUnits& units)
+    void cash_lines(InfoPage* page, std::span<const PersonFacts> who, const StringTable* strings, const InfoUnits* units)
     {
         const auto money = [&](i32 save::model::Cash::* field) {
             i64 sum = 0;
             for (const PersonFacts& f : who)
                 sum += f.guest->cash.*field;
-            return money_text(units.currency, units::Money { sum });
+            return money_text(&units->currency, units::Money { sum });
         };
         add(page, strings, "Guest_CashInPocket", money(&save::model::Cash::current));
         add(page, strings, "Guest_CashSpent", money(&save::model::Cash::total_spent));
@@ -699,64 +702,64 @@ namespace rct3::ui::screens::info
         add(page, strings, "Guest_CashWithdrawn", money(&save::model::Cash::withdrawn));
     }
 
-    InfoPage person_page(PersonTab tab, const PersonFacts& facts, const StringTable& strings, const InfoUnits& units)
+    InfoPage person_page(PersonTab tab, const PersonFacts* facts, const StringTable* strings, const InfoUnits* units)
     {
         InfoPage page;
-        if (!facts.person())
+        if (!facts->person())
             return page;
         // A worker's window has no name over its pages, as the game's: the details page has it in its box.
-        if (facts.staff == nullptr)
+        if (facts->staff == nullptr)
             page.title = person_name(facts, strings);
         switch (tab)
         {
             case PersonTab::General:
-                if (facts.guest != nullptr)
+                if (facts->guest != nullptr)
                 {
-                    guest_general(page, *facts.guest, strings);
+                    guest_general(&page, facts->guest, strings);
                     page.controls.push_back(name_control(facts, strings));
-                    person_buttons(page, facts, strings, "Guest_Name_Pincer", "Guest_Name_ThoughtsToConsole");
+                    person_buttons(&page, facts, strings, "Guest_Name_Pincer", "Guest_Name_ThoughtsToConsole");
                 }
-                else if (facts.staff != nullptr)
-                    staff_general(page, facts, strings, units);
+                else if (facts->staff != nullptr)
+                    staff_general(&page, facts, strings, units);
                 break;
             case PersonTab::Thoughts:
-                thoughts(page, facts, strings);
+                thoughts(&page, facts, strings);
                 break;
             case PersonTab::Rides:
-                if (facts.guest != nullptr)
-                    rides(page, *facts.guest, facts, strings);
+                if (facts->guest != nullptr)
+                    rides(&page, facts->guest, facts, strings);
                 break;
             case PersonTab::Carrying:
-                if (facts.guest != nullptr)
-                    carrying(page, *facts.guest, facts, strings);
+                if (facts->guest != nullptr)
+                    carrying(&page, facts->guest, facts, strings);
                 break;
             case PersonTab::Stats:
-                if (facts.guest != nullptr)
+                if (facts->guest != nullptr)
                 {
-                    guest_stats(page, *facts.guest, strings);
-                    if (facts.vip)
+                    guest_stats(&page, facts->guest, strings);
+                    if (facts->vip)
                     {
-                        add_half(page, strings, "VIP_Temprement", percent(facts.vip->first));
-                        add_half(page, strings, "VIP_ParkOpinion", percent(facts.vip->second));
+                        add_half(&page, strings, "VIP_Temprement", percent(facts->vip->first));
+                        add_half(&page, strings, "VIP_ParkOpinion", percent(facts->vip->second));
                     }
                 }
-                else if (facts.staff != nullptr)
-                    staff_stats(page, facts, strings, units);
+                else if (facts->staff != nullptr)
+                    staff_stats(&page, facts, strings, units);
                 break;
             case PersonTab::Cash:
-                if (facts.guest != nullptr)
-                    cash_lines(page, { &facts, 1 }, strings, units);
+                if (facts->guest != nullptr)
+                    cash_lines(&page, { facts, 1 }, strings, units);
                 break;
             case PersonTab::Passport:
-                passport(page, facts.passport, strings);
+                passport(&page, &facts->passport, strings);
                 break;
             case PersonTab::Tasks:
-                if (facts.staff != nullptr)
-                    staff_tasks(page, *facts.staff, strings);
+                if (facts->staff != nullptr)
+                    staff_tasks(&page, facts->staff, strings);
                 break;
             case PersonTab::Costume:
-                if (facts.staff != nullptr)
-                    costume(page, *facts.staff, strings);
+                if (facts->staff != nullptr)
+                    costume(&page, facts->staff, strings);
                 break;
             case PersonTab::Uniform:
             case PersonTab::Party:

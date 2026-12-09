@@ -14,9 +14,9 @@ namespace rct3::ui::widgets
     namespace
     {
 
-        Widget& root_of(Widget& w)
+        Widget& root_of(Widget* w)
         {
-            Widget* r = &w;
+            Widget* r = w;
             while (r->parent())
                 r = r->parent();
             return *r;
@@ -60,7 +60,7 @@ namespace rct3::ui::widgets
 
     void Dropdown::open()
     {
-        Widget& root = root_of(*this);
+        Widget& root = root_of(this);
         if (&root == this || items.empty())
             return;
         std::vector<MenuItem> rows;
@@ -149,7 +149,7 @@ namespace rct3::ui::widgets
             context.list.fill(r, style.fill);
         const std::string& back = has_keyboard_focus() && !style.focused.empty() ? style.focused : style.field;
         if (!back.empty())
-            skin::draw_skin(context.list, context.skins.find(back), r);
+            skin::draw_skin(&context.list, context.skins.find(back), r);
 
         const f32 size = std::min(style.opener_width, r.height());
         const f32 y = std::round(r.y0 + (r.height() - size) / 2);
@@ -157,14 +157,14 @@ namespace rct3::ui::widgets
         const f32 top = style.opener_in_corner ? r.y0 : y;
         const Rect arrow { r.x1 - size - inset, top, r.x1 - inset, top + size };
         const skin::SkinState state = !enabled ? skin::SkinState::Disabled : menu_ != nullptr || pressed() ? skin::SkinState::Pressed : hovered() ? skin::SkinState::UpOver : skin::SkinState::Up;
-        skin::draw_skin_state(context.list, context.skins, style.opener, state, arrow);
+        skin::draw_skin_state(&context.list, &context.skins, style.opener, state, arrow);
 
         const auto f = context.fonts.get(style.font);
         if (!f || !selected_ || *selected_ >= items.size())
             return;
         const Rect text { r.x0 + style.text_indent, r.y0, arrow.x0 - 2, r.y1 };
         if (context.list.push_clip(text))
-            draw_text(context.list, *f, items[*selected_], text, { enabled ? style.text_colour : style.disabled_text_colour, Align::Start, Align::Centre, false });
+            draw_text(&context.list, &*f, items[*selected_], text, { enabled ? style.text_colour : style.disabled_text_colour, Align::Start, Align::Centre, false });
         context.list.pop_clip();
     }
 

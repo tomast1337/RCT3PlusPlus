@@ -33,14 +33,16 @@ namespace
 
 TEST_CASE("every prop can be pulled down at once, and bins and signs get a tab of their own")
 {
-    const auto plain = scenery_tabs({ });
+    const SceneryFacts scenery_facts;
+    const auto plain = scenery_tabs(&scenery_facts);
     REQUIRE(plain.size() == 1);
     CHECK(plain[0].tab == SceneryTab::Destroy);
     CHECK(plain[0].action);
 
     const save::model::BinState bin;
     const save::model::SignState sign;
-    const auto both = scenery_tabs({ .symbol = { }, .bin = &bin, .sign = &sign });
+    const SceneryFacts scenery_facts_2 { .symbol = { }, .bin = &bin, .sign = &sign };
+    const auto both = scenery_tabs(&scenery_facts_2);
     REQUIRE(both.size() == 3);
     CHECK(both[1].tab == SceneryTab::Bin);
     CHECK(both[2].tab == SceneryTab::Sign);
@@ -51,10 +53,11 @@ TEST_CASE("every prop can be pulled down at once, and bins and signs get a tab o
 
 TEST_CASE("scenery from the build lists can be picked up to move, or copied, with its list's icon")
 {
-    CHECK_FALSE(std::ranges::contains(scenery_tabs({ }), SceneryTab::Move, &SceneryTabInfo::tab));
+    const SceneryFacts scenery_facts;
+    CHECK_FALSE(std::ranges::contains(scenery_tabs(&scenery_facts), SceneryTab::Move, &SceneryTabInfo::tab));
     SceneryFacts facts;
     facts.list_icon = "BenchIcon";
-    const auto tabs = scenery_tabs(facts);
+    const auto tabs = scenery_tabs(&facts);
     REQUIRE(tabs.size() == 3);
     CHECK(tabs[1].tab == SceneryTab::Move);
     CHECK(tabs[2].tab == SceneryTab::Copy);
@@ -69,8 +72,8 @@ TEST_CASE("a prop that takes colours gets a tab with a pot for each slot it take
     SceneryFacts facts;
     facts.colour_slots = 0b101;
     facts.colours = { 3, 8, 40 };
-    CHECK(scenery_paint_slots(facts) == std::vector<usize> { 0, 2 });
-    const auto tabs = scenery_tabs(facts);
+    CHECK(scenery_paint_slots(&facts) == std::vector<usize> { 0, 2 });
+    const auto tabs = scenery_tabs(&facts);
     REQUIRE(tabs.size() == 2);
     CHECK(tabs[1].tab == SceneryTab::Colour);
     CHECK(tabs[1].slot == 1);
@@ -82,9 +85,12 @@ TEST_CASE("a prop that takes colours gets a tab with a pot for each slot it take
 TEST_CASE("a prop is named after its asset, whatever the case of the name")
 {
     const StringTable s = table();
-    CHECK(scenery_name({ .symbol = "stonebin", .bin = nullptr, .sign = nullptr }, s) == u"Stone bin");
-    CHECK(scenery_name({ .symbol = "Unknown", .bin = nullptr, .sign = nullptr }, s).empty());
-    const InfoPage page = scenery_page(std::nullopt, { .symbol = "StoneBin", .bin = nullptr, .sign = nullptr }, s);
+    const SceneryFacts scenery_facts { .symbol = "stonebin", .bin = nullptr, .sign = nullptr };
+    CHECK(scenery_name(&scenery_facts, &s) == u"Stone bin");
+    const SceneryFacts scenery_facts_2 { .symbol = "Unknown", .bin = nullptr, .sign = nullptr };
+    CHECK(scenery_name(&scenery_facts_2, &s).empty());
+    const SceneryFacts scenery_facts_3 { .symbol = "StoneBin", .bin = nullptr, .sign = nullptr };
+    const InfoPage page = scenery_page(std::nullopt, &scenery_facts_3, &s);
     CHECK(page.title == u"Stone bin");
     CHECK(page.lines.empty());
 }
@@ -96,7 +102,7 @@ TEST_CASE("a bin tells how full it is and when it was emptied")
     bin.capacity = 2;
     bin.contents = 0.5f;
     const SceneryFacts facts { .symbol = "StoneBin", .bin = &bin, .sign = nullptr };
-    InfoPage page = scenery_page(SceneryTab::Bin, facts, s);
+    InfoPage page = scenery_page(SceneryTab::Bin, &facts, &s);
     REQUIRE(page.lines.size() == 2);
     CHECK(page.lines[0].label == u"Fill:");
     CHECK(page.lines[0].value == u"25%");
@@ -104,13 +110,13 @@ TEST_CASE("a bin tells how full it is and when it was emptied")
 
     // Two months and a little into the first year.
     bin.last_emptied = 2 * save::model::GameClock::kUnitsPerMonth + 10;
-    page = scenery_page(SceneryTab::Bin, facts, s);
+    page = scenery_page(SceneryTab::Bin, &facts, &s);
     CHECK(page.lines[1].value == u"Spring, Yr 1");
 
     // The date is counted from where the park's calendar starts: the same time is a year and a month earlier.
     const SceneryFacts later { .symbol = "StoneBin", .bin = &bin, .sign = nullptr, .zero_time = -(save::model::GameClock::kUnitsPerYear + save::model::GameClock::kUnitsPerMonth) };
-    CHECK(scenery_page(SceneryTab::Bin, later, s).lines[1].value != u"Spring, Yr 1");
-    CHECK(scenery_page(SceneryTab::Bin, later, s).lines[1].value.ends_with(u"Yr 2"));
+    CHECK(scenery_page(SceneryTab::Bin, &later, &s).lines[1].value != u"Spring, Yr 1");
+    CHECK(scenery_page(SceneryTab::Bin, &later, &s).lines[1].value.ends_with(u"Yr 2"));
 }
 
 TEST_CASE("a sign shows its words, or that it forbids entry")
@@ -119,19 +125,20 @@ TEST_CASE("a sign shows its words, or that it forbids entry")
     save::model::SignState sign;
     sign.text = "Hello";
     const SceneryFacts facts { .symbol = { }, .bin = nullptr, .sign = &sign };
-    InfoPage page = scenery_page(SceneryTab::Sign, facts, s);
+    InfoPage page = scenery_page(SceneryTab::Sign, &facts, &s);
     CHECK(page.heading == u"Board");
     REQUIRE(page.lines.size() == 1);
     CHECK(page.lines[0].label == u"Hello");
     sign.kind = 1;
-    CHECK(scenery_page(SceneryTab::Sign, facts, s).lines[0].label == u"Keep out");
+    CHECK(scenery_page(SceneryTab::Sign, &facts, &s).lines[0].label == u"Keep out");
 }
 
 TEST_CASE("a changing room's window is an attraction's, its tabs round the ring as the game has them")
 {
     StringTable s = table();
     s.add("PoolComplexDefaultName", u"Pool complex");
-    const auto tabs = scenery_tabs({ .pool = PoolComplexFacts { } });
+    const SceneryFacts scenery_facts { .pool = PoolComplexFacts { } };
+    const auto tabs = scenery_tabs(&scenery_facts);
     std::vector<SceneryTab> kinds;
     std::vector<i32> slots;
     for (const SceneryTabInfo& t : tabs)
@@ -146,9 +153,11 @@ TEST_CASE("a changing room's window is an attraction's, its tabs round the ring 
     CHECK(std::ranges::count_if(tabs, &SceneryTabInfo::action) == 1);
     CHECK(tabs[5].action);
     CHECK(tabs[3].icon == "Attraction_General_Closed");
-    CHECK(scenery_tabs({ .pool = PoolComplexFacts { .open = true } })[3].icon == "Attraction_General_Open");
-    CHECK(scenery_page(RoomFinances, { .pool = PoolComplexFacts { } }, s).title == u"Pool complex");
-    CHECK(scenery_page(RoomFinances, { .pool = PoolComplexFacts { .name = u"Lagoon" } }, s).title == u"Lagoon");
+    const SceneryFacts scenery_facts_2 { .pool = PoolComplexFacts { .open = true } };
+    CHECK(scenery_tabs(&scenery_facts_2)[3].icon == "Attraction_General_Open");
+    CHECK(scenery_page(RoomFinances, &scenery_facts, &s).title == u"Pool complex");
+    const SceneryFacts scenery_facts_4 { .pool = PoolComplexFacts { .name = u"Lagoon" } };
+    CHECK(scenery_page(RoomFinances, &scenery_facts_4, &s).title == u"Lagoon");
 }
 
 TEST_CASE("a changing room's details name the room and the complex, tell its state, and pull either down")
@@ -158,7 +167,10 @@ TEST_CASE("a changing room's details name the room and the complex, tell its sta
     s.add("AttractionStatusClosed", u"Closed");
     s.add("PeopleInPoolComplex1", u"# person inside");
     s.add("PeopleInPoolComplexX", u"# people inside");
-    const auto details = [&](bool open, i64 people) { return scenery_page(SceneryTab::RoomDetails, { .symbol = "Hut", .pool = PoolComplexFacts { .name = u"Lagoon", .number = 3, .open = open, .people = people } }, s); };
+    const auto details = [&](bool open, i64 people) {
+        const SceneryFacts facts { .symbol = "Hut", .pool = PoolComplexFacts { .name = u"Lagoon", .number = 3, .open = open, .people = people } };
+        return scenery_page(SceneryTab::RoomDetails, &facts, &s);
+    };
     const InfoPage page = details(false, 0);
     std::vector<i32> ids;
     for (const InfoControl& c : page.controls)
@@ -181,7 +193,8 @@ TEST_CASE("a changing room's finances put its ticket price over its sums, in mon
     s.add("AttractionNumberArea_PerHour", u"# an hour");
     s.add("AttractionFinancesDialogLabel_CostPerInspection", u"Inspection");
     s.add("AttractionFinancesDialogLabel_TotalProfit", u"Total");
-    const InfoPage page = scenery_page(SceneryTab::RoomFinances, { .pool = PoolComplexFacts { .ticket = units::Money { 150 }, .currency = { .before = u"$", .after = u"", .decimal = u"." }, .income = units::Money { 450 }, .refill = units::Money { 2000 } } }, s);
+    const SceneryFacts scenery_facts { .pool = PoolComplexFacts { .ticket = units::Money { 150 }, .currency = { .before = u"$", .after = u"", .decimal = u"." }, .income = units::Money { 450 }, .refill = units::Money { 2000 } } };
+    const InfoPage page = scenery_page(SceneryTab::RoomFinances, &scenery_facts, &s);
     REQUIRE(page.controls.size() == 1);
     CHECK(page.controls[0].id == kPoolTicketControl);
     CHECK(page.controls[0].value == 150);
@@ -199,7 +212,8 @@ TEST_CASE("in a park with free rides a changing room's finances say so in place 
 {
     StringTable s = table();
     s.add("FinancialSummary_FreeRides", u"Free");
-    const InfoPage page = scenery_page(SceneryTab::RoomFinances, { .pool = PoolComplexFacts { .ticket = units::Money { 150 }, .free = true } }, s);
+    const SceneryFacts scenery_facts { .pool = PoolComplexFacts { .ticket = units::Money { 150 }, .free = true } };
+    const InfoPage page = scenery_page(SceneryTab::RoomFinances, &scenery_facts, &s);
     CHECK(page.controls.empty());
     REQUIRE(page.lines.size() == 6);
     CHECK(page.lines[5].label == u"Free");
@@ -213,7 +227,10 @@ TEST_CASE("a changing room sets its complex's waves on bars, the machines' times
     s.add("ManySeconds", u"# secs");
     s.add("OneMinute", u"# min");
     s.add("ManyMinutes", u"# mins");
-    const auto mode = [&](bool machines, f32 every) { return scenery_page(SceneryTab::RoomMode, { .pool = PoolComplexFacts { .waves = { .height = 5, .frequency = { 4 }, .on = { 40 }, .every = { every } }, .machines = machines } }, s); };
+    const auto mode = [&](bool machines, f32 every) {
+        const SceneryFacts facts { .pool = PoolComplexFacts { .waves = { .height = 5, .frequency = { 4 }, .on = { 40 }, .every = { every } }, .machines = machines } };
+        return scenery_page(SceneryTab::RoomMode, &facts, &s);
+    };
     const InfoPage page = mode(true, 180);
     REQUIRE(page.controls.size() == 4);
     CHECK(page.controls[0].id == kPoolWaveHeightControl);
@@ -237,7 +254,8 @@ TEST_CASE("a changing room's customers count those it let in")
 {
     StringTable s = table();
     s.add("AttractionCustomersDialogLabel_TotalCustomers", u"Total");
-    const InfoPage page = scenery_page(SceneryTab::RoomCustomers, { .pool = PoolComplexFacts { .customers = 12 } }, s);
+    const SceneryFacts scenery_facts { .pool = PoolComplexFacts { .customers = 12 } };
+    const InfoPage page = scenery_page(SceneryTab::RoomCustomers, &scenery_facts, &s);
     REQUIRE(page.lines.size() == 6);
     CHECK(page.lines[4].label == u"Total");
     CHECK(page.lines[4].value == u"12");
@@ -252,7 +270,8 @@ TEST_CASE("a changing room's upkeep shows its reliability and water, and picks i
     s.add("Fluid_ZaniClenz", u"Mild");
     s.add("Fluid_MegaKleen", u"Strong");
     s.add("Fluid_ToxiScrub", u"Harsh");
-    const InfoPage page = scenery_page(SceneryTab::RoomMaintenance, { .pool = PoolComplexFacts { .dirt = 3, .fluid = 1, .reliability = 0.75f, .since_inspection = units::Seconds { 150 } } }, s);
+    const SceneryFacts scenery_facts { .pool = PoolComplexFacts { .dirt = 3, .fluid = 1, .reliability = 0.75f, .since_inspection = units::Seconds { 150 } } };
+    const InfoPage page = scenery_page(SceneryTab::RoomMaintenance, &scenery_facts, &s);
     REQUIRE(page.lines.size() == 3);
     CHECK(page.lines[0].bar == 0.75f);
     CHECK(page.controls_after == 1);
@@ -288,11 +307,11 @@ TEST_CASE("a passport post's tab sets the stamps the park's gift takes, and the 
     s.add("BadgeName", u"Badge");
     SceneryFacts f;
     f.passport = PassportFacts { .stamps_for_gift = 4, .most_stamps = 12, .gifts = { "HatName", "BadgeName" }, .gift = 1 };
-    const auto tabs = scenery_tabs(f);
+    const auto tabs = scenery_tabs(&f);
     REQUIRE(tabs.size() == 2);
     CHECK(tabs[1].tab == SceneryTab::Passport);
 
-    const InfoPage page = scenery_page(SceneryTab::Passport, f, s);
+    const InfoPage page = scenery_page(SceneryTab::Passport, &f, &s);
     REQUIRE(page.controls.size() == 2);
     CHECK(page.controls[0].id == kPassportStampsControl);
     CHECK(page.controls[0].label == u"Stamps:");
@@ -311,7 +330,7 @@ TEST_CASE("an animal house's window names the species living in it and its keepe
     SceneryFacts f;
     f.colour_slots = 0b1;
     f.house = AnimalHouseFacts { .species = { "zebraname" }, .keepers = { u"Ann", u"Bo" } };
-    const auto tabs = scenery_tabs(f);
+    const auto tabs = scenery_tabs(&f);
     REQUIRE(tabs.size() == 6);
     CHECK(tabs[0].tab == SceneryTab::Destroy);
     CHECK(tabs[0].help == "AnimalShelterDeleteTT");
@@ -322,14 +341,14 @@ TEST_CASE("an animal house's window names the species living in it and its keepe
     CHECK(tabs[5].tab == SceneryTab::HouseThoughts);
     CHECK(std::ranges::is_sorted(tabs, { }, &SceneryTabInfo::slot));
 
-    const InfoPage details = scenery_page(SceneryTab::HouseDetails, f, s);
+    const InfoPage details = scenery_page(SceneryTab::HouseDetails, &f, &s);
     REQUIRE(details.lines.size() == 1);
     CHECK(details.lines[0].label == u"Zebra"); // The species' key in any case
     REQUIRE(details.controls.size() == 1);
     CHECK(details.controls[0].id == kHouseLocateControl);
 
     f.house->schedule = simulation::FeedingSchedule::Often;
-    const InfoPage feeding = scenery_page(SceneryTab::HouseFeeding, f, s);
+    const InfoPage feeding = scenery_page(SceneryTab::HouseFeeding, &f, &s);
     REQUIRE(feeding.controls.size() == 2);
     CHECK(feeding.controls[0].id == kHouseScheduleControl);
     CHECK(feeding.controls[1].id == kHouseCallKeeperControl);
@@ -339,9 +358,9 @@ TEST_CASE("an animal house's window names the species living in it and its keepe
     REQUIRE(feeding.lines.size() == 1);
     CHECK(feeding.lines[0].name == "ASCFoodCostsLabel"); // What each filling costs
 
-    const InfoPage keepers = scenery_page(SceneryTab::HouseKeepers, f, s);
+    const InfoPage keepers = scenery_page(SceneryTab::HouseKeepers, &f, &s);
     REQUIRE(keepers.lines.size() == 2);
     CHECK(keepers.lines[1].label == u"Bo");
     f.house->keepers.clear();
-    CHECK(scenery_page(SceneryTab::HouseKeepers, f, s).note == u"Nobody");
+    CHECK(scenery_page(SceneryTab::HouseKeepers, &f, &s).note == u"Nobody");
 }

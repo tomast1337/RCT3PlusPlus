@@ -115,7 +115,8 @@ namespace rct3::scene
             t.tool = tool;
             t.marks.assign(static_cast<usize>(scene->grid.width) * static_cast<usize>(scene->grid.height), 0);
             t.marks_changed = true;
-            scene->desktop->root().add<ui::screens::build::DeleteAreaPanel>(std::string(kGrabName), skins::structure_grab_panel_style(), *assets->strings);
+            const auto delete_area_panel_style = skins::structure_grab_panel_style();
+            scene->desktop->root().add<ui::screens::build::DeleteAreaPanel>(std::string(kGrabName), &delete_area_panel_style, &*assets->strings);
         }
         else if (tool == StructureTools::Tool::Place)
             t.asked = ui::screens::dialogs::FileDialogMode::Load;
@@ -145,7 +146,8 @@ namespace rct3::scene
         t.tool = StructureTools::Tool::Place;
         t.structure = std::move(read);
         t.turn = { };
-        auto& panel = scene->desktop->root().add<ui::screens::build::DeleteAreaPanel>(std::string(kPlaceName), skins::structure_place_panel_style(), *assets->strings);
+        const auto delete_area_panel_style_2 = skins::structure_place_panel_style();
+        auto& panel = scene->desktop->root().add<ui::screens::build::DeleteAreaPanel>(std::string(kPlaceName), &delete_area_panel_style_2, &*assets->strings);
         panel.set_marked(true);
         logging::logger("park").info("structures: placing {} ({} items)", t.structure->name, t.structure->pieces.size());
         return true;

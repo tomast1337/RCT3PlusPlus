@@ -1920,7 +1920,7 @@ namespace rct3::scene
             if (!park.shown || park.shown->kind != rct3::park::AttractionRef::Kind::Ride || park.shown->index >= park.rides.rides.size())
                 return nullptr;
             const save::model::Ride& ride = park.rides.rides[park.shown->index];
-            for (const ui::screens::info::AttractionTabInfo& t : ui::screens::info::attraction_tabs(ui::screens::info::attraction_kind(ride), ride.base.state))
+            for (const ui::screens::info::AttractionTabInfo& t : ui::screens::info::attraction_tabs(ui::screens::info::attraction_kind(&ride), ride.base.state))
             {
                 if (t.tab == park.info_tab)
                     return Json { { "ride", park.shown->index }, { "tab", t.help } };

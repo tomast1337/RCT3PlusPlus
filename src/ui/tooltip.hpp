@@ -37,7 +37,7 @@ namespace rct3::ui
     public:
         /// `under` is the widget under the pointer (null when none), `pressed` whether the button is down,
         /// `elapsed` the time since the last update.
-        void update(const Widget* under, Point pointer, bool pressed, units::Seconds elapsed, const TooltipStyle& style);
+        void update(const Widget* under, Point pointer, bool pressed, units::Seconds elapsed, const TooltipStyle* style);
 
         [[nodiscard]] bool shown() const
         {
@@ -54,10 +54,10 @@ namespace rct3::ui
         }
 
         /// The box the tooltip fills at `anchor`, kept inside `view`. Empty when the style's font is missing.
-        [[nodiscard]] Rect box(const TooltipStyle& style, const font::FontSet& fonts, const Rect& view) const;
+        [[nodiscard]] Rect box(const TooltipStyle* style, const font::FontSet* fonts, Rect view) const;
 
         /// Nothing when not shown.
-        void draw(DrawContext& context, const TooltipStyle& style, const Rect& view) const;
+        void draw(DrawContext* context, const TooltipStyle* style, Rect view) const;
 
     private:
         std::u16string text_; // Copied: the widget that owned it may close while the tooltip is up

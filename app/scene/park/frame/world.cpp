@@ -276,14 +276,14 @@ namespace rct3::scene::park::frame
                     const glm::vec4 clip = camera * (p.pose.world * glm::vec4(0, kHighlightLift.value, 0, 1));
                     const glm::vec2 ndc = glm::vec2(clip) / clip.w;
                     if (clip.w > 0 && std::abs(ndc.x) <= 1 && std::abs(ndc.y) <= 1)
-                        heights->labels.push_back({ { (ndc.x + 1) / 2 * view.width(), (1 - ndc.y) / 2 * view.height() }, ui::screens::info::person_name(f, *assets->strings) + u"\n" + ui::screens::info::person_doing(f, *assets->strings) });
+                        heights->labels.push_back({ { (ndc.x + 1) / 2 * view.width(), (1 - ndc.y) / 2 * view.height() }, ui::screens::info::person_name(&f, &*assets->strings) + u"\n" + ui::screens::info::person_doing(&f, &*assets->strings) });
                 }
             }
         }
         if (auto money = desktop.root().find_as<ui::widgets::MoneyFloaters>(kMoneyName))
         {
             const ui::Rect view = desktop.root().rect();
-            const ui::Currency currency = ui::currency(*assets->strings, options->choice(config::game::GameOption::Currency));
+            const ui::Currency currency = ui::currency(&*assets->strings, options->choice(config::game::GameOption::Currency));
             money->floats = money_floats(scene, { view.width(), view.height() }, &currency, elapsed);
         }
         if (const auto picked = update_park_map(device, &scene->map, &desktop, &scene->grid, &scene->camera, aspect(device), [&] { return map_people(scene->shown_people, &scene->sim); }, elapsed))

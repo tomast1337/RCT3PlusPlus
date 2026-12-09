@@ -74,14 +74,14 @@ namespace rct3::ui
 
         /// Places the whole tree in `view`, the window in logical units. Call when the view changes or the
         /// tree was edited from outside; update() lays out again after its own changes.
-        void layout(const Rect& view);
+        void layout(Rect view);
 
         /// Routes the pointer, runs every widget's update, detaches widgets that asked to close and lays the
         /// tree out again. Returns whether the pointer is over the interface; when false it belongs to the 3D
         /// view. The context's time drives tooltips and anything else that waits.
-        bool update(const PointerState& pointer, const UpdateContext& context = { });
+        bool update(PointerState pointer, UpdateContext context = { });
         /// The same, with the keys pressed since the last update, routed after the pointer.
-        bool update(const PointerState& pointer, const KeyboardState& keyboard, const UpdateContext& context = { });
+        bool update(PointerState pointer, const KeyboardState* keyboard, UpdateContext context = { });
 
         /// The widget keys go to first; nothing when keys start at the top-most window, or when the focused
         /// widget was taken out of the tree since the last update.
@@ -120,7 +120,7 @@ namespace rct3::ui
         }
 
         /// Draws the tree, then the tooltip over everything.
-        void draw(DrawContext& context) const;
+        void draw(DrawContext* context) const;
 
         TooltipStyle tooltip_style;
         Color modal_shade = hex("#00000060"); ///< Over what a modal widget shuts out
@@ -154,7 +154,7 @@ namespace rct3::ui
         [[nodiscard]] std::optional<usize> top_modal() const;
         /// Takes the keyboard focus from a widget a modal one shuts out.
         void drop_shut_out_focus();
-        [[nodiscard]] std::optional<CursorKind> pointer_cursor(const PointerState& pointer, const Widget* under) const;
+        [[nodiscard]] std::optional<CursorKind> pointer_cursor(PointerState pointer, const Widget* under) const;
 
         // The small ones first, packed after the public colours.
         bool focus_shown_ = false;

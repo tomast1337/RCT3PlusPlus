@@ -23,7 +23,8 @@ namespace
         Fixture()
         {
             std::vector<ManagementTab> tabs { { "IconA", u"Lists" }, { "IconB", u"Sums" } };
-            window = &desktop.root().add<ManagementWindow>("window", game_skins::management_window_style(kGamePalette), 400, 300, std::move(tabs), 0);
+            const auto management_window_style_2 = game_skins::management_window_style(&kGamePalette);
+            window = &desktop.root().add<ManagementWindow>("window", &management_window_style_2, 400, 300, std::move(tabs), 0);
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });
         }
@@ -70,9 +71,10 @@ TEST_CASE("a page without columns has no table")
     Fixture f;
     ManagementPage page;
     page.lines = { { u"Cash", u"100" } };
-    f.window->show_page(page);
+    f.window->show_page(&page);
     CHECK_FALSE(f.window->table()->visible);
-    f.window->show_page(table_page());
+    const auto management_page = table_page();
+    f.window->show_page(&management_page);
     CHECK(f.window->table()->visible);
 }
 
@@ -81,7 +83,7 @@ TEST_CASE("the page's own sort holds until the player picks a column, which then
     Fixture f;
     ManagementPage page = table_page();
     page.sort = 1;
-    f.window->show_page(page);
+    f.window->show_page(&page);
     f.desktop.layout({ 0, 0, 1024, 768 });
     CHECK(shown_ids(*f.window) == std::vector<usize> { 30, 10, 20 });
 
@@ -89,18 +91,19 @@ TEST_CASE("the page's own sort holds until the player picks a column, which then
     const Rect& r = f.window->table()->rect();
     f.click({ r.x0 + 10, r.y0 + 5 });
     CHECK(shown_ids(*f.window) == std::vector<usize> { 10, 30, 20 });
-    f.window->show_page(page);
+    f.window->show_page(&page);
     CHECK(shown_ids(*f.window) == std::vector<usize> { 10, 30, 20 });
 }
 
 TEST_CASE("the selection follows its row into a new page")
 {
     Fixture f;
-    f.window->show_page(table_page());
+    const auto management_page = table_page();
+    f.window->show_page(&management_page);
     f.window->table()->select(1); // Carousel
     ManagementPage page = table_page();
     std::swap(page.rows[0], page.rows[1]);
-    f.window->show_page(page);
+    f.window->show_page(&page);
     REQUIRE(f.window->table()->selected());
     CHECK(f.window->table()->rows.at(*f.window->table()->selected()).id == 20);
 }
@@ -110,7 +113,7 @@ TEST_CASE("an enabled button under the page reports its press; a stub does not")
     Fixture f;
     ManagementPage page;
     page.buttons = { { { }, u"Open all", { }, true }, { { }, u"Close all", { }, false } };
-    f.window->show_page(page);
+    f.window->show_page(&page);
     f.desktop.layout({ 0, 0, 1024, 768 });
     auto open = dynamic_cast<Button*>(rct3::core::as_pointer(f.window->find("content/page/lines/button0")));
     auto close = dynamic_cast<Button*>(rct3::core::as_pointer(f.window->find("content/page/lines/button1")));
@@ -127,7 +130,7 @@ TEST_CASE("a button with choices fans them out and reports the one picked, not i
     Fixture f;
     ManagementPage page;
     page.buttons = { { "All", { }, { }, true, { { "Yes", { } }, { "No", { } } } } };
-    f.window->show_page(page);
+    f.window->show_page(&page);
     f.desktop.layout({ 0, 0, 1024, 768 });
     auto all = dynamic_cast<Button*>(rct3::core::as_pointer(f.window->find("content/page/lines/All")));
     REQUIRE(all != nullptr);
@@ -135,7 +138,7 @@ TEST_CASE("a button with choices fans them out and reports the one picked, not i
     all->click();
     f.desktop.update({ });
     CHECK_FALSE(f.window->take_button());
-    f.window->show_page(page); // A page coming again keeps the fan open
+    f.window->show_page(&page); // A page coming again keeps the fan open
     f.desktop.layout({ 0, 0, 1024, 768 });
     auto no = dynamic_cast<Button*>(rct3::core::as_pointer(f.window->find("content/page/lines/No")));
     REQUIRE(no != nullptr);
@@ -162,7 +165,7 @@ TEST_CASE("a graph's span is picked by its ranges or zoomed by the wheel, and re
     page.graph_when = { u"Newest", u"Older" };
     for (usize back = 0; back < 64; back += 4)
         page.graph_ticks.push_back({ static_cast<f32>(back), u"M" });
-    f.window->show_page(page);
+    f.window->show_page(&page);
     f.desktop.layout({ 0, 0, 1024, 768 });
     auto plot = dynamic_cast<LinePlot*>(rct3::core::as_pointer(f.window->find("content/page/lines/graph")));
     auto month = dynamic_cast<Button*>(rct3::core::as_pointer(f.window->find("content/page/lines/range0")));
@@ -183,7 +186,7 @@ TEST_CASE("a graph's span is picked by its ranges or zoomed by the wheel, and re
     CHECK(month->kept_down);
     CHECK(marks() == 1);
     // A new page keeps the span picked.
-    f.window->show_page(page);
+    f.window->show_page(&page);
     f.desktop.layout({ 0, 0, 1024, 768 });
     plot = dynamic_cast<LinePlot*>(rct3::core::as_pointer(f.window->find("content/page/lines/graph")));
     month = dynamic_cast<Button*>(rct3::core::as_pointer(f.window->find("content/page/lines/range0"))); // The new page built new buttons

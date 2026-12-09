@@ -24,7 +24,8 @@ namespace
         {
             std::vector<TableColumn> columns { { u"Name", 0, Align::Start, true }, { u"Excitement", 80, Align::End, true } };
             std::vector<TableRow> rows { { { u"Zephyr", u"3.00" }, { std::nullopt, 3 }, 1 }, { { u"Custom track", u"" }, { }, 0 }, { { u"Avalanche", u"7.00" }, { std::nullopt, 7 }, 2 } };
-            window = &desktop.root().add<DesignBrowser>("designs", game_skins::design_browser_style(kGamePalette), u"Designs", "", std::move(columns), std::move(rows), u"Build", u"Cancel");
+            const auto design_browser_style_2 = game_skins::design_browser_style(&kGamePalette);
+            window = &desktop.root().add<DesignBrowser>("designs", &design_browser_style_2, u"Designs", "", std::move(columns), std::move(rows), u"Build", u"Cancel");
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });
         }

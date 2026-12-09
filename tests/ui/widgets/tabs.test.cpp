@@ -41,7 +41,7 @@ namespace
         {
             KeyboardState keys;
             keys.presses.push_back({ k, shift, control });
-            desktop.update({ { 250, 250 }, false, true }, keys);
+            desktop.update({ { 250, 250 }, false, true }, &keys);
         }
     };
 } // namespace

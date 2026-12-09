@@ -37,6 +37,6 @@ namespace rct3::ui::skin
     /// drawn whole, with no skin cutting them, such as a tile repeated behind a window: each texture named in
     /// `whole_textures` that the overlay has becomes a skin of the same name over all of it, unless a skin
     /// already has that name.
-    [[nodiscard]] std::expected<SkinSet, std::string> load_skin_set(const std::filesystem::path& path, std::span<const std::string_view> whole_textures = { });
+    [[nodiscard]] std::expected<SkinSet, std::string> load_skin_set(const std::filesystem::path* path, std::span<const std::string_view> whole_textures = { });
 
 } // namespace rct3::ui::skin

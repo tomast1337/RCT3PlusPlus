@@ -147,7 +147,7 @@ namespace rct3::ui::screens::build
     class FootpathPanel : public Widget
     {
     public:
-        FootpathPanel(std::string name, FootpathPanelStyle style, const StringTable& strings);
+        FootpathPanel(std::string name, FootpathPanelStyle style, const StringTable* strings);
 
         /// Opens the panel with the styles to choose from, the controls page out and the route, straight and remove
         /// tabs off.
@@ -165,7 +165,7 @@ namespace rct3::ui::screens::build
             return chosen_;
         }
         /// Which controls can be used, which slope is picked and whether cutting into the ground is on.
-        void set_controls(const std::array<bool, kFootpathControls>& usable, usize slope_control, bool cut);
+        void set_controls(std::array<bool, kFootpathControls> usable, usize slope_control, bool cut);
         /// What the band along the strip's top shows while the controls are out.
         void set_status(std::u16string text);
 

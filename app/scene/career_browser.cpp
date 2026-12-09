@@ -76,7 +76,7 @@ namespace rct3::scene
                 return;
             }
             career::CareerData data;
-            data.career = career::career_from_prf(&*prf, ui::career_scenario_ids(*strings, prf->pack));
+            data.career = career::career_from_prf(&*prf, ui::career_scenario_ids(strings, prf->pack));
             const fs::path path = career::free_career_path(folder);
             std::error_code error;
             const fs::path old_games = fs::path(*prf_path).replace_extension();
@@ -129,7 +129,7 @@ namespace rct3::scene
         void list(render::Device* device, CareerBrowser* browser, ui::screens::career::CareerDialog* dialog, i32 pack, const ui::StringTable* strings)
         {
             free_pictures(device, browser);
-            browser->scenario_ids = ui::career_scenario_ids(*strings, pack);
+            browser->scenario_ids = ui::career_scenario_ids(strings, pack);
             std::vector<config::FileProblem> problems;
             browser->careers = browser->folder.empty() ? std::vector<career::CareerEntry> { } : career::list_careers(&browser->folder, pack, problems);
             for (const auto& problem : problems)
@@ -198,7 +198,7 @@ namespace rct3::scene
             for (usize i = 0; i < c.scenarios.size(); ++i)
             {
                 ui::screens::career::CareerBoardScenario s;
-                s.info = ui::career_scenario(*strings, c.pack, i, c.scenarios[i].id);
+                s.info = ui::career_scenario(strings, c.pack, i, c.scenarios[i].id);
                 s.status = c.scenarios[i].status;
                 s.lock = career::lock(&c, i);
                 s.can_resume = can_resume(&*browser->playing, i);
@@ -207,7 +207,7 @@ namespace rct3::scene
             const ui::screens::career::CareerBoard& map = front->open_career_board(std::move(scenarios), c.current);
             browser->map_opened = front->career_boards_opened();
             if (map.size() > 0)
-                browser->slideshow = ui::career_scenario(*strings, c.pack, map.picked(), c.scenarios[map.picked()].id).slideshow;
+                browser->slideshow = ui::career_scenario(strings, c.pack, map.picked(), c.scenarios[map.picked()].id).slideshow;
         }
 
         /// How a park of scenario `index` of the career is played: its games in the scenario's folder.
@@ -219,7 +219,7 @@ namespace rct3::scene
         /// The park file scenario `index` of the career starts from, if the game has it.
         std::optional<fs::path> scenario_park(const career::Career* c, usize index, const ui::StringTable* strings, const config::game::GameInstall* install)
         {
-            const auto folder = install->find(ui::career_park_folder(*strings, c->pack));
+            const auto folder = install->find(ui::career_park_folder(strings, c->pack));
             if (!folder || index >= c->scenarios.size())
                 return std::nullopt;
             std::vector<fs::path> files;
@@ -230,7 +230,7 @@ namespace rct3::scene
                     files.push_back(entry.path());
             }
             std::ranges::sort(files);
-            const auto found = ui::find_career_park(files, ui::career_scenario(*strings, c->pack, index, c->scenarios[index].id).file_part);
+            const auto found = ui::find_career_park(files, ui::career_scenario(strings, c->pack, index, c->scenarios[index].id).file_part);
             return found ? std::optional(files[*found]) : std::nullopt;
         }
 
@@ -255,7 +255,7 @@ namespace rct3::scene
             {
                 c.current = *picked;
                 save(&entry);
-                browser->slideshow = ui::career_scenario(*strings, c.pack, *picked, c.scenarios[*picked].id).slideshow;
+                browser->slideshow = ui::career_scenario(strings, c.pack, *picked, c.scenarios[*picked].id).slideshow;
             }
             if (const auto index = map->take_new(); index && *index < c.scenarios.size())
             {
@@ -286,7 +286,7 @@ namespace rct3::scene
             {
                 career::CareerEntry entry;
                 entry.path = career::free_career_path(&browser->folder);
-                entry.data.career = career::new_career(strings::to_utf8(ui::default_career_name(*strings, career_number(&entry.path))), pack, browser->scenario_ids);
+                entry.data.career = career::new_career(strings::to_utf8(ui::default_career_name(strings, career_number(&entry.path))), pack, browser->scenario_ids);
                 entry.data.career.created = now();
                 save(&entry);
                 dialog->add_career(row_of(&entry.data.career));
@@ -369,13 +369,13 @@ namespace rct3::scene
             log.warning("careers: {}", folder.error());
             return false;
         }
-        const auto ids = ui::career_scenario_ids(*strings, pack);
+        const auto ids = ui::career_scenario_ids(strings, pack);
         auto careers = career::list_careers(&*folder, pack, std::nullopt);
         if (careers.empty())
         {
             career::CareerEntry entry;
             entry.path = career::free_career_path(&*folder);
-            entry.data.career = career::new_career(strings::to_utf8(ui::default_career_name(*strings, career_number(&entry.path))), pack, ids);
+            entry.data.career = career::new_career(strings::to_utf8(ui::default_career_name(strings, career_number(&entry.path))), pack, ids);
             entry.data.career.created = now();
             save(&entry);
             careers.push_back(std::move(entry));

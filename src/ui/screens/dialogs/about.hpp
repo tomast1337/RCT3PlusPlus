@@ -56,14 +56,14 @@ namespace rct3::ui::screens::dialogs
     using AddOnPacks = std::vector<i32>;
 
     /// The game's name and the copyright lines, as the info page shows them.
-    [[nodiscard]] std::vector<std::u16string> about_info_lines(const StringTable& strings);
+    [[nodiscard]] std::vector<std::u16string> about_info_lines(const StringTable* strings);
 
     /// Copies the copyright lines and every credit from `game`, the installed game's strings, into `to`.
-    void add_game_credits(StringTable& to, const StringTable& game);
+    void add_game_credits(StringTable* to, const StringTable* game);
 
     /// Every credit line in order: the packs in `packs` that have credits, newest first, then the base game.
     /// The insets come from `random`.
-    [[nodiscard]] std::vector<CreditLine> credit_lines(const StringTable& strings, std::span<const i32> packs, random::RandomState& random);
+    [[nodiscard]] std::vector<CreditLine> credit_lines(const StringTable* strings, std::span<const i32> packs, random::RandomState* random);
 
     struct AboutWindowStyle
     {
@@ -101,7 +101,7 @@ namespace rct3::ui::screens::dialogs
     class CreditsScroller : public Widget
     {
     public:
-        CreditsScroller(std::string name, std::vector<CreditLine> lines, const AboutWindowStyle& style);
+        CreditsScroller(std::string name, std::vector<CreditLine> lines, const AboutWindowStyle* style);
 
         /// How far the roll has moved up, in units.
         [[nodiscard]] f32 offset() const
@@ -132,7 +132,7 @@ namespace rct3::ui::screens::dialogs
         void draw(DrawContext& context) const override;
 
     private:
-        [[nodiscard]] f32 line_y(const CreditLine& line, f32 line_height) const;
+        [[nodiscard]] f32 line_y(const CreditLine* line, f32 line_height) const;
 
         std::vector<CreditLine> lines_;
         AboutWindowStyle style_;
@@ -143,7 +143,7 @@ namespace rct3::ui::screens::dialogs
     class GameInfoBox : public widgets::Window
     {
     public:
-        GameInfoBox(std::string name, const AboutWindowStyle& style, const StringTable& strings, const AddOnPacks& packs, random::Seed seed);
+        GameInfoBox(std::string name, const AboutWindowStyle* style, const StringTable* strings, const AddOnPacks* packs, random::Seed seed);
 
         [[nodiscard]] AboutPage page() const
         {

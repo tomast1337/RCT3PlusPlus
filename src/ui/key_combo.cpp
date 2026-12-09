@@ -85,7 +85,7 @@ namespace rct3::ui
             return (c >= U'a' && c <= U'z') || (c >= U'0' && c <= U'9') || c == U',' || c == U'.';
         }
 
-        std::string key_name(const KeyCombo& combo, bool shown)
+        std::string key_name(KeyCombo combo, bool shown)
         {
             if (combo.key == Key::Shortcut || combo.key == Key::Letter)
             {
@@ -162,48 +162,48 @@ namespace rct3::ui
         }
     } // namespace
 
-    std::optional<KeyCombo> key_combo(const KeyPress& press)
+    std::optional<KeyCombo> key_combo(const KeyPress* press)
     {
-        if (press.alt)
+        if (press->alt)
             return std::nullopt;
-        if (press.key == Key::Shortcut)
+        if (press->key == Key::Shortcut)
         {
-            if (press.control && is_bindable_character(press.character))
-                return KeyCombo { Key::Shortcut, press.character, true, press.shift };
+            if (press->control && is_bindable_character(press->character))
+                return KeyCombo { Key::Shortcut, press->character, true, press->shift };
             return std::nullopt;
         }
-        const KeyName* k = find_key(press.key);
-        if (k == nullptr || k->play_only || (k->needs_modifier && !press.control && !press.shift))
+        const KeyName* k = find_key(press->key);
+        if (k == nullptr || k->play_only || (k->needs_modifier && !press->control && !press->shift))
             return std::nullopt;
-        return KeyCombo { press.key, 0, press.control, press.shift };
+        return KeyCombo { press->key, 0, press->control, press->shift };
     }
 
-    std::optional<KeyCombo> play_key_combo(const KeyPress& press)
+    std::optional<KeyCombo> play_key_combo(const KeyPress* press)
     {
-        if (press.key == Key::Shortcut || press.key == Key::Letter)
+        if (press->key == Key::Shortcut || press->key == Key::Letter)
         {
-            if (is_bindable_character(press.character))
-                return KeyCombo { Key::Letter, press.character, press.control, press.shift, press.alt };
+            if (is_bindable_character(press->character))
+                return KeyCombo { Key::Letter, press->character, press->control, press->shift, press->alt };
             return std::nullopt;
         }
-        if (find_key(press.key) == nullptr)
+        if (find_key(press->key) == nullptr)
             return std::nullopt;
-        return KeyCombo { press.key, 0, press.control, press.shift, press.alt };
+        return KeyCombo { press->key, 0, press->control, press->shift, press->alt };
     }
 
-    bool play_matches(const KeyCombo& combo, const KeyPress& press)
+    bool play_matches(KeyCombo combo, const KeyPress* press)
     {
         const auto made = play_key_combo(press);
         return made && *made == combo;
     }
 
-    bool matches(const KeyCombo& combo, const KeyPress& press)
+    bool matches(KeyCombo combo, const KeyPress* press)
     {
         const auto made = key_combo(press);
         return made && *made == combo;
     }
 
-    std::string to_string(const KeyCombo& combo)
+    std::string to_string(KeyCombo combo)
     {
         std::string out;
         if (combo.control)
@@ -215,7 +215,7 @@ namespace rct3::ui
         return out + key_name(combo, false);
     }
 
-    std::string key_text(const KeyCombo& combo)
+    std::string key_text(KeyCombo combo)
     {
         std::string out;
         if (combo.alt)
@@ -230,13 +230,13 @@ namespace rct3::ui
     std::optional<KeyCombo> parse_key_combo(std::string_view text)
     {
         const auto press = parsed_press(text);
-        return press ? key_combo(*press) : std::nullopt;
+        return press ? key_combo(&*press) : std::nullopt;
     }
 
     std::optional<KeyCombo> parse_play_key_combo(std::string_view text)
     {
         const auto press = parsed_press(text);
-        return press ? play_key_combo(*press) : std::nullopt;
+        return press ? play_key_combo(&*press) : std::nullopt;
     }
 
 } // namespace rct3::ui

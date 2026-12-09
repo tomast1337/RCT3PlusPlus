@@ -91,15 +91,18 @@ TEST_CASE("buttons draw the family member for their state, then the icon")
 {
     Fixture f;
     SkinLibrary skins;
-    skins.add("BtnUp", skin_ref(1));
-    skins.add("BtnUpOver", skin_ref(2));
-    skins.add("Icon", skin_ref(7));
+    const auto skin_ref_2 = skin_ref(1);
+    skins.add("BtnUp", &skin_ref_2);
+    const auto skin_ref_3 = skin_ref(2);
+    skins.add("BtnUpOver", &skin_ref_3);
+    const auto skin_ref_4 = skin_ref(7);
+    skins.add("Icon", &skin_ref_4);
     DrawList list;
     const FontSet fonts;
     DrawContext context { list, skins, fonts };
 
     f.desktop.update(at(5, 5));
-    f.desktop.draw(context);
+    f.desktop.draw(&context);
     REQUIRE(list.batches().size() == 2);
     CHECK(list.batches()[0].texture == 2);
     CHECK(list.batches()[1].texture == 7);
@@ -112,7 +115,7 @@ TEST_CASE("buttons draw the family member for their state, then the icon")
     {
         list.clear();
         f.desktop.update(at(5, 5, true));
-        f.desktop.draw(context);
+        f.desktop.draw(&context);
         CHECK(list.batches()[0].texture == 1);
         CHECK(list.vertices()[0].color[0] < 255);
     }
@@ -123,15 +126,16 @@ TEST_CASE("a toggle whose face has one picture shows lit while on and dimmed whi
     Fixture f;
     f.button.toggle = true;
     SkinLibrary skins;
-    skins.add("Btn", skin_ref(1));
+    const auto skin_ref_2 = skin_ref(1);
+    skins.add("Btn", &skin_ref_2);
     DrawList list;
     const FontSet fonts;
     DrawContext context { list, skins, fonts };
-    f.desktop.draw(context);
+    f.desktop.draw(&context);
     CHECK(list.vertices()[0].color[0] < 255);
     f.button.on = true;
     list.clear();
-    f.desktop.draw(context);
+    f.desktop.draw(&context);
     CHECK(list.vertices()[0].color[0] == 255);
 }
 
@@ -143,7 +147,7 @@ TEST_CASE("text is centred in the button, grey when disabled and cut to the butt
     f.glyphs.push_back({ u'x', 1, 0, { 0, 0, 0.1f, 0.1f }, { 0, 0 }, 0 });
     const std::array<Font::Page, 1> pages = { { { 9, 100, 100 } } };
     FontSet fonts;
-    fonts.set(FontRole::Small, Font::from(f, pages));
+    fonts.set(FontRole::Small, Font::from(&f, pages));
     const SkinLibrary skins;
 
     Desktop desktop;
@@ -155,7 +159,7 @@ TEST_CASE("text is centred in the button, grey when disabled and cut to the butt
     const auto draw = [&] {
         DrawList list;
         DrawContext context { list, skins, fonts };
-        desktop.draw(context);
+        desktop.draw(&context);
         CHECK(!list.clip());
         return list;
     };

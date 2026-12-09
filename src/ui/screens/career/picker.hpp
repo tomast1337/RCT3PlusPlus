@@ -85,7 +85,7 @@ namespace rct3::ui::screens::career
     class CareerDialog : public widgets::Window
     {
     public:
-        CareerDialog(std::string name, const CareerDialogStyle& style, const StringTable& strings);
+        CareerDialog(std::string name, const CareerDialogStyle* style, const StringTable* strings);
 
         /// Shows these careers, the first picked.
         void set_careers(std::vector<CareerRow> careers);

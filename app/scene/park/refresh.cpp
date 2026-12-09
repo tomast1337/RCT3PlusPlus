@@ -930,7 +930,7 @@ namespace rct3::scene::park
                             const glm::vec3 look = middle - camera;
                             const f32 yaw = std::atan2(look.x, look.z);
                             const f32 pitch = std::asin(std::clamp(-look.y / glm::length(look), -1.0f, 1.0f));
-                            const std::string name = strings::to_utf8(ui::screens::info::attraction_name(scene->rides.rides[spot.ride.value].base, *strings));
+                            const std::string name = strings::to_utf8(ui::screens::info::attraction_name(&scene->rides.rides[spot.ride.value].base, strings));
                             scene->photos.push_back({ rct3::park::framed(heads, yaw, pitch, glm::length(look)), std::format("{} photo_", name) });
                         }
                 }

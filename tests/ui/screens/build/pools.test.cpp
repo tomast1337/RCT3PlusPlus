@@ -23,7 +23,7 @@ namespace
 
         Fixture()
         {
-            panel = &desktop.root().add<PoolPanel>("pools", game_skins::pool_panel_style(kGamePalette), strings);
+            panel = &desktop.root().add<PoolPanel>("pools", game_skins::pool_panel_style(&kGamePalette), &strings);
             desktop.layout({ 0, 0, 1000, 700 });
             desktop.update({ });
             panel->show({ { "lamp", u"Lamp" }, { "ladder", u"Ladder" } }, { { "room", u"Room" } }, { { "ramp", u"Ramp" } });

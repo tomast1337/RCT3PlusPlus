@@ -10,30 +10,30 @@
 namespace rct3::ui::widgets
 {
 
-    QuestionBox::QuestionBox(std::string name, const QuestionBoxStyle& style, std::u16string text, const std::vector<QuestionAnswer>& answers)
-        : Window(std::move(name), style.window, style.min_width, 0)
-        , style_(style)
+    QuestionBox::QuestionBox(std::string name, const QuestionBoxStyle* style, std::u16string text, std::span<const QuestionAnswer> answers)
+        : Window(std::move(name), style->window, style->min_width, 0)
+        , style_(*style)
     {
         modal = true;
-        placement = centred(style.min_width, 0);
+        placement = centred(style->min_width, 0);
 
-        text_ = &content().add<Label>("text", std::move(text), style.font);
+        text_ = &content().add<Label>("text", std::move(text), style->font);
         text_->style.wrap = true;
-        text_->style.colour = style.text_colour;
+        text_->style.colour = style->text_colour;
 
-        hover_ = &content().add<Label>("hover", std::u16string { }, style.font);
-        hover_->style.colour = style.hover_colour;
+        hover_ = &content().add<Label>("hover", std::u16string { }, style->font);
+        hover_->style.colour = style->hover_colour;
         hover_->style.vertical = Align::Centre;
 
         for (usize i = 0; i < answers.size(); ++i)
         {
             const QuestionAnswer& a = answers[i];
-            Button& b = content().add<Button>(a.icon.empty() ? std::format("answer{}", i) : a.icon, style.button, a.icon);
-            b.font = style.font;
+            Button& b = content().add<Button>(a.icon.empty() ? std::format("answer{}", i) : a.icon, style->button, a.icon);
+            b.font = style->font;
             if (a.icon.empty())
             {
                 b.text = a.name;
-                b.text_inset = style.button_inset;
+                b.text_inset = style->button_inset;
             }
             else
                 b.tooltip = a.name;
@@ -103,7 +103,7 @@ namespace rct3::ui::widgets
 
         if (const auto f = context.fonts ? context.fonts->get(style_.font) : std::nullopt)
         {
-            const auto lines = break_lines(*f, text_->text, style_.text_width);
+            const auto lines = break_lines(&*f, text_->text, style_.text_width);
             fit(static_cast<f32>(lines.size()) * f->line_height());
         }
         hover_->text.clear();

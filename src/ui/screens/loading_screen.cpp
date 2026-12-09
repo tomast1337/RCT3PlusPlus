@@ -22,7 +22,7 @@ namespace rct3::ui::screens::loading_screen
         constexpr f32 kSmallest = 0.6f;
         constexpr f32 kLargest = 2;
 
-        Shape plain(const Rect& r, f32 radius, Color top, Color bottom)
+        Shape plain(Rect r, f32 radius, Color top, Color bottom)
         {
             Shape s;
             s.rect = r;
@@ -32,13 +32,13 @@ namespace rct3::ui::screens::loading_screen
             return s;
         }
 
-        void draw_line(DrawList& list, const font::Font* font, std::u16string_view text, const Rect& box, Color colour, Align horizontal)
+        void draw_line(DrawList* list, const font::Font* font, std::u16string_view text, Rect box, Color colour, Align horizontal)
         {
             if (font && !text.empty())
-                draw_text(list, *font, text, box, { .colour = colour, .horizontal = horizontal, .vertical = Align::Centre });
+                draw_text(list, font, text, box, { .colour = colour, .horizontal = horizontal, .vertical = Align::Centre });
         }
 
-        void draw_marker(DrawList& list, const Rect& row, f32 size, f32 scale, StageState state)
+        void draw_marker(DrawList* list, Rect row, f32 size, f32 scale, StageState state)
         {
             const f32 y = (row.y0 + row.y1) / 2;
             const Rect disc { row.x0, y - size / 2, row.x0 + size, y + size / 2 };
@@ -52,7 +52,7 @@ namespace rct3::ui::screens::loading_screen
                     // A ring with a dot in it.
                     Shape ring = s;
                     ring.ring = std::max(1.5f * scale, 1.0f);
-                    list.shape(ring);
+                    list->shape(&ring);
                     const f32 dot = size / 4;
                     s = plain({ disc.x0 + dot, disc.y0 + dot, disc.x1 - dot, disc.y1 - dot }, size / 4, kEdge, kEdge);
                     break;
@@ -62,12 +62,12 @@ namespace rct3::ui::screens::loading_screen
                     s.ring = std::max(1.0f * scale, 1.0f);
                     break;
             }
-            list.shape(s);
+            list->shape(&s);
         }
 
     } // namespace
 
-    Layout layout_for(const Rect& screen, const Parts& parts)
+    Layout layout_for(Rect screen, const Parts* parts)
     {
         Layout l;
         l.scale = std::clamp(screen.height() / kReference, kSmallest, kLargest);
@@ -79,19 +79,19 @@ namespace rct3::ui::screens::loading_screen
         // The logo fits the column and its height cap without changing shape.
         f32 logo_w = 0;
         f32 logo_h = 0;
-        if (parts.logo_width > 0 && parts.logo_height > 0)
+        if (parts->logo_width > 0 && parts->logo_height > 0)
         {
-            const f32 fit = std::min(width / parts.logo_width, kLogoHeight * s / parts.logo_height);
-            logo_w = std::round(parts.logo_width * fit);
-            logo_h = std::round(parts.logo_height * fit);
+            const f32 fit = std::min(width / parts->logo_width, kLogoHeight * s / parts->logo_height);
+            logo_w = std::round(parts->logo_width * fit);
+            logo_h = std::round(parts->logo_height * fit);
         }
 
         // Heights of the parts shown, top to bottom, with a gap between each two.
-        const f32 heading = parts.heading ? std::round(kHeadingHeight * s) : 0;
-        const f32 bar = parts.bar ? std::round(kBarHeight * s) : 0;
+        const f32 heading = parts->heading ? std::round(kHeadingHeight * s) : 0;
+        const f32 bar = parts->bar ? std::round(kBarHeight * s) : 0;
         l.row = std::round(kRowHeight * s);
-        const f32 stages = static_cast<f32>(parts.stages) * l.row;
-        const f32 detail = static_cast<f32>(parts.detail_lines) * std::round(kDetailHeight * s);
+        const f32 stages = static_cast<f32>(parts->stages) * l.row;
+        const f32 detail = static_cast<f32>(parts->detail_lines) * std::round(kDetailHeight * s);
         const f32 gap = std::round(kGap * s);
         f32 total = 0;
         i32 shown = 0;
@@ -135,7 +135,7 @@ namespace rct3::ui::screens::loading_screen
         return l;
     }
 
-    Rect bar_fill(const Rect& bar, f32 progress)
+    Rect bar_fill(Rect bar, f32 progress)
     {
         const f32 p = std::clamp(progress, 0.0f, 1.0f);
         if (p <= 0 || bar.empty())
@@ -157,61 +157,61 @@ namespace rct3::ui::screens::loading_screen
         return strings::to_utf16(std::format("{}%", std::lround(std::clamp(progress, 0.0f, 1.0f) * kPercent)));
     }
 
-    void draw(DrawList& list, const Rect& screen, const Look& look, const Content& content)
+    void draw(DrawList* list, Rect screen, const Look* look, const Content* content)
     {
-        const bool heading = look.heading_font && (!content.heading.empty() || content.progress);
-        const usize stages = look.stage_font ? content.stages.size() : 0;
-        const usize detail_lines = look.detail_font ? static_cast<usize>(!content.detail.empty()) + static_cast<usize>(!content.warning.empty()) : 0;
+        const bool heading = look->heading_font && (!content->heading.empty() || content->progress);
+        const usize stages = look->stage_font ? content->stages.size() : 0;
+        const usize detail_lines = look->detail_font ? static_cast<usize>(!content->detail.empty()) + static_cast<usize>(!content->warning.empty()) : 0;
         const Parts parts {
-            .logo_width = look.logo ? look.logo->width : 0,
-            .logo_height = look.logo ? look.logo->height : 0,
+            .logo_width = look->logo ? look->logo->width : 0,
+            .logo_height = look->logo ? look->logo->height : 0,
             .heading = heading,
-            .bar = content.progress.has_value(),
+            .bar = content->progress.has_value(),
             .stages = stages,
             .detail_lines = detail_lines,
         };
-        const Layout l = layout_for(screen, parts);
+        const Layout l = layout_for(screen, &parts);
 
-        list.fill(l.dark, kDark);
-        list.fill(l.light, kLight);
-        list.fill(l.band, kBand);
-        list.fill(l.line, kLine);
-        if (look.logo && !l.logo.empty())
-            list.image(l.logo, look.logo->texture, { 0, 0, 1, 1 });
+        list->fill(l.dark, kDark);
+        list->fill(l.light, kLight);
+        list->fill(l.band, kBand);
+        list->fill(l.line, kLine);
+        if (look->logo && !l.logo.empty())
+            list->image(l.logo, look->logo->texture, { 0, 0, 1, 1 });
 
         if (heading)
         {
-            draw_line(list, look.heading_font, content.heading, l.heading, kText, Align::Start);
-            if (content.progress)
-                draw_line(list, look.heading_font, percent_text(*content.progress), l.heading, kText, Align::End);
+            draw_line(list, look->heading_font, content->heading, l.heading, kText, Align::Start);
+            if (content->progress)
+                draw_line(list, look->heading_font, percent_text(*content->progress), l.heading, kText, Align::End);
         }
 
-        if (content.progress && !l.bar.empty())
+        if (content->progress && !l.bar.empty())
         {
             const f32 round = l.bar.height() / 2;
             Shape track = plain(l.bar, round, kTrack, kTrack);
             track.outline = kEdge;
             track.outline_width = std::max(1.0f, std::floor(l.scale));
-            list.shape(track);
-            const Rect fill = bar_fill(l.bar, *content.progress);
+            list->shape(&track);
+            const Rect fill = bar_fill(l.bar, *content->progress);
             if (!fill.empty())
             {
                 Shape filled = plain(fill, round, kFill, kFill);
                 filled.outline = kEdge;
                 filled.outline_width = track.outline_width;
-                list.shape(filled);
+                list->shape(&filled);
             }
         }
 
         const f32 marker = std::round(kMarker * l.scale);
         for (usize i = 0; i < stages; ++i)
         {
-            const Stage& stage = content.stages[i];
+            const Stage& stage = content->stages[i];
             const f32 y = l.stages.y0 + static_cast<f32>(i) * l.row;
             const Rect row { l.stages.x0, y, l.stages.x1, y + l.row };
             draw_marker(list, row, marker, l.scale, stage.state);
             const Rect text { row.x0 + marker * 2, row.y0, row.x1, row.y1 };
-            draw_line(list, look.stage_font, stage.name, text, stage.state == StageState::Waiting ? kFaint : kText, Align::Start);
+            draw_line(list, look->stage_font, stage.name, text, stage.state == StageState::Waiting ? kFaint : kText, Align::Start);
         }
 
         if (detail_lines > 0)
@@ -219,16 +219,16 @@ namespace rct3::ui::screens::loading_screen
             const f32 h = l.detail.height() / static_cast<f32>(detail_lines);
             Rect line { l.detail.x0, l.detail.y0, l.detail.x1, l.detail.y0 + h };
             // Long details are cut at the column's edge.
-            if (list.push_clip(l.detail))
+            if (list->push_clip(l.detail))
             {
-                if (!content.detail.empty())
+                if (!content->detail.empty())
                 {
-                    draw_line(list, look.detail_font, content.detail, line, kFaint, Align::Start);
+                    draw_line(list, look->detail_font, content->detail, line, kFaint, Align::Start);
                     line = { line.x0, line.y1, line.x1, line.y1 + h };
                 }
-                draw_line(list, look.detail_font, content.warning, line, kWarning, Align::Start);
+                draw_line(list, look->detail_font, content->warning, line, kWarning, Align::Start);
             }
-            list.pop_clip();
+            list->pop_clip();
         }
     }
 

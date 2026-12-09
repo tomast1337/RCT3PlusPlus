@@ -72,7 +72,7 @@ namespace rct3::scene::park
                     child->visible = false;
                     scene->hidden_for_ride.emplace_back(child->name());
                 }
-            root.add<ui::screens::park_view::RideCameraPanel>(std::string(kRideCameraName), skins::ride_camera_panel_style(assets->palette), *assets->strings);
+            root.add<ui::screens::park_view::RideCameraPanel>(std::string(kRideCameraName), skins::ride_camera_panel_style(&assets->palette), &*assets->strings);
             scene->paused_for_ride = scene->park.speed.paused;
             scene->park.speed.paused = false;
         }
@@ -114,7 +114,7 @@ namespace rct3::scene::park
             scene->flat_eye = eye;
             const ui::StringTable& strings = *assets->strings;
             constexpr std::array<std::string_view, 2> kNames { "RidecamGUI_TypePeep", "RidecamGUI_TypeStatic" };
-            std::u16string info = ui::screens::info::attraction_name(scene->rides.rides[ride.value].base, strings);
+            std::u16string info = ui::screens::info::attraction_name(&scene->rides.rides[ride.value].base, &strings);
             const FlatEye other_eye = eye == FlatEye::Fixed ? FlatEye::Seat : FlatEye::Fixed;
             info += u"  " + std::u16string(strings.get(kNames[std::to_underlying(eye)])) + u" " + strings::to_utf16(std::format("{}", at + 1));
             const bool other = flat_views(scene, ride, other_eye) > 0;
@@ -145,7 +145,7 @@ namespace rct3::scene::park
             for (usize c = 0; c < car; ++c)
                 place += scene->car_spots[c].ride == spot.ride && scene->car_spots[c].train == spot.train ? 1 : 0;
             const ui::StringTable& strings = *assets->strings;
-            std::u16string info = ui::screens::info::attraction_name(scene->rides.rides[spot.ride.value].base, strings);
+            std::u16string info = ui::screens::info::attraction_name(&scene->rides.rides[spot.ride.value].base, &strings);
             info += u"  " + std::u16string(strings.get("RidecamGUI_Train")) + u" " + strings::to_utf16(std::format("{}", spot.train + 1));
             info += u"  " + std::u16string(strings.get("RidecamGUI_Car")) + u" " + strings::to_utf16(std::format("{}", place));
             constexpr std::array<std::string_view, 3> kEyeNames { "RidecamGUI_TypeNose", "RidecamGUI_TypeFront", "RidecamGUI_TypeRear" };
@@ -228,7 +228,7 @@ namespace rct3::scene::park
                 root.add<ui::screens::park_view::DartCamSights>(std::string(kDartCamSightsName), skins::dartcam_sights_style());
             if (auto panel = root.find_as<ui::screens::park_view::RideCameraPanel>(kRideCameraName))
             {
-                root.raise(*panel); // Its buttons over the sights
+                root.raise(&*panel); // Its buttons over the sights
                 panel->show(strings::to_utf16(a->name), { .trains = loose_animals(scene).size() > 1 }, { });
                 panel->button(ui::screens::park_view::RideCameraAction::Leave).tooltip = strings.get("RidecamGUI_DartCamExit");
                 panel->button(ui::screens::park_view::RideCameraAction::PreviousTrain).tooltip = strings.get("DartCamGUI_PrevAnimalTT");

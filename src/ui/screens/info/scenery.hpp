@@ -161,15 +161,15 @@ namespace rct3::ui::screens::info
     };
 
     /// The colour slots the colour tab paints, in the order of its pots.
-    [[nodiscard]] std::vector<usize> scenery_paint_slots(const SceneryFacts& facts);
+    [[nodiscard]] std::vector<usize> scenery_paint_slots(const SceneryFacts* facts);
 
     /// The tabs of the prop, in the order of their slots.
-    [[nodiscard]] std::vector<SceneryTabInfo> scenery_tabs(const SceneryFacts& facts);
+    [[nodiscard]] std::vector<SceneryTabInfo> scenery_tabs(const SceneryFacts* facts);
 
     /// The prop's name, from the string named after its asset; empty when there is none.
-    [[nodiscard]] std::u16string scenery_name(const SceneryFacts& facts, const StringTable& strings);
+    [[nodiscard]] std::u16string scenery_name(const SceneryFacts* facts, const StringTable* strings);
 
     /// The page of `tab`, or the page with no tab open when there is none.
-    [[nodiscard]] InfoPage scenery_page(std::optional<SceneryTab> tab, const SceneryFacts& facts, const StringTable& strings);
+    [[nodiscard]] InfoPage scenery_page(std::optional<SceneryTab> tab, const SceneryFacts* facts, const StringTable* strings);
 
 } // namespace rct3::ui::screens::info

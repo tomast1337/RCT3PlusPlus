@@ -32,13 +32,16 @@ namespace
                 s.kind = kind;
                 people.staff.push_back(s);
             }
-            window = &desktop.root().add<StaffRoster>("Staff_Title", game_skins::staff_roster_style(kGamePalette), strings, 520, 420);
+            const auto staff_roster_style_2 = game_skins::staff_roster_style(&kGamePalette);
+            window = &desktop.root().add<StaffRoster>("Staff_Title", &staff_roster_style_2, &strings, 520, 420);
             show();
         }
 
         void show(bool animal_houses = false)
         {
-            window->show({ .people = &people, .animal_houses = animal_houses }, strings, { });
+            const InfoUnits info_units;
+            const ManagementFacts management_facts { .people = &people, .animal_houses = animal_houses };
+            window->show(&management_facts, &strings, &info_units);
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });
         }
@@ -167,7 +170,9 @@ TEST_CASE("a row's patrol button is held down while their area is painted")
     Fixture f;
     CHECK_FALSE(f.button("table/view/content/row0/Patrol").kept_down);
     const std::array<StaffLook, 1> looks { StaffLook { .painting_patrol = true } };
-    f.window->show({ .people = &f.people, .staff_looks = looks }, f.strings, { });
+    const InfoUnits info_units;
+    const ManagementFacts management_facts { .people = &f.people, .staff_looks = looks };
+    f.window->show(&management_facts, &f.strings, &info_units);
     f.desktop.update({ });
     CHECK(f.button("table/view/content/row0/Patrol").kept_down);
 }

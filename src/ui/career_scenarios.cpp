@@ -24,11 +24,11 @@ namespace rct3::ui
         constexpr std::string_view kSlideshow = "Slideshow";
 
         /// The expansion's own folder name, with a slash after it; empty for the original game.
-        std::string pack_folder(const StringTable& strings, i32 pack)
+        std::string pack_folder(const StringTable* strings, i32 pack)
         {
             if (pack <= 0)
                 return { };
-            const std::u16string_view name = strings.get(std::string(kPackFolder) + std::to_string(pack - 1));
+            const std::u16string_view name = strings->get(std::string(kPackFolder) + std::to_string(pack - 1));
             return name.empty() ? std::string { } : std::format("{}/", strings::to_utf8(name));
         }
 
@@ -40,7 +40,7 @@ namespace rct3::ui
         }
     } // namespace
 
-    std::vector<std::string> career_scenario_ids(const StringTable& strings, i32 pack)
+    std::vector<std::string> career_scenario_ids(const StringTable* strings, i32 pack)
     {
         std::vector<std::string> ids;
         if (pack < 0)
@@ -50,7 +50,7 @@ namespace rct3::ui
         {
             std::array<char, 32> key { };
             std::snprintf(key.data(), key.size(), "Scenario%02d_Lookup", i);
-            const std::u16string_view id = strings.get(prefix + key.data());
+            const std::u16string_view id = strings->get(prefix + key.data());
             if (id.empty())
                 break;
             ids.push_back(strings::to_utf8(id));
@@ -58,30 +58,30 @@ namespace rct3::ui
         return ids;
     }
 
-    CareerScenarioInfo career_scenario(const StringTable& strings, i32 pack, usize index, std::string_view id)
+    CareerScenarioInfo career_scenario(const StringTable* strings, i32 pack, usize index, std::string_view id)
     {
         const std::string i = std::string(id);
         const std::string number = std::to_string(index + 1);
         CareerScenarioInfo info;
         info.id = i;
-        info.title = strings.get(std::format("Scenario{}_Title", i));
-        info.description = strings.get(std::format("Scenario{}_Text", i));
+        info.title = strings->get(std::format("Scenario{}_Title", i));
+        info.description = strings->get(std::format("Scenario{}_Text", i));
         info.icon = std::format("ScenarioIcon_{}", i);
         info.picture = pack == 0 ? std::format("CareerMap_LargeImage{}", number) : std::format("CareerMap_LargeImage_{}", i);
         info.picture_front = pack == 0 ? std::format("CareerMap_LargeImageForeground{}", number) : std::format("CareerMap_LargeImageFG_{}", i);
         info.slideshow = std::format("{}/{}Scenario{}", kSlideshow, pack_folder(strings, pack), number);
-        info.file_part = strings::to_utf8(strings.get(std::format("{}_Filename", i)));
+        info.file_part = strings::to_utf8(strings->get(std::format("{}_Filename", i)));
         return info;
     }
 
-    std::u16string locked_design_help(const StringTable& strings, std::optional<i32> scenario, i32 level)
+    std::u16string locked_design_help(const StringTable* strings, std::optional<i32> scenario, i32 level)
     {
-        std::u16string help(strings.get("TrackBrowser_LockedHelp"));
+        std::u16string help(strings->get("TrackBrowser_LockedHelp"));
         const auto ids = career_scenario_ids(strings, 0);
         const auto index = static_cast<usize>(scenario.value_or(0));
         const std::u16string title = scenario >= 0 && index < ids.size() ? career_scenario(strings, 0, index, ids[index]).title : std::u16string { };
         constexpr std::array<std::string_view, 3> kLevels = { "Difficulty_Apprentice", "Difficulty_Entrepreneur", "Difficulty_Tycoon" };
-        const std::u16string reach(level >= 0 && level < static_cast<i32>(kLevels.size()) ? strings.get(kLevels[static_cast<usize>(level)]) : std::u16string_view { });
+        const std::u16string reach(level >= 0 && level < static_cast<i32>(kLevels.size()) ? strings->get(kLevels[static_cast<usize>(level)]) : std::u16string_view { });
         for (const auto& [mark, value] : { std::pair { std::u16string_view(u"%SCENARIO%"), &title }, std::pair { std::u16string_view(u"%LEVEL%"), &reach } })
         {
             for (usize at = help.find(mark); at != std::u16string::npos; at = help.find(mark, at + value->size()))
@@ -90,7 +90,7 @@ namespace rct3::ui
         return help;
     }
 
-    std::string career_park_folder(const StringTable& strings, i32 pack)
+    std::string career_park_folder(const StringTable* strings, i32 pack)
     {
         std::string folder = std::format("{}/{}", kParks, pack_folder(strings, pack));
         if (folder.ends_with('/'))
@@ -111,9 +111,9 @@ namespace rct3::ui
         return std::nullopt;
     }
 
-    std::u16string default_career_name(const StringTable& strings, usize number)
+    std::u16string default_career_name(const StringTable* strings, usize number)
     {
-        return std::u16string(strings.get(kPlayer)) + u" " + strings::to_utf16(std::to_string(number));
+        return std::u16string(strings->get(kPlayer)) + u" " + strings::to_utf16(std::to_string(number));
     }
 
 } // namespace rct3::ui

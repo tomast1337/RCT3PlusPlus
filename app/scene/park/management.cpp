@@ -61,7 +61,9 @@ namespace rct3::scene::park
 
         void show(ui::screens::management::ManagementWindow* window, ui::screens::management::ManagementTopic topic, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::screens::info::InfoUnits* units)
         {
-            window->show_page(ui::screens::management::management_page(topic, window->tab(), shown_facts(window, topic, facts), *strings, *units));
+            const auto management_facts = shown_facts(window, topic, facts);
+            const auto management_page_2 = ui::screens::management::management_page(topic, window->tab(), &management_facts, strings, units);
+            window->show_page(&management_page_2);
         }
     } // namespace
 
@@ -93,13 +95,15 @@ namespace rct3::scene::park
         {
             if (find_roster(desktop))
                 return;
-            auto& roster = desktop->root().add<ui::screens::management::StaffRoster>(window_name(topic), ui::game_skins::staff_roster_style(*palette), *strings, layout.width, layout.height);
+            const auto staff_roster_style_2 = ui::game_skins::staff_roster_style(palette);
+            auto& roster = desktop->root().add<ui::screens::management::StaffRoster>(window_name(topic), &staff_roster_style_2, strings, layout.width, layout.height);
             roster.title = strings->get(layout.title);
             roster.icon = layout.icon;
-            roster.show(*facts, *strings, *units);
+            roster.show(facts, strings, units);
             return;
         }
-        auto& window = desktop->root().add<ui::screens::management::ManagementWindow>(window_name(topic), ui::game_skins::management_window_style(*palette), layout.width, layout.height, ui::screens::management::management_tabs(topic, *strings, *units), tab);
+        const auto management_window_style_2 = ui::game_skins::management_window_style(palette);
+        auto& window = desktop->root().add<ui::screens::management::ManagementWindow>(window_name(topic), &management_window_style_2, layout.width, layout.height, ui::screens::management::management_tabs(topic, strings, units), tab);
         window.title = strings->get(layout.title);
         window.icon = layout.icon;
         show(&window, topic, facts, strings, units);
@@ -150,7 +154,8 @@ namespace rct3::scene::park
             }
             if (button && campaigns && *button == ui::screens::management::kStartCampaignButton)
             {
-                asks.start_campaign = ui::screens::management::campaign_order(shown_facts(&*window, topic, facts));
+                const auto management_facts_2 = shown_facts(&*window, topic, facts);
+                asks.start_campaign = ui::screens::management::campaign_order(&management_facts_2);
                 window->age_page();
             }
             const auto choice = window->take_choice();
@@ -159,7 +164,7 @@ namespace rct3::scene::park
             if (choice && topic == ui::screens::management::ManagementTopic::Attractions && choice->button == ui::screens::management::kOpenCloseAllButton && choice->choice < ui::screens::management::kOpenCloseAllStates.size())
             {
                 asks.state_all = ui::screens::management::kOpenCloseAllStates[choice->choice];
-                for (const ui::widgets::TableRow& r : ui::screens::management::management_page(topic, window->tab(), *facts, *strings, *units).rows)
+                for (const ui::widgets::TableRow& r : ui::screens::management::management_page(topic, window->tab(), facts, strings, units).rows)
                     asks.listed.push_back(ui::screens::management::management_row(r.id));
             }
             if (button && topic == ui::screens::management::ManagementTopic::Research && window->tab() == ui::screens::management::kComingTab)
@@ -195,7 +200,7 @@ namespace rct3::scene::park
         if (auto roster = find_roster(desktop); roster && !roster->closing())
         {
             if (roster->page_age() >= kRefresh)
-                roster->show(*facts, *strings, *units);
+                roster->show(facts, strings, units);
             asks.staff = roster->take_asks();
         }
         return asks;

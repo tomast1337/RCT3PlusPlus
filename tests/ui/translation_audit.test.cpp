@@ -31,21 +31,21 @@ auto s = std::format("Track_{}", name); ///< Followed by a piece's name
 auto t = text(strings, "Game_Key");
 auto r = R"x(Rct3pp_Raw)x";
 )src");
-    const CodeKeys code = scan_code(root);
+    const CodeKeys code = scan_code(&root);
     std::filesystem::remove_all(root);
     CHECK(code.literals.contains("Rct3pp_Named"));
     CHECK(code.literals.at("Game_Key").line == 5);
     CHECK_FALSE(code.literals.contains("Rct3pp_InComment"));
     CHECK_FALSE(code.literals.contains("Rct3pp_InBlock"));
     CHECK_FALSE(code.literals.contains("Rct3pp_Raw"));
-    REQUIRE(prefix_of(code, "Track_Straight"));
-    CHECK(prefix_of(code, "Track_Straight")->note == "Followed by a piece's name");
+    REQUIRE(prefix_of(&code, "Track_Straight"));
+    CHECK(prefix_of(&code, "Track_Straight")->note == "Followed by a piece's name");
     REQUIRE(code.lookups.size() == 1);
     CHECK(code.lookups[0].key == "Game_Key");
 
     StringTable strings;
     strings.add("Rct3pp_Named", u"x");
-    const auto missing = missing_keys(code, strings);
+    const auto missing = missing_keys(&code, &strings);
     REQUIRE(missing.size() == 1);
     CHECK(missing[0].key == "Game_Key");
 }
@@ -55,9 +55,10 @@ TEST_CASE("every key our code names is in the English files, and each of our key
 {
     const auto english = load_translation(kOwnBaseLanguage);
     REQUIRE_MESSAGE(english, english.error());
-    const CodeKeys code = scan_code(".");
+    const std::filesystem::path path_2 = ".";
+    const CodeKeys code = scan_code(&path_2);
     REQUIRE_MESSAGE(!code.literals.empty(), "no sources: the tests run from the repository root");
-    for (const auto& [key, place] : missing_keys(code, *english))
+    for (const auto& [key, place] : missing_keys(&code, &*english))
         FAIL_CHECK(key << " (" << place.file << ":" << place.line << ") is in no file under assets/lang");
     for (const std::string& key : english->keys())
     {

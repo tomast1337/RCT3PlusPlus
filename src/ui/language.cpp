@@ -50,11 +50,11 @@ namespace rct3::ui
         return found;
     }
 
-    std::vector<std::string> installed_languages(const std::filesystem::path& gui)
+    std::vector<std::string> installed_languages(const std::filesystem::path* gui)
     {
         std::vector<std::string> names;
         std::error_code ec;
-        for (const auto& entry : std::filesystem::directory_iterator(gui, ec))
+        for (const auto& entry : std::filesystem::directory_iterator(*gui, ec))
         {
             if (entry.is_regular_file(ec))
                 names.push_back(entry.path().filename().string());

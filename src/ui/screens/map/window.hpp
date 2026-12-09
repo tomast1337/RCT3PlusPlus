@@ -50,14 +50,14 @@ namespace rct3::ui::screens::map
     };
 
     /// Where the legend's rows go, from the top of the legend: each row's top.
-    [[nodiscard]] std::vector<f32> legend_tops(const MapPanelStyle& style, const std::vector<MapLegendEntry>& entries);
+    [[nodiscard]] std::vector<f32> legend_tops(const MapPanelStyle* style, const std::vector<MapLegendEntry>* entries);
 
     class MapLegendRow;
 
     class MapPanel : public widgets::Window
     {
     public:
-        MapPanel(std::string name, const MapPanelStyle& style, std::u16string title, std::vector<MapLegendEntry> entries);
+        MapPanel(std::string name, const MapPanelStyle* style, std::u16string title, std::vector<MapLegendEntry> entries);
 
         [[nodiscard]] MapCanvas& canvas()
         {

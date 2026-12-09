@@ -63,7 +63,7 @@ namespace rct3::ui::screens::management
     [[nodiscard]] ManagementLayout management_layout(ManagementTopic topic);
 
     /// The tabs of `topic`'s window, with their names.
-    [[nodiscard]] std::vector<ManagementTab> management_tabs(ManagementTopic topic, const StringTable& strings, const info::InfoUnits& units);
+    [[nodiscard]] std::vector<ManagementTab> management_tabs(ManagementTopic topic, const StringTable* strings, const info::InfoUnits* units);
 
     /// What the running park shows of a worker that their save does not hold: the colours they are drawn in
     /// (upper then lower clothes), the tiles of their patrol area (0 for none, the whole park) and whether the
@@ -137,10 +137,10 @@ namespace rct3::ui::screens::management
 
     /// The kind the campaigns tab sets up: the one picked (CampaignSetup::kind), or when one of it runs already,
     /// the first kind that does not; none when every kind runs.
-    [[nodiscard]] std::optional<save::model::CampaignKind> campaign_kind_shown(const ManagementFacts& facts);
+    [[nodiscard]] std::optional<save::model::CampaignKind> campaign_kind_shown(const ManagementFacts* facts);
 
     /// The campaign the campaigns tab would start, when it may start (simulation::park::may_start_campaign).
-    [[nodiscard]] std::optional<simulation::park::CampaignOrder> campaign_order(const ManagementFacts& facts);
+    [[nodiscard]] std::optional<simulation::park::CampaignOrder> campaign_order(const ManagementFacts* facts);
 
     /// The park operations window's tab of the awards won and fines received.
     inline constexpr usize kAwardsTab = 3;
@@ -210,12 +210,12 @@ namespace rct3::ui::screens::management
     inline constexpr std::array<save::model::AttractionState, 2> kOpenCloseAllStates = { save::model::AttractionState::Open, save::model::AttractionState::Closed };
 
     /// The page of tab `tab` of `topic`'s window.
-    [[nodiscard]] ManagementPage management_page(ManagementTopic topic, usize tab, const ManagementFacts& facts, const StringTable& strings, const info::InfoUnits& units);
+    [[nodiscard]] ManagementPage management_page(ManagementTopic topic, usize tab, const ManagementFacts* facts, const StringTable* strings, const info::InfoUnits* units);
 
     /// The whole ledger as comma-separated values for a spreadsheet: a heading row, then a row a month, the oldest
     /// first, with the month's name and each line in whole units of the currency, money in above nought. Empty
     /// when the park has no ledger.
-    [[nodiscard]] std::string ledger_csv(const ManagementFacts& facts, const StringTable& strings);
+    [[nodiscard]] std::string ledger_csv(const ManagementFacts* facts, const StringTable* strings);
 
     /// What a table row is about: a guest, a member of staff, a ride or a stall, by its index in the park's
     /// people or attractions. Rows carry it packed in their id.
@@ -237,11 +237,11 @@ namespace rct3::ui::screens::management
 
     /// The park's name as shown: its text when the name is a string key, else the name with each "#ME#" standing
     /// for the scenario's name; the scenario's name when the park has none.
-    [[nodiscard]] std::u16string park_name(const save::model::Park& park, const StringTable& strings);
+    [[nodiscard]] std::u16string park_name(const save::model::Park* park, const StringTable* strings);
 
     /// What challenge `which` of `set` asks, as the box offering it tells it: its name, its description with the
     /// figure its first goal asks for written in, and its prizes.
-    [[nodiscard]] std::u16string challenge_text(const save::model::ObjectiveSet& set, usize which, const StringTable& strings, const info::InfoUnits& units);
+    [[nodiscard]] std::u16string challenge_text(const save::model::ObjectiveSet* set, usize which, const StringTable* strings, const info::InfoUnits* units);
 
     /// Whether a challenge's prizes are told while it is offered or once they are the player's.
     enum class PrizesTold : u8
@@ -251,7 +251,7 @@ namespace rct3::ui::screens::management
     };
 
     /// The prizes of challenge `c`: a heading, then a line each.
-    [[nodiscard]] std::u16string challenge_prizes_text(const save::model::Challenge& c, PrizesTold told, const StringTable& strings, const info::InfoUnits& units);
+    [[nodiscard]] std::u16string challenge_prizes_text(const save::model::Challenge* c, PrizesTold told, const StringTable* strings, const info::InfoUnits* units);
 
     [[nodiscard]] usize management_row_id(ManagementRow row);
     [[nodiscard]] ManagementRow management_row(usize id);

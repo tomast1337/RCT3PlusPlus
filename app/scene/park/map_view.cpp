@@ -83,7 +83,7 @@ namespace rct3::scene::park
         ui::screens::map::MapPanelStyle panel_style(const ui::Palette* palette)
         {
             ui::screens::map::MapPanelStyle s;
-            s.window = ui::game_skins::window_style(*palette);
+            s.window = ui::game_skins::window_style(palette);
             return s;
         }
 
@@ -285,7 +285,8 @@ namespace rct3::scene::park
             const bool dots = t.layer >= rct3::park::MapLayer::Food && t.layer != rct3::park::MapLayer::Patrols;
             entries.push_back({ text(strings, t.key, t.own), colour(rct3::park::map_layer_colour(t.layer)), rct3::park::shows(map->layers, t.layer), t.starts_group, dots, std::string(t.key) });
         }
-        auto& panel = desktop->root().add<ui::screens::map::MapPanel>(std::string(kMapName), panel_style(palette), text(strings, kTitleKey, u"Map"), std::move(entries));
+        const auto map_panel_style = panel_style(palette);
+        auto& panel = desktop->root().add<ui::screens::map::MapPanel>(std::string(kMapName), &map_panel_style, text(strings, kTitleKey, u"Map"), std::move(entries));
         panel.icon = kMapIcon;
         map->stale = true;
         map->since_people.reset();

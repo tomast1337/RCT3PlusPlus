@@ -50,14 +50,14 @@ namespace rct3::ui::screens::front::front_screen
         }
         /// Something that runs along the bottom strip: its left edge kept from the screen's left as designed
         /// and its right edge from the screen's right, so it spans the screen on any frame.
-        [[nodiscard]] Rect strip(const Rect& design) const
+        [[nodiscard]] Rect strip(Rect design) const
         {
             const Point a = at({ design.x0, design.y0 });
             const Point b = at({ design.x1, design.y1 });
             return { a.x, a.y, screen.x1 - (kDesignWidth - design.x1) * sx, b.y };
         }
         /// A design rectangle on the screen, stretched both ways.
-        [[nodiscard]] Rect stretched(const Rect& design) const
+        [[nodiscard]] Rect stretched(Rect design) const
         {
             const Point a = at({ design.x0, design.y0 });
             const Point b = at({ design.x1, design.y1 });
@@ -66,7 +66,7 @@ namespace rct3::ui::screens::front::front_screen
     };
 
     /// The design on `screen`: stretched to it, or `uniform`ly at the smaller scale from its bottom-left corner.
-    [[nodiscard]] Frame frame_for(const Rect& screen, bool uniform = false);
+    [[nodiscard]] Frame frame_for(Rect screen, bool uniform = false);
 
     // Our own layout, built round the artwork as measured on its pictures (game_frames.cpp): the circles'
     // centre, the veil's rim and the strip's top.
@@ -105,7 +105,7 @@ namespace rct3::ui::screens::front::front_screen
     inline constexpr f32 kSmallButtonSize = 32;
 
     /// A square button of `size` design units centred on a design point.
-    [[nodiscard]] Rect button_rect(const Frame& frame, Point centre, f32 size);
+    [[nodiscard]] Rect button_rect(const Frame* frame, Point centre, f32 size);
 
     /// The box beside menu button `index` where its label shows, and its parts. The round patch is
     /// centred on the button; the band, as high as the patch so the patch caps its end, runs from the
@@ -128,7 +128,7 @@ namespace rct3::ui::screens::front::front_screen
         Rect end;
         Rect text;
     };
-    [[nodiscard]] LabelBox label_box(const Frame& frame, usize index);
+    [[nodiscard]] LabelBox label_box(const Frame* frame, usize index);
 
     /// The badges of installed expansion packs, in slots: their lower-left corners on a circle below and
     /// right of the buttons' centre, each slot turned a little further clockwise than the last. The corner
@@ -138,7 +138,7 @@ namespace rct3::ui::screens::front::front_screen
     inline constexpr f32 kBadgeRadius = 480;
     inline constexpr Point kBadgeFirstDirection { 0.6f, 1 }; ///< Turned by one step for the first badge
     inline constexpr f32 kBadgeStep = 0.3f;
-    [[nodiscard]] Rect badge_rect(const Frame& frame, usize slot);
+    [[nodiscard]] Rect badge_rect(const Frame* frame, usize slot);
 
     // How the menu buttons fly in. Each button moves on the circle by angle and radius, easing towards
     // where its menu wants it: on its place on the ring when its menu is open, twice as far out when its
@@ -158,6 +158,6 @@ namespace rct3::ui::screens::front::front_screen
     inline constexpr f32 kLabelFadeRate = 4; ///< Labels fade in over a quarter second once their button arrives
 
     /// One step of the easing; returns whether the button has arrived.
-    bool ease(Polar& current, const Polar& goal, units::Seconds elapsed);
+    bool ease(Polar* current, Polar goal, units::Seconds elapsed);
 
 } // namespace rct3::ui::screens::front::front_screen

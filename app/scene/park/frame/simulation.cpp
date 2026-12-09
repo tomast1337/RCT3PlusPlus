@@ -315,7 +315,7 @@ namespace rct3::scene::park::frame
                     slots[0] = { .about = { about != nullptr ? about->saved : item != nullptr ? item->object : 0 }, .id = std::to_underlying(t.kind), .time = std::optional { newest ? *newest + 1 : 0.0f }, .variant = static_cast<i32>(t.variant) };
                     // shortcut: the message names what they thought about but cannot take the view to the
                     // person; add it once messages open people.
-                    if (std::string key = ui::thought_text_key(*assets->strings, slots[0].id, slots[0].variant); person.thoughts_to_console && !key.empty())
+                    if (std::string key = ui::thought_text_key(&*assets->strings, slots[0].id, slots[0].variant); person.thoughts_to_console && !key.empty())
                         simulation::park::post(scene->park.messages, { .text_key = std::move(key), .subject = about != nullptr && about->saved != 0 ? std::optional(about->saved) : std::nullopt });
                 }
                 p.thoughts_seen = thoughts->had;
@@ -416,8 +416,8 @@ namespace rct3::scene::park::frame
             .name =
                 [&](const simulation::Animal& young, std::optional<const simulation::Animal&> father) {
                     if (father)
-                        return ui::son_name(*assets->strings, father->name, father->generation);
-                    return ui::new_animal_name(*assets->strings, young.species, young.male ? ovl::animal::AnimalAge::YoungMale : ovl::animal::AnimalAge::YoungFemale, scene->looks);
+                        return ui::son_name(&*assets->strings, father->name, father->generation);
+                    return ui::new_animal_name(&*assets->strings, young.species, young.male ? ovl::animal::AnimalAge::YoungMale : ovl::animal::AnimalAge::YoungFemale, &scene->looks);
                 },
         };
         const simulation::BirdGround birds = bird_ground(scene);

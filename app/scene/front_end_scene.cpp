@@ -69,9 +69,9 @@ namespace rct3::scene
         }
 
         ui::Desktop& desktop = scene.live->desktop;
-        desktop.tooltip_style = skins::tooltip_style(scene.assets.palette);
+        desktop.tooltip_style = skins::tooltip_style(&scene.assets.palette);
         ui::screens::front::FrontEndSetup front;
-        front.expansions = ui::screens::front::named_expansions(*scene.assets.strings);
+        front.expansions = ui::screens::front::named_expansions(&*scene.assets.strings);
         front.choices.languages = std::move(setup.languages);
         front.choices.language = std::move(setup.language);
         front.choices.screen_sizes = std::move(setup.screen_sizes);
@@ -87,7 +87,7 @@ namespace rct3::scene
         front.twelve_hour = front.choices.language == ui::kDefaultLanguage;
         front.open_options = setup.reload;
         front.settled = setup.reload;
-        scene.live->front.emplace(desktop, ui::screens::front::FrontEndStyle { skins::options_dialog_style(scene.assets.palette), skins::question_box_style(scene.assets.palette), skins::file_dialog_style(scene.assets.palette), skins::career_dialog_style(scene.assets.palette), skins::career_board_style(scene.assets.palette), skins::tutorial_picker_style(scene.assets.palette), skins::front_screen_round() }, *scene.assets.strings, scene.live->options, std::move(front));
+        scene.live->front.emplace(&desktop, ui::screens::front::FrontEndStyle { skins::options_dialog_style(&scene.assets.palette), skins::question_box_style(&scene.assets.palette), skins::file_dialog_style(&scene.assets.palette), skins::career_dialog_style(&scene.assets.palette), skins::career_board_style(&scene.assets.palette), skins::tutorial_picker_style(&scene.assets.palette), skins::front_screen_round() }, &*scene.assets.strings, &scene.live->options, std::move(front));
         return scene;
     }
 
@@ -101,7 +101,7 @@ namespace rct3::scene
         ui::PointerState pointer = *pointer_pixels;
         pointer.position = { pointer.position.x / scale, pointer.position.y / scale };
         scene->current_fonts = &ui::fonts_for(*device, scene->assets, desktop.root().rect().width());
-        const bool over = desktop.update(pointer, *keyboard, { elapsed, scene->current_fonts });
+        const bool over = desktop.update(pointer, keyboard, { elapsed, scene->current_fonts });
         update_slideshow_view(device, &scene->slideshow, elapsed);
         scene->live->front->update();
         ui::screens::front::FrontEnd& front = *scene->live->front;
@@ -219,7 +219,7 @@ namespace rct3::scene
         // The pictures show through the front screen's open corner and circle.
         const ui::Rect& screen = scene->live->desktop.root().rect();
         draw_slideshow_view(&scene->slideshow, &scene->list, ui::slideshow_rect(screen.width(), screen.height()));
-        scene->live->desktop.draw(context);
+        scene->live->desktop.draw(&context);
         ui::render_draw_list(*device, scene->assets.renderer, scene->list);
     }
 

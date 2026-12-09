@@ -18,7 +18,7 @@ TEST_CASE("legend rows stack, with a gap above each that starts a group")
     std::vector<MapLegendEntry> entries(4);
     entries[0].starts_group = true; // The first row needs no gap
     entries[2].starts_group = true;
-    const std::vector<f32> tops = legend_tops(style, entries);
+    const std::vector<f32> tops = legend_tops(&style, &entries);
     REQUIRE(tops.size() == 4);
     CHECK(tops[0] == 0);
     CHECK(tops[1] == 20);
@@ -29,10 +29,10 @@ TEST_CASE("legend rows stack, with a gap above each that starts a group")
 TEST_CASE("the legend fits in the smallest window")
 {
     MapPanelStyle style;
-    style.window = game_skins::window_style(kGamePalette);
+    style.window = game_skins::window_style(&kGamePalette);
     std::vector<MapLegendEntry> entries(16);
     for (const usize i : { 4, 6, 14 })
         entries[i].starts_group = true;
-    const f32 legend = legend_tops(style, entries).back() + style.row_height;
+    const f32 legend = legend_tops(&style, &entries).back() + style.row_height;
     CHECK(legend + style.window.content_inset.y0 + style.window.content_inset.y1 <= style.min_size.y);
 }

@@ -23,6 +23,6 @@ namespace rct3::ui
     [[nodiscard]] ovl::texture::RgbaImage blank_picture(u32 width, u32 height, Color background);
 
     /// Draws `list` over `target`. The list's coordinates are the target's pixels.
-    void paint_draw_list(const DrawList& list, const PainterTextures& textures, ovl::texture::RgbaImage& target);
+    void paint_draw_list(const DrawList* list, const PainterTextures* textures, ovl::texture::RgbaImage* target);
 
 } // namespace rct3::ui

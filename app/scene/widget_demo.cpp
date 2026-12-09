@@ -74,7 +74,7 @@ namespace rct3::scene
         {
         public:
             DemoWindow(std::string name, f32 cascade, const ui::StringTable* strings, const ui::Palette* palette)
-                : ui::widgets::Window(std::move(name), skins::window_style(*palette), kWidth, kHeight)
+                : ui::widgets::Window(std::move(name), skins::window_style(palette), kWidth, kHeight)
                 , strings_(*strings)
                 , palette_(*palette)
             {
@@ -86,7 +86,7 @@ namespace rct3::scene
                 ui::Widget& body = content();
 
                 // Three pages above the button row: text, a list and controls.
-                auto& tabs = body.add<ui::widgets::Tabs>("tabs", skins::tabs_style(palette_));
+                auto& tabs = body.add<ui::widgets::Tabs>("tabs", skins::tabs_style(&palette_));
                 tabs.placement = { { 0, 0, 1, 1 }, { 0, 0, 0, -kButtonRow } };
                 build_text_page(&tabs.add_page("text", u"Text"), strings);
                 build_list_page(&tabs.add_page("list", u"List"));
@@ -125,7 +125,7 @@ namespace rct3::scene
                 std::u16string text = std::u16string(strings->get(kHelpKey)) + std::u16string(kFallbackSample);
                 for (const std::string_view key : kOptionTips)
                     text += u"\n\n" + std::u16string(strings->get(key));
-                auto& scroll = list.add<ui::widgets::ScrollArea>("scroll", skins::scroll_bar_style(palette_, ui::widgets::Orientation::Vertical));
+                auto& scroll = list.add<ui::widgets::ScrollArea>("scroll", skins::scroll_bar_style(&palette_, ui::widgets::Orientation::Vertical));
                 scroll.placement = ui::fill(2);
                 auto& help = scroll.content().add<ui::widgets::Label>("help", std::move(text), ui::font::FontRole::Small);
                 help.placement = ui::fill(4);
@@ -143,7 +143,7 @@ namespace rct3::scene
             void build_list_page(ui::Widget* page)
             {
                 // Rides to pick a window name from: a double click or Enter takes one.
-                rides_ = &page->add<ui::widgets::ListBox>("rides", skins::list_box_style(palette_), skins::scroll_bar_style(palette_, ui::widgets::Orientation::Vertical));
+                rides_ = &page->add<ui::widgets::ListBox>("rides", skins::list_box_style(&palette_), skins::scroll_bar_style(&palette_, ui::widgets::Orientation::Vertical));
                 rides_->items.assign(kRideNames.begin(), kRideNames.end());
             }
 
@@ -166,7 +166,7 @@ namespace rct3::scene
 
                 // A slider and a spinner, each showing its value beside it.
                 const f32 y = static_cast<f32>(kOptionKeys.size()) * kRowHeight + 8;
-                volume_ = &page->add<ui::widgets::Slider>("volume", skins::slider_style(palette_));
+                volume_ = &page->add<ui::widgets::Slider>("volume", skins::slider_style(&palette_));
                 volume_->maximum = 100;
                 volume_->set_value(70);
                 volume_->placement = { { 0, 0, 1, 0 }, { 0, y, -50, y + kRowHeight } };
@@ -174,7 +174,7 @@ namespace rct3::scene
                 volume_label_->placement = { { 1, 0, 1, 0 }, { -44, y, 0, y + kRowHeight } };
                 volume_label_->style.vertical = ui::Align::Centre;
 
-                guests_ = &page->add<ui::widgets::Spinner>("guests", skins::spinner_style(palette_));
+                guests_ = &page->add<ui::widgets::Spinner>("guests", skins::spinner_style(&palette_));
                 guests_->maximum = 9999;
                 guests_->step = 50;
                 guests_->set_value(500);
@@ -183,7 +183,7 @@ namespace rct3::scene
                 guests_label_->placement = ui::top_left(96, y + kRowHeight + 8, 120, 16);
                 guests_label_->style.vertical = ui::Align::Centre;
 
-                auto& detail = page->add<ui::widgets::Dropdown>("detail", skins::dropdown_style(palette_));
+                auto& detail = page->add<ui::widgets::Dropdown>("detail", skins::dropdown_style(&palette_));
                 detail.items.assign(kDetailLevels.begin(), kDetailLevels.end());
                 detail.select(1);
                 detail.placement = ui::top_left(0, y + 2 * (kRowHeight + 8), 120, 18);
@@ -252,7 +252,7 @@ namespace rct3::scene
         void add_bars(WidgetDemo* demo)
         {
             ui::Widget& root = demo->desktop.root();
-            demo->menu_bar = &root.add<ui::widgets::MenuBar>("menu_bar", skins::menu_bar_style(demo->assets.palette));
+            demo->menu_bar = &root.add<ui::widgets::MenuBar>("menu_bar", skins::menu_bar_style(&demo->assets.palette));
             demo->menu_bar->placement = { { 0, 0, 1, 0 }, { 0, 0, 0, kMenuBarHeight } };
             std::vector<ui::widgets::MenuItem> window_items(4);
             window_items[kNewWindowItem].text = u"New window";
@@ -261,7 +261,7 @@ namespace rct3::scene
             window_items[kCloseAllItem].text = u"Close all windows...";
             demo->menu_bar->menus = { { u"Window", std::move(window_items) }, { u"Scale", scale_items(demo->scale) } };
 
-            demo->toolbar = &root.add<ui::widgets::Toolbar>("toolbar", skins::toolbar_style(demo->assets.palette), ui::widgets::Orientation::Vertical);
+            demo->toolbar = &root.add<ui::widgets::Toolbar>("toolbar", skins::toolbar_style(&demo->assets.palette), ui::widgets::Orientation::Vertical);
             for (usize i = 0; i < kToolIcons.size(); ++i)
                 demo->toolbar->add_button(std::format("tool{}", i), std::string(kToolIcons[i]), std::u16string(kToolTips[i]));
             demo->toolbar->placement = ui::top_left(0, kMenuBarHeight + 4, 38, demo->toolbar->length());
@@ -281,7 +281,10 @@ namespace rct3::scene
                         (*top)->close();
                 }
                 if (choice->menu == kWindowMenu && choice->item == kCloseAllItem && demo->question == nullptr)
-                    demo->question = &demo->desktop.root().add<ui::widgets::QuestionBox>("question", skins::question_box_style(demo->assets.palette), u"Close every window? A new one opens in their place.", std::vector<ui::widgets::QuestionAnswer> { { u"Yes", std::string(skins::kConfirmIcon) }, { u"No", std::string(skins::kCancelIcon) } });
+                {
+                    const auto question_style = skins::question_box_style(&demo->assets.palette);
+                    demo->question = &demo->desktop.root().add<ui::widgets::QuestionBox>("question", &question_style, u"Close every window? A new one opens in their place.", std::vector<ui::widgets::QuestionAnswer> { { u"Yes", std::string(skins::kConfirmIcon) }, { u"No", std::string(skins::kCancelIcon) } });
+                }
                 if (choice->menu == kScaleMenu)
                 {
                     demo->scale = choice->item == kAutoScaleItem ? std::nullopt : std::optional(static_cast<f32>(choice->item));
@@ -321,7 +324,7 @@ namespace rct3::scene
             return std::unexpected(assets.error());
         WidgetDemo demo;
         demo.assets = std::move(*assets);
-        demo.desktop.tooltip_style = skins::tooltip_style(demo.assets.palette);
+        demo.desktop.tooltip_style = skins::tooltip_style(&demo.assets.palette);
         add_bars(&demo);
         open_window(&demo);
         return demo;
@@ -340,7 +343,7 @@ namespace rct3::scene
         ui::PointerState pointer = *pointer_pixels;
         pointer.position = { pointer.position.x / scale, pointer.position.y / scale };
         demo->current_fonts = &ui::fonts_for(*device, demo->assets, demo->desktop.root().rect().width());
-        const bool over = demo->desktop.update(pointer, *keyboard, { elapsed, demo->current_fonts });
+        const bool over = demo->desktop.update(pointer, keyboard, { elapsed, demo->current_fonts });
         follow_bars(demo);
         return over;
     }
@@ -351,7 +354,7 @@ namespace rct3::scene
         demo->list.set_scale(scale_for(device, demo));
         static const ui::font::FontSet kNoFonts;
         ui::DrawContext context { demo->list, demo->assets.skins, demo->current_fonts != nullptr ? *demo->current_fonts : kNoFonts, demo->assets.palette };
-        demo->desktop.draw(context);
+        demo->desktop.draw(&context);
         ui::render_draw_list(*device, demo->assets.renderer, demo->list);
     }
 

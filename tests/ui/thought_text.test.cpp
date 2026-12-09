@@ -21,15 +21,15 @@ TEST_CASE("the random number picks one of a thought's texts and the name goes in
     s.add("Thought_ImLost1", u"Where is %NAME%?");
     s.add("Thought_ImLost2", u"Lost near %NAME%, again near %NAME%");
     s.add("Thought_ImLost3", u"Lost");
-    CHECK(thought_text(s, 1, 0, u"Park") == u"Where is Park?");
-    CHECK(thought_text(s, 1, 4, u"Park") == u"Lost near Park, again near Park");
-    CHECK(thought_text(s, 1, 99998, u"Park") == u"Lost");
+    CHECK(thought_text(&s, 1, 0, u"Park") == u"Where is Park?");
+    CHECK(thought_text(&s, 1, 4, u"Park") == u"Lost near Park, again near Park");
+    CHECK(thought_text(&s, 1, 99998, u"Park") == u"Lost");
     // A name holding the mark is put in once.
-    CHECK(thought_text(s, 1, 0, u"%NAME%") == u"Where is %NAME%?");
-    CHECK(thought_text(s, 2, 0, u"Park").empty());
+    CHECK(thought_text(&s, 1, 0, u"%NAME%") == u"Where is %NAME%?");
+    CHECK(thought_text(&s, 2, 0, u"Park").empty());
     // One of only one text has it under its key alone.
     s.add("Rct3pp_Thought_RodeTogether", u"Glad we rode %NAME%");
-    CHECK(thought_text(s, 257, 7, u"Park") == u"Glad we rode Park");
+    CHECK(thought_text(&s, 257, 7, u"Park") == u"Glad we rode Park");
 }
 
 TEST_CASE("each thought has a mood: glad ones happy, complaints sad, the rest neutral")

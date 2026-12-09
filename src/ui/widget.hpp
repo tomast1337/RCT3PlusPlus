@@ -38,7 +38,7 @@ namespace rct3::ui
         f32 y = 0;
     };
 
-    [[nodiscard]] inline bool contains(const Rect& rect, Point p)
+    [[nodiscard]] inline bool contains(Rect rect, Point p)
     {
         return p.x >= rect.x0 && p.x < rect.x1 && p.y >= rect.y0 && p.y < rect.y1;
     }
@@ -123,11 +123,11 @@ namespace rct3::ui
             return ref;
         }
         /// Detaches `child`; nothing when it is not a direct child.
-        std::unique_ptr<Widget> remove(const Widget& child);
+        std::unique_ptr<Widget> remove(const Widget* child);
         /// Moves `child` to the end, above its siblings.
-        void raise(const Widget& child);
+        void raise(const Widget* child);
         /// Moves `child` to the start, under its siblings.
-        void lower(const Widget& child);
+        void lower(const Widget* child);
 
         /// Follows a path of names separated by '/' down from this widget, e.g. "options/ok".
         [[nodiscard]] std::optional<Widget&> find(std::string_view path) const;

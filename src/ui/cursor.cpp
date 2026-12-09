@@ -90,11 +90,11 @@ namespace rct3::ui
         return entry(kind).shapes;
     }
 
-    StandardCursor resolve_cursor(CursorKind kind, const StandardCursorSet& available)
+    StandardCursor resolve_cursor(CursorKind kind, const StandardCursorSet* available)
     {
         for (const StandardCursor shape : cursor_shapes(kind))
         {
-            if (available.test(static_cast<usize>(shape)))
+            if (available->test(static_cast<usize>(shape)))
                 return shape;
         }
         // Only reached with a backend missing a required shape.

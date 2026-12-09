@@ -33,7 +33,7 @@ namespace rct3::ui::widgets
             usize lines = 0;
             for (const auto line : std::views::split(l.text, u'\n'))
             {
-                widest = std::max(widest, text_width(*font, std::u16string_view(line)));
+                widest = std::max(widest, text_width(&*font, std::u16string_view(line)));
                 ++lines;
             }
             const f32 half = widest / 2 + kPad;
@@ -43,7 +43,7 @@ namespace rct3::ui::widgets
             f32 top = box.y0 + kPad;
             for (const auto line : std::views::split(l.text, u'\n'))
             {
-                draw_text(context.list, *font, std::u16string_view(line), { box.x0, top, box.x1, top + tall }, style);
+                draw_text(&context.list, &*font, std::u16string_view(line), { box.x0, top, box.x1, top + tall }, style);
                 top += tall;
             }
         }

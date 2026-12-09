@@ -43,10 +43,10 @@ namespace rct3::ui::screens::tutorial
         std::u16string title;
         std::u16string text;
     };
-    [[nodiscard]] TutorialStepText tutorial_step_text(const StringTable& strings, const save::model::TutorialScript& script, usize index);
+    [[nodiscard]] TutorialStepText tutorial_step_text(const StringTable* strings, const save::model::TutorialScript* script, usize index);
 
     /// The tutorial's own name, in the language where the strings have it.
-    [[nodiscard]] std::u16string tutorial_title(const StringTable& strings, const save::model::TutorialScript& script);
+    [[nodiscard]] std::u16string tutorial_title(const StringTable* strings, const save::model::TutorialScript* script);
 
     /// The skins and measurements of the guide window. Lengths in logical units.
     struct TutorialGuideStyle
@@ -87,18 +87,18 @@ namespace rct3::ui::screens::tutorial
     };
     /// For a step that asks for a page `stored_width` wide (0 or less when it does not say) whose text is
     /// `text_height` tall when wrapped at the page's text width.
-    [[nodiscard]] TutorialGuideSize tutorial_guide_size(const TutorialGuideStyle& style, f32 stored_width, f32 text_height);
+    [[nodiscard]] TutorialGuideSize tutorial_guide_size(const TutorialGuideStyle* style, f32 stored_width, f32 text_height);
     /// Where the text of a page `page_width` wide wraps.
-    [[nodiscard]] f32 tutorial_guide_text_width(const TutorialGuideStyle& style, f32 page_width);
+    [[nodiscard]] f32 tutorial_guide_text_width(const TutorialGuideStyle* style, f32 page_width);
 
     /// A window of `size` at `place` on the desktop.
-    [[nodiscard]] Placement tutorial_guide_placement(const TutorialGuideStyle& style, TutorialGuidePlace place, Point size);
+    [[nodiscard]] Placement tutorial_guide_placement(const TutorialGuideStyle* style, TutorialGuidePlace place, Point size);
 
     class TutorialGuide : public widgets::Window
     {
     public:
         /// Shows step one of `script`.
-        TutorialGuide(std::string name, const TutorialGuideStyle& style, const StringTable& strings, save::model::TutorialScript script);
+        TutorialGuide(std::string name, const TutorialGuideStyle* style, const StringTable* strings, save::model::TutorialScript script);
 
         [[nodiscard]] usize step() const
         {
@@ -139,7 +139,7 @@ namespace rct3::ui::screens::tutorial
         /// sets on the desktop's widgets what the step leaves usable, marks and flashes, and the desktop's limit.
         /// `placed` counts what the player has built so far, objects and track pieces, for a step that waits for
         /// anything placed or marks where to build.
-        void lead(Desktop& desktop, usize placed);
+        void lead(Desktop* desktop, usize placed);
 
         void update(const UpdateContext& context) override;
 

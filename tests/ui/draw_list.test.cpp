@@ -165,7 +165,7 @@ TEST_CASE("a shape becomes a quad of its own vertices, wide enough for its soft 
     s.corners = round_corners(4);
     s.softness = 2;
     s.top = kRed;
-    list.shape(s);
+    list.shape(&s);
     CHECK(list.vertices().empty());
     REQUIRE(list.shape_vertices().size() == 4);
     REQUIRE(list.batches().size() == 1);
@@ -190,7 +190,7 @@ TEST_CASE("shapes are measured in pixels and cut by the clip like quads")
     REQUIRE(list.push_clip({ 0, 0, 15, 100 }));
     Shape s;
     s.rect = { 10, 10, 20, 20 };
-    list.shape(s);
+    list.shape(&s);
     list.pop_clip();
     const auto v = list.shape_vertices();
     REQUIRE(v.size() == 4);
@@ -206,8 +206,8 @@ TEST_CASE("quads and shapes keep painter's order in separate batches")
     Shape s;
     s.rect = { 0, 0, 4, 4 };
     list.fill({ 0, 0, 1, 1 }, kRed);
-    list.shape(s);
-    list.shape(s);
+    list.shape(&s);
+    list.shape(&s);
     list.fill({ 0, 0, 1, 1 }, kBlue);
     REQUIRE(list.batches().size() == 3);
     CHECK(list.batches()[0].kind == BatchKind::Quads);
@@ -217,7 +217,8 @@ TEST_CASE("quads and shapes keep painter's order in separate batches")
     CHECK(list.batches()[2].kind == BatchKind::Quads);
     // A shape too small to see, or one cut away, adds nothing.
     list.clear();
-    list.shape({ });
+    const Shape shape_2;
+    list.shape(&shape_2);
     CHECK(list.batches().empty());
     CHECK(list.shape_vertices().empty());
 }

@@ -18,7 +18,7 @@ namespace rct3::ui
         for (const std::string_view name : files)
         {
             const auto path = assets.install ? assets.install->find(name) : std::nullopt;
-            auto set = path ? skin::load_skin_set(*path) : std::unexpected(std::string("not found"));
+            auto set = path ? skin::load_skin_set(&*path) : std::unexpected(std::string("not found"));
             if (!set)
             {
                 log.warning("skins {}: {}", name, set.error());
@@ -39,7 +39,7 @@ namespace rct3::ui
                 auto ref = library.find(skin);
                 if (!ref || assets.skins.find(skin))
                     continue;
-                assets.skins.add(skin, *ref);
+                assets.skins.add(skin, &*ref);
                 ++added;
             }
         }

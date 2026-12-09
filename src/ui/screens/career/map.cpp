@@ -56,43 +56,43 @@ namespace rct3::ui::screens::career
             void draw(DrawContext& context) const override
             {
                 const Rect r = face();
-                skin::draw_skin(context.list, context.skins.find(skin), r, state() == skin::SkinState::Pressed ? skin::kPressedTint : kWhite);
-                draw_icon(context, kWhite);
+                skin::draw_skin(&context.list, context.skins.find(skin), r, state() == skin::SkinState::Pressed ? skin::kPressedTint : kWhite);
+                draw_icon(&context, kWhite);
                 const f32 x = r.x0 + cm::kMarkAt.x * r.width();
                 const f32 y = r.y0 + cm::kMarkAt.y * r.height();
-                skin::draw_skin(context.list, context.skins.find(mark), { x, y, x + cm::kMarkSize * r.width(), y + cm::kMarkSize * r.height() });
+                skin::draw_skin(&context.list, context.skins.find(mark), { x, y, x + cm::kMarkSize * r.width(), y + cm::kMarkSize * r.height() });
             }
         };
 
-        Placement placed(const Rect& r, const Rect& parent)
+        Placement placed(Rect r, Rect parent)
         {
             return top_left(r.x0 - parent.x0, r.y0 - parent.y0, r.width(), r.height());
         }
 
-        std::string mark_of(const CareerBoardStyle& style, ScenarioStatus status)
+        std::string mark_of(const CareerBoardStyle* style, ScenarioStatus status)
         {
             switch (status)
             {
                 case ScenarioStatus::Locked:
-                    return style.locked;
+                    return style->locked;
                 case ScenarioStatus::Open:
-                    return style.unlocked;
+                    return style->unlocked;
                 case ScenarioStatus::Apprentice:
-                    return style.hats[0];
+                    return style->hats[0];
                 case ScenarioStatus::Entrepreneur:
-                    return style.hats[1];
+                    return style->hats[1];
                 case ScenarioStatus::Tycoon:
-                    return style.hats[2];
+                    return style->hats[2];
             }
             return { };
         }
 
-        f32 text_height(const UpdateContext& context, font::FontRole role, std::u16string_view text, f32 width)
+        f32 text_height(UpdateContext context, font::FontRole role, std::u16string_view text, f32 width)
         {
             const auto font = context.fonts ? context.fonts->get(role) : std::nullopt;
             if (!font || text.empty())
                 return 0;
-            return static_cast<f32>(break_lines(*font, text, width).size()) * font->line_height();
+            return static_cast<f32>(break_lines(&*font, text, width).size()) * font->line_height();
         }
 
     } // namespace
@@ -108,16 +108,16 @@ namespace rct3::ui::screens::career
         return 1 + (kPopFactor - 1) * (1 - std::sqrt(t));
     }
 
-    CareerBoard::CareerBoard(std::string name, CareerBoardStyle style, const StringTable& strings, std::vector<CareerBoardScenario> scenarios, usize picked)
+    CareerBoard::CareerBoard(std::string name, CareerBoardStyle style, const StringTable* strings, std::vector<CareerBoardScenario> scenarios, usize picked)
         : Widget(std::move(name))
         , style_(std::move(style))
-        , strings_(strings)
+        , strings_(*strings)
         , scenarios_(std::move(scenarios))
     {
         for (usize i = 0; i < scenarios_.size(); ++i)
         {
             auto& b = add<ScenarioButton>(scenarios_[i].info.id, style_.scenario_button, scenarios_[i].info.icon);
-            b.mark = mark_of(style_, scenarios_[i].status);
+            b.mark = mark_of(&style_, scenarios_[i].status);
             b.icon_own_size = true;
             b.enabled = rct3::career::is_open(scenarios_[i].status);
             buttons_.push_back(&b);
@@ -204,7 +204,7 @@ namespace rct3::ui::screens::career
         asking_ = what;
         const Confirm& c = kConfirms.at(static_cast<usize>(what));
         const std::vector<widgets::QuestionAnswer> answers { { text(kYes), style_.question.confirm_icon }, { text(kNo), style_.question.cancel_icon } };
-        question_ = &parent()->add<widgets::QuestionBox>(std::string(kQuestionName), style_.question, text(c.text), answers);
+        question_ = &parent()->add<widgets::QuestionBox>(std::string(kQuestionName), &style_.question, text(c.text), answers);
         question_->title = text(c.title);
     }
 
@@ -259,7 +259,7 @@ namespace rct3::ui::screens::career
         }
     }
 
-    void CareerBoard::layout(const UpdateContext& context)
+    void CareerBoard::layout(UpdateContext context)
     {
         const fs::Frame frame = fs::frame_for(rect(), style_.round);
         for (usize i = 0; i < buttons_.size(); ++i)
@@ -267,7 +267,7 @@ namespace rct3::ui::screens::career
             const bool picked = i == picked_;
             const f32 size = cm::kScenarioSize * (picked ? cm::kPickedFactor : 1);
             auto& b = static_cast<ScenarioButton&>(*buttons_[i]);
-            b.placement = placed(fs::button_rect(frame, fs::on_ring(cm::scenario_angle(i), cm::kScenarioRadius), size), rect());
+            b.placement = placed(fs::button_rect(&frame, fs::on_ring(cm::scenario_angle(i), cm::kScenarioRadius), size), rect());
             const f32 swell = picked ? cm::kPickedSwell : fs::kSwellFactor;
             b.swell = { size * frame.round * (swell - 1) / 2 };
             b.swell_time = units::Seconds { (swell - 1) / fs::kSwellRate };
@@ -300,7 +300,7 @@ namespace rct3::ui::screens::career
         }
         const std::array<front::FrontButton*, 2> small = { menu_, quit_ };
         for (usize i = 0; i < small.size(); ++i)
-            small[i]->placement = placed(fs::button_rect(frame, fs::on_ring(cm::kSmallAngles.at(i), fs::kSmallRadius), fs::kSmallButtonSize), rect());
+            small[i]->placement = placed(fs::button_rect(&frame, fs::on_ring(cm::kSmallAngles.at(i), fs::kSmallRadius), fs::kSmallButtonSize), rect());
         for (front::FrontButton* b : { new_, resume_, load_, menu_, quit_ })
         {
             b->swell = { button * (fs::kSwellFactor - 1) / 2 };
@@ -360,7 +360,7 @@ namespace rct3::ui::screens::career
     void CareerBoard::draw(DrawContext& context) const
     {
         const fs::Frame frame = fs::frame_for(rect(), style_.round);
-        front::draw_front_bands(context, frame);
+        front::draw_front_bands(&context, &frame);
 
         // The large picture in the bottom-left corner, the front piece over it settling from a little big.
         if (picked_ < scenarios_.size())
@@ -381,21 +381,21 @@ namespace rct3::ui::screens::career
                 return Rect { x, bottom - height, x + width, bottom };
             };
             if (picture)
-                skin::draw_skin(context.list, picture, rect_of(*picture, 1));
+                skin::draw_skin(&context.list, picture, rect_of(*picture, 1));
             if (front)
-                skin::draw_skin(context.list, front, rect_of(*front, cm::pop(since_pick_)));
+                skin::draw_skin(&context.list, front, rect_of(*front, cm::pop(since_pick_)));
         }
 
-        skin::draw_skin(context.list, context.skins.find(style_.panel), panel_);
+        skin::draw_skin(&context.list, context.skins.find(style_.panel), panel_);
         if (picked_ < scenarios_.size())
         {
             const CareerScenarioInfo& info = scenarios_[picked_].info;
             if (const auto f = context.fonts.get(font::FontRole::ScaledLarge))
-                draw_text(context.list, *f, info.title, title_box_, { style_.text_colour, Align::Start, Align::Centre, true });
+                draw_text(&context.list, &*f, info.title, title_box_, { style_.text_colour, Align::Start, Align::Centre, true });
             if (const auto f = context.fonts.get(font::FontRole::ScaledSmall))
-                draw_text(context.list, *f, info.description, description_box_, { style_.text_colour, Align::Start, Align::Start, true });
+                draw_text(&context.list, &*f, info.description, description_box_, { style_.text_colour, Align::Start, Align::Start, true });
         }
-        front::draw_front_help(context, frame, help_title_, help_text_);
+        front::draw_front_help(&context, &frame, help_title_, help_text_);
     }
 
 } // namespace rct3::ui::screens::career

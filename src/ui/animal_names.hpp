@@ -21,23 +21,23 @@ namespace rct3::ui
 {
 
     /// The word the animals of `species` (its symbol, in any case) are named with; empty when the language has none.
-    [[nodiscard]] std::u16string species_word(const StringTable& strings, std::string_view species);
+    [[nodiscard]] std::u16string species_word(const StringTable* strings, std::string_view species);
 
     /// The name of an animal a park file kept: its pattern with its first names, its species' word and its
     /// generation's suffix put in.
-    [[nodiscard]] std::string saved_animal_name(const StringTable& strings, const save::model::ZooAnimal& animal);
+    [[nodiscard]] std::string saved_animal_name(const StringTable* strings, const save::model::ZooAnimal* animal);
 
     /// The names a new animal of `species`, of the sex `age` says, may have: a first name off that sex's list among
     /// those starting with the species word's first letter (among them all when none does), then "the" and the
     /// word. Empty when the language has no first names.
-    [[nodiscard]] std::vector<std::string> animal_name_choices(const StringTable& strings, std::string_view species, ovl::animal::AnimalAge age);
+    [[nodiscard]] std::vector<std::string> animal_name_choices(const StringTable* strings, std::string_view species, ovl::animal::AnimalAge age);
 
     /// A name for a new animal of `species`, one of animal_name_choices picked with `dice`, or the species word when
     /// there are none.
-    [[nodiscard]] std::string new_animal_name(const StringTable& strings, std::string_view species, ovl::animal::AnimalAge age, random::RandomState& dice);
+    [[nodiscard]] std::string new_animal_name(const StringTable* strings, std::string_view species, ovl::animal::AnimalAge age, random::RandomState* dice);
 
     /// The name of a son named after his father `father`, of generation `generation`: the father's name with his
     /// own generation's suffix, if any, swapped for the next one's.
-    [[nodiscard]] std::string son_name(const StringTable& strings, std::string_view father, i32 generation);
+    [[nodiscard]] std::string son_name(const StringTable* strings, std::string_view father, i32 generation);
 
 } // namespace rct3::ui

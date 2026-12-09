@@ -19,7 +19,7 @@ TEST_CASE("labels draw in their role's font and skip roles without one")
     f.glyphs.push_back({ u'x', 1, 0, { 0, 0, 0.1f, 0.1f }, { 0, 0 }, 0 });
     const std::array<Font::Page, 1> pages = { { { 9, 100, 100 } } };
     FontSet fonts;
-    fonts.set(FontRole::Medium, Font::from(f, pages));
+    fonts.set(FontRole::Medium, Font::from(&f, pages));
 
     Desktop desktop;
     Label& medium = desktop.root().add<Label>("m", u"xx", FontRole::Medium);
@@ -31,7 +31,7 @@ TEST_CASE("labels draw in their role's font and skip roles without one")
     DrawList list;
     const SkinLibrary skins;
     DrawContext context { list, skins, fonts };
-    desktop.draw(context);
+    desktop.draw(&context);
     CHECK(list.vertices().size() == 8);
     REQUIRE(list.batches().size() == 1);
     CHECK(list.batches()[0].texture == 9);
@@ -50,6 +50,6 @@ TEST_CASE("a copyable label is selected by a press and copied whole")
     CHECK(rct3::core::as_pointer(desktop.keyboard_focus()) == &name);
     KeyboardState keys;
     keys.presses.push_back({ Key::Copy, false, true });
-    desktop.update({ { 10, 10 }, false, true }, keys);
+    desktop.update({ { 10, 10 }, false, true }, &keys);
     CHECK(desktop.take_clipboard() == u"Big Wheel \U0001F3A1");
 }

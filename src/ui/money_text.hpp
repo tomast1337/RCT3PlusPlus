@@ -27,8 +27,8 @@ namespace rct3::ui
     };
 
     /// The currency at `index` in the game's list, from its strings.
-    [[nodiscard]] Currency currency(const StringTable& strings, i32 index);
+    [[nodiscard]] Currency currency(const StringTable* strings, i32 index);
 
-    [[nodiscard]] std::u16string money_text(const Currency& currency, units::Money amount);
+    [[nodiscard]] std::u16string money_text(const Currency* currency, units::Money amount);
 
 } // namespace rct3::ui

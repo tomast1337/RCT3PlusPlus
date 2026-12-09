@@ -51,6 +51,6 @@ namespace rct3::ui::screens::info
     };
 
     /// The page of `tab`. On the members page, each member is a button whose id is their place in the members.
-    [[nodiscard]] InfoPage party_page(PartyTab tab, const PartyFacts& facts, const StringTable& strings, const InfoUnits& units);
+    [[nodiscard]] InfoPage party_page(PartyTab tab, const PartyFacts* facts, const StringTable* strings, const InfoUnits* units);
 
 } // namespace rct3::ui::screens::info

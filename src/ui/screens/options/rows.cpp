@@ -18,11 +18,11 @@ namespace rct3::ui::screens::options
 
     } // namespace
 
-    OptionRows::OptionRows(Widget& page, f32 width, OptionRowsStyle style, config::game::GameOptions& options, std::bitset<config::game::kGameOptionCount> inert)
-        : page_(page)
+    OptionRows::OptionRows(Widget* page, f32 width, OptionRowsStyle style, config::game::GameOptions* options, std::bitset<config::game::kGameOptionCount> inert)
+        : page_(*page)
         , width_(width)
         , style_(std::move(style))
-        , options_(options)
+        , options_(*options)
         , inert_(inert)
     {
     }
@@ -40,13 +40,13 @@ namespace rct3::ui::screens::options
         return widget.empty() ? std::string(kind) + std::to_string(count_++) : std::string(widget);
     }
 
-    widgets::Label& OptionRows::name_label(Row& row, std::u16string name, f32 x, f32 width, std::u16string tip, std::string_view widget)
+    widgets::Label& OptionRows::name_label(Row* row, std::u16string name, f32 x, f32 width, std::u16string tip, std::string_view widget)
     {
         auto& label = page_.add<widgets::Label>(widget.empty() ? control_name({ }, "name") : std::format("{}_label", widget), std::move(name), style_.font);
         label.style.colour = style_.text_colour;
         label.style.vertical = Align::Centre;
         label.tooltip = std::move(tip);
-        row.parts.push_back({ &label, x, width, 0 });
+        row->parts.push_back({ &label, x, width, 0 });
         return label;
     }
 
@@ -58,8 +58,8 @@ namespace rct3::ui::screens::options
         box.tooltip = tip;
         row.parts.push_back({ &box, style_.left, style_.tick_size, style_.tick_size });
         const f32 text_x = style_.left + style_.tick_size + style_.tick_gap;
-        name_label(row, std::move(name), text_x, width_ - text_x, std::move(tip), widget);
-        bind(row, { option, Kind::Tick, &box });
+        name_label(&row, std::move(name), text_x, width_ - text_x, std::move(tip), widget);
+        bind(&row, { option, Kind::Tick, &box });
         return box;
     }
 
@@ -67,14 +67,14 @@ namespace rct3::ui::screens::options
     {
         widgets::Dropdown& d = list(std::move(name), std::move(items), std::move(tip), std::string(config::game::game_option_info(option).name));
         Row& row = rows_.back();
-        bind(row, { option, Kind::Choice, &d });
+        bind(&row, { option, Kind::Choice, &d });
         return d;
     }
 
     widgets::Dropdown& OptionRows::list(std::u16string name, std::vector<std::u16string> items, std::u16string tip, std::string widget)
     {
         Row& row = add_row();
-        name_label(row, std::move(name), style_.left, style_.control_x - style_.left - kNameGap, tip, widget);
+        name_label(&row, std::move(name), style_.left, style_.control_x - style_.left - kNameGap, tip, widget);
         auto& d = page_.add<widgets::Dropdown>(control_name(widget, "list"), style_.dropdown);
         d.items = std::move(items);
         d.tooltip = std::move(tip);
@@ -82,10 +82,10 @@ namespace rct3::ui::screens::options
         return d;
     }
 
-    void OptionRows::bind(Row& row, const Binding& binding)
+    void OptionRows::bind(Row* row, Binding binding)
     {
-        row.bindings.push_back(binding);
-        row.inert = row.inert || inert_.test(static_cast<usize>(binding.option));
+        row->bindings.push_back(binding);
+        row->inert = row->inert || inert_.test(static_cast<usize>(binding.option));
         set_control(binding);
     }
 
@@ -98,14 +98,14 @@ namespace rct3::ui::screens::options
     {
         Row& row = add_row();
         const config::game::GameOptionInfo& info = config::game::game_option_info(option);
-        name_label(row, std::move(name), style_.left, style_.control_x - style_.left - kNameGap, tip, info.name);
+        name_label(&row, std::move(name), style_.left, style_.control_x - style_.left - kNameGap, tip, info.name);
         auto& s = page_.add<widgets::Slider>(control_name(info.name, "level"), style_.slider);
         s.minimum = info.minimum;
         s.maximum = info.maximum;
         s.step = info.step;
         s.tooltip = std::move(tip);
         row.parts.push_back({ &s, style_.control_x, style_.control_width, slider_height() });
-        bind(row, { option, Kind::Level, &s });
+        bind(&row, { option, Kind::Level, &s });
         return s;
     }
 
@@ -113,21 +113,21 @@ namespace rct3::ui::screens::options
     {
         Row& row = add_row();
         const config::game::GameOptionInfo& info = config::game::game_option_info(option);
-        name_label(row, std::move(name), style_.left, style_.control_x - style_.left - kNameGap, tip, info.name);
+        name_label(&row, std::move(name), style_.left, style_.control_x - style_.left - kNameGap, tip, info.name);
         auto& s = page_.add<widgets::Spinner>(control_name(info.name, "number"), style_.spinner);
         s.minimum = static_cast<i32>(info.minimum);
         s.maximum = static_cast<i32>(info.maximum);
         s.step = std::max(1, static_cast<i32>(info.step));
         s.tooltip = std::move(tip);
         row.parts.push_back({ &s, style_.control_x, style_.number_width, 0 });
-        bind(row, { option, Kind::Number, &s });
+        bind(&row, { option, Kind::Number, &s });
         return s;
     }
 
     void OptionRows::pair(config::game::DetailPair options, std::u16string name, std::u16string tip)
     {
         Row& row = add_row();
-        name_label(row, std::move(name), style_.left, kFirstColumn - style_.left - kNameGap, std::move(tip), config::game::game_option_info(options.detail).name);
+        name_label(&row, std::move(name), style_.left, kFirstColumn - style_.left - kNameGap, std::move(tip), config::game::game_option_info(options.detail).name);
         for (const auto& [option, x] : { std::pair { options.detail, kFirstColumn }, std::pair { options.distance, kSecondColumn } })
         {
             const config::game::GameOptionInfo& info = config::game::game_option_info(option);
@@ -136,29 +136,29 @@ namespace rct3::ui::screens::options
             s.maximum = info.maximum;
             s.step = info.step;
             row.parts.push_back({ &s, x, kColumnWidth, slider_height() });
-            bind(row, { option, Kind::Level, &s });
+            bind(&row, { option, Kind::Level, &s });
         }
     }
 
     void OptionRows::headings(std::u16string first, std::u16string second)
     {
         Row& row = add_row();
-        name_label(row, std::move(first), kFirstColumn, kSecondColumn - kFirstColumn, { });
-        name_label(row, std::move(second), kSecondColumn, width_ - kSecondColumn, { });
+        name_label(&row, std::move(first), kFirstColumn, kSecondColumn - kFirstColumn, { });
+        name_label(&row, std::move(second), kSecondColumn, width_ - kSecondColumn, { });
     }
 
     widgets::Label& OptionRows::text(std::u16string name, std::u16string value, std::u16string tip)
     {
         Row& row = add_row();
-        name_label(row, std::move(name), style_.left, style_.control_x - style_.left - kNameGap, tip);
-        return name_label(row, std::move(value), style_.control_x, width_ - style_.control_x, std::move(tip));
+        name_label(&row, std::move(name), style_.left, style_.control_x - style_.left - kNameGap, tip);
+        return name_label(&row, std::move(value), style_.control_x, width_ - style_.control_x, std::move(tip));
     }
 
     widgets::Label& OptionRows::note(std::u16string text, i32 lines)
     {
         Row& row = add_row();
         row.height = static_cast<f32>(std::max(1, lines)) * style_.row_height;
-        widgets::Label& label = name_label(row, std::move(text), style_.left, width_ - style_.left, { });
+        widgets::Label& label = name_label(&row, std::move(text), style_.left, width_ - style_.left, { });
         label.style.wrap = true;
         label.style.vertical = Align::Start;
         return label;
@@ -167,7 +167,7 @@ namespace rct3::ui::screens::options
     widgets::KeyBox& OptionRows::keys(std::u16string name, std::vector<KeyCombo> combos, std::u16string prompt, std::u16string tip)
     {
         Row& row = add_row();
-        name_label(row, std::move(name), style_.left, style_.control_x - style_.left - kNameGap, tip);
+        name_label(&row, std::move(name), style_.left, style_.control_x - style_.left - kNameGap, tip);
         auto& box = page_.add<widgets::KeyBox>(control_name({ }, "keys"), std::move(combos));
         box.skin = style_.key_box;
         box.focused_skin = style_.key_box_focused;
@@ -218,12 +218,12 @@ namespace rct3::ui::screens::options
             rows_.back().inert = true;
     }
 
-    bool OptionRows::holds(const OptionIs& c) const
+    bool OptionRows::holds(OptionIs c) const
     {
         return options_.get(c.option) == c.value;
     }
 
-    void OptionRows::set_control(const Binding& b)
+    void OptionRows::set_control(Binding b)
     {
         const f32 value = options_.get(b.option);
         switch (b.kind)

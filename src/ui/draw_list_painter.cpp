@@ -55,7 +55,7 @@ namespace rct3::ui
 
         // Calls `shade(weights, x, y)` for each pixel of `target` whose centre lies in the triangle, with
         // the centre's weights for the corners a, b and c.
-        template<class Shade> void fill_triangle(ovl::texture::RgbaImage& target, std::array<Point2, 3> corners, Shade&& shade)
+        template<class Shade> void fill_triangle(ovl::texture::RgbaImage* target, std::array<Point2, 3> corners, Shade&& shade)
         {
             std::array<i32, 3> order { 0, 1, 2 };
             if (edge(corners[0], corners[1], corners[2]) < 0)
@@ -68,8 +68,8 @@ namespace rct3::ui
                 return;
             const i32 x0 = std::max(0, static_cast<i32>(std::floor(std::min({ a.x, b.x, c.x }))));
             const i32 y0 = std::max(0, static_cast<i32>(std::floor(std::min({ a.y, b.y, c.y }))));
-            const i32 x1 = std::min(static_cast<i32>(target.width), static_cast<i32>(std::ceil(std::max({ a.x, b.x, c.x }))));
-            const i32 y1 = std::min(static_cast<i32>(target.height), static_cast<i32>(std::ceil(std::max({ a.y, b.y, c.y }))));
+            const i32 x1 = std::min(static_cast<i32>(target->width), static_cast<i32>(std::ceil(std::max({ a.x, b.x, c.x }))));
+            const i32 y1 = std::min(static_cast<i32>(target->height), static_cast<i32>(std::ceil(std::max({ a.y, b.y, c.y }))));
             for (i32 y = y0; y < y1; ++y)
             {
                 for (i32 x = x0; x < x1; ++x)
@@ -91,9 +91,9 @@ namespace rct3::ui
             }
         }
 
-        void blend(ovl::texture::RgbaImage& target, i32 x, i32 y, const Colour4& c)
+        void blend(ovl::texture::RgbaImage* target, i32 x, i32 y, Colour4 c)
         {
-            u8* px = target.pixels.data() + (static_cast<usize>(y) * target.width + static_cast<usize>(x)) * 4;
+            u8* px = target->pixels.data() + (static_cast<usize>(y) * target->width + static_cast<usize>(x)) * 4;
             const f32 a = std::clamp(c.a, 0.0f, 1.0f);
             const auto mix = [a](f32 source, u8 dest) { return static_cast<u8>(std::lround(std::clamp(source * a + static_cast<f32>(dest) / 255 * (1 - a), 0.0f, 1.0f) * 255)); };
             px[0] = mix(c.r, px[0]);
@@ -102,11 +102,11 @@ namespace rct3::ui
             px[3] = static_cast<u8>(std::lround(std::clamp(a + static_cast<f32>(px[3]) / 255 * (1 - a), 0.0f, 1.0f) * 255));
         }
 
-        Colour4 texel(const ovl::texture::RgbaImage& image, i32 x, i32 y)
+        Colour4 texel(const ovl::texture::RgbaImage* image, i32 x, i32 y)
         {
-            x = std::clamp(x, 0, static_cast<i32>(image.width) - 1);
-            y = std::clamp(y, 0, static_cast<i32>(image.height) - 1);
-            const u8* px = image.pixels.data() + (static_cast<usize>(y) * image.width + static_cast<usize>(x)) * 4;
+            x = std::clamp(x, 0, static_cast<i32>(image->width) - 1);
+            y = std::clamp(y, 0, static_cast<i32>(image->height) - 1);
+            const u8* px = image->pixels.data() + (static_cast<usize>(y) * image->width + static_cast<usize>(x)) * 4;
             return unit({ px[0], px[1], px[2], px[3] });
         }
 
@@ -122,15 +122,15 @@ namespace rct3::ui
             const f32 tx = fx - static_cast<f32>(ix);
             const f32 ty = fy - static_cast<f32>(iy);
             const auto lerp = [](const Colour4& p, const Colour4& q, f32 t) { return Colour4 { p.r + (q.r - p.r) * t, p.g + (q.g - p.g) * t, p.b + (q.b - p.b) * t, p.a + (q.a - p.a) * t }; };
-            return lerp(lerp(texel(*image, ix, iy), texel(*image, ix + 1, iy), tx), lerp(texel(*image, ix, iy + 1), texel(*image, ix + 1, iy + 1), tx), ty);
+            return lerp(lerp(texel(image, ix, iy), texel(image, ix + 1, iy), tx), lerp(texel(image, ix, iy + 1), texel(image, ix + 1, iy + 1), tx), ty);
         }
 
-        void paint_quads(const DrawList& list, const Batch& batch, const PainterTextures& textures, ovl::texture::RgbaImage& target)
+        void paint_quads(const DrawList* list, Batch batch, const PainterTextures* textures, ovl::texture::RgbaImage* target)
         {
-            const auto found = textures.find(batch.texture);
-            const ovl::texture::RgbaImage* image = batch.texture == 0 || found == textures.end() ? nullptr : &found->second;
-            const auto vertices = list.vertices();
-            const auto indices = list.indices().subspan(batch.first_index, batch.index_count);
+            const auto found = textures->find(batch.texture);
+            const ovl::texture::RgbaImage* image = batch.texture == 0 || found == textures->end() ? nullptr : &found->second;
+            const auto vertices = list->vertices();
+            const auto indices = list->indices().subspan(batch.first_index, batch.index_count);
             for (usize i = 0; i + 2 < indices.size(); i += 3)
             {
                 const std::array<Vertex, 3> v { vertices[indices[i]], vertices[indices[i + 1]], vertices[indices[i + 2]] };
@@ -151,10 +151,10 @@ namespace rct3::ui
             }
         }
 
-        void paint_shapes(const DrawList& list, const Batch& batch, ovl::texture::RgbaImage& target)
+        void paint_shapes(const DrawList* list, Batch batch, ovl::texture::RgbaImage* target)
         {
-            const auto vertices = list.shape_vertices();
-            const auto indices = list.indices().subspan(batch.first_index, batch.index_count);
+            const auto vertices = list->shape_vertices();
+            const auto indices = list->indices().subspan(batch.first_index, batch.index_count);
             for (usize i = 0; i + 2 < indices.size(); i += 3)
             {
                 const std::array<ShapeVertex, 3> v { vertices[indices[i]], vertices[indices[i + 1]], vertices[indices[i + 2]] };
@@ -169,7 +169,7 @@ namespace rct3::ui
                 fill_triangle(target, { { { v[0].x, v[0].y }, { v[1].x, v[1].y }, { v[2].x, v[2].y } } }, [&](const std::array<f32, 3>& w, i32 x, i32 y) {
                     const f32 lx = v[0].local[0] * w[0] + v[1].local[0] * w[1] + v[2].local[0] * w[2];
                     const f32 ly = v[0].local[1] * w[0] + v[1].local[1] * w[1] + v[2].local[1] * w[2];
-                    const Color c = shade_shape(shape, m, lx, ly);
+                    const Color c = shade_shape(&shape, &m, lx, ly);
                     if (c.a > 0)
                         blend(target, x, y, unit({ c.r, c.g, c.b, c.a }));
                 });
@@ -187,11 +187,11 @@ namespace rct3::ui
         return image;
     }
 
-    void paint_draw_list(const DrawList& list, const PainterTextures& textures, ovl::texture::RgbaImage& target)
+    void paint_draw_list(const DrawList* list, const PainterTextures* textures, ovl::texture::RgbaImage* target)
     {
-        if (target.pixels.size() < usize { target.width } * target.height * 4)
+        if (target->pixels.size() < usize { target->width } * target->height * 4)
             return;
-        for (const Batch& batch : list.batches())
+        for (const Batch& batch : list->batches())
         {
             if (batch.kind == BatchKind::Shapes)
                 paint_shapes(list, batch, target);

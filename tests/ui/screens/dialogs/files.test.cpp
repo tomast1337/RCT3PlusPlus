@@ -39,14 +39,16 @@ namespace
             strings.add("ShortMonth1", u"Sec");
             strings.add("Year", u"Season");
             strings.add("ManyGuests", u"# visitors");
-            dialog = &desktop.root().add<FileDialog>("files", game_skins::file_dialog_style(kGamePalette), strings, mode, true);
+            const auto file_dialog_style_2 = game_skins::file_dialog_style(&kGamePalette);
+            dialog = &desktop.root().add<FileDialog>("files", &file_dialog_style_2, &strings, mode, true);
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });
         }
 
         void tick(f32 seconds = 0)
         {
-            desktop.update({ }, { }, { units::Seconds { seconds }, nullptr });
+            const KeyboardState keyboard_state;
+            desktop.update({ }, &keyboard_state, { units::Seconds { seconds }, nullptr });
         }
 
         /// Answers the question showing with its first (yes) or last (no) answer.
@@ -92,7 +94,8 @@ TEST_CASE("rows fill in as the files are read, the line under the list counting 
     CHECK(f.dialog->row_lines(0)[0] == u"<Scanning...>");
     CHECK(f.dialog->status().text == u"Reading 1 / 2");
 
-    f.dialog->set_summary(0, park(), 7);
+    const save::SaveSummary summary = park();
+    f.dialog->set_summary(0, summary, 7);
     CHECK(f.dialog->row_lines(0)[0] == u"Hilltop");
     CHECK(f.dialog->row_lines(0)[1] == u"2 Sec, Season 3  10:00 am");
     CHECK(f.dialog->row_lines(0)[2] == u"40 visitors");

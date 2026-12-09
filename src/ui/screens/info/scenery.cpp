@@ -72,149 +72,149 @@ namespace rct3::ui::screens::info
 
     } // namespace
 
-    std::vector<usize> scenery_paint_slots(const SceneryFacts& facts)
+    std::vector<usize> scenery_paint_slots(const SceneryFacts* facts)
     {
         std::vector<usize> slots;
-        for (usize s = 0; s < facts.colours.size(); ++s)
+        for (usize s = 0; s < facts->colours.size(); ++s)
         {
-            if ((facts.colour_slots & (1U << s)) != 0)
+            if ((facts->colour_slots & (1U << s)) != 0)
                 slots.push_back(s);
         }
         return slots;
     }
 
-    std::vector<SceneryTabInfo> scenery_tabs(const SceneryFacts& facts)
+    std::vector<SceneryTabInfo> scenery_tabs(const SceneryFacts* facts)
     {
         // A changing room's tabs sit where an attraction's of the same kind do; its construction tab opens the pool
         // panel, as a tracked ride's opens its track's.
-        if (facts.pool)
+        if (facts->pool)
             return {
                 { SceneryTab::RoomDetails, 0, "Guest_Rides", "AttractionDetails_ViewHelp", false, { } },
                 { SceneryTab::RoomFinances, 1, "Attraction_Finances", "AttractionDetails_FinanceHelp", false, { } },
                 { SceneryTab::RoomThoughts, 2, "Guest_Thoughts", "AttractionDetails_ThoughtsHelp", false, { } },
-                { SceneryTab::RoomState, 4, facts.pool->open ? "Attraction_General_Open" : "Attraction_General_Closed", "AttractionDetails_StateChooserHelp", false, { } },
+                { SceneryTab::RoomState, 4, facts->pool->open ? "Attraction_General_Open" : "Attraction_General_Closed", "AttractionDetails_StateChooserHelp", false, { } },
                 { SceneryTab::RoomMode, 6, "Attraction_OpMode", "AttractionDetails_RideOpModeHelp", false, { } },
                 { SceneryTab::RoomConstruction, 7, "Attraction_Construction", "AttractionDetails_ConstructionHelp", true, { } },
                 { SceneryTab::RoomCustomers, 8, "Attraction_Customers", "AttractionDetails_CustomersHelp", false, { } },
                 { SceneryTab::RoomMaintenance, 10, "Attraction_Maintenance", "AttractionDetails_RideMaintenanceHelp", false, { } },
             };
         // An animal house's own tabs say so in their help, and its colours have an icon of their own.
-        std::vector<SceneryTabInfo> tabs { { SceneryTab::Destroy, 0, "Attraction_General_Delete", facts.house ? "AnimalShelterDeleteTT" : "ATE_TT_Demolish", true, { } } };
+        std::vector<SceneryTabInfo> tabs { { SceneryTab::Destroy, 0, "Attraction_General_Delete", facts->house ? "AnimalShelterDeleteTT" : "ATE_TT_Demolish", true, { } } };
         if (const std::vector<usize> slots = scenery_paint_slots(facts); !slots.empty())
         {
-            tabs.push_back({ SceneryTab::Colour, kColourSlot, facts.house ? "AnimalShelterColourSchemeIcon" : "Attraction_Colour", facts.house ? "AnimalShelterColourSchemeTT" : "Scenery_SetFlexiColours", false, { } });
+            tabs.push_back({ SceneryTab::Colour, kColourSlot, facts->house ? "AnimalShelterColourSchemeIcon" : "Attraction_Colour", facts->house ? "AnimalShelterColourSchemeTT" : "Scenery_SetFlexiColours", false, { } });
             SceneryTabInfo& colour = tabs.back();
             for (const usize s : slots)
             {
                 // A colour out of the range is shown as the first.
-                const i32 c = facts.colours.at(s);
+                const i32 c = facts->colours.at(s);
                 colour.paints.push_back(c >= 0 && c < kColourCount ? static_cast<usize>(c) : 0);
             }
         }
         i32 slot = kFirstBehaviourSlot;
-        if (facts.bin != nullptr)
+        if (facts->bin != nullptr)
             tabs.push_back({ SceneryTab::Bin, slot++, "Guest_Stats", "Bin_Statistics", false, { } });
-        if (facts.sign != nullptr)
+        if (facts->sign != nullptr)
             tabs.push_back({ SceneryTab::Sign, slot++, "Obj_Scenery", kSignOptions, false, { } });
-        if (facts.passport)
+        if (facts->passport)
             tabs.push_back({ SceneryTab::Passport, slot++, "Guest_Passport", kPassportSetup, false, { } });
-        if (facts.house)
+        if (facts->house)
         {
             tabs.push_back({ SceneryTab::HouseDetails, slot++, "AnimalShelterViewIcon", "AnimalShelterViewTT", false, { } });
             tabs.push_back({ SceneryTab::HouseFeeding, slot++, "AnimalShelterFeedingIcon", "AnimalShelterFeedingTimeTT", false, { } });
             tabs.push_back({ SceneryTab::HouseKeepers, slot++, "AnimalShelterKeeperIcon", "AnimalShelterKeeperTT", false, { } });
             tabs.push_back({ SceneryTab::HouseThoughts, slot++, "AnimalShelterPeepThoughtsIcon", "AnimalShelterPeepThoughtsTT", false, { } });
         }
-        if (!facts.list_icon.empty())
+        if (!facts->list_icon.empty())
         {
             tabs.push_back({ SceneryTab::Move, slot++, "Staff_MovePincerLarge", "Rct3pp_MoveSceneryHelp", true, { } });
-            tabs.push_back({ SceneryTab::Copy, slot++, facts.list_icon, "Rct3pp_CopySceneryHelp", true, { } });
+            tabs.push_back({ SceneryTab::Copy, slot++, facts->list_icon, "Rct3pp_CopySceneryHelp", true, { } });
         }
         return tabs;
     }
 
-    std::u16string scenery_name(const SceneryFacts& facts, const StringTable& strings)
+    std::u16string scenery_name(const SceneryFacts* facts, const StringTable* strings)
     {
-        if (facts.symbol.empty())
+        if (facts->symbol.empty())
             return { };
-        return std::u16string(strings.get_ignoring_case(std::string(kNamePrefix) + std::string(facts.symbol)));
+        return std::u16string(strings->get_ignoring_case(std::string(kNamePrefix) + std::string(facts->symbol)));
     }
 
-    InfoPage scenery_page(std::optional<SceneryTab> tab, const SceneryFacts& facts, const StringTable& strings)
+    InfoPage scenery_page(std::optional<SceneryTab> tab, const SceneryFacts* facts, const StringTable* strings)
     {
         InfoPage page;
         page.title = scenery_name(facts, strings);
-        if (tab == SceneryTab::Bin && facts.bin != nullptr)
+        if (tab == SceneryTab::Bin && facts->bin != nullptr)
         {
-            const save::model::BinState& bin = *facts.bin;
+            const save::model::BinState& bin = *facts->bin;
             const f32 full = bin.capacity > 0 ? std::clamp(bin.contents / bin.capacity, 0.0f, 1.0f) : 0.0f;
-            page.lines.push_back({ std::u16string(strings.get(kAmountFull)), ascii(std::format("{}%", std::lround(full * kPercent))), false, std::string(kAmountFull) });
-            std::u16string emptied(strings.get(kNeverEmptied));
+            page.lines.push_back({ std::u16string(strings->get(kAmountFull)), ascii(std::format("{}%", std::lround(full * kPercent))), false, std::string(kAmountFull) });
+            std::u16string emptied(strings->get(kNeverEmptied));
             if (bin.last_emptied)
             {
-                const save::model::CalendarDate date = save::model::GameClock::date_at(*bin.last_emptied, facts.zero_time);
-                emptied = std::u16string(strings.get(std::format("{}{}", kMonth, date.month)));
+                const save::model::CalendarDate date = save::model::GameClock::date_at(*bin.last_emptied, facts->zero_time);
+                emptied = std::u16string(strings->get(std::format("{}{}", kMonth, date.month)));
                 emptied += u", ";
-                emptied += strings.get(kYear);
+                emptied += strings->get(kYear);
                 emptied += ascii(std::format(" {}", date.year + 1));
             }
-            page.lines.push_back({ std::u16string(strings.get(kLastEmptied)), std::move(emptied), false, std::string(kLastEmptied) });
+            page.lines.push_back({ std::u16string(strings->get(kLastEmptied)), std::move(emptied), false, std::string(kLastEmptied) });
         }
-        else if (tab == SceneryTab::Sign && facts.sign != nullptr)
+        else if (tab == SceneryTab::Sign && facts->sign != nullptr)
         {
-            page.heading = strings.get(kSignOptions);
-            const std::u16string words = facts.sign->kind == 1 ? std::u16string(strings.get(kNoEntry)) : strings::to_utf16(facts.sign->text);
+            page.heading = strings->get(kSignOptions);
+            const std::u16string words = facts->sign->kind == 1 ? std::u16string(strings->get(kNoEntry)) : strings::to_utf16(facts->sign->text);
             page.lines.push_back({ words, { }, false });
         }
-        else if (tab == SceneryTab::Passport && facts.passport)
+        else if (tab == SceneryTab::Passport && facts->passport)
         {
             // The stamps a passport needs over the gift given for them, the same for every post in the park.
-            const PassportFacts& passport = *facts.passport;
-            page.heading = strings.get(kPassportSetup);
-            page.controls.push_back({ .id = kPassportStampsControl, .name = std::string(kStampsNeeded), .kind = InfoControlKind::Number, .label = std::u16string(strings.get(kStampsNeeded)), .value = std::clamp(passport.stamps_for_gift, 1, passport.most_stamps), .minimum = 1, .maximum = passport.most_stamps });
-            InfoControl& gift = page.controls.emplace_back(InfoControl { .id = kPassportGiftControl, .name = std::string(kChooseGift), .kind = InfoControlKind::Choice, .label = std::u16string(strings.get(kChooseGift)), .value = passport.gift, .enabled = !passport.gifts.empty() });
+            const PassportFacts& passport = *facts->passport;
+            page.heading = strings->get(kPassportSetup);
+            page.controls.push_back({ .id = kPassportStampsControl, .name = std::string(kStampsNeeded), .kind = InfoControlKind::Number, .label = std::u16string(strings->get(kStampsNeeded)), .value = std::clamp(passport.stamps_for_gift, 1, passport.most_stamps), .minimum = 1, .maximum = passport.most_stamps });
+            InfoControl& gift = page.controls.emplace_back(InfoControl { .id = kPassportGiftControl, .name = std::string(kChooseGift), .kind = InfoControlKind::Choice, .label = std::u16string(strings->get(kChooseGift)), .value = passport.gift, .enabled = !passport.gifts.empty() });
             for (const std::string_view g : passport.gifts)
-                gift.items.push_back(std::u16string(strings.get(g)));
+                gift.items.push_back(std::u16string(strings->get(g)));
         }
-        else if (tab == SceneryTab::HouseDetails && facts.house)
+        else if (tab == SceneryTab::HouseDetails && facts->house)
         {
-            page.heading = strings.get("Rct3pp_HouseSpecies");
-            for (const std::string_view kind : facts.house->species)
-                page.lines.push_back({ .label = std::u16string(strings.get_ignoring_case(kind)), .value = { }, .name = std::string(kind) });
-            page.controls.push_back({ .id = kHouseLocateControl, .name = "CenterInViewIcon", .kind = InfoControlKind::Button, .icon = "CenterInViewIcon", .help = std::u16string(strings.get("AnimalShelterCameraTT")) });
+            page.heading = strings->get("Rct3pp_HouseSpecies");
+            for (const std::string_view kind : facts->house->species)
+                page.lines.push_back({ .label = std::u16string(strings->get_ignoring_case(kind)), .value = { }, .name = std::string(kind) });
+            page.controls.push_back({ .id = kHouseLocateControl, .name = "CenterInViewIcon", .kind = InfoControlKind::Button, .icon = "CenterInViewIcon", .help = std::u16string(strings->get("AnimalShelterCameraTT")) });
         }
-        else if (tab == SceneryTab::HouseFeeding && facts.house)
+        else if (tab == SceneryTab::HouseFeeding && facts->house)
         {
-            InfoControl& schedule = page.controls.emplace_back(InfoControl { .id = kHouseScheduleControl, .name = "AnimalShelterFeedingListLabel", .kind = InfoControlKind::Choice, .label = std::u16string(strings.get("AnimalShelterFeedingListLabel")), .value = std::to_underlying(facts.house->schedule), .help = std::u16string(strings.get("AnimalShelterFeedingIntervalTT")) });
+            InfoControl& schedule = page.controls.emplace_back(InfoControl { .id = kHouseScheduleControl, .name = "AnimalShelterFeedingListLabel", .kind = InfoControlKind::Choice, .label = std::u16string(strings->get("AnimalShelterFeedingListLabel")), .value = std::to_underlying(facts->house->schedule), .help = std::u16string(strings->get("AnimalShelterFeedingIntervalTT")) });
             for (const std::string_view often : { "AnimalShelterFeedingInterval_Infrequent", "AnimalShelterFeedingInterval_Normal", "AnimalShelterFeedingInterval_Often" })
-                schedule.items.push_back(std::u16string(strings.get(often)));
-            std::u16string cost(strings.get("ASCFoodCostsLabel"));
+                schedule.items.push_back(std::u16string(strings->get(often)));
+            std::u16string cost(strings->get("ASCFoodCostsLabel"));
             if (const auto mark = cost.find(u'#'); mark != std::u16string::npos)
-                cost.replace(mark, 1, money_text(facts.house->currency, simulation::kAnimalRates.food));
+                cost.replace(mark, 1, money_text(&facts->house->currency, simulation::kAnimalRates.food));
             page.lines.push_back({ .label = std::move(cost), .value = { }, .name = "ASCFoodCostsLabel" });
-            page.controls.push_back({ .id = kHouseCallKeeperControl, .name = "Staff_JobIsAnimalKeeperIcon", .kind = InfoControlKind::Button, .icon = "Staff_JobIsAnimalKeeperIcon", .help = std::u16string(strings.get("AnimalShelterFeedingCallKeeperTT")) });
+            page.controls.push_back({ .id = kHouseCallKeeperControl, .name = "Staff_JobIsAnimalKeeperIcon", .kind = InfoControlKind::Button, .icon = "Staff_JobIsAnimalKeeperIcon", .help = std::u16string(strings->get("AnimalShelterFeedingCallKeeperTT")) });
         }
-        else if (tab == SceneryTab::HouseKeepers && facts.house)
+        else if (tab == SceneryTab::HouseKeepers && facts->house)
         {
-            for (const std::u16string& keeper : facts.house->keepers)
+            for (const std::u16string& keeper : facts->house->keepers)
                 page.lines.push_back({ .label = keeper, .value = { } });
-            if (facts.house->keepers.empty())
-                page.note = strings.get("Rct3pp_HouseNoKeepers");
+            if (facts->house->keepers.empty())
+                page.note = strings->get("Rct3pp_HouseNoKeepers");
         }
-        else if (tab == SceneryTab::HouseThoughts && facts.house)
+        else if (tab == SceneryTab::HouseThoughts && facts->house)
         {
-            for (const HouseThought& t : facts.house->thoughts)
-                page.lines.push_back(animal_thought_line(t.thought, t.animal, strings));
-            if (facts.house->thoughts.empty())
-                page.note = strings.get("Rct3pp_HouseNoThoughts");
+            for (const HouseThought& t : facts->house->thoughts)
+                page.lines.push_back(animal_thought_line(&t.thought, t.animal, strings));
+            if (facts->house->thoughts.empty())
+                page.note = strings->get("Rct3pp_HouseNoThoughts");
         }
-        else if (facts.pool)
+        else if (facts->pool)
         {
-            const PoolComplexFacts& pool = *facts.pool;
-            const std::u16string complex = pool.name.empty() ? std::u16string(strings.get(kPoolDefaultName)) : pool.name;
+            const PoolComplexFacts& pool = *facts->pool;
+            const std::u16string complex = pool.name.empty() ? std::u16string(strings->get(kPoolDefaultName)) : pool.name;
             page.title = complex;
-            const auto text = [&](std::string_view key) { return std::u16string(strings.get(key)); };
-            const auto money = [&](i64 amount) { return money_text(pool.currency, units::Money { amount }); };
+            const auto text = [&](std::string_view key) { return std::u16string(strings->get(key)); };
+            const auto money = [&](i64 amount) { return money_text(&pool.currency, units::Money { amount }); };
             const auto line = [&](std::string_view key, std::u16string value) { page.lines.push_back({ text(key), std::move(value), false, std::string(key) }); };
             const auto button = [&](i32 id, std::string_view icon, std::string_view help, bool beside, bool enabled = true) { page.controls.push_back({ .id = id, .name = std::string(icon), .kind = InfoControlKind::Button, .icon = std::string(icon), .enabled = enabled, .beside = beside, .help = text(help) }); };
             const auto choice = [&](i32 id, std::string_view key, std::span<const std::string_view> items, i32 value, bool beside = false) {
@@ -239,7 +239,7 @@ namespace rct3::ui::screens::info
                 page.controls.push_back({ .id = 0, .name = std::string(kRoomName), .kind = InfoControlKind::Text, .maximum = kLongestAttractionName, .text = room, .enabled = false, .width = kNameWidth });
                 page.controls.push_back({ .id = kPoolNameControl, .name = std::string(kPoolName), .kind = InfoControlKind::Text, .maximum = kLongestAttractionName, .text = complex, .beside = true, .width = kNameWidth, .help = text(kPoolName) });
                 const std::string people = pool.people <= 4 ? std::format("{}{}", kPeopleIn, pool.people) : std::format("{}X", kPeopleIn);
-                page.controls.push_back({ .name = "status", .kind = InfoControlKind::Words, .label = pool.open ? numbered(strings.get(people), pool.people) : text("AttractionStatusClosed") });
+                page.controls.push_back({ .name = "status", .kind = InfoControlKind::Words, .label = pool.open ? numbered(strings->get(people), pool.people) : text("AttractionStatusClosed") });
                 button(kPoolDeleteRoomControl, "Attraction_General_Delete", "TT_AttractionDialogIconDestroyChangingRoomButton", false);
                 button(kPoolDeleteComplexControl, "GUI2_DeleteSelection", "TT_AttractionDialogIconDestroyPoolComplexButton", true);
                 // shortcut: a complex cannot be kept as a design yet, so its button is greyed; enable it once pool
@@ -275,7 +275,7 @@ namespace rct3::ui::screens::info
             else if (tab == SceneryTab::RoomThoughts)
             {
                 // With none yet, an empty line keeps the paper the thoughts go on.
-                add_thoughts(page, pool.thoughts, strings);
+                add_thoughts(&page, pool.thoughts, strings);
                 if (page.lines.empty())
                     page.lines.push_back({ });
             }
@@ -291,7 +291,7 @@ namespace rct3::ui::screens::info
                 const auto timed = [&](i32 id, i32 value, i32 least, i32 most, i32 step, std::string_view one, std::string_view many) {
                     const auto [label, help] = setting(id);
                     value = std::clamp(value, least, most);
-                    page.controls.push_back({ .id = id, .name = std::string(label), .kind = InfoControlKind::Number, .label = text(label), .value = value, .minimum = least, .maximum = most, .step = step, .shown = numbered(strings.get(value == 1 ? one : many), value), .enabled = pool.machines, .help = text(help) });
+                    page.controls.push_back({ .id = id, .name = std::string(label), .kind = InfoControlKind::Number, .label = text(label), .value = value, .minimum = least, .maximum = most, .step = step, .shown = numbered(strings->get(value == 1 ? one : many), value), .enabled = pool.machines, .help = text(help) });
                 };
                 const auto least_frequency = static_cast<i32>(park::pools::kLeastWaveFrequency);
                 const auto most_frequency = static_cast<i32>(park::pools::kMostWaveFrequency);
@@ -304,7 +304,7 @@ namespace rct3::ui::screens::info
             {
                 // shortcut: rooms are not measured an hour at a time, nor rated, nor dated, so the rate, popularity
                 // and satisfaction are nothing and the room was built this year; fill them in as pools gain them.
-                line("AttractionCustomersDialogLabel_Customers", numbered(strings.get(kPerHour), 0));
+                line("AttractionCustomersDialogLabel_Customers", numbered(strings->get(kPerHour), 0));
                 line("AttractionCustomersDialogLabel_Popularity", u"0%");
                 line("AttractionCustomersDialogLabel_Satisfaction", u"0%");
                 page.lines.push_back({ });

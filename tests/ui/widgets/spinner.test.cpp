@@ -41,7 +41,7 @@ namespace
         {
             KeyboardState k;
             k.presses = std::move(presses);
-            desktop.update({ { 200, 200 }, false, true }, k);
+            desktop.update({ { 200, 200 }, false, true }, &k);
         }
     };
 } // namespace

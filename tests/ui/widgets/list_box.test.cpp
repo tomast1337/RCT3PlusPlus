@@ -53,7 +53,7 @@ namespace
         {
             KeyboardState k;
             k.presses.push_back({ key, false, false, character });
-            desktop.update({ { 200, 200 }, false, true }, k);
+            desktop.update({ { 200, 200 }, false, true }, &k);
         }
     };
 } // namespace

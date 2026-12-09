@@ -140,7 +140,7 @@ namespace rct3::ui::screens::build
     class PoolPanel : public Widget
     {
     public:
-        PoolPanel(std::string name, PoolPanelStyle style, const StringTable& strings);
+        PoolPanel(std::string name, PoolPanelStyle style, const StringTable* strings);
 
         /// Opens the panel with the `extras`, `rooms` and `stairs` (the ways between levels) to pick from, on the
         /// page last out (the editor's at first) or on `page`, the editor's tool out.
@@ -176,7 +176,7 @@ namespace rct3::ui::screens::build
             return follow_->on;
         }
         /// Which of the paths page's controls can be used, and which of them picks the slope chosen.
-        void set_path_controls(const std::array<bool, kPoolPathControls>& usable, usize slope_control)
+        void set_path_controls(std::array<bool, kPoolPathControls> usable, usize slope_control)
         {
             path_usable_ = usable;
             path_slope_ = slope_control;

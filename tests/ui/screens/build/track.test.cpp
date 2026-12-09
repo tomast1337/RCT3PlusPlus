@@ -24,7 +24,8 @@ namespace
 
         Fixture()
         {
-            panel = &desktop.root().add<ConstructionPanel>("construction", game_skins::construction_panel_style(kGamePalette), std::array<std::u16string, cp::kToggles> { u"Chain", u"Enclosed", u"Water", u"Wide", u"Booster" }, u"Demolish");
+            const auto construction_panel_style_2 = game_skins::construction_panel_style(&kGamePalette);
+            panel = &desktop.root().add<ConstructionPanel>("construction", &construction_panel_style_2, std::array<std::u16string, cp::kToggles> { u"Chain", u"Enclosed", u"Water", u"Wide", u"Booster" }, u"Demolish");
             desktop.layout({ 0, 0, 1280, 720 });
             desktop.update({ });
         }
@@ -118,7 +119,7 @@ TEST_CASE("the rows of curves and slopes sit side by side in the strip")
 TEST_CASE("each button shows the picture of its state, banks not offered left out")
 {
     Fixture f;
-    const auto style = game_skins::construction_panel_style(kGamePalette);
+    const auto style = game_skins::construction_panel_style(&kGamePalette);
     f.panel->show(straight());
     CHECK(f.panel->curve_button(3).icon == icon_skin(style.curves.at(3), IconState::On));
     CHECK(f.panel->curve_button(0).icon == icon_skin(style.curves.at(0), IconState::Dis));
@@ -337,7 +338,7 @@ TEST_CASE("a setting shows only for a piece that has it, a step of its size is h
 TEST_CASE("the cars' facing takes the next toggle slot and is heard")
 {
     Fixture f;
-    const auto style = game_skins::construction_panel_style(kGamePalette);
+    const auto style = game_skins::construction_panel_style(&kGamePalette);
     ConstructionView v = straight();
     v.toggles = { IconState::Off, std::nullopt, std::nullopt, std::nullopt, std::nullopt };
     f.panel->show(v);
@@ -371,7 +372,7 @@ TEST_CASE("a piece that cannot go on is greyed in its place, its marks too, and 
 TEST_CASE("the heights button turns over, unless the view menu shows every ride's heights")
 {
     Fixture f;
-    const auto style = game_skins::construction_panel_style(kGamePalette);
+    const auto style = game_skins::construction_panel_style(&kGamePalette);
     f.panel->heights_help = u"Heights";
     f.panel->heights_locked_help = u"Locked";
     ConstructionView v = straight();
@@ -403,7 +404,7 @@ TEST_CASE("a new stretch button pushes the list right")
 TEST_CASE("the split button shows the picture of its state, right of the new stretch button, and is heard")
 {
     Fixture f;
-    const auto style = game_skins::construction_panel_style(kGamePalette);
+    const auto style = game_skins::construction_panel_style(&kGamePalette);
     ConstructionView v = straight();
     f.panel->show(v);
     CHECK_FALSE(f.panel->split_button().visible);

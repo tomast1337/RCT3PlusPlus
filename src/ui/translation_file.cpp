@@ -16,24 +16,24 @@ namespace rct3::ui
     namespace
     {
 
-        std::expected<void, std::string> add_group(StringTable& table, const config::Json& group, const std::string& prefix, i32 depth)
+        std::expected<void, std::string> add_group(StringTable* table, const config::Json* group, const std::string* prefix, i32 depth)
         {
             if (depth > kMaxTranslationDepth)
-                return std::unexpected(std::format("{}: groups nested too deep", prefix));
-            for (const auto& [name, value] : group.items())
+                return std::unexpected(std::format("{}: groups nested too deep", *prefix));
+            for (const auto& [name, value] : group->items())
             {
                 if (name.empty())
-                    return std::unexpected(std::format("{}: empty name", prefix.empty() ? std::string("top") : prefix));
-                const std::string key = prefix.empty() ? name : std::format("{}_{}", prefix, name);
+                    return std::unexpected(std::format("{}: empty name", prefix->empty() ? std::string("top") : *prefix));
+                const std::string key = prefix->empty() ? name : std::format("{}_{}", *prefix, name);
                 if (value.is_string())
                 {
-                    if (table.contains(key))
+                    if (table->contains(key))
                         return std::unexpected(std::format("{}: given twice", key));
-                    table.add(key, strings::to_utf16(value.get_ref<const std::string&>()));
+                    table->add(key, strings::to_utf16(value.get_ref<const std::string&>()));
                 }
                 else if (value.is_object())
                 {
-                    if (auto added = add_group(table, value, key, depth + 1); !added)
+                    if (auto added = add_group(table, &value, &key, depth + 1); !added)
                         return added;
                 }
                 else
@@ -43,13 +43,14 @@ namespace rct3::ui
         }
 
         // Adds the strings in `text`. A key `table` already has fails: it is in another file, or twice in this one.
-        std::expected<void, std::string> add_translation(StringTable& table, std::string_view text)
+        std::expected<void, std::string> add_translation(StringTable* table, std::string_view text)
         {
             std::vector<config::FileProblem> problems;
             const auto json = config::parse_json_object(text, problems);
             if (!json)
                 return std::unexpected(problems.empty() ? std::string("not JSON") : problems.front().message);
-            return add_group(table, *json, { }, 0);
+            const std::string text_2;
+            return add_group(table, &*json, &text_2, 0);
         }
 
     } // namespace
@@ -57,7 +58,7 @@ namespace rct3::ui
     std::expected<StringTable, std::string> parse_translation(std::string_view text)
     {
         StringTable table;
-        if (auto added = add_translation(table, text); !added)
+        if (auto added = add_translation(&table, text); !added)
             return std::unexpected(added.error());
         return table;
     }
@@ -76,7 +77,7 @@ namespace rct3::ui
         {
             if (!file.path.starts_with(folder) || !file.path.ends_with(".json"))
                 continue;
-            if (auto added = add_translation(table, assets::as_text(file.bytes)); !added)
+            if (auto added = add_translation(&table, assets::as_text(file.bytes)); !added)
                 return std::unexpected(std::format("{}: {}", file.path, added.error()));
         }
         return table;
@@ -90,7 +91,7 @@ namespace rct3::ui
         auto base = load_translation(kOwnBaseLanguage);
         if (!base)
             return base;
-        table->merge(*base);
+        table->merge(&*base);
         return table;
     }
 

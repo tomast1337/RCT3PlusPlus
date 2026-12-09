@@ -83,9 +83,9 @@ namespace rct3::ui::screens::info
     };
 
     /// A line of a guest's thought about the animal `animal`: who had it and what they thought.
-    [[nodiscard]] InfoLine animal_thought_line(const simulation::AnimalThought& thought, std::u16string_view animal, const StringTable& strings);
+    [[nodiscard]] InfoLine animal_thought_line(const simulation::AnimalThought* thought, std::u16string_view animal, const StringTable* strings);
 
-    [[nodiscard]] InfoPage animal_page(AnimalTab tab, const AnimalFacts& facts, const StringTable& strings);
+    [[nodiscard]] InfoPage animal_page(AnimalTab tab, const AnimalFacts* facts, const StringTable* strings);
 
     /// A toy lying in an enclosure, as its window shows it.
     struct ToyFacts
@@ -96,6 +96,6 @@ namespace rct3::ui::screens::info
     };
 
     /// The window of a toy: its name, its condition, and a button that takes it away.
-    [[nodiscard]] InfoPage toy_page(const ToyFacts& facts, const StringTable& strings);
+    [[nodiscard]] InfoPage toy_page(const ToyFacts* facts, const StringTable* strings);
 
 } // namespace rct3::ui::screens::info

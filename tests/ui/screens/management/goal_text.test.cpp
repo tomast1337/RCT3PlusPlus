@@ -92,7 +92,7 @@ TEST_CASE("a goal reads as what is asked with its target, then when it is checke
     SUBCASE("money, and a loan to repay without a target")
     {
         const Condition income { .kind = ConditionKind::RideIncome, .value = 12345 };
-        CHECK(goal_text(&income, &s, &kUnits, &kNoNames).asked == u"Ride money: " + money_text(kUnits.currency, units::Money { 12345 }));
+        CHECK(goal_text(&income, &s, &kUnits, &kNoNames).asked == u"Ride money: " + money_text(&kUnits.currency, units::Money { 12345 }));
         const Condition loan { .kind = ConditionKind::RepayLoan };
         CHECK(goal_text(&loan, &s, &kUnits, &kNoNames).asked == u"Pay off");
     }

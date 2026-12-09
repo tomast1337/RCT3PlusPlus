@@ -56,7 +56,7 @@ namespace rct3::ui::widgets
     {
     public:
         /// Centred on the desktop at `width` x `height`.
-        Window(std::string name, const WindowStyle& style, f32 width, f32 height);
+        Window(std::string name, WindowStyle style, f32 width, f32 height);
 
         std::u16string title;
         std::string icon; ///< Skin in the frame's top-left corner, if any

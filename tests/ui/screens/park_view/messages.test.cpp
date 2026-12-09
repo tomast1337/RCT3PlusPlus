@@ -29,8 +29,8 @@ namespace
 
         Fixture()
         {
-            drawer = &desktop.root().add<MessageDrawer>("messages", game_skins::message_drawer_style(kGamePalette), strings);
-            bar = &desktop.root().add<ParkBar>("bar", game_skins::park_bar_style(kGamePalette), strings);
+            drawer = &desktop.root().add<MessageDrawer>("messages", game_skins::message_drawer_style(&kGamePalette), &strings);
+            bar = &desktop.root().add<ParkBar>("bar", game_skins::park_bar_style(&kGamePalette), &strings);
             desktop.layout({ 0, 0, 1000, 700 });
             desktop.update({ });
         }
@@ -41,7 +41,8 @@ namespace
             for (f32 t = 0; t < seconds; t += step)
             {
                 desktop.layout({ 0, 0, 1000, 700 });
-                desktop.update({ { 900, 650 }, false }, { }, { units::Seconds { step }, nullptr });
+                const KeyboardState keyboard_state;
+                desktop.update({ { 900, 650 }, false }, &keyboard_state, { units::Seconds { step }, nullptr });
             }
         }
 
@@ -55,8 +56,9 @@ namespace
         void press(Point p)
         {
             desktop.layout({ 0, 0, 1000, 700 });
-            desktop.update({ p, true }, { }, { units::Seconds { 0.1f }, nullptr });
-            desktop.update({ p, false }, { }, { units::Seconds { 0.1f }, nullptr });
+            const KeyboardState keyboard_state_2;
+            desktop.update({ p, true }, &keyboard_state_2, { units::Seconds { 0.1f }, nullptr });
+            desktop.update({ p, false }, &keyboard_state_2, { units::Seconds { 0.1f }, nullptr });
         }
     };
 } // namespace
@@ -70,13 +72,13 @@ TEST_CASE("a message's text fills in its subject's name, or leaves the name out"
     simulation::park::ParkMessage m;
     m.text_key = "Opened";
     m.subject_name = "Big Wheel";
-    CHECK(message_text(m, strings) == u"New attraction: Big Wheel");
+    CHECK(message_text(&m, &strings) == u"New attraction: Big Wheel");
     m.subject_name.clear();
-    CHECK(message_text(m, strings) == u"New attraction");
+    CHECK(message_text(&m, &strings) == u"New attraction");
     m.text_key = "Warned";
-    CHECK(message_text(m, strings) == u"Soon the test is due");
+    CHECK(message_text(&m, &strings) == u"Soon the test is due");
     m.text_key = "Plain";
-    CHECK(message_text(m, strings) == u"100% fun");
+    CHECK(message_text(&m, &strings) == u"100% fun");
 }
 
 TEST_CASE("a firework display that keeps its default name is called by it")
@@ -87,11 +89,11 @@ TEST_CASE("a firework display that keeps its default name is called by it")
     simulation::park::ParkMessage m;
     m.text_key = "FireworkDisplay_AboutToStart";
     m.subject_name = "%ME%";
-    CHECK(message_text(m, strings) == u"Show: Night Show begins.");
+    CHECK(message_text(&m, &strings) == u"Show: Night Show begins.");
     m.subject_name = "%ME% 2";
-    CHECK(message_text(m, strings) == u"Show: Night Show 2 begins.");
+    CHECK(message_text(&m, &strings) == u"Show: Night Show 2 begins.");
     m.subject_name = "Finale";
-    CHECK(message_text(m, strings) == u"Show: Finale begins.");
+    CHECK(message_text(&m, &strings) == u"Show: Finale begins.");
 }
 
 TEST_CASE("a message about a ride or stall with its default name names its kind and number")
@@ -108,12 +110,12 @@ TEST_CASE("a message about a ride or stall with its default name names its kind 
     messages.list.push_back({ .text_key = "StillBroken", .subject = 7, .subject_name = "%ME% 1" });     // Posted with the name as stored
     messages.list.push_back({ .text_key = "StillBroken", .subject = 8 });                               // Posted without a name
     messages.list.push_back({ .text_key = "StillBroken", .subject = 7, .subject_name = "Old Horses" }); // Named before a rename
-    name_subjects(messages, rides, stalls, strings);
-    CHECK(message_text(messages.list[0], strings) == u"Carousel 1 is still out of order.");
-    CHECK(message_text(messages.list[1], strings) == u"Sweets 2 is still out of order.");
-    CHECK(message_text(messages.list[2], strings) == u"Old Horses is still out of order.");
+    name_subjects(&messages, rides, stalls, &strings);
+    CHECK(message_text(&messages.list[0], &strings) == u"Carousel 1 is still out of order.");
+    CHECK(message_text(&messages.list[1], &strings) == u"Sweets 2 is still out of order.");
+    CHECK(message_text(&messages.list[2], &strings) == u"Old Horses is still out of order.");
     for (const simulation::park::ParkMessage& m : messages.list)
-        CHECK(message_text(m, strings).find(u'%') == std::u16string::npos);
+        CHECK(message_text(&m, &strings).find(u'%') == std::u16string::npos);
 }
 
 TEST_CASE("a message's text fills in a second name")
@@ -121,7 +123,7 @@ TEST_CASE("a message's text fills in a second name")
     StringTable strings;
     strings.add("Born", u"%NAME% has given birth to %NAME2%!");
     simulation::park::ParkMessage m { .text_key = "Born", .subject_name = "Zoe the Zebu", .other_name = "Zack the Zebu Jr" };
-    CHECK(message_text(m, strings) == u"Zoe the Zebu has given birth to Zack the Zebu Jr!");
+    CHECK(message_text(&m, &strings) == u"Zoe the Zebu has given birth to Zack the Zebu Jr!");
 }
 
 TEST_CASE("a message's other field is filled from its field key")
@@ -130,7 +132,7 @@ TEST_CASE("a message's other field is filled from its field key")
     strings.add("Broken", u"%NAME% broke down (%KIND%)");
     strings.add("Jammed", u"doors jammed");
     simulation::park::ParkMessage m { .text_key = "Broken", .subject_name = "Big Wheel", .field_key = "Jammed" };
-    CHECK(message_text(m, strings) == u"Big Wheel broke down (doors jammed)");
+    CHECK(message_text(&m, &strings) == u"Big Wheel broke down (doors jammed)");
 }
 
 TEST_CASE("a message's number fills its %d")
@@ -138,7 +140,7 @@ TEST_CASE("a message's number fills its %d")
     StringTable strings;
     strings.add("Crashed", u"A crash on %NAME% has injured %d people!");
     simulation::park::ParkMessage m { .text_key = "Crashed", .subject_name = "Big Dipper", .number = 16 };
-    CHECK(message_text(m, strings) == u"A crash on Big Dipper has injured 16 people!");
+    CHECK(message_text(&m, &strings) == u"A crash on Big Dipper has injured 16 people!");
 }
 
 TEST_CASE("an award's message is named by the award, a fine's too")
@@ -149,22 +151,22 @@ TEST_CASE("an award's message is named by the award, a fine's too")
     strings.add("Award_Best_Toilets", u"Best Toilets");
     strings.add("Award_Most_Untidy", u"Most Untidy");
     const simulation::park::ParkMessage won { .text_key = std::string(simulation::award_message(11)), .award = 11 };
-    CHECK(message_text(won, strings) == u"Won: Best Toilets");
+    CHECK(message_text(&won, &strings) == u"Won: Best Toilets");
     const simulation::park::ParkMessage fined { .text_key = std::string(simulation::award_message(1)), .award = 1 };
-    CHECK(message_text(fined, strings) == u"Fined: Most Untidy");
+    CHECK(message_text(&fined, &strings) == u"Fined: Most Untidy");
     CHECK(simulation::award_name(simulation::kAwardKinds).empty());
 }
 
 TEST_CASE("every message has an icon for its kind; only an award's leads somewhere by itself")
 {
     StringTable strings;
-    const MessageDrawerStyle style = game_skins::message_drawer_style(kGamePalette);
+    const MessageDrawerStyle style = game_skins::message_drawer_style(&kGamePalette);
     simulation::park::ParkMessages messages;
     simulation::park::post(messages, { .text_key = "Award_Award", .award = 11 });
     simulation::park::post(messages, { .text_key = "ObjectiveMessage_WeekWarning" });
     simulation::park::post(messages, { .text_key = "Thought_PI_Park_Litter1" });
     simulation::park::post(messages, { .text_key = "RideFixedMessage", .subject = 7 });
-    const std::vector<DrawerMessage> shown = drawer_messages(messages, strings, style);
+    const std::vector<DrawerMessage> shown = drawer_messages(&messages, &strings, &style);
     REQUIRE(shown.size() == 4);
     CHECK(shown[0].icon == style.award);
     CHECK(shown[0].clickable);
@@ -178,11 +180,11 @@ TEST_CASE("every message has an icon for its kind; only an award's leads somewhe
 TEST_CASE("a message telling a thought has the thought's face; others have none")
 {
     StringTable strings;
-    const MessageDrawerStyle style = game_skins::message_drawer_style(kGamePalette);
+    const MessageDrawerStyle style = game_skins::message_drawer_style(&kGamePalette);
     simulation::park::ParkMessages messages;
     simulation::park::post(messages, { .text_key = "Thought_PI_Stall_TooExpensive1", .subject = 3 });
     simulation::park::post(messages, { .text_key = "RideFixedMessage", .subject = 7 });
-    const std::vector<DrawerMessage> shown = drawer_messages(messages, strings, style);
+    const std::vector<DrawerMessage> shown = drawer_messages(&messages, &strings, &style);
     REQUIRE(shown.size() == 2);
     CHECK(shown[0].mood == mood_icon(Mood::Sad));
     CHECK(shown[1].mood.empty());
@@ -231,9 +233,10 @@ TEST_CASE("dragging sets where the drawer rests; a double press opens or closes 
     f.post(1);
     const Rect b = f.bar->rect();
     const Point notch { b.x0 + park_bar::kLeftWidth + 19, b.y1 - 4 };
-    f.desktop.update({ notch, true }, { }, { units::Seconds { 1 }, nullptr });
-    f.desktop.update({ { notch.x, notch.y + 100 }, true }, { }, { units::Seconds { 0.1f }, nullptr });
-    f.desktop.update({ { notch.x, notch.y + 100 }, false }, { }, { units::Seconds { 0.1f }, nullptr });
+    const KeyboardState keyboard_state;
+    f.desktop.update({ notch, true }, &keyboard_state, { units::Seconds { 1 }, nullptr });
+    f.desktop.update({ { notch.x, notch.y + 100 }, true }, &keyboard_state, { units::Seconds { 0.1f }, nullptr });
+    f.desktop.update({ { notch.x, notch.y + 100 }, false }, &keyboard_state, { units::Seconds { 0.1f }, nullptr });
     const f32 dragged = f.drawer->height();
     CHECK(dragged == doctest::Approx(message_drawer::kClosed + 100).epsilon(0.05));
     f.post(1);

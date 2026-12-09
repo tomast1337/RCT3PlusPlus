@@ -77,7 +77,8 @@ namespace
     // The round panel in a corner, with a page of lines so the strip shows. Its style picks the look.
     void draw_info_panel(ui::DrawContext& context, PanelLook look, ui::Rect view)
     {
-        ui::screens::info::InfoPanelStyle style = ui::game_skins::info_panel_style({ });
+        const ui::Palette palette;
+        ui::screens::info::InfoPanelStyle style = ui::game_skins::info_panel_style(&palette);
         style.look = look;
         ui::Desktop desktop;
         auto& panel = desktop.root().add<ui::screens::info::InfoPanel>("info", style);
@@ -92,7 +93,7 @@ namespace
     void draw_skin_at(ui::DrawContext& context, std::string_view skin, std::initializer_list<ui::Rect> rects)
     {
         for (const ui::Rect& r : rects)
-            ui::skin::draw_skin(context.list, context.skins.find(skin), r);
+            ui::skin::draw_skin(&context.list, context.skins.find(skin), r);
     }
 
     void draw_lozenges(ui::DrawContext& context, PanelLook, ui::Rect)
@@ -170,7 +171,7 @@ namespace
                 y += row + 8;
                 row = 0;
             }
-            ui::skin::draw_skin(context.list, skin, { x, y, x + w, y + h });
+            ui::skin::draw_skin(&context.list, skin, { x, y, x + w, y + h });
             x += w + 8;
             row = std::max(row, h);
         }
@@ -219,7 +220,9 @@ namespace
     void draw_message_drawer(ui::DrawContext& context, PanelLook, ui::Rect)
     {
         // Pulled down far enough to show the back repeated three times.
-        ui::screens::park_view::draw_drawer_frame(context, ui::game_skins::message_drawer_style({ }), { 8, 8, 8 + ui::screens::park_view::message_drawer::kWidth, 155 });
+        const ui::Palette palette_2;
+        const auto message_drawer_style_2 = ui::game_skins::message_drawer_style(&palette_2);
+        ui::screens::park_view::draw_drawer_frame(&context, &message_drawer_style_2, { 8, 8, 8 + ui::screens::park_view::message_drawer::kWidth, 155 });
     }
 
     void draw_window(ui::DrawContext& context, const ui::widgets::WindowStyle& style, ui::Rect view)
@@ -234,18 +237,21 @@ namespace
 
     void draw_mini_window(ui::DrawContext& context, PanelLook, ui::Rect view)
     {
-        draw_window(context, ui::game_skins::mini_window_style({ }), view);
+        const ui::Palette palette_3;
+        draw_window(context, ui::game_skins::mini_window_style(&palette_3), view);
     }
 
     void draw_main_window(ui::DrawContext& context, PanelLook, ui::Rect view)
     {
-        draw_window(context, ui::game_skins::window_style({ }), view);
+        const ui::Palette palette_4;
+        draw_window(context, ui::game_skins::window_style(&palette_4), view);
     }
 
     // The window's body alone, without its frame, so its fine lines are not lost in the frame's score.
     void draw_window_background(ui::DrawContext& context, PanelLook, ui::Rect view)
     {
-        ui::widgets::WindowStyle style = ui::game_skins::window_style({ });
+        const ui::Palette palette_5;
+        ui::widgets::WindowStyle style = ui::game_skins::window_style(&palette_5);
         style.frame.clear();
         style.frame_unfocused.clear();
         draw_window(context, style, view);
@@ -353,7 +359,7 @@ namespace
         ui::skin::SkinLibrary skins = assets.skins;
         if (look == PanelLook::Coded)
         {
-            for (ui::game_skins::CodedSkin& coded : ui::game_skins::coded_skins(ui::kGamePalette))
+            for (ui::game_skins::CodedSkin& coded : ui::game_skins::coded_skins(&ui::kGamePalette))
             {
                 if (coded.panel == panel.name)
                     skins.set_coded(coded.skin, std::move(coded.frame));
@@ -364,7 +370,7 @@ namespace
         ui::DrawContext context { list, skins, assets.fonts };
         panel.draw(context, look, { 0, 0, panel.width, panel.height });
         auto picture = ui::blank_picture(static_cast<u32>(std::lround(panel.width * scale)), static_cast<u32>(std::lround(panel.height * scale)), kBackground);
-        ui::paint_draw_list(list, assets.textures, picture);
+        ui::paint_draw_list(&list, &assets.textures, &picture);
         return picture;
     }
 
@@ -373,7 +379,7 @@ namespace
         const auto path = install.find(ui::game_skins::kMainOverlay);
         if (!path)
             return std::unexpected(std::format("{} not found", ui::game_skins::kMainOverlay));
-        auto set = ui::skin::load_skin_set(*path, ui::game_skins::kWholeTextures);
+        auto set = ui::skin::load_skin_set(&*path, ui::game_skins::kWholeTextures);
         if (!set)
             return std::unexpected(set.error());
         Assets assets;
@@ -390,7 +396,8 @@ namespace
             if (id == ids.end())
                 continue;
             const ovl::texture::RgbaImage& image = assets.textures.at(id->second);
-            assets.skins.add(name, { skin.layout, id->second, static_cast<f32>(image.width), static_cast<f32>(image.height), nullptr });
+            const ui::skin::SkinRef skin_ref { skin.layout, id->second, static_cast<f32>(image.width), static_cast<f32>(image.height), nullptr };
+            assets.skins.add(name, &skin_ref);
         }
         return assets;
     }
@@ -415,7 +422,7 @@ namespace
 
 int main(int argc, char** argv)
 {
-    const rct3::logging::Config config { .memory_capacity = 0, .plain = true };
+    const logging::Config config { .memory_capacity = 0, .plain = true };
     rct3::logging::configure(&config);
 
     // 1. Read the arguments and check the panels named.

@@ -20,9 +20,9 @@ namespace rct3::ui
         children_.push_back(std::move(child));
     }
 
-    std::unique_ptr<Widget> Widget::remove(const Widget& child)
+    std::unique_ptr<Widget> Widget::remove(const Widget* child)
     {
-        const auto it = std::ranges::find_if(children_, [&](const auto& c) { return c.get() == &child; });
+        const auto it = std::ranges::find_if(children_, [&](const auto& c) { return c.get() == child; });
         if (it == children_.end())
             return nullptr;
         std::unique_ptr<Widget> detached = std::move(*it);
@@ -31,16 +31,16 @@ namespace rct3::ui
         return detached;
     }
 
-    void Widget::raise(const Widget& child)
+    void Widget::raise(const Widget* child)
     {
-        const auto it = std::ranges::find_if(children_, [&](const auto& c) { return c.get() == &child; });
+        const auto it = std::ranges::find_if(children_, [&](const auto& c) { return c.get() == child; });
         if (it != children_.end())
             std::rotate(it, it + 1, children_.end());
     }
 
-    void Widget::lower(const Widget& child)
+    void Widget::lower(const Widget* child)
     {
-        const auto it = std::ranges::find_if(children_, [&](const auto& c) { return c.get() == &child; });
+        const auto it = std::ranges::find_if(children_, [&](const auto& c) { return c.get() == child; });
         if (it != children_.end())
             std::rotate(children_.begin(), it, it + 1);
     }

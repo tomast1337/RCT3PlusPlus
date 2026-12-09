@@ -75,7 +75,7 @@ namespace rct3::scene
             const auto banner = install->find(ui::screens::loading_screen::kLogoFile);
             if (!banner)
                 return std::unexpected(std::format("{} not found", ui::screens::loading_screen::kLogoFile));
-            auto images = ui::load_image_set(*banner);
+            auto images = ui::load_image_set(&*banner);
             if (!images)
                 return std::unexpected(std::format("banner: {}", images.error()));
             auto logos = ui::upload_textures(*device, *images);
@@ -198,7 +198,8 @@ namespace rct3::scene
         loading::Look look;
         if (const auto logo = screen->logos.find(loading::kLogo); logo != screen->logos.end())
             look.logo = loading::Picture { ui::texture_id(logo->second.handle), logo->second.width, logo->second.height };
-        loading::draw(screen->list, { 0, 0, static_cast<f32>(extent.width), static_cast<f32>(extent.height) }, look, { });
+        const ui::screens::loading_screen::Content content;
+        loading::draw(&screen->list, { 0, 0, static_cast<f32>(extent.width), static_cast<f32>(extent.height) }, &look, &content);
         ui::render_draw_list(*device, screen->renderer, screen->list);
     }
 

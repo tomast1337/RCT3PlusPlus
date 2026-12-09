@@ -30,11 +30,11 @@ namespace rct3::ui
 
     /// The language key of the text of the thought `id` said in the way `variant` picks, such as "Thought_ImLost2";
     /// empty when the language has no text for it.
-    [[nodiscard]] std::string thought_text_key(const StringTable& strings, i32 id, i64 variant);
+    [[nodiscard]] std::string thought_text_key(const StringTable* strings, i32 id, i64 variant);
 
     /// The text of the thought `id` said in the way `variant` picks, about `name`, naming `member` of the thinker's
     /// party where the text does. Empty when the language has no text for it.
-    [[nodiscard]] std::u16string thought_text(const StringTable& strings, i32 id, i64 variant, std::u16string_view name, std::u16string_view member = { });
+    [[nodiscard]] std::u16string thought_text(const StringTable* strings, i32 id, i64 variant, std::u16string_view name, std::u16string_view member = { });
 
     /// How the thought `id` feels; neutral for no thought or an unknown one.
     [[nodiscard]] Mood thought_mood(i32 id);

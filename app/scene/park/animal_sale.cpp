@@ -43,9 +43,9 @@ namespace rct3::scene::park
             return;
         std::u16string text(assets->strings->get(kSellText));
         if (const auto at = text.find(kAmountMark); at != std::u16string::npos)
-            text.replace(at, kAmountMark.size(), ui::money_text(*currency, simulation::sale_price(*price, sold->health)));
-        const ui::widgets::QuestionBoxStyle style = ui::game_skins::question_box_style(assets->palette);
-        scene->desktop->root().add<ui::widgets::QuestionBox>(std::string(kSellAnimalName), style, std::move(text), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(assets->strings->get(kYes)), style.confirm_icon }, { std::u16string(assets->strings->get(kNo)), style.cancel_icon } });
+            text.replace(at, kAmountMark.size(), ui::money_text(currency, simulation::sale_price(*price, sold->health)));
+        const ui::widgets::QuestionBoxStyle style = ui::game_skins::question_box_style(&assets->palette);
+        scene->desktop->root().add<ui::widgets::QuestionBox>(std::string(kSellAnimalName), &style, std::move(text), std::vector<ui::widgets::QuestionAnswer> { { std::u16string(assets->strings->get(kYes)), style.confirm_icon }, { std::u16string(assets->strings->get(kNo)), style.cancel_icon } });
         scene->animal_sale_asked = animal;
     }
 

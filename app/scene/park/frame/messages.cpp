@@ -67,8 +67,8 @@ namespace rct3::scene::park::frame
         {
             // shortcut: only rides and stalls can be gone to, not people or path items; add them when a message names one.
             // Saved parks keep messages without their subject's name, so it is filled in from the attraction.
-            ui::screens::park_view::name_subjects(scene->park.messages, scene->rides.rides, scene->rides.stalls, *assets->strings);
-            std::vector<ui::screens::park_view::DrawerMessage> shown = ui::screens::park_view::drawer_messages(scene->park.messages, *assets->strings, messages->style());
+            ui::screens::park_view::name_subjects(&scene->park.messages, scene->rides.rides, scene->rides.stalls, &*assets->strings);
+            std::vector<ui::screens::park_view::DrawerMessage> shown = ui::screens::park_view::drawer_messages(&scene->park.messages, &*assets->strings, &messages->style());
             // A message about an attraction shows the attraction's own icon, the one it has in the build lists, and
             // the camera when it has none.
             const auto items = loaded_items(&scene->build);
@@ -116,7 +116,7 @@ namespace rct3::scene::park::frame
             // An invention's opens its build list with it marked, from the menu item that opens that list.
             else if (const auto tools = desktop.root().find_as<ui::screens::park_view::ToolRow>(kToolsName); message != scene->park.messages.list.end() && message->build_item && *message->build_item < items.size() && tools)
             {
-                const ui::Currency currency = ui::currency(*assets->strings, options->choice(config::game::GameOption::Currency));
+                const ui::Currency currency = ui::currency(&*assets->strings, options->choice(config::game::GameOption::Currency));
                 for (auto t = std::to_underlying(ui::screens::park_view::ToolItem::DeleteOne); t <= std::to_underlying(ui::screens::park_view::ToolItem::GuestPayments); ++t)
                 {
                     const auto item = static_cast<ui::screens::park_view::ToolItem>(t);

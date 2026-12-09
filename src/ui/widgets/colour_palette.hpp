@@ -40,7 +40,7 @@ namespace rct3::ui::widgets
         ColourPalette(std::string name, ColourPaletteStyle style, usize count, usize columns, usize current);
 
         /// The board's size for `count` colours in rows of `columns`.
-        [[nodiscard]] static Point size(const ColourPaletteStyle& style, usize count, usize columns);
+        [[nodiscard]] static Point size(const ColourPaletteStyle* style, usize count, usize columns);
 
         /// The colour the player picked since the last call.
         [[nodiscard]] std::optional<usize> take_pick();

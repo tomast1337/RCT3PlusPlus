@@ -447,14 +447,14 @@ namespace rct3::scene
             // The extras' pictures live in an overlay of their own.
             constexpr std::array<std::string_view, 1> kIconFiles { "Pool/PoolIcons.common.ovl" };
             (void)ui::add_extra_skins(*device, *assets, kIconFiles);
-            panel = scene->desktop->root().add<ui::screens::build::PoolPanel>(std::string(kPanelName), ui::game_skins::pool_panel_style(assets->palette), *assets->strings);
+            panel = scene->desktop->root().add<ui::screens::build::PoolPanel>(std::string(kPanelName), ui::game_skins::pool_panel_style(&assets->palette), &*assets->strings);
         }
         const Offered offer = offered(&scene->build);
         // Each choice's help is its name, and its price where it has one.
         const auto choices = [&](const std::vector<const rct3::park::BuildItem*>& items) {
             std::vector<ui::screens::build::PoolChoice> out;
             for (const rct3::park::BuildItem* i : items)
-                out.push_back({ i->icon, std::u16string(assets->strings->get(i->name_text)) + (i->price > units::Money { } ? u" : " + ui::money_text(*currency, i->price) : std::u16string { }) });
+                out.push_back({ i->icon, std::u16string(assets->strings->get(i->name_text)) + (i->price > units::Money { } ? u" : " + ui::money_text(currency, i->price) : std::u16string { }) });
             return out;
         };
         panel->show(choices(offer.extras), choices(offer.rooms), choices(offer.stairs), page);

@@ -45,14 +45,14 @@ namespace rct3::ui::screens::tutorial
                 return { centre.x + (design.x - front::front_screen::kRingCentre.x) * scale, centre.y + (design.y - front::front_screen::kRingCentre.y) * scale };
             }
             /// A design rectangle on the screen, at the disc's scale.
-            [[nodiscard]] Rect rect(const Rect& design) const
+            [[nodiscard]] Rect rect(Rect design) const
             {
                 const Point a = at({ design.x0, design.y0 });
                 const Point b = at({ design.x1, design.y1 });
                 return { a.x, a.y, b.x, b.y };
             }
         };
-        [[nodiscard]] DiscPlace disc_place(const front::front_screen::Frame& frame);
+        [[nodiscard]] DiscPlace disc_place(const front::front_screen::Frame* frame);
 
         /// The tutorials on a circle round the buttons' centre, the first at the top.
         inline constexpr f32 kRadius = 270;
@@ -83,7 +83,7 @@ namespace rct3::ui::screens::tutorial
     class TutorialPicker : public Widget
     {
     public:
-        TutorialPicker(std::string name, TutorialPickerStyle style, const StringTable& strings, std::vector<TutorialInfo> tutorials);
+        TutorialPicker(std::string name, TutorialPickerStyle style, const StringTable* strings, std::vector<TutorialInfo> tutorials);
 
         [[nodiscard]] usize size() const
         {

@@ -21,7 +21,7 @@ namespace rct3::scene::track
     std::u16string design_file_name(const save::model::Ride* ride, const ui::StringTable* strings)
     {
         const std::string_view symbol = ride->base.symbol;
-        std::u16string name = u"[" + strings::to_utf16(symbol.substr(0, symbol.find(':'))) + u"]" + ui::screens::info::attraction_name(ride->base, *strings);
+        std::u16string name = u"[" + strings::to_utf16(symbol.substr(0, symbol.find(':'))) + u"]" + ui::screens::info::attraction_name(&ride->base, strings);
         // A name may hold what a file name may not.
         std::ranges::replace_if(name, [](char16_t c) { return std::u16string_view(u"/\\:*?\"<>|").contains(c); }, u'_');
         return name;
@@ -30,7 +30,7 @@ namespace rct3::scene::track
     std::vector<std::byte> ride_design_file(park::ParkScene* scene, save::model::RideIndex index, const ui::InterfaceAssets* assets)
     {
         save::model::Ride ride = scene->rides.rides.at(index.value);
-        ride.base.name = strings::to_utf8(ui::screens::info::attraction_name(ride.base, *assets->strings));
+        ride.base.name = strings::to_utf8(ui::screens::info::attraction_name(&ride.base, &*assets->strings));
         const auto& course = index.value < scene->courses.size() ? scene->courses[index.value] : std::nullopt;
         // Each piece's distance from the start, as the course measures it.
         // shortcut: on a track of several stretches the course runs along the first only, so the others' pieces

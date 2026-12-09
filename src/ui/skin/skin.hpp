@@ -33,11 +33,11 @@ namespace rct3::ui::skin
     /// Splits a skin item's coordinates into x and y lines. A rectangle whose corners are given right to
     /// left or bottom to top is the same picture mirrored that way. Nothing for unknown kinds, a coordinate
     /// count that does not match the kind, or lines of other kinds that go backwards.
-    [[nodiscard]] std::optional<SkinLayout> skin_layout(const ovl::GuiSkin& skin);
+    [[nodiscard]] std::optional<SkinLayout> skin_layout(const ovl::GuiSkin* skin);
 
     /// The skin as a picture stored with its rows the other way up: y lines are mirrored about the texture
     /// height and put back in increasing order.
-    [[nodiscard]] SkinLayout flipped_vertically(const SkinLayout& layout, f32 texture_height);
+    [[nodiscard]] SkinLayout flipped_vertically(const SkinLayout* layout, f32 texture_height);
 
     struct SkinPiece
     {
@@ -58,8 +58,8 @@ namespace rct3::ui::skin
 
     /// Cuts `target` and the texture area the same way. Caps shrink in proportion when `target` is smaller
     /// than they are. Pieces left empty are still listed; DrawList drops them.
-    [[nodiscard]] SkinPieces skin_pieces(const SkinLayout& layout, const Rect& target, f32 texture_width, f32 texture_height);
+    [[nodiscard]] SkinPieces skin_pieces(const SkinLayout* layout, Rect target, f32 texture_width, f32 texture_height);
 
-    void draw_skin(DrawList& list, const SkinLayout& layout, const Rect& target, TextureId texture, f32 texture_width, f32 texture_height, Color tint = kWhite);
+    void draw_skin(DrawList* list, const SkinLayout* layout, Rect target, TextureId texture, f32 texture_width, f32 texture_height, Color tint = kWhite);
 
 } // namespace rct3::ui::skin

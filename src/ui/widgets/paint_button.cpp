@@ -99,7 +99,7 @@ namespace rct3::ui::widgets
         {
             const Rect s = spot(i);
             if (s.width() > 0)
-                skin::draw_skin(context.list, context.skins.find(std::format("{}{}", style_.paint_prefix, colours[i])), s);
+                skin::draw_skin(&context.list, context.skins.find(std::format("{}{}", style_.paint_prefix, colours[i])), s);
         }
     }
 

@@ -116,7 +116,7 @@ namespace rct3::ui::screens::career
     {
     public:
         /// `picked` is shown first.
-        CareerBoard(std::string name, CareerBoardStyle style, const StringTable& strings, std::vector<CareerBoardScenario> scenarios, usize picked);
+        CareerBoard(std::string name, CareerBoardStyle style, const StringTable* strings, std::vector<CareerBoardScenario> scenarios, usize picked);
 
         [[nodiscard]] usize size() const
         {
@@ -201,7 +201,7 @@ namespace rct3::ui::screens::career
         [[nodiscard]] std::u16string numbered(std::string_view key, usize number) const;
         void ask(Asking what);
         void hover_text();
-        void layout(const UpdateContext& context);
+        void layout(UpdateContext context);
 
         CareerBoardStyle style_;
         const StringTable& strings_;

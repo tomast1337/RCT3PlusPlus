@@ -33,14 +33,15 @@ TEST_CASE("the table follows the commands")
 TEST_CASE("the usual keys arrive as the presses the widgets know")
 {
     const KeyMap map;
-    const auto out = map.translate(pressed(
+    const KeyboardState keyboard = pressed(
         {
             { Key::PageDown, false, true },
             { Key::Shortcut, false, true, U'c' },
             { Key::Delete, true, false },
             { Key::Character, false, false, U'q' },
             { Key::F12 },
-        }));
+        });
+    const auto out = map.translate(&keyboard);
     REQUIRE(out.keyboard.presses.size() == 4);
     CHECK(same(out.keyboard.presses[0], { Key::Tab, false, true }));
     CHECK(same(out.keyboard.presses[1], { Key::Copy }));
@@ -53,7 +54,8 @@ TEST_CASE("a command's usual keys do nothing once it is moved")
 {
     KeyMap map;
     map.bind(Command::Cancel, { Key::F4 });
-    const auto out = map.translate(pressed({ { Key::Escape }, { Key::F4 }, { Key::Left, false, true } }));
+    const KeyboardState keyboard = pressed({ { Key::Escape }, { Key::F4 }, { Key::Left, false, true } });
+    const auto out = map.translate(&keyboard);
     REQUIRE(out.keyboard.presses.size() == 2);
     CHECK(same(out.keyboard.presses[0], { Key::Escape }));
     CHECK(same(out.keyboard.presses[1], { Key::Left, false, true })); // Not a command
@@ -65,7 +67,8 @@ TEST_CASE("binding keys takes them from other commands")
     map.bind(Command::DefaultButton, { Key::Escape });
     CHECK(map.keys(Command::Cancel).empty());
     CHECK(map.command_of({ Key::Escape }) == Command::DefaultButton);
-    const auto out = map.translate(pressed({ { Key::Escape }, { Key::Enter } }));
+    const KeyboardState keyboard = pressed({ { Key::Escape }, { Key::Enter } });
+    const auto out = map.translate(&keyboard);
     REQUIRE(out.keyboard.presses.size() == 1);
     CHECK(same(out.keyboard.presses[0], { Key::Enter }));
     map.reset();
@@ -96,7 +99,8 @@ TEST_CASE("game keys come out besides the presses, which still reach the interfa
 {
     const KeyMap map;
     CHECK(map.play_key(PlayCommand::NextRide) == KeyCombo { Key::Letter, U'n', false, true });
-    const auto out = map.translate(pressed({ { Key::Letter, false, false, U'p' }, { Key::Character, false, false, U'p' }, { Key::Escape } }));
+    const KeyboardState keyboard = pressed({ { Key::Letter, false, false, U'p' }, { Key::Character, false, false, U'p' }, { Key::Escape } });
+    const auto out = map.translate(&keyboard);
     CHECK(out.play == std::vector { PlayCommand::TogglePause, PlayCommand::ExitGame });
     REQUIRE(out.keyboard.presses.size() == 2); // The letter only for the game; the text and the Escape go on
     CHECK(out.keyboard.presses[0].key == Key::Character);

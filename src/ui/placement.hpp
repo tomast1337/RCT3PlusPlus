@@ -18,7 +18,7 @@ namespace rct3::ui
         Rect offsets; ///< Logical units added to each anchored edge
     };
 
-    [[nodiscard]] Rect place(const Placement& placement, const Rect& parent);
+    [[nodiscard]] Rect place(const Placement* placement, Rect parent);
 
     /// Fills the parent, `margin` in from every edge.
     [[nodiscard]] Placement fill(f32 margin = 0);
@@ -37,6 +37,6 @@ namespace rct3::ui
 
     /// Moves `rect` the least distance that puts it inside `bounds`. A rectangle larger than `bounds` is
     /// lined up with its top-left corner, so a window's title bar stays reachable.
-    [[nodiscard]] Rect moved_inside(const Rect& rect, const Rect& bounds);
+    [[nodiscard]] Rect moved_inside(Rect rect, Rect bounds);
 
 } // namespace rct3::ui

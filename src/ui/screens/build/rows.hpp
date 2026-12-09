@@ -29,7 +29,7 @@ namespace rct3::ui::screens::build
 
     /// The object filter `item` falls under, by its kind of ride or category of scenery: the name its
     /// pictures and help are known by ("Coaster_Steel"). Empty for items under none.
-    [[nodiscard]] std::string_view object_filter(const park::BuildItem& item) noexcept;
+    [[nodiscard]] std::string_view object_filter(const park::BuildItem* item) noexcept;
 
     /// Whether `list` offers a filter for each theme: the lists of rides placed whole, shops and scenery.
     [[nodiscard]] bool has_theme_filters(park::BuildList list) noexcept;
@@ -38,13 +38,13 @@ namespace rct3::ui::screens::build
     [[nodiscard]] std::vector<PickerTheme> picker_themes(std::span<const park::BuildItem> items);
 
     /// What a large row says under a piece of scenery's name: how it sits on the grid, or its footprint.
-    [[nodiscard]] std::u16string placement_text(const park::BuildItem& item, const StringTable& strings);
+    [[nodiscard]] std::u16string placement_text(const park::BuildItem* item, const StringTable* strings);
 
     /// The rows of `list`: the items in it that `offer` lets the park build or invent, those of a set under a heading
     /// named after the set, each row in name order. A row's number is the item's index in `items`. A tracked
     /// ride's row tells how many saved designs `design_counts` gives its kind, by symbol, when it has any.
     /// Items still to be invented show locked; `researching` is the one under way, by its index, and how far
     /// it has got. Of the animals, only the ages `animals` sells show, each marked when it comes rescued.
-    [[nodiscard]] std::vector<PickerRow> picker_rows(park::BuildList list, std::span<const park::BuildItem> items, const park::BuildOffer& offer, const StringTable& strings, const Currency& currency, const std::map<std::string, usize, strings::LessIgnoringCase>& design_counts = { }, std::optional<std::pair<usize, f32>> researching = std::nullopt, park::AnimalRules animals = { });
+    [[nodiscard]] std::vector<PickerRow> picker_rows(park::BuildList list, std::span<const park::BuildItem> items, const park::BuildOffer* offer, const StringTable* strings, const Currency* currency, std::map<std::string, usize, strings::LessIgnoringCase> design_counts = { }, std::optional<std::pair<usize, f32>> researching = std::nullopt, park::AnimalRules animals = { });
 
 } // namespace rct3::ui::screens::build

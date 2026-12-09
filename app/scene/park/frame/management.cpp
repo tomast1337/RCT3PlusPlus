@@ -171,7 +171,7 @@ namespace rct3::scene::park::frame
             for (i32 n = 1; folder && (path.empty() || std::filesystem::exists(path)); ++n)
                 path = *folder / std::format("ledger_{}.csv", n);
             std::ofstream out(path, std::ios::binary | std::ios::trunc);
-            out << ui::screens::management::ledger_csv(facts, *assets->strings);
+            out << ui::screens::management::ledger_csv(&facts, &*assets->strings);
             if (folder && out)
                 simulation::park::post(scene->park.messages, { .text_key = "Rct3pp_Finance_Exported", .subject_name = path.string() });
             else

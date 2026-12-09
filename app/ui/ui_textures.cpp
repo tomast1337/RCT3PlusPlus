@@ -34,7 +34,10 @@ namespace rct3::ui
         {
             const auto texture = textures.find(skin.texture);
             if (texture != textures.end())
-                library.add(name, { skin.layout, texture_id(texture->second.handle), texture->second.width, texture->second.height });
+            {
+                const ui::skin::SkinRef ref { skin.layout, texture_id(texture->second.handle), texture->second.width, texture->second.height };
+                library.add(name, &ref);
+            }
         }
         return library;
     }

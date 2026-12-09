@@ -39,7 +39,7 @@ namespace rct3::ui::widgets
         text_size_ = { };
         if (!f)
             return;
-        const auto lines = break_lines(*f, text, style.wrap ? rect().width() : 0);
+        const auto lines = break_lines(&*f, text, style.wrap ? rect().width() : 0);
         for (const TextLine& line : lines)
             text_size_.x = std::max(text_size_.x, line.width);
         text_size_.y = static_cast<f32>(lines.size()) * f->line_height();
@@ -69,7 +69,7 @@ namespace rct3::ui::widgets
             const f32 y = r.y0 + offset(style.vertical, r.height() - text_size_.y);
             context.list.fill({ x, y, x + text_size_.x, y + text_size_.y }, selection_colour);
         }
-        draw_text(context.list, *f, text, rect(), style);
+        draw_text(&context.list, &*f, text, rect(), style);
     }
 
 } // namespace rct3::ui::widgets

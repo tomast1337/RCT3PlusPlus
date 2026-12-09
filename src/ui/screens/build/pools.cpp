@@ -24,16 +24,16 @@ namespace rct3::ui::screens::build
         constexpr std::array<std::string_view, 3> kDepths { "Pool_DepthShallow", "Pool_DepthNormal", "Pool_DepthDeep" };
         constexpr std::array<std::string_view, 4> kEdges { "Pool_CurveStraight", "Pool_CurveDiagonal", "Pool_CurveSmall", "Pool_CurveLarge" };
 
-        Point middle_of(const Rect& r)
+        Point middle_of(Rect r)
         {
             return { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 };
         }
     } // namespace
 
-    PoolPanel::PoolPanel(std::string name, PoolPanelStyle style, const StringTable& strings)
+    PoolPanel::PoolPanel(std::string name, PoolPanelStyle style, const StringTable* strings)
         : Widget(std::move(name))
         , style_(std::move(style))
-        , strings_(strings)
+        , strings_(*strings)
     {
         // Spans the screen so its parts can sit by its corner; it lets the pointer through elsewhere.
         placement = fill();
@@ -121,7 +121,7 @@ namespace rct3::ui::screens::build
     {
         page_ = page;
         for (widgets::Button* b : choices_)
-            (void)body_->remove(*b);
+            (void)body_->remove(b);
         choices_.clear();
         editor_page_->visible = page_ == PoolPage::Editor;
         paths_page_->visible = page_ == PoolPage::Paths && pin_->on;
@@ -375,7 +375,7 @@ namespace rct3::ui::screens::build
             s.corners = corners;
             s.top = colour;
             s.bottom = colour;
-            list.shape(s);
+            list.shape(&s);
         };
         const auto lit = [&](const widgets::Button* b) { plain(b->rect(), round_corners(4), style_.chosen); };
 
@@ -416,7 +416,7 @@ namespace rct3::ui::screens::build
         rim.top = c.disc;
         rim.bottom = c.disc;
         rim.ring = c.rim;
-        list.shape(rim);
+        list.shape(&rim);
         const Rect back { d.x0 + c.rim, d.y0 + c.rim, d.x1 - c.rim, d.y1 - c.rim };
         plain(back, round_corners(back.width() / 2), c.view_back);
         if (view_ != 0 && (placing_ || editor_.mode != PoolMode::Delete))
@@ -428,7 +428,7 @@ namespace rct3::ui::screens::build
         {
             const Point m = middle_of(d);
             const f32 h = pool_panel::kDiscIcon / 2;
-            skin::draw_skin(list, context.skins.find(icon), { m.x - h, m.y - h, m.x + h, m.y + h });
+            skin::draw_skin(&list, context.skins.find(icon), { m.x - h, m.y - h, m.x + h, m.y + h });
         }
     }
 

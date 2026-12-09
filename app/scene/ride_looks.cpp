@@ -71,7 +71,10 @@ namespace rct3::scene
             {
                 // The construction's controls are on the page; building clears it of the looks as it starts.
                 if (panel && !scene->building.ride)
-                    panel->show_page({ });
+                {
+                    const ui::screens::info::InfoPage empty;
+                    panel->show_page(&empty);
+                }
                 if (panel && !taken)
                     panel->hide();
                 if (!p.item)
@@ -105,7 +108,7 @@ namespace rct3::scene
             std::vector<ui::screens::info::InfoTab> tabs;
             tabs.push_back({ .icon = "Guest_Rides", .help = std::u16string(assets->strings->get("AttractionDetails_ViewHelp")), .slot = kBackSlot, .choices = { }, .action = true, .paints = { }, .colours = 0 });
             // Doors take the fence's colours, painted from its panel.
-            for (const ui::screens::info::SceneryTabInfo& t : ui::screens::info::scenery_tabs(paint_facts))
+            for (const ui::screens::info::SceneryTabInfo& t : ui::screens::info::scenery_tabs(&paint_facts))
             {
                 if (t.tab == ui::screens::info::SceneryTab::Colour && fenced)
                     tabs.push_back({ .icon = std::string(t.icon), .help = std::u16string(assets->strings->get(t.help)), .slot = kPaintSlot, .choices = { }, .action = false, .paints = t.paints, .colours = 0 });
@@ -149,7 +152,7 @@ namespace rct3::scene
         }
         if (const auto paint = panel->take_paint(); paint && fenced)
         {
-            const std::vector<usize> slots = ui::screens::info::scenery_paint_slots(paint_facts);
+            const std::vector<usize> slots = ui::screens::info::scenery_paint_slots(&paint_facts);
             save::model::RideColours colours = ride.fence_colours;
             if (paint->pot < slots.size())
             {
@@ -203,7 +206,8 @@ namespace rct3::scene
             }
             const std::vector<ui::screens::info::InfoTab> tabs = looks_tabs();
             panel->show(tabs, tabs.size());
-            panel->show_page(ui::screens::info::looks_page(tiles, picked));
+            const auto info_page_2 = ui::screens::info::looks_page(tiles, picked);
+            panel->show_page(&info_page_2);
             looks.shown = key;
         }
         if (new_look || looks.painted != ride.fence_colours)

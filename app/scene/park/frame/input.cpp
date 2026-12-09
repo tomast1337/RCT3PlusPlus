@@ -134,14 +134,14 @@ namespace rct3::scene::park::frame
         ui::PointerState pointer = input->pointer;
         pointer.position = { pointer.position.x / scale, pointer.position.y / scale };
         scene->current_fonts = &ui::fonts_for(*device, *assets, desktop.root().rect().width());
-        const bool over_interface = profiling::section("Interface", [&] { return desktop.update(pointer, *keys, { elapsed, scene->current_fonts }); });
+        const bool over_interface = profiling::section("Interface", [&] { return desktop.update(pointer, keys, { elapsed, scene->current_fonts }); });
         if (auto guide = desktop.root().find_as<ui::screens::tutorial::TutorialGuide>(kGuideName))
         {
             // What the player built: objects, and each ride's track pieces.
             usize built = scene->objects.size();
             for (const save::model::Ride& r : scene->rides.rides)
                 built += r.track ? r.track->pieces.size() : 0;
-            guide->lead(desktop, built);
+            guide->lead(&desktop, built);
             // The usual view: the normal mode, looking half way down.
             if (guide->take_normal_camera())
             {

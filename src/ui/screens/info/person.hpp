@@ -110,7 +110,7 @@ namespace rct3::ui::screens::info
     };
 
     /// The tabs of the person, in the order of their slots.
-    [[nodiscard]] std::vector<PersonTabInfo> person_tabs(const PersonFacts& facts);
+    [[nodiscard]] std::vector<PersonTabInfo> person_tabs(const PersonFacts* facts);
 
     /// Ids of the controls on a person's pages (InfoControl::id).
     enum class PersonControl : u8
@@ -155,14 +155,14 @@ namespace rct3::ui::screens::info
 
     /// The person's name as the player sees it. Staff are saved with a stand-in for the name of their job, put
     /// in here.
-    [[nodiscard]] std::u16string person_name(const PersonFacts& facts, const StringTable& strings);
+    [[nodiscard]] std::u16string person_name(const PersonFacts* facts, const StringTable* strings);
 
     /// What the person is doing, in words; empty when it has none.
-    [[nodiscard]] std::u16string person_doing(const PersonFacts& facts, const StringTable& strings);
+    [[nodiscard]] std::u16string person_doing(const PersonFacts* facts, const StringTable* strings);
 
     /// The Cash tab's lines about guests `who`, each amount summed over them: one guest's money or a party's.
-    void cash_lines(InfoPage& page, std::span<const PersonFacts> who, const StringTable& strings, const InfoUnits& units);
+    void cash_lines(InfoPage* page, std::span<const PersonFacts> who, const StringTable* strings, const InfoUnits* units);
 
-    [[nodiscard]] InfoPage person_page(PersonTab tab, const PersonFacts& facts, const StringTable& strings, const InfoUnits& units);
+    [[nodiscard]] InfoPage person_page(PersonTab tab, const PersonFacts* facts, const StringTable* strings, const InfoUnits* units);
 
 } // namespace rct3::ui::screens::info

@@ -128,7 +128,7 @@ namespace rct3::video::wmv
         const audio::AsfVideoFormat& f = *s->header.video;
         if (f.codec != kWmv3)
             return std::unexpected(std::format("not Windows Media Video 9 (codec {:#x})", f.codec));
-        const rct3::video::wmv::Format format { .width = f.width, .height = f.height, .extra = f.extra };
+        const Format format { .width = f.width, .height = f.height, .extra = f.extra };
         s->decoder = Decoder::open(&format);
         if (!s->decoder)
             return std::unexpected(std::format("the decoder cannot take this stream ({} by {})", f.width, f.height));

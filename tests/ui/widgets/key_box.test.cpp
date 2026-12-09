@@ -29,7 +29,7 @@ namespace
         {
             KeyboardState keyboard;
             keyboard.presses.push_back(std::move(key));
-            desktop.update({ }, keyboard);
+            desktop.update({ }, &keyboard);
         }
     };
 } // namespace
@@ -90,7 +90,7 @@ TEST_CASE("a box cut off entirely leaves the cut as it found it")
     f.has_code_table = true;
     const std::array<Font::Page, 1> pages = { { { 9, 100, 100 } } };
     FontSet fonts;
-    fonts.set(FontRole::Small, Font::from(f, pages));
+    fonts.set(FontRole::Small, Font::from(&f, pages));
     Fixture fx;
     DrawList list;
     const SkinLibrary skins;

@@ -95,13 +95,13 @@ namespace rct3::ui
             return static_cast<usize>(c);
         }
 
-        bool same(const CommandPress& c, const KeyPress& p)
+        bool same(CommandPress c, const KeyPress* p)
         {
-            return c.key == p.key && c.shift == p.shift && c.control == p.control && c.character == p.character;
+            return c.key == p->key && c.shift == p->shift && c.control == p->control && c.character == p->character;
         }
 
         /// Whether `press` is a command's own press or usual keys, which do nothing unless bound.
-        bool reserved(const KeyPress& press)
+        bool reserved(const KeyPress* press)
         {
             const auto combo = key_combo(press);
             return std::ranges::any_of(kCommands, [&](const CommandInfo& info) {
@@ -199,7 +199,7 @@ namespace rct3::ui
         }
     }
 
-    std::optional<Command> KeyMap::command_of(const KeyCombo& combo) const
+    std::optional<Command> KeyMap::command_of(KeyCombo combo) const
     {
         for (usize i = 0; i < keys_.size(); ++i)
         {
@@ -209,13 +209,13 @@ namespace rct3::ui
         return std::nullopt;
     }
 
-    KeyMap::Translated KeyMap::translate(const KeyboardState& keyboard) const
+    KeyMap::Translated KeyMap::translate(const KeyboardState* keyboard) const
     {
         Translated out;
-        out.keyboard.composition = keyboard.composition;
-        for (const KeyPress& press : keyboard.presses)
+        out.keyboard.composition = keyboard->composition;
+        for (const KeyPress& press : keyboard->presses)
         {
-            if (const auto played = play_key_combo(press))
+            if (const auto played = play_key_combo(&press))
             {
                 for (usize i = 0; i < play_.size(); ++i)
                 {
@@ -225,7 +225,7 @@ namespace rct3::ui
             }
             if (press.key == Key::Letter)
                 continue; // Only for the game: the text it types comes on its own
-            const auto combo = key_combo(press);
+            const auto combo = key_combo(&press);
             const auto command = combo ? command_of(*combo) : std::nullopt;
             if (command)
             {
@@ -235,7 +235,7 @@ namespace rct3::ui
                 else
                     out.commands.push_back(*command);
             }
-            else if (!reserved(press))
+            else if (!reserved(&press))
             {
                 out.keyboard.presses.push_back(press);
             }
@@ -319,9 +319,9 @@ namespace rct3::ui
         return *text ? parse(**text, problems) : KeyMap { };
     }
 
-    std::expected<void, std::string> KeyMap::save(const std::filesystem::path& path) const
+    std::expected<void, std::string> KeyMap::save(const std::filesystem::path* path) const
     {
-        return config::write_text_file(&path, text());
+        return config::write_text_file(path, text());
     }
 
 } // namespace rct3::ui

@@ -98,7 +98,7 @@ namespace rct3::ui::screens::park_view
     class RideCameraPanel : public Widget
     {
     public:
-        RideCameraPanel(std::string name, RideCameraPanelStyle style, const StringTable& strings);
+        RideCameraPanel(std::string name, RideCameraPanelStyle style, const StringTable* strings);
 
         /// What its line says, and where its buttons can `step`; the train buttons name what they step to as
         /// `noun` (a train, or on a flat ride a ride). `next_type` is the

@@ -66,9 +66,9 @@ namespace rct3::ui::screens::park_view
         }
 
         /// Places `w` at `x`, centred up and down, and returns where the next item may start.
-        f32 put(Widget& w, f32 x, f32 width, f32 height)
+        f32 put(Widget* w, f32 x, f32 width, f32 height)
         {
-            w.placement = top_left(x, centred_top(height), width, height);
+            w->placement = top_left(x, centred_top(height), width, height);
             return x + width;
         }
 
@@ -91,19 +91,19 @@ namespace rct3::ui::screens::park_view
 
     } // namespace
 
-    std::u16string park_bar_date(const StringTable& strings, i32 month, i64 year, i32 minutes, bool twelve_hour)
+    std::u16string park_bar_date(const StringTable* strings, i32 month, i64 year, i32 minutes, bool twelve_hour)
     {
-        std::u16string out(strings.get(std::format("{}{}", kMonth, month)));
+        std::u16string out(strings->get(std::format("{}{}", kMonth, month)));
         out += u", ";
-        out += strings.get(kYear);
+        out += strings->get(kYear);
         out += ascii(std::format(" {}  ", year));
         out += clock_text(minutes, twelve_hour);
         return out;
     }
 
-    std::u16string park_rating_help(const StringTable& strings, f32 rating, const std::optional<simulation::park::RatingParts>& parts)
+    std::u16string park_rating_help(const StringTable* strings, f32 rating, std::optional<const simulation::park::RatingParts&> parts)
     {
-        std::u16string out(strings.get(kRatingHelp));
+        std::u16string out(strings->get(kRatingHelp));
         out += ascii(std::format(" {}", std::lround(rating * simulation::park::kMaxRating)));
         if (!parts)
             return out;
@@ -113,43 +113,43 @@ namespace rct3::ui::screens::park_view
             if (!line.always && value == 0)
                 continue;
             out += u'\n';
-            out += strings.get(line.label);
+            out += strings->get(line.label);
             out += ascii(std::format(" {:+}", value));
         }
         out += u'\n';
-        out += strings.get(kRatingScore);
+        out += strings->get(kRatingScore);
         out += ascii(std::format(" {}", parts->total));
         return out;
     }
 
-    ParkBarValues park_bar_values(const simulation::park::ParkState& state, f32 day_time, const StringTable& strings, const ParkBarUnits& units, std::optional<i64> last_month_profit)
+    ParkBarValues park_bar_values(const simulation::park::ParkState* state, f32 day_time, const StringTable* strings, const ParkBarUnits* units, std::optional<i64> last_month_profit)
     {
         ParkBarValues v;
-        v.speed = state.speed;
-        v.money = state.cash ? money_text(units.currency, *state.cash) : std::u16string(strings.get(kUnlimitedCash));
-        if (state.cash && last_month_profit)
+        v.speed = state->speed;
+        v.money = state->cash ? money_text(&units->currency, *state->cash) : std::u16string(strings->get(kUnlimitedCash));
+        if (state->cash && last_month_profit)
         {
             if (*last_month_profit != 0)
                 v.money_rose = *last_month_profit > 0;
-            v.money_help = std::u16string(strings.get(kLastMonthProfit)) + u" " + money_text(units.currency, units::Money { *last_month_profit });
+            v.money_help = std::u16string(strings->get(kLastMonthProfit)) + u" " + money_text(&units->currency, units::Money { *last_month_profit });
         }
-        v.guests = ascii(std::to_string(state.guests));
-        v.rating = state.rating;
-        if (state.rating)
-            v.rating_help = park_rating_help(strings, *state.rating, state.rating_parts);
-        if (state.temperature)
-            v.temperature = temperature_text(state.temperature->value, units.fahrenheit);
-        v.weather = state.weather;
-        v.forecast = state.forecast;
+        v.guests = ascii(std::to_string(state->guests));
+        v.rating = state->rating;
+        if (state->rating)
+            v.rating_help = park_rating_help(strings, *state->rating, state->rating_parts);
+        if (state->temperature)
+            v.temperature = temperature_text(state->temperature->value, units->fahrenheit);
+        v.weather = state->weather;
+        v.forecast = state->forecast;
         const auto minutes = static_cast<i32>(std::lround(day_time * save::model::kMinutesPerDay));
-        v.date = park_bar_date(strings, state.date.month, state.date.year + 1, minutes, units.twelve_hour);
+        v.date = park_bar_date(strings, state->date.month, state->date.year + 1, minutes, units->twelve_hour);
         return v;
     }
 
-    ParkBar::ParkBar(std::string name, ParkBarStyle style, const StringTable& strings)
+    ParkBar::ParkBar(std::string name, ParkBarStyle style, const StringTable* strings)
         : Widget(std::move(name))
         , style_(std::move(style))
-        , strings_(strings)
+        , strings_(*strings)
     {
         placement = { { 0.5f, 0, 0.5f, 0 }, { -park_bar::kWidth / 2, 0, park_bar::kWidth / 2, park_bar::kHeight } };
 
@@ -198,48 +198,49 @@ namespace rct3::ui::screens::park_view
 
         f32 x = kRightStart;
         temperature_ = &label("temperature", Align::Centre);
-        x = put(*temperature_, x, kTemperatureWidth, park_bar::kHeight - park_bar::kLowerEdge);
+        x = put(temperature_, x, kTemperatureWidth, park_bar::kHeight - park_bar::kLowerEdge);
         weather_ = &add<widgets::Panel>("weather", std::string { });
-        x = put(*weather_, x, kWeatherSize, kWeatherSize);
+        x = put(weather_, x, kWeatherSize, kWeatherSize);
         arrow_ = &add<widgets::Panel>("forecast_arrow", style_.forecast_arrow);
-        x = put(*arrow_, x, kArrowWidth, kWeatherSize);
+        x = put(arrow_, x, kArrowWidth, kWeatherSize);
         forecast_ = &add<widgets::Panel>("forecast", std::string { });
-        x = put(*forecast_, x, kWeatherSize, kWeatherSize);
+        x = put(forecast_, x, kWeatherSize, kWeatherSize);
         date_ = &label("date", Align::Centre);
-        put(*date_, x, kDateWidth, park_bar::kHeight - park_bar::kLowerEdge);
+        put(date_, x, kDateWidth, park_bar::kHeight - park_bar::kLowerEdge);
         // shortcut: no fireworks button between the escaped animals and highlights buttons, as the park has no
         // firework display to watch from it yet; add it when it does.
         escaped_ = &add<widgets::Button>("escaped_animals", std::string { }, style_.escaped_icon);
-        put(*escaped_, park_bar::kWidth - kEndGap - kSmallIcon - kEscapedBefore, kSmallIcon, kSmallIcon);
+        put(escaped_, park_bar::kWidth - kEndGap - kSmallIcon - kEscapedBefore, kSmallIcon, kSmallIcon);
         highlight_ = &add<widgets::Button>("highlight", std::string { }, style_.highlight_icons[0]);
         highlight_->toggle = true;
         highlight_->tooltip = strings_.get(kHighlightHelp);
-        put(*highlight_, park_bar::kWidth - kEndGap - kSmallIcon, kSmallIcon, kSmallIcon);
+        put(highlight_, park_bar::kWidth - kEndGap - kSmallIcon, kSmallIcon, kSmallIcon);
 
         show_speed();
-        show({ });
+        const ParkBarValues park_bar_values_2;
+        show(&park_bar_values_2);
     }
 
     void ParkBar::place_left()
     {
         const bool day = day_mode_->visible;
-        f32 x = put(*objective_, kStart, kSmallIcon, kSmallIcon);
+        f32 x = put(objective_, kStart, kSmallIcon, kSmallIcon);
         // Hidden, the day mode button takes no room.
-        x = put(*day_mode_, day ? x + kWide : x, day ? kSmallIcon : 0, kSmallIcon);
+        x = put(day_mode_, day ? x + kWide : x, day ? kSmallIcon : 0, kSmallIcon);
         for (usize i = 0; i < speeds_.size(); ++i)
-            x = put(*speeds_[i], x + kWide, kSpeedWidths[i], kSpeedHeight);
+            x = put(speeds_[i], x + kWide, kSpeedWidths[i], kSpeedHeight);
         for (widgets::Panel* trend : money_trend_)
-            put(*trend, x + kNarrow, kTrendWidth, kTrendHeight);
-        x = put(*money_, x + kNarrow + kTrendWidth, (day ? kNarrowMoneyWidth : kMoneyWidth) - kTrendWidth, park_bar::kHeight - park_bar::kLowerEdge);
-        x = put(*guests_, x + kNarrow, kGuestsWidth, park_bar::kHeight - park_bar::kLowerEdge);
-        x = put(*thumb_down_, x + kWide, kThumbWidth, kThumbHeight);
-        x = put(*rating_area_, x + kNarrow, kRatingWidth, kRatingHeight);
-        put(*thumb_up_, x + kNarrow, kThumbWidth, kThumbHeight);
+            put(trend, x + kNarrow, kTrendWidth, kTrendHeight);
+        x = put(money_, x + kNarrow + kTrendWidth, (day ? kNarrowMoneyWidth : kMoneyWidth) - kTrendWidth, park_bar::kHeight - park_bar::kLowerEdge);
+        x = put(guests_, x + kNarrow, kGuestsWidth, park_bar::kHeight - park_bar::kLowerEdge);
+        x = put(thumb_down_, x + kWide, kThumbWidth, kThumbHeight);
+        x = put(rating_area_, x + kNarrow, kRatingWidth, kRatingHeight);
+        put(thumb_up_, x + kNarrow, kThumbWidth, kThumbHeight);
     }
 
-    void ParkBar::show(const ParkBarValues& values)
+    void ParkBar::show(const ParkBarValues* values)
     {
-        const bool day = values.day_mode.has_value();
+        const bool day = values->day_mode.has_value();
         if (day != day_mode_->visible)
         {
             day_mode_->visible = day;
@@ -248,36 +249,36 @@ namespace rct3::ui::screens::park_view
             place_left();
         }
         if (day)
-            day_mode_->icon = style_.day_mode_icons[static_cast<usize>(*values.day_mode)];
-        escaped_->enabled = values.animals_loose;
-        escaped_->tooltip = strings_.get(values.animals_loose ? kEscapedHelp : kNoneEscapedHelp);
-        speed_ = values.speed;
+            day_mode_->icon = style_.day_mode_icons[static_cast<usize>(*values->day_mode)];
+        escaped_->enabled = values->animals_loose;
+        escaped_->tooltip = strings_.get(values->animals_loose ? kEscapedHelp : kNoneEscapedHelp);
+        speed_ = values->speed;
         show_speed();
-        money_->text = values.money;
-        money_->tooltip = values.money_help;
-        money_trend_[0]->visible = values.money_rose == true;
-        money_trend_[1]->visible = values.money_rose == false;
+        money_->text = values->money;
+        money_->tooltip = values->money_help;
+        money_trend_[0]->visible = values->money_rose == true;
+        money_trend_[1]->visible = values->money_rose == false;
         for (widgets::Panel* trend : money_trend_)
-            trend->tooltip = values.money_help;
-        guests_->text = values.guests;
-        temperature_->text = values.temperature;
-        date_->text = values.date;
+            trend->tooltip = values->money_help;
+        guests_->text = values->guests;
+        temperature_->text = values->temperature;
+        date_->text = values->date;
 
-        rating_ = values.rating;
+        rating_ = values->rating;
         rating_area_->visible = rating_.has_value();
-        rating_area_->tooltip = rating_ ? values.rating_help : std::u16string { };
+        rating_area_->tooltip = rating_ ? values->rating_help : std::u16string { };
 
-        const bool known = values.weather != save::model::WeatherType::Unknown;
+        const bool known = values->weather != save::model::WeatherType::Unknown;
         weather_->visible = known;
-        weather_->skin = style_.weather_icons[weather_index(values.weather)];
-        weather_->tooltip = known ? std::u16string(strings_.get(kWeatherHelp[weather_index(values.weather)])) : std::u16string { };
-        const bool coming = known && values.forecast && *values.forecast != values.weather && *values.forecast != save::model::WeatherType::Unknown;
+        weather_->skin = style_.weather_icons[weather_index(values->weather)];
+        weather_->tooltip = known ? std::u16string(strings_.get(kWeatherHelp[weather_index(values->weather)])) : std::u16string { };
+        const bool coming = known && values->forecast && *values->forecast != values->weather && *values->forecast != save::model::WeatherType::Unknown;
         arrow_->visible = coming;
         forecast_->visible = coming;
         if (coming)
         {
-            forecast_->skin = style_.weather_icons[weather_index(*values.forecast)];
-            forecast_->tooltip = strings_.get(kWeatherHelp[weather_index(*values.forecast)]);
+            forecast_->skin = style_.weather_icons[weather_index(*values->forecast)];
+            forecast_->tooltip = strings_.get(kWeatherHelp[weather_index(*values->forecast)]);
         }
     }
 
@@ -343,9 +344,9 @@ namespace rct3::ui::screens::park_view
     {
         const Rect r = rect();
         const f32 divider_end = r.x0 + kRightStart;
-        skin::draw_skin(context.list, context.skins.find(style_.left_frame), { r.x0, r.y0, r.x0 + park_bar::kLeftWidth, r.y1 });
-        skin::draw_skin(context.list, context.skins.find(style_.divider), { r.x0 + park_bar::kLeftWidth, r.y0, divider_end, r.y1 });
-        skin::draw_skin(context.list, context.skins.find(style_.right_frame), { divider_end, r.y0, r.x1, r.y1 });
+        skin::draw_skin(&context.list, context.skins.find(style_.left_frame), { r.x0, r.y0, r.x0 + park_bar::kLeftWidth, r.y1 });
+        skin::draw_skin(&context.list, context.skins.find(style_.divider), { r.x0 + park_bar::kLeftWidth, r.y0, divider_end, r.y1 });
+        skin::draw_skin(&context.list, context.skins.find(style_.right_frame), { divider_end, r.y0, r.x1, r.y1 });
 
         if (!rating_)
             return;

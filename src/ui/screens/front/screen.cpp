@@ -112,7 +112,7 @@ namespace rct3::ui::screens::front
             }
             void draw(DrawContext& context) const override
             {
-                skin::draw_skin(context.list, context.skins.find(skin_), rect());
+                skin::draw_skin(&context.list, context.skins.find(skin_), rect());
             }
 
         private:
@@ -120,13 +120,13 @@ namespace rct3::ui::screens::front
         };
 
         // A skin at its own size, scaled with the design frame, from a design corner.
-        void draw_at_size(DrawContext& context, const fs::Frame& frame, std::string_view name, Point corner)
+        void draw_at_size(DrawContext* context, const fs::Frame* frame, std::string_view name, Point corner)
         {
-            const auto skin = context.skins.find(name);
+            const auto skin = context->skins.find(name);
             if (!skin)
                 return;
             const auto [w, h] = skin->size();
-            skin::draw_skin(context.list, skin, frame.stretched({ corner.x, corner.y, corner.x + w, corner.y + h }));
+            skin::draw_skin(&context->list, skin, frame->stretched({ corner.x, corner.y, corner.x + w, corner.y + h }));
         }
 
         Color faded(Color c, f32 alpha)
@@ -140,7 +140,7 @@ namespace rct3::ui::screens::front
             return static_cast<usize>(menu);
         }
 
-        Placement placed(const Rect& r, const Rect& parent)
+        Placement placed(Rect r, Rect parent)
         {
             return top_left(r.x0 - parent.x0, r.y0 - parent.y0, r.width(), r.height());
         }
@@ -166,54 +166,56 @@ namespace rct3::ui::screens::front
             if (w > 0 && h > 0)
                 r.y1 = r.y0 + r.width() * h / w;
         }
-        skin::draw_skin(context.list, picture, r, s == skin::SkinState::Pressed ? skin::kPressedTint : tint);
-        draw_icon(context, tint);
+        skin::draw_skin(&context.list, picture, r, s == skin::SkinState::Pressed ? skin::kPressedTint : tint);
+        draw_icon(&context, tint);
     }
 
-    void FrontButton::draw_icon(DrawContext& context, Color tint) const
+    void FrontButton::draw_icon(DrawContext* context, Color tint) const
     {
-        const auto picture = icon.empty() ? std::nullopt : context.skins.find(icon);
+        const auto picture = icon.empty() ? std::nullopt : context->skins.find(icon);
         if (!picture)
             return;
         const Rect r = face();
         if (!icon_own_size)
         {
-            skin::draw_skin(context.list, picture, r, tint);
+            skin::draw_skin(&context->list, picture, r, tint);
             return;
         }
         const auto [w, h] = picture->size();
         const f32 k = icon_scale * (rect().width() > 0 ? r.width() / rect().width() : 1);
         const f32 cx = (r.x0 + r.x1) / 2;
         const f32 cy = (r.y0 + r.y1) / 2;
-        skin::draw_skin(context.list, picture, { cx - w * k / 2, cy - h * k / 2, cx + w * k / 2, cy + h * k / 2 }, tint);
+        skin::draw_skin(&context->list, picture, { cx - w * k / 2, cy - h * k / 2, cx + w * k / 2, cy + h * k / 2 }, tint);
     }
 
-    void draw_front_bands(DrawContext& context, const fs::Frame& frame)
+    void draw_front_bands(DrawContext* context, const fs::Frame* frame)
     {
         // Drawn in code, the backdrop is one piece that reaches every edge of the screen, round on any.
-        if (const auto top = context.skins.find(kBandTopSkin); top && top->coded)
+        if (const auto top = context->skins.find(kBandTopSkin); top && top->coded)
         {
-            draw_frame(context.list, game_frames::front_backdrop(context.palette, frame.design_screen()), frame.stretched({ 0, 0, fs::kDesignWidth, fs::kDesignHeight }));
+            const auto coded_frame = game_frames::front_backdrop(&context->palette, frame->design_screen());
+            draw_frame(&context->list, &coded_frame, frame->stretched({ 0, 0, fs::kDesignWidth, fs::kDesignHeight }));
             return;
         }
-        skin::draw_skin(context.list, context.skins.find(kBandTopSkin), frame.stretched(fs::kBandTop));
-        skin::draw_skin(context.list, context.skins.find(kBandBottomSkin), frame.stretched(fs::kBandBottom));
-        skin::draw_skin(context.list, context.skins.find(kStripRightSkin), frame.stretched(fs::kStripRight));
+        skin::draw_skin(&context->list, context->skins.find(kBandTopSkin), frame->stretched(fs::kBandTop));
+        skin::draw_skin(&context->list, context->skins.find(kBandBottomSkin), frame->stretched(fs::kBandBottom));
+        skin::draw_skin(&context->list, context->skins.find(kStripRightSkin), frame->stretched(fs::kStripRight));
     }
 
-    void draw_front_arc(DrawContext& context, const fs::Frame& frame, std::string_view logo)
+    void draw_front_arc(DrawContext* context, const fs::Frame* frame, std::string_view logo)
     {
         // Always drawn in code: our layout does not place the game's arc pictures.
-        draw_frame(context.list, game_frames::front_arc(context.palette), frame.stretched({ 0, 0, fs::kDesignWidth, fs::kDesignHeight }));
-        draw_at_size(context, frame, context.skins.find(logo) ? logo : kLogoSkin, fs::kLogo);
+        const auto coded_frame_2 = game_frames::front_arc(&context->palette);
+        draw_frame(&context->list, &coded_frame_2, frame->stretched({ 0, 0, fs::kDesignWidth, fs::kDesignHeight }));
+        draw_at_size(context, frame, context->skins.find(logo) ? logo : kLogoSkin, fs::kLogo);
     }
 
-    void draw_front_help(DrawContext& context, const fs::Frame& frame, std::u16string_view title, std::u16string_view text)
+    void draw_front_help(DrawContext* context, const fs::Frame* frame, std::u16string_view title, std::u16string_view text)
     {
-        if (const auto f = context.fonts.get(font::FontRole::ScaledLarge))
-            draw_text(context.list, *f, title, frame.strip(fs::kHelpTitle), { kHelpColour, Align::Centre, Align::Centre, false });
-        if (const auto f = context.fonts.get(font::FontRole::ScaledSmall))
-            draw_text(context.list, *f, text, frame.strip(fs::kHelpText), { kHelpColour, Align::Centre, Align::Centre, false });
+        if (const auto f = context->fonts.get(font::FontRole::ScaledLarge))
+            draw_text(&context->list, &*f, title, frame->strip(fs::kHelpTitle), { kHelpColour, Align::Centre, Align::Centre, false });
+        if (const auto f = context->fonts.get(font::FontRole::ScaledSmall))
+            draw_text(&context->list, &*f, text, frame->strip(fs::kHelpText), { kHelpColour, Align::Centre, Align::Centre, false });
     }
 
     std::string front_logo(std::string_view language)
@@ -224,17 +226,17 @@ namespace rct3::ui::screens::front
         return logo;
     }
 
-    std::array<bool, kExpansionCount> named_expansions(const StringTable& strings)
+    std::array<bool, kExpansionCount> named_expansions(const StringTable* strings)
     {
         std::array<bool, kExpansionCount> named { };
         for (i32 n = 0; n < kExpansionCount; ++n)
-            named.at(static_cast<usize>(n)) = !strings.get(std::string(kExpansionName) + std::to_string(n)).empty();
+            named.at(static_cast<usize>(n)) = !strings->get(std::string(kExpansionName) + std::to_string(n)).empty();
         return named;
     }
 
-    FrontScreen::FrontScreen(std::string name, const StringTable& strings, std::array<bool, kExpansionCount> expansions, std::string_view language)
+    FrontScreen::FrontScreen(std::string name, const StringTable* strings, std::array<bool, kExpansionCount> expansions, std::string_view language)
         : Widget(std::move(name))
-        , strings_(strings)
+        , strings_(*strings)
         , logo_(front_logo(language))
     {
         for (usize m = 0; m < kFrontMenuCount; ++m)
@@ -263,7 +265,7 @@ namespace rct3::ui::screens::front
                 continue;
             const std::string n = std::to_string(p);
             auto& badge = add<FrontBadge>(std::format("badge{}", n), std::string(kBadgeSkin) + n);
-            badge.tooltip = std::u16string(strings.get(kExpansionInstalled)) + u" " + std::u16string(strings.get(std::format("{}{}", kExpansionName, n)));
+            badge.tooltip = std::u16string(strings->get(kExpansionInstalled)) + u" " + std::u16string(strings->get(std::format("{}{}", kExpansionName, n)));
             badges_.push_back({ &badge, std::string(kBadgeSkin) + n });
         }
     }
@@ -390,8 +392,8 @@ namespace rct3::ui::screens::front
             for (usize i = 0; i < buttons_[m].size(); ++i)
             {
                 MenuButton& mb = buttons_[m][i];
-                mb.arrived = fs::ease(mb.at, goal(menu, i), context.elapsed);
-                const Rect r = fs::button_rect(frame, fs::on_ring(mb.at.angle, mb.at.radius), fs::kMenuButtonSize);
+                mb.arrived = fs::ease(&mb.at, goal(menu, i), context.elapsed);
+                const Rect r = fs::button_rect(&frame, fs::on_ring(mb.at.angle, mb.at.radius), fs::kMenuButtonSize);
                 mb.button->placement = placed(r, rect());
                 mb.button->swell = { size * (fs::kSwellFactor - 1) / 2 };
                 const bool open = menu == current_ || (current_ != FrontMenu::Main && menu == front_menu(current_).parent);
@@ -409,11 +411,11 @@ namespace rct3::ui::screens::front
         for (usize i = 0; i < small.size(); ++i)
         {
             const f32 angle = fs::kSmallAngles.at(i);
-            small[i]->placement = placed(fs::button_rect(frame, fs::on_ring(angle, fs::kSmallRadius), fs::kSmallButtonSize), rect());
+            small[i]->placement = placed(fs::button_rect(&frame, fs::on_ring(angle, fs::kSmallRadius), fs::kSmallButtonSize), rect());
         }
         back_->visible = current_ != FrontMenu::Main;
         for (usize i = 0; i < badges_.size(); ++i)
-            badges_[i].widget->placement = placed(fs::badge_rect(frame, badges_.size() - 1 - i), rect());
+            badges_[i].widget->placement = placed(fs::badge_rect(&frame, badges_.size() - 1 - i), rect());
 
         // The help lines follow the pointer; without a button under it, the menu's name.
         help_title_ = strings_.get(front_menu(current_).title_key);
@@ -436,7 +438,7 @@ namespace rct3::ui::screens::front
     void FrontScreen::draw(DrawContext& context) const
     {
         const fs::Frame frame = fs::frame_for(rect(), round);
-        draw_front_bands(context, frame);
+        draw_front_bands(&context, &frame);
 
         // The boxes beside the buttons that have arrived: a light band from a white ring behind the button,
         // under its name and on under the arc, then the name. The arc comes after and covers the band's end.
@@ -447,26 +449,26 @@ namespace rct3::ui::screens::front
             if (label_alpha_[i] <= 0)
                 continue;
             const f32 alpha = current[i].button->enabled ? label_alpha_[i] : label_alpha_[i] * kDisabledBoxAlpha;
-            const fs::LabelBox box = fs::label_box(frame, i);
+            const fs::LabelBox box = fs::label_box(&frame, i);
             context.list.fill(box.band, faded(kBandColour, alpha));
-            skin::draw_skin(context.list, context.skins.find(kBandEndSkin), box.end, faded(kWhite, alpha));
-            skin::draw_skin(context.list, context.skins.find(kPatchSkin), box.patch, faded(kWhite, alpha));
+            skin::draw_skin(&context.list, context.skins.find(kBandEndSkin), box.end, faded(kWhite, alpha));
+            skin::draw_skin(&context.list, context.skins.find(kPatchSkin), box.patch, faded(kWhite, alpha));
             if (label_font)
-                draw_text(context.list, *label_font, labels_[i], box.text, { faded(kLabelColour, alpha), Align::Centre, Align::Centre, true });
+                draw_text(&context.list, &*label_font, labels_[i], box.text, { faded(kLabelColour, alpha), Align::Centre, Align::Centre, true });
         }
-        draw_front_arc(context, frame, logo_);
+        draw_front_arc(&context, &frame, logo_);
         if (current_ == FrontMenu::Main)
         {
             for (const std::string_view name : kChildrenSkins)
             {
                 if (const auto skin = context.skins.find(name))
                 {
-                    skin::draw_skin(context.list, skin, frame.stretched(fs::kChildren));
+                    skin::draw_skin(&context.list, skin, frame.stretched(fs::kChildren));
                     break;
                 }
             }
         }
-        draw_front_help(context, frame, help_title_, help_text_);
+        draw_front_help(&context, &frame, help_title_, help_text_);
     }
 
 } // namespace rct3::ui::screens::front

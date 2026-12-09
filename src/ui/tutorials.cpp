@@ -31,14 +31,14 @@ namespace rct3::ui
         }
     } // namespace
 
-    std::vector<TutorialInfo> tutorials(const StringTable& strings, i32 pack, std::span<const bool> expansions)
+    std::vector<TutorialInfo> tutorials(const StringTable* strings, i32 pack, std::span<const bool> expansions)
     {
         const std::string start = pack <= 0 ? std::string(kStart) : std::format("{}{}_", kExpansionStart, pack - 1);
         std::vector<TutorialInfo> out;
         for (i32 n = 1; n <= kMostTutorials; ++n)
         {
             const std::string number = std::to_string(n);
-            const std::u16string_view name = strings.get(start + std::string(kName) + number);
+            const std::u16string_view name = strings->get(start + std::string(kName) + number);
             if (name.empty())
                 break;
             const auto count = static_cast<usize>(n);
@@ -47,8 +47,8 @@ namespace rct3::ui
                 break;
             TutorialInfo t;
             t.name = name;
-            t.description = strings.get(start + std::string(kDescription) + number);
-            t.icon = strings::to_utf8(strings.get(start + std::string(kIcon) + number));
+            t.description = strings->get(start + std::string(kDescription) + number);
+            t.icon = strings::to_utf8(strings->get(start + std::string(kIcon) + number));
             t.park = std::string(kFolder) + start + number + (extras && installed(expansions, kAlternateExtras) ? std::string(kAlternate) : std::string { }) + std::string(kExtension);
             out.push_back(std::move(t));
         }

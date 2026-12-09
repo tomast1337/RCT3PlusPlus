@@ -34,23 +34,23 @@ namespace rct3::ui::screens::management
         }
     } // namespace
 
-    ManagementWindow::ManagementWindow(std::string name, const ManagementWindowStyle& style, f32 width, f32 height, std::vector<ManagementTab> tabs, usize picked)
-        : widgets::Window(std::move(name), style.window, width, height)
-        , style_(style)
+    ManagementWindow::ManagementWindow(std::string name, const ManagementWindowStyle* style, f32 width, f32 height, std::vector<ManagementTab> tabs, usize picked)
+        : widgets::Window(std::move(name), style->window, width, height)
+        , style_(*style)
     {
         Widget& body = content();
-        caption_ = &body.add<widgets::Label>("caption", std::u16string { }, style.caption_font);
+        caption_ = &body.add<widgets::Label>("caption", std::u16string { }, style->caption_font);
         caption_->style.vertical = Align::Centre;
-        caption_->style.colour = style.caption_colour;
-        const f32 tabs_width = tabs.empty() ? 0 : style.tab_step * static_cast<f32>(tabs.size() - 1) + style.tab_size;
-        caption_->placement = { { 0, 0, 1, 0 }, { style.caption_x, 0, -tabs_width - style.gap, style.caption_height } };
+        caption_->style.colour = style->caption_colour;
+        const f32 tabs_width = tabs.empty() ? 0 : style->tab_step * static_cast<f32>(tabs.size() - 1) + style->tab_size;
+        caption_->placement = { { 0, 0, 1, 0 }, { style->caption_x, 0, -tabs_width - style->gap, style->caption_height } };
         for (usize i = 0; i < tabs.size(); ++i)
         {
             auto& tab = body.add<widgets::Button>(tabs[i].icon, tabs[i].icon);
             tab.toggle = true;
             tab.tooltip = tabs[i].name;
-            const f32 right = tabs_width - style.tab_step * static_cast<f32>(i) - style.tab_size;
-            tab.placement = top_right(right, 0, style.tab_size, style.tab_size);
+            const f32 right = tabs_width - style->tab_step * static_cast<f32>(i) - style->tab_size;
+            tab.placement = top_right(right, 0, style->tab_size, style->tab_size);
             tabs_.push_back(&tab);
             names_.push_back(std::move(tabs[i].name));
         }
@@ -60,11 +60,11 @@ namespace rct3::ui::screens::management
         sorts_.resize(tabs_.size());
 
         page_ = &body.add<Widget>("page");
-        page_->placement = { { 0, 0, 1, 1 }, { 0, tabs_.empty() ? 0 : style.tab_bar_height, 0, 0 } };
+        page_->placement = { { 0, 0, 1, 1 }, { 0, tabs_.empty() ? 0 : style->tab_bar_height, 0, 0 } };
         lines_ = &page_->add<Widget>("lines");
         controls_box_ = &page_->add<Widget>("controls");
         controls_box_->placement = fill();
-        table_ = &page_->add<widgets::ColumnTable>("table", style.table, style.scroll);
+        table_ = &page_->add<widgets::ColumnTable>("table", style->table, style->scroll);
         table_->visible = false;
         open_tab(std::min(picked, tabs_.empty() ? 0 : tabs_.size() - 1));
     }
@@ -82,7 +82,7 @@ namespace rct3::ui::screens::management
         caption_->text = names_[i];
     }
 
-    void ManagementWindow::show_page(const ManagementPage& shown)
+    void ManagementWindow::show_page(const ManagementPage* shown)
     {
         page_age_ = { };
 
@@ -91,7 +91,7 @@ namespace rct3::ui::screens::management
         const std::optional<usize> choosing = choosing_;
         close_choices();
         while (!lines_->children().empty())
-            (void)lines_->remove(*lines_->children().back());
+            (void)lines_->remove(&(*lines_->children().back()));
         buttons_.clear();
         button_choices_.clear();
         marks_.clear();
@@ -107,9 +107,9 @@ namespace rct3::ui::screens::management
                 l.style.horizontal = align;
             };
             bool right = false; // Whether the row has a half line on its left, waiting for one on its right
-            for (usize i = 0; i < shown.lines.size(); ++i)
+            for (usize i = 0; i < shown->lines.size(); ++i)
             {
-                const info::InfoLine& l = shown.lines[i];
+                const info::InfoLine& l = shown->lines[i];
                 if (l.half)
                 {
                     const f32 x0 = right ? 0.5f : 0;
@@ -159,17 +159,17 @@ namespace rct3::ui::screens::management
 
         // 3. The controls, a row each. The widgets stay while the controls are the same ones, so a drag goes on.
         {
-            const bool same = std::ranges::equal(shown.controls, controls_, [](const info::InfoControl& a, const Control& b) { return a.id == b.control.id && a.kind == b.control.kind; });
+            const bool same = std::ranges::equal(shown->controls, controls_, [](const info::InfoControl& a, const Control& b) { return a.id == b.control.id && a.kind == b.control.kind; });
             // Over the whole page, an empty box would take the wheel from the graph under it.
-            controls_box_->visible = !shown.controls.empty();
+            controls_box_->visible = !shown->controls.empty();
             if (!same)
             {
                 while (!controls_box_->children().empty())
-                    (void)controls_box_->remove(*controls_box_->children().back());
+                    (void)controls_box_->remove(&(*controls_box_->children().back()));
                 controls_.clear();
-                for (usize i = 0; i < shown.controls.size(); ++i)
+                for (usize i = 0; i < shown->controls.size(); ++i)
                 {
-                    const info::InfoControl& c = shown.controls[i];
+                    const info::InfoControl& c = shown->controls[i];
                     Control made { .control = c };
                     made.label = &controls_box_->add<widgets::Label>(info::keyed_name(c.name, "label", i), std::u16string { }, font::FontRole::Small);
                     const std::string name = info::keyed_name(c.name, c.name.empty() ? "control" : "", i);
@@ -190,7 +190,7 @@ namespace rct3::ui::screens::management
             }
             for (usize i = 0; i < controls_.size(); ++i)
             {
-                const info::InfoControl& c = shown.controls[i];
+                const info::InfoControl& c = shown->controls[i];
                 Control& at = controls_[i];
                 at.control = c;
                 const bool words = at.widget == nullptr;
@@ -231,25 +231,25 @@ namespace rct3::ui::screens::management
 
         // 4. The graph. Room the buttons take from the page's bottom, kept clear by the graph and the table.
         f32 bottom = 0;
-        for (const ManagementButton& b : shown.buttons)
+        for (const ManagementButton& b : shown->buttons)
             bottom = std::max(bottom, (b.text.empty() ? style_.icon_button_size : style_.button_height) + style_.gap);
         plot_ = nullptr;
-        graph_ = shown.graph;
-        graph_slots_ = shown.graph_slots;
-        graph_ticks_ = shown.graph_ticks;
-        graph_when_ = shown.graph_when;
-        graph_ranges_ = shown.graph_ranges;
+        graph_ = shown->graph;
+        graph_slots_ = shown->graph_slots;
+        graph_ticks_ = shown->graph_ticks;
+        graph_when_ = shown->graph_when;
+        graph_ranges_ = shown->graph_ranges;
         series_ticks_.clear();
         axis_.fill(nullptr);
-        if (!shown.graph.empty())
+        if (!shown->graph.empty())
         {
             if (y > 0)
                 y += style_.gap;
             // The spans to pick, in a row at the right above the plot.
             f32 right = 0;
-            for (usize i = shown.graph_ranges.size(); i-- > 0;)
+            for (usize i = shown->graph_ranges.size(); i-- > 0;)
             {
-                const GraphRange& range = shown.graph_ranges[i];
+                const GraphRange& range = shown->graph_ranges[i];
                 widgets::Button& button = lines_->add<widgets::Button>(std::format("range{}", i), style_.button);
                 button.text = range.name;
                 button.text_inset = style_.button_inset;
@@ -262,12 +262,12 @@ namespace rct3::ui::screens::management
                 y += style_.button_height + style_.gap / 2;
             // The series' ticks and names under the plot, a few to a row, and under the plot the marks' words. A
             // page with nothing under its graph gives the graph all the room down to the buttons.
-            const usize n = shown.graph.size();
+            const usize n = shown->graph.size();
             const usize per_row = n <= kSeriesPerRow ? n : (n + 1) / 2;
             const usize name_rows = (n + per_row - 1) / per_row;
-            const bool marked = std::ranges::any_of(shown.graph_ticks, [](const info::InfoTick& t) { return !t.label.empty(); });
+            const bool marked = std::ranges::any_of(shown->graph_ticks, [](const info::InfoTick& t) { return !t.label.empty(); });
             const f32 names = static_cast<f32>(name_rows) * style_.line_height + (marked ? style_.line_height : 0);
-            const bool fill = shown.columns.empty() && shown.note.empty();
+            const bool fill = shown->columns.empty() && shown->note.empty();
             // Half a line above for the top number's upper half; the plot's top and bottom, each an anchor and an
             // offset down the page.
             const f32 top = y + style_.line_height / 2;
@@ -279,9 +279,9 @@ namespace rct3::ui::screens::management
             plot.placement = { { 0, 0, 1, bottom_anchor }, { style_.axis_width, top, 0, plot_bottom } };
             plot.background = style_.plot_background;
             plot.rule_colour = style_.plot_rule;
-            plot.slots = shown.graph_slots;
-            plot.most_slots = shown.graph_ranges.empty() ? 0 : shown.graph_slots;
-            for (const info::InfoTick& t : shown.graph_ticks)
+            plot.slots = shown->graph_slots;
+            plot.most_slots = shown->graph_ranges.empty() ? 0 : shown->graph_slots;
+            for (const info::InfoTick& t : shown->graph_ticks)
                 plot.ticks.push_back({ t.back, !t.label.empty() });
             plot_ = &plot;
             for (usize k = 0; k < axis_.size(); ++k)
@@ -306,12 +306,12 @@ namespace rct3::ui::screens::management
                 const f32 row = static_cast<f32>(i / per_row);
                 const f32 across = static_cast<f32>(per_row);
                 const f32 row_top = names_top + row * style_.line_height;
-                const std::string key = info::keyed_name(shown.graph[i].key, shown.graph[i].key.empty() ? "series" : "", i);
+                const std::string key = info::keyed_name(shown->graph[i].key, shown->graph[i].key.empty() ? "series" : "", i);
                 widgets::Tickbox& tick = lines_->add<widgets::Tickbox>(std::format("{}_tick", key), style_.tick_box, style_.tick);
                 tick.placement = { { column / across, under_anchor, column / across, under_anchor }, { 0, row_top + (style_.line_height - style_.tick_size) / 2, style_.tick_size, row_top + (style_.line_height + style_.tick_size) / 2 } };
-                tick.ticked = !std::ranges::contains(hidden_, shown.graph[i].key);
+                tick.ticked = !std::ranges::contains(hidden_, shown->graph[i].key);
                 series_ticks_.push_back(&tick);
-                widgets::Label& name = lines_->add<widgets::Label>(key, shown.graph[i].name, font::FontRole::Small);
+                widgets::Label& name = lines_->add<widgets::Label>(key, shown->graph[i].name, font::FontRole::Small);
                 name.placement = { { column / across, under_anchor, (column + 1) / across, under_anchor }, { style_.tick_size + 4, row_top, 0, row_top + style_.line_height } };
                 name.style.colour = colour;
             }
@@ -321,11 +321,11 @@ namespace rct3::ui::screens::management
         }
 
         // 5. The note.
-        if (!shown.note.empty())
+        if (!shown->note.empty())
         {
             if (y > 0)
                 y += style_.gap / 2;
-            widgets::Label& note = lines_->add<widgets::Label>("note", shown.note, font::FontRole::Small);
+            widgets::Label& note = lines_->add<widgets::Label>("note", shown->note, font::FontRole::Small);
             note.placement = band(0, 1, y, style_.line_height);
             note.style.colour = style_.text_colour;
             note.style.wrap = true;
@@ -333,12 +333,12 @@ namespace rct3::ui::screens::management
         }
 
         // 6. The buttons, from the left along the bottom.
-        if (!shown.buttons.empty())
+        if (!shown->buttons.empty())
         {
             f32 x = 0;
-            for (usize i = 0; i < shown.buttons.size(); ++i)
+            for (usize i = 0; i < shown->buttons.size(); ++i)
             {
-                const ManagementButton& b = shown.buttons[i];
+                const ManagementButton& b = shown->buttons[i];
                 widgets::Button& button = lines_->add<widgets::Button>(!b.key.empty() ? b.key : b.icon.empty() ? std::format("button{}", i) : b.icon, style_.button, b.icon);
                 button.text = b.text;
                 button.text_inset = style_.button_inset;
@@ -359,7 +359,7 @@ namespace rct3::ui::screens::management
         // 7. The table. The lines' widget covers the whole page so its buttons can sit at the bottom; the table goes over the
         // rest.
         lines_->placement = fill();
-        const bool has_table = !shown.columns.empty();
+        const bool has_table = !shown->columns.empty();
         table_->visible = has_table;
         if (!has_table)
         {
@@ -370,9 +370,9 @@ namespace rct3::ui::screens::management
             y += style_.gap;
         table_->placement = { { 0, 0, 1, 1 }, { 0, y, 0, -bottom } };
         const auto selected = picked_row();
-        table_->columns = shown.columns;
-        table_->rows = shown.rows;
-        page_sort_ = shown.sort ? std::optional(ColumnSort { *shown.sort, shown.sort_descending }) : std::nullopt;
+        table_->columns = shown->columns;
+        table_->rows = shown->rows;
+        page_sort_ = shown->sort ? std::optional(ColumnSort { *shown->sort, shown->sort_descending }) : std::nullopt;
         sort_rows();
         table_->select(std::nullopt);
         if (selected)
@@ -448,7 +448,7 @@ namespace rct3::ui::screens::management
     void ManagementWindow::span_graph()
     {
         for (widgets::Label* word : marks_)
-            (void)lines_->remove(*word);
+            (void)lines_->remove(word);
         marks_.clear();
         if (plot_ == nullptr)
             return;
@@ -485,7 +485,7 @@ namespace rct3::ui::screens::management
     void ManagementWindow::close_choices()
     {
         for (widgets::Button* b : choices_)
-            (void)lines_->remove(*b);
+            (void)lines_->remove(b);
         choices_.clear();
         choosing_.reset();
     }
@@ -498,7 +498,7 @@ namespace rct3::ui::screens::management
             table_->sorted_by.reset();
             return;
         }
-        widgets::sort_table_rows(table_->rows, sort->column, sort->highest_first);
+        widgets::sort_table_rows(&table_->rows, sort->column, sort->highest_first);
         table_->sorted_by = sort->column;
         table_->descending = sort->highest_first;
     }

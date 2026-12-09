@@ -65,41 +65,41 @@ namespace rct3::park::track
             return pitch < 0 ? -steps : steps;
         }
 
-        Heading8 heading_steps(const glm::vec3& flat)
+        Heading8 heading_steps(glm::vec3 flat)
         {
             return Heading8::from(static_cast<i32>(std::lround(math::atan2(flat.z, -flat.x) * kDegrees / kStepDegrees)));
         }
 
         /// How plain a piece is: fewer flags first, then the shorter name.
-        auto plainness(const PieceShape& p)
+        auto plainness(const PieceShape* p)
         {
-            return std::make_tuple(std::popcount(p.record.flags & ~kPieceCommon), p.record.name.size());
+            return std::make_tuple(std::popcount(p->record.flags & ~kPieceCommon), p->record.name.size());
         }
 
-        glm::vec3 turned(const glm::vec3& v, ModelTurn turn)
+        glm::vec3 turned(glm::vec3 v, ModelTurn turn)
         {
             const glm::vec2 x = object::turned_x(turn);
             const glm::vec2 z { -x.y, x.x };
             return { x.x * v.x + z.x * v.z, v.y, x.y * v.x + z.y * v.z };
         }
 
-        glm::vec3 vec(const std::array<f32, 3>& a)
+        glm::vec3 vec(std::array<f32, 3> a)
         {
             return { a[0], a[1], a[2] };
         }
 
         /// The line whose ends `shape` meets the pieces before and after it at.
-        const PieceLine& meeting_line(const PieceShape& shape)
+        const PieceLine& meeting_line(const PieceShape* shape)
         {
-            return shape.record.join_line ? *shape.record.join_line : shape.line;
+            return shape->record.join_line ? *shape->record.join_line : shape->line;
         }
 
     } // namespace
 
-    std::optional<PieceLine> middle_line(const ovl::Spline& left, const ovl::Spline& right)
+    std::optional<PieceLine> middle_line(const ovl::Spline* left, const ovl::Spline* right)
     {
-        const auto& l = left.nodes;
-        const auto& r = right.nodes;
+        const auto& l = left->nodes;
+        const auto& r = right->nodes;
         if (l.size() < 2 || r.size() < 2)
             return std::nullopt;
         const auto middle = [](const ovl::SplineNode& a, const ovl::SplineNode& b) { return (vec(a.position) + vec(b.position)) / 2.0f; };
@@ -115,7 +115,7 @@ namespace rct3::park::track
             line.end_direction = line.end - middle(l[l.size() - 2], r[r.size() - 2]);
         if (glm::length(line.start_direction) < kNone || glm::length(line.end_direction) < kNone)
             return std::nullopt;
-        line.length = (left.length + right.length) / 2;
+        line.length = (left->length + right->length) / 2;
         line.start_side = vec(r.front().position) - vec(l.front().position);
         line.end_side = vec(r.back().position) - vec(l.back().position);
         std::vector<glm::vec3> sides; // From the left rail to the right, at each point of the path
@@ -159,15 +159,15 @@ namespace rct3::park::track
             const f32 chord = walked.lengths[i] - walked.lengths[i - 1];
             return glm::mix(walked.points[i - 1], walked.points[i], chord > 0 ? (along - walked.lengths[i - 1]) / chord : 0.0f);
         };
-        const Walked walked_left = walk(left);
-        const Walked walked_right = walk(right);
+        const Walked walked_left = walk(*left);
+        const Walked walked_right = walk(*right);
         constexpr usize kPerPart = 8;
         const usize steps = (std::max(l.size(), r.size()) - 1) * kPerPart;
         for (usize k = 0; k < steps; ++k)
         {
             const f32 share = static_cast<f32>(k) / static_cast<f32>(steps);
-            const glm::vec3 a = rail_at(left, walked_left, share);
-            const glm::vec3 b = rail_at(right, walked_right, share);
+            const glm::vec3 a = rail_at(*left, walked_left, share);
+            const glm::vec3 b = rail_at(*right, walked_right, share);
             line.path.push_back((a + b) / 2.0f);
             sides.push_back(b - a);
         }
@@ -182,10 +182,10 @@ namespace rct3::park::track
         return line;
     }
 
-    std::vector<std::string> named_overlays(const ovl::Overlay& ride, std::string_view path)
+    std::vector<std::string> named_overlays(const ovl::Overlay* ride, std::string_view path)
     {
         std::vector<std::string> out;
-        for (const auto part : { core::maybe(&ride.common()), ride.unique() })
+        for (const auto part : { core::maybe(&ride->common()), ride->unique() })
         {
             if (!part)
                 continue;
@@ -207,15 +207,15 @@ namespace rct3::park::track
         return out;
     }
 
-    std::vector<std::filesystem::path> piece_files_beside(const std::filesystem::path& file)
+    std::vector<std::filesystem::path> piece_files_beside(const std::filesystem::path* file)
     {
         constexpr std::string_view kCommon = ".common.ovl";
         std::vector<std::filesystem::path> beside;
         std::error_code error;
-        for (auto it = std::filesystem::directory_iterator(file.parent_path(), error); !error && it != std::filesystem::directory_iterator(); it.increment(error))
+        for (auto it = std::filesystem::directory_iterator(file->parent_path(), error); !error && it != std::filesystem::directory_iterator(); it.increment(error))
         {
             const std::string name = it->path().filename().string();
-            if (it->path() == file || name.size() <= kCommon.size() || !strings::equals_ignoring_case(std::string_view(name).substr(name.size() - kCommon.size()), kCommon))
+            if (it->path() == *file || name.size() <= kCommon.size() || !strings::equals_ignoring_case(std::string_view(name).substr(name.size() - kCommon.size()), kCommon))
                 continue;
             if (ovl::lists_loader(&it->path(), ovl::kTrackSectionTag))
                 beside.push_back(it->path());
@@ -245,9 +245,9 @@ namespace rct3::park::track
         return ways;
     }
 
-    std::expected<PieceCatalogue, std::string> load_piece_catalogue(const std::filesystem::path& file, std::string overlay)
+    std::expected<PieceCatalogue, std::string> load_piece_catalogue(const std::filesystem::path* file, std::string overlay)
     {
-        auto first = ovl::Overlay::load(&file);
+        auto first = ovl::Overlay::load(file);
         if (!first)
             return std::unexpected(std::string(ovl::to_string(first.error())));
         std::vector<ovl::Overlay> loaded;
@@ -291,7 +291,7 @@ namespace rct3::park::track
             const auto item = items.find(item_name);
             if (left == splines.end() || right == splines.end() || item == items.end())
                 continue;
-            const auto line = middle_line(left->second, right->second);
+            const auto line = middle_line(&left->second, &right->second);
             if (!line)
                 continue;
             PieceRecord& r = records.emplace_back();
@@ -324,7 +324,7 @@ namespace rct3::park::track
                 const auto join_left = splines.find(section.splines[2]);
                 const auto join_right = splines.find(section.splines[3]);
                 if (join_left != splines.end() && join_right != splines.end())
-                    r.join_line = middle_line(join_left->second, join_right->second);
+                    r.join_line = middle_line(&join_left->second, &join_right->second);
             }
             // Unturned, a model's +X faces the column before (faced_side), its +Z the row before.
             constexpr std::array<std::pair<u32, Side>, 4> kDrawnSides { { { 0x1, Side::kColBefore }, { 0x2, Side::kNextRow }, { 0x4, Side::kNextCol }, { 0x8, Side::kRowBefore } } };
@@ -362,7 +362,7 @@ namespace rct3::park::track
         return PieceCatalogue { std::move(overlay), shape_pieces(records, lines) };
     }
 
-    f32 bank_degrees(const glm::vec3& direction, const glm::vec3& side)
+    f32 bank_degrees(glm::vec3 direction, glm::vec3 side)
     {
         const glm::vec3 forward = glm::normalize(direction);
         if (std::abs(forward.y) > kUpright)
@@ -372,7 +372,7 @@ namespace rct3::park::track
         return math::atan2(glm::dot(side, up), glm::dot(side, level)) * kDegrees;
     }
 
-    PieceEnd measure_end(const glm::vec3& direction, const glm::vec3& side)
+    PieceEnd measure_end(glm::vec3 direction, glm::vec3 side)
     {
         const glm::vec3 forward = glm::normalize(direction);
         PieceEnd end;
@@ -384,11 +384,11 @@ namespace rct3::park::track
         return end;
     }
 
-    PieceShape shape_piece(PieceRecord record, const PieceLine& line)
+    PieceShape shape_piece(PieceRecord record, const PieceLine* line)
     {
         PieceShape shape;
-        shape.line = line;
-        const PieceLine& meets = record.join_line ? *record.join_line : line;
+        shape.line = *line;
+        const PieceLine& meets = record.join_line ? *record.join_line : *line;
         // Where a lift car's rails run straight up the tower, so does the track joining there, though some rides'
         // joining rails end a little off true.
         const auto meeting_end = [&](glm::vec3 direction, const glm::vec3& side, const glm::vec3& rails) {
@@ -398,8 +398,8 @@ namespace rct3::park::track
                 direction = { 0, direction.y > 0 ? 1 : -1, 0 };
             return measure_end(direction, side);
         };
-        shape.entry = meeting_end(meets.start_direction, meets.start_side, line.start_direction);
-        shape.exit = meeting_end(meets.end_direction, meets.end_side, line.end_direction);
+        shape.entry = meeting_end(meets.start_direction, meets.start_side, line->start_direction);
+        shape.exit = meeting_end(meets.end_direction, meets.end_side, line->end_direction);
         for (const auto& [flag, toggle] : { std::pair { kPieceChain, PieceToggle::Chain }, { kPieceEnclosed, PieceToggle::Enclosed }, { kPieceWater, PieceToggle::Water }, { kPieceBooster, PieceToggle::Booster } })
         {
             if ((record.flags & flag) != 0)
@@ -431,7 +431,7 @@ namespace rct3::park::track
     {
         std::vector<PieceShape> pieces;
         for (usize i = 0; i < records.size() && i < lines.size(); ++i)
-            pieces.push_back(shape_piece(records[i], lines[i]));
+            pieces.push_back(shape_piece(records[i], &lines[i]));
         const auto station = std::ranges::find_if(pieces, [&](const PieceShape& p) { return p.use == PieceUse::Station && listed(p.record); });
         const i32 level = station != pieces.end() ? station->entry.bank : 0;
         for (PieceShape& p : pieces)
@@ -451,7 +451,7 @@ namespace rct3::park::track
             const auto [found, added] = plainest.try_emplace(key, i);
             if (added)
                 continue;
-            if (plainness(p) < plainness(pieces[found->second]))
+            if (plainness(&p) < plainness(&pieces[found->second]))
             {
                 pieces[found->second].use = PieceUse::Special;
                 found->second = i;
@@ -462,103 +462,103 @@ namespace rct3::park::track
         return pieces;
     }
 
-    PieceEnd laid_entry(const PieceShape& shape, bool reversed)
+    PieceEnd laid_entry(const PieceShape* shape, bool reversed)
     {
         if (!reversed)
-            return shape.entry;
-        return { -shape.exit.slope, wrap_bank(-shape.exit.bank), shape.exit.heading.reversed() };
+            return shape->entry;
+        return { -shape->exit.slope, wrap_bank(-shape->exit.bank), shape->exit.heading.reversed() };
     }
 
-    PieceEnd laid_exit(const PieceShape& shape, bool reversed)
+    PieceEnd laid_exit(const PieceShape* shape, bool reversed)
     {
         if (!reversed)
-            return shape.exit;
-        return { -shape.entry.slope, wrap_bank(-shape.entry.bank), shape.entry.heading.reversed() };
+            return shape->exit;
+        return { -shape->entry.slope, wrap_bank(-shape->entry.bank), shape->entry.heading.reversed() };
     }
 
-    i32 laid_curve(const PieceShape& shape, bool reversed)
+    i32 laid_curve(const PieceShape* shape, bool reversed)
     {
-        return reversed ? -shape.curve : shape.curve;
+        return reversed ? -shape->curve : shape->curve;
     }
 
-    bool fits_after(const PieceEnd& tip, const PieceEnd& entry)
+    bool fits_after(PieceEnd tip, PieceEnd entry)
     {
         return tip.slope == entry.slope && tip.bank == entry.bank && diagonal(tip) == diagonal(entry);
     }
 
-    bool ends_meet(const PieceJoin& before, const PieceJoin& next)
+    bool ends_meet(const PieceJoin* before, const PieceJoin* next)
     {
         const auto any_in = [](const std::vector<std::string>& names, const std::vector<std::string>& in) { return std::ranges::any_of(names, [&](const std::string& n) { return std::ranges::any_of(in, [&](const std::string& i) { return strings::equals_ignoring_case(n, i); }); }); };
         const auto allows = [&](const PieceJoin& a, const PieceJoin& b) { return (a.needs.empty() || any_in(a.needs, b.offers)) && !any_in(a.forbids, b.offers); };
-        return strings::equals_ignoring_case(before.name, next.name) && before.width == next.width && allows(before, next) && allows(next, before);
+        return strings::equals_ignoring_case(before->name, next->name) && before->width == next->width && allows(*before, *next) && allows(*next, *before);
     }
 
-    const PieceJoin& laid_start_join(const PieceShape& shape, bool reversed)
+    const PieceJoin& laid_start_join(const PieceShape* shape, bool reversed)
     {
-        return shape.record.joins[reversed ? 1 : 0];
+        return shape->record.joins[reversed ? 1 : 0];
     }
 
-    const PieceJoin& laid_end_join(const PieceShape& shape, bool reversed)
+    const PieceJoin& laid_end_join(const PieceShape* shape, bool reversed)
     {
-        return shape.record.joins[reversed ? 0 : 1];
+        return shape->record.joins[reversed ? 0 : 1];
     }
 
-    TrackTip tip_of(const save::model::PlacedObject& object, const PieceShape& shape, bool reversed, const save::model::TerrainGrid& grid)
+    TrackTip tip_of(const save::model::PlacedObject* object, const PieceShape* shape, bool reversed, const save::model::TerrainGrid* grid)
     {
-        const glm::mat4 m = object::object_transform(object, shape.record.positioning, grid, shape.record.squares);
+        const glm::mat4 m = object::object_transform(object, shape->record.positioning, grid, shape->record.squares);
         TrackTip tip;
         tip.position = glm::vec3(m * glm::vec4(reversed ? meeting_line(shape).start : meeting_line(shape).end, 1));
         tip.end = laid_exit(shape, reversed);
-        tip.end.heading = tip.end.heading.turned(ModelTurn::from(object.rotation));
+        tip.end.heading = tip.end.heading.turned(ModelTurn::from(object->rotation));
         return tip;
     }
 
-    TrackTip start_of(const save::model::PlacedObject& object, const PieceShape& shape, bool reversed, const save::model::TerrainGrid& grid)
+    TrackTip start_of(const save::model::PlacedObject* object, const PieceShape* shape, bool reversed, const save::model::TerrainGrid* grid)
     {
         TrackTip tip = tip_of(object, shape, !reversed, grid);
         tip.end = { -tip.end.slope, wrap_bank(-tip.end.bank), tip.end.heading.reversed() };
         return tip;
     }
 
-    std::optional<PiecePlacement> place_after(const TrackTip& tip, const PieceShape& shape, bool reversed, const save::model::TerrainGrid& grid)
+    std::optional<PiecePlacement> place_after(const TrackTip* tip, const PieceShape* shape, bool reversed, const save::model::TerrainGrid* grid)
     {
         const PieceEnd entry = laid_entry(shape, reversed);
-        if (!fits_after(tip.end, entry) || shape.record.positioning != object::Positioning::Tile || grid.tile_size_x <= 0 || grid.tile_size_z <= 0)
+        if (!fits_after(tip->end, entry) || shape->record.positioning != object::Positioning::Tile || grid->tile_size_x <= 0 || grid->tile_size_z <= 0)
             return std::nullopt;
         // The turn that brings the piece's entry round to the tip: whole quarters, as both run along the grid or
         // both across it.
-        const std::optional<ModelTurn> turn = Heading8::from(tip.end.heading.value - entry.heading.value).quarter_turns();
+        const std::optional<ModelTurn> turn = Heading8::from(tip->end.heading.value - entry.heading.value).quarter_turns();
         if (!turn)
             return std::nullopt;
         const PieceLine& meets = meeting_line(shape);
         const glm::vec3 start = turned(reversed ? meets.end : meets.start, *turn);
         const bool across = (turn->value & 1) != 0;
-        const auto span_x = static_cast<f32>(shape.record.squares[across ? 1 : 0]);
-        const auto span_z = static_cast<f32>(shape.record.squares[across ? 0 : 1]);
-        const f32 col = (tip.position.x - start.x - grid.world_x(0)) / grid.tile_size_x - span_x / 2;
-        const f32 row = (tip.position.z - start.z - grid.world_z(0)) / grid.tile_size_z - span_z / 2;
-        const f32 height = tip.position.y - start.y;
+        const auto span_x = static_cast<f32>(shape->record.squares[across ? 1 : 0]);
+        const auto span_z = static_cast<f32>(shape->record.squares[across ? 0 : 1]);
+        const f32 col = (tip->position.x - start.x - grid->world_x(0)) / grid->tile_size_x - span_x / 2;
+        const f32 row = (tip->position.z - start.z - grid->world_z(0)) / grid->tile_size_z - span_z / 2;
+        const f32 height = tip->position.y - start.y;
         const auto whole = [](f32 v) { return std::abs(v - std::round(v)) < kMeet; };
         if (!whole(col) || !whole(row) || !whole(height))
             return std::nullopt;
         PiecePlacement placed;
         save::model::PlacedObject& o = placed.object;
-        o.symbol = shape.record.item;
+        o.symbol = shape->record.item;
         o.col = static_cast<i32>(std::lround(col));
         o.row = static_cast<i32>(std::lround(row));
         o.rotation = turn->value;
         o.base_height = static_cast<i32>(std::lround(height));
         o.force_absolute_height = true;
         // Checked against the transform the park draws it with, so what is placed is what shows.
-        const glm::mat4 m = object::object_transform(o, shape.record.positioning, grid, shape.record.squares);
+        const glm::mat4 m = object::object_transform(&o, shape->record.positioning, grid, shape->record.squares);
         const glm::vec3 met = glm::vec3(m * glm::vec4(reversed ? meets.end : meets.start, 1));
-        if (glm::length(met - tip.position) > kMeet)
+        if (glm::length(met - tip->position) > kMeet)
             return std::nullopt;
-        placed.next = tip_of(o, shape, reversed, grid);
+        placed.next = tip_of(&o, shape, reversed, grid);
         return placed;
     }
 
-    std::vector<LaidPiece> pieces_after(std::span<const PieceShape> pieces, const PieceEnd& tip, std::optional<LaidPiece> last)
+    std::vector<LaidPiece> pieces_after(std::span<const PieceShape> pieces, PieceEnd tip, std::optional<LaidPiece> last)
     {
         const std::optional<const PieceShape&> before = last && last->index < pieces.size() ? core::maybe(&pieces[last->index]) : std::nullopt;
         std::vector<LaidPiece> fit;
@@ -569,9 +569,9 @@ namespace rct3::park::track
                 // A lift tower's car carries trains only up it.
                 if (reversed && (pieces[i].record.flags & kPieceLift) != 0)
                     continue;
-                if (!fits_after(tip, laid_entry(pieces[i], reversed)))
+                if (!fits_after(tip, laid_entry(&pieces[i], reversed)))
                     continue;
-                if (before && (before->record.side != pieces[i].record.side || !ends_meet(laid_end_join(*before, last->reversed), laid_start_join(pieces[i], reversed))))
+                if (before && (before->record.side != pieces[i].record.side || !ends_meet(&laid_end_join(&*before, last->reversed), &laid_start_join(&pieces[i], reversed))))
                     continue;
                 fit.push_back({ i, reversed });
             }
@@ -593,11 +593,11 @@ namespace rct3::park::track
         return out;
     }
 
-    std::optional<const PieceShape&> shape_named(const PieceCatalogue& catalogue, std::string_view symbol)
+    std::optional<const PieceShape&> shape_named(const PieceCatalogue* catalogue, std::string_view symbol)
     {
         const std::string_view name = symbol.substr(0, symbol.find(':'));
-        const auto found = std::ranges::find_if(catalogue.pieces, [&](const PieceShape& p) { return strings::equals_ignoring_case(p.record.name, name); });
-        return found != catalogue.pieces.end() ? core::maybe(&*found) : std::nullopt;
+        const auto found = std::ranges::find_if(catalogue->pieces, [&](const PieceShape& p) { return strings::equals_ignoring_case(p.record.name, name); });
+        return found != catalogue->pieces.end() ? core::maybe(&*found) : std::nullopt;
     }
 
 } // namespace rct3::park::track

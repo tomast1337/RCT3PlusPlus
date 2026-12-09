@@ -33,7 +33,7 @@ namespace rct3::simulation::actions
     {
         const auto ride = ride_of(world.rides, action.attraction);
         const rct3::park::AttractionRef painted = ride ? rct3::park::AttractionRef::of(save::model::RideIndex { static_cast<usize>(&*ride - world.rides.rides.data()) }) : rct3::park::AttractionRef::of(save::model::StallIndex { static_cast<usize>(&*stall_of(world.rides, action.attraction) - world.rides.stalls.data()) });
-        const rct3::park::AttractionObjects owners = rct3::park::attraction_objects(world.rides, world.objects);
+        const rct3::park::AttractionObjects owners = rct3::park::attraction_objects(&world.rides, world.objects);
         for (save::model::PlacedObject& o : world.objects)
         {
             const auto owner = owners.find(o.id);

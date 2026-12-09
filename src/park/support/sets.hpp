@@ -63,10 +63,10 @@ namespace rct3::park::support
 
     /// Adds a piece to the set of `group` facing `kind`, by its item type; other types are ignored, and so
     /// is a second piece of a role and height the set already has. `flags` are the piece's item flags.
-    void add_support_piece(SupportSets& sets, std::string_view group, u32 type, std::string_view symbol, i32 levels, SupportKind kind = kRoundSupport, u32 flags = 0);
+    void add_support_piece(SupportSets* sets, std::string_view group, u32 type, std::string_view symbol, i32 levels, SupportKind kind = kRoundSupport, u32 flags = 0);
 
     /// The support sets of the overlay at `path`.
-    [[nodiscard]] std::expected<SupportSets, std::string> load_support_sets(const std::filesystem::path& path);
+    [[nodiscard]] std::expected<SupportSets, std::string> load_support_sets(const std::filesystem::path* path);
 
     struct FoundSet
     {
@@ -76,6 +76,6 @@ namespace rct3::park::support
 
     /// The set of `group` for a column facing `kind`: one facing that way, turned when it faces another
     /// diagonal or the other axis. Failing that, the round set, and failing that any set of the group.
-    [[nodiscard]] FoundSet find_support_set(const SupportSets& sets, std::string_view group, SupportKind kind);
+    [[nodiscard]] FoundSet find_support_set(const SupportSets* sets, std::string_view group, SupportKind kind);
 
 } // namespace rct3::park::support

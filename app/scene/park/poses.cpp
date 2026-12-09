@@ -44,8 +44,8 @@ namespace rct3::scene::park
             const auto o = path_item != nullptr ? std::ranges::find(scene->objects, path_item->object, &save::model::PlacedObject::id) : scene->objects.end();
             if (o == scene->objects.end() || o->hidden)
                 return std::nullopt;
-            const auto model = scene->models.find(rct3::park::object::model_ref(*o));
-            return glm::vec3(rct3::park::object::placed_transform(*o, model != scene->models.end() ? &model->second : nullptr, scene->grid, scene->fitted)[3]);
+            const auto model = scene->models.find(rct3::park::object::model_ref(&*o));
+            return glm::vec3(rct3::park::object::placed_transform(&*o, model != scene->models.end() ? &model->second : nullptr, &scene->grid, scene->fitted)[3]);
         }
 
         /// How guests sit on a bench, as the game's motions name them: down onto it, sitting, turned to talk to
@@ -196,10 +196,10 @@ namespace rct3::scene::park
         if (item == nullptr || linger->at == simulation::PathItemKind::Sight || linger->at == simulation::PathItemKind::PhotoSpot)
             return std::nullopt;
         const auto o = std::ranges::find(scene->objects, item->object, &save::model::PlacedObject::id);
-        const auto model = o != scene->objects.end() && !o->hidden ? scene->models.find(rct3::park::object::model_ref(*o)) : scene->models.end();
+        const auto model = o != scene->objects.end() && !o->hidden ? scene->models.find(rct3::park::object::model_ref(&*o)) : scene->models.end();
         if (model == scene->models.end() || linger->seat >= model->second.seat_places.size())
             return std::nullopt;
-        return rct3::park::object::placed_transform(*o, &model->second, scene->grid, scene->fitted) * model->second.seat_places[linger->seat];
+        return rct3::park::object::placed_transform(&*o, &model->second, &scene->grid, scene->fitted) * model->second.seat_places[linger->seat];
     }
 
     bool own_float(const rct3::park::person::PersonLibrary* library, const rct3::park::person::PlacedPerson* person)
@@ -337,7 +337,7 @@ namespace rct3::scene::park
                 if (const auto* drop = held == nullptr ? &r.get<simulation::Dropped>(shown.guest) : nullptr; falling && drop->pool != entt::null)
                 {
                     const auto cars = drop->slide != entt::null ? scene->ride_cars.find(drop->slide) : scene->ride_cars.end();
-                    const auto model = cars != scene->ride_cars.end() && !cars->second.empty() ? scene->models.find(rct3::park::object::model_ref(scene->cars[cars->second.front()])) : scene->models.end();
+                    const auto model = cars != scene->ride_cars.end() && !cars->second.empty() ? scene->models.find(rct3::park::object::model_ref(&scene->cars[cars->second.front()])) : scene->models.end();
                     const bool body = (model != scene->models.end() && model->second.seating == rct3::park::person::kSlideBodySeating) || (r.valid(drop->slide) && r.all_of<simulation::ClimbSlide>(drop->slide));
                     pose.motion = rct3::park::person::motion_number(drop->slide == entt::null ? "knockdownin" : body ? "slidebodybacksplashdownin" : "slideringsplashdownin").value_or(pose.motion);
                     pose.time = drop->fall.value / simulation::kTuning.holding.gravity.value;
@@ -366,7 +366,7 @@ namespace rct3::scene::park
                         const auto next = scene->pools.at(col + dc, row + dr);
                         return next && next->kind == rct3::park::pools::PoolKind::Water && next->surface == square->surface;
                     };
-                    const f32 room = rct3::park::pool_wall_room(scene->grid, at_xz - glm::vec2 { scene->grid.world_x(col), scene->grid.world_z(row) }, water);
+                    const f32 room = rct3::park::pool_wall_room(&scene->grid, at_xz - glm::vec2 { scene->grid.world_x(col), scene->grid.world_z(row) }, water);
                     return at.position + glm::vec3(0.0f, rct3::park::pools::pool_wave_lift(rct3::park::pools::pool_wave_height(scene->water.pool_waves, at_xz, scene->park_clock, at.position.y), room), 0.0f);
                 };
                 // Up a slide climbed on foot they walk, and slide down it on their backs.
@@ -398,7 +398,7 @@ namespace rct3::scene::park
                 const auto length = [&](i32 motion) {
                     rct3::park::person::PlacedPerson probe = pose;
                     probe.motion = motion;
-                    return rct3::park::person::motion_seconds(*scene->person_models, probe);
+                    return rct3::park::person::motion_seconds(&*scene->person_models, &probe);
                 };
                 // Off a diving board: up its ladder, out along it, off its end and through the air, up again after.
                 if (swimmer->dive != simulation::DiveStep::None && swimmer->dive != simulation::DiveStep::Walk)
@@ -471,8 +471,8 @@ namespace rct3::scene::park
                     constexpr f32 kRowGap = 0.6f;  ///< Chosen by eye: between two in the row
                     constexpr f32 kRowBack = 0.8f; ///< Chosen by eye: from the view to the row
                     constexpr f32 kFilming = 1.2f; ///< Chosen by eye: from the row's end to the one filming it
-                    const auto model = scene->models.find(rct3::park::object::model_ref(*o));
-                    const glm::mat4 placed = rct3::park::object::placed_transform(*o, model != scene->models.end() ? &model->second : nullptr, scene->grid, scene->fitted);
+                    const auto model = scene->models.find(rct3::park::object::model_ref(&*o));
+                    const glm::mat4 placed = rct3::park::object::placed_transform(&*o, model != scene->models.end() ? &model->second : nullptr, &scene->grid, scene->fitted);
                     // It looks out from the path, from the middle of the path's tile across the item.
                     const glm::vec3 outward = glm::vec3(placed[3]) - scene->sim.paths.centre(item->node);
                     const glm::vec3 ahead = glm::length(glm::vec2(outward.x, outward.z)) > 0.01f ? glm::normalize(glm::vec3(outward.x, 0.0f, outward.z)) : glm::normalize(glm::vec3(placed[2].x, 0.0f, placed[2].z));
@@ -506,7 +506,7 @@ namespace rct3::scene::park
                     const auto length = [&](i32 motion) {
                         rct3::park::person::PlacedPerson probe = pose;
                         probe.motion = motion;
-                        return rct3::park::person::motion_seconds(*scene->person_models, probe);
+                        return rct3::park::person::motion_seconds(&*scene->person_models, &probe);
                     };
                     const auto* visitor = r.try_get<simulation::Visitor>(shown.guest);
                     const bool slouch = !linger->camera && visitor != nullptr && visitor->age == simulation::AgeGroup::Teen && entt::to_integral(shown.guest) % 2 == 0;
@@ -542,7 +542,7 @@ namespace rct3::scene::park
                 const auto length = [&](i32 motion) {
                     rct3::park::person::PlacedPerson probe = pose;
                     probe.motion = motion;
-                    return rct3::park::person::motion_seconds(*scene->person_models, probe);
+                    return rct3::park::person::motion_seconds(&*scene->person_models, &probe);
                 };
                 pose.world = *seat;
                 // At a water cannon: a step over behind it, taking hold, firing a while, letting go and a step back.
@@ -679,7 +679,7 @@ namespace rct3::scene::park
                         return std::nullopt;
                     rct3::park::person::PlacedPerson probe = pose;
                     probe.motion = *number;
-                    return rct3::park::person::Clip { *number, rct3::park::person::motion_seconds(*scene->person_models, probe) };
+                    return rct3::park::person::Clip { *number, rct3::park::person::motion_seconds(&*scene->person_models, &probe) };
                 };
                 const auto start = once(look.start);
                 const auto finish = once(look.finish);

@@ -10,18 +10,18 @@
 namespace rct3::park::water
 {
 
-    void start_ripple(Ripples& ripples, glm::vec2 middle, f32 strength, const RippleLook&)
+    void start_ripple(Ripples* ripples, glm::vec2 middle, f32 strength, RippleLook)
     {
-        auto& all = ripples.ripples;
+        auto& all = ripples->ripples;
         auto place = std::ranges::find_if(all, [](const Ripple& r) { return r.strength <= 0; });
         if (place == all.end())
             place = std::ranges::max_element(all, { }, &Ripple::age);
         *place = { middle, 0.0f, std::clamp(strength, 0.0f, 1.0f) };
     }
 
-    void advance_ripples(Ripples& ripples, f32 seconds, const RippleLook& look)
+    void advance_ripples(Ripples* ripples, f32 seconds, RippleLook look)
     {
-        for (Ripple& r : ripples.ripples)
+        for (Ripple& r : ripples->ripples)
         {
             if (r.strength <= 0)
                 continue;
@@ -31,17 +31,17 @@ namespace rct3::park::water
         }
     }
 
-    usize live_ripples(const Ripples& ripples)
+    usize live_ripples(const Ripples* ripples)
     {
-        return static_cast<usize>(std::ranges::count_if(ripples.ripples, [](const Ripple& r) { return r.strength > 0; }));
+        return static_cast<usize>(std::ranges::count_if(ripples->ripples, [](const Ripple& r) { return r.strength > 0; }));
     }
 
-    f32 ripple_radius(const Ripple& ripple, const RippleLook& look)
+    f32 ripple_radius(Ripple ripple, RippleLook look)
     {
         return ripple.age * look.speed;
     }
 
-    f32 ripple_amplitude(const Ripple& ripple, const RippleLook& look)
+    f32 ripple_amplitude(Ripple ripple, RippleLook look)
     {
         if (ripple.strength <= 0)
             return 0;
@@ -50,11 +50,11 @@ namespace rct3::park::water
         return look.height * ripple.strength * std::exp(-ripple.age / look.fade.value) * spreading;
     }
 
-    f32 ripple_height(const Ripples& ripples, glm::vec2 at, const RippleLook& look)
+    f32 ripple_height(const Ripples* ripples, glm::vec2 at, RippleLook look)
     {
         const f32 wave_number = 2 * std::numbers::pi_v<f32> / look.wavelength;
         f32 sum = 0;
-        for (const Ripple& r : ripples.ripples)
+        for (const Ripple& r : ripples->ripples)
         {
             const f32 amplitude = ripple_amplitude(r, look);
             if (amplitude <= 0)
@@ -65,13 +65,13 @@ namespace rct3::park::water
         return sum;
     }
 
-    RippleTexels ripple_texels(const Ripples& ripples, const RippleLook& look)
+    RippleTexels ripple_texels(const Ripples* ripples, RippleLook look)
     {
         RippleTexels texels { };
         const f32 wave_number = 2 * std::numbers::pi_v<f32> / look.wavelength;
         for (usize i = 0; i < kMaxRipples; ++i)
         {
-            const Ripple& r = ripples.ripples[i];
+            const Ripple& r = ripples->ripples[i];
             texels[i] = { r.middle.x, r.middle.y, ripple_radius(r, look), ripple_amplitude(r, look) };
             texels[kMaxRipples + i] = { wave_number, look.width, 0.0f, 0.0f };
         }

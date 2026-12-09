@@ -22,7 +22,7 @@ namespace rct3::simulation::actions
         {
             return replacement(world.sim, [&](u64 object) {
                 const auto o = std::ranges::find(world.objects, object, &save::model::PlacedObject::id);
-                const auto model = o != world.objects.end() ? world.models.find(rct3::park::object::model_ref(*o)) : world.models.end();
+                const auto model = o != world.objects.end() ? world.models.find(rct3::park::object::model_ref(&*o)) : world.models.end();
                 return units::Money { model != world.models.end() ? model->second.price : 0 };
             });
         }

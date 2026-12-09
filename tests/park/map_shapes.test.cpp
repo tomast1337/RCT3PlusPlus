@@ -46,7 +46,9 @@ TEST_CASE("objects without a model cover their tile, in the layer they are given
             return std::nullopt;
         return o.id == 1 ? MapLayer::Toilets : MapLayer::Scenery;
     };
-    const std::vector<MapShape> shapes = map_shapes(objects, { }, g, { }, layer_of);
+    const object::Fitted fitted;
+    const object::ObjectModels object_models;
+    const std::vector<MapShape> shapes = map_shapes(objects, &object_models, &g, &fitted, layer_of);
     // The hidden one, the one left off and the one off the map are not drawn.
     REQUIRE(shapes.size() == 1);
     CHECK(shapes[0].layer == MapLayer::Toilets);

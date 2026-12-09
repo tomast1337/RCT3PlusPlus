@@ -11,7 +11,7 @@
 namespace rct3::park::ride
 {
 
-    std::vector<usize> car_slots(i32 cars, const std::array<bool, 6>& filled)
+    std::vector<usize> car_slots(i32 cars, std::array<bool, 6> filled)
     {
         const usize middle = filled[2] ? 2 : 0;
         std::vector<usize> out;

@@ -47,22 +47,22 @@ namespace rct3::park
 
     /// Marks in `crossed` (by tile of `map`, Side bits; sized to the map when smaller) the sides between tiles where
     /// the track along `points` crosses within kGateReach of the ground.
-    void mark_crossings(std::vector<u8>& crossed, const save::model::EnclosureMap& map, const save::model::TerrainGrid& grid, std::span<const glm::vec3> points);
+    void mark_crossings(std::vector<u8>* crossed, const save::model::EnclosureMap* map, const save::model::TerrainGrid* grid, std::span<const glm::vec3> points);
 
     /// The fences of every enclosure in `map`, over `grid`, gates on the sides `crossed` marks (as mark_crossings
     /// does; empty for none). New objects take ids after `last_id`.
-    [[nodiscard]] BoundaryFence enclosure_fences(const save::model::EnclosureMap& map, const save::model::TerrainGrid& grid, std::span<const u8> crossed, u64 last_id);
+    [[nodiscard]] BoundaryFence enclosure_fences(const save::model::EnclosureMap* map, const save::model::TerrainGrid* grid, std::span<const u8> crossed, u64 last_id);
 
     /// How enclosure fence piece `piece` leans with the ground under it as it is now.
-    [[nodiscard]] glm::vec2 fence_piece_lean(const save::model::TerrainGrid& grid, const save::model::PlacedObject& piece);
+    [[nodiscard]] glm::vec2 fence_piece_lean(const save::model::TerrainGrid* grid, const save::model::PlacedObject* piece);
 
     /// Makes the tiles from `a` to `b` an enclosure fenced with `fence`: those `takeable` allows and in no
     /// enclosure yet; the rest are left as they are. A map with no grid yet takes `grid`'s size. Returns the
     /// place in the map of the enclosure the new tiles ended up in, none when none were taken.
-    std::optional<i32> enclose(save::model::EnclosureMap& map, const save::model::TerrainGrid& grid, save::model::Tile a, save::model::Tile b, const std::string& fence, std::function_ref<bool(save::model::Tile)> takeable);
+    std::optional<i32> enclose(save::model::EnclosureMap* map, const save::model::TerrainGrid* grid, save::model::Tile a, save::model::Tile b, const std::string* fence, std::function_ref<bool(save::model::Tile)> takeable);
 
     /// Takes the tiles from `a` to `b` that `removable` allows out of their enclosures.
-    void unenclose(save::model::EnclosureMap& map, save::model::Tile a, save::model::Tile b, std::function_ref<bool(save::model::Tile)> removable);
+    void unenclose(save::model::EnclosureMap* map, save::model::Tile a, save::model::Tile b, std::function_ref<bool(save::model::Tile)> removable);
 
     /// What a kind of fence costs, a length at a time.
     struct FencePrice
@@ -73,20 +73,20 @@ namespace rct3::park
 
     /// What going from enclosures `before` to `after` costs: the price of every length of fence put up, and
     /// the refund of every length taken down.
-    [[nodiscard]] units::Money fence_cost(const save::model::EnclosureMap& before, const save::model::EnclosureMap& after, std::function_ref<FencePrice(std::string_view fence)> price);
+    [[nodiscard]] units::Money fence_cost(const save::model::EnclosureMap* before, const save::model::EnclosureMap* after, std::function_ref<FencePrice(std::string_view fence)> price);
 
     /// The enclosure all `span` tiles from `corner` are in; none when they are not all in the same one.
-    [[nodiscard]] std::optional<i32> enclosure_under(const save::model::EnclosureMap& map, save::model::Tile corner, std::array<i32, 2> span) noexcept;
+    [[nodiscard]] std::optional<i32> enclosure_under(const save::model::EnclosureMap* map, save::model::Tile corner, std::array<i32, 2> span) noexcept;
 
     /// Whether the fence on `tile` is straight panels, along one side or two opposite: the pieces that wear and
     /// break. Corners, ends and posts are sturdier.
-    [[nodiscard]] bool panelled(const save::model::EnclosureMap& map, save::model::Tile tile);
+    [[nodiscard]] bool panelled(const save::model::EnclosureMap* map, save::model::Tile tile);
 
     /// How worn fence piece `piece` of `map` (one enclosure_fences built) looks: its tile's wear for a panel, sound for
     /// the sturdier pieces.
-    [[nodiscard]] save::model::FenceWear piece_wear(const save::model::EnclosureMap& map, const save::model::PlacedObject& piece);
+    [[nodiscard]] save::model::FenceWear piece_wear(const save::model::EnclosureMap* map, const save::model::PlacedObject* piece);
 
     /// How many tiles enclosure `region` has; with none, how many are in no enclosure.
-    [[nodiscard]] i32 enclosure_size(const save::model::EnclosureMap& map, std::optional<i32> region) noexcept;
+    [[nodiscard]] i32 enclosure_size(const save::model::EnclosureMap* map, std::optional<i32> region) noexcept;
 
 } // namespace rct3::park

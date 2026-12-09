@@ -50,7 +50,7 @@ namespace rct3::park
     [[nodiscard]] Rgb flexi_shade(Rgb colour, usize shade);
 
     /// The colours an object's stored picks name; a pick out of range is the first colour.
-    [[nodiscard]] FlexiColours flexi_colours(const std::array<i32, kFlexiSlotCount>& stored);
+    [[nodiscard]] FlexiColours flexi_colours(std::array<i32, kFlexiSlotCount> stored);
 
     /// The picks a new tracked ride of model `name` starts in: one of a few colour schemes of ours (a main
     /// colour, an accent and a trim), chosen by the name in any case, so rides of one model start alike and
@@ -69,13 +69,13 @@ namespace rct3::park
     };
 
     /// `frame` as a palette image whose recoloured slots are `slots`. Nothing when the frame is malformed.
-    [[nodiscard]] std::optional<PaletteImage> palette_image(const ovl::FlexiFrame& frame, u32 slots);
+    [[nodiscard]] std::optional<PaletteImage> palette_image(const ovl::FlexiFrame* frame, u32 slots);
 
     /// `colours` with those of slots not in `slots` made black, so equal paintings compare equal.
     [[nodiscard]] FlexiColours used_colours(u32 slots, FlexiColours colours);
 
     /// The picture with each recoloured slot's run replaced by the picked colour's shades.
-    [[nodiscard]] ovl::texture::RgbaImage paint(const PaletteImage& image, FlexiColours colours);
+    [[nodiscard]] ovl::texture::RgbaImage paint(const PaletteImage* image, FlexiColours colours);
 
     /// A name for `texture` painted in `colours`: the texture's own name when it recolours nothing.
     [[nodiscard]] std::string painted_name(std::string_view texture, u32 slots, FlexiColours colours);

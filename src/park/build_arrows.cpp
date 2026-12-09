@@ -18,19 +18,19 @@ namespace rct3::park
         constexpr f32 kAboveRails = 0.2f;                ///< How far the track arrows float over the rails
 
         /// Adds the strip from `from` to `to`, `up` being the arrow's own up: both faces, so it shows from below.
-        void add_strip(TerrainMesh& mesh, glm::vec3 from, glm::vec3 to, glm::vec3 up, glm::vec4 colour)
+        void add_strip(TerrainMesh* mesh, glm::vec3 from, glm::vec3 to, glm::vec3 up, glm::vec4 colour)
         {
             const glm::vec3 side = glm::normalize(glm::cross(to - from, up)) * (kStripWidth.value / 2);
-            const auto first = static_cast<u32>(mesh.vertices.size());
+            const auto first = static_cast<u32>(mesh->vertices.size());
             for (const glm::vec3 p : { from - side, from + side, to - side, to + side })
-                mesh.vertices.push_back({ .position = p, .colour = colour, .uv = { 0, 0 }, .normal = { 0, 1, 0 } });
+                mesh->vertices.push_back({ .position = p, .colour = colour, .uv = { 0, 0 }, .normal = { 0, 1, 0 } });
             for (const u32 i : { 0u, 1u, 2u, 3u, 2u, 1u, 0u, 2u, 1u, 3u, 1u, 2u })
-                mesh.indices.push_back(first + i);
+                mesh->indices.push_back(first + i);
         }
 
     } // namespace
 
-    TerrainMesh facing_arrow(i32 col, i32 row, f32 height, Side side, const save::model::TerrainGrid& grid)
+    TerrainMesh facing_arrow(i32 col, i32 row, f32 height, Side side, const save::model::TerrainGrid* grid)
     {
         // Out of the tile, in columns and rows.
         const auto [out_col, out_row] = side.step();
@@ -43,7 +43,7 @@ namespace rct3::park
             const i32 along = (2 * c - 1) * out_col + (2 * r - 1) * out_row;
             const i32 across = (2 * c - 1) * out_row - (2 * r - 1) * out_col;
             GroundVertex& v = mesh.vertices.emplace_back();
-            v.position = { grid.world_x(col) + (static_cast<f32>(c) + 0.5f * static_cast<f32>(out_col)) * grid.tile_size_x, height, grid.world_z(row) + (static_cast<f32>(r) + 0.5f * static_cast<f32>(out_row)) * grid.tile_size_z };
+            v.position = { grid->world_x(col) + (static_cast<f32>(c) + 0.5f * static_cast<f32>(out_col)) * grid->tile_size_x, height, grid->world_z(row) + (static_cast<f32>(r) + 0.5f * static_cast<f32>(out_row)) * grid->tile_size_z };
             v.uv = { across > 0 ? 1.0f : 0.0f, along > 0 ? 1.0f : 0.0f };
             v.normal = { 0, 1, 0 };
         }
@@ -52,7 +52,7 @@ namespace rct3::park
         return mesh;
     }
 
-    TerrainMesh track_arrows(const track::TrackTip& start, const track::TrackTip& end, bool forward)
+    TerrainMesh track_arrows(const track::TrackTip* start, const track::TrackTip* end, bool forward)
     {
         // The pitch of each slope step, near the middle of the pitches the step takes.
         // shortcut: the track's bank is not followed, upgrade if the arrows are seen to cut through banked rails.
@@ -68,20 +68,20 @@ namespace rct3::park
         };
         TerrainMesh mesh;
         {
-            const auto [f, r, u, b] = frame(start);
+            const auto [f, r, u, b] = frame(*start);
             constexpr glm::vec4 kWhite { 1, 1, 1, 1 };
-            add_strip(mesh, b - f, b + f, u, kWhite);
-            add_strip(mesh, b + f, b + 0.6f * f + 0.25f * r, u, kWhite);
-            add_strip(mesh, b + f, b + 0.6f * f - 0.25f * r, u, kWhite);
+            add_strip(&mesh, b - f, b + f, u, kWhite);
+            add_strip(&mesh, b + f, b + 0.6f * f + 0.25f * r, u, kWhite);
+            add_strip(&mesh, b + f, b + 0.6f * f - 0.25f * r, u, kWhite);
         }
         {
-            const auto [f, r, u, b] = frame(end);
+            const auto [f, r, u, b] = frame(*end);
             const glm::vec4 colour = forward ? glm::vec4 { 0, 1, 0, 1 } : glm::vec4 { 1, 0, 0, 1 };
             const glm::vec3 left = b - 0.7f * f - 0.5f * r;
             const glm::vec3 right = b - 0.7f * f + 0.5f * r;
-            add_strip(mesh, b, right, u, colour);
-            add_strip(mesh, right, left, u, colour);
-            add_strip(mesh, left, b, u, colour);
+            add_strip(&mesh, b, right, u, colour);
+            add_strip(&mesh, right, left, u, colour);
+            add_strip(&mesh, left, b, u, colour);
         }
         mesh.batches.push_back({ GroundPaint::Surface, 0, 0, static_cast<u32>(mesh.indices.size()) });
         return mesh;

@@ -58,8 +58,8 @@ namespace rct3::scene
     {
         if (size.x <= 0 || size.y <= 0)
             return std::nullopt;
-        const rct3::park::Ray ray = rct3::park::view_ray(scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
-        const auto distance = rct3::park::object::ground_hit(ray, scene->grid);
+        const rct3::park::Ray ray = rct3::park::view_ray(&scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
+        const auto distance = rct3::park::object::ground_hit(ray, &scene->grid);
         if (!distance)
             return std::nullopt;
         const glm::vec3 hit = ray.origin + ray.direction * *distance;
@@ -168,10 +168,10 @@ namespace rct3::scene
             for (const save::model::PlacedObject& o : scene->objects)
                 placed.emplace(o.id, &o);
             std::vector<save::model::PlacedObject> pieces = rct3::park::ride::ride_fences(
-                *ride,
+                ride,
                 [&](u64 object) -> const rct3::park::object::ObjectModel* {
                     const auto o = placed.find(object);
-                    const auto found = o != placed.end() ? scene->models.find(rct3::park::object::model_ref(*o->second)) : scene->models.end();
+                    const auto found = o != placed.end() ? scene->models.find(rct3::park::object::model_ref(o->second)) : scene->models.end();
                     return found != scene->models.end() ? &found->second : nullptr;
                 },
                 save::model::last_look_id(scene->objects));
@@ -222,7 +222,7 @@ namespace rct3::scene
             save::model::RideModel one;
             one.rides.push_back(ride);
             const auto timings = simulation::flat_ride_timings(one, scene->objects, [&](const save::model::PlacedObject& o) -> const rct3::park::object::ObjectModel* {
-                const auto found = scene->models.find(rct3::park::object::model_ref(o));
+                const auto found = scene->models.find(rct3::park::object::model_ref(&o));
                 return found != scene->models.end() ? &found->second : nullptr;
             });
             auto added = simulation::import_rides(scene->sim, one, timings, coaster);
@@ -235,7 +235,7 @@ namespace rct3::scene
             scene->ride_entities.resize(scene->rides.rides.size(), entt::null);
             scene->ride_entities[i] = added.front();
             if (auto* cycle = scene->sim.registry.try_get<simulation::CycleRide>(added.front()); cycle != nullptr && i < scene->track_rules.size())
-                cycle->untested = rct3::park::track::awaits_first_lap(scene->track_rules[i], ride);
+                cycle->untested = rct3::park::track::awaits_first_lap(&scene->track_rules[i], &ride);
             if (const auto seating = assets->install ? simulation::ride_seatings(one, [&](std::string_view path) { return assets->install->find(path); }).front() : std::nullopt)
                 scene->ride_seatings[added.front()] = static_cast<u8>(*seating);
             if (assets->install)
@@ -322,23 +322,23 @@ namespace rct3::scene
             // A flat ride's doors go round the ground it stands on, its fence built again as each goes in.
             const save::model::PlacementSpot& spot = *r.base.spot;
             const std::array squares { static_cast<i32>(item->width), static_cast<i32>(item->length) };
-            p.site = rct3::park::ride::RideSite { .col = spot.col, .row = spot.row, .turn = rct3::park::ride::spot_turn(spot), .height = spot.height, .span = spot.direction % 2 == 0 ? squares : std::array { squares[1], squares[0] } };
-            p.ground = rct3::park::ride::ride_site({ spot.col + (p.site->span[0] - 1) / 2, spot.row + (p.site->span[1] - 1) / 2 }, squares, p.site->turn, scene->grid).height;
+            p.site = rct3::park::ride::RideSite { .col = spot.col, .row = spot.row, .turn = rct3::park::ride::spot_turn(&spot), .height = spot.height, .span = spot.direction % 2 == 0 ? squares : std::array { squares[1], squares[0] } };
+            p.ground = rct3::park::ride::ride_site({ spot.col + (p.site->span[0] - 1) / 2, spot.row + (p.site->span[1] - 1) / 2 }, squares, p.site->turn, &scene->grid).height;
         }
         // A station standing on a base of its own (a tower's) takes its doors round the ground the base covers.
         p.base.reset();
         for (const save::model::TrackPiece& piece : stations)
         {
             const auto o = std::ranges::find(scene->objects, piece.scenery, &save::model::PlacedObject::id);
-            const auto model = piece.scenery != 0 && o != scene->objects.end() ? scene->models.find(rct3::park::object::model_ref(*o)) : scene->models.end();
+            const auto model = piece.scenery != 0 && o != scene->objects.end() ? scene->models.find(rct3::park::object::model_ref(&*o)) : scene->models.end();
             if (model == scene->models.end() || model->second.squares == std::array { 1, 1 })
                 continue;
             save::model::PlacedObject at;
             at.col = piece.tile_x;
             at.row = piece.tile_z;
             at.rotation = piece.direction;
-            const save::model::Tile a = rct3::park::object::square_tile(at, model->second.squares, 0, 0);
-            const save::model::Tile b = rct3::park::object::square_tile(at, model->second.squares, model->second.squares[0] - 1, model->second.squares[1] - 1);
+            const save::model::Tile a = rct3::park::object::square_tile(&at, model->second.squares, 0, 0);
+            const save::model::Tile b = rct3::park::object::square_tile(&at, model->second.squares, model->second.squares[0] - 1, model->second.squares[1] - 1);
             p.base = rct3::park::ride::RideSite { .col = std::min(a.col, b.col), .row = std::min(a.row, b.row), .height = piece.height, .span = { std::abs(a.col - b.col) + 1, std::abs(a.row - b.row) + 1 } };
             break;
         }
@@ -351,7 +351,7 @@ namespace rct3::scene
         if (const auto& doors = r.stations; !doors.empty())
         {
             if (const auto& other = exit ? doors.front().entrance_spot : doors.front().exit_spot)
-                p.entrance = rct3::park::ride::DoorSpot::of(*other);
+                p.entrance = rct3::park::ride::DoorSpot::of(&*other);
         }
         return true;
     }
@@ -448,12 +448,12 @@ namespace rct3::scene
             const auto show_alone = [&] {
                 alone.colours = p.colours;
                 const std::array<save::model::PlacedObject, 1> one { alone };
-                p.preview_mesh = rct3::park::object::object_mesh(one, scene->models, scene->grid);
+                p.preview_mesh = rct3::park::object::object_mesh(one, &scene->models, &scene->grid);
                 ghost_textures(device, scene, &p.preview_mesh);
                 p.preview_bones.clear();
-                if (const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(alone)); model.rig)
+                if (const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&alone)); model.rig)
                 {
-                    auto [meshes, bones] = rct3::park::boned_meshes(alone, model, scene->grid);
+                    auto [meshes, bones] = rct3::park::boned_meshes(&alone, &model, &scene->grid);
                     p.preview_moving = std::move(meshes);
                     p.preview_bones = std::move(bones);
                     ghost_textures(device, scene, &p.preview_moving.mesh);
@@ -465,7 +465,7 @@ namespace rct3::scene
             const auto placing_tabs = [&] {
                 std::vector<ui::screens::info::InfoTab> tabs;
                 // Walls and other items that turn to the pointer have nothing to turn.
-                const auto positioning = static_cast<rct3::park::object::Positioning>(scene->models.at(rct3::park::object::model_key(alone)).positioning);
+                const auto positioning = static_cast<rct3::park::object::Positioning>(scene->models.at(rct3::park::object::model_key(&alone)).positioning);
                 if (!scenery || !rct3::park::object::snapped_turn(positioning, { }))
                 {
                     ui::screens::info::InfoTab& turn = tabs.emplace_back();
@@ -474,7 +474,7 @@ namespace rct3::scene
                     turn.slot = kTurnSlot;
                     turn.action = true;
                 }
-                const ui::screens::info::SceneryFacts scenery_facts { .colour_slots = rct3::park::object::colour_slots(scene->models.at(rct3::park::object::model_key(alone))), .colours = p.colours };
+                const ui::screens::info::SceneryFacts scenery_facts { .colour_slots = rct3::park::object::colour_slots(&scene->models.at(rct3::park::object::model_key(&alone))), .colours = p.colours };
                 for (const ui::screens::info::SceneryTabInfo& t : ui::screens::info::scenery_tabs(&scenery_facts))
                 {
                     // A ride takes its own colours when placed.
@@ -501,7 +501,7 @@ namespace rct3::scene
             {
                 // A new pick starts in the item's own colours.
                 p.panel_item = alone.symbol;
-                p.colours = std::exchange(p.picked_colours, std::nullopt).value_or(scene->models.at(rct3::park::object::model_key(alone)).default_colours);
+                p.colours = std::exchange(p.picked_colours, std::nullopt).value_or(scene->models.at(rct3::park::object::model_key(&alone)).default_colours);
                 show_alone();
                 if (panel)
                     panel->show(placing_tabs(), placing_tabs().size());
@@ -531,7 +531,7 @@ namespace rct3::scene
                 }
                 if (const auto paint = panel->take_paint())
                 {
-                    const ui::screens::info::SceneryFacts scenery_facts_2 { .colour_slots = rct3::park::object::colour_slots(scene->models.at(rct3::park::object::model_key(alone))), .colours = p.colours };
+                    const ui::screens::info::SceneryFacts scenery_facts_2 { .colour_slots = rct3::park::object::colour_slots(&scene->models.at(rct3::park::object::model_key(&alone))), .colours = p.colours };
                     const auto slots = ui::screens::info::scenery_paint_slots(&scenery_facts_2);
                     if (paint->pot < slots.size())
                     {
@@ -539,18 +539,18 @@ namespace rct3::scene
                         show_alone();
                     }
                 }
-                p.preview_camera = rct3::park::framed(rct3::park::object::object_corners(alone, scene->models, scene->grid, scene->fitted), kPreviewTurn * scene->clock, kPreviewPitch, kPreviewClosest);
+                p.preview_camera = rct3::park::framed(rct3::park::object::object_corners(&alone, &scene->models, &scene->grid, &scene->fitted), kPreviewTurn * scene->clock, kPreviewPitch, kPreviewClosest);
                 // It moves as it will in the park, as scenery standing still does.
-                if (const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(alone)); model.rig && !p.preview_bones.empty())
+                if (const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&alone)); model.rig && !p.preview_bones.empty())
                 {
                     const auto [motion, time] = rct3::park::flat_ride_motion(model.animation_seconds, 0, 0, false, scene->clock);
-                    const std::vector<glm::mat4> moves = rct3::park::bone_moves(*model.rig, motion, time);
-                    const glm::mat4 placed = rct3::park::object::placed_transform(alone, &model, scene->grid, scene->fitted);
+                    const std::vector<glm::mat4> moves = rct3::park::bone_moves(&*model.rig, motion, time);
+                    const glm::mat4 placed = rct3::park::object::placed_transform(&alone, &model, &scene->grid, scene->fitted);
                     std::vector<glm::mat4> places(p.preview_bones.size(), placed);
                     for (usize k = 0; k < places.size(); ++k)
                         if (static_cast<usize>(p.preview_bones[k]) < moves.size())
                             places[k] = placed * moves[static_cast<usize>(p.preview_bones[k])];
-                    rct3::park::move_meshes(p.preview_moving, places);
+                    rct3::park::move_meshes(&p.preview_moving, places);
                 }
             }
         }
@@ -565,9 +565,9 @@ namespace rct3::scene
                 without_moved.at(p.moving->value).hidden = true;
             }
             const std::span<const save::model::PlacedObject> standing = p.moving ? std::span<const save::model::PlacedObject>(without_moved) : std::span<const save::model::PlacedObject>(scene->objects);
-            p.solids = rct3::park::path::solid_tiles(standing, scene->models, scene->grid);
-            p.scenery_room = rct3::park::scenery_room(standing, scene->models, scene->grid, fit_rules(&scene->game));
-            p.holds = rct3::park::ground::ground_holds(scene->objects, scene->models, scene->footpaths.paths, scene->grid);
+            p.solids = rct3::park::path::solid_tiles(standing, &scene->models, &scene->grid);
+            p.scenery_room = rct3::park::scenery_room(standing, &scene->models, &scene->grid, fit_rules(&scene->game));
+            p.holds = rct3::park::ground::ground_holds(scene->objects, &scene->models, scene->footpaths.paths, &scene->grid);
             p.solids_of = scene->objects.size();
         }
         const auto show_ghost = [&] {
@@ -584,7 +584,7 @@ namespace rct3::scene
                         shown.push_back(std::move(piece));
                 }
             }
-            p.ghost_mesh = rct3::park::object::object_mesh(shown, scene->models, scene->grid);
+            p.ghost_mesh = rct3::park::object::object_mesh(shown, &scene->models, &scene->grid);
             const glm::vec4 tint = p.problem == rct3::park::ride::SiteProblem::None && p.affordable ? kGhostTint : kRefusedTint;
             for (rct3::park::GroundVertex& v : p.ghost_mesh.vertices)
                 v.colour *= tint;
@@ -599,7 +599,7 @@ namespace rct3::scene
         // Lowered into the ground, the ghost must lie wholly under it, under enough ground for a cave.
         const auto buried = [&] {
             const auto o = ghost_object(&p);
-            return o && load_object_model(scene, &p.models, assets, &*o) && rct3::park::track::lies_buried(std::span { &*o, 1 }, scene->models, scene->grid);
+            return o && load_object_model(scene, &p.models, assets, &*o) && rct3::park::track::lies_buried(std::span { &*o, 1 }, &scene->models, &scene->grid);
         };
         // Each item of a run or a scatter is placed as a click places the ghost, set where the item goes.
         if (p.step == RidePlacing::Step::Scenery)
@@ -638,10 +638,10 @@ namespace rct3::scene
             std::optional<rct3::park::Ray> ray;
             if (!input.over_interface && size.x > 0 && size.y > 0)
             {
-                ray = rct3::park::view_ray(scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
+                ray = rct3::park::view_ray(&scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
                 if (scene->pick_boxes_of != scene->objects.size())
                     place_objects(scene);
-                auto object = rct3::park::object::pick_object(*ray, scene->pick_boxes, scene->grid, [&](usize i) { return scene->show_scenery && !scene->objects[i].hidden; });
+                auto object = rct3::park::object::pick_object(*ray, scene->pick_boxes, &scene->grid, [&](usize i) { return scene->show_scenery && !scene->objects[i].hidden; });
                 if (object)
                 {
                     // Only a top pointed at takes the item; past a side, as of a tree's crown, it goes on the ground.
@@ -651,7 +651,7 @@ namespace rct3::scene
                     else
                         object.reset();
                 }
-                if (const auto distance = object ? std::optional(object->distance) : rct3::park::object::ground_hit(*ray, scene->grid))
+                if (const auto distance = object ? std::optional(object->distance) : rct3::park::object::ground_hit(*ray, &scene->grid))
                     hit = ray->origin + ray->direction * *distance;
             }
             const std::array squares { std::max<i32>(1, static_cast<i32>(p.item->width)), std::max<i32>(1, static_cast<i32>(p.item->length)) };
@@ -659,13 +659,13 @@ namespace rct3::scene
             save::model::PlacedObject probe;
             probe.overlay = p.item->overlay;
             probe.symbol = p.item->symbol;
-            const auto model = load_object_model(scene, &p.models, assets, &probe) ? scene->models.find(rct3::park::object::model_ref(probe)) : scene->models.end();
+            const auto model = load_object_model(scene, &p.models, assets, &probe) ? scene->models.find(rct3::park::object::model_ref(&probe)) : scene->models.end();
             const auto positioning = model != scene->models.end() ? static_cast<rct3::park::object::Positioning>(model->second.positioning) : rct3::park::object::Positioning::Tile;
             p.absolute = false;
             if (rct3::park::path::on_paths(positioning))
             {
                 p.lift.reset();
-                const auto spot = hit ? rct3::park::path::furniture_spot(scene->footpaths.paths, scene->grid, *hit, positioning, p.turn, model != scene->models.end() ? model->second.path_rules : rct3::park::object::PathRules { }) : std::nullopt;
+                const auto spot = hit ? rct3::park::path::furniture_spot(scene->footpaths.paths, &scene->grid, *hit, positioning, p.turn, model != scene->models.end() ? model->second.path_rules : rct3::park::object::PathRules { }) : std::nullopt;
                 if (!spot)
                 {
                     p.site.reset();
@@ -675,10 +675,10 @@ namespace rct3::scene
                 }
                 p.site = rct3::park::ride::RideSite { spot->tile.col, spot->tile.row, spot->turn.value, spot->height, { 1, 1 } };
                 // On the ground it follows the land; on a deck it keeps the deck's height.
-                p.ground = spot->raised ? rct3::park::ride::ride_site({ spot->tile.col, spot->tile.row }, squares, { }, scene->grid).height : spot->height;
+                p.ground = spot->raised ? rct3::park::ride::ride_site({ spot->tile.col, spot->tile.row }, squares, { }, &scene->grid).height : spot->height;
                 p.absolute = spot->raised;
                 const save::model::PlacedObject o = *ghost_object(&p);
-                p.problem = fit_rules(&scene->game) == rct3::park::FitRules::Park && !rct3::park::object::on_owned_land(o, squares, scene->grid) ? rct3::park::ride::SiteProblem::NotOwned : spot->refused || rct3::park::path::furniture_taken(scene->objects, scene->models, o, positioning) ? rct3::park::ride::SiteProblem::Blocked : rct3::park::ride::SiteProblem::None;
+                p.problem = fit_rules(&scene->game) == rct3::park::FitRules::Park && !rct3::park::object::on_owned_land(&o, squares, &scene->grid) ? rct3::park::ride::SiteProblem::NotOwned : spot->refused || rct3::park::path::furniture_taken(scene->objects, &scene->models, &o, positioning) ? rct3::park::ride::SiteProblem::Blocked : rct3::park::ride::SiteProblem::None;
                 p.affordable = !scene->park.cash || *scene->park.cash >= p.item->price;
                 show_ghost();
                 return;
@@ -701,7 +701,7 @@ namespace rct3::scene
                     return;
                 }
                 const glm::vec2 inside { spot.x - static_cast<f32>(col), spot.y - static_cast<f32>(row) };
-                p.site = rct3::park::ride::ride_site({ col, row }, squares, rct3::park::object::snapped_turn(positioning, inside).value_or(p.turn), scene->grid);
+                p.site = rct3::park::ride::ride_site({ col, row }, squares, rct3::park::object::snapped_turn(positioning, inside).value_or(p.turn), &scene->grid);
                 p.ground = p.site->height;
                 // Rounded up, less a hair, so an item lands on a top that is a whole unit high.
                 if (top)
@@ -711,8 +711,8 @@ namespace rct3::scene
             }
             const auto problem = [&] {
                 const save::model::PlacedObject o = *ghost_object(&p);
-                const rct3::park::ride::SiteProblem fit = rct3::park::scenery_problem(std::span(&o, 1), scene->models, p.scenery_room, scene->footpaths.paths, scene->grid, fit_rules(&scene->game));
-                if (fit != rct3::park::ride::SiteProblem::NotOwned && p.item->kind == rct3::park::BuildKind::Shelter && !rct3::park::enclosure_under(scene->enclosures, { p.site->col, p.site->row }, p.site->span))
+                const rct3::park::ride::SiteProblem fit = rct3::park::scenery_problem(std::span(&o, 1), &scene->models, &p.scenery_room, scene->footpaths.paths, &scene->grid, fit_rules(&scene->game));
+                if (fit != rct3::park::ride::SiteProblem::NotOwned && p.item->kind == rct3::park::BuildKind::Shelter && !rct3::park::enclosure_under(&scene->enclosures, { p.site->col, p.site->row }, p.site->span))
                     return rct3::park::ride::SiteProblem::OffEnclosure;
                 return fit;
             };
@@ -735,7 +735,7 @@ namespace rct3::scene
             }
             p.affordable = !scene->park.cash || *scene->park.cash >= p.item->price;
             const bool runs = p.item->kind == rct3::park::BuildKind::Scenery && !p.moving && !p.absolute && !input.shift && !input.over_interface;
-            const auto fits = [&](const save::model::PlacedObject& o) { return rct3::park::scenery_problem(std::span(&o, 1), scene->models, p.scenery_room, scene->footpaths.paths, scene->grid, fit_rules(&scene->game)) == rct3::park::ride::SiteProblem::None; };
+            const auto fits = [&](const save::model::PlacedObject& o) { return rct3::park::scenery_problem(std::span(&o, 1), &scene->models, &p.scenery_room, scene->footpaths.paths, &scene->grid, fit_rules(&scene->game)) == rct3::park::ride::SiteProblem::None; };
             // While the button is held the scatter brush puts an item a frame at a random spot round the pointer, in
             // a random turn, where it fits.
             if (p.scatter != rct3::park::Scatter::Off && runs && input.down && hit)
@@ -745,11 +745,11 @@ namespace rct3::scene
                 if (!p.scatter_stream)
                     p.scatter_stream = random::stream(scene->seed, random::RandomStream::Scenery);
                 const glm::vec2 centre { (hit->x - scene->grid.origin_x) / scene->grid.tile_size_x, (hit->z - scene->grid.origin_z) / scene->grid.tile_size_z };
-                if (const auto spot = rct3::park::scatter_spot(*p.scatter_stream, centre, kScatterReach, p.scatter, p.scattered); spot && scene->grid.contains(static_cast<i32>(std::floor(spot->x)), static_cast<i32>(std::floor(spot->y))))
+                if (const auto spot = rct3::park::scatter_spot(&*p.scatter_stream, centre, kScatterReach, p.scatter, p.scattered); spot && scene->grid.contains(static_cast<i32>(std::floor(spot->x)), static_cast<i32>(std::floor(spot->y))))
                 {
                     p.scattered.push_back(*spot);
                     const save::model::Tile tile { static_cast<i32>(std::floor(spot->x)), static_cast<i32>(std::floor(spot->y)) };
-                    const rct3::park::ride::RideSite ground = rct3::park::ride::ride_site(tile, squares, rct3::park::ModelTurn::from(static_cast<i32>(random::below(&*p.scatter_stream, 4))), scene->grid);
+                    const rct3::park::ride::RideSite ground = rct3::park::ride::ride_site(tile, squares, rct3::park::ModelTurn::from(static_cast<i32>(random::below(&*p.scatter_stream, 4))), &scene->grid);
                     save::model::PlacedObject o = *ghost_object(&p);
                     o.col = tile.col;
                     o.row = tile.row;
@@ -771,14 +771,14 @@ namespace rct3::scene
             {
                 const bool across = p.drag->first.rotation % 2 != 0;
                 p.drag->fitting.clear();
-                for (save::model::PlacedObject& o : rct3::park::dragged_items(p.drag->first, { p.site->col, p.site->row }, positioning, across ? std::array { squares[1], squares[0] } : squares))
+                for (save::model::PlacedObject& o : rct3::park::dragged_items(&p.drag->first, { p.site->col, p.site->row }, positioning, across ? std::array { squares[1], squares[0] } : squares))
                 {
-                    o.base_height = rct3::park::ride::ride_site({ o.col, o.row }, squares, rct3::park::ModelTurn::from(o.rotation), scene->grid).height + o.height_offset;
+                    o.base_height = rct3::park::ride::ride_site({ o.col, o.row }, squares, rct3::park::ModelTurn::from(o.rotation), &scene->grid).height + o.height_offset;
                     if (fits(o))
                         p.drag->fitting.push_back(std::move(o));
                 }
                 p.affordable = !scene->park.cash || scene->park.cash->value >= p.item->price.value * static_cast<i64>(p.drag->fitting.size());
-                p.ghost_mesh = rct3::park::object::object_mesh(p.drag->fitting, scene->models, scene->grid);
+                p.ghost_mesh = rct3::park::object::object_mesh(p.drag->fitting, &scene->models, &scene->grid);
                 const glm::vec4 tint = p.affordable ? kGhostTint : kRefusedTint;
                 for (rct3::park::GroundVertex& v : p.ghost_mesh.vertices)
                     v.colour *= tint;
@@ -792,13 +792,13 @@ namespace rct3::scene
         {
             // Raised, it stays on its tiles.
             if (!input.over_interface && size.x > 0 && size.y > 0)
-                follow_lift(rct3::park::view_ray(scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y }));
-            p.problem = rct3::park::ride::site_problem(*p.site, scene->grid, scene->footpaths.paths, p.solids);
+                follow_lift(rct3::park::view_ray(&scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y }));
+            p.problem = rct3::park::ride::site_problem(&*p.site, &scene->grid, scene->footpaths.paths, &p.solids);
             if (p.problem == rct3::park::ride::SiteProblem::None)
-                p.problem = rct3::park::ride::water_problem(*p.site, p.item->water_only, scene->footpaths.water.bodies);
+                p.problem = rct3::park::ride::water_problem(&*p.site, p.item->water_only, scene->footpaths.water.bodies);
             // Raised, it stands over the ground as it is, so none may rise into it; lowered, it lies wholly under it.
             if (p.problem == rct3::park::ride::SiteProblem::None && p.site->height > p.ground)
-                p.problem = rct3::park::ride::ground_problem(*p.site, scene->grid);
+                p.problem = rct3::park::ride::ground_problem(&*p.site, &scene->grid);
             else if (p.problem == rct3::park::ride::SiteProblem::None && p.site->height < p.ground && !buried())
                 p.problem = rct3::park::ride::SiteProblem::IntoGround;
             p.affordable = !scene->park.cash || *scene->park.cash >= p.item->price;
@@ -818,10 +818,10 @@ namespace rct3::scene
         if (p.step == RidePlacing::Step::Ride)
         {
             const std::array squares { static_cast<i32>(p.item->width), static_cast<i32>(p.item->length) };
-            p.site = rct3::park::ride::ride_site({ tile->col, tile->row }, squares, p.turn, scene->grid);
+            p.site = rct3::park::ride::ride_site({ tile->col, tile->row }, squares, p.turn, &scene->grid);
             // Unless the ground is levelled for it, it stands clear of the ground.
             if (p.flatten == rct3::park::ride::Flatten::Off)
-                p.site->height = rct3::park::ride::clear_height(*p.site, scene->grid);
+                p.site->height = rct3::park::ride::clear_height(&*p.site, &scene->grid);
             p.ground = p.site->height;
             // A ride that goes only on water floats on it, the lake's floor left as it is.
             if (const auto surface = rct3::park::water::water_surface(scene->footpaths.water.bodies, *tile); p.item->water_only && surface)
@@ -829,39 +829,39 @@ namespace rct3::scene
             p.lift.reset();
             if (input.shift && size.x > 0 && size.y > 0)
             {
-                const rct3::park::Ray ray = rct3::park::view_ray(scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
-                if (const auto distance = rct3::park::object::ground_hit(ray, scene->grid))
+                const rct3::park::Ray ray = rct3::park::view_ray(&scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
+                if (const auto distance = rct3::park::object::ground_hit(ray, &scene->grid))
                     p.lift = RidePlacing::Lift { ray.origin + ray.direction * *distance, p.site->height };
             }
-            p.problem = rct3::park::ride::site_problem(*p.site, scene->grid, paths, p.solids);
+            p.problem = rct3::park::ride::site_problem(&*p.site, &scene->grid, paths, &p.solids);
             if (p.problem == rct3::park::ride::SiteProblem::None)
-                p.problem = rct3::park::ride::water_problem(*p.site, p.item->water_only, scene->footpaths.water.bodies);
+                p.problem = rct3::park::ride::water_problem(&*p.site, p.item->water_only, scene->footpaths.water.bodies);
             // The ground under it is levelled, unless a tile of its footprint may not be; then, as when it is not
             // levelled, the ground may not rise over its base. A tile round it that may not be levelled stays.
-            p.levelling = p.item->water_only ? rct3::park::ground::GroundCuts { } : rct3::park::ride::levelled_ground(*p.site, p.flatten, scene->grid);
-            (void)rct3::park::ground::allow_cuts(p.levelling, scene->grid, p.holds, scene->footpaths.water.bodies);
-            p.levelling_cost = rct3::park::ground::cuts_cost(p.levelling, scene->grid);
+            p.levelling = p.item->water_only ? rct3::park::ground::GroundCuts { } : rct3::park::ride::levelled_ground(&*p.site, p.flatten, &scene->grid);
+            (void)rct3::park::ground::allow_cuts(&p.levelling, &scene->grid, &p.holds, scene->footpaths.water.bodies);
+            p.levelling_cost = rct3::park::ground::cuts_cost(&p.levelling, &scene->grid);
             if (p.problem == rct3::park::ride::SiteProblem::None && p.levelling.footprint.empty())
-                p.problem = rct3::park::ride::ground_problem(*p.site, scene->grid);
+                p.problem = rct3::park::ride::ground_problem(&*p.site, &scene->grid);
             p.affordable = !scene->park.cash || *scene->park.cash >= p.item->price + p.levelling_cost;
         }
         else
         {
             if (!p.stations.empty())
             {
-                p.door = p.base ? rct3::park::ride::door_spot(*p.base, { tile->col, tile->row }) : rct3::park::ride::station_door_spot(p.stations, { tile->col, tile->row });
+                p.door = p.base ? rct3::park::ride::door_spot(&*p.base, { tile->col, tile->row }) : rct3::park::ride::station_door_spot(p.stations, { tile->col, tile->row });
                 p.door->height = p.base ? p.base->height : p.door->height;
-                p.ground = rct3::park::ride::ride_site({ p.door->col, p.door->row }, { 1, 1 }, { }, scene->grid).height;
+                p.ground = rct3::park::ride::ride_site({ p.door->col, p.door->row }, { 1, 1 }, { }, &scene->grid).height;
                 p.site = rct3::park::ride::RideSite { .col = p.door->col, .row = p.door->row, .height = p.door->height };
                 // The other door kept at the station this one goes to keeps its tile.
                 const auto& kept = scene->rides.rides.at(p.placed.index).stations;
                 const usize k = p.base ? 0 : rct3::park::ride::door_station(p.stations, kept, *p.door);
                 const auto& other = k >= kept.size() ? std::nullopt : p.step == RidePlacing::Step::Exit ? kept[k].entrance_spot : kept[k].exit_spot;
-                p.entrance = other ? std::optional(rct3::park::ride::DoorSpot::of(*other)) : std::nullopt;
+                p.entrance = other ? std::optional(rct3::park::ride::DoorSpot::of(&*other)) : std::nullopt;
             }
             else
-                p.door = rct3::park::ride::door_spot(*p.site, { tile->col, tile->row });
-            p.problem = rct3::park::ride::door_problem(*p.site, *p.door, p.entrance, scene->grid, paths, p.solids);
+                p.door = rct3::park::ride::door_spot(&*p.site, { tile->col, tile->row });
+            p.problem = rct3::park::ride::door_problem(&*p.site, *p.door, p.entrance, &scene->grid, paths, &p.solids);
             // The ride's own door of that kind standing there moves when this one is placed, so it is no block.
             const bool exit = p.step == RidePlacing::Step::Exit;
             if (p.problem == rct3::park::ride::SiteProblem::Blocked && std::ranges::any_of(scene->rides.rides.at(p.placed.index).stations, [&](const save::model::Station& st) {
@@ -959,9 +959,10 @@ namespace rct3::scene
                     p.placed_scenery.erase(p.placed_scenery.begin());
             }
             // The woods beyond the edge grow with the park's: a tree planted near it seeds some there.
-            if (item && scene->off_map_stream && rct3::park::is_plant(placed, scene->models))
+            if (item && scene->off_map_stream && rct3::park::is_plant(&placed, &scene->models))
             {
-                std::vector<save::model::PlacedObject> trees = rct3::park::off_map_trees(scene->objects, from->value, scene->models, scene->grid, rct3::park::land_rings(scene->grid, scene->footpaths.water), *scene->off_map_stream);
+                const auto land_rings_2 = rct3::park::land_rings(&scene->grid, scene->footpaths.water);
+                std::vector<save::model::PlacedObject> trees = rct3::park::off_map_trees(scene->objects, from->value, &scene->models, &scene->grid, &land_rings_2, &*scene->off_map_stream);
                 if (!trees.empty())
                 {
                     logging::logger("park").info("{} more trees beyond the edge", trees.size());
@@ -973,7 +974,7 @@ namespace rct3::scene
             if (item)
                 for (const u64 id : put.objects)
                     if (const auto i = index_of(id))
-                        if (const auto model = scene->models.find(rct3::park::object::model_ref(scene->objects[i->value])); model != scene->models.end())
+                        if (const auto model = scene->models.find(rct3::park::object::model_ref(&scene->objects[i->value])); model != scene->models.end())
                             park::float_money(scene, spot_of(scene->objects[i->value]), -units::Money { model->second.price });
             if (put.by == simulation::actions::PutScenery::By::Structure)
                 park::float_money(scene, spot_of(placed), -put.cost);
@@ -1014,7 +1015,7 @@ namespace rct3::scene
             const save::model::PlacementSpot spot = *base->spot;
             const auto item = simulation::actions::built_from(world, *base);
             const std::array squares { item ? static_cast<i32>(item->width) : 1, item ? static_cast<i32>(item->length) : 1 };
-            const rct3::park::ride::RideSite site { .col = spot.col, .row = spot.row, .turn = rct3::park::ride::spot_turn(spot), .height = spot.height, .span = spot.direction % 2 == 0 ? squares : std::array { squares[1], squares[0] } };
+            const rct3::park::ride::RideSite site { .col = spot.col, .row = spot.row, .turn = rct3::park::ride::spot_turn(&spot), .height = spot.height, .span = spot.direction % 2 == 0 ? squares : std::array { squares[1], squares[0] } };
             ++scene->built;
             scene->attractions[spot.object] = ref;
             objects_changed(scene);
@@ -1083,7 +1084,7 @@ namespace rct3::scene
                 }
                 else
                 {
-                    p.entrance = rct3::park::ride::DoorSpot::of(*spot);
+                    p.entrance = rct3::park::ride::DoorSpot::of(&*spot);
                     p.step = RidePlacing::Step::Exit;
                 }
                 p.door.reset();
@@ -1104,7 +1105,7 @@ namespace rct3::scene
             if (!p.item)
                 return false;
             const auto o = ghost_object(&p);
-            if (!o || p.problem != rct3::park::ride::SiteProblem::None || !scene->models.contains(rct3::park::object::model_key(*o)))
+            if (!o || p.problem != rct3::park::ride::SiteProblem::None || !scene->models.contains(rct3::park::object::model_key(&*o)))
                 return true;
             // The tool stays out for the next one, as in the game; a prop moved is set down once (show_changed_scenery).
             if (p.step == RidePlacing::Step::Scenery)
@@ -1173,7 +1174,7 @@ namespace rct3::scene
         constexpr f32 kArrowLift = 0.04f; ///< Over the ground or path under it, so it shows
         if (!p.item || p.item->kind != rct3::park::BuildKind::Shop || !p.item->stall || p.step != RidePlacing::Step::Ride || !p.site || p.ghost_mesh.vertices.empty())
             return { };
-        return rct3::park::facing_arrow(p.site->col, p.site->row, static_cast<f32>(p.site->height) + kArrowLift, rct3::park::ride::served_side(p.site->turn), scene->grid);
+        return rct3::park::facing_arrow(p.site->col, p.site->row, static_cast<f32>(p.site->height) + kArrowLift, rct3::park::ride::served_side(p.site->turn), &scene->grid);
     }
 
     void draw_ride_placing_ghost(render::Device* device, const park::ParkScene* scene, glm::mat4 transform, const render::SceneLight* light)

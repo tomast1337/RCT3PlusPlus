@@ -24,6 +24,6 @@ namespace rct3::park
 
     /// Fills `walkable` (by tile of `map`, row by row) with whether animals may walk on each tile, over `grid`, with
     /// `solids` standing about, `safari_track` the solid squares of the safari rides' track, `paths` and the lakes `water`.
-    void animal_walkable(std::vector<bool>& walkable, const save::model::EnclosureMap& map, const save::model::TerrainGrid& grid, const path::SolidTiles& solids, const path::SolidTiles& safari_track, std::span<const save::model::PathTile> paths, std::span<const save::model::WaterBody> water);
+    void animal_walkable(std::vector<bool>* walkable, const save::model::EnclosureMap* map, const save::model::TerrainGrid* grid, const path::SolidTiles* solids, const path::SolidTiles* safari_track, std::span<const save::model::PathTile> paths, std::span<const save::model::WaterBody> water);
 
 } // namespace rct3::park

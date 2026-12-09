@@ -44,12 +44,12 @@ namespace rct3::park
             return { blend, !s.ends_with("ds") };
         }
 
-        glm::quat quat_of(const std::array<f32, 4>& xyzw)
+        glm::quat quat_of(std::array<f32, 4> xyzw)
         {
             return glm::quat(xyzw[3], xyzw[0], xyzw[1], xyzw[2]);
         }
 
-        glm::mat4 bone_local(const glm::vec3& position, const glm::quat& rotation)
+        glm::mat4 bone_local(glm::vec3 position, glm::quat rotation)
         {
             return glm::translate(glm::mat4(1.0f), position) * glm::mat4_cast(rotation);
         }
@@ -66,30 +66,30 @@ namespace rct3::park
 
     } // namespace
 
-    f32 motion_seconds(const AnimalBody& body, ovl::animal::AnimalMotion motion)
+    f32 motion_seconds(const AnimalBody* body, ovl::animal::AnimalMotion motion)
     {
         const auto slot = static_cast<usize>(motion);
-        return slot < body.motions.size() && body.motions[slot] ? body.motions[slot]->seconds : 0.0f;
+        return slot < body->motions.size() && body->motions[slot] ? body->motions[slot]->seconds : 0.0f;
     }
 
-    std::vector<glm::mat4> animal_pose(const AnimalBody& body, ovl::animal::AnimalMotion motion, f32 time, ovl::animal::AnimalMotion from, f32 from_time, f32 blend)
+    std::vector<glm::mat4> animal_pose(const AnimalBody* body, ovl::animal::AnimalMotion motion, f32 time, ovl::animal::AnimalMotion from, f32 from_time, f32 blend)
     {
-        const usize n = body.parents.size();
-        std::vector<glm::vec3> positions = body.rest_positions;
-        std::vector<glm::quat> rotations = body.rest_rotations;
+        const usize n = body->parents.size();
+        std::vector<glm::vec3> positions = body->rest_positions;
+        std::vector<glm::quat> rotations = body->rest_rotations;
         positions.resize(n);
         rotations.resize(n, glm::quat(1, 0, 0, 0));
         std::vector<glm::mat4> rest(n);
         for (usize b = 0; b < n; ++b)
             rest[b] = bone_local(positions[b], rotations[b]);
-        chain(body.parents, rest);
+        chain(body->parents, rest);
 
         // Each bone's place `time` seconds into `motion`, into `positions` and `rotations`.
         const auto sample = [&](ovl::animal::AnimalMotion motion, f32 time, std::vector<glm::vec3>& positions, std::vector<glm::quat>& rotations) {
             const auto slot = static_cast<usize>(motion);
-            if (slot >= body.motions.size() || !body.motions[slot] || body.motions[slot]->frames == 0)
+            if (slot >= body->motions.size() || !body->motions[slot] || body->motions[slot]->frames == 0)
                 return;
-            const AnimalClip& clip = *body.motions[slot];
+            const AnimalClip& clip = *body->motions[slot];
             const f32 last = static_cast<f32>(clip.frames - 1);
             f32 frame = clip.seconds > 0 && std::isfinite(time) ? std::fmod(std::max(time, 0.0f), clip.seconds) * kAnimalFramesPerSecond : 0.0f;
             frame = std::clamp(frame, 0.0f, last);
@@ -113,8 +113,8 @@ namespace rct3::park
         // Part way from the motion before, each bone between the two, from its parent.
         if (blend < 1)
         {
-            std::vector<glm::vec3> before_positions = body.rest_positions;
-            std::vector<glm::quat> before_rotations = body.rest_rotations;
+            std::vector<glm::vec3> before_positions = body->rest_positions;
+            std::vector<glm::quat> before_rotations = body->rest_rotations;
             before_positions.resize(n);
             before_rotations.resize(n, glm::quat(1, 0, 0, 0));
             sample(from, from_time, before_positions, before_rotations);
@@ -129,7 +129,7 @@ namespace rct3::park
         std::vector<glm::mat4> posed(n);
         for (usize b = 0; b < n; ++b)
             posed[b] = bone_local(positions[b], rotations[b]);
-        chain(body.parents, posed);
+        chain(body->parents, posed);
         for (usize b = 0; b < n; ++b)
             posed[b] = posed[b] * glm::inverse(rest[b]);
         return posed;
@@ -187,7 +187,7 @@ namespace rct3::park
         }
     };
 
-    AnimalLibrary::AnimalLibrary(const std::filesystem::path& root, std::span<const std::string_view> folders)
+    AnimalLibrary::AnimalLibrary(const std::filesystem::path* root, std::span<const std::string_view> folders)
         : files_(std::make_unique<Files>())
     {
         files_->index = AssetIndex::scan(root, folders);

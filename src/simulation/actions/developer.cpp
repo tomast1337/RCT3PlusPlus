@@ -43,7 +43,7 @@ namespace rct3::simulation::actions
             std::vector<NodeId> spots;
             const auto& nodes = world.sim.paths.nodes();
             for (u32 n = 0; n < nodes.size(); ++n)
-                if (const auto& t = nodes[n].tile; !nodes[n].queue && !nodes[n].removed && world.grid.contains(t.col, t.row) && rct3::park::owned_outright(world.grid.at(t.col, t.row)))
+                if (const auto& t = nodes[n].tile; !nodes[n].queue && !nodes[n].removed && world.grid.contains(t.col, t.row) && rct3::park::owned_outright(&world.grid.at(t.col, t.row)))
                     spots.push_back(NodeId { n });
             return spots;
         };
@@ -62,7 +62,7 @@ namespace rct3::simulation::actions
                     for (i32 col = 0; col < world.grid.width; ++col)
                         tiles.push_back({ col, row });
                 // Free: the tool is for setting a park up, not for its books.
-                const usize bought = rct3::park::buy_land(world.grid, tiles, rct3::park::LandBuy::Land, { }, std::nullopt).tiles + rct3::park::buy_land(world.grid, tiles, rct3::park::LandBuy::Rights, { }, std::nullopt).tiles;
+                const usize bought = rct3::park::buy_land(&world.grid, tiles, rct3::park::LandBuy::Land, { }, std::nullopt).tiles + rct3::park::buy_land(&world.grid, tiles, rct3::park::LandBuy::Rights, { }, std::nullopt).tiles;
                 if (bought > 0)
                 {
                     keep_staff_in(world.sim, world.grid);

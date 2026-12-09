@@ -44,30 +44,30 @@ namespace rct3::park
 
     /// The entrance whose back faces `tile` (the tile beyond it, away from its ride) and whose height is within
     /// kEntranceReach of `height`, if any; any height when `height` is empty.
-    [[nodiscard]] std::optional<EntranceBeside> entrance_beside(const save::model::RideModel& rides, save::model::Tile tile, std::optional<i32> height);
+    [[nodiscard]] std::optional<EntranceBeside> entrance_beside(const save::model::RideModel* rides, save::model::Tile tile, std::optional<i32> height);
 
     /// The queue tiles linked behind `paths[tile]` (following end sides), nearest first, not counting itself.
-    [[nodiscard]] std::vector<usize> tiles_behind(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, usize tile);
+    [[nodiscard]] std::vector<usize> tiles_behind(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid, usize tile);
 
     /// Turns the start side of queue tile `paths[tile]` towards a path (not a queue) beside it, when nothing meets
     /// that side yet and the path's edge meets the tile's there; the side guests come in by then opens onto the
     /// path. Returns whether it turned.
-    bool turn_to_path(std::vector<save::model::PathTile>& paths, const save::model::TerrainGrid& grid, usize tile);
+    bool turn_to_path(std::vector<save::model::PathTile>* paths, const save::model::TerrainGrid* grid, usize tile);
 
     /// Joins queue tile `paths[tile]` to `entrance`, giving the station a line with id `new_line` when it has
     /// none, and rails the line with the ride's fence. Returns the line's id.
-    u64 join_entrance(save::model::RideModel& rides, std::vector<save::model::PathTile>& paths, const save::model::TerrainGrid& grid, usize tile, const EntranceBeside& entrance, u64 new_line);
+    u64 join_entrance(save::model::RideModel* rides, std::vector<save::model::PathTile>* paths, const save::model::TerrainGrid* grid, usize tile, EntranceBeside entrance, u64 new_line);
 
     /// Joins queue tile `paths[tile]` to the line whose open start side faces it from a tile beside, as it joins an
     /// entrance: it leads into that line's head, and the tiles behind it follow. Returns the line's id, nothing
     /// when no line's head is beside it.
-    std::optional<u64> join_line(save::model::RideModel& rides, std::vector<save::model::PathTile>& paths, const save::model::TerrainGrid& grid, usize tile);
+    std::optional<u64> join_line(save::model::RideModel* rides, std::vector<save::model::PathTile>* paths, const save::model::TerrainGrid* grid, usize tile);
 
     /// Joins a queue already laid behind the entrance of station `station` of ride `ride`, as one laid there after
     /// would join: the queue tile behind it, meeting it within kEntranceReach and on no line yet, joins the
     /// station's line (made with id `new_line` when it has none), and the tiles laid on from it follow. Returns the
     /// line's id, nothing when no such queue is there.
-    std::optional<u64> join_queue_behind(save::model::RideModel& rides, std::vector<save::model::PathTile>& paths, const save::model::TerrainGrid& grid, save::model::RideIndex ride, usize station, u64 new_line);
+    std::optional<u64> join_queue_behind(save::model::RideModel* rides, std::vector<save::model::PathTile>* paths, const save::model::TerrainGrid* grid, save::model::RideIndex ride, usize station, u64 new_line);
 
     /// What laying the last of the paths joined: the entrance and the line a queue joined, and the queue tiles whose
     /// open end turned to a path.
@@ -81,6 +81,6 @@ namespace rct3::park
     /// Joins `paths.back()`, the piece `piece` just laid: a queue to the entrance it is behind, at its height,
     /// giving the station line `new_line` when it has none, or to the line whose head it meets. Then a queue's
     /// open end bends to a path beside it: the queue just laid, or those beside the path just laid.
-    LaidJoin join_laid(save::model::RideModel& rides, std::vector<save::model::PathTile>& paths, const save::model::TerrainGrid& grid, const NextPiece& piece, u64 new_line);
+    LaidJoin join_laid(save::model::RideModel* rides, std::vector<save::model::PathTile>* paths, const save::model::TerrainGrid* grid, NextPiece piece, u64 new_line);
 
 } // namespace rct3::park

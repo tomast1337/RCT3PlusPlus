@@ -233,8 +233,8 @@ namespace rct3::scene::park
         const auto& r = scene->sim.registry;
         const bool quiet = scene->park.speed.paused || !scene->simulate;
         // Heard from where the view is drawn from, the rider's seat while riding along.
-        const glm::vec3 eye = rct3::park::eye(scene->camera, scene->seat);
-        const glm::vec3 forward = rct3::park::eye_forward(scene->camera, scene->seat);
+        const glm::vec3 eye = rct3::park::eye(&scene->camera, scene->seat);
+        const glm::vec3 forward = rct3::park::eye_forward(&scene->camera, scene->seat);
         const glm::vec3 up = rct3::park::eye_up(scene->seat);
         engine->set_listener(eye, forward, up);
         engine->set_muffled(scene->water.eye_in.has_value());
@@ -369,7 +369,7 @@ namespace rct3::scene::park
                 voice = { };
                 continue;
             }
-            const glm::vec3 at = rct3::park::waterfall_point(falls[i], 1.0f);
+            const glm::vec3 at = rct3::park::waterfall_point(&falls[i], 1.0f);
             if (!engine->is_playing(voice))
             {
                 const auto played = engine->play(&sounds->waterfall_loops[i % sounds->waterfall_loops.size()], { .volume = kWaterfallLevel, .at = at, .near = kWaterfallNear.value, .far = kWaterfallFar, .loop = true });
@@ -680,7 +680,7 @@ namespace rct3::scene::park
         std::vector<HeardRide> flat_rides;
         for (const ParkScene::BonedRide& boned : scene->boned_rides)
             if (boned.ride != entt::null && !boned.gate)
-                if (const auto model = scene->models.find(rct3::park::object::model_ref(scene->objects[boned.object.value])); model != scene->models.end())
+                if (const auto model = scene->models.find(rct3::park::object::model_ref(&scene->objects[boned.object.value])); model != scene->models.end())
                     flat_rides.push_back({ &boned, &model->second, glm::distance(glm::vec3(boned.placed[3]), eye) });
         std::ranges::sort(flat_rides, { }, &HeardRide::distance);
         std::map<entt::entity, FlatRideSounds> flat_kept;

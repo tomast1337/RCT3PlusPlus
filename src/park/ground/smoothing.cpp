@@ -42,22 +42,22 @@ namespace rct3::park::ground
         return std::floor(height + 0.5f);
     }
 
-    f32 mean_height(const save::model::TerrainGrid& grid, glm::vec2 middle, f32 reach)
+    f32 mean_height(const save::model::TerrainGrid* grid, glm::vec2 middle, f32 reach)
     {
         f32 sum = 0;
         i32 count = 0;
-        for (i32 r = 0; r < grid.height; ++r)
-            for (i32 c = 0; c < grid.width; ++c)
+        for (i32 r = 0; r < grid->height; ++r)
+            for (i32 c = 0; c < grid->width; ++c)
                 for (usize k = 0; k < 4; ++k)
                     if (within(glm::vec2 { c, r } + kCornerAt[k], middle, reach))
                     {
-                        sum += grid.at(c, r).corners[k];
+                        sum += grid->at(c, r).corners[k];
                         ++count;
                     }
         return count > 0 ? sum / static_cast<f32>(count) : 0;
     }
 
-    f32 smooth_ground(save::model::TerrainGrid& grid, GroundSmoothing tool, glm::vec2 middle, f32 reach, f32 share, f32 most, f32 target, u64 seed, const std::function<bool(save::model::Tile)>& free)
+    f32 smooth_ground(save::model::TerrainGrid* grid, GroundSmoothing tool, glm::vec2 middle, f32 reach, f32 share, f32 most, f32 target, u64 seed, const std::function<bool(save::model::Tile)>& free)
     {
         if (reach <= 0)
             return 0;
@@ -69,9 +69,9 @@ namespace rct3::park::ground
             return weight > 0 && std::abs(to - from - by) < kSettled ? to : from + by;
         };
         const i32 c0 = std::max(static_cast<i32>(std::floor(middle.x - reach)), 0);
-        const i32 c1 = std::min(static_cast<i32>(std::ceil(middle.x + reach)), grid.width);
+        const i32 c1 = std::min(static_cast<i32>(std::ceil(middle.x + reach)), grid->width);
         const i32 r0 = std::max(static_cast<i32>(std::floor(middle.y - reach)), 0);
-        const i32 r1 = std::min(static_cast<i32>(std::ceil(middle.y + reach)), grid.height);
+        const i32 r1 = std::min(static_cast<i32>(std::ceil(middle.y + reach)), grid->height);
         f32 moved = 0;
 
         if (tool == GroundSmoothing::TileEdges)
@@ -80,9 +80,9 @@ namespace rct3::park::ground
                 for (i32 c = c0; c < c1; ++c)
                 {
                     const f32 weight = weight_at(glm::vec2 { c + 0.5f, r + 0.5f }, middle, reach);
-                    if (!grid.contains(c, r) || !free({ c, r }) || weight <= 0)
+                    if (!grid->contains(c, r) || !free({ c, r }) || weight <= 0)
                         continue;
-                    auto& corners = grid.at(c, r).corners;
+                    auto& corners = grid->at(c, r).corners;
                     const f32 level = std::round((corners[0] + corners[1] + corners[2] + corners[3]) / 4);
                     for (f32& h : corners)
                     {
@@ -96,9 +96,9 @@ namespace rct3::park::ground
 
         const auto corner = [&](i32 c, i32 r, i32 dc, i32 dr) -> std::optional<f32&> {
             // The tile whose corner (1 - dc, 1 - dr) is point (c, r).
-            if (!grid.contains(c - 1 + dc, r - 1 + dr))
+            if (!grid->contains(c - 1 + dc, r - 1 + dr))
                 return std::nullopt;
-            return grid.at(c - 1 + dc, r - 1 + dr).corners[static_cast<usize>((1 - dc) + 2 * (1 - dr))];
+            return grid->at(c - 1 + dc, r - 1 + dr).corners[static_cast<usize>((1 - dc) + 2 * (1 - dr))];
         };
         // The tiles round the points worked on as they are, for averaging: a pass reads none of its own changes.
         const i32 t0 = c0 - 2;
@@ -109,7 +109,7 @@ namespace rct3::park::ground
             was.reserve(static_cast<usize>(across) * static_cast<usize>(r1 - r0 + 4));
             for (i32 r = r0 - 2; r <= r1 + 1; ++r)
                 for (i32 c = t0; c <= c1 + 1; ++c)
-                    was.push_back(grid.contains(c, r) ? grid.at(c, r).corners : std::array<f32, 4> { });
+                    was.push_back(grid->contains(c, r) ? grid->at(c, r).corners : std::array<f32, 4> { });
         }
         // Tile (tc, tr)'s height at point (pc, pr), one of its corners.
         const auto old = [&](i32 tc, i32 tr, i32 pc, i32 pr) { return was[static_cast<usize>(tr - r0 + 2) * static_cast<usize>(across) + static_cast<usize>(tc - t0)][static_cast<usize>((pc - tc) + 2 * (pr - tr))]; };
@@ -127,7 +127,7 @@ namespace rct3::park::ground
                 i32 count = 0;
                 for (i32 nr = pr - 1; nr <= pr; ++nr)
                     for (i32 nc = pc - 1; nc <= pc; ++nc)
-                        if (grid.contains(nc, nr) && qc >= nc && qc <= nc + 1 && qr >= nr && qr <= nr + 1 && std::abs(old(nc, nr, pc, pr) - here) < kSame)
+                        if (grid->contains(nc, nr) && qc >= nc && qc <= nc + 1 && qr >= nr && qr <= nr + 1 && std::abs(old(nc, nr, pc, pr) - here) < kSame)
                         {
                             side += old(nc, nr, qc, qr);
                             ++count;
@@ -160,7 +160,7 @@ namespace rct3::park::ground
                 if (!all_free || count == 0 || (tool == GroundSmoothing::JoinEdges && high - low <= 0))
                     continue;
                 // Roughening moves the tiles' corners here by one amount, a cliff between them keeping its height.
-                u64 mix = seed * (grid.cells.size() + 1) + static_cast<usize>(r) * static_cast<usize>(grid.width + 1) + static_cast<usize>(c); // One draw per point and pass
+                u64 mix = seed * (grid->cells.size() + 1) + static_cast<usize>(r) * static_cast<usize>(grid->width + 1) + static_cast<usize>(c); // One draw per point and pass
                 const f32 roll = static_cast<f32>(random::split_mix(&mix) >> 40) / static_cast<f32>(1u << 24);
                 for (i32 dr = 0; dr < 2; ++dr)
                     for (i32 dc = 0; dc < 2; ++dc)

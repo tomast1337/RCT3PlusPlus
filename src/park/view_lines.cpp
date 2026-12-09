@@ -16,21 +16,21 @@ namespace rct3::park
     {
         constexpr f32 kLift = 0.03f; ///< Over the ground, so the line is not lost in it.
 
-        void strip(TerrainMesh& mesh, glm::vec3 a, glm::vec3 b, glm::vec4 colour)
+        void strip(TerrainMesh* mesh, glm::vec3 a, glm::vec3 b, glm::vec4 colour)
         {
             ground_strip(mesh, a, b, colour, kViewLineWidth);
         }
 
         /// The tile's corners in world space, in the grid's corner order.
-        std::array<glm::vec3, 4> corners(const save::model::TerrainGrid& grid, i32 col, i32 row)
+        std::array<glm::vec3, 4> corners(const save::model::TerrainGrid* grid, i32 col, i32 row)
         {
-            const save::model::TerrainCell& c = grid.at(col, row);
-            const f32 x0 = grid.world_x(col), x1 = grid.world_x(col + 1), z0 = grid.world_z(row), z1 = grid.world_z(row + 1);
+            const save::model::TerrainCell& c = grid->at(col, row);
+            const f32 x0 = grid->world_x(col), x1 = grid->world_x(col + 1), z0 = grid->world_z(row), z1 = grid->world_z(row + 1);
             return { glm::vec3 { x0, c.corners[0], z0 }, glm::vec3 { x1, c.corners[1], z0 }, glm::vec3 { x0, c.corners[2], z1 }, glm::vec3 { x1, c.corners[3], z1 } };
         }
     } // namespace
 
-    void ground_strip(TerrainMesh& mesh, glm::vec3 a, glm::vec3 b, glm::vec4 colour, f32 width)
+    void ground_strip(TerrainMesh* mesh, glm::vec3 a, glm::vec3 b, glm::vec4 colour, f32 width)
     {
         const glm::vec2 along { b.x - a.x, b.z - a.z };
         const f32 length = glm::length(along);
@@ -38,14 +38,14 @@ namespace rct3::park
             return;
         const glm::vec3 side = glm::vec3 { -along.y, 0, along.x } * (width / 2 / length);
         const glm::vec3 up { 0, kLift, 0 };
-        const auto first = static_cast<u32>(mesh.vertices.size());
+        const auto first = static_cast<u32>(mesh->vertices.size());
         for (const glm::vec3 p : { a + up + side, a + up - side, b + up - side, b + up + side })
-            mesh.vertices.push_back({ .position = p, .colour = colour, .normal = { 0, 1, 0 } });
+            mesh->vertices.push_back({ .position = p, .colour = colour, .normal = { 0, 1, 0 } });
         for (const u32 i : { 0u, 1u, 2u, 0u, 2u, 3u, 0u, 2u, 1u, 0u, 3u, 2u })
-            mesh.indices.push_back(first + i);
+            mesh->indices.push_back(first + i);
     }
 
-    std::vector<HeightMark> height_marks(std::span<const glm::vec3> points, const save::model::TerrainGrid& grid)
+    std::vector<HeightMark> height_marks(std::span<const glm::vec3> points, const save::model::TerrainGrid* grid)
     {
         constexpr f32 kSame = 0.01f; ///< World units
         std::vector<HeightMark> marks;
@@ -53,53 +53,53 @@ namespace rct3::park
         {
             if (!marks.empty() && glm::distance(marks.back().at, p) < kSame)
                 continue;
-            marks.push_back({ p, p.y - grid.height_at(p.x, p.z).value_or(p.y) });
+            marks.push_back({ p, p.y - grid->height_at(p.x, p.z).value_or(p.y) });
         }
         return marks;
     }
 
-    void height_tick(TerrainMesh& mesh, const HeightMark& mark, glm::vec4 colour, f32 width)
+    void height_tick(TerrainMesh* mesh, HeightMark mark, glm::vec4 colour, f32 width)
     {
         const glm::vec3 foot { mark.at.x, mark.at.y - mark.above, mark.at.z };
         const f32 half = width / 2;
         for (const glm::vec3 side : { glm::vec3 { half, 0, 0 }, glm::vec3 { 0, 0, half } })
         {
-            const auto first = static_cast<u32>(mesh.vertices.size());
+            const auto first = static_cast<u32>(mesh->vertices.size());
             for (const glm::vec3 p : { foot + side, foot - side, mark.at - side, mark.at + side })
-                mesh.vertices.push_back({ .position = p, .colour = colour, .normal = { 0, 1, 0 } });
+                mesh->vertices.push_back({ .position = p, .colour = colour, .normal = { 0, 1, 0 } });
             for (const u32 i : { 0u, 1u, 2u, 0u, 2u, 3u, 0u, 2u, 1u, 0u, 3u, 2u })
-                mesh.indices.push_back(first + i);
+                mesh->indices.push_back(first + i);
         }
     }
 
-    TerrainMesh grid_lines(const save::model::TerrainGrid& grid, glm::vec4 colour)
+    TerrainMesh grid_lines(const save::model::TerrainGrid* grid, glm::vec4 colour)
     {
         TerrainMesh mesh;
-        for (i32 row = 0; row < grid.height; ++row)
+        for (i32 row = 0; row < grid->height; ++row)
         {
-            for (i32 col = 0; col < grid.width; ++col)
+            for (i32 col = 0; col < grid->width; ++col)
             {
                 const auto c = corners(grid, col, row);
-                strip(mesh, c[0], c[1], colour);
-                strip(mesh, c[0], c[2], colour);
+                strip(&mesh, c[0], c[1], colour);
+                strip(&mesh, c[0], c[2], colour);
                 // The far edges of the map's last tiles, which no tile beyond them draws.
-                if (col == grid.width - 1)
-                    strip(mesh, c[1], c[3], colour);
-                if (row == grid.height - 1)
-                    strip(mesh, c[2], c[3], colour);
+                if (col == grid->width - 1)
+                    strip(&mesh, c[1], c[3], colour);
+                if (row == grid->height - 1)
+                    strip(&mesh, c[2], c[3], colour);
             }
         }
         return mesh;
     }
 
-    TerrainMesh contour_lines(const save::model::TerrainGrid& grid, f32 step, glm::vec4 colour)
+    TerrainMesh contour_lines(const save::model::TerrainGrid* grid, f32 step, glm::vec4 colour)
     {
         TerrainMesh mesh;
         if (step <= 0)
             return mesh;
-        for (i32 row = 0; row < grid.height; ++row)
+        for (i32 row = 0; row < grid->height; ++row)
         {
-            for (i32 col = 0; col < grid.width; ++col)
+            for (i32 col = 0; col < grid->width; ++col)
             {
                 const auto c = corners(grid, col, row);
                 for (const std::array<glm::vec3, 3> t : { std::array { c[0], c[1], c[2] }, std::array { c[3], c[2], c[1] } })
@@ -121,7 +121,7 @@ namespace rct3::park
                             ends[found++] = a + (b - a) * ((level - a.y) / (b.y - a.y));
                         }
                         if (found == 2)
-                            strip(mesh, ends[0], ends[1], colour);
+                            strip(&mesh, ends[0], ends[1], colour);
                     }
                 }
             }

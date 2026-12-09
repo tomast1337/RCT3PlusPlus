@@ -25,16 +25,16 @@ namespace rct3::park::ride
             std::array<i32, 3> colours { };
         };
 
-        Tile tile_of(const save::model::PlacementSpot& spot)
+        Tile tile_of(const save::model::PlacementSpot* spot)
         {
-            return { spot.col, spot.row };
+            return { spot->col, spot->row };
         }
 
         class Builder
         {
         public:
-            Builder(const FenceLook& look, u64 last_id)
-                : look_(look)
+            Builder(const FenceLook* look, u64 last_id)
+                : look_(*look)
                 , last_id_(last_id)
             {
             }
@@ -69,27 +69,27 @@ namespace rct3::park::ride
 
         /// The panels round a flat ride's or a ride's base's footprint. Squares count along the model's own X and Z; `gaps` are the
         /// tiles a panel must not shut off.
-        void fence_footprint(Builder& out, const save::model::PlacementSpot& spot, const object::ObjectModel& item, std::array<std::optional<Tile>, 2> gaps)
+        void fence_footprint(Builder* out, const save::model::PlacementSpot* spot, const object::ObjectModel* item, std::array<std::optional<Tile>, 2> gaps)
         {
-            const auto [xs, zs] = item.squares;
-            const bool outline = !item.fence_outline.empty();
+            const auto [xs, zs] = item->squares;
+            const bool outline = !item->fence_outline.empty();
             const auto inside = [&](i32 x, i32 z) {
                 if (x < 0 || z < 0 || x >= xs || z >= zs)
                     return false;
-                return !outline || item.fence_outline[static_cast<usize>(z) * static_cast<usize>(xs) + static_cast<usize>(x)];
+                return !outline || item->fence_outline[static_cast<usize>(z) * static_cast<usize>(xs) + static_cast<usize>(x)];
             };
 
             save::model::PlacedObject placed;
-            placed.col = spot.col;
-            placed.row = spot.row;
-            placed.rotation = spot.direction;
+            placed.col = spot->col;
+            placed.row = spot->row;
+            placed.rotation = spot->direction;
             for (i32 z = 0; z < zs; ++z)
             {
                 for (i32 x = 0; x < xs; ++x)
                 {
                     if (!inside(x, z))
                         continue;
-                    const Tile tile = object::square_tile(placed, item.squares, x, z);
+                    const Tile tile = object::square_tile(&placed, item->squares, x, z);
 
                     // Each side of the square, as the step to the neighbouring square and the quarter turns from
                     // the model's turn to the edge's. A rectangle is fenced on its rim only (both sides of one a
@@ -104,11 +104,11 @@ namespace rct3::park::ride
                     {
                         if (inside(x + side.dx, z + side.dz))
                             continue;
-                        const ModelTurn turn = ModelTurn::from(spot.direction).turned(side.turns);
+                        const ModelTurn turn = ModelTurn::from(spot->direction).turned(side.turns);
                         const Tile beyond = object::faced_side(turn).beyond(tile);
                         if (beyond == gaps[0] || beyond == gaps[1])
                             continue;
-                        out.add(tile, turn, spot.height);
+                        out->add(tile, turn, spot->height);
                     }
                 }
             }
@@ -116,50 +116,53 @@ namespace rct3::park::ride
 
     } // namespace
 
-    std::vector<save::model::PlacedObject> ride_fences(const save::model::Ride& ride, const ModelOf& model_of, u64 last_id)
+    std::vector<save::model::PlacedObject> ride_fences(const save::model::Ride* ride, const ModelOf& model_of, u64 last_id)
     {
-        if (ride.kind == save::model::RideKind::Special || ride.kind == save::model::RideKind::Gallery)
+        if (ride->kind == save::model::RideKind::Special || ride->kind == save::model::RideKind::Gallery)
             return { };
         FenceLook look;
-        if (!ride.override_fence_symbol.empty())
+        if (!ride->override_fence_symbol.empty())
         {
-            look.symbol = &ride.override_fence_symbol;
-            look.overlay = &ride.override_fence_overlay;
+            look.symbol = &ride->override_fence_symbol;
+            look.overlay = &ride->override_fence_overlay;
         }
-        else if (!ride.fence_symbol.empty())
+        else if (!ride->fence_symbol.empty())
         {
-            look.symbol = &ride.fence_symbol;
-            look.overlay = &ride.fence_overlay;
+            look.symbol = &ride->fence_symbol;
+            look.overlay = &ride->fence_overlay;
         }
         else
             return { };
-        look.colours = { ride.fence_colours[0], ride.fence_colours[1], ride.fence_colours[2] };
+        look.colours = { ride->fence_colours[0], ride->fence_colours[1], ride->fence_colours[2] };
 
-        Builder out(look, last_id);
+        Builder out(&look, last_id);
         // Only the first station's entrance and exit open a gap in the ring.
         std::array<std::optional<Tile>, 2> gaps;
-        if (!ride.stations.empty())
+        if (!ride->stations.empty())
         {
-            const save::model::Station& first = ride.stations.front();
+            const save::model::Station& first = ride->stations.front();
             if (first.entrance_spot)
-                gaps[0] = tile_of(*first.entrance_spot);
+                gaps[0] = tile_of(&*first.entrance_spot);
             if (first.exit_spot)
-                gaps[1] = tile_of(*first.exit_spot);
+                gaps[1] = tile_of(&*first.exit_spot);
         }
-        if (ride.kind == save::model::RideKind::Flat && ride.base.spot)
+        if (ride->kind == save::model::RideKind::Flat && ride->base.spot)
         {
-            if (const object::ObjectModel* item = model_of(ride.base.spot->object); item && !item->water_only)
-                fence_footprint(out, *ride.base.spot, *item, gaps);
+            if (const object::ObjectModel* item = model_of(ride->base.spot->object); item && !item->water_only)
+                fence_footprint(&out, &*ride->base.spot, item, gaps);
         }
-        if (ride.track)
+        if (ride->track)
         {
-            for (const save::model::TrackPiece& piece : ride.track->pieces)
+            for (const save::model::TrackPiece& piece : ride->track->pieces)
             {
                 if (const object::ObjectModel* item = piece.scenery != 0 ? model_of(piece.scenery) : nullptr; item && item->fenced_round)
-                    fence_footprint(out, { piece.scenery, piece.tile_x, piece.tile_z, piece.height, piece.direction }, *item, gaps);
+                {
+                    const save::model::PlacementSpot spot { piece.scenery, piece.tile_x, piece.tile_z, piece.height, piece.direction };
+                    fence_footprint(&out, &spot, item, gaps);
+                }
             }
         }
-        for (const save::model::Station& station : ride.stations)
+        for (const save::model::Station& station : ride->stations)
         {
             for (const auto& spot : { station.entrance_spot, station.exit_spot })
             {
@@ -167,7 +170,7 @@ namespace rct3::park::ride
                     continue;
                 const ModelTurn facing = ModelTurn::from(spot->direction);
                 for (const ModelTurn side : { facing.turned(-1), facing.turned(1) })
-                    out.add(tile_of(*spot), side, spot->height);
+                    out.add(tile_of(&*spot), side, spot->height);
             }
         }
         return out.take();

@@ -70,7 +70,7 @@ namespace rct3::scene::park
         void start_rings(ParkScene* scene, glm::vec3 at, f32 strength, f32 delay = 0)
         {
             constexpr usize kMostRings = rct3::park::pools::kMaxPoolWaves / 2; ///< Chosen by eye: room left for the machines' and drawn waves
-            const auto rings = rct3::park::pools::entry_rings(scene->pools, scene->grid, at, strength, scene->park_clock + delay);
+            const auto rings = rct3::park::pools::entry_rings(&scene->pools, &scene->grid, at, strength, scene->park_clock + delay);
             if (!rings)
                 return;
             if (scene->rings.size() < kMostRings)
@@ -78,7 +78,7 @@ namespace rct3::scene::park
                 scene->rings.push_back(*rings);
                 return;
             }
-            const auto crest = [&](const rct3::park::pools::PoolWave& w) { return w.start > scene->park_clock ? w.strength * rct3::park::pools::kPoolWaveLook.ring_height : rct3::park::pools::ring_crest(w, scene->park_clock); };
+            const auto crest = [&](const rct3::park::pools::PoolWave& w) { return w.start > scene->park_clock ? w.strength * rct3::park::pools::kPoolWaveLook.ring_height : rct3::park::pools::ring_crest(&w, scene->park_clock); };
             if (const auto lowest = std::ranges::min_element(scene->rings, { }, crest); crest(*lowest) < rings->strength * rct3::park::pools::kPoolWaveLook.ring_height)
                 *lowest = *rings;
         }
@@ -145,13 +145,13 @@ namespace rct3::scene::park
             if (const auto object = scene->ride_seats.find(errand.target); object != scene->ride_seats.end())
             {
                 const save::model::PlacedObject& o = scene->objects[object->second.value];
-                const auto model = scene->models.find(rct3::park::object::model_ref(o));
+                const auto model = scene->models.find(rct3::park::object::model_ref(&o));
                 if (model == scene->models.end() || seat >= model->second.seat_places.size())
                     return std::nullopt;
                 // On a ride its bones move, the seat's bone carries the seat.
                 if (const auto boned = std::ranges::find(scene->boned_rides, object->second, &ParkScene::BonedRide::object); boned != scene->boned_rides.end() && seat < boned->seats)
                     return Seat { scene->cars.size() + boned->first_seat + seat, model->second.seat_places[seat] };
-                return Seat { std::nullopt, rct3::park::object::placed_transform(o, &model->second, scene->grid, scene->fitted) * model->second.seat_places[seat] };
+                return Seat { std::nullopt, rct3::park::object::placed_transform(&o, &model->second, &scene->grid, scene->fitted) * model->second.seat_places[seat] };
             }
             const auto cars = scene->ride_cars.find(errand.target);
             if (cars == scene->ride_cars.end())
@@ -160,7 +160,7 @@ namespace rct3::scene::park
             {
                 if (fleet != nullptr && scene->car_spots[car].train != train)
                     continue;
-                const auto model = scene->models.find(rct3::park::object::model_ref(scene->cars[car]));
+                const auto model = scene->models.find(rct3::park::object::model_ref(&scene->cars[car]));
                 const usize seats = model != scene->models.end() ? model->second.seat_places.size() : 0;
                 if (seat < seats)
                     return Seat { car, model->second.seat_places[seat] };
@@ -288,7 +288,7 @@ namespace rct3::scene::park
                 std::optional<u8> seating;
                 if (seat->carrier && *seat->carrier < scene->cars.size())
                 {
-                    if (const auto model = scene->models.find(rct3::park::object::model_ref(scene->cars[*seat->carrier])); model != scene->models.end())
+                    if (const auto model = scene->models.find(rct3::park::object::model_ref(&scene->cars[*seat->carrier])); model != scene->models.end())
                         seating = model->second.seating;
                 }
                 else if (const auto flat = scene->ride_seatings.find(scene->sim.registry.get<simulation::Errand>(shown.guest).target); flat != scene->ride_seatings.end())
@@ -310,7 +310,7 @@ namespace rct3::scene::park
                         if (const auto& once = reaction == RideReaction::HandsUp ? hands : reaction == RideReaction::CoverEyes ? eyes : std::nullopt; once && turn.was != turn.now)
                         {
                             pose.motion = *once;
-                            clips[count++] = { *once, rct3::park::person::motion_seconds(*scene->person_models, pose) };
+                            clips[count++] = { *once, rct3::park::person::motion_seconds(&*scene->person_models, &pose) };
                         }
                     };
                     add(turn.was, motions->hands_up_out, motions->cover_eyes_out);
@@ -337,7 +337,7 @@ namespace rct3::scene::park
                     groups.emplace_back(riders);
                     built.cars.push_back(car);
                 }
-                built.riders = rct3::park::person::carried_people_meshes(library, groups, runs, gathered);
+                built.riders = rct3::park::person::carried_people_meshes(&library, groups, &runs, &gathered);
                 return built;
             });
         }
@@ -356,7 +356,7 @@ namespace rct3::scene::park
                 const glm::vec3 at(boned.placed[3]);
                 if ((boned.ride == entt::null || boned.gate) && (glm::distance(eye, at) > kPropMoveDistance || !maybe_in_view(view, at, boned.reach)))
                     continue;
-                const auto model = scene->models.find(rct3::park::object::model_ref(scene->objects[boned.object.value]));
+                const auto model = scene->models.find(rct3::park::object::model_ref(&scene->objects[boned.object.value]));
                 if (model == scene->models.end() || !model->second.rig)
                     continue;
                 const auto& seconds = model->second.animation_seconds;
@@ -396,12 +396,12 @@ namespace rct3::scene::park
                     // A show ride's performers do their show's tricks while it runs, and their idle between shows.
                     if (const auto* a = cycle != nullptr ? scene->sim.registry.try_get<simulation::Attraction>(boned.ride) : nullptr)
                         if (const auto show = std::ranges::find(scene->shows, a->saved, &save::model::RideShow::ride); show != scene->shows.end())
-                            if (const auto act = rct3::park::ride::show_motion(*show, model->second.animation_names, seconds, now, idle))
+                            if (const auto act = rct3::park::ride::show_motion(&*show, model->second.animation_names, seconds, now, idle))
                                 playing = *act;
                 }
                 boned.playing = playing;
                 const auto [motion, time] = playing;
-                std::vector<glm::mat4> moves = rct3::park::bone_moves(*model->second.rig, motion, time);
+                std::vector<glm::mat4> moves = rct3::park::bone_moves(&*model->second.rig, motion, time);
                 // A water cannon a guest fires turns its gun to the guest they spray, or sweeps it about with no
                 // one in reach, and shoots water from its nozzle.
                 if (const auto& aim = model->second.aim_bones; aim && scene->simulate)
@@ -493,7 +493,7 @@ namespace rct3::scene::park
                 std::vector<glm::mat4> places(boned.bones.size());
                 for (usize p = 0; p < places.size(); ++p)
                     places[p] = boned.placed * moves[static_cast<usize>(boned.bones[p])];
-                rct3::park::move_meshes(boned.mesh, places);
+                rct3::park::move_meshes(&boned.mesh, places);
                 const auto& seat_bones = model->second.seat_bones;
                 for (usize seat = 0; seat < std::min(boned.seats, seat_bones.size()); ++seat)
                     if (seat_bones[seat] >= 0 && static_cast<usize>(seat_bones[seat]) < moves.size())
@@ -537,12 +537,12 @@ namespace rct3::scene::park
                     return std::nullopt;
                 };
                 const auto jump = [&](save::model::PlacedObjectIndex from, save::model::PlacedObjectIndex to) {
-                    const auto a = scene->models.find(rct3::park::object::model_ref(scene->objects[from.value]));
-                    const auto b = scene->models.find(rct3::park::object::model_ref(scene->objects[to.value]));
+                    const auto a = scene->models.find(rct3::park::object::model_ref(&scene->objects[from.value]));
+                    const auto b = scene->models.find(rct3::park::object::model_ref(&scene->objects[to.value]));
                     if (a == scene->models.end() || b == scene->models.end() || b->second.nozzles.empty())
                         return;
-                    const glm::mat4 at = rct3::park::object::placed_transform(scene->objects[from.value], &a->second, scene->grid, scene->fitted);
-                    const glm::mat4 into = rct3::park::object::placed_transform(scene->objects[to.value], &b->second, scene->grid, scene->fitted);
+                    const glm::mat4 at = rct3::park::object::placed_transform(&scene->objects[from.value], &a->second, &scene->grid, scene->fitted);
+                    const glm::mat4 into = rct3::park::object::placed_transform(&scene->objects[to.value], &b->second, &scene->grid, scene->fitted);
                     const glm::vec3 step = glm::vec3(into[3]) - glm::vec3(at[3]);
                     for (const glm::vec3& nozzle : a->second.nozzles)
                     {
@@ -676,7 +676,7 @@ namespace rct3::scene::park
     /// while it does not run.
     std::optional<glm::mat4> ride_eye(const ParkScene* scene, usize car, rct3::park::object::RideEye eye)
     {
-        const auto model = car < scene->cars.size() ? scene->models.find(rct3::park::object::model_ref(scene->cars[car])) : scene->models.end();
+        const auto model = car < scene->cars.size() ? scene->models.find(rct3::park::object::model_ref(&scene->cars[car])) : scene->models.end();
         if (model == scene->models.end() || car >= scene->car_spots.size())
             return std::nullopt;
         const rct3::park::ride::CarSpot spot = scene->car_spots[car];
@@ -691,7 +691,7 @@ namespace rct3::scene::park
         if (object == scene->ride_seats.end())
             return std::nullopt;
         const save::model::PlacedObject& o = scene->objects[object->second.value];
-        const auto model = scene->models.find(rct3::park::object::model_ref(o));
+        const auto model = scene->models.find(rct3::park::object::model_ref(&o));
         const std::vector<glm::mat4>* places = model == scene->models.end() ? nullptr : eye == FlatEye::Fixed ? &model->second.view_places : &model->second.seat_places;
         if (places == nullptr || at >= places->size())
             return std::nullopt;
@@ -700,7 +700,7 @@ namespace rct3::scene::park
             return boned->placed * boned->views[at] * (*places)[at];
         if (boned != scene->boned_rides.end() && eye == FlatEye::Seat && at < boned->seats)
             return scene->seat_carriers[boned->first_seat + at] * (*places)[at];
-        return rct3::park::object::placed_transform(o, &model->second, scene->grid, scene->fitted) * (*places)[at];
+        return rct3::park::object::placed_transform(&o, &model->second, &scene->grid, scene->fitted) * (*places)[at];
     }
 
     void place_cars(ParkScene* scene, glm::vec3 eye, glm::mat4 view, units::Seconds elapsed, const config::game::GameOptions* options, const ui::StringTable* strings)
@@ -769,7 +769,7 @@ namespace rct3::scene::park
             const auto spot = std::ranges::find_if(scene->car_spots, [&](const rct3::park::ride::CarSpot& s) { return s.ride == ride && s.lift == lift; });
             if (!course || lift >= course->lifts.size() || spot == scene->car_spots.end())
                 return std::nullopt;
-            const auto model = scene->models.find(rct3::park::object::model_ref(scene->cars[static_cast<usize>(spot - scene->car_spots.begin())]));
+            const auto model = scene->models.find(rct3::park::object::model_ref(&scene->cars[static_cast<usize>(spot - scene->car_spots.begin())]));
             if (model == scene->models.end())
                 return std::nullopt;
             const rct3::park::track::LiftRun& run = course->lifts[lift];
@@ -779,7 +779,7 @@ namespace rct3::scene::park
                 const simulation::Carriage& car = fleet->carriages[lift];
                 at = car.was_at.value + (car.at.value - car.was_at.value) * std::clamp(scene->sim_time / simulation::kTickSeconds, 0.0f, 1.0f);
             }
-            return std::pair<glm::mat4, const rct3::park::object::ObjectModel&> { rct3::park::track::lift_car_place(*course, run, model->second, at), model->second };
+            return std::pair<glm::mat4, const rct3::park::object::ObjectModel&> { rct3::park::track::lift_car_place(&*course, run, &model->second, at), model->second };
         };
         for (usize i = 0; i < scene->cars.size(); ++i)
         {
@@ -825,10 +825,10 @@ namespace rct3::scene::park
                     const f32 front = on.was_aboard.value + (on.aboard.value - on.was_aboard.value) * along;
                     const f32 saved_front = scene->rides.rides[spot.ride.value].trains[spot.train].distance.value;
                     const rct3::park::track::Axles wheels { front - (saved_front - spot.front_wheels), front - (saved_front - spot.rear_wheels) };
-                    place = rct3::park::track::moved_on_lift(*scene->courses[spot.ride.value], scene->courses[spot.ride.value]->lifts[on.lift], lifted->second, lifted->first, place, { spot.front_wheels, spot.rear_wheels }, wheels);
+                    place = rct3::park::track::moved_on_lift(&(*scene->courses[spot.ride.value]), scene->courses[spot.ride.value]->lifts[on.lift], &lifted->second, &lifted->first, &place, { spot.front_wheels, spot.rear_wheels }, wheels);
                 }
                 else
-                    place = rct3::park::track::moved_along(*scene->courses[spot.ride.value], place, { spot.front_wheels, spot.rear_wheels }, moved[i]);
+                    place = rct3::park::track::moved_along(&(*scene->courses[spot.ride.value]), &place, { spot.front_wheels, spot.rear_wheels }, moved[i]);
                 // A car that spins whole turns about its up, before a slide's car swings in its trough.
                 if (train.spinning && !std::ranges::contains(scene->arm_cars, i, &ParkScene::ArmCar::car))
                     place = place * glm::rotate(glm::mat4(1.0f), part_turn(i, train, train.spins).value, glm::vec3(0, 1, 0));
@@ -889,7 +889,7 @@ namespace rct3::scene::park
                         place = glm::translate(glm::mat4(1.0f), left + wreck->at - wreck->from) * glm::mat4_cast(wreck->turned) * glm::translate(glm::mat4(1.0f), -left) * place;
                     }
                 }
-                else if (const auto model = scene->models.find(rct3::park::object::model_ref(scene->cars[i])); model != scene->models.end())
+                else if (const auto model = scene->models.find(rct3::park::object::model_ref(&scene->cars[i])); model != scene->models.end())
                 {
                     // Through the water: sprays from its splash points as it splashes, a wake behind it now and then.
                     const glm::vec3 velocity = seconds > 0 ? (glm::vec3(place[3]) - glm::vec3(scene->car_places[i][3])) / seconds : glm::vec3(0.0f);
@@ -901,8 +901,8 @@ namespace rct3::scene::park
                     // track's water is found in its files.
                     const auto* cycle = scene->sim.registry.try_get<simulation::CycleRide>(ride);
                     const bool dry_splasher = cycle != nullptr && cycle->splash && std::ranges::none_of(course.wet, std::identity { });
-                    const bool in_water = dry_splasher || (looks && rct3::park::water::water_above(scene->water.surface, glm::vec3(place[3])).has_value());
-                    const rct3::park::CarSplash splash = rct3::park::car_splash(scene->car_waters[i], course, spot.front_wheels + moved[i], in_water, velocity, seconds);
+                    const bool in_water = dry_splasher || (looks && rct3::park::water::water_above(&scene->water.surface, glm::vec3(place[3])).has_value());
+                    const rct3::park::CarSplash splash = rct3::park::car_splash(&scene->car_waters[i], &course, spot.front_wheels + moved[i], in_water, velocity, seconds);
                     for (const rct3::park::object::SplashPoint& point : model->second.splash_points)
                         if (point.wake ? splash.wake : splash.splash)
                             fire_park_particles(&scene->particles, point.wake ? kWakeEffect : kSplashEffects[std::min<usize>(point.strength, 2)], glm::vec3(place * glm::vec4(point.position, 1.0f)), glm::vec3(place[1]));
@@ -912,7 +912,7 @@ namespace rct3::scene::park
                     const glm::vec3 now(place[3]);
                     const f32 step = glm::distance(was, now);
                     const bool first_seated = !model->second.seat_places.empty() && std::ranges::none_of(std::views::iota(usize { 0 }, i), [&](usize k) {
-                        const auto other = scene->models.find(rct3::park::object::model_ref(scene->cars[k]));
+                        const auto other = scene->models.find(rct3::park::object::model_ref(&scene->cars[k]));
                         return scene->car_spots[k].ride == spot.ride && scene->car_spots[k].train == spot.train && other != scene->models.end() && !other->second.seat_places.empty();
                     });
                     const bool wanted = options->flag(config::game::GameOption::AllPhotos) && options->flag(config::game::GameOption::CoasterCameraPhotos);
@@ -949,7 +949,7 @@ namespace rct3::scene::park
         {
             const usize i = *scene->riding;
             const rct3::park::ride::CarSpot spot = scene->car_spots[i];
-            ovl::RideCameraTuning tuning = scene->models.at(rct3::park::object::model_key(scene->cars[i])).ride_look;
+            ovl::RideCameraTuning tuning = scene->models.at(rct3::park::object::model_key(&scene->cars[i])).ride_look;
             // On a lift chain the view shakes as the train sets for the chain, from when this car is on it.
             const entt::entity ride = scene->simulate && spot.ride.value < scene->ride_entities.size() ? scene->ride_entities[spot.ride.value] : entt::null;
             const auto* fleet = ride != entt::null ? scene->sim.registry.try_get<simulation::Trains>(ride) : nullptr;
@@ -964,20 +964,22 @@ namespace rct3::scene::park
             // the nose does not sway. Running backwards, the view looks the way the car faces.
             std::optional<glm::vec3> ahead;
             if (const auto& course = scene->courses[spot.ride.value]; course && tuning.look_ahead > 0 && scene->riding_eye != rct3::park::object::RideEye::Rear && !(train && train->speed < 0))
-                ahead = glm::vec3(rct3::park::track::moved_along(*course, scene->saved_cars.at(scene->cars[i].id), { spot.front_wheels, spot.rear_wheels }, moved[i] + tuning.look_ahead) * (*seat)[3]);
+                ahead = glm::vec3(rct3::park::track::moved_along(&*course, &scene->saved_cars.at(scene->cars[i].id), { spot.front_wheels, spot.rear_wheels }, moved[i] + tuning.look_ahead) * (*seat)[3]);
             // Eyes on a moving part turn with it, as the part is drawn turned below.
             glm::mat4 eye_place = scene->car_places[i] * *seat;
-            if (const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(scene->cars[i])); model.ride_eyes_on_part && train && !spot.lift)
-                eye_place = scene->car_places[i] * rct3::park::part_move(*model.car_part, scene->car_places[i], model.car_part->moves.motion == ovl::PartMotion::Spins ? part_turn(i, *train, train->spins) : part_turn(i, *train, train->swings)) * *seat;
+            if (const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&scene->cars[i])); model.ride_eyes_on_part && train && !spot.lift)
+                eye_place = scene->car_places[i] * rct3::park::part_move(&*model.car_part, &scene->car_places[i], model.car_part->moves.motion == ovl::PartMotion::Spins ? part_turn(i, *train, train->spins) : part_turn(i, *train, train->swings)) * *seat;
             const glm::vec2 dice { static_cast<f32>(random::unit(&scene->ride_dice)) * 2 - 1, static_cast<f32>(random::unit(&scene->ride_dice)) * 2 - 1 };
-            scene->seat = rct3::park::looked_round(rct3::park::ride_look(scene->ride_view, eye_place, ahead, scene->riding_eye != rct3::park::object::RideEye::Nose, tuning, seconds, dice), scene->ride_turn);
+            const auto mat4_2 = rct3::park::ride_look(&scene->ride_view, &eye_place, ahead, scene->riding_eye != rct3::park::object::RideEye::Nose, &tuning, seconds, dice);
+            scene->seat = rct3::park::looked_round(&mat4_2, scene->ride_turn);
         }
         // On a flat ride, from one of its fixed cameras, or from a rider's eyes over their seat, as they move. A
         // seat faces +Z with +Y up, as the people sat on it are modelled.
         constexpr glm::vec3 kSeatEyes { 0, 0.75f, 0.2f }; ///< Where a sitting rider's eyes are, just before their face
         if (const auto seat = scene->riding_flat ? flat_view(scene, scene->riding_flat->first, scene->flat_eye, scene->riding_flat->second) : std::nullopt)
         {
-            scene->seat = rct3::park::looked_round(scene->flat_eye == FlatEye::Fixed ? *seat : glm::translate(*seat, kSeatEyes), scene->ride_turn);
+            const auto mat = scene->flat_eye == FlatEye::Fixed ? *seat : glm::translate(*seat, kSeatEyes);
+            scene->seat = rct3::park::looked_round(&mat, scene->ride_turn);
             scene->seat_across = scene->flat_eye == FlatEye::Fixed ? rct3::park::kRideWideView : rct3::park::kRideNarrowView;
         }
         // With a person, from their eyes, or from behind and over them looking down a little; people are
@@ -991,9 +993,15 @@ namespace rct3::scene::park
             const glm::mat4 place = person_place(scene, &scene->shown_people[*scene->riding_person]);
             scene->seat_across = rct3::park::kRideNarrowView;
             if (scene->person_behind)
-                scene->seat = rct3::park::looked_round(glm::rotate(glm::translate(place, glm::vec3(0, kBehindHeight, 0)), kBehindPitch.value, glm::vec3(1, 0, 0)), scene->ride_turn);
+            {
+                const glm::mat4 behind = glm::rotate(glm::translate(place, glm::vec3(0, kBehindHeight, 0)), kBehindPitch.value, glm::vec3(1, 0, 0));
+                scene->seat = rct3::park::looked_round(&behind, scene->ride_turn);
+            }
             else
-                scene->seat = rct3::park::looked_round(glm::translate(place, glm::vec3(0, kEyeHeight, 0)), scene->ride_turn);
+            {
+                const glm::mat4 eye = glm::translate(place, glm::vec3(0, kEyeHeight, 0));
+                scene->seat = rct3::park::looked_round(&eye, scene->ride_turn);
+            }
         }
         constexpr f32 kOverGround = 0.5f; ///< The least a pulled back view keeps over the ground
         constexpr f32 kGroundLook = 1000; ///< How far up and down the ground is looked for
@@ -1020,25 +1028,32 @@ namespace rct3::scene::park
             switch (scene->animal_eye)
             {
                 case AnimalEye::Follow:
-                    scene->seat = rct3::park::looked_round(glm::rotate(glm::translate(animal.world, glm::vec3(0, high.y + kFollowUp, (low.z + high.z) / 2)), kFollowPitch.value, glm::vec3(1, 0, 0)), scene->ride_turn);
+                {
+                    const glm::mat4 follow = glm::rotate(glm::translate(animal.world, glm::vec3(0, high.y + kFollowUp, (low.z + high.z) / 2)), kFollowPitch.value, glm::vec3(1, 0, 0));
+                    scene->seat = rct3::park::looked_round(&follow, scene->ride_turn);
                     animal_back = (high.z - low.z) / 2 + kFollowBack;
                     break;
+                }
                 case AnimalEye::Static:
                 {
                     if (!scene->animal_spot || glm::distance(*scene->animal_spot, middle) > kStaticReach)
                     {
                         glm::vec3 spot(animal.world * glm::vec4(kStaticOff.x, high.y + kStaticOff.y, high.z + kStaticOff.z, 1));
-                        if (const auto under = rct3::park::object::ground_hit(rct3::park::Ray { glm::vec3(spot.x, spot.y + kGroundLook / 2, spot.z), glm::vec3(0, -1, 0) }, scene->grid, kGroundLook))
+                        if (const auto under = rct3::park::object::ground_hit(rct3::park::Ray { glm::vec3(spot.x, spot.y + kGroundLook / 2, spot.z), glm::vec3(0, -1, 0) }, &scene->grid, kGroundLook))
                             spot.y = std::max(spot.y, spot.y + kGroundLook / 2 - *under + kStaticOff.y);
                         scene->animal_spot = spot;
                     }
-                    scene->seat = rct3::park::looked_round(rct3::park::seat_looking(*scene->animal_spot, middle), scene->ride_turn);
+                    const glm::mat4 looking = rct3::park::seat_looking(*scene->animal_spot, middle);
+                    scene->seat = rct3::park::looked_round(&looking, scene->ride_turn);
                     break;
                 }
                 case AnimalEye::Head:
-                    scene->seat = rct3::park::looked_round(glm::translate(animal.world, glm::vec3(0, high.y * kHeadHigh, high.z)), scene->ride_turn);
+                {
+                    const glm::mat4 head = glm::translate(animal.world, glm::vec3(0, high.y * kHeadHigh, high.z));
+                    scene->seat = rct3::park::looked_round(&head, scene->ride_turn);
                     scene->seat_across = rct3::park::kRideNarrowView;
                     break;
+                }
                 case AnimalEye::DartCam:
                 {
                     // Chosen to match the original's feel: the helicopter goes slowly round, farther off and higher
@@ -1059,7 +1074,8 @@ namespace rct3::scene::park
                     const f32 up = std::max(ground + kDartCamRise * big + kDartCamHigh + kDartCamBob * std::sin(kDartCamBobPace * round), ground + kDartCamLowest);
                     const f32 out = kDartCamReach * big + kDartCamFar;
                     const glm::vec3 eye { middle.x + out * std::cos(round), up, middle.z + out * std::sin(round) };
-                    scene->seat = rct3::park::looked_round(rct3::park::seat_looking(eye, middle), scene->ride_turn);
+                    const auto mat4_4 = rct3::park::seat_looking(eye, middle);
+                    scene->seat = rct3::park::looked_round(&mat4_4, scene->ride_turn);
                     scene->seat_across = std::lerp(kDartCamWide, kDartCamNarrow, scene->dartcam_zoom);
                     break;
                 }
@@ -1072,7 +1088,7 @@ namespace rct3::scene::park
             const glm::vec3 mount((*scene->seat)[3]);
             scene->seat = glm::translate(*scene->seat, glm::vec3(0, 0, -back));
             glm::vec3 eye((*scene->seat)[3]);
-            const auto down = [&](glm::vec3 from) { return rct3::park::object::ground_hit(rct3::park::Ray { from, glm::vec3(0, -1, 0) }, scene->grid, kGroundLook); };
+            const auto down = [&](glm::vec3 from) { return rct3::park::object::ground_hit(rct3::park::Ray { from, glm::vec3(0, -1, 0) }, &scene->grid, kGroundLook); };
             if (const auto under = down(glm::vec3(eye.x, eye.y + kGroundLook / 2, eye.z)); under && down(mount))
                 (*scene->seat)[3].y = std::max(eye.y, eye.y + kGroundLook / 2 - *under + kOverGround);
         }
@@ -1086,14 +1102,14 @@ namespace rct3::scene::park
         // A car that is itself a stand-in rider, a test's dummy, gives way to a real rider from boarding till it
         // stands empty again, off a slide's end and back with them.
         for (usize i = 0; i < scene->car_places.size() && i < scene->car_waters.size(); ++i)
-            if (const auto model = scene->car_waters[i].ridden ? scene->models.find(rct3::park::object::model_ref(scene->cars[i])) : scene->models.end(); model != scene->models.end() && model->second.stand_in)
+            if (const auto model = scene->car_waters[i].ridden ? scene->models.find(rct3::park::object::model_ref(&scene->cars[i])) : scene->models.end(); model != scene->models.end() && model->second.stand_in)
                 scene->car_mesh_places[i] = glm::mat4(0.0f);
         // Cars their bones move are drawn apart. A boat out on the water rows, with the oars its turn calls for; one
         // on a course rows with both while its train moves.
         for (ParkScene::BonedCar& boned : scene->boned_cars)
         {
             scene->car_mesh_places[boned.car] = glm::mat4(0.0f);
-            const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(scene->cars[boned.car]));
+            const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&scene->cars[boned.car]));
             const rct3::park::ride::CarSpot spot = scene->car_spots[boned.car];
             const entt::entity ride = scene->simulate && spot.ride.value < scene->ride_entities.size() ? scene->ride_entities[spot.ride.value] : entt::null;
             const auto* boats = ride != entt::null ? scene->sim.registry.try_get<simulation::Boats>(ride) : nullptr;
@@ -1108,11 +1124,11 @@ namespace rct3::scene::park
                 boned.since = boned.stroke && scene->park_clock - boned.since < 2 * length ? boned.since + length : scene->park_clock;
                 boned.stroke = boat ? std::optional(simulation::stroke(boat->turning)) : coursing ? std::optional(simulation::Stroke::Both) : std::nullopt;
             }
-            const std::vector<glm::mat4> moves = rct3::park::bone_moves(*model.rig, boned.stroke ? motion(*boned.stroke) : model.rig->motions.size(), scene->park_clock - boned.since);
+            const std::vector<glm::mat4> moves = rct3::park::bone_moves(&*model.rig, boned.stroke ? motion(*boned.stroke) : model.rig->motions.size(), scene->park_clock - boned.since);
             std::vector<glm::mat4> places(moves.size());
             for (usize b = 0; b < places.size(); ++b)
                 places[b] = scene->car_places[boned.car] * moves[b];
-            rct3::park::move_meshes(boned.mesh, places);
+            rct3::park::move_meshes(&boned.mesh, places);
         }
         auto joint_place = scene->car_mesh_places.begin() + static_cast<std::ptrdiff_t>(scene->car_places.size());
         for (ParkScene::ArmCar& arm : scene->arm_cars)
@@ -1130,7 +1146,7 @@ namespace rct3::scene::park
                     const simulation::Coaster& train = fleet->trains[spot.train];
                     swung = arm.part->moves.motion == ovl::PartMotion::Spins ? part_turn(arm.car, train, train.spins) : part_turn(arm.car, train, train.swings);
                 }
-                arm.seats = rct3::park::part_move(*arm.part, scene->car_places[arm.car], swung);
+                arm.seats = rct3::park::part_move(&*arm.part, &scene->car_places[arm.car], swung);
                 *joint_place++ = scene->car_places[arm.car] * arm.seats;
                 continue;
             }
@@ -1141,7 +1157,7 @@ namespace rct3::scene::park
                 std::vector<std::optional<rct3::park::track::ArmAngles>> held;
                 for (const save::model::TrackPiece& piece : std::span(ride.track->pieces).subspan(std::min(scene->courses[spot.ride.value]->first_piece, ride.track->pieces.size())))
                     held.push_back(piece.arm_angles);
-                angles = rct3::park::track::arm_angles_at(*scene->courses[spot.ride.value], held, (spot.front_wheels + spot.rear_wheels) / 2 + moved[arm.car]);
+                angles = rct3::park::track::arm_angles_at(&(*scene->courses[spot.ride.value]), held, (spot.front_wheels + spot.rear_wheels) / 2 + moved[arm.car]);
             }
             const std::vector<glm::mat4> moves = rct3::park::arm_moves(arm.joints, angles ? std::span<const f32>(*angles) : std::span<const f32> { });
             for (const glm::mat4& move : moves)
@@ -1150,11 +1166,11 @@ namespace rct3::scene::park
         }
         profiling::section("Rides", [&] { swing_rides(scene, eye, view); });
         profiling::section("Mesh", [&] {
-            rct3::park::move_meshes(scene->car_meshes, scene->car_mesh_places);
+            rct3::park::move_meshes(&scene->car_meshes, scene->car_mesh_places);
             scene->rider_places.resize(scene->rider_cars.size());
             for (usize k = 0; k < scene->rider_cars.size(); ++k)
                 scene->rider_places[k] = carrier_place(scene, scene->rider_cars[k]);
-            rct3::park::move_meshes(scene->riders, scene->rider_places);
+            rct3::park::move_meshes(&scene->riders, scene->rider_places);
         });
     }
 
@@ -1182,7 +1198,7 @@ namespace rct3::scene::park
             placed.push_back(pose);
         }
         rct3::park::person::PersonRuns runs;
-        return rct3::park::person::person_mesh(*scene->person_models, placed, runs);
+        return rct3::park::person::person_mesh(&*scene->person_models, placed, &runs);
     }
 
     /// Builds the people meshes again as often as they need, all beside the frame: the moving ones as soon as
@@ -1337,7 +1353,7 @@ namespace rct3::scene::park
                 for (const u64 post : posts)
                 {
                     const auto object = found.find(post);
-                    const auto model = object != found.end() && !object->second->hidden ? scene->models.find(rct3::park::object::model_key(*object->second)) : scene->models.end();
+                    const auto model = object != found.end() && !object->second->hidden ? scene->models.find(rct3::park::object::model_key(object->second)) : scene->models.end();
                     if (served.contains(post) || model == scene->models.end() || !model->second.vendor_place)
                         continue;
                     const save::model::Sex sex = random::below(&scene->looks, 2) == 0 ? save::model::Sex::Male : save::model::Sex::Female;
@@ -1347,7 +1363,7 @@ namespace rct3::scene::park
                             worn[o.section] = &o;
                     if (std::ranges::contains(worn, nullptr))
                         continue;
-                    const glm::mat4 place = rct3::park::object::placed_transform(*object->second, &model->second, scene->grid, scene->fitted) * *model->second.vendor_place;
+                    const glm::mat4 place = rct3::park::object::placed_transform(object->second, &model->second, &scene->grid, scene->fitted) * *model->second.vendor_place;
                     const entt::entity e = simulation::add_vendor(scene->sim, glm::vec3(place[3]));
                     scene->known_guests.insert(e);
                     const save::model::PeopleObjectId id = simulation::actions::new_person_id(scene->people);
@@ -1390,7 +1406,7 @@ namespace rct3::scene::park
                     if (fresh)
                         for (usize gait = 0; gait < kGaits; ++gait)
                             for (const usize piece : legs->levels[0].fixed)
-                                if (const auto measured = rct3::park::person::walk_pace(scene->person_models->piece(piece), kGaitMotions[gait]); measured && paces->second[gait] == 0)
+                                if (const auto measured = rct3::park::person::walk_pace(&scene->person_models->piece(piece), kGaitMotions[gait]); measured && paces->second[gait] == 0)
                                     paces->second[gait] = *measured;
                     shown.paces = paces->second;
                 }
@@ -1402,7 +1418,7 @@ namespace rct3::scene::park
                     profiling::register_thread("PeopleWorker");
                     PeopleBuild built;
                     rct3::park::person::PersonRuns runs;
-                    built.mesh = profiling::section("Still", [&] { return rct3::park::person::person_mesh(*scene->person_models, place_people(scene, &levels, 0, false, view, simulate), runs); });
+                    built.mesh = profiling::section("Still", [&] { return rct3::park::person::person_mesh(&*scene->person_models, place_people(scene, &levels, 0, false, view, simulate), &runs); });
                     built.levels = levels;
                     built.simulate = simulate;
                     profiling::unregister_thread();
@@ -1478,7 +1494,7 @@ namespace rct3::scene::park
         if (!scene->moving_build.valid())
         {
             const profiling::Scope zone("Moving");
-            scene->moving_build = std::async(std::launch::async, [&library = *scene->person_models, &runs = scene->moving_runs, placed = place_people(scene, &scene->people_levels, scene->people_clock, true, view, scene->simulate)] { return rct3::park::person::person_mesh(library, placed, runs); });
+            scene->moving_build = std::async(std::launch::async, [&library = *scene->person_models, &runs = scene->moving_runs, placed = place_people(scene, &scene->people_levels, scene->people_clock, true, view, scene->simulate)] { return rct3::park::person::person_mesh(&library, placed, &runs); });
         }
         if (ready(&scene->riders_build))
         {
@@ -1496,13 +1512,13 @@ namespace rct3::scene::park
 
     rct3::park::object::FlowFades flow_fades(const ParkScene* scene)
     {
-        return rct3::park::water::flow_fades(scene->rides, scene->objects, scene->models, [&](save::model::RideIndex ride) { return ride.value < scene->track_rules.size() && scene->track_rules[ride.value].pool_ride; });
+        return rct3::park::water::flow_fades(&scene->rides, scene->objects, &scene->models, [&](save::model::RideIndex ride) { return ride.value < scene->track_rules.size() && scene->track_rules[ride.value].pool_ride; });
     }
 
     std::optional<ObjectBuild> build_objects(const ParkScene* scene, glm::vec3 eye, const rct3::park::object::LevelPlan* shown, usize shown_chunks, f32 band, const rct3::park::object::LevelScales* scales, bool supports, const rct3::park::object::Broken* broken, const rct3::park::object::Chains* chains, const rct3::park::object::FlowFades* fades, const rct3::park::object::Broken* damaged, const rct3::park::object::Broken* stepped)
     {
         ObjectBuild built;
-        built.plan = profiling::section("Levels", [&] { return rct3::park::object::plan_levels(scene->objects, scene->models, scene->anchors, eye, band, *scales); });
+        built.plan = profiling::section("Levels", [&] { return rct3::park::object::plan_levels(scene->objects, &scene->models, scene->anchors, eye, band, scales); });
         const auto leave_out = [&](usize i) {
             built.plan.steady[i] = rct3::park::object::kNotDrawn;
             built.plan.finer[i] = rct3::park::object::kNotDrawn;
@@ -1525,7 +1541,7 @@ namespace rct3::scene::park
         // Only the chunks holding an object whose level changed are built again; all when the objects did.
         const rct3::park::object::ChunkGrid grid = rct3::park::object::ChunkGrid::of(scene->grid.width, scene->grid.height, kGroundChunk);
         const std::vector<std::vector<u32>> members = rct3::park::object::chunk_members(scene->objects, grid);
-        const std::vector<bool> changed = rct3::park::object::changed_chunks(built.plan, *shown, members);
+        const std::vector<bool> changed = rct3::park::object::changed_chunks(&built.plan, shown, members);
         built.chunk_count = grid.count();
         built.whole = shown->steady.size() != built.plan.steady.size() || shown_chunks != built.chunk_count;
         // The levels of one chunk's objects at a time, the others not drawn.
@@ -1539,12 +1555,12 @@ namespace rct3::scene::park
             {
                 for (const u32 i : members[c])
                     only[i] = (*levels)[i];
-                shapes->mesh = profiling::section("Mesh", [&] { return rct3::park::object::object_mesh(scene->objects, scene->models, scene->grid, only, { }, scene->leans, scene->fitted, *broken, *chains, *fades, *damaged, *stepped); });
-                shapes->billboards = profiling::section("Gather", [&] { return rct3::park::object::gather_billboards(scene->objects, scene->models, scene->anchors, only); });
+                shapes->mesh = profiling::section("Mesh", [&] { return rct3::park::object::object_mesh(scene->objects, &scene->models, &scene->grid, only, { }, scene->leans, scene->fitted, *broken, *chains, *fades, *damaged, *stepped); });
+                shapes->billboards = profiling::section("Gather", [&] { return rct3::park::object::gather_billboards(scene->objects, &scene->models, scene->anchors, only); });
                 for (const u32 i : members[c])
                     only[i] = rct3::park::object::kNotDrawn;
-                chunk.box.take(shapes->mesh);
-                chunk.box.take(shapes->billboards);
+                chunk.box.take(&shapes->mesh);
+                chunk.box.take(&shapes->billboards);
             }
         }
         return built;
@@ -1648,7 +1664,7 @@ namespace rct3::scene::park
                 if (std::ranges::contains(moving, i) || (!scene->show_supports && scene->objects[i].overlay == rct3::park::support::kSupportOverlay))
                     levels[i - from] = rct3::park::object::kNotDrawn;
             }
-            scene->fresh_objects = rct3::park::object::object_mesh(std::span(scene->objects).subspan(from), scene->models, scene->grid, levels, { }, scene->leans, scene->fitted, scene->broken_objects, { }, { }, scene->damaged_panels, scene->stepped_panels);
+            scene->fresh_objects = rct3::park::object::object_mesh(std::span(scene->objects).subspan(from), &scene->models, &scene->grid, levels, { }, scene->leans, scene->fitted, scene->broken_objects, { }, { }, scene->damaged_panels, scene->stepped_panels);
             add_textures(device, scene, scene->fresh_objects.batches);
             scene->fresh_for = now;
             ++scene->still_changes;
@@ -1657,7 +1673,7 @@ namespace rct3::scene::park
         if (scene->since_rebuild < kObjectRebuildInterval || scene->object_build.valid() || scene->objects_pending || scene->supports.stale)
             return; // Stale supports change the objects first (refresh_supports)
         scene->since_rebuild = { };
-        scene->object_build = std::async(std::launch::async, [scene, eye, shown = scene->levels, shown_chunks = scene->object_chunks.size(), band = scene->blend_band, scales = scene->level_scales, supports = scene->show_supports, broken = scene->broken_objects, chains = rct3::park::chain_runs(scene->rides, scene->objects, scene->models), fades = flow_fades(scene), damaged = scene->damaged_panels, stepped = scene->stepped_panels] {
+        scene->object_build = std::async(std::launch::async, [scene, eye, shown = scene->levels, shown_chunks = scene->object_chunks.size(), band = scene->blend_band, scales = scene->level_scales, supports = scene->show_supports, broken = scene->broken_objects, chains = rct3::park::chain_runs(&scene->rides, scene->objects, &scene->models), fades = flow_fades(scene), damaged = scene->damaged_panels, stepped = scene->stepped_panels] {
             profiling::register_thread("ObjectWorker");
             auto built = profiling::section("Objects", [&] { return build_objects(scene, eye, &shown, shown_chunks, band, &scales, supports, &broken, &chains, &fades, &damaged, &stepped); });
             profiling::unregister_thread();

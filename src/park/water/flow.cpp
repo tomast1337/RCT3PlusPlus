@@ -20,26 +20,26 @@ namespace rct3::park::water
 
         constexpr i32 kSteps = 4; ///< Samples to each part of the splines
 
-        glm::vec3 vec(const std::array<f32, 3>& p)
+        glm::vec3 vec(std::array<f32, 3> p)
         {
             return { p[0], p[1], p[2] };
         }
 
     } // namespace
 
-    std::optional<object::ModelPart> flow_strip(const ovl::Spline& left, const ovl::Spline& right, const ovl::Spline& track, std::string texture)
+    std::optional<object::ModelPart> flow_strip(const ovl::Spline* left, const ovl::Spline* right, const ovl::Spline* track, std::string texture)
     {
-        if (left.nodes.size() < 2 || left.nodes.size() != right.nodes.size())
+        if (left->nodes.size() < 2 || left->nodes.size() != right->nodes.size())
             return std::nullopt;
         std::vector<glm::vec3> lefts;
         std::vector<glm::vec3> rights;
-        for (usize s = 0; s + 1 < left.nodes.size(); ++s)
+        for (usize s = 0; s + 1 < left->nodes.size(); ++s)
         {
             for (i32 k = s == 0 ? 0 : 1; k <= kSteps; ++k)
             {
                 const f32 t = static_cast<f32>(k) / kSteps;
-                lefts.push_back(vec(ovl::spline_point(&left, s, t)));
-                rights.push_back(vec(ovl::spline_point(&right, s, t)));
+                lefts.push_back(vec(ovl::spline_point(left, s, t)));
+                rights.push_back(vec(ovl::spline_point(right, s, t)));
             }
         }
         std::vector<f32> along(lefts.size(), 0.0f);
@@ -50,7 +50,7 @@ namespace rct3::park::water
         // A whole number of repeats, so the picture meets the next piece's.
         const f32 repeats = std::max(1.0f, std::round(along.back() / kFlowRepeat));
         // Files list the water of some pieces from the track's far end (all right-hand curves, among others).
-        const bool backwards = !track.nodes.empty() && glm::distance(lefts.back(), vec(track.nodes.front().position)) < glm::distance(lefts.front(), vec(track.nodes.front().position));
+        const bool backwards = !track->nodes.empty() && glm::distance(lefts.back(), vec(track->nodes.front().position)) < glm::distance(lefts.front(), vec(track->nodes.front().position));
         object::ModelPart part;
         part.texture = std::move(texture);
         part.blend = object::PartBlend::Blended;
@@ -71,7 +71,7 @@ namespace rct3::park::water
             const f32 node = static_cast<f32>(i) / static_cast<f32>(lefts.size() - 1);
             part.flow.insert(part.flow.end(), 2, backwards ? 1 - node : node);
         }
-        part.flow_last = 1.0f / static_cast<f32>(left.nodes.size() - 1);
+        part.flow_last = 1.0f / static_cast<f32>(left->nodes.size() - 1);
         for (u32 i = 0; i + 1 < lefts.size(); ++i)
         {
             const u32 a = i * 2;
@@ -80,39 +80,39 @@ namespace rct3::park::water
         return part;
     }
 
-    void flowing_sheet(object::ModelPart& sheet, const ovl::Spline& track, std::string texture)
+    void flowing_sheet(object::ModelPart* sheet, const ovl::Spline* track, std::string texture)
     {
-        sheet.texture = std::move(texture);
-        sheet.blend = object::PartBlend::Blended;
-        sheet.chain = true;
-        if (sheet.vertices.empty() || track.nodes.empty())
+        sheet->texture = std::move(texture);
+        sheet->blend = object::PartBlend::Blended;
+        sheet->chain = true;
+        if (sheet->vertices.empty() || track->nodes.empty())
             return;
-        const auto [low, high] = std::ranges::minmax_element(sheet.vertices, { }, [](const object::ModelVertex& v) { return v.uv.y; });
-        const glm::vec3 start = vec(track.nodes.front().position);
+        const auto [low, high] = std::ranges::minmax_element(sheet->vertices, { }, [](const object::ModelVertex& v) { return v.uv.y; });
+        const glm::vec3 start = vec(track->nodes.front().position);
         if (glm::distance(high->position, start) >= glm::distance(low->position, start))
             return;
         const f32 ends = low->uv.y + high->uv.y;
-        for (object::ModelVertex& v : sheet.vertices)
+        for (object::ModelVertex& v : sheet->vertices)
             v.uv.y = ends - v.uv.y;
     }
 
-    object::FlowFades flow_fades(const save::model::RideModel& rides, std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, const std::function<bool(save::model::RideIndex)>& pool_slides)
+    object::FlowFades flow_fades(const save::model::RideModel* rides, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const std::function<bool(save::model::RideIndex)>& pool_slides)
     {
         std::map<u64, bool> wet;
-        for (const save::model::Ride& ride : rides.rides)
+        for (const save::model::Ride& ride : rides->rides)
             if (ride.track)
                 for (const save::model::TrackPiece& piece : ride.track->pieces)
                     wet.emplace(piece.scenery, false);
         for (const save::model::PlacedObject& o : objects)
             if (const auto at = wet.find(o.id); at != wet.end())
-                if (const auto model = models.find(object::model_ref(o)); model != models.end())
+                if (const auto model = models->find(object::model_ref(&o)); model != models->end())
                     at->second = model->second.flows;
         object::FlowFades fades;
-        for (usize r = 0; r < rides.rides.size(); ++r)
+        for (usize r = 0; r < rides->rides.size(); ++r)
         {
-            if (!rides.rides[r].track)
+            if (!rides->rides[r].track)
                 continue;
-            const save::model::Track& track = *rides.rides[r].track;
+            const save::model::Track& track = *rides->rides[r].track;
             const usize count = track.pieces.size();
             const auto wet_at = [&](usize i) { return track.pieces[i].scenery != 0 && wet[track.pieces[i].scenery]; };
             for (usize i = 0; i < count; ++i)
@@ -134,7 +134,7 @@ namespace rct3::park::water
         return fades;
     }
 
-    f32 flow_alpha(const object::FlowFade& fade, f32 along, f32 last)
+    f32 flow_alpha(object::FlowFade fade, f32 along, f32 last)
     {
         f32 alpha = 1;
         if (fade.in && fade.out)
@@ -154,9 +154,9 @@ namespace rct3::park::water
         return math::TextureShift::by(seconds * kFlowSpeed / kFlowRepeat * (run < 0 ? 1.0f : -1.0f));
     }
 
-    std::expected<ovl::texture::RgbaImage, std::string> load_flow_picture(const std::filesystem::path& file, std::string_view name)
+    std::expected<ovl::texture::RgbaImage, std::string> load_flow_picture(const std::filesystem::path* file, std::string_view name)
     {
-        auto overlay = ovl::Overlay::load(&file);
+        auto overlay = ovl::Overlay::load(file);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
         const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(&*overlay);
@@ -173,7 +173,7 @@ namespace rct3::park::water
                 }
             }
         }
-        return std::unexpected(std::format("{} is not in {}", name, file.string()));
+        return std::unexpected(std::format("{} is not in {}", name, file->string()));
     }
 
 } // namespace rct3::park::water

@@ -77,8 +77,8 @@ namespace rct3::scene::park
     {
         if (scene->attractions.contains(o->id) || o->fixture)
             return false;
-        const auto model = scene->models.find(rct3::park::object::model_ref(*o));
-        return model != scene->models.end() && rct3::park::is_prop(model->second.category) && rct3::park::object::on_owned_land(*o, model->second.squares, scene->grid);
+        const auto model = scene->models.find(rct3::park::object::model_ref(o));
+        return model != scene->models.end() && rct3::park::is_prop(model->second.category) && rct3::park::object::on_owned_land(o, model->second.squares, &scene->grid);
     }
 
     bool typing(const ParkScene* scene)
@@ -93,7 +93,7 @@ namespace rct3::scene::park
         if (size.x <= 0 || size.y <= 0)
             return false;
         const glm::vec2 ndc { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y };
-        return ripple_park_water(&scene->water, rct3::park::view_ray(scene->camera, size.x / size.y, ndc), &scene->grid);
+        return ripple_park_water(&scene->water, rct3::park::view_ray(&scene->camera, size.x / size.y, ndc), &scene->grid);
     }
 
     simulation::actions::World action_world(ParkScene* scene)

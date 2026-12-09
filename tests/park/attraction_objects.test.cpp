@@ -33,7 +33,7 @@ TEST_CASE("track pieces, placements and stations find their attraction")
     objects[3].owner_ref = 99; // Hangs from nothing known
     objects[4].id = 5;
 
-    const AttractionObjects found = attraction_objects(rides, objects);
+    const AttractionObjects found = attraction_objects(&rides, objects);
     CHECK(found.at(10) == AttractionRef { AttractionRef::Kind::Ride, 0 });
     CHECK(found.at(11) == AttractionRef { AttractionRef::Kind::Ride, 0 });
     CHECK(found.at(1) == AttractionRef { AttractionRef::Kind::Ride, 1 });

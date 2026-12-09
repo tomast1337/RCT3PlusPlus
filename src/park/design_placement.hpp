@@ -40,9 +40,9 @@ namespace rct3::park
     [[nodiscard]] bool stands_too_high(f32 lowest, std::span<const f32> grounds) noexcept;
 
     /// Where the piece `object`, built of `record`, joins a pool beside it.
-    [[nodiscard]] std::vector<pools::PoolOpening> piece_pool_openings(const save::model::PlacedObject& object, const track::PieceRecord& record);
+    [[nodiscard]] std::vector<pools::PoolOpening> piece_pool_openings(const save::model::PlacedObject* object, const track::PieceRecord* record);
 
     /// Whether each of `openings` has a square of `map` across its side, at the opening's height.
-    [[nodiscard]] bool meets_pools(const pools::PoolMap& map, std::span<const pools::PoolOpening> openings);
+    [[nodiscard]] bool meets_pools(const pools::PoolMap* map, std::span<const pools::PoolOpening> openings);
 
 } // namespace rct3::park

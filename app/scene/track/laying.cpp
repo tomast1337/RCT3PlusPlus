@@ -65,7 +65,7 @@ namespace rct3::scene::track
         const auto file = assets->install ? assets->install->find(std::format("{}.common.ovl", slashes(*overlay))) : std::nullopt;
         if (!file)
             return std::nullopt;
-        auto loaded = rct3::park::track::load_piece_catalogue(*file, *overlay);
+        auto loaded = rct3::park::track::load_piece_catalogue(&*file, *overlay);
         if (!loaded)
         {
             logging::logger("park").warning("track pieces of {}: {}", *overlay, loaded.error());
@@ -109,10 +109,10 @@ namespace rct3::scene::track
         const save::model::TrackPiece& last = ride.track->pieces.back();
         const auto objects = object_indices(scene);
         const auto object = objects.find(last.scenery);
-        auto shape = rct3::park::track::shape_named(*c, last.symbol);
+        auto shape = rct3::park::track::shape_named(c, last.symbol);
         if (object == objects.end() || !shape)
             return std::nullopt;
-        return rct3::park::track::tip_of(scene->objects[object->second.value], *shape, last.reversed, scene->grid);
+        return rct3::park::track::tip_of(&scene->objects[object->second.value], &*shape, last.reversed, &scene->grid);
     }
 
     std::vector<glm::vec3> track_end_points(const park::ParkScene* scene, const TrackBuilding* b)
@@ -122,14 +122,14 @@ namespace rct3::scene::track
         if (c == nullptr || !b->ride || !scene->rides.rides.at(b->ride->value).track)
             return points;
         const auto both = [&](const save::model::PlacedObject& object, const rct3::park::track::PieceShape& shape, bool reversed) {
-            points.push_back(rct3::park::track::start_of(object, shape, reversed, scene->grid).position);
-            points.push_back(rct3::park::track::tip_of(object, shape, reversed, scene->grid).position);
+            points.push_back(rct3::park::track::start_of(&object, &shape, reversed, &scene->grid).position);
+            points.push_back(rct3::park::track::tip_of(&object, &shape, reversed, &scene->grid).position);
         };
         const auto objects = object_indices(scene);
         for (const save::model::TrackPiece& p : scene->rides.rides.at(b->ride->value).track->pieces)
         {
             const auto object = objects.find(p.scenery);
-            const auto shape = rct3::park::track::shape_named(*c, p.symbol);
+            const auto shape = rct3::park::track::shape_named(c, p.symbol);
             if (object != objects.end() && shape)
                 both(scene->objects[object->second.value], *shape, p.reversed);
         }
@@ -149,7 +149,7 @@ namespace rct3::scene::track
             if (c == nullptr || !ride.track || ride.track->pieces.empty())
                 return std::nullopt;
             const save::model::TrackPiece& last = ride.track->pieces.back();
-            const auto shape = rct3::park::track::shape_named(*c, last.symbol);
+            const auto shape = rct3::park::track::shape_named(c, last.symbol);
             if (!shape)
                 return std::nullopt;
             return rct3::park::track::LaidPiece { static_cast<usize>(&*shape - c->pieces.data()), last.reversed };
@@ -160,7 +160,7 @@ namespace rct3::scene::track
         {
             const rct3::park::track::PieceCatalogue* c = catalogue(b);
             const rct3::park::track::TrackRules rules = b->ride->value < track_rules->size() ? (*track_rules)[b->ride->value] : rct3::park::track::TrackRules { };
-            return c != nullptr ? rct3::park::track::starting_colours(rules, c->pieces) : save::model::RideColours { };
+            return c != nullptr ? rct3::park::track::starting_colours(&rules, c->pieces) : save::model::RideColours { };
         }
 
     } // namespace
@@ -205,13 +205,13 @@ namespace rct3::scene::track
         for (const save::model::Station& s : ride->stations)
             for (const auto& spot : { s.entrance_spot, s.exit_spot })
                 if (spot)
-                    p.doors.push_back(rct3::park::ride::DoorSpot::of(*spot));
+                    p.doors.push_back(rct3::park::ride::DoorSpot::of(&*spot));
         return p;
     }
 
     std::optional<rct3::park::track::LaidPiece> laid_piece(const rct3::park::track::PieceCatalogue* c, const save::model::TrackPiece* piece)
     {
-        const auto shape = rct3::park::track::shape_named(*c, piece->symbol);
+        const auto shape = rct3::park::track::shape_named(c, piece->symbol);
         return shape ? std::optional(rct3::park::track::LaidPiece { static_cast<usize>(&*shape - c->pieces.data()), piece->reversed }) : std::nullopt;
     }
 
@@ -256,7 +256,7 @@ namespace rct3::scene::track
             return { };
         for (const save::model::TrackSegment& s : ride.track->segments)
         {
-            const auto first = s.piece_count == 0 ? std::nullopt : rct3::park::track::shape_named(*c, ride.track->pieces.at(s.first_piece).symbol);
+            const auto first = s.piece_count == 0 ? std::nullopt : rct3::park::track::shape_named(c, ride.track->pieces.at(s.first_piece).symbol);
             if (first && (first->record.side == 1 || first->record.side == 2))
                 (s.closed ? closed : open).at(first->record.side - 1) = true;
         }
@@ -280,15 +280,16 @@ namespace rct3::scene::track
 
     std::optional<rct3::park::track::PiecePlacement> design_piece(const rct3::park::track::PieceCatalogue* c, std::span<const save::model::TrackPiece> design, usize i, const save::model::PlacedObject* to, const save::model::TerrainGrid* grid)
     {
-        const auto first = rct3::park::track::shape_named(*c, design.front().symbol);
-        const auto shape = rct3::park::track::shape_named(*c, design[i].symbol);
+        const auto first = rct3::park::track::shape_named(c, design.front().symbol);
+        const auto shape = rct3::park::track::shape_named(c, design[i].symbol);
         if (!first || !shape)
             return std::nullopt;
         const auto saved = [](const save::model::TrackPiece& p) { return save::model::PlacedObject { .col = p.tile_x, .row = p.tile_z, .base_height = p.height, .rotation = p.direction, .force_absolute_height = true }; };
-        rct3::park::track::PiecePlacement placed { .object = rct3::park::object::moved_with(saved(design[i]), shape->record.squares, saved(design.front()), first->record.squares, *to) };
+        const auto placed_object = saved(design.front());
+        rct3::park::track::PiecePlacement placed { .object = rct3::park::object::moved_with(saved(design[i]), shape->record.squares, &placed_object, first->record.squares, to) };
         placed.object.symbol = shape->record.item;
         placed.object.overlay = to->overlay;
-        placed.next = rct3::park::track::tip_of(placed.object, *shape, design[i].reversed, *grid);
+        placed.next = rct3::park::track::tip_of(&placed.object, &*shape, design[i].reversed, grid);
         return placed;
     }
 
@@ -302,11 +303,11 @@ namespace rct3::scene::track
             o.overlay = b->overlay;
             if (!load_object_model(scene, &b->models, assets, &o))
                 return false;
-            const auto model = scene->models.find(rct3::park::object::model_ref(o));
+            const auto model = scene->models.find(rct3::park::object::model_ref(&o));
             if (model == scene->models.end() || !model->second.water_only)
                 return false;
             const rct3::park::support::SupportFootprint shape { .x_squares = model->second.squares[0], .z_squares = model->second.squares[1] };
-            return !std::ranges::all_of(rct3::park::support::footprint_tiles(o, shape), [&](const auto& t) { return rct3::park::water::holds_water(scene->footpaths.water.bodies, { t.col, t.row }); });
+            return !std::ranges::all_of(rct3::park::support::footprint_tiles(&o, &shape), [&](const auto& t) { return rct3::park::water::holds_water(scene->footpaths.water.bodies, { t.col, t.row }); });
         }
 
         /// The room the park's solid items take, but the pieces a piece `b` builds would join: the track's ends, or
@@ -317,32 +318,35 @@ namespace rct3::scene::track
         {
             const save::model::Ride& ride = scene->rides.rides.at(b->ride->value);
             if (!ride.track || ride.track->pieces.empty())
-                return rct3::park::path::solid_tiles(scene->objects, scene->models, scene->grid);
+                return rct3::park::path::solid_tiles(scene->objects, &scene->models, &scene->grid);
             const auto& pieces = ride.track->pieces;
             std::vector<u64> joined { pieces.front().scenery, pieces.back().scenery };
             if (b->selected)
             {
                 joined.push_back(pieces.at(*b->selected).scenery);
-                if (const auto around = rct3::park::track::piece_neighbours(*ride.track, *b->selected))
+                if (const auto around = rct3::park::track::piece_neighbours(&*ride.track, *b->selected))
                     joined.insert(joined.end(), { pieces[around->before].scenery, pieces[around->after].scenery });
             }
             std::vector<save::model::PlacedObject> others;
             std::ranges::copy_if(scene->objects, std::back_inserter(others), [&](const save::model::PlacedObject& o) { return !std::ranges::contains(joined, o.id); });
-            return rct3::park::path::solid_tiles(others, scene->models, scene->grid);
+            return rct3::park::path::solid_tiles(others, &scene->models, &scene->grid);
         }
 
         /// Whether the ground `pieces` (their models loaded) would cut may not be cut.
         bool cut_refused(const park::ParkScene* scene, std::span<const save::model::PlacedObject> pieces)
         {
-            const std::vector<rct3::park::ground::GroundCut> cuts = rct3::park::track::ground_cuts(pieces, scene->models, scene->grid, false).footprint;
-            return !cuts.empty() && rct3::park::ground::cuts_refused(cuts, scene->grid, rct3::park::ground::ground_holds(scene->objects, scene->models, scene->footpaths.paths, scene->grid), scene->footpaths.water.bodies);
+            const std::vector<rct3::park::ground::GroundCut> cuts = rct3::park::track::ground_cuts(pieces, &scene->models, &scene->grid, false).footprint;
+            if (cuts.empty())
+                return false;
+            const rct3::park::ground::GroundHolds holds = rct3::park::ground::ground_holds(scene->objects, &scene->models, scene->footpaths.paths, &scene->grid);
+            return rct3::park::ground::cuts_refused(cuts, &scene->grid, &holds, scene->footpaths.water.bodies);
         }
 
     } // namespace
 
     bool clashes(const park::ParkScene* scene, const rct3::park::path::SolidTiles* taken, const save::model::PlacedObject* o)
     {
-        return rct3::park::path::first_refused(std::span(o, 1), scene->models, *taken, scene->footpaths.paths, scene->grid).has_value() || cut_refused(scene, std::span(o, 1));
+        return rct3::park::path::first_refused(std::span(o, 1), &scene->models, taken, scene->footpaths.paths, &scene->grid).has_value() || cut_refused(scene, std::span(o, 1));
     }
 
     void refresh(park::ParkScene* scene, TrackBuilding* b, const ui::InterfaceAssets* assets)
@@ -368,7 +372,7 @@ namespace rct3::scene::track
             b->tip = track_tip(scene, b);
         // Over a piece picked between two others, what fits both, laid on from the end of the one before.
         std::optional<std::vector<rct3::park::track::LaidPiece>> between;
-        if (const auto around = b->selected && c != nullptr && !starting ? rct3::park::track::piece_neighbours(*ride.track, *b->selected) : std::nullopt)
+        if (const auto around = b->selected && c != nullptr && !starting ? rct3::park::track::piece_neighbours(&*ride.track, *b->selected) : std::nullopt)
         {
             // NOLINTNEXTLINE(clang-analyzer-core.NonNullParamChecker): `c` is checked in the condition above; the analyzer loses track of it
             const auto before = built_piece(&scene->objects, c, &ride.track->pieces[around->before]);
@@ -376,9 +380,9 @@ namespace rct3::scene::track
             b->tip.reset();
             if (before && after)
             {
-                b->tip = rct3::park::track::tip_of(scene->objects[before->object.value], c->pieces[before->laid.index], before->laid.reversed, scene->grid);
-                const rct3::park::track::TrackTip goal = rct3::park::track::start_of(scene->objects[after->object.value], c->pieces[after->laid.index], after->laid.reversed, scene->grid);
-                between = rct3::park::track::pieces_between(c->pieces, *b->tip, before->laid, goal, after->laid, scene->grid);
+                b->tip = rct3::park::track::tip_of(&scene->objects[before->object.value], &c->pieces[before->laid.index], before->laid.reversed, &scene->grid);
+                const rct3::park::track::TrackTip goal = rct3::park::track::start_of(&scene->objects[after->object.value], &c->pieces[after->laid.index], after->laid.reversed, &scene->grid);
+                between = rct3::park::track::pieces_between(c->pieces, &*b->tip, before->laid, &goal, after->laid, &scene->grid);
             }
         }
         else
@@ -396,20 +400,20 @@ namespace rct3::scene::track
             const save::model::TrackPiece& first = ride.track->pieces.front();
             const auto objects = object_indices(scene);
             const auto object = objects.find(first.scenery);
-            const auto shape = rct3::park::track::shape_named(*c, first.symbol);
+            const auto shape = rct3::park::track::shape_named(c, first.symbol);
             if (object != objects.end() && shape)
             {
                 // The first piece laid backwards, and its far end.
                 const rct3::park::track::LaidPiece turned { static_cast<usize>(&*shape - c->pieces.data()), !first.reversed };
-                b->tip = rct3::park::track::tip_of(scene->objects[object->second.value], *shape, turned.reversed, scene->grid);
+                b->tip = rct3::park::track::tip_of(&scene->objects[object->second.value], &*shape, turned.reversed, &scene->grid);
                 b->candidates = rct3::park::track::pieces_after(c->pieces, b->tip->end, turned);
             }
         }
         // Only the pieces its kind lists, not others of the same track overlay.
-        std::erase_if(b->candidates, [&](const rct3::park::track::LaidPiece& l) { return !rct3::park::track::lists_piece(rules, c->pieces[l.index].record.name); });
+        std::erase_if(b->candidates, [&](const rct3::park::track::LaidPiece& l) { return !rct3::park::track::lists_piece(&rules, c->pieces[l.index].record.name); });
         // Only pieces that can be laid there, so a piece offered one way round is not hidden by the other.
         if (!starting)
-            std::erase_if(b->candidates, [&](const rct3::park::track::LaidPiece& l) { return !rct3::park::track::place_after(*b->tip, c->pieces[l.index], l.reversed, scene->grid); });
+            std::erase_if(b->candidates, [&](const rct3::park::track::LaidPiece& l) { return !rct3::park::track::place_after(&*b->tip, &c->pieces[l.index], l.reversed, &scene->grid); });
         // Of side by side tracks, only joined pieces or only pieces alone, as the split button says.
         if (b->split != rct3::park::track::SplitState::None)
             std::erase_if(b->candidates, [&](const rct3::park::track::LaidPiece& l) {
@@ -420,11 +424,11 @@ namespace rct3::scene::track
         if (std::exchange(b->station_first, false) && starting)
             b->choice = rct3::park::track::opening_choice(c->pieces, b->candidates);
         b->choice = rct3::park::track::settle_choice(c->pieces, b->candidates, b->choice);
-        b->picked = rct3::park::track::chosen_piece(c->pieces, b->candidates, b->choice);
+        b->picked = rct3::park::track::chosen_piece(c->pieces, b->candidates, &b->choice);
         if (starting && !b->design.empty())
         {
             // A design starts with its own first piece, wherever the choice stands.
-            const auto first = rct3::park::track::shape_named(*c, b->design.front().symbol);
+            const auto first = rct3::park::track::shape_named(c, b->design.front().symbol);
             b->picked = first ? std::optional(rct3::park::track::LaidPiece { static_cast<usize>(&*first - c->pieces.data()), b->design.front().reversed }) : std::nullopt;
         }
         if (!b->picked)
@@ -441,7 +445,7 @@ namespace rct3::scene::track
             on.overlay = b->overlay;
             // A piece that goes only on water floats on it, not on the lake's floor.
             const auto surface = rct3::park::water::water_surface(scene->footpaths.water.bodies, *b->aim);
-            if (const auto model = load_object_model(scene, &b->models, assets, &on) ? scene->models.find(rct3::park::object::model_ref(on)) : scene->models.end(); surface && model != scene->models.end() && model->second.water_only)
+            if (const auto model = load_object_model(scene, &b->models, assets, &on) ? scene->models.find(rct3::park::object::model_ref(&on)) : scene->models.end(); surface && model != scene->models.end() && model->second.water_only)
             {
                 on.base_height = *surface;
                 on.force_absolute_height = true;
@@ -449,7 +453,7 @@ namespace rct3::scene::track
             // Raised with Shift, never under the ground.
             if (b->raised)
             {
-                on.base_height = std::max({ *b->raised, on.base_height.value_or(0), rct3::park::ride::ride_site(*b->aim, shape.record.squares, b->turn, scene->grid).height });
+                on.base_height = std::max({ *b->raised, on.base_height.value_or(0), rct3::park::ride::ride_site(*b->aim, shape.record.squares, b->turn, &scene->grid).height });
                 on.force_absolute_height = true;
             }
             // A design stands with its lowest piece where its first would, as it was built on the ground.
@@ -457,14 +461,14 @@ namespace rct3::scene::track
             {
                 if (const i32 lift = b->design.front().height - std::ranges::min(b->design, { }, &save::model::TrackPiece::height).height; lift > 0)
                 {
-                    on.base_height = on.base_height.value_or(rct3::park::ride::ride_site(*b->aim, shape.record.squares, b->turn, scene->grid).height) + lift;
+                    on.base_height = on.base_height.value_or(rct3::park::ride::ride_site(*b->aim, shape.record.squares, b->turn, &scene->grid).height) + lift;
                     on.force_absolute_height = true;
                 }
             }
-            b->tip = rct3::park::track::start_of(on, shape, b->picked->reversed, scene->grid);
+            b->tip = rct3::park::track::start_of(&on, &shape, b->picked->reversed, &scene->grid);
         }
         b->ghost_cost = units::Money { shape.record.cost };
-        b->ghost = rct3::park::track::place_after(*b->tip, shape, b->picked->reversed, scene->grid);
+        b->ghost = rct3::park::track::place_after(&*b->tip, &shape, b->picked->reversed, &scene->grid);
         if (!b->ghost)
             return;
         save::model::PlacedObject& o = b->ghost->object;
@@ -505,11 +509,12 @@ namespace rct3::scene::track
         b->ghost_cost = { };
         for (usize i = 0; i < std::max<usize>(b->design.size(), 1); ++i)
         {
-            const auto piece = i == 0 ? std::optional<const rct3::park::track::PieceShape&>(shape) : rct3::park::track::shape_named(*c, b->design[i].symbol);
+            const auto piece = i == 0 ? std::optional<const rct3::park::track::PieceShape&>(shape) : rct3::park::track::shape_named(c, b->design[i].symbol);
             if (piece)
                 b->ghost_cost += i < pieces ? piece_price(scene, *b->ride, &*piece, &shown[i]) : units::Money { piece->record.cost };
         }
-        const auto refused = rct3::park::path::first_refused(shown, scene->models, taken_room(scene, b), scene->footpaths.paths, scene->grid);
+        const auto solid_tiles_2 = taken_room(scene, b);
+        const auto refused = rct3::park::path::first_refused(shown, &scene->models, &solid_tiles_2, scene->footpaths.paths, &scene->grid);
         // shortcut: the ground a ghost would cut is cut only once it is built, upgrade to show the cut under the
         // ghost if pieces into hills are hard to see.
         b->in_ground = whole && !refused && cut_refused(scene, std::span(shown).first(pieces));
@@ -521,7 +526,7 @@ namespace rct3::scene::track
         {
             // A design is refused for the first of its reasons, in the order its panel tells them.
             const std::span<const save::model::PlacedObject> laid = std::span(shown).first(pieces);
-            const auto ground = [&](const save::model::PlacedObject& p) { return static_cast<f32>(rct3::park::ride::ride_site({ p.col, p.row }, { 1, 1 }, { }, scene->grid).height); };
+            const auto ground = [&](const save::model::PlacedObject& p) { return static_cast<f32>(rct3::park::ride::ride_site({ p.col, p.row }, { 1, 1 }, { }, &scene->grid).height); };
             std::vector<f32> grounds;
             std::vector<rct3::park::pools::PoolOpening>& openings = b->pool_openings;
             f32 lowest = std::numeric_limits<f32>::max();
@@ -534,11 +539,11 @@ namespace rct3::scene::track
                 const f32 base = laid[i].base_height ? static_cast<f32>(*laid[i].base_height) : grounds.back();
                 lowest = std::min(lowest, base);
                 buried = buried || base < grounds.back();
-                if (const auto piece = rct3::park::track::shape_named(*c, b->design[i].symbol))
-                    std::ranges::copy(rct3::park::piece_pool_openings(laid[i], piece->record), std::back_inserter(openings));
+                if (const auto piece = rct3::park::track::shape_named(c, b->design[i].symbol))
+                    std::ranges::copy(rct3::park::piece_pool_openings(&laid[i], &piece->record), std::back_inserter(openings));
             }
             using enum rct3::park::DesignRefusal;
-            b->refusal = b->unowned ? NotOwned : whole && rct3::park::stands_too_high(lowest, grounds) ? TooHigh : !whole || refused ? Intersects : b->in_ground || (buried && !b->cut_ground) ? IntoGround : !rct3::park::meets_pools(scene->pools, openings) ? OffPoolEdge : None;
+            b->refusal = b->unowned ? NotOwned : whole && rct3::park::stands_too_high(lowest, grounds) ? TooHigh : !whole || refused ? Intersects : b->in_ground || (buried && !b->cut_ground) ? IntoGround : !rct3::park::meets_pools(&scene->pools, openings) ? OffPoolEdge : None;
             b->in_ground = b->refusal == IntoGround;
             b->clashes = b->refusal != None;
         }
@@ -548,17 +553,17 @@ namespace rct3::scene::track
         if (kit)
         {
             const auto station = [&](usize i) {
-                const auto s = rct3::park::track::shape_named(*c, ride.track->pieces[i].symbol);
+                const auto s = rct3::park::track::shape_named(c, ride.track->pieces[i].symbol);
                 return ride.track->pieces[i].platform.has_value() || (s && has_platform(*s));
             };
-            const auto around = b->selected ? rct3::park::track::piece_neighbours(*ride.track, *b->selected) : std::nullopt;
+            const auto around = b->selected ? rct3::park::track::piece_neighbours(&*ride.track, *b->selected) : std::nullopt;
             // Built on from the open end the piece follows the last piece, or goes before the first when the
             // track is built back from it.
             const std::optional<usize> before = around ? std::optional(around->before) : starting ? std::nullopt : std::optional(b->backward ? 0 : ride.track->pieces.size() - 1);
             const std::optional<usize> after = around ? std::optional(around->after) : std::nullopt;
             const rct3::park::ride::PlatformPlace place = platform_place(shape, { .station_before = before && station(*before), .station_after = after && station(*after), .track_before = before.has_value(), .track_after = after.has_value() });
             const save::model::TrackPiece laid { .tile_x = o.col, .tile_z = o.row, .height = o.base_height.value_or(0), .direction = static_cast<u8>(o.rotation) };
-            if (const auto name = rct3::park::ride::platform_symbol(ride.platform_type, laid, place, kit->doors, kit->names))
+            if (const auto name = rct3::park::ride::platform_symbol(ride.platform_type, &laid, &place, kit->doors, kit->names))
             {
                 save::model::PlacedObject platform = o;
                 platform.overlay = kit->overlay;
@@ -579,7 +584,7 @@ namespace rct3::scene::track
                     shown.push_back(std::move(piece));
             }
         }
-        b->ghost_mesh = rct3::park::object::object_mesh(shown, scene->models, scene->grid);
+        b->ghost_mesh = rct3::park::object::object_mesh(shown, &scene->models, &scene->grid);
         for (rct3::park::GroundVertex& v : b->ghost_mesh.vertices)
             v.colour *= b->off_water || b->clashes ? kRefusedTint : kGhostTint;
     }
@@ -595,12 +600,12 @@ namespace rct3::scene::track
         // Pieces its patterns swapped (simulation::actions) take their own models.
         const auto objects = object_indices(scene);
         for (const save::model::TrackPiece& p : ride.track->pieces)
-            if (const auto found = objects.find(p.scenery); found != objects.end() && !scene->models.contains(rct3::park::object::model_key(scene->objects[found->second.value])))
+            if (const auto found = objects.find(p.scenery); found != objects.end() && !scene->models.contains(rct3::park::object::model_key(&scene->objects[found->second.value])))
                 (void)load_object_model(scene, &scene->building.models, assets, &scene->objects[found->second.value]);
         // shortcut: the simulation keeps running the trains on the course the park loaded with, upgrade when
         // a changed track is taken into the running park.
         if (index.value < scene->courses.size())
-            scene->courses[index.value] = rct3::park::track::track_course(ride, scene->objects, scene->models, scene->grid, scene->fitted, [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) { return rct3::park::track::shape_named(*c, p.symbol); });
+            scene->courses[index.value] = rct3::park::track::track_course(&ride, scene->objects, &scene->models, &scene->grid, &scene->fitted, [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) { return rct3::park::track::shape_named(&*c, p.symbol); });
         // A safari ride's track turns the fences it crosses into gates.
         if (index.value < scene->track_rules.size() && scene->track_rules[index.value].crosses_enclosures && !scene->enclosures.tiles.empty())
             enclosures_changed(scene, assets);
@@ -612,10 +617,10 @@ namespace rct3::scene::track
         const save::model::Ride& ride = scene->rides.rides.at(b->ride->value);
         if (c == nullptr || !b->selected || !ride.track)
             return;
-        const auto around = rct3::park::track::piece_neighbours(*ride.track, *b->selected);
+        const auto around = rct3::park::track::piece_neighbours(&*ride.track, *b->selected);
         const usize next = around ? (b->selected_back ? around->before : around->after) : 0;
         // Off the end of a stretch, building goes back to the open end.
-        b->selected = around && rct3::park::track::piece_neighbours(*ride.track, next) ? std::optional(next) : std::nullopt;
+        b->selected = around && rct3::park::track::piece_neighbours(&*ride.track, next) ? std::optional(next) : std::nullopt;
         if (const auto laid = b->selected ? laid_piece(c, &ride.track->pieces[next]) : std::nullopt)
             b->choice = rct3::park::track::choice_of(c->pieces, *laid);
         if (!b->selected)
@@ -639,7 +644,7 @@ namespace rct3::scene::track
         }
         const rct3::park::track::PieceShape& shape = c->pieces[b->picked->index];
         // A joined piece's other half, laid with it, is read for it.
-        if (const auto other = b->split != rct3::park::track::SplitState::None && !shape.record.partner.empty() ? rct3::park::track::shape_named(*c, shape.record.partner) : std::nullopt)
+        if (const auto other = b->split != rct3::park::track::SplitState::None && !shape.record.partner.empty() ? rct3::park::track::shape_named(c, shape.record.partner) : std::nullopt)
         {
             save::model::PlacedObject half = b->ghost->object;
             half.symbol = other->record.item;
@@ -732,7 +737,7 @@ namespace rct3::scene::track
                     if (piece.platform)
                         platforms.insert(piece.platform->id);
         for (save::model::PlacedObject& o : platforms.empty() ? std::span<save::model::PlacedObject> { } : std::span(scene->objects))
-            if (platforms.contains(o.owner_ref) && o.id != o.owner_ref && !o.hidden && !scene->models.contains(rct3::park::object::model_key(o)))
+            if (platforms.contains(o.owner_ref) && o.id != o.owner_ref && !o.hidden && !scene->models.contains(rct3::park::object::model_key(&o)))
                 (void)load_object_model(scene, &scene->building.models, assets, &o);
         if (!platforms.empty())
             objects_changed(scene);
@@ -751,7 +756,7 @@ namespace rct3::scene::track
             if (load_object_model(scene, &b->models, assets, &o))
                 shown.push_back(std::move(o));
         }
-        b->ghost_mesh = rct3::park::object::object_mesh(shown, scene->models, scene->grid);
+        b->ghost_mesh = rct3::park::object::object_mesh(shown, &scene->models, &scene->grid);
         for (rct3::park::GroundVertex& v : b->ghost_mesh.vertices)
             v.colour *= kGhostTint;
     }
@@ -773,16 +778,17 @@ namespace rct3::scene::track
             const save::model::TrackPiece& first = stretch_start(&*ride.track);
             const auto objects = object_indices(scene);
             const auto object = objects.find(first.scenery);
-            const auto shape = rct3::park::track::shape_named(*c, first.symbol);
+            const auto shape = rct3::park::track::shape_named(c, first.symbol);
             if (object == objects.end() || !shape)
                 return;
             const rct3::park::track::LaidPiece start { static_cast<usize>(&*shape - c->pieces.data()), first.reversed };
             // shortcut: the way found may cross itself, as only what stands already is in its way; keep the pieces
             // laid in thought in its way too if a found way does.
             const rct3::park::track::TrackRules rules = b->ride->value < scene->track_rules.size() ? scene->track_rules[b->ride->value] : rct3::park::track::TrackRules { };
-            b->completing = rct3::park::track::start_completion(c->pieces, *b->tip, *last, rct3::park::track::start_of(scene->objects[object->second.value], *shape, first.reversed, scene->grid), start, scene->grid, [scene, b, assets, c, rules, taken = taken_room(scene, b)](save::model::PlacedObject o) {
+            const auto track_tip_2 = rct3::park::track::start_of(&scene->objects[object->second.value], &*shape, first.reversed, &scene->grid);
+            b->completing = rct3::park::track::start_completion(c->pieces, &*b->tip, *last, &track_tip_2, start, &scene->grid, [scene, b, assets, c, rules, taken = taken_room(scene, b)](save::model::PlacedObject o) {
                 o.overlay = b->overlay;
-                const bool listed = std::ranges::any_of(c->pieces, [&](const rct3::park::track::PieceShape& p) { return p.record.item == o.symbol && rct3::park::track::lists_piece(rules, p.record.name); });
+                const bool listed = std::ranges::any_of(c->pieces, [&](const rct3::park::track::PieceShape& p) { return p.record.item == o.symbol && rct3::park::track::lists_piece(&rules, p.record.name); });
                 return listed && !off_water(scene, b, assets, o) && !clashes(scene, &taken, &o);
             });
             return;

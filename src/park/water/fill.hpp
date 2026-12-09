@@ -24,20 +24,20 @@ namespace rct3::park::water
 
     /// The water body filled from tile `col`, `row` to `level`. Its triangles are empty when the tile has no
     /// corner below the level. Nothing when the flood reaches a tile `allowed` refuses.
-    [[nodiscard]] std::optional<save::model::WaterBody> fill_water(const save::model::TerrainGrid& grid, save::model::Tile tile, f32 level, const std::function<bool(save::model::Tile)>& allowed);
+    [[nodiscard]] std::optional<save::model::WaterBody> fill_water(const save::model::TerrainGrid* grid, save::model::Tile tile, f32 level, const std::function<bool(save::model::Tile)>& allowed);
 
     /// The park's `water` after pouring on `tile` up to `level` rounded up to a whole unit: one new lake that
     /// takes in the lakes it reaches. `water` as it was when that holds no water; nothing when the flood reaches a
     /// tile `allowed` refuses or a lake standing higher.
-    [[nodiscard]] std::optional<save::model::WaterLayer> pour_water(const save::model::WaterLayer& water, const save::model::TerrainGrid& grid, save::model::Tile tile, f32 level, const std::function<bool(save::model::Tile)>& allowed);
+    [[nodiscard]] std::optional<save::model::WaterLayer> pour_water(const save::model::WaterLayer* water, const save::model::TerrainGrid* grid, save::model::Tile tile, f32 level, const std::function<bool(save::model::Tile)>& allowed);
 
     /// Takes the lake holding `tile` out of `water`, and the `falls` pouring from or into it, putting back in `grid`
     /// the ground their spillways were cut from; whether there was one.
-    bool remove_lake(save::model::WaterLayer& water, std::vector<save::model::Waterfall>& falls, save::model::TerrainGrid& grid, save::model::Tile tile);
+    bool remove_lake(save::model::WaterLayer* water, std::vector<save::model::Waterfall>* falls, save::model::TerrainGrid* grid, save::model::Tile tile);
 
     /// Of `falls`, those pouring from or into a lake that `now` no longer holds as `was` did: one whose level
     /// changed, or that another lake took in.
-    [[nodiscard]] std::vector<usize> flooded_falls(const save::model::WaterLayer& was, const save::model::WaterLayer& now, std::span<const save::model::Waterfall> falls, const save::model::TerrainGrid& grid);
+    [[nodiscard]] std::vector<usize> flooded_falls(const save::model::WaterLayer* was, const save::model::WaterLayer* now, std::span<const save::model::Waterfall> falls, const save::model::TerrainGrid* grid);
 
     /// After the ground moved from `was` to `grid`: settles every lake on a tile that moved, or beside one that now
     /// dips below its level. Such a lake keeps its level where the ground still holds it: tiles that rose out of it
@@ -45,9 +45,9 @@ namespace rct3::park::water
     /// that moved lets it run out onto ground that was dry, it sinks, a whole unit at a time, to the highest level
     /// that runs out nowhere, and goes only when there is none. Takes out of `falls` every waterfall with an end on
     /// or beside a tile that moved, and those whose lake at either end went or sank. Whether anything changed.
-    bool settle_water(save::model::WaterLayer& water, std::vector<save::model::Waterfall>& falls, const save::model::TerrainGrid& was, const save::model::TerrainGrid& grid);
+    bool settle_water(save::model::WaterLayer* water, std::vector<save::model::Waterfall>* falls, const save::model::TerrainGrid* was, const save::model::TerrainGrid* grid);
     /// Whether `body` holds water on tile `col`, `row`.
-    [[nodiscard]] bool holds(const save::model::WaterBody& body, save::model::Tile tile);
+    [[nodiscard]] bool holds(const save::model::WaterBody* body, save::model::Tile tile);
 
     /// Whether any of `bodies` holds water on `tile`.
     [[nodiscard]] bool holds_water(std::span<const save::model::WaterBody> bodies, save::model::Tile tile);

@@ -30,25 +30,25 @@ namespace rct3::park::track
 
     /// The pieces before and after the piece `piece` of `track` along its stretch, round the ends of a closed
     /// one; none for a piece at an open end, or past the track.
-    [[nodiscard]] std::optional<PieceNeighbours> piece_neighbours(const save::model::Track& track, usize piece);
+    [[nodiscard]] std::optional<PieceNeighbours> piece_neighbours(const save::model::Track* track, usize piece);
 
     /// Of `pieces`, those laid after `tip`, past the piece `last`, that end where the piece `next` starts
     /// (`goal`, as start_of gives it), leaving the way it goes, and whose end meets its start.
-    [[nodiscard]] std::vector<LaidPiece> pieces_between(std::span<const PieceShape> pieces, const TrackTip& tip, LaidPiece last, const TrackTip& goal, LaidPiece next, const save::model::TerrainGrid& grid);
+    [[nodiscard]] std::vector<LaidPiece> pieces_between(std::span<const PieceShape> pieces, const TrackTip* tip, LaidPiece last, const TrackTip* goal, LaidPiece next, const save::model::TerrainGrid* grid);
 
     /// Takes the piece `piece` out of `track`, which must have pieces either side of it (piece_neighbours),
     /// and returns it. The pieces up to it become the track's last stretch, open at the gap; the track is no
     /// longer a circuit.
-    save::model::TrackPiece take_out_piece(save::model::Track& track, usize piece);
+    save::model::TrackPiece take_out_piece(save::model::Track* track, usize piece);
 
     /// Joins the stretch `stretch` of `track` on after its last one, as one open stretch.
-    void join_stretch(save::model::Track& track, usize stretch);
+    void join_stretch(save::model::Track* track, usize stretch);
 
     /// Makes the stretch `stretch` of `track` its last, where building goes on.
-    void make_last(save::model::Track& track, usize stretch);
+    void make_last(save::model::Track* track, usize stretch);
 
     /// Adds `piece` to `track` at the end of the stretch `stretch`, or as a stretch of its own just before the
     /// last when none, keeping the last where building goes on. Returns the stretch it is in.
-    usize add_piece(save::model::Track& track, std::optional<usize> stretch, save::model::TrackPiece piece);
+    usize add_piece(save::model::Track* track, std::optional<usize> stretch, save::model::TrackPiece piece);
 
 } // namespace rct3::park::track

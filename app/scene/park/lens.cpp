@@ -70,7 +70,7 @@ namespace rct3::scene::park
         if (around->under_water)
             water.drops.clear();
         else if (lens->was_under)
-            rct3::park::wet_lens(water, rct3::park::kSoakingDrops, rct3::park::kSoakingSheets, around->aspect);
+            rct3::park::wet_lens(&water, rct3::park::kSoakingDrops, rct3::park::kSoakingSheets, around->aspect);
         lens->was_under = around->under_water;
 
         // Rain lands on a lens looking out level or up into it, less the more it looks down, none straight down.
@@ -79,13 +79,13 @@ namespace rct3::scene::park
         {
             lens->rain_due += kRainPerSecond[rain] * std::clamp(1.0f + ahead.y * 1.5f, 0.0f, 1.0f) * seconds;
             const auto whole = static_cast<usize>(lens->rain_due);
-            rct3::park::wet_lens(water, whole, 0, around->aspect);
+            rct3::park::wet_lens(&water, whole, 0, around->aspect);
             lens->rain_due -= static_cast<f32>(whole);
         }
 
         // A splash of the car ridden (park/car_splashes.hpp).
         if (around->car_splashes && lens->car_splashes && around->car_splashes->first == lens->car_splashes->first && around->car_splashes->second != lens->car_splashes->second && !around->under_water)
-            rct3::park::wet_lens(water, kSplashDrops, kSplashSheets, around->aspect);
+            rct3::park::wet_lens(&water, kSplashDrops, kSplashSheets, around->aspect);
         lens->car_splashes = around->car_splashes;
 
         // The wind keeps to one way, swinging slowly either side of it.
@@ -103,7 +103,7 @@ namespace rct3::scene::park
         lens->last_ahead = ahead;
         lens->last_eye = around->eye;
         if (!water.drops.empty())
-            rct3::park::run_lens_water(water, push, seconds);
+            rct3::park::run_lens_water(&water, &push, seconds);
     }
 
     void draw_park_lens(render::Device* device, ParkLens* lens)

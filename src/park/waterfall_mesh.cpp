@@ -43,7 +43,7 @@ namespace rct3::park
         constexpr glm::vec3 kUp { 0.0f, 1.0f, 0.0f };
         constexpr std::array<glm::vec2, 4> kCorners { glm::vec2 { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } };
 
-        glm::vec3 vec(const save::model::WorldPoint3& p)
+        glm::vec3 vec(save::model::WorldPoint3 p)
         {
             return { p.x, p.y, p.z };
         }
@@ -58,30 +58,30 @@ namespace rct3::park
             f32 drop = 0;
         };
 
-        Shape shape_of(const save::model::Waterfall& fall)
+        Shape shape_of(const save::model::Waterfall* fall)
         {
-            Shape s { .lip = (vec(fall.lip_left) + vec(fall.lip_right)) / 2.0f, .across = vec(fall.lip_right) - vec(fall.lip_left) };
+            Shape s { .lip = (vec(fall->lip_left) + vec(fall->lip_right)) / 2.0f, .across = vec(fall->lip_right) - vec(fall->lip_left) };
             s.across.y = 0;
-            glm::vec3 flow { fall.flow.x, 0.0f, fall.flow.z };
+            glm::vec3 flow { fall->flow.x, 0.0f, fall->flow.z };
             if (glm::length(flow) < 1e-4f)
-                flow = { fall.bottom.x - s.lip.x, 0.0f, fall.bottom.z - s.lip.z };
+                flow = { fall->bottom.x - s.lip.x, 0.0f, fall->bottom.z - s.lip.z };
             if (glm::length(flow) >= 1e-4f)
                 s.flow = glm::normalize(flow);
-            s.reach = std::max(glm::dot(vec(fall.bottom) - s.lip, s.flow), kMinReach.value);
-            s.drop = std::max(s.lip.y - fall.bottom.y, 0.0f);
+            s.reach = std::max(glm::dot(vec(fall->bottom) - s.lip, s.flow), kMinReach.value);
+            s.drop = std::max(s.lip.y - fall->bottom.y, 0.0f);
             return s;
         }
 
         /// `s` less the stretch of its edge that `other` already pours over, keeping the longer piece left; none
         /// when too little is left.
-        std::optional<Shape> beside(Shape s, const Shape& other)
+        std::optional<Shape> beside(Shape s, const Shape* other)
         {
             const f32 width = glm::length(s.across);
-            const f32 other_width = glm::length(other.across);
-            if (other_width <= 0 || std::abs(s.lip.y - other.lip.y) > kSameEdge.value || std::abs(s.drop - other.drop) > kSameEdge.value || glm::dot(s.flow, other.flow) < 0.95f)
+            const f32 other_width = glm::length(other->across);
+            if (other_width <= 0 || std::abs(s.lip.y - other->lip.y) > kSameEdge.value || std::abs(s.drop - other->drop) > kSameEdge.value || glm::dot(s.flow, other->flow) < 0.95f)
                 return s;
-            const glm::vec3 edge = other.across / other_width;
-            const glm::vec3 off = s.lip - other.lip;
+            const glm::vec3 edge = other->across / other_width;
+            const glm::vec3 off = s.lip - other->lip;
             const f32 along = glm::dot(off, edge);
             const glm::vec3 aside = off - edge * along;
             if (glm::length(aside) > kSameEdge.value)
@@ -96,19 +96,19 @@ namespace rct3::park
             const f32 to = first ? std::min(end, -other_width / 2) : end;
             if (to - from < kSameEdge.value)
                 return std::nullopt;
-            s.lip = other.lip + aside + edge * ((from + to) / 2);
+            s.lip = other->lip + aside + edge * ((from + to) / 2);
             s.across = edge * ((to - from) * (glm::dot(s.across, edge) < 0 ? -1.0f : 1.0f));
             return s;
         }
 
-        glm::vec3 point(const Shape& s, f32 along)
+        glm::vec3 point(const Shape* s, f32 along)
         {
-            return s.lip + s.flow * (s.reach * along) - kUp * (s.drop * along * along);
+            return s->lip + s->flow * (s->reach * along) - kUp * (s->drop * along * along);
         }
 
-        void quad(WaterfallMesh& mesh, u32 a)
+        void quad(WaterfallMesh* mesh, u32 a)
         {
-            mesh.indices.insert(mesh.indices.end(), { a, a + 1, a + 2, a + 1, a + 3, a + 2 });
+            mesh->indices.insert(mesh->indices.end(), { a, a + 1, a + 2, a + 1, a + 3, a + 2 });
         }
 
         /// A steady number 0 to 1 for `k` and `salt`.
@@ -120,9 +120,10 @@ namespace rct3::park
 
     } // namespace
 
-    glm::vec3 waterfall_point(const save::model::Waterfall& fall, f32 along)
+    glm::vec3 waterfall_point(const save::model::Waterfall* fall, f32 along)
     {
-        return point(shape_of(fall), along);
+        const auto shape_2 = shape_of(fall);
+        return point(&shape_2, along);
     }
 
     units::Seconds fall_seconds(units::Distance drop)
@@ -130,18 +131,21 @@ namespace rct3::park
         return { std::sqrt(2.0f * std::max(drop.value, 0.0f) / kGravity.value) };
     }
 
-    void waterfall_mesh(std::span<const save::model::Waterfall> falls, std::span<const FallLakes> lakes, WaterfallDetail detail, WaterfallMesh& mesh)
+    void waterfall_mesh(std::span<const save::model::Waterfall> falls, std::span<const FallLakes> lakes, WaterfallDetail detail, WaterfallMesh* mesh)
     {
-        mesh.vertices.clear();
-        mesh.indices.clear();
-        for (usize part = 0; part < mesh.parts.size(); ++part)
+        mesh->vertices.clear();
+        mesh->indices.clear();
+        for (usize part = 0; part < mesh->parts.size(); ++part)
         {
-            const auto first = static_cast<u32>(mesh.indices.size());
+            const auto first = static_cast<u32>(mesh->indices.size());
             for (usize f = 0; f < falls.size(); ++f)
             {
-                std::optional<Shape> trimmed = shape_of(falls[f]);
+                std::optional<Shape> trimmed = shape_of(&falls[f]);
                 for (usize g = 0; g < f && trimmed; ++g)
-                    trimmed = beside(*trimmed, shape_of(falls[g]));
+                {
+                    const auto other = shape_of(&falls[g]);
+                    trimmed = beside(*trimmed, &other);
+                }
                 if (!trimmed)
                     continue;
                 const Shape& s = *trimmed;
@@ -151,18 +155,18 @@ namespace rct3::park
                 const FallLakes colours = f < lakes.size() ? lakes[f] : FallLakes { };
                 const glm::vec3 half = s.across / 2.0f;
                 const glm::vec3 side = half / (width / 2.0f);
-                const glm::vec3 land = point(s, 1.0f);
+                const glm::vec3 land = point(&s, 1.0f);
                 const f32 seconds = fall_seconds({ s.drop }).value;
                 switch (static_cast<FallPart>(part))
                 {
                     case FallPart::Foam:
                     {
                         const f32 reach = std::clamp(kFoamLeast.value + kFoamPerDrop * s.drop, kFoamLeast.value, kFoamMost.value);
-                        const auto base = static_cast<u32>(mesh.vertices.size());
+                        const auto base = static_cast<u32>(mesh->vertices.size());
                         for (const glm::vec2 corner : kCorners)
                         {
                             const glm::vec2 local { corner.x * (width / 2.0f + reach), corner.y * reach };
-                            mesh.vertices.push_back({ .position = land + kUp * kFoamLift.value + side * local.x + s.flow * local.y, .colour = colours.lower, .uv = local, .normal = { width / 2.0f, s.drop, reach } });
+                            mesh->vertices.push_back({ .position = land + kUp * kFoamLift.value + side * local.x + s.flow * local.y, .colour = colours.lower, .uv = local, .normal = { width / 2.0f, s.drop, reach } });
                         }
                         quad(mesh, base);
                         break;
@@ -173,15 +177,15 @@ namespace rct3::park
                         for (i32 k = -1; k <= kRows; ++k)
                         {
                             const f32 along = static_cast<f32>(std::max(k, 0)) / kRows;
-                            const glm::vec3 middle = k < 0 ? last : point(s, along);
+                            const glm::vec3 middle = k < 0 ? last : point(&s, along);
                             last = middle;
                             // The water runs out at a steady speed, so its time since the edge is `along` of the whole.
                             const f32 since = k < 0 ? -kLeadIn.value * seconds / s.reach : along * seconds;
                             const glm::vec4 colour { glm::vec3(glm::mix(colours.upper, colours.lower, along)), k < 0 ? 0.0f : 1.0f }; // Fading in from behind the edge
                             for (const f32 end : { -1.0f, 1.0f })
-                                mesh.vertices.push_back({ .position = middle + half * end, .colour = colour, .uv = { end * width / 2.0f, since }, .normal = { width / 2.0f, seconds, s.drop } });
+                                mesh->vertices.push_back({ .position = middle + half * end, .colour = colour, .uv = { end * width / 2.0f, since }, .normal = { width / 2.0f, seconds, s.drop } });
                         }
-                        const auto base = static_cast<u32>(mesh.vertices.size()) - 2 * (kRows + 2);
+                        const auto base = static_cast<u32>(mesh->vertices.size()) - 2 * (kRows + 2);
                         for (u32 r = 0; r <= kRows; ++r)
                             quad(mesh, base + r * 2);
                         break;
@@ -199,9 +203,9 @@ namespace rct3::park
                                     const f32 across = (static_cast<f32>(k) + 0.5f * static_cast<f32>(row)) / static_cast<f32>(count - 1) - 0.5f;
                                     const glm::vec3 middle = land + side * (across * width) + s.flow * (size * (kMistOut + 0.15f * static_cast<f32>(row))) + kUp * (0.25f * size);
                                     const f32 number = own_number(static_cast<u32>(k * 2 + row), static_cast<u32>(f));
-                                    const auto base = static_cast<u32>(mesh.vertices.size());
+                                    const auto base = static_cast<u32>(mesh->vertices.size());
                                     for (const glm::vec2 corner : kCorners)
-                                        mesh.vertices.push_back({ .position = middle, .colour = colours.lower, .uv = corner, .normal = { size * (row == 0 ? 1.0f : 1.4f), number, thick } });
+                                        mesh->vertices.push_back({ .position = middle, .colour = colours.lower, .uv = corner, .normal = { size * (row == 0 ? 1.0f : 1.4f), number, thick } });
                                     quad(mesh, base);
                                 }
                         }
@@ -218,16 +222,16 @@ namespace rct3::park
                             const glm::vec3 from = land + side * ((own_number(n, salt) - 0.5f) * width) + kUp * kFoamLift.value;
                             const f32 up = std::sqrt(2.0f * kGravity.value * rise * (0.4f + 0.6f * own_number(n, salt + 1)));
                             const glm::vec3 speed = kUp * up + s.flow * (up * (0.2f + 0.5f * own_number(n, salt + 2))) + side * (up * 0.4f * (own_number(n, salt + 3) - 0.5f));
-                            const auto base = static_cast<u32>(mesh.vertices.size());
+                            const auto base = static_cast<u32>(mesh->vertices.size());
                             for (const glm::vec2 corner : kCorners)
-                                mesh.vertices.push_back({ .position = from, .colour = { speed, 1.0f }, .uv = corner, .normal = { size, own_number(n, salt + 4), -1.0f } });
+                                mesh->vertices.push_back({ .position = from, .colour = { speed, 1.0f }, .uv = corner, .normal = { size, own_number(n, salt + 4), -1.0f } });
                             quad(mesh, base);
                         }
                         break;
                     }
                 }
             }
-            mesh.parts[part] = { .first = first, .count = static_cast<u32>(mesh.indices.size()) - first };
+            mesh->parts[part] = { .first = first, .count = static_cast<u32>(mesh->indices.size()) - first };
         }
     }
 

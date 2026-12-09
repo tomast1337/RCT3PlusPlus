@@ -61,9 +61,9 @@ TEST_CASE("two lights mix, the sun's direction turning between them")
 {
     const Daylight a = park::daylight(hours(9));
     const Daylight b = park::daylight(hours(15));
-    CHECK(mixed(a, b, 0).sun == a.sun);
-    CHECK(mixed(a, b, 1).sky == b.sky);
-    const Daylight half = mixed(a, b, 0.5f);
+    CHECK(mixed(&a, &b, 0).sun == a.sun);
+    CHECK(mixed(&a, &b, 1).sky == b.sky);
+    const Daylight half = mixed(&a, &b, 0.5f);
     CHECK(glm::length(half.sun_direction) == doctest::Approx(1));
     CHECK(half.sun_direction.x == doctest::Approx(0).epsilon(1e-4));
     CHECK(half.sky.g == doctest::Approx((a.sky.g + b.sky.g) / 2));

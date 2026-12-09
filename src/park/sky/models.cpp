@@ -44,48 +44,48 @@ namespace rct3::park::sky
         }
 
         /// Adds `mesh`'s vertices and whole triangles to `out`.
-        void add_mesh(SkyShape& out, const ovl::ShapeMesh& mesh)
+        void add_mesh(SkyShape* out, const ovl::ShapeMesh* mesh)
         {
-            const auto base = static_cast<u32>(out.vertices.size());
-            for (usize i = 0; i < mesh.vertex_count; ++i)
+            const auto base = static_cast<u32>(out->vertices.size());
+            for (usize i = 0; i < mesh->vertex_count; ++i)
             {
-                const auto v = mesh.vertex(i);
-                out.vertices.push_back({ { v.position[0], v.position[1], v.position[2] }, { v.normal[0], v.normal[1], v.normal[2] }, { v.texcoord[0], v.texcoord[1] } });
+                const auto v = mesh->vertex(i);
+                out->vertices.push_back({ { v.position[0], v.position[1], v.position[2] }, { v.normal[0], v.normal[1], v.normal[2] }, { v.texcoord[0], v.texcoord[1] } });
             }
-            for (usize i = 0; i + 2 < mesh.index_count; i += 3)
+            for (usize i = 0; i + 2 < mesh->index_count; i += 3)
             {
-                const std::array<u32, 3> t { mesh.index(i), mesh.index(i + 1), mesh.index(i + 2) };
-                if (t[0] >= mesh.vertex_count || t[1] >= mesh.vertex_count || t[2] >= mesh.vertex_count)
+                const std::array<u32, 3> t { mesh->index(i), mesh->index(i + 1), mesh->index(i + 2) };
+                if (t[0] >= mesh->vertex_count || t[1] >= mesh->vertex_count || t[2] >= mesh->vertex_count)
                     continue;
                 for (const u32 k : t)
-                    out.indices.push_back(base + k);
+                    out->indices.push_back(base + k);
             }
         }
 
-        SkyShape mesh_of(const ovl::ShapeMesh& mesh, std::string key)
+        SkyShape mesh_of(const ovl::ShapeMesh* mesh, std::string key)
         {
             SkyShape out;
             out.texture = std::move(key);
-            add_mesh(out, mesh);
+            add_mesh(&out, mesh);
             return out;
         }
 
-        SkyShape shape_of(const ovl::StaticShape& shape, std::string key)
+        SkyShape shape_of(const ovl::StaticShape* shape, std::string key)
         {
             SkyShape out;
             out.texture = std::move(key);
-            for (const ovl::ShapeMesh& mesh : shape.meshes)
-                add_mesh(out, mesh);
+            for (const ovl::ShapeMesh& mesh : shape->meshes)
+                add_mesh(&out, &mesh);
             return out;
         }
 
     } // namespace
 
-    void glowing(ovl::texture::RgbaImage& image)
+    void glowing(ovl::texture::RgbaImage* image)
     {
-        for (usize i = 0; i + 3 < image.pixels.size(); i += 4)
+        for (usize i = 0; i + 3 < image->pixels.size(); i += 4)
         {
-            u8* p = &image.pixels[i];
+            u8* p = &image->pixels[i];
             const u8 brightest = std::max({ p[0], p[1], p[2] });
             if (brightest == 0)
             {
@@ -98,10 +98,10 @@ namespace rct3::park::sky
         }
     }
 
-    std::expected<LoadedSky, std::string> load_sky(const std::filesystem::path& path, std::string_view theme)
+    std::expected<LoadedSky, std::string> load_sky(const std::filesystem::path* path, std::string_view theme)
     {
         const std::array<std::string, 2> panels = mountain_pictures(theme);
-        auto overlay = ovl::Overlay::load(&path);
+        auto overlay = ovl::Overlay::load(path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
         const ovl::texture::TexturePixels pixels = ovl::texture::TexturePixels::index(&*overlay);
@@ -116,12 +116,12 @@ namespace rct3::park::sky
                 for (const SkyPart& p : kParts)
                 {
                     if (item.shape && item.name == p.shape)
-                        sky.models.*p.slot = shape_of(*item.shape, key(p.picture));
+                        sky.models.*p.slot = shape_of(&*item.shape, key(p.picture));
                 }
                 if (item.shape && item.name == kMountainShape)
                 {
                     for (usize m = 0; m < sky.mountains.size() && m < item.shape->meshes.size(); ++m)
-                        sky.mountains[m] = mesh_of(item.shape->meshes[m], key(panels[m]));
+                        sky.mountains[m] = mesh_of(&item.shape->meshes[m], key(panels[m]));
                 }
             }
             for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(*overlay, *part))
@@ -135,7 +135,7 @@ namespace rct3::park::sky
                 if (auto image = pixels.first_frame(&*item.texture))
                 {
                     if (part_of != kParts.end() && part_of->glows)
-                        glowing(*image);
+                        glowing(&*image);
                     sky.images.insert_or_assign(key(item.name), std::move(*image));
                 }
             }
@@ -143,11 +143,11 @@ namespace rct3::park::sky
         return sky;
     }
 
-    std::vector<glm::vec4> horizon_band(const LoadedSky& sky)
+    std::vector<glm::vec4> horizon_band(const LoadedSky* sky)
     {
-        const SkyShape& dome = sky.models.dome;
-        const auto image = sky.images.find(dome.texture);
-        if (dome.vertices.empty() || image == sky.images.end() || image->second.width == 0 || image->second.height == 0)
+        const SkyShape& dome = sky->models.dome;
+        const auto image = sky->images.find(dome.texture);
+        if (dome.vertices.empty() || image == sky->images.end() || image->second.width == 0 || image->second.height == 0)
             return { };
         const ovl::texture::RgbaImage& picture = image->second;
         const auto lowest = std::ranges::min_element(dome.vertices, { }, [](const object::ModelVertex& v) { return v.position.y; });

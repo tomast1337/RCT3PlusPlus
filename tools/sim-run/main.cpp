@@ -286,7 +286,7 @@ int main(int argc, char** argv)
     simulation::SimWorld world;
     world.seed = rct3::random::Seed { seed };
     simulation::import_paths(world, world_model->paths, world_model->terrain);
-    simulation::import_pools(world, park::pools::saved_pools(*world_model, world_model->objects));
+    simulation::import_pools(world, park::pools::saved_pools(&*world_model, world_model->objects));
     const auto guests = simulation::import_guests(world, *people);
     const usize shops = simulation::import_stalls(world, *rides);
 
@@ -312,13 +312,13 @@ int main(int argc, char** argv)
             return 1;
         }
         if (const auto folder = install->find("CarriedItems"))
-            for (const std::filesystem::path& overlay_path : park::carried_overlays(*folder))
+            for (const std::filesystem::path& overlay_path : park::carried_overlays(&*folder))
                 if (const auto overlay = ovl::Overlay::load(&overlay_path))
-                    park::add_carried_kinds(*overlay, carried);
+                    park::add_carried_kinds(&*overlay, &carried);
         if (awards)
         {
             std::string line;
-            for (const auto& [theme, n] : simulation::themed_attractions(*rides, world_model->objects, park::read_build_catalogue(install->root())))
+            for (const auto& [theme, n] : simulation::themed_attractions(*rides, world_model->objects, park::read_build_catalogue(&install->root())))
                 line += std::format(" {} {:d}", theme, n);
             out.info("themes: rides and stalls carrying each:{}", line.empty() ? " none" : line);
         }
@@ -333,12 +333,12 @@ int main(int argc, char** argv)
                     folders.push_back(found->filename().string());
         }
         const auto views = folders | std::ranges::to<std::vector<std::string_view>>();
-        park::AssetIndex assets = park::AssetIndex::scan(install->root(), views);
+        park::AssetIndex assets = park::AssetIndex::scan(&install->root(), views);
         // Trains' files, for their cars' models
         for (const save::model::Ride& ride : rides->rides)
             for (const save::model::Train& train : ride.trains)
                 if (const auto train_file = install->find(std::format("{}.common.ovl", train.overlay_path)))
-                    (void)assets.add_file(*train_file);
+                    (void)assets.add_file(&*train_file);
         std::set<std::string, std::less<>> tried_files;
         for (auto missing = assets.missing_references(); !missing.empty(); missing = assets.missing_references())
         {
@@ -346,11 +346,11 @@ int main(int argc, char** argv)
             for (const std::string& reference : missing)
                 if (tried_files.insert(reference).second)
                     if (const auto reference_file = install->find(std::format("{}.common.ovl", reference)))
-                        added = assets.add_file(*reference_file) || added;
+                        added = assets.add_file(&*reference_file) || added;
             if (!added)
                 break;
         }
-        park::object::ModelLoader loader(assets);
+        park::object::ModelLoader loader(&assets);
         for (const save::model::PlacedObject& o : world_model->objects)
         {
             const auto model = loader.load(o.symbol, o.overlay);
@@ -364,14 +364,14 @@ int main(int argc, char** argv)
         for (const save::model::Ride& ride : rides->rides)
             if (ride.kind == save::model::RideKind::Special)
                 if (const auto ride_file = install->find(std::format("{}.common.ovl", ride.base.overlay_path)))
-                    if (const auto kind = park::special_attraction_kind(*ride_file, std::string_view(ride.base.symbol).substr(0, ride.base.symbol.find(':'))))
+                    if (const auto kind = park::special_attraction_kind(&*ride_file, std::string_view(ride.base.symbol).substr(0, ride.base.symbol.find(':'))))
                         facility_kinds[ride.base.id] = *kind;
         std::map<std::string, std::optional<park::object::ObjectModel>, std::less<>> models;
         guests_room = simulation::ride_guests(*rides, [&](std::string_view at) { return install->find(at); });
         flags = simulation::ride_flags(*rides, [&](std::string_view at) { return install->find(at); });
         for (usize i = 0; i < rides->rides.size(); ++i)
             if (const auto ride_file = rides->rides[i].kind == save::model::RideKind::Tracked ? install->find(std::format("{}.common.ovl", rides->rides[i].base.overlay_path)) : std::nullopt)
-                track_rules[i] = park::track::load_track_rules(*ride_file, rides->rides[i].base.symbol);
+                track_rules[i] = park::track::load_track_rules(&*ride_file, rides->rides[i].base.symbol);
         timings = simulation::flat_ride_timings(*rides, world_model->objects, [&](const save::model::PlacedObject& o) -> const park::object::ObjectModel* {
             auto [at, added] = models.try_emplace(o.symbol);
             if (added)
@@ -381,24 +381,25 @@ int main(int argc, char** argv)
         // Each coaster's course, checked against where the save has its cars.
         park::object::ObjectModels piece_models;
         for (const save::model::PlacedObject& o : world_model->objects)
-            if (!piece_models.contains(park::object::model_key(o)))
+            if (!piece_models.contains(park::object::model_key(&o)))
                 if (auto model = loader.load(o.symbol, o.overlay))
-                    piece_models.emplace(park::object::model_key(o), std::move(*model));
-        const usize roofed = simulation::import_cover(world, [&](std::span<const glm::vec3> points) { return park::overheads(points, world_model->objects, piece_models, world_model->terrain, { }); });
+                    piece_models.emplace(park::object::model_key(&o), std::move(*model));
+        const park::object::Fitted unfitted;
+        const usize roofed = simulation::import_cover(world, [&](std::span<const glm::vec3> points) { return park::overheads(points, world_model->objects, &piece_models, &world_model->terrain, &unfitted); });
         out.info("paths under a roof {:d}, in the shade {:d} of {:d}", roofed, static_cast<usize>(std::ranges::count_if(world.paths.nodes(), &simulation::PathNode::shaded)), world.paths.nodes().size());
         std::map<std::string, std::optional<park::track::PieceCatalogue>, std::less<>> catalogues;
         for (usize ride_index = 0; ride_index < rides->rides.size(); ++ride_index)
         {
             const save::model::Ride& ride = rides->rides[ride_index];
-            const auto course = park::track::track_course(ride, world_model->objects, piece_models, world_model->terrain, { }, [&](const save::model::TrackPiece& piece, const save::model::PlacedObject& object) -> std::optional<const park::track::PieceShape&> {
+            const auto course = park::track::track_course(&ride, world_model->objects, &piece_models, &world_model->terrain, &unfitted, [&](const save::model::TrackPiece& piece, const save::model::PlacedObject& object) -> std::optional<const park::track::PieceShape&> {
                 auto [at, added] = catalogues.try_emplace(object.overlay);
                 if (added)
                     if (const auto piece_file = install->find(std::format("{}.common.ovl", object.overlay)))
-                        if (auto loaded = park::track::load_piece_catalogue(*piece_file, object.overlay))
+                        if (auto loaded = park::track::load_piece_catalogue(&*piece_file, object.overlay))
                             at->second = std::move(*loaded);
                 if (!at->second)
                     return std::nullopt;
-                return park::track::shape_named(*at->second, piece.symbol);
+                return park::track::shape_named(&*at->second, piece.symbol);
             });
             if (!course)
                 continue;
@@ -408,7 +409,7 @@ int main(int argc, char** argv)
                 for (const save::model::Car& car : train.cars)
                     if (car.position_valid)
                     {
-                        worst = std::max(worst, glm::distance(park::track::course_point(*course, car.distance.value), glm::vec3 { car.position[0], car.position[1], car.position[2] }));
+                        worst = std::max(worst, glm::distance(park::track::course_point(&*course, car.distance.value), glm::vec3 { car.position[0], car.position[1], car.position[2] }));
                         ++cars;
                     }
             out.info("course {} closed {:d}: {:.1f} m (lap tested {:.1f} m), {:d} points; {:d} cars, farthest {:.2f} m off", ride.base.symbol, course->closed, static_cast<f64>(course->length()), static_cast<f64>(ride.stats.last_lap ? ride.stats.last_lap->ride_length.value : 0), course->points.size(), cars, static_cast<f64>(worst));
@@ -457,7 +458,7 @@ int main(int argc, char** argv)
                             fit.rear_wheels = car.distance.value - car.rear_wheel_distance;
                             save::model::Train one;
                             one.cars = { car };
-                            park::track::stand_train(*course, one, std::span(&fit, 1), car.distance.value + by);
+                            park::track::stand_train(&*course, &one, std::span(&fit, 1), car.distance.value + by);
                             return one.cars.front();
                         };
                         const auto turn_of = [](const std::array<f32, 3>& v) {
@@ -469,7 +470,7 @@ int main(int argc, char** argv)
                         const save::model::Car ours = stood(0);
                         const save::model::Car anchored = stood(shift);
                         const glm::vec3 off = glm::vec3 { ours.position[0], ours.position[1], ours.position[2] } - saved;
-                        const glm::vec3 way = park::track::course_direction(*course, (car.front_wheel_distance + car.rear_wheel_distance) / 2);
+                        const glm::vec3 way = park::track::course_direction(&*course, (car.front_wheel_distance + car.rear_wheel_distance) / 2);
                         const f32 along = glm::dot(off, way);
                         car_places->push_back(
                             {
@@ -557,7 +558,7 @@ int main(int argc, char** argv)
     for (usize i = 0; i < ride_entities.size(); ++i)
         if (auto* cycle = ride_entities[i] == entt::null || !track_rules[i] ? nullptr : world.registry.try_get<simulation::CycleRide>(ride_entities[i]))
         {
-            cycle->untested = park::track::awaits_first_lap(*track_rules[i], rides->rides[i]);
+            cycle->untested = park::track::awaits_first_lap(&(*track_rules[i]), &rides->rides[i]);
             untested += cycle->untested;
         }
     simulation::bar_children(world, ride_entities, flags);

@@ -108,7 +108,7 @@ namespace rct3::scene
             return;
         const std::string name = folder->filename().string();
         const std::array<std::string_view, 1> folders { name };
-        scene->drawn_animals.library.emplace(install->root(), folders);
+        scene->drawn_animals.library.emplace(&install->root(), folders);
     }
 
     save::model::PlacedObject animal_crate()
@@ -139,8 +139,8 @@ namespace rct3::scene
     {
         DrawnAnimals& drawn = scene->drawn_animals;
         for (save::model::PlacedObject shape : { animal_crate(), animal_helicopter(), animal_dart() })
-            if (scene->models.contains(rct3::park::object::model_key(shape)))
-                park::add_textures(device, scene, rct3::park::moving_meshes(std::span(&shape, 1), scene->models, scene->grid).mesh.batches);
+            if (scene->models.contains(rct3::park::object::model_key(&shape)))
+                park::add_textures(device, scene, rct3::park::moving_meshes(std::span(&shape, 1), &scene->models, &scene->grid).mesh.batches);
         if (drawn.library)
         {
             for (const auto [e, animal] : scene->sim.registry.view<const simulation::Animal>().each())
@@ -150,7 +150,7 @@ namespace rct3::scene
         }
         drawn.crated.clear();
         drawn.crates = { };
-        place_animals(scene, rct3::park::eye(scene->camera, scene->seat));
+        place_animals(scene, rct3::park::eye(&scene->camera, scene->seat));
     }
 
     void place_animals(park::ParkScene* scene, glm::vec3 eye)
@@ -169,9 +169,9 @@ namespace rct3::scene
         std::vector<glm::mat4> helicopter_places;
         const save::model::PlacedObject crate = animal_crate();
         const save::model::PlacedObject helicopter = animal_helicopter();
-        const bool helicopters = scene->models.contains(rct3::park::object::model_key(helicopter));
+        const bool helicopters = scene->models.contains(rct3::park::object::model_key(&helicopter));
         const save::model::PlacedObject dart = animal_dart();
-        const usize darts = scene->models.contains(rct3::park::object::model_key(dart)) ? scene->darts.size() : 0;
+        const usize darts = scene->models.contains(rct3::park::object::model_key(&dart)) ? scene->darts.size() : 0;
         for (const auto [e, animal, pose] : r.view<const simulation::Animal, const simulation::Pose>().each())
         {
             simulation::Pose at = simulation::between_steps(pose, scene->sim_time / simulation::kTickSeconds);
@@ -205,9 +205,9 @@ namespace rct3::scene
             const bool clicked = drawn.clicked == e;
             if (clicked)
                 drawn.clicked.reset();
-            const bool cue = rct3::park::step_motion(state, *body, activity_of(&r, e, &animal, &pose), animal.health.value < rct3::park::kSickHealth, clicked, scene->park_clock, drawn.dice);
+            const bool cue = rct3::park::step_motion(&state, &*body, activity_of(&r, e, &animal, &pose), animal.health.value < rct3::park::kSickHealth, clicked, scene->park_clock, &drawn.dice);
             drawn.placed.push_back({ .body = &*body, .world = world });
-            rct3::park::pose_motion(drawn.placed.back(), state, scene->park_clock);
+            rct3::park::pose_motion(&drawn.placed.back(), &state, scene->park_clock);
             drawn.placed_animals.push_back(e);
             // One of the sounds it makes with the motion, as it starts or comes round.
             // shortcut: a sound's delay into its motion is left out, as every animal's is nought.
@@ -229,7 +229,7 @@ namespace rct3::scene
             shapes.insert(shapes.end(), darts, dart);
             for (usize i = 0; i < shapes.size(); ++i)
                 shapes[i].id = i + 1;
-            drawn.crates = scene->models.contains(rct3::park::object::model_key(crate)) ? rct3::park::moving_meshes(shapes, scene->models, scene->grid) : rct3::park::MovingMeshes { };
+            drawn.crates = scene->models.contains(rct3::park::object::model_key(&crate)) ? rct3::park::moving_meshes(shapes, &scene->models, &scene->grid) : rct3::park::MovingMeshes { };
             drawn.crated = std::move(crated);
             drawn.flown = std::move(flown);
             drawn.darts = darts;
@@ -243,8 +243,8 @@ namespace rct3::scene
                 continue;
             const glm::vec3 at = pose.position - glm::vec3(0.0f, carcass.sunk.value, 0.0f);
             const f32 age = simulation::kAnimalRates.carcass.value - carcass.left.value;
-            const f32 falling = rct3::park::motion_seconds(*body, ovl::animal::AnimalMotion::SleepIn);
-            if (rct3::park::motion_seconds(*body, ovl::animal::AnimalMotion::SleepLoop) > 0)
+            const f32 falling = rct3::park::motion_seconds(&*body, ovl::animal::AnimalMotion::SleepIn);
+            if (rct3::park::motion_seconds(&*body, ovl::animal::AnimalMotion::SleepLoop) > 0)
             {
                 const glm::mat4 world = glm::rotate(glm::translate(glm::mat4(1.0f), at), pose.heading.value, glm::vec3(0.0f, 1.0f, 0.0f));
                 drawn.placed.push_back(age < falling ? rct3::park::PlacedAnimal { .body = &*body, .motion = ovl::animal::AnimalMotion::SleepIn, .time = { age }, .world = world } : rct3::park::PlacedAnimal { .body = &*body, .motion = ovl::animal::AnimalMotion::SleepLoop, .time = { }, .world = world });
@@ -264,7 +264,7 @@ namespace rct3::scene
             const glm::mat4 heading = glm::rotate(glm::translate(glm::mat4(1.0f), flying.at), std::atan2(flying.velocity.x, flying.velocity.z), glm::vec3(0.0f, 1.0f, 0.0f));
             crate_places.push_back(glm::rotate(heading, down, glm::vec3(1.0f, 0.0f, 0.0f)));
         }
-        rct3::park::move_meshes(drawn.crates, crate_places);
+        rct3::park::move_meshes(&drawn.crates, crate_places);
         drawn.crates_fading = false;
         for (usize i = 0; i < faded.size() && i < drawn.crates.ends.size(); ++i)
             for (u32 v = i == 0 ? 0 : drawn.crates.ends[i - 1]; v < drawn.crates.ends[i] && v < drawn.crates.own.size(); ++v)
@@ -284,7 +284,7 @@ namespace rct3::scene
                 animal.level = *level;
                 near.push_back(animal);
             }
-        drawn.mesh = rct3::park::animal_mesh(near, drawn.runs);
+        drawn.mesh = rct3::park::animal_mesh(near, &drawn.runs);
     }
 
 } // namespace rct3::scene

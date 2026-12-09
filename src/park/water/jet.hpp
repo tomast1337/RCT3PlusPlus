@@ -59,11 +59,11 @@ namespace rct3::park::water
             return drops_;
         }
         /// Wider as it spreads, and more as it breaks up.
-        [[nodiscard]] f32 radius(const JetDrop& drop) const noexcept;
+        [[nodiscard]] f32 radius(const JetDrop* drop) const noexcept;
         /// How broken up the water is at `drop`, 0 whole to `breakup` at the end of its life.
-        [[nodiscard]] f32 broken(const JetDrop& drop) const noexcept;
+        [[nodiscard]] f32 broken(const JetDrop* drop) const noexcept;
         /// The share of its life `drop` has lived, 0 to 1.
-        [[nodiscard]] f32 aged(const JetDrop& drop) const noexcept;
+        [[nodiscard]] f32 aged(const JetDrop* drop) const noexcept;
         /// Where the stream first goes below `ground` (the height at an x, z), between two drops; none if it
         /// stays above it.
         [[nodiscard]] std::optional<glm::vec3> landing(const std::function<f32(glm::vec2)>& ground) const;
@@ -117,11 +117,11 @@ namespace rct3::park::water
 
     /// How far the first picture of `picture` is moved along v past its second after `seconds`: the mesh's
     /// coordinates are where the second is read, and the draw moves the first on by this.
-    [[nodiscard]] math::TextureShift jet_layer_scroll(const JetPicture& picture, f32 seconds);
+    [[nodiscard]] math::TextureShift jet_layer_scroll(const JetPicture* picture, f32 seconds);
 
     /// Adds the tubes of `jets` to `mesh` as one batch of kJetPicture, and one of kJetSpray where they break up, seen from `eye` (the rims, seen edge on,
     /// are less see-through; water breaking up is whiter, ragged and clearer), the picture running along each jet
     /// for `seconds`. A jet too thin to see from afar is drawn wider and fainter.
-    void jet_mesh(std::span<const WaterJet* const> jets, glm::vec3 eye, f32 seconds, object::ObjectMesh& mesh);
+    void jet_mesh(std::span<const WaterJet* const> jets, glm::vec3 eye, f32 seconds, object::ObjectMesh* mesh);
 
 } // namespace rct3::park::water

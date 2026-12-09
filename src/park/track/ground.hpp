@@ -42,18 +42,18 @@ namespace rct3::park::track
     /// the ground adds nothing. The sum costs the rate for every kHeightPerRate units, to the nearest hundredth. On
     /// the ground, on water (a piece that stands only on water) or on a ride whose rate is nothing, it costs its
     /// file's price.
-    [[nodiscard]] units::Money raised_cost(units::Money ground_cost, units::Money height_rate, const save::model::PlacedObject& piece, const object::ObjectModels& models, const save::model::TerrainGrid& grid);
+    [[nodiscard]] units::Money raised_cost(units::Money ground_cost, units::Money height_rate, const save::model::PlacedObject* piece, const object::ObjectModels* models, const save::model::TerrainGrid* grid);
 
     /// The cuts the solid squares of `items` (their models loaded) make in the ground, a tile at a time: the
     /// tiles they pass into, and when `smooth` the tiles round those sloped down to meet them.
-    [[nodiscard]] ground::GroundCuts ground_cuts(std::span<const save::model::PlacedObject> items, const object::ObjectModels& models, const save::model::TerrainGrid& grid, bool smooth);
+    [[nodiscard]] ground::GroundCuts ground_cuts(std::span<const save::model::PlacedObject> items, const object::ObjectModels* models, const save::model::TerrainGrid* grid, bool smooth);
 
     /// The hollows of the pieces of track, rides, stalls and ride doors among `objects` (their models loaded)
     /// that lie under the ground.
-    [[nodiscard]] std::vector<GroundOpening> buried_hollows(std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, const save::model::TerrainGrid& grid);
+    [[nodiscard]] std::vector<GroundOpening> buried_hollows(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid);
 
     /// Whether `objects` lie wholly under the ground: each tile they fill with its ground at least kGroundCover over
     /// their top there, so that each hollows a cave (buried_hollows).
-    [[nodiscard]] bool lies_buried(std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, const save::model::TerrainGrid& grid);
+    [[nodiscard]] bool lies_buried(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid);
 
 } // namespace rct3::park::track

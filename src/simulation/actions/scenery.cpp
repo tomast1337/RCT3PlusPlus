@@ -29,12 +29,12 @@ namespace rct3::simulation::actions
         /// Whether every one of `objects` is of an item whose model is read.
         bool known(const World& world, std::span<const save::model::PlacedObject> objects)
         {
-            return !objects.empty() && std::ranges::all_of(objects, [&](const save::model::PlacedObject& o) { return world.models.contains(rct3::park::object::model_ref(o)); });
+            return !objects.empty() && std::ranges::all_of(objects, [&](const save::model::PlacedObject& o) { return world.models.contains(rct3::park::object::model_ref(&o)); });
         }
 
         const rct3::park::object::ObjectModel& model_of(const World& world, const save::model::PlacedObject& o)
         {
-            return world.models.find(rct3::park::object::model_ref(o))->second; // Known
+            return world.models.find(rct3::park::object::model_ref(&o))->second; // Known
         }
 
         /// Whether `o` has room among `standing`, whose solid items fill `room`: on the land scenery may stand on,
@@ -44,15 +44,16 @@ namespace rct3::simulation::actions
             const auto positioning = static_cast<rct3::park::object::Positioning>(model_of(world, o).positioning);
             const std::span one(&o, 1);
             if (!rct3::park::path::on_paths(positioning))
-                return rct3::park::scenery_problem(one, world.models, room, world.paths, world.grid, fit_rules(world)) == rct3::park::ride::SiteProblem::None;
+                return rct3::park::scenery_problem(one, &world.models, &room, world.paths, &world.grid, fit_rules(world)) == rct3::park::ride::SiteProblem::None;
             // With no room taken and no paths, only the land can be in the way.
-            return rct3::park::scenery_problem(one, world.models, { }, { }, world.grid, fit_rules(world)) == rct3::park::ride::SiteProblem::None && std::ranges::any_of(world.paths, [&](const save::model::PathTile& p) { return p.col == o.col && p.row == o.row; }) && !rct3::park::path::furniture_taken(standing, world.models, o, positioning);
+            const rct3::park::path::SolidTiles solid_tiles_2;
+            return rct3::park::scenery_problem(one, &world.models, &solid_tiles_2, { }, &world.grid, fit_rules(world)) == rct3::park::ride::SiteProblem::None && std::ranges::any_of(world.paths, [&](const save::model::PathTile& p) { return p.col == o.col && p.row == o.row; }) && !rct3::park::path::furniture_taken(standing, &world.models, &o, positioning);
         }
 
         /// What `o`'s item costs to build; nothing for one whose model is not read.
         units::Money price_of(const World& world, const save::model::PlacedObject& o)
         {
-            const auto model = world.models.find(rct3::park::object::model_ref(o));
+            const auto model = world.models.find(rct3::park::object::model_ref(&o));
             return units::Money { model != world.models.end() ? model->second.price : 0 };
         }
 
@@ -72,8 +73,8 @@ namespace rct3::simulation::actions
             world.placed.insert(id);
             world.objects.push_back(std::move(o));
             const save::model::PlacedObject& placed = world.objects.back();
-            const rct3::park::object::ObjectModel& model = world.models.find(rct3::park::object::model_ref(placed))->second; // Checked
-            if (const auto wall = rct3::park::edge_wall(placed, world.models, world.grid))
+            const rct3::park::object::ObjectModel& model = world.models.find(rct3::park::object::model_ref(&placed))->second; // Checked
+            if (const auto wall = rct3::park::edge_wall(&placed, &world.models, &world.grid))
             {
                 set_wall(world.sim, *wall, true);
                 world.changed.walled_tiles.push_back(wall->tile);
@@ -107,9 +108,9 @@ namespace rct3::simulation::actions
         /// Pulls `o` down: it stays among the objects, hidden, and guests stop using what stood on the path.
         void take_away(World& world, save::model::PlacedObject& o)
         {
-            if (const auto model = world.models.find(rct3::park::object::model_ref(o)); model != world.models.end())
+            if (const auto model = world.models.find(rct3::park::object::model_ref(&o)); model != world.models.end())
                 add_scenery(world.sim, o, -scenery_weight(model->second.category, model->second.feature));
-            const auto wall = rct3::park::edge_wall(o, world.models, world.grid);
+            const auto wall = rct3::park::edge_wall(&o, &world.models, &world.grid);
             o.hidden = true;
             auto& r = world.sim.registry;
             std::vector<entt::entity> gone;
@@ -151,7 +152,7 @@ namespace rct3::simulation::actions
                 if (o == world.objects.end())
                     continue;
                 ++out.standing;
-                const auto model = world.models.find(rct3::park::object::model_ref(*o));
+                const auto model = world.models.find(rct3::park::object::model_ref(&*o));
                 if (model != world.models.end() && model->second.category == std::to_underlying(rct3::park::ItemCategory::ParkEntrance))
                     out.entrance = true;
                 out.cost += units::Money { model != world.models.end() ? model->second.removal_cost : 0 };
@@ -170,7 +171,7 @@ namespace rct3::simulation::actions
     {
         if (!known(world, action.objects))
             return std::unexpected(Refusal::Missing);
-        const rct3::park::path::SolidTiles room = rct3::park::scenery_room(world.objects, world.models, world.grid, fit_rules(world));
+        const rct3::park::path::SolidTiles room = rct3::park::scenery_room(world.objects, &world.models, &world.grid, fit_rules(world));
         const auto first = std::ranges::find_if(action.objects, [&](const save::model::PlacedObject& o) { return fits(world, o, world.objects, room); });
         if (first == action.objects.end())
             return std::unexpected(Refusal::Forbidden);
@@ -182,7 +183,7 @@ namespace rct3::simulation::actions
 
     void apply(World& world, const PlaceScenery& action)
     {
-        const rct3::park::path::SolidTiles room = rct3::park::scenery_room(world.objects, world.models, world.grid, fit_rules(world));
+        const rct3::park::path::SolidTiles room = rct3::park::scenery_room(world.objects, &world.models, &world.grid, fit_rules(world));
         PutScenery put { .by = PutScenery::By::Item, .objects = { }, .cost = { } };
         u64 id = last_object_id(world.objects, world.rides);
         for (const save::model::PlacedObject& o : action.objects)
@@ -209,7 +210,12 @@ namespace rct3::simulation::actions
         if (!known(world, action.pieces))
             return std::unexpected(Refusal::Missing);
         // Only on land the park owns, sandbox or not, and clear of every solid item and path.
-        if (rct3::park::scenery_problem(action.pieces, world.models, { }, { }, world.grid, rct3::park::FitRules::Park) != rct3::park::ride::SiteProblem::None || rct3::park::path::clash(rct3::park::path::solid_tiles(action.pieces, world.models, world.grid), rct3::park::path::solid_tiles(world.objects, world.models, world.grid), world.paths, world.grid) != rct3::park::path::Clash::None)
+        const rct3::park::path::SolidTiles none_solid;
+        if (rct3::park::scenery_problem(action.pieces, &world.models, &none_solid, { }, &world.grid, rct3::park::FitRules::Park) != rct3::park::ride::SiteProblem::None)
+            return std::unexpected(Refusal::Forbidden);
+        const rct3::park::path::SolidTiles placed = rct3::park::path::solid_tiles(action.pieces, &world.models, &world.grid);
+        const rct3::park::path::SolidTiles standing = rct3::park::path::solid_tiles(world.objects, &world.models, &world.grid);
+        if (rct3::park::path::clash(&placed, &standing, world.paths, &world.grid) != rct3::park::path::Clash::None)
             return std::unexpected(Refusal::Forbidden);
         units::Money cost { };
         for (const save::model::PlacedObject& o : action.pieces)
@@ -243,7 +249,7 @@ namespace rct3::simulation::actions
         // Picked up, it leaves its own room free.
         std::vector<save::model::PlacedObject> others = world.objects;
         others[static_cast<usize>(from - world.objects.begin())].hidden = true;
-        if (!fits(world, action.to, others, rct3::park::scenery_room(others, world.models, world.grid, fit_rules(world))))
+        if (!fits(world, action.to, others, rct3::park::scenery_room(others, &world.models, &world.grid, fit_rules(world))))
             return std::unexpected(Refusal::Forbidden);
         return Checked { };
     }

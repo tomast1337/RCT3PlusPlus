@@ -80,7 +80,7 @@ namespace rct3::ui::screens::build
             const park::BuildItem* best = nullptr;
             for (const park::BuildItem& f : items)
             {
-                if (f.kind == park::BuildKind::EnclosureFence && f.strength >= strength && offer->offers(f) && (best == nullptr || f.strength < best->strength))
+                if (f.kind == park::BuildKind::EnclosureFence && f.strength >= strength && offer->offers(&f) && (best == nullptr || f.strength < best->strength))
                     best = &f;
             }
             return best;
@@ -315,8 +315,8 @@ namespace rct3::ui::screens::build
         for (usize i = 0; i < items.size(); ++i)
         {
             const park::BuildItem& item = items[i];
-            const park::BuildOffer::State state = offer->state(item);
-            if (item.list != list || state == park::BuildOffer::State::Hidden || !park::sold(item, animals))
+            const park::BuildOffer::State state = offer->state(&item);
+            if (item.list != list || state == park::BuildOffer::State::Hidden || !park::sold(&item, animals))
                 continue;
             PickerRow row;
             row.name = name_of(strings, item.name_text, item.symbol);

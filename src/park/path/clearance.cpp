@@ -29,35 +29,35 @@ namespace rct3::park::path
         return category != std::to_underlying(ItemCategory::Fence) && !in(ItemCategory::EnclosureFence, ItemCategory::EnclosureView) && !in(ItemCategory::SupportColumn, ItemCategory::SupportCap) && !in(ItemCategory::PathPiece, ItemCategory::GuestSpawn) && !in(ItemCategory::LitterBin, ItemCategory::PathFeature);
     }
 
-    void add_path_decks(SolidTiles& solids, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid)
+    void add_path_decks(SolidTiles* solids, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid)
     {
         for (const save::model::PathTile& path : paths)
         {
             std::optional<f32> deck;
             for (const Side side : kSides)
-                if (const auto at = edge_height(path, grid, side); at && (!deck || *at < *deck))
+                if (const auto at = edge_height(&path, grid, side); at && (!deck || *at < *deck))
                     deck = at;
             if (deck)
-                solids.tiles[static_cast<u32>(path.row) << 16 | path.col].push_back({ .low = *deck, .high = *deck });
+                solids->tiles[static_cast<u32>(path.row) << 16 | path.col].push_back({ .low = *deck, .high = *deck });
         }
     }
 
-    SolidTiles solid_tiles(std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, const save::model::TerrainGrid& grid)
+    SolidTiles solid_tiles(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid)
     {
         SolidTiles out;
         for (const save::model::PlacedObject& o : objects)
         {
             if (o.hidden)
                 continue;
-            const auto model = models.find(object::model_ref(o));
-            if (model == models.end() || model->second.solid.empty() || !blocks_paths(model->second.category) || on_paths(static_cast<object::Positioning>(model->second.positioning)))
+            const auto model = models->find(object::model_ref(&o));
+            if (model == models->end() || model->second.solid.empty() || !blocks_paths(model->second.category) || on_paths(static_cast<object::Positioning>(model->second.positioning)))
                 continue;
             const object::ObjectModel& m = model->second;
-            const f32 base = object::object_transform(o, static_cast<object::Positioning>(m.positioning), grid, m.squares, m.ground_height)[3].y;
+            const f32 base = object::object_transform(&o, static_cast<object::Positioning>(m.positioning), grid, m.squares, m.ground_height)[3].y;
             support::SupportFootprint shape;
             shape.x_squares = m.squares[0];
             shape.z_squares = m.squares[1];
-            const auto under = support::footprint_tiles(o, shape);
+            const auto under = support::footprint_tiles(&o, &shape);
             u8 room = kWholeTile;
             switch (static_cast<object::Positioning>(m.positioning))
             {
@@ -91,7 +91,8 @@ namespace rct3::park::path
                     {
                         if ((m.supports->squares[i].cells & (1U << c)) == 0)
                             continue;
-                        const glm::vec2 at = support::spot_in_tiles(o, *m.supports, { { lx, lz }, { c % 3, c / 3 } }, support::SpotFit::MiddleOfThird);
+                        const support::SupportSpot support_spot { { lx, lz }, { c % 3, c / 3 } };
+                        const glm::vec2 at = support::spot_in_tiles(&o, &*m.supports, &support_spot, support::SpotFit::MiddleOfThird);
                         const i32 x = std::clamp(static_cast<i32>((at.x - std::floor(at.x)) * 3), 0, 2);
                         const i32 z = std::clamp(static_cast<i32>((at.y - std::floor(at.y)) * 3), 0, 2);
                         thirds |= static_cast<u16>(1U << (3 * z + x));
@@ -106,26 +107,26 @@ namespace rct3::park::path
         return out;
     }
 
-    bool blocked(const SolidTiles& solids, save::model::Tile spot, f32 low, f32 high)
+    bool blocked(const SolidTiles* solids, save::model::Tile spot, f32 low, f32 high)
     {
-        const auto found = solids.tiles.find(key_of(spot.col, spot.row));
-        if (found == solids.tiles.end())
+        const auto found = solids->tiles.find(key_of(spot.col, spot.row));
+        if (found == solids->tiles.end())
             return false;
         // A wall along an edge parts paths there instead (edge_walls.hpp).
         return std::ranges::any_of(found->second, [&](const SolidSpan& s) { return (s.room & kWholeTile) != 0 && s.low - s.below < high + kPathHeadroom && low < s.high + s.above; });
     }
 
-    Clash clash(const SolidTiles& mine, const SolidTiles& solids, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid)
+    Clash clash(const SolidTiles* mine, const SolidTiles* solids, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid)
     {
         constexpr f32 kTopSlack = 0.05f; // An item may rest on another's top
-        for (const auto& [key, spans] : mine.tiles)
+        for (const auto& [key, spans] : mine->tiles)
         {
             const save::model::Tile tile { static_cast<i32>(key & 0xFFFF), static_cast<i32>(key >> 16) };
-            const auto there = solids.tiles.find(key);
+            const auto there = solids->tiles.find(key);
             for (const SolidSpan& s : spans)
             {
                 // Track meets track at its levels alone; the riders' room keeps out only what is not track.
-                if (there != solids.tiles.end() && std::ranges::any_of(there->second, [&](const SolidSpan& t) {
+                if (there != solids->tiles.end() && std::ranges::any_of(there->second, [&](const SolidSpan& t) {
                         const f32 room = s.below + s.above == 0 || t.below + t.above == 0 ? 1.0f : 0.0f;
                         return (t.room & s.room) != 0 && (t.thirds & s.thirds) != 0 && t.low - room * t.below < s.high + room * s.above - kTopSlack && s.low - room * s.below < t.high + room * t.above - kTopSlack;
                     }))
@@ -135,7 +136,7 @@ namespace rct3::park::path
             {
                 // shortcut: a path's height is taken at one edge, so a slope's lower end may pass under an item;
                 // take its lowest edge if that shows.
-                const auto deck = edge_height(path, grid, Side::kNextRow);
+                const auto deck = edge_height(&path, grid, Side::kNextRow);
                 if (path.col == tile.col && path.row == tile.row && deck && blocked(mine, tile, *deck, *deck))
                     return Clash::Path;
             }
@@ -143,16 +144,16 @@ namespace rct3::park::path
         return Clash::None;
     }
 
-    std::optional<Refused> first_refused(std::span<const save::model::PlacedObject> items, const object::ObjectModels& models, const SolidTiles& solids, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid)
+    std::optional<Refused> first_refused(std::span<const save::model::PlacedObject> items, const object::ObjectModels* models, const SolidTiles* solids, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid)
     {
         constexpr f32 kGroundSlack = 0.05f; // Standing on the ground is not above it
         for (usize i = 0; i < items.size(); ++i)
         {
             const SolidTiles mine = solid_tiles(items.subspan(i, 1), models, grid);
             const auto owned = [&](i32 col, i32 row, std::span<const SolidSpan> spans) {
-                if (!grid.contains(col, row))
+                if (!grid->contains(col, row))
                     return false;
-                const save::model::TerrainCell& cell = grid.at(col, row);
+                const save::model::TerrainCell& cell = grid->at(col, row);
                 const bool above = !spans.empty() && std::ranges::all_of(spans, [&](const SolidSpan& s) { return s.low > cell.max_height() + kGroundSlack; });
                 return cell.ownership() == save::model::Ownership::Owned || (cell.ownership() == save::model::Ownership::OwnedRights && above);
             };
@@ -160,7 +161,7 @@ namespace rct3::park::path
             bool unowned = mine.tiles.empty() && !owned(items[i].col, items[i].row, { });
             for (const auto& [key, spans] : mine.tiles)
                 unowned = unowned || !owned(static_cast<i32>(key & 0xFFFF), static_cast<i32>(key >> 16), spans);
-            if (unowned || clash(mine, solids, paths, grid) != Clash::None)
+            if (unowned || clash(&mine, solids, paths, grid) != Clash::None)
                 return Refused { .item = i, .unowned = unowned };
         }
         return std::nullopt;

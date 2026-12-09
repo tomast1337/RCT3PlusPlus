@@ -6,7 +6,7 @@
 namespace rct3::park
 {
 
-    AttractionObjects attraction_objects(const save::model::RideModel& rides, std::span<const save::model::PlacedObject> objects)
+    AttractionObjects attraction_objects(const save::model::RideModel* rides, std::span<const save::model::PlacedObject> objects)
     {
         // Placements first, then every object hanging from one takes its attraction.
         std::unordered_map<u64, AttractionRef> placements;
@@ -15,9 +15,9 @@ namespace rct3::park
             if (placement != 0)
                 placements.emplace(placement, ref);
         };
-        for (usize i = 0; i < rides.rides.size(); ++i)
+        for (usize i = 0; i < rides->rides.size(); ++i)
         {
-            const save::model::Ride& r = rides.rides[i];
+            const save::model::Ride& r = rides->rides[i];
             const AttractionRef ref { AttractionRef::Kind::Ride, i };
             own(r.base.placement, ref);
             for (const save::model::Ride::GalleryPanel& panel : r.panels)
@@ -36,8 +36,8 @@ namespace rct3::park
                 }
             }
         }
-        for (usize i = 0; i < rides.stalls.size(); ++i)
-            own(rides.stalls[i].base.placement, { AttractionRef::Kind::Stall, i });
+        for (usize i = 0; i < rides->stalls.size(); ++i)
+            own(rides->stalls[i].base.placement, { AttractionRef::Kind::Stall, i });
         for (const save::model::PlacedObject& o : objects)
         {
             if (const auto found = placements.find(o.owner_ref); found != placements.end())

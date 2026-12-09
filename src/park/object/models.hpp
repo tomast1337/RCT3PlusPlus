@@ -175,10 +175,10 @@ namespace rct3::park::object
 
     /// How a part moving as `moves` says rests on its car: `car_pivot` is the car shape's bone named "pivot", and
     /// `part_pivot` the point of the part's own bone of that name, which the two line up by.
-    [[nodiscard]] CarPartRest car_part_rest(const std::optional<ovl::PartMoves>& moves, const glm::mat4& car_pivot, const glm::vec3& part_pivot);
+    [[nodiscard]] CarPartRest car_part_rest(const std::optional<ovl::PartMoves>& moves, const glm::mat4* car_pivot, glm::vec3 part_pivot);
 
     /// How a car with these points sits on its track, its lengths taken along the line from its rear to its front.
-    [[nodiscard]] CarFit fit_car(const CarPoints& points);
+    [[nodiscard]] CarFit fit_car(const CarPoints* points);
 
     /// The cameras a car may have: on its nose, which only the train's first car shows, at its front seat
     /// and at its rear seat. The rear one never looks ahead.
@@ -357,10 +357,10 @@ namespace rct3::park::object
 
     /// How many pieces of `model` are drawn apart from it, each moved on its own: its arm's joints, or its car's
     /// moving part.
-    [[nodiscard]] usize pieces_apart(const ObjectModel& model);
+    [[nodiscard]] usize pieces_apart(const ObjectModel* model);
 
     /// The colour slots any picture of `model` recolours, at any level (bit k: slot k).
-    [[nodiscard]] u32 colour_slots(const ObjectModel& model);
+    [[nodiscard]] u32 colour_slots(const ObjectModel* model);
 
     /// How far an item's levels reach, as shares of the distances its model gives them: `detail` for every level
     /// but the last, so how long the finer levels hold, and `distance` for the last, beyond which it is not drawn.
@@ -371,13 +371,15 @@ namespace rct3::park::object
     };
     /// By DetailKind.
     using LevelScales = std::array<LevelScale, kDetailKinds>;
+    /// Every kind at the distances its models give.
+    inline constexpr LevelScales kUnscaledLevels { };
 
     /// How far level `level` of `model` reaches with `scale`; never past where the last level ends.
-    [[nodiscard]] f32 level_reach(const ObjectModel& model, usize level, LevelScale scale);
+    [[nodiscard]] f32 level_reach(const ObjectModel* model, usize level, LevelScale scale);
 
     /// The level of `model` to draw at `distance` with `scale`: the first that reaches that far. Nothing when the
     /// item is too far away for all of them.
-    [[nodiscard]] std::optional<usize> level_at(const ObjectModel& model, f32 distance, LevelScale scale = { });
+    [[nodiscard]] std::optional<usize> level_at(const ObjectModel* model, f32 distance, LevelScale scale = { });
 
     using ModelPictures = std::map<std::string, PaletteImage, std::less<>>;
 
@@ -421,7 +423,7 @@ namespace rct3::park::object
     class ModelLoader
     {
     public:
-        explicit ModelLoader(const AssetIndex& index);
+        explicit ModelLoader(const AssetIndex* index);
         ~ModelLoader();
         ModelLoader(const ModelLoader&) = delete;
         ModelLoader& operator=(const ModelLoader&) = delete;
@@ -456,14 +458,14 @@ namespace rct3::park::object
 
         std::string texture_key(std::string_view name, std::string_view near);
         /// Gives `part` the picture of texture `name` near `near`, or the water picture when `style` asks for it.
-        void set_texture(ModelPart& part, std::string_view name, std::string_view style, std::string_view near);
+        void set_texture(ModelPart* part, std::string_view name, std::string_view style, std::string_view near);
         /// Adds the levels of `visual`, held in the file at `visual_path`, to `model`.
-        void add_levels(ObjectModel& model, const ovl::SceneryVisual& visual, std::string_view visual_path);
+        void add_levels(ObjectModel* model, const ovl::SceneryVisual* visual, std::string_view visual_path);
         /// Adds the meshes of static shape `name`, looked for near `near`, to `level`; false when it is missing.
-        const ovl::StaticShape* add_static(ModelLevel& level, std::string_view name, std::string_view near);
+        const ovl::StaticShape* add_static(ModelLevel* level, std::string_view name, std::string_view near);
         /// Adds to every level of `model` the water running down it, when it is a track piece of the file at
         /// `path` that carries water (see water/flow.hpp).
-        void add_flow(ObjectModel& model, std::string_view symbol, std::string_view path);
+        void add_flow(ObjectModel* model, std::string_view symbol, std::string_view path);
     };
 
 } // namespace rct3::park::object

@@ -48,39 +48,43 @@ TEST_CASE("the pointer's place in a tile picks the whole tile, an edge or a corn
 TEST_CASE("a tile moves alone, its neighbours keep their corners")
 {
     save::model::TerrainGrid g = flat_grid(3, 3, 2);
-    const TileStroke s = begin_tile_stroke(g, 1, 1, 1, 1, TilePart::Whole);
-    const f32 moved = shape_tiles(g, s, TileShaping::Free, 1.5f, anywhere);
+    const TileStroke s = begin_tile_stroke(&g, 1, 1, 1, 1, TilePart::Whole);
+    const f32 moved = shape_tiles(&g, &s, TileShaping::Free, 1.5f, anywhere);
     CHECK(g.at(1, 1).corners == std::array<f32, 4> { 3.5f, 3.5f, 3.5f, 3.5f });
     CHECK(g.at(0, 1).corners == kLevelTwo);
     CHECK(g.at(2, 2).corners == kLevelTwo);
     CHECK(moved == doctest::Approx(6));
     // Back to where it began, whatever the stroke passed through.
-    shape_tiles(g, s, TileShaping::Free, 0, anywhere);
+    shape_tiles(&g, &s, TileShaping::Free, 0, anywhere);
     CHECK(g.at(1, 1).corners == kLevelTwo);
 }
 
 TEST_CASE("an edge or a corner moves only its own corners, and a slope lifts from below")
 {
     save::model::TerrainGrid g = flat_grid(2, 1, 2);
-    shape_tiles(g, begin_tile_stroke(g, 0, 0, 0, 0, TilePart::Right), TileShaping::Free, 1, anywhere);
+    const auto tile_stroke = begin_tile_stroke(&g, 0, 0, 0, 0, TilePart::Right);
+    shape_tiles(&g, &tile_stroke, TileShaping::Free, 1, anywhere);
     CHECK(g.at(0, 0).corners == std::array<f32, 4> { 2, 3, 2, 3 });
-    shape_tiles(g, begin_tile_stroke(g, 1, 0, 1, 0, TilePart::FarLeft), TileShaping::Free, -1, anywhere);
+    const auto tile_stroke_2 = begin_tile_stroke(&g, 1, 0, 1, 0, TilePart::FarLeft);
+    shape_tiles(&g, &tile_stroke_2, TileShaping::Free, -1, anywhere);
     CHECK(g.at(1, 0).corners == std::array<f32, 4> { 2, 2, 1, 2 });
     // The sloped tile, lifted by half: its low corners rise to 2.5, its high ones stay.
-    shape_tiles(g, begin_tile_stroke(g, 0, 0, 0, 0, TilePart::Whole), TileShaping::Free, 0.5f, anywhere);
+    const auto tile_stroke_3 = begin_tile_stroke(&g, 0, 0, 0, 0, TilePart::Whole);
+    shape_tiles(&g, &tile_stroke_3, TileShaping::Free, 0.5f, anywhere);
     CHECK(g.at(0, 0).corners == std::array<f32, 4> { 2.5f, 3, 2.5f, 3 });
 }
 
 TEST_CASE("whole units round, and snapping catches on the heights round the corner")
 {
     save::model::TerrainGrid g = flat_grid(2, 1, 2);
-    shape_tiles(g, begin_tile_stroke(g, 0, 0, 0, 0, TilePart::Whole), TileShaping::Whole, 1.25f, anywhere);
+    const auto tile_stroke = begin_tile_stroke(&g, 0, 0, 0, 0, TilePart::Whole);
+    shape_tiles(&g, &tile_stroke, TileShaping::Whole, 1.25f, anywhere);
     CHECK(g.at(0, 0).corners == std::array<f32, 4> { 3, 3, 3, 3 });
 
     g = flat_grid(2, 1, 2);
     g.at(1, 0).corners = { 5, 5, 5, 5 };
-    const TileStroke s = begin_tile_stroke(g, 0, 0, 0, 0, TilePart::Whole);
-    shape_tiles(g, s, TileShaping::Snap, 2.75f, anywhere);
+    const TileStroke s = begin_tile_stroke(&g, 0, 0, 0, 0, TilePart::Whole);
+    shape_tiles(&g, &s, TileShaping::Snap, 2.75f, anywhere);
     // The right edge meets the neighbour's left edge; the left edge has nothing near and moves freely.
     CHECK(g.at(0, 0).corners == std::array<f32, 4> { 4.75f, 5, 4.75f, 5 });
 }
@@ -88,14 +92,14 @@ TEST_CASE("whole units round, and snapping catches on the heights round the corn
 TEST_CASE("refused tiles keep their corners")
 {
     save::model::TerrainGrid g = flat_grid(3, 1, 2);
-    const TileStroke s = begin_tile_stroke(g, 0, 0, 2, 0, TilePart::Whole);
-    shape_tiles(g, s, TileShaping::Free, 1, [](save::model::Tile t) { return t.col != 1; });
+    const TileStroke s = begin_tile_stroke(&g, 0, 0, 2, 0, TilePart::Whole);
+    shape_tiles(&g, &s, TileShaping::Free, 1, [](save::model::Tile t) { return t.col != 1; });
     CHECK(g.at(0, 0).corners[0] == 3);
     CHECK(g.at(1, 0).corners == kLevelTwo);
     CHECK(g.at(2, 0).corners[0] == 3);
 
     // Refused part of the way through the stroke, a tile stays where it had got to.
-    shape_tiles(g, s, TileShaping::Free, 2, [](save::model::Tile t) { return t.col != 2; });
+    shape_tiles(&g, &s, TileShaping::Free, 2, [](save::model::Tile t) { return t.col != 2; });
     CHECK(g.at(0, 0).corners[0] == 4);
     CHECK(g.at(2, 0).corners[0] == 3);
 }
@@ -104,12 +108,12 @@ TEST_CASE("marks outline whole tiles, one edge, or cross one corner")
 {
     const save::model::TerrainGrid g = flat_grid(3, 3, 2);
     TerrainMesh mesh;
-    tile_marks(mesh, g, 0, 0, 1, 1, TilePart::Whole, glm::vec4(1));
+    tile_marks(&mesh, &g, 0, 0, 1, 1, TilePart::Whole, glm::vec4(1));
     CHECK(mesh.vertices.size() == 4 * 4 * kStripVertices);
     mesh = { };
-    tile_marks(mesh, g, 1, 1, 1, 1, TilePart::Near, glm::vec4(1));
+    tile_marks(&mesh, &g, 1, 1, 1, 1, TilePart::Near, glm::vec4(1));
     CHECK(mesh.vertices.size() == kStripVertices);
     mesh = { };
-    tile_marks(mesh, g, 1, 1, 1, 1, TilePart::FarRight, glm::vec4(1));
+    tile_marks(&mesh, &g, 1, 1, 1, 1, TilePart::FarRight, glm::vec4(1));
     CHECK(mesh.vertices.size() == 2 * kStripVertices);
 }

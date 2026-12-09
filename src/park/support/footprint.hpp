@@ -83,6 +83,6 @@ namespace rct3::park::support
 
     /// What `item` asks for, or offers to columns from above; nothing when columns pass by it, as they do by
     /// items with no footprint and those flagged for it.
-    [[nodiscard]] std::optional<SupportFootprint> support_footprint(const ovl::SceneryItem& item);
+    [[nodiscard]] std::optional<SupportFootprint> support_footprint(const ovl::SceneryItem* item);
 
 } // namespace rct3::park::support

@@ -233,7 +233,7 @@ namespace rct3::scene::track
             {
                 for (const rct3::park::track::PieceShape& p : c->pieces)
                 {
-                    if (p.use != use || !rct3::park::track::lists_piece(*rules, p.record.name))
+                    if (p.use != use || !rct3::park::track::lists_piece(rules, p.record.name))
                         continue;
                     ui::screens::build::NamedPiece n = shown_as(p);
                     if (std::ranges::none_of(list, [&](const ListedPiece& l) { return same(l.shown, n); }))
@@ -276,7 +276,7 @@ namespace rct3::scene::track
             const rct3::park::track::PieceCatalogue* c = catalogue(b);
             if (c == nullptr || !b->tip)
                 return v;
-            const rct3::park::track::ChoiceOptions o = rct3::park::track::choice_options(c->pieces, b->candidates, b->choice);
+            const rct3::park::track::ChoiceOptions o = rct3::park::track::choice_options(c->pieces, b->candidates, &b->choice);
             const bool by_shape = !b->choice.named.has_value();
             for (i32 curve = -rct3::park::track::kCurveSizes; curve <= rct3::park::track::kCurveSizes; ++curve)
                 v.curves.at(rct3::park::track::curve_index(curve)) = state_of(by_shape && curve == b->choice.curve, o.curves.at(rct3::park::track::curve_index(curve)));
@@ -402,7 +402,7 @@ namespace rct3::scene::track
     units::Money piece_price(const park::ParkScene* scene, save::model::RideIndex ride, const rct3::park::track::PieceShape* shape, const save::model::PlacedObject* object)
     {
         const units::Money rate = ride.value < scene->track_rules.size() ? scene->track_rules[ride.value].height_rate : units::Money { };
-        return rct3::park::track::raised_cost(units::Money { shape->record.cost }, rate, *object, scene->models, scene->grid);
+        return rct3::park::track::raised_cost(units::Money { shape->record.cost }, rate, object, &scene->models, &scene->grid);
     }
 
     units::Money track_cost(park::ParkScene* scene, save::model::RideIndex ride, const ui::InterfaceAssets* assets)
@@ -433,13 +433,13 @@ namespace rct3::scene::track
             return false;
         // The first overlay the ride's file names that holds pieces.
         std::optional<std::string> pieces;
-        for (std::string named : rct3::park::track::named_overlays(*overlay, item->overlay))
+        for (std::string named : rct3::park::track::named_overlays(&*overlay, item->overlay))
         {
             if (scene->building.catalogues.contains(named))
                 pieces = std::move(named);
             else if (const auto found = assets->install->find(std::format("{}.common.ovl", named)))
             {
-                if (auto loaded = rct3::park::track::load_piece_catalogue(*found, named); loaded && !loaded->pieces.empty())
+                if (auto loaded = rct3::park::track::load_piece_catalogue(&*found, named); loaded && !loaded->pieces.empty())
                 {
                     scene->building.catalogues.emplace(named, std::move(*loaded));
                     pieces = std::move(named);
@@ -460,7 +460,7 @@ namespace rct3::scene::track
         const save::model::PlacedObject panel { .symbol = item->fence, .overlay = item->fence_overlay };
         if (!item->fence.empty() && load_object_model(scene, &scene->placing.models, assets, &panel))
             for (usize i = 0; i < begin.fence_colours.size(); ++i)
-                begin.fence_colours[i] = static_cast<u8>(scene->models.at(rct3::park::object::model_key(panel)).default_colours[i]);
+                begin.fence_colours[i] = static_cast<u8>(scene->models.at(rct3::park::object::model_key(&panel)).default_colours[i]);
         TrackBuilding::Begun begun { .item = item->symbol, .pieces = *pieces, .file = *file, .trains = { }, .train = { } };
         // One train of the first the ride's file lists, seated as its car models are; its window changes them
         // until it opens.
@@ -517,7 +517,7 @@ namespace rct3::scene::track
             logging::logger("park").info("new {} runs {}, lift {} m/s", begun->item, begun->train, ride.options.lift_speed.value);
         // The simulation takes it on once its entrance and exit are placed beside its station (ride_placing.hpp).
         scene->track_rules.resize(scene->rides.rides.size());
-        scene->track_rules[index.value] = rct3::park::track::load_track_rules(begun->file, ride.base.symbol);
+        scene->track_rules[index.value] = rct3::park::track::load_track_rules(&begun->file, ride.base.symbol);
         scene->courses.resize(scene->rides.rides.size());
         logging::logger("park").info("new {} built from {}", begun->item, begun->pieces);
         const bool opened = open_track_building(scene, index, begun->pieces, assets);
@@ -548,14 +548,14 @@ namespace rct3::scene::track
         {
             if (size.x <= 0 || size.y <= 0)
                 return false;
-            const rct3::park::Ray ray = rct3::park::view_ray(scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
+            const rct3::park::Ray ray = rct3::park::view_ray(&scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
             if (scene->pick_boxes_of != scene->objects.size())
                 place_objects(scene);
             // Only its pieces, not its doors or platforms.
             std::unordered_set<u64> pieces;
             for (const save::model::TrackPiece& p : ride.track->pieces)
                 pieces.insert(p.scenery);
-            const auto hit = rct3::park::object::pick_object(ray, scene->pick_boxes, scene->grid, [&](usize i) { return !scene->objects[i].hidden && pieces.contains(scene->objects[i].id); });
+            const auto hit = rct3::park::object::pick_object(ray, scene->pick_boxes, &scene->grid, [&](usize i) { return !scene->objects[i].hidden && pieces.contains(scene->objects[i].id); });
             const auto piece = hit ? std::ranges::find(ride.track->pieces, scene->objects[hit->index].id, &save::model::TrackPiece::scenery) : ride.track->pieces.end();
             if (piece == ride.track->pieces.end())
                 return false;
@@ -563,19 +563,19 @@ namespace rct3::scene::track
             // shortcut: only the last stretch's far end is built on, upgrade by building on from the end clicked.
             const usize index = static_cast<usize>(piece - ride.track->pieces.begin());
             const auto laid = laid_piece(c, &*piece);
-            b.selected = laid && rct3::park::track::piece_neighbours(*ride.track, index) ? std::optional(index) : std::nullopt;
+            b.selected = laid && rct3::park::track::piece_neighbours(&*ride.track, index) ? std::optional(index) : std::nullopt;
             b.complaint.clear();
             if (!b.selected)
                 use_split(scene, &b, b.split);
             else if (b.split != rct3::park::track::SplitState::None)
-                b.split = rct3::park::track::split_of(c->pieces[laid->index].record);
+                b.split = rct3::park::track::split_of(&c->pieces[laid->index].record);
             if (b.selected)
             {
                 // Building steps on toward the end of the piece nearer the click.
                 const save::model::PlacedObject& o = scene->objects[hit->index];
                 const rct3::park::track::PieceShape& shape = c->pieces[laid->index];
                 const glm::vec3 point = ray.origin + ray.direction * hit->distance;
-                b.selected_back = glm::length(point - rct3::park::track::start_of(o, shape, laid->reversed, scene->grid).position) < glm::length(point - rct3::park::track::tip_of(o, shape, laid->reversed, scene->grid).position);
+                b.selected_back = glm::length(point - rct3::park::track::start_of(&o, &shape, laid->reversed, &scene->grid).position) < glm::length(point - rct3::park::track::tip_of(&o, &shape, laid->reversed, &scene->grid).position);
                 b.choice = rct3::park::track::choice_of(c->pieces, *laid);
             }
             refresh(scene, &b, assets);
@@ -603,7 +603,7 @@ namespace rct3::scene::track
             const auto of = scene->attractions.find(o.id);
             return of == scene->attractions.end() || of->second != rct3::park::AttractionRef::of(*b.ride);
         });
-        const rct3::park::path::SolidTiles standing = rct3::park::path::solid_tiles(others, scene->models, scene->grid);
+        const rct3::park::path::SolidTiles standing = rct3::park::path::solid_tiles(others, &scene->models, &scene->grid);
         // Laid in the design's own order, piece after piece from the first where the ghost is, until one would
         // clash with what stands, as a piece built by hand would.
         simulation::actions::LayDesign lay { .ride = ride.base.id };
@@ -614,7 +614,7 @@ namespace rct3::scene::track
                 auto placed = design_piece(c, design, i, &b.ghost->object, &scene->grid);
                 if (!placed || !load_object_model(scene, &b.models, assets, &placed->object) || clashes(scene, &standing, &placed->object))
                     break;
-                b.picked = rct3::park::track::LaidPiece { static_cast<usize>(&*rct3::park::track::shape_named(*c, design[i].symbol) - c->pieces.data()), design[i].reversed };
+                b.picked = rct3::park::track::LaidPiece { static_cast<usize>(&*rct3::park::track::shape_named(c, design[i].symbol) - c->pieces.data()), design[i].reversed };
                 lay.pieces.push_back(laid_now(&b, &c->pieces[b.picked->index], &placed->object));
             }
             else
@@ -691,7 +691,8 @@ namespace rct3::scene::track
             return false;
         // Its platforms' pieces are read for the actions that build them.
         (void)platform_names(&b, simulation::actions::platform_file(scene->rides.rides[ride.value].platform_style, scene->rides.rides[ride.value].platform_type), &*assets->install);
-        rct3::park::track::shape_for_ride(b.catalogues.at(overlay).pieces, ride.value < scene->track_rules.size() ? scene->track_rules[ride.value] : rct3::park::track::TrackRules { });
+        const auto track_rules_2 = ride.value < scene->track_rules.size() ? scene->track_rules[ride.value] : rct3::park::track::TrackRules { };
+        rct3::park::track::shape_for_ride(&b.catalogues.at(overlay).pieces, &track_rules_2);
         // Golf paths are never banked, and their pieces list the path's edges either way round, which reads as
         // upside down against the station.
         if (scene->rides.rides[ride.value].mode == save::model::OperatingMode::MiniGolf)
@@ -1066,7 +1067,7 @@ namespace rct3::scene::track
         {
             // The pointer off the ground, say over the panel, leaves the first piece where it was aimed. With Shift held
             // the piece stays on its tile and rises or sinks with the pointer, as scenery does.
-            const auto ray = !input.over_interface && size.x > 0 && size.y > 0 ? std::optional(rct3::park::view_ray(scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y })) : std::nullopt;
+            const auto ray = !input.over_interface && size.x > 0 && size.y > 0 ? std::optional(rct3::park::view_ray(&scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y })) : std::nullopt;
             if (!input.shift || !b.ghost || !ray)
                 b.lift.reset();
             if (b.lift)
@@ -1079,7 +1080,7 @@ namespace rct3::scene::track
             }
             else if (input.shift && b.ghost && ray)
             {
-                if (const auto distance = rct3::park::object::ground_hit(*ray, scene->grid))
+                if (const auto distance = rct3::park::object::ground_hit(*ray, &scene->grid))
                     b.lift = TrackBuilding::Lift { ray->origin + ray->direction * *distance, b.ghost->object.base_height.value_or(0) };
             }
             else if (const auto pointed = ray ? ground_tile(scene, at, size) : std::nullopt; pointed && pointed != b.aim)
@@ -1124,7 +1125,7 @@ namespace rct3::scene::track
                 case Named:
                 {
                     const rct3::park::track::TrackRules rules = b.ride->value < scene->track_rules.size() ? scene->track_rules[b.ride->value] : rct3::park::track::TrackRules { };
-                    const rct3::park::track::ChoiceOptions options = rct3::park::track::choice_options(c->pieces, b.candidates, b.choice);
+                    const rct3::park::track::ChoiceOptions options = rct3::park::track::choice_options(c->pieces, b.candidates, &b.choice);
                     const std::vector<ListedPiece> list = listed_pieces(&*assets->strings, c, &rules, &options);
                     if (event->index < list.size() && list[event->index].laid)
                         b.choice.named = list[event->index].laid;
@@ -1179,7 +1180,7 @@ namespace rct3::scene::track
         }
         if (b.completing)
         {
-            if (const auto found = rct3::park::track::search_on(*b.completing, kCompletionTriesPerFrame))
+            if (const auto found = rct3::park::track::search_on(&*b.completing, kCompletionTriesPerFrame))
             {
                 if (*found)
                     b.proposed = **found;
@@ -1220,24 +1221,24 @@ namespace rct3::scene::track
                 train->ghost = true;
                 train->running = true;
                 train->speed = train->splash_out ? 0 : train->station_speed; // Sent off by the station, as the park sends a train; a slide's car is eased off
-                rct3::park::track::stand_train(*course, ghost.trains.front(), scene->car_fits.at(*b.ride), train->start);
+                rct3::park::track::stand_train(&*course, &ghost.trains.front(), scene->car_fits.at(*b.ride), train->start);
                 const rct3::park::ride::RideCars cars = rct3::park::ride::ride_cars(std::span(&ghost, 1), 0);
                 park::load_car_models(scene, &*assets->install, &cars);
-                if (const auto model = cars.pieces.empty() ? scene->models.end() : scene->models.find(rct3::park::object::model_ref(cars.pieces.front())); model != scene->models.end())
+                if (const auto model = cars.pieces.empty() ? scene->models.end() : scene->models.find(rct3::park::object::model_ref(&cars.pieces.front())); model != scene->models.end())
                 {
                     simulation::TrainKind kind;
                     for (usize i = 0; i < cars.pieces.size(); ++i)
-                        if (const auto piece = scene->models.find(rct3::park::object::model_ref(cars.pieces[i])); piece != scene->models.end() && cars.designs[i].slot < kind.designs.size())
+                        if (const auto piece = scene->models.find(rct3::park::object::model_ref(&cars.pieces[i])); piece != scene->models.end() && cars.designs[i].slot < kind.designs.size())
                             kind.designs[cars.designs[i].slot] = simulation::CarTraits { .mass = units::Mass { piece->second.mass } };
                     park::fit_car(&*train, &model->second, simulation::train_mass(kind, ghost.trains.front()), b.ride->value < scene->track_rules.size() ? &scene->track_rules[b.ride->value] : nullptr);
                 }
                 TrackBuilding::GhostTrain& t = b.test.emplace(TrackBuilding::GhostTrain { .train = *train, .spots = cars.spots, .stood_at = ghost.trains.front().distance.value });
                 for (const save::model::PlacedObject& car : cars.pieces)
                     t.stood.push_back(cars.fitted.at(car.id));
-                t.meshes = rct3::park::moving_meshes(cars.pieces, scene->models, scene->grid);
+                t.meshes = rct3::park::moving_meshes(cars.pieces, &scene->models, &scene->grid);
                 for (usize i = 0; i < cars.pieces.size(); ++i)
-                    if (const auto model = scene->models.find(rct3::park::object::model_ref(cars.pieces[i])); model != scene->models.end())
-                        t.joints.insert(t.joints.end(), rct3::park::object::pieces_apart(model->second), i);
+                    if (const auto model = scene->models.find(rct3::park::object::model_ref(&cars.pieces[i])); model != scene->models.end())
+                        t.joints.insert(t.joints.end(), rct3::park::object::pieces_apart(&model->second), i);
                 for (auto* vertices : { &t.meshes.mesh.vertices, &t.meshes.own })
                     for (rct3::park::GroundVertex& v : *vertices)
                         v.colour *= kGhostTint;
@@ -1287,7 +1288,7 @@ namespace rct3::scene::track
             std::vector<glm::mat4> places;
             for (usize i = 0; i < t.stood.size(); ++i)
             {
-                glm::mat4 place = rct3::park::track::moved_along(*course, t.stood[i], { t.spots[i].front_wheels, t.spots[i].rear_wheels }, t.train.at - t.stood_at);
+                glm::mat4 place = rct3::park::track::moved_along(&*course, &t.stood[i], { t.spots[i].front_wheels, t.spots[i].rear_wheels }, t.train.at - t.stood_at);
                 if (t.train.splashed)
                     place = t.train.flight ? simulation::flown(*t.train.flight, place) : glm::mat4(0.0f); // Off a pool slide's end, flying on and afloat till gone
                 // Crashed, each car flies and tumbles as its wreck does, and is gone with it.
@@ -1305,10 +1306,10 @@ namespace rct3::scene::track
                 const glm::mat4 place = places[car];
                 places.push_back(place);
             }
-            rct3::park::move_meshes(t.meshes, places);
+            rct3::park::move_meshes(&t.meshes, places);
         }
         if (b.completing)
-            show_way(scene, &b, assets, rct3::park::track::nearest_way(*b.completing));
+            show_way(scene, &b, assets, rct3::park::track::nearest_way(&*b.completing));
         else if (!b.proposed.empty())
             show_way(scene, &b, assets, b.proposed);
         ghost_textures(device, scene, &b.ghost_mesh);
@@ -1324,12 +1325,12 @@ namespace rct3::scene::track
             if (b.preview_item != alone.symbol)
             {
                 const std::array<save::model::PlacedObject, 1> one { alone };
-                scene->placing.preview_mesh = rct3::park::object::object_mesh(one, scene->models, scene->grid);
+                scene->placing.preview_mesh = rct3::park::object::object_mesh(one, &scene->models, &scene->grid);
                 ghost_textures(device, scene, &scene->placing.preview_mesh);
                 scene->placing.preview_bones.clear();
                 b.preview_item = alone.symbol;
             }
-            scene->placing.preview_camera = rct3::park::framed(rct3::park::object::object_corners(alone, scene->models, scene->grid, scene->fitted), kPreviewTurn * scene->clock, kPreviewPitch, kPreviewClosest);
+            scene->placing.preview_camera = rct3::park::framed(rct3::park::object::object_corners(&alone, &scene->models, &scene->grid, &scene->fitted), kPreviewTurn * scene->clock, kPreviewPitch, kPreviewClosest);
             const auto currency_4 = ui::currency(&*assets->strings, currency);
             price = ui::money_text(&currency_4, b.ghost_cost);
         }
@@ -1481,7 +1482,7 @@ namespace rct3::scene::track
         const TrackBuilding& b = scene->building;
         if (!b.ride || !b.ghost || !b.tip)
             return { };
-        return rct3::park::track_arrows(*b.tip, b.ghost->next, !b.backward);
+        return rct3::park::track_arrows(&*b.tip, &b.ghost->next, !b.backward);
     }
 
     void draw_track_ghost(render::Device* device, const park::ParkScene* scene, glm::mat4 transform, const render::SceneLight* light)
@@ -1505,7 +1506,7 @@ namespace rct3::scene::track
             return out;
         for (const save::model::TrackPiece& piece : scene->rides.rides[ride.value].track->pieces)
         {
-            const auto shape = rct3::park::track::shape_named(*c, piece.symbol);
+            const auto shape = rct3::park::track::shape_named(&*c, piece.symbol);
             if (piece.platform || (shape && (shape->record.flags & rct3::park::track::kPieceStation) != 0))
                 out.push_back(piece);
         }

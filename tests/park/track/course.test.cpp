@@ -36,11 +36,11 @@ namespace
 TEST_CASE("a course finds points along its length, and round again when closed")
 {
     park::track::TrackCourse c = corner();
-    check_near(park::track::course_point(c, 15), { 10, 0, 5 });
-    check_near(park::track::course_direction(c, 15), { 0, 0, 1 });
-    check_near(park::track::course_point(c, 25), { 10, 0, 10 }); // Held at the end of an open course
+    check_near(park::track::course_point(&c, 15), { 10, 0, 5 });
+    check_near(park::track::course_direction(&c, 15), { 0, 0, 1 });
+    check_near(park::track::course_point(&c, 25), { 10, 0, 10 }); // Held at the end of an open course
     c.closed = true;
-    check_near(park::track::course_point(c, 25), { 5, 0, 0 });
+    check_near(park::track::course_point(&c, 25), { 5, 0, 0 });
 }
 
 TEST_CASE("a car moved along a course keeps its place off the track and turns with it")
@@ -48,8 +48,8 @@ TEST_CASE("a car moved along a course keeps its place off the track and turns wi
     const park::track::TrackCourse c = corner();
     // Kept 2 above the track with its wheels at 4 and 6 along, facing +x (its model faces +z).
     const glm::mat4 saved = glm::rotate(glm::translate(glm::mat4(1.0f), { 5, 2, 0 }), glm::radians(90.0f), { 0, 1, 0 });
-    check_near(glm::vec3(park::track::moved_along(c, saved, { 6, 4 }, 0)[3]), { 5, 2, 0 });
-    const glm::mat4 moved = park::track::moved_along(c, saved, { 6, 4 }, 10);
+    check_near(glm::vec3(park::track::moved_along(&c, &saved, { 6, 4 }, 0)[3]), { 5, 2, 0 });
+    const glm::mat4 moved = park::track::moved_along(&c, &saved, { 6, 4 }, 10);
     check_near(glm::vec3(moved[3]), { 10, 2, 5 });
     check_near(glm::vec3(moved * glm::vec4(0, 0, 1, 0)), { 0, 0, 1 }); // Its front now faces along z
     check_near(glm::vec3(moved * glm::vec4(0, 1, 0, 0)), { 0, 1, 0 });
@@ -62,7 +62,7 @@ TEST_CASE("a train stands nose to tail back from its front, its wheels on the tr
     train.cars.resize(3);
     // A car 2 long, its wheels 0.5 and 1.5 behind its front and 1 below its middle; the last fits as the second.
     const std::array fits { park::object::CarFit { .length = 2, .front_wheels = 0.5f, .rear_wheels = 1.5f, .on_track = { 0, -1, 0 } }, park::object::CarFit { .length = 3, .front_wheels = 1, .rear_wheels = 2, .on_track = { 0, 0, -0.5f } } };
-    park::track::stand_train(c, train, fits, 8);
+    park::track::stand_train(&c, &train, fits, 8);
     CHECK(train.distance.value == 8);
     CHECK(train.length.value == 8);
     const save::model::Car& first = train.cars[0];
@@ -92,7 +92,7 @@ TEST_CASE("a link couples a train's cars, reaching along the track from where on
     const park::object::CarFit car { .length = 2, .front_wheels = 0.5f, .rear_wheels = 1.5f, .on_track = { 0, 0, 1 }, .link_front = 0.25f, .link_rear = 1.75f, .link_height = 0.5f, .link = false };
     const park::object::CarFit link { .length = 1, .front_wheels = 0, .rear_wheels = 1, .on_track = { 0, 0, 0 }, .link_front = 0, .link_rear = 1, .link_height = 0.2f, .link = true };
     const std::array fits { car, link, car };
-    park::track::stand_train(c, train, fits, 8);
+    park::track::stand_train(&c, &train, fits, 8);
     // The link from 6.25 to 5.25 along, so the car behind's front is 0.25 further on, at 5.5; its ends at the height the
     // cars couple at.
     CHECK(train.cars[1].distance.value == 6);
@@ -114,15 +114,15 @@ TEST_CASE("a car points from its rear wheels to its front ones, and leans with t
     c.kinds.push_back(park::track::CourseKind::Plain);
     const glm::vec3 leaning = glm::normalize(glm::vec3 { 1, 1, 0 });
     c.ups = { { 0, 1, 0 }, { 0, 1, 0 }, leaning, leaning };
-    check_near(park::track::course_up(c, 25), leaning);
+    check_near(park::track::course_up(&c, 25), leaning);
     // Kept flat on the track with its wheels at 4 and 6 along, facing +x.
     const glm::mat4 saved = glm::rotate(glm::translate(glm::mat4(1.0f), { 5, 0, 0 }), glm::radians(90.0f), { 0, 1, 0 });
     // Straddling the corner, it stands on the line between its wheels rather than on the bend.
-    const glm::mat4 straddling = park::track::moved_along(c, saved, { 6, 4 }, 5);
+    const glm::mat4 straddling = park::track::moved_along(&c, &saved, { 6, 4 }, 5);
     check_near(glm::vec3(straddling[3]), { 9.5f, 0, 0.5f });
     check_near(glm::vec3(straddling * glm::vec4(0, 0, 1, 0)), glm::normalize(glm::vec3 { 1, 0, 1 }));
     // Both wheels on the banked stretch: it leans as the track does.
-    const glm::mat4 banked = park::track::moved_along(c, saved, { 6, 4 }, 16);
+    const glm::mat4 banked = park::track::moved_along(&c, &saved, { 6, 4 }, 16);
     check_near(glm::vec3(banked[3]), { 10, 0, 11 });
     check_near(glm::vec3(banked * glm::vec4(0, 1, 0, 0)), leaning);
     check_near(glm::vec3(banked * glm::vec4(0, 0, 1, 0)), { 0, 0, 1 });
@@ -135,15 +135,16 @@ TEST_CASE("station runs are measured from one end of the station to the other, j
     c.points.resize(6);
     c.distance = { 0, 4, 10, 12, 15, 20 };
     c.kinds = { K::Station, K::Plain, K::Station, K::Station, K::Plain, K::Plain };
-    CHECK(park::track::station_runs(c) == std::vector<f32> { 4, 5 });
+    CHECK(park::track::station_runs(&c) == std::vector<f32> { 4, 5 });
     c.closed = true;
-    CHECK(park::track::station_runs(c) == std::vector<f32> { 4, 5 });
+    CHECK(park::track::station_runs(&c) == std::vector<f32> { 4, 5 });
     // The last stretch is a station too: on a closed course it runs on into the first.
     c.kinds = { K::Station, K::Plain, K::Plain, K::Plain, K::Station, K::Plain };
-    CHECK(park::track::station_runs(c) == std::vector<f32> { 9 });
+    CHECK(park::track::station_runs(&c) == std::vector<f32> { 9 });
     c.closed = false;
-    CHECK(park::track::station_runs(c) == std::vector<f32> { 4, 5 });
-    CHECK(park::track::station_runs(corner()).empty());
+    CHECK(park::track::station_runs(&c) == std::vector<f32> { 4, 5 });
+    const auto track_course = corner();
+    CHECK(park::track::station_runs(&track_course).empty());
 }
 
 TEST_CASE("an arm holds each piece's angles at its middle and turns evenly between them")
@@ -155,15 +156,15 @@ TEST_CASE("an arm holds each piece's angles at its middle and turns evenly betwe
     c.closed = true;
     using A = park::track::ArmAngles;
     const std::vector<std::optional<A>> held { A { 0, 0, 0, 0 }, A { 100, 10, -20, 40 }, std::nullopt, A { 20, 0, 0, 0 } };
-    CHECK(park::track::arm_angles_at(c, held, 15) == A { 100, 10, -20, 40 });
-    CHECK(park::track::arm_angles_at(c, held, 10) == A { 50, 5, -10, 20 });
+    CHECK(park::track::arm_angles_at(&c, held, 15) == A { 100, 10, -20, 40 });
+    CHECK(park::track::arm_angles_at(&c, held, 10) == A { 50, 5, -10, 20 });
     // Beside a piece that holds none, the car takes the angles of the one that does.
-    CHECK(park::track::arm_angles_at(c, held, 22) == A { 100, 10, -20, 40 });
-    CHECK(park::track::arm_angles_at(c, held, 28) == A { 20, 0, 0, 0 });
+    CHECK(park::track::arm_angles_at(&c, held, 22) == A { 100, 10, -20, 40 });
+    CHECK(park::track::arm_angles_at(&c, held, 28) == A { 20, 0, 0, 0 });
     // Round the end of the circuit, from the last middle to the first.
-    CHECK(park::track::arm_angles_at(c, held, 0) == A { 10, 0, 0, 0 });
-    CHECK(park::track::arm_angles_at(c, held, 40) == A { 10, 0, 0, 0 });
-    CHECK_FALSE(park::track::arm_angles_at(c, std::vector<std::optional<A>>(4), 12));
+    CHECK(park::track::arm_angles_at(&c, held, 0) == A { 10, 0, 0, 0 });
+    CHECK(park::track::arm_angles_at(&c, held, 40) == A { 10, 0, 0, 0 });
+    CHECK_FALSE(park::track::arm_angles_at(&c, std::vector<std::optional<A>>(4), 12));
 }
 
 TEST_CASE("as many trains run as fill half the course with gaps between them, within its kind's and its blocks' limits, and always one")
@@ -174,15 +175,16 @@ TEST_CASE("as many trains run as fill half the course with gaps between them, wi
     c.kinds.push_back(park::track::CourseKind::Plain);
     // Trains of two cars 3 and 5 long take 8, and 10 with the gap after them: five fill the 50 of half the course.
     const std::array fits { park::object::CarFit { .length = 3 }, park::object::CarFit { .length = 5 } };
-    CHECK(park::track::trains_fitting(c, fits, false, std::nullopt) == 5);
-    CHECK(park::track::trains_fitting(corner(), fits, false, std::nullopt) == 1);
+    CHECK(park::track::trains_fitting(&c, fits, false, std::nullopt) == 5);
+    const auto track_course = corner();
+    CHECK(park::track::trains_fitting(&track_course, fits, false, std::nullopt) == 1);
     // Its kind may set fewer.
-    CHECK(park::track::trains_fitting(c, fits, false, 3u) == 3);
+    CHECK(park::track::trains_fitting(&c, fits, false, 3u) == 3);
     // Kept a block apart, one fewer than its blocks: a station and a block brake make two.
     c.kinds = { park::track::CourseKind::Station, park::track::CourseKind::Plain, park::track::CourseKind::BlockBrake, park::track::CourseKind::Plain };
-    CHECK(park::track::trains_fitting(c, fits, true, std::nullopt) == 1);
+    CHECK(park::track::trains_fitting(&c, fits, true, std::nullopt) == 1);
     c.kinds = { park::track::CourseKind::Station, park::track::CourseKind::Chain, park::track::CourseKind::BlockBrake, park::track::CourseKind::Plain };
-    CHECK(park::track::trains_fitting(c, fits, true, std::nullopt) == 2);
+    CHECK(park::track::trains_fitting(&c, fits, true, std::nullopt) == 2);
 }
 
 TEST_CASE("several trains stand at the stations first, then queued behind them or a block apart")
@@ -200,16 +202,16 @@ TEST_CASE("several trains stand at the stations first, then queued behind them o
     c.kinds[3] = park::track::CourseKind::Chain;
     c.kinds[5] = park::track::CourseKind::Station;
     // One at each station from the first; then queued 8 + 2 behind each in turn.
-    CHECK(park::track::train_fronts(c, 10, 8, 2, false) == std::vector<f32> { 10, 60 });
-    CHECK(park::track::train_fronts(c, 10, 8, 4, false) == std::vector<f32> { 10, 60, 0, 50 });
+    CHECK(park::track::train_fronts(&c, 10, 8, 2, false) == std::vector<f32> { 10, 60 });
+    CHECK(park::track::train_fronts(&c, 10, 8, 4, false) == std::vector<f32> { 10, 60, 0, 50 });
     // Behind the second station only 20 m to the lift top: room for two. Behind the first, 50 to the second: five.
     // The lift top then takes what is left, back to the first station's end.
-    CHECK(park::track::train_fronts(c, 10, 8, 9, false).size() == 9);
-    CHECK(park::track::train_fronts(c, 10, 8, 20, false).size() == 2 + 5 + 3);
+    CHECK(park::track::train_fronts(&c, 10, 8, 9, false).size() == 9);
+    CHECK(park::track::train_fronts(&c, 10, 8, 20, false).size() == 2 + 5 + 3);
     // A block apart, one at each block end: the stations, then the lift top.
-    CHECK(park::track::train_fronts(c, 10, 8, 5, true) == std::vector<f32> { 10, 60, 40 });
+    CHECK(park::track::train_fronts(&c, 10, 8, 5, true) == std::vector<f32> { 10, 60, 40 });
     // Starting from the second station puts the first train there.
-    CHECK(park::track::train_fronts(c, 60, 8, 2, false) == std::vector<f32> { 60, 10 });
+    CHECK(park::track::train_fronts(&c, 60, 8, 2, false) == std::vector<f32> { 60, 10 });
 }
 
 TEST_CASE("a train as long as its station stands in it, and the next waits at the block end behind it")
@@ -226,9 +228,9 @@ TEST_CASE("a train as long as its station stands in it, and the next waits at th
     c.kinds[0] = park::track::CourseKind::Station;
     c.kinds[3] = park::track::CourseKind::Chain;
     c.kinds[9] = park::track::CourseKind::BlockBrake;
-    CHECK(park::track::train_fronts(c, 10, 10, 2, true) == std::vector<f32> { 10, 0 });
+    CHECK(park::track::train_fronts(&c, 10, 10, 2, true) == std::vector<f32> { 10, 0 });
     // A third goes on back round, to the lift top.
-    CHECK(park::track::train_fronts(c, 10, 10, 3, true) == std::vector<f32> { 10, 0, 40 });
+    CHECK(park::track::train_fronts(&c, 10, 10, 3, true) == std::vector<f32> { 10, 0, 40 });
 }
 
 TEST_CASE("a train has as many cars as fit along its shortest station, within what its kind allows")
@@ -237,11 +239,11 @@ TEST_CASE("a train has as many cars as fit along its shortest station, within wh
     c.kinds = { park::track::CourseKind::Station, park::track::CourseKind::Plain, park::track::CourseKind::Plain };
     // A front car 3 long and the others 2 each: four take 9 of the station's 10.
     const std::array lengths { 3.0f, 5.0f, 7.0f, 9.0f, 11.0f, 13.0f };
-    CHECK(park::track::cars_fitting(c, lengths, 1) == 4);
-    CHECK(park::track::cars_fitting(c, std::span(lengths).first(3), 1) == 3);
-    CHECK(park::track::cars_fitting(c, lengths, 5) == 0);
+    CHECK(park::track::cars_fitting(&c, lengths, 1) == 4);
+    CHECK(park::track::cars_fitting(&c, std::span(lengths).first(3), 1) == 3);
+    CHECK(park::track::cars_fitting(&c, lengths, 5) == 0);
     c.kinds[0] = park::track::CourseKind::Plain;
-    CHECK(park::track::cars_fitting(c, lengths, 1) == 6);
+    CHECK(park::track::cars_fitting(&c, lengths, 1) == 6);
 }
 
 TEST_CASE("a track in several stretches runs along the first one with a station")
@@ -272,7 +274,9 @@ TEST_CASE("a track in several stretches runs along the first one with a station"
     }
     track.segments = { { .first_piece = 0, .piece_count = 2 }, { .first_piece = 2, .piece_count = 2, .closed = true } };
     const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Station" ? station : plain; };
-    const auto course = park::track::track_course(ride, objects, { }, grid, { }, shape_of);
+    const park::object::Fitted fitted;
+    const park::object::ObjectModels object_models;
+    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
     REQUIRE(course);
     CHECK(course->first_piece == 2);
     CHECK(course->piece_starts.size() == 2);
@@ -280,7 +284,7 @@ TEST_CASE("a track in several stretches runs along the first one with a station"
     CHECK(course->kinds.front() == park::track::CourseKind::Station);
     // Without a station anywhere, the first stretch.
     track.pieces[2].symbol = "Plain";
-    const auto bare = park::track::track_course(ride, objects, { }, grid, { }, shape_of);
+    const auto bare = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
     REQUIRE(bare);
     CHECK(bare->first_piece == 0);
     CHECK(!bare->closed);
@@ -303,7 +307,9 @@ TEST_CASE("a piece is as long along the course as the mean of its rails, and car
         s.nodes = { { .position = { 2, 0, z }, .tangent_out = { -4.0f / 3, 0, 0 } }, { .position = { -2, 0, z }, .tangent_in = { 4.0f / 3, 0, 0 } } };
         return s;
     };
-    const auto line = park::track::middle_line(rail(-0.5f, 4.5f), rail(0.5f, 5.5f));
+    const auto spline_2 = rail(0.5f, 5.5f);
+    const auto spline = rail(-0.5f, 4.5f);
+    const auto line = park::track::middle_line(&spline, &spline_2);
     REQUIRE(line);
     CHECK(line->length == doctest::Approx(5));
     park::track::PieceShape piece;
@@ -322,20 +328,22 @@ TEST_CASE("a piece is as long along the course as the mean of its rails, and car
         p.scenery = o.id;
     }
     const auto shape_of = [&](const save::model::TrackPiece&, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return piece; };
-    const auto course = park::track::track_course(ride, objects, { }, grid, { }, shape_of);
+    const park::object::Fitted fitted;
+    const park::object::ObjectModels object_models;
+    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
     REQUIRE(course);
     REQUIRE(course->piece_starts.size() == 2);
     CHECK(course->piece_starts[1] == doctest::Approx(5));
     CHECK(course->length() == doctest::Approx(10));
     // Halfway along the first piece by its length is halfway along its drawn line.
-    const glm::vec3 start = park::track::course_point(*course, 0);
-    const glm::vec3 end = park::track::course_point(*course, 5);
-    check_near(park::track::course_point(*course, 2.5f), (start + end) / 2.0f);
+    const glm::vec3 start = park::track::course_point(&*course, 0);
+    const glm::vec3 end = park::track::course_point(&*course, 5);
+    check_near(park::track::course_point(&*course, 2.5f), (start + end) / 2.0f);
     // A car with its wheels 1.25 either side of 2.5 along stands there.
     save::model::Train train;
     train.cars.resize(1);
     const std::array fits { park::object::CarFit { .length = 3, .front_wheels = 0.25f, .rear_wheels = 2.75f } };
-    park::track::stand_train(*course, train, fits, 4);
+    park::track::stand_train(&*course, &train, fits, 4);
     check_near({ train.cars[0].position[0], train.cars[0].position[1], train.cars[0].position[2] }, (start + end) / 2.0f);
 }
 
@@ -374,7 +382,9 @@ TEST_CASE("holding pieces end blocks, lift tops are lift, a tower's chain-marked
     }
     track.segments = { { .first_piece = 0, .piece_count = 4 } };
     const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Holds" ? holds : p.symbol == "Top" ? top : p.symbol == "Tower" ? tower : p.symbol == "Spiral" ? spiral : plain; };
-    const auto course = park::track::track_course(ride, objects, { }, grid, { }, shape_of);
+    const park::object::Fitted fitted;
+    const park::object::ObjectModels object_models;
+    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
     REQUIRE(course);
     REQUIRE(course->piece_starts.size() == 4);
     const auto kind_of = [&](usize piece) {
@@ -420,7 +430,9 @@ TEST_CASE("a rotating tower's base laid reversed has no chain; its cap holds a t
     }
     track.segments = { { .first_piece = 0, .piece_count = 3 } };
     const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Cap" ? cap : base; };
-    const auto course = park::track::track_course(ride, objects, { }, grid, { }, shape_of);
+    const park::object::ObjectModels object_models;
+    const park::object::Fitted fitted;
+    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
     REQUIRE(course);
     REQUIRE(course->caps.size() == 1);
     CHECK(course->caps[0].from == doctest::Approx(4));
@@ -469,7 +481,9 @@ TEST_CASE("a lift tower's foot, middle and top make one lift run, its foot keepi
     }
     track.segments = { { .first_piece = 0, .piece_count = 5 } };
     const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Foot" ? foot : p.symbol == "Middle" ? middle : p.symbol == "Top" ? top : plain; };
-    const auto course = park::track::track_course(ride, objects, { }, grid, { }, shape_of);
+    const park::object::Fitted fitted;
+    const park::object::ObjectModels object_models;
+    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
     REQUIRE(course);
     REQUIRE(course->lifts.size() == 1);
     const park::track::LiftRun& run = course->lifts.front();
@@ -514,7 +528,9 @@ TEST_CASE("brakes and block brakes keep their own speed, else the piece's speed,
     }
     track.segments = { { .first_piece = 0, .piece_count = 4 } };
     const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Brakes" ? brakes : p.symbol == "Block" ? block : p.symbol == "Holds" ? holds : plain; };
-    const auto course = park::track::track_course(ride, objects, { }, grid, { }, shape_of);
+    const park::object::Fitted fitted;
+    const park::object::ObjectModels object_models;
+    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
     REQUIRE(course);
     REQUIRE(course->piece_starts.size() == 4);
     const auto speed_of = [&](usize piece) {
@@ -555,7 +571,9 @@ TEST_CASE("a pool slide's track ends open at a bowl, a funnel or an end piece, a
         }
         track.segments = { { .first_piece = 0, .piece_count = 2 } };
         const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Last" ? last : plain; };
-        const auto course = park::track::track_course(ride, objects, { }, grid, { }, shape_of);
+        const park::object::Fitted fitted;
+        const park::object::ObjectModels object_models;
+        const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
         REQUIRE(course);
         return course->splash_end;
     };
@@ -596,12 +614,13 @@ TEST_CASE("a photo section's camera stands at its model's first camera point, or
     }
     track.segments = { { .first_piece = 0, .piece_count = 3 } };
     park::object::ObjectModels models;
-    park::object::ObjectModel& camera = models[park::object::model_key(objects[0])];
+    park::object::ObjectModel& camera = models[park::object::model_key(&objects[0])];
     camera.view_places = { glm::translate(glm::mat4(1.0f), glm::vec3 { -1, 1.5f, -1.4f }), glm::translate(glm::mat4(1.0f), glm::vec3 { -1, 1.5f, 1.4f }) };
     const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Plain" ? plain : photo; };
-    const auto course = park::track::track_course(ride, objects, models, grid, { }, shape_of);
+    const park::object::Fitted fitted;
+    const auto course = park::track::track_course(&ride, objects, &models, &grid, &fitted, shape_of);
     REQUIRE(course);
     REQUIRE(course->photo_cameras.size() == 2);
-    check_near(course->photo_cameras[0], glm::vec3(park::object::placed_transform(objects[0], &camera, grid) * glm::vec4(-1, 1.5f, -1.4f, 1)));
-    check_near(course->photo_cameras[1], glm::vec3(park::object::placed_transform(objects[1], nullptr, grid) * glm::vec4(0, 1, 2, 1)));
+    check_near(course->photo_cameras[0], glm::vec3(park::object::placed_transform(&objects[0], &camera, &grid) * glm::vec4(-1, 1.5f, -1.4f, 1)));
+    check_near(course->photo_cameras[1], glm::vec3(park::object::placed_transform(&objects[1], nullptr, &grid) * glm::vec4(0, 1, 2, 1)));
 }

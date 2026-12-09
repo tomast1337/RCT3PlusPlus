@@ -60,23 +60,23 @@ namespace rct3::park::person
 
     /// The middle of socket piece `socket` (see PieceModel::left_hand) in `person`'s motion, in their own space;
     /// nothing when the motion has no keys.
-    [[nodiscard]] std::optional<glm::vec3> socket_point(const PieceModel& socket, const PlacedPerson& person);
+    [[nodiscard]] std::optional<glm::vec3> socket_point(const PieceModel* socket, const PlacedPerson* person);
 
     /// Where the left hand of `person` is, in their own space; nothing when their body has no socket for it.
-    [[nodiscard]] std::optional<glm::vec3> left_hand(const PersonLibrary& library, const PlacedPerson& person);
+    [[nodiscard]] std::optional<glm::vec3> left_hand(const PersonLibrary* library, const PlacedPerson* person);
 
     /// How the hand socket of `person` (see PieceModel::left_hand) is placed and turned in their motion, in their
     /// own space; nothing when their body has no socket, or it has no track.
-    [[nodiscard]] std::optional<glm::mat4> hand_place(const PersonLibrary& library, const PlacedPerson& person);
+    [[nodiscard]] std::optional<glm::mat4> hand_place(const PersonLibrary* library, const PlacedPerson* person);
 
     /// How long `person`'s motion lasts, played once through, seconds; 0 when their body has none.
-    [[nodiscard]] f32 motion_seconds(const PersonLibrary& library, const PlacedPerson& person);
+    [[nodiscard]] f32 motion_seconds(const PersonLibrary* library, const PlacedPerson* person);
 
     /// How fast the walk of `legs` (a legs piece), or its other way of going on foot `motion` (a run, a tired
     /// walk), carries a walker along, in park units for each second of the motion: the speed at which a foot
     /// on the ground slides back beneath them. Played at this pace the feet stay put. Nothing when the piece
     /// has no such motion to measure.
-    [[nodiscard]] std::optional<f32> walk_pace(const PieceModel& legs, i32 motion);
+    [[nodiscard]] std::optional<f32> walk_pace(const PieceModel* legs, i32 motion);
 
     /// The triangles of people gathered for one picture.
     struct PersonRun
@@ -89,12 +89,12 @@ namespace rct3::park::person
     using PersonRuns = std::map<std::string, PersonRun, std::less<>>;
 
     /// The mesh of `people`, gathered in `runs`, which is emptied first.
-    [[nodiscard]] object::ObjectMesh person_mesh(const PersonLibrary& library, std::span<const PlacedPerson> people, PersonRuns& runs);
+    [[nodiscard]] object::ObjectMesh person_mesh(const PersonLibrary* library, std::span<const PlacedPerson> people, PersonRuns* runs);
 
     /// Groups of people that move together, such as the riders of each car: each group one piece of the
     /// result, in the group's own space, and triangles of the same picture drawn together whatever their
     /// group. `runs` and `gathered` are emptied first; a caller building again and again keeps them, so their
     /// memory is reused.
-    [[nodiscard]] MovingMeshes carried_people_meshes(const PersonLibrary& library, std::span<const std::span<const PlacedPerson>> groups, PersonRuns& runs, PersonRuns& gathered);
+    [[nodiscard]] MovingMeshes carried_people_meshes(const PersonLibrary* library, std::span<const std::span<const PlacedPerson>> groups, PersonRuns* runs, PersonRuns* gathered);
 
 } // namespace rct3::park::person

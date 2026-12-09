@@ -50,7 +50,7 @@ namespace rct3::park::path
         return square;
     }
 
-    DragPlan plan_drag(std::span<const save::model::Tile> area, const save::model::TerrainGrid& grid, std::span<const save::model::PathTile> paths, std::optional<const SolidTiles&> solids)
+    DragPlan plan_drag(std::span<const save::model::Tile> area, const save::model::TerrainGrid* grid, std::span<const save::model::PathTile> paths, std::optional<const SolidTiles&> solids)
     {
         DragPlan plan;
         for (const save::model::Tile spot : area)
@@ -61,9 +61,9 @@ namespace rct3::park::path
                 continue;
             }
             FootpathBuilder one;
-            start_at(one, spot);
-            const auto piece = next_piece(one, grid);
-            if (piece && piece->ground && lay_problem(one, grid, paths, solids) == LayProblem::None)
+            start_at(&one, spot);
+            const auto piece = next_piece(&one, grid);
+            if (piece && piece->ground && lay_problem(&one, grid, paths, solids) == LayProblem::None)
                 plan.lay.push_back(spot);
             else
                 ++plan.refused;
@@ -78,7 +78,7 @@ namespace rct3::park::path
         return Side::from(static_cast<i32>(std::ranges::min_element(to_edge) - to_edge.begin()));
     }
 
-    std::optional<PathEdge> path_under(const Ray& ray, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, bool through_ground)
+    std::optional<PathEdge> path_under(Ray ray, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid, bool through_ground)
     {
         const auto ground = object::ground_hit(ray, grid);
         std::optional<PathEdge> best;
@@ -87,10 +87,10 @@ namespace rct3::park::path
         for (usize i = 0; i < paths.size(); ++i)
         {
             const save::model::PathTile& p = paths[i];
-            if (!grid.contains(p.col, p.row))
+            if (!grid->contains(p.col, p.row))
                 continue;
             f32 t = 0;
-            if (!p.elevation || ground::is_ground_queue(p))
+            if (!p.elevation || ground::is_ground_queue(&p))
             {
                 if (!ground)
                     continue;
@@ -108,7 +108,7 @@ namespace rct3::park::path
             if (t <= 0 || t > nearest)
                 continue;
             const glm::vec3 hit = ray.origin + ray.direction * t;
-            if (static_cast<i32>(std::floor((hit.x - grid.origin_x) / grid.tile_size_x)) != p.col || static_cast<i32>(std::floor((hit.z - grid.origin_z) / grid.tile_size_z)) != p.row)
+            if (static_cast<i32>(std::floor((hit.x - grid->origin_x) / grid->tile_size_x)) != p.col || static_cast<i32>(std::floor((hit.z - grid->origin_z) / grid->tile_size_z)) != p.row)
                 continue;
             nearest = t;
             best = PathEdge { i, std::nullopt };
@@ -117,25 +117,25 @@ namespace rct3::park::path
         if (!best)
             return std::nullopt;
         const save::model::PathTile& p = paths[best->path_index];
-        const Side side = nearest_side((best_hit.x - grid.world_x(p.col)) / grid.tile_size_x, (best_hit.z - grid.world_z(p.row)) / grid.tile_size_z);
-        if (edge_height(p, grid, side))
+        const Side side = nearest_side((best_hit.x - grid->world_x(p.col)) / grid->tile_size_x, (best_hit.z - grid->world_z(p.row)) / grid->tile_size_z);
+        if (edge_height(&p, grid, side))
             best->side = side;
         return best;
     }
 
-    bool start_from_edge(FootpathBuilder& builder, const save::model::PathTile& path, const save::model::TerrainGrid& grid, Side side)
+    bool start_from_edge(FootpathBuilder* builder, const save::model::PathTile* path, const save::model::TerrainGrid* grid, Side side)
     {
         const auto height = edge_height(path, grid, side);
         if (!height)
             return false;
-        const save::model::Tile spot { path.col, path.row };
+        const save::model::Tile spot { path->col, path->row };
         start_at(builder, spot);
-        builder.heading = side;
-        builder.trail.push_back({ spot, 0, static_cast<i32>(std::lround(*height)) });
+        builder->heading = side;
+        builder->trail.push_back({ spot, 0, static_cast<i32>(std::lround(*height)) });
         return true;
     }
 
-    std::optional<usize> door_under(const Ray& ray, std::span<const save::model::PlacementSpot> doors, const save::model::TerrainGrid& grid, bool through_ground)
+    std::optional<usize> door_under(Ray ray, std::span<const save::model::PlacementSpot> doors, const save::model::TerrainGrid* grid, bool through_ground)
     {
         if (std::abs(ray.direction.y) < 1e-6f)
             return std::nullopt;
@@ -149,8 +149,8 @@ namespace rct3::park::path
             if (t <= 0 || t > nearest)
                 continue;
             const glm::vec3 hit = ray.origin + ray.direction * t;
-            const f32 across_col = (hit.x - grid.world_x(d.col)) / grid.tile_size_x;
-            const f32 across_row = (hit.z - grid.world_z(d.row)) / grid.tile_size_z;
+            const f32 across_col = (hit.x - grid->world_x(d.col)) / grid->tile_size_x;
+            const f32 across_row = (hit.z - grid->world_z(d.row)) / grid->tile_size_z;
             if (across_col < 0 || across_col >= 1 || across_row < 0 || across_row >= 1)
                 continue;
             nearest = t;
@@ -159,12 +159,12 @@ namespace rct3::park::path
         return best;
     }
 
-    void start_from_door(FootpathBuilder& builder, const save::model::PlacementSpot& door)
+    void start_from_door(FootpathBuilder* builder, const save::model::PlacementSpot* door)
     {
-        const save::model::Tile spot { door.col, door.row };
+        const save::model::Tile spot { door->col, door->row };
         start_at(builder, spot);
-        builder.heading = ride::door_back(door);
-        builder.trail.push_back({ spot, 0, door.height });
+        builder->heading = ride::door_back(door);
+        builder->trail.push_back({ spot, 0, door->height });
     }
 
 } // namespace rct3::park::path

@@ -41,7 +41,8 @@ namespace
 TEST_CASE("each tile is two triangles, batched by its surface")
 {
     const save::model::TerrainGrid g = flat(3, 2);
-    const TerrainMesh m = terrain_mesh(g, { });
+    const save::model::WaterLayer water_layer;
+    const TerrainMesh m = terrain_mesh(&g, &water_layer);
     CHECK(count(m, GroundPaint::Surface, 0) == 6 * 6);
     CHECK(m.indices.size() == 6 * 6);
     for (const GroundVertex& v : m.vertices)
@@ -59,7 +60,8 @@ TEST_CASE("surfaces fade into each other across the tiles next to them")
     // Two tiles side by side: surface 0, then surface 7.
     save::model::TerrainGrid g = flat(2, 1);
     g.cells[1].surface = 7;
-    const TerrainMesh m = terrain_mesh(g, { });
+    const save::model::WaterLayer water_layer;
+    const TerrainMesh m = terrain_mesh(&g, &water_layer);
     // Both tiles touch both surfaces, so each is drawn twice.
     CHECK(count(m, GroundPaint::Surface, 0) == 2 * 6);
     CHECK(count(m, GroundPaint::Surface, 7) == 2 * 6);
@@ -89,7 +91,8 @@ TEST_CASE("a tile raised above its neighbours gets walls painted with its cliff 
     save::model::TerrainCell& middle = g.cells[4];
     middle.corners = { 2, 2, 2, 2 };
     middle.cliff_style = 3;
-    const TerrainMesh m = terrain_mesh(g, { });
+    const save::model::WaterLayer water_layer;
+    const TerrainMesh m = terrain_mesh(&g, &water_layer);
     // Four sides, two triangles each.
     CHECK(count(m, GroundPaint::Cliff, 3) == 4 * 6);
     CHECK(m.high.y == doctest::Approx(2));
@@ -100,7 +103,7 @@ TEST_CASE("water covers the triangles of its bodies at their level")
     const save::model::TerrainGrid g = flat(2, 2, -1);
     save::model::WaterLayer water;
     water.bodies.push_back({ 0.5f, { { 1, 0, 0, 7 }, { 1, 0, 1, 7 }, { 9, 9, 0, 7 } } });
-    const TerrainMesh m = terrain_mesh(g, water);
+    const TerrainMesh m = terrain_mesh(&g, &water);
     REQUIRE(m.water.size() == 6); // The tile off the map is left out
     for (const WaterVertex& v : m.water)
     {
@@ -118,23 +121,24 @@ TEST_CASE("an area builds only its own tiles, and areas side by side add up to t
     g.cells[6].surface = 7;
     save::model::WaterLayer water;
     water.bodies.push_back({ 0.5f, { { 0, 0, 0, 7 }, { 3, 2, 1, 7 } } });
-    const TerrainMesh whole = terrain_mesh(g, water);
-    const TerrainMesh left = terrain_mesh(g, water, { }, TileRect { 0, 0, 2, 3 });
-    const TerrainMesh right = terrain_mesh(g, water, { }, TileRect { 2, -5, 9, 9 }); // Clipped to the grid
+    const TerrainMesh whole = terrain_mesh(&g, &water);
+    const TerrainMesh left = terrain_mesh(&g, &water, { }, TileRect { 0, 0, 2, 3 });
+    const TerrainMesh right = terrain_mesh(&g, &water, { }, TileRect { 2, -5, 9, 9 }); // Clipped to the grid
     CHECK(left.indices.size() + right.indices.size() == whole.indices.size());
     CHECK(left.water.size() == 3);
     CHECK(right.water.size() == 3);
     for (const GroundBatch& b : whole.batches)
         CHECK(count(left, b.paint, b.index) + count(right, b.paint, b.index) == b.count);
     CHECK(left.high.x == doctest::Approx(0)); // Two tiles of 4 from -8
-    CHECK(terrain_mesh(g, water, { }, TileRect { 4, 0, 8, 3 }).indices.empty());
+    CHECK(terrain_mesh(&g, &water, { }, TileRect { 4, 0, 8, 3 }).indices.empty());
 }
 
 TEST_CASE("a grid whose cells do not match its size makes nothing")
 {
     save::model::TerrainGrid g = flat(2, 2);
     g.cells.pop_back();
-    CHECK(terrain_mesh(g, { }).vertices.empty());
+    const save::model::WaterLayer water_layer;
+    CHECK(terrain_mesh(&g, &water_layer).vertices.empty());
 }
 
 TEST_CASE("ground shades smoothly where tiles meet, and sharply at cliffs")
@@ -146,7 +150,8 @@ TEST_CASE("ground shades smoothly where tiles meet, and sharply at cliffs")
         save::model::TerrainGrid g = flat(3, 1);
         g.cells[1].corners = { 0, 4, 0, 4 };
         g.cells[2].corners = { top, top, top, top };
-        const TerrainMesh m = terrain_mesh(g, { });
+        const save::model::WaterLayer water_layer;
+        const TerrainMesh m = terrain_mesh(&g, &water_layer);
         std::vector<f32> shades;
         for (const GroundBatch& b : m.batches)
         {
@@ -183,7 +188,7 @@ TEST_CASE("pool water fills each of its squares just under the rim, down to the 
 {
     const save::model::TerrainGrid g = flat(2, 2, -4);
     const std::vector<save::model::PoolWater> pools { { 1, 0, -5, 2 }, { 7, 7, -5, 2 } };
-    const auto water = pool_water(g, pools);
+    const auto water = pool_water(&g, pools);
     REQUIRE(water.size() == 6 * kPoolWaterSteps * kPoolWaterSteps); // The square off the map is left out
     for (const WaterVertex& v : water)
     {

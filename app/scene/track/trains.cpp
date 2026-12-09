@@ -73,16 +73,16 @@ namespace rct3::scene::track
         /// handling, and the track its course's lift car carries.
         simulation::TrainKind load_train_kind(const park::ParkScene* scene, const config::game::GameInstall* install, save::model::RideIndex index, std::string_view train_name, std::string_view path)
         {
-            rct3::park::AssetIndex found = rct3::park::AssetIndex::scan(install->root(), { });
+            rct3::park::AssetIndex found = rct3::park::AssetIndex::scan(&install->root(), { });
             if (const auto file = install->find(std::format("{}.common.ovl", path)))
-                (void)found.add_file(*file);
+                (void)found.add_file(&*file);
             park::add_referenced(&found, install); // Links between cars are often in files of their own
             const auto& course = index.value < scene->courses.size() ? scene->courses[index.value] : std::nullopt;
             const auto& lift = index.value < scene->track_rules.size() ? scene->track_rules[index.value].lift_car : std::nullopt;
             const auto lift_file = lift && course && !course->lifts.empty() ? train_file(install, lift->train) : std::nullopt;
             if (lift_file)
-                (void)found.add_file(*lift_file);
-            rct3::park::object::ModelLoader loader(found);
+                (void)found.add_file(&*lift_file);
+            rct3::park::object::ModelLoader loader(&found);
             const ui::screens::info::TrainLimits limits = train_limits_of(install, train_name);
             simulation::TrainKind kind { .name = std::string(train_name), .overlay_path = std::string(path), .fewest_cars = limits.fewest_cars, .most_cars = limits.most_cars, .usual_cars = limits.usual_cars };
             for (usize slot = 0; slot < kind.designs.size(); ++slot)
@@ -93,8 +93,8 @@ namespace rct3::scene::track
                 }
             if (lift_file)
             {
-                if (const auto carrier = loader.load_car(lift->train, overlay_path_of(install, &*lift_file), 0); carrier && rct3::park::track::carried_length(*carrier) > 0)
-                    kind.lift_carries = units::Distance { rct3::park::track::carried_length(*carrier) };
+                if (const auto carrier = loader.load_car(lift->train, overlay_path_of(install, &*lift_file), 0); carrier && rct3::park::track::carried_length(&*carrier) > 0)
+                    kind.lift_carries = units::Distance { rct3::park::track::carried_length(&*carrier) };
             }
             const auto file = train_file(install, train_name);
             const std::filesystem::path train_path = file.value_or(std::filesystem::path { });
@@ -141,8 +141,8 @@ namespace rct3::scene::track
 
     rct3::park::path::SolidTiles boat_obstacles(const park::ParkScene* scene)
     {
-        rct3::park::path::SolidTiles solids = rct3::park::path::solid_tiles(scene->objects, scene->models, scene->grid);
-        rct3::park::path::add_path_decks(solids, scene->footpaths.paths, scene->grid);
+        rct3::park::path::SolidTiles solids = rct3::park::path::solid_tiles(scene->objects, &scene->models, &scene->grid);
+        rct3::park::path::add_path_decks(&solids, scene->footpaths.paths, &scene->grid);
         return solids;
     }
 
@@ -163,7 +163,7 @@ namespace rct3::scene::track
             return;
         }
         for (usize k = 0; boats && k < scene->cars.size(); ++k)
-            if (const auto model = scene->car_spots[k].ride == index ? scene->models.find(rct3::park::object::model_ref(scene->cars[k])) : scene->models.end(); model != scene->models.end() && model->second.boat_handling.turn_most > 0)
+            if (const auto model = scene->car_spots[k].ride == index ? scene->models.find(rct3::park::object::model_ref(&scene->cars[k])) : scene->models.end(); model != scene->models.end() && model->second.boat_handling.turn_most > 0)
                 boats->handling = model->second.boat_handling;
     }
 

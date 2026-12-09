@@ -115,7 +115,7 @@ namespace rct3::scene
             }
             if (missing.empty())
                 return;
-            auto uploaded = ui::upload_textures(*device, rct3::park::object::paint_batches(missing, scene->pictures));
+            auto uploaded = ui::upload_textures(*device, rct3::park::object::paint_batches(missing, &scene->pictures));
             if (uploaded)
                 scene->object_textures.merge(*uploaded);
         }
@@ -144,7 +144,7 @@ namespace rct3::scene
                     return false;
                 sign.width = std::max<u32>(static_cast<u32>(std::lround(aspect * rct3::park::kSignTextHeight / rct3::park::kSignLamp)), 1) * rct3::park::kSignLamp;
                 sign.board = std::format("LED sign {}", q.signs.size());
-                sign.mesh = rct3::park::object::object_mesh(std::span(&sign.object, 1), model, scene->grid);
+                sign.mesh = rct3::park::object::object_mesh(std::span(&sign.object, 1), &model, &scene->grid);
                 for (rct3::park::object::ObjectBatch& batch : sign.mesh.batches)
                 {
                     if (batch.picture == kBoardPicture)
@@ -166,7 +166,7 @@ namespace rct3::scene
                 placed.emplace(scene->signs[s].object_ref, s);
             for (const save::model::PlacedObject& o : scene->objects)
             {
-                const auto found = scene->models.find(rct3::park::object::model_ref(o));
+                const auto found = scene->models.find(rct3::park::object::model_ref(&o));
                 const auto written = placed.find(o.id);
                 if (found == scene->models.end() || (written == placed.end() && found->second.category != std::to_underlying(rct3::park::ItemCategory::ParkEntrance)))
                     continue;
@@ -181,7 +181,7 @@ namespace rct3::scene
                 std::erase_if(sign.mesh.batches, [&](const rct3::park::object::ObjectBatch& batch) { return batch.texture != sign.board; });
                 q.signs.push_back(std::move(sign));
             }
-            for (const rct3::park::QueueSignSpot& spot : rct3::park::queue_sign_spots(scene->footpaths.paths, scene->grid))
+            for (const rct3::park::QueueSignSpot& spot : rct3::park::queue_sign_spots(scene->footpaths.paths, &scene->grid))
             {
                 const auto ride = ride_of_line.find(spot.line);
                 if (ride == ride_of_line.end())
@@ -206,7 +206,7 @@ namespace rct3::scene
                 if (!load_object_model(scene, &q.models, assets, &o))
                     continue;
                 // A copy: the same item placed as scenery keeps its own board.
-                rct3::park::object::ObjectModels model { { rct3::park::object::model_key(o), scene->models.at(rct3::park::object::model_key(o)) } };
+                rct3::park::object::ObjectModels model { { rct3::park::object::model_key(&o), scene->models.at(rct3::park::object::model_key(&o)) } };
                 if (!hang(sign, model))
                     continue;
                 frame_textures(device, scene, &sign.mesh);
@@ -247,7 +247,7 @@ namespace rct3::scene
             // Objects only added, as a piece or a ride laid, put up no board unless one is an entrance or a sign.
             const bool added = !q.stale && q.counted[0] == counts[0] && q.counted[1] == counts[1] && counts[2] > q.counted[2];
             const auto boarded = [&](const save::model::PlacedObject& o) {
-                const auto found = scene->models.find(rct3::park::object::model_ref(o));
+                const auto found = scene->models.find(rct3::park::object::model_ref(&o));
                 return std::ranges::contains(scene->signs, o.id, &save::model::SignState::object_ref) || (found != scene->models.end() && found->second.category == std::to_underlying(rct3::park::ItemCategory::ParkEntrance));
             };
             if (!added || std::ranges::any_of(std::span(scene->objects).subspan(q.counted[2]), boarded))
@@ -271,7 +271,7 @@ namespace rct3::scene
             {
                 const save::model::SignState& placed = scene->signs[*sign.placed];
                 // A sign that cannot forbid entry shows its words whatever its kind says.
-                const auto model = scene->models.find(rct3::park::object::model_ref(sign.object));
+                const auto model = scene->models.find(rct3::park::object::model_ref(&sign.object));
                 const bool no_entry = placed.kind == 1 && model != scene->models.end() && model->second.no_entry;
                 words = no_entry ? std::u16string(assets->strings->get("Sign_NoEntry")) : placed.kind == 0 || placed.kind == 1 ? strings::to_utf16(placed.text) : std::u16string { };
             }
@@ -302,7 +302,7 @@ namespace rct3::scene
             sign.shift = shift;
             if (std::exchange(in_pass, false))
                 device->end_pass();
-            const ovl::texture::RgbaImage window = rct3::park::sign_window(sign.loop, shift, sign.width, sign.colour);
+            const ovl::texture::RgbaImage window = rct3::park::sign_window(&sign.loop, shift, sign.width, sign.colour);
             device->update_texture(texture->second.handle, std::as_bytes(std::span(window.pixels)));
         }
         if (!in_pass)

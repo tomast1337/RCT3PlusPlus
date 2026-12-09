@@ -94,14 +94,14 @@ namespace rct3::scene
         const save::model::Station& first = ride.stations.empty() ? no_station : ride.stations.front();
         const u64 door_id = exits ? first.exit : first.entrance;
         const auto door = door_id == 0 ? scene->objects.end() : std::ranges::find(scene->objects, door_id, &save::model::PlacedObject::id);
-        auto fences = items | std::views::filter([&](const rct3::park::BuildItem& i) { return i.list == rct3::park::BuildList::Fences && scene->build.offer.offers(i); });
+        auto fences = items | std::views::filter([&](const rct3::park::BuildItem& i) { return i.list == rct3::park::BuildList::Fences && scene->build.offer.offers(&i); });
         save::model::PlacedObject alone;
         alone.symbol = fenced ? ride.fence_symbol : placing_door ? (exits ? p.item->exit : p.item->entrance) : door != scene->objects.end() ? door->symbol : std::string();
         alone.overlay = fenced ? ride.fence_overlay : placing_door ? p.item->door_overlay : door != scene->objects.end() ? door->overlay : std::string();
         alone.force_absolute_height = true;
         std::ranges::copy(ride.fence_colours, alone.colours.begin());
         const bool modelled = !alone.symbol.empty() && load_object_model(scene, &p.models, assets, &alone);
-        const ui::screens::info::SceneryFacts paint_facts { .colour_slots = modelled ? rct3::park::object::colour_slots(scene->models.at(rct3::park::object::model_key(alone))) : 0, .colours = alone.colours };
+        const ui::screens::info::SceneryFacts paint_facts { .colour_slots = modelled ? rct3::park::object::colour_slots(&scene->models.at(rct3::park::object::model_key(&alone))) : 0, .colours = alone.colours };
 
         // The tabs: the ride's window, as its view tab bears; the fence's paint; the levelling modes.
         const auto looks_tabs = [&] {
@@ -218,12 +218,12 @@ namespace rct3::scene
             if (modelled)
             {
                 const std::array<save::model::PlacedObject, 1> one { alone };
-                p.preview_mesh = rct3::park::object::object_mesh(one, scene->models, scene->grid);
+                p.preview_mesh = rct3::park::object::object_mesh(one, &scene->models, &scene->grid);
                 ghost_textures(device, scene, &p.preview_mesh);
             }
         }
         if (modelled)
-            p.preview_camera = rct3::park::framed(rct3::park::object::object_corners(alone, scene->models, scene->grid, scene->fitted), kPreviewTurn * scene->clock, kPreviewPitch, kPreviewClosest);
+            p.preview_camera = rct3::park::framed(rct3::park::object::object_corners(&alone, &scene->models, &scene->grid, &scene->fitted), kPreviewTurn * scene->clock, kPreviewPitch, kPreviewClosest);
     }
 
 } // namespace rct3::scene

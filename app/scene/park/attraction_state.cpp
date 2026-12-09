@@ -51,9 +51,9 @@ namespace rct3::scene::park
         const auto saved = std::ranges::find(scene->rides.rides, show->ride, [](const save::model::Ride& r) { return r.base.id; });
         std::optional<glm::vec3> centre;
         for (const save::model::PlacedObject& o : scene->objects)
-            if (const auto model = scene->models.find(rct3::park::object::model_ref(o)); saved != scene->rides.rides.end() && o.owner_ref == saved->base.placement && model != scene->models.end() && !model->second.seat_places.empty())
+            if (const auto model = scene->models.find(rct3::park::object::model_ref(&o)); saved != scene->rides.rides.end() && o.owner_ref == saved->base.placement && model != scene->models.end() && !model->second.seat_places.empty())
             {
-                const glm::vec2 middle = rct3::park::object::footprint_middle(o, model->second.squares);
+                const glm::vec2 middle = rct3::park::object::footprint_middle(&o, model->second.squares);
                 centre = glm::vec3 { scene->grid.origin_x + middle.x * scene->grid.tile_size_x, 0.0f, scene->grid.origin_z + middle.y * scene->grid.tile_size_z };
                 break;
             }

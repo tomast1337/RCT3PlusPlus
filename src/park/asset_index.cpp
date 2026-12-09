@@ -78,29 +78,29 @@ namespace rct3::park
         return out;
     }
 
-    AssetIndex AssetIndex::scan(const std::filesystem::path& root, std::span<const std::string_view> folders)
+    AssetIndex AssetIndex::scan(const std::filesystem::path* root, std::span<const std::string_view> folders)
     {
         AssetIndex index;
-        index.root_ = root;
+        index.root_ = *root;
         for (const std::string_view folder : folders)
         {
             std::error_code error;
-            for (auto it = std::filesystem::recursive_directory_iterator(root / folder, error); !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error))
+            for (auto it = std::filesystem::recursive_directory_iterator(*root / folder, error); !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error))
             {
                 const std::string name = it->path().filename().string();
                 if (it->is_regular_file(error) && name.size() > kCommonEnding.size() && name.ends_with(kCommonEnding))
-                    index.add_file(it->path());
+                    index.add_file(&it->path());
             }
         }
         return index;
     }
 
-    bool AssetIndex::add_file(const std::filesystem::path& file)
+    bool AssetIndex::add_file(const std::filesystem::path* file)
     {
-        auto overlay = ovl::Overlay::load(&file);
+        auto overlay = ovl::Overlay::load(file);
         if (!overlay)
             return false;
-        std::string path = file.lexically_relative(root_).generic_string();
+        std::string path = file->lexically_relative(root_).generic_string();
         if (path.size() <= kCommonEnding.size() || path.starts_with(".."))
             return false;
         path.resize(path.size() - kCommonEnding.size());

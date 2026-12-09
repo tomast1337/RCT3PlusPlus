@@ -53,7 +53,7 @@ namespace rct3::park
     /// The attraction of each object that belongs to one, by object id.
     using AttractionObjects = std::unordered_map<u64, AttractionRef>;
 
-    [[nodiscard]] AttractionObjects attraction_objects(const save::model::RideModel& rides, std::span<const save::model::PlacedObject> objects);
+    [[nodiscard]] AttractionObjects attraction_objects(const save::model::RideModel* rides, std::span<const save::model::PlacedObject> objects);
 
     /// The objects that stand for the same thing as one of the objects at `of` (places in `objects`): of the same
     /// asset at the same place and turn, one hanging from the other. Saves may keep a ride's building, entrance and

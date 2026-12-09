@@ -39,13 +39,13 @@ namespace rct3::park::water
     {
         /// How much of the view a triangle covers, in units of the whole view. One with a corner behind the eye
         /// is near and large, so it counts as the whole view.
-        f32 view_share(const glm::mat4& view_projection, const glm::vec3& a, const glm::vec3& b, const glm::vec3& c)
+        f32 view_share(const glm::mat4* view_projection, glm::vec3 a, glm::vec3 b, glm::vec3 c)
         {
             std::array<glm::vec2, 3> p;
             const std::array<glm::vec3, 3> corners { a, b, c };
             for (usize i = 0; i < 3; ++i)
             {
-                const glm::vec4 clip = view_projection * glm::vec4(corners[i], 1.0f);
+                const glm::vec4 clip = *view_projection * glm::vec4(corners[i], 1.0f);
                 if (clip.w <= 0)
                     return 1;
                 // Corners far off to the side are pulled in, which keeps huge triangles from counting more
@@ -60,16 +60,16 @@ namespace rct3::park::water
         }
 
         /// The first vertex of the triangle of `batch` that `at` (x, z) lies in, if any.
-        std::optional<u32> triangle_at(const WaterSurface& surface, const WaterBatch& batch, glm::vec2 at)
+        std::optional<u32> triangle_at(const WaterSurface* surface, const WaterBatch* batch, glm::vec2 at)
         {
-            if (at.x < batch.low.x || at.x > batch.high.x || at.y < batch.low.z || at.y > batch.high.z)
+            if (at.x < batch->low.x || at.x > batch->high.x || at.y < batch->low.z || at.y > batch->high.z)
                 return std::nullopt;
             const auto side = [](glm::vec2 from, glm::vec2 to, glm::vec2 q) { return (to.x - from.x) * (q.y - from.y) - (to.y - from.y) * (q.x - from.x); };
-            for (u32 i = batch.first; i + 3 <= batch.first + batch.count; i += 3)
+            for (u32 i = batch->first; i + 3 <= batch->first + batch->count; i += 3)
             {
-                const glm::vec2 a { surface.vertices[i].position.x, surface.vertices[i].position.z };
-                const glm::vec2 b { surface.vertices[i + 1].position.x, surface.vertices[i + 1].position.z };
-                const glm::vec2 c { surface.vertices[i + 2].position.x, surface.vertices[i + 2].position.z };
+                const glm::vec2 a { surface->vertices[i].position.x, surface->vertices[i].position.z };
+                const glm::vec2 b { surface->vertices[i + 1].position.x, surface->vertices[i + 1].position.z };
+                const glm::vec2 c { surface->vertices[i + 2].position.x, surface->vertices[i + 2].position.z };
                 const f32 s0 = side(a, b, at);
                 const f32 s1 = side(b, c, at);
                 const f32 s2 = side(c, a, at);
@@ -80,7 +80,7 @@ namespace rct3::park::water
         }
     } // namespace
 
-    std::vector<f32> reflection_levels(const WaterSurface& surface, const glm::mat4& view_projection, glm::vec3 eye, usize count)
+    std::vector<f32> reflection_levels(const WaterSurface* surface, const glm::mat4* view_projection, glm::vec3 eye, usize count)
     {
         struct Scored
         {
@@ -88,13 +88,13 @@ namespace rct3::park::water
             f32 share;
         };
         std::vector<Scored> scored;
-        for (const WaterBatch& batch : surface.batches)
+        for (const WaterBatch& batch : surface->batches)
         {
             if (batch.level >= eye.y)
                 continue;
             f32 share = 0;
             for (u32 i = batch.first; i + 3 <= batch.first + batch.count; i += 3)
-                share += view_share(view_projection, surface.vertices[i].position, surface.vertices[i + 1].position, surface.vertices[i + 2].position);
+                share += view_share(view_projection, surface->vertices[i].position, surface->vertices[i + 1].position, surface->vertices[i + 2].position);
             if (share > 0)
                 scored.push_back({ batch.level, share });
         }
@@ -131,31 +131,32 @@ namespace rct3::park::water
         return m;
     }
 
-    glm::mat4 oblique_clip(const glm::mat4& transform, glm::vec4 plane)
+    glm::mat4 oblique_clip(const glm::mat4* transform, glm::vec4 plane)
     {
         // Clip depth is row 2 of the matrix applied to a point; making it a multiple of the plane puts depth 0
         // on the plane. The multiple is chosen so that the far corner of the view, on the plane's kept side,
         // still lands on depth 1 (depth equal to w).
-        const glm::mat4 back = glm::inverse(transform);
+        const glm::mat4 back = glm::inverse(*transform);
         const glm::vec4 in_clip = glm::transpose(back) * plane;
         const glm::vec4 corner = back * glm::vec4(in_clip.x >= 0 ? 1.0f : -1.0f, in_clip.y >= 0 ? 1.0f : -1.0f, 1.0f, 1.0f);
-        const glm::vec4 w_row { transform[0][3], transform[1][3], transform[2][3], transform[3][3] };
+        const glm::vec4 w_row { (*transform)[0][3], (*transform)[1][3], (*transform)[2][3], (*transform)[3][3] };
         const glm::vec4 depth_row = plane * (glm::dot(w_row, corner) / glm::dot(plane, corner));
-        glm::mat4 m = transform;
+        glm::mat4 m = *transform;
         for (glm::length_t c = 0; c < 4; ++c)
             m[c][2] = depth_row[c];
         return m;
     }
 
-    glm::mat4 reflection_transform(const glm::mat4& view_projection, f32 level)
+    glm::mat4 reflection_transform(const glm::mat4* view_projection, f32 level)
     {
-        return oblique_clip(view_projection * mirror(level), { 0.0f, 1.0f, 0.0f, -(level - kReflectionClipBias) });
+        const auto mat = *view_projection * mirror(level);
+        return oblique_clip(&mat, { 0.0f, 1.0f, 0.0f, -(level - kReflectionClipBias) });
     }
 
-    std::optional<f32> water_hit(const Ray& ray, const WaterSurface& surface)
+    std::optional<f32> water_hit(Ray ray, const WaterSurface* surface)
     {
         std::optional<f32> nearest;
-        for (const WaterBatch& batch : surface.batches)
+        for (const WaterBatch& batch : surface->batches)
         {
             // The surface is level, so the ray meets each batch's plane once at most.
             if (std::abs(ray.direction.y) < 1e-6f)
@@ -164,21 +165,21 @@ namespace rct3::park::water
             if (t < 0 || (nearest && t >= *nearest))
                 continue;
             const glm::vec3 at = ray.origin + ray.direction * t;
-            if (triangle_at(surface, batch, { at.x, at.z }))
+            if (triangle_at(surface, &batch, { at.x, at.z }))
                 nearest = t;
         }
         return nearest;
     }
 
-    std::optional<WaterAbove> water_above(const WaterSurface& surface, glm::vec3 point)
+    std::optional<WaterAbove> water_above(const WaterSurface* surface, glm::vec3 point)
     {
         // Batches are lowest first, so the first one over the point is the water it is in.
-        for (const WaterBatch& batch : surface.batches)
+        for (const WaterBatch& batch : surface->batches)
         {
             if (batch.level <= point.y)
                 continue;
-            if (const auto i = triangle_at(surface, batch, { point.x, point.z }))
-                return WaterAbove { batch.level, surface.vertices[*i].colour };
+            if (const auto i = triangle_at(surface, &batch, { point.x, point.z }))
+                return WaterAbove { batch.level, surface->vertices[*i].colour };
         }
         return std::nullopt;
     }

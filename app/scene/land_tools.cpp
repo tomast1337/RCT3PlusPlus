@@ -108,14 +108,14 @@ namespace rct3::scene
         /// Whether a tool may move the ground of `tile` at all this stroke: owned outright and not refused yet.
         bool shapeable(const park::ParkScene* scene, save::model::Tile tile)
         {
-            return rct3::park::owned_outright(scene->grid.at(tile)) && !scene->land.refused.contains(tile_key(tile));
+            return rct3::park::owned_outright(&scene->grid.at(tile)) && !scene->land.refused.contains(tile_key(tile));
         }
 
         /// Gathers what stands on the ground as a stroke starts; the ground under a stroke cannot reach it.
         void start_stroke(park::ParkScene* scene)
         {
             LandTools& l = scene->land;
-            l.holds = rct3::park::ground::ground_holds(scene->objects, scene->models, scene->footpaths.paths, scene->grid);
+            l.holds = rct3::park::ground::ground_holds(scene->objects, &scene->models, scene->footpaths.paths, &scene->grid);
             l.refused = l.holds.held;
             l.start = scene->grid;
             ++l.strokes;
@@ -140,7 +140,7 @@ namespace rct3::scene
             for (;;)
             {
                 save::model::TerrainGrid trial = *from;
-                const f32 moved = std::max(0.0f, shape(trial) - rct3::park::ground::limit_ground(trial, *from)); // What a limit stopped is not paid for
+                const f32 moved = std::max(0.0f, shape(trial) - rct3::park::ground::limit_ground(&trial, from)); // What a limit stopped is not paid for
                 bool again = false;
                 for (i32 r = 0; r < trial.height; ++r)
                 {
@@ -148,7 +148,7 @@ namespace rct3::scene
                     {
                         const auto& was = from->at(c, r).corners;
                         const auto& now = trial.at(c, r).corners;
-                        if (was == now || !rct3::park::ground::refuses(l.holds, { c, r }, was, now))
+                        if (was == now || !rct3::park::ground::refuses(&l.holds, { c, r }, was, now))
                             continue;
                         if (!l.refused.insert(tile_key({ c, r })).second)
                             return std::nullopt;
@@ -218,8 +218,8 @@ namespace rct3::scene
                 if (!target)
                     return;
                 // The stroke's tiles go up and down with the pointer from the point of the ground it pressed on.
-                const rct3::park::Ray ray = rct3::park::view_ray(scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
-                const auto distance = rct3::park::object::ground_hit(ray, scene->grid);
+                const rct3::park::Ray ray = rct3::park::view_ray(&scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
+                const auto distance = rct3::park::object::ground_hit(ray, &scene->grid);
                 if (!distance)
                     return;
                 l.press_at = ray.origin + ray.direction * *distance;
@@ -228,14 +228,14 @@ namespace rct3::scene
                 l.tile = target->first;
                 l.amount = 0;
                 start_stroke(scene);
-                l.stroke = rct3::park::begin_tile_stroke(scene->grid, target->first.col, target->first.row, target->last.col, target->last.row, target->part);
+                l.stroke = rct3::park::begin_tile_stroke(&scene->grid, target->first.col, target->first.row, target->last.col, target->last.row, target->part);
             }
             // Read through the view as it was at the press: the view rises with the ground it looks at.
-            const auto height = size.y > 0 ? rct3::park::upright_height(rct3::park::view_ray(l.press_camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y }), l.press_at, kSteepestDrag) : std::nullopt;
+            const auto height = size.y > 0 ? rct3::park::upright_height(rct3::park::view_ray(&l.press_camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y }), l.press_at, kSteepestDrag) : std::nullopt;
             if (!height || *height - l.press_height == l.amount)
                 return;
             const f32 amount = *height - l.press_height;
-            auto trial = try_shape(&scene->land, &scene->grid, [&](save::model::TerrainGrid& g) { return rct3::park::shape_tiles(g, l.stroke, kTileShapings[l.tile_tool / 2], amount, [&](save::model::Tile t) { return shapeable(scene, t); }); });
+            auto trial = try_shape(&scene->land, &scene->grid, [&](save::model::TerrainGrid& g) { return rct3::park::shape_tiles(&g, &l.stroke, kTileShapings[l.tile_tool / 2], amount, [&](save::model::Tile t) { return shapeable(scene, t); }); });
             if (!trial)
                 return;
             l.amount = amount;
@@ -248,14 +248,14 @@ namespace rct3::scene
             LandTools& l = scene->land;
             rct3::park::TerrainMesh mesh;
             const auto spot = over ? std::nullopt : ground_spot(scene, at, size);
-            const auto whole = [&](save::model::Tile t) { rct3::park::tile_marks(mesh, scene->grid, t.col, t.row, t.col, t.row, rct3::park::TilePart::Whole, kMarkColour); };
+            const auto whole = [&](save::model::Tile t) { rct3::park::tile_marks(&mesh, &scene->grid, t.col, t.row, t.col, t.row, rct3::park::TilePart::Whole, kMarkColour); };
             const bool tiles = l.tool == LandTools::Tool::Shape && !l.smoothing && !l.shape;
             if (tiles && l.tile)
-                rct3::park::tile_marks(mesh, scene->grid, l.stroke.col0, l.stroke.row0, l.stroke.col1, l.stroke.row1, l.stroke.part, kMarkColour);
+                rct3::park::tile_marks(&mesh, &scene->grid, l.stroke.col0, l.stroke.row0, l.stroke.col1, l.stroke.row1, l.stroke.part, kMarkColour);
             else if (tiles)
             {
                 if (const auto t = tile_target(scene, spot))
-                    rct3::park::tile_marks(mesh, scene->grid, t->first.col, t->first.row, t->last.col, t->last.row, t->part, kMarkColour);
+                    rct3::park::tile_marks(&mesh, &scene->grid, t->first.col, t->first.row, t->last.col, t->last.row, t->part, kMarkColour);
             }
             else if (l.tool == LandTools::Tool::Shape || l.tool == LandTools::Tool::Paint)
             {
@@ -284,7 +284,7 @@ namespace rct3::scene
                         const auto a = on_ring(i);
                         const auto b = on_ring(i + 1);
                         if (a && b)
-                            rct3::park::ground_strip(mesh, *a, *b, kMarkColour, kRingWidth);
+                            rct3::park::ground_strip(&mesh, *a, *b, kMarkColour, kRingWidth);
                     }
                 }
             }
@@ -330,7 +330,7 @@ namespace rct3::scene
                 l.along = l.travel.value_or(glm::vec2 { std::cos(scene->camera.yaw), -std::sin(scene->camera.yaw) });
                 ++l.passes; // The stroke's own roughness
                 start_stroke(scene);
-                l.before = rct3::park::ground::ground_before(scene->grid, [&](save::model::Tile t) { return shapeable(scene, t); });
+                l.before = rct3::park::ground::ground_before(&scene->grid, [&](save::model::Tile t) { return shapeable(scene, t); });
             }
             if (l.spray)
             {
@@ -342,7 +342,7 @@ namespace rct3::scene
                     for (i32 c = std::max(static_cast<i32>(std::floor(spot->x - reach)) - 1, 0); c <= std::min(static_cast<i32>(std::ceil(spot->x + reach)), width - 1); ++c)
                         l.before.corners[static_cast<usize>(r) * static_cast<usize>(width) + static_cast<usize>(c)] = scene->grid.at(c, r).corners;
                 const f32 amount = static_cast<f32>(l.spray_speed) * rct3::park::ground::kSprayRate * std::min(elapsed, kLongestStep).value;
-                auto trial = try_shape(&scene->land, &scene->grid, [&](save::model::TerrainGrid& g) { return rct3::park::ground::shape_ground(g, l.before, *l.shape, *spot, reach, l.along, amount, l.passes); });
+                auto trial = try_shape(&scene->land, &scene->grid, [&](save::model::TerrainGrid& g) { return rct3::park::ground::shape_ground(&g, &l.before, *l.shape, *spot, reach, l.along, amount, l.passes); });
                 if (!trial)
                     return;
                 l.amount += trial->second;
@@ -355,7 +355,7 @@ namespace rct3::scene
             f32 amount = rct3::park::ground::drag_amount(lowers ? at.y - l.press_y : l.press_y - at.y);
             if (amount == l.amount)
                 return;
-            const auto shaped = [&](save::model::TerrainGrid& g) { return rct3::park::ground::shape_ground(g, l.before, *l.shape, l.middle, reach, l.along, amount, l.passes); };
+            const auto shaped = [&](save::model::TerrainGrid& g) { return rct3::park::ground::shape_ground(&g, &l.before, *l.shape, l.middle, reach, l.along, amount, l.passes); };
             auto trial = try_shape(&scene->land, &scene->grid, shaped);
             // Short of cash, the step goes as far as the cash pays for, the ground paid for corner by corner as it moves now.
             const f32 allowance = static_cast<f32>(std::max<i64>(scene->park.cash.value_or(units::Money { }).value - 1, 0)) / rct3::park::ground::kShapeCost;
@@ -400,7 +400,7 @@ namespace rct3::scene
                 const f32 share = std::max(std::abs(at.y - l.press_y) - rct3::park::ground::kDragDeadZone.value, 0.0f) * rct3::park::ground::kSmoothDragRate;
                 if (share == l.amount || !l.start)
                     return;
-                auto trial = try_shape(&scene->land, &*l.start, [&](save::model::TerrainGrid& g) { return rct3::park::ground::smooth_ground(g, tool.tool, l.middle, reach, share, std::numeric_limits<f32>::infinity(), l.target, 1, free); });
+                auto trial = try_shape(&scene->land, &*l.start, [&](save::model::TerrainGrid& g) { return rct3::park::ground::smooth_ground(&g, tool.tool, l.middle, reach, share, std::numeric_limits<f32>::infinity(), l.target, 1, free); });
                 if (!trial)
                     return;
                 l.amount = share;
@@ -411,10 +411,10 @@ namespace rct3::scene
             if (!spot)
                 return;
             if (tool.level == Level::Pointer)
-                l.target = rct3::park::ground::mean_height(scene->grid, *spot, 1);
+                l.target = rct3::park::ground::mean_height(&scene->grid, *spot, 1);
             const f32 most = static_cast<f32>(l.spray_speed) * rct3::park::ground::kSprayRate * rct3::park::ground::kSmoothSprayShare * std::min(elapsed, kLongestStep).value;
             const u64 seed = ++l.passes;
-            auto trial = try_shape(&scene->land, &scene->grid, [&](save::model::TerrainGrid& g) { return rct3::park::ground::smooth_ground(g, tool.tool, *spot, reach, 1, most, l.target, seed, free); });
+            auto trial = try_shape(&scene->land, &scene->grid, [&](save::model::TerrainGrid& g) { return rct3::park::ground::smooth_ground(&g, tool.tool, *spot, reach, 1, most, l.target, seed, free); });
             if (!trial || trial->second <= 0)
                 return;
             l.amount += trial->second;
@@ -442,8 +442,8 @@ namespace rct3::scene
             if (l.tile || over || size.x <= 0 || size.y <= 0)
                 return; // Once a press
             const save::model::TerrainGrid& g = scene->grid;
-            const rct3::park::Ray ray = rct3::park::view_ray(scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
-            const auto distance = rct3::park::object::ground_hit(ray, g);
+            const rct3::park::Ray ray = rct3::park::view_ray(&scene->camera, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
+            const auto distance = rct3::park::object::ground_hit(ray, &g);
             if (!distance)
                 return;
             // The water starts on the tile the pointer was over just before meeting the ground: the one in front of
@@ -455,24 +455,24 @@ namespace rct3::scene
             l.tile = tile;
             const f32 height = ray.origin.y + ray.direction.y * *distance;
             const auto& paths = scene->footpaths.paths;
-            const auto allowed = [&](save::model::Tile t) { return rct3::park::owned_outright(g.at(t)) && std::ranges::none_of(paths, [&](const save::model::PathTile& p) { return p.col == t.col && p.row == t.row && !p.elevation; }); };
+            const auto allowed = [&](save::model::Tile t) { return rct3::park::owned_outright(&g.at(t)) && std::ranges::none_of(paths, [&](const save::model::PathTile& p) { return p.col == t.col && p.row == t.row && !p.elevation; }); };
             const auto& bodies = scene->footpaths.water.bodies;
-            const auto lake = std::ranges::find_if(bodies, [&](const save::model::WaterBody& b) { return rct3::park::water::holds(b, *l.tile); });
+            const auto lake = std::ranges::find_if(bodies, [&](const save::model::WaterBody& b) { return rct3::park::water::holds(&b, *l.tile); });
             if (lake != bodies.end() && height < lake->level)
             {
                 // The ground clicked is under the lake: the click was on its surface. A lake with waterfalls goes
                 // only once the player said so.
-                const auto on_lake = [&](const save::model::WorldPoint3& p) { return rct3::park::water::holds(*lake, { static_cast<i32>(std::floor((p.x - g.origin_x) / g.tile_size_x)), static_cast<i32>(std::floor((p.z - g.origin_z) / g.tile_size_z)) }); };
+                const auto on_lake = [&](const save::model::WorldPoint3& p) { return rct3::park::water::holds(&*lake, { static_cast<i32>(std::floor((p.x - g.origin_x) / g.tile_size_x)), static_cast<i32>(std::floor((p.z - g.origin_z) / g.tile_size_z)) }); };
                 if (allowed(*l.tile) && std::ranges::any_of(scene->footpaths.waterfalls, [&](const save::model::Waterfall& f) { return on_lake(f.top) || on_lake(f.bottom); }))
                     return park::ask_remove_lake(scene, &*assets->strings, &assets->palette, *l.tile);
                 return remove_lake(scene, *l.tile);
             }
-            if (auto poured = rct3::park::water::pour_water(scene->footpaths.water, g, *l.tile, height, allowed))
+            if (auto poured = rct3::park::water::pour_water(&scene->footpaths.water, &g, *l.tile, height, allowed))
             {
                 // Water that would take in a lake with waterfalls is not poured: the player is asked whether those
                 // falls should go, and pours again once they have.
                 const auto& falls = scene->footpaths.waterfalls;
-                if (const auto flooded = rct3::park::water::flooded_falls(scene->footpaths.water, *poured, falls, g); !flooded.empty())
+                if (const auto flooded = rct3::park::water::flooded_falls(&scene->footpaths.water, &*poured, falls, &g); !flooded.empty())
                 {
                     std::vector<save::model::WorldPoint3> tops;
                     for (const usize i : flooded)
@@ -495,7 +495,7 @@ namespace rct3::scene
             const save::model::Tile tile { static_cast<i32>(std::floor(spot->x)), static_cast<i32>(std::floor(spot->y)) };
             l.tile = tile;
             const auto& bodies = scene->footpaths.water.bodies;
-            const auto lake = std::ranges::find_if(bodies, [&](const save::model::WaterBody& b) { return rct3::park::water::holds(b, tile); });
+            const auto lake = std::ranges::find_if(bodies, [&](const save::model::WaterBody& b) { return rct3::park::water::holds(&b, tile); });
             if (lake == bodies.end())
                 return;
             const auto index = static_cast<usize>(lake - bodies.begin());
@@ -522,10 +522,10 @@ namespace rct3::scene
                 o.hidden = true;
         scene->fence_panels.clear();
         const save::model::Park& park = scene->park_model.park;
-        rct3::park::BoundaryFence fence = rct3::park::boundary_fence(park.fence_symbol, park.fence_overlay, scene->grid, scene->footpaths.paths, save::model::last_look_id(scene->objects));
+        rct3::park::BoundaryFence fence = rct3::park::boundary_fence(park.fence_symbol, park.fence_overlay, &scene->grid, scene->footpaths.paths, save::model::last_look_id(scene->objects));
         if (!fence.pieces.empty() && load_object_model(scene, &scene->placing.models, assets, &fence.pieces.front()))
         {
-            const auto& colours = scene->models.at(rct3::park::object::model_key(fence.pieces.front())).default_colours;
+            const auto& colours = scene->models.at(rct3::park::object::model_key(&fence.pieces.front())).default_colours;
             for (save::model::PlacedObject& panel : fence.pieces)
             {
                 panel.colours = colours;
@@ -566,7 +566,7 @@ namespace rct3::scene
                     continue;
                 for (const auto& [paint, into] : { std::pair { rct3::park::GroundPaint::Surface, &l->surfaces }, std::pair { rct3::park::GroundPaint::Cliff, &l->cliffs } })
                 {
-                    auto more = rct3::park::ground::ground_surfaces(*found, paint);
+                    auto more = rct3::park::ground::ground_surfaces(&*found, paint);
                     if (!more)
                     {
                         logging::logger("park").warning("{}: {}", name, more.error());

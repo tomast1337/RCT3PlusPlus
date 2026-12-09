@@ -67,18 +67,18 @@ namespace rct3::park::ground
         }
     }
 
-    GroundPathMap ground_path_map(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid)
+    GroundPathMap ground_path_map(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid)
     {
         GroundPathMap map;
-        map.width = grid.width;
-        map.height = grid.height;
-        map.tiles.assign(static_cast<usize>(std::max(grid.width, 0)) * static_cast<usize>(std::max(grid.height, 0)), kNoPath);
+        map.width = grid->width;
+        map.height = grid->height;
+        map.tiles.assign(static_cast<usize>(std::max(grid->width, 0)) * static_cast<usize>(std::max(grid->height, 0)), kNoPath);
         for (const save::model::PathTile& p : paths)
         {
-            if (!grid.contains(p.col, p.row))
+            if (!grid->contains(p.col, p.row))
                 continue;
             const usize at = static_cast<usize>(p.row) * static_cast<usize>(map.width) + p.col;
-            if (is_ground_queue(p))
+            if (is_ground_queue(&p))
             {
                 auto& sides = map.queues[at];
                 for (const u8 d : { p.queue->start_direction, p.queue->end_direction })
@@ -113,11 +113,11 @@ namespace rct3::park::ground
         return map;
     }
 
-    std::vector<Paving> ride_pavings(const save::model::RideModel& rides, const FootprintOf& footprint_of, const FootprintOf& floor_of)
+    std::vector<Paving> ride_pavings(const save::model::RideModel* rides, const FootprintOf& footprint_of, const FootprintOf& floor_of)
     {
         const auto step = [](save::model::Tile tile, glm::vec2 way) { return save::model::Tile { tile.col + static_cast<i32>(std::lround(way.x)), tile.row + static_cast<i32>(std::lround(way.y)) }; };
         std::vector<Paving> out;
-        for (const save::model::Ride& ride : rides.rides)
+        for (const save::model::Ride& ride : rides->rides)
         {
             if (ride.base.demolished)
                 continue;
@@ -181,7 +181,7 @@ namespace rct3::park::ground
                 }
             }
         }
-        for (const save::model::Stall& stall : rides.stalls)
+        for (const save::model::Stall& stall : rides->stalls)
         {
             if (stall.base.demolished || !stall.base.spot)
                 continue;
@@ -207,19 +207,19 @@ namespace rct3::park::ground
     {
 
         /// Whether `p` lies at `height` on its tile, near enough to set a paving's style.
-        bool lies_at(const save::model::PathTile& p, i32 height, const save::model::TerrainGrid& grid)
+        bool lies_at(const save::model::PathTile* p, i32 height, const save::model::TerrainGrid* grid)
         {
             const auto near = [&](f32 h) { return std::abs(h - static_cast<f32>(height)) <= kPavingReach; };
-            if (!p.elevation)
-                return grid.contains(p.col, p.row) && std::ranges::any_of(grid.at(p.col, p.row).corners, near);
-            const auto stored = static_cast<f32>(p.elevation->quantised_height);
-            const f32 rise = path_rise(p.elevation->slope);
+            if (!p->elevation)
+                return grid->contains(p->col, p->row) && std::ranges::any_of(grid->at(p->col, p->row).corners, near);
+            const auto stored = static_cast<f32>(p->elevation->quantised_height);
+            const f32 rise = path_rise(p->elevation->slope);
             return near(stored - rise) || near(stored) || near(stored + rise);
         }
 
     } // namespace
 
-    std::vector<PavedTile> lay_pavings(std::span<const save::model::PathTile> paths, std::span<const Paving> pavings, const save::model::TerrainGrid& grid)
+    std::vector<PavedTile> lay_pavings(std::span<const save::model::PathTile> paths, std::span<const Paving> pavings, const save::model::TerrainGrid* grid)
     {
         std::vector<PavedTile> out;
         for (usize k = 0; k < pavings.size(); ++k)
@@ -229,7 +229,7 @@ namespace rct3::park::ground
             save::model::PathTile look { .kind = save::model::PathKind::Ground, .surface_name = std::string(kPavingStyle) };
             if (paving.source)
             {
-                const auto at_source = [&](const save::model::PathTile& p) { return p.col == paving.source->col && p.row == paving.source->row && lies_at(p, paving.height, grid); };
+                const auto at_source = [&](const save::model::PathTile& p) { return p.col == paving.source->col && p.row == paving.source->row && lies_at(&p, paving.height, grid); };
                 const auto path = std::ranges::find_if(paths, [&](const save::model::PathTile& p) { return at_source(p) && !p.queue && !p.surface_name.empty(); });
                 const auto queue = std::ranges::find_if(paths, [&](const save::model::PathTile& p) { return at_source(p) && p.queue && !p.surface_name.empty(); });
                 if (path != paths.end())
@@ -242,12 +242,12 @@ namespace rct3::park::ground
             for (const save::model::Tile tile : paving.tiles)
             {
                 // A path at another height, such as one on the ground under a raised door, leaves room for it.
-                if (!grid.contains(tile.col, tile.row) || std::ranges::any_of(paths, [&](const save::model::PathTile& p) { return p.col == tile.col && p.row == tile.row && lies_at(p, paving.height, grid); }))
+                if (!grid->contains(tile.col, tile.row) || std::ranges::any_of(paths, [&](const save::model::PathTile& p) { return p.col == tile.col && p.row == tile.row && lies_at(&p, paving.height, grid); }))
                     continue;
                 save::model::PathTile laid = look;
                 laid.col = static_cast<u8>(tile.col);
                 laid.row = static_cast<u8>(tile.row);
-                const bool level = std::ranges::all_of(grid.at(tile.col, tile.row).corners, [&](f32 h) { return h == static_cast<f32>(paving.height); });
+                const bool level = std::ranges::all_of(grid->at(tile.col, tile.row).corners, [&](f32 h) { return h == static_cast<f32>(paving.height); });
                 if (laid.queue)
                 {
                     // Straight on from the source; stored headings run towards lower columns, higher columns,
@@ -267,16 +267,16 @@ namespace rct3::park::ground
         return out;
     }
 
-    void seal_pavings(GroundPathMap& map, std::span<const PavedTile> laid, std::span<const Paving> pavings)
+    void seal_pavings(GroundPathMap* map, std::span<const PavedTile> laid, std::span<const Paving> pavings)
     {
         const auto index = [&](save::model::Tile t) -> std::optional<usize> {
-            if (t.col < 0 || t.row < 0 || t.col >= map.width || t.row >= map.height)
+            if (t.col < 0 || t.row < 0 || t.col >= map->width || t.row >= map->height)
                 return std::nullopt;
-            return static_cast<usize>(t.row) * static_cast<usize>(map.width) + static_cast<usize>(t.col);
+            return static_cast<usize>(t.row) * static_cast<usize>(map->width) + static_cast<usize>(t.col);
         };
         if (laid.empty())
             return;
-        map.pavings.assign(map.tiles.size(), 0);
+        map->pavings.assign(map->tiles.size(), 0);
         for (const PavedTile& t : laid)
         {
             const auto at = index({ t.path.col, t.path.row });
@@ -284,51 +284,51 @@ namespace rct3::park::ground
             const bool raised = t.path.elevation && t.path.elevation->slope != save::model::kSlopeOnGround;
             if (!at || t.paving >= pavings.size() || raised)
                 continue;
-            map.pavings[*at] = static_cast<u16>(std::min<usize>(t.paving + 1, std::numeric_limits<u16>::max()));
+            map->pavings[*at] = static_cast<u16>(std::min<usize>(t.paving + 1, std::numeric_limits<u16>::max()));
             for (const save::model::Tile link : pavings[t.paving].links)
             {
                 if (const auto other = index(link); other && std::abs(link.col - t.path.col) + std::abs(link.row - t.path.row) == 1)
                 {
-                    map.links.emplace(*at, *other);
-                    map.links.emplace(*other, *at);
+                    map->links.emplace(*at, *other);
+                    map->links.emplace(*other, *at);
                 }
             }
         }
     }
 
-    bool may_join(const GroundPathMap& map, save::model::Tile tile, save::model::Tile other) noexcept
+    bool may_join(const GroundPathMap* map, save::model::Tile tile, save::model::Tile other) noexcept
     {
-        if (map.pavings.empty())
+        if (map->pavings.empty())
             return true;
         const auto index = [&](save::model::Tile t) -> std::optional<usize> {
-            if (t.col < 0 || t.row < 0 || t.col >= map.width || t.row >= map.height)
+            if (t.col < 0 || t.row < 0 || t.col >= map->width || t.row >= map->height)
                 return std::nullopt;
-            return static_cast<usize>(t.row) * static_cast<usize>(map.width) + static_cast<usize>(t.col);
+            return static_cast<usize>(t.row) * static_cast<usize>(map->width) + static_cast<usize>(t.col);
         };
         const auto a = index(tile);
         const auto b = index(other);
-        const u16 pa = a ? map.pavings[*a] : 0;
-        const u16 pb = b ? map.pavings[*b] : 0;
+        const u16 pa = a ? map->pavings[*a] : 0;
+        const u16 pb = b ? map->pavings[*b] : 0;
         if (pa == pb)
             return true;
-        return a && b && map.links.contains({ *a, *b });
+        return a && b && map->links.contains({ *a, *b });
     }
 
-    bool has_ground_path(const GroundPathMap& map, save::model::Tile tile) noexcept
+    bool has_ground_path(const GroundPathMap* map, save::model::Tile tile) noexcept
     {
         const auto [col, row] = tile;
-        if (col < 0 || row < 0 || col >= map.width || row >= map.height)
+        if (col < 0 || row < 0 || col >= map->width || row >= map->height)
             return false;
-        return map.tiles[static_cast<usize>(row) * static_cast<usize>(map.width) + static_cast<usize>(col)] != kNoPath;
+        return map->tiles[static_cast<usize>(row) * static_cast<usize>(map->width) + static_cast<usize>(col)] != kNoPath;
     }
 
-    bool path_continues(const GroundPathMap& map, const save::model::TerrainGrid& grid, save::model::Tile tile, i32 dc, i32 dr)
+    bool path_continues(const GroundPathMap* map, const save::model::TerrainGrid* grid, save::model::Tile tile, i32 dc, i32 dr)
     {
         const auto [col, row] = tile;
-        if (!grid.contains(col, row) || !grid.contains(col + dc, row + dr))
+        if (!grid->contains(col, row) || !grid->contains(col + dc, row + dr))
             return has_ground_path(map, { col + dc, row + dr });
         // This tile's two corners on the shared edge, and the side it is.
-        const auto& corners = grid.at(col, row).corners;
+        const auto& corners = grid->at(col, row).corners;
         const usize a = dc > 0 ? 1 : dr > 0 ? 2 : 0;
         const usize b = dc != 0 ? a + 2 : a + 1;
         const f32 edge = (corners[a] + corners[b]) / 2;
@@ -336,20 +336,20 @@ namespace rct3::park::ground
         if (!may_join(map, tile, { col + dc, row + dr }))
             return false;
         // Paving runs on within itself and into its links whatever stands between: the ride's fence is its edge.
-        const usize here = static_cast<usize>(row) * static_cast<usize>(map.width) + static_cast<usize>(col);
-        const bool paved = !map.pavings.empty() && (map.pavings[here] != 0 || map.pavings[here + static_cast<usize>(dr * map.width + dc)] != 0);
-        const bool wall = !paved && walled(map.walls, tile, side, edge);
+        const usize here = static_cast<usize>(row) * static_cast<usize>(map->width) + static_cast<usize>(col);
+        const bool paved = !map->pavings.empty() && (map->pavings[here] != 0 || map->pavings[here + static_cast<usize>(dr * map->width + dc)] != 0);
+        const bool wall = !paved && walled(&map->walls, tile, side, edge);
         if (has_ground_path(map, { col + dc, row + dr }))
             return !wall;
-        const usize there = static_cast<usize>(row + dr) * static_cast<usize>(map.width) + static_cast<usize>(col + dc);
-        if (const auto queue = map.queues.find(there); queue != map.queues.end())
+        const usize there = static_cast<usize>(row + dr) * static_cast<usize>(map->width) + static_cast<usize>(col + dc);
+        if (const auto queue = map->queues.find(there); queue != map->queues.end())
         {
             // The neighbour's side facing back towards this tile.
             if ((queue->second & side.opposite().bit()) != 0)
                 return true;
         }
-        const auto found = map.raised.find(there);
-        if (found == map.raised.end() || wall)
+        const auto found = map->raised.find(there);
+        if (found == map->raised.end() || wall)
             return false;
         return std::ranges::any_of(found->second, [&](f32 h) { return std::abs(h - edge) <= kPathMeets; });
     }
@@ -383,7 +383,7 @@ namespace rct3::park::ground
 
             /// The part of a tile from (u0, v0) to (u1, v1) painted with `look`, split along the same
             /// diagonal as the ground so it lies in the ground's triangles.
-            void span(u8 style, PathLook look, const std::array<glm::vec3, 4>& corners, const std::array<glm::vec3, 4>& normals, f32 u0, f32 v0, f32 u1, f32 v1)
+            void span(u8 style, PathLook look, const std::array<glm::vec3, 4>* corners, const std::array<glm::vec3, 4>* normals, f32 u0, f32 v0, f32 u1, f32 v1)
             {
                 const PathCell cell = path_cell(look);
                 auto& out = by_paint[{ cell.sheet == 0 ? GroundPaint::PathA : GroundPaint::PathB, style }];
@@ -392,7 +392,7 @@ namespace rct3::park::ground
                 {
                     const f32 u = (k & 1) != 0 ? u1 : u0;
                     const f32 v = (k & 2) != 0 ? v1 : v0;
-                    q[static_cast<usize>(k)] = { on_tile(corners, u, v) + glm::vec3(0.0f, kPathLift, 0.0f), glm::vec4(1.0f), cell_uv(cell.cell, u, v), on_tile(normals, u, v) };
+                    q[static_cast<usize>(k)] = { on_tile(*corners, u, v) + glm::vec3(0.0f, kPathLift, 0.0f), glm::vec4(1.0f), cell_uv(cell.cell, u, v), on_tile(*normals, u, v) };
                 }
                 for (const i32 k : { 0, 1, 2, 3, 2, 1 })
                     out.push_back(q[static_cast<usize>(k)]);
@@ -401,20 +401,20 @@ namespace rct3::park::ground
 
     } // namespace
 
-    TerrainMesh ground_path_mesh(const GroundPathMap& map, const save::model::TerrainGrid& grid, std::optional<TileRect> area)
+    TerrainMesh ground_path_mesh(const GroundPathMap* map, const save::model::TerrainGrid* grid, std::optional<TileRect> area)
     {
         TerrainMesh mesh;
-        if (map.width != grid.width || map.height != grid.height || map.tiles.size() != grid.cells.size())
+        if (map->width != grid->width || map->height != grid->height || map->tiles.size() != grid->cells.size())
             return mesh;
 
-        const TileRect tiles = area.value_or(TileRect { 0, 0, grid.width, grid.height });
+        const TileRect tiles = area.value_or(TileRect { 0, 0, grid->width, grid->height });
         Builder b;
         bool any = false;
-        for (i32 row = std::max(tiles.row, 0); row < std::min(tiles.end_row, grid.height); ++row)
+        for (i32 row = std::max(tiles.row, 0); row < std::min(tiles.end_row, grid->height); ++row)
         {
-            for (i32 col = std::max(tiles.col, 0); col < std::min(tiles.end_col, grid.width); ++col)
+            for (i32 col = std::max(tiles.col, 0); col < std::min(tiles.end_col, grid->width); ++col)
             {
-                const i16 style = map.tiles[static_cast<usize>(row) * static_cast<usize>(map.width) + static_cast<usize>(col)];
+                const i16 style = map->tiles[static_cast<usize>(row) * static_cast<usize>(map->width) + static_cast<usize>(col)];
                 if (style == kNoPath)
                     continue;
                 std::array<PathLook, 4> looks { };
@@ -425,19 +425,19 @@ namespace rct3::park::ground
                     looks[static_cast<usize>(k)] = quarter_look({ .along_x = path_continues(map, grid, { col, row }, dc, 0), .along_z = path_continues(map, grid, { col, row }, 0, dr), .across = has_ground_path(map, { col + dc, row + dr }) && may_join(map, { col, row }, { col + dc, row + dr }) && may_join(map, { col + dc, row }, { col + dc, row + dr }) && may_join(map, { col, row + dr }, { col + dc, row + dr }) });
                 }
 
-                const save::model::TerrainCell& cell = grid.at(col, row);
+                const save::model::TerrainCell& cell = grid->at(col, row);
                 std::array<glm::vec3, 4> corners;
                 std::array<glm::vec3, 4> normals;
                 for (i32 c = 0; c < 4; ++c)
                 {
                     const auto cu = static_cast<usize>(c);
-                    corners[cu] = { grid.world_x(col + c % 2), cell.corners[cu], grid.world_z(row + c / 2) };
+                    corners[cu] = { grid->world_x(col + c % 2), cell.corners[cu], grid->world_z(row + c / 2) };
                     normals[cu] = glm::normalize(ground_normal(grid, { col, row }, c));
                 }
                 const auto s = static_cast<u8>(style);
                 if (std::ranges::all_of(looks, [&](PathLook l) { return l == looks[0]; }))
                 {
-                    b.span(s, looks[0], corners, normals, 0, 0, 1, 1);
+                    b.span(s, looks[0], &corners, &normals, 0, 0, 1, 1);
                 }
                 else
                 {
@@ -445,7 +445,7 @@ namespace rct3::park::ground
                     {
                         const f32 u = (k & 1) != 0 ? 0.5f : 0.0f;
                         const f32 v = (k & 2) != 0 ? 0.5f : 0.0f;
-                        b.span(s, looks[static_cast<usize>(k)], corners, normals, u, v, u + 0.5f, v + 0.5f);
+                        b.span(s, looks[static_cast<usize>(k)], &corners, &normals, u, v, u + 0.5f, v + 0.5f);
                     }
                 }
                 const glm::vec3 low { corners[0].x, cell.min_height(), corners[0].z };

@@ -66,7 +66,8 @@ TEST_CASE("quarter turns go round clockwise from -X")
 TEST_CASE("a tile item stands on the middle of its tile, on the ground")
 {
     const save::model::TerrainGrid g = slope();
-    const glm::mat4 m = object_transform(at(1, 0, 0), Positioning::Tile, g);
+    const auto placed_object = at(1, 0, 0);
+    const glm::mat4 m = object_transform(&placed_object, Positioning::Tile, &g);
     const glm::vec3 p = place(m, { 0, 0, 0 });
     CHECK(p.x == doctest::Approx(6));
     CHECK(p.z == doctest::Approx(2));
@@ -81,10 +82,14 @@ TEST_CASE("a larger item covers the tiles from its own onwards, its model round 
 {
     const save::model::TerrainGrid g = slope();
     // Three tiles along its X, two along its Z: across the park unturned, along it a quarter turn on.
-    CHECK(footprint_middle(at(1, 0, 0), { 3, 2 }) == glm::vec2(2.5f, 1));
-    CHECK(footprint_middle(at(1, 0, 1), { 3, 2 }) == glm::vec2(2, 1.5f));
-    CHECK(footprint_middle(at(1, 0, 2), { 3, 2 }) == glm::vec2(2.5f, 1));
-    const glm::vec3 p = place(object_transform(at(1, 0, 1), Positioning::Tile, g, { 3, 2 }), { });
+    const auto placed_object = at(1, 0, 0);
+    CHECK(footprint_middle(&placed_object, { 3, 2 }) == glm::vec2(2.5f, 1));
+    const auto placed_object_2 = at(1, 0, 1);
+    CHECK(footprint_middle(&placed_object_2, { 3, 2 }) == glm::vec2(2, 1.5f));
+    const auto placed_object_3 = at(1, 0, 2);
+    CHECK(footprint_middle(&placed_object_3, { 3, 2 }) == glm::vec2(2.5f, 1));
+    const auto placed_object_4 = at(1, 0, 1);
+    const glm::vec3 p = place(object_transform(&placed_object_4, Positioning::Tile, &g, { 3, 2 }), { });
     CHECK(p.x == doctest::Approx(8));
     CHECK(p.z == doctest::Approx(6));
 }
@@ -94,10 +99,10 @@ TEST_CASE("an item raised above the ground or pinned keeps its stored height")
     const save::model::TerrainGrid g = slope();
     save::model::PlacedObject raised = at(0, 0, 0);
     raised.height_offset = 2;
-    CHECK(place(object_transform(raised, Positioning::Tile, g), { }).y == doctest::Approx(3));
+    CHECK(place(object_transform(&raised, Positioning::Tile, &g), { }).y == doctest::Approx(3));
     save::model::PlacedObject pinned = at(0, 0, 0);
     pinned.force_absolute_height = true;
-    CHECK(place(object_transform(pinned, Positioning::Tile, g), { }).y == doctest::Approx(3));
+    CHECK(place(object_transform(&pinned, Positioning::Tile, &g), { }).y == doctest::Approx(3));
 }
 
 TEST_CASE("turns keep a model's shape")
@@ -105,7 +110,8 @@ TEST_CASE("turns keep a model's shape")
     const save::model::TerrainGrid g = slope();
     for (i32 turns = 0; turns < 4; ++turns)
     {
-        const glm::mat4 m = object_transform(at(0, 1, turns), Positioning::Tile, g);
+        const auto placed_object = at(0, 1, turns);
+        const glm::mat4 m = object_transform(&placed_object, Positioning::Tile, &g);
         CHECK(glm::determinant(glm::mat3(m)) == doctest::Approx(1));
         const glm::vec3 x = place(m, { 1, 0, 0 }) - place(m, { 0, 0, 0 });
         CHECK(glm::vec2(x.x, x.z) == turned_x(ModelTurn { turns }));
@@ -115,10 +121,12 @@ TEST_CASE("turns keep a model's shape")
 TEST_CASE("an edge item goes to the edge its turn faces")
 {
     const save::model::TerrainGrid g = slope();
-    const glm::vec3 west = place(object_transform(at(0, 1, 0), Positioning::Edge, g), { });
+    const auto placed_object = at(0, 1, 0);
+    const glm::vec3 west = place(object_transform(&placed_object, Positioning::Edge, &g), { });
     CHECK(west.x == doctest::Approx(0));
     CHECK(west.z == doctest::Approx(6));
-    const glm::vec3 south = place(object_transform(at(0, 1, 1), Positioning::Edge, g), { });
+    const auto placed_object_2 = at(0, 1, 1);
+    const glm::vec3 south = place(object_transform(&placed_object_2, Positioning::Edge, &g), { });
     CHECK(south.x == doctest::Approx(2));
     CHECK(south.z == doctest::Approx(8));
 }
@@ -126,7 +134,8 @@ TEST_CASE("an edge item goes to the edge its turn faces")
 TEST_CASE("a corner item's origin goes to the edge its turn faces, as an edge item's does")
 {
     const save::model::TerrainGrid g = slope();
-    const glm::vec3 west = place(object_transform(at(0, 1, 0), Positioning::Corner, g), { });
+    const auto placed_object = at(0, 1, 0);
+    const glm::vec3 west = place(object_transform(&placed_object, Positioning::Corner, &g), { });
     CHECK(west.x == doctest::Approx(0));
     CHECK(west.z == doctest::Approx(6));
 }
@@ -173,7 +182,7 @@ TEST_CASE("a quarter-tile item goes to its quarter")
     const save::model::TerrainGrid g = slope();
     save::model::PlacedObject o = at(0, 0, 0);
     o.quadrant = 3;
-    const glm::vec3 p = place(object_transform(o, Positioning::Quarter, g), { });
+    const glm::vec3 p = place(object_transform(&o, Positioning::Quarter, &g), { });
     CHECK(p.x == doctest::Approx(3));
     CHECK(p.z == doctest::Approx(3));
 }
@@ -181,10 +190,12 @@ TEST_CASE("a quarter-tile item goes to its quarter")
 TEST_CASE("a half-tile item goes to the half it faces")
 {
     const save::model::TerrainGrid g = slope();
-    const glm::vec3 west = place(object_transform(at(0, 0, 0), Positioning::Half, g), { });
+    const auto placed_object = at(0, 0, 0);
+    const glm::vec3 west = place(object_transform(&placed_object, Positioning::Half, &g), { });
     CHECK(west.x == doctest::Approx(1));
     CHECK(west.z == doctest::Approx(2));
-    const glm::vec3 east = place(object_transform(at(0, 0, 2), Positioning::Half, g), { });
+    const auto placed_object_2 = at(0, 0, 2);
+    const glm::vec3 east = place(object_transform(&placed_object_2, Positioning::Half, &g), { });
     CHECK(east.x == doctest::Approx(3));
     CHECK(east.z == doctest::Approx(2));
 }
@@ -195,25 +206,29 @@ TEST_CASE("an item is on the park's land when every tile it covers is owned")
     const auto own = [&](i32 col, i32 row, save::model::TileFlag f) { g.cells[static_cast<usize>(row * g.width + col)].flags = static_cast<u8>(f); };
     own(0, 0, save::model::TileFlag::Owned);
     own(1, 0, save::model::TileFlag::Owned);
-    CHECK(on_owned_land(at(0, 0, 0), { 1, 1 }, g));
-    CHECK(on_owned_land(at(0, 0, 0), { 2, 1 }, g));
+    const auto placed_object = at(0, 0, 0);
+    CHECK(on_owned_land(&placed_object, { 1, 1 }, &g));
+    const auto placed_object_2 = at(0, 0, 0);
+    CHECK(on_owned_land(&placed_object_2, { 2, 1 }, &g));
     // Turned a quarter, the same item lies along the rows, onto land not owned.
-    CHECK_FALSE(on_owned_land(at(0, 0, 1), { 2, 1 }, g));
+    const auto placed_object_3 = at(0, 0, 1);
+    CHECK_FALSE(on_owned_land(&placed_object_3, { 2, 1 }, &g));
     // Off the map.
-    CHECK_FALSE(on_owned_land(at(1, 1, 0), { 2, 2 }, g));
+    const auto placed_object_4 = at(1, 1, 0);
+    CHECK_FALSE(on_owned_land(&placed_object_4, { 2, 2 }, &g));
 
     // Land bought only to build over takes things above the ground but not on it.
     g.cells[2].flags = static_cast<u8>(save::model::TileFlag::Owned) | static_cast<u8>(save::model::TileFlag::RightsOnly);
     save::model::PlacedObject raised = at(0, 1, 0);
-    CHECK_FALSE(on_owned_land(raised, { 1, 1 }, g));
+    CHECK_FALSE(on_owned_land(&raised, { 1, 1 }, &g));
     raised.height_offset = 4;
-    CHECK(on_owned_land(raised, { 1, 1 }, g));
+    CHECK(on_owned_land(&raised, { 1, 1 }, &g));
 }
 
 TEST_CASE("an item that does not stand at the ground's height keeps its stored height on the ground")
 {
     const save::model::TerrainGrid g = slope();
     const save::model::PlacedObject wall = at(1, 0, 0);
-    CHECK(on_ground(wall));
-    CHECK(place(object_transform(wall, Positioning::Tile, g, { 1, 1 }, false), { }).y == doctest::Approx(3));
+    CHECK(on_ground(&wall));
+    CHECK(place(object_transform(&wall, Positioning::Tile, &g, { 1, 1 }, false), { }).y == doctest::Approx(3));
 }

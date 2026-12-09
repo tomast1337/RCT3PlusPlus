@@ -44,7 +44,7 @@ namespace rct3::simulation
             std::vector<f32> lengths;
             for (i32 n = 1; n <= cars; ++n)
                 lengths.push_back(rct3::park::track::train_length(fits_of(rct3::park::ride::car_slots(n, filled))));
-            const i32 fit = rct3::park::track::cars_fitting(*course, lengths, fewest);
+            const i32 fit = rct3::park::track::cars_fitting(&*course, lengths, fewest);
             cars = fit > 0 ? fit : fewest;
         }
         // No longer than the track a lift's car carries.
@@ -62,7 +62,7 @@ namespace rct3::simulation
         if (const auto coaster = course ? coaster_of(*course, ride) : std::nullopt; coaster && coaster->shuttle != Shuttle::None)
             trains = 1;
         else if (course)
-            trains = std::min(trains, rct3::park::track::trains_fitting(*course, fitted.fits, ride.options.block_sectioned, most_trains));
+            trains = std::min(trains, rct3::park::track::trains_fitting(&*course, fitted.fits, ride.options.block_sectioned, most_trains));
         const std::string symbol = ride.trains.front().symbol;
         const std::string path = ride.trains.front().overlay_path;
         ride.trains.assign(static_cast<usize>(trains), save::model::Train { });
@@ -99,7 +99,7 @@ namespace rct3::simulation
             f32 front = course.length();
             for (save::model::Train& train : ride.trains)
             {
-                rct3::park::track::stand_train(course, train, fits, std::max(front, 0.0f));
+                rct3::park::track::stand_train(&course, &train, fits, std::max(front, 0.0f));
                 front -= train.length.value + rct3::park::track::kTrainGap;
             }
             return;
@@ -109,17 +109,17 @@ namespace rct3::simulation
         if (coaster->splash_out)
         {
             for (usize t = 0; t < ride.trains.size(); ++t)
-                rct3::park::track::stand_train(course, ride.trains[t], fits, t == 0 ? coaster->start : course.length());
+                rct3::park::track::stand_train(&course, &ride.trains[t], fits, t == 0 ? coaster->start : course.length());
             return;
         }
         // Spread over its stations; those with no room are left out, as the game does.
-        const std::vector<f32> fronts = rct3::park::track::train_fronts(course, coaster->start, ride.trains.front().length.value, static_cast<i32>(ride.trains.size()), ride.options.block_sectioned);
+        const std::vector<f32> fronts = rct3::park::track::train_fronts(&course, coaster->start, ride.trains.front().length.value, static_cast<i32>(ride.trains.size()), ride.options.block_sectioned);
         const auto kept = static_cast<i32>(fronts.size());
         ride.trains.resize(fronts.size());
         std::erase_if(ride.seats, [&](const auto& seat) { return seat.train >= kept; });
         ride.train_count.emplace(kept);
         for (usize t = 0; t < fronts.size(); ++t)
-            rct3::park::track::stand_train(course, ride.trains[t], fits, fronts[t]);
+            rct3::park::track::stand_train(&course, &ride.trains[t], fits, fronts[t]);
     }
 
 } // namespace rct3::simulation

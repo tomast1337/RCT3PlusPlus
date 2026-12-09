@@ -67,12 +67,12 @@ TEST_CASE("trees beyond the edge copy the park's plants near it, on the land rou
         objects.back().row = row;
     }
     objects.push_back(placed(100, "Bench"));
-    CHECK(is_plant(objects[0], models));
-    CHECK_FALSE(is_plant(objects.back(), models));
+    CHECK(is_plant(&objects[0], &models));
+    CHECK_FALSE(is_plant(&objects.back(), &models));
 
-    const LandRings land = land_rings(g);
+    const LandRings land = land_rings(&g);
     random::RandomState s = random::stream(random::Seed { 1 }, random::RandomStream::Scenery);
-    const std::vector<save::model::PlacedObject> trees = off_map_trees(objects, 0, models, g, land, s);
+    const std::vector<save::model::PlacedObject> trees = off_map_trees(objects, 0, &models, &g, &land, &s);
     REQUIRE(trees.size() > 20);
     CHECK(trees.size() <= 20 * kOffMapTries);
     // Built only to be seen, they take ids from the range kept for that, past none of the park's own.
@@ -83,7 +83,7 @@ TEST_CASE("trees beyond the edge copy the park's plants near it, on the land rou
         CHECK(t.id == ++id);
         CHECK(t.free_standing());
         CHECK(t.rotation == 0);
-        const glm::vec3 foot = object::object_transform(t, object::Positioning { }, g)[3];
+        const glm::vec3 foot = object::object_transform(&t, object::Positioning { }, &g)[3];
         CHECK_FALSE(g.height_at(foot.x, foot.z)); // Off the map
         CHECK(foot.y == doctest::Approx(3 - kTreeSink));
         CHECK(foot.x < g.world_x(0) + 4 + 40 + 4); // By the west edge, where the pines are
@@ -91,12 +91,12 @@ TEST_CASE("trees beyond the edge copy the park's plants near it, on the land rou
 
     // The same seed, the same trees; another seed, others.
     random::RandomState again = random::stream(random::Seed { 1 }, random::RandomStream::Scenery);
-    const auto same = off_map_trees(objects, 0, models, g, land, again);
+    const auto same = off_map_trees(objects, 0, &models, &g, &land, &again);
     REQUIRE(same.size() == trees.size());
     CHECK(same.front().col == trees.front().col);
     CHECK(same.back().row == trees.back().row);
     random::RandomState other = random::stream(random::Seed { 2 }, random::RandomStream::Scenery);
-    const auto others = off_map_trees(objects, 0, models, g, land, other);
+    const auto others = off_map_trees(objects, 0, &models, &g, &land, &other);
     CHECK((others.size() != trees.size() || others.front().col != trees.front().col || others.front().row != trees.front().row));
 }
 
@@ -109,14 +109,17 @@ TEST_CASE("a plant far from the edge seeds no trees beyond it")
     objects[0].col = 20;
     objects[0].row = 20;
     random::RandomState s = random::stream(random::Seed { 1 }, random::RandomStream::Scenery);
-    CHECK(off_map_trees(objects, 0, models, g, land_rings(g), s).empty());
+    const auto land_rings_2 = land_rings(&g);
+    CHECK(off_map_trees(objects, 0, &models, &g, &land_rings_2, &s).empty());
 }
 
 TEST_CASE("a park without plants has no trees beyond it")
 {
     random::RandomState s = random::seeded(random::Seed { 1 });
     const save::model::TerrainGrid g = flat(4, 0);
-    CHECK(off_map_trees({ }, 0, { }, g, land_rings(g), s).empty());
+    const auto land_rings_2 = land_rings(&g);
+    const object::ObjectModels object_models;
+    CHECK(off_map_trees({ }, 0, &object_models, &g, &land_rings_2, &s).empty());
 }
 
 TEST_CASE("planting a tree seeds trees beyond the edge round it alone")
@@ -128,15 +131,15 @@ TEST_CASE("planting a tree seeds trees beyond the edge round it alone")
     std::vector<save::model::PlacedObject> objects;
     for (u64 i = 1; i <= 20; ++i)
         objects.push_back(placed(i, "Pine"));
-    const LandRings land = land_rings(g);
+    const LandRings land = land_rings(&g);
     random::RandomState s = random::stream(random::Seed { 1 }, random::RandomStream::Scenery);
-    const auto first = off_map_trees(objects, 0, models, g, land, s);
+    const auto first = off_map_trees(objects, 0, &models, &g, &land, &s);
     REQUIRE_FALSE(first.empty());
     objects.insert(objects.end(), first.begin(), first.end());
     objects.push_back(placed(5, "Palm")); // In the corner, by two edges
     std::vector<save::model::PlacedObject> more;
     for (i32 tries = 0; tries < 20 && more.empty(); ++tries)
-        more = off_map_trees(objects, objects.size() - 1, models, g, land, s);
+        more = off_map_trees(objects, objects.size() - 1, &models, &g, &land, &s);
     REQUIRE_FALSE(more.empty());
     for (const save::model::PlacedObject& t : more)
         CHECK(t.symbol == "Palm");
@@ -160,7 +163,8 @@ TEST_CASE("a park's own list of trees beyond the edge copies the plants it names
         { .scenery_ref = 1, .position = { 40, 0, 40 } },                                                     // On the map
         { .scenery_ref = 1, .position = { 100, 0, 60 } },
     };
-    const auto trees = listed_off_map_trees(listed, objects, models, g, land_rings(g));
+    const auto land_rings_2 = land_rings(&g);
+    const auto trees = listed_off_map_trees(listed, objects, &models, &g, &land_rings_2);
     REQUIRE(trees.size() == 2);
     CHECK(trees[0].id == save::model::kFirstLookId);
     CHECK(trees[1].id == save::model::kFirstLookId + 1);
@@ -171,10 +175,10 @@ TEST_CASE("a park's own list of trees beyond the edge copies the plants it names
         CHECK(t.rotation == 0);
         CHECK(t.free_standing());
     }
-    const glm::vec3 first = object::object_transform(trees[0], object::Positioning { }, g)[3];
+    const glm::vec3 first = object::object_transform(&trees[0], object::Positioning { }, &g)[3];
     CHECK(std::abs(first.x - -10) <= 2);
     CHECK(std::abs(first.z - 20) <= 2);
     CHECK(first.y == doctest::Approx(3 - kTreeSink)); // On the land, whatever height the list gives
-    const glm::vec3 second = object::object_transform(trees[1], object::Positioning { }, g)[3];
+    const glm::vec3 second = object::object_transform(&trees[1], object::Positioning { }, &g)[3];
     CHECK(std::abs(second.x - 100) <= 2);
 }

@@ -16,7 +16,7 @@
 namespace rct3::park
 {
 
-    MovingMeshes moving_meshes(std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, const save::model::TerrainGrid& grid)
+    MovingMeshes moving_meshes(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid)
     {
         // Each object alone at the origin, and the pieces of those drawn apart after them.
         std::vector<object::ObjectMesh> alone;
@@ -24,8 +24,8 @@ namespace rct3::park
         alone.reserve(objects.size());
         for (const save::model::PlacedObject& o : objects)
         {
-            const auto model = models.find(object::model_ref(o));
-            const usize apart = model == models.end() ? 0 : object::pieces_apart(model->second);
+            const auto model = models->find(object::model_ref(&o));
+            const usize apart = model == models->end() ? 0 : object::pieces_apart(&model->second);
             if (apart == 0)
             {
                 alone.push_back(object::object_mesh(std::span(&o, 1), models, grid, { }, { }, { }, { { o.id, glm::mat4(1.0f) } }));
@@ -37,7 +37,7 @@ namespace rct3::park
                 object::ObjectModel& piece = one[model->first] = model->second;
                 for (object::ModelLevel& level : piece.levels)
                     std::erase_if(level.parts, [&](const object::ModelPart& part) { return part.bone != joint; });
-                (joint < 0 ? alone : joints).push_back(object::object_mesh(std::span(&o, 1), one, grid, { }, { }, { }, { { o.id, glm::mat4(1.0f) } }));
+                (joint < 0 ? alone : joints).push_back(object::object_mesh(std::span(&o, 1), &one, grid, { }, { }, { }, { { o.id, glm::mat4(1.0f) } }));
             }
         }
         alone.insert(alone.end(), std::make_move_iterator(joints.begin()), std::make_move_iterator(joints.end()));
@@ -58,37 +58,37 @@ namespace rct3::park
         return moves;
     }
 
-    glm::mat4 part_move(const object::CarPart& part, const glm::mat4& place, units::Radians swung)
+    glm::mat4 part_move(const object::CarPart* part, const glm::mat4* place, units::Radians swung)
     {
-        const glm::mat3 turned(place * part.pivot);
+        const glm::mat3 turned(*place * part->pivot);
         if (glm::determinant(turned) == 0)
             return glm::mat4(1.0f); // A car out of sight stands nowhere
         // The world's up and the part's in the pivot's space, each seen along the line it turns about; turned
         // from the one to the other. Seen end on, either is nothing, and any turn is as level as none. A part sprung
         // to its car rests as it sits on it.
         f32 turn = swung.value;
-        if (part.moves.spring <= 0 && part.moves.motion != ovl::PartMotion::Spins)
+        if (part->moves.spring <= 0 && part->moves.motion != ovl::PartMotion::Spins)
         {
             const glm::vec3 world_up = glm::inverse(turned) * glm::vec3(0, 1, 0);
-            const glm::vec3 to = world_up - part.axis * glm::dot(world_up, part.axis);
-            const glm::vec3 from = part.up - part.axis * glm::dot(part.up, part.axis);
-            turn += std::atan2(glm::dot(part.axis, glm::cross(from, to)), glm::dot(from, to));
+            const glm::vec3 to = world_up - part->axis * glm::dot(world_up, part->axis);
+            const glm::vec3 from = part->up - part->axis * glm::dot(part->up, part->axis);
+            turn += std::atan2(glm::dot(part->axis, glm::cross(from, to)), glm::dot(from, to));
         }
-        return part.pivot * glm::rotate(glm::mat4(1.0f), turn, part.axis) * glm::inverse(part.pivot);
+        return part->pivot * glm::rotate(glm::mat4(1.0f), turn, part->axis) * glm::inverse(part->pivot);
     }
 
-    BonedMeshes boned_meshes(const save::model::PlacedObject& object, const object::ObjectModel& model, const save::model::TerrainGrid& grid)
+    BonedMeshes boned_meshes(const save::model::PlacedObject* object, const object::ObjectModel* model, const save::model::TerrainGrid* grid)
     {
         std::vector<object::ObjectMesh> alone;
         std::vector<VertexSkin> skins;
-        if (model.rig && model.rig_level < model.levels.size())
-            for (const object::ModelPart& part : model.levels[model.rig_level].parts)
+        if (model->rig && model->rig_level < model->levels.size())
+            for (const object::ModelPart& part : model->levels[model->rig_level].parts)
             {
                 object::ObjectModels one;
                 object::ObjectModel& piece = one[object::model_key(object)];
-                piece.positioning = model.positioning;
+                piece.positioning = model->positioning;
                 piece.levels = { object::ModelLevel { .distance = 0, .parts = { part }, .billboard = std::nullopt } };
-                alone.push_back(object::object_mesh(std::span(&object, 1), one, grid, { }, { }, { }, { { object.id, glm::mat4(1.0f) } }));
+                alone.push_back(object::object_mesh(std::span(object, 1), &one, grid, { }, { }, { }, { { object->id, glm::mat4(1.0f) } }));
                 // One part makes one run, so the piece keeps the part's vertex order, unless it was left out.
                 const usize before = skins.size();
                 for (const object::ModelVertex& v : part.vertices)
@@ -97,7 +97,7 @@ namespace rct3::park
             }
         MovingMeshes out = gathered_meshes(alone);
         out.skins = std::move(skins);
-        std::vector<i32> bones(model.rig ? model.rig->parents.size() : 0);
+        std::vector<i32> bones(model->rig ? model->rig->parents.size() : 0);
         std::iota(bones.begin(), bones.end(), 0);
         out.places.assign(bones.size(), glm::mat4(1.0f));
         return BonedMeshes { std::move(out), std::move(bones) };
@@ -141,19 +141,19 @@ namespace rct3::park
         return out;
     }
 
-    void move_meshes(MovingMeshes& meshes, std::span<const glm::mat4> places)
+    void move_meshes(MovingMeshes* meshes, std::span<const glm::mat4> places)
     {
-        if (!meshes.skins.empty())
+        if (!meshes->skins.empty())
         {
-            if (std::ranges::equal(meshes.places, places))
+            if (std::ranges::equal(meshes->places, places))
                 return;
-            meshes.places.assign(places.begin(), places.end());
+            meshes->places.assign(places.begin(), places.end());
             if (places.empty())
                 return;
             // Plain arithmetic, as below. Most vertices follow one bone whole and need no blend.
-            for (usize v = 0; v < meshes.own.size() && v < meshes.skins.size(); ++v)
+            for (usize v = 0; v < meshes->own.size() && v < meshes->skins.size(); ++v)
             {
-                const VertexSkin& skin = meshes.skins[v];
+                const VertexSkin& skin = meshes->skins[v];
                 glm::vec4 blend[4]; // Columns of the blended place, when there is a blend
                 const glm::vec4* c = &places[skin.bones[0] < places.size() ? skin.bones[0] : 0][0];
                 if (skin.weights[0] != 255)
@@ -178,10 +178,10 @@ namespace rct3::park
                         c = blend;
                     }
                 }
-                const glm::vec3& p = meshes.own[v].position;
-                const glm::vec3& n = meshes.own[v].normal;
-                glm::vec3& to_p = meshes.mesh.vertices[v].position;
-                glm::vec3& to_n = meshes.mesh.vertices[v].normal;
+                const glm::vec3& p = meshes->own[v].position;
+                const glm::vec3& n = meshes->own[v].normal;
+                glm::vec3& to_p = meshes->mesh.vertices[v].position;
+                glm::vec3& to_n = meshes->mesh.vertices[v].normal;
                 to_p.x = c[0].x * p.x + c[1].x * p.y + c[2].x * p.z + c[3].x;
                 to_p.y = c[0].y * p.x + c[1].y * p.y + c[2].y * p.z + c[3].y;
                 to_p.z = c[0].z * p.x + c[1].z * p.y + c[2].z * p.z + c[3].z;
@@ -196,23 +196,23 @@ namespace rct3::park
             return;
         }
         u32 first = 0;
-        for (usize i = 0; i < meshes.ends.size() && i < places.size(); ++i)
+        for (usize i = 0; i < meshes->ends.size() && i < places.size(); ++i)
         {
             const glm::mat4& m = places[i];
-            if (meshes.places[i] == m)
+            if (meshes->places[i] == m)
             {
-                first = meshes.ends[i];
+                first = meshes->ends[i];
                 continue;
             }
-            meshes.places[i] = m;
+            meshes->places[i] = m;
             // Plain arithmetic: thousands of vertices a frame, and vector types cost calls in unoptimised builds.
             const glm::vec4* c = &m[0]; // The four columns
-            for (u32 v = first; v < meshes.ends[i]; ++v)
+            for (u32 v = first; v < meshes->ends[i]; ++v)
             {
-                const glm::vec3& p = meshes.own[v].position;
-                const glm::vec3& n = meshes.own[v].normal;
-                glm::vec3& to_p = meshes.mesh.vertices[v].position;
-                glm::vec3& to_n = meshes.mesh.vertices[v].normal;
+                const glm::vec3& p = meshes->own[v].position;
+                const glm::vec3& n = meshes->own[v].normal;
+                glm::vec3& to_p = meshes->mesh.vertices[v].position;
+                glm::vec3& to_n = meshes->mesh.vertices[v].normal;
                 to_p.x = c[0].x * p.x + c[1].x * p.y + c[2].x * p.z + c[3].x;
                 to_p.y = c[0].y * p.x + c[1].y * p.y + c[2].y * p.z + c[3].y;
                 to_p.z = c[0].z * p.x + c[1].z * p.y + c[2].z * p.z + c[3].z;
@@ -220,7 +220,7 @@ namespace rct3::park
                 to_n.y = c[0].y * n.x + c[1].y * n.y + c[2].y * n.z;
                 to_n.z = c[0].z * n.x + c[1].z * n.y + c[2].z * n.z;
             }
-            first = meshes.ends[i];
+            first = meshes->ends[i];
         }
     }
 

@@ -32,14 +32,14 @@ namespace rct3::park::sky
     /// Makes a picture of light on black see-through by its darkness, so drawn over something it adds its
     /// light rather than covering it in black: each pixel keeps its hue at full brightness and becomes as
     /// opaque as it was bright.
-    void glowing(ovl::texture::RgbaImage& image);
+    void glowing(ovl::texture::RgbaImage* image);
 
     /// The sky in the overlay at `path`, with the background mountains of `theme` (see kBackgroundThemes). A
     /// shape or picture that is missing leaves that part of the sky out.
-    [[nodiscard]] std::expected<LoadedSky, std::string> load_sky(const std::filesystem::path& path, std::string_view theme);
+    [[nodiscard]] std::expected<LoadedSky, std::string> load_sky(const std::filesystem::path* path, std::string_view theme);
 
     /// The colours along the foot of the coloured dome, one per column of its picture from left to right, for
     /// whatever shows below it. Empty when the dome or its picture is missing.
-    [[nodiscard]] std::vector<glm::vec4> horizon_band(const LoadedSky& sky);
+    [[nodiscard]] std::vector<glm::vec4> horizon_band(const LoadedSky* sky);
 
 } // namespace rct3::park::sky

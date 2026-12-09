@@ -40,7 +40,7 @@ namespace rct3::park
     /// The objects' shapes, each standing at the origin until moved. The joints of objects on arms (see
     /// ObjectModel::arm_joints) and cars' parts drawn apart (ObjectModel::car_part) come after all the objects,
     /// each object's from the base out, to be moved apart.
-    [[nodiscard]] MovingMeshes moving_meshes(std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, const save::model::TerrainGrid& grid);
+    [[nodiscard]] MovingMeshes moving_meshes(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid);
 
     /// Shapes already built, each in its own space, as one mesh: batches drawn alike are gathered.
     [[nodiscard]] MovingMeshes gathered_meshes(std::span<const object::ObjectMesh> alone);
@@ -53,7 +53,7 @@ namespace rct3::park
     };
 
     /// The parts of `object` (whose model `model` has a rig) at its rig's level.
-    [[nodiscard]] BonedMeshes boned_meshes(const save::model::PlacedObject& object, const object::ObjectModel& model, const save::model::TerrainGrid& grid);
+    [[nodiscard]] BonedMeshes boned_meshes(const save::model::PlacedObject* object, const object::ObjectModel* model, const save::model::TerrainGrid* grid);
 
     /// How each of an arm's joints, at rest at `joints` (model space, from the base out), moves what it carries
     /// once turned by `degrees`: model space, each joint carried by those before it. The first turns about its
@@ -65,11 +65,11 @@ namespace rct3::park
     /// glm::rotate turns about that line. A part sprung to its car (CarPart::moves' spring) turns from where it sits
     /// on it by `swung` alone, and one that spins turns about its car's up by `swung` alone. Its heading follows the
     /// car's.
-    [[nodiscard]] glm::mat4 part_move(const object::CarPart& part, const glm::mat4& place, units::Radians swung = { });
+    [[nodiscard]] glm::mat4 part_move(const object::CarPart* part, const glm::mat4* place, units::Radians swung = { });
 
     /// Puts each object where `places` (model to world, by object) has it, leaving those already there.
     /// Moves and turns only: a stretched place leaves the normals off. Skinned meshes take a place by bone
     /// instead, and each vertex goes where its bones' places, blended by their weights, put it.
-    void move_meshes(MovingMeshes& meshes, std::span<const glm::mat4> places);
+    void move_meshes(MovingMeshes* meshes, std::span<const glm::mat4> places);
 
 } // namespace rct3::park

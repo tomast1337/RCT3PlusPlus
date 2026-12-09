@@ -88,7 +88,7 @@ TEST_CASE("rows are the items of one list the park offers, in name order, sets u
         r.available = r.invented = std::string_view(symbol) != "Peach";
         content.entries.push_back(r);
     }
-    const auto build_offer = BuildOffer(content);
+    const auto build_offer = BuildOffer(&content);
     const auto rows = picker_rows(BuildList::Props, items, &build_offer, &strings, &kCoins);
     REQUIRE(rows.size() == 3);
     CHECK(rows[0].name == u"Apple");
@@ -128,7 +128,7 @@ TEST_CASE("an item still to be invented shows locked, and the one under way how 
         content.entries.push_back(r);
     }
     const std::vector items { scenery("Old", BuildList::Facilities, "A"), scenery("Next", BuildList::Facilities, "B"), scenery("Later", BuildList::Facilities, "C"), scenery("Secret", BuildList::Facilities, "D") };
-    const auto build_offer = BuildOffer(content);
+    const auto build_offer = BuildOffer(&content);
     const auto rows = picker_rows(BuildList::Facilities, items, &build_offer, &strings, &kCoins, { }, std::pair { usize { 1 }, 0.25f });
     REQUIRE(rows.size() == 3); // Never the hidden one; by name, which is the symbol here: Later, Next, Old
     CHECK(rows[0].locked);

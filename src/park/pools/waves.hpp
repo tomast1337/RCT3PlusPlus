@@ -115,38 +115,38 @@ namespace rct3::park::pools
 
     /// The waves of the wave machines among `map`'s extras and `scenery` (extras parks from the game placed as
     /// scenery), each with the settings of the complex it stands in (its changing rooms'; the first one found).
-    [[nodiscard]] std::vector<PoolWave> machine_waves(const PoolMap& map, std::span<const PoolExtra> scenery, const save::model::TerrainGrid& grid);
+    [[nodiscard]] std::vector<PoolWave> machine_waves(const PoolMap* map, std::span<const PoolExtra> scenery, const save::model::TerrainGrid* grid);
 
     /// What the pointer drew on the pool water at `points` (world x, world z, seconds), in the order it went there,
     /// made into a wave starting at `clock`: a line along a side of the grid or a circle. None for anything
     /// else, such as a click or a line drawn aslant, or when it did not start on a pool's water.
-    [[nodiscard]] std::optional<PoolWave> drawn_wave(const PoolMap& map, const save::model::TerrainGrid& grid, std::span<const glm::vec3> points, f32 clock, const PoolWaveLook& look = kPoolWaveLook);
+    [[nodiscard]] std::optional<PoolWave> drawn_wave(const PoolMap* map, const save::model::TerrainGrid* grid, std::span<const glm::vec3> points, f32 clock, const PoolWaveLook* look = &kPoolWaveLook);
 
     /// Whether the water at world x and z `at` is a pool's.
-    [[nodiscard]] bool on_pool_water(const PoolMap& map, const save::model::TerrainGrid& grid, glm::vec2 at);
+    [[nodiscard]] bool on_pool_water(const PoolMap* map, const save::model::TerrainGrid* grid, glm::vec2 at);
 
     /// Rings spreading from world point `at`, where someone fell into the water at `clock` (or will then) with
     /// `strength` from 0 to 1. None unless `at` is over a pool's open water, past its coping, at about its surface.
-    [[nodiscard]] std::optional<PoolWave> entry_rings(const PoolMap& map, const save::model::TerrainGrid& grid, glm::vec3 at, f32 strength, f32 clock);
+    [[nodiscard]] std::optional<PoolWave> entry_rings(const PoolMap* map, const save::model::TerrainGrid* grid, glm::vec3 at, f32 strength, f32 clock);
 
     /// How high the leading crest of `rings` stands at `clock`: 0 before they start and once they are gone.
-    [[nodiscard]] f32 ring_crest(const PoolWave& rings, f32 clock, const PoolWaveLook& look = kPoolWaveLook);
+    [[nodiscard]] f32 ring_crest(const PoolWave* rings, f32 clock, const PoolWaveLook* look = &kPoolWaveLook);
 
     /// Drops the drawn waves and rings that have died away by `clock`.
-    void drop_spent_waves(std::vector<PoolWave>& waves, f32 clock, const PoolWaveLook& look = kPoolWaveLook);
+    void drop_spent_waves(std::vector<PoolWave>* waves, f32 clock, const PoolWaveLook* look = &kPoolWaveLook);
 
     /// How far the water at world x and z `at` stands above its level at `clock`, from all `waves` together; given
     /// the water's world height `level`, rings on water stacked over or under it leave it be.
-    [[nodiscard]] f32 pool_wave_height(std::span<const PoolWave> waves, glm::vec2 at, f32 clock, std::optional<f32> level = std::nullopt, const PoolWaveLook& look = kPoolWaveLook);
+    [[nodiscard]] f32 pool_wave_height(std::span<const PoolWave> waves, glm::vec2 at, f32 clock, std::optional<f32> level = std::nullopt, const PoolWaveLook* look = &kPoolWaveLook);
 
     /// How far the surface rises for waves of `height`, `room` world units from its nearest wall (pool_wall_room):
     /// dying down near the wall and kept under its rim.
-    [[nodiscard]] f32 pool_wave_lift(f32 height, f32 room, const PoolWaveLook& look = kPoolWaveLook);
+    [[nodiscard]] f32 pool_wave_lift(f32 height, f32 room, const PoolWaveLook* look = &kPoolWaveLook);
 
     /// What the renderer reads, four rows of kMaxPoolWaves, after the ripples' two: each wave's `from` and
     /// heading; its kind, crest height (world units), start and spin (rings: their level); its bounds; its frequency, on and every
     /// seconds and radius. The first kMaxPoolWaves waves are kept.
     using PoolWaveTexels = std::array<glm::vec4, 4 * kMaxPoolWaves>;
-    [[nodiscard]] PoolWaveTexels pool_wave_texels(std::span<const PoolWave> waves, const PoolWaveLook& look = kPoolWaveLook);
+    [[nodiscard]] PoolWaveTexels pool_wave_texels(std::span<const PoolWave> waves, const PoolWaveLook* look = &kPoolWaveLook);
 
 } // namespace rct3::park::pools

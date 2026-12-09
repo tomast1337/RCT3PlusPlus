@@ -85,9 +85,9 @@ namespace rct3::park
             return out;
         }
 
-        glm::vec3 position_of(const NamedPlace& p)
+        glm::vec3 position_of(const NamedPlace* p)
         {
-            return glm::vec3(p.place[3]);
+            return glm::vec3(p->place[3]);
         }
     } // namespace
 
@@ -104,7 +104,7 @@ namespace rct3::park
             for (const NamedPlace& other : places)
             {
                 if (const auto end = mark_of(other.name, "lightend"); end && end->number == mark->number && !reach)
-                    reach = glm::distance(position_of(start), position_of(other));
+                    reach = glm::distance(position_of(&start), position_of(&other));
                 if (const auto colour = mark_of(other.name, "lightcolour"); colour && colour->number == mark->number && !words.colour && !words.slot)
                 {
                     const Words named = read_words(colour->words);
@@ -115,7 +115,7 @@ namespace rct3::park
             const f32 radius = reach.value_or(words.radius.value_or(0));
             if (radius <= 0)
                 continue;
-            lights.emplace_back(mark->number, ModelLight { .position = position_of(start), .colour = words.colour.value_or(glm::vec3(1.0f)), .colour_slot = words.slot, .radius = radius, .bone = start.bone });
+            lights.emplace_back(mark->number, ModelLight { .position = position_of(&start), .colour = words.colour.value_or(glm::vec3(1.0f)), .colour_slot = words.slot, .radius = radius, .bone = start.bone });
         }
         std::ranges::stable_sort(lights, { }, &std::pair<i32, ModelLight>::first);
         std::vector<ModelLight> out;
@@ -143,11 +143,11 @@ namespace rct3::park
                     continue;
                 if (naming == Naming::Named && (!mark->words.starts_with('_') || mark->words.size() < 2))
                     continue;
-                ModelEffect effect { .effect = naming == Naming::Named ? mark->words.substr(1) : std::string { }, .position = position_of(start), .bone = start.bone };
+                ModelEffect effect { .effect = naming == Naming::Named ? mark->words.substr(1) : std::string { }, .position = position_of(&start), .bone = start.bone };
                 for (const NamedPlace& other : places)
                 {
                     const auto end = mark_of(other.name, end_key);
-                    const glm::vec3 way = position_of(other) - effect.position;
+                    const glm::vec3 way = position_of(&other) - effect.position;
                     if (end && end->number == mark->number && glm::length(way) > 0)
                     {
                         effect.up = glm::normalize(way);

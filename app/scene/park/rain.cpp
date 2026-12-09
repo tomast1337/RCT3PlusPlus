@@ -60,7 +60,7 @@ namespace rct3::scene::park
         const auto file = install->find(kRainFile);
         if (!file)
             return;
-        const auto image = rct3::park::water::load_flow_picture(*file, kRainTexture);
+        const auto image = rct3::park::water::load_flow_picture(&*file, kRainTexture);
         if (!image)
         {
             logging::logger("weather").warning("no rain: {}", image.error());

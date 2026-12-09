@@ -41,13 +41,13 @@ namespace rct3::scene::park
         for (const save::model::Waterfall& fall : park_falls)
         {
             // Just under each lake's level, where its water is.
-            const auto lake = [&](const save::model::WorldPoint3& p) { return rct3::park::water::water_above(*lakes, { p.x, p.y - 0.1f, p.z }); };
+            const auto lake = [&](const save::model::WorldPoint3& p) { return rct3::park::water::water_above(lakes, { p.x, p.y - 0.1f, p.z }); };
             const auto upper = lake(fall.top);
             const auto lower = lake(fall.bottom);
             const glm::vec4 either = upper ? upper->colour : (lower ? lower->colour : kNoLake);
             falls->lakes.push_back({ .upper = upper ? upper->colour : either, .lower = lower ? lower->colour : either });
         }
-        rct3::park::waterfall_mesh(park_falls, falls->lakes, falls->detail, falls->mesh);
+        rct3::park::waterfall_mesh(park_falls, falls->lakes, falls->detail, &falls->mesh);
         drop_buffers(device, falls);
         if (!falls->pipeline || falls->mesh.indices.empty())
             return;

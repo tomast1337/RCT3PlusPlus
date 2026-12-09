@@ -101,7 +101,7 @@ TEST_CASE("ground queues draw one whole tile each, grouped by style and colours"
     save::model::PathTile raised = queue(3, 1, kMinusX, kPlusX);
     raised.elevation->slope = 0;
     const std::vector<save::model::PathTile> paths { queue(0, 0, kMinusX, kPlusX), queue(1, 0, kMinusX, kPlusX), queue(2, 0, kMinusX, kPlusX, "Lanes", { 1, 1, 1 }), queue(9, 9, kMinusX, kPlusX), raised };
-    const GroundQueues q = ground_queues(paths, g);
+    const GroundQueues q = ground_queues(paths, &g);
     REQUIRE(q.paintings.size() == 2);
     CHECK(q.paintings[0] == QueuePainting { "Lanes", { 4, 5, 6 } });
     REQUIRE(q.mesh.batches.size() == 2);
@@ -125,7 +125,7 @@ TEST_CASE("a ground path opens towards a queue's open end, not its walls")
     save::model::PathTile below = path;
     below.row = 1;
     const std::vector<save::model::PathTile> paths { path, queue(1, 0, kMinusX, kPlusX), below, queue(1, 1, kPlusX, kMinusZ) };
-    const GroundPathMap map = ground_path_map(paths, g);
-    CHECK(path_continues(map, g, { 0, 0 }, 1, 0));       // The queue is open towards -x
-    CHECK_FALSE(path_continues(map, g, { 0, 1 }, 1, 0)); // This one is open towards +x and -z only
+    const GroundPathMap map = ground_path_map(paths, &g);
+    CHECK(path_continues(&map, &g, { 0, 0 }, 1, 0));       // The queue is open towards -x
+    CHECK_FALSE(path_continues(&map, &g, { 0, 1 }, 1, 0)); // This one is open towards +x and -z only
 }

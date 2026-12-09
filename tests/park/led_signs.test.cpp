@@ -37,10 +37,10 @@ namespace
         FootpathBuilder b;
         b.queue = true;
         b.heading = Side::from(heading);
-        start_at(b, from);
+        start_at(&b, from);
         std::vector<save::model::PathTile> paths;
         for (i32 i = 0; i < count; ++i)
-            (void)lay_path(b, paths, *next_piece(b, g), "QueueSet", line * 100 + static_cast<u64>(i), 0);
+            (void)lay_path(&b, &paths, *next_piece(&b, &g), "QueueSet", line * 100 + static_cast<u64>(i), 0);
         for (save::model::PathTile& p : paths)
             p.queue->queue_line_ref = line;
         return paths;
@@ -52,7 +52,7 @@ TEST_CASE("a line's sign stands on the tile no other leads into, facing the way 
     const save::model::TerrainGrid g = owned_grid(8, 8);
     std::vector<save::model::PathTile> paths = lay_line(g, { 2, 1 }, 0, 3, 7);
     const save::model::PathTile last = paths.back();
-    const auto spots = queue_sign_spots(paths, g);
+    const auto spots = queue_sign_spots(paths, &g);
     REQUIRE(spots.size() == 1);
     CHECK(spots[0].line == 7);
     CHECK(spots[0].col == last.col);
@@ -62,12 +62,12 @@ TEST_CASE("a line's sign stands on the tile no other leads into, facing the way 
     // Tiles of no line, and a line of tiles all leading into each other, get none.
     paths.back().queue->queue_line_ref = 0;
     paths.front().queue->queue_line_ref = 0;
-    CHECK(queue_sign_spots(paths, g).size() == 1);
+    CHECK(queue_sign_spots(paths, &g).size() == 1);
     std::vector<save::model::PathTile> ring(2, paths[1]);
     ring[1].row = static_cast<u8>(ring[0].row + 1);
     ring[0].queue->end_direction = 3;
     ring[1].queue->end_direction = 2;
-    CHECK(queue_sign_spots(ring, g).empty());
+    CHECK(queue_sign_spots(ring, &g).empty());
 }
 
 TEST_CASE("a theme's queue sign is the sign whose setting says so")
@@ -105,14 +105,14 @@ TEST_CASE("the board's text loops and scrolls round in lamps")
 
     // Lamps are 3 by 3, lit where the letters cover their middles (1, 4, 7, ...).
     const LampColour red { 255, 0, 0 };
-    const ovl::texture::RgbaImage board = sign_window(loop, 0, 9, red);
+    const ovl::texture::RgbaImage board = sign_window(&loop, 0, 9, red);
     CHECK(board.width == 9);
     CHECK(at(board, 1, 4) == 255); // A lit lamp's middle
     CHECK(at(board, 1, 4, 1) == kSignDark);
     CHECK(at(board, 4, 4) == static_cast<u8>(255 * kSignLampOff)); // Between the glyphs: unlit
     CHECK(at(board, 1, 1) == static_cast<u8>(255 * kSignLampOff)); // Above them
     CHECK(at(board, 0, 3) == static_cast<u8>(255 * kSignGlow));    // Round a lit dot
-    const ovl::texture::RgbaImage moved = sign_window(loop, loop.width - kSignLamp, 9, red);
+    const ovl::texture::RgbaImage moved = sign_window(&loop, loop.width - kSignLamp, 9, red);
     CHECK(at(moved, 4, 4) == 255); // The first lamp's letters, one lamp on
     CHECK(at(moved, 1, 4) < 255);
 

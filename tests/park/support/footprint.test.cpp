@@ -37,7 +37,8 @@ namespace
 
 TEST_CASE("a footprint keeps each square's levels, facing and filled thirds")
 {
-    const auto f = support_footprint(item(0x80 | 0x200));
+    const auto scenery_item = item(0x80 | 0x200);
+    const auto f = support_footprint(&scenery_item);
     REQUIRE(f);
     CHECK(f->wants_supports);
     CHECK(f->alternate_tiles);
@@ -61,7 +62,7 @@ TEST_CASE("support points are read from the item's point records")
     n.words[20] = 0x3;
     n.words[21] = 4;
     i.nodes.push_back(n);
-    const auto f = support_footprint(i);
+    const auto f = support_footprint(&i);
     REQUIRE(f);
     CHECK(f->by_points);
     CHECK(f->capped);
@@ -82,9 +83,12 @@ TEST_CASE("support points are read from the item's point records")
 
 TEST_CASE("every item with squares has a footprint, as columns stop at it, but joined coaster pieces do not")
 {
-    CHECK(support_footprint(item(0x1, 3)));
-    CHECK(support_footprint(item(0x100, 3)));
-    CHECK_FALSE(support_footprint(item((1u << 26) | 0x1, 3)));
+    const auto scenery_item = item(0x1, 3);
+    CHECK(support_footprint(&scenery_item));
+    const auto scenery_item_2 = item(0x100, 3);
+    CHECK(support_footprint(&scenery_item_2));
+    const auto scenery_item_3 = item((1u << 26) | 0x1, 3);
+    CHECK_FALSE(support_footprint(&scenery_item_3));
 }
 
 TEST_CASE("column facings turn with the item")

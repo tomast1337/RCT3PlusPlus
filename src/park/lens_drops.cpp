@@ -35,46 +35,46 @@ namespace rct3::park
         constexpr units::Seconds kCatchLeast { 0.05f }; ///< A sliding drop that catches holds still this long, at least
         constexpr units::Seconds kCatchMost { 0.4f };   ///< And at most
 
-        f32 between(random::RandomState& dice, f32 low, f32 high)
+        f32 between(random::RandomState* dice, f32 low, f32 high)
         {
-            return low + (high - low) * static_cast<f32>(random::unit(&dice));
+            return low + (high - low) * static_cast<f32>(random::unit(dice));
         }
     } // namespace
 
-    void wet_lens(LensWater& water, usize drops, usize sheets, f32 aspect)
+    void wet_lens(LensWater* water, usize drops, usize sheets, f32 aspect)
     {
-        auto& d = water.dice;
-        const auto count = [&](bool sheet) { return static_cast<usize>(std::ranges::count(water.drops, sheet, &LensDrop::sheet)); };
+        auto& d = water->dice;
+        const auto count = [&](bool sheet) { return static_cast<usize>(std::ranges::count(water->drops, sheet, &LensDrop::sheet)); };
         for (usize i = count(true); i < kMostLensSheets && sheets > 0; ++i, --sheets)
         {
-            const f32 radius = between(d, kSheetSmallest, kSheetLargest);
-            water.drops.push_back({ .at = { between(d, 0.0f, aspect), between(d, -0.2f, 0.6f) }, .velocity = { 0, kSheetFall * 0.5f }, .radius = radius, .life = { kSheetLife.value * between(d, kSheetShortest, 1.0f) }, .sheet = true });
+            const f32 radius = between(&d, kSheetSmallest, kSheetLargest);
+            water->drops.push_back({ .at = { between(&d, 0.0f, aspect), between(&d, -0.2f, 0.6f) }, .velocity = { 0, kSheetFall * 0.5f }, .radius = radius, .life = { kSheetLife.value * between(&d, kSheetShortest, 1.0f) }, .sheet = true });
         }
         for (usize i = count(false); i < kMostLensDrops && drops > 0; ++i, --drops)
         {
             // Most drops are small: the square of an even share leans towards the small end.
             const f32 share = static_cast<f32>(random::unit(&d));
             const f32 radius = kSmallest + (kLargest - kSmallest) * share * share;
-            water.drops.push_back({ .at = { between(d, 0.0f, aspect), between(d, 0.0f, 1.0f) }, .radius = radius, .clinging = { between(d, kClingLeast.value, kClingMost.value) }, .life = { kDropLife.value * between(d, kDropShortest, 1.0f) } });
+            water->drops.push_back({ .at = { between(&d, 0.0f, aspect), between(&d, 0.0f, 1.0f) }, .radius = radius, .clinging = { between(&d, kClingLeast.value, kClingMost.value) }, .life = { kDropLife.value * between(&d, kDropShortest, 1.0f) } });
         }
     }
 
-    void run_lens_water(LensWater& water, const LensPush& push, f32 seconds)
+    void run_lens_water(LensWater* water, const LensPush* push, f32 seconds)
     {
-        auto& d = water.dice;
-        const glm::vec2 middle { push.aspect * 0.5f, 0.5f };
+        auto& d = water->dice;
+        const glm::vec2 middle { push->aspect * 0.5f, 0.5f };
         const f32 settling = std::min(1.0f, seconds * kSettle.value);
-        for (LensDrop& drop : water.drops)
+        for (LensDrop& drop : water->drops)
         {
             drop.age.value += seconds;
             if (drop.sheet)
             {
                 drop.velocity.y += kSheetFall * seconds;
-                drop.at += (drop.velocity + push.turn * 0.5f) * seconds;
+                drop.at += (drop.velocity + push->turn * 0.5f) * seconds;
                 continue;
             }
             const glm::vec2 out = drop.at - middle;
-            const glm::vec2 shove = push.down * kGravity * (drop.radius / kHeavy) + push.wind + push.turn + out * (push.onrush.value * kOnrush);
+            const glm::vec2 shove = push->down * kGravity * (drop.radius / kHeavy) + push->wind + push->turn + out * (push->onrush.value * kOnrush);
             if (drop.clinging.value > 0)
                 drop.clinging.value -= seconds;
             const bool held = drop.clinging.value > 0 || glm::length(shove) < kHold;
@@ -84,21 +84,21 @@ namespace rct3::park
             if (const f32 speed = glm::length(drop.velocity); speed > 0 && !held)
             {
                 const glm::vec2 side { -drop.velocity.y / speed, drop.velocity.x / speed };
-                drop.velocity += side * (speed * kWobble * between(d, -1.0f, 1.0f));
+                drop.velocity += side * (speed * kWobble * between(&d, -1.0f, 1.0f));
                 if (random::unit(&d) < seconds * 0.5)
-                    drop.clinging = { between(d, kCatchLeast.value, kCatchMost.value) };
+                    drop.clinging = { between(&d, kCatchLeast.value, kCatchMost.value) };
             }
             drop.at += drop.velocity * seconds;
         }
         // Drops that touch run together into the bigger, keeping their water.
-        for (usize i = 0; i < water.drops.size(); ++i)
+        for (usize i = 0; i < water->drops.size(); ++i)
         {
-            LensDrop& a = water.drops[i];
+            LensDrop& a = water->drops[i];
             if (a.sheet || a.radius <= 0)
                 continue;
-            for (usize j = i + 1; j < water.drops.size(); ++j)
+            for (usize j = i + 1; j < water->drops.size(); ++j)
             {
-                LensDrop& b = water.drops[j];
+                LensDrop& b = water->drops[j];
                 if (b.sheet || b.radius <= 0 || glm::distance(a.at, b.at) >= (a.radius + b.radius) * kMeet)
                     continue;
                 LensDrop& big = a.radius >= b.radius ? a : b;
@@ -110,9 +110,9 @@ namespace rct3::park
                     break;
             }
         }
-        std::erase_if(water.drops, [&](const LensDrop& drop) {
+        std::erase_if(water->drops, [&](const LensDrop& drop) {
             const f32 r = drop.radius;
-            return r <= 0 || drop.age >= drop.life || drop.at.y - r > 1 || drop.at.y + r < -0.5f || drop.at.x + r < 0 || drop.at.x - r > push.aspect;
+            return r <= 0 || drop.age >= drop.life || drop.at.y - r > 1 || drop.at.y + r < -0.5f || drop.at.x + r < 0 || drop.at.x - r > push->aspect;
         });
     }
 

@@ -67,35 +67,35 @@ namespace
         PieceLine l;
         l.start = { kTile / 2, 0, 0 };
         l.end = { -kTile / 2, 0, 0 };
-        return shape_piece(std::move(r), l);
+        return shape_piece(std::move(r), &l);
     }
 } // namespace
 
 TEST_CASE("a piece has neighbours unless it is at an open end, round the ends of a closed stretch")
 {
     const save::model::Track t = stretched_track({ { 4, false }, { 3, true } });
-    CHECK_FALSE(piece_neighbours(t, 0));
-    CHECK_FALSE(piece_neighbours(t, 3));
-    REQUIRE(piece_neighbours(t, 1));
-    CHECK(piece_neighbours(t, 1)->before == 0);
-    CHECK(piece_neighbours(t, 1)->after == 2);
+    CHECK_FALSE(piece_neighbours(&t, 0));
+    CHECK_FALSE(piece_neighbours(&t, 3));
+    REQUIRE(piece_neighbours(&t, 1));
+    CHECK(piece_neighbours(&t, 1)->before == 0);
+    CHECK(piece_neighbours(&t, 1)->after == 2);
     // The second stretch closes on itself.
-    REQUIRE(piece_neighbours(t, 4));
-    CHECK(piece_neighbours(t, 4)->before == 6);
-    CHECK(piece_neighbours(t, 6)->after == 4);
-    CHECK_FALSE(piece_neighbours(t, 7));
+    REQUIRE(piece_neighbours(&t, 4));
+    CHECK(piece_neighbours(&t, 4)->before == 6);
+    CHECK(piece_neighbours(&t, 6)->after == 4);
+    CHECK_FALSE(piece_neighbours(&t, 7));
     // A track that names no stretches is one, closed when it is a circuit.
     save::model::Track whole = stretched_track({ { 3, false } });
     whole.segments.clear();
     whole.circuit = true;
-    CHECK(piece_neighbours(whole, 0));
+    CHECK(piece_neighbours(&whole, 0));
 }
 
 TEST_CASE("a piece taken out of a closed stretch opens it there, building on from the piece before")
 {
     save::model::Track t = stretched_track({ { 5, true } });
     t.circuit = true;
-    CHECK(take_out_piece(t, 1).id == 2);
+    CHECK(take_out_piece(&t, 1).id == 2);
     CHECK(ids(t) == std::vector<save::model::ObjectId> { 3, 4, 5, 1 });
     REQUIRE(t.segments.size() == 1);
     CHECK_FALSE(t.segments[0].closed);
@@ -106,7 +106,7 @@ TEST_CASE("a piece taken out of a closed stretch opens it there, building on fro
 TEST_CASE("a piece taken out of an open stretch splits it, the pieces before it last, and the halves join again")
 {
     save::model::Track t = stretched_track({ { 2, true }, { 5, false } });
-    CHECK(take_out_piece(t, 4).id == 5);
+    CHECK(take_out_piece(&t, 4).id == 5);
     CHECK(ids(t) == std::vector<save::model::ObjectId> { 1, 2, 6, 7, 3, 4 });
     REQUIRE(t.segments.size() == 3);
     CHECK(t.segments[1].first_piece == 2);
@@ -114,7 +114,7 @@ TEST_CASE("a piece taken out of an open stretch splits it, the pieces before it 
     CHECK(t.segments[2].piece_count == 2);
     CHECK(t.pieces[5].segment == 2);
     // Built across the gap, the stretch after it joins on.
-    join_stretch(t, 1);
+    join_stretch(&t, 1);
     CHECK(ids(t) == std::vector<save::model::ObjectId> { 1, 2, 3, 4, 6, 7 });
     REQUIRE(t.segments.size() == 2);
     CHECK(t.segments[1].piece_count == 4);
@@ -126,24 +126,28 @@ TEST_CASE("only pieces that end where the next piece starts, and meet its start,
     const save::model::TerrainGrid g = flat();
     // A plain straight, and one whose end is capped, which the plain straight after it does not meet.
     const std::vector<PieceShape> pieces { straight(), straight("cap") };
-    const TrackTip tip = tip_of(placed(5, 5), pieces[0], false, g);
-    const TrackTip goal = start_of(placed(7, 5), pieces[0], false, g);
-    const std::vector<LaidPiece> fit = pieces_between(pieces, tip, { 0, false }, goal, { 0, false }, g);
+    const auto placed_object = placed(5, 5);
+    const TrackTip tip = tip_of(&placed_object, &pieces[0], false, &g);
+    const auto placed_object_2 = placed(7, 5);
+    const TrackTip goal = start_of(&placed_object_2, &pieces[0], false, &g);
+    const std::vector<LaidPiece> fit = pieces_between(pieces, &tip, { 0, false }, &goal, { 0, false }, &g);
     // The plain straight fits either way round.
     CHECK(fit == std::vector<LaidPiece> { { 0, false }, { 0, true } });
     // A gap two tiles long takes no one piece.
-    CHECK(pieces_between(pieces, tip, { 0, false }, start_of(placed(8, 5), pieces[0], false, g), { 0, false }, g).empty());
+    const auto placed_object_3 = placed(8, 5);
+    const auto track_tip = start_of(&placed_object_3, &pieces[0], false, &g);
+    CHECK(pieces_between(pieces, &tip, { 0, false }, &track_tip, { 0, false }, &g).empty());
 }
 
 TEST_CASE("a stretch made last is built on, and a piece added to another keeps the last where it was")
 {
     save::model::Track t = stretched_track({ { 2, false }, { 3, false } });
-    make_last(t, 0);
+    make_last(&t, 0);
     CHECK(ids(t) == std::vector<save::model::ObjectId> { 3, 4, 5, 1, 2 });
-    CHECK(add_piece(t, 0, { .id = 9 }) == 0);
+    CHECK(add_piece(&t, 0, { .id = 9 }) == 0);
     CHECK(ids(t) == std::vector<save::model::ObjectId> { 3, 4, 5, 9, 1, 2 });
     // With no stretch to add to, it begins one just before the last.
-    CHECK(add_piece(t, std::nullopt, { .id = 8 }) == 1);
+    CHECK(add_piece(&t, std::nullopt, { .id = 8 }) == 1);
     CHECK(ids(t) == std::vector<save::model::ObjectId> { 3, 4, 5, 9, 8, 1, 2 });
     CHECK(t.segments.size() == 3);
     CHECK(t.segments[2].first_piece == 5);

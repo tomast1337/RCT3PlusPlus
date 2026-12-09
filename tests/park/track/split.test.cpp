@@ -21,11 +21,16 @@ namespace
 
 TEST_CASE("a piece is laid in the split state of its track and kind")
 {
-    CHECK(split_of(piece(1, "Other")) == SplitState::JoinedLeft);
-    CHECK(split_of(piece(1)) == SplitState::LeftAlone);
-    CHECK(split_of(piece(2, "Other")) == SplitState::JoinedRight);
-    CHECK(split_of(piece(2)) == SplitState::RightAlone);
-    CHECK(split_of(piece(0)) == SplitState::None);
+    const auto piece_record = piece(1, "Other");
+    CHECK(split_of(&piece_record) == SplitState::JoinedLeft);
+    const auto piece_record_2 = piece(1);
+    CHECK(split_of(&piece_record_2) == SplitState::LeftAlone);
+    const auto piece_record_3 = piece(2, "Other");
+    CHECK(split_of(&piece_record_3) == SplitState::JoinedRight);
+    const auto piece_record_4 = piece(2);
+    CHECK(split_of(&piece_record_4) == SplitState::RightAlone);
+    const auto piece_record_5 = piece(0);
+    CHECK(split_of(&piece_record_5) == SplitState::None);
     CHECK(split_side(SplitState::LeftAlone) == 1);
     CHECK(split_joined(SplitState::JoinedRight));
 }

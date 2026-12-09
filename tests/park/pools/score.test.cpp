@@ -46,45 +46,50 @@ TEST_CASE("a pool's tally counts its water, shaped corners, features and the ext
 TEST_CASE("more water, mixed depths, lamps, ladders and lifeguards each make a pool more exciting, up to 1")
 {
     const PoolTally plain = pool_tally(water(4, 4), { });
-    const f32 base = pool_excitement(plain, 0);
+    const f32 base = pool_excitement(&plain, 0);
     CHECK(base > 0);
-    CHECK(pool_excitement(pool_tally(water(8, 8), { }), 0) > base);
+    const auto pool_tally_2 = pool_tally(water(8, 8), { });
+    CHECK(pool_excitement(&pool_tally_2, 0) > base);
     auto deep = water(4, 4);
     for (usize i = 0; i < 8; ++i)
         deep[i].depth = 3;
-    CHECK(pool_excitement(pool_tally(deep, { }), 0) > base);
+    const auto pool_tally_3 = pool_tally(deep, { });
+    CHECK(pool_excitement(&pool_tally_3, 0) > base);
     for (const PoolExtraFit fit : { PoolExtraFit { .ladder = true }, PoolExtraFit { .light = true }, PoolExtraFit { .lifeguard = true } })
-        CHECK(pool_excitement(pool_tally(water(4, 4), std::vector { extra(1, 1, fit) }), 0) > base);
+    {
+        const auto tally = pool_tally(water(4, 4), std::vector { extra(1, 1, fit) });
+        CHECK(pool_excitement(&tally, 0) > base);
+    }
     PoolTally full = plain;
     full.water_squares = full.squares = 1000;
     full.shaped = full.ladders = full.lifeguards = full.lamps = 1000;
     full.depth_sum = 2000;
     full.depth_sum2 = 5000;
-    CHECK(pool_excitement(full, 0) == doctest::Approx(1));
+    CHECK(pool_excitement(&full, 0) == doctest::Approx(1));
 }
 
 TEST_CASE("dirt takes a pool's excitement down, to half when it is a health hazard")
 {
     const PoolTally t = pool_tally(water(6, 6), { });
-    CHECK(pool_excitement(t, 0.5f) < pool_excitement(t, 0));
-    CHECK(pool_excitement(t, 1) == doctest::Approx(pool_excitement(t, 0) / 2));
+    CHECK(pool_excitement(&t, 0.5f) < pool_excitement(&t, 0));
+    CHECK(pool_excitement(&t, 1) == doctest::Approx(pool_excitement(&t, 0) / 2));
 }
 
 TEST_CASE("a pool's worth grows with its features, each kind counting only up to a few")
 {
     const PoolTally plain = pool_tally(water(4, 4), { });
-    const auto worth = pool_worth(plain, 0, 0, 0);
+    const auto worth = pool_worth(&plain, 0, 0, 0);
     CHECK(worth >= 100); // A new complex's ticket still sells
-    CHECK(pool_worth(plain, 1, 0, 0) > worth);
-    CHECK(pool_worth(plain, 9, 0, 0) == pool_worth(plain, 4, 0, 0));
-    CHECK(pool_worth(plain, 0, 1, 0) > worth);
-    CHECK(pool_worth(plain, 0, 5, 0) == pool_worth(plain, 0, 2, 0));
+    CHECK(pool_worth(&plain, 1, 0, 0) > worth);
+    CHECK(pool_worth(&plain, 9, 0, 0) == pool_worth(&plain, 4, 0, 0));
+    CHECK(pool_worth(&plain, 0, 1, 0) > worth);
+    CHECK(pool_worth(&plain, 0, 5, 0) == pool_worth(&plain, 0, 2, 0));
     PoolTally spa = plain;
     spa.jacuzzis = 1;
-    CHECK(pool_worth(spa, 0, 0, 0) > worth);
+    CHECK(pool_worth(&spa, 0, 0, 0) > worth);
     spa.jacuzzis = 50;
     PoolTally four = plain;
     four.jacuzzis = 4;
-    CHECK(pool_worth(spa, 0, 0, 0) == pool_worth(four, 0, 0, 0));
-    CHECK(pool_worth(plain, 0, 0, 1) < worth);
+    CHECK(pool_worth(&spa, 0, 0, 0) == pool_worth(&four, 0, 0, 0));
+    CHECK(pool_worth(&plain, 0, 0, 1) < worth);
 }

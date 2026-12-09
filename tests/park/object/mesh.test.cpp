@@ -61,7 +61,8 @@ TEST_CASE("objects are placed and batched by blending, then picture")
     save::model::PlacedObject hidden = placed_object("Tree", 0);
     hidden.hidden = true;
     const std::vector<save::model::PlacedObject> objects { placed_object("Tree", 0), placed_object("Glass", 1), placed_object("Rock", 1), hidden };
-    const ObjectMesh m = object_mesh(objects, models, flat());
+    const auto terrain_grid = flat();
+    const ObjectMesh m = object_mesh(objects, &models, &terrain_grid);
     CHECK(m.drawn == 2);
     CHECK(m.missing == 1);
 
@@ -88,13 +89,17 @@ TEST_CASE("objects are placed and batched by blending, then picture")
 
 TEST_CASE("a model is kept by its overlay and symbol")
 {
-    CHECK(model_key(placed_object("Tree", 0)) == "Things/Things|Tree");
+    const auto placed_object_2 = placed_object("Tree", 0);
+    CHECK(model_key(&placed_object_2) == "Things/Things|Tree");
     // Found by its parts as by the joined key, among keys that share its start or sort right beside it.
     ObjectModels models;
     for (const char* key : { "Things/Things|Tre", "Things/Things|Tree", "Things/Things|Tree2", "Things/Things|Tref", "Things/Thing|Tree", "Things/Things0|Tree" })
         models.emplace(key, ObjectModel { });
     for (const char* symbol : { "Tree", "Tre", "Tree2", "Tref", "Tr", "Treee" })
-        CHECK(models.find(model_ref(placed_object(symbol, 0))) == models.find(model_key(placed_object(symbol, 0))));
+    {
+        const auto placed = placed_object(symbol, 0);
+        CHECK(models.find(model_ref(&placed)) == models.find(model_key(&placed)));
+    }
 }
 
 TEST_CASE("objects in other colours get their own batches and paintings")
@@ -117,7 +122,8 @@ TEST_CASE("objects in other colours get their own batches and paintings")
     custom.id = 3;
     const std::vector<save::model::PlacedObject> objects { grey, same, red, custom };
     const ColourOverrides overrides { { 3, { Rgb { 0x12, 0x34, 0x56 }, Rgb { 1, 1, 1 }, Rgb { } } } };
-    const ObjectMesh m = object_mesh(objects, models, flat(), { }, overrides);
+    const auto terrain_grid = flat();
+    const ObjectMesh m = object_mesh(objects, &models, &terrain_grid, { }, overrides);
     // Grey is colour 1, red colour 27; batches come in name order.
     REQUIRE(m.batches.size() == 3);
     CHECK(m.batches[0].texture == "bricks#123456#000000#000000");
@@ -134,7 +140,7 @@ TEST_CASE("objects in other colours get their own batches and paintings")
     picture.slots = 0b001;
     ModelPictures pictures;
     pictures.emplace("bricks", picture);
-    const auto painted = paint_batches(m.batches, pictures);
+    const auto painted = paint_batches(m.batches, &pictures);
     REQUIRE(painted.size() == 3);
     const Rgb want = flexi_colour(27);
     CHECK(painted.at(m.batches[2].texture).pixels == std::vector<u8> { want.r, want.g, want.b, 255 });
@@ -161,25 +167,25 @@ namespace
 TEST_CASE("a level is the first that reaches as far as the viewer")
 {
     const ObjectModel m = three_levels();
-    CHECK(level_at(m, 0) == 0u);
-    CHECK(level_at(m, 10) == 0u);
-    CHECK(level_at(m, 11) == 1u);
-    CHECK(level_at(m, 199) == 2u);
-    CHECK_FALSE(level_at(m, 201));
-    CHECK(level_at(m, 15, { .detail = 2, .distance = 2 }) == 0u);
+    CHECK(level_at(&m, 0) == 0u);
+    CHECK(level_at(&m, 10) == 0u);
+    CHECK(level_at(&m, 11) == 1u);
+    CHECK(level_at(&m, 199) == 2u);
+    CHECK_FALSE(level_at(&m, 201));
+    CHECK(level_at(&m, 15, { .detail = 2, .distance = 2 }) == 0u);
 }
 
 TEST_CASE("detail stretches the finer levels and draw distance the last, which bounds them all")
 {
     const ObjectModel m = three_levels(); // Levels reach 10, 50 and 200
-    CHECK(level_at(m, 15, { .detail = 2 }) == 0u);
-    CHECK(level_at(m, 250, { .detail = 2 }) == std::nullopt);
-    CHECK(level_at(m, 250, { .distance = 1.5f }) == 2u);
-    CHECK(level_at(m, 15, { .distance = 1.5f }) == 1u);
+    CHECK(level_at(&m, 15, { .detail = 2 }) == 0u);
+    CHECK(level_at(&m, 250, { .detail = 2 }) == std::nullopt);
+    CHECK(level_at(&m, 250, { .distance = 1.5f }) == 2u);
+    CHECK(level_at(&m, 15, { .distance = 1.5f }) == 1u);
     // Finer levels never reach past where the item stops being drawn.
-    CHECK(level_reach(m, 1, { .detail = 3, .distance = 0.5f }) == doctest::Approx(100));
-    CHECK(level_at(m, 120, { .detail = 3, .distance = 0.5f }) == std::nullopt);
-    CHECK(level_at(m, 5, { .detail = 0 }) == 2u);
+    CHECK(level_reach(&m, 1, { .detail = 3, .distance = 0.5f }) == doctest::Approx(100));
+    CHECK(level_at(&m, 120, { .detail = 3, .distance = 0.5f }) == std::nullopt);
+    CHECK(level_at(&m, 5, { .detail = 0 }) == 2u);
 }
 
 TEST_CASE("each item counts as one kind for its detail and draw distance")
@@ -200,20 +206,24 @@ TEST_CASE("objects are drawn at the level their distance calls for")
     save::model::PlacedObject hidden = placed_object("Tree", 0);
     hidden.hidden = true;
     const std::vector<save::model::PlacedObject> objects { near, placed_object("Rock", 0), hidden };
-    const std::vector<glm::vec3> anchors = object_anchors(objects, models, flat());
+    const auto terrain_grid = flat();
+    const std::vector<glm::vec3> anchors = object_anchors(objects, &models, &terrain_grid);
     REQUIRE(anchors.size() == 3);
     CHECK(anchors[0] == glm::vec3(2, 0, 2));
 
-    CHECK(object_levels(objects, models, anchors, { 2, 5, 2 }) == ObjectLevels { 0, kNotDrawn, kNotDrawn });
-    CHECK(object_levels(objects, models, anchors, { 2, 0, 32 }) == ObjectLevels { 1, kNotDrawn, kNotDrawn });
-    CHECK(object_levels(objects, models, anchors, { 2, 0, 102 }) == ObjectLevels { 2, kNotDrawn, kNotDrawn });
-    CHECK(object_levels(objects, models, anchors, { 2, 0, 502 }) == ObjectLevels { kNotDrawn, kNotDrawn, kNotDrawn });
+    CHECK(object_levels(objects, &models, anchors, { 2, 5, 2 }) == ObjectLevels { 0, kNotDrawn, kNotDrawn });
+    CHECK(object_levels(objects, &models, anchors, { 2, 0, 32 }) == ObjectLevels { 1, kNotDrawn, kNotDrawn });
+    CHECK(object_levels(objects, &models, anchors, { 2, 0, 102 }) == ObjectLevels { 2, kNotDrawn, kNotDrawn });
+    CHECK(object_levels(objects, &models, anchors, { 2, 0, 502 }) == ObjectLevels { kNotDrawn, kNotDrawn, kNotDrawn });
 
-    const ObjectMesh coarse = object_mesh(objects, models, flat(), ObjectLevels { 1, kNotDrawn, kNotDrawn });
+    const auto terrain_grid_2 = flat();
+    const ObjectMesh coarse = object_mesh(objects, &models, &terrain_grid_2, ObjectLevels { 1, kNotDrawn, kNotDrawn });
     REQUIRE(coarse.batches.size() == 1);
     CHECK(coarse.batches[0].texture == "coarse");
-    CHECK(object_mesh(objects, models, flat(), ObjectLevels { 2, kNotDrawn, kNotDrawn }).indices.empty());
-    CHECK(object_mesh(objects, models, flat()).batches[0].texture == "fine");
+    const auto terrain_grid_3 = flat();
+    CHECK(object_mesh(objects, &models, &terrain_grid_3, ObjectLevels { 2, kNotDrawn, kNotDrawn }).indices.empty());
+    const auto terrain_grid_4 = flat();
+    CHECK(object_mesh(objects, &models, &terrain_grid_4).batches[0].texture == "fine");
 }
 
 TEST_CASE("billboards stand on their anchor facing the viewer")
@@ -222,7 +232,7 @@ TEST_CASE("billboards stand on their anchor facing the viewer")
     models.emplace("Things/Things|Tree", three_levels());
     const std::vector<save::model::PlacedObject> objects { placed_object("Tree", 0) };
     const std::vector<glm::vec3> anchors { { 2, 1, 2 } };
-    const ObjectMesh m = billboard_mesh(objects, models, anchors, ObjectLevels { 2 }, { 2, 1, 100 });
+    const ObjectMesh m = billboard_mesh(objects, &models, anchors, ObjectLevels { 2 }, { 2, 1, 100 });
     REQUIRE(m.batches.size() == 1);
     CHECK(m.batches[0].blend == PartBlend::Cutout);
     CHECK(m.batches[0].texture == "flat");
@@ -241,7 +251,7 @@ TEST_CASE("billboards stand on their anchor facing the viewer")
     }
     CHECK(low == doctest::Approx(1));
     CHECK(high == doctest::Approx(3));
-    CHECK(billboard_mesh(objects, models, anchors, ObjectLevels { 1 }, { 2, 1, 100 }).vertices.empty());
+    CHECK(billboard_mesh(objects, &models, anchors, ObjectLevels { 1 }, { 2, 1, 100 }).vertices.empty());
 }
 
 TEST_CASE("gathered billboards turn again to each new viewer")
@@ -250,13 +260,13 @@ TEST_CASE("gathered billboards turn again to each new viewer")
     models.emplace("Things/Things|Tree", three_levels());
     const std::vector<save::model::PlacedObject> objects { placed_object("Tree", 0), placed_object("Tree", 1) };
     const std::vector<glm::vec3> anchors { { 2, 1, 2 }, { 8, 0, 2 } };
-    Billboards boards = gather_billboards(objects, models, anchors, ObjectLevels { 2, 2 });
+    Billboards boards = gather_billboards(objects, &models, anchors, ObjectLevels { 2, 2 });
     REQUIRE(boards.stands.size() == 2);
     CHECK(boards.mesh.drawn == 2);
     for (const glm::vec3 eye : { glm::vec3(2, 1, 100), glm::vec3(100, 1, 2) })
     {
-        face_billboards(boards, eye);
-        const ObjectMesh once = billboard_mesh(objects, models, anchors, ObjectLevels { 2, 2 }, eye);
+        face_billboards(&boards, eye);
+        const ObjectMesh once = billboard_mesh(objects, &models, anchors, ObjectLevels { 2, 2 }, eye);
         REQUIRE(once.vertices.size() == boards.mesh.vertices.size());
         for (usize i = 0; i < once.vertices.size(); ++i)
         {
@@ -276,7 +286,8 @@ TEST_CASE("a leaning object's points rise with their distance from its anchor")
     models.emplace("Things/Things|Rail", panel);
     const std::vector<save::model::PlacedObject> objects { placed_object("Rail", 0) };
     const Leans leans { { 1, glm::vec2(0.25f, 0.5f) } };
-    const ObjectMesh m = object_mesh(objects, models, flat(), { }, { }, leans);
+    const auto terrain_grid = flat();
+    const ObjectMesh m = object_mesh(objects, &models, &terrain_grid, { }, { }, leans);
     REQUIRE(m.vertices.size() == 3);
     const glm::vec3 anchor = m.vertices[0].position;
     for (const GroundVertex& v : m.vertices)
@@ -294,8 +305,9 @@ TEST_CASE("objects near the edge of a level are drawn at both levels, crossing o
     ObjectModels models;
     models.emplace("Things/Things|Tree", three_levels()); // Levels reach 10, 50 and 200
     const std::vector<save::model::PlacedObject> objects { placed_object("Tree", 0) };
-    const std::vector<glm::vec3> anchors = object_anchors(objects, models, flat());
-    const auto plan = [&](f32 distance) { return plan_levels(objects, models, anchors, anchors[0] + glm::vec3(0, 0, distance), 0.2f); };
+    const auto terrain_grid = flat();
+    const std::vector<glm::vec3> anchors = object_anchors(objects, &models, &terrain_grid);
+    const auto plan = [&](f32 distance) { return plan_levels(objects, &models, anchors, anchors[0] + glm::vec3(0, 0, distance), 0.2f); };
 
     CHECK(plan(5).steady == ObjectLevels { 0 });
     CHECK(plan(5).finer == ObjectLevels { kNotDrawn });
@@ -317,12 +329,12 @@ TEST_CASE("objects near the edge of a level are drawn at both levels, crossing o
     // Each kind's own scales: a tree's are the vegetation ones.
     LevelScales far { };
     far[static_cast<usize>(DetailKind::Vegetation)].distance = 2;
-    CHECK(plan_levels(objects, models, anchors, anchors[0] + glm::vec3(0, 0, 250), 0.2f, far).steady == ObjectLevels { 2 });
+    CHECK(plan_levels(objects, &models, anchors, anchors[0] + glm::vec3(0, 0, 250), 0.2f, &far).steady == ObjectLevels { 2 });
     far = { };
     far[static_cast<usize>(DetailKind::Scenery)].distance = 2;
-    CHECK(plan_levels(objects, models, anchors, anchors[0] + glm::vec3(0, 0, 250), 0.2f, far).steady == ObjectLevels { kNotDrawn });
+    CHECK(plan_levels(objects, &models, anchors, anchors[0] + glm::vec3(0, 0, 250), 0.2f, &far).steady == ObjectLevels { kNotDrawn });
     // Without a band, objects jump.
-    CHECK(plan_levels(objects, models, anchors, anchors[0] + glm::vec3(0, 0, 9), 0).steady == ObjectLevels { 0 });
+    CHECK(plan_levels(objects, &models, anchors, anchors[0] + glm::vec3(0, 0, 9), 0).steady == ObjectLevels { 0 });
 }
 
 TEST_CASE("each vertex of a mesh knows the object it belongs to")
@@ -330,10 +342,12 @@ TEST_CASE("each vertex of a mesh knows the object it belongs to")
     ObjectModels models;
     models.emplace("Things/Things|Tree", three_levels());
     const std::vector<save::model::PlacedObject> objects { placed_object("Rock", 0), placed_object("Tree", 0), placed_object("Tree", 1) };
-    const ObjectMesh mesh = object_mesh(objects, models, flat());
+    const auto terrain_grid = flat();
+    const ObjectMesh mesh = object_mesh(objects, &models, &terrain_grid);
     CHECK(mesh.owners == std::vector<u32> { 1, 1, 1, 2, 2, 2 });
-    const std::vector<glm::vec3> anchors = object_anchors(objects, models, flat());
-    CHECK(gather_billboards(objects, models, anchors, ObjectLevels { kNotDrawn, kNotDrawn, 2 }).mesh.owners == std::vector<u32> { 2, 2, 2, 2 });
+    const auto terrain_grid_2 = flat();
+    const std::vector<glm::vec3> anchors = object_anchors(objects, &models, &terrain_grid_2);
+    CHECK(gather_billboards(objects, &models, anchors, ObjectLevels { kNotDrawn, kNotDrawn, 2 }).mesh.owners == std::vector<u32> { 2, 2, 2, 2 });
 }
 
 TEST_CASE("one-sided parts get batches of their own, apart from two-sided ones in the same picture")
@@ -345,7 +359,8 @@ TEST_CASE("one-sided parts get batches of their own, apart from two-sided ones i
     slide.levels = { { 100, { shell, triangle("slide", PartBlend::Opaque) }, { } } };
     models.emplace("Things/Things|Slide", slide);
     const std::vector<save::model::PlacedObject> objects { placed_object("Slide", 0) };
-    const ObjectMesh m = object_mesh(objects, models, flat());
+    const auto terrain_grid = flat();
+    const ObjectMesh m = object_mesh(objects, &models, &terrain_grid);
     REQUIRE(m.batches.size() == 2);
     CHECK(m.batches[0].texture == m.batches[1].texture);
     CHECK(m.batches[0].one_sided != m.batches[1].one_sided);
@@ -368,7 +383,7 @@ TEST_CASE("parts painted like the ground take the pictures of the tile they stan
     grid.at(1, 0).surface = 5;
     grid.at(1, 0).cliff_style = 2;
     const std::vector<save::model::PlacedObject> objects { placed_object("Block", 0), placed_object("Block", 1) };
-    const ObjectMesh m = object_mesh(objects, models, grid);
+    const ObjectMesh m = object_mesh(objects, &models, &grid);
 
     std::vector<std::string> textures;
     for (const ObjectBatch& b : m.batches)
@@ -394,17 +409,18 @@ TEST_CASE("a shell leaves its tube of the launcher as placed, flying the way the
     launcher.tubes = { { .position = { 1, 2, 0 }, .up = { 0, 1, 0 } }, { .position = { 0, 2, 0 }, .up = glm::normalize(glm::vec3(1, 1, 0)) } };
     // Turned a quarter round the vertical, standing at (10, 0, 20).
     const glm::mat4 placed = glm::rotate(glm::translate(glm::mat4(1.0f), { 10, 0, 20 }), glm::half_pi<f32>(), glm::vec3(0, 1, 0));
-    const auto first = rct3::park::object::launch_point(placed, launcher, 0);
+    const auto first = rct3::park::object::launch_point(&placed, &launcher, 0);
     CHECK(first.position.x == doctest::Approx(10));
     CHECK(first.position.y == doctest::Approx(2));
     CHECK(first.position.z == doctest::Approx(19));
     CHECK(first.axes[1].y == doctest::Approx(1));
-    const auto second = rct3::park::object::launch_point(placed, launcher, 1);
+    const auto second = rct3::park::object::launch_point(&placed, &launcher, 1);
     CHECK(second.axes[1].z == doctest::Approx(-std::sqrt(0.5f)));
     // Past the last tube, the first again.
-    CHECK(rct3::park::object::launch_point(placed, launcher, 2).position == first.position);
+    CHECK(rct3::park::object::launch_point(&placed, &launcher, 2).position == first.position);
     // Without tubes, straight up from where it stands.
-    const auto bare = rct3::park::object::launch_point(placed, rct3::park::object::ObjectModel { }, 5);
+    const ObjectModel object_model;
+    const auto bare = rct3::park::object::launch_point(&placed, &object_model, 5);
     CHECK(bare.position.x == doctest::Approx(10));
     CHECK(bare.axes[1].y == doctest::Approx(1));
 }

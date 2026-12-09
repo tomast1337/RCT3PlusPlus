@@ -29,7 +29,10 @@ namespace
 
 TEST_CASE("a piece's water spans its two edges and its picture repeats a whole number of times along it")
 {
-    const auto part = flow_strip(straight({ 0, 1, -0.5f }, 9, 2), straight({ 0, 1, 0.5f }, 9, 2), straight({ 0, 0, 0 }, 9, 1), "flow");
+    const auto spline_3 = straight({ 0, 0, 0 }, 9, 1);
+    const auto spline_2 = straight({ 0, 1, 0.5f }, 9, 2);
+    const auto spline = straight({ 0, 1, -0.5f }, 9, 2);
+    const auto part = flow_strip(&spline, &spline_2, &spline_3, "flow");
     REQUIRE(part.has_value());
     CHECK(part->texture == "flow");
     CHECK(part->blend == object::PartBlend::Blended);
@@ -52,14 +55,22 @@ TEST_CASE("a piece's water spans its two edges and its picture repeats a whole n
 
 TEST_CASE("water whose edges do not pair up is left out")
 {
-    CHECK_FALSE(flow_strip(straight({ 0, 0, 0 }, 4, 2), straight({ 0, 0, 1 }, 4, 3), { }, "flow"));
-    CHECK_FALSE(flow_strip(straight({ 0, 0, 0 }, 0, 1), straight({ 0, 0, 0 }, 0, 1), { }, "flow"));
+    const ovl::Spline spline_3;
+    const auto spline_2 = straight({ 0, 0, 1 }, 4, 3);
+    const auto spline = straight({ 0, 0, 0 }, 4, 2);
+    CHECK_FALSE(flow_strip(&spline, &spline_2, &spline_3, "flow"));
+    const auto spline_5 = straight({ 0, 0, 0 }, 0, 1);
+    const auto spline_4 = straight({ 0, 0, 0 }, 0, 1);
+    CHECK_FALSE(flow_strip(&spline_4, &spline_5, &spline_3, "flow"));
 }
 
 TEST_CASE("water listed from the track's far end still runs its picture the way the track runs")
 {
     // The water's edges run from x = -9 back to 0, the rails from 0 to -9.
-    const auto part = flow_strip(straight({ -9, 1, -0.5f }, -9, 2), straight({ -9, 1, 0.5f }, -9, 2), straight({ 0, 0, 0 }, 9, 1), "flow");
+    const auto spline_3 = straight({ 0, 0, 0 }, 9, 1);
+    const auto spline_2 = straight({ -9, 1, 0.5f }, -9, 2);
+    const auto spline = straight({ -9, 1, -0.5f }, -9, 2);
+    const auto part = flow_strip(&spline, &spline_2, &spline_3, "flow");
     REQUIRE(part.has_value());
     CHECK(part->vertices.front().position.x == doctest::Approx(-9));
     CHECK(part->vertices.front().uv.y == doctest::Approx(2));
@@ -87,7 +98,8 @@ TEST_CASE("a piece's own water sheet flows as a strip does, its picture turned r
         for (const f32 z : { -1.0f, 1.0f })
             sheet.vertices.push_back({ .position = { x, 0.5f, z }, .uv = { z > 0 ? 1.0f : 0.0f, x == 0 ? 1.0f : 0.0f } });
     object::ModelPart turned = sheet;
-    flowing_sheet(turned, straight({ 0, 0, 0 }, 4, 1), "flow");
+    const auto spline = straight({ 0, 0, 0 }, 4, 1);
+    flowing_sheet(&turned, &spline, "flow");
     CHECK(turned.texture == "flow");
     CHECK(turned.blend == object::PartBlend::Blended);
     CHECK(turned.chain);
@@ -97,7 +109,8 @@ TEST_CASE("a piece's own water sheet flows as a strip does, its picture turned r
 
     // Rails running the same way as the picture leave it as it is.
     object::ModelPart kept = sheet;
-    flowing_sheet(kept, straight({ -4, 0, 0 }, -4, 1), "flow");
+    const auto spline_2 = straight({ -4, 0, 0 }, -4, 1);
+    flowing_sheet(&kept, &spline_2, "flow");
     CHECK(kept.vertices[0].uv.y == 0);
     CHECK(kept.vertices[2].uv.y == 1);
 }

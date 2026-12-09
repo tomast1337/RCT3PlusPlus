@@ -125,16 +125,16 @@ namespace rct3::park::person
         }
 
         /// Reads every item of one type in `file`, keyed by lower-case name, once.
-        template<typename Value, typename Item, typename Member> const ByName<Value>& items(Open& file, std::optional<ByName<Value>>& cache, std::vector<Item> (*read)(const ovl::Overlay&, const ovl::Part&), Member member)
+        template<typename Value, typename Item, typename Member> const ByName<Value>& items(Open* file, std::optional<ByName<Value>>& cache, std::vector<Item> (*read)(const ovl::Overlay&, const ovl::Part&), Member member)
         {
             if (!cache)
             {
                 cache.emplace();
-                for (const auto part : { core::maybe(&file.overlay.common()), file.overlay.unique() })
+                for (const auto part : { core::maybe(&file->overlay.common()), file->overlay.unique() })
                 {
                     if (!part)
                         continue;
-                    for (auto& item : read(file.overlay, *part))
+                    for (auto& item : read(file->overlay, *part))
                     {
                         if (auto& value = item.*member)
                             cache->try_emplace(lower(item.name), std::move(*value));
@@ -159,7 +159,7 @@ namespace rct3::park::person
         }
     };
 
-    PersonLibrary::PersonLibrary(const std::filesystem::path& root, std::span<const std::string_view> folders)
+    PersonLibrary::PersonLibrary(const std::filesystem::path* root, std::span<const std::string_view> folders)
         : files_(std::make_unique<Files>())
     {
         files_->parts = AssetIndex::scan(root, folders);
@@ -191,7 +191,7 @@ namespace rct3::park::person
         Files::Open* file = files_->file(*path);
         if (!file)
             return std::nullopt;
-        const auto& sets = files_->items(*file, file->sets, &ovl::read_body_sections, &ovl::BodySectionItem::section);
+        const auto& sets = files_->items(file, file->sets, &ovl::read_body_sections, &ovl::BodySectionItem::section);
         const auto found = sets.find(lower(symbol));
         if (found == sets.end())
             return std::nullopt;
@@ -238,10 +238,10 @@ namespace rct3::park::person
         if (const auto it = loaded_pieces_.find(key); it != loaded_pieces_.end())
             return it->second;
         std::optional<usize> result;
-        const auto* piece = f.find_item<ovl::BodyPiece>(name, "prt", near, [&](Files::Open& o) -> const auto& { return f.items(o, o.pieces, &ovl::read_body_pieces, &ovl::BodyPieceItem::piece); });
+        const auto* piece = f.find_item<ovl::BodyPiece>(name, "prt", near, [&](Files::Open& o) -> const auto& { return f.items(&o, o.pieces, &ovl::read_body_pieces, &ovl::BodyPieceItem::piece); });
         if (piece)
         {
-            const auto* mesh = f.find_item<ovl::FrameMesh>(piece->mesh, "mms", *piece_file, [&](Files::Open& o) -> const auto& { return f.items(o, o.meshes, &ovl::read_frame_meshes, &ovl::FrameMeshItem::mesh); });
+            const auto* mesh = f.find_item<ovl::FrameMesh>(piece->mesh, "mms", *piece_file, [&](Files::Open& o) -> const auto& { return f.items(&o, o.meshes, &ovl::read_frame_meshes, &ovl::FrameMeshItem::mesh); });
             // Sockets for held things carry no shape of their own; only the hand's is kept, to hold things in: the
             // left one, or the only one.
             const bool left_hand = lower(name).starts_with(kLeftHand) || lower(name).starts_with(kOneHand);
@@ -278,8 +278,8 @@ namespace rct3::park::person
         if (const auto it = loaded_heads_.find(key); it != loaded_heads_.end())
             return it->second;
         std::optional<usize> result;
-        const auto* rig = f.find_item<ovl::HeadRig>(name, "phd", near, [&](Files::Open& o) -> const auto& { return f.items(o, o.heads, &ovl::read_head_rigs, &ovl::HeadRigItem::head); });
-        const auto* skeleton = rig ? f.find_item<ovl::Skeleton>(rig->bones, "sal", rig_file, [&](Files::Open& o) -> const auto& { return f.items(o, o.skeletons, &ovl::read_skeletons, &ovl::SkeletonItem::skeleton); }) : nullptr;
+        const auto* rig = f.find_item<ovl::HeadRig>(name, "phd", near, [&](Files::Open& o) -> const auto& { return f.items(&o, o.heads, &ovl::read_head_rigs, &ovl::HeadRigItem::head); });
+        const auto* skeleton = rig ? f.find_item<ovl::Skeleton>(rig->bones, "sal", rig_file, [&](Files::Open& o) -> const auto& { return f.items(&o, o.skeletons, &ovl::read_skeletons, &ovl::SkeletonItem::skeleton); }) : nullptr;
         if (rig && skeleton)
         {
             const auto skeleton_file = f.parts.find(tagged(rig->bones, "sal"), rig_file).value_or(rig_file);
@@ -290,13 +290,13 @@ namespace rct3::park::person
             head.motion_index = MotionIndex(skeleton->animation_names);
             for (const std::string_view motion : skeleton->animations)
             {
-                const auto* anim = motion.empty() ? nullptr : f.find_item<ovl::SimpleAnim>(motion, "san", skeleton_file, [&](Files::Open& o) -> const auto& { return f.items(o, o.motions, &ovl::read_simple_anims, &ovl::SimpleAnimItem::anim); });
+                const auto* anim = motion.empty() ? nullptr : f.find_item<ovl::SimpleAnim>(motion, "san", skeleton_file, [&](Files::Open& o) -> const auto& { return f.items(&o, o.motions, &ovl::read_simple_anims, &ovl::SimpleAnimItem::anim); });
                 head.motions.push_back(anim ? std::optional(*anim) : std::nullopt);
             }
             for (usize level = 0; level < head.skins.size(); ++level)
             {
                 const std::string_view skin = rig->skins[level * ovl::kHeadFaces];
-                if (const auto* found = skin.empty() ? nullptr : f.find_item<ovl::SimpleSkin>(skin, "ssk", rig_file, [&](Files::Open& o) -> const auto& { return f.items(o, o.skins, &ovl::read_simple_skins, &ovl::SimpleSkinItem::skin); }))
+                if (const auto* found = skin.empty() ? nullptr : f.find_item<ovl::SimpleSkin>(skin, "ssk", rig_file, [&](Files::Open& o) -> const auto& { return f.items(&o, o.skins, &ovl::read_simple_skins, &ovl::SimpleSkinItem::skin); }))
                     head.skins[level] = *found;
             }
             if (!rig->texture.empty())
@@ -320,7 +320,7 @@ namespace rct3::park::person
         Files::Open* file = f.file(*path);
         if (!file)
             return { };
-        const auto& textures = f.items(*file, file->textures, &ovl::texture::read_textures, &ovl::texture::TextureItem::texture);
+        const auto& textures = f.items(file, file->textures, &ovl::texture::read_textures, &ovl::texture::TextureItem::texture);
         const auto texture = textures.find(lower(name));
         if (texture == textures.end())
             return { };

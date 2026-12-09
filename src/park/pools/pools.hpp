@@ -113,7 +113,7 @@ namespace rct3::park::pools
     /// in its heading, entered at the height that step ended at (its start height when it has none). Flat it is
     /// a path; a slope or steps have their foot on the side it is entered by going up, and on the side it is left
     /// by going down. None before the trail has a start.
-    [[nodiscard]] std::optional<PoolPathPiece> next_pool_path(const FootpathBuilder& builder);
+    [[nodiscard]] std::optional<PoolPathPiece> next_pool_path(const FootpathBuilder* builder);
 
     /// A high diving board climbs in levels of this many units: a stretch of ladder and a board at each.
     inline constexpr i32 kBoardLevel = 3;
@@ -208,7 +208,7 @@ namespace rct3::park::pools
     /// The height a pool path trail starts at from side `side` of `square`, a square of `map`: its surface, or a
     /// slope's or steps' foot or top, which are the only sides they start from. None where a square beside already
     /// meets that side at that height, so trails start only at the complex's edges, water and paving alike.
-    [[nodiscard]] std::optional<i32> pool_path_start(const PoolMap& map, const PoolSquare& square, Side side);
+    [[nodiscard]] std::optional<i32> pool_path_start(const PoolMap* map, const PoolSquare* square, Side side);
 
     /// A square of a pool slide's station platform, where swimmers get on.
     struct SlidePlatform
@@ -222,15 +222,15 @@ namespace rct3::park::pools
     /// The height a pool path trail starts at from side `side` of `platform`: its deck's, from the two sides off its
     /// track, as saved parks join pool paths to their slides' stations. None where a square of `map` already meets
     /// that side there.
-    [[nodiscard]] std::optional<i32> slide_path_start(const PoolMap& map, const SlidePlatform& platform, Side side);
+    [[nodiscard]] std::optional<i32> slide_path_start(const PoolMap* map, SlidePlatform platform, Side side);
 
     /// Whether a square of `map` meets side `side` of `platform`, one of the two off its track, at its deck's
     /// height: the complex's paving joins the slide's station there, and its platform shows steps down that side.
-    [[nodiscard]] bool slide_platform_joined(const PoolMap& map, const SlidePlatform& platform, Side side);
+    [[nodiscard]] bool slide_platform_joined(const PoolMap* map, SlidePlatform platform, Side side);
 
     /// How many stations of a pool ride `map` joins. `platforms` holds each piece's platform square in track order,
     /// none off its stations; pieces with one, one after another, are a station, joined where any of its squares is.
-    [[nodiscard]] usize joined_stations(const PoolMap& map, std::span<const std::optional<SlidePlatform>> platforms);
+    [[nodiscard]] usize joined_stations(const PoolMap* map, std::span<const std::optional<SlidePlatform>> platforms);
 
     /// The shapes of wall a water square takes, each a set of pieces of the pool type.
     enum class PoolWall : u8
@@ -266,7 +266,7 @@ namespace rct3::park::pools
     [[nodiscard]] std::vector<PoolWallPiece> pool_walls(u8 water) noexcept;
 
     /// The neighbours of `square` that hold water, at its own surface, as pool_walls takes them.
-    [[nodiscard]] u8 water_around(const PoolMap& map, const PoolSquare& square) noexcept;
+    [[nodiscard]] u8 water_around(const PoolMap* map, const PoolSquare* square) noexcept;
 
     /// Whether the point (`x`, `z`) of the water square `square` of `map`, in tiles from its middle along the
     /// columns and the rows, lies over open water rather than the paving round it. Each wall's coping takes the
@@ -275,7 +275,7 @@ namespace rct3::park::pools
     /// or rounded: a tight curve as wide as the water reaches past it, a strip's end in a half circle and a lone
     /// square in a whole one. A loose curve that sweeps keeps its water inside a circle that runs through its
     /// corner square and the squares either side.
-    [[nodiscard]] bool pool_water_at(const PoolMap& map, const PoolSquare& square, f32 x, f32 z);
+    [[nodiscard]] bool pool_water_at(const PoolMap* map, const PoolSquare* square, f32 x, f32 z);
 
     /// A side of a tile where something built beside the pools joins them at `height`, as a slide's end does: a pool
     /// square across that side, its surface at that height, leaves its railing open there.
@@ -297,61 +297,61 @@ namespace rct3::park::pools
 
     /// The pieces `square` of `map` is built of, from the bottom up, railings last; none on a side one of `openings`
     /// joins it at. A path is one piece, shaped by the sides something meets it at, `openings` among them.
-    [[nodiscard]] std::vector<PoolPiece> pool_pieces(const PoolMap& map, const PoolSquare& square, std::span<const PoolOpening> openings = { });
+    [[nodiscard]] std::vector<PoolPiece> pool_pieces(const PoolMap* map, const PoolSquare* square, std::span<const PoolOpening> openings = { });
 
     /// The pieces of every square of `map`, as placed objects of the pool type in `overlay`, each standing
     /// on its square at its own height, then the extras, at their squares' surface, then the changing rooms,
     /// at the surface of the square they open on. New objects take ids
     /// after `last_id`. Railings are left open where `openings` join the squares.
-    [[nodiscard]] std::vector<save::model::PlacedObject> pool_objects(const PoolMap& map, std::string_view overlay, u64 last_id, std::span<const PoolOpening> openings = { });
+    [[nodiscard]] std::vector<save::model::PlacedObject> pool_objects(const PoolMap* map, std::string_view overlay, u64 last_id, std::span<const PoolOpening> openings = { });
 
     /// The water of every water square, as the park's water mesh takes it.
-    [[nodiscard]] std::vector<save::model::PoolWater> pool_water(const PoolMap& map);
+    [[nodiscard]] std::vector<save::model::PoolWater> pool_water(const PoolMap* map);
 
     /// The pools a park from the game keeps, as squares and changing rooms the pool tool can work on: water,
     /// paving, spa pools, high diving boards, spiral staircases and pool paths, and the rooms among `objects` that
     /// open on them.
     /// shortcut: the extras stay the scenery they are placed as; take them in once the pool tool lays them.
-    [[nodiscard]] PoolMap saved_pools(const save::model::WorldModel& world, std::span<const save::model::PlacedObject> objects);
+    [[nodiscard]] PoolMap saved_pools(const save::model::WorldModel* world, std::span<const save::model::PlacedObject> objects);
 
     /// Takes out of `objects` the pieces a park from the game placed for `map`'s squares, so the squares alone place
     /// them and the pool tool's work redraws them: those in the pool type in `overlay` (named with either slash, in
     /// any case) that pool_objects lays for `map`. The rest stays as placed: the extras, and any piece it never lays.
-    void drop_saved_pool_pieces(const PoolMap& map, std::string_view overlay, std::vector<save::model::PlacedObject>& objects);
+    void drop_saved_pool_pieces(const PoolMap* map, std::string_view overlay, std::vector<save::model::PlacedObject>* objects);
 
     /// Digs the ground of `grid` down to the floor of each square of `map` where it is higher, keeping in the square
     /// the ground it dug; the ground under a raised square is left as it is.
-    void dig_under_pools(PoolMap& map, save::model::TerrainGrid& grid);
+    void dig_under_pools(PoolMap* map, save::model::TerrainGrid* grid);
 
     /// What laying `square` costs, from the pool type's price list (ovl::PoolType::prices).
-    [[nodiscard]] units::Money pool_build_cost(std::span<const i32, 18> prices, const PoolSquare& square) noexcept;
+    [[nodiscard]] units::Money pool_build_cost(std::span<const i32, 18> prices, const PoolSquare* square) noexcept;
     /// What taking `square` up again costs: below zero, money back.
-    [[nodiscard]] units::Money pool_refund(std::span<const i32, 18> prices, const PoolSquare& square) noexcept;
+    [[nodiscard]] units::Money pool_refund(std::span<const i32, 18> prices, const PoolSquare* square) noexcept;
 
     /// Whether an extra that fits as `fit` may go in `map` on the square at (`col`, `row`), against its side
     /// `side`.
-    [[nodiscard]] bool pool_extra_fits(const PoolMap& map, i32 col, i32 row, const PoolExtraFit& fit, Side side);
+    [[nodiscard]] bool pool_extra_fits(const PoolMap* map, i32 col, i32 row, const PoolExtraFit* fit, Side side);
 
     /// Whether a changing room may stand at (`col`, `row`), off the pool, opening on the paved square at its
     /// side `side`, where no other room opens.
-    [[nodiscard]] bool pool_room_fits(const PoolMap& map, i32 col, i32 row, Side side);
+    [[nodiscard]] bool pool_room_fits(const PoolMap* map, i32 col, i32 row, Side side);
 
     /// The squares of the complex the room `room` (of map.rooms) opens on: every square joined to the one it
     /// opens on.
-    [[nodiscard]] std::vector<save::model::Tile> pool_complex(const PoolMap& map, usize room);
+    [[nodiscard]] std::vector<save::model::Tile> pool_complex(const PoolMap* map, usize room);
 
     /// The changing rooms of the complex the room `room` (of map.rooms) opens on, itself among them.
-    [[nodiscard]] std::vector<usize> pool_complex_rooms(const PoolMap& map, usize room);
+    [[nodiscard]] std::vector<usize> pool_complex_rooms(const PoolMap* map, usize room);
 
     /// Lays `squares` in `map`, each over whatever square was where it goes, and returns what that costs:
     /// each new square's price and the refund of each it takes the place of, and of the extras on it. A square
     /// laid over one the same, but for its edge setting, costs nothing. A square laid above or below one on its tile,
     /// with kPoolHeadroom between, is stacked with it. Changing rooms whose square is no longer paved, or that now stand
     /// in the pool, go.
-    units::Money lay_pool(PoolMap& map, std::span<const i32, 18> prices, std::span<const PoolSquare> squares);
+    units::Money lay_pool(PoolMap* map, std::span<const i32, 18> prices, std::span<const PoolSquare> squares);
 
     /// Takes up the squares of `map` from `a` to `b`, the extras on them and the changing rooms opening on
     /// them; returns the refund, below zero. Given a `level`, of squares stacked on a tile only the one nearest it.
-    units::Money take_up_pool(PoolMap& map, std::span<const i32, 18> prices, save::model::Tile a, save::model::Tile b, std::optional<i32> level = std::nullopt);
+    units::Money take_up_pool(PoolMap* map, std::span<const i32, 18> prices, save::model::Tile a, save::model::Tile b, std::optional<i32> level = std::nullopt);
 
 } // namespace rct3::park::pools

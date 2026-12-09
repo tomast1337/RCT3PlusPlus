@@ -38,65 +38,67 @@ namespace
 TEST_CASE("a ride's footprint is centred on the tile under the pointer, turned, at the ground's height")
 {
     const save::model::TerrainGrid grid = owned_land();
-    const RideSite flat = ride_site({ 4, 4 }, { 3, 2 }, { }, grid);
+    const RideSite flat = ride_site({ 4, 4 }, { 3, 2 }, { }, &grid);
     CHECK(flat.col == 3);
     CHECK(flat.row == 4);
     CHECK(flat.span == std::array<i32, 2> { 3, 2 });
     CHECK(flat.height == 2);
-    const RideSite turned = ride_site({ 4, 4 }, { 3, 2 }, ModelTurn { 5 }, grid);
+    const RideSite turned = ride_site({ 4, 4 }, { 3, 2 }, ModelTurn { 5 }, &grid);
     CHECK(turned.turn == ModelTurn { 1 });
     CHECK(turned.span == std::array<i32, 2> { 2, 3 });
     CHECK(turned.col == 4);
     CHECK(turned.row == 3);
-    CHECK(ride_site({ 6, 6 }, { 1, 1 }, { }, grid).height == 6);
+    CHECK(ride_site({ 6, 6 }, { 1, 1 }, { }, &grid).height == 6);
 }
 
 TEST_CASE("a ride stands at the mean height of the ground under its whole footprint, halves rounded up")
 {
     save::model::TerrainGrid grid = owned_land();
-    CHECK(ride_site({ 6, 6 }, { 3, 3 }, { }, grid).height == 2); // Pointed at the hill, among flat tiles
+    CHECK(ride_site({ 6, 6 }, { 3, 3 }, { }, &grid).height == 2); // Pointed at the hill, among flat tiles
     grid.at(1, 2).corners = { 3, 3, 3, 3 };
-    CHECK(ride_site({ 1, 1 }, { 1, 2 }, { }, grid).height == 3);
+    CHECK(ride_site({ 1, 1 }, { 1, 2 }, { }, &grid).height == 3);
 }
 
 TEST_CASE("a ride raised over the ground may not have the ground of any tile rise over its base")
 {
     const save::model::TerrainGrid grid = owned_land();
-    RideSite site = ride_site({ 6, 6 }, { 3, 3 }, { }, grid);
+    RideSite site = ride_site({ 6, 6 }, { 3, 3 }, { }, &grid);
     site.height = 3;
-    CHECK(ground_problem(site, grid) == SiteProblem::IntoGround);
+    CHECK(ground_problem(&site, &grid) == SiteProblem::IntoGround);
     site.height = 7;
-    CHECK(ground_problem(site, grid) == SiteProblem::None);
-    site = ride_site({ 2, 2 }, { 3, 3 }, { }, grid);
-    CHECK(ground_problem(site, grid) == SiteProblem::None); // On the ground is not in it
+    CHECK(ground_problem(&site, &grid) == SiteProblem::None);
+    site = ride_site({ 2, 2 }, { 3, 3 }, { }, &grid);
+    CHECK(ground_problem(&site, &grid) == SiteProblem::None); // On the ground is not in it
 }
 
 TEST_CASE("a ride needs owned land clear of paths and of solid things above its base")
 {
     save::model::TerrainGrid grid = owned_land();
-    const RideSite site = ride_site({ 2, 2 }, { 3, 3 }, { }, grid);
-    CHECK(site_problem(site, grid, { }, { }) == SiteProblem::None);
-    CHECK(site_problem(ride_site({ 0, 0 }, { 3, 3 }, { }, grid), grid, { }, { }) == SiteProblem::NotOwned);
+    const RideSite site = ride_site({ 2, 2 }, { 3, 3 }, { }, &grid);
+    const path::SolidTiles solid_tiles;
+    CHECK(site_problem(&site, &grid, { }, &solid_tiles) == SiteProblem::None);
+    const auto ride_site_2 = ride_site({ 0, 0 }, { 3, 3 }, { }, &grid);
+    CHECK(site_problem(&ride_site_2, &grid, { }, &solid_tiles) == SiteProblem::NotOwned);
     grid.at(3, 1).flags |= std::to_underlying(save::model::TileFlag::RightsOnly);
-    CHECK(site_problem(site, grid, { }, { }) == SiteProblem::NotOwned);
+    CHECK(site_problem(&site, &grid, { }, &solid_tiles) == SiteProblem::NotOwned);
     grid = owned_land();
     save::model::PathTile path;
     path.col = 1;
     path.row = 3;
-    CHECK(site_problem(site, grid, std::span(&path, 1), { }) == SiteProblem::Path);
+    CHECK(site_problem(&site, &grid, std::span(&path, 1), &solid_tiles) == SiteProblem::Path);
     path::SolidTiles solids;
     solids.tiles[3 << 16 | 2] = { path::SolidSpan { 0, 1 } }; // Under the base: no matter
-    CHECK(site_problem(site, grid, { }, solids) == SiteProblem::None);
+    CHECK(site_problem(&site, &grid, { }, &solids) == SiteProblem::None);
     solids.tiles[3 << 16 | 2].push_back({ 1, 4 });
-    CHECK(site_problem(site, grid, { }, solids) == SiteProblem::Blocked);
+    CHECK(site_problem(&site, &grid, { }, &solids) == SiteProblem::Blocked);
 }
 
 TEST_CASE("placing a ride levels its footprint, and the tiles round it slope to it")
 {
     save::model::TerrainGrid grid = owned_land();
-    RideSite site = ride_site({ 6, 6 }, { 1, 1 }, { }, grid);
+    RideSite site = ride_site({ 6, 6 }, { 1, 1 }, { }, &grid);
     site.height = 4;
-    level_ground(grid, site);
+    level_ground(&grid, &site);
     CHECK(grid.at(6, 6).corners == std::array<f32, 4> { 4, 4, 4, 4 });
     // The tile to its left shares its two left corners; its own far ones stay.
     CHECK(grid.at(5, 6).corners == std::array<f32, 4> { 2, 4, 2, 4 });
@@ -108,28 +110,29 @@ TEST_CASE("placing a ride levels its footprint, and the tiles round it slope to 
 TEST_CASE("shaping flattens a sloped tile to its top or bottom, then moves a flat one a unit")
 {
     const save::model::TerrainGrid grid = owned_land();
-    CHECK(shaped_height(grid.at(1, 1), true) == 3);
-    CHECK(shaped_height(grid.at(1, 1), false) == 1);
-    CHECK(shaped_height(grid.at(6, 6), true) == 7);
-    CHECK(shaped_height(grid.at(6, 6), false) == 5);
+    CHECK(shaped_height(&grid.at(1, 1), true) == 3);
+    CHECK(shaped_height(&grid.at(1, 1), false) == 1);
+    CHECK(shaped_height(&grid.at(6, 6), true) == 7);
+    CHECK(shaped_height(&grid.at(6, 6), false) == 5);
 }
 
 TEST_CASE("an entrance goes across the footprint's rim nearest the pointer, facing the ride")
 {
     const save::model::TerrainGrid grid = owned_land();
-    const RideSite site = ride_site({ 3, 3 }, { 3, 3 }, { }, grid); // Tiles 2..4 both ways
-    CHECK(door_spot(site, { 0, 3 }) == DoorSpot { 1, 3, ModelTurn { 2 } });
-    CHECK(door_spot(site, { 3, 7 }) == DoorSpot { 3, 5, ModelTurn { 3 } });
-    CHECK(door_spot(site, { 6, 2 }) == DoorSpot { 5, 2, ModelTurn { 0 } });
-    CHECK(door_spot(site, { 4, 0 }) == DoorSpot { 4, 1, ModelTurn { 1 } });
+    const RideSite site = ride_site({ 3, 3 }, { 3, 3 }, { }, &grid); // Tiles 2..4 both ways
+    CHECK(door_spot(&site, { 0, 3 }) == DoorSpot { 1, 3, ModelTurn { 2 } });
+    CHECK(door_spot(&site, { 3, 7 }) == DoorSpot { 3, 5, ModelTurn { 3 } });
+    CHECK(door_spot(&site, { 6, 2 }) == DoorSpot { 5, 2, ModelTurn { 0 } });
+    CHECK(door_spot(&site, { 4, 0 }) == DoorSpot { 4, 1, ModelTurn { 1 } });
     // Inside, the nearest side; off a corner, never the corner tile.
-    CHECK(door_spot(site, { 4, 3 }) == DoorSpot { 5, 3, ModelTurn { 0 } });
-    const DoorSpot corner = door_spot(site, { 0, 0 });
+    CHECK(door_spot(&site, { 4, 3 }) == DoorSpot { 5, 3, ModelTurn { 0 } });
+    const DoorSpot corner = door_spot(&site, { 0, 0 });
     CHECK(((corner.col == 1 && corner.row == 2) || (corner.col == 2 && corner.row == 1)));
     // Not on the other door's tile.
-    const DoorSpot entrance = door_spot(site, { 0, 3 });
-    CHECK(door_problem(site, entrance, std::nullopt, grid, { }, { }) == SiteProblem::None);
-    CHECK(door_problem(site, entrance, entrance, grid, { }, { }) == SiteProblem::Blocked);
+    const DoorSpot entrance = door_spot(&site, { 0, 3 });
+    const path::SolidTiles solid_tiles;
+    CHECK(door_problem(&site, entrance, std::nullopt, &grid, { }, &solid_tiles) == SiteProblem::None);
+    CHECK(door_problem(&site, entrance, entrance, &grid, { }, &solid_tiles) == SiteProblem::Blocked);
 }
 
 TEST_CASE("a tracked ride's entrance stands beside its station, across the track, facing it")
@@ -209,19 +212,19 @@ TEST_CASE("a station piece's platform is capped where the station ends and has s
         return p;
     }();
     // Matched ignoring case, given as the file spells it.
-    CHECK(platform_symbol("deck", along_x, start, { }, names) == "deckStart");
-    CHECK(platform_symbol("deck", along_x, end, { }, names) == "deckend");
-    CHECK(platform_symbol("deck", along_x, alone, { }, names) == "deckstartEnd");
+    CHECK(platform_symbol("deck", &along_x, &start, { }, names) == "deckStart");
+    CHECK(platform_symbol("deck", &along_x, &end, { }, names) == "deckend");
+    CHECK(platform_symbol("deck", &along_x, &alone, { }, names) == "deckstartEnd");
     // Left of the way it runs is +z, right is -z; a door at another height is not beside it.
     const std::vector<DoorSpot> left { { 4, 5, ModelTurn { 3 }, 3 } }, right { { 4, 3, ModelTurn { 1 }, 3 } }, both { { 4, 5, ModelTurn { 3 }, 3 }, { 4, 3, ModelTurn { 1 }, 3 } }, above { { 4, 5, ModelTurn { 3 }, 4 } };
-    CHECK(platform_symbol("deck", along_x, middle, left, names) == "deckmiddle1stairLeft");
-    CHECK(platform_symbol("deck", along_x, end, right, names) == "deckend1stairRight");
-    CHECK(platform_symbol("deck", along_x, alone, both, names) == "deckstartEnd2stair");
-    CHECK(platform_symbol("deck", along_x, middle, above, names) == "deckmiddle");
+    CHECK(platform_symbol("deck", &along_x, &middle, left, names) == "deckmiddle1stairLeft");
+    CHECK(platform_symbol("deck", &along_x, &end, right, names) == "deckend1stairRight");
+    CHECK(platform_symbol("deck", &along_x, &alone, both, names) == "deckstartEnd2stair");
+    CHECK(platform_symbol("deck", &along_x, &middle, above, names) == "deckmiddle");
     // Turned a quarter, its left is +x.
     save::model::TrackPiece along_z = along_x;
     along_z.direction = 1;
-    CHECK(platform_symbol("deck", along_z, middle, std::vector<DoorSpot> { { 5, 4, ModelTurn { 0 }, 3 } }, names) == "deckmiddle1stairLeft");
+    CHECK(platform_symbol("deck", &along_z, &middle, std::vector<DoorSpot> { { 5, 4, ModelTurn { 0 }, 3 } }, names) == "deckmiddle1stairLeft");
 }
 
 TEST_CASE("a station piece takes the nearest platform its type has, or none")
@@ -237,43 +240,43 @@ TEST_CASE("a station piece takes the nearest platform its type has, or none")
     SUBCASE("a type with middles only gives one to the station's ends")
     {
         const std::vector<std::string> names { "hallmiddle", "hallmiddle1stairRight" };
-        CHECK(platform_symbol("hall", piece, start, { }, names) == "hallmiddle");
-        CHECK(platform_symbol("hall", piece, start, right, names) == "hallmiddle1stairRight");
+        CHECK(platform_symbol("hall", &piece, &start, { }, names) == "hallmiddle");
+        CHECK(platform_symbol("hall", &piece, &start, right, names) == "hallmiddle1stairRight");
     }
     SUBCASE("a type that names no place in the station, and caps the track's ends")
     {
         const std::vector<std::string> names { "tank", "tank1stairRight", "tankTrackEnd", "tank1stairRightTrackStart" };
-        CHECK(platform_symbol("tank", piece, middle, { }, names) == "tank");
-        CHECK(platform_symbol("tank", piece, start, right, names) == "tank1stairRight");
+        CHECK(platform_symbol("tank", &piece, &middle, { }, names) == "tank");
+        CHECK(platform_symbol("tank", &piece, &start, right, names) == "tank1stairRight");
         auto first = start;
         first.track_before = false;
-        CHECK(platform_symbol("tank", piece, first, right, names) == "tank1stairRightTrackStart");
+        CHECK(platform_symbol("tank", &piece, &first, right, names) == "tank1stairRightTrackStart");
         auto last = middle;
         last.track_after = false;
-        CHECK(platform_symbol("tank", piece, last, { }, names) == "tankTrackEnd");
+        CHECK(platform_symbol("tank", &piece, &last, { }, names) == "tankTrackEnd");
     }
     SUBCASE("a type with platforms for the station's ends only where the track ends there")
     {
         const std::vector<std::string> names { "deckstart", "deckstarttrackStart" };
         auto first = start;
         first.track_before = false;
-        CHECK(platform_symbol("deck", piece, first, { }, names) == "deckstarttrackStart");
-        CHECK(platform_symbol("deck", piece, start, { }, names) == "deckstart");
+        CHECK(platform_symbol("deck", &piece, &first, { }, names) == "deckstarttrackStart");
+        CHECK(platform_symbol("deck", &piece, &start, { }, names) == "deckstart");
     }
     SUBCASE("a section's own word for its place, and the side of side by side tracks")
     {
         const std::vector<std::string> names { "liftAlt", "liftmiddle_L", "liftmiddle_R" };
         auto own = start;
         own.run = "Alt";
-        CHECK(platform_symbol("lift", piece, own, { }, names) == "liftAlt");
+        CHECK(platform_symbol("lift", &piece, &own, { }, names) == "liftAlt");
         auto right_track = middle;
         right_track.side = 2;
-        CHECK(platform_symbol("lift", piece, right_track, { }, names) == "liftmiddle_R");
+        CHECK(platform_symbol("lift", &piece, &right_track, { }, names) == "liftmiddle_R");
     }
     SUBCASE("none where its type has no platform for it")
     {
         const std::vector<std::string> names { "rapidsmiddle1stairLeft" };
-        CHECK_FALSE(platform_symbol("rapids", piece, middle, { }, names));
+        CHECK_FALSE(platform_symbol("rapids", &piece, &middle, { }, names));
     }
 }
 
@@ -287,15 +290,22 @@ TEST_CASE("a ride that stands only on water needs water under every tile, and ot
             for (u8 t = 0; t < 2; ++t)
                 lake.tris.push_back({ .col = static_cast<u8>(c), .row = static_cast<u8>(r), .triangle = t, .mask = 7 });
     const std::vector bodies { lake };
-    CHECK(water_problem(RideSite { 2, 2, 0, 2, { 3, 2 } }, true, bodies) == SiteProblem::None);
-    CHECK(water_problem(RideSite { 2, 2, 0, 2, { 3, 3 } }, true, bodies) == SiteProblem::OffWater);
-    CHECK(water_problem(RideSite { 2, 2, 0, 2, { 1, 1 } }, true, { }) == SiteProblem::OffWater);
-    CHECK(water_problem(RideSite { 0, 0, 0, 2, { 2, 2 } }, false, bodies) == SiteProblem::None);
-    CHECK(water_problem(RideSite { 1, 1, 0, 2, { 2, 2 } }, false, bodies) == SiteProblem::UnderWater);
+    const RideSite ride_site { 2, 2, 0, 2, { 3, 2 } };
+    CHECK(water_problem(&ride_site, true, bodies) == SiteProblem::None);
+    const RideSite ride_site_2 { 2, 2, 0, 2, { 3, 3 } };
+    CHECK(water_problem(&ride_site_2, true, bodies) == SiteProblem::OffWater);
+    const RideSite ride_site_3 { 2, 2, 0, 2, { 1, 1 } };
+    CHECK(water_problem(&ride_site_3, true, { }) == SiteProblem::OffWater);
+    const RideSite ride_site_4 { 0, 0, 0, 2, { 2, 2 } };
+    CHECK(water_problem(&ride_site_4, false, bodies) == SiteProblem::None);
+    const RideSite ride_site_5 { 1, 1, 0, 2, { 2, 2 } };
+    CHECK(water_problem(&ride_site_5, false, bodies) == SiteProblem::UnderWater);
     // Raised over the water, it stands clear of it, as it does at the surface itself: saved parks keep land rides
     // standing level with a lake over deep water.
-    CHECK(water_problem(RideSite { 1, 1, 0, 6, { 2, 2 } }, false, bodies) == SiteProblem::None);
-    CHECK(water_problem(RideSite { 1, 1, 0, 5, { 2, 2 } }, false, bodies) == SiteProblem::None);
+    const RideSite ride_site_6 { 1, 1, 0, 6, { 2, 2 } };
+    CHECK(water_problem(&ride_site_6, false, bodies) == SiteProblem::None);
+    const RideSite ride_site_7 { 1, 1, 0, 5, { 2, 2 } };
+    CHECK(water_problem(&ride_site_7, false, bodies) == SiteProblem::None);
 }
 
 TEST_CASE("a new ride is named after its kind with the lowest number its kind has free")
@@ -360,22 +370,22 @@ TEST_CASE("a show ride's performers do the show's tricks in order, and their idl
         .order = { 2, 1, 2 },
     };
     // The show: the second trick, the first, the second again, 50 seconds in all.
-    CHECK(show_moment(show, 5)->trick == 2);
-    CHECK(show_moment(show, 25)->trick == 1);
-    CHECK(show_moment(show, 25)->into == doctest::Approx(5));
-    CHECK(show_moment(show, 31)->trick == 2);
-    CHECK_FALSE(show_moment(show, 50).has_value());
-    CHECK(show_motion(show, animations, seconds, 25.0f, 0) == MotionAt { 0, 5 });
-    CHECK(show_motion(show, animations, seconds, 45.0f, 0) == MotionAt { 1, 15 });
+    CHECK(show_moment(&show, 5)->trick == 2);
+    CHECK(show_moment(&show, 25)->trick == 1);
+    CHECK(show_moment(&show, 25)->into == doctest::Approx(5));
+    CHECK(show_moment(&show, 31)->trick == 2);
+    CHECK_FALSE(show_moment(&show, 50).has_value());
+    CHECK(show_motion(&show, animations, seconds, 25.0f, 0) == MotionAt { 0, 5 });
+    CHECK(show_motion(&show, animations, seconds, 45.0f, 0) == MotionAt { 1, 15 });
     SUBCASE("between shows the idle loops, and after the last trick it runs on from there")
     {
-        CHECK(show_motion(show, animations, seconds, std::nullopt, 9) == MotionAt { 2, 1 });
-        CHECK(show_motion(show, animations, seconds, 51.0f, 0) == MotionAt { 2, 1 });
+        CHECK(show_motion(&show, animations, seconds, std::nullopt, 9) == MotionAt { 2, 1 });
+        CHECK(show_motion(&show, animations, seconds, 51.0f, 0) == MotionAt { 2, 1 });
     }
     SUBCASE("a model without the show's animations has none")
     {
         const std::vector<std::string> other { "Spin" };
-        CHECK_FALSE(show_motion(show, other, seconds, 25.0f, 0).has_value());
+        CHECK_FALSE(show_motion(&show, other, seconds, 25.0f, 0).has_value());
     }
 }
 
@@ -412,12 +422,12 @@ TEST_CASE("a custom stall is of the kind it sells as, whichever way its overlay 
     custom.base.symbol = "PlainFront:sta";
     custom.base.overlay_path = "Style/Plain/style";
     save::model::Stall unset = custom;
-    CHECK_FALSE(park::ride::same_kind(kites, custom));
-    CHECK(park::ride::same_kind(custom, unset));
+    CHECK_FALSE(park::ride::same_kind(&kites, &custom));
+    CHECK(park::ride::same_kind(&custom, &unset));
     custom.sells_as = "kitestall:sta";
     custom.sells_as_overlay = "Style/Sky/Style";
-    CHECK(park::ride::same_kind(kites, custom));
-    CHECK_FALSE(park::ride::same_kind(custom, unset));
+    CHECK(park::ride::same_kind(&kites, &custom));
+    CHECK_FALSE(park::ride::same_kind(&custom, &unset));
 }
 
 TEST_CASE("an item moved on a stall's menu takes its new place, the others closing up behind it")
@@ -431,22 +441,23 @@ TEST_CASE("an item moved on a stall's menu takes its new place, the others closi
             out += i.kind_symbol.front();
         return out;
     };
-    park::ride::move_item(stall, 0, 2);
+    park::ride::move_item(&stall, 0, 2);
     CHECK(order() == "BCAD");
-    park::ride::move_item(stall, 3, 0);
+    park::ride::move_item(&stall, 3, 0);
     CHECK(order() == "DBCA");
-    park::ride::move_item(stall, 1, 9);
+    park::ride::move_item(&stall, 1, 9);
     CHECK(order() == "DCAB");
-    park::ride::move_item(stall, 9, 0);
+    park::ride::move_item(&stall, 9, 0);
     CHECK(order() == "DCAB");
 }
 
 TEST_CASE("a ride on ground left as it is stands clear of its footprint's highest corner")
 {
     const save::model::TerrainGrid grid = owned_land();
-    const RideSite site = ride_site({ 6, 6 }, { 3, 3 }, { }, grid);
-    CHECK(clear_height(site, grid) == 7);
-    CHECK(clear_height(ride_site({ 2, 2 }, { 3, 3 }, { }, grid), grid) == 2);
+    const RideSite site = ride_site({ 6, 6 }, { 3, 3 }, { }, &grid);
+    CHECK(clear_height(&site, &grid) == 7);
+    const auto ride_site_2 = ride_site({ 2, 2 }, { 3, 3 }, { }, &grid);
+    CHECK(clear_height(&ride_site_2, &grid) == 2);
 }
 
 TEST_CASE("levelling sharply sets the footprint's own corners; smoothly, also the corners round it on its edge")
@@ -454,15 +465,15 @@ TEST_CASE("levelling sharply sets the footprint's own corners; smoothly, also th
     save::model::TerrainGrid grid = owned_land();
     for (save::model::TerrainCell& c : grid.cells)
         c.corners = { 4, 4, 4, 4 };
-    RideSite site = ride_site({ 3, 3 }, { 1, 1 }, { }, grid);
-    CHECK(levelled_ground(site, Flatten::Sharp, grid).footprint.empty()); // Already level
+    RideSite site = ride_site({ 3, 3 }, { 1, 1 }, { }, &grid);
+    CHECK(levelled_ground(&site, Flatten::Sharp, &grid).footprint.empty()); // Already level
     site.height = 2;
-    CHECK(levelled_ground(site, Flatten::Off, grid).footprint.empty());
-    const ground::GroundCuts sharp = levelled_ground(site, Flatten::Sharp, grid);
+    CHECK(levelled_ground(&site, Flatten::Off, &grid).footprint.empty());
+    const ground::GroundCuts sharp = levelled_ground(&site, Flatten::Sharp, &grid);
     REQUIRE(sharp.footprint.size() == 1);
     CHECK(sharp.footprint[0].corners == std::array { 2.0f, 2.0f, 2.0f, 2.0f });
     CHECK(sharp.rim.empty());
-    const ground::GroundCuts smooth = levelled_ground(site, Flatten::Smooth, grid);
+    const ground::GroundCuts smooth = levelled_ground(&site, Flatten::Smooth, &grid);
     REQUIRE(smooth.rim.size() == 8);
     for (const ground::GroundCut& cut : smooth.rim)
     {
@@ -483,7 +494,7 @@ TEST_CASE("a stall offers each extra its items take once, at the usual amount, k
     save::model::Stall stall;
     stall.items = { { .kind_symbol = "burger:cid" }, { .kind_symbol = "Fries:cid" }, { .kind_symbol = "Cola:cid" }, { .kind_symbol = "Unknown:cid" } };
     stall.extras = { { .kind_symbol = "Cheese:ced", .level = save::model::StallExtra::kGuestChoice } };
-    park::ride::offer_extras(stall, kinds);
+    park::ride::offer_extras(&stall, kinds);
     REQUIRE(stall.extras.size() == 3);
     CHECK(stall.extras[0].level == save::model::StallExtra::kGuestChoice);
     CHECK(stall.extras[1].kind_symbol == "Ketchup:ced");

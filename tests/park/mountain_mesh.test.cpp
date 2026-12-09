@@ -25,10 +25,10 @@ TEST_CASE("the ring stands round the middle of the map, dropped by its theme")
     g.tile_size_x = 4;
     g.tile_size_z = 4;
     g.origin_x = 10;
-    const MountainPlace place = mountain_place(g, "Desert");
+    const MountainPlace place = mountain_place(&g, "Desert");
     CHECK(place.centre == glm::vec3(70, -kMountainDrop[1], 80));
     CHECK(place.scale == kMountainScale);
-    CHECK(mountain_place(g, "Nowhere").centre.y == 0);
+    CHECK(mountain_place(&g, "Nowhere").centre.y == 0);
 }
 
 TEST_CASE("the ring is scaled round its centre, each mesh with its picture")
@@ -40,7 +40,7 @@ TEST_CASE("the ring is scaled round its centre, each mesh with its picture")
     shapes[1].texture = "b";
     shapes[1].vertices = { { { 0, 0, -2 }, { }, { 0, 0 } } };
     shapes[1].indices = { 0, 0, 0, 5, 5, 5 }; // Out of range indices are left out
-    const object::ObjectMesh m = mountain_mesh(shapes, { { 10, 1, 10 }, 50 });
+    const object::ObjectMesh m = mountain_mesh(&shapes, { { 10, 1, 10 }, 50 });
     REQUIRE(m.batches.size() == 2);
     CHECK(m.batches[0].texture == "a");
     CHECK(m.batches[0].blend == object::PartBlend::Cutout);
@@ -48,5 +48,6 @@ TEST_CASE("the ring is scaled round its centre, each mesh with its picture")
     CHECK(m.vertices[0].position == glm::vec3(110, 1, 10));
     CHECK(m.vertices[1].position == glm::vec3(10, 51, 110));
     CHECK(m.vertices[1].uv == glm::vec2(1, 0));
-    CHECK(mountain_mesh({ }, { }).vertices.empty());
+    const MountainShapes mountain_shapes;
+    CHECK(mountain_mesh(&mountain_shapes, { }).vertices.empty());
 }

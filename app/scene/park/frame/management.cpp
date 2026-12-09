@@ -68,7 +68,7 @@ namespace rct3::scene::park::frame
         units::Money replace_price(std::span<const save::model::PlacedObject> objects, const rct3::park::object::ObjectModels* models, u64 object)
         {
             const auto o = std::ranges::find(objects, object, &save::model::PlacedObject::id);
-            const auto model = o != objects.end() ? models->find(rct3::park::object::model_ref(*o)) : models->end();
+            const auto model = o != objects.end() ? models->find(rct3::park::object::model_ref(&*o)) : models->end();
             return { model != models->end() ? model->second.price : 0 };
         }
 
@@ -194,7 +194,7 @@ namespace rct3::scene::park::frame
         {
             const glm::vec3 at = scene->shown_people[*who].pose.world[3];
             scene->camera.target = { at.x, scene->camera.target.y, at.z };
-            scene->camera = rct3::park::on_ground(scene->camera, scene->grid);
+            scene->camera = rct3::park::on_ground(scene->camera, &scene->grid);
         }
         if (const auto paint = asks.staff.paint; paint && shown_worker(paint->staff))
             paint_person(scene, *shown_worker(paint->staff), paint->pot, paint->colour);
@@ -235,9 +235,9 @@ namespace rct3::scene::park::frame
             if (!entrances.empty())
             {
                 const save::model::PlacedObject& o = scene->objects[entrances[scene->entrance_centred++ % entrances.size()]];
-                const glm::vec2 middle = rct3::park::object::footprint_middle(o, scene->models.at(rct3::park::object::model_key(o)).squares);
+                const glm::vec2 middle = rct3::park::object::footprint_middle(&o, scene->models.at(rct3::park::object::model_key(&o)).squares);
                 scene->camera.target = { scene->grid.origin_x + middle.x * scene->grid.tile_size_x, scene->camera.target.y, scene->grid.origin_z + middle.y * scene->grid.tile_size_z };
-                scene->camera = rct3::park::on_ground(scene->camera, scene->grid);
+                scene->camera = rct3::park::on_ground(scene->camera, &scene->grid);
             }
         }
         if (asks.buy_land || asks.buy_rights)

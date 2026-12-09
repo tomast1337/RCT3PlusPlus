@@ -17,10 +17,10 @@ namespace rct3::park
     namespace
     {
 
-        const object::ObjectModel* model_of(const save::model::PlacedObject& o, const object::ObjectModels& models)
+        const object::ObjectModel* model_of(const save::model::PlacedObject* o, const object::ObjectModels* models)
         {
-            const auto it = models.find(object::model_key(o));
-            return it == models.end() ? nullptr : &it->second;
+            const auto it = models->find(object::model_key(o));
+            return it == models->end() ? nullptr : &it->second;
         }
 
         /// The tiles an item covers along the park's columns and rows, as it is turned.
@@ -31,10 +31,10 @@ namespace rct3::park
         }
 
         /// A point of the box, in tiles from its first corner, turned with it: where it lies in the turned box.
-        glm::vec2 turned(glm::vec2 p, ModelTurn turn, const save::model::Structure& s)
+        glm::vec2 turned(glm::vec2 p, ModelTurn turn, const save::model::Structure* s)
         {
-            const auto cols = static_cast<f32>(s.cols);
-            const auto rows = static_cast<f32>(s.rows);
+            const auto cols = static_cast<f32>(s->cols);
+            const auto rows = static_cast<f32>(s->rows);
             switch (turn.value)
             {
                 case 1:
@@ -50,18 +50,18 @@ namespace rct3::park
 
         /// The first corner of the turned box centred on `at`: the box's middle tile, rounded down before it
         /// turns, stays on `at`.
-        glm::vec2 corner(const save::model::Structure& s, save::model::Tile at, ModelTurn turn)
+        glm::vec2 corner(const save::model::Structure* s, save::model::Tile at, ModelTurn turn)
         {
-            const i32 c = s.cols / 2;
-            const i32 r = s.rows / 2;
+            const i32 c = s->cols / 2;
+            const i32 r = s->rows / 2;
             switch (turn.value)
             {
                 case 1:
-                    return { static_cast<f32>(at.col - r), static_cast<f32>(at.row + c + 1 - s.cols) };
+                    return { static_cast<f32>(at.col - r), static_cast<f32>(at.row + c + 1 - s->cols) };
                 case 2:
-                    return { static_cast<f32>(at.col + c + 1 - s.cols), static_cast<f32>(at.row + r + 1 - s.rows) };
+                    return { static_cast<f32>(at.col + c + 1 - s->cols), static_cast<f32>(at.row + r + 1 - s->rows) };
                 case 3:
-                    return { static_cast<f32>(at.col + r + 1 - s.rows), static_cast<f32>(at.row - c) };
+                    return { static_cast<f32>(at.col + r + 1 - s->rows), static_cast<f32>(at.row - c) };
                 default:
                     return { static_cast<f32>(at.col - c), static_cast<f32>(at.row - r) };
             }
@@ -75,7 +75,7 @@ namespace rct3::park
         return !std::ranges::contains(kLeft, category);
     }
 
-    save::model::Structure pick_structure(std::span<const save::model::Tile> marked, std::span<const save::model::PlacedObject> objects, const object::ObjectModels& models, const save::model::TerrainGrid& grid)
+    save::model::Structure pick_structure(std::span<const save::model::Tile> marked, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid)
     {
         save::model::Structure s;
         if (marked.empty())
@@ -91,7 +91,7 @@ namespace rct3::park
         {
             if (o.fixture || o.hidden || !o.free_standing() || o.symbol.empty())
                 continue;
-            const object::ObjectModel* model = model_of(o, models);
+            const object::ObjectModel* model = model_of(&o, models);
             if (!model || !goes_in_structure(model->category))
                 continue;
             const auto span = span_of(o.rotation, model);
@@ -102,7 +102,7 @@ namespace rct3::park
             if (!on_mark)
                 continue;
             // The height it stands at, less the nudge its own model adds.
-            const f32 y = object::object_transform(o, static_cast<object::Positioning>(model->positioning), grid, model->squares)[3].y - o.height_adjust.value_or(0);
+            const f32 y = object::object_transform(&o, static_cast<object::Positioning>(model->positioning), grid, model->squares)[3].y - o.height_adjust.value_or(0);
             s.pieces.push_back(
                 {
                     .symbol = o.symbol,
@@ -119,18 +119,18 @@ namespace rct3::park
         return s;
     }
 
-    save::model::Tile structure_tile(const save::model::Structure& structure, save::model::Tile at, ModelTurn turn, i32 col, i32 row)
+    save::model::Tile structure_tile(const save::model::Structure* structure, save::model::Tile at, ModelTurn turn, i32 col, i32 row)
     {
         const glm::vec2 p = corner(structure, at, turn) + turned({ static_cast<f32>(col) + 0.5f, static_cast<f32>(row) + 0.5f }, turn, structure);
         return { static_cast<i32>(std::floor(p.x)), static_cast<i32>(std::floor(p.y)) };
     }
 
-    std::vector<save::model::PlacedObject> structure_objects(const save::model::Structure& structure, save::model::Tile at, ModelTurn turn, i32 height, const object::ObjectModels& models)
+    std::vector<save::model::PlacedObject> structure_objects(const save::model::Structure* structure, save::model::Tile at, ModelTurn turn, i32 height, const object::ObjectModels* models)
     {
         std::vector<save::model::PlacedObject> out;
-        out.reserve(structure.pieces.size());
+        out.reserve(structure->pieces.size());
         const glm::vec2 origin = corner(structure, at, turn);
-        for (const save::model::StructurePiece& p : structure.pieces)
+        for (const save::model::StructurePiece& p : structure->pieces)
         {
             save::model::PlacedObject o;
             o.symbol = p.symbol;
@@ -141,7 +141,7 @@ namespace rct3::park
             o.height_offset = p.height;
             o.force_absolute_height = true;
             // Its tiles turn with the box; it stands from the first of them.
-            const auto span = span_of(p.rotation, model_of(o, models));
+            const auto span = span_of(p.rotation, model_of(&o, models));
             const glm::vec2 a = turned({ static_cast<f32>(p.col), static_cast<f32>(p.row) }, turn, structure);
             const glm::vec2 b = turned({ static_cast<f32>(p.col + span[0]), static_cast<f32>(p.row + span[1]) }, turn, structure);
             o.col = static_cast<i32>(origin.x + std::min(a.x, b.x));
@@ -154,18 +154,19 @@ namespace rct3::park
         return out;
     }
 
-    StructureProblem structure_problem(const save::model::Structure& structure, save::model::Tile at, ModelTurn turn, std::span<const save::model::PlacedObject> placed, const object::ObjectModels& models, const path::SolidTiles& solids, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid)
+    StructureProblem structure_problem(const save::model::Structure* structure, save::model::Tile at, ModelTurn turn, std::span<const save::model::PlacedObject> placed, const object::ObjectModels* models, const path::SolidTiles* solids, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid)
     {
-        for (i32 row = 0; row < structure.rows; ++row)
-            for (i32 col = 0; col < structure.cols; ++col)
+        for (i32 row = 0; row < structure->rows; ++row)
+            for (i32 col = 0; col < structure->cols; ++col)
             {
-                if (!structure.has_tile(col, row))
+                if (!structure->has_tile(col, row))
                     continue;
                 const save::model::Tile t = structure_tile(structure, at, turn, col, row);
-                if (!grid.contains(t) || grid.at(t.col, t.row).ownership() != save::model::Ownership::Owned)
+                if (!grid->contains(t) || grid->at(t.col, t.row).ownership() != save::model::Ownership::Owned)
                     return StructureProblem::NotOwned;
             }
-        const path::Clash c = path::clash(path::solid_tiles(placed, models, grid), solids, paths, grid);
+        const auto solid_tiles_2 = path::solid_tiles(placed, models, grid);
+        const path::Clash c = path::clash(&solid_tiles_2, solids, paths, grid);
         return c == path::Clash::None ? StructureProblem::None : c == path::Clash::Path ? StructureProblem::Path : StructureProblem::Blocked;
     }
 

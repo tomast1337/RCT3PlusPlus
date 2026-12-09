@@ -77,7 +77,7 @@ namespace rct3::simulation::actions
         if (rules.pool_ride && r.track)
             for (const save::model::TrackPiece& p : r.track->pieces)
                 platforms.push_back(p.platform ? std::optional(rct3::park::pools::SlidePlatform { .col = p.platform->tile_x, .row = p.platform->tile_z, .height = p.platform->height, .turn = rct3::park::ModelTurn::from(p.platform->direction) }) : std::nullopt);
-        usize joined = rct3::park::pools::joined_stations(pools, platforms);
+        usize joined = rct3::park::pools::joined_stations(&pools, platforms);
         if (rules.pool_ride && course && course->points.size() == course->kinds.size() && std::ranges::none_of(platforms, [](const auto& p) { return p.has_value(); }))
             for (usize k = 0; k + 1 < course->kinds.size(); ++k)
             {
@@ -88,7 +88,7 @@ namespace rct3::simulation::actions
                     run.push_back(course->points[k + 1]);
                 joined += pool_beside(sim, run).has_value() ? 1 : 0;
             }
-        return rct3::park::track::open_refusal(r, rules, state, building == ref.ride(), course, joined);
+        return rct3::park::track::open_refusal(&r, &rules, state, building == ref.ride(), course, joined);
     }
 
 } // namespace rct3::simulation::actions

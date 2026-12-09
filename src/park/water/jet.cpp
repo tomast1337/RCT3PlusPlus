@@ -48,20 +48,20 @@ namespace rct3::park::water
     {
     }
 
-    f32 WaterJet::aged(const JetDrop& drop) const noexcept
+    f32 WaterJet::aged(const JetDrop* drop) const noexcept
     {
-        return std::clamp(drop.age.value / life_, 0.0f, 1.0f);
+        return std::clamp(drop->age.value / life_, 0.0f, 1.0f);
     }
 
-    f32 WaterJet::broken(const JetDrop& drop) const noexcept
+    f32 WaterJet::broken(const JetDrop* drop) const noexcept
     {
         return breakup_ * aged(drop);
     }
 
-    f32 WaterJet::radius(const JetDrop& drop) const noexcept
+    f32 WaterJet::radius(const JetDrop* drop) const noexcept
     {
         const f32 b = broken(drop);
-        return (radius_ + spread_ * drop.age.value) * (1 + kFlare * b * b);
+        return (radius_ + spread_ * drop->age.value) * (1 + kFlare * b * b);
     }
 
     void WaterJet::aim(glm::vec3 nozzle, glm::vec3 velocity)
@@ -131,22 +131,22 @@ namespace rct3::park::water
         return Throw { .velocity = { way.x * level_speed, level_speed * std::tan(angle), way.y * level_speed }, .seconds = across / level_speed };
     }
 
-    math::TextureShift jet_layer_scroll(const JetPicture& picture, f32 seconds)
+    math::TextureShift jet_layer_scroll(const JetPicture* picture, f32 seconds)
     {
-        return math::TextureShift::by(-seconds * picture.layer_lag); // v falls as the water runs
+        return math::TextureShift::by(-seconds * picture->layer_lag); // v falls as the water runs
     }
 
-    void jet_mesh(std::span<const WaterJet* const> jets, glm::vec3 eye, f32 seconds, object::ObjectMesh& mesh)
+    void jet_mesh(std::span<const WaterJet* const> jets, glm::vec3 eye, f32 seconds, object::ObjectMesh* mesh)
     {
         // Water breaking up shows through a second, frothy tube, as the clear water in the first thins.
         for (const std::string_view picture : { kJetPicture, kJetSpray })
         {
             const bool spray = picture == kJetSpray;
-            const auto first = static_cast<u32>(mesh.indices.size());
+            const auto first = static_cast<u32>(mesh->indices.size());
             for (const WaterJet* jet : jets)
             {
                 const std::span<const JetDrop> drops = jet->drops();
-                if (drops.size() < 2 || (spray && jet->broken(drops.back()) == 0))
+                if (drops.size() < 2 || (spray && jet->broken(&drops.back()) == 0))
                     continue;
                 f32 run = 0;
                 for (usize i = 0; i < drops.size(); ++i)
@@ -159,15 +159,15 @@ namespace rct3::park::water
                     const glm::vec3 view = glm::normalize(eye - p);
                     // Thin at the oldest end; water that breaks up also fades away over the last of its life.
                     const f32 tail = std::clamp((static_cast<f32>(drops.size() - 1 - i)) / 3.0f, 0.0f, 1.0f);
-                    const f32 broken = jet->broken(drops[i]);
-                    const f32 fade = std::min(tail, broken > 0 ? std::clamp((1 - jet->aged(drops[i])) / kFading, 0.0f, 1.0f) : 1.0f);
+                    const f32 broken = jet->broken(&drops[i]);
+                    const f32 fade = std::min(tail, broken > 0 ? std::clamp((1 - jet->aged(&drops[i])) / kFading, 0.0f, 1.0f) : 1.0f);
                     // Too thin to cover a pixel from afar, it is drawn wider and fainter, so it neither flickers nor vanishes.
-                    const f32 radius = jet->radius(drops[i]) * tail;
+                    const f32 radius = jet->radius(&drops[i]) * tail;
                     const f32 least = glm::distance(eye, p) * kLeastAngle.value;
                     const f32 thin = radius < least ? std::max(radius / least, 0.5f) : 1.0f;
                     const glm::vec3 tint = spray ? kSpray : glm::mix(kWhole, kSpray, broken);
                     const f32 share = spray ? broken : 1 - kThinning * broken;
-                    const auto base = static_cast<u32>(mesh.vertices.size());
+                    const auto base = static_cast<u32>(mesh->vertices.size());
                     for (i32 k = 0; k <= kRimSides; ++k)
                     {
                         const f32 turn = 2 * std::numbers::pi_v<f32> * static_cast<f32>(k) / kRimSides;
@@ -177,8 +177,8 @@ namespace rct3::park::water
                         // Seen edge on, water looks thicker; broken water lets more through face on, and has gaps.
                         const f32 rim = 1 - std::abs(glm::dot(out, view));
                         const f32 alpha = glm::mix(0.85f + 0.15f * rim * rim, 0.25f + 0.5f * rim * rim, broken) * (1 - kGaps * broken * gap) * fade * thin * share;
-                        mesh.vertices.push_back({ .position = p + out * std::max(radius, least) * (spray ? kSprayWider : 1.0f) * (1 + kRagged * broken * (wander - 0.5f)), .colour = { tint, alpha }, .uv = { static_cast<f32>(k) / kRimSides, (run - seconds * kPictureSpeed * kPictureLength.value) / kPictureLength.value }, .normal = out });
-                        mesh.owners.push_back(0);
+                        mesh->vertices.push_back({ .position = p + out * std::max(radius, least) * (spray ? kSprayWider : 1.0f) * (1 + kRagged * broken * (wander - 0.5f)), .colour = { tint, alpha }, .uv = { static_cast<f32>(k) / kRimSides, (run - seconds * kPictureSpeed * kPictureLength.value) / kPictureLength.value }, .normal = out });
+                        mesh->owners.push_back(0);
                     }
                     if (i + 1 < drops.size())
                     {
@@ -187,14 +187,14 @@ namespace rct3::park::water
                         {
                             const u32 a = base + k;
                             const u32 b = a + kRimSides + 1;
-                            mesh.indices.insert(mesh.indices.end(), { a, b, a + 1, a + 1, b, b + 1 });
+                            mesh->indices.insert(mesh->indices.end(), { a, b, a + 1, a + 1, b, b + 1 });
                         }
                     }
                 }
             }
-            const auto count = static_cast<u32>(mesh.indices.size()) - first;
+            const auto count = static_cast<u32>(mesh->indices.size()) - first;
             if (count != 0)
-                mesh.batches.push_back({ .texture = std::string(picture), .picture = std::string(picture), .blend = object::PartBlend::Blended, .first = first, .count = count });
+                mesh->batches.push_back({ .texture = std::string(picture), .picture = std::string(picture), .blend = object::PartBlend::Blended, .first = first, .count = count });
         }
     }
 

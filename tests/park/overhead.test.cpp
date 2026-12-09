@@ -61,7 +61,8 @@ TEST_CASE("a roof overhead keeps the rain off, trees only shade, and track and l
     const auto at = [](f32 x, f32 z) { return glm::translate(glm::mat4(1.0f), glm::vec3(x, 0, z)); };
     const object::Fitted fitted { { 1, at(2, 2) }, { 2, at(10, 10) }, { 3, at(18, 18) }, { 4, at(26, 26) } };
     const std::vector<glm::vec3> points { { 2, 0, 2 }, { 10, 0, 10 }, { 18, 0, 18 }, { 26, 0, 26 }, { 6, 0, 2 } };
-    const std::vector<Overhead> over = overheads(points, objects, models, flat(), fitted);
+    const auto terrain_grid = flat();
+    const std::vector<Overhead> over = overheads(points, objects, &models, &terrain_grid, &fitted);
     REQUIRE(over.size() == points.size());
     CHECK(over[0].roof);
     CHECK(over[0].shade);
@@ -81,7 +82,8 @@ TEST_CASE("the park's gate is no roof, so guests do not crowd it out of the rain
     const std::vector<save::model::PlacedObject> objects { placed_object(1, "Gate") };
     const object::Fitted fitted { { 1, glm::translate(glm::mat4(1.0f), glm::vec3(2, 0, 2)) } };
     const std::vector<glm::vec3> points { { 2, 0, 2 } };
-    const std::vector<Overhead> over = overheads(points, objects, models, flat(), fitted);
+    const auto terrain_grid = flat();
+    const std::vector<Overhead> over = overheads(points, objects, &models, &terrain_grid, &fitted);
     REQUIRE(over.size() == 1);
     CHECK_FALSE(over[0].roof);
     CHECK_FALSE(is_roof(std::to_underlying(ItemCategory::ParkEntrance)));

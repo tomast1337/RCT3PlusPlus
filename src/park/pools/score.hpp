@@ -40,10 +40,10 @@ namespace rct3::park::pools
     [[nodiscard]] PoolTally pool_tally(std::span<const PoolSquare> squares, std::span<const PoolExtra> extras);
 
     /// The complex's excitement, 0 to 1, with its water `dirt` from clean (0) to a health hazard (1).
-    [[nodiscard]] f32 pool_excitement(const PoolTally& tally, f32 dirt);
+    [[nodiscard]] f32 pool_excitement(const PoolTally* tally, f32 dirt);
 
     /// The most a guest pays to go in, hundredths, with `slides` ending in its water and `rivers` lazy rivers joined
     /// to it.
-    [[nodiscard]] i64 pool_worth(const PoolTally& tally, usize slides, usize rivers, f32 dirt);
+    [[nodiscard]] i64 pool_worth(const PoolTally* tally, usize slides, usize rivers, f32 dirt);
 
 } // namespace rct3::park::pools

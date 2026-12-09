@@ -64,13 +64,13 @@ namespace rct3::scene::park
             const ui::Rect screen = scene->desktop->root().rect();
             const glm::vec2 size = glm::vec2 { screen.width(), screen.height() } * scale;
             const glm::vec2 at = options->flag(config::game::GameOption::CameraFocusOnMiddle) ? size / 2.0f : glm::vec2 { p.x, p.y };
-            const rct3::park::Ray ray = rct3::park::view_ray(c, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
-            std::optional<f32> hit = rct3::park::object::ground_hit(ray, scene->grid);
+            const rct3::park::Ray ray = rct3::park::view_ray(&c, size.x / size.y, { 2 * at.x / size.x - 1, 1 - 2 * at.y / size.y });
+            std::optional<f32> hit = rct3::park::object::ground_hit(ray, &scene->grid);
             if (!options->flag(config::game::GameOption::CameraIgnoresScenery) && scene->show_scenery)
             {
                 if (scene->pick_boxes_of != scene->objects.size())
                     place_objects(scene);
-                if (const auto object = rct3::park::object::pick_object(ray, scene->pick_boxes, scene->grid, [&](usize i) { return !scene->objects[i].hidden; }))
+                if (const auto object = rct3::park::object::pick_object(ray, scene->pick_boxes, &scene->grid, [&](usize i) { return !scene->objects[i].hidden; }))
                     hit = object->distance;
             }
             scene->pivot = hit ? std::optional(ray.origin + ray.direction * *hit) : std::nullopt;
@@ -187,7 +187,7 @@ namespace rct3::scene::park
             if (yaw != 0 || pitch != 0)
                 c = rct3::park::turned_at_eye(c, yaw * kKeyTurn.value * dt, pitch * kKeyTurn.value * dt);
             // The eye stays over the map and above its ground.
-            const glm::vec3 at = rct3::park::eye(c);
+            const glm::vec3 at = rct3::park::eye(&c);
             glm::vec3 kept = at;
             if (!scene->grid.empty())
             {
@@ -220,7 +220,7 @@ namespace rct3::scene::park
         else if (yaw != 0 || pitch != 0)
             c = rct3::park::turned(c, yaw * kKeyTurn.value * dt, pitch * kKeyTurn.value * dt, free);
         // Advanced turns round points above the ground too.
-        scene->camera = free ? c : rct3::park::on_ground(c, scene->grid, mode == ControlMode::Advanced);
+        scene->camera = free ? c : rct3::park::on_ground(c, &scene->grid, mode == ControlMode::Advanced);
         // Over a pool it settles on the surface, not on the ground dug out under it.
         const save::model::TerrainGrid& g = scene->grid;
         const auto pool = free || g.empty() ? std::nullopt : scene->pools.at(static_cast<i32>(std::floor((scene->camera.target.x - g.origin_x) / g.tile_size_x)), static_cast<i32>(std::floor((scene->camera.target.z - g.origin_z) / g.tile_size_z)));

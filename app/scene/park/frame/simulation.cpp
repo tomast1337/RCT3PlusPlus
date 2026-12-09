@@ -150,7 +150,7 @@ namespace rct3::scene::park::frame
             if (std::exchange(scene->pools_seen, pools) != pools)
             {
                 simulation::import_pools(scene->sim, scene->pools, scene->scenery_pool_extras);
-                scene->machine_waves = rct3::park::pools::machine_waves(scene->pools, scene->scenery_pool_extras, scene->grid);
+                scene->machine_waves = rct3::park::pools::machine_waves(&scene->pools, scene->scenery_pool_extras, &scene->grid);
             }
             // What a crashed train's wrecks fly over and into: the ground, and the scenery, stalls and flat rides
             // standing in the park, each as the box it is clicked in.
@@ -357,7 +357,7 @@ namespace rct3::scene::park::frame
             if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName))
                 open_prop(scene, &*info, *scene->shown_prop, assets, options, scene->prop_tab);
         const f32 frame_seconds = elapsed.value * simulation::time_factor(scene->park.speed);
-        scene->thunder = rct3::park::advance_weather_look(scene->weather_look, scene->park.weather, scene->park.speed.paused ? 0.0f : elapsed.value, scene->weather_dice);
+        scene->thunder = rct3::park::advance_weather_look(&scene->weather_look, scene->park.weather, scene->park.speed.paused ? 0.0f : elapsed.value, &scene->weather_dice);
         if (scene->rain_strength)
             scene->weather_look.rain = *scene->rain_strength;
         // Nothing runs until the build lists are read: research, fences, animals, themes and lifeguard chairs
@@ -412,7 +412,7 @@ namespace rct3::scene::park::frame
                     }
                 return std::nullopt;
             },
-            .tiles = [&](i32 which) { return rct3::park::enclosure_size(scene->enclosures, which); },
+            .tiles = [&](i32 which) { return rct3::park::enclosure_size(&scene->enclosures, which); },
             .name =
                 [&](const simulation::Animal& young, std::optional<const simulation::Animal&> father) {
                     if (father)
@@ -438,7 +438,7 @@ namespace rct3::scene::park::frame
             animals_changed(device, scene);
         if (scene->simulate)
             show_simulated_state(scene, assets, options);
-        profiling::section("Cars", [&] { place_cars(scene, viewer, rct3::park::view_projection(scene->camera, aspect(device), scene->seat, scene->seat_across), elapsed, options, &*assets->strings); });
+        profiling::section("Cars", [&] { place_cars(scene, viewer, rct3::park::view_projection(&scene->camera, aspect(device), scene->seat, scene->seat_across), elapsed, options, &*assets->strings); });
     }
 
 } // namespace rct3::scene::park::frame

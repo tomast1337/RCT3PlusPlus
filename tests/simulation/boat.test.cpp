@@ -66,7 +66,7 @@ TEST_CASE("a path bridge low over the water closes its tiles to boats, a high on
     const auto bridge = [](u8 col, i32 height) { return save::model::PathTile { .kind = save::model::PathKind::Flying, .col = col, .row = 0, .elevation = save::model::PathElevation { .quantised_height = height } }; };
     const std::array paths { bridge(0, 2), bridge(1, 6) };
     park::path::SolidTiles solids;
-    park::path::add_path_decks(solids, paths, grid);
+    park::path::add_path_decks(&solids, paths, &grid);
     const auto water = simulation::water_tiles(grid, std::span { &body, 1 }, solids);
     CHECK_FALSE(water.at(0, 0)); // Its deck on the water
     CHECK(water.at(1, 0));       // Four metres over it

@@ -50,7 +50,8 @@ namespace
             model.ground_height = false;
             model.solid = { std::array<i32, 2> { 0, 4 } };
             model.levels = { { 100, { }, { } } };
-            m.emplace(object::model_key(item(symbol, 0, 0)), model);
+            const auto placed_object = item(symbol, 0, 0);
+            m.emplace(object::model_key(&placed_object), model);
         }
         return m;
     }
@@ -61,11 +62,11 @@ TEST_CASE("in a park scenery stands only on owned land, clear of solid items and
     const save::model::TerrainGrid g = grid();
     const object::ObjectModels m = models();
     const std::vector<save::model::PlacedObject> standing { item("tree", 1, 1), item("track", 2, 1) };
-    const path::SolidTiles room = scenery_room(standing, m, g, FitRules::Park);
+    const path::SolidTiles room = scenery_room(standing, &m, &g, FitRules::Park);
     const std::vector<save::model::PathTile> paths { { .kind = save::model::PathKind::Ground, .col = 3, .row = 1 } };
     const auto problem = [&](i32 col, i32 row) {
         const save::model::PlacedObject tree = item("tree", col, row);
-        return scenery_problem(std::span(&tree, 1), m, room, paths, g, FitRules::Park);
+        return scenery_problem(std::span(&tree, 1), &m, &room, paths, &g, FitRules::Park);
     };
     CHECK(problem(0, 0) == ride::SiteProblem::None);
     CHECK(problem(4, 0) == ride::SiteProblem::NotOwned);
@@ -79,11 +80,11 @@ TEST_CASE("in a sandbox scenery stands anywhere on the map, through track and pa
     const save::model::TerrainGrid g = grid();
     const object::ObjectModels m = models();
     const std::vector<save::model::PlacedObject> standing { item("tree", 1, 1), item("track", 2, 1) };
-    const path::SolidTiles room = scenery_room(standing, m, g, FitRules::Sandbox);
+    const path::SolidTiles room = scenery_room(standing, &m, &g, FitRules::Sandbox);
     const std::vector<save::model::PathTile> paths { { .kind = save::model::PathKind::Ground, .col = 3, .row = 1 } };
     const auto problem = [&](i32 col, i32 row) {
         const save::model::PlacedObject tree = item("tree", col, row);
-        return scenery_problem(std::span(&tree, 1), m, room, paths, g, FitRules::Sandbox);
+        return scenery_problem(std::span(&tree, 1), &m, &room, paths, &g, FitRules::Sandbox);
     };
     CHECK(problem(4, 0) == ride::SiteProblem::None);
     CHECK(problem(5, 0) == ride::SiteProblem::NotOwned);

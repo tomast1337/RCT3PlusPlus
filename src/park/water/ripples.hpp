@@ -49,20 +49,20 @@ namespace rct3::park::water
     };
 
     /// Starts a ripple at `middle`, in a free place or else in place of the oldest.
-    void start_ripple(Ripples& ripples, glm::vec2 middle, f32 strength = 1, const RippleLook& look = kRippleLook);
+    void start_ripple(Ripples* ripples, glm::vec2 middle, f32 strength = 1, RippleLook look = kRippleLook);
     /// Ages the ripples by `seconds`, ending those that have died down.
-    void advance_ripples(Ripples& ripples, f32 seconds, const RippleLook& look = kRippleLook);
-    [[nodiscard]] usize live_ripples(const Ripples& ripples);
+    void advance_ripples(Ripples* ripples, f32 seconds, RippleLook look = kRippleLook);
+    [[nodiscard]] usize live_ripples(const Ripples* ripples);
 
-    [[nodiscard]] f32 ripple_radius(const Ripple& ripple, const RippleLook& look = kRippleLook);
+    [[nodiscard]] f32 ripple_radius(Ripple ripple, RippleLook look = kRippleLook);
     /// The height of its crests now; 0 for a free place.
-    [[nodiscard]] f32 ripple_amplitude(const Ripple& ripple, const RippleLook& look = kRippleLook);
+    [[nodiscard]] f32 ripple_amplitude(Ripple ripple, RippleLook look = kRippleLook);
     /// How far the water stands above its level at world x and z `at`, from all the ripples together.
-    [[nodiscard]] f32 ripple_height(const Ripples& ripples, glm::vec2 at, const RippleLook& look = kRippleLook);
+    [[nodiscard]] f32 ripple_height(const Ripples* ripples, glm::vec2 at, RippleLook look = kRippleLook);
 
     /// What the renderer reads, two rows of kMaxRipples: the first holds each ripple's middle x and z, radius and
     /// amplitude (0 for none), the second its wave number (radians per world unit) and width.
     using RippleTexels = std::array<glm::vec4, 2 * kMaxRipples>;
-    [[nodiscard]] RippleTexels ripple_texels(const Ripples& ripples, const RippleLook& look = kRippleLook);
+    [[nodiscard]] RippleTexels ripple_texels(const Ripples* ripples, RippleLook look = kRippleLook);
 
 } // namespace rct3::park::water

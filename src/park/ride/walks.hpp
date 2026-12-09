@@ -37,7 +37,7 @@ namespace rct3::park::ride
         std::vector<std::vector<glm::vec3>> paths;
     };
 
-    [[nodiscard]] Walkways placed_walkways(const Walkways& ways, const glm::mat4& place);
+    [[nodiscard]] Walkways placed_walkways(const Walkways* ways, const glm::mat4* place);
 
     /// A station platform as its type's file sets it, in units across from the middle of the entrance's tile.
     struct Platform
@@ -53,7 +53,7 @@ namespace rct3::park::ride
     /// The platform a station platform type's file (`tracks/Platforms/<style>/<type>.common.ovl`) sets, by its
     /// values PlatformHeight, PlatformOffset, WalkAlongPlatform, StepXOffset (the step's depth), StepXBase
     /// (where it begins) and InsideEntranceExitXOffset; Platform's own for those it leaves out.
-    [[nodiscard]] std::expected<Platform, std::string> load_platform(const std::filesystem::path& path);
+    [[nodiscard]] std::expected<Platform, std::string> load_platform(const std::filesystem::path* path);
 
     /// A ride's ways on and off, in the park's space.
     struct RideWays
@@ -66,15 +66,15 @@ namespace rct3::park::ride
 
     /// Where a guest hands over their ticket at an entrance placed at `entrance`: the entrance model's spot
     /// for them, `spot` in its own space, facing along that spot's z axis.
-    void set_ticket_spot(RideWays& ways, const glm::mat4& entrance, const glm::mat4& spot);
+    void set_ticket_spot(RideWays* ways, const glm::mat4* entrance, const glm::mat4* spot);
 
     /// The ways on and off a flat ride with `walkways` and seats at `seats`, both in the park's space, entered at
     /// `entrance` and left at `exit` (the buildings' places). Without walkways riders go straight from the
     /// entrance to their seat and from the seat to the exit.
-    [[nodiscard]] RideWays flat_ride_ways(const Walkways& walkways, std::span<const glm::vec3> seats, const glm::mat4& entrance, const glm::mat4& exit);
+    [[nodiscard]] RideWays flat_ride_ways(const Walkways* walkways, std::span<const glm::vec3> seats, const glm::mat4* entrance, const glm::mat4* exit);
 
     /// The ways on and off a tracked ride whose train waits with its seats at `seats`, by `platform`, entered at
     /// `entrance` and left at `exit`.
-    [[nodiscard]] RideWays track_ride_ways(const Platform& platform, std::span<const glm::vec3> seats, const glm::mat4& entrance, const glm::mat4& exit);
+    [[nodiscard]] RideWays track_ride_ways(const Platform* platform, std::span<const glm::vec3> seats, const glm::mat4* entrance, const glm::mat4* exit);
 
 } // namespace rct3::park::ride

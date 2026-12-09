@@ -31,10 +31,10 @@ namespace rct3::park
     {
     public:
         /// Indexes every overlay below each of `folders` under `root`. Files that cannot be read are skipped.
-        [[nodiscard]] static AssetIndex scan(const std::filesystem::path& root, std::span<const std::string_view> folders);
+        [[nodiscard]] static AssetIndex scan(const std::filesystem::path* root, std::span<const std::string_view> folders);
 
         /// Indexes the overlay whose common file is `file`, below the root. False when it cannot be read.
-        bool add_file(const std::filesystem::path& file);
+        bool add_file(const std::filesystem::path* file);
 
         /// Overlays that indexed ones take assets from but that are not indexed themselves, as paths relative
         /// to the root in the form `add` takes, though perhaps not in the files' case.

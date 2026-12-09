@@ -267,7 +267,7 @@ TEST_CASE("broken path items are replaced at once, paid for at their objects' pr
     bin.symbol = "bin";
     rct3::park::object::ObjectModel m;
     m.price = 300;
-    p.models.emplace(rct3::park::object::model_key(bin), m);
+    p.models.emplace(rct3::park::object::model_key(&bin), m);
     p.objects.push_back(bin);
     const entt::entity item = p.sim.registry.create();
     p.sim.registry.emplace<simulation::PathItem>(item, simulation::PathItem { .broken = true, .object = 5 });

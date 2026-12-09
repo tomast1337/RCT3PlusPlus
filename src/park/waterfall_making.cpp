@@ -32,7 +32,7 @@ namespace rct3::park
         }
     } // namespace
 
-    std::expected<save::model::Waterfall, std::string_view> make_waterfall(const save::model::TerrainGrid& grid, std::span<const save::model::WaterBody> bodies, usize first, usize second, save::model::Tile at_first, save::model::Tile at_second)
+    std::expected<save::model::Waterfall, std::string_view> make_waterfall(const save::model::TerrainGrid* grid, std::span<const save::model::WaterBody> bodies, usize first, usize second, save::model::Tile at_first, save::model::Tile at_second)
     {
         if (first == second || first >= bodies.size() || second >= bodies.size())
             return std::unexpected(kWaterfallSameWater);
@@ -42,12 +42,12 @@ namespace rct3::park
             return std::unexpected(kWaterfallTooLittleDrop);
 
         // Which tiles each lake holds, looked up for every tile tried.
-        std::vector<u8> holding(static_cast<usize>(grid.width) * static_cast<usize>(grid.height), 0);
+        std::vector<u8> holding(static_cast<usize>(grid->width) * static_cast<usize>(grid->height), 0);
         for (const auto& [body, bit] : { std::pair { &high, 1 }, std::pair { &low, 2 } })
             for (const save::model::WaterTri& tri : body->tris)
-                if (grid.contains(tri.col, tri.row))
-                    holding[static_cast<usize>(tri.row) * static_cast<usize>(grid.width) + tri.col] |= bit;
-        const auto in = [&](save::model::Tile t, i32 bit) { return grid.contains(t.col, t.row) && (holding[static_cast<usize>(t.row) * static_cast<usize>(grid.width) + static_cast<usize>(t.col)] & bit) != 0; };
+                if (grid->contains(tri.col, tri.row))
+                    holding[static_cast<usize>(tri.row) * static_cast<usize>(grid->width) + tri.col] |= bit;
+        const auto in = [&](save::model::Tile t, i32 bit) { return grid->contains(t.col, t.row) && (holding[static_cast<usize>(t.row) * static_cast<usize>(grid->width) + static_cast<usize>(t.col)] & bit) != 0; };
 
         // Where the player picked each lake, in tiles.
         const bool first_high = &high == &bodies[first];
@@ -130,7 +130,7 @@ namespace rct3::park
             for (i32 k = 1; k <= kMaxReach; ++k)
             {
                 const save::model::Tile t = step(step(run.from, side, s), run.out, k);
-                if (!grid.contains(t.col, t.row) || in(t, 1))
+                if (!grid->contains(t.col, t.row) || in(t, 1))
                     break;
                 if (!in(t, 2))
                     continue;
@@ -144,7 +144,7 @@ namespace rct3::park
             for (i32 k = 0; k <= best->reach; ++k)
             {
                 const save::model::Tile t = step(step(best->from, side, s), best->out, k);
-                if (!owned_outright(grid.at(t.col, t.row)))
+                if (!owned_outright(&grid->at(t.col, t.row)))
                     return std::unexpected(kWaterfallNotOwned);
             }
 
@@ -156,14 +156,14 @@ namespace rct3::park
             for (i32 k = 0; k < best->reach; ++k)
             {
                 const save::model::Tile t = step(step(best->from, side, s), best->out, k);
-                carved.push_back({ .tile = t, .corners = grid.at(t.col, t.row).corners });
+                carved.push_back({ .tile = t, .corners = grid->at(t.col, t.row).corners });
             }
 
         // In world units: the tiles' sizes along the map's two ways.
         const glm::vec3 flow { static_cast<f32>(best->out.col), 0.0f, static_cast<f32>(best->out.row) };
         const glm::vec3 across { static_cast<f32>(side.col), 0.0f, static_cast<f32>(side.row) };
-        const glm::vec3 size { grid.tile_size_x, 0.0f, grid.tile_size_z };
-        const glm::vec3 centre = glm::vec3 { grid.world_x(best->from.col) + grid.tile_size_x / 2, high.level, grid.world_z(best->from.row) + grid.tile_size_z / 2 } + across * size * (static_cast<f32>(from + to) / 2);
+        const glm::vec3 size { grid->tile_size_x, 0.0f, grid->tile_size_z };
+        const glm::vec3 centre = glm::vec3 { grid->world_x(best->from.col) + grid->tile_size_x / 2, high.level, grid->world_z(best->from.row) + grid->tile_size_z / 2 } + across * size * (static_cast<f32>(from + to) / 2);
         const glm::vec3 lip = centre + flow * size * (spillway ? 1.5f : 0.5f);
         const glm::vec3 half = across * size * (run.length > 2 ? static_cast<f32>(run.length - 2) / 2 : 0.5f);
         glm::vec3 bottom = centre + flow * size * static_cast<f32>(best->reach);
@@ -171,38 +171,38 @@ namespace rct3::park
         return save::model::Waterfall { .lip_left = world(lip - half), .lip_right = world(lip + half), .top = world(centre), .bottom = world(bottom), .flow = world(flow), .carved = std::move(carved) };
     }
 
-    void cut_spillway(save::model::TerrainGrid& grid, const save::model::Waterfall& fall)
+    void cut_spillway(save::model::TerrainGrid* grid, const save::model::Waterfall* fall)
     {
-        const glm::vec2 flow { fall.flow.x, fall.flow.z };
-        const glm::vec2 lip = (glm::vec2 { fall.lip_left.x, fall.lip_left.z } + glm::vec2 { fall.lip_right.x, fall.lip_right.z }) / 2.0f;
-        const f32 length = std::abs(flow.x) * grid.tile_size_x + std::abs(flow.y) * grid.tile_size_z; // Of a tile, along the flow
-        const f32 level = fall.top.y;
+        const glm::vec2 flow { fall->flow.x, fall->flow.z };
+        const glm::vec2 lip = (glm::vec2 { fall->lip_left.x, fall->lip_left.z } + glm::vec2 { fall->lip_right.x, fall->lip_right.z }) / 2.0f;
+        const f32 length = std::abs(flow.x) * grid->tile_size_x + std::abs(flow.y) * grid->tile_size_z; // Of a tile, along the flow
+        const f32 level = fall->top.y;
         const glm::vec2 across { -flow.y, flow.x };
         // A tile's size along the edge, how many tiles from its middle the water pours, and how near a line counts as on it.
-        const f32 width = std::abs(across.x) * grid.tile_size_x + std::abs(across.y) * grid.tile_size_z;
-        const f32 pouring = glm::length(glm::vec2 { fall.lip_right.x, fall.lip_right.z } - glm::vec2 { fall.lip_left.x, fall.lip_left.z }) / width / 2;
+        const f32 width = std::abs(across.x) * grid->tile_size_x + std::abs(across.y) * grid->tile_size_z;
+        const f32 pouring = glm::length(glm::vec2 { fall->lip_right.x, fall->lip_right.z } - glm::vec2 { fall->lip_left.x, fall->lip_left.z }) / width / 2;
         constexpr f32 kOn = 0.01f;
         const auto aside = [&](f32 x, f32 z) { return std::abs(glm::dot(glm::vec2 { x, z } - lip, across)) / width; };
         // The edge's two ends, in tiles from its middle.
         f32 ends = 0;
-        for (const save::model::CarvedTile& c : fall.carved)
+        for (const save::model::CarvedTile& c : fall->carved)
             for (i32 k = 0; k < 4; ++k)
-                ends = std::max(ends, aside(grid.world_x(c.tile.col) + static_cast<f32>(k % 2) * grid.tile_size_x, grid.world_z(c.tile.row) + static_cast<f32>(k / 2) * grid.tile_size_z));
-        for (const save::model::CarvedTile& c : fall.carved)
+                ends = std::max(ends, aside(grid->world_x(c.tile.col) + static_cast<f32>(k % 2) * grid->tile_size_x, grid->world_z(c.tile.row) + static_cast<f32>(k / 2) * grid->tile_size_z));
+        for (const save::model::CarvedTile& c : fall->carved)
         {
-            if (!grid.contains(c.tile.col, c.tile.row))
+            if (!grid->contains(c.tile.col, c.tile.row))
                 continue;
             // Measured in tiles out from the lip: the edge tiles' middles at -1.5, the spillway's at -0.5.
             const auto out = [&](f32 x, f32 z) { return glm::dot(glm::vec2 { x, z } - lip, flow) / length; };
-            const f32 middle = out(grid.world_x(c.tile.col) + grid.tile_size_x / 2, grid.world_z(c.tile.row) + grid.tile_size_z / 2);
+            const f32 middle = out(grid->world_x(c.tile.col) + grid->tile_size_x / 2, grid->world_z(c.tile.row) + grid->tile_size_z / 2);
             // The ground on the way down sinks only under the falling water.
-            if (middle > 0 && aside(grid.world_x(c.tile.col) + grid.tile_size_x / 2, grid.world_z(c.tile.row) + grid.tile_size_z / 2) > pouring)
+            if (middle > 0 && aside(grid->world_x(c.tile.col) + grid->tile_size_x / 2, grid->world_z(c.tile.row) + grid->tile_size_z / 2) > pouring)
                 continue;
-            auto& corners = grid.at(c.tile.col, c.tile.row).corners;
+            auto& corners = grid->at(c.tile.col, c.tile.row).corners;
             for (usize k = 0; k < 4; ++k)
             {
-                const f32 x = grid.world_x(c.tile.col) + static_cast<f32>(k % 2) * grid.tile_size_x;
-                const f32 z = grid.world_z(c.tile.row) + static_cast<f32>(k / 2) * grid.tile_size_z;
+                const f32 x = grid->world_x(c.tile.col) + static_cast<f32>(k % 2) * grid->tile_size_x;
+                const f32 z = grid->world_z(c.tile.row) + static_cast<f32>(k / 2) * grid->tile_size_z;
                 const f32 at = out(x, z);
                 // The edge's two ends stay with the banks, so its end tiles slope up to them and no wall opens.
                 if (aside(x, z) > ends - kOn)
@@ -217,12 +217,12 @@ namespace rct3::park
         }
     }
 
-    void restore_spillway(save::model::TerrainGrid& grid, const save::model::Waterfall& fall)
+    void restore_spillway(save::model::TerrainGrid* grid, const save::model::Waterfall* fall)
     {
-        for (const save::model::CarvedTile& c : fall.carved)
+        for (const save::model::CarvedTile& c : fall->carved)
         {
-            if (grid.contains(c.tile.col, c.tile.row))
-                grid.at(c.tile.col, c.tile.row).corners = c.corners;
+            if (grid->contains(c.tile.col, c.tile.row))
+                grid->at(c.tile.col, c.tile.row).corners = c.corners;
         }
     }
 

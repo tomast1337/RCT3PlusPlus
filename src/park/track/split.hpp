@@ -36,7 +36,7 @@ namespace rct3::park::track
     [[nodiscard]] bool split_joined(SplitState state);
 
     /// The state laying pieces of the kind of `piece`, on its track.
-    [[nodiscard]] SplitState split_of(const PieceRecord& piece);
+    [[nodiscard]] SplitState split_of(const PieceRecord* piece);
 
     /// The state the button moves `now` on to: the next in turn whose track is not `closed` (the left's first),
     /// only one laying the same kind of pieces when `same_kind`. `now` when there is none.

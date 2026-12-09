@@ -30,9 +30,9 @@ namespace rct3::park::ground
         return { (a + 3) % 4 == b ? QueueCell::TurnLeftSide : QueueCell::TurnRightSide, turns };
     }
 
-    bool is_ground_queue(const save::model::PathTile& path) noexcept
+    bool is_ground_queue(const save::model::PathTile* path) noexcept
     {
-        return path.kind == save::model::PathKind::Queue && path.queue && path.elevation && path.elevation->slope == save::model::kSlopeOnGround;
+        return path->kind == save::model::PathKind::Queue && path->queue && path->elevation && path->elevation->slope == save::model::kSlopeOnGround;
     }
 
     namespace
@@ -60,14 +60,14 @@ namespace rct3::park::ground
 
     } // namespace
 
-    GroundQueues ground_queues(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid& grid, std::optional<TileRect> area)
+    GroundQueues ground_queues(std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid, std::optional<TileRect> area)
     {
         GroundQueues out;
         std::map<usize, std::vector<GroundVertex>> by_painting;
         bool any = false;
         for (const save::model::PathTile& p : paths)
         {
-            if (!is_ground_queue(p) || p.surface_name.empty() || !grid.contains(p.col, p.row))
+            if (!is_ground_queue(&p) || p.surface_name.empty() || !grid->contains(p.col, p.row))
                 continue;
             const QueuePainting painting { p.surface_name, p.surface_colours.value_or(std::array<i32, 3> { }) };
             auto found = std::ranges::find(out.paintings, painting);
@@ -82,12 +82,12 @@ namespace rct3::park::ground
                 continue;
 
             const QueueShape shape = queue_shape(p.queue->start_direction, p.queue->end_direction);
-            const save::model::TerrainCell& cell = grid.at(p.col, p.row);
+            const save::model::TerrainCell& cell = grid->at(p.col, p.row);
             std::array<GroundVertex, 4> q;
             for (i32 c = 0; c < 4; ++c)
             {
                 const auto cu = static_cast<usize>(c);
-                const glm::vec3 at { grid.world_x(p.col + c % 2), cell.corners[cu] + kPathLift, grid.world_z(p.row + c / 2) };
+                const glm::vec3 at { grid->world_x(p.col + c % 2), cell.corners[cu] + kPathLift, grid->world_z(p.row + c / 2) };
                 q[cu] = { at, glm::vec4(1.0f), queue_uv(shape.cell, turned(static_cast<f32>(c % 2), static_cast<f32>(c / 2), shape.turns)), ground_normal(grid, { p.col, p.row }, c) };
             }
             auto& vertices = by_painting[static_cast<usize>(found - out.paintings.begin())];

@@ -119,11 +119,11 @@ TEST_CASE("headings count eighths of a turn from -X, turning right positive")
 TEST_CASE("a piece laid backwards swaps its ends, turning them round and negating slope and bank")
 {
     const PieceShape s = shape({ 0, 0, 0 }, { 1, 1, 2 }, 2);
-    CHECK(laid_entry(s, false) == PieceEnd { 0, 0, 0 });
-    CHECK(laid_exit(s, false) == PieceEnd { 1, 1, 2 });
-    CHECK(laid_entry(s, true) == PieceEnd { -1, -1, 6 });
-    CHECK(laid_exit(s, true) == PieceEnd { 0, 0, 4 });
-    CHECK(laid_curve(s, true) == -2);
+    CHECK(laid_entry(&s, false) == PieceEnd { 0, 0, 0 });
+    CHECK(laid_exit(&s, false) == PieceEnd { 1, 1, 2 });
+    CHECK(laid_entry(&s, true) == PieceEnd { -1, -1, 6 });
+    CHECK(laid_exit(&s, true) == PieceEnd { 0, 0, 4 });
+    CHECK(laid_curve(&s, true) == -2);
 }
 
 TEST_CASE("curves take their size from the curve pair and their side from the turn")
@@ -132,21 +132,26 @@ TEST_CASE("curves take their size from the curve pair and their side from the tu
     right.end_direction = { 0, 0, 1 };
     PieceRecord tight = record("Tight");
     tight.join_a = 3;
-    CHECK(shape_piece(tight, right).curve == 3);
+    CHECK(shape_piece(tight, &right).curve == 3);
     PieceLine left = straight_line();
     left.end_direction = { 0, 0, -1 };
     PieceRecord loose = record("Loose");
     loose.join_a = 4;
-    CHECK(shape_piece(loose, left).curve == -1);
+    CHECK(shape_piece(loose, &left).curve == -1);
     // A turning piece without a curve pair is picked by name.
-    CHECK(shape_piece(record("Helix"), right).use == PieceUse::Special);
-    CHECK(shape_piece(record("Station", kPieceStation), straight_line()).use == PieceUse::Station);
-    CHECK(shape_piece(record("Lift", kPieceChain), straight_line()).toggles == toggle_bit(PieceToggle::Chain));
-    CHECK(shape_piece(record("Tube", kPieceEnclosed | kPieceBooster), straight_line()).toggles == (toggle_bit(PieceToggle::Enclosed) | toggle_bit(PieceToggle::Booster)));
-    CHECK(shape_piece(record("Splash", kPieceWater), straight_line()).toggles == toggle_bit(PieceToggle::Water));
+    CHECK(shape_piece(record("Helix"), &right).use == PieceUse::Special);
+    const auto piece_line = straight_line();
+    CHECK(shape_piece(record("Station", kPieceStation), &piece_line).use == PieceUse::Station);
+    const auto piece_line_2 = straight_line();
+    CHECK(shape_piece(record("Lift", kPieceChain), &piece_line_2).toggles == toggle_bit(PieceToggle::Chain));
+    const auto piece_line_3 = straight_line();
+    CHECK(shape_piece(record("Tube", kPieceEnclosed | kPieceBooster), &piece_line_3).toggles == (toggle_bit(PieceToggle::Enclosed) | toggle_bit(PieceToggle::Booster)));
+    const auto piece_line_4 = straight_line();
+    CHECK(shape_piece(record("Splash", kPieceWater), &piece_line_4).toggles == toggle_bit(PieceToggle::Water));
     PieceRecord widening = record("Widening");
     widening.joins[1].width = 1;
-    CHECK(shape_piece(widening, straight_line()).toggles == toggle_bit(PieceToggle::Wide));
+    const auto piece_line_5 = straight_line();
+    CHECK(shape_piece(widening, &piece_line_5).toggles == toggle_bit(PieceToggle::Wide));
 }
 
 TEST_CASE("each shape keeps one plain piece, the one with the fewest flags")
@@ -223,29 +228,36 @@ TEST_CASE("pieces that fit either way come twice, the others once or not at all"
 TEST_CASE("the tip of a placed piece is its line's end in the park, turned with it")
 {
     const save::model::TerrainGrid g = flat();
-    const PieceShape s = shape_piece(record("Straight"), straight_line());
-    const TrackTip tip = tip_of(placed(5, 5, 0, 3), s, false, g);
+    const auto piece_line = straight_line();
+    const PieceShape s = shape_piece(record("Straight"), &piece_line);
+    const auto placed_object = placed(5, 5, 0, 3);
+    const TrackTip tip = tip_of(&placed_object, &s, false, &g);
     // Unturned, the model's -X points along the park's +X.
     CHECK(tip.position.x == doctest::Approx(6 * kTile));
     CHECK(tip.position.y == doctest::Approx(3));
     CHECK(tip.position.z == doctest::Approx(5.5f * kTile));
     CHECK(tip.end == PieceEnd { 0, 0, 0 });
-    CHECK(tip_of(placed(5, 5, 1, 3), s, false, g).end.heading == Heading8 { 2 });
-    CHECK(tip_of(placed(5, 5, 0, 3), s, true, g).end.heading == Heading8 { 4 });
+    const auto placed_object_2 = placed(5, 5, 1, 3);
+    CHECK(tip_of(&placed_object_2, &s, false, &g).end.heading == Heading8 { 2 });
+    const auto placed_object_3 = placed(5, 5, 0, 3);
+    CHECK(tip_of(&placed_object_3, &s, true, &g).end.heading == Heading8 { 4 });
     // Its start, as the end of a piece before it.
-    const TrackTip start = start_of(placed(5, 5, 0, 3), s, false, g);
+    const auto placed_object_4 = placed(5, 5, 0, 3);
+    const TrackTip start = start_of(&placed_object_4, &s, false, &g);
     CHECK(start.position.x == doctest::Approx(5 * kTile));
     CHECK(start.end == PieceEnd { 0, 0, 0 });
-    CHECK(place_after(start, s, false, g)->object.col == 5);
+    CHECK(place_after(&start, &s, false, &g)->object.col == 5);
 }
 
 TEST_CASE("the next piece goes on the tile its start meets, turned to the tip")
 {
     const save::model::TerrainGrid g = flat();
-    const PieceShape s = shape_piece(record("Straight"), straight_line());
-    const TrackTip tip = tip_of(placed(5, 5, 0, 3), s, false, g);
+    const auto piece_line = straight_line();
+    const PieceShape s = shape_piece(record("Straight"), &piece_line);
+    const auto placed_object = placed(5, 5, 0, 3);
+    const TrackTip tip = tip_of(&placed_object, &s, false, &g);
 
-    const auto ahead = place_after(tip, s, false, g);
+    const auto ahead = place_after(&tip, &s, false, &g);
     REQUIRE(ahead);
     CHECK(ahead->object.col == 6);
     CHECK(ahead->object.row == 5);
@@ -255,7 +267,7 @@ TEST_CASE("the next piece goes on the tile its start meets, turned to the tip")
     CHECK(ahead->next.position.x == doctest::Approx(7 * kTile));
 
     // Laid backwards it is turned half round on the same tile.
-    const auto back = place_after(tip, s, true, g);
+    const auto back = place_after(&tip, &s, true, &g);
     REQUIRE(back);
     CHECK(back->object.col == 6);
     CHECK(back->object.rotation == 2);
@@ -265,32 +277,35 @@ TEST_CASE("the next piece goes on the tile its start meets, turned to the tip")
 TEST_CASE("a saved layout moved and turned keeps each piece where the one before it ends")
 {
     const save::model::TerrainGrid g = flat();
-    const PieceShape s = shape_piece(record("Straight"), straight_line());
+    const auto piece_line = straight_line();
+    const PieceShape s = shape_piece(record("Straight"), &piece_line);
     PieceRecord r = record("Long");
     r.squares = { 2, 1 };
     PieceLine l;
     l.start = { kTile, 0, 0 };
     l.end = { -kTile, 0, 0 };
-    const PieceShape longer = shape_piece(r, l);
+    const PieceShape longer = shape_piece(r, &l);
     const save::model::PlacedObject first = placed(1, 1, 0, 3);
-    const auto second = place_after(tip_of(first, s, false, g), longer, false, g);
+    const auto track_tip = tip_of(&first, &s, false, &g);
+    const auto second = place_after(&track_tip, &longer, false, &g);
     REQUIRE(second);
-    const auto third = place_after(second->next, s, false, g);
+    const auto third = place_after(&second->next, &s, false, &g);
     REQUIRE(third);
     for (i32 turns = 0; turns < 4; ++turns)
     {
         CAPTURE(turns);
         const save::model::PlacedObject to = placed(5, 4, turns, 7);
-        const save::model::PlacedObject moved = object::moved_with(second->object, r.squares, first, { 1, 1 }, to);
-        const auto laid = place_after(tip_of(to, s, false, g), longer, false, g);
+        const save::model::PlacedObject moved = object::moved_with(second->object, r.squares, &first, { 1, 1 }, &to);
+        const auto track_tip_2 = tip_of(&to, &s, false, &g);
+        const auto laid = place_after(&track_tip_2, &longer, false, &g);
         REQUIRE(laid);
         CHECK(moved.col == laid->object.col);
         CHECK(moved.row == laid->object.row);
         CHECK(moved.rotation == laid->object.rotation);
         CHECK(moved.base_height == laid->object.base_height);
         // The piece after it, measured from the moved one rather than the first.
-        const save::model::PlacedObject next = object::moved_with(third->object, { 1, 1 }, second->object, r.squares, moved);
-        const auto after = place_after(laid->next, s, false, g);
+        const save::model::PlacedObject next = object::moved_with(third->object, { 1, 1 }, &second->object, r.squares, &moved);
+        const auto after = place_after(&laid->next, &s, false, &g);
         REQUIRE(after);
         CHECK(next.col == after->object.col);
         CHECK(next.row == after->object.row);
@@ -300,34 +315,57 @@ TEST_CASE("a saved layout moved and turned keeps each piece where the one before
 TEST_CASE("a piece whose start cannot meet the tip at a whole tile and height is not placed")
 {
     const save::model::TerrainGrid g = flat();
-    const PieceShape s = shape_piece(record("Straight"), straight_line());
-    TrackTip tip = tip_of(placed(5, 5, 0, 3), s, false, g);
+    const auto piece_line = straight_line();
+    const PieceShape s = shape_piece(record("Straight"), &piece_line);
+    const auto placed_object = placed(5, 5, 0, 3);
+    TrackTip tip = tip_of(&placed_object, &s, false, &g);
     tip.position.y += 0.5f;
-    CHECK_FALSE(place_after(tip, s, false, g));
+    CHECK_FALSE(place_after(&tip, &s, false, &g));
     tip.position.y -= 0.5f;
     tip.position.x += 1;
-    CHECK_FALSE(place_after(tip, s, false, g));
+    CHECK_FALSE(place_after(&tip, &s, false, &g));
     // Nor one that does not fit the tip at all.
     tip.position.x -= 1;
-    CHECK(place_after(tip, s, false, g));
-    CHECK_FALSE(place_after({ tip.position, { 1, 0, 0 } }, s, false, g));
+    CHECK(place_after(&tip, &s, false, &g));
+    const TrackTip track_tip { tip.position, { 1, 0, 0 } };
+    CHECK_FALSE(place_after(&track_tip, &s, false, &g));
 }
 
 TEST_CASE("ends meet by name, width and the tags each side needs and forbids")
 {
     const auto end = [](std::string name, std::vector<std::string> offers = { }, std::vector<std::string> needs = { }, std::vector<std::string> forbids = { }, u32 width = 0) { return PieceJoin { std::move(name), std::move(offers), std::move(needs), std::move(forbids), width }; };
-    CHECK(ends_meet(end(""), end("")));
-    CHECK(ends_meet(end("Rope"), end("rope")));
-    CHECK_FALSE(ends_meet(end("Rope"), end("")));
-    CHECK_FALSE(ends_meet(end(""), end("cap")));
-    CHECK_FALSE(ends_meet(end("", { }, { }, { }, 1), end("")));
+    const auto piece_join_2 = end("");
+    const auto piece_join = end("");
+    CHECK(ends_meet(&piece_join, &piece_join_2));
+    const auto piece_join_4 = end("rope");
+    const auto piece_join_3 = end("Rope");
+    CHECK(ends_meet(&piece_join_3, &piece_join_4));
+    const auto piece_join_6 = end("");
+    const auto piece_join_5 = end("Rope");
+    CHECK_FALSE(ends_meet(&piece_join_5, &piece_join_6));
+    const auto piece_join_8 = end("cap");
+    const auto piece_join_7 = end("");
+    CHECK_FALSE(ends_meet(&piece_join_7, &piece_join_8));
+    const auto piece_join_10 = end("");
+    const auto piece_join_9 = end("", { }, { }, { }, 1);
+    CHECK_FALSE(ends_meet(&piece_join_9, &piece_join_10));
     // Needs one of the other's offers, from either side.
-    CHECK(ends_meet(end("", { "Shelf" }), end("", { }, { "Ledge", "Shelf" })));
-    CHECK_FALSE(ends_meet(end(""), end("", { }, { "Shelf" })));
-    CHECK_FALSE(ends_meet(end("", { }, { "Shelf" }), end("", { "Ledge" })));
+    const auto piece_join_12 = end("", { }, { "Ledge", "Shelf" });
+    const auto piece_join_11 = end("", { "Shelf" });
+    CHECK(ends_meet(&piece_join_11, &piece_join_12));
+    const auto piece_join_14 = end("", { }, { "Shelf" });
+    const auto piece_join_13 = end("");
+    CHECK_FALSE(ends_meet(&piece_join_13, &piece_join_14));
+    const auto piece_join_16 = end("", { "Ledge" });
+    const auto piece_join_15 = end("", { }, { "Shelf" });
+    CHECK_FALSE(ends_meet(&piece_join_15, &piece_join_16));
     // Forbids none of them.
-    CHECK_FALSE(ends_meet(end("", { "Shelf" }), end("", { }, { }, { "shelf" })));
-    CHECK(ends_meet(end("", { "Ledge" }), end("", { }, { }, { "Shelf" })));
+    const auto piece_join_18 = end("", { }, { }, { "shelf" });
+    const auto piece_join_17 = end("", { "Shelf" });
+    CHECK_FALSE(ends_meet(&piece_join_17, &piece_join_18));
+    const auto piece_join_20 = end("", { }, { }, { "Shelf" });
+    const auto piece_join_19 = end("", { "Ledge" });
+    CHECK(ends_meet(&piece_join_19, &piece_join_20));
 }
 
 TEST_CASE("after a piece, only pieces whose start meets its end follow")
@@ -367,7 +405,7 @@ TEST_CASE("a ride's file names the track overlay its pieces come from")
     pool.add("plain words");
     pool.add("Ride:trr");
     const ovl::Overlay ride = test::make_record_overlay(5, pool, "Ride:trr", std::vector<std::byte>(16));
-    CHECK(named_overlays(ride, "rides/Ride/Ride") == std::vector<std::string> { "rides/Pieces/Pieces", "Icons/Icons" });
+    CHECK(named_overlays(&ride, "rides/Ride/Ride") == std::vector<std::string> { "rides/Pieces/Pieces", "Icons/Icons" });
 }
 
 TEST_CASE("a track set's pieces are also looked for in the files beside it whose loaders include sections")
@@ -394,7 +432,8 @@ TEST_CASE("a track set's pieces are also looked for in the files beside it whose
     write("Bend_data.common.ovl", "shs");
     write("Set_More.unique.ovl", "tks");
     std::ofstream(dir / "object::Broken.common.ovl") << "not an overlay";
-    CHECK(piece_files_beside(dir / "Set.common.ovl") == std::vector { dir / "Set_More.common.ovl" });
+    const auto path_2 = dir / "Set.common.ovl";
+    CHECK(piece_files_beside(&path_2) == std::vector { dir / "Set_More.common.ovl" });
     fs::remove_all(dir);
 }
 
@@ -429,7 +468,9 @@ TEST_CASE("a piece's middle line follows its rails even when they are split into
         }
         return s;
     };
-    const auto line = middle_line(rail(-0.5f, { 4, 0, -4 }), rail(0.5f, { 4, -4 }));
+    const auto spline_2 = rail(0.5f, { 4, -4 });
+    const auto spline = rail(-0.5f, { 4, 0, -4 });
+    const auto line = middle_line(&spline, &spline_2);
     REQUIRE(line);
     REQUIRE(line->path.size() > 2);
     f32 length = 0;
@@ -475,7 +516,8 @@ TEST_CASE("a piece's middle line pairs its rails by length, not by how fast each
             marks[m] = static_cast<u8>(std::lround(low * 255));
         }
     }
-    const auto line = middle_line(left, rail(0.5f, 4.0f / 3, 4.0f / 3));
+    const auto spline = rail(0.5f, 4.0f / 3, 4.0f / 3);
+    const auto line = middle_line(&left, &spline);
     REQUIRE(line);
     CHECK(line->length == doctest::Approx(4));
     REQUIRE(line->path.size() > 2);
@@ -507,7 +549,8 @@ namespace
             r.joins[0].name = std::move(starts);
             r.joins[1].name = std::move(ends);
             r.join_line = std::move(joins_at);
-            return shape_piece(std::move(r), vertical({ 3, 0, 0 }, { 3, rise, 0 }, up, up));
+            const auto piece_line = vertical({ 3, 0, 0 }, { 3, rise, 0 }, up, up);
+            return shape_piece(std::move(r), &piece_line);
         };
         LiftTower tower {
             // Its joining rails end a little off true, as some rides' do.
@@ -529,23 +572,26 @@ TEST_CASE("a lift tower's pieces meet others where the train's track joins them,
     CHECK(tower.top.exit == PieceEnd { -3, 0, 0 });
     CHECK(tower.middle.use == PieceUse::Special);
 
-    const TrackTip tip = tip_of(placed(1, 5, 0, 3), shape_piece(record("Straight"), straight_line()), false, g);
-    const auto foot = place_after(tip, tower.foot, false, g);
+    const auto piece_line = straight_line();
+    const auto piece_shape = shape_piece(record("Straight"), &piece_line);
+    const auto placed_object = placed(1, 5, 0, 3);
+    const TrackTip tip = tip_of(&placed_object, &piece_shape, false, &g);
+    const auto foot = place_after(&tip, &tower.foot, false, &g);
     REQUIRE(foot);
     CHECK(foot->object.col == 2);
     CHECK(foot->object.base_height == 1);
     CHECK(foot->next.position.y == doctest::Approx(5));
     CHECK(foot->next.position.x == doctest::Approx(3.5f * kTile));
-    const auto middle = place_after(foot->next, tower.middle, false, g);
+    const auto middle = place_after(&foot->next, &tower.middle, false, &g);
     REQUIRE(middle);
     CHECK(middle->object.col == 3);
     CHECK(middle->next.position.y == doctest::Approx(9));
-    const auto top = place_after(middle->next, tower.top, false, g);
+    const auto top = place_after(&middle->next, &tower.top, false, &g);
     REQUIRE(top);
     CHECK(top->next.end == PieceEnd { -3, 0, 0 });
     CHECK(top->next.position.x == doctest::Approx(4.5f * kTile));
     // Where a placed foot starts is where the track before it ends.
-    CHECK(glm::distance(start_of(foot->object, tower.foot, false, g).position, tip.position) < 0.01f);
+    CHECK(glm::distance(start_of(&foot->object, &tower.foot, false, &g).position, tip.position) < 0.01f);
 }
 
 TEST_CASE("a lift tower's pieces follow in order: its foot, any middles, its top, never laid backwards")
@@ -553,8 +599,9 @@ TEST_CASE("a lift tower's pieces follow in order: its foot, any middles, its top
     const LiftTower tower = lift_tower();
     PieceLine upright = straight_line();
     upright.start_direction = upright.end_direction = { 0, 1, 0 };
-    const std::vector<PieceShape> pieces { shape_piece(record("Straight"), straight_line()), shape_piece(record("Vertical"), upright), tower.foot, tower.middle, tower.top };
-    const auto after = [&](usize last) { return pieces_after(pieces, laid_exit(pieces[last], false), LaidPiece { last, false }); };
+    const auto piece_line = straight_line();
+    const std::vector<PieceShape> pieces { shape_piece(record("Straight"), &piece_line), shape_piece(record("Vertical"), &upright), tower.foot, tower.middle, tower.top };
+    const auto after = [&](usize last) { return pieces_after(pieces, laid_exit(&pieces[last], false), LaidPiece { last, false }); };
     const std::vector<LaidPiece> level = after(0);
     CHECK(has(level, 2, false));
     CHECK_FALSE(has(level, 3, false));

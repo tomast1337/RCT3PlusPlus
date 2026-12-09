@@ -123,7 +123,8 @@ namespace
             bench.category = std::to_underlying(rct3::park::ItemCategory::Bench);
             bench.removal_cost = 2'000;
             bench.positioning = std::to_underlying(rct3::park::object::Positioning::PathSide);
-            models.emplace(rct3::park::object::model_key(bench_at(0)), bench);
+            const auto placed_object = bench_at(0);
+            models.emplace(rct3::park::object::model_key(&placed_object), bench);
             simulation::import_paths(sim, paths, grid);
         }
 
@@ -136,7 +137,7 @@ namespace
         static rct3::park::FootpathBuilder trail_at(i32 col)
         {
             rct3::park::FootpathBuilder b { .heading = rct3::park::Side::kNextCol };
-            rct3::park::start_at(b, { col, 0 });
+            rct3::park::start_at(&b, { col, 0 });
             return b;
         }
 
@@ -148,9 +149,9 @@ namespace
             std::vector<rct3::park::path::RouteStep> out;
             for (usize i = 0; i < count; ++i)
             {
-                const rct3::park::NextPiece piece = *rct3::park::next_piece(b, grid);
+                const park::NextPiece piece = *rct3::park::next_piece(&b, &grid);
                 out.push_back({ .heading = b.heading, .slope = b.slope, .piece = piece });
-                (void)rct3::park::lay_path(b, laid, piece, "Gravel", 1'000 + i, 0);
+                (void)rct3::park::lay_path(&b, &laid, piece, "Gravel", 1'000 + i, 0);
             }
             return out;
         }
@@ -206,7 +207,7 @@ TEST_CASE("a raised piece is drawn by an object of its own, and a queue has the 
     {
         rct3::park::FootpathBuilder b = Park::trail_at(0);
         b.start_height = 2;
-        const rct3::park::NextPiece piece = *rct3::park::next_piece(b, p.grid);
+        const park::NextPiece piece = *rct3::park::next_piece(&b, &p.grid);
         REQUIRE_FALSE(piece.ground);
         REQUIRE(simulation::actions::apply(p.world, Action { LayPath { .trail = b, .style = "Gravel", .steps = { { .heading = b.heading, .slope = b.slope, .piece = piece } } } }));
         REQUIRE(p.paths.size() == 1);

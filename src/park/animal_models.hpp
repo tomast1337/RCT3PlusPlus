@@ -78,18 +78,18 @@ namespace rct3::park
     };
 
     /// How long motion `motion` of `body` lasts, 0 when it has none.
-    [[nodiscard]] f32 motion_seconds(const AnimalBody& body, ovl::animal::AnimalMotion motion);
+    [[nodiscard]] f32 motion_seconds(const AnimalBody* body, ovl::animal::AnimalMotion motion);
 
     /// By bone: how `time` seconds into `motion` moves the bone and the vertices it carries, from where they
     /// rest to where they are (model space). The motion repeats; a motion the body lacks leaves it at rest. With
     /// `blend` under 1, the pose is that share of the way from `from_time` seconds into motion `from` to it.
-    [[nodiscard]] std::vector<glm::mat4> animal_pose(const AnimalBody& body, ovl::animal::AnimalMotion motion, f32 time, ovl::animal::AnimalMotion from = { }, f32 from_time = 0, f32 blend = 1);
+    [[nodiscard]] std::vector<glm::mat4> animal_pose(const AnimalBody* body, ovl::animal::AnimalMotion motion, f32 time, ovl::animal::AnimalMotion from = { }, f32 from_time = 0, f32 blend = 1);
 
     class AnimalLibrary
     {
     public:
         /// Indexes the animal files in `folders` (as spelled on disk) of the install at `root`.
-        AnimalLibrary(const std::filesystem::path& root, std::span<const std::string_view> folders);
+        AnimalLibrary(const std::filesystem::path* root, std::span<const std::string_view> folders);
         ~AnimalLibrary();
         AnimalLibrary(AnimalLibrary&&) noexcept;
         AnimalLibrary& operator=(AnimalLibrary&&) noexcept;

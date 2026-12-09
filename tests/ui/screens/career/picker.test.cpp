@@ -27,14 +27,16 @@ namespace
             strings.add("ProfileWindow_Title", u"Pick a run");
             strings.add("ProfileWindow_New_TT", u"Start one");
             strings.add("ProfileWindow_ConfirmDeleteMessage", u"Really?");
-            dialog = &desktop.root().add<CareerDialog>("careers", game_skins::career_dialog_style(kGamePalette), strings);
+            const auto career_dialog_style_2 = game_skins::career_dialog_style(&kGamePalette);
+            dialog = &desktop.root().add<CareerDialog>("careers", &career_dialog_style_2, &strings);
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });
         }
 
         void tick(f32 seconds = 0)
         {
-            desktop.update({ }, { }, { units::Seconds { seconds }, nullptr });
+            const KeyboardState keyboard_state;
+            desktop.update({ }, &keyboard_state, { units::Seconds { seconds }, nullptr });
         }
 
         void answer(bool yes)

@@ -22,24 +22,24 @@ namespace rct3::ui::screens::build
         constexpr std::string_view kPackPrefix = "pack";
 
         /// The kinds and add-on packs of `rows`.
-        void collect(const std::vector<PickerRow>& rows, std::set<std::string, std::less<>>& kinds, std::set<u32>& packs)
+        void collect(const std::vector<PickerRow>* rows, std::set<std::string, std::less<>>* kinds, std::set<u32>* packs)
         {
-            for (const PickerRow& r : rows)
+            for (const PickerRow& r : *rows)
             {
                 if (!r.kind.empty())
-                    kinds.insert(r.kind);
+                    kinds->insert(r.kind);
                 if (r.addon != 0 && r.children.empty())
-                    packs.insert(r.addon);
-                collect(r.children, kinds, packs);
+                    packs->insert(r.addon);
+                collect(&r.children, kinds, packs);
             }
         }
 
     } // namespace
 
-    BuildPicker::BuildPicker(std::string name, BuildPickerStyle style, const StringTable& strings, std::u16string title_text, std::string icon_skin, std::vector<PickerRow> rows, std::vector<PickerTheme> themes)
+    BuildPicker::BuildPicker(std::string name, BuildPickerStyle style, const StringTable* strings, std::u16string title_text, std::string icon_skin, std::vector<PickerRow> rows, std::vector<PickerTheme> themes)
         : widgets::Window(std::move(name), style.window, kWidth, kHeight)
         , style_(std::move(style))
-        , strings_(strings)
+        , strings_(*strings)
         , data_(std::move(rows))
     {
         title = std::move(title_text);
@@ -53,19 +53,19 @@ namespace rct3::ui::screens::build
         search_->skin = style_.search_box;
         search_->focused_skin = style_.search_box_focused;
 
-        add_filters(themes);
+        add_filters(&themes);
         list_ = &body.add<widgets::ScrollArea>("list", style_.scroll_bar);
         const Rect& inset = style_.window.content_inset;
         wrap_filters(kWidth - inset.x0 - inset.x1);
 
-        add_rows(data_, nullptr);
+        add_rows(&data_, nullptr);
     }
 
-    void BuildPicker::add_filters(const std::vector<PickerTheme>& themes)
+    void BuildPicker::add_filters(const std::vector<PickerTheme>* themes)
     {
         std::set<std::string, std::less<>> kinds;
         std::set<u32> packs;
-        collect(data_, kinds, packs);
+        collect(&data_, &kinds, &packs);
         const auto add = [&](FilterKey key, std::u16string help) -> widgets::Button& {
             auto& b = content().add<widgets::Button>(key.group == FilterKey::Group::Pack ? std::string(kPackPrefix) + std::to_string(key.pack - 1) : key.name, std::string { });
             b.toggle = true;
@@ -80,10 +80,10 @@ namespace rct3::ui::screens::build
             for (const std::string& kind : kinds)
                 add({ FilterKey::Group::Object, kind }, std::u16string(strings_.get(style_.object_help + kind)));
         }
-        if (themes.size() > 1)
+        if (themes->size() > 1)
         {
             const std::u16string help(strings_.get(style_.style_help));
-            for (const PickerTheme& theme : themes)
+            for (const PickerTheme& theme : *themes)
                 add({ FilterKey::Group::Theme, theme.name }, theme.title + u'\n' + help);
         }
         for (const u32 pack : packs)
@@ -115,13 +115,13 @@ namespace rct3::ui::screens::build
         list_->placement = { { 0, 0, 1, 1 }, { 0, filters_.empty() ? y : y + kFilter + kGap, 0, list_->placement.offsets.y1 } };
     }
 
-    void BuildPicker::add_rows(const std::vector<PickerRow>& rows, BuildPickerRow* heading)
+    void BuildPicker::add_rows(const std::vector<PickerRow>* rows, BuildPickerRow* heading)
     {
-        for (const PickerRow& r : rows)
+        for (const PickerRow& r : *rows)
         {
-            auto& view = list_->content().add<BuildPickerRow>(r.key.empty() ? "row" : r.key, style_, r, heading);
+            auto& view = list_->content().add<BuildPickerRow>(r.key.empty() ? "row" : r.key, &style_, &r, heading);
             rows_.push_back(&view);
-            add_rows(r.children, &view);
+            add_rows(&r.children, &view);
         }
     }
 
@@ -151,15 +151,15 @@ namespace rct3::ui::screens::build
         dirty_ = true;
     }
 
-    bool BuildPicker::shows(const PickerRow& row) const
+    bool BuildPicker::shows(const PickerRow* row) const
     {
-        if (!row.children.empty())
-            return std::ranges::any_of(row.children, [&](const PickerRow& r) { return shows(r); });
-        if ((!row.kind.empty() && kinds_off.contains(row.kind)) || (!row.style.empty() && styles_off.contains(row.style)))
+        if (!row->children.empty())
+            return std::ranges::any_of(row->children, [&](const PickerRow& r) { return shows(&r); });
+        if ((!row->kind.empty() && kinds_off.contains(row->kind)) || (!row->style.empty() && styles_off.contains(row->style)))
             return false;
-        if (!packs_only.empty() && !packs_only.contains(row.addon))
+        if (!packs_only.empty() && !packs_only.contains(row->addon))
             return false;
-        return query_.empty() || strings::search_folded(row.name).find(query_) != std::u16string::npos;
+        return query_.empty() || strings::search_folded(row->name).find(query_) != std::u16string::npos;
     }
 
     void BuildPicker::lay_out()
@@ -174,7 +174,7 @@ namespace rct3::ui::screens::build
         f32 y = 0;
         for (BuildPickerRow* row : rows_)
         {
-            bool shown = shows(row->row());
+            bool shown = shows(&row->row());
             for (auto h = row->heading(); h && query_.empty(); h = h->heading())
                 shown = shown && h->open;
             row->visible = shown;
@@ -263,20 +263,20 @@ namespace rct3::ui::screens::build
             return;
         const Rect& s = search_->rect();
         if (search_->text.empty() && !search_->has_keyboard_focus())
-            draw_text(context.list, *small, strings_.get(kSearchHint), { s.x0 + 4, s.y0, s.x1 - 4, s.y1 }, { style_.hint_colour, Align::Start, Align::Centre, false });
+            draw_text(&context.list, &*small, strings_.get(kSearchHint), { s.x0 + 4, s.y0, s.x1 - 4, s.y1 }, { style_.hint_colour, Align::Start, Align::Centre, false });
         if (std::ranges::none_of(rows_, [](const BuildPickerRow* row) { return row->visible; }))
-            draw_text(context.list, *small, strings_.get(kNothing), list_->rect(), { style_.text_colour, Align::Centre, Align::Centre, true });
+            draw_text(&context.list, &*small, strings_.get(kNothing), list_->rect(), { style_.text_colour, Align::Centre, Align::Centre, true });
         if (!note.empty())
         {
             const Rect& l = list_->rect();
-            draw_text(context.list, *small, note, { l.x0, l.y1, l.x1, l.y1 + kNote }, { style_.text_colour, Align::End, Align::Centre, true });
+            draw_text(&context.list, &*small, note, { l.x0, l.y1, l.x1, l.y1 + kNote }, { style_.text_colour, Align::End, Align::Centre, true });
         }
     }
 
-    BuildPickerRow::BuildPickerRow(std::string name, const BuildPickerStyle& style, const PickerRow& row, BuildPickerRow* heading)
+    BuildPickerRow::BuildPickerRow(std::string name, const BuildPickerStyle* style, const PickerRow* row, BuildPickerRow* heading)
         : Widget(std::move(name))
-        , style_(style)
-        , row_(row)
+        , style_(*style)
+        , row_(*row)
         , heading_(heading)
     {
         // Name, then what the list once showed under it: the size or what it starts, and the price.
@@ -301,12 +301,12 @@ namespace rct3::ui::screens::build
             context.list.fill(r, picked ? style_.picked_colour : style_.hover_colour);
         const f32 inset = (kTile - kTileIcon) / 2;
         if (const auto skin = context.skins.find(row_.icon))
-            skin::draw_skin(context.list, skin, { r.x0 + inset, r.y0 + inset, r.x0 + inset + kTileIcon, r.y0 + inset + kTileIcon });
+            skin::draw_skin(&context.list, skin, { r.x0 + inset, r.y0 + inset, r.x0 + inset + kTileIcon, r.y0 + inset + kTileIcon });
         const std::string& corner = is_heading() ? (open ? style_.open_heading : style_.closed_heading) : row_.badge;
         if (const auto skin = context.skins.find(corner))
-            skin::draw_skin(context.list, skin, { r.x1 - kBadge, r.y0, r.x1, r.y0 + kBadge });
+            skin::draw_skin(&context.list, skin, { r.x1 - kBadge, r.y0, r.x1, r.y0 + kBadge });
         if (const auto skin = row_.style.empty() ? std::nullopt : context.skins.find(style_.style_filter + row_.style))
-            skin::draw_skin(context.list, skin, { r.x0, r.y0, r.x0 + kBadge, r.y0 + kBadge });
+            skin::draw_skin(&context.list, skin, { r.x0, r.y0, r.x0 + kBadge, r.y0 + kBadge });
         if (dear)
             context.list.fill(r, style_.dear_colour);
         if (row_.locked)

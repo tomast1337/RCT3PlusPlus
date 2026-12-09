@@ -31,10 +31,12 @@ namespace
 
 TEST_CASE("a palette's swatches stand in rows from the top left, the board fitting round them")
 {
-    const Point size = ColourPalette::size(style(), 10, 4);
+    const auto colour_palette_style = style();
+    const Point size = ColourPalette::size(&colour_palette_style, 10, 4);
     CHECK(size.x == 5 + 3 * 12 + 10 + 5);
     CHECK(size.y == 5 + 2 * 12 + 10 + 5);
-    CHECK(ColourPalette::size(style(), 2, 4).x == 5 + 12 + 10 + 5);
+    const auto colour_palette_style_2 = style();
+    CHECK(ColourPalette::size(&colour_palette_style_2, 2, 4).x == 5 + 12 + 10 + 5);
 
     Desktop desktop;
     ColourPalette& p = desktop.root().add<ColourPalette>("p", style(), 10, 4, 6);

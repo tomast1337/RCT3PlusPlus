@@ -343,7 +343,7 @@ TEST_CASE("a laser's beams point round a cone or across a fan")
     const auto near = [](glm::vec3 a, glm::vec3 b) { return glm::distance(a, b) < 1e-5f; };
     SUBCASE("a level cone of four, a quarter turn apart round the tube")
     {
-        const rct3::particles::Laser laser { .seconds = 1, .look = LaserLook::Cone, .beams = 4 };
+        const Laser laser { .seconds = 1, .look = LaserLook::Cone, .beams = 4 };
         laser_beams(&laser, 0, &ways);
         REQUIRE(ways.size() == 4);
         CHECK(near(ways[0], { 0, 0, 1 }));
@@ -353,7 +353,7 @@ TEST_CASE("a laser's beams point round a cone or across a fan")
     }
     SUBCASE("a cone raised and turned")
     {
-        const rct3::particles::Laser laser_2 { .seconds = 2, .look = LaserLook::Cone, .beams = 2, .elevation = { .times = { 0 }, .values = { 0.5f } }, .spin = { .times = { 0 }, .values = { 0.25f } } };
+        const Laser laser_2 { .seconds = 2, .look = LaserLook::Cone, .beams = 2, .elevation = { .times = { 0 }, .values = { 0.5f } }, .spin = { .times = { 0 }, .values = { 0.25f } } };
         laser_beams(&laser_2, 2, &ways);
         REQUIRE(ways.size() == 2);
         CHECK(near(ways[0], { std::cos(0.5f) * std::sin(0.5f), std::sin(0.5f), std::cos(0.5f) * std::cos(0.5f) }));
@@ -361,7 +361,7 @@ TEST_CASE("a laser's beams point round a cone or across a fan")
     }
     SUBCASE("a level fan of three: front, up the tube, back")
     {
-        const rct3::particles::Laser laser_3 { .seconds = 1, .look = LaserLook::Plane, .beams = 3 };
+        const Laser laser_3 { .seconds = 1, .look = LaserLook::Plane, .beams = 3 };
         laser_beams(&laser_3, 0, &ways);
         REQUIRE(ways.size() == 3);
         CHECK(near(ways[0], { 0, 0, 1 }));
@@ -371,7 +371,7 @@ TEST_CASE("a laser's beams point round a cone or across a fan")
     SUBCASE("a drawing laser without drawings shines nothing")
     {
         ways.push_back({ });
-        const rct3::particles::Laser laser_4 { .seconds = 1, .look = LaserLook::Drawing, .beams = 1 };
+        const Laser laser_4 { .seconds = 1, .look = LaserLook::Drawing, .beams = 1 };
         laser_beams(&laser_4, 0, &ways);
         CHECK(ways.empty());
     }

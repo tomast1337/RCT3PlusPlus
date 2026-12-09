@@ -54,7 +54,7 @@ namespace
             KeyboardState k;
             for (Key key : list)
                 k.presses.push_back({ key });
-            desktop.update({ { 390, 390 }, false, true }, k);
+            desktop.update({ { 390, 390 }, false, true }, &k);
         }
     };
 } // namespace

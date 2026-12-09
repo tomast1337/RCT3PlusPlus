@@ -100,7 +100,7 @@ namespace rct3::ui::screens::dialogs
     class FileDialog : public widgets::Window
     {
     public:
-        FileDialog(std::string name, const FileDialogStyle& style, const StringTable& strings, FileDialogMode mode, bool twelve_hour);
+        FileDialog(std::string name, const FileDialogStyle* style, const StringTable* strings, FileDialogMode mode, bool twelve_hour);
 
         /// The folder's files, by name with their extension, in the order to show. Starts reading again.
         /// `kept[i]` true marks file i as one the window must not delete, rename or save over; missing
@@ -125,7 +125,7 @@ namespace rct3::ui::screens::dialogs
         }
         /// What file `index` holds, read: nothing when it is not a save; `picture` 0 for none. The texture
         /// stays the owner's, used until the files are set again or the window goes.
-        void set_summary(usize index, const std::optional<save::SaveSummary>& summary, TextureId picture);
+        void set_summary(usize index, std::optional<const save::SaveSummary&> summary, TextureId picture);
 
         [[nodiscard]] FileDialogMode mode() const
         {

@@ -79,9 +79,9 @@ namespace rct3::ui::screens::management
         constexpr f32 kIcon = 18;
         constexpr f32 kTaskSize = 20;
 
-        std::u16string text(const StringTable& strings, std::string_view key)
+        std::u16string text(const StringTable* strings, std::string_view key)
         {
-            return std::u16string(strings.get(key));
+            return std::u16string(strings->get(key));
         }
 
         /// How many clothes the uniform of `kind` has colours for; 0 for none.
@@ -102,9 +102,9 @@ namespace rct3::ui::screens::management
             }
         }
 
-        widgets::Label& add_label(Widget& parent, std::string name, std::u16string text, Placement placement, Color colour, Align align = Align::Start)
+        widgets::Label& add_label(Widget* parent, std::string name, std::u16string text, Placement placement, Color colour, Align align = Align::Start)
         {
-            widgets::Label& l = parent.add<widgets::Label>(std::move(name), std::move(text), font::FontRole::Small);
+            widgets::Label& l = parent->add<widgets::Label>(std::move(name), std::move(text), font::FontRole::Small);
             l.placement = placement;
             l.style.colour = colour;
             l.style.horizontal = align;
@@ -112,18 +112,18 @@ namespace rct3::ui::screens::management
             return l;
         }
 
-        widgets::Button& add_icon(Widget& parent, std::string name, std::string skin, std::string icon, Placement placement, std::u16string help)
+        widgets::Button& add_icon(Widget* parent, std::string name, std::string skin, std::string icon, Placement placement, std::u16string help)
         {
-            widgets::Button& b = parent.add<widgets::Button>(std::move(name), std::move(skin), std::move(icon));
+            widgets::Button& b = parent->add<widgets::Button>(std::move(name), std::move(skin), std::move(icon));
             b.placement = placement;
             b.tooltip = std::move(help);
             return b;
         }
 
         /// The topmost widget, where boxes and menus open.
-        Widget& root_of(Widget& w)
+        Widget& root_of(Widget* w)
         {
-            Widget* at = &w;
+            Widget* at = w;
             while (at->parent() != nullptr)
                 at = at->parent();
             return *at;
@@ -148,46 +148,46 @@ namespace rct3::ui::screens::management
         }
     }
 
-    StaffRoster::StaffRoster(std::string name, const StaffRosterStyle& style, const StringTable& strings, f32 width, f32 height)
-        : widgets::Window(std::move(name), style.window, width, height)
-        , style_(style)
-        , strings_(&strings)
+    StaffRoster::StaffRoster(std::string name, const StaffRosterStyle* style, const StringTable* strings, f32 width, f32 height)
+        : widgets::Window(std::move(name), style->window, width, height)
+        , style_(*style)
+        , strings_(strings)
     {
         Widget& body = content();
-        add_label(body, "Sort", text(strings, "StaffWindow_SortBy"), top_left(style.sort_x, 0, 50, style.sort_height), style.text_colour);
-        sort_box_ = &body.add<widgets::Dropdown>("SortBy", style.dropdown);
-        sort_box_->placement = { { 0, 0, 1, 0 }, { style.sort_x + 50, 0, 0, style.sort_height } };
-        sort_box_->style.text_colour = style.accent_colour;
+        add_label(&body, "Sort", text(strings, "StaffWindow_SortBy"), top_left(style->sort_x, 0, 50, style->sort_height), style->text_colour);
+        sort_box_ = &body.add<widgets::Dropdown>("SortBy", style->dropdown);
+        sort_box_->placement = { { 0, 0, 1, 0 }, { style->sort_x + 50, 0, 0, style->sort_height } };
+        sort_box_->style.text_colour = style->accent_colour;
         for (const std::string_view key : kRosterSortNames)
             sort_box_->items.push_back(text(strings, key));
         sort_box_->select(0);
 
-        auto& back = body.add<widgets::Panel>("ListBack", style.list_back);
-        back.colour = style.plain;
-        const f32 bottom = 2 * style.bottom_line + 6;
-        back.placement = { { 0, 0, 1, 1 }, { 0, style.sort_height + 4, 0, -bottom } };
-        list_ = &body.add<widgets::ScrollArea>("table", style.scroll);
+        auto& back = body.add<widgets::Panel>("ListBack", style->list_back);
+        back.colour = style->plain;
+        const f32 bottom = 2 * style->bottom_line + 6;
+        back.placement = { { 0, 0, 1, 1 }, { 0, style->sort_height + 4, 0, -bottom } };
+        list_ = &body.add<widgets::ScrollArea>("table", style->scroll);
         list_->placement = back.placement;
 
         // Hire: above Show:, as the game stacks them.
         const f32 hire_y = bottom - 2;
-        add_label(body, "Staff_HireLabel", text(strings, "Staff_HireLabel"), bottom_left(0, hire_y - style.bottom_line, style.label_width, style.bottom_line), style.text_colour);
+        add_label(&body, "Staff_HireLabel", text(strings, "Staff_HireLabel"), bottom_left(0, hire_y - style->bottom_line, style->label_width, style->bottom_line), style->text_colour);
         for (usize i = 0; i < kHires; ++i)
         {
-            widgets::Button& b = add_icon(body, std::string(kHireButtons[i].icon), std::string(kHireFrame), std::string(kHireButtons[i].icon), bottom_left(style.label_width + static_cast<f32>(i) * (style.hire_size + 2), hire_y - style.bottom_line, style.hire_size, style.bottom_line), text(strings, kHireButtons[i].help));
+            widgets::Button& b = add_icon(&body, std::string(kHireButtons[i].icon), std::string(kHireFrame), std::string(kHireButtons[i].icon), bottom_left(style->label_width + static_cast<f32>(i) * (style->hire_size + 2), hire_y - style->bottom_line, style->hire_size, style->bottom_line), text(strings, kHireButtons[i].help));
             hires_[i] = &b;
         }
-        add_label(body, "Staff_Filter", text(strings, "Staff_Filter"), bottom_left(0, 0, style.label_width, style.bottom_line), style.text_colour);
+        add_label(&body, "Staff_Filter", text(strings, "Staff_Filter"), bottom_left(0, 0, style->label_width, style->bottom_line), style->text_colour);
         for (usize i = 0; i < kRosterJobs.size(); ++i)
         {
-            widgets::Button& b = add_icon(body, std::string(kRosterJobs[i].skin), std::string(kRosterJobs[i].skin), { }, bottom_left(style.label_width + static_cast<f32>(i) * style.job_size, 0, style.job_size, style.bottom_line), text(strings, kRosterJobs[i].help));
+            widgets::Button& b = add_icon(&body, std::string(kRosterJobs[i].skin), std::string(kRosterJobs[i].skin), { }, bottom_left(style->label_width + static_cast<f32>(i) * style->job_size, 0, style->job_size, style->bottom_line), text(strings, kRosterJobs[i].help));
             b.toggle = true;
             b.on = (jobs_ & (1u << i)) != 0;
             views_[i] = &b;
         }
-        add_label(body, "Staff_Panel_All", text(strings, "Staff_Panel_All"), bottom_right(kBox + 4, 0, 30, style.bottom_line), style.text_colour, Align::End);
-        expand_all_ = &add_icon(body, "ExpandAll", "Box_Plus", { }, bottom_right(0, style.bottom_line / 2, kBox, kBox), text(strings, "Staff_Panel_ExpandAll"));
-        contract_all_ = &add_icon(body, "ContractAll", "Box_Minus", { }, bottom_right(0, style.bottom_line / 2 - kBox - 1, kBox, kBox), text(strings, "Staff_Panel_ContractAll"));
+        add_label(&body, "Staff_Panel_All", text(strings, "Staff_Panel_All"), bottom_right(kBox + 4, 0, 30, style->bottom_line), style->text_colour, Align::End);
+        expand_all_ = &add_icon(&body, "ExpandAll", "Box_Plus", { }, bottom_right(0, style->bottom_line / 2, kBox, kBox), text(strings, "Staff_Panel_ExpandAll"));
+        contract_all_ = &add_icon(&body, "ContractAll", "Box_Minus", { }, bottom_right(0, style->bottom_line / 2 - kBox - 1, kBox, kBox), text(strings, "Staff_Panel_ContractAll"));
     }
 
     std::vector<StaffRoster::ShownRow> StaffRoster::rows() const
@@ -198,12 +198,12 @@ namespace rct3::ui::screens::management
         return out;
     }
 
-    void StaffRoster::show(const ManagementFacts& facts, const StringTable& strings, const info::InfoUnits& units)
+    void StaffRoster::show(const ManagementFacts* facts, const StringTable* strings, const info::InfoUnits* units)
     {
         page_age_ = { };
-        strings_ = &strings;
-        units_ = units;
-        animal_houses_ = facts.animal_houses;
+        strings_ = strings;
+        units_ = *units;
+        animal_houses_ = facts->animal_houses;
         std::vector<RosterLine> lines = roster_lines(facts, strings, jobs_, sort_);
         // Same rows in the same order: only those whose words changed are made again, and not one being typed in.
         const bool same = lines.size() == rows_.size() && std::ranges::equal(lines, rows_, [](const RosterLine& l, const Row& r) { return l.index == r.line.index; });
@@ -216,17 +216,17 @@ namespace rct3::ui::screens::management
                 if (lines[i] == r.line || typing)
                     continue;
                 r.line = std::move(lines[i]);
-                build_row(r);
+                build_row(&r);
             }
             return;
         }
         // The list goes, palettes and menus with it.
         if (palette_ != nullptr)
-            (void)remove(*palette_);
+            (void)remove(palette_);
         palette_ = nullptr;
         painting_.reset();
         for (Row& r : rows_)
-            (void)list_->content().remove(*r.panel);
+            (void)list_->content().remove(r.panel);
         rows_.clear();
         for (RosterLine& l : lines)
         {
@@ -234,63 +234,63 @@ namespace rct3::ui::screens::management
             r.expanded = std::ranges::contains(unfolded_, l.index);
             r.line = std::move(l);
             r.panel = &list_->content().add<Widget>(std::format("row{}", r.line.index));
-            build_row(r);
+            build_row(&r);
         }
         stack_rows();
     }
 
-    void StaffRoster::build_row(Row& r)
+    void StaffRoster::build_row(Row* r)
     {
         const StringTable& strings = *strings_;
-        Widget& p = *r.panel;
+        Widget& p = *r->panel;
         while (!p.children().empty())
-            (void)p.remove(*p.children().back());
-        r.tasks.clear();
-        r.swatches.clear();
-        r.choices = { };
-        r.patrol = r.costume = r.discipline = r.train = r.wage_up = r.wage_down = nullptr;
-        const RosterLine& l = r.line;
+            (void)p.remove(&(*p.children().back()));
+        r->tasks.clear();
+        r->swatches.clear();
+        r->choices = { };
+        r->patrol = r->costume = r->discipline = r->train = r->wage_up = r->wage_down = nullptr;
+        const RosterLine& l = r->line;
         const auto kind = static_cast<usize>(l.kind);
         const bool inspector = l.kind == save::model::StaffKind::ParkInspector;
         const bool vendor = l.kind == save::model::StaffKind::Vendor;
         auto& band = p.add<widgets::Panel>("band", std::string { });
-        band.colour = (&r - rows_.data()) % 2 == 0 ? style_.stripe : style_.plain;
+        band.colour = (r - rows_.data()) % 2 == 0 ? style_.stripe : style_.plain;
         band.placement = fill();
 
-        r.expand = &add_icon(p, "Expand", r.expanded ? "Box_Minus" : "Box_Plus", { }, top_left(1, 1, kBox, kBox), text(strings, "Staff_Panel_Expand"));
-        r.portrait = &add_icon(p, "Portrait", { }, std::string(kind < kPortraits.size() ? kPortraits[kind] : kPortraits[0]), top_left(kBox, 2, kPortraitWidth, kPortraitHeight), text(strings, "StaffWindow_CentreViewHelp"));
+        r->expand = &add_icon(&p, "Expand", r->expanded ? "Box_Minus" : "Box_Plus", { }, top_left(1, 1, kBox, kBox), text(&strings, "Staff_Panel_Expand"));
+        r->portrait = &add_icon(&p, "Portrait", { }, std::string(kind < kPortraits.size() ? kPortraits[kind] : kPortraits[0]), top_left(kBox, 2, kPortraitWidth, kPortraitHeight), text(&strings, "StaffWindow_CentreViewHelp"));
         const f32 x = kBox + kPortraitWidth + 3;
-        r.name = &p.add<widgets::EditBox>("Name", l.name);
-        r.name->skin = style_.name_box;
-        r.name->focused_skin = style_.name_box_focused;
-        r.name->max_length = info::kLongestName;
-        r.name->placement = top_left(x, 2, style_.name_width, 17);
-        r.name->tooltip = text(strings, "StaffWindow_NameColumnHelp");
-        add_label(p, "Doing", l.doing, top_left(x + 2, 21, style_.name_width + 40, 18), style_.text_colour).tooltip = text(strings, "StaffWindow_ActivityColumnHelp");
+        r->name = &p.add<widgets::EditBox>("Name", l.name);
+        r->name->skin = style_.name_box;
+        r->name->focused_skin = style_.name_box_focused;
+        r->name->max_length = info::kLongestName;
+        r->name->placement = top_left(x, 2, style_.name_width, 17);
+        r->name->tooltip = text(&strings, "StaffWindow_NameColumnHelp");
+        add_label(&p, "Doing", l.doing, top_left(x + 2, 21, style_.name_width + 40, 18), style_.text_colour).tooltip = text(&strings, "StaffWindow_ActivityColumnHelp");
 
         // On the right: their patrol and their mood, under them the uniform's colours. The inspector has none.
         if (!inspector && !vendor)
         {
-            r.patrol = &add_icon(p, "Patrol", "Staff_ButtonPatrol", { }, top_right(kIcon + 4, 2, kIcon, kIcon), text(strings, "StaffWindow_EditPatrolAreaHelp"));
-            r.patrol->kept_down = l.painting_patrol; // Held down while their area is being painted
+            r->patrol = &add_icon(&p, "Patrol", "Staff_ButtonPatrol", { }, top_right(kIcon + 4, 2, kIcon, kIcon), text(&strings, "StaffWindow_EditPatrolAreaHelp"));
+            r->patrol->kept_down = l.painting_patrol; // Held down while their area is being painted
         }
         if (!inspector)
         {
             const std::string_view mood_help = l.mood == Mood::Happy ? "StaffWindow_Happiness_Happy" : l.mood == Mood::Sad ? "StaffWindow_Happiness_Sad" : "StaffWindow_Happiness_OK";
             auto& face = p.add<widgets::Panel>("Mood", mood_icon(l.mood));
             face.placement = top_right(2, 2, kIcon, kIcon);
-            face.tooltip = text(strings, mood_help);
+            face.tooltip = text(&strings, mood_help);
             const usize pots = uniform_pots(l.kind);
             const f32 right = 2 + style_.swatch * static_cast<f32>(pots);
             for (usize pot = 0; pot < pots; ++pot)
             {
-                widgets::Button& s = add_icon(p, std::format("Colour{}", pot), { }, std::format("{}{}", style_.palette.swatch_prefix, l.colours[pot] % style_.uniform_colours), top_right(right - style_.swatch * static_cast<f32>(pot + 1) + 2, 23, style_.swatch, style_.swatch), text(strings, l.kind == save::model::StaffKind::Entertainer ? "Staff_Costume_Colours" : pots == 1 ? "Staff_Uniform_Colour" : "Staff_Uniform_Colours"));
-                r.swatches.push_back(&s);
+                widgets::Button& s = add_icon(&p, std::format("Colour{}", pot), { }, std::format("{}{}", style_.palette.swatch_prefix, l.colours[pot] % style_.uniform_colours), top_right(right - style_.swatch * static_cast<f32>(pot + 1) + 2, 23, style_.swatch, style_.swatch), text(&strings, l.kind == save::model::StaffKind::Entertainer ? "Staff_Costume_Colours" : pots == 1 ? "Staff_Uniform_Colour" : "Staff_Uniform_Colours"));
+                r->swatches.push_back(&s);
             }
             if (l.kind == save::model::StaffKind::Entertainer)
-                r.costume = &add_icon(p, "Costume", { }, "Staff_CostumeColumnIcon", top_right(right + 2, 23, style_.swatch, style_.swatch), text(strings, "StaffWindow_CostumeColumnHelp"));
+                r->costume = &add_icon(&p, "Costume", { }, "Staff_CostumeColumnIcon", top_right(right + 2, 23, style_.swatch, style_.swatch), text(&strings, "StaffWindow_CostumeColumnHelp"));
         }
-        if (!r.expanded)
+        if (!r->expanded)
             return;
 
         // Unfolded: their tasks, laziness, warnings and training on one line, their wage and start on the next.
@@ -298,24 +298,24 @@ namespace rct3::ui::screens::management
         f32 tx = x;
         for (const RosterTask& t : roster_tasks(l.kind))
         {
-            widgets::Button& b = add_icon(p, std::string(t.skin), std::string(t.skin), { }, top_left(tx, y, kTaskSize, kTaskSize), text(strings, t.help));
+            widgets::Button& b = add_icon(&p, std::string(t.skin), std::string(t.skin), { }, top_left(tx, y, kTaskSize, kTaskSize), text(&strings, t.help));
             b.toggle = true;
             b.on = ((l.tasks & (1 << t.bit)) != 0) != t.inverted;
-            r.tasks.emplace_back(t.bit, &b);
+            r->tasks.emplace_back(t.bit, &b);
             tx += kTaskSize + 1;
         }
         if (inspector || vendor)
             return;
-        add_label(p, "Laziness", strings::to_utf16(std::format("{}%", std::lround(l.laziness * units::kPercent))), top_right(2 * kIcon + 12, y, 50, kTaskSize), style_.text_colour, Align::End).tooltip = text(strings, "StaffWindow_LazinessColumnHelp");
-        r.discipline = &add_icon(p, "Discipline", { }, "Staff_DisciplineColumnIcon", top_right(kIcon + 4, y, kIcon, kIcon), text(strings, "StaffWindow_DisciplineSackHelp"));
-        r.train = &add_icon(p, "Train", { }, std::format("Staff_Training{}Icon", std::clamp(l.training, 0, simulation::staff::kMostTraining)), top_right(2, y, kIcon, kIcon), text(strings, "StaffWindow_TrainHelp"));
+        add_label(&p, "Laziness", strings::to_utf16(std::format("{}%", std::lround(l.laziness * units::kPercent))), top_right(2 * kIcon + 12, y, 50, kTaskSize), style_.text_colour, Align::End).tooltip = text(&strings, "StaffWindow_LazinessColumnHelp");
+        r->discipline = &add_icon(&p, "Discipline", { }, "Staff_DisciplineColumnIcon", top_right(kIcon + 4, y, kIcon, kIcon), text(&strings, "StaffWindow_DisciplineSackHelp"));
+        r->train = &add_icon(&p, "Train", { }, std::format("Staff_Training{}Icon", std::clamp(l.training, 0, simulation::staff::kMostTraining)), top_right(2, y, kIcon, kIcon), text(&strings, "StaffWindow_TrainHelp"));
         y += style_.line_height;
-        add_label(p, "Wage", money_text(units_.currency, l.wage), top_left(x, y, 60, style_.line_height), style_.text_colour).tooltip = text(strings, "StaffWindow_WageColumnHelp");
-        r.wage_up = &add_icon(p, "WageUp", "SpinnerUp", { }, top_left(x + 64, y + 2, 20, 8), text(strings, "StaffWindow_WageColumnHelp"));
-        r.wage_down = &add_icon(p, "WageDown", "SpinnerDown", { }, top_left(x + 64, y + 10, 20, 8), text(strings, "StaffWindow_WageColumnHelp"));
-        r.wage_up->enabled = l.wage_level < simulation::staff::kMostWageLevel;
-        r.wage_down->enabled = l.wage_level > 0;
-        add_label(p, "Hired", l.hired_text, top_right(2, y, 120, style_.line_height), style_.text_colour, Align::End).tooltip = text(strings, "StaffWindow_StartDateColumnHelp");
+        add_label(&p, "Wage", money_text(&units_.currency, l.wage), top_left(x, y, 60, style_.line_height), style_.text_colour).tooltip = text(&strings, "StaffWindow_WageColumnHelp");
+        r->wage_up = &add_icon(&p, "WageUp", "SpinnerUp", { }, top_left(x + 64, y + 2, 20, 8), text(&strings, "StaffWindow_WageColumnHelp"));
+        r->wage_down = &add_icon(&p, "WageDown", "SpinnerDown", { }, top_left(x + 64, y + 10, 20, 8), text(&strings, "StaffWindow_WageColumnHelp"));
+        r->wage_up->enabled = l.wage_level < simulation::staff::kMostWageLevel;
+        r->wage_down->enabled = l.wage_level > 0;
+        add_label(&p, "Hired", l.hired_text, top_right(2, y, 120, style_.line_height), style_.text_colour, Align::End).tooltip = text(&strings, "StaffWindow_StartDateColumnHelp");
     }
 
     void StaffRoster::stack_rows()
@@ -337,10 +337,10 @@ namespace rct3::ui::screens::management
         const StringTable& strings = *strings_;
         std::vector<widgets::QuestionAnswer> answers;
         if (ask)
-            answers = { { text(strings, kYes), style_.question.confirm_icon }, { text(strings, kNo), style_.question.cancel_icon } };
+            answers = { { text(&strings, kYes), style_.question.confirm_icon }, { text(&strings, kNo), style_.question.cancel_icon } };
         else
-            answers = { { text(strings, kOk), style_.question.confirm_icon } };
-        question_ = &root_of(*this).add<widgets::QuestionBox>("StaffQuestion", style_.question, std::move(message), answers);
+            answers = { { text(&strings, kOk), style_.question.confirm_icon } };
+        question_ = &root_of(this).add<widgets::QuestionBox>("StaffQuestion", &style_.question, std::move(message), answers);
     }
 
     void StaffRoster::update(const UpdateContext& context)
@@ -369,7 +369,7 @@ namespace rct3::ui::screens::management
                 continue;
             // A keeper looks after an enclosure's animals.
             if (kHireButtons[i].kind == save::model::StaffKind::AnimalKeeper && !animal_houses_)
-                say(text(strings, "EnclosureNeeded_Message"), false);
+                say(text(&strings, "EnclosureNeeded_Message"), false);
             else
                 asks_.hire = kHireButtons[i].kind;
         }
@@ -383,7 +383,7 @@ namespace rct3::ui::screens::management
                 r.expanded = all;
                 if (all)
                     unfolded_.push_back(r.line.index);
-                build_row(r);
+                build_row(&r);
             }
             stack_rows();
         }
@@ -398,7 +398,7 @@ namespace rct3::ui::screens::management
                     unfolded_.push_back(who);
                 else
                     std::erase(unfolded_, who);
-                build_row(r);
+                build_row(&r);
                 stack_rows();
                 break; // Its widgets were made again
             }
@@ -427,14 +427,14 @@ namespace rct3::ui::screens::management
             if (r.train != nullptr && r.train->take_click() && question_ == nullptr)
             {
                 if (r.line.training_cost <= units::Money { })
-                    say(text(strings, "StaffWindow_NoMoreTraining"), false);
+                    say(text(&strings, "StaffWindow_NoMoreTraining"), false);
                 else
                 {
-                    std::u16string ask = text(strings, "StaffWindow_TrainingText1");
-                    const std::u16string amount = money_text(units_.currency, r.line.training_cost);
+                    std::u16string ask = text(&strings, "StaffWindow_TrainingText1");
+                    const std::u16string amount = money_text(&units_.currency, r.line.training_cost);
                     if (const usize at = ask.find(u"%AMOUNT%"); at != std::u16string::npos)
                         ask.replace(at, 8, amount);
-                    say(ask + u" " + text(strings, "StaffWindow_TrainingText2"), true);
+                    say(ask + u" " + text(&strings, "StaffWindow_TrainingText2"), true);
                     training_ = who;
                 }
             }
@@ -444,13 +444,13 @@ namespace rct3::ui::screens::management
                 if (r.choices[0] != nullptr)
                 {
                     for (widgets::Button*& c : r.choices)
-                        (void)r.panel->remove(*std::exchange(c, nullptr));
+                        (void)r.panel->remove(std::exchange(c, nullptr));
                 }
                 else
                 {
                     const f32 y = r.discipline->rect().y0 - r.panel->rect().y0;
-                    r.choices[0] = &add_icon(*r.panel, "Warn", { }, "Staff_GiveWarningIcon", top_right(3 * kIcon + 8, y, kIcon, kIcon), text(strings, "StaffWindow_DisciplineHelp"));
-                    r.choices[1] = &add_icon(*r.panel, "Sack", { }, "Staff_GiveSackIcon", top_right(2 * kIcon + 6, y, kIcon, kIcon), text(strings, "StaffWindow_SackHelp"));
+                    r.choices[0] = &add_icon(r.panel, "Warn", { }, "Staff_GiveWarningIcon", top_right(3 * kIcon + 8, y, kIcon, kIcon), text(&strings, "StaffWindow_DisciplineHelp"));
+                    r.choices[1] = &add_icon(r.panel, "Sack", { }, "Staff_GiveSackIcon", top_right(2 * kIcon + 6, y, kIcon, kIcon), text(&strings, "StaffWindow_SackHelp"));
                     r.choices[0]->enabled = r.line.warnings < info::kMostWarnings;
                 }
             }
@@ -464,12 +464,12 @@ namespace rct3::ui::screens::management
                     continue;
                 const bool same = painting_ == std::pair { who, pot };
                 if (palette_ != nullptr)
-                    (void)remove(*palette_);
+                    (void)remove(palette_);
                 palette_ = nullptr;
                 painting_.reset();
                 if (same)
                     continue;
-                const Point size = widgets::ColourPalette::size(style_.palette, style_.uniform_colours, style_.palette_columns);
+                const Point size = widgets::ColourPalette::size(&style_.palette, style_.uniform_colours, style_.palette_columns);
                 palette_ = &add<widgets::ColourPalette>("palette", style_.palette, style_.uniform_colours, style_.palette_columns, r.line.colours[pot] % style_.uniform_colours);
                 const Rect s = r.swatches[pot]->rect();
                 palette_->placement = top_left(s.x1 - rect().x0 - size.x, s.y1 - rect().y0, size.x, size.y);
@@ -479,8 +479,8 @@ namespace rct3::ui::screens::management
             {
                 std::vector<widgets::MenuItem> items;
                 for (usize c = 0; c < kCostumes.size(); ++c)
-                    items.push_back({ .text = text(strings, kCostumes[c]), .checked = c == r.line.costume });
-                costumes_ = &root_of(*this).add<widgets::Menu>("Costumes", style_.menu, std::move(items));
+                    items.push_back({ .text = text(&strings, kCostumes[c]), .checked = c == r.line.costume });
+                costumes_ = &root_of(this).add<widgets::Menu>("Costumes", style_.menu, std::move(items));
                 costumes_->place_at({ r.costume->rect().x0, r.costume->rect().y1 });
                 dressing_ = who;
             }
@@ -490,7 +490,7 @@ namespace rct3::ui::screens::management
             if (const auto colour = palette_->take_pick())
             {
                 asks_.paint = RosterAsks::Paint { .staff = painting_->first, .pot = painting_->second, .colour = *colour };
-                (void)remove(*palette_);
+                (void)remove(palette_);
                 palette_ = nullptr;
                 painting_.reset();
             }

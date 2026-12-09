@@ -82,27 +82,27 @@ TEST_CASE("an attraction's name is its own, a named string, or its kind and numb
     const StringTable s = table();
     save::model::AttractionCommon a;
     a.name = "Loop the loop";
-    CHECK(attraction_name(a, s) == u"Loop the loop");
+    CHECK(attraction_name(&a, &s) == u"Loop the loop");
     a.name = "#RideNameZoom#";
-    CHECK(attraction_name(a, s) == u"Zoom!");
+    CHECK(attraction_name(&a, &s) == u"Zoom!");
     a.name = "%ME% 03";
     a.symbol = "spinnerride:anr";
-    CHECK(attraction_name(a, s) == u"Spinner 3");
+    CHECK(attraction_name(&a, &s) == u"Spinner 3");
     a.symbol = "SweetShopstall:sta";
     a.name = "%ME% 01";
-    CHECK(attraction_name(a, s) == u"Sweets 1");
+    CHECK(attraction_name(&a, &s) == u"Sweets 1");
     a.symbol = "Twirler:anr"; // Its name's string has "Ride" before "Name"
-    CHECK(attraction_name(a, s) == u"Twirl 1");
+    CHECK(attraction_name(&a, &s) == u"Twirl 1");
     a.symbol = "Unknown:sta";
-    CHECK(attraction_name(a, s) == u"Nameless");
+    CHECK(attraction_name(&a, &s) == u"Nameless");
 }
 
 TEST_CASE("ratings are put in words by how high they are")
 {
     const StringTable s = table();
-    CHECK(rating_word(0.5f, s) == u"Low");
-    CHECK(rating_word(3, s) == u"Medium");
-    CHECK(rating_word(99, s) == u"Off the scale");
+    CHECK(rating_word(0.5f, &s) == u"Low");
+    CHECK(rating_word(3, &s) == u"Medium");
+    CHECK(rating_word(99, &s) == u"Off the scale");
 }
 
 TEST_CASE("why a ride was not opened shows in place of its state")
@@ -115,10 +115,11 @@ TEST_CASE("why a ride was not opened shows in place of its state")
     f.common = &ride.base;
     f.ride = &ride;
     f.refusal = "RideHasNoStation";
-    CHECK(attraction_page(AttractionTab::State, f, s, { }).note == u"No station");
-    CHECK(status_words(attraction_page(AttractionTab::View, f, s, { })) == u"No station");
+    const InfoUnits info_units;
+    CHECK(attraction_page(AttractionTab::State, &f, &s, &info_units).note == u"No station");
+    CHECK(status_words(attraction_page(AttractionTab::View, &f, &s, &info_units)) == u"No station");
     f.refusal = { };
-    CHECK(attraction_page(AttractionTab::State, f, s, { }).note == u"Closed");
+    CHECK(attraction_page(AttractionTab::State, &f, &s, &info_units).note == u"Closed");
 }
 
 TEST_CASE("pages are written from the attraction's state")
@@ -131,7 +132,7 @@ TEST_CASE("pages are written from the attraction's state")
     const AttractionFacts f { &ride.base, &ride, nullptr };
     const InfoUnits units;
 
-    const InfoPage view = attraction_page(AttractionTab::View, f, s, units);
+    const InfoPage view = attraction_page(AttractionTab::View, &f, &s, &units);
     CHECK(view.title == u"Ride");
     CHECK(status_words(view) == u"Open");
     // Running, how many are on it follows.
@@ -140,27 +141,27 @@ TEST_CASE("pages are written from the attraction's state")
     counted.add("PeopleOnRide1", u"# alone");
     AttractionFacts running = f;
     running.flow = RideFlow { .riding = 3 };
-    CHECK(status_words(attraction_page(AttractionTab::View, running, counted, units)) == u"Open, 3 aboard");
+    CHECK(status_words(attraction_page(AttractionTab::View, &running, &counted, &units)) == u"Open, 3 aboard");
     running.flow->riding = 1;
-    CHECK(status_words(attraction_page(AttractionTab::View, running, counted, units)) == u"Open, 1 alone");
+    CHECK(status_words(attraction_page(AttractionTab::View, &running, &counted, &units)) == u"Open, 1 alone");
     // With no one on it, how many queue; with neither, its state alone.
     counted.add("PeopleQueueing0", u"# waiting");
     running.flow = RideFlow { .queued = 4 };
-    CHECK(status_words(attraction_page(AttractionTab::View, running, counted, units)) == u"Open, 4 waiting");
+    CHECK(status_words(attraction_page(AttractionTab::View, &running, &counted, &units)) == u"Open, 4 waiting");
     running.flow->queued = 0;
-    CHECK(status_words(attraction_page(AttractionTab::View, running, counted, units)) == u"Open");
+    CHECK(status_words(attraction_page(AttractionTab::View, &running, &counted, &units)) == u"Open");
     // Only while it is open.
     ride.base.state = save::model::AttractionState::Closed;
     running.flow->riding = 2;
-    CHECK(status_words(attraction_page(AttractionTab::View, running, counted, units)) == u"Closed");
+    CHECK(status_words(attraction_page(AttractionTab::View, &running, &counted, &units)) == u"Closed");
     ride.base.state = save::model::AttractionState::Open;
 
-    const InfoPage money = attraction_page(AttractionTab::Finances, f, s, units);
+    const InfoPage money = attraction_page(AttractionTab::Finances, &f, &s, &units);
     const auto profit = std::ranges::find(money.lines, std::u16string(u"Profit"), &InfoLine::label);
     REQUIRE(profit != money.lines.end());
-    CHECK(profit->value == money_text(units.currency, units::Money { 1234 }));
+    CHECK(profit->value == money_text(&units.currency, units::Money { 1234 }));
 
-    InfoPage tests = attraction_page(AttractionTab::Tests, f, s, units);
+    InfoPage tests = attraction_page(AttractionTab::Tests, &f, &s, &units);
     CHECK(tests.lines.empty());
     CHECK(tests.note == u"Not yet");
     ride.assessment.valid = true;
@@ -169,20 +170,20 @@ TEST_CASE("pages are written from the attraction's state")
     lap.valid = true;
     lap.max_speed = 10;
     ride.stats.last_lap = lap;
-    tests = attraction_page(AttractionTab::Tests, f, s, units);
+    tests = attraction_page(AttractionTab::Tests, &f, &s, &units);
     CHECK(tests.lines[0].value == u"0.25 (Low)");
-    tests = attraction_page(AttractionTab::Tests, f, s, units, 1);
+    tests = attraction_page(AttractionTab::Tests, &f, &s, &units, 1);
     const auto fastest = std::ranges::find(tests.lines, std::u16string(u"Fastest"), &InfoLine::label);
     REQUIRE(fastest != tests.lines.end());
     CHECK(fastest->value == u"36.0 km/h");
     InfoUnits imperial;
     imperial.distance = DistanceUnits::Imperial;
-    const InfoPage slow = attraction_page(AttractionTab::Tests, f, s, imperial, 1);
+    const InfoPage slow = attraction_page(AttractionTab::Tests, &f, &s, &imperial, 1);
     CHECK(std::ranges::find(slow.lines, std::u16string(u"Fastest"), &InfoLine::label)->value == u"22.4 mph");
 
     ride.breakdown.reliability = 87.4f;
-    CHECK(attraction_page(AttractionTab::Maintenance, f, s, units).lines[0].value == u"87 %");
-    CHECK(attraction_page(AttractionTab::Maintenance, f, s, units).lines[0].bar == doctest::Approx(0.874f));
+    CHECK(attraction_page(AttractionTab::Maintenance, &f, &s, &units).lines[0].value == u"87 %");
+    CHECK(attraction_page(AttractionTab::Maintenance, &f, &s, &units).lines[0].bar == doctest::Approx(0.874f));
 }
 
 TEST_CASE("rides can be tested as well as opened and closed, other attractions only opened and closed")
@@ -209,17 +210,18 @@ TEST_CASE("a tracked ride's test results come in sections, a flat ride's in one"
     lap.max_lateral = 9.81f * 2;
     ride.stats.last_lap = lap;
     const AttractionFacts f { &ride.base, &ride, nullptr };
-    const InfoPage forces = attraction_page(AttractionTab::Tests, f, s, { }, 2);
+    const InfoUnits info_units;
+    const InfoPage forces = attraction_page(AttractionTab::Tests, &f, &s, &info_units, 2);
     CHECK(forces.sections.size() == 4);
     CHECK(forces.section_list);
     CHECK(forces.section == 2);
     CHECK(forces.sections[2] == u"Forces");
     CHECK(std::ranges::find(forces.lines, std::u16string(u"Sideways"), &InfoLine::label)->value == u"2.00 g");
     // Asking past the last section shows the last.
-    CHECK(attraction_page(AttractionTab::Tests, f, s, { }, 9).section == 3);
+    CHECK(attraction_page(AttractionTab::Tests, &f, &s, &info_units, 9).section == 3);
 
     ride.kind = save::model::RideKind::Flat;
-    CHECK(attraction_page(AttractionTab::Tests, f, s, { }, 2).sections.empty());
+    CHECK(attraction_page(AttractionTab::Tests, &f, &s, &info_units, 2).sections.empty());
 }
 
 TEST_CASE("vehicles, operating mode and graphs are written from the ride")
@@ -237,7 +239,8 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
     ride.options.min_wait.emplace(12);
     const AttractionFacts f { &ride.base, &ride, nullptr };
 
-    const InfoPage vehicles = attraction_page(AttractionTab::Vehicles, f, s, { });
+    const InfoUnits info_units;
+    const InfoPage vehicles = attraction_page(AttractionTab::Vehicles, &f, &s, &info_units);
     CHECK(vehicles.heading == u"Spinner");
     // Named after its cars where they have a name.
     {
@@ -245,7 +248,8 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
         named.add("TeacupCarName", u"Teacup car");
         save::model::Ride cups = ride;
         cups.trains[0].symbol = "Teacup:rit";
-        CHECK(attraction_page(AttractionTab::Vehicles, { &cups.base, &cups, nullptr }, named, { }).heading == u"Teacup car");
+        const AttractionFacts attraction_facts { &cups.base, &cups, nullptr };
+        CHECK(attraction_page(AttractionTab::Vehicles, &attraction_facts, &named, &info_units).heading == u"Teacup car");
     }
     // Number boxes even once its trains are fixed, greyed then; the car button greyed too.
     const auto trains = std::ranges::find(vehicles.controls, control_id(AttractionControl::Trains), &InfoControl::id);
@@ -262,7 +266,7 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
         single.add("AttractionVehicleDialogLabelNumberOfCars", u"Cars");
         AttractionFacts mice = f;
         mice.single_car = true;
-        const InfoPage page = attraction_page(AttractionTab::Vehicles, mice, single, { });
+        const InfoPage page = attraction_page(AttractionTab::Vehicles, &mice, &single, &info_units);
         CHECK_FALSE(std::ranges::contains(page.controls, control_id(AttractionControl::Cars), &InfoControl::id));
         const auto cars = std::ranges::find(page.controls, control_id(AttractionControl::Trains), &InfoControl::id);
         REQUIRE(cars != page.controls.end());
@@ -271,7 +275,7 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
     }
 
     // Its mode, greyed, and how it runs down the left; when its trains leave down the right.
-    const InfoPage mode = attraction_page(AttractionTab::Mode, f, s, { });
+    const InfoPage mode = attraction_page(AttractionTab::Mode, &f, &s, &info_units);
     const auto find = [&](AttractionControl id) {
         const auto found = std::ranges::find(mode.controls, control_id(id), &InfoControl::id);
         REQUIRE(found != mode.controls.end());
@@ -297,7 +301,7 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
     ride.options.launch_speed = { 10 };
     InfoUnits imperial;
     imperial.distance = DistanceUnits::Imperial;
-    const InfoPage launch = attraction_page(AttractionTab::Mode, f, s, imperial);
+    const InfoPage launch = attraction_page(AttractionTab::Mode, &f, &s, &imperial);
     const auto speed = std::ranges::find(launch.controls, control_id(AttractionControl::LaunchSpeed), &InfoControl::id);
     REQUIRE(speed != launch.controls.end());
     CHECK(speed->value == 2237);
@@ -305,9 +309,9 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
     CHECK(speed->decimals == 2);
     CHECK(static_cast<f32>(speed->value) / 100 / speed_scale(DistanceUnits::Imperial) == doctest::Approx(10).epsilon(0.001));
 
-    CHECK(attraction_page(AttractionTab::Graphs, f, s, { }).graph.empty());
+    CHECK(attraction_page(AttractionTab::Graphs, &f, &s, &info_units).graph.empty());
     ride.graphs.speed = { 1, 2, 3 };
-    const InfoPage graphs = attraction_page(AttractionTab::Graphs, f, s, { });
+    const InfoPage graphs = attraction_page(AttractionTab::Graphs, &f, &s, &info_units);
     REQUIRE(graphs.graph.size() == 4);
     CHECK(graphs.graph[0].name == u"Speed");
     // Saved newest first, drawn oldest first.
@@ -322,9 +326,9 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
     CHECK_FALSE(graphs.graph_now);
     AttractionFacts running = f;
     running.lap_to_go = 2;
-    CHECK(attraction_page(AttractionTab::Graphs, running, s, { }).graph_now == 2);
+    CHECK(attraction_page(AttractionTab::Graphs, &running, &s, &info_units).graph_now == 2);
     running.lap_to_go = 3; // Before the part of a long lap the graph keeps
-    CHECK_FALSE(attraction_page(AttractionTab::Graphs, running, s, { }).graph_now);
+    CHECK_FALSE(attraction_page(AttractionTab::Graphs, &running, &s, &info_units).graph_now);
     // Speed alone shows at first, its numbers up the left in km/h from its round full value; a tick for each
     // series.
     CHECK(graphs.graph[0].shown);
@@ -341,7 +345,7 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
     AttractionFacts heights = f;
     heights.graph_series = 0b10;
     ride.graphs.altitude = { 2, 4 };
-    CHECK(attraction_page(AttractionTab::Graphs, heights, s, { }).graph_axis.front() == u"5.0 m");
+    CHECK(attraction_page(AttractionTab::Graphs, &heights, &s, &info_units).graph_axis.front() == u"5.0 m");
 }
 
 TEST_CASE("a flat ride's operating mode page sets how many times round it runs, and has no waits")
@@ -352,7 +356,8 @@ TEST_CASE("a flat ride's operating mode page sets how many times round it runs, 
     ride.kind = save::model::RideKind::Flat;
     ride.loop_count = 0; // Never set: runs once
     const AttractionFacts f { &ride.base, &ride, nullptr };
-    const InfoPage page = attraction_page(AttractionTab::Mode, f, s, { });
+    const InfoUnits info_units;
+    const InfoPage page = attraction_page(AttractionTab::Mode, &f, &s, &info_units);
     CHECK(page.sections.empty());
     REQUIRE(page.controls.size() == 1);
     CHECK(page.controls[0].id == control_id(AttractionControl::Circuits));
@@ -370,10 +375,11 @@ TEST_CASE("a show ride's operating mode page sets its show trick by trick")
     save::model::Ride ride;
     ride.kind = save::model::RideKind::Flat;
     const save::model::RideShow show { .ride = 1, .tricks = { { .name = "PonyIdle", .seconds = 5, .available = true, .invented = true }, { .name = "PonyHop", .seconds = 30, .available = true, .invented = true }, { .name = "PonySecret", .seconds = 9, .hidden = true, .available = true, .invented = true }, { .name = "PonySpin", .seconds = 45, .available = true, .invented = true }, { .name = "PonyNew", .seconds = 9, .available = true } }, .order = { 3, 1 } };
-    CHECK(show_offers(show) == std::vector<u32> { 1, 3 }); // Not the idle one, a hidden one or one not researched
+    CHECK(show_offers(&show) == std::vector<u32> { 1, 3 }); // Not the idle one, a hidden one or one not researched
     AttractionFacts f { &ride.base, &ride, nullptr };
     f.show = &show;
-    const InfoPage second = attraction_page(AttractionTab::Mode, f, s, { }, 1);
+    const InfoUnits info_units;
+    const InfoPage second = attraction_page(AttractionTab::Mode, &f, &s, &info_units, 1);
     CHECK(second.sections == std::vector<std::u16string> { u"1", u"2", u"+" });
     REQUIRE(second.lines.size() == 1);
     CHECK(second.lines[0].value == u"1:15");
@@ -382,7 +388,7 @@ TEST_CASE("a show ride's operating mode page sets its show trick by trick")
     CHECK(second.controls[0].items == std::vector<std::u16string> { u"Hop", u"Spin" });
     CHECK(second.controls[0].value == 0);
     CHECK(second.controls[1].id == control_id(AttractionControl::ShowDelete));
-    const InfoPage adding = attraction_page(AttractionTab::Mode, f, s, { }, 9);
+    const InfoPage adding = attraction_page(AttractionTab::Mode, &f, &s, &info_units, 9);
     CHECK(adding.section == 2);
     REQUIRE(adding.controls.size() == 1); // Nothing to delete
     CHECK(adding.controls[0].value == -1);
@@ -397,7 +403,8 @@ TEST_CASE("the thoughts page shows the latest thoughts about the attraction firs
     ride.base.name = "Big One";
     ride.thoughts = { { 0, 1, 10, 0 }, { 0, 0, -1, 0 }, { 0, 2, 20, 5 }, { 0, 1, 5, 0 } };
     const AttractionFacts f { &ride.base, &ride, nullptr };
-    const InfoPage page = attraction_page(AttractionTab::Thoughts, f, s, { });
+    const InfoUnits info_units;
+    const InfoPage page = attraction_page(AttractionTab::Thoughts, &f, &s, &info_units);
     REQUIRE(page.lines.size() == 3);
     CHECK(page.lines[0].label == u"Tired");
     CHECK(page.lines[1].label == u"Lost at Big One");
@@ -416,7 +423,8 @@ TEST_CASE("values the save does not hold are shown as missing, and what it holds
     ride.breakdown.inspection_interval = 2;
     const AttractionFacts f { &ride.base, &ride, nullptr, { 3, 4, 5 } };
 
-    const InfoPage money = attraction_page(AttractionTab::Finances, f, s, { });
+    const InfoUnits info_units;
+    const InfoPage money = attraction_page(AttractionTab::Finances, &f, &s, &info_units);
     REQUIRE(money.controls.size() == 1);
     CHECK(money.controls[0].id == control_id(AttractionControl::Price));
     CHECK(money.controls[0].value == 150);
@@ -424,22 +432,22 @@ TEST_CASE("values the save does not hold are shown as missing, and what it holds
     CHECK(money.controls[0].maximum == kMostRidePrice);
     CHECK(money.controls_after == 0u);
 
-    const InfoPage people = attraction_page(AttractionTab::Customers, f, s, { });
+    const InfoPage people = attraction_page(AttractionTab::Customers, &f, &s, &info_units);
     CHECK(std::ranges::find(people.lines, std::u16string(u"Per hour"), &InfoLine::label)->value == kMissingValue);
 
-    const InfoPage care = attraction_page(AttractionTab::Maintenance, f, s, { });
+    const InfoPage care = attraction_page(AttractionTab::Maintenance, &f, &s, &info_units);
     REQUIRE(care.controls.size() == 2); // The interval, and the mechanic's button beside it
     CHECK(care.controls[1].enabled);    // Never greyed
     CHECK(care.controls[0].items.size() == 7);
     CHECK(care.controls[0].items[2] == u"Half hourly");
     CHECK(care.controls[0].value == 2);
 
-    const InfoPage cars = attraction_page(AttractionTab::Vehicles, f, s, { });
+    const InfoPage cars = attraction_page(AttractionTab::Vehicles, &f, &s, &info_units);
     REQUIRE(cars.controls.size() == 1);
     CHECK(cars.controls[0].kind == InfoControlKind::Paint);
     CHECK(cars.controls[0].paints == std::vector<usize> { 3, 4, 5 });
     // The name, the tune, the state, then the buttons: pulling down, finding it and riding along.
-    const InfoPage details = attraction_page(AttractionTab::View, f, s, { });
+    const InfoPage details = attraction_page(AttractionTab::View, &f, &s, &info_units);
     REQUIRE(details.controls.size() == 6);
     CHECK(details.controls[0].kind == InfoControlKind::Text);
     CHECK(details.controls[0].text == details.title);
@@ -459,17 +467,17 @@ TEST_CASE("values the save does not hold are shown as missing, and what it holds
     sweets.total_sold = 41;
     stall.items = { sweets, sweets };
     const AttractionFacts shop { &stall.base, nullptr, &stall, { 1 } };
-    const InfoPage items = attraction_page(AttractionTab::Items, shop, s, { });
+    const InfoPage items = attraction_page(AttractionTab::Items, &shop, &s, &info_units);
     // The menu: a line for each item, with its name and price.
     REQUIRE(items.menu.has_value());
     REQUIRE(items.menu->lines.size() == 2);
     CHECK(items.menu->lines[1].name == u"Sweets");
     CHECK(items.menu->lines[1].price.value == 90);
     CHECK(items.menu->ids[std::to_underlying(MenuAction::Price)] == control_id(AttractionControl::ItemPrice));
-    const InfoPage sold = attraction_page(AttractionTab::Customers, shop, s, { });
+    const InfoPage sold = attraction_page(AttractionTab::Customers, &shop, &s, &info_units);
     CHECK(std::ranges::find(sold.lines, std::u16string(u"Sweets sold"), &InfoLine::label)->value == u"41");
     // A stall has no tune; its name, state, two buttons and its paint.
-    CHECK(attraction_page(AttractionTab::View, shop, s, { }).controls.size() == 5);
+    CHECK(attraction_page(AttractionTab::View, &shop, &s, &info_units).controls.size() == 5);
 }
 
 TEST_CASE("a placed ride's fence button is greyed until it is placed, and held down while its looks are out")
@@ -481,7 +489,8 @@ TEST_CASE("a placed ride's fence button is greyed until it is placed, and held d
     const StringTable s = table();
     const auto find = [](const InfoPage& page, AttractionControl id) { return std::ranges::find(page.controls, control_id(id), &InfoControl::id); };
 
-    const InfoPage page = attraction_page(AttractionTab::View, f, s, { });
+    const InfoUnits info_units;
+    const InfoPage page = attraction_page(AttractionTab::View, &f, &s, &info_units);
     REQUIRE(find(page, AttractionControl::Fence) != page.controls.end());
     CHECK(find(page, AttractionControl::Fence)->enabled);
     CHECK(find(page, AttractionControl::Fence)->value == 0);
@@ -492,12 +501,12 @@ TEST_CASE("a placed ride's fence button is greyed until it is placed, and held d
 
     // Its panel of looks open: held down, the doors' buttons not.
     f.held_control = control_id(AttractionControl::Fence);
-    const InfoPage held = attraction_page(AttractionTab::View, f, s, { });
+    const InfoPage held = attraction_page(AttractionTab::View, &f, &s, &info_units);
     CHECK(find(held, AttractionControl::Fence)->value == 1);
     CHECK(find(held, AttractionControl::Entrance)->value == 0);
 
     f.station = false; // Not placed: greyed
-    const InfoPage unplaced = attraction_page(AttractionTab::View, f, s, { });
+    const InfoPage unplaced = attraction_page(AttractionTab::View, &f, &s, &info_units);
     CHECK_FALSE(find(unplaced, AttractionControl::Fence)->enabled);
     CHECK_FALSE(find(unplaced, AttractionControl::NoFence)->enabled);
 }
@@ -516,7 +525,8 @@ TEST_CASE("a stall's items page offers what its kind sells and is not yet on its
     stall.items[0].extras = 1;
     StringTable s = table();
     s.add("CarriedItem_Hamburger", u"Hamburger");
-    const InfoPage page = attraction_page(AttractionTab::Items, f, s, { });
+    const InfoUnits info_units;
+    const InfoPage page = attraction_page(AttractionTab::Items, &f, &s, &info_units);
     REQUIRE(page.menu.has_value());
     const StallMenuView& menu = *page.menu;
     CHECK(menu.sync);
@@ -543,7 +553,9 @@ TEST_CASE("a stall's extras page sets how much of each extra goes on")
     s.add("GUITextSymbol_ShopExtraSetting_GuestChoice", u"Guest Choice");
     save::model::Stall stall;
     stall.extras = { save::model::StallExtra { .kind_symbol = "Ketchup:ced", .level = 5 } };
-    const InfoPage page = attraction_page(AttractionTab::Extras, AttractionFacts { &stall.base, nullptr, &stall, { } }, s, { });
+    const InfoUnits info_units;
+    const AttractionFacts attraction_facts { &stall.base, nullptr, &stall, { } };
+    const InfoPage page = attraction_page(AttractionTab::Extras, &attraction_facts, &s, &info_units);
     REQUIRE(page.controls.size() == 1);
     CHECK(page.controls[0].id == control_id(AttractionControl::ExtraLevel, 0));
     CHECK(page.controls[0].label == u"Ketchup");
@@ -566,23 +578,24 @@ TEST_CASE("a running ride shows its riders an hour, the wait its queue now has a
     f.flow = RideFlow { .seats = 24, .queued = 60, .per_hour = 720 };
     const auto value = [](const InfoPage& page, std::u16string_view label) { return std::ranges::find(page.lines, std::u16string(label), &InfoLine::label)->value; };
 
-    const InfoPage people = attraction_page(AttractionTab::Customers, f, s, { });
+    const InfoUnits info_units;
+    const InfoPage people = attraction_page(AttractionTab::Customers, &f, &s, &info_units);
     CHECK(value(people, u"Per hour") == u"720");
     CHECK(value(people, u"Queue") == u"5:00"); // 60 in line at 12 a minute
     s.add("AttractionVehicleDialogLabelPassengersPerRide", u"%NUMBER% a go");
-    CHECK(value(attraction_page(AttractionTab::Vehicles, f, s, { }), u"Seats") == u"24 a go");
+    CHECK(value(attraction_page(AttractionTab::Vehicles, &f, &s, &info_units), u"Seats") == u"24 a go");
     ride.seats = { { .car = 0, .seat = 0 }, { .car = 0, .seat = 1 }, { .car = 1, .seat = 0 } };
     s.add("AttractionVehicleDialogLabelPassengersPerCar", u"%NUMBER% a car");
-    CHECK(value(attraction_page(AttractionTab::Vehicles, f, s, { }), u"Seats") == u"2 a car");
+    CHECK(value(attraction_page(AttractionTab::Vehicles, &f, &s, &info_units), u"Seats") == u"2 a car");
 
     f.flow->per_hour = 0; // Not yet measured
-    CHECK(value(attraction_page(AttractionTab::Customers, f, s, { }), u"Queue") == kMissingValue);
+    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == kMissingValue);
     // Its goes not yet measured, what it takes tells the wait instead.
     f.takings = Takings { .customers_per_hour = 360 };
-    CHECK(value(attraction_page(AttractionTab::Customers, f, s, { }), u"Queue") == u"10:00");
+    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == u"10:00");
     f.takings.reset();
     f.flow->queued = 0;
-    CHECK(value(attraction_page(AttractionTab::Customers, f, s, { }), u"Queue") == u"0:00");
+    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == u"0:00");
 }
 
 TEST_CASE("a running attraction's finances and customers follow what it takes, its age and the guests' favourites")
@@ -607,7 +620,7 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
         return line->value;
     };
     const InfoUnits units;
-    const auto money = [&](i64 hundredths) { return money_text(units.currency, units::Money { hundredths }); };
+    const auto money = [&](i64 hundredths) { return money_text(&units.currency, units::Money { hundredths }); };
 
     save::model::Ride ride;
     ride.kind = save::model::RideKind::Flat;
@@ -624,14 +637,14 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     f.guests = guests;
 
     // Not running: only what the save keeps, the costs an hour, and no age without a calendar.
-    InfoPage page = attraction_page(AttractionTab::Finances, f, s, units);
+    InfoPage page = attraction_page(AttractionTab::Finances, &f, &s, &units);
     const auto weekly = static_cast<i64>(std::llround(units::kHour.value / simulation::park::kWeekSeconds.value));
     CHECK(value(page, u"Income") == kMissingValue);
     CHECK(value(page, u"Upkeep") == money(100 * weekly) + u" an hour");
     CHECK(value(page, u"Gain") == kMissingValue);
     CHECK(value(page, u"Profit") == money(10'000));
     CHECK(value(page, u"Inspection") == money(0)); // Mechanics inspect for their wages alone
-    page = attraction_page(AttractionTab::Customers, f, s, units);
+    page = attraction_page(AttractionTab::Customers, &f, &s, &units);
     CHECK(value(page, u"Built") == kMissingValue);
     CHECK(value(page, u"Favourite of") == u"2");
 
@@ -639,28 +652,28 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     f.flow = RideFlow { .per_hour = 360 };
     f.takings = Takings { .income = { 500 }, .customers = 5, .income_per_hour = { 3600 }, .customers_per_hour = 36 };
     f.now = ride.base.build_time.value;
-    page = attraction_page(AttractionTab::Finances, f, s, units);
+    page = attraction_page(AttractionTab::Finances, &f, &s, &units);
     CHECK(value(page, u"Income") == money(3600) + u" an hour");
     CHECK(value(page, u"Gain") == money(3600 - 100 * weekly) + u" an hour");
     CHECK(value(page, u"Profit") == money(10'500));
-    page = attraction_page(AttractionTab::Customers, f, s, units);
+    page = attraction_page(AttractionTab::Customers, &f, &s, &units);
     CHECK(value(page, u"Riders") == u"360 an hour"); // A ride's as its goes leave
     f.flow = RideFlow { };
-    CHECK(value(attraction_page(AttractionTab::Customers, f, s, units), u"Riders") == u"36 an hour"); // Not yet measured so
+    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &units), u"Riders") == u"36 an hour"); // Not yet measured so
     CHECK(value(page, u"All riders") == u"55");
     CHECK(value(page, u"Built") == u"This year");
     f.now = *f.now + save::model::GameClock::kUnitsPerYear;
-    CHECK(value(attraction_page(AttractionTab::Customers, f, s, units), u"Built") == u"1 year ago");
+    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &units), u"Built") == u"1 year ago");
     f.now = *f.now + 2.5f * save::model::GameClock::kUnitsPerYear;
-    CHECK(value(attraction_page(AttractionTab::Customers, f, s, units), u"Built") == u"3 years ago");
+    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &units), u"Built") == u"3 years ago");
 
     // A stall's customers an hour are as the park measures it taking them, and its cost is not a ride's.
     save::model::Stall stall;
     AttractionFacts shop { &stall.base, nullptr, &stall };
     shop.takings = Takings { .customers_per_hour = 41.6f };
-    CHECK(value(attraction_page(AttractionTab::Customers, shop, s, units), u"Riders") == u"42 an hour");
-    CHECK(value(attraction_page(AttractionTab::Finances, shop, s, units), u"Stall upkeep") == money(0) + u" an hour");
-    CHECK_FALSE(std::ranges::contains(attraction_page(AttractionTab::Finances, shop, s, units).lines, std::u16string(u"Inspection"), &InfoLine::label));
+    CHECK(value(attraction_page(AttractionTab::Customers, &shop, &s, &units), u"Riders") == u"42 an hour");
+    CHECK(value(attraction_page(AttractionTab::Finances, &shop, &s, &units), u"Stall upkeep") == money(0) + u" an hour");
+    CHECK_FALSE(std::ranges::contains(attraction_page(AttractionTab::Finances, &shop, &s, &units).lines, std::u16string(u"Inspection"), &InfoLine::label));
 }
 
 TEST_CASE("saved messages name tabs by number: a breakdown opens maintenance, a long queue the operating mode")
@@ -694,7 +707,8 @@ TEST_CASE("in a park with free rides a ride's and a gallery's finances say so in
     f.free_rides = true;
     const auto free_line = [&](save::model::RideKind kind) {
         ride.kind = kind;
-        const InfoPage page = attraction_page(AttractionTab::Finances, f, s, { });
+        const InfoUnits info_units;
+        const InfoPage page = attraction_page(AttractionTab::Finances, &f, &s, &info_units);
         return std::ranges::contains(page.lines, std::u16string(u"Free"), &InfoLine::label) && page.controls.empty();
     };
     CHECK(free_line(save::model::RideKind::Tracked));

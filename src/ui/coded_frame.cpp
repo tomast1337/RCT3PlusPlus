@@ -24,7 +24,7 @@ namespace rct3::ui
             f32 length = 1; ///< For radii and widths: the smaller of the two, so round things stay round
         };
 
-        Scale frame_scale(const Rect& target, f32 width, f32 height)
+        Scale frame_scale(Rect target, f32 width, f32 height)
         {
             if (width <= 0 || height <= 0)
                 return { };
@@ -33,18 +33,18 @@ namespace rct3::ui
             return { x, y, std::min(x, y) };
         }
 
-        f32 edge(const FrameEdge& e, f32 start, f32 size, f32 scale)
+        f32 edge(FrameEdge e, f32 start, f32 size, f32 scale)
         {
             return start + e.share * size + e.offset * scale;
         }
 
-        Rect place(const FrameBox& box, const Rect& target, const Scale& s)
+        Rect place(const FrameBox* box, Rect target, Scale s)
         {
             return {
-                edge(box.x0, target.x0, target.width(), s.x),
-                edge(box.y0, target.y0, target.height(), s.y),
-                edge(box.x1, target.x0, target.width(), s.x),
-                edge(box.y1, target.y0, target.height(), s.y),
+                edge(box->x0, target.x0, target.width(), s.x),
+                edge(box->y0, target.y0, target.height(), s.y),
+                edge(box->x1, target.x0, target.width(), s.x),
+                edge(box->y1, target.y0, target.height(), s.y),
             };
         }
 
@@ -56,18 +56,18 @@ namespace rct3::ui
 
     } // namespace
 
-    Rect frame_rect(const FrameBox& box, const Rect& target, f32 width, f32 height)
+    Rect frame_rect(const FrameBox* box, Rect target, f32 width, f32 height)
     {
         return place(box, target, frame_scale(target, width, height));
     }
 
-    void draw_frame(DrawList& list, const CodedFrame& frame, const Rect& target, Color tint)
+    void draw_frame(DrawList* list, const CodedFrame* frame, Rect target, Color tint)
     {
-        const Scale s = frame_scale(target, frame.width, frame.height);
-        for (const FrameLayer& layer : frame.layers)
+        const Scale s = frame_scale(target, frame->width, frame->height);
+        for (const FrameLayer& layer : frame->layers)
         {
             Shape shape = layer.shape;
-            shape.rect = place(layer.box, target, s);
+            shape.rect = place(&layer.box, target, s);
             if (shape.rect.empty())
                 continue;
             const f32 r = s.length;
@@ -104,12 +104,12 @@ namespace rct3::ui
             }
             if (!layer.clip)
             {
-                list.shape(shape);
+                list->shape(&shape);
                 continue;
             }
-            if (list.push_clip(place(*layer.clip, target, s)))
-                list.shape(shape);
-            list.pop_clip();
+            if (list->push_clip(place(&*layer.clip, target, s)))
+                list->shape(&shape);
+            list->pop_clip();
         }
     }
 

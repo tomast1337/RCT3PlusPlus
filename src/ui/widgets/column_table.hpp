@@ -62,7 +62,7 @@ namespace rct3::ui::widgets
 
     /// Sorts `rows` by `column`, by its numbers where both rows have one and by its text otherwise, rows with a
     /// number first; ties keep their order. Lowest first, or highest first when `descending`.
-    void sort_table_rows(std::vector<TableRow>& rows, usize column, bool descending);
+    void sort_table_rows(std::vector<TableRow>* rows, usize column, bool descending);
 
     class ColumnTable : public Widget
     {

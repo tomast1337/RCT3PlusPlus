@@ -20,7 +20,8 @@ TEST_CASE("missing keys read as empty")
 
 TEST_CASE("loading a file that is not there fails")
 {
-    CHECK_FALSE(StringTable::load("does-not-exist.common.ovl").has_value());
+    const std::filesystem::path path_2 = "does-not-exist.common.ovl";
+    CHECK_FALSE(StringTable::load(&path_2).has_value());
 }
 
 TEST_CASE("merging keeps the strings already there")
@@ -30,7 +31,7 @@ TEST_CASE("merging keeps the strings already there")
     StringTable b;
     b.add("Ride", u"Attraction");
     b.add("Shop", u"Shop");
-    a.merge(b);
+    a.merge(&b);
     CHECK(a.get("Ride") == u"Ride");
     CHECK(a.get("Shop") == u"Shop");
 }
@@ -44,6 +45,6 @@ TEST_CASE("a key is found whatever the case of its letters when asked so")
     CHECK(t.get_ignoring_case("SmallWheelName").empty());
     StringTable more;
     more.add("CupName", u"Cup");
-    t.merge(more);
+    t.merge(&more);
     CHECK(t.get_ignoring_case("CUPNAME") == u"Cup");
 }

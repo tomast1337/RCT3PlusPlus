@@ -22,10 +22,10 @@ namespace rct3::ui
 
     [[nodiscard]] std::u16string clock_text(i32 minutes, bool twelve_hour);
     /// The short name of the calendar's `month`, 0 for its first.
-    [[nodiscard]] std::u16string short_month(const StringTable& strings, i32 month);
-    [[nodiscard]] std::u16string date_text(const StringTable& strings, i32 day, i32 month, i32 year);
-    [[nodiscard]] std::u16string guests_text(const StringTable& strings, i32 guests);
+    [[nodiscard]] std::u16string short_month(const StringTable* strings, i32 month);
+    [[nodiscard]] std::u16string date_text(const StringTable* strings, i32 day, i32 month, i32 year);
+    [[nodiscard]] std::u16string guests_text(const StringTable* strings, i32 guests);
 
-    [[nodiscard]] std::array<std::u16string, 3> save_lines(const StringTable& strings, const save::SaveSummary& summary, bool twelve_hour);
+    [[nodiscard]] std::array<std::u16string, 3> save_lines(const StringTable* strings, const save::SaveSummary* summary, bool twelve_hour);
 
 } // namespace rct3::ui

@@ -55,7 +55,7 @@ namespace rct3::ui::screens::management
         std::u16string date(const StringTable* strings, f32 when, f32 zero_time)
         {
             const save::model::CalendarDate d = save::model::GameClock::date_at(when, zero_time);
-            return date_text(*strings, d.day, d.month, static_cast<i32>(d.year + 1));
+            return date_text(strings, d.day, d.month, static_cast<i32>(d.year + 1));
         }
 
         /// Text key `key` with the first `%CLASS%` in it replaced by `kind`.
@@ -101,7 +101,7 @@ namespace rct3::ui::screens::management
             case ConditionKind::PoolIncome:
             case ConditionKind::AnimalSalesProfit:
             case ConditionKind::GalleryIncome:
-                return money_text(units->currency, units::Money { v });
+                return money_text(&units->currency, units::Money { v });
             case ConditionKind::AnimalHealth:
                 return ascii(std::format("{}%", v));
             case ConditionKind::Coaster:

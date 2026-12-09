@@ -145,13 +145,13 @@ namespace rct3::ui::widgets
         const f32 y = std::round(r.y0 + (r.height() - style.rail_thickness) / 2);
         const Rect rail { r.x0 + half, y, r.x1 - half, y + style.rail_thickness };
         if (const auto skin = style.rail.empty() ? std::nullopt : context.skins.find(style.rail))
-            skin::draw_skin(context.list, skin, rail, enabled ? kWhite : skin::kDisabledTint);
+            skin::draw_skin(&context.list, skin, rail, enabled ? kWhite : skin::kDisabledTint);
         else
             context.list.fill(rail, style.rail_colour);
 
         const skin::SkinState state = !enabled ? skin::SkinState::Disabled : pressed() ? skin::SkinState::Pressed : hovered() ? skin::SkinState::UpOver : skin::SkinState::Up;
         if (!style.thumb.empty() && context.skins.find(style.thumb, state))
-            skin::draw_skin_state(context.list, context.skins, style.thumb, state, thumb());
+            skin::draw_skin_state(&context.list, &context.skins, style.thumb, state, thumb());
         else
             context.list.fill(thumb(), style.thumb_colour);
     }

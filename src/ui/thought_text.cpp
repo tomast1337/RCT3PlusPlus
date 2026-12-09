@@ -341,25 +341,25 @@ namespace rct3::ui
         return std::string(kIcons[std::to_underlying(mood)]);
     }
 
-    std::string thought_text_key(const StringTable& strings, i32 id, i64 variant)
+    std::string thought_text_key(const StringTable* strings, i32 id, i64 variant)
     {
         const std::string key = thought_key(id);
         if (key.empty())
             return { };
         i32 count = 0;
-        while (count < kMostTexts && strings.contains(std::format("{}{}", key, count + 1)))
+        while (count < kMostTexts && strings->contains(std::format("{}{}", key, count + 1)))
             ++count;
         if (count == 0)
-            return strings.contains(key) ? key : std::string { }; // A thought of one text has it under its key alone
+            return strings->contains(key) ? key : std::string { }; // A thought of one text has it under its key alone
         return std::format("{}{}", key, (variant % count + count) % count + 1);
     }
 
-    std::u16string thought_text(const StringTable& strings, i32 id, i64 variant, std::u16string_view name, std::u16string_view member)
+    std::u16string thought_text(const StringTable* strings, i32 id, i64 variant, std::u16string_view name, std::u16string_view member)
     {
         const std::string key = thought_text_key(strings, id, variant);
         if (key.empty())
             return { };
-        std::u16string text(strings.get(key));
+        std::u16string text(strings->get(key));
         for (auto at = text.find(kNameMark); at != std::u16string::npos; at = text.find(kNameMark, at + name.size()))
             text.replace(at, kNameMark.size(), name);
         if (!member.empty())

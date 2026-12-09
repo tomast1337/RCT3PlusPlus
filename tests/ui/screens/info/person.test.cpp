@@ -106,8 +106,10 @@ namespace
 TEST_CASE("guests and staff have their own tabs, in the order of their places on the ring")
 {
     const Park p = sample_park();
-    const auto guests = person_tabs(guest(p));
-    const auto workers = person_tabs(staff(p));
+    const auto person_facts = guest(p);
+    const auto guests = person_tabs(&person_facts);
+    const auto person_facts_2 = staff(p);
+    const auto workers = person_tabs(&person_facts_2);
     CHECK(guests.size() > workers.size());
     CHECK(std::ranges::is_sorted(guests, { }, &PersonTabInfo::slot));
     CHECK(std::ranges::is_sorted(workers, { }, &PersonTabInfo::slot));
@@ -118,19 +120,24 @@ TEST_CASE("a member of staff is named by their job where the save leaves its mar
 {
     const StringTable s = table();
     const Park p = sample_park();
-    CHECK(person_name(guest(p), s) == u"Ada");
-    CHECK(person_name(staff(p), s) == u"Fixer 2");
+    const auto person_facts = guest(p);
+    CHECK(person_name(&person_facts, &s) == u"Ada");
+    const auto person_facts_2 = staff(p);
+    CHECK(person_name(&person_facts_2, &s) == u"Fixer 2");
 }
 
 TEST_CASE("what a person is doing names where they are heading")
 {
     const StringTable s = table();
     Park p = sample_park();
-    CHECK(person_doing(guest(p), s) == u"Off to Zoom!");
+    const auto person_facts = guest(p);
+    CHECK(person_doing(&person_facts, &s) == u"Off to Zoom!");
     p.people.guests[0].person.state = save::model::PersonState::Wandering;
-    CHECK(person_doing(guest(p), s) == u"Strolling");
+    const auto person_facts_2 = guest(p);
+    CHECK(person_doing(&person_facts_2, &s) == u"Strolling");
     p.people.staff[0].person.state = save::model::PersonState::Wandering;
-    CHECK(person_doing(staff(p), s) == u"Strolling"); // Workers rove as guests do
+    const auto person_facts_3 = staff(p);
+    CHECK(person_doing(&person_facts_3, &s) == u"Strolling"); // Workers rove as guests do
 }
 
 TEST_CASE("what a worker the simulation walks is doing comes from the job in hand, not the save")
@@ -146,7 +153,7 @@ TEST_CASE("what a worker the simulation walks is doing comes from the job in han
     PersonFacts f = staff(p);
     const auto doing = [&](StaffActivity a) {
         f.activity = a;
-        return person_doing(f, s);
+        return person_doing(&f, &s);
     };
     CHECK(doing({ }) == u"Strolling");
     CHECK(doing({ .job = simulation::StaffJob::Sweep }) == u"Brushing");
@@ -163,7 +170,7 @@ TEST_CASE("a person's name box is short, not the page's width")
     const Park p = sample_park();
     for (const PersonFacts& f : { guest(p), staff(p) })
     {
-        const InfoPage page = person_page(PersonTab::General, f, s, units);
+        const InfoPage page = person_page(PersonTab::General, &f, &s, &units);
         const auto name = std::ranges::find(page.controls, InfoControlKind::Text, &InfoControl::kind);
         REQUIRE(name != page.controls.end());
         CHECK(name->width > 0);
@@ -176,7 +183,8 @@ TEST_CASE("a guest's pages tell their rides, what they carry, how they feel and 
     const InfoUnits units { };
     const Park p = sample_park();
 
-    const InfoPage rides = person_page(PersonTab::Rides, guest(p), s, units);
+    const auto person_facts = guest(p);
+    const InfoPage rides = person_page(PersonTab::Rides, &person_facts, &s, &units);
     CHECK(rides.title == u"Ada");
     CHECK(rides.heading.empty()); // Only the general page says what they are doing
     CHECK(value(rides, u"Best:") == u"Zoom!");
@@ -186,19 +194,22 @@ TEST_CASE("a guest's pages tell their rides, what they carry, how they feel and 
     CHECK(rides.lines[2].label == u"Twister");
     CHECK(rides.lines[3].label == u"Zoom!");
 
-    const InfoPage carrying = person_page(PersonTab::Carrying, guest(p), s, units);
+    const auto person_facts_2 = guest(p);
+    const InfoPage carrying = person_page(PersonTab::Carrying, &person_facts_2, &s, &units);
     CHECK(value(carrying, u"Head:") == u"Empty");
     CHECK(value(carrying, u"Left:") == u"Balloon");
 
-    const InfoPage stats = person_page(PersonTab::Stats, guest(p), s, units);
+    const auto person_facts_3 = guest(p);
+    const InfoPage stats = person_page(PersonTab::Stats, &person_facts_3, &s, &units);
     CHECK(value(stats, u"Glad:") == u"25 %");
     CHECK(value(stats, u"Peckish:") == u"10 %");
     REQUIRE(line(stats, u"Glad:") != nullptr);
     CHECK(line(stats, u"Glad:")->half);
 
-    const InfoPage cash = person_page(PersonTab::Cash, guest(p), s, units);
-    CHECK(value(cash, u"Purse:") == money_text(units.currency, units::Money { 1250 }));
-    CHECK(value(cash, u"Food") == money_text(units.currency, units::Money { 0 }));
+    const auto person_facts_4 = guest(p);
+    const InfoPage cash = person_page(PersonTab::Cash, &person_facts_4, &s, &units);
+    CHECK(value(cash, u"Purse:") == money_text(&units.currency, units::Money { 1250 }));
+    CHECK(value(cash, u"Food") == money_text(&units.currency, units::Money { 0 }));
 }
 
 TEST_CASE("a guest without a favourite says so, and a member of staff shows their work")
@@ -207,11 +218,15 @@ TEST_CASE("a guest without a favourite says so, and a member of staff shows thei
     const InfoUnits units { };
     Park p = sample_park();
     p.people.guests[0].favourite_ride = { };
-    CHECK(value(person_page(PersonTab::Rides, guest(p), s, units), u"Best:") == u"Nothing yet");
-    CHECK(value(person_page(PersonTab::Stats, staff(p), s, units), u"Mended:") == u"5");
-    CHECK(person_page(PersonTab::General, staff(p), s, units).controls.at(0).text == u"Fixer 2");
+    const auto person_facts = guest(p);
+    CHECK(value(person_page(PersonTab::Rides, &person_facts, &s, &units), u"Best:") == u"Nothing yet");
+    const auto person_facts_2 = staff(p);
+    CHECK(value(person_page(PersonTab::Stats, &person_facts_2, &s, &units), u"Mended:") == u"5");
+    const auto person_facts_3 = staff(p);
+    CHECK(person_page(PersonTab::General, &person_facts_3, &s, &units).controls.at(0).text == u"Fixer 2");
     // A person who is not there gets an empty page.
-    CHECK(person_page(PersonTab::Stats, PersonFacts { }, s, units).title.empty());
+    const PersonFacts person_facts_4;
+    CHECK(person_page(PersonTab::Stats, &person_facts_4, &s, &units).title.empty());
 }
 
 TEST_CASE("a worker's statistics show when they were hired, their mood, warnings, pay and the cost of training")
@@ -232,7 +247,7 @@ TEST_CASE("a worker's statistics show when they were hired, their mood, warnings
     f.zero_time = 1000;
     f.wage = units::Money { 250 };
     f.training_cost = units::Money { 5000 };
-    const InfoPage stats = person_page(PersonTab::Stats, f, s, units);
+    const InfoPage stats = person_page(PersonTab::Stats, &f, &s, &units);
     CHECK(value(stats, u"Since:").ends_with(u", Year 3"));
     CHECK(value(stats, u"Since:").starts_with(u"1 ")); // The first day of the month
     const auto mood = std::ranges::find(stats.lines, std::string("Guest_Happiness"), &InfoLine::name);
@@ -240,11 +255,11 @@ TEST_CASE("a worker's statistics show when they were hired, their mood, warnings
     CHECK(mood->value_icon == "Staff_MoodSadIcon");
     CHECK(value(stats, u"Told off:") == u"2");
     REQUIRE(stats.controls.size() == 1); // The training is bought on the Details tab
-    CHECK(stats.controls[0].shown == money_text(units.currency, units::Money { 250 }));
-    const InfoPage general = person_page(PersonTab::General, f, s, units);
+    CHECK(stats.controls[0].shown == money_text(&units.currency, units::Money { 250 }));
+    const InfoPage general = person_page(PersonTab::General, &f, &s, &units);
     const auto train = std::ranges::find(general.controls, person_control(PersonControl::Train), &InfoControl::id);
     REQUIRE(train != general.controls.end());
-    CHECK(train->help.ends_with(u"Costs " + money_text(units.currency, units::Money { 5000 }) + u"."));
+    CHECK(train->help.ends_with(u"Costs " + money_text(&units.currency, units::Money { 5000 }) + u"."));
     CHECK(train->icon == "Staff_Training0IconLarge");
 }
 
@@ -260,14 +275,16 @@ TEST_CASE("each job has its own tabs, and its controls are written from the save
     mechanic.wage_level = 2;
     mechanic.warnings = 1;
 
-    const auto tabs = person_tabs(staff(p));
+    const auto person_facts = staff(p);
+    const auto tabs = person_tabs(&person_facts);
     REQUIRE(tabs.size() == 5);
     CHECK(tabs[3].tab == PersonTab::Tasks);
     CHECK(tabs[4].tab == PersonTab::Uniform);
     CHECK(tabs[4].pots == 1);
     CHECK(std::ranges::is_sorted(tabs, { }, &PersonTabInfo::slot));
 
-    const InfoPage work = person_page(PersonTab::Tasks, staff(p), s, units);
+    const auto person_facts_2 = staff(p);
+    const InfoPage work = person_page(PersonTab::Tasks, &person_facts_2, &s, &units);
     REQUIRE(work.controls.size() == 2);
     CHECK(work.controls[0].value == 0); // Inspecting is bit 0, not set
     CHECK(work.controls[1].label == u"Mend");
@@ -275,34 +292,42 @@ TEST_CASE("each job has its own tabs, and its controls are written from the save
     CHECK(work.controls[1].value == 1);
     CHECK(work.controls[1].icon == "Staff_TaskButtonRepair");
 
-    const InfoPage general = person_page(PersonTab::General, staff(p), s, units);
+    const auto person_facts_3 = staff(p);
+    const InfoPage general = person_page(PersonTab::General, &person_facts_3, &s, &units);
     // The name, what they are doing under it, then the row of buttons in the game's order.
     REQUIRE(general.controls.size() == 8);
     CHECK(general.controls[0].kind == InfoControlKind::Text);
     CHECK(general.controls[1].kind == InfoControlKind::Words);
-    CHECK(general.controls[1].label == person_doing(staff(p), s));
+    const auto person_facts_4 = staff(p);
+    CHECK(general.controls[1].label == person_doing(&person_facts_4, &s));
     CHECK(general.heading.empty());
     const std::array order { PersonControl::PickUp, PersonControl::ToConsole, PersonControl::Highlight, PersonControl::Warn, PersonControl::Sack, PersonControl::Train };
     for (usize i = 0; i < order.size(); ++i)
         CHECK(general.controls[i + 2].id == person_control(order[i]));
     CHECK(general.controls[5].enabled);
     mechanic.warnings = kMostWarnings;
-    CHECK_FALSE(person_page(PersonTab::General, staff(p), s, units).controls[5].enabled);
+    const auto person_facts_5 = staff(p);
+    CHECK_FALSE(person_page(PersonTab::General, &person_facts_5, &s, &units).controls[5].enabled);
     mechanic.training = 2;
-    CHECK(person_page(PersonTab::General, staff(p), s, units).controls[7].icon == "Staff_Training2IconLarge");
+    const auto person_facts_6 = staff(p);
+    CHECK(person_page(PersonTab::General, &person_facts_6, &s, &units).controls[7].icon == "Staff_Training2IconLarge");
     mechanic.training = kMostTraining;
-    CHECK_FALSE(person_page(PersonTab::General, staff(p), s, units).controls[7].enabled); // Fully trained
+    const auto person_facts_7 = staff(p);
+    CHECK_FALSE(person_page(PersonTab::General, &person_facts_7, &s, &units).controls[7].enabled); // Fully trained
 
-    const InfoPage stats = person_page(PersonTab::Stats, staff(p), s, units);
+    const auto person_facts_8 = staff(p);
+    const InfoPage stats = person_page(PersonTab::Stats, &person_facts_8, &s, &units);
     REQUIRE(stats.controls.size() == 1);
     CHECK(stats.controls[0].value == 2);
 
     mechanic.kind = save::model::StaffKind::Entertainer;
     mechanic.person.sub_type = 3;
-    const auto shows = person_tabs(staff(p));
+    const auto person_facts_9 = staff(p);
+    const auto shows = person_tabs(&person_facts_9);
     CHECK(std::ranges::contains(shows, PersonTab::Costume, &PersonTabInfo::tab));
     CHECK(shows.back().pots == 2);
-    const InfoPage costume = person_page(PersonTab::Costume, staff(p), s, units);
+    const auto person_facts_10 = staff(p);
+    const InfoPage costume = person_page(PersonTab::Costume, &person_facts_10, &s, &units);
     REQUIRE(costume.controls.size() == 1);
     CHECK(costume.controls[0].items.size() == 7);
     CHECK(costume.controls[0].items[3] == u"Martian");
@@ -311,13 +336,14 @@ TEST_CASE("each job has its own tabs, and its controls are written from the save
     CHECK(std::ranges::find(shows, PersonTab::Costume, &PersonTabInfo::tab)->icon == "EntertainerCostume_Alien");
 
     mechanic.kind = save::model::StaffKind::LifeGuard;
-    CHECK(person_tabs(staff(p)).size() == 3);
+    const auto person_facts_11 = staff(p);
+    CHECK(person_tabs(&person_facts_11).size() == 3);
 
     // The park's inspector has only the buttons every person has.
     mechanic.kind = save::model::StaffKind::ParkInspector;
     PersonFacts walked = staff(p);
     walked.patrol_tiles = 0;
-    const InfoPage inspector = person_page(PersonTab::General, walked, s, units);
+    const InfoPage inspector = person_page(PersonTab::General, &walked, &s, &units);
     REQUIRE(inspector.controls.size() == 5);
     CHECK(inspector.controls.back().id == person_control(PersonControl::Highlight));
 }
@@ -330,13 +356,14 @@ TEST_CASE("a worker's tasks page holds only their tasks, and no name over it")
     PersonFacts f = staff(p);
     f.patrol_tiles = 12;
     f.painting_patrol = true;
-    const InfoPage page = person_page(PersonTab::Tasks, f, s, units);
+    const InfoPage page = person_page(PersonTab::Tasks, &f, &s, &units);
     CHECK(page.title.empty());
     CHECK(page.lines.empty());
     CHECK(std::ranges::all_of(page.controls, [](const InfoControl& c) { return c.kind == InfoControlKind::Tick && !c.icon.empty(); }));
     for (const PersonTab tab : { PersonTab::General, PersonTab::Thoughts, PersonTab::Stats })
-        CHECK(person_page(tab, f, s, units).title.empty());
-    CHECK(person_page(PersonTab::General, guest(p), s, units).title == u"Ada");
+        CHECK(person_page(tab, &f, &s, &units).title.empty());
+    const auto person_facts = guest(p);
+    CHECK(person_page(PersonTab::General, &person_facts, &s, &units).title == u"Ada");
 }
 
 TEST_CASE("a member of staff the simulation walks has their patrol area on their statistics page")
@@ -347,12 +374,12 @@ TEST_CASE("a member of staff the simulation walks has their patrol area on their
     const InfoUnits units { };
     Park p = sample_park();
     PersonFacts f = staff(p);
-    CHECK(std::ranges::none_of(person_page(PersonTab::Stats, f, s, units).lines, [](const InfoLine& l) { return l.value == u"All of it"; }));
+    CHECK(std::ranges::none_of(person_page(PersonTab::Stats, &f, &s, &units).lines, [](const InfoLine& l) { return l.value == u"All of it"; }));
     f.patrol_tiles = 0;
-    CHECK(std::ranges::any_of(person_page(PersonTab::Stats, f, s, units).lines, [](const InfoLine& l) { return l.value == u"All of it"; }));
+    CHECK(std::ranges::any_of(person_page(PersonTab::Stats, &f, &s, &units).lines, [](const InfoLine& l) { return l.value == u"All of it"; }));
     f.patrol_tiles = 12;
     f.uncovered_paths = 3;
-    const InfoPage page = person_page(PersonTab::Stats, f, s, units);
+    const InfoPage page = person_page(PersonTab::Stats, &f, &s, &units);
     CHECK(std::ranges::any_of(page.lines, [](const InfoLine& l) { return l.value == u"12"; }));
     CHECK(std::ranges::any_of(page.lines, [](const InfoLine& l) { return l.value == u"3"; })); // Paths no one covers
 }
@@ -365,7 +392,7 @@ TEST_CASE("while a worker's patrol area is painted, their details page has its t
     PersonFacts f = staff(p);
     f.patrol_tiles = 12;
     const auto has = [&](PersonControl c) {
-        const InfoPage page = person_page(PersonTab::General, f, s, units);
+        const InfoPage page = person_page(PersonTab::General, &f, &s, &units);
         return std::ranges::contains(page.controls, person_control(c), &InfoControl::id);
     };
     CHECK(has(PersonControl::PatrolEdit));
@@ -374,7 +401,7 @@ TEST_CASE("while a worker's patrol area is painted, their details page has its t
     f.painting_patrol = true;
     f.patrol_brush = 2;
     f.patrol_zone = 4;
-    const InfoPage page = person_page(PersonTab::General, f, s, units);
+    const InfoPage page = person_page(PersonTab::General, &f, &s, &units);
     const auto at = [&](PersonControl c) { return std::ranges::find(page.controls, person_control(c), &InfoControl::id); };
     REQUIRE(at(PersonControl::PatrolClear) != page.controls.end());
     CHECK(at(PersonControl::PatrolClear) == at(PersonControl::PatrolEdit) + 1); // Beside the patrol button
@@ -396,7 +423,7 @@ TEST_CASE("a person's thoughts to the messages and highlight buttons show whethe
     const InfoUnits units { };
     Park p = sample_park();
     const auto icon = [&](const PersonFacts& f, PersonControl c) {
-        const InfoPage page = person_page(PersonTab::General, f, s, units);
+        const InfoPage page = person_page(PersonTab::General, &f, &s, &units);
         const auto found = std::ranges::find(page.controls, person_control(c), &InfoControl::id);
         REQUIRE(found != page.controls.end());
         CHECK(found->enabled);
@@ -421,7 +448,7 @@ TEST_CASE("a worker's patrol area button is held down while their area is painte
     PersonFacts f = staff(p);
     f.patrol_tiles = 0;
     const auto patrol = [&] {
-        const InfoPage page = person_page(PersonTab::General, f, s, units);
+        const InfoPage page = person_page(PersonTab::General, &f, &s, &units);
         const auto found = std::ranges::find(page.controls, person_control(PersonControl::PatrolEdit), &InfoControl::id);
         REQUIRE(found != page.controls.end());
         return found->value;
@@ -440,15 +467,16 @@ TEST_CASE("a guest's passport shows its stamps, and how many more the gift takes
     s.add("HatName", u"hat");
     const Park p = sample_park();
     PersonFacts f = guest(p);
-    CHECK(person_page(PersonTab::Passport, f, s, { }).note == u"No posts.");
+    const InfoUnits info_units;
+    CHECK(person_page(PersonTab::Passport, &f, &s, &info_units).note == u"No posts.");
 
     f.passport = { .stamps = { { .colour = { 200, 40, 40, 255 }, .x = 0.25f, .y = 0.5f } }, .gift_name = "HatName", .stamps_for_gift = 3, .posts = true };
-    const InfoPage page = person_page(PersonTab::Passport, f, s, { });
+    const InfoPage page = person_page(PersonTab::Passport, &f, &s, &info_units);
     REQUIRE(page.stamps.size() == 1);
     CHECK(page.stamps[0].x == 0.25f);
     CHECK(page.stamps[0].colour.r == 200);
     CHECK(page.note == u"2 more for a hat.");
 
     f.passport.gift = true;
-    CHECK(person_page(PersonTab::Passport, f, s, { }).note == u"Got it.");
+    CHECK(person_page(PersonTab::Passport, &f, &s, &info_units).note == u"Got it.");
 }

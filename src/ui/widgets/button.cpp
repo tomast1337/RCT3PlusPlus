@@ -83,7 +83,7 @@ namespace rct3::ui::widgets
         skin::SkinState look = s;
         if (toggle && s != skin::SkinState::Pressed && s != skin::SkinState::Disabled && core::as_pointer(context.skins.find(skin, skin::SkinState::Down)) == core::as_pointer(context.skins.find(skin, skin::SkinState::Up)))
             look = on ? (hovered() ? skin::SkinState::UpOver : skin::SkinState::Up) : skin::SkinState::Down;
-        skin::draw_skin_state(context.list, context.skins, skin, look, r);
+        skin::draw_skin_state(&context.list, &context.skins, skin, look, r);
 
         // The face looks pushed in while held: what is on it moves by one unit.
         const f32 nudge = s == skin::SkinState::Pressed ? 1.0f : 0.0f;
@@ -96,7 +96,7 @@ namespace rct3::ui::widgets
             const f32 h = std::round(glyph->size()[1] * grow);
             const f32 x = std::round(r.x0 + (r.width() - w) / 2) + nudge;
             const f32 y = std::round(r.y0 + (r.height() - h) / 2) + nudge;
-            skin::draw_skin(context.list, glyph, { x, y, x + w, y + h }, s == skin::SkinState::Disabled ? hex("#ffffff80") : icon_colour);
+            skin::draw_skin(&context.list, glyph, { x, y, x + w, y + h }, s == skin::SkinState::Disabled ? hex("#ffffff80") : icon_colour);
         }
 
         const auto f = text.empty() ? std::nullopt : context.fonts.get(font);
@@ -105,7 +105,7 @@ namespace rct3::ui::widgets
         if (context.list.push_clip(r))
         {
             const Rect box { r.x0 + text_inset.x0 + nudge, r.y0 + text_inset.y0 + nudge, r.x1 - text_inset.x1 + nudge, r.y1 - text_inset.y1 + nudge };
-            draw_text(context.list, *f, text, box, { enabled ? text_colour : disabled_text_colour, Align::Centre, Align::Centre, false });
+            draw_text(&context.list, &*f, text, box, { enabled ? text_colour : disabled_text_colour, Align::Centre, Align::Centre, false });
         }
         context.list.pop_clip();
     }

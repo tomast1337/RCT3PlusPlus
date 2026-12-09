@@ -1304,7 +1304,7 @@ namespace rct3::scene::park
                                 care.hut = tile_point(&g, { hut->col, hut->row });
                             scene->sim.registry.emplace<simulation::HouseCare>(e, std::move(care));
                         }
-                        simulation::import_animals(scene->sim, scene->people.zoo_animals, enclosure_at, [&](const save::model::ZooAnimal& z) { return ui::saved_animal_name(*strings, z); }, *park_model ? (*park_model)->clock.time : 0.0f, scene->people.guests, guests);
+                        simulation::import_animals(scene->sim, scene->people.zoo_animals, enclosure_at, [&](const save::model::ZooAnimal& z) { return ui::saved_animal_name(strings, &z); }, *park_model ? (*park_model)->clock.time : 0.0f, scene->people.guests, guests);
                         simulation::import_dung(scene->sim, scene->people.litter, enclosure_at);
                     }
                     if (!scene->sim.registry.view<const simulation::Animal>().empty())
@@ -1946,8 +1946,8 @@ namespace rct3::scene::park
             scene.desktop->root().add<ui::widgets::MoneyFloaters>(std::string(kMoneyName)).stays_behind = true;
             // Behind the bar, which it hangs from.
             // Under the bar, even while it is dragged.
-            scene.desktop->root().add<ui::screens::park_view::MessageDrawer>(std::string(kMessagesName), skins::message_drawer_style(*palette), *strings).stays_behind = true;
-            auto& tools = scene.desktop->root().add<ui::screens::park_view::ToolRow>(std::string(kToolsName), skins::tool_row_style(*palette), *strings);
+            scene.desktop->root().add<ui::screens::park_view::MessageDrawer>(std::string(kMessagesName), skins::message_drawer_style(palette), strings).stays_behind = true;
+            auto& tools = scene.desktop->root().add<ui::screens::park_view::ToolRow>(std::string(kToolsName), skins::tool_row_style(palette), strings);
             // Only these menu items do anything yet; the rest show faded until their tools exist.
             for (usize t = 0; t < ui::screens::park_view::kParkToolCount; ++t)
             {
@@ -1958,16 +1958,16 @@ namespace rct3::scene::park
                             || entry.item == ui::screens::park_view::ToolItem::SeeThroughGround || entry.item == ui::screens::park_view::ToolItem::AnimalTiles || entry.item == ui::screens::park_view::ToolItem::Grid || entry.item == ui::screens::park_view::ToolItem::Contours || entry.item == ui::screens::park_view::ToolItem::PathHeights || entry.item == ui::screens::park_view::ToolItem::RideHeights || entry.item == ui::screens::park_view::ToolItem::Supports
                             || entry.item == ui::screens::park_view::ToolItem::Options || entry.item == ui::screens::park_view::ToolItem::About || entry.item == ui::screens::park_view::ToolItem::Save || entry.item == ui::screens::park_view::ToolItem::Load || entry.item == ui::screens::park_view::ToolItem::SavedStructures || ui::screens::build::build_list(entry.item) || ui::screens::management::management_topic(entry.item));
             }
-            scene.desktop->root().add<ui::screens::park_view::ParkBar>(std::string(kBarName), skins::park_bar_style(*palette), *strings);
+            scene.desktop->root().add<ui::screens::park_view::ParkBar>(std::string(kBarName), skins::park_bar_style(palette), strings);
             // Both round panels stand over the tool row, as the path and land panels do.
-            ui::screens::info::InfoPanelStyle info = skins::info_panel_style(*palette);
+            ui::screens::info::InfoPanelStyle info = skins::info_panel_style(palette);
             info.raise = skins::kOverToolRow - ui::screens::info::info_panel::kDiscMargin;
             scene.desktop->root().add<ui::screens::info::InfoPanel>(std::string(kInfoName), info);
             ui::screens::info::InfoPanelStyle placing = std::move(info);
             placing.left = true;
             scene.desktop->root().add<ui::screens::info::InfoPanel>(std::string(kDesignPlacingName), placing);
             scene.desktop->root().add<ui::screens::info::InfoPanel>(std::string(kPlacingName), std::move(placing));
-            scene.desktop->root().add<ui::screens::build::FootpathPanel>(std::string(kFootpathPanelName), skins::footpath_panel_style(*palette), *strings);
+            scene.desktop->root().add<ui::screens::build::FootpathPanel>(std::string(kFootpathPanelName), skins::footpath_panel_style(palette), strings);
         }
 
         // ── 9. People and simulation ──
@@ -1983,8 +1983,11 @@ namespace rct3::scene::park
             if (!tutorial)
                 log.warning("tutorial: {}", save::to_string(tutorial.error()));
             else if (*tutorial)
-                scene.desktop->root().add<ui::screens::tutorial::TutorialGuide>(std::string(kGuideName), skins::tutorial_guide_style(*palette), *strings, std::move(**tutorial));
-            scene.desktop->tooltip_style = skins::tooltip_style(*palette);
+            {
+                const auto guide_style = skins::tutorial_guide_style(palette);
+                scene.desktop->root().add<ui::screens::tutorial::TutorialGuide>(std::string(kGuideName), &guide_style, strings, std::move(**tutorial));
+            }
+            scene.desktop->tooltip_style = skins::tooltip_style(palette);
             scene.map = park_map(&scene.grid, world->paths, &world->water, scene.objects, &scene.models, &scene.fitted, &scene.attractions, &scene.rides, &images, install);
             log.info("{}: {} by {} tiles", path->filename().string(), scene.grid.width, scene.grid.height);
             const auto drawn = std::ranges::count_if(scene.levels.steady, [](i8 l) { return l != rct3::park::object::kNotDrawn; }) + std::ranges::count_if(scene.levels.finer, [](i8 l) { return l != rct3::park::object::kNotDrawn; });

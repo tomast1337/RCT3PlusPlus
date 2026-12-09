@@ -72,7 +72,7 @@ namespace rct3::ui::screens::info
         paints_.clear();
         paint_colours_.clear();
         for (widgets::Button* b : tabs_)
-            (void)remove(*b);
+            (void)remove(b);
         tabs_.clear();
         slots_.clear();
         tab_choices_.clear();
@@ -136,7 +136,7 @@ namespace rct3::ui::screens::info
     void InfoPanel::close_choices()
     {
         for (widgets::Button* b : choices_)
-            (void)remove(*b);
+            (void)remove(b);
         choices_.clear();
         choosing_.reset();
     }
@@ -156,7 +156,7 @@ namespace rct3::ui::screens::info
     void InfoPanel::close_palette()
     {
         if (palette_ != nullptr)
-            (void)remove(*palette_);
+            (void)remove(palette_);
         palette_ = nullptr;
         if (painting_ && *painting_ < paints_.size() && paints_[*painting_] != nullptr)
             paints_[*painting_]->held.reset();
@@ -191,11 +191,11 @@ namespace rct3::ui::screens::info
             plot->marker = now;
     }
 
-    void InfoPanel::show_values(const InfoPage& page)
+    void InfoPanel::show_values(const InfoPage* page)
     {
-        for (usize i = 0; i < page.lines.size(); ++i)
+        for (usize i = 0; i < page->lines.size(); ++i)
         {
-            const InfoLine& l = page.lines[i];
+            const InfoLine& l = page->lines[i];
             const auto value = body_->find_as<widgets::Label>(keyed_name(l.name, "value", i));
             if (!value)
                 continue;
@@ -203,15 +203,15 @@ namespace rct3::ui::screens::info
             if (const auto row = std::ranges::find(value_rows_, &*value, &ValueRow::value); row != value_rows_.end())
                 row->fill = std::clamp(l.bar.value_or(0), 0.0f, 1.0f);
         }
-        for (usize i = 0; i < page.controls.size(); ++i)
-            if (const InfoControl& c = page.controls[i]; c.kind == InfoControlKind::Words)
+        for (usize i = 0; i < page->controls.size(); ++i)
+            if (const InfoControl& c = page->controls[i]; c.kind == InfoControlKind::Words)
                 if (const auto label = body_->find_as<widgets::Label>(keyed_name(c.name, "label", i)))
                     label->text = c.label;
         // Placed again, for the values' and the bars' new widths.
         measured_ = false;
     }
 
-    void InfoPanel::show_page(const InfoPage& page)
+    void InfoPanel::show_page(const InfoPage* page)
     {
         // 1. Clear the last page.
         if (painting_page_)
@@ -221,7 +221,7 @@ namespace rct3::ui::screens::info
         menu_ = nullptr;
         controls_.clear();
         while (!body_->children().empty())
-            (void)body_->remove(*body_->children().back());
+            (void)body_->remove(&(*body_->children().back()));
         sections_.clear();
         section_list_ = nullptr;
         value_rows_.clear();
@@ -230,9 +230,9 @@ namespace rct3::ui::screens::info
         measured_ = false;
 
         // 2. What the page is drawn on, and its title.
-        paper_ = !page.bare && (!page.lines.empty() || !page.note.empty() || !page.stamps.empty() || !page.graph.empty() || !page.controls.empty());
+        paper_ = !page->bare && (!page->lines.empty() || !page->note.empty() || !page->stamps.empty() || !page->graph.empty() || !page->controls.empty());
         // Toggles with pictures, a task's, sit on the stripes as lines do.
-        striped_ = !page.lines.empty() || std::ranges::any_of(page.controls, [](const InfoControl& c) { return c.kind == InfoControlKind::Tick && !c.icon.empty(); });
+        striped_ = !page->lines.empty() || std::ranges::any_of(page->controls, [](const InfoControl& c) { return c.kind == InfoControlKind::Tick && !c.icon.empty(); });
         const Color ink = paper_ ? style_.paper_text_colour : style_.text_colour;
         f32 y = 0;
         const auto line = [&](std::string name, const std::u16string& text, f32 x, f32 width, font::FontRole font) -> widgets::Label& {
@@ -241,43 +241,43 @@ namespace rct3::ui::screens::info
             l.style.colour = ink;
             return l;
         };
-        title_->text = page.title;
+        title_->text = page->title;
 
         // 3. The heading.
-        if (!page.heading.empty())
+        if (!page->heading.empty())
         {
-            line("heading", page.heading, 0, info_panel::kPageWidth, font::FontRole::Small);
+            line("heading", page->heading, 0, info_panel::kPageWidth, font::FontRole::Small);
             y += info_panel::kLineHeight;
         }
 
         // 4. The sections: a list to pick from, or their names across the page.
-        if (page.sections.size() > 1 && page.section_list)
+        if (page->sections.size() > 1 && page->section_list)
         {
             widgets::Dropdown& d = body_->add<widgets::Dropdown>("sections", style_.dropdown);
-            d.items = page.sections;
-            d.select(page.section);
-            d.placement = top_left(0, y, page.width > 0 ? page.width : info_panel::kPageWidth, info_panel::kControlHeight); // Across the page
+            d.items = page->sections;
+            d.select(page->section);
+            d.placement = top_left(0, y, page->width > 0 ? page->width : info_panel::kPageWidth, info_panel::kControlHeight); // Across the page
             section_list_ = &d;
             y += info_panel::kControlHeight + 2;
         }
-        else if (page.sections.size() > 1)
+        else if (page->sections.size() > 1)
         {
             // Each as wide as its share of the letters, so long names keep their room.
             usize letters = 0;
-            for (const std::u16string& s : page.sections)
+            for (const std::u16string& s : page->sections)
                 letters += s.size() + 1;
             f32 x = 0;
-            for (usize i = 0; i < page.sections.size(); ++i)
+            for (usize i = 0; i < page->sections.size(); ++i)
             {
-                const f32 width = std::floor(info_panel::kPageWidth * static_cast<f32>(page.sections[i].size() + 1) / static_cast<f32>(letters));
+                const f32 width = std::floor(info_panel::kPageWidth * static_cast<f32>(page->sections[i].size() + 1) / static_cast<f32>(letters));
                 // Plain words: the shown one stands out by its colour.
                 widgets::Button& b = body_->add<widgets::Button>(std::format("section{}", i), std::string { });
-                b.text = page.sections[i];
+                b.text = page->sections[i];
                 b.font = font::FontRole::Tiny;
                 if (paper_)
-                    b.text_colour = i == page.section ? ink : style_.coded.band;
+                    b.text_colour = i == page->section ? ink : style_.coded.band;
                 else
-                    b.text_colour = i == page.section ? style_.picked_section_colour : style_.section_colour;
+                    b.text_colour = i == page->section ? style_.picked_section_colour : style_.section_colour;
                 b.placement = top_left(x, y, width, info_panel::kSectionHeight);
                 x += width;
                 sections_.push_back(&b);
@@ -291,7 +291,7 @@ namespace rct3::ui::screens::info
             bool right = false; // Whether the row has a half line on its left, waiting for one on its right
             for (usize i = from; i < to; ++i)
             {
-                const InfoLine& l = page.lines[i];
+                const InfoLine& l = page->lines[i];
                 if (l.half)
                 {
                     // The right column stops short of the page's end, where the ring's tabs reach over it.
@@ -342,21 +342,21 @@ namespace rct3::ui::screens::info
             }
             if (right)
                 y += info_panel::kLineHeight;
-            if (!page.note.empty() && to == page.lines.size())
+            if (!page->note.empty() && to == page->lines.size())
             {
-                line("note", page.note, 0, info_panel::kPageWidth, font::FontRole::Small);
+                line("note", page->note, 0, info_panel::kPageWidth, font::FontRole::Small);
                 y += info_panel::kLineHeight;
             }
         };
 
         // 6. A passport's stamps, each where it fell on the page, across the page clear of the ring's tabs.
-        if (!page.stamps.empty())
+        if (!page->stamps.empty())
         {
             const f32 across = info_panel::kPageWidth - info_panel::kRingReach - info_panel::kStampSize;
             const f32 down = info_panel::kStampPage - info_panel::kStampSize;
-            for (usize i = 0; i < page.stamps.size(); ++i)
+            for (usize i = 0; i < page->stamps.size(); ++i)
             {
-                const InfoStamp& s = page.stamps[i];
+                const InfoStamp& s = page->stamps[i];
                 widgets::Panel& stamp = body_->add<widgets::Panel>(std::format("{}_{}", style_.stamp, i), style_.stamp);
                 stamp.tint = s.colour;
                 stamp.placement = top_left(std::clamp(s.x, 0.0f, 1.0f) * across, y + std::clamp(s.y, 0.0f, 1.0f) * down, info_panel::kStampSize, info_panel::kStampSize);
@@ -365,36 +365,36 @@ namespace rct3::ui::screens::info
         }
 
         // 7. The lines before the controls.
-        const usize split = std::min(page.controls_after.value_or(page.lines.size()), page.lines.size());
+        const usize split = std::min(page->controls_after.value_or(page->lines.size()), page->lines.size());
         lines(0, split);
 
         // 8. The graph.
-        if (!page.graph.empty())
+        if (!page->graph.empty())
         {
             widgets::LinePlot& plot = body_->add<widgets::LinePlot>("graph");
-            const f32 left = page.graph_axis.empty() ? 0 : info_panel::kAxisWidth;
-            const f32 plot_width = info_panel::kPageWidth - left - (page.graph_axis.empty() ? 0 : info_panel::kRingReach);
-            const f32 plot_height = page.graph_axis.empty() ? info_panel::kPlotHeight : info_panel::kAxisPlotHeight;
-            if (!page.graph_axis.empty())
+            const f32 left = page->graph_axis.empty() ? 0 : info_panel::kAxisWidth;
+            const f32 plot_width = info_panel::kPageWidth - left - (page->graph_axis.empty() ? 0 : info_panel::kRingReach);
+            const f32 plot_height = page->graph_axis.empty() ? info_panel::kPlotHeight : info_panel::kAxisPlotHeight;
+            if (!page->graph_axis.empty())
                 y += info_panel::kLineHeight / 2; // Room for the top number's upper half
             plot.placement = top_left(left, y, plot_width, plot_height);
-            for (usize i = 0; i < page.graph_axis.size(); ++i)
+            for (usize i = 0; i < page->graph_axis.size(); ++i)
             {
                 // Each number centred on its height up the plot.
-                const f32 at = page.graph_axis.size() > 1 ? plot_height * static_cast<f32>(i) / static_cast<f32>(page.graph_axis.size() - 1) : 0;
-                widgets::Label& n = line(std::format("axis{}", i), page.graph_axis[i], 0, left - info_panel::kPairGap, font::FontRole::Tiny);
+                const f32 at = page->graph_axis.size() > 1 ? plot_height * static_cast<f32>(i) / static_cast<f32>(page->graph_axis.size() - 1) : 0;
+                widgets::Label& n = line(std::format("axis{}", i), page->graph_axis[i], 0, left - info_panel::kPairGap, font::FontRole::Tiny);
                 n.placement = top_left(0, y + at - info_panel::kLineHeight / 2, left - info_panel::kPairGap, info_panel::kLineHeight);
                 n.style.horizontal = Align::End;
                 n.style.vertical = Align::Centre;
             }
-            plot.marker = page.graph_now;
+            plot.marker = page->graph_now;
             // Across the longest series, shown or not, so the marks stay put as series are ticked.
-            for (const InfoSeries& series : page.graph)
+            for (const InfoSeries& series : page->graph)
                 plot.slots = std::max(plot.slots, series.values.size());
             // The marks along the bottom, their words just inside it, centred on them.
-            for (usize i = 0; i < page.graph_ticks.size(); ++i)
+            for (usize i = 0; i < page->graph_ticks.size(); ++i)
             {
-                const InfoTick& t = page.graph_ticks[i];
+                const InfoTick& t = page->graph_ticks[i];
                 plot.ticks.push_back({ t.back, !t.label.empty() });
                 if (t.label.empty())
                     continue;
@@ -406,20 +406,20 @@ namespace rct3::ui::screens::info
                 word.style.horizontal = Align::Centre;
                 word.style.vertical = Align::End;
             }
-            const f32 width = std::floor(info_panel::kPageWidth / static_cast<f32>(page.graph.size()));
+            const f32 width = std::floor(info_panel::kPageWidth / static_cast<f32>(page->graph.size()));
             y += plot_height + 1;
-            for (usize i = 0; i < page.graph.size(); ++i)
+            for (usize i = 0; i < page->graph.size(); ++i)
             {
                 const Color colour = series_colour(i);
-                if (page.graph[i].shown)
-                    plot.series.push_back({ .values = page.graph[i].values, .colour = colour, .full = page.graph[i].full, .centred = page.graph[i].centred });
-                if (!page.graph_axis.empty())
+                if (page->graph[i].shown)
+                    plot.series.push_back({ .values = page->graph[i].values, .colour = colour, .full = page->graph[i].full, .centred = page->graph[i].centred });
+                if (!page->graph_axis.empty())
                     continue;
-                widgets::Label& name = body_->add<widgets::Label>(keyed_name(page.graph[i].key, page.graph[i].key.empty() ? "series" : "", i), page.graph[i].name, font::FontRole::Small);
+                widgets::Label& name = body_->add<widgets::Label>(keyed_name(page->graph[i].key, page->graph[i].key.empty() ? "series" : "", i), page->graph[i].name, font::FontRole::Small);
                 name.placement = top_left(width * static_cast<f32>(i), y, width, info_panel::kLineHeight);
                 name.style.colour = colour;
             }
-            if (page.graph_axis.empty())
+            if (page->graph_axis.empty())
                 y += info_panel::kLineHeight;
             else
                 y += info_panel::kLineHeight / 2; // Room for the lowest number's lower half
@@ -427,10 +427,10 @@ namespace rct3::ui::screens::info
 
         // 9. The controls go in rows under the rest, down the page's left or, for those that ask, down its right half.
         std::array<f32, 2> bottom { y, y };
-        for (usize i = 0; i < page.controls.size(); ++i)
+        for (usize i = 0; i < page->controls.size(); ++i)
         {
             // 1. Its row, and its label.
-            const InfoControl& c = page.controls[i];
+            const InfoControl& c = page->controls[i];
             const auto column = static_cast<usize>(std::clamp(c.column, 0, 1));
             const bool big = c.kind == InfoControlKind::Paint || !c.icon.empty();
             const bool toggle = c.kind == InfoControlKind::Tick && !c.icon.empty();
@@ -554,21 +554,21 @@ namespace rct3::ui::screens::info
         y = std::max(bottom[0], bottom[1]);
 
         // 10. The lines after the controls.
-        if (split < page.lines.size())
-            lines(split, page.lines.size());
+        if (split < page->lines.size())
+            lines(split, page->lines.size());
 
         // 11. A stall's menu.
-        if (page.menu)
+        if (page->menu)
         {
-            menu_ = &body_->add<StallMenu>("StallMenu", style_.menu, *page.menu);
-            menu_->placement = top_left(0, y, page.width > 0 ? page.width : info_panel::kPageWidth, page.menu_height);
+            menu_ = &body_->add<StallMenu>("StallMenu", style_.menu, *page->menu);
+            menu_->placement = top_left(0, y, page->width > 0 ? page->width : info_panel::kPageWidth, page->menu_height);
             menu_->scroll_to(scrolled);
-            y += page.menu_height;
+            y += page->menu_height;
             // Its pots open the colours as the page's own do.
             for (const auto& [line, pot] : menu_->pots())
             {
                 InfoControl c;
-                c.id = page.menu->ids[std::to_underlying(MenuAction::Colour)] + static_cast<i32>(line);
+                c.id = page->menu->ids[std::to_underlying(MenuAction::Colour)] + static_cast<i32>(line);
                 c.kind = InfoControlKind::Paint;
                 c.paints = pot->colours;
                 controls_.push_back({ .control = std::move(c), .widget = pot });
@@ -577,7 +577,7 @@ namespace rct3::ui::screens::info
 
         // 12. The page's size and scroll. Shown again, as it is as the park runs, the page stays where it was
         // scrolled to while it still reaches.
-        page_width_ = page.width > 0 ? page.width : info_panel::kPageWidth;
+        page_width_ = page->width > 0 ? page->width : info_panel::kPageWidth;
         bar_->content = y;
         bar_->visible = info_panel::kBodyView;
         bar_->clamp();
@@ -593,7 +593,7 @@ namespace rct3::ui::screens::info
     {
         const f32 gap = info_panel::kPairGap;
         // shortcut: without the fonts a label is guessed at 6 units a letter; they are measured on the next update.
-        const auto needs = [&](const std::u16string& text) { return text.empty() ? 0.0f : (font ? std::ceil(text_width(*font, text)) : 6.0f * static_cast<f32>(text.size())) + 2 * gap; };
+        const auto needs = [&](const std::u16string& text) { return text.empty() ? 0.0f : (font ? std::ceil(text_width(&*font, text)) : 6.0f * static_cast<f32>(text.size())) + 2 * gap; };
         const bool halves = std::ranges::any_of(control_rows_, [](const ControlRow& r) { return r.column == 1; });
         // The ring's tabs reach over the page's right end, and the scroll bar, when shown, sits before them.
         const f32 end = page_width_ - info_panel::kRingReach - (static_cast<const Widget&>(*bar_).visible ? bar_->style().thickness + 2 * info_panel::kScrollGap : 0);
@@ -833,7 +833,7 @@ namespace rct3::ui::screens::info
         if (painting_ && palette_ != nullptr)
         {
             // Above its tab, as near the tab's middle as the screen allows.
-            const Point size = widgets::ColourPalette::size(style_.palette, palette_->count(), style_.palette_columns);
+            const Point size = widgets::ColourPalette::size(&style_.palette, palette_->count(), style_.palette_columns);
             const Point tab = tab_offset(slots_[*painting_]);
             const f32 m = info_panel::kScreenMargin;
             const f32 x = std::clamp(middle.x + tab.x - size.x / 2, m, std::max(m, r.width() - m - size.x));
@@ -843,7 +843,7 @@ namespace rct3::ui::screens::info
         if (painting_page_ && palette_ != nullptr)
         {
             // Above the strip, over its pots.
-            const Point size = widgets::ColourPalette::size(style_.palette, palette_->count(), style_.palette_columns);
+            const Point size = widgets::ColourPalette::size(&style_.palette, palette_->count(), style_.palette_columns);
             const Rect pots = controls_[*painting_page_].widget->rect();
             const f32 m = info_panel::kScreenMargin;
             const f32 x = std::clamp((pots.x0 + pots.x1) / 2 - r.x0 - size.x / 2, m, std::max(m, r.width() - m - size.x));
@@ -1016,12 +1016,12 @@ namespace rct3::ui::screens::info
     void InfoPanel::draw(DrawContext& context) const
     {
         if (style_.look == PanelLook::Coded || style_.left)
-            draw_coded(context.list);
+            draw_coded(&context.list);
         else
-            draw_skins(context);
+            draw_skins(&context);
     }
 
-    void InfoPanel::draw_coded(DrawList& list) const
+    void InfoPanel::draw_coded(DrawList* list) const
     {
         const CodedInfoPanel& c = style_.coded;
         const auto shifted = [](Rect r, f32 by) { return Rect { r.x0 + by, r.y0 + by, r.x1 + by, r.y1 + by }; };
@@ -1033,7 +1033,10 @@ namespace rct3::ui::screens::info
             out.bottom = bottom;
             return out;
         };
-        const auto plain = [&](Rect r, Corners corners, Color colour) { list.shape(shape(r, corners, colour, colour)); };
+        const auto plain = [&](Rect r, Corners corners, Color colour) {
+            const Shape filled = shape(r, corners, colour, colour);
+            list->shape(&filled);
+        };
 
         if (strip_shown())
         {
@@ -1103,27 +1106,27 @@ namespace rct3::ui::screens::info
             plain(style_.left ? Rect { d.x0 + half, d.y0, d.x1, d.y0 + c.band_height } : Rect { d.x0, d.y0, d.x0 + half, d.y0 + c.band_height }, { }, c.band);
         Shape rim = shape(d, round_corners(half), c.disc, c.disc);
         rim.ring = c.rim;
-        list.shape(rim);
+        list->shape(&rim);
         const Rect back { d.x0 + c.rim, d.y0 + c.rim, d.x1 - c.rim, d.y1 - c.rim };
         plain(back, round_corners(back.width() / 2), c.view_back);
         if (view_ != 0)
-            list.disc_image(view(), view_, { 0, 0, 1, 1 });
+            list->disc_image(view(), view_, { 0, 0, 1, 1 });
     }
 
-    void InfoPanel::draw_skins(DrawContext& context) const
+    void InfoPanel::draw_skins(DrawContext* context) const
     {
-        const auto skin = [&](const std::string& name) { return name.empty() ? std::nullopt : context.skins.find(name); };
+        const auto skin = [&](const std::string& name) { return name.empty() ? std::nullopt : context->skins.find(name); };
         if (strip_shown())
-            skin::draw_skin(context.list, skin(style_.strip), strip());
+            skin::draw_skin(&context->list, skin(style_.strip), strip());
         const Rect d = disc();
         const Rect shade { d.x0 + info_panel::kShadowOffset, d.y0 + info_panel::kShadowOffset, d.x1 + info_panel::kShadowOffset, d.y1 + info_panel::kShadowOffset };
-        skin::draw_skin(context.list, skin(style_.shadow), shade);
-        skin::draw_skin(context.list, skin(style_.rim_shadow), shade);
-        skin::draw_skin(context.list, skin(style_.disc), d);
+        skin::draw_skin(&context->list, skin(style_.shadow), shade);
+        skin::draw_skin(&context->list, skin(style_.rim_shadow), shade);
+        skin::draw_skin(&context->list, skin(style_.disc), d);
         if (view_ != 0)
-            context.list.disc_image(view(), view_, { 0, 0, 1, 1 });
-        skin::draw_skin(context.list, skin(style_.glass), d, { 255, 255, 255, static_cast<u8>(std::lround(style_.glass_alpha * 255)) });
-        skin::draw_skin(context.list, skin(style_.rim), d);
+            context->list.disc_image(view(), view_, { 0, 0, 1, 1 });
+        skin::draw_skin(&context->list, skin(style_.glass), d, { 255, 255, 255, static_cast<u8>(std::lround(style_.glass_alpha * 255)) });
+        skin::draw_skin(&context->list, skin(style_.rim), d);
     }
 
 } // namespace rct3::ui::screens::info

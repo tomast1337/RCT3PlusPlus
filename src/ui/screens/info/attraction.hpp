@@ -89,20 +89,20 @@ namespace rct3::ui::screens::info
     /// The tabs of an attraction of `kind` in the state `state`, in the order of their slots.
     [[nodiscard]] std::vector<AttractionTabInfo> attraction_tabs(AttractionKind kind, save::model::AttractionState state);
 
-    [[nodiscard]] AttractionKind attraction_kind(const save::model::Ride& ride);
+    [[nodiscard]] AttractionKind attraction_kind(const save::model::Ride* ride);
 
     /// The attraction's name as the player sees it: the name they gave it, a named string, or the name of its
     /// kind and its number.
-    [[nodiscard]] std::u16string attraction_name(const save::model::AttractionCommon& attraction, const StringTable& strings);
+    [[nodiscard]] std::u16string attraction_name(const save::model::AttractionCommon* attraction, const StringTable* strings);
 
     /// Open, testing, closed or broken down, in words.
-    [[nodiscard]] std::u16string attraction_status(const save::model::AttractionCommon& attraction, const StringTable& strings);
+    [[nodiscard]] std::u16string attraction_status(const save::model::AttractionCommon* attraction, const StringTable* strings);
 
     /// The text key naming how a ride has broken down; empty past the kinds known.
     [[nodiscard]] std::string_view breakdown_key(save::model::BreakdownKind kind);
 
     /// The word for a rating of `value` (excitement, intensity or nausea): low, medium, high and so on.
-    [[nodiscard]] std::u16string rating_word(f32 value, const StringTable& strings);
+    [[nodiscard]] std::u16string rating_word(f32 value, const StringTable* strings);
 
     enum class DistanceUnits : u8
     {
@@ -288,7 +288,7 @@ namespace rct3::ui::screens::info
 
     /// The tricks the player may put in `show`, by place in its tricks: not the first, which the performers do
     /// between shows, nor hidden ones, nor ones not yet offered or researched.
-    [[nodiscard]] std::vector<u32> show_offers(const save::model::RideShow& show);
+    [[nodiscard]] std::vector<u32> show_offers(const save::model::RideShow* show);
 
     /// The id of `control` on a page, and of the control for item `item` in a family.
     [[nodiscard]] constexpr i32 control_id(AttractionControl control, usize item = 0)
@@ -331,16 +331,16 @@ namespace rct3::ui::screens::info
     /// The page of `tab`, at `section` when the page has several.
     /// Where on `ride`'s graph to mark its first train, `lap_to_go` samples from the end of its lap, as
     /// InfoPage::graph_now; none before the part of its lap the graph keeps.
-    [[nodiscard]] std::optional<f32> graph_marker(const save::model::Ride& ride, std::optional<usize> lap_to_go);
+    [[nodiscard]] std::optional<f32> graph_marker(const save::model::Ride* ride, std::optional<usize> lap_to_go);
 
-    [[nodiscard]] InfoPage attraction_page(AttractionTab tab, const AttractionFacts& facts, const StringTable& strings, const InfoUnits& units, usize section = 0);
+    [[nodiscard]] InfoPage attraction_page(AttractionTab tab, const AttractionFacts* facts, const StringTable* strings, const InfoUnits* units, usize section = 0);
 
     /// The latest of the thoughts `all` on `page`, newest first, as many as it has room for, each with its mood's face.
-    void add_thoughts(InfoPage& page, std::span<const save::model::ThoughtEntry> all, const StringTable& strings);
+    void add_thoughts(InfoPage* page, std::span<const save::model::ThoughtEntry> all, const StringTable* strings);
 
     /// What a saved design's browser says of it, worded as a ride's results are: the ground it covers, its
     /// price, its ratings when it was rated and its test results when it was tested.
-    [[nodiscard]] std::vector<InfoLine> design_lines(const save::model::DesignSummary& design, const StringTable& strings, const InfoUnits& units);
+    [[nodiscard]] std::vector<InfoLine> design_lines(const save::model::DesignSummary* design, const StringTable* strings, const InfoUnits* units);
 
     /// A state the open-or-close tab offers.
     struct StateChoice

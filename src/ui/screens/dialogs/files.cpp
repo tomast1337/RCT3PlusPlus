@@ -118,25 +118,25 @@ namespace rct3::ui::screens::dialogs
     class FileDialog::Row : public Widget
     {
     public:
-        Row(std::string name, const FileDialogStyle& style, std::u16string shown)
+        Row(std::string name, const FileDialogStyle* style, std::u16string shown)
             : Widget(std::move(name))
-            , style_(style)
+            , style_(*style)
         {
             box = &add<widgets::EditBox>("name", std::move(shown));
             box->skin = { };
-            box->focused_skin = style.name_box_focused;
-            box->font = style.font;
-            box->max_length = style.rename_length;
+            box->focused_skin = style->name_box_focused;
+            box->font = style->font;
+            box->max_length = style->rename_length;
             box->padding.y0 = 0; // The box is only as tall as the text
             box->padding.y1 = 0;
             box->allowed = name_characters();
-            box->placement = top_left(style.name_box_rect.x0, style.name_box_rect.y0, style.name_box_rect.width(), style.name_box_rect.height());
+            box->placement = top_left(style->name_box_rect.x0, style->name_box_rect.y0, style->name_box_rect.width(), style->name_box_rect.height());
             for (usize i = 0; i < lines.size(); ++i)
             {
-                widgets::Label& l = add<widgets::Label>(std::format("line{}", i), std::u16string { }, style.font);
-                l.style.colour = style.line_colour;
+                widgets::Label& l = add<widgets::Label>(std::format("line{}", i), std::u16string { }, style->font);
+                l.style.colour = style->line_colour;
                 l.style.vertical = Align::Centre;
-                l.placement = top_left(style.lines_x, style.lines_top + static_cast<f32>(i) * (style.line_height - 4), style.lines_width, style.line_height - 4);
+                l.placement = top_left(style->lines_x, style->lines_top + static_cast<f32>(i) * (style->line_height - 4), style->lines_width, style->line_height - 4);
                 labels[i] = &l;
             }
             set_lines({ std::u16string(kUnread), { }, { } });
@@ -182,7 +182,7 @@ namespace rct3::ui::screens::dialogs
                 context.list.fill(r, style_.selected_colour);
             const Rect& p = style_.picture;
             const Rect frame { r.x0 + p.x0, r.y0 + p.y0, r.x0 + p.x1, r.y0 + p.y1 };
-            skin::draw_skin(context.list, context.skins.find(style_.border), frame);
+            skin::draw_skin(&context.list, context.skins.find(style_.border), frame);
             if (picture != 0)
             {
                 const f32 i = style_.picture_inset;
@@ -195,62 +195,62 @@ namespace rct3::ui::screens::dialogs
         i32 clicks_ = 0;
     };
 
-    FileDialog::FileDialog(std::string name, const FileDialogStyle& style, const StringTable& strings, FileDialogMode mode, bool twelve_hour)
-        : widgets::Window(std::move(name), style.window, style.width + style.window.content_inset.x0 + style.window.content_inset.x1, style.height + style.window.content_inset.y0 + style.window.content_inset.y1)
-        , style_(style)
-        , strings_(strings)
+    FileDialog::FileDialog(std::string name, const FileDialogStyle* style, const StringTable* strings, FileDialogMode mode, bool twelve_hour)
+        : widgets::Window(std::move(name), style->window, style->width + style->window.content_inset.x0 + style->window.content_inset.x1, style->height + style->window.content_inset.y0 + style->window.content_inset.y1)
+        , style_(*style)
+        , strings_(*strings)
         , mode_(mode)
         , twelve_hour_(twelve_hour)
     {
         const bool saving = mode == FileDialogMode::Save;
-        const Rect& in = style.window.content_inset;
-        placement = centred(style.width + in.x0 + in.x1, style.height + in.y0 + in.y1);
+        const Rect& in = style->window.content_inset;
+        placement = centred(style->width + in.x0 + in.x1, style->height + in.y0 + in.y1);
         title = text(saving ? kSaveTitle : kLoadTitle);
-        icon = saving ? style.save_icon : style.load_icon;
+        icon = saving ? style->save_icon : style->load_icon;
 
-        const f32 buttons_y = style.height - style.bottom - style.button_size;
+        const f32 buttons_y = style->height - style->bottom - style->button_size;
         const auto button = [&](std::string id, const std::string& icon_skin, usize slot, std::string_view tip) -> widgets::Button& {
-            widgets::Button& b = content().add<widgets::Button>(std::move(id), style.button, icon_skin);
-            b.placement = top_left(style.button_x.at(slot), buttons_y, style.button_size, style.button_size);
+            widgets::Button& b = content().add<widgets::Button>(std::move(id), style->button, icon_skin);
+            b.placement = top_left(style->button_x.at(slot), buttons_y, style->button_size, style->button_size);
             b.tooltip = text(tip);
             return b;
         };
-        open_ = &button("open", saving ? style.save_icon : style.load_icon, 0, saving ? kSaveTip : kOpenTip);
-        cancel_ = &button("cancel", style.cancel_icon, 1, kCancelTip);
-        delete_ = &button("delete", style.delete_icon, 2, { });
+        open_ = &button("open", saving ? style->save_icon : style->load_icon, 0, saving ? kSaveTip : kOpenTip);
+        cancel_ = &button("cancel", style->cancel_icon, 1, kCancelTip);
+        delete_ = &button("delete", style->delete_icon, 2, { });
         default_button = open_;
         cancel_button = cancel_;
 
-        hover_ = &content().add<widgets::Label>("hover", std::u16string { }, style.font);
-        hover_->style.colour = style.line_colour;
+        hover_ = &content().add<widgets::Label>("hover", std::u16string { }, style->font);
+        hover_->style.colour = style->line_colour;
         hover_->style.vertical = Align::Centre;
-        hover_->placement = top_left(style.line_x, buttons_y + (style.button_size - style.line_height) / 2, style.button_x[0] - style.line_x, style.line_height);
+        hover_->placement = top_left(style->line_x, buttons_y + (style->button_size - style->line_height) / 2, style->button_x[0] - style->line_x, style->line_height);
 
-        const f32 status_y = buttons_y - style.gap - style.line_height;
-        status_ = &content().add<widgets::Label>("status", std::u16string { }, style.font);
-        status_->style.colour = style.text_colour;
+        const f32 status_y = buttons_y - style->gap - style->line_height;
+        status_ = &content().add<widgets::Label>("status", std::u16string { }, style->font);
+        status_->style.colour = style->text_colour;
         status_->style.vertical = Align::Centre;
-        status_->placement = top_left(style.line_x, status_y, style.list_right - style.line_x, style.line_height);
+        status_->placement = top_left(style->line_x, status_y, style->list_right - style->line_x, style->line_height);
 
-        f32 list_bottom = status_y - style.gap;
+        f32 list_bottom = status_y - style->gap;
         if (saving)
         {
-            const f32 box_y = status_y - style.gap - style.line_height;
+            const f32 box_y = status_y - style->gap - style->line_height;
             name_box_ = &content().add<widgets::EditBox>("file_name");
-            name_box_->skin = style.name_box;
-            name_box_->focused_skin = style.name_box_focused;
-            name_box_->font = style.font;
-            name_box_->max_length = style.name_length;
+            name_box_->skin = style->name_box;
+            name_box_->focused_skin = style->name_box_focused;
+            name_box_->font = style->font;
+            name_box_->max_length = style->name_length;
             name_box_->allowed = name_characters();
             name_box_->tooltip = text(kNameTip);
-            name_box_->placement = top_left(style.list_x, box_y, style.list_right - style.list_x, style.line_height);
-            list_bottom = box_y - style.gap;
+            name_box_->placement = top_left(style->list_x, box_y, style->list_right - style->list_x, style->line_height);
+            list_bottom = box_y - style->gap;
         }
 
-        auto& border = content().add<widgets::Panel>("list_border", style.border);
-        border.placement = top_left(style.list_x, style.list_top, style.list_right - style.list_x, list_bottom - style.list_top);
-        list_ = &content().add<widgets::ScrollArea>("list", style.scroll);
-        list_->placement = top_left(style.list_x + 1, style.list_top + 1, style.list_right - style.list_x - 2, list_bottom - style.list_top - 2);
+        auto& border = content().add<widgets::Panel>("list_border", style->border);
+        border.placement = top_left(style->list_x, style->list_top, style->list_right - style->list_x, list_bottom - style->list_top);
+        list_ = &content().add<widgets::ScrollArea>("list", style->scroll);
+        list_->placement = top_left(style->list_x + 1, style->list_top + 1, style->list_right - style->list_x - 2, list_bottom - style->list_top - 2);
     }
 
     std::u16string FileDialog::text(std::string_view key) const
@@ -261,7 +261,7 @@ namespace rct3::ui::screens::dialogs
     void FileDialog::set_files(std::vector<std::u16string> files, std::vector<bool> kept)
     {
         for (Row* row : rows_)
-            list_->content().remove(*row);
+            list_->content().remove(row);
         rows_.clear();
         files_ = std::move(files);
         read_.assign(files_.size(), false);
@@ -272,7 +272,7 @@ namespace rct3::ui::screens::dialogs
         renaming_.reset();
         for (usize i = 0; i < files_.size(); ++i)
         {
-            Row& row = list_->content().add<Row>(std::format("row{}", i), style_, shown_file_name(files_[i]));
+            Row& row = list_->content().add<Row>(std::format("row{}", i), &style_, shown_file_name(files_[i]));
             row.placement = top_left(0, static_cast<f32>(i) * style_.row_height, style_.row_width, style_.row_height);
             row.tooltip = text(kListTip);
             row.box->tooltip = text(kNameTip);
@@ -296,13 +296,13 @@ namespace rct3::ui::screens::dialogs
             open_->enabled = can;
     }
 
-    void FileDialog::set_summary(usize index, const std::optional<save::SaveSummary>& summary, TextureId picture)
+    void FileDialog::set_summary(usize index, std::optional<const save::SaveSummary&> summary, TextureId picture)
     {
         if (index >= rows_.size())
             return;
         Row& row = *rows_[index];
         row.picture = picture;
-        row.set_lines(summary ? save_lines(strings_, *summary, twelve_hour_) : std::array<std::u16string, 3> { });
+        row.set_lines(summary ? save_lines(&strings_, &*summary, twelve_hour_) : std::array<std::u16string, 3> { });
         read_[index] = true;
         if (std::ranges::all_of(read_, [](bool r) { return r; }))
             since_complete_ = units::Seconds { };
@@ -398,7 +398,7 @@ namespace rct3::ui::screens::dialogs
             buttons.push_back({ text(kOk), style_.question.confirm_icon });
         else
             buttons = { { text(kYes), style_.question.confirm_icon }, { text(kNo), style_.question.cancel_icon } };
-        question_ = &parent()->add<widgets::QuestionBox>(std::string(kQuestionName), style_.question, std::move(message), buttons);
+        question_ = &parent()->add<widgets::QuestionBox>(std::string(kQuestionName), &style_.question, std::move(message), buttons);
         asking_ = asking;
     }
 

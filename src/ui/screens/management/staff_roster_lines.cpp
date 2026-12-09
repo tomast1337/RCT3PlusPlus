@@ -31,28 +31,28 @@ namespace rct3::ui::screens::management
         return rank >= kRosterJobs.size() || (jobs & (1u << rank)) != 0;
     }
 
-    std::vector<RosterLine> roster_lines(const ManagementFacts& facts, const StringTable& strings, RosterJobs jobs, RosterSort sort)
+    std::vector<RosterLine> roster_lines(const ManagementFacts* facts, const StringTable* strings, RosterJobs jobs, RosterSort sort)
     {
         std::vector<RosterLine> lines;
-        if (facts.people == nullptr)
+        if (facts->people == nullptr)
             return lines;
-        for (usize i = 0; i < facts.people->staff.size(); ++i)
+        for (usize i = 0; i < facts->people->staff.size(); ++i)
         {
-            const save::model::Staff& s = facts.people->staff[i];
+            const save::model::Staff& s = facts->people->staff[i];
             if (!shows_job(jobs, s.kind))
                 continue;
-            const info::PersonFacts person { .staff = &s, .people = facts.people, .rides = facts.rides };
+            const info::PersonFacts person { .staff = &s, .people = facts->people, .rides = facts->rides };
             simulation::Staff pay { .role = simulation::staff::staff_role(s.kind), .training = s.training };
             simulation::staff::set_wage_level(pay, s.wage_level);
-            const StaffLook look = i < facts.staff_looks.size() ? facts.staff_looks[i] : StaffLook { };
+            const StaffLook look = i < facts->staff_looks.size() ? facts->staff_looks[i] : StaffLook { };
             // Staff a scenario starts with were hired before its calendar began: they show its first day.
-            const save::model::CalendarDate hired = save::model::GameClock::date_at(s.person.start_time, facts.zero_time);
+            const save::model::CalendarDate hired = save::model::GameClock::date_at(s.person.start_time, facts->zero_time);
             lines.push_back(
                 {
                     .index = i,
                     .kind = s.kind,
-                    .name = info::person_name(person, strings),
-                    .doing = info::person_doing(person, strings),
+                    .name = info::person_name(&person, strings),
+                    .doing = info::person_doing(&person, strings),
                     .mood = happiness_mood(s.happiness),
                     .happiness = s.happiness,
                     .laziness = s.laziness,

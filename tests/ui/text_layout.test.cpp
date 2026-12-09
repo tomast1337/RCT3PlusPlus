@@ -21,7 +21,7 @@ namespace
         f.glyphs.push_back({ u'-', 1, 0, { 0, 0, 0.1f, 0.1f }, { 0, 0 }, 0 });
         f.glyphs.push_back({ u' ', 0.5f, 0, { 0, 1, 0, 1 }, { 0, 0 }, 0 });
         const std::array<Font::Page, 1> pages = { { { 3, 100, 100 } } };
-        return Font::from(f, pages);
+        return Font::from(&f, pages);
     }
 
     std::vector<std::u16string_view> texts(const std::vector<TextLine>& lines)
@@ -36,33 +36,33 @@ namespace
 TEST_CASE("width is the sum of advances; unknown units add nothing")
 {
     const Font f = test_font();
-    CHECK(text_width(f, u"ab c") == doctest::Approx(35));
-    CHECK(text_width(f, u"A") == 0);
+    CHECK(text_width(&f, u"ab c") == doctest::Approx(35));
+    CHECK(text_width(&f, u"A") == 0);
 }
 
 TEST_CASE("lines break at feeds, spaces and after hyphens")
 {
     const Font f = test_font();
     using V = std::vector<std::u16string_view>;
-    CHECK(texts(break_lines(f, u"ab\ncd", 0)) == V { u"ab", u"cd" });
-    CHECK(texts(break_lines(f, u"ab cd ef", 0)) == V { u"ab cd ef" });
+    CHECK(texts(break_lines(&f, u"ab\ncd", 0)) == V { u"ab", u"cd" });
+    CHECK(texts(break_lines(&f, u"ab cd ef", 0)) == V { u"ab cd ef" });
     // 55 fits "ab cd" (45) but not "ab cd ef" (70).
-    CHECK(texts(break_lines(f, u"ab cd ef", 55)) == V { u"ab cd", u"ef" });
-    CHECK(texts(break_lines(f, u"abc-def", 45)) == V { u"abc-", u"def" });
+    CHECK(texts(break_lines(&f, u"ab cd ef", 55)) == V { u"ab cd", u"ef" });
+    CHECK(texts(break_lines(&f, u"abc-def", 45)) == V { u"abc-", u"def" });
     SUBCASE("a word wider than the box is cut")
     {
-        CHECK(texts(break_lines(f, u"abcdef", 30)) == V { u"abc", u"def" });
+        CHECK(texts(break_lines(&f, u"abcdef", 30)) == V { u"abc", u"def" });
     }
     SUBCASE("widths leave out the space at the break")
     {
-        const auto lines = break_lines(f, u"ab   cd", 30);
+        const auto lines = break_lines(&f, u"ab   cd", 30);
         REQUIRE(lines.size() == 2);
         CHECK(lines[0].width == doctest::Approx(20));
         CHECK(lines[1].text == u"cd");
     }
     SUBCASE("empty text is one empty line")
     {
-        CHECK(texts(break_lines(f, u"", 10)) == V { u"" });
+        CHECK(texts(break_lines(&f, u"", 10)) == V { u"" });
     }
 }
 
@@ -72,7 +72,7 @@ TEST_CASE("draw_text aligns lines in the box")
     DrawList list;
     SUBCASE("start: top-left, baseline one ascent down")
     {
-        draw_text(list, f, u"ab", { 100, 50, 200, 150 }, { });
+        draw_text(&list, &f, u"ab", { 100, 50, 200, 150 }, { });
         REQUIRE(list.vertices().size() == 8);
         CHECK(list.vertices()[0].x == 100);
         CHECK(list.vertices()[0].y == 55); // Baseline 65, box 10 tall
@@ -81,19 +81,19 @@ TEST_CASE("draw_text aligns lines in the box")
     }
     SUBCASE("centre and end")
     {
-        draw_text(list, f, u"ab", { 100, 50, 200, 150 }, { { 0, 0, 0, 255 }, Align::Centre, Align::End, false });
+        draw_text(&list, &f, u"ab", { 100, 50, 200, 150 }, { { 0, 0, 0, 255 }, Align::Centre, Align::End, false });
         CHECK(list.vertices()[0].x == 140);
         CHECK(list.vertices()[0].y == 135); // Line top 130
     }
     SUBCASE("spaces move the pen without drawing")
     {
-        draw_text(list, f, u"a b", { 0, 0, 100, 100 }, { });
+        draw_text(&list, &f, u"a b", { 0, 0, 100, 100 }, { });
         REQUIRE(list.vertices().size() == 8);
         CHECK(list.vertices()[4].x == 15);
     }
     SUBCASE("wrapped lines go down one line height each")
     {
-        draw_text(list, f, u"ab cd", { 0, 0, 30, 100 }, { { 0, 0, 0, 255 }, Align::Start, Align::Start, true });
+        draw_text(&list, &f, u"ab cd", { 0, 0, 30, 100 }, { { 0, 0, 0, 255 }, Align::Start, Align::Start, true });
         REQUIRE(list.vertices().size() == 16);
         CHECK(list.vertices()[8].y == list.vertices()[0].y + 20);
     }
@@ -110,7 +110,7 @@ namespace
         for (const char16_t c : std::u16string_view(u"一二三。「」ab "))
             f.glyphs.push_back({ c, 1, 0, { 0, 0, 0.1f, 0.1f }, { 0, 0 }, 0 });
         const std::array<Font::Page, 1> pages = { { { 3, 100, 100 } } };
-        return Font::from(f, pages);
+        return Font::from(&f, pages);
     }
 
 } // namespace
@@ -119,11 +119,11 @@ TEST_CASE("chinese text breaks between characters, keeping punctuation with its 
 {
     const Font f = wide_font();
     using V = std::vector<std::u16string_view>;
-    CHECK(texts(break_lines(f, u"一二三一二三", 30)) == V { u"一二三", u"一二三" });
+    CHECK(texts(break_lines(&f, u"一二三一二三", 30)) == V { u"一二三", u"一二三" });
     // The full stop may not start a line, so the character before it goes down with it.
-    CHECK(texts(break_lines(f, u"一二三。一二", 30)) == V { u"一二", u"三。一", u"二" });
+    CHECK(texts(break_lines(&f, u"一二三。一二", 30)) == V { u"一二", u"三。一", u"二" });
     // An opening bracket may not end a line.
-    CHECK(texts(break_lines(f, u"一二「三」", 30)) == V { u"一二", u"「三」" });
+    CHECK(texts(break_lines(&f, u"一二「三」", 30)) == V { u"一二", u"「三」" });
     // Latin words between them still break at spaces only.
-    CHECK(texts(break_lines(f, u"ab ab一", 30)) == V { u"ab", u"ab一" });
+    CHECK(texts(break_lines(&f, u"ab ab一", 30)) == V { u"ab", u"ab一" });
 }

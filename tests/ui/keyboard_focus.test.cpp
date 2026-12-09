@@ -43,26 +43,26 @@ namespace
 TEST_CASE("the focus order is tree order, wrapping both ways")
 {
     Tree t;
-    CHECK(rct3::core::as_pointer(next_focus(t.root, std::nullopt, false)) == &t.a);
-    CHECK(rct3::core::as_pointer(next_focus(t.root, std::nullopt, true)) == &t.d);
-    CHECK(rct3::core::as_pointer(next_focus(t.root, t.a, false)) == &t.b);
-    CHECK(rct3::core::as_pointer(next_focus(t.root, t.c, false)) == &t.d);
-    CHECK(rct3::core::as_pointer(next_focus(t.root, t.d, false)) == &t.a);
-    CHECK(rct3::core::as_pointer(next_focus(t.root, t.a, true)) == &t.d);
-    CHECK(rct3::core::as_pointer(next_focus(t.root, t.b, true)) == &t.a);
+    CHECK(rct3::core::as_pointer(next_focus(&t.root, std::nullopt, false)) == &t.a);
+    CHECK(rct3::core::as_pointer(next_focus(&t.root, std::nullopt, true)) == &t.d);
+    CHECK(rct3::core::as_pointer(next_focus(&t.root, t.a, false)) == &t.b);
+    CHECK(rct3::core::as_pointer(next_focus(&t.root, t.c, false)) == &t.d);
+    CHECK(rct3::core::as_pointer(next_focus(&t.root, t.d, false)) == &t.a);
+    CHECK(rct3::core::as_pointer(next_focus(&t.root, t.a, true)) == &t.d);
+    CHECK(rct3::core::as_pointer(next_focus(&t.root, t.b, true)) == &t.a);
 
     SUBCASE("hidden and disabled widgets are skipped, with what is inside them")
     {
         t.group.visible = false;
-        CHECK(rct3::core::as_pointer(next_focus(t.root, t.a, false)) == &t.d);
+        CHECK(rct3::core::as_pointer(next_focus(&t.root, t.a, false)) == &t.d);
         t.group.visible = true;
         t.d.enabled = false;
-        CHECK(rct3::core::as_pointer(next_focus(t.root, t.c, false)) == &t.a);
+        CHECK(rct3::core::as_pointer(next_focus(&t.root, t.c, false)) == &t.a);
     }
     SUBCASE("nothing when nothing takes it")
     {
         Widget empty;
-        CHECK(!next_focus(empty, std::nullopt, false));
+        CHECK(!next_focus(&empty, std::nullopt, false));
     }
 }
 
@@ -76,14 +76,18 @@ TEST_CASE("tab moves the focus within the top-most window and shows it")
     Focusable& second = top.add<Focusable>("second");
     desktop.layout({ 0, 0, 100, 100 });
 
-    desktop.update({ }, tab());
+    const auto keyboard_state = tab();
+    desktop.update({ }, &keyboard_state);
     CHECK(rct3::core::as_pointer(desktop.keyboard_focus()) == &first);
     CHECK(desktop.keyboard_focus_shown());
-    desktop.update({ }, tab());
+    const auto keyboard_state_2 = tab();
+    desktop.update({ }, &keyboard_state_2);
     CHECK(rct3::core::as_pointer(desktop.keyboard_focus()) == &second);
-    desktop.update({ }, tab());
+    const auto keyboard_state_3 = tab();
+    desktop.update({ }, &keyboard_state_3);
     CHECK(rct3::core::as_pointer(desktop.keyboard_focus()) == &first);
-    desktop.update({ }, tab(true));
+    const auto keyboard_state_4 = tab(true);
+    desktop.update({ }, &keyboard_state_4);
     CHECK(rct3::core::as_pointer(desktop.keyboard_focus()) == &second);
 
     SUBCASE("a press hides the mark")
@@ -99,7 +103,7 @@ TEST_CASE("tab moves the focus within the top-most window and shows it")
         const SkinLibrary skins;
         const FontSet fonts;
         DrawContext context { list, skins, fonts };
-        desktop.draw(context);
+        desktop.draw(&context);
         const f32 o = desktop.focus_mark_style.outset;
         f32 x0 = 1e9f;
         f32 x1 = -1e9f;
@@ -121,7 +125,7 @@ TEST_CASE("the mark is cut by clipping ancestors")
     Focusable& f = view.add<Focusable>("f");
     // Not laid out: every rectangle is empty, so the clip hides everything.
     DrawList list;
-    draw_focus_mark(list, f, { });
+    draw_focus_mark(&list, &f, { });
     CHECK(list.vertices().empty());
     CHECK(!list.clip());
 }

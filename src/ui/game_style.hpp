@@ -152,11 +152,12 @@ namespace rct3::ui::game_skins
     /// The front screen's design, the rectangle its backdrop's pieces are cut from.
     inline constexpr Rect kFrontDesign { 0, 0, screens::front::front_screen::kDesignWidth, screens::front::front_screen::kDesignHeight };
 
-    [[nodiscard]] inline std::vector<CodedSkin> coded_skins(const Palette& p)
+    [[nodiscard]] inline std::vector<CodedSkin> coded_skins(const Palette* p)
     {
         using enum PanelLook;
         using game_frames::Arrow;
         using game_frames::Quarter;
+        const CodedFrame front_backdrop = game_frames::front_backdrop(p, kFrontDesign);
         return {
             { kTextButton, "lozenge", Coded, game_frames::lozenge(p) },
             { "GUI2Swatch_BackgroundDisabled", "lozenge", Coded, game_frames::lozenge(p, false) },
@@ -177,9 +178,9 @@ namespace rct3::ui::game_skins
             { kWindowFrame, "window", Coded, game_frames::window(p) },
             { kWindowFrameUnfocused, "window", Coded, game_frames::window(p) },
             { kWindowBackground, "window-background", Coded, game_frames::window_background(p) },
-            { screens::front::front_screen::kBandTopSkin, "front-backdrop", Coded, game_frames::front_piece(game_frames::front_backdrop(p, kFrontDesign), screens::front::front_screen::kBandTop) },
-            { screens::front::front_screen::kBandBottomSkin, "front-backdrop", Coded, game_frames::front_piece(game_frames::front_backdrop(p, kFrontDesign), screens::front::front_screen::kBandBottom) },
-            { screens::front::front_screen::kStripRightSkin, "front-backdrop", Coded, game_frames::front_piece(game_frames::front_backdrop(p, kFrontDesign), screens::front::front_screen::kStripRight) },
+            { screens::front::front_screen::kBandTopSkin, "front-backdrop", Coded, game_frames::front_piece(&front_backdrop, screens::front::front_screen::kBandTop) },
+            { screens::front::front_screen::kBandBottomSkin, "front-backdrop", Coded, game_frames::front_piece(&front_backdrop, screens::front::front_screen::kBandBottom) },
+            { screens::front::front_screen::kStripRightSkin, "front-backdrop", Coded, game_frames::front_piece(&front_backdrop, screens::front::front_screen::kStripRight) },
             { screens::front::front_screen::kPatchSkin, "label-band", Coded, game_frames::label_patch(p) },
             { screens::front::front_screen::kBandEndSkin, "label-band", Coded, game_frames::label_end(p) },
             { kStandardBorder, "controls", Coded, game_frames::plain_box(p) },
@@ -217,8 +218,8 @@ namespace rct3::ui::game_skins
             { kOpenHeading, "small-parts", Coded, game_frames::heading_box(p, false) },
             { kClosedHeading, "small-parts", Coded, game_frames::heading_box(p, true) },
             { kSliderThumb, "small-parts", Coded, game_frames::slider_thumb(p) },
-            { "FlexiColourHighlightBlue", "small-parts", Coded, game_frames::colour_ring(p.colour_ring, 18) },
-            { "FlexiColourHighlightWhite", "small-parts", Coded, game_frames::colour_ring(p.colour_current, 20) },
+            { "FlexiColourHighlightBlue", "small-parts", Coded, game_frames::colour_ring(p->colour_ring, 18) },
+            { "FlexiColourHighlightWhite", "small-parts", Coded, game_frames::colour_ring(p->colour_current, 20) },
             { "FlexiColourSurround", "small-parts", Coded, game_frames::colour_back(p) },
             { "Top_WindowFrame_Left", "park-bar", Coded, game_frames::park_bar_left(p) },
             { "Top_WindowFrame_Middle", "park-bar", Coded, game_frames::park_bar_middle(p, screens::park_view::park_bar::kDividerWidth, screens::park_view::park_bar::kHeight, screens::park_view::park_bar::kNotchRadius) },
@@ -230,24 +231,25 @@ namespace rct3::ui::game_skins
     /// scale (front/layout.hpp).
     [[nodiscard]] inline bool front_screen_round()
     {
-        return std::ranges::any_of(coded_skins(Palette { }), [](const CodedSkin& c) { return c.panel == "front-backdrop" && c.look == PanelLook::Coded; });
+        const Palette palette_2;
+        return std::ranges::any_of(coded_skins(&palette_2), [](const CodedSkin& c) { return c.panel == "front-backdrop" && c.look == PanelLook::Coded; });
     }
 
     /// Has `skins` draw in code, in the colours of `p`, every skin whose panel the game's look has moved to
     /// code. Called again with another palette, it recolours them.
-    inline void use_coded_skins(skin::SkinLibrary& skins, const Palette& p)
+    inline void use_coded_skins(skin::SkinLibrary* skins, const Palette* p)
     {
         for (CodedSkin& coded : coded_skins(p))
         {
             if (coded.look == PanelLook::Coded)
-                skins.set_coded(coded.skin, std::move(coded.frame));
+                skins->set_coded(coded.skin, std::move(coded.frame));
         }
     }
 
-    [[nodiscard]] inline widgets::WindowStyle window_style(const Palette& p)
+    [[nodiscard]] inline widgets::WindowStyle window_style(const Palette* p)
     {
         widgets::WindowStyle s;
-        s.title_colour = p.text;
+        s.title_colour = p->text;
         s.frame = kWindowFrame;
         s.frame_unfocused = kWindowFrameUnfocused;
         s.background = kWindowBackground;
@@ -267,7 +269,7 @@ namespace rct3::ui::game_skins
 
     /// The game's scroll bars: 15 units thick with square arrows, 20 units per arrow press. The wheel step
     /// and the arrow repeat timing are ours.
-    [[nodiscard]] inline widgets::ScrollBarStyle scroll_bar_style(const Palette&, widgets::Orientation orientation)
+    [[nodiscard]] inline widgets::ScrollBarStyle scroll_bar_style(const Palette*, widgets::Orientation orientation)
     {
         const bool vertical = orientation == widgets::Orientation::Vertical;
         widgets::ScrollBarStyle s;
@@ -282,12 +284,12 @@ namespace rct3::ui::game_skins
 
     /// A list in the edit box frame, which turns blue with the keyboard focus, the selected row on the
     /// rounded blue patch. The row height is ours, to fit the small font.
-    [[nodiscard]] inline widgets::ListBoxStyle list_box_style(const Palette& p)
+    [[nodiscard]] inline widgets::ListBoxStyle list_box_style(const Palette* p)
     {
         widgets::ListBoxStyle s;
-        s.selection_colour = p.selection;
-        s.text_colour = p.text;
-        s.disabled_text_colour = p.text_disabled;
+        s.selection_colour = p->selection;
+        s.text_colour = p->text;
+        s.disabled_text_colour = p->text_disabled;
         s.background = kListBox;
         s.focused = kListBoxFocused;
         s.selection_skin = kSelectedRow;
@@ -297,17 +299,17 @@ namespace rct3::ui::game_skins
     }
 
     /// The rows of the lists of things, the special pieces and a stall's menu: striped, with the light band.
-    [[nodiscard]] inline widgets::RowBands row_bands(const Palette& p)
+    [[nodiscard]] inline widgets::RowBands row_bands(const Palette* p)
     {
         widgets::RowBands b;
-        b.stripe = p.stripe;
-        b.band = p.icon;
+        b.stripe = p->stripe;
+        b.band = p->icon;
         return b;
     }
 
     /// Tabs as text lozenges, the current one drawn down. The game's tab strips are rows of text buttons;
     /// the sizes are ours.
-    [[nodiscard]] inline widgets::TabsStyle tabs_style(const Palette&)
+    [[nodiscard]] inline widgets::TabsStyle tabs_style(const Palette*)
     {
         widgets::TabsStyle s;
         s.tab = kTextButton;
@@ -318,7 +320,7 @@ namespace rct3::ui::game_skins
     }
 
     /// The green double arrow at the size the skin has, on a line in the frames' blue (ours).
-    [[nodiscard]] inline widgets::SliderStyle slider_style(const Palette&)
+    [[nodiscard]] inline widgets::SliderStyle slider_style(const Palette*)
     {
         widgets::SliderStyle s;
         s.thumb = kSliderThumb;
@@ -330,11 +332,11 @@ namespace rct3::ui::game_skins
     }
 
     /// The game's level bar: light blue as far as the value, grey after, no thumb.
-    [[nodiscard]] inline widgets::SliderStyle level_bar_style(const Palette& p)
+    [[nodiscard]] inline widgets::SliderStyle level_bar_style(const Palette* p)
     {
         widgets::SliderStyle s;
-        s.bar_colour = p.icon;
-        s.bar_back_colour = p.text_disabled;
+        s.bar_colour = p->icon;
+        s.bar_back_colour = p->text_disabled;
         s.bar = true;
         s.thumb_width = 0;
         s.thumb_height = 0;
@@ -342,7 +344,7 @@ namespace rct3::ui::game_skins
     }
 
     /// The number in the edit box frame, the two arrows stacked at their size.
-    [[nodiscard]] inline widgets::SpinnerStyle spinner_style(const Palette&)
+    [[nodiscard]] inline widgets::SpinnerStyle spinner_style(const Palette*)
     {
         widgets::SpinnerStyle s;
         s.field = kListBox;
@@ -354,12 +356,12 @@ namespace rct3::ui::game_skins
     }
 
     /// Menus on the white rounded surround, the highlighted row on the blue patch, ticks as in tick boxes.
-    [[nodiscard]] inline widgets::MenuStyle menu_style(const Palette& p)
+    [[nodiscard]] inline widgets::MenuStyle menu_style(const Palette* p)
     {
         widgets::MenuStyle s;
-        s.highlight_colour = p.selection;
-        s.text_colour = p.text;
-        s.disabled_text_colour = p.text_disabled;
+        s.highlight_colour = p->selection;
+        s.text_colour = p->text;
+        s.disabled_text_colour = p->text_disabled;
         s.background = kMenuBackground;
         s.highlight_skin = kSelectedRow;
         s.tick = kTick;
@@ -370,12 +372,12 @@ namespace rct3::ui::game_skins
     }
 
     /// A drop-down as the game draws it closed: plain white, the opener arrow in its top-right corner.
-    [[nodiscard]] inline widgets::DropdownStyle dropdown_style(const Palette& p)
+    [[nodiscard]] inline widgets::DropdownStyle dropdown_style(const Palette* p)
     {
         widgets::DropdownStyle s;
-        s.text_colour = p.text;
-        s.disabled_text_colour = p.text_disabled;
-        s.fill = p.paper;
+        s.text_colour = p->text;
+        s.disabled_text_colour = p->text_disabled;
+        s.fill = p->paper;
         s.opener = kDropdownOpener;
         s.opener_width = 15;
         s.opener_in_corner = true;
@@ -385,11 +387,11 @@ namespace rct3::ui::game_skins
     }
 
     /// A menu bar on the window background, the open title on the blue patch.
-    [[nodiscard]] inline widgets::MenuBarStyle menu_bar_style(const Palette& p)
+    [[nodiscard]] inline widgets::MenuBarStyle menu_bar_style(const Palette* p)
     {
         widgets::MenuBarStyle s;
-        s.highlight_colour = p.selection;
-        s.text_colour = p.text;
+        s.highlight_colour = p->selection;
+        s.text_colour = p->text;
         s.background = kMiniBackground;
         s.highlight_skin = kSelectedRow;
         s.menu = menu_style(p);
@@ -397,7 +399,7 @@ namespace rct3::ui::game_skins
     }
 
     /// Square buttons on the window background, swelling under the pointer (our measure).
-    [[nodiscard]] inline widgets::ToolbarStyle toolbar_style(const Palette&)
+    [[nodiscard]] inline widgets::ToolbarStyle toolbar_style(const Palette*)
     {
         widgets::ToolbarStyle s;
         s.background = kMiniBackground;
@@ -409,10 +411,10 @@ namespace rct3::ui::game_skins
 
     /// The small window of messages and questions: a plain blue band on top with the close button, no icon
     /// and no title, the content on a white panel.
-    [[nodiscard]] inline widgets::WindowStyle mini_window_style(const Palette& p)
+    [[nodiscard]] inline widgets::WindowStyle mini_window_style(const Palette* p)
     {
         widgets::WindowStyle s;
-        s.title_colour = p.text;
+        s.title_colour = p->text;
         s.frame = kMiniFrame;
         s.frame_unfocused = kMiniFrame;
         s.background = kWindowBackground;
@@ -428,11 +430,11 @@ namespace rct3::ui::game_skins
     }
 
     /// A question in the small window, its answers as round buttons with a tick or a cross.
-    [[nodiscard]] inline widgets::QuestionBoxStyle question_box_style(const Palette& p)
+    [[nodiscard]] inline widgets::QuestionBoxStyle question_box_style(const Palette* p)
     {
         widgets::QuestionBoxStyle s;
-        s.text_colour = p.text;
-        s.hover_colour = p.accent;
+        s.text_colour = p->text;
+        s.hover_colour = p->accent;
         s.window = mini_window_style(p);
         s.button = kButton;
         s.button_inset = kLozengeInset;
@@ -443,13 +445,13 @@ namespace rct3::ui::game_skins
 
     /// The options window as the game lays it out: rows as tall as the small font with a little between,
     /// 12 unit tick boxes, level bars, the page's name in blue left of the tabs.
-    [[nodiscard]] inline screens::options::OptionsDialogStyle options_dialog_style(const Palette& p)
+    [[nodiscard]] inline screens::options::OptionsDialogStyle options_dialog_style(const Palette* p)
     {
         screens::options::OptionsDialogStyle s;
-        s.caption_colour = p.accent;
-        s.keys.background = p.paper;
-        s.rows.text_colour = p.text;
-        s.rows.disabled_colour = p.text_disabled;
+        s.caption_colour = p->accent;
+        s.keys.background = p->paper;
+        s.rows.text_colour = p->text;
+        s.rows.disabled_colour = p->text_disabled;
         s.window = window_style(p);
         s.icon = kOptionsIcon;
         s.rows.tick_box = kTickbox;
@@ -474,12 +476,12 @@ namespace rct3::ui::game_skins
     }
 
     /// The about window in the game's frame: the page's name in blue left of two small picture tabs.
-    [[nodiscard]] inline screens::dialogs::AboutWindowStyle about_window_style(const Palette& p)
+    [[nodiscard]] inline screens::dialogs::AboutWindowStyle about_window_style(const Palette* p)
     {
         screens::dialogs::AboutWindowStyle s;
-        s.caption_colour = p.accent;
-        s.text_colour = p.text;
-        s.role_colour = p.accent;
+        s.caption_colour = p->accent;
+        s.text_colour = p->text;
+        s.role_colour = p->accent;
         s.window = window_style(p);
         s.icon = kAboutIcon;
         s.credits_icon = kCreditsIcon;
@@ -489,12 +491,12 @@ namespace rct3::ui::game_skins
     /// The park's management windows in the large frame, laid out as the options window: picture tabs in the
     /// top-right corner, the open tab's name in blue on their left. Their lists sit in the edit box frame
     /// under a band of headings in the frames' blue (ours).
-    [[nodiscard]] inline screens::management::ManagementWindowStyle management_window_style(const Palette& p)
+    [[nodiscard]] inline screens::management::ManagementWindowStyle management_window_style(const Palette* p)
     {
         screens::management::ManagementWindowStyle s;
-        s.caption_colour = p.accent;
-        s.text_colour = p.text;
-        s.heading_colour = p.accent;
+        s.caption_colour = p->accent;
+        s.text_colour = p->text;
+        s.heading_colour = p->accent;
         s.window = window_style(p);
         s.scroll = scroll_bar_style(p, widgets::Orientation::Vertical);
         s.table.background = kListBox;
@@ -508,10 +510,10 @@ namespace rct3::ui::game_skins
     }
 
     /// The saved designs' window in the game's frame, its list as the management windows' tables.
-    [[nodiscard]] inline screens::build::DesignBrowserStyle design_browser_style(const Palette& p)
+    [[nodiscard]] inline screens::build::DesignBrowserStyle design_browser_style(const Palette* p)
     {
         screens::build::DesignBrowserStyle s;
-        s.text_colour = p.text;
+        s.text_colour = p->text;
         s.window = window_style(p);
         s.scroll = scroll_bar_style(p, widgets::Orientation::Vertical);
         s.table.background = kListBox;
@@ -525,13 +527,13 @@ namespace rct3::ui::game_skins
     }
 
     /// The load and save window in the game's frame, the list and pictures in its plain border.
-    [[nodiscard]] inline screens::dialogs::FileDialogStyle file_dialog_style(const Palette& p)
+    [[nodiscard]] inline screens::dialogs::FileDialogStyle file_dialog_style(const Palette* p)
     {
         screens::dialogs::FileDialogStyle s;
-        s.text_colour = p.text;
-        s.line_colour = p.accent;
-        s.selected_colour = p.stripe;
-        s.faded_colour = p.paper;
+        s.text_colour = p->text;
+        s.line_colour = p->accent;
+        s.selected_colour = p->stripe;
+        s.faded_colour = p->paper;
         s.window = window_style(p);
         s.question = question_box_style(p);
         s.scroll = scroll_bar_style(p, widgets::Orientation::Vertical);
@@ -547,12 +549,12 @@ namespace rct3::ui::game_skins
     }
 
     /// The window that picks a career in the game's frame, its rows framed like edit boxes.
-    [[nodiscard]] inline screens::career::CareerDialogStyle career_dialog_style(const Palette& p)
+    [[nodiscard]] inline screens::career::CareerDialogStyle career_dialog_style(const Palette* p)
     {
         screens::career::CareerDialogStyle s;
-        s.text_colour = p.text;
-        s.hover_colour = p.accent;
-        s.row_colours = { p.stripe, p.paper };
+        s.text_colour = p->text;
+        s.hover_colour = p->accent;
+        s.row_colours = { p->stripe, p->paper };
         s.window = window_style(p);
         s.question = question_box_style(p);
         s.scroll = scroll_bar_style(p, widgets::Orientation::Vertical);
@@ -571,10 +573,10 @@ namespace rct3::ui::game_skins
     }
 
     /// The career map with the front screen's buttons and the game's marks.
-    [[nodiscard]] inline screens::career::CareerBoardStyle career_board_style(const Palette& p)
+    [[nodiscard]] inline screens::career::CareerBoardStyle career_board_style(const Palette* p)
     {
         screens::career::CareerBoardStyle s;
-        s.text_colour = p.text;
+        s.text_colour = p->text;
         s.question = question_box_style(p);
         s.scenario_button = kMenuCircle;
         s.small_button = kMenuButtonSmall;
@@ -592,10 +594,10 @@ namespace rct3::ui::game_skins
     }
 
     /// The tutorials' menu on the front screen's buttons and white disc.
-    [[nodiscard]] inline screens::tutorial::TutorialPickerStyle tutorial_picker_style(const Palette& p)
+    [[nodiscard]] inline screens::tutorial::TutorialPickerStyle tutorial_picker_style(const Palette* p)
     {
         screens::tutorial::TutorialPickerStyle s;
-        s.text_colour = p.text;
+        s.text_colour = p->text;
         s.button = kMenuCircle;
         s.start_icon = kStartTutorialIcon;
         for (usize i = 0; i < kQuarterCircles.size(); ++i)
@@ -605,10 +607,10 @@ namespace rct3::ui::game_skins
 
     /// The tutorial guide in the large frame: the guide in the corner circle, the step's title on a line under
     /// the title rule, the page below that.
-    [[nodiscard]] inline screens::tutorial::TutorialGuideStyle tutorial_guide_style(const Palette& p)
+    [[nodiscard]] inline screens::tutorial::TutorialGuideStyle tutorial_guide_style(const Palette* p)
     {
         screens::tutorial::TutorialGuideStyle s;
-        s.text_colour = p.text;
+        s.text_colour = p->text;
         s.window = window_style(p);
         s.window.content_inset.y0 += s.step_line.y1;
         s.portrait = kTutorialGuide;
@@ -619,10 +621,10 @@ namespace rct3::ui::game_skins
 
     /// The game's tooltip: its skin and small font after half a second of rest, with four units between
     /// the text and the inside of the lozenge.
-    [[nodiscard]] inline TooltipStyle tooltip_style(const Palette& p)
+    [[nodiscard]] inline TooltipStyle tooltip_style(const Palette* p)
     {
         TooltipStyle s;
-        s.colour = p.text;
+        s.colour = p->text;
         s.skin = kTooltip;
         s.font = font::FontRole::Small;
         s.delay = units::Seconds { 0.5f };
@@ -631,10 +633,10 @@ namespace rct3::ui::game_skins
     }
 
     /// The bar along the top of the park view.
-    [[nodiscard]] inline screens::park_view::ParkBarStyle park_bar_style(const Palette& p)
+    [[nodiscard]] inline screens::park_view::ParkBarStyle park_bar_style(const Palette* p)
     {
         screens::park_view::ParkBarStyle s;
-        s.text_colour = p.text_on_band;
+        s.text_colour = p->text_on_band;
         s.left_frame = "Top_WindowFrame_Left";
         s.divider = "Top_WindowFrame_Middle";
         s.right_frame = "Top_WindowFrame_Right";
@@ -653,10 +655,10 @@ namespace rct3::ui::game_skins
     }
 
     /// The panel shown while riding along in a car.
-    [[nodiscard]] inline screens::park_view::RideCameraPanelStyle ride_camera_panel_style(const Palette& p)
+    [[nodiscard]] inline screens::park_view::RideCameraPanelStyle ride_camera_panel_style(const Palette* p)
     {
         screens::park_view::RideCameraPanelStyle s;
-        s.text_colour = p.text_on_band;
+        s.text_colour = p->text_on_band;
         s.back = "CircularPanelDialog";
         s.button = kMenuButtonSmall;
         s.pin = "RideCamGUI_Pin";
@@ -675,11 +677,11 @@ namespace rct3::ui::game_skins
     }
 
     /// The park's messages, hanging from the middle of the bar.
-    [[nodiscard]] inline screens::park_view::MessageDrawerStyle message_drawer_style(const Palette& p)
+    [[nodiscard]] inline screens::park_view::MessageDrawerStyle message_drawer_style(const Palette* p)
     {
         screens::park_view::MessageDrawerStyle s;
-        s.text_colour = p.text;
-        s.stripe = p.paper;
+        s.text_colour = p->text;
+        s.stripe = p->paper;
         s.lip_left = kDrawerLipLeft;
         s.lip_right = kDrawerLipRight;
         s.back = kDrawerBack;
@@ -694,20 +696,20 @@ namespace rct3::ui::game_skins
 
     /// The round panel in the bottom-right corner that tells about an attraction. Its frame is drawn in code,
     /// which panel-look scores against these skins; the skins stay named for falling back to them.
-    [[nodiscard]] inline screens::info::InfoPanelStyle info_panel_style(const Palette& p)
+    [[nodiscard]] inline screens::info::InfoPanelStyle info_panel_style(const Palette* p)
     {
         screens::info::InfoPanelStyle s;
-        s.coded.body = p.strip;
-        s.coded.band = p.accent;
-        s.coded.disc = p.patch;
-        s.coded.paper = p.paper;
-        s.coded.stripe = p.stripe;
-        s.coded.margin = p.paper_line;
-        s.paper_text_colour = p.text;
+        s.coded.body = p->strip;
+        s.coded.band = p->accent;
+        s.coded.disc = p->patch;
+        s.coded.paper = p->paper;
+        s.coded.stripe = p->stripe;
+        s.coded.margin = p->paper_line;
+        s.paper_text_colour = p->text;
         s.hide_icon = "WhiteArrow_Right";
         s.hide_icon_left = "WhiteArrow_Left";
-        s.picked_section_colour = p.text_on_band;
-        s.text_colour = p.text_on_band;
+        s.picked_section_colour = p->text_on_band;
+        s.text_colour = p->text_on_band;
         s.look = PanelLook::Coded;
         s.disc = "CircularViewSolid";
         s.glass = "CircularViewHollow";
@@ -750,18 +752,18 @@ namespace rct3::ui::game_skins
         s.menu.tick_box = kTickbox;
         s.menu.tick = kTick;
         s.menu.bin = "GUI2LoadSave_DeleteCampaign";
-        s.menu.picked = p.selection;
-        s.menu.text_colour = p.text;
-        s.menu.help_colour = p.text_on_band;
+        s.menu.picked = p->selection;
+        s.menu.text_colour = p->text;
+        s.menu.help_colour = p->text_on_band;
         return s;
     }
 
     /// The window beside the build menus, in the options window's frame, with the game's theme filters.
-    [[nodiscard]] inline screens::build::BuildPickerStyle build_picker_style(const Palette& p)
+    [[nodiscard]] inline screens::build::BuildPickerStyle build_picker_style(const Palette* p)
     {
         screens::build::BuildPickerStyle s;
-        s.text_colour = p.text;
-        s.hint_colour = p.text_disabled;
+        s.text_colour = p->text;
+        s.hint_colour = p->text_disabled;
         s.window = window_style(p);
         s.open_heading = kOpenHeading;
         s.closed_heading = kClosedHeading;
@@ -825,12 +827,12 @@ namespace rct3::ui::game_skins
     /// The round panel in the bottom-left corner that lays paths, drawn in code like the info panel. The
     /// controls use the attraction editor's turn and slope pictures, which come in a usable and an unusable
     /// look.
-    [[nodiscard]] inline screens::build::FootpathPanelStyle footpath_panel_style(const Palette& p)
+    [[nodiscard]] inline screens::build::FootpathPanelStyle footpath_panel_style(const Palette* p)
     {
         screens::build::FootpathPanelStyle s;
-        s.text_colour = p.text_on_band;
-        s.page_text_colour = p.text;
-        s.chosen = p.paper;
+        s.text_colour = p->text_on_band;
+        s.page_text_colour = p->text;
+        s.chosen = p->paper;
         s.look = PanelLook::Coded;
         s.coded = info_panel_style(p).coded;
         s.tab_face = kMenuButtonSmall;
@@ -864,11 +866,11 @@ namespace rct3::ui::game_skins
 
     /// The round panel in the bottom-left corner that shapes and paints the ground, drawn in code like the path
     /// panel.
-    [[nodiscard]] inline screens::build::LandPanelStyle land_panel_style(const Palette& p)
+    [[nodiscard]] inline screens::build::LandPanelStyle land_panel_style(const Palette* p)
     {
         screens::build::LandPanelStyle s;
-        s.text_colour = p.text_on_band;
-        s.brush = p.patch;
+        s.text_colour = p->text_on_band;
+        s.brush = p->patch;
         s.coded = info_panel_style(p).coded;
         s.tab_face = kMenuButtonSmall;
         s.close_icon = kCloseIcon;
@@ -878,10 +880,10 @@ namespace rct3::ui::game_skins
     }
 
     /// The round panel in the bottom-left corner that builds swimming pools, drawn like the land panel.
-    [[nodiscard]] inline screens::build::PoolPanelStyle pool_panel_style(const Palette& p)
+    [[nodiscard]] inline screens::build::PoolPanelStyle pool_panel_style(const Palette* p)
     {
         screens::build::PoolPanelStyle s;
-        s.text_colour = p.text_on_band;
+        s.text_colour = p->text_on_band;
         s.coded = info_panel_style(p).coded;
         s.tab_face = kMenuButtonSmall;
         s.close_icon = kCloseIcon;
@@ -896,7 +898,7 @@ namespace rct3::ui::game_skins
     }
 
     /// The large buttons along the bottom of the park view.
-    [[nodiscard]] inline screens::park_view::ToolRowStyle tool_row_style(const Palette&)
+    [[nodiscard]] inline screens::park_view::ToolRowStyle tool_row_style(const Palette*)
     {
         screens::park_view::ToolRowStyle s;
         s.icons = { "Obj_Delete", "Land", "Obj_Paths", "Obj_Scenery", "Obj_Shops", "Obj_Rides", "Man", "File_Quit", "File", "View", "Map" };
@@ -907,10 +909,10 @@ namespace rct3::ui::game_skins
 
     /// The strip that builds track, its buttons in the game's pictures: each picture's base name, with "On",
     /// "Off" or "Dis" after it for its state.
-    [[nodiscard]] inline screens::build::ConstructionPanelStyle construction_panel_style(const Palette& p)
+    [[nodiscard]] inline screens::build::ConstructionPanelStyle construction_panel_style(const Palette* p)
     {
         screens::build::ConstructionPanelStyle s;
-        s.text_colour = p.text;
+        s.text_colour = p->text;
         constexpr std::string_view kIcon = "AttractionEditor_Icon";
         const auto named = [&](std::string_view what) { return std::string(kIcon) + std::string(what); };
         s.curves = { named("CurveL3"), named("CurveL2"), named("CurveL1"), named("Curve0"), named("CurveR1"), named("CurveR2"), named("CurveR3") };
@@ -938,7 +940,7 @@ namespace rct3::ui::game_skins
         s.list.text_indent = 0;
         s.list.icon_gap = 0;
         s.list_bar = scroll_bar_style(p, widgets::Orientation::Vertical);
-        s.divider = p.panel_edge;
+        s.divider = p->panel_edge;
         s.param_icons = { "TrackPieceParam_Angle", "TrackPieceParam_Time", "TrackPieceParam_Speed" };
         s.param = spinner_style(p);
         s.facing = named("SpinAngleState");

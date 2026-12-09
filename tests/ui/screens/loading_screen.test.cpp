@@ -52,7 +52,7 @@ TEST_CASE("the column stands in the middle, on screens of every shape, its parts
     for (const Rect screen : { Rect { 0, 0, 1280, 720 }, Rect { 0, 0, 640, 480 }, Rect { 0, 0, 3840, 2160 }, Rect { 0, 0, 480, 900 } })
     {
         CAPTURE(screen.x1);
-        const Layout l = layout_for(screen, kAll);
+        const Layout l = layout_for(screen, &kAll);
         for (const Rect& part : { l.logo, l.heading, l.bar, l.stages, l.detail })
         {
             CHECK_FALSE(part.empty());
@@ -74,7 +74,7 @@ TEST_CASE("the column stands in the middle, on screens of every shape, its parts
 TEST_CASE("the backdrop splits through the logo's middle, a band behind it, the line just above")
 {
     const Rect screen { 0, 0, 1280, 720 };
-    const Layout l = layout_for(screen, kAll);
+    const Layout l = layout_for(screen, &kAll);
     const f32 middle = (l.logo.y0 + l.logo.y1) / 2;
     CHECK(l.dark.y1 == doctest::Approx(middle).epsilon(0.01));
     CHECK(l.light.y0 == l.dark.y1);
@@ -86,20 +86,23 @@ TEST_CASE("the backdrop splits through the logo's middle, a band behind it, the 
     CHECK(l.line.y1 < l.band.y0);
     CHECK(l.line.width() == 1280);
     // Without a logo, through the screen's middle.
-    CHECK(layout_for(screen, { }).dark.y1 == 360);
-    CHECK(layout_for(screen, { }).band.empty());
+    const Parts parts;
+    CHECK(layout_for(screen, &parts).dark.y1 == 360);
+    CHECK(layout_for(screen, &parts).band.empty());
 }
 
 TEST_CASE("parts left out take no room")
 {
     const Rect screen { 0, 0, 1280, 720 };
-    const Layout l = layout_for(screen, { .logo_width = 512, .logo_height = 256 });
+    const Parts parts_2 { .logo_width = 512, .logo_height = 256 };
+    const Layout l = layout_for(screen, &parts_2);
     CHECK(l.heading.empty());
     CHECK(l.bar.empty());
     CHECK(l.stages.empty());
     CHECK(l.detail.empty());
     CHECK((l.logo.y0 + l.logo.y1) / 2 == doctest::Approx(360).epsilon(0.01));
-    CHECK(layout_for(screen, { }).logo.empty());
+    const Parts parts_3;
+    CHECK(layout_for(screen, &parts_3).logo.empty());
 }
 
 TEST_CASE("the bar fills from the left, its ends round however little is done")
@@ -134,7 +137,8 @@ TEST_CASE("the screen draws the logo, its text, the bar and a marker per stage")
     {
         const Look look { Picture { 5, 512, 256 }, &font, &font, &font };
         DrawList list;
-        draw(list, screen, look, { u"aa", stages, u"a", u"aa", 0.5f });
+        const Content content { u"aa", stages, u"a", u"aa", 0.5f };
+        draw(&list, screen, &look, &content);
         CHECK(quads_with(list, 5) == 1);
         // Heading 2 ("50%" has no glyph here); stages 1 + 2 + 3; detail 1, warning 2.
         CHECK(quads_with(list, 9) == 11);
@@ -145,7 +149,8 @@ TEST_CASE("the screen draws the logo, its text, the bar and a marker per stage")
     {
         const Look look { Picture { 5, 512, 256 } };
         DrawList list;
-        draw(list, screen, look, { });
+        const Content content_2;
+        draw(&list, screen, &look, &content_2);
         CHECK(quads_with(list, 5) == 1);
         CHECK(quads_with(list, 9) == 0);
         CHECK(shapes(list) == 0);
@@ -154,7 +159,8 @@ TEST_CASE("the screen draws the logo, its text, the bar and a marker per stage")
     {
         const Look look { std::nullopt, &font, &font, &font };
         DrawList list;
-        draw(list, screen, look, { u"aa", { }, { }, { }, 0.0f });
+        const Content content_3 { u"aa", { }, { }, { }, 0.0f };
+        draw(&list, screen, &look, &content_3);
         CHECK(shapes(list) == 1);
     }
 }

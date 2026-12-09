@@ -70,25 +70,25 @@ namespace rct3::ui::screens::park_view
 
     /// The text of `message`: its string with the subject's name, or the award's, filled in. A name that is
     /// not known is left out along with the separator before it.
-    [[nodiscard]] std::u16string message_text(const simulation::park::ParkMessage& message, const StringTable& strings);
+    [[nodiscard]] std::u16string message_text(const simulation::park::ParkMessage* message, const StringTable* strings);
 
     /// Names each message about one of `rides` or `stalls` as the attraction's window names it, so a ride that
     /// kept its default name reads as its kind and number. A message keeps the name it was posted with, unless
     /// that is the attraction's name as stored.
-    void name_subjects(simulation::park::ParkMessages& messages, std::span<const save::model::Ride> rides, std::span<const save::model::Stall> stalls, const StringTable& strings);
+    void name_subjects(simulation::park::ParkMessages* messages, std::span<const save::model::Ride> rides, std::span<const save::model::Stall> stalls, const StringTable* strings);
 
     /// The drawer's messages, oldest first, each with the icon its kind has: an award's, a goal's, the inspector's,
     /// else the camera. Only an award's icon is clickable; the owner gives messages about an attraction theirs.
     /// A message whose text is a thought, such as the inspector's reports, also has that thought's face.
-    [[nodiscard]] std::vector<DrawerMessage> drawer_messages(const simulation::park::ParkMessages& messages, const StringTable& strings, const MessageDrawerStyle& style);
+    [[nodiscard]] std::vector<DrawerMessage> drawer_messages(const simulation::park::ParkMessages* messages, const StringTable* strings, const MessageDrawerStyle* style);
 
     /// The drawer's back and lip over `rect`, the drawer's own rectangle, without its messages.
-    void draw_drawer_frame(DrawContext& context, const MessageDrawerStyle& style, const Rect& rect);
+    void draw_drawer_frame(DrawContext* context, const MessageDrawerStyle* style, Rect rect);
 
     class MessageDrawer : public Widget
     {
     public:
-        MessageDrawer(std::string name, MessageDrawerStyle style, const StringTable& strings);
+        MessageDrawer(std::string name, MessageDrawerStyle style, const StringTable* strings);
 
         /// The messages to show, oldest first. Those with a serial above any shown before are new; the
         /// first call takes all it is given as already seen.
@@ -157,7 +157,7 @@ namespace rct3::ui::screens::park_view
         void step(std::ptrdiff_t older);
         /// The serial of the message whose clickable icon is at `p`, if any.
         [[nodiscard]] std::optional<u64> icon_at(Point p) const;
-        void draw_inside(DrawContext& context, const Rect& r) const;
+        void draw_inside(DrawContext* context, Rect r) const;
 
         MessageDrawerStyle style_;
         std::vector<DrawerMessage> messages_; ///< Newest first

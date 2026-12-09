@@ -16,12 +16,12 @@ namespace rct3::ui
         constexpr usize kChannels = 4;
     } // namespace
 
-    ovl::texture::RgbaImage sign_text_loop(const font::Font& font, std::span<const ovl::texture::RgbaImage> pages, std::u16string_view text, u32 height)
+    ovl::texture::RgbaImage sign_text_loop(const font::Font* font, std::span<const ovl::texture::RgbaImage> pages, std::u16string_view text, u32 height)
     {
         f32 width = 0;
         for (const char16_t c : text)
         {
-            if (const auto g = font.find(c))
+            if (const auto g = font->find(c))
                 width += g->advance;
         }
         ovl::texture::RgbaImage loop;
@@ -32,11 +32,11 @@ namespace rct3::ui
         for (usize i = kChannels - 1; i < loop.pixels.size(); i += kChannels)
             loop.pixels[i] = 255;
         // The line's middle on the board's middle.
-        const f32 baseline = (static_cast<f32>(height) - font.line_height()) / 2 + font.ascent();
+        const f32 baseline = (static_cast<f32>(height) - font->line_height()) / 2 + font->ascent();
         f32 pen = 0;
         for (const char16_t c : text)
         {
-            const auto g = font.find(c);
+            const auto g = font->find(c);
             if (!g)
                 continue;
             if (g->page < pages.size() && g->box.width() > 0 && g->box.height() > 0)

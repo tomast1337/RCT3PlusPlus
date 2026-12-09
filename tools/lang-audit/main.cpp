@@ -151,11 +151,12 @@ int main(int argc, char** argv)
         }
         for (const std::string& key : table->keys())
             keys.try_emplace(key, f.path);
-        all.merge(*table);
+        all.merge(&*table);
     }
 
     // 3. The keys the code names, in full or as a prefix.
-    const ui::CodeKeys code = ui::scan_code(".");
+    const std::filesystem::path path_2 = ".";
+    const ui::CodeKeys code = ui::scan_code(&path_2);
     if (code.literals.empty())
     {
         std::println(stderr, "no sources under src/, app/ or tools/: run from the repository root");
@@ -195,7 +196,7 @@ int main(int argc, char** argv)
                 group = "literal";
                 where = std::format("{}:{}", it->second.file, it->second.line);
             }
-            else if (const auto p = key.starts_with(ui::kOwnKeyPrefix) ? std::nullopt : ui::prefix_of(code, key))
+            else if (const auto p = key.starts_with(ui::kOwnKeyPrefix) ? std::nullopt : ui::prefix_of(&code, key))
             {
                 group = "prefix";
                 where = std::format("{} {}:{} {}", p->text, p->place.file, p->place.line, p->note);
@@ -238,7 +239,7 @@ int main(int argc, char** argv)
             line += std::format(" {} {},", top[i].second, -top[i].first);
         std::println("{:>11} {:>6} {}", group, total, line.empty() ? line : line.substr(0, line.size() - 1));
     }
-    const auto missing = ui::missing_keys(code, all);
+    const auto missing = ui::missing_keys(&code, &all);
     for (const auto& [literal, place] : missing)
         std::println("missing: {} at {}:{}", literal, place.file, place.line);
     return missing.empty() ? 0 : 1;

@@ -34,16 +34,16 @@ TEST_CASE("the clock shows twelve hours with am and pm, or twenty-four")
 TEST_CASE("the date leaves the day out when there is none")
 {
     const StringTable s = strings();
-    CHECK(date_text(s, 0, 0, 1) == u"Fir, Season 1");
-    CHECK(date_text(s, 14, 3, 2) == u"14 Fou, Season 2");
+    CHECK(date_text(&s, 0, 0, 1) == u"Fir, Season 1");
+    CHECK(date_text(&s, 14, 3, 2) == u"14 Fou, Season 2");
 }
 
 TEST_CASE("the guests line picks its wording by count")
 {
     const StringTable s = strings();
-    CHECK(guests_text(s, 0) == u"nobody (0)");
-    CHECK(guests_text(s, 1) == u"1 visitor");
-    CHECK(guests_text(s, 228) == u"228 visitors");
+    CHECK(guests_text(&s, 0) == u"nobody (0)");
+    CHECK(guests_text(&s, 1) == u"1 visitor");
+    CHECK(guests_text(&s, 228) == u"228 visitors");
 }
 
 TEST_CASE("a park's lines: name, date and time, guests; others show their size")
@@ -56,13 +56,13 @@ TEST_CASE("a park's lines: name, date and time, guests; others show their size")
     park.day = 14;
     park.minutes = 1082;
     park.guests = 1;
-    const auto lines = save_lines(s, park, true);
+    const auto lines = save_lines(&s, &park, true);
     CHECK(lines[0] == u"Café Park");
     CHECK(lines[1] == u"14 Fou, Season 2  6:02 pm");
     CHECK(lines[2] == u"1 visitor");
 
     park.kind = 1;
-    const auto other = save_lines(s, park, true);
+    const auto other = save_lines(&s, &park, true);
     CHECK(other[1].empty());
     CHECK(other[2] == u"3 x 2");
 }

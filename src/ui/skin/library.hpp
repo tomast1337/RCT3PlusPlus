@@ -57,7 +57,7 @@ namespace rct3::ui::skin
     class SkinLibrary
     {
     public:
-        void add(std::string name, const SkinRef& skin);
+        void add(std::string name, const SkinRef* skin);
 
         /// Draws the skin `name` as `frame` from now on. A skin the library lacks is added with no picture.
         void set_coded(std::string_view name, CodedFrame frame);
@@ -80,7 +80,7 @@ namespace rct3::ui::skin
 
     /// Draws `skin` stretched over `rect`, or its coded frame laid out over it. Nothing when there is no skin, so a missing one leaves a gap
     /// instead of failing.
-    void draw_skin(DrawList& list, std::optional<const SkinRef&> skin, const Rect& rect, Color tint = kWhite);
+    void draw_skin(DrawList* list, std::optional<const SkinRef&> skin, Rect rect, Color tint = kWhite);
 
     /// What draw_skin_state tints a resting face with when a family lacks the member for the state.
     inline constexpr Color kPressedTint = hex("#bebebe");
@@ -89,6 +89,6 @@ namespace rct3::ui::skin
     /// Draws the member of `family` for `state` over `rect`. When the family has no member of its own for a
     /// held, on or disabled state, its resting look is tinted darker or faded instead, so the state still
     /// shows on plain skins.
-    void draw_skin_state(DrawList& list, const SkinLibrary& skins, std::string_view family, SkinState state, const Rect& rect);
+    void draw_skin_state(DrawList* list, const SkinLibrary* skins, std::string_view family, SkinState state, Rect rect);
 
 } // namespace rct3::ui::skin

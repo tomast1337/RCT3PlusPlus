@@ -19,7 +19,7 @@ namespace rct3::ui::screens::map
         {
 
             /// The size of the whole map at zoom 1: as large as fits in `area`, keeping its shape.
-            Point fitted(const Rect& area, f32 aspect)
+            Point fitted(Rect area, f32 aspect)
             {
                 const f32 a = aspect > 0 ? aspect : 1.0f;
                 if (area.width() / std::max(area.height(), 1e-3f) > a)
@@ -27,14 +27,14 @@ namespace rct3::ui::screens::map
                 return { area.width(), area.width() / a };
             }
 
-            Point middle(const Rect& r)
+            Point middle(Rect r)
             {
                 return { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 };
             }
 
         } // namespace
 
-        Rect map_rect(const Rect& area, f32 aspect, const View& view)
+        Rect map_rect(Rect area, f32 aspect, View view)
         {
             const Point size = fitted(area, aspect);
             const f32 w = size.x * view.zoom;
@@ -45,17 +45,17 @@ namespace rct3::ui::screens::map
             return { x0, y0, x0 + w, y0 + h };
         }
 
-        Point to_map(const Rect& map, Point screen)
+        Point to_map(Rect map, Point screen)
         {
             return { (screen.x - map.x0) / std::max(map.width(), 1e-3f), (screen.y - map.y0) / std::max(map.height(), 1e-3f) };
         }
 
-        Point to_screen(const Rect& map, Point at)
+        Point to_screen(Rect map, Point at)
         {
             return { map.x0 + at.x * map.width(), map.y0 + at.y * map.height() };
         }
 
-        View clamped(const Rect& area, f32 aspect, View view)
+        View clamped(Rect area, f32 aspect, View view)
         {
             view.zoom = std::clamp(view.zoom, 1.0f, kMaxZoom);
             const Rect map = map_rect(area, aspect, view);
@@ -69,7 +69,7 @@ namespace rct3::ui::screens::map
             return view;
         }
 
-        View zoomed(const Rect& area, f32 aspect, View view, f32 factor, Point pointer)
+        View zoomed(Rect area, f32 aspect, View view, f32 factor, Point pointer)
         {
             const Point at = to_map(map_rect(area, aspect, view), pointer);
             view.zoom = std::clamp(view.zoom * factor, 1.0f, kMaxZoom);
@@ -79,7 +79,7 @@ namespace rct3::ui::screens::map
             return clamped(area, aspect, view);
         }
 
-        View following(const Rect& area, f32 aspect, View view, Point at)
+        View following(Rect area, f32 aspect, View view, Point at)
         {
             const Rect map = map_rect(area, aspect, view);
             const auto follow = [](f32 centre, f32 point, f32 shown, f32 whole) {
@@ -101,7 +101,7 @@ namespace rct3::ui::screens::map
         using Corner = std::array<f32, 2>;
 
         /// A straight line from `a` to `b`, `width` across.
-        void line(DrawList& list, Point a, Point b, f32 width, Color colour)
+        void line(DrawList* list, Point a, Point b, f32 width, Color colour)
         {
             const f32 dx = b.x - a.x;
             const f32 dy = b.y - a.y;
@@ -111,7 +111,7 @@ namespace rct3::ui::screens::map
             const f32 nx = -dy / length * width / 2;
             const f32 ny = dx / length * width / 2;
             const std::array<Corner, 4> corners { { { a.x + nx, a.y + ny }, { b.x + nx, b.y + ny }, { b.x - nx, b.y - ny }, { a.x - nx, a.y - ny } } };
-            list.polygon(corners, colour);
+            list->polygon(corners, colour);
         }
 
     } // namespace
@@ -170,7 +170,7 @@ namespace rct3::ui::screens::map
         back.corners = round_corners(style_.corner);
         back.top = style_.back;
         back.bottom = style_.back;
-        list.shape(back);
+        list.shape(&back);
         if (!list.push_clip(rect()))
         {
             list.pop_clip();
@@ -194,7 +194,7 @@ namespace rct3::ui::screens::map
             }
             list.polygon(corners, style_.view_fill);
             for (usize i = 0; i < camera.sees.size(); ++i)
-                line(list, map_view::to_screen(map, camera.sees[i]), map_view::to_screen(map, camera.sees[(i + 1) % camera.sees.size()]), style_.view_line_width, style_.view_line);
+                line(&list, map_view::to_screen(map, camera.sees[i]), map_view::to_screen(map, camera.sees[(i + 1) % camera.sees.size()]), style_.view_line_width, style_.view_line);
         }
 
         const Point at = map_view::to_screen(map, camera.target);
@@ -217,7 +217,7 @@ namespace rct3::ui::screens::map
         marker.bottom = style_.marker;
         marker.outline = style_.marker_line;
         marker.outline_width = style_.marker_outline;
-        list.shape(marker);
+        list.shape(&marker);
         list.pop_clip();
         list.pop_clip();
     }

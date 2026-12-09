@@ -165,7 +165,7 @@ namespace rct3::ui
         /// Fixed keys are not changed.
         void bind_play(PlayCommand command, std::optional<KeyCombo> combo);
         /// The command `combo` is bound to.
-        [[nodiscard]] std::optional<Command> command_of(const KeyCombo& combo) const;
+        [[nodiscard]] std::optional<Command> command_of(KeyCombo combo) const;
 
         struct Translated
         {
@@ -173,13 +173,13 @@ namespace rct3::ui
             std::vector<Command> commands; ///< For the program, in the order pressed
             std::vector<PlayCommand> play; ///< The game's, in the order pressed
         };
-        [[nodiscard]] Translated translate(const KeyboardState& keyboard) const;
+        [[nodiscard]] Translated translate(const KeyboardState* keyboard) const;
 
         [[nodiscard]] static KeyMap parse(std::string_view text, std::optional<std::vector<config::FileProblem>&> problems = std::nullopt);
         [[nodiscard]] std::string text() const;
         /// A file that is not there gives the usual keys.
         [[nodiscard]] static std::expected<KeyMap, std::string> load(const std::filesystem::path* path, std::optional<std::vector<config::FileProblem>&> problems = std::nullopt);
-        [[nodiscard]] std::expected<void, std::string> save(const std::filesystem::path& path) const;
+        [[nodiscard]] std::expected<void, std::string> save(const std::filesystem::path* path) const;
 
         friend bool operator==(const KeyMap&, const KeyMap&) = default;
 

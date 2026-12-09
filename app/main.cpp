@@ -360,8 +360,8 @@ namespace
 
     std::string widget_label(const rct3::ui::Widget* w)
     {
-        const rct3::ui::Rect r = rct3::ui::covered_bounds(*w);
-        return std::format("{} \"{}\"  {:.0f},{:.0f}  {:.0f}x{:.0f}{}", rct3::ui::type_name(*w), w->name(), r.x0, r.y0, r.width(), r.height(), widget_flags(w));
+        const rct3::ui::Rect r = rct3::ui::covered_bounds(w);
+        return std::format("{} \"{}\"  {:.0f},{:.0f}  {:.0f}x{:.0f}{}", rct3::ui::type_name(w), w->name(), r.x0, r.y0, r.width(), r.height(), widget_flags(w));
     }
 
     void pick_widget(const rct3::ui::Desktop* desktop, const rct3::render::ScreenView* view, rct3::platform::Window::Pointer p)
@@ -373,8 +373,8 @@ namespace
         const f32 y = p.y - static_cast<f32>(view->y);
         const rct3::ui::Widget* before = in.picked;
         if (!ImGui::GetIO().KeyCtrl && p.inside && x >= 0 && y >= 0 && x < static_cast<f32>(view->size.width) && y < static_cast<f32>(view->size.height))
-            in.picked = rct3::core::as_pointer(rct3::ui::widget_at(desktop->root(), { x / in.scale, y / in.scale }));
-        if (!rct3::ui::in_tree(desktop->root(), in.picked)) // Gone since: a window closed, or another screen
+            in.picked = rct3::core::as_pointer(rct3::ui::widget_at(&desktop->root(), { x / in.scale, y / in.scale }));
+        if (!rct3::ui::in_tree(&desktop->root(), in.picked)) // Gone since: a window closed, or another screen
             in.picked = nullptr;
         in.newly_picked = in.picked != before;
         in.outlined = in.picked;
@@ -390,7 +390,7 @@ namespace
             ImGui::TextUnformatted("No widget");
             return;
         }
-        const std::string path = ui::widget_path(*in.picked);
+        const std::string path = ui::widget_path(in.picked);
         ImGui::Text("Path: %s", path.empty() ? "(the desktop)" : path.c_str());
         ImGui::SameLine();
         if (ImGui::SmallButton("Copy"))
@@ -418,7 +418,7 @@ namespace
             flags |= ImGuiTreeNodeFlags_Leaf;
         if (w == in.picked)
             flags |= ImGuiTreeNodeFlags_Selected;
-        if (in.newly_picked && in.picked != nullptr && w != in.picked && rct3::ui::in_tree(*w, in.picked))
+        if (in.newly_picked && in.picked != nullptr && w != in.picked && rct3::ui::in_tree(w, in.picked))
             ImGui::SetNextItemOpen(true);
         if (!w->visible)
             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
@@ -461,10 +461,10 @@ namespace
             holder = holder->parent();
         if (holder != nullptr && holder->parent() != nullptr)
             draw.AddRect(corner(holder->rect().x0, holder->rect().y0), corner(holder->rect().x1, holder->rect().y1), IM_COL32(255, 200, 60, 160));
-        const rct3::ui::Rect r = rct3::ui::covered_bounds(*in.outlined);
+        const rct3::ui::Rect r = rct3::ui::covered_bounds(in.outlined);
         draw.AddRectFilled(corner(r.x0, r.y0), corner(r.x1, r.y1), IM_COL32(64, 150, 255, 40));
         draw.AddRect(corner(r.x0, r.y0), corner(r.x1, r.y1), IM_COL32(64, 150, 255, 255), 0.0f, 2.0f);
-        const std::string label = std::format("{} {}", rct3::ui::type_name(*in.outlined), in.outlined->name());
+        const std::string label = std::format("{} {}", rct3::ui::type_name(in.outlined), in.outlined->name());
         const ImVec2 at = corner(r.x0, r.y0);
         const ImVec2 size = ImGui::CalcTextSize(label.c_str());
         const ImVec2 chip { at.x, at.y >= size.y + 4 ? at.y - size.y - 4 : at.y };
@@ -933,7 +933,7 @@ int main(int argc, char** argv)
             start_audio();
         // The language set, else the locale's, of those installed.
         const auto gui = install->find("gui");
-        const auto installed = gui ? rct3::ui::installed_languages(*gui) : std::vector<std::string> { };
+        const auto installed = gui ? rct3::ui::installed_languages(&*gui) : std::vector<std::string> { };
         std::string_view locale;
         for (const config::EnvVar var : { config::EnvVar::LcAll, config::EnvVar::LcMessages, config::EnvVar::Lang })
         {
@@ -1015,7 +1015,7 @@ int main(int argc, char** argv)
             key_map = *requests.keys;
             if (keys_file)
             {
-                if (auto saved = key_map.save(*keys_file); !saved)
+                if (auto saved = key_map.save(&*keys_file); !saved)
                     log.warning("keys: {}", saved.error());
             }
         }
@@ -1309,7 +1309,7 @@ int main(int argc, char** argv)
                     const bool binding = (front && rct3::scene::front_end_waiting_for_keys(&*front)) || (park && rct3::scene::park::park_waiting_for_keys(&*park));
                     if (!binding)
                     {
-                        auto translated = key_map.translate(keys);
+                        auto translated = key_map.translate(&keys);
                         keys = std::move(translated.keyboard);
                         play_commands = std::move(translated.play);
                         screenshot = std::ranges::contains(play_commands, rct3::ui::PlayCommand::ScreenSnapshot);

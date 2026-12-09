@@ -9,7 +9,7 @@
 namespace rct3::ui
 {
 
-    std::vector<StartupStep> startup_steps(const StartupOptions& options)
+    std::vector<StartupStep> startup_steps(StartupOptions options)
     {
         std::vector<StartupStep> steps;
         if (options.simplified_chinese)

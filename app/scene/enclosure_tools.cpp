@@ -136,7 +136,7 @@ namespace rct3::scene
             if (toy && allowed(*t.other))
                 simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PlaceToy { .symbol = t.item->symbol, .overlay = t.item->overlay, .at = *t.other });
             else if (allowed(*t.other))
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::BuyAnimal { .symbol = t.item->symbol, .overlay = t.item->overlay, .age = t.item->age, .at = *t.other, .rescued = scene->build.animals.rescued, .names = ui::animal_name_choices(*assets->strings, t.item->symbol, t.item->age), .plain_name = strings::to_utf8(ui::species_word(*assets->strings, t.item->symbol)) });
+                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::BuyAnimal { .symbol = t.item->symbol, .overlay = t.item->overlay, .age = t.item->age, .at = *t.other, .rescued = scene->build.animals.rescued, .names = ui::animal_name_choices(&*assets->strings, t.item->symbol, t.item->age), .plain_name = strings::to_utf8(ui::species_word(&*assets->strings, t.item->symbol)) });
             t.corner.reset();
             t.other.reset();
         }

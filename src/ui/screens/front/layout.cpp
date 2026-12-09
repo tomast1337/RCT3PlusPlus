@@ -9,7 +9,7 @@
 namespace rct3::ui::screens::front::front_screen
 {
 
-    Frame frame_for(const Rect& screen, bool uniform)
+    Frame frame_for(Rect screen, bool uniform)
     {
         Frame f;
         f.screen = screen;
@@ -37,25 +37,25 @@ namespace rct3::ui::screens::front::front_screen
         return kMenuFirstAngle + kMenuAngleStep * static_cast<f32>(index);
     }
 
-    Rect button_rect(const Frame& frame, Point centre, f32 size)
+    Rect button_rect(const Frame* frame, Point centre, f32 size)
     {
-        const Point c = frame.at(centre);
-        const f32 half = size * frame.round / 2;
+        const Point c = frame->at(centre);
+        const f32 half = size * frame->round / 2;
         return { c.x - half, c.y - half, c.x + half, c.y + half };
     }
 
-    LabelBox label_box(const Frame& frame, usize index)
+    LabelBox label_box(const Frame* frame, usize index)
     {
         // The ring round the button is drawn at the round scale, so it stays a circle that hugs the button;
         // so is the box's height and where the band starts under the ring. Only the band's far end, and the
         // text's, stretch across the screen with the artwork.
         const Point design = on_ring(menu_angle(index), kMenuRadius);
-        const Point button = frame.at(design);
-        const Point corner { button.x + kLabelBoxOffset.x * frame.round, button.y + kLabelBoxOffset.y * frame.round };
-        const f32 far = frame.at({ design.x + kLabelBoxOffset.x, 0 }).x; // The box's left edge, stretched
-        const auto round_x = [&](f32 x) { return corner.x + x * frame.round; };
-        const auto stretched_x = [&](f32 x) { return far + x * frame.sx; };
-        const auto y = [&](f32 v) { return corner.y + v * frame.round; };
+        const Point button = frame->at(design);
+        const Point corner { button.x + kLabelBoxOffset.x * frame->round, button.y + kLabelBoxOffset.y * frame->round };
+        const f32 far = frame->at({ design.x + kLabelBoxOffset.x, 0 }).x; // The box's left edge, stretched
+        const auto round_x = [&](f32 x) { return corner.x + x * frame->round; };
+        const auto stretched_x = [&](f32 x) { return far + x * frame->sx; };
+        const auto y = [&](f32 v) { return corner.y + v * frame->round; };
         const f32 reach = kLabelEndStep * static_cast<f32>(index * index);
         const Rect patch { round_x(kLabelPatch.x0), y(kLabelPatch.y0), round_x(kLabelPatch.x1), y(kLabelPatch.y1) };
         const Rect band { round_x(kLabelBand.x0), y(kLabelBand.y0), stretched_x(kLabelBand.x1), y(kLabelBand.y1) };
@@ -64,7 +64,7 @@ namespace rct3::ui::screens::front::front_screen
         return { patch, band, end, text };
     }
 
-    Rect badge_rect(const Frame& frame, usize slot)
+    Rect badge_rect(const Frame* frame, usize slot)
     {
         // Turning by a positive angle with y down goes clockwise on the screen.
         const f32 length = std::hypot(kBadgeFirstDirection.x, kBadgeFirstDirection.y);
@@ -72,28 +72,28 @@ namespace rct3::ui::screens::front::front_screen
         const f32 y = kBadgeFirstDirection.y / length;
         const f32 turn = kBadgeStep * static_cast<f32>(slot + 1);
         const Point corner { kRingCentre.x + kBadgeRadius * (x * std::cos(turn) - y * std::sin(turn)), kRingCentre.y + kBadgeRadius * (x * std::sin(turn) + y * std::cos(turn)) };
-        const Point at = frame.at(corner);
+        const Point at = frame->at(corner);
         const f32 x0 = std::floor(at.x);
         const f32 y1 = std::floor(at.y);
         return { x0, y1 - kBadgeSize, x0 + kBadgeSize, y1 };
     }
 
-    bool ease(Polar& current, const Polar& goal, units::Seconds elapsed)
+    bool ease(Polar* current, Polar goal, units::Seconds elapsed)
     {
         const f32 k = std::max(0.0f, elapsed.value) * kEaseRate.value;
         const auto toward = [k](f32 from, f32 to) { return (from + to * k) / (1 + k); };
-        if (std::abs(current.angle - goal.angle) > kAngleClose)
+        if (std::abs(current->angle - goal.angle) > kAngleClose)
         {
-            current.angle = toward(current.angle, goal.angle);
+            current->angle = toward(current->angle, goal.angle);
             return false;
         }
-        current.angle = goal.angle;
-        if (std::abs(current.radius - goal.radius) > kRadiusClose)
+        current->angle = goal.angle;
+        if (std::abs(current->radius - goal.radius) > kRadiusClose)
         {
-            current.radius = toward(current.radius, goal.radius);
+            current->radius = toward(current->radius, goal.radius);
             return false;
         }
-        current.radius = goal.radius;
+        current->radius = goal.radius;
         return true;
     }
 

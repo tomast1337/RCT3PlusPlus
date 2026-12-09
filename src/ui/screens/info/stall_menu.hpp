@@ -131,7 +131,7 @@ namespace rct3::ui::screens::info
 
     /// The rows `view`'s lines make: a band before each run of lines with the same extras on offer, when they
     /// offer any.
-    [[nodiscard]] std::vector<MenuRow> menu_rows(const StallMenuView& view);
+    [[nodiscard]] std::vector<MenuRow> menu_rows(const StallMenuView* view);
 
     /// The place a line goes when one dragged from `from` (none for a new one) drops before line `before`.
     [[nodiscard]] usize drop_place(std::optional<usize> from, usize before);
@@ -184,8 +184,8 @@ namespace rct3::ui::screens::info
 
         // Used by the pane's rows, which take the presses on the handles.
         void press_handle(usize line, Point p);
-        void draw_rows(DrawContext& context, const Rect& content) const;
-        void draw_drag(DrawContext& context) const;
+        void draw_rows(DrawContext* context, Rect content) const;
+        void draw_drag(DrawContext* context) const;
 
     private:
         struct Drag

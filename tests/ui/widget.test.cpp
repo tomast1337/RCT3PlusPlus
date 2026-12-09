@@ -13,18 +13,18 @@ TEST_CASE("children are kept in drawing order")
     CHECK(a.parent() == &root);
     REQUIRE(root.children().size() == 2);
 
-    root.raise(a);
+    root.raise(&a);
     CHECK(root.children()[0].get() == &b);
     CHECK(root.children()[1].get() == &a);
-    root.lower(a);
+    root.lower(&a);
     CHECK(root.children()[0].get() == &a);
-    root.raise(a);
+    root.raise(&a);
 
-    auto detached = root.remove(a);
+    auto detached = root.remove(&a);
     REQUIRE(detached);
     CHECK(detached->parent() == nullptr);
     CHECK(root.children().size() == 1);
-    CHECK_FALSE(root.remove(*detached));
+    CHECK_FALSE(root.remove(&*detached));
 }
 
 TEST_CASE("find follows a path of names")

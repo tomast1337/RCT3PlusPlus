@@ -20,9 +20,9 @@ namespace rct3::ui
         }
     } // namespace
 
-    std::expected<StringTable, std::string> StringTable::load(const std::filesystem::path& path)
+    std::expected<StringTable, std::string> StringTable::load(const std::filesystem::path* path)
     {
-        auto overlay = ovl::Overlay::load(&path);
+        auto overlay = ovl::Overlay::load(path);
         if (!overlay)
             return std::unexpected(std::string(ovl::to_string(overlay.error())));
         StringTable table;
@@ -39,9 +39,9 @@ namespace rct3::ui
         return table;
     }
 
-    void StringTable::merge(const StringTable& other)
+    void StringTable::merge(const StringTable* other)
     {
-        for (const auto& [key, value] : other.strings_)
+        for (const auto& [key, value] : other->strings_)
         {
             if (strings_.try_emplace(key, value).second)
                 folded_.try_emplace(lower(key), key);

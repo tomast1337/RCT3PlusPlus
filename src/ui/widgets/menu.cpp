@@ -164,8 +164,8 @@ namespace rct3::ui::widgets
             f32 shortcut = 0;
             for (const MenuItem& item : items)
             {
-                text = std::max(text, text_width(*f, item.text));
-                shortcut = std::max(shortcut, text_width(*f, item.shortcut));
+                text = std::max(text, text_width(&*f, item.text));
+                shortcut = std::max(shortcut, text_width(&*f, item.shortcut));
             }
             const f32 inner = style.tick_room + text + (shortcut > 0 ? style.shortcut_gap + shortcut : 0) + style.text_end_room;
             width = std::max(width, std::ceil(inner + style.padding.x0 + style.padding.x1));
@@ -185,7 +185,7 @@ namespace rct3::ui::widgets
     void Menu::draw(DrawContext& context) const
     {
         if (!style.background.empty())
-            skin::draw_skin(context.list, context.skins.find(style.background), rect());
+            skin::draw_skin(&context.list, context.skins.find(style.background), rect());
         const auto f = context.fonts.get(style.font);
         for (usize i = 0; i < items.size(); ++i)
         {
@@ -200,7 +200,7 @@ namespace rct3::ui::widgets
             if (highlighted_ == i)
             {
                 if (const auto s = style.highlight_skin.empty() ? std::nullopt : context.skins.find(style.highlight_skin))
-                    skin::draw_skin(context.list, s, row);
+                    skin::draw_skin(&context.list, s, row);
                 else
                     context.list.fill(row, style.highlight_colour);
             }
@@ -211,16 +211,16 @@ namespace rct3::ui::widgets
                 const f32 y = row.y0 + std::round((row.height() - size) / 2);
                 const Rect box { x, y, x + size, y + size };
                 if (const auto tick = style.tick.empty() ? std::nullopt : context.skins.find(style.tick))
-                    skin::draw_skin(context.list, tick, box);
+                    skin::draw_skin(&context.list, tick, box);
                 else
                     context.list.fill(box, style.text_colour);
             }
             if (!f)
                 continue;
             const Color colour = item.enabled && enabled ? style.text_colour : style.disabled_text_colour;
-            draw_text(context.list, *f, item.text, { row.x0 + style.tick_room, row.y0, row.x1, row.y1 }, { colour, Align::Start, Align::Centre, false });
+            draw_text(&context.list, &*f, item.text, { row.x0 + style.tick_room, row.y0, row.x1, row.y1 }, { colour, Align::Start, Align::Centre, false });
             if (!item.shortcut.empty())
-                draw_text(context.list, *f, item.shortcut, { row.x0, row.y0, row.x1 - style.text_end_room / 2, row.y1 }, { colour, Align::End, Align::Centre, false });
+                draw_text(&context.list, &*f, item.shortcut, { row.x0, row.y0, row.x1 - style.text_end_room / 2, row.y1 }, { colour, Align::End, Align::Centre, false });
         }
     }
 

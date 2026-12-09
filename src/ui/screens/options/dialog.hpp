@@ -137,7 +137,7 @@ namespace rct3::ui::screens::options
     {
     public:
         /// The window writes to `options`, which must outlive it.
-        OptionsDialog(std::string name, const OptionsDialogStyle& style, const StringTable& strings, config::game::GameOptions& options, OptionsChoices choices);
+        OptionsDialog(std::string name, const OptionsDialogStyle* style, const StringTable* strings, config::game::GameOptions* options, OptionsChoices choices);
 
         [[nodiscard]] OptionsPage page() const
         {
@@ -196,14 +196,14 @@ namespace rct3::ui::screens::options
     private:
         /// Makes the window as tall as the open page's shown rows.
         void fit_page();
-        void build_general(Widget& page, const StringTable& strings);
+        void build_general(Widget* page, const StringTable* strings);
         /// Selects the park music the options hold.
         void show_background_music();
         void update_background_music();
-        void build_keys(Widget& page, const StringTable& strings);
-        void build_graphics(Widget& page, const StringTable& strings);
-        void build_scenic(Widget& page, const StringTable& strings);
-        void build_camera(Widget& page, const StringTable& strings);
+        void build_keys(Widget* page, const StringTable* strings);
+        void build_graphics(Widget* page, const StringTable* strings);
+        void build_scenic(Widget* page, const StringTable* strings);
+        void build_camera(Widget* page, const StringTable* strings);
         void update_keys();
         void update_camera_help();
 

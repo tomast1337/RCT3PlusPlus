@@ -97,7 +97,7 @@ namespace rct3::ui::screens::build
     class LandPanel : public Widget
     {
     public:
-        LandPanel(std::string name, LandPanelStyle style, const StringTable& strings);
+        LandPanel(std::string name, LandPanelStyle style, const StringTable* strings);
 
         /// Opens the panel with `tabs`, the tab of `chosen` out and that tool marked, and the brush `size` of
         /// at most `largest`.

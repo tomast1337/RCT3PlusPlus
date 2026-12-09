@@ -32,7 +32,7 @@ namespace rct3::ui
     };
 
     [[nodiscard]] std::expected<TrueTypeFile, std::string> read_truetype(std::vector<u8> data);
-    [[nodiscard]] std::expected<TrueTypeFile, std::string> load_truetype(const std::filesystem::path& path);
+    [[nodiscard]] std::expected<TrueTypeFile, std::string> load_truetype(const std::filesystem::path* path);
 
     /// Inclusive range of UTF-16 code units.
     struct CodeRange
@@ -68,9 +68,9 @@ namespace rct3::ui
 
     /// Renders the codes in `ranges` the font has, with the em `em_pixels` tall. Codes the font lacks are
     /// left out.
-    [[nodiscard]] std::expected<BakedFont, std::string> bake_truetype(const TrueTypeFile& file, f32 em_pixels, std::span<const CodeRange> ranges, const BakeOptions& options = { });
+    [[nodiscard]] std::expected<BakedFont, std::string> bake_truetype(const TrueTypeFile* file, f32 em_pixels, std::span<const CodeRange> ranges, BakeOptions options = { });
 
     /// The baked font on its uploaded pages, in the order of BakedFont::pages.
-    [[nodiscard]] font::Font font_from_baked(const BakedFont& baked, std::span<const font::Font::Page> pages);
+    [[nodiscard]] font::Font font_from_baked(const BakedFont* baked, std::span<const font::Font::Page> pages);
 
 } // namespace rct3::ui

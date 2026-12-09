@@ -76,9 +76,9 @@ namespace rct3::ui
     };
 
     /// Where `box` falls in `target`, for a frame measured at `width` by `height` (0 for one that does not scale).
-    [[nodiscard]] Rect frame_rect(const FrameBox& box, const Rect& target, f32 width, f32 height);
+    [[nodiscard]] Rect frame_rect(const FrameBox* box, Rect target, f32 width, f32 height);
 
     /// Draws `frame` over `target`, its colours multiplied by `tint` as a picture's would be.
-    void draw_frame(DrawList& list, const CodedFrame& frame, const Rect& target, Color tint = kWhite);
+    void draw_frame(DrawList* list, const CodedFrame* frame, Rect target, Color tint = kWhite);
 
 } // namespace rct3::ui

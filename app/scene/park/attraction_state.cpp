@@ -30,7 +30,7 @@ namespace rct3::scene::park
         if (ref.kind == rct3::park::AttractionRef::Kind::Stall)
             return ui::screens::info::state_choices(ui::screens::info::AttractionKind::Stall);
         const bool tested = ref.index >= scene->track_rules.size() || !scene->track_rules[ref.index].never_tested;
-        return ui::screens::info::state_choices(ui::screens::info::attraction_kind(scene->rides.rides.at(ref.index)), tested);
+        return ui::screens::info::state_choices(ui::screens::info::attraction_kind(&scene->rides.rides.at(ref.index)), tested);
     }
 
     std::vector<ui::screens::info::InfoChoice> state_fan(const ParkScene* scene, rct3::park::AttractionRef ref, const ui::StringTable* strings)

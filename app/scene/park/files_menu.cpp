@@ -48,7 +48,7 @@ namespace rct3::scene::park
             ui::Widget& root = park->desktop->root();
             if (auto shown = root.find(kAboutName))
             {
-                root.raise(*shown);
+                root.raise(&*shown);
                 return;
             }
             ui::screens::dialogs::AddOnPacks packs;
@@ -57,7 +57,8 @@ namespace rct3::scene::park
                 if (front->assets.install && front->assets.install->find(kPackFiles.at(i)))
                     packs.push_back(static_cast<i32>(i));
             }
-            root.add<ui::screens::dialogs::GameInfoBox>(std::string(kAboutName), skins::about_window_style(front->assets.palette), *front->assets.strings, packs, park->seed);
+            const auto about_window_style_2 = skins::about_window_style(&front->assets.palette);
+            root.add<ui::screens::dialogs::GameInfoBox>(std::string(kAboutName), &about_window_style_2, &*front->assets.strings, &packs, park->seed);
         }
 
         void open_options(ParkScene* park, FrontEndScene* front)
@@ -67,7 +68,7 @@ namespace rct3::scene::park
                 // What the front end's window offers, its keys and screen size as they are now.
                 ui::screens::options::OptionsChoices choices = front->live->front->options().choices();
                 choices.language_locked = true;
-                park->options = std::make_unique<ui::screens::options::OptionsSession>(*park->desktop, skins::options_dialog_style(front->assets.palette), *front->assets.strings, front->live->options, std::move(choices));
+                park->options = std::make_unique<ui::screens::options::OptionsSession>(&*park->desktop, skins::options_dialog_style(&front->assets.palette), &*front->assets.strings, &front->live->options, std::move(choices));
             }
             park->options->open();
         }
@@ -84,15 +85,16 @@ namespace rct3::scene::park
             {
                 if (shown->mode() == mode && !shown->closing())
                 {
-                    root.raise(*shown);
+                    root.raise(&*shown);
                     return;
                 }
-                root.remove(*shown);
+                root.remove(&*shown);
             }
             park->saves.data = front->saves.data;
             park->saves.game_saves = front->saves.game_saves;
             ++park->file_windows_opened;
-            auto& dialog = root.add<ui::screens::dialogs::FileDialog>(std::string(kFilesName), skins::file_dialog_style(front->assets.palette), *front->assets.strings, mode, front->assets.fonts.language == ui::kDefaultLanguage);
+            const auto file_dialog_style_2 = skins::file_dialog_style(&front->assets.palette);
+            auto& dialog = root.add<ui::screens::dialogs::FileDialog>(std::string(kFilesName), &file_dialog_style_2, &*front->assets.strings, mode, front->assets.fonts.language == ui::kDefaultLanguage);
             dialog.set_file_name(park->file.stem() == kBlankLandscape ? std::u16string(kNewSandbox) : park->file.filename().u16string());
         }
 
@@ -109,11 +111,12 @@ namespace rct3::scene::park
         {
             ui::Widget& root = park->desktop->root();
             if (auto shown = structure_dialog(park))
-                root.remove(*shown);
+                root.remove(&*shown);
             park->structures.browser.data = front->saves.data;
             park->structures.browser.game_saves = front->saves.game_saves;
             ++park->structures.windows_opened;
-            auto& dialog = root.add<ui::screens::dialogs::FileDialog>(std::string(kStructureFilesName), skins::file_dialog_style(front->assets.palette), *front->assets.strings, mode, front->assets.fonts.language == ui::kDefaultLanguage);
+            const auto file_dialog_style_3 = skins::file_dialog_style(&front->assets.palette);
+            auto& dialog = root.add<ui::screens::dialogs::FileDialog>(std::string(kStructureFilesName), &file_dialog_style_3, &*front->assets.strings, mode, front->assets.fonts.language == ui::kDefaultLanguage);
             dialog.set_file_name(kStructureName);
         }
 
@@ -128,12 +131,13 @@ namespace rct3::scene::park
         {
             ui::Widget& root = park->desktop->root();
             if (auto shown = design_dialog(park))
-                root.remove(*shown);
+                root.remove(&*shown);
             park->designs.browser.data = front->saves.data;
             park->designs.browser.game_saves = front->saves.game_saves;
             park->designs.ride = ride;
             ++park->designs.windows_opened;
-            auto& dialog = root.add<ui::screens::dialogs::FileDialog>(std::string(kDesignFilesName), skins::file_dialog_style(front->assets.palette), *front->assets.strings, ui::screens::dialogs::FileDialogMode::Save, front->assets.fonts.language == ui::kDefaultLanguage);
+            const auto file_dialog_style_4 = skins::file_dialog_style(&front->assets.palette);
+            auto& dialog = root.add<ui::screens::dialogs::FileDialog>(std::string(kDesignFilesName), &file_dialog_style_4, &*front->assets.strings, ui::screens::dialogs::FileDialogMode::Save, front->assets.fonts.language == ui::kDefaultLanguage);
             dialog.set_save_extension(u".trk");
             dialog.set_file_name(track::design_file_name(&park->rides.rides.at(ride.value), &*front->assets.strings));
         }
@@ -177,7 +181,8 @@ namespace rct3::scene::park
                 std::vector<ui::widgets::QuestionAnswer> answers;
                 for (const std::string_view answer : kLoadAnswers)
                     answers.push_back({ std::u16string(strings.get(answer)), { } });
-                auto& box = park->desktop->root().add<ui::widgets::QuestionBox>(std::string(kLoadQuestionName), skins::question_box_style(front->assets.palette), std::u16string(strings.get(kLoadQuestionText)), answers);
+                const auto question_box_style_2 = skins::question_box_style(&front->assets.palette);
+                auto& box = park->desktop->root().add<ui::widgets::QuestionBox>(std::string(kLoadQuestionName), &question_box_style_2, std::u16string(strings.get(kLoadQuestionText)), answers);
                 box.title = std::u16string(strings.get(kLoadQuestionTitle));
             }
         }

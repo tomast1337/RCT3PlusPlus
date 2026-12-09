@@ -45,32 +45,32 @@ namespace rct3::ui::screens::career
     class CareerDialog::Row : public Widget
     {
     public:
-        Row(std::string name, const CareerDialogStyle& style)
+        Row(std::string name, const CareerDialogStyle* style)
             : Widget(std::move(name))
-            , style_(style)
+            , style_(*style)
         {
-            const f32 c = style.cell;
+            const f32 c = style->cell;
             for (usize i = 0; i < counts.size(); ++i)
             {
-                widgets::Label& l = add<widgets::Label>(std::format("count{}", i), std::u16string { }, style.font);
-                l.style.colour = style.text_colour;
+                widgets::Label& l = add<widgets::Label>(std::format("count{}", i), std::u16string { }, style->font);
+                l.style.colour = style->text_colour;
                 l.style.vertical = Align::Centre;
                 l.placement = top_left(c, c * static_cast<f32>(i), c, c);
                 counts[i] = &l;
             }
-            const f32 text_width = style.row_width - style.text_x;
+            const f32 text_width = style->row_width - style->text_x;
             box = &add<widgets::EditBox>("name");
             box->skin = { };
-            box->focused_skin = style.name_box_focused;
-            box->font = style.font;
-            box->max_length = style.name_length;
+            box->focused_skin = style->name_box_focused;
+            box->font = style->font;
+            box->max_length = style->name_length;
             box->padding.y0 = 0;
             box->padding.y1 = 0;
-            box->placement = top_left(style.text_x, 0, text_width, c);
-            progress = &add<widgets::Label>("progress", std::u16string { }, style.font);
-            progress->style.colour = style.text_colour;
+            box->placement = top_left(style->text_x, 0, text_width, c);
+            progress = &add<widgets::Label>("progress", std::u16string { }, style->font);
+            progress->style.colour = style->text_colour;
             progress->style.vertical = Align::Centre;
-            progress->placement = top_left(style.text_x + box->padding.x0, 2 * c, text_width, c);
+            progress->placement = top_left(style->text_x + box->padding.x0, 2 * c, text_width, c);
         }
 
         std::array<widgets::Label*, 3> counts { };
@@ -114,15 +114,15 @@ namespace rct3::ui::screens::career
             for (usize i = 0; i < style_.hats.size(); ++i)
             {
                 const f32 y = r.y0 + c * static_cast<f32>(i);
-                skin::draw_skin(context.list, context.skins.find(style_.hats[i]), { r.x0, y, r.x0 + c, y + c });
+                skin::draw_skin(&context.list, context.skins.find(style_.hats[i]), { r.x0, y, r.x0 + c, y + c });
             }
             const Rect& p = style_.picture;
             const Rect at { r.x0 + p.x0, r.y0 + p.y0, r.x0 + p.x1, r.y0 + p.y1 };
             if (picture != 0)
                 context.list.image(at, picture, { 0, 0, 1, 1 });
             else
-                skin::draw_skin(context.list, context.skins.find(style_.no_picture), at);
-            skin::draw_skin(context.list, context.skins.find(selected ? style_.row_frame_selected : style_.row_frame), r);
+                skin::draw_skin(&context.list, context.skins.find(style_.no_picture), at);
+            skin::draw_skin(&context.list, context.skins.find(selected ? style_.row_frame_selected : style_.row_frame), r);
         }
 
     private:
@@ -130,40 +130,40 @@ namespace rct3::ui::screens::career
         i32 clicks_ = 0;
     };
 
-    CareerDialog::CareerDialog(std::string name, const CareerDialogStyle& style, const StringTable& strings)
-        : widgets::Window(std::move(name), style.window, style.width + style.window.content_inset.x0 + style.window.content_inset.x1, style.subtitle_height + style.list_height + style.bar_height + style.window.content_inset.y0 + style.window.content_inset.y1)
-        , style_(style)
-        , strings_(strings)
+    CareerDialog::CareerDialog(std::string name, const CareerDialogStyle* style, const StringTable* strings)
+        : widgets::Window(std::move(name), style->window, style->width + style->window.content_inset.x0 + style->window.content_inset.x1, style->subtitle_height + style->list_height + style->bar_height + style->window.content_inset.y0 + style->window.content_inset.y1)
+        , style_(*style)
+        , strings_(*strings)
     {
         title = text(kTitle);
-        icon = style.icon;
+        icon = style->icon;
 
-        auto& subtitle = content().add<widgets::Label>("subtitle", text(kSubtitle), style.font);
-        subtitle.style.colour = style.text_colour;
+        auto& subtitle = content().add<widgets::Label>("subtitle", text(kSubtitle), style->font);
+        subtitle.style.colour = style->text_colour;
         subtitle.style.vertical = Align::Centre;
-        subtitle.placement = top_left(style.subtitle_x, 0, style.width - style.subtitle_x, style.subtitle_height);
+        subtitle.placement = top_left(style->subtitle_x, 0, style->width - style->subtitle_x, style->subtitle_height);
 
-        list_ = &content().add<widgets::ScrollArea>("list", style.scroll);
-        list_->placement = top_left(0, style.subtitle_height, style.width, style.list_height);
+        list_ = &content().add<widgets::ScrollArea>("list", style->scroll);
+        list_->placement = top_left(0, style->subtitle_height, style->width, style->list_height);
 
-        const f32 bar_y = style.subtitle_height + style.list_height;
-        const f32 buttons_x = style.width - 4 * style.button_size - 3 * style.button_gap;
-        hover_ = &content().add<widgets::Label>("hover", std::u16string { }, style.font);
-        hover_->style.colour = style.hover_colour;
+        const f32 bar_y = style->subtitle_height + style->list_height;
+        const f32 buttons_x = style->width - 4 * style->button_size - 3 * style->button_gap;
+        hover_ = &content().add<widgets::Label>("hover", std::u16string { }, style->font);
+        hover_->style.colour = style->hover_colour;
         hover_->style.vertical = Align::Centre;
-        hover_->placement = top_left(0, bar_y, buttons_x, style.bar_height);
+        hover_->placement = top_left(0, bar_y, buttons_x, style->bar_height);
 
         const auto button = [&](std::string id, const std::string& icon_skin, usize slot) -> widgets::Button& {
-            widgets::Button& b = content().add<widgets::Button>(std::move(id), style.button, icon_skin);
-            b.placement = top_left(buttons_x + static_cast<f32>(slot) * (style.button_size + style.button_gap), bar_y + (style.bar_height - style.button_size) / 2, style.button_size, style.button_size);
+            widgets::Button& b = content().add<widgets::Button>(std::move(id), style->button, icon_skin);
+            b.placement = top_left(buttons_x + static_cast<f32>(slot) * (style->button_size + style->button_gap), bar_y + (style->bar_height - style->button_size) / 2, style->button_size, style->button_size);
             return b;
         };
-        new_ = &button("new", style.new_icon, 0);
-        new_->icon_scale = style.big_icon_scale;
-        load_ = &button("load", style.load_icon, 1);
-        load_->icon_scale = style.big_icon_scale;
-        cancel_ = &button("cancel", style.cancel_icon, 2);
-        delete_ = &button("delete", style.delete_icon, 3);
+        new_ = &button("new", style->new_icon, 0);
+        new_->icon_scale = style->big_icon_scale;
+        load_ = &button("load", style->load_icon, 1);
+        load_->icon_scale = style->big_icon_scale;
+        cancel_ = &button("cancel", style->cancel_icon, 2);
+        delete_ = &button("delete", style->delete_icon, 3);
         cancel_button = cancel_;
     }
 
@@ -174,7 +174,7 @@ namespace rct3::ui::screens::career
 
     CareerDialog::Row& CareerDialog::make_row(usize index, CareerRow career)
     {
-        Row& row = list_->content().add<Row>(std::format("row{}", made_++), style_);
+        Row& row = list_->content().add<Row>(std::format("row{}", made_++), &style_);
         row.position = index;
         row.set(std::move(career));
         return row;
@@ -192,7 +192,7 @@ namespace rct3::ui::screens::career
     void CareerDialog::set_careers(std::vector<CareerRow> careers)
     {
         for (Row* row : rows_)
-            list_->content().remove(*row);
+            list_->content().remove(row);
         rows_.clear();
         for (usize i = 0; i < careers.size(); ++i)
             rows_.push_back(&make_row(i, std::move(careers[i])));
@@ -295,7 +295,7 @@ namespace rct3::ui::screens::career
                 if (*given == 0 && deleting_ && *deleting_ < rows_.size())
                 {
                     const usize index = *deleting_;
-                    list_->content().remove(*rows_[index]);
+                    list_->content().remove(rows_[index]);
                     rows_.erase(rows_.begin() + static_cast<std::ptrdiff_t>(index));
                     place_rows();
                     select(std::nullopt);
@@ -331,7 +331,7 @@ namespace rct3::ui::screens::career
         {
             deleting_ = selected_;
             const std::vector<widgets::QuestionAnswer> answers { { text(kYes), style_.question.confirm_icon }, { text(kNo), style_.question.cancel_icon } };
-            question_ = &parent()->add<widgets::QuestionBox>(std::string(kQuestionName), style_.question, text(kConfirmDelete), answers);
+            question_ = &parent()->add<widgets::QuestionBox>(std::string(kQuestionName), &style_.question, text(kConfirmDelete), answers);
         }
 
         hover_->text.clear();

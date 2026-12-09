@@ -21,7 +21,7 @@ TEST_CASE("the design frame stretches to the screen, round things by the smaller
     CHECK(r.x0 == doctest::Approx(20));
     CHECK(r.y1 == doctest::Approx(60));
 
-    const Rect b = button_rect(f, { 100, 100 }, 10);
+    const Rect b = button_rect(&f, { 100, 100 }, 10);
     CHECK(b.width() == doctest::Approx(15));
     CHECK(b.height() == doctest::Approx(15));
     CHECK((b.x0 + b.x1) / 2 == doctest::Approx(200));
@@ -40,7 +40,7 @@ TEST_CASE("a frame at one scale keeps circles round, the design held to the bott
         CHECK(corner.x == doctest::Approx(screen.x0));
         CHECK(corner.y == doctest::Approx(screen.y1));
         // A button is as wide as it is high, and points on the ring all lie as far from its centre.
-        const Rect b = button_rect(f, on_ring(1, kMenuRadius), 20);
+        const Rect b = button_rect(&f, on_ring(1, kMenuRadius), 20);
         CHECK(b.width() == doctest::Approx(b.height()).epsilon(0.05));
         const Point c = f.at(kRingCentre);
         for (const f32 angle : { 0.5f, 2.0f, 3.5f })
@@ -92,7 +92,7 @@ TEST_CASE("menu buttons run down the left edge, each label box beside its button
         CHECK(p.x < 200);
         CHECK(p.y > last_y);
         last_y = p.y;
-        const LabelBox box = label_box(f, i);
+        const LabelBox box = label_box(&f, i);
         CHECK(box.patch.x0 < p.x);
         CHECK(box.patch.x1 > p.x);
         CHECK(box.text.x0 > p.x);
@@ -107,15 +107,15 @@ TEST_CASE("menu buttons run down the left edge, each label box beside its button
 TEST_CASE("badges sit below the circle's centre, each further round clockwise")
 {
     const Frame f = frame_for({ 0, 0, kDesignWidth, kDesignHeight });
-    const Rect first = badge_rect(f, 0);
-    const Rect second = badge_rect(f, 1);
+    const Rect first = badge_rect(&f, 0);
+    const Rect second = badge_rect(&f, 1);
     CHECK(first.width() == doctest::Approx(kBadgeSize));
     CHECK(first.y0 > kRingCentre.y);
     CHECK(second.x0 < first.x0); // Clockwise from below-right goes left
 
     // On a wider, taller screen the corner moves out, but the badge keeps its size.
     const Frame wide = frame_for({ 0, 0, 2 * kDesignWidth, 1.5f * kDesignHeight });
-    const Rect moved = badge_rect(wide, 0);
+    const Rect moved = badge_rect(&wide, 0);
     CHECK(moved.width() == doctest::Approx(kBadgeSize));
     CHECK(moved.height() == doctest::Approx(kBadgeSize));
     CHECK(moved.x0 == std::floor(moved.x0)); // Snapped
@@ -127,11 +127,11 @@ TEST_CASE("buttons ease round first, then out, and arrive")
 {
     Polar p = kStart;
     const Polar goal { 3, 650 };
-    CHECK_FALSE(ease(p, goal, units::Seconds { 0.1f }));
+    CHECK_FALSE(ease(&p, goal, units::Seconds { 0.1f }));
     CHECK(p.angle > kStart.angle);
     CHECK(p.radius == kStart.radius); // Not while the angle is far
     i32 frames = 0;
-    while (!ease(p, goal, units::Seconds { 1.0f / 60 }) && frames < 1000)
+    while (!ease(&p, goal, units::Seconds { 1.0f / 60 }) && frames < 1000)
         ++frames;
     CHECK(frames < 1000);
     CHECK(p.angle == goal.angle);
@@ -144,17 +144,17 @@ TEST_CASE("on a wide screen the ring round a menu button stays round and the ban
     const Frame wide = frame_for({ 0, 0, 2 * kDesignWidth, kDesignHeight });
     for (usize i = 0; i < kMaxMenuEntries; ++i)
     {
-        const LabelBox box = label_box(wide, i);
+        const LabelBox box = label_box(&wide, i);
         CHECK(box.patch.width() / box.patch.height() == doctest::Approx(kLabelPatch.width() / kLabelPatch.height()));
         CHECK(box.patch.width() == doctest::Approx(kLabelPatch.width() * wide.round));
         // The ring keeps its place round the button.
-        const Rect button = button_rect(wide, on_ring(menu_angle(i), kMenuRadius), kMenuButtonSize);
+        const Rect button = button_rect(&wide, on_ring(menu_angle(i), kMenuRadius), kMenuButtonSize);
         CHECK(box.patch.x0 < button.x0);
         CHECK(box.patch.x1 > button.x1);
         CHECK(box.patch.y0 < button.y0);
         CHECK(box.patch.y1 > button.y1);
         // The band starts under the ring and reaches twice as far as on the design screen.
-        const LabelBox base = label_box(square, i);
+        const LabelBox base = label_box(&square, i);
         CHECK(box.band.x0 < box.patch.x1);
         CHECK(box.band.x1 == doctest::Approx(2 * base.band.x1));
         CHECK(box.band.height() == doctest::Approx(base.band.height()));
@@ -162,7 +162,7 @@ TEST_CASE("on a wide screen the ring round a menu button stays round and the ban
         CHECK(box.text.x1 > box.text.x0);
     }
     // On the design screen nothing moves.
-    const LabelBox base = label_box(square, 0);
+    const LabelBox base = label_box(&square, 0);
     const Point p = on_ring(menu_angle(0), kMenuRadius);
     CHECK(base.patch.x0 == doctest::Approx(p.x + kLabelBoxOffset.x + kLabelPatch.x0));
     CHECK(base.band.x1 == doctest::Approx(p.x + kLabelBoxOffset.x + kLabelBand.x1));

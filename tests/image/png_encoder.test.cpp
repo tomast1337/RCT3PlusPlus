@@ -36,9 +36,9 @@ TEST_CASE("an encoded image decodes to the same pixels")
 
 TEST_CASE("an image without its pixels encodes to nothing")
 {
-    const rct3::ovl::texture::RgbaImage rgba_image;
+    const ovl::texture::RgbaImage rgba_image;
     CHECK(image::encode_png(&rgba_image).empty());
-    const rct3::ovl::texture::RgbaImage rgba_image_2 { 4, 4, { 1, 2, 3 } };
+    const ovl::texture::RgbaImage rgba_image_2 { 4, 4, { 1, 2, 3 } };
     CHECK(image::encode_png(&rgba_image_2).empty());
 }
 
@@ -66,7 +66,7 @@ TEST_CASE("numbered pictures go one past the highest number and never replace a 
     REQUIRE(next);
     CHECK(next->filename() == "shot_0008.png");
     CHECK(fs::file_size(dir / "shot_0007.png") == 4);
-    const rct3::ovl::texture::RgbaImage rgba_image;
+    const ovl::texture::RgbaImage rgba_image;
     CHECK_FALSE(image::save_numbered_png(&dir, "shot_", &rgba_image));
     fs::remove_all(dir);
 }
@@ -77,7 +77,7 @@ TEST_CASE("a typed name in the prefix stays inside the folder")
     const fs::path dir = fs::temp_directory_path() / "rct3pp_named_png";
     fs::remove_all(dir);
     fs::create_directories(dir);
-    const rct3::ovl::texture::RgbaImage rgba_image { 1, 1, { 1, 2, 3, 255 } };
+    const ovl::texture::RgbaImage rgba_image { 1, 1, { 1, 2, 3, 255 } };
     const auto saved = image::save_numbered_png(&dir, "../Ann: B/C at photo spot_", &rgba_image);
     REQUIRE(saved);
     CHECK(saved->parent_path() == dir);

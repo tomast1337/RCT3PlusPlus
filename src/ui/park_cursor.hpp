@@ -39,6 +39,6 @@ namespace rct3::ui
 
     /// The pointer for `pointer`. Moving the camera by the mouse wins, as it goes on over windows; then the
     /// interface; then zooming; then the tool; then what is under the pointer.
-    [[nodiscard]] CursorKind park_cursor(const ParkPointer& pointer);
+    [[nodiscard]] CursorKind park_cursor(ParkPointer pointer);
 
 } // namespace rct3::ui

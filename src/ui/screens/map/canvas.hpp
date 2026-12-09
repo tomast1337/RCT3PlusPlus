@@ -37,16 +37,16 @@ namespace rct3::ui::screens::map
 
         /// Where the whole map lies on the screen for `view`, in `area`, for a map `aspect` times as wide as
         /// it is tall: at zoom 1 as large as fits, centred.
-        [[nodiscard]] Rect map_rect(const Rect& area, f32 aspect, const View& view);
+        [[nodiscard]] Rect map_rect(Rect area, f32 aspect, View view);
         /// The map point at a screen point, and back.
-        [[nodiscard]] Point to_map(const Rect& map, Point screen);
-        [[nodiscard]] Point to_screen(const Rect& map, Point at);
+        [[nodiscard]] Point to_map(Rect map, Point screen);
+        [[nodiscard]] Point to_screen(Rect map, Point at);
         /// `view` kept from showing beyond the map where the map fills the area, and centred where it does not.
-        [[nodiscard]] View clamped(const Rect& area, f32 aspect, View view);
+        [[nodiscard]] View clamped(Rect area, f32 aspect, View view);
         /// `view` zoomed `factor` times about the screen point `pointer`, which stays over the same map point.
-        [[nodiscard]] View zoomed(const Rect& area, f32 aspect, View view, f32 factor, Point pointer);
+        [[nodiscard]] View zoomed(Rect area, f32 aspect, View view, f32 factor, Point pointer);
         /// `view` moved the least that brings the map point `at` at least kFollowMargin inside the area.
-        [[nodiscard]] View following(const Rect& area, f32 aspect, View view, Point at);
+        [[nodiscard]] View following(Rect area, f32 aspect, View view, Point at);
     } // namespace map_view
 
     struct MapCanvasStyle

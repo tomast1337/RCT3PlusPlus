@@ -410,7 +410,8 @@ namespace rct3::scene::park::frame
                     const save::model::Challenge& c = goals.challenges[*met];
                     simulation::give_challenge_prizes(scene->park, scene->park_model.finance, scene->ledger_month, scene->research, goals, c);
                     const std::u16string_view done = assets->strings->get_ignoring_case(c.completion_key);
-                    scene->challenge_notes.push_back(std::u16string(done.empty() ? assets->strings->get("Challenge_DefaultCompletionText") : done) + u"\n\n" + ui::screens::management::challenge_prizes_text(c, ui::screens::management::PrizesTold::Won, *assets->strings, info_units(assets, options)));
+                    const auto units = info_units(assets, options);
+                    scene->challenge_notes.push_back(std::u16string(done.empty() ? assets->strings->get("Challenge_DefaultCompletionText") : done) + u"\n\n" + ui::screens::management::challenge_prizes_text(&c, ui::screens::management::PrizesTold::Won, &*assets->strings, &units));
                     simulation::park::post(scene->park.messages, { .text_key = "Challenge_DefaultCompletionText" });
                 }
             }
@@ -599,7 +600,8 @@ namespace rct3::scene::park::frame
                     // shortcut: a worker is named but cannot be gone to from the message; add it once messages open people.
                     else if (const auto shown = std::ranges::find(scene->shown_people, at, &ShownPerson::guest); r.valid(at) && shown != scene->shown_people.end() && shown->staff && shown->saved < scene->people.staff.size())
                     {
-                        message.subject_name = strings::to_utf8(ui::screens::info::person_name({ .staff = &scene->people.staff[shown->saved] }, *assets->strings));
+                        const ui::screens::info::PersonFacts person_facts { .staff = &scene->people.staff[shown->saved] };
+                        message.subject_name = strings::to_utf8(ui::screens::info::person_name(&person_facts, &*assets->strings));
                         if (finding == Quit)
                             quitting.push_back(at);
                     }

@@ -68,18 +68,18 @@ namespace rct3::ui
     };
 
     /// `shape` measured in pixels at `scale` pixels per unit.
-    [[nodiscard]] ShapeMetrics shape_metrics(const Shape& shape, f32 scale);
+    [[nodiscard]] ShapeMetrics shape_metrics(const Shape* shape, f32 scale);
 
     /// How far the point (x, y), from the middle, lies outside the shape's edge; negative inside.
-    [[nodiscard]] f32 shape_distance(const ShapeMetrics& m, f32 x, f32 y);
+    [[nodiscard]] f32 shape_distance(const ShapeMetrics* m, f32 x, f32 y);
 
     /// How much of a pixel at `distance` from the edge the shape covers, 0 to 1.
-    [[nodiscard]] f32 shape_coverage(const ShapeMetrics& m, f32 distance);
+    [[nodiscard]] f32 shape_coverage(const ShapeMetrics* m, f32 distance);
 
     /// The colour of the shape at (x, y) from its middle, its alpha including the coverage.
-    [[nodiscard]] Color shade_shape(const Shape& shape, const ShapeMetrics& m, f32 x, f32 y);
+    [[nodiscard]] Color shade_shape(const Shape* shape, const ShapeMetrics* m, f32 x, f32 y);
 
     /// How far past `rect` a shape can colour pixels: its soft edge, plus one pixel for smoothing, in pixels.
-    [[nodiscard]] f32 shape_margin(const ShapeMetrics& m);
+    [[nodiscard]] f32 shape_margin(const ShapeMetrics* m);
 
 } // namespace rct3::ui

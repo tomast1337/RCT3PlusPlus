@@ -21,14 +21,14 @@ namespace rct3::ui::screens::park_view
         constexpr f32 kSmallestStep = 16;
         constexpr usize kGapAfter = static_cast<usize>(ParkTool::Management); ///< Half a step after it
 
-        std::u16string help(const StringTable& strings, std::string_view icon)
+        std::u16string help(const StringTable* strings, std::string_view icon)
         {
-            return std::u16string(strings.get(std::format("{}{}", icon, kHelpSuffix)));
+            return std::u16string(strings->get(std::format("{}{}", icon, kHelpSuffix)));
         }
 
-        std::u16string help(const StringTable& strings, const ToolMenuItem& item)
+        std::u16string help(const StringTable* strings, const ToolMenuItem* item)
         {
-            return item.help.empty() ? help(strings, item.icon) : std::u16string(strings.get(item.help));
+            return item->help.empty() ? help(strings, item->icon) : std::u16string(strings->get(item->help));
         }
 
         const ToolMenuItem& menu_entry(ParkTool tool, ToolItem item)
@@ -45,10 +45,10 @@ namespace rct3::ui::screens::park_view
         return std::clamp((width - 2 * tool_row::kMargin) / steps, kSmallestStep, tool_row::kButtonSize);
     }
 
-    ToolRow::ToolRow(std::string name, ToolRowStyle style, const StringTable& strings)
+    ToolRow::ToolRow(std::string name, ToolRowStyle style, const StringTable* strings)
         : Widget(std::move(name))
         , style_(std::move(style))
-        , strings_(strings)
+        , strings_(*strings)
     {
         // The row itself is only a frame for its buttons: it covers the screen and lets the pointer through.
         placement = fill();
@@ -62,7 +62,7 @@ namespace rct3::ui::screens::park_view
             group.placement = fill();
             widgets::Button& b = group.add<widgets::Button>(style_.icons[i], std::string { }, style_.icons[i]);
             b.swell = style_.swell;
-            b.tooltip = help(strings_, style_.icons[i]);
+            b.tooltip = help(&strings_, style_.icons[i]);
             buttons_[i] = &b;
             const auto tool = static_cast<ParkTool>(i);
             for (const ToolMenuItem& entry : tool_menu(tool))
@@ -70,16 +70,16 @@ namespace rct3::ui::screens::park_view
                 widgets::Button& item = group.add<widgets::Button>(std::string(entry.icon), style_.item_face, std::string(entry.icon));
                 item.swell = style_.item_swell;
                 item.icon_scale = tool_row::kItemIconScale;
-                item.tooltip = help(strings_, entry);
+                item.tooltip = help(&strings_, &entry);
                 item.visible = false;
                 items_.push_back({ entry.item, &item, tool, entry.shown });
-                show_switch(items_.back());
+                show_switch(&items_.back());
                 for (const ToolMenuItem& sub : tool_submenu(entry.item))
                 {
                     widgets::Button& below = group.add<widgets::Button>(std::string(sub.icon), style_.item_face, std::string(sub.icon));
                     below.swell = style_.item_swell;
                     below.icon_scale = tool_row::kItemIconScale;
-                    below.tooltip = help(strings_, sub);
+                    below.tooltip = help(&strings_, &sub);
                     below.visible = false;
                     items_.push_back({ .item = sub.item, .button = &below, .tool = tool, .under = entry.item });
                 }
@@ -117,18 +117,18 @@ namespace rct3::ui::screens::park_view
     {
         MenuItem& m = find(item);
         m.on = shown;
-        show_switch(m);
+        show_switch(&m);
     }
 
-    void ToolRow::show_switch(MenuItem& item)
+    void ToolRow::show_switch(MenuItem* item)
     {
-        if (!is_switch(item.item))
+        if (!is_switch(item->item))
             return;
-        const ToolMenuItem& entry = menu_entry(item.tool, item.item);
-        item.button->icon = std::string(item.on ? entry.shown_icon : entry.icon);
+        const ToolMenuItem& entry = menu_entry(item->tool, item->item);
+        item->button->icon = std::string(item->on ? entry.shown_icon : entry.icon);
         // A switch with one picture shows its state as a toggle does.
-        item.button->toggle = entry.shown_icon == entry.icon;
-        item.button->on = item.on;
+        item->button->toggle = entry.shown_icon == entry.icon;
+        item->button->on = item->on;
     }
 
     void ToolRow::close_menu()
@@ -259,7 +259,7 @@ namespace rct3::ui::screens::park_view
             if (is_switch(m.item))
             {
                 m.on = !m.on;
-                show_switch(m);
+                show_switch(&m);
             }
             picked_ = m.item;
         }

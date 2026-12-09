@@ -22,14 +22,16 @@ namespace
 
         Fixture()
         {
-            panel = &desktop.root().add<DeleteAreaPanel>("delete_area", game_skins::delete_area_panel_style(), strings);
+            const auto delete_area_panel_style_2 = game_skins::delete_area_panel_style();
+            panel = &desktop.root().add<DeleteAreaPanel>("delete_area", &delete_area_panel_style_2, &strings);
             frame();
         }
 
         void frame(Point at = { 500, 10 }, bool down = false)
         {
             desktop.layout({ 0, 0, 1000, 700 });
-            desktop.update({ at, down }, { }, { .elapsed = units::Seconds { } });
+            const KeyboardState keyboard_state;
+            desktop.update({ at, down }, &keyboard_state, { .elapsed = units::Seconds { } });
         }
 
         void click(std::string_view name)

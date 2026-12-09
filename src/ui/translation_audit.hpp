@@ -55,13 +55,13 @@ namespace rct3::ui
     };
 
     /// The keys the sources under `root` (the repository) name.
-    [[nodiscard]] CodeKeys scan_code(const std::filesystem::path& root);
+    [[nodiscard]] CodeKeys scan_code(const std::filesystem::path* root);
 
     /// Literals in `code` that are keys for certain but `strings` lacks: our own keys (kOwnKeyPrefix) in full,
     /// and those handed straight to a lookup.
-    [[nodiscard]] std::vector<KeyPlace> missing_keys(const CodeKeys& code, const StringTable& strings);
+    [[nodiscard]] std::vector<KeyPlace> missing_keys(const CodeKeys* code, const StringTable* strings);
 
     /// The pattern in `code` that `key` fits, the longest when several do.
-    [[nodiscard]] std::optional<const KeyPrefix&> prefix_of(const CodeKeys& code, std::string_view key);
+    [[nodiscard]] std::optional<const KeyPrefix&> prefix_of(const CodeKeys* code, std::string_view key);
 
 } // namespace rct3::ui

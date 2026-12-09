@@ -28,7 +28,7 @@ namespace
 
         Fixture()
         {
-            panel = &desktop.root().add<InfoPanel>("info", game_skins::info_panel_style(kGamePalette));
+            panel = &desktop.root().add<InfoPanel>("info", game_skins::info_panel_style(&kGamePalette));
             desktop.layout({ 0, 0, 1000, 700 });
             desktop.update({ });
         }
@@ -59,7 +59,7 @@ namespace
         for (char16_t c = u'a'; c <= u'z'; ++c)
             f.glyphs.push_back({ c, 1, 0, { 0, 0, 0.1f, 0.1f }, { 0, 0 }, 0 });
         const std::array<Font::Page, 1> pages = { { { 4, 100, 100 } } };
-        return Font::from(f, pages);
+        return Font::from(&f, pages);
     }
 
     std::vector<InfoTab> three()
@@ -126,7 +126,7 @@ TEST_CASE("the arrow in the band puts the strip away until a tab is picked, and 
     InfoPage page;
     page.title = u"Title";
     page.lines = { { u"One", u"1", false, "one" } };
-    f.panel->show_page(page);
+    f.panel->show_page(&page);
     f.desktop.update({ });
     CHECK(static_cast<Label&>(*f.panel->body().find("one_label")).style.colour == kGamePalette.text);
     const Rect strip = f.panel->strip();
@@ -148,7 +148,7 @@ TEST_CASE("the strip fits round the page's width beside the disc, and stands ful
     InfoPage page;
     page.title = u"Title";
     page.lines = { { u"One", u"1" }, { u"Two", u"2" } };
-    f.panel->show_page(page);
+    f.panel->show_page(&page);
     f.desktop.update({ });
     const Rect strip = f.panel->strip();
     CHECK(strip.x1 == f.panel->disc().x0 + info_panel::kStripOverlap);
@@ -157,7 +157,8 @@ TEST_CASE("the strip fits round the page's width beside the disc, and stands ful
     CHECK(strip.height() == info_panel::kStripHeight);
     CHECK(strip.y0 == f.panel->disc().y0);
     // A new page replaces the old one; an empty one has no strip.
-    f.panel->show_page({ });
+    const InfoPage info_page;
+    f.panel->show_page(&info_page);
     CHECK(f.panel->body().children().empty());
     f.desktop.update({ });
     CHECK(f.panel->body().rect().width() == 0);
@@ -170,7 +171,7 @@ TEST_CASE("the title sits in the band above the lines, and the values clear the 
     InfoPage page;
     page.title = u"Title";
     page.lines = { { u"one", u"1", false, "one" }, { u"two", u"2", false, "two" } };
-    f.panel->show_page(page);
+    f.panel->show_page(&page);
     FontSet fonts;
     fonts.set(FontRole::Small, test_font());
     f.desktop.update({ }, { .fonts = &fonts });
@@ -183,7 +184,7 @@ TEST_CASE("the title sits in the band above the lines, and the values clear the 
 
     // 20 letters, 200 wide: past the usual column, so the values move right of it.
     page.lines[1].label = u"abcdefghijabcdefghij";
-    f.panel->show_page(page);
+    f.panel->show_page(&page);
     f.desktop.update({ }, { .fonts = &fonts });
     f.desktop.update({ }, { .fonts = &fonts });
     const f32 column = 200 + 2 * info_panel::kPairGap;
@@ -199,7 +200,7 @@ TEST_CASE("the title sits in the band above the lines, and the values clear the 
     tick.name = "tick";
     tick.kind = InfoControlKind::Tick;
     page.controls = { number, tick };
-    f.panel->show_page(page);
+    f.panel->show_page(&page);
     f.desktop.update({ }, { .fonts = &fonts });
     f.desktop.update({ }, { .fonts = &fonts });
     const Rect spinner = f.panel->body().find("number")->rect();
@@ -230,7 +231,7 @@ TEST_CASE("controls share a row when beside, and a page of halves stacks its rig
     page.controls = {
         control("mode", InfoControlKind::Choice, u"", 0, false), control("wait", InfoControlKind::Tick, u"abcde", 0, false), control("seconds", InfoControlKind::Number, u"", 0, true), control("note", InfoControlKind::Words, u"abc", 1, false), control("speed", InfoControlKind::Number, u"abcdefgh", 1, false),
     };
-    f.panel->show_page(page);
+    f.panel->show_page(&page);
     f.desktop.update({ }, { .fonts = &fonts });
     f.desktop.update({ }, { .fonts = &fonts });
     const Widget& body = f.panel->body();
@@ -317,7 +318,7 @@ TEST_CASE("a page's sections are buttons that ask for another section")
     InfoPage page;
     page.sections = { u"First", u"Second part" };
     page.section = 1;
-    f.panel->show_page(page);
+    f.panel->show_page(&page);
     f.desktop.update({ });
     auto second = f.panel->body().find("section1");
     auto first = f.panel->body().find("section0");
@@ -329,7 +330,7 @@ TEST_CASE("a page's sections are buttons that ask for another section")
 
     // A single section needs no buttons.
     page.sections = { u"Only" };
-    f.panel->show_page(page);
+    f.panel->show_page(&page);
     CHECK(!f.panel->body().find("section0"));
 }
 
@@ -341,7 +342,7 @@ TEST_CASE("a page may pick its sections from a list instead")
     page.sections = { u"First", u"Second" };
     page.section = 1;
     page.section_list = true;
-    f.panel->show_page(page);
+    f.panel->show_page(&page);
     f.desktop.update({ });
     CHECK(!f.panel->body().find("section0"));
     auto list = f.panel->body().find_as<Dropdown>("sections");
@@ -350,7 +351,7 @@ TEST_CASE("a page may pick its sections from a list instead")
     f.desktop.set_keyboard_focus(&*list);
     KeyboardState keys;
     keys.presses = { { Key::Up } };
-    f.desktop.update({ }, keys);
+    f.desktop.update({ }, &keys);
     f.desktop.update({ });
     CHECK(f.panel->take_section() == 0u);
 }
@@ -361,7 +362,7 @@ TEST_CASE("a page's graph is plotted with each series named under it")
     f.panel->show(three(), 0);
     InfoPage page;
     page.graph = { { u"Up", { 0, 1, 2 } }, { u"Down", { 2, 1, 0 } } };
-    f.panel->show_page(page);
+    f.panel->show_page(&page);
     CHECK(f.panel->body().find("graph"));
     CHECK(f.panel->body().find("series1"));
 }
@@ -376,7 +377,7 @@ TEST_CASE("a page of only controls sits on paper too, in dark text")
     words.kind = InfoControlKind::Words;
     words.label = u"Open";
     page.controls.push_back(words);
-    f.panel->show_page(page);
+    f.panel->show_page(&page);
     f.desktop.update({ });
     CHECK(static_cast<Label&>(*f.panel->body().find("status_label")).style.colour == kGamePalette.text);
 }
@@ -408,7 +409,7 @@ TEST_CASE("a paint tab opens colours above itself for the pot pressed, and tells
     REQUIRE(f.panel->painting() == 1);
     REQUIRE(f.panel->palette());
     ColourPalette& palette = *rct3::core::as_pointer(f.panel->palette());
-    CHECK(palette.count() == game_skins::info_panel_style(kGamePalette).palette_count);
+    CHECK(palette.count() == game_skins::info_panel_style(&kGamePalette).palette_count);
     CHECK(palette.rect().y1 < f.panel->tab(1).rect().y0);
     CHECK(palette.rect().x1 <= 1000);
     const usize pot = palette.current() == 4 ? 0 : 1;
@@ -458,7 +459,7 @@ TEST_CASE("the frame is drawn either from the skins or as shapes in code")
 
     SUBCASE("in code, only shapes, all within the strip and the disc and their shadows")
     {
-        InfoPanelStyle style = game_skins::info_panel_style(kGamePalette);
+        InfoPanelStyle style = game_skins::info_panel_style(&kGamePalette);
         style.look = PanelLook::Coded;
         InfoPanel& coded = f.desktop.root().add<InfoPanel>("coded", style);
         coded.show(three(), 0);
@@ -483,7 +484,7 @@ TEST_CASE("the frame is drawn either from the skins or as shapes in code")
     }
     SUBCASE("from the skins, no shapes")
     {
-        InfoPanelStyle style = game_skins::info_panel_style(kGamePalette);
+        InfoPanelStyle style = game_skins::info_panel_style(&kGamePalette);
         style.look = PanelLook::Texture;
         InfoPanel& textured = f.desktop.root().add<InfoPanel>("textured", style);
         textured.show(three(), 0);
@@ -509,7 +510,7 @@ TEST_CASE("a page's controls tell the changes made to them by their ids")
     pots.kind = InfoControlKind::Paint;
     pots.paints = { 3, 4 };
     page.controls = { tick, pots };
-    f.panel->show_page(page);
+    f.panel->show_page(&page);
     f.desktop.update({ });
     REQUIRE(f.panel->control(5));
     CHECK(!f.panel->control(6));
@@ -542,7 +543,7 @@ TEST_CASE("an info widget is named by its string key and part, or by its place w
 TEST_CASE("turned the other way, the panel stands in the bottom-left corner with its tabs mirrored")
 {
     Desktop desktop;
-    InfoPanelStyle style = game_skins::info_panel_style(kGamePalette);
+    InfoPanelStyle style = game_skins::info_panel_style(&kGamePalette);
     style.left = true;
     style.raise = 50;
     auto& panel = desktop.root().add<InfoPanel>("placing", style);
@@ -565,7 +566,7 @@ TEST_CASE("a page taller than the strip scrolls with the wheel, and its bar show
     InfoPage page;
     for (i32 i = 0; i < 20; ++i)
         page.lines.push_back({ .label = u"line", .value = u"1", .name = std::format("row{}", i) });
-    f.panel->show_page(page);
+    f.panel->show_page(&page);
     f.desktop.update({ });
     const auto bar = f.desktop.root().find_as<ScrollBar>("info/scroll");
     REQUIRE(bar);
@@ -583,7 +584,7 @@ TEST_CASE("a page taller than the strip scrolls with the wheel, and its bar show
     CHECK(first->rect().y0 == doctest::Approx(top - 2 * info_panel::kScrollStep));
     // Shown again as the park runs, it stays scrolled.
     f.panel->show(three(), 0);
-    f.panel->show_page(page);
+    f.panel->show_page(&page);
     f.desktop.update(s);
     CHECK(f.desktop.root().find("info/body/row0_label")->rect().y0 == doctest::Approx(top - 2 * info_panel::kScrollStep));
 }

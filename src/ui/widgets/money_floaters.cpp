@@ -54,16 +54,16 @@ namespace rct3::ui::widgets
             colour.a = static_cast<u8>(colour.a * alpha / 255);
             Color outline = edge;
             outline.a = static_cast<u8>(outline.a * alpha / 255);
-            f32 x = f.at.x - text_width(*font, f.text) / 2;
+            f32 x = f.at.x - text_width(&*font, f.text) / 2;
             const f32 bottom = f.at.y - money_float_rise(f.age);
             for (usize i = 0; i < f.text.size(); ++i)
             {
                 const std::u16string_view letter = std::u16string_view(f.text).substr(i, 1);
-                const f32 width = text_width(*font, letter);
+                const f32 width = text_width(&*font, letter);
                 const f32 y = bottom - height - money_float_bob(i, f.age, height);
                 for (const Point d : kEdges)
-                    draw_text(context.list, *font, letter, { x + d.x, y + d.y, x + d.x + width, y + d.y + height }, { .colour = outline });
-                draw_text(context.list, *font, letter, { x, y, x + width, y + height }, { .colour = colour });
+                    draw_text(&context.list, &*font, letter, { x + d.x, y + d.y, x + d.x + width, y + d.y + height }, { .colour = outline });
+                draw_text(&context.list, &*font, letter, { x, y, x + width, y + height }, { .colour = colour });
                 x += width;
             }
         }

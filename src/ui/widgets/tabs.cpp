@@ -109,7 +109,7 @@ namespace rct3::ui::widgets
         f32 x = 0;
         for (TabButton* t : tabs_)
         {
-            const f32 text = f ? std::ceil(text_width(*f, t->text)) : 0;
+            const f32 text = f ? std::ceil(text_width(&*f, t->text)) : 0;
             const f32 w = std::max(style_.min_tab_width, text + style_.text_room + style_.text_inset.x0 + style_.text_inset.x1);
             t->placement = top_left(x, 0, w, style_.bar_height);
             x += w + style_.gap;

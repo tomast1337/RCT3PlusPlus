@@ -15,10 +15,10 @@ namespace rct3::ui::screens::map
     class MapLegendRow : public Widget
     {
     public:
-        MapLegendRow(std::string name, const MapPanelStyle& style, Color colour, bool shown, bool round)
+        MapLegendRow(std::string name, const MapPanelStyle* style, Color colour, bool shown, bool round)
             : Widget(std::move(name))
             , shown(shown)
-            , style_(style)
+            , style_(*style)
             , colour_(colour)
             , round_(round)
         {
@@ -53,7 +53,7 @@ namespace rct3::ui::screens::map
                 back.corners = round_corners(r.height() / 2);
                 back.top = style_.hover;
                 back.bottom = style_.hover;
-                context.list.shape(back);
+                context.list.shape(&back);
             }
             // The swatch: filled when the layer shows, only its outline when it does not.
             const f32 s = style_.swatch;
@@ -66,7 +66,7 @@ namespace rct3::ui::screens::map
             swatch.bottom = fill;
             swatch.outline = shown ? style_.swatch_line : Color { colour_.r, colour_.g, colour_.b, 255 };
             swatch.outline_width = shown ? 1.0f : 2.0f;
-            context.list.shape(swatch);
+            context.list.shape(&swatch);
         }
 
     private:
@@ -75,38 +75,38 @@ namespace rct3::ui::screens::map
         bool round_;
     };
 
-    std::vector<f32> legend_tops(const MapPanelStyle& style, const std::vector<MapLegendEntry>& entries)
+    std::vector<f32> legend_tops(const MapPanelStyle* style, const std::vector<MapLegendEntry>* entries)
     {
         std::vector<f32> tops;
         f32 y = 0;
-        for (usize i = 0; i < entries.size(); ++i)
+        for (usize i = 0; i < entries->size(); ++i)
         {
-            if (i > 0 && entries[i].starts_group)
-                y += style.group_gap;
+            if (i > 0 && (*entries)[i].starts_group)
+                y += style->group_gap;
             tops.push_back(y);
-            y += style.row_height;
+            y += style->row_height;
         }
         return tops;
     }
 
-    MapPanel::MapPanel(std::string name, const MapPanelStyle& style, std::u16string window_title, std::vector<MapLegendEntry> entries)
-        : widgets::Window(std::move(name), style.window, style.size.x, style.size.y)
-        , style_(style)
+    MapPanel::MapPanel(std::string name, const MapPanelStyle* style, std::u16string window_title, std::vector<MapLegendEntry> entries)
+        : widgets::Window(std::move(name), style->window, style->size.x, style->size.y)
+        , style_(*style)
     {
         title = std::move(window_title);
         resizable = true;
-        min_size = style.min_size;
+        min_size = style->min_size;
 
-        canvas_ = &content().add<MapCanvas>("map", style.canvas);
-        canvas_->placement = { { 0, 0, 1, 1 }, { 0, 0, -(style.legend_width + style.gap), 0 } };
+        canvas_ = &content().add<MapCanvas>("map", style->canvas);
+        canvas_->placement = { { 0, 0, 1, 1 }, { 0, 0, -(style->legend_width + style->gap), 0 } };
 
-        const std::vector<f32> tops = legend_tops(style_, entries);
+        const std::vector<f32> tops = legend_tops(&style_, &entries);
         for (usize i = 0; i < entries.size(); ++i)
         {
-            MapLegendRow& row = content().add<MapLegendRow>(entries[i].name.empty() ? std::format("layer{}", i) : entries[i].name, style_, entries[i].colour, entries[i].shown, entries[i].round);
-            row.placement = { { 1, 0, 1, 0 }, { -style.legend_width, tops[i], 0, tops[i] + style.row_height } };
-            widgets::Label& label = row.add<widgets::Label>("text", std::move(entries[i].text), style.font);
-            label.placement = { { 0, 0, 1, 1 }, { style.swatch + style.swatch_gap * 1.5f, 0, 0, 0 } };
+            MapLegendRow& row = content().add<MapLegendRow>(entries[i].name.empty() ? std::format("layer{}", i) : entries[i].name, &style_, entries[i].colour, entries[i].shown, entries[i].round);
+            row.placement = { { 1, 0, 1, 0 }, { -style->legend_width, tops[i], 0, tops[i] + style->row_height } };
+            widgets::Label& label = row.add<widgets::Label>("text", std::move(entries[i].text), style->font);
+            label.placement = { { 0, 0, 1, 1 }, { style->swatch + style->swatch_gap * 1.5f, 0, 0, 0 } };
             label.style.vertical = Align::Centre;
             rows_.push_back(&row);
             labels_.push_back(&label);

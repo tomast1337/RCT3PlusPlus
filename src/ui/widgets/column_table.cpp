@@ -10,7 +10,7 @@
 namespace rct3::ui::widgets
 {
 
-    void sort_table_rows(std::vector<TableRow>& rows, usize column, bool descending)
+    void sort_table_rows(std::vector<TableRow>* rows, usize column, bool descending)
     {
         const auto key = [&](const TableRow& r) -> std::optional<f64> { return column < r.keys.size() ? r.keys[column] : std::nullopt; };
         const auto text = [&](const TableRow& r) -> std::u16string_view { return column < r.cells.size() ? std::u16string_view(r.cells[column]) : std::u16string_view { }; };
@@ -25,7 +25,7 @@ namespace rct3::ui::widgets
             const auto c = text(a).compare(text(b));
             return c < 0 ? -1 : c > 0 ? 1 : 0;
         };
-        std::ranges::stable_sort(rows, [&](const TableRow& a, const TableRow& b) {
+        std::ranges::stable_sort(*rows, [&](const TableRow& a, const TableRow& b) {
             const bool both = key(a).has_value() == key(b).has_value();
             const i32 o = order(a, b);
             return descending && both ? o > 0 : o < 0;
@@ -171,7 +171,7 @@ namespace rct3::ui::widgets
     void ColumnTable::draw(DrawContext& context) const
     {
         if (!style.background.empty())
-            skin::draw_skin(context.list, context.skins.find(style.background), rect());
+            skin::draw_skin(&context.list, context.skins.find(style.background), rect());
         const auto heading_font = context.fonts.get(style.heading_font);
         const auto font = context.fonts.get(style.font);
         const auto edges = column_edges();
@@ -204,7 +204,7 @@ namespace rct3::ui::widgets
                         box.x1 -= mark + 2;
                 }
                 if (heading_font)
-                    draw_text(context.list, *heading_font, columns[c].heading, box, { style.heading_text_colour, columns[c].align, Align::Centre, false });
+                    draw_text(&context.list, &*heading_font, columns[c].heading, box, { style.heading_text_colour, columns[c].align, Align::Centre, false });
             }
         }
         context.list.pop_clip();
@@ -222,7 +222,7 @@ namespace rct3::ui::widgets
                 if (selected_ == i)
                 {
                     if (const auto s = style.selection_skin.empty() ? std::nullopt : context.skins.find(style.selection_skin))
-                        skin::draw_skin(context.list, s, row);
+                        skin::draw_skin(&context.list, s, row);
                     else
                         context.list.fill(row, style.selection_colour);
                 }
@@ -239,11 +239,11 @@ namespace rct3::ui::widgets
                     if (c == 0 && !rows[i].icon.empty())
                     {
                         const f32 side = style.row_height - 4;
-                        skin::draw_skin(context.list, context.skins.find(rows[i].icon), { text.x0, row.y0 + 2, text.x0 + side, row.y0 + 2 + side });
+                        skin::draw_skin(&context.list, context.skins.find(rows[i].icon), { text.x0, row.y0 + 2, text.x0 + side, row.y0 + 2 + side });
                         text.x0 += side + style.cell_indent;
                     }
                     if (context.list.push_clip(text))
-                        draw_text(context.list, *font, rows[i].cells[c], text, { style.text_colour, columns[c].align, Align::Centre, false });
+                        draw_text(&context.list, &*font, rows[i].cells[c], text, { style.text_colour, columns[c].align, Align::Centre, false });
                     context.list.pop_clip();
                 }
             }

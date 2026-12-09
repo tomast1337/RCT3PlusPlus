@@ -71,7 +71,7 @@ namespace rct3::scene::park
                 ui::screens::info::SceneryFacts f;
                 f.colours = scene->objects[i].colours;
                 f.colour_slots = model == scene->models.end() ? 0 : rct3::park::object::colour_slots(model->second);
-                if (std::vector<usize> slots = ui::screens::info::scenery_paint_slots(f); !slots.empty())
+                if (std::vector<usize> slots = ui::screens::info::scenery_paint_slots(&f); !slots.empty())
                     return std::pair { save::model::PlacedObjectIndex { i }, std::move(slots) };
             }
             return std::nullopt;
@@ -351,7 +351,7 @@ namespace rct3::scene::park
     ui::screens::info::InfoUnits info_units(const ui::InterfaceAssets* assets, const config::game::GameOptions* options)
     {
         ui::screens::info::InfoUnits units;
-        units.currency = ui::currency(*assets->strings, options->choice(config::game::GameOption::Currency));
+        units.currency = ui::currency(&*assets->strings, options->choice(config::game::GameOption::Currency));
         units.distance = static_cast<ui::screens::info::DistanceUnits>(options->choice(config::game::GameOption::DistanceUnits));
         units.original_finances = options->flag(config::game::GameOption::OriginalFinances);
         return units;
@@ -430,7 +430,10 @@ namespace rct3::scene::park
             for (const auto [k, duty] : r.view<const simulation::KeeperDuty>().each())
                 if (duty.house == home)
                     if (const auto shown = std::ranges::find(scene->shown_people, k, &ShownPerson::guest); shown != scene->shown_people.end() && shown->staff && shown->saved < scene->people.staff.size())
-                        f.house->keepers.push_back(ui::screens::info::person_name({ .staff = &scene->people.staff[shown->saved] }, *strings));
+                    {
+                        const ui::screens::info::PersonFacts keeper { .staff = &scene->people.staff[shown->saved] };
+                        f.house->keepers.push_back(ui::screens::info::person_name(&keeper, strings));
+                    }
             // Guests' thoughts about the animals of its enclosure, newest first.
             const std::optional<i32> enclosure = r.get<simulation::AnimalHouse>(home).enclosure;
             for (const auto [e, animal, thoughts] : r.view<const simulation::Animal, const simulation::AnimalThoughts>().each())
@@ -507,13 +510,18 @@ namespace rct3::scene::park
         const usize index = scene->shown->index;
         if (index >= scene->rides.rides.size() || index >= scene->ride_entities.size() || scene->ride_entities[index] == entt::null)
             return;
-        panel->mark_graph(ui::screens::info::graph_marker(scene->rides.rides[index], lap_to_go(scene->sim.registry.try_get<simulation::Trains>(scene->ride_entities[index]))));
+        panel->mark_graph(ui::screens::info::graph_marker(&scene->rides.rides[index], lap_to_go(scene->sim.registry.try_get<simulation::Trains>(scene->ride_entities[index]))));
     }
 
     void show_info_page(ParkScene* scene, ui::screens::info::InfoPanel* panel, const ui::InterfaceAssets* assets, const config::game::GameOptions* options)
     {
         if (!scene->shown_party.empty())
-            panel->show_page(ui::screens::info::party_page(scene->party_tab, party_facts(scene), *assets->strings, info_units(assets, options)));
+        {
+            const auto party = party_facts(scene);
+            const auto units = info_units(assets, options);
+            const auto page = ui::screens::info::party_page(scene->party_tab, &party, &*assets->strings, &units);
+            panel->show_page(&page);
+        }
         else if (scene->shown_prop)
         {
             ui::screens::info::SceneryFacts f = prop_facts(scene, *scene->shown_prop, &*assets->strings);
@@ -521,7 +529,8 @@ namespace rct3::scene::park
                 f.pool->currency = info_units(assets, options).currency;
             if (f.house)
                 f.house->currency = info_units(assets, options).currency;
-            panel->show_page(ui::screens::info::scenery_page(scene->prop_tab, f, *assets->strings));
+            const auto page = ui::screens::info::scenery_page(scene->prop_tab, &f, &*assets->strings);
+            panel->show_page(&page);
         }
         else if (const auto* toy = scene->shown_animal && scene->sim.registry.valid(*scene->shown_animal) ? scene->sim.registry.try_get<simulation::Toy>(*scene->shown_animal) : nullptr)
         {
@@ -531,7 +540,8 @@ namespace rct3::scene::park
                     if (item.kind == rct3::park::BuildKind::AnimalToy && item.symbol == toy->symbol)
                         f.name_text = item.name_text;
             scene->shown_toy = f;
-            panel->show_page(ui::screens::info::toy_page(f, *assets->strings));
+            const auto page = ui::screens::info::toy_page(&f, &*assets->strings);
+            panel->show_page(&page);
         }
         else if (scene->shown_animal)
         {
@@ -586,16 +596,25 @@ namespace rct3::scene::park
                     f.cleanliness = units::Share { 1 - std::clamp(static_cast<f32>(dung) / static_cast<f32>(std::max(animals, 1) * simulation::kAnimalRates.dung_limit), 0.0f, 1.0f) };
                 }
             }
-            panel->show_page(ui::screens::info::animal_page(scene->animal_tab, f, *assets->strings));
+            const auto page = ui::screens::info::animal_page(scene->animal_tab, &f, &*assets->strings);
+            panel->show_page(&page);
         }
         else if (scene->shown_person)
-            panel->show_page(ui::screens::info::person_page(scene->person_tab, person_facts(scene, *scene->shown_person), *assets->strings, info_units(assets, options)));
+        {
+            const auto person = person_facts(scene, *scene->shown_person);
+            const auto units = info_units(assets, options);
+            const auto page = ui::screens::info::person_page(scene->person_tab, &person, &*assets->strings, &units);
+            panel->show_page(&page);
+        }
         else if (scene->shown)
         {
             // A tracked ride's train limits are read the first time its window shows them.
             if (scene->shown->kind == rct3::park::AttractionRef::Kind::Ride && assets->install)
                 track::ready_trains(scene, &*assets->install, scene->shown->ride());
-            panel->show_page(ui::screens::info::attraction_page(scene->info_tab, facts(scene, *scene->shown), *assets->strings, info_units(assets, options), scene->info_section));
+            const auto attraction = facts(scene, *scene->shown);
+            const auto units = info_units(assets, options);
+            const auto page = ui::screens::info::attraction_page(scene->info_tab, &attraction, &*assets->strings, &units, scene->info_section);
+            panel->show_page(&page);
         }
     }
 
@@ -607,7 +626,12 @@ namespace rct3::scene::park
         if (scene->info_tab == Customers)
             show_info_page(scene, panel, assets, options);
         else if (scene->info_tab == View || scene->info_tab == Finances || scene->info_tab == Tests || scene->info_tab == Maintenance)
-            panel->show_values(ui::screens::info::attraction_page(scene->info_tab, facts(scene, *scene->shown), *assets->strings, info_units(assets, options), scene->info_section));
+        {
+            const auto attraction = facts(scene, *scene->shown);
+            const auto units = info_units(assets, options);
+            const auto page = ui::screens::info::attraction_page(scene->info_tab, &attraction, &*assets->strings, &units, scene->info_section);
+            panel->show_values(&page);
+        }
     }
 
     rct3::park::ParkCamera person_view(const ParkScene* scene, usize shown, f32 yaw)
@@ -674,7 +698,7 @@ namespace rct3::scene::park
         scene->person_tabs.clear();
         usize picked = 0;
         const ui::screens::info::PersonFacts f = person_facts(scene, shown);
-        for (const ui::screens::info::PersonTabInfo& t : ui::screens::info::person_tabs(f))
+        for (const ui::screens::info::PersonTabInfo& t : ui::screens::info::person_tabs(&f))
         {
             if (t.tab == scene->person_tab)
                 picked = tabs.size();
@@ -731,7 +755,7 @@ namespace rct3::scene::park
         const ui::screens::info::AttractionFacts f = facts(scene, ref);
         if (f.common == nullptr)
             return;
-        const ui::screens::info::AttractionKind kind = f.stall ? ui::screens::info::AttractionKind::Stall : ui::screens::info::attraction_kind(*f.ride);
+        const ui::screens::info::AttractionKind kind = f.stall ? ui::screens::info::AttractionKind::Stall : ui::screens::info::attraction_kind(f.ride);
         if (const bool tracked = f.ride != nullptr && f.ride->kind == save::model::RideKind::Tracked; tracked != scene->info_tracked)
         {
             std::swap(scene->info_tab, scene->other_info_tab);
@@ -795,7 +819,8 @@ namespace rct3::scene::park
         }
         std::vector<ui::screens::info::InfoTab> tabs;
         scene->prop_tabs.clear();
-        for (const ui::screens::info::SceneryTabInfo& t : ui::screens::info::scenery_tabs(prop_facts(scene, index, &*assets->strings)))
+        const auto scenery_facts = prop_facts(scene, index, &*assets->strings);
+        for (const ui::screens::info::SceneryTabInfo& t : ui::screens::info::scenery_tabs(&scenery_facts))
         {
             ui::screens::info::InfoTab& tab = tabs.emplace_back();
             tab.icon = t.icon;
@@ -955,7 +980,7 @@ namespace rct3::scene::park
         else if (const auto show = std::ranges::find(scene->shows, ride->base.id, &save::model::RideShow::ride); show != scene->shows.end() && (change->id == ui::screens::info::control_id(ShowTrick) || change->id == ui::screens::info::control_id(ShowDelete)))
         {
             const usize place = std::min(scene->info_section, show->order.size());
-            const std::vector<u32> offers = ui::screens::info::show_offers(*show);
+            const std::vector<u32> offers = ui::screens::info::show_offers(&*show);
             if (change->id == ui::screens::info::control_id(ShowDelete))
                 simulation::actions::ask(scene->actions, scene->sim, simulation::actions::EditShow { .ride = ride->base.id, .place = place });
             else if (change->value >= 0 && std::cmp_less(change->value, offers.size()))

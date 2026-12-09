@@ -23,9 +23,9 @@ namespace rct3::ui::widgets
     };
 
     /// Fills `row`, the `index`th of its list, with its stripe.
-    inline void fill_row(DrawList& list, const RowBands& bands, const Rect& row, usize index)
+    inline void fill_row(DrawList* list, const RowBands* bands, Rect row, usize index)
     {
-        list.fill(row, index % 2 == 0 ? bands.stripe : bands.plain);
+        list->fill(row, index % 2 == 0 ? bands->stripe : bands->plain);
     }
 
 } // namespace rct3::ui::widgets

@@ -230,7 +230,7 @@ namespace rct3::ui::screens::build
     {
     public:
         /// Help texts come from `toggle_helps` and `demolish_help`, as the strings name them.
-        ConstructionPanel(std::string name, const ConstructionPanelStyle& style, std::array<std::u16string, construction_panel::kToggles> toggle_helps, std::u16string demolish_help);
+        ConstructionPanel(std::string name, const ConstructionPanelStyle* style, std::array<std::u16string, construction_panel::kToggles> toggle_helps, std::u16string demolish_help);
 
         /// Shows `view` from now on.
         void show(ConstructionView view);

@@ -26,7 +26,7 @@ namespace
 
         explicit Fixture(std::vector<PickerRow> rows, std::vector<PickerTheme> themes = { })
         {
-            picker = &desktop.root().add<BuildPicker>("list", game_skins::build_picker_style(kGamePalette), strings, u"Things", "ThingsIcon", std::move(rows), std::move(themes));
+            picker = &desktop.root().add<BuildPicker>("list", game_skins::build_picker_style(&kGamePalette), &strings, u"Things", "ThingsIcon", std::move(rows), std::move(themes));
             picker->placement = top_left(10, 10, build_picker::kWidth, build_picker::kHeight);
             step();
         }
@@ -179,11 +179,12 @@ TEST_CASE("the search box keeps the items whose names hold it, and their heading
     CHECK_FALSE(rows[1]->visible);
     CHECK(rows[4]->visible);
     CHECK(rows[4]->rect().y0 == f.picker->rows()[4]->parent()->rect().y0);
-    f.desktop.update({ }, KeyboardState { .presses = { KeyPress { .key = Key::Escape } } });
+    const KeyboardState keyboard_state { .presses = { KeyPress { .key = Key::Escape } } };
+    f.desktop.update({ }, &keyboard_state);
     f.step();
     CHECK(f.picker->search_box().text.empty());
     CHECK(rows[0]->visible);
-    f.desktop.update({ }, KeyboardState { .presses = { KeyPress { .key = Key::Escape } } });
+    f.desktop.update({ }, &keyboard_state);
     f.step();
     CHECK(!f.desktop.root().find("list"));
 }
@@ -234,7 +235,7 @@ TEST_CASE("filters set by the owner before the first update hold")
     sea.style = "Sea";
     StringTable strings;
     Desktop desktop;
-    auto& picker = desktop.root().add<BuildPicker>("list", game_skins::build_picker_style(kGamePalette), strings, u"Things", "ThingsIcon", std::vector { moon, sea }, std::vector<PickerTheme> { { "Moon", u"Lunar" }, { "Sea", u"Ocean" } });
+    auto& picker = desktop.root().add<BuildPicker>("list", game_skins::build_picker_style(&kGamePalette), &strings, u"Things", "ThingsIcon", std::vector { moon, sea }, std::vector<PickerTheme> { { "Moon", u"Lunar" }, { "Sea", u"Ocean" } });
     picker.styles_off = { "Sea" };
     desktop.layout({ 0, 0, 800, 600 });
     desktop.update({ });

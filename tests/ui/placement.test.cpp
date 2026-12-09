@@ -12,25 +12,35 @@ TEST_CASE("placements follow the parent")
 
     SUBCASE("fill stretches with a margin")
     {
-        CHECK(place(fill(5), small) == Rect { 5, 5, 195, 95 });
-        CHECK(place(fill(5), large) == Rect { 15, 25, 405, 315 });
+        const auto placement = fill(5);
+        CHECK(place(&placement, small) == Rect { 5, 5, 195, 95 });
+        const auto placement_2 = fill(5);
+        CHECK(place(&placement_2, large) == Rect { 15, 25, 405, 315 });
     }
     SUBCASE("corner placements keep their size and distance to the corner")
     {
-        CHECK(place(top_left(4, 6, 30, 10), large) == Rect { 14, 26, 44, 36 });
-        CHECK(place(top_right(4, 6, 30, 10), small) == Rect { 166, 6, 196, 16 });
-        CHECK(place(top_right(4, 6, 30, 10), large) == Rect { 376, 26, 406, 36 });
-        CHECK(place(bottom_left(4, 6, 30, 10), small) == Rect { 4, 84, 34, 94 });
-        CHECK(place(bottom_right(4, 6, 30, 10), small) == Rect { 166, 84, 196, 94 });
+        const auto placement_3 = top_left(4, 6, 30, 10);
+        CHECK(place(&placement_3, large) == Rect { 14, 26, 44, 36 });
+        const auto placement_4 = top_right(4, 6, 30, 10);
+        CHECK(place(&placement_4, small) == Rect { 166, 6, 196, 16 });
+        const auto placement_5 = top_right(4, 6, 30, 10);
+        CHECK(place(&placement_5, large) == Rect { 376, 26, 406, 36 });
+        const auto placement_6 = bottom_left(4, 6, 30, 10);
+        CHECK(place(&placement_6, small) == Rect { 4, 84, 34, 94 });
+        const auto placement_7 = bottom_right(4, 6, 30, 10);
+        CHECK(place(&placement_7, small) == Rect { 166, 84, 196, 94 });
     }
     SUBCASE("centred stays in the middle")
     {
-        CHECK(place(centred(40, 20), small) == Rect { 80, 40, 120, 60 });
-        CHECK(place(centred(40, 20, 5, -5), large) == Rect { 195, 155, 235, 175 });
+        const auto placement_8 = centred(40, 20);
+        CHECK(place(&placement_8, small) == Rect { 80, 40, 120, 60 });
+        const auto placement_9 = centred(40, 20, 5, -5);
+        CHECK(place(&placement_9, large) == Rect { 195, 155, 235, 175 });
     }
     SUBCASE("a band stretches across")
     {
-        CHECK(place(top_band(10, 20, 2), small) == Rect { 2, 10, 198, 30 });
+        const auto placement_10 = top_band(10, 20, 2);
+        CHECK(place(&placement_10, small) == Rect { 2, 10, 198, 30 });
     }
 }
 

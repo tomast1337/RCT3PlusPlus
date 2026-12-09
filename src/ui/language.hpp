@@ -60,7 +60,7 @@ namespace rct3::ui
     /// the order of kLanguages and with their canonical names.
     [[nodiscard]] std::vector<std::string> languages_in(std::span<const std::string> file_names);
     /// The languages installed in the gui folder at `gui`; none when it cannot be read.
-    [[nodiscard]] std::vector<std::string> installed_languages(const std::filesystem::path& gui);
+    [[nodiscard]] std::vector<std::string> installed_languages(const std::filesystem::path* gui);
 
     /// The language a locale such as "de_DE.UTF-8" or "zh_TW" names, or an empty view. "C" and "POSIX"
     /// name none.

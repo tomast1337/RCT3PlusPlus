@@ -9,11 +9,11 @@
 namespace rct3::ui::screens::options
 {
 
-    OptionsSession::OptionsSession(Desktop& desktop, OptionsDialogStyle style, const StringTable& strings, config::game::GameOptions& options, OptionsChoices choices)
-        : desktop_(desktop)
+    OptionsSession::OptionsSession(Desktop* desktop, OptionsDialogStyle style, const StringTable* strings, config::game::GameOptions* options, OptionsChoices choices)
+        : desktop_(*desktop)
         , style_(std::move(style))
-        , strings_(strings)
-        , options_(options)
+        , strings_(*strings)
+        , options_(*options)
         , choices_(std::move(choices))
     {
     }
@@ -27,10 +27,10 @@ namespace rct3::ui::screens::options
     {
         if (auto shown = window())
         {
-            desktop_.root().raise(*shown);
+            desktop_.root().raise(&*shown);
             return;
         }
-        desktop_.root().add<OptionsDialog>(std::string(kName), style_, strings_, options_, choices_);
+        desktop_.root().add<OptionsDialog>(std::string(kName), &style_, &strings_, &options_, choices_);
         open_ = true;
     }
 
@@ -39,7 +39,7 @@ namespace rct3::ui::screens::options
         if (auto shown = window())
         {
             update(); // What it still holds
-            desktop_.root().remove(*shown);
+            desktop_.root().remove(&*shown);
         }
         update();
     }

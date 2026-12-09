@@ -39,11 +39,11 @@ TEST_CASE("the staff list starts without the vendors and shows or hides each job
     save::model::PeopleModel people;
     people.staff = { worker(save::model::StaffKind::Vendor, "Vi"), worker(save::model::StaffKind::Handyman, "Hal"), worker(save::model::StaffKind::ParkInspector, "Ina") };
     const ManagementFacts facts { .people = &people };
-    CHECK(names(roster_lines(facts, s, kStartRosterJobs, RosterSort::Job)) == List { u"Hal", u"Ina" });
-    CHECK(names(roster_lines(facts, s, kAllRosterJobs, RosterSort::Job)) == List { u"Hal", u"Vi", u"Ina" });
+    CHECK(names(roster_lines(&facts, &s, kStartRosterJobs, RosterSort::Job)) == List { u"Hal", u"Ina" });
+    CHECK(names(roster_lines(&facts, &s, kAllRosterJobs, RosterSort::Job)) == List { u"Hal", u"Vi", u"Ina" });
     // Without the handymen's switch.
-    CHECK(names(roster_lines(facts, s, kStartRosterJobs & ~1u, RosterSort::Job)) == List { u"Ina" });
-    CHECK(roster_lines(facts, s, 0, RosterSort::Job).empty());
+    CHECK(names(roster_lines(&facts, &s, kStartRosterJobs & ~1u, RosterSort::Job)) == List { u"Ina" });
+    CHECK(roster_lines(&facts, &s, 0, RosterSort::Job).empty());
 }
 
 TEST_CASE("the staff list never shows lifeguards, whatever the switches")
@@ -51,7 +51,8 @@ TEST_CASE("the staff list never shows lifeguards, whatever the switches")
     const StringTable s;
     save::model::PeopleModel people;
     people.staff = { worker(save::model::StaffKind::LifeGuard, "Lu"), worker(save::model::StaffKind::Handyman, "Hal") };
-    CHECK(names(roster_lines({ .people = &people }, s, kAllRosterJobs, RosterSort::Job)) == List { u"Hal" });
+    const ManagementFacts management_facts { .people = &people };
+    CHECK(names(roster_lines(&management_facts, &s, kAllRosterJobs, RosterSort::Job)) == List { u"Hal" });
 }
 
 TEST_CASE("sorted by job the staff follow the switches' order, then the park's")
@@ -59,7 +60,8 @@ TEST_CASE("sorted by job the staff follow the switches' order, then the park's")
     const StringTable s;
     save::model::PeopleModel people;
     people.staff = { worker(save::model::StaffKind::AnimalKeeper, "Kay"), worker(save::model::StaffKind::Mechanic, "Mo"), worker(save::model::StaffKind::Handyman, "Hal"), worker(save::model::StaffKind::Mechanic, "Max") };
-    const std::vector<RosterLine> lines = roster_lines({ .people = &people }, s, kAllRosterJobs, RosterSort::Job);
+    const ManagementFacts management_facts { .people = &people };
+    const std::vector<RosterLine> lines = roster_lines(&management_facts, &s, kAllRosterJobs, RosterSort::Job);
     CHECK(names(lines) == List { u"Hal", u"Mo", u"Max", u"Kay" });
     CHECK(lines[0].index == 2);
 }
@@ -94,7 +96,7 @@ TEST_CASE("each sort puts the staff in its own order, ties in the order of the j
     c.person.start_time = 30;
     people.staff = { a, b, c };
     const ManagementFacts facts { .people = &people };
-    const auto sorted = [&](RosterSort sort) { return names(roster_lines(facts, s, kAllRosterJobs, sort)); };
+    const auto sorted = [&](RosterSort sort) { return names(roster_lines(&facts, &s, kAllRosterJobs, sort)); };
     CHECK(sorted(RosterSort::Job) == List { u"Cid", u"Bea", u"Al" });
     CHECK(sorted(RosterSort::Name) == List { u"Al", u"Bea", u"Cid" });
     CHECK(sorted(RosterSort::Tasks) == List { u"Cid", u"Al", u"Bea" });
@@ -113,8 +115,8 @@ TEST_CASE("the patrol and uniform sorts read the running park's looks, missing o
     people.staff = { worker(save::model::StaffKind::Handyman, "Hal"), worker(save::model::StaffKind::Handyman, "Hugo"), worker(save::model::StaffKind::Handyman, "Hank") };
     const std::array<StaffLook, 2> looks = { { { .colours = { 5, 0 }, .patrol_tiles = 4 }, { .colours = { 2, 9 }, .patrol_tiles = 12 } } };
     const ManagementFacts facts { .people = &people, .staff_looks = looks };
-    CHECK(names(roster_lines(facts, s, kAllRosterJobs, RosterSort::PatrolArea)) == List { u"Hugo", u"Hal", u"Hank" });
-    CHECK(names(roster_lines(facts, s, kAllRosterJobs, RosterSort::Uniform)) == List { u"Hank", u"Hugo", u"Hal" });
+    CHECK(names(roster_lines(&facts, &s, kAllRosterJobs, RosterSort::PatrolArea)) == List { u"Hugo", u"Hal", u"Hank" });
+    CHECK(names(roster_lines(&facts, &s, kAllRosterJobs, RosterSort::Uniform)) == List { u"Hank", u"Hugo", u"Hal" });
 }
 
 TEST_CASE("a line holds the worker's wage and what their next training costs, nothing once fully trained")
@@ -127,7 +129,8 @@ TEST_CASE("a line holds the worker's wage and what their next training costs, no
     save::model::Staff trained = green;
     trained.training = simulation::staff::kMostTraining;
     people.staff = { green, trained };
-    const std::vector<RosterLine> lines = roster_lines({ .people = &people }, s, kAllRosterJobs, RosterSort::Job);
+    const ManagementFacts management_facts { .people = &people };
+    const std::vector<RosterLine> lines = roster_lines(&management_facts, &s, kAllRosterJobs, RosterSort::Job);
     REQUIRE(lines.size() == 2);
     CHECK(lines[0].wage_level == 1);
     CHECK(lines[0].training_cost > units::Money { });

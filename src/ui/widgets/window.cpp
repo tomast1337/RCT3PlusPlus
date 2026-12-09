@@ -17,9 +17,9 @@ namespace rct3::ui::widgets
         constexpr Point kDefaultMinSize { 160, 120 };
     } // namespace
 
-    Window::Window(std::string name, const WindowStyle& style, f32 width, f32 height)
+    Window::Window(std::string name, WindowStyle style, f32 width, f32 height)
         : Widget(std::move(name))
-        , style_(style)
+        , style_(std::move(style))
     {
         placement = centred(width, height);
         keep_inside = true;
@@ -149,14 +149,14 @@ namespace rct3::ui::widgets
     {
         if (key.key == Key::Enter)
         {
-            if (default_button == nullptr || !usable(*default_button))
+            if (default_button == nullptr || !usable(default_button))
                 return false;
             default_button->click();
             return true;
         }
         if (key.key != Key::Escape)
             return false;
-        if (cancel_button != nullptr && usable(*cancel_button))
+        if (cancel_button != nullptr && usable(cancel_button))
             cancel_button->click();
         else
             close();
@@ -195,7 +195,7 @@ namespace rct3::ui::widgets
                     for (i32 column = 0; column < columns; ++column)
                     {
                         const f32 x = back.x0 + static_cast<f32>(column) * w;
-                        skin::draw_skin(context.list, background, { x, y, x + across, y + h });
+                        skin::draw_skin(&context.list, background, { x, y, x + across, y + h });
                     }
                 }
             }
@@ -203,17 +203,17 @@ namespace rct3::ui::widgets
                 context.list.pop_clip();
         }
         else
-            skin::draw_skin(context.list, background, back);
+            skin::draw_skin(&context.list, background, back);
         if (!style_.content_background.empty())
-            skin::draw_skin(context.list, context.skins.find(style_.content_background), content_->rect());
-        skin::draw_skin(context.list, context.skins.find(focused() ? style_.frame : style_.frame_unfocused), r);
+            skin::draw_skin(&context.list, context.skins.find(style_.content_background), content_->rect());
+        skin::draw_skin(&context.list, context.skins.find(focused() ? style_.frame : style_.frame_unfocused), r);
         if (const auto skin = icon.empty() ? std::nullopt : context.skins.find(icon))
         {
             const auto [w, h] = skin->size();
             const Rect& b = style_.icon_box;
             const f32 x = std::round(r.x0 + (b.x0 + b.x1 - w) / 2);
             const f32 y = std::round(r.y0 + (b.y0 + b.y1 - h) / 2);
-            skin::draw_skin(context.list, skin, { x, y, x + w, y + h });
+            skin::draw_skin(&context.list, skin, { x, y, x + w, y + h });
         }
 
         // Three steps of small squares along the diagonal of the bottom-right corner.
@@ -240,7 +240,7 @@ namespace rct3::ui::widgets
         const Rect& t = style_.title_box;
         const Rect box { r.x0 + t.x0, r.y0 + t.y0, r.x1 - t.x1, r.y0 + t.y1 };
         if (context.list.push_clip(box))
-            draw_text(context.list, *font, title, box, { style_.title_colour, Align::Start, Align::Centre, false });
+            draw_text(&context.list, &*font, title, box, { style_.title_colour, Align::Start, Align::Centre, false });
         context.list.pop_clip();
     }
 

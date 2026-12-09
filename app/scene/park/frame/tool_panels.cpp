@@ -144,7 +144,10 @@ namespace rct3::scene::park::frame
                     if (!out)
                         scene->deleting.tool = tool;
                     if (!out && tool == DeleteTools::Tool::Area)
-                        desktop.root().add<ui::screens::build::DeleteAreaPanel>(std::string(kDeleteAreaName), skins::delete_area_panel_style(), *assets->strings);
+                    {
+                        const auto style = skins::delete_area_panel_style();
+                        desktop.root().add<ui::screens::build::DeleteAreaPanel>(std::string(kDeleteAreaName), &style, &*assets->strings);
+                    }
                 }
                 else if (*item == ui::screens::park_view::ToolItem::StructureGrab || *item == ui::screens::park_view::ToolItem::StructureList)
                 {
@@ -167,7 +170,7 @@ namespace rct3::scene::park::frame
                     stop_structure_tools(scene);
                     stop_enclosing(scene);
                     close_build_list(&desktop.root());
-                    const ui::Currency currency = ui::currency(*assets->strings, options->choice(config::game::GameOption::Currency));
+                    const ui::Currency currency = ui::currency(&*assets->strings, options->choice(config::game::GameOption::Currency));
                     toggle_pool_panel(device, scene, assets, &currency);
                 }
                 else if (*item == ui::screens::park_view::ToolItem::People)
@@ -213,7 +216,7 @@ namespace rct3::scene::park::frame
                 }
                 else
                 {
-                    const ui::Currency currency = ui::currency(*assets->strings, options->choice(config::game::GameOption::Currency));
+                    const ui::Currency currency = ui::currency(&*assets->strings, options->choice(config::game::GameOption::Currency));
                     open_build_list(&scene->build, &desktop.root(), *item, &tools->item(*item), &*tools, &*assets->strings, &assets->palette, &currency);
                 }
             }

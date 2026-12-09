@@ -108,10 +108,10 @@ namespace rct3::ui::screens::management
     class StaffRoster : public widgets::Window
     {
     public:
-        StaffRoster(std::string name, const StaffRosterStyle& style, const StringTable& strings, f32 width, f32 height);
+        StaffRoster(std::string name, const StaffRosterStyle* style, const StringTable* strings, f32 width, f32 height);
 
         /// Writes the rows again from `facts`, keeping those that did not change.
-        void show(const ManagementFacts& facts, const StringTable& strings, const info::InfoUnits& units);
+        void show(const ManagementFacts* facts, const StringTable* strings, const info::InfoUnits* units);
         /// Since show() last ran.
         [[nodiscard]] units::Seconds page_age() const
         {
@@ -161,7 +161,7 @@ namespace rct3::ui::screens::management
         };
 
         /// Makes row `r`'s widgets again from its line.
-        void build_row(Row& r);
+        void build_row(Row* r);
         /// Lays the rows down the list, each as tall as it is unfolded.
         void stack_rows();
         /// Opens a box saying `text`, with an answer to go ahead and, when `ask`, one to back out.
@@ -199,7 +199,7 @@ namespace rct3::ui::game_skins
 {
     /// The staff window in the large frame: its list on paper with every other row tinted, the uniforms'
     /// colours picked from the info panel's board of swatches.
-    [[nodiscard]] inline screens::management::StaffRosterStyle staff_roster_style(const Palette& p)
+    [[nodiscard]] inline screens::management::StaffRosterStyle staff_roster_style(const Palette* p)
     {
         screens::management::StaffRosterStyle s;
         s.window = window_style(p);
@@ -211,10 +211,10 @@ namespace rct3::ui::game_skins
         s.name_box = kListBox;
         s.name_box_focused = kListBoxFocused;
         s.list_back = kListBox;
-        s.text_colour = p.text;
-        s.accent_colour = p.accent;
-        s.stripe = p.stripe;
-        s.plain = p.paper;
+        s.text_colour = p->text;
+        s.accent_colour = p->accent;
+        s.stripe = p->stripe;
+        s.plain = p->paper;
         return s;
     }
 

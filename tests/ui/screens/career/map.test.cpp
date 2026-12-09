@@ -44,14 +44,15 @@ namespace
                 s.can_resume = i == 0;
                 scenarios.push_back(std::move(s));
             }
-            map = &desktop.root().add<CareerBoard>("map", game_skins::career_board_style(kGamePalette), strings, std::move(scenarios), picked);
+            map = &desktop.root().add<CareerBoard>("map", game_skins::career_board_style(&kGamePalette), &strings, std::move(scenarios), picked);
             desktop.layout({ 0, 0, 1024, 768 });
             tick();
         }
 
         void tick(f32 seconds = 0)
         {
-            desktop.update({ }, { }, { units::Seconds { seconds }, nullptr });
+            const KeyboardState keyboard_state;
+            desktop.update({ }, &keyboard_state, { units::Seconds { seconds }, nullptr });
         }
         void hover(const Widget& w)
         {
@@ -126,7 +127,7 @@ TEST_CASE("escape asks to go back to the main menu; load and quit go to the owne
     Fixture f;
     KeyboardState keys;
     keys.presses = { { Key::Escape } };
-    f.desktop.update({ }, keys);
+    f.desktop.update({ }, &keys);
     f.tick();
     f.answer(true);
     CHECK(f.map->take_menu());

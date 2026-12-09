@@ -76,7 +76,7 @@ namespace rct3::ui::screens::park_view
     class ToolRow : public Widget
     {
     public:
-        ToolRow(std::string name, ToolRowStyle style, const StringTable& strings);
+        ToolRow(std::string name, ToolRowStyle style, const StringTable* strings);
 
         /// In a career the leave button goes back to the career screen instead of the main menu.
         void set_career(bool career);
@@ -124,7 +124,7 @@ namespace rct3::ui::screens::park_view
         void place(f32 width);
         void place_menu(ParkTool tool);
         void place_submenu(ToolItem item);
-        void show_switch(MenuItem& item);
+        void show_switch(MenuItem* item);
         [[nodiscard]] MenuItem& find(ToolItem item);
         [[nodiscard]] const MenuItem& find(ToolItem item) const;
 

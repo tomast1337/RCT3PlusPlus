@@ -31,7 +31,7 @@ namespace
             list[0].name = u"Looking";
             list[1].name = u"Building";
             list[2].name = u"Selling";
-            menu = &desktop.root().add<TutorialPicker>("tutorials", game_skins::tutorial_picker_style(kGamePalette), strings, std::move(list));
+            menu = &desktop.root().add<TutorialPicker>("tutorials", game_skins::tutorial_picker_style(&kGamePalette), &strings, std::move(list));
             desktop.layout({ 0, 0, 1024, 768 });
             tick();
         }
@@ -58,7 +58,8 @@ TEST_CASE("the tutorials sit on an arc from the top, the start button low on the
     const Rect first = f.menu->button(0).rect();
     const Rect second = f.menu->button(1).rect();
     const Rect start = f.menu->start_button().rect();
-    const f32 scale = tutorial_picker::disc_place(front_screen::frame_for(f.menu->rect())).scale;
+    const auto frame = front_screen::frame_for(f.menu->rect());
+    const f32 scale = tutorial_picker::disc_place(&frame).scale;
     CHECK(first.width() == doctest::Approx(tutorial_picker::kButtonSize * scale));
     CHECK(first.height() == doctest::Approx(first.width()));
     CHECK(second.y0 > first.y0);
@@ -112,7 +113,7 @@ TEST_CASE("the disc stays round and on the screen, whatever its shape")
     for (const Rect screen : { Rect { 0, 0, 1024, 768 }, Rect { 0, 0, 1900, 800 }, Rect { 0, 0, 3440, 1440 }, Rect { 0, 0, 800, 1280 } })
     {
         const front_screen::Frame frame = front_screen::frame_for(screen);
-        const tm::DiscPlace disc = tm::disc_place(frame);
+        const tm::DiscPlace disc = tm::disc_place(&frame);
         const Rect area = frame.stretched(tm::kDiscArea);
         const f32 radius = tm::kDiscRadius * disc.scale;
         CHECK(disc.scale > 0);
@@ -136,7 +137,8 @@ TEST_CASE("on a wide screen the buttons sit on a circle, not an oval")
     Fixture f;
     f.desktop.layout({ 0, 0, 1900, 800 });
     f.tick();
-    const tutorial_picker::DiscPlace disc = tutorial_picker::disc_place(front_screen::frame_for(f.menu->rect()));
+    const auto frame = front_screen::frame_for(f.menu->rect());
+    const tutorial_picker::DiscPlace disc = tutorial_picker::disc_place(&frame);
     const auto distance = [&](const Rect& r) { return std::hypot((r.x0 + r.x1) / 2 - disc.centre.x, (r.y0 + r.y1) / 2 - disc.centre.y); };
     const f32 expected = tutorial_picker::kRadius * disc.scale;
     CHECK(distance(f.menu->button(0).rect()) == doctest::Approx(expected));

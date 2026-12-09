@@ -206,7 +206,7 @@ namespace rct3::ui::widgets
         const auto arrow = [&](const std::string& skin, const Rect& box, i32 direction) {
             const bool at_end = direction > 0 ? value_ >= std::max(minimum, maximum) : value_ <= std::min(minimum, maximum);
             const skin::SkinState state = !enabled || at_end ? skin::SkinState::Disabled : held_ == direction && pressed() ? skin::SkinState::Pressed : skin::SkinState::Up;
-            skin::draw_skin_state(context.list, context.skins, skin, state, box);
+            skin::draw_skin_state(&context.list, &context.skins, skin, state, box);
         };
         arrow(style_.up, up_arrow(), 1);
         arrow(style_.down, down_arrow(), -1);

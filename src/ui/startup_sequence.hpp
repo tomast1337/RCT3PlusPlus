@@ -38,7 +38,7 @@ namespace rct3::ui
 
     /// The steps for an English install: publisher logo (left out where the install lacks it), developer logo,
     /// game logo, then one logo per expansion.
-    [[nodiscard]] std::vector<StartupStep> startup_steps(const StartupOptions& options);
+    [[nodiscard]] std::vector<StartupStep> startup_steps(StartupOptions options);
 
     struct StartupFrame
     {

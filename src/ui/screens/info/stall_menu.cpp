@@ -23,9 +23,9 @@ namespace rct3::ui::screens::info
         class MenuRowsBack : public Widget
         {
         public:
-            explicit MenuRowsBack(StallMenu& menu)
+            explicit MenuRowsBack(StallMenu* menu)
                 : Widget("rows")
-                , menu_(menu)
+                , menu_(*menu)
             {
             }
 
@@ -67,7 +67,7 @@ namespace rct3::ui::screens::info
             }
             void draw(DrawContext& context) const override
             {
-                menu_.draw_rows(context, rect());
+                menu_.draw_rows(&context, rect());
             }
 
         private:
@@ -78,14 +78,14 @@ namespace rct3::ui::screens::info
         class MenuDragOver : public Widget
         {
         public:
-            explicit MenuDragOver(const StallMenu& menu)
+            explicit MenuDragOver(const StallMenu* menu)
                 : Widget("dragged")
-                , menu_(menu)
+                , menu_(*menu)
             {
             }
             void draw(DrawContext& context) const override
             {
-                menu_.draw_drag(context);
+                menu_.draw_drag(&context);
             }
 
         private:
@@ -93,10 +93,10 @@ namespace rct3::ui::screens::info
         };
 
         /// The extras on offer of `line`, by place in the view's.
-        std::vector<usize> offered(const MenuLine& line)
+        std::vector<usize> offered(const MenuLine* line)
         {
             std::vector<usize> out;
-            for (const auto& e : line.extras)
+            for (const auto& e : line->extras)
             {
                 if (e)
                     out.push_back(*e);
@@ -105,13 +105,13 @@ namespace rct3::ui::screens::info
         }
     } // namespace
 
-    std::vector<MenuRow> menu_rows(const StallMenuView& view)
+    std::vector<MenuRow> menu_rows(const StallMenuView* view)
     {
         std::vector<MenuRow> rows;
         std::optional<std::vector<usize>> band;
-        for (usize i = 0; i < view.lines.size(); ++i)
+        for (usize i = 0; i < view->lines.size(); ++i)
         {
-            std::vector<usize> extras = offered(view.lines[i]);
+            std::vector<usize> extras = offered(&view->lines[i]);
             if (band != extras)
             {
                 // Lines that take no extras have no ticks to head.
@@ -133,13 +133,13 @@ namespace rct3::ui::screens::info
         : Widget(std::move(name))
         , style_(std::move(style))
         , view_(std::move(view))
-        , rows_(menu_rows(view_))
+        , rows_(menu_rows(&view_))
     {
         sync_ = &add<widgets::Tickbox>("Stall_Synchronize", style_.tick_box, style_.tick);
         sync_->ticked = view_.sync;
         sync_->tooltip = view_.sync_help;
         pane_ = &add<widgets::ScrollArea>("menu", style_.bar);
-        back_ = &pane_->content().add<MenuRowsBack>(*this);
+        back_ = &pane_->content().add<MenuRowsBack>(this);
         const f32 bar = style_.bar.thickness;
         // Laid from the right of the rows, which stop short of the bar by the rest of the gutter.
         const f32 right = std::max(0.0f, style_.rows.gutter - bar);
@@ -179,7 +179,7 @@ namespace rct3::ui::screens::info
                 w.pot = &pot;
             }
             // Each tick under its extra's picture in the band over the run.
-            const std::vector<usize> columns = offered(line);
+            const std::vector<usize> columns = offered(&line);
             w.ticks.assign(line.extras.size(), nullptr);
             for (usize k = 0; k < line.extras.size(); ++k)
             {
@@ -196,7 +196,7 @@ namespace rct3::ui::screens::info
             lines_.push_back(std::move(w));
         }
         back_->placement = { { 0, 0, 1, 0 }, { 0, 0, -right, static_cast<f32>(rows_.size()) * h } };
-        over_ = &add<MenuDragOver>(*this);
+        over_ = &add<MenuDragOver>(this);
         over_->placement = fill();
         lay_out_rows();
     }
@@ -435,18 +435,18 @@ namespace rct3::ui::screens::info
 
     void StallMenu::draw(DrawContext& context) const
     {
-        skin::draw_skin(context.list, context.skins.find(style_.bin), bin_rect(), bin_pressed_ ? style_.picked : kWhite);
+        skin::draw_skin(&context.list, context.skins.find(style_.bin), bin_rect(), bin_pressed_ ? style_.picked : kWhite);
         for (usize i = 0; i < view_.goods.size(); ++i)
-            skin::draw_skin(context.list, context.skins.find(view_.goods[i].icon), good_rect(i));
+            skin::draw_skin(&context.list, context.skins.find(view_.goods[i].icon), good_rect(i));
         // The tick's words, beside it.
         if (const auto f = context.fonts.get(font::FontRole::Small))
         {
             const Rect tick = sync_->rect();
-            draw_text(context.list, *f, view_.sync_help, { tick.x1 + 4, tick.y0, rect().x1, tick.y1 }, { style_.help_colour, Align::Start, Align::Centre, false });
+            draw_text(&context.list, &*f, view_.sync_help, { tick.x1 + 4, tick.y0, rect().x1, tick.y1 }, { style_.help_colour, Align::Start, Align::Centre, false });
         }
     }
 
-    void StallMenu::draw_rows(DrawContext& context, const Rect& content) const
+    void StallMenu::draw_rows(DrawContext* context, Rect content) const
     {
         const f32 h = style_.rows.height;
         const f32 left = content.x1 - style_.price_width - style_.extras_width;
@@ -455,24 +455,24 @@ namespace rct3::ui::screens::info
             const Rect row { content.x0, content.y0 + static_cast<f32>(r) * h, content.x1, content.y0 + static_cast<f32>(r + 1) * h };
             if (!rows_[r].line)
             {
-                context.list.fill(row, style_.rows.band);
+                context->list.fill(row, style_.rows.band);
                 for (usize k = 0; k < rows_[r].extras.size(); ++k)
                 {
                     const f32 x = left + static_cast<f32>(k) * h;
-                    skin::draw_skin(context.list, context.skins.find(view_.extras[rows_[r].extras[k]].icon), { x, row.y0, x + h, row.y1 });
+                    skin::draw_skin(&context->list, context->skins.find(view_.extras[rows_[r].extras[k]].icon), { x, row.y0, x + h, row.y1 });
                 }
                 continue;
             }
             const usize i = *rows_[r].line;
             if (picked_ == i)
-                context.list.fill(row, style_.picked);
+                context->list.fill(row, style_.picked);
             else
-                widgets::fill_row(context.list, style_.rows, row, i);
-            skin::draw_skin(context.list, context.skins.find(view_.lines[i].icon), { row.x0, row.y0, row.x0 + h, row.y1 }, drag_ && drag_->moving && drag_->line == i ? Color { 255, 255, 255, 96 } : kWhite);
+                widgets::fill_row(&context->list, &style_.rows, row, i);
+            skin::draw_skin(&context->list, context->skins.find(view_.lines[i].icon), { row.x0, row.y0, row.x0 + h, row.y1 }, drag_ && drag_->moving && drag_->line == i ? Color { 255, 255, 255, 96 } : kWhite);
         }
     }
 
-    void StallMenu::draw_drag(DrawContext& context) const
+    void StallMenu::draw_drag(DrawContext* context) const
     {
         if (!drag_ || !drag_->moving)
             return;
@@ -483,11 +483,11 @@ namespace rct3::ui::screens::info
             // A line across the pane where it would go.
             const Rect pane = pane_rect();
             const f32 y = *before < view_.lines.size() ? handle_rect(*before).y0 : (view_.lines.empty() ? back_->rect().y0 + h : handle_rect(view_.lines.size() - 1).y1);
-            if (context.list.push_clip(pane))
-                context.list.fill({ pane.x0, y - 1, back_->rect().x1, y + 1 }, style_.drop);
-            context.list.pop_clip();
+            if (context->list.push_clip(pane))
+                context->list.fill({ pane.x0, y - 1, back_->rect().x1, y + 1 }, style_.drop);
+            context->list.pop_clip();
         }
-        skin::draw_skin(context.list, context.skins.find(icon), { drag_->at.x - h / 2, drag_->at.y - h / 2, drag_->at.x + h / 2, drag_->at.y + h / 2 });
+        skin::draw_skin(&context->list, context->skins.find(icon), { drag_->at.x - h / 2, drag_->at.y - h / 2, drag_->at.x + h / 2, drag_->at.y + h / 2 });
     }
 
 } // namespace rct3::ui::screens::info

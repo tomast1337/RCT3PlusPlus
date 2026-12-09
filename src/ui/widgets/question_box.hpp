@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -52,7 +53,7 @@ namespace rct3::ui::widgets
     class QuestionBox : public Window
     {
     public:
-        QuestionBox(std::string name, const QuestionBoxStyle& style, std::u16string text, const std::vector<QuestionAnswer>& answers);
+        QuestionBox(std::string name, const QuestionBoxStyle* style, std::u16string text, std::span<const QuestionAnswer> answers);
 
         [[nodiscard]] Label& text()
         {

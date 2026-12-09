@@ -60,7 +60,7 @@ namespace rct3::ui
         }
 
         // The literal's text as written: escapes are left alone, keys have none.
-        void add_literal(CodeKeys& out, std::string_view text, std::string_view before, std::string_view rest_of_line, const SourcePlace& place)
+        void add_literal(CodeKeys* out, std::string_view text, std::string_view before, std::string_view rest_of_line, const SourcePlace* place)
         {
             std::string literal(text);
             // As a format string: printf's number conversions ("%02d") become digit holes, a trailing '_' gets a hole.
@@ -92,14 +92,14 @@ namespace rct3::ui
                     note.remove_prefix(1);
                 if (note.ends_with('\r')) // A checkout on Windows may end its lines with CR LF
                     note.remove_suffix(1);
-                out.prefixes.push_back({ .text = pattern, .place = place, .note = std::string(note) });
+                out->prefixes.push_back({ .text = pattern, .place = *place, .note = std::string(note) });
             }
             if (ends_with_lookup(before))
-                out.lookups.emplace_back(literal, place);
-            out.literals.try_emplace(std::move(literal), place);
+                out->lookups.emplace_back(literal, *place);
+            out->literals.try_emplace(std::move(literal), *place);
         }
 
-        void scan_file(CodeKeys& out, std::string_view text, const std::string& file)
+        void scan_file(CodeKeys* out, std::string_view text, const std::string* file)
         {
             i32 line = 1;
             usize line_start = 0;
@@ -141,7 +141,8 @@ namespace rct3::ui
                     while (end < text.size() && text[end] != '"' && text[end] != '\n')
                         end += text[end] == '\\' ? 2 : 1;
                     const usize line_end = std::min(text.find('\n', end), text.size());
-                    add_literal(out, text.substr(i + 1, end - i - 1), text.substr(line_start, i - line_start), text.substr(std::min(end + 1, line_end), line_end - std::min(end + 1, line_end)), { .file = file, .line = line });
+                    const SourcePlace source_place { .file = *file, .line = line };
+                    add_literal(out, text.substr(i + 1, end - i - 1), text.substr(line_start, i - line_start), text.substr(std::min(end + 1, line_end), line_end - std::min(end + 1, line_end)), &source_place);
                     i = end;
                 }
             }
@@ -149,14 +150,14 @@ namespace rct3::ui
 
     } // namespace
 
-    CodeKeys scan_code(const std::filesystem::path& root)
+    CodeKeys scan_code(const std::filesystem::path* root)
     {
         CodeKeys out;
         for (const std::string_view folder : kFolders)
         {
             std::error_code error;
             std::vector<std::filesystem::path> files;
-            for (auto it = std::filesystem::recursive_directory_iterator(root / folder, error); !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error))
+            for (auto it = std::filesystem::recursive_directory_iterator(*root / folder, error); !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error))
             {
                 if (it->is_regular_file() && std::ranges::contains(kExtensions, it->path().extension().string()))
                     files.push_back(it->path());
@@ -166,37 +167,38 @@ namespace rct3::ui
             {
                 std::ifstream in(path, std::ios::binary);
                 const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-                scan_file(out, text, path.lexically_relative(root).generic_string());
+                const auto text_2 = path.lexically_relative(*root).generic_string();
+                scan_file(&out, text, &text_2);
             }
         }
         return out;
     }
 
-    std::vector<KeyPlace> missing_keys(const CodeKeys& code, const StringTable& strings)
+    std::vector<KeyPlace> missing_keys(const CodeKeys* code, const StringTable* strings)
     {
         std::vector<KeyPlace> out;
-        for (const auto& [literal, place] : code.literals)
+        for (const auto& [literal, place] : code->literals)
         {
             const bool built = literal.ends_with('_') || literal.contains('{'); // A prefix, not a key
-            if (literal.starts_with(kOwnKeyPrefix) && !built && !strings.contains(literal))
+            if (literal.starts_with(kOwnKeyPrefix) && !built && !strings->contains(literal))
                 out.emplace_back(literal, place);
         }
-        for (const auto& [literal, place] : code.lookups)
+        for (const auto& [literal, place] : code->lookups)
         {
-            if (!literal.starts_with(kOwnKeyPrefix) && !strings.contains(literal))
+            if (!literal.starts_with(kOwnKeyPrefix) && !strings->contains(literal))
                 out.emplace_back(literal, place);
         }
         return out;
     }
 
-    std::optional<const KeyPrefix&> prefix_of(const CodeKeys& code, std::string_view key)
+    std::optional<const KeyPrefix&> prefix_of(const CodeKeys* code, std::string_view key)
     {
         std::optional<const KeyPrefix&> best;
-        for (const KeyPrefix& p : code.prefixes)
+        for (const KeyPrefix& p : code->prefixes)
         {
             // A leading hole is filled by another literal: the key without the rest must be one.
             const std::string_view rest = std::string_view(p.text).substr(p.text.find('}') + 1);
-            const bool fitting = p.text.starts_with('{') ? key.ends_with(rest) && key.size() > rest.size() && code.literals.contains(key.substr(0, key.size() - rest.size())) : fits(p.text, key);
+            const bool fitting = p.text.starts_with('{') ? key.ends_with(rest) && key.size() > rest.size() && code->literals.contains(key.substr(0, key.size() - rest.size())) : fits(p.text, key);
             if (fitting && (!best || p.text.size() > best->text.size()))
                 best = p;
         }

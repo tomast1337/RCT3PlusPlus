@@ -8,10 +8,10 @@
 namespace rct3::ui
 {
 
-    Rect place(const Placement& placement, const Rect& parent)
+    Rect place(const Placement* placement, Rect parent)
     {
-        const Rect& a = placement.anchors;
-        const Rect& o = placement.offsets;
+        const Rect& a = placement->anchors;
+        const Rect& o = placement->offsets;
         return {
             parent.x0 + parent.width() * a.x0 + o.x0,
             parent.y0 + parent.height() * a.y0 + o.y0,
@@ -55,7 +55,7 @@ namespace rct3::ui
         return { { 0, 0, 1, 0 }, { margin, y, -margin, y + height } };
     }
 
-    Rect moved_inside(const Rect& rect, const Rect& bounds)
+    Rect moved_inside(Rect rect, Rect bounds)
     {
         // Right and bottom first, then left and top, so the top-left corner wins when it does not fit.
         f32 dx = std::min(0.0f, bounds.x1 - rect.x1);

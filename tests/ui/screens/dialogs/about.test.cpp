@@ -38,14 +38,15 @@ namespace
 TEST_CASE("the info page has the game's name and the copyright lines up to the first missing")
 {
     const StringTable s = sample_strings();
-    CHECK(about_info_lines(s) == std::vector<std::u16string> { u"A Park Game", u"Made by someone.", u"All rights kept." });
+    CHECK(about_info_lines(&s) == std::vector<std::u16string> { u"A Park Game", u"Made by someone.", u"All rights kept." });
 }
 
 TEST_CASE("the game's credits and copyright lines are copied in, and nothing else")
 {
     StringTable ours;
     ours.add("ProgramInfo_Title", u"Ours");
-    add_game_credits(ours, sample_strings());
+    const auto string_table = sample_strings();
+    add_game_credits(&ours, &string_table);
     CHECK(ours.get("ProgramInfo_Title") == u"Ours");
     CHECK(ours.get("ProgramInfo_Copyright2") == u"All rights kept.");
     CHECK_FALSE(ours.contains("ProgramInfo_Copyright4"));
@@ -59,7 +60,7 @@ TEST_CASE("credits split into a role and its people, packs first, alternating si
     const StringTable s = sample_strings();
     random::RandomState r = random::seeded(random::Seed { 7 });
     const std::vector<i32> packs { 0, 1 }; // Pack 0 has no credits here, so it has no heading either
-    const auto lines = credit_lines(s, packs, r);
+    const auto lines = credit_lines(&s, packs, &r);
     REQUIRE(lines.size() == 9);
     CHECK(lines[0].text == u"Second pack");
     CHECK(lines[0].kind == CreditLine::Kind::Heading);
@@ -89,7 +90,9 @@ TEST_CASE("the tabs pick the page and its caption; the credits roll and start ov
 {
     const StringTable s = sample_strings();
     Desktop desktop;
-    auto& about = desktop.root().add<GameInfoBox>("about", game_skins::about_window_style(kGamePalette), s, AddOnPacks { }, random::Seed { 1 });
+    const AddOnPacks add_on_packs;
+    const auto about_window_style_2 = game_skins::about_window_style(&kGamePalette);
+    auto& about = desktop.root().add<GameInfoBox>("about", &about_window_style_2, &s, &add_on_packs, random::Seed { 1 });
     desktop.layout({ 0, 0, 1024, 768 });
     desktop.update({ });
     CHECK(about.page() == AboutPage::Info);

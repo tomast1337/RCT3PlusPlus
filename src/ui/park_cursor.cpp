@@ -26,7 +26,7 @@ namespace rct3::ui
 
     } // namespace
 
-    CursorKind park_cursor(const ParkPointer& pointer)
+    CursorKind park_cursor(ParkPointer pointer)
     {
         // Mouse look hides the pointer and holds it, so it does not run into the screen's edge.
         if (pointer.turning)

@@ -41,13 +41,14 @@ namespace rct3::ui
         std::expected<font::Font, std::string> with_fallback(render::Device& device, InterfaceFonts& fonts, const font::Font& font, const std::string& prefix)
         {
             const f32 em = fallback_em_pixels(cap_height(font), fonts.fallback->cap_per_em, kUnifontGrid);
-            auto baked = bake_truetype(*fonts.fallback, em, kFallbackRanges, { .hard_edges = true });
+            auto baked = bake_truetype(&*fonts.fallback, em, kFallbackRanges, { .hard_edges = true });
             if (!baked)
                 return std::unexpected(baked.error());
             auto refs = upload_pages(device, fonts, std::format("{}#fallback", prefix), std::move(baked->pages));
             if (!refs)
                 return std::unexpected(refs.error());
-            return font.with_fallback(font_from_baked(*baked, *refs));
+            const auto font_2 = font_from_baked(&*baked, *refs);
+            return font.with_fallback(&font_2);
         }
 
     } // namespace
@@ -58,7 +59,7 @@ namespace rct3::ui
         const auto path = install.find(relative);
         if (!path)
             return std::unexpected(std::format("{} not found", relative));
-        auto loaded = font::load_font_images(*path);
+        auto loaded = font::load_font_images(&*path);
         if (!loaded)
             return std::unexpected(std::format("{}: {}", relative, loaded.error()));
 
@@ -73,7 +74,7 @@ namespace rct3::ui
             auto refs = upload_pages(device, fonts, std::format("{}#", prefix), std::move(f.pages));
             if (!refs)
                 return std::unexpected(refs.error());
-            font::Font font = font::Font::from(f.font, *refs, f.face);
+            font::Font font = font::Font::from(&f.font, *refs, f.face);
             if (fonts.fallback)
             {
                 if (auto merged = with_fallback(device, fonts, font, prefix))

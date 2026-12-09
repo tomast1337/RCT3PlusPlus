@@ -50,11 +50,13 @@ TEST_CASE("an animal's details name it, give its kind and say what it is doing")
 {
     const StringTable strings = table();
     const simulation::Animal a { .species = "wombat", .name = "Digger", .adult = true, .male = true, .job = simulation::AnimalJob::Feeding, .hunger = units::Share { 0.8f } };
-    const InfoPage page = animal_page(AnimalTab::Details, { .animal = a, .species_text = "name_wombat" }, strings);
+    const AnimalFacts animal_facts { .animal = a, .species_text = "name_wombat" };
+    const InfoPage page = animal_page(AnimalTab::Details, &animal_facts, &strings);
     CHECK(page.title == u"Digger");
     CHECK(page.heading == u"Boy Grown");
     const simulation::Animal saved { .species = "wombat", .adult = false, .male = false, .rescued = true };
-    CHECK(animal_page(AnimalTab::Details, { .animal = saved, .species_text = "name_wombat" }, strings).heading == u"Girl Little (saved)");
+    const AnimalFacts animal_facts_2 { .animal = saved, .species_text = "name_wombat" };
+    CHECK(animal_page(AnimalTab::Details, &animal_facts_2, &strings).heading == u"Girl Little (saved)");
     CHECK(line(page, "WildAnimal_Species").value == u"Wombat");
     const auto name = std::ranges::find(page.controls, "AnimalName", &InfoControl::name);
     REQUIRE(name != page.controls.end());
@@ -70,7 +72,10 @@ TEST_CASE("an animal's details name it, give its kind and say what it is doing")
 TEST_CASE("a pregnant animal's details say so, with the months left till the young are due counted from one")
 {
     const StringTable strings = table();
-    const auto heading = [&](simulation::Animal a) { return animal_page(AnimalTab::Details, { .animal = a }, strings).heading; };
+    const auto heading = [&](simulation::Animal a) {
+        const AnimalFacts facts { .animal = a };
+        return animal_page(AnimalTab::Details, &facts, &strings).heading;
+    };
     simulation::Animal a { .species = "wombat", .adult = true, .male = false, .due = units::Seconds { 2 * simulation::kAnimalMonth.value }, .litter = 2 };
     CHECK(heading(a) == u"Girl Grown Expecting [due 3 moons]");
     a.due = units::Seconds { 0.2f * simulation::kAnimalMonth.value };
@@ -88,7 +93,8 @@ TEST_CASE("an animal's stats are six bars, its enclosure's dung making it less c
 {
     const StringTable strings = table();
     const simulation::Animal a { .species = "wombat", .hunger = units::Share { 0.25f } };
-    const InfoPage page = animal_page(AnimalTab::Stats, { .animal = a, .cleanliness = units::Share { 0.4f } }, strings);
+    const AnimalFacts animal_facts { .animal = a, .cleanliness = units::Share { 0.4f } };
+    const InfoPage page = animal_page(AnimalTab::Stats, &animal_facts, &strings);
     CHECK(page.lines.size() == 6);
     CHECK(std::ranges::all_of(page.lines, [](const InfoLine& l) { return l.bar.has_value(); }));
     CHECK(*line(page, "WildAnimalStat_Hunger").bar == doctest::Approx(0.25f));
@@ -100,7 +106,8 @@ TEST_CASE("an animal's species page gives its kind's facts and its house")
 {
     const StringTable strings = table();
     const simulation::Animal a { .species = "wombat" };
-    const InfoPage page = animal_page(AnimalTab::Species, { .animal = a, .species_own_name = "Wombat", .house_text = "burrowname" }, strings);
+    const AnimalFacts animal_facts { .animal = a, .species_own_name = "Wombat", .house_text = "burrowname" };
+    const InfoPage page = animal_page(AnimalTab::Species, &animal_facts, &strings);
     CHECK(page.heading == u"Common wombat");
     CHECK(line(page, "AnimalInfo_DietLabel").label == u"Eats: Grass");
     CHECK(line(page, "AnimalInfo_House").label == u"Lives in a burrow");

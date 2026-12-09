@@ -26,7 +26,7 @@ namespace
             strings.add("Playing_PauseHelp", u"Halt");
             strings.add("WeatherType_Cloudy_TT", u"Wolken");
             strings.add("Toolbar_TT_DayNight", u"Tag und Nacht");
-            bar = &desktop.root().add<ParkBar>("bar", game_skins::park_bar_style(kGamePalette), strings);
+            bar = &desktop.root().add<ParkBar>("bar", game_skins::park_bar_style(&kGamePalette), &strings);
             desktop.layout({ 0, 0, 1000, 700 });
             desktop.update({ });
         }
@@ -45,8 +45,8 @@ TEST_CASE("the bar's date names the month and year, then the time")
     StringTable strings;
     strings.add("Month0", u"March");
     strings.add("Year", u"Year");
-    CHECK(park_bar_date(strings, 0, 2, 13 * 60 + 5, true) == u"March, Year 2  1:05 pm");
-    CHECK(park_bar_date(strings, 0, 2, 13 * 60 + 5, false) == u"March, Year 2  13:05");
+    CHECK(park_bar_date(&strings, 0, 2, 13 * 60 + 5, true) == u"March, Year 2  1:05 pm");
+    CHECK(park_bar_date(&strings, 0, 2, 13 * 60 + 5, false) == u"March, Year 2  13:05");
 }
 
 TEST_CASE("the bar sits centred along the top, its items inside it and in order")
@@ -84,7 +84,7 @@ TEST_CASE("the speed buttons ask for a speed, and the bar shows the one it is gi
 
     ParkBarValues v;
     v.speed = { simulation::Speed::Fastest, false };
-    f.bar->show(v);
+    f.bar->show(&v);
     CHECK(f.bar->speed_button(3).icon == "Top_SuperFastForwardSelected");
     CHECK(f.bar->speed_button(1).icon == "Top_Play");
 
@@ -92,7 +92,7 @@ TEST_CASE("the speed buttons ask for a speed, and the bar shows the one it is gi
     f.click(f.bar->speed_button(0));
     CHECK(f.bar->take_speed() == simulation::GameSpeed { simulation::Speed::Fastest, true });
     v.speed.paused = true;
-    f.bar->show(v);
+    f.bar->show(&v);
     CHECK(f.bar->speed_button(0).icon == "Top_PauseSelected");
     CHECK(f.bar->speed_button(3).icon == "Top_SuperFastForward");
 }
@@ -113,7 +113,7 @@ TEST_CASE("the bar's values are written from the park's state")
     state.weather = save::model::WeatherType::Sunny;
     ParkBarUnits units;
     units.currency = { u"$", u"", u"." };
-    const ParkBarValues v = park_bar_values(state, 0.75f, strings, units);
+    const ParkBarValues v = park_bar_values(&state, 0.75f, &strings, &units);
     CHECK(v.money == u"-$1,500.75");
     CHECK(v.guests == u"312");
     CHECK(v.rating == 0.5f);
@@ -125,16 +125,16 @@ TEST_CASE("the bar's values are written from the park's state")
     // After a month, an arrow the way it went, and its profit under the pointer.
     strings.add("Rct3pp_LastMonthProfit", u"Last month:");
     CHECK_FALSE(v.money_rose);
-    CHECK(park_bar_values(state, 0.75f, strings, units, 2500).money_rose == true);
-    CHECK(park_bar_values(state, 0.75f, strings, units, 2500).money == u"-$1,500.75");
-    CHECK(park_bar_values(state, 0.75f, strings, units, 2500).money_help == u"Last month: $25.00");
-    CHECK(park_bar_values(state, 0.75f, strings, units, -2500).money_rose == false);
-    CHECK_FALSE(park_bar_values(state, 0.75f, strings, units, 0).money_rose);
+    CHECK(park_bar_values(&state, 0.75f, &strings, &units, 2500).money_rose == true);
+    CHECK(park_bar_values(&state, 0.75f, &strings, &units, 2500).money == u"-$1,500.75");
+    CHECK(park_bar_values(&state, 0.75f, &strings, &units, 2500).money_help == u"Last month: $25.00");
+    CHECK(park_bar_values(&state, 0.75f, &strings, &units, -2500).money_rose == false);
+    CHECK_FALSE(park_bar_values(&state, 0.75f, &strings, &units, 0).money_rose);
 
     state.cash.reset();
     units.fahrenheit = true;
     units.twelve_hour = false;
-    const ParkBarValues w = park_bar_values(state, 0.75f, strings, units);
+    const ParkBarValues w = park_bar_values(&state, 0.75f, &strings, &units);
     CHECK(w.money == u"no limit");
     CHECK(w.temperature == u"86\u00b0F");
     CHECK(w.date == u"April, Year 3  18:00");
@@ -148,7 +148,7 @@ TEST_CASE("the weather shows with its help, and the forecast only when it change
     v.weather = save::model::WeatherType::Cloudy;
     v.forecast = save::model::WeatherType::Cloudy;
     v.date = u"May";
-    f.bar->show(v);
+    f.bar->show(&v);
     CHECK(f.bar->weather().visible);
     CHECK(f.bar->weather().skin == "IconCloud");
     CHECK(f.bar->weather().tooltip == u"Wolken");
@@ -156,7 +156,7 @@ TEST_CASE("the weather shows with its help, and the forecast only when it change
     CHECK(f.bar->date().text == u"May");
 
     v.forecast = save::model::WeatherType::Snowstorm;
-    f.bar->show(v);
+    f.bar->show(&v);
     CHECK(f.bar->forecast().visible);
     CHECK(f.bar->forecast().skin == "IconSnow");
 }
@@ -172,7 +172,7 @@ TEST_CASE("the rating's help gives its number, then its parts once a week has be
     strings.add("Rct3pp_RatingLitter", u"Litter:");
     strings.add("Rct3pp_RatingHarder", u"Harder:");
     strings.add("Rct3pp_RatingScore", u"Score:");
-    CHECK(park_rating_help(strings, 0.4f, std::nullopt) == u"Rating: 400");
+    CHECK(park_rating_help(&strings, 0.4f, std::nullopt) == u"Rating: 400");
 
     simulation::park::RatingParts parts;
     parts.happiness = 300;
@@ -181,7 +181,7 @@ TEST_CASE("the rating's help gives its number, then its parts once a week has be
     parts.guests = 30;
     parts.litter = -20;
     parts.total = 400;
-    CHECK(park_rating_help(strings, 0.4f, parts) == u"Rating: 400\nHappy: +300\nRides: +50\nUp: +40\nGuests: +30\nLitter: -20\nScore: 400");
+    CHECK(park_rating_help(&strings, 0.4f, parts) == u"Rating: 400\nHappy: +300\nRides: +50\nUp: +40\nGuests: +30\nLitter: -20\nScore: 400");
 }
 
 TEST_CASE("the day mode button shows only with a mode, and makes room for itself")
@@ -192,7 +192,7 @@ TEST_CASE("the day mode button shows only with a mode, and makes room for itself
 
     ParkBarValues v;
     v.day_mode = simulation::DayMode::AlwaysNight;
-    f.bar->show(v);
+    f.bar->show(&v);
     f.desktop.update({ });
     CHECK(f.bar->day_mode_button().visible);
     CHECK(f.bar->day_mode_button().icon == "GUI2_DayNightCycle_Night");
@@ -202,7 +202,7 @@ TEST_CASE("the day mode button shows only with a mode, and makes room for itself
     CHECK(f.bar->money().rect().width() < money);
 
     v.day_mode.reset();
-    f.bar->show(v);
+    f.bar->show(&v);
     f.desktop.update({ });
     CHECK_FALSE(f.bar->day_mode_button().visible);
     CHECK(f.bar->money().rect().width() == doctest::Approx(money));
@@ -213,7 +213,7 @@ TEST_CASE("the day mode button opens the modes below it, and picking one asks fo
     Fixture f;
     ParkBarValues v;
     v.day_mode = simulation::DayMode::ParkHours;
-    f.bar->show(v);
+    f.bar->show(&v);
     f.desktop.update({ });
     CHECK_FALSE(f.bar->day_mode_choice(1).visible);
 
@@ -274,12 +274,14 @@ TEST_CASE("the escaped animals button may be pressed only while animals are loos
     widgets::Button& button = f.bar->escaped_button();
     CHECK(button.icon == "DartCam_TopButton");
     CHECK(button.rect().x1 < f.bar->highlight_button().rect().x0);
-    f.bar->show({ });
+    const ParkBarValues park_bar_values;
+    f.bar->show(&park_bar_values);
     CHECK_FALSE(button.enabled);
     CHECK(button.tooltip == u"Ruhig");
     f.click(button);
     CHECK_FALSE(button.take_click());
-    f.bar->show({ .animals_loose = true });
+    const ParkBarValues park_bar_values_2 { .animals_loose = true };
+    f.bar->show(&park_bar_values_2);
     CHECK(button.enabled);
     CHECK(button.tooltip == u"Los");
     f.click(button);
@@ -295,16 +297,16 @@ TEST_CASE("an arrow before the money shows which way last month went")
     ParkBarValues v;
     v.money_rose = true;
     v.money_help = u"Last month: $25.00";
-    f.bar->show(v);
+    f.bar->show(&v);
     CHECK(shown("money_rose"));
     CHECK_FALSE(shown("money_fell"));
     CHECK(f.bar->find("money_rose")->tooltip == u"Last month: $25.00");
     CHECK(f.bar->find("money_rose")->rect().x1 <= f.bar->money().rect().x0);
     v.money_rose = false;
-    f.bar->show(v);
+    f.bar->show(&v);
     CHECK_FALSE(shown("money_rose"));
     CHECK(shown("money_fell"));
     v.money_rose.reset();
-    f.bar->show(v);
+    f.bar->show(&v);
     CHECK_FALSE(shown("money_fell"));
 }

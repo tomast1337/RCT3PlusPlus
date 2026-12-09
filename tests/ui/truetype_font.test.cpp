@@ -159,7 +159,8 @@ TEST_CASE("files that are not TrueType are refused")
 {
     CHECK_FALSE(read_truetype({ }).has_value());
     CHECK_FALSE(read_truetype(Bytes(64, 0)).has_value());
-    CHECK_FALSE(load_truetype("does-not-exist.ttf").has_value());
+    const std::filesystem::path path_2 = "does-not-exist.ttf";
+    CHECK_FALSE(load_truetype(&path_2).has_value());
 }
 
 TEST_CASE("baking renders the asked codes the font has")
@@ -167,7 +168,7 @@ TEST_CASE("baking renders the asked codes the font has")
     const auto file = read_truetype(tiny_font());
     REQUIRE(file);
     const std::array<CodeRange, 1> ranges = { { { u'A', u'C' } } };
-    const auto baked = bake_truetype(*file, 10, ranges, { .page_side = 32, .hard_edges = true });
+    const auto baked = bake_truetype(&*file, 10, ranges, { .page_side = 32, .hard_edges = true });
     REQUIRE(baked);
     CHECK(baked->line_height == 10);
     CHECK(baked->descent == 2);
@@ -195,7 +196,7 @@ TEST_CASE("baking renders the asked codes the font has")
     SUBCASE("as a font on uploaded pages")
     {
         const std::array<Font::Page, 1> pages = { { { 7, 32, 32 } } };
-        const Font f = font_from_baked(*baked, pages);
+        const Font f = font_from_baked(&*baked, pages);
         REQUIRE(f.find(u'A'));
         CHECK(f.find(u'A')->page == 7);
         CHECK(f.line_height() == 10);
@@ -209,6 +210,6 @@ TEST_CASE("bad sizes are refused")
     const auto file = read_truetype(tiny_font());
     REQUIRE(file);
     const std::array<CodeRange, 1> ranges = { { { u'A', u'A' } } };
-    CHECK_FALSE(bake_truetype(*file, 0, ranges).has_value());
-    CHECK_FALSE(bake_truetype(*file, 10, ranges, { .page_side = 0 }).has_value());
+    CHECK_FALSE(bake_truetype(&*file, 0, ranges).has_value());
+    CHECK_FALSE(bake_truetype(&*file, 10, ranges, { .page_side = 0 }).has_value());
 }

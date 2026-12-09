@@ -21,18 +21,18 @@ namespace rct3::ui::screens::tutorial
         constexpr std::string_view kStartHelp = "FrontScreen_StartTutorial_Help";
         constexpr f32 kMissingAlpha = 0.6f; ///< A tutorial without its park, and its name
 
-        Placement placed(const Rect& r, const Rect& parent)
+        Placement placed(Rect r, Rect parent)
         {
             return top_left(r.x0 - parent.x0, r.y0 - parent.y0, r.width(), r.height());
         }
 
     } // namespace
 
-    tutorial_picker::DiscPlace tutorial_picker::disc_place(const fs::Frame& frame)
+    tutorial_picker::DiscPlace tutorial_picker::disc_place(const fs::Frame* frame)
     {
-        const Rect area = frame.stretched(kDiscArea);
+        const Rect area = frame->stretched(kDiscArea);
         const f32 radius = std::max(0.0f, std::min(area.width(), area.height()) / 2);
-        const Point wanted = frame.at(fs::kRingCentre);
+        const Point wanted = frame->at(fs::kRingCentre);
         // A box narrower than the disc (it cannot be, but for safety) centres it rather than clamping past.
         const auto inside = [radius](f32 v, f32 lo, f32 hi) { return lo + radius <= hi - radius ? std::clamp(v, lo + radius, hi - radius) : (lo + hi) / 2; };
         return { { inside(wanted.x, area.x0, area.x1), inside(wanted.y, area.y0, area.y1) }, radius / kDiscRadius };
@@ -43,10 +43,10 @@ namespace rct3::ui::screens::tutorial
         return kFirstAngle + kAngleStep * static_cast<f32>(index);
     }
 
-    TutorialPicker::TutorialPicker(std::string name, TutorialPickerStyle style, const StringTable& strings, std::vector<TutorialInfo> tutorials)
+    TutorialPicker::TutorialPicker(std::string name, TutorialPickerStyle style, const StringTable* strings, std::vector<TutorialInfo> tutorials)
         : Widget(std::move(name))
         , style_(std::move(style))
-        , strings_(strings)
+        , strings_(*strings)
         , tutorials_(std::move(tutorials))
     {
         for (usize i = 0; i < tutorials_.size(); ++i)
@@ -102,7 +102,8 @@ namespace rct3::ui::screens::tutorial
             start_out_ = picked_;
         start_->enabled = picked_ < buttons_.size() && buttons_[picked_]->enabled;
 
-        const tm::DiscPlace disc = tm::disc_place(fs::frame_for(rect(), style_.round));
+        const auto frame_2 = fs::frame_for(rect(), style_.round);
+        const tm::DiscPlace disc = tm::disc_place(&frame_2);
         const f32 size = tm::kButtonSize * disc.scale;
         const auto lay = [&](front::FrontButton& b, f32 angle) {
             const Point c = disc.at(fs::on_ring(angle, tm::kRadius));
@@ -124,7 +125,8 @@ namespace rct3::ui::screens::tutorial
     void TutorialPicker::draw(DrawContext& context) const
     {
         // Each quarter at its own size times the disc's one scale, its inner corner on the disc's middle.
-        const tm::DiscPlace disc = tm::disc_place(fs::frame_for(rect(), style_.round));
+        const auto frame_3 = fs::frame_for(rect(), style_.round);
+        const tm::DiscPlace disc = tm::disc_place(&frame_3);
         for (usize q = 0; q < style_.quarters.size(); ++q)
         {
             const auto skin = context.skins.find(style_.quarters[q]);
@@ -133,7 +135,7 @@ namespace rct3::ui::screens::tutorial
             const auto [w, h] = skin->size();
             const f32 x = q % 2 == 0 ? disc.centre.x - w * disc.scale : disc.centre.x;
             const f32 y = q < 2 ? disc.centre.y - h * disc.scale : disc.centre.y;
-            skin::draw_skin(context.list, skin, { x, y, x + w * disc.scale, y + h * disc.scale });
+            skin::draw_skin(&context.list, skin, { x, y, x + w * disc.scale, y + h * disc.scale });
         }
 
         const auto name_font = context.fonts.get(font::FontRole::ScaledMedium);
@@ -146,12 +148,12 @@ namespace rct3::ui::screens::tutorial
             Color c = style_.text_colour;
             if (!buttons_[i]->enabled)
                 c.a = static_cast<u8>(static_cast<f32>(c.a) * kMissingAlpha);
-            draw_text(context.list, *f, tutorials_[i].name, labels_[i], { c, Align::Start, Align::Centre, true });
+            draw_text(&context.list, &*f, tutorials_[i].name, labels_[i], { c, Align::Start, Align::Centre, true });
         }
         if (picked_ < tutorials_.size())
         {
             if (const auto f = context.fonts.get(font::FontRole::ScaledSmall))
-                draw_text(context.list, *f, tutorials_[picked_].description, disc.rect(tm::kDescription), { style_.text_colour, Align::Start, Align::Centre, true });
+                draw_text(&context.list, &*f, tutorials_[picked_].description, disc.rect(tm::kDescription), { style_.text_colour, Align::Start, Align::Centre, true });
         }
     }
 

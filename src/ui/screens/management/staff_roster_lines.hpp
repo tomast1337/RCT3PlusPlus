@@ -99,6 +99,6 @@ namespace rct3::ui::screens::management
 
     /// The lines of the workers of `jobs`, sorted by `sort`: the lowest first by name, job, activity, uniform and
     /// start date, the highest first by the others. Ties keep the order of the jobs, then the park's.
-    [[nodiscard]] std::vector<RosterLine> roster_lines(const ManagementFacts& facts, const StringTable& strings, RosterJobs jobs, RosterSort sort);
+    [[nodiscard]] std::vector<RosterLine> roster_lines(const ManagementFacts* facts, const StringTable* strings, RosterJobs jobs, RosterSort sort);
 
 } // namespace rct3::ui::screens::management

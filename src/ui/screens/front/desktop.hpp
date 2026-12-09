@@ -63,7 +63,7 @@ namespace rct3::ui::screens::front
     {
     public:
         /// Adds the front screen to `desktop`. The strings and options must outlive the front end.
-        FrontEnd(Desktop& desktop, FrontEndStyle style, const StringTable& strings, config::game::GameOptions& options, FrontEndSetup setup);
+        FrontEnd(Desktop* desktop, FrontEndStyle style, const StringTable* strings, config::game::GameOptions* options, FrontEndSetup setup);
 
         void update();
 

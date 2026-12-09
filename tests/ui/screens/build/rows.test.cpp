@@ -58,11 +58,11 @@ TEST_CASE("a piece of scenery names how it sits, else its footprint")
     StringTable strings;
     strings.add("SceneryPlacement_Wall", u"On a wall");
     BuildItem item = scenery("Lamp", BuildList::Props, "LampName");
-    CHECK(placement_text(item, strings) == u"1 x 2");
+    CHECK(placement_text(&item, &strings) == u"1 x 2");
     item.placement = 3;
-    CHECK(placement_text(item, strings) == u"On a wall");
+    CHECK(placement_text(&item, &strings) == u"On a wall");
     item.placement = 9;
-    CHECK(placement_text(item, strings) == u"1 x 2");
+    CHECK(placement_text(&item, &strings) == u"1 x 2");
 }
 
 TEST_CASE("rows are the items of one list the park offers, in name order, sets under a heading")
@@ -88,7 +88,8 @@ TEST_CASE("rows are the items of one list the park offers, in name order, sets u
         r.available = r.invented = std::string_view(symbol) != "Peach";
         content.entries.push_back(r);
     }
-    const auto rows = picker_rows(BuildList::Props, items, BuildOffer(content), strings, kCoins);
+    const auto build_offer = BuildOffer(content);
+    const auto rows = picker_rows(BuildList::Props, items, &build_offer, &strings, &kCoins);
     REQUIRE(rows.size() == 3);
     CHECK(rows[0].name == u"Apple");
     CHECK(rows[0].item == 1);
@@ -104,7 +105,8 @@ TEST_CASE("rows are the items of one list the park offers, in name order, sets u
     CHECK(rows[2].size == u"1 x 2");
     CHECK(rows[2].badge == "ObjectSelectionWindow_AOPBadge_1");
 
-    const auto all = picker_rows(BuildList::Props, items, BuildOffer(), strings, kCoins);
+    const BuildOffer build_offer_2;
+    const auto all = picker_rows(BuildList::Props, items, &build_offer_2, &strings, &kCoins);
     CHECK(all.size() == 4); // peach too, when the park says nothing
 }
 
@@ -126,7 +128,8 @@ TEST_CASE("an item still to be invented shows locked, and the one under way how 
         content.entries.push_back(r);
     }
     const std::vector items { scenery("Old", BuildList::Facilities, "A"), scenery("Next", BuildList::Facilities, "B"), scenery("Later", BuildList::Facilities, "C"), scenery("Secret", BuildList::Facilities, "D") };
-    const auto rows = picker_rows(BuildList::Facilities, items, BuildOffer(content), strings, kCoins, { }, std::pair { usize { 1 }, 0.25f });
+    const auto build_offer = BuildOffer(content);
+    const auto rows = picker_rows(BuildList::Facilities, items, &build_offer, &strings, &kCoins, { }, std::pair { usize { 1 }, 0.25f });
     REQUIRE(rows.size() == 3); // Never the hidden one; by name, which is the symbol here: Later, Next, Old
     CHECK(rows[0].locked);
     CHECK_FALSE(rows[0].progress.has_value());
@@ -141,7 +144,8 @@ TEST_CASE("an item without a name string shows its symbol")
 {
     StringTable strings;
     const std::vector<BuildItem> items { scenery("Lamp", BuildList::Props, "Missing") };
-    const auto rows = picker_rows(BuildList::Props, items, BuildOffer(), strings, kCoins);
+    const BuildOffer build_offer;
+    const auto rows = picker_rows(BuildList::Props, items, &build_offer, &strings, &kCoins);
     REQUIRE(rows.size() == 1);
     CHECK(rows[0].name == u"Lamp");
 }
@@ -170,7 +174,8 @@ TEST_CASE("the enclosure list shows fences by strength, then shelters and toys, 
         return i;
     };
     const std::vector<BuildItem> items = { item("Hoop", BuildKind::AnimalToy, EnclosurePart::Toys, 0), item("Steel", BuildKind::EnclosureFence, EnclosurePart::Fences, 3), item("Den", BuildKind::Shelter, EnclosurePart::Shelters, 0), item("Rope", BuildKind::EnclosureFence, EnclosurePart::Fences, 1) };
-    const auto rows = picker_rows(BuildList::Enclosures, items, BuildOffer { }, strings, kCoins);
+    const BuildOffer build_offer;
+    const auto rows = picker_rows(BuildList::Enclosures, items, &build_offer, &strings, &kCoins);
     REQUIRE(rows.size() == 3);
     CHECK(rows[0].name == u"Fences");
     CHECK(rows[1].name == u"Houses");
@@ -211,7 +216,8 @@ TEST_CASE("animals sit under their species, which names the fence and shelter it
     animal.rarity = 0.7f;
     animal.needs = "BURROW";
     items.push_back(animal);
-    const auto rows = picker_rows(BuildList::Animals, items, BuildOffer { }, strings, kCoins);
+    const BuildOffer build_offer;
+    const auto rows = picker_rows(BuildList::Animals, items, &build_offer, &strings, &kCoins);
     REQUIRE(rows.size() == 1);
     CHECK(rows[0].name == u"Wombat (Steel fence)");
     CHECK(rows[0].size == u"Needs Burrow");
@@ -242,7 +248,8 @@ TEST_CASE("the animal list sells the ages the park allows, each marked when it c
                 CAPTURE(adults);
                 CAPTURE(young);
                 CAPTURE(rescued);
-                const auto rows = picker_rows(BuildList::Animals, items, BuildOffer { }, strings, kCoins, { }, std::nullopt, { .adults = adults, .young = young, .rescued = rescued });
+                const BuildOffer build_offer;
+                const auto rows = picker_rows(BuildList::Animals, items, &build_offer, &strings, &kCoins, { }, std::nullopt, { .adults = adults, .young = young, .rescued = rescued });
                 std::vector<std::u16string> names;
                 for (const PickerRow& heading : rows)
                     for (const PickerRow& row : heading.children)
@@ -262,20 +269,21 @@ TEST_CASE("items fall under the object filter of their kind of ride or category 
     BuildItem coaster = scenery("Woodie", BuildList::Coasters, "W");
     coaster.kind = rct3::park::BuildKind::TrackedRide;
     coaster.type = 15;
-    CHECK(object_filter(coaster) == "Coaster_Wooden");
+    CHECK(object_filter(&coaster) == "Coaster_Wooden");
     coaster.type = 4;
-    CHECK(object_filter(coaster).empty());
+    CHECK(object_filter(&coaster).empty());
     BuildItem lamp = scenery("Lamp", BuildList::PathExtras, "L");
     lamp.type = 6;
-    CHECK(object_filter(lamp) == "Scenery_Lamp");
+    CHECK(object_filter(&lamp) == "Scenery_Lamp");
     lamp.type = 0; // Scenery category 0 is trees; ride kind 0 is transport
-    CHECK(object_filter(lamp) == "Scenery_Tree");
+    CHECK(object_filter(&lamp) == "Scenery_Tree");
     lamp.list = BuildList::Billboards;
-    CHECK(object_filter(lamp).empty());
+    CHECK(object_filter(&lamp).empty());
     StringTable strings;
     lamp.list = BuildList::PathExtras;
     const std::vector items { lamp };
-    CHECK(picker_rows(BuildList::PathExtras, items, BuildOffer { }, strings, kCoins).front().kind == "Scenery_Tree");
+    const BuildOffer build_offer;
+    CHECK(picker_rows(BuildList::PathExtras, items, &build_offer, &strings, &kCoins).front().kind == "Scenery_Tree");
 }
 
 TEST_CASE("themes come in the install's order, once each, for the lists that filter by theme")
@@ -308,7 +316,8 @@ TEST_CASE("a tracked ride's row tells how many saved designs its kind has, when 
     std::vector<BuildItem> items { scenery("Giga", BuildList::Coasters, "GigaName"), scenery("Wild", BuildList::Coasters, "WildName") };
     items[0].kind = items[1].kind = rct3::park::BuildKind::TrackedRide;
     const std::map<std::string, usize, rct3::strings::LessIgnoringCase> counts { { "giga", 3 } };
-    const auto rows = picker_rows(BuildList::Coasters, items, BuildOffer(), strings, kCoins, counts);
+    const BuildOffer build_offer;
+    const auto rows = picker_rows(BuildList::Coasters, items, &build_offer, &strings, &kCoins, counts);
     REQUIRE(rows.size() == 2);
     CHECK(rows[0].size == u"Designs available: 3");
     CHECK(rows[1].size == u"Custom track");

@@ -28,7 +28,7 @@ namespace rct3::ui::screens::options
     {
     public:
         /// For windows on `desktop`, writing to `options`. The desktop, strings and options must outlive it.
-        OptionsSession(Desktop& desktop, OptionsDialogStyle style, const StringTable& strings, config::game::GameOptions& options, OptionsChoices choices);
+        OptionsSession(Desktop* desktop, OptionsDialogStyle style, const StringTable* strings, config::game::GameOptions* options, OptionsChoices choices);
 
         /// Opens the window, or brings it to the front.
         void open();

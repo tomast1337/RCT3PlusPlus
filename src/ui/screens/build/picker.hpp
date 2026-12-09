@@ -128,7 +128,7 @@ namespace rct3::ui::screens::build
     {
     public:
         /// `icon`: the skin in the window's corner. `themes`: those to offer filters for.
-        BuildPicker(std::string name, BuildPickerStyle style, const StringTable& strings, std::u16string title, std::string icon, std::vector<PickerRow> rows, std::vector<PickerTheme> themes = { });
+        BuildPicker(std::string name, BuildPickerStyle style, const StringTable* strings, std::u16string title, std::string icon, std::vector<PickerRow> rows, std::vector<PickerTheme> themes = { });
 
         /// The item of each row picked since the last call, the last one.
         [[nodiscard]] std::optional<usize> take_picked();
@@ -170,12 +170,12 @@ namespace rct3::ui::screens::build
         void draw(DrawContext& context) const override;
 
     private:
-        void add_rows(const std::vector<PickerRow>& rows, BuildPickerRow* heading);
-        void add_filters(const std::vector<PickerTheme>& themes);
+        void add_rows(const std::vector<PickerRow>* rows, BuildPickerRow* heading);
+        void add_filters(const std::vector<PickerTheme>* themes);
         /// Lays the filters out in rows `width` units wide, a little apart between groups, and the grid below.
         void wrap_filters(f32 width);
         /// Whether the filters and the search let `row` show; a heading while any of its rows do.
-        [[nodiscard]] bool shows(const PickerRow& row) const;
+        [[nodiscard]] bool shows(const PickerRow* row) const;
         void lay_out();
 
         BuildPickerStyle style_;
@@ -211,7 +211,7 @@ namespace rct3::ui::screens::build
     class BuildPickerRow : public Widget
     {
     public:
-        BuildPickerRow(std::string name, const BuildPickerStyle& style, const PickerRow& row, BuildPickerRow* heading);
+        BuildPickerRow(std::string name, const BuildPickerStyle* style, const PickerRow* row, BuildPickerRow* heading);
 
         [[nodiscard]] const PickerRow& row() const
         {

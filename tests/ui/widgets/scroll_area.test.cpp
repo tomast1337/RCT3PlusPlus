@@ -33,7 +33,7 @@ namespace
         f.glyphs.push_back({ u'x', 1, 0, { 0, 0, 0.1f, 0.1f }, { 0, 0 }, 0 });
         f.glyphs.push_back({ u' ', 1, 0, { 0, 1, 0, 1 }, { 0, 0 }, 0 });
         const std::array<Font::Page, 1> pages = { { { 2, 100, 100 } } };
-        return Font::from(f, pages);
+        return Font::from(&f, pages);
     }
 } // namespace
 
@@ -71,7 +71,7 @@ TEST_CASE("a scroll area sizes its bar from the children and moves them")
         const SkinLibrary skins;
         const FontSet fonts;
         DrawContext context { list, skins, fonts };
-        desktop.draw(context);
+        desktop.draw(&context);
         CHECK(!list.clip());
         CHECK_FALSE(desktop.hit({ 20, 150 }));
     }
@@ -217,7 +217,7 @@ TEST_CASE("a focused scroll area moves with the keys")
     const auto press = [&](Key key) {
         KeyboardState k;
         k.presses.push_back({ key });
-        desktop.update({ { 200, 200 }, false, true }, k);
+        desktop.update({ { 200, 200 }, false, true }, &k);
     };
     press(Key::Down);
     CHECK(v.position == style().step);

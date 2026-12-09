@@ -119,11 +119,11 @@ namespace rct3::ui::screens::loading_screen
         usize stages = 0;
         usize detail_lines = 0;
     };
-    [[nodiscard]] Layout layout_for(const Rect& screen, const Parts& parts);
+    [[nodiscard]] Layout layout_for(Rect screen, const Parts* parts);
 
     /// The bar's filled part for `progress`: from its left end, never narrower than it is tall, so both ends
     /// stay round; empty at 0.
-    [[nodiscard]] Rect bar_fill(const Rect& bar, f32 progress);
+    [[nodiscard]] Rect bar_fill(Rect bar, f32 progress);
 
     /// How far a load made of `total` stages of about equal size has got once `done` of them are done.
     [[nodiscard]] f32 stage_progress(usize done, usize total);
@@ -132,6 +132,6 @@ namespace rct3::ui::screens::loading_screen
     [[nodiscard]] std::u16string percent_text(f32 progress);
 
     /// Draws the whole screen over `screen`, in the list's units.
-    void draw(DrawList& list, const Rect& screen, const Look& look, const Content& content);
+    void draw(DrawList* list, Rect screen, const Look* look, const Content* content);
 
 } // namespace rct3::ui::screens::loading_screen

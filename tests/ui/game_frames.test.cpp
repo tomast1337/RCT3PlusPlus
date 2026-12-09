@@ -13,12 +13,12 @@ using namespace rct3::ui::skin;
 
 TEST_CASE("each coded skin draws shapes alone, within the rectangle its picture would cover")
 {
-    for (const game_skins::CodedSkin& coded : game_skins::coded_skins(kGamePalette))
+    for (const game_skins::CodedSkin& coded : game_skins::coded_skins(&kGamePalette))
     {
         CAPTURE(coded.skin);
         const Rect target { 20, 30, 220, 150 };
         DrawList list;
-        draw_frame(list, coded.frame, target);
+        draw_frame(&list, &coded.frame, target);
         CHECK(list.vertices().empty());
         REQUIRE_FALSE(list.shape_vertices().empty());
         for (const ShapeVertex& v : list.shape_vertices())
@@ -35,8 +35,8 @@ TEST_CASE("each coded skin draws shapes alone, within the rectangle its picture 
 TEST_CASE("the game's look draws in code only the panels moved to code")
 {
     SkinLibrary skins;
-    game_skins::use_coded_skins(skins, kGamePalette);
-    for (const game_skins::CodedSkin& coded : game_skins::coded_skins(kGamePalette))
+    game_skins::use_coded_skins(&skins, &kGamePalette);
+    for (const game_skins::CodedSkin& coded : game_skins::coded_skins(&kGamePalette))
     {
         CAPTURE(coded.skin);
         auto skin = skins.find(coded.skin);
@@ -47,7 +47,8 @@ TEST_CASE("the game's look draws in code only the panels moved to code")
 TEST_CASE("the window frame leaves its middle empty for the window's background")
 {
     DrawList list;
-    draw_frame(list, game_frames::window(kGamePalette), { 0, 0, 300, 200 });
+    const auto coded_frame = game_frames::window(&kGamePalette);
+    draw_frame(&list, &coded_frame, { 0, 0, 300, 200 });
     // Shapes whose quads span the middle are outlines only: the middle point is outside every filled one.
     i32 filled_over_middle = 0;
     const auto vertices = list.shape_vertices();
@@ -86,11 +87,12 @@ TEST_CASE("a layer cut along its diagonal keeps the half below it, however its b
     {
         CAPTURE(target.width());
         DrawList list;
-        draw_frame(list, frame, target);
+        draw_frame(&list, &frame, target);
         const auto w = static_cast<u32>(target.width());
         const auto h = static_cast<u32>(target.height());
         auto picture = blank_picture(w, h, hex("#000000"));
-        paint_draw_list(list, { }, picture);
+        const PainterTextures painter_textures;
+        paint_draw_list(&list, &painter_textures, &picture);
         // Well below the line from the top-left to the bottom-right, and well above it.
         CHECK(pixel(picture, w / 8, h - h / 8 - 1).r == 255);
         CHECK(pixel(picture, w - w / 8 - 1, h / 8).r == 0);
@@ -105,9 +107,11 @@ TEST_CASE("an arrow button's arrow points its way, with no seam down its middle"
     const Rect target { 0, 0, 60, 60 };
     const auto drawn = [&](game_frames::Arrow way) {
         DrawList list;
-        draw_frame(list, game_frames::scroll_arrow(kGamePalette, way), target);
+        const auto coded_frame = game_frames::scroll_arrow(&kGamePalette, way);
+        draw_frame(&list, &coded_frame, target);
         auto picture = blank_picture(60, 60, hex("#000000"));
-        paint_draw_list(list, { }, picture);
+        const PainterTextures painter_textures;
+        paint_draw_list(&list, &painter_textures, &picture);
         return picture;
     };
     const auto white = [](const auto& picture, u32 x, u32 y) { return pixel(picture, x, y).r == 255; };
@@ -131,14 +135,16 @@ TEST_CASE("the front backdrop stays round on a wide screen and its strip reaches
     const Rect screen { 0, 0, 400, 768 * kScale };
     const Rect design_screen { 0, 0, screen.x1 / kScale, 768 };
     DrawList list;
-    draw_frame(list, game_frames::front_backdrop(kGamePalette, design_screen), { 0, 0, 1024 * kScale, 768 * kScale });
+    const auto coded_frame = game_frames::front_backdrop(&kGamePalette, design_screen);
+    draw_frame(&list, &coded_frame, { 0, 0, 1024 * kScale, 768 * kScale });
     for (const ShapeVertex& v : list.shape_vertices())
     {
         if (v.edge[3] > 0) // Rings are round
             CHECK(v.local[2] == doctest::Approx(v.local[3]));
     }
     auto picture = blank_picture(400, static_cast<u32>(screen.y1), hex("#000000"));
-    paint_draw_list(list, { }, picture);
+    const PainterTextures painter_textures;
+    paint_draw_list(&list, &painter_textures, &picture);
     const Color right = pixel(picture, 399, 150);
     CHECK(right.b > 100);                // The strip's blue, at the far right
     CHECK(pixel(picture, 2, 2).b > 100); // Blue in the top-left corner
@@ -146,8 +152,8 @@ TEST_CASE("the front backdrop stays round on a wide screen and its strip reaches
 
 TEST_CASE("each piece of the front backdrop is the whole backdrop cut to that piece")
 {
-    const CodedFrame whole = game_frames::front_backdrop(kGamePalette, { 0, 0, 1024, 768 });
-    const CodedFrame piece = game_frames::front_piece(whole, { 512, 513, 1024, 768 });
+    const CodedFrame whole = game_frames::front_backdrop(&kGamePalette, { 0, 0, 1024, 768 });
+    const CodedFrame piece = game_frames::front_piece(&whole, { 512, 513, 1024, 768 });
     CHECK(piece.width == doctest::Approx(512));
     CHECK(piece.height == doctest::Approx(255));
     for (const FrameLayer& layer : piece.layers)
@@ -160,10 +166,10 @@ TEST_CASE("each piece of the front backdrop is the whole backdrop cut to that pi
 
 TEST_CASE("a closed heading's box adds the plus's upright to the open one's minus")
 {
-    const CodedFrame open = game_frames::heading_box(kGamePalette, false);
-    const CodedFrame closed = game_frames::heading_box(kGamePalette, true);
+    const CodedFrame open = game_frames::heading_box(&kGamePalette, false);
+    const CodedFrame closed = game_frames::heading_box(&kGamePalette, true);
     REQUIRE(closed.layers.size() == open.layers.size() + 1);
-    const Rect upright = frame_rect(closed.layers.back().box, { 0, 0, 7, 7 }, closed.width, closed.height);
+    const Rect upright = frame_rect(&closed.layers.back().box, { 0, 0, 7, 7 }, closed.width, closed.height);
     CHECK(upright.width() < upright.height());
 }
 
@@ -173,10 +179,10 @@ TEST_CASE("another palette recolours the frames drawn in code and the styles' te
     dark.accent = { 200, 90, 20, 255 };
     dark.text = { 230, 230, 230, 255 };
     const auto uses = [](const CodedFrame& f, Color c) { return std::ranges::any_of(f.layers, [&](const FrameLayer& l) { return l.shape.top == c || l.shape.outline == c; }); };
-    CHECK(uses(game_frames::window(dark), dark.accent));
-    CHECK_FALSE(uses(game_frames::window(dark), kGamePalette.accent));
-    CHECK(uses(game_frames::window(kGamePalette), kGamePalette.accent));
-    CHECK(game_skins::window_style(dark).title_colour == dark.text);
-    CHECK(game_skins::list_box_style(dark).text_colour == dark.text);
-    CHECK(game_skins::window_style(kGamePalette).title_colour == kGamePalette.text);
+    CHECK(uses(game_frames::window(&dark), dark.accent));
+    CHECK_FALSE(uses(game_frames::window(&dark), kGamePalette.accent));
+    CHECK(uses(game_frames::window(&kGamePalette), kGamePalette.accent));
+    CHECK(game_skins::window_style(&dark).title_colour == dark.text);
+    CHECK(game_skins::list_box_style(&dark).text_colour == dark.text);
+    CHECK(game_skins::window_style(&kGamePalette).title_colour == kGamePalette.text);
 }

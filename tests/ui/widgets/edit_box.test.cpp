@@ -26,7 +26,7 @@ namespace
         for (char16_t c : std::u16string_view(u"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 "))
             f.glyphs.push_back({ c, 1, 0, { 0, 0, 0.1f, 0.1f }, { 0, 0 }, 0 });
         const std::array<Font::Page, 1> pages = { { { 2, 100, 100 } } };
-        return Font::from(f, pages);
+        return Font::from(&f, pages);
     }
 
     KeyPress key(Key k, bool shift = false, bool control = false)
@@ -258,7 +258,7 @@ TEST_CASE("long text scrolls to keep the caret in view")
 
     KeyboardState home;
     home.presses.push_back({ Key::Home });
-    desktop.update({ }, home, context);
+    desktop.update({ }, &home, context);
     CHECK(caret_x() == doctest::Approx(3 + 1));
 }
 
@@ -361,7 +361,7 @@ TEST_CASE("the desktop collects what a focused widget copied")
 
     KeyboardState keys;
     keys.presses.push_back({ Key::Copy, false, true });
-    desktop.update({ }, keys);
+    desktop.update({ }, &keys);
     CHECK(desktop.take_clipboard() == u"coaster");
     CHECK_FALSE(desktop.take_clipboard());
 }
@@ -379,7 +379,7 @@ TEST_CASE("text being composed shows at the caret without being typed")
 
     KeyboardState keys;
     keys.composition = { u"xyz", 1 };
-    desktop.update({ }, keys, context);
+    desktop.update({ }, &keys, context);
     CHECK(box.composition().text == u"xyz");
     CHECK(box.text == u"ab");
 
@@ -401,7 +401,7 @@ TEST_CASE("text being composed shows at the caret without being typed")
     {
         keys.composition = { };
         keys.presses = { { Key::Character, false, false, U'x' } };
-        desktop.update({ }, keys, context);
+        desktop.update({ }, &keys, context);
         CHECK(box.text == u"abx");
         CHECK(box.composition().text.empty());
     }

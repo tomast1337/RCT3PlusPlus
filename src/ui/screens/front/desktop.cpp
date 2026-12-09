@@ -21,14 +21,14 @@ namespace rct3::ui::screens::front
 
     } // namespace
 
-    FrontEnd::FrontEnd(Desktop& desktop, FrontEndStyle style, const StringTable& strings, config::game::GameOptions& options, FrontEndSetup setup)
-        : desktop_(desktop)
+    FrontEnd::FrontEnd(Desktop* desktop, FrontEndStyle style, const StringTable* strings, config::game::GameOptions* options, FrontEndSetup setup)
+        : desktop_(*desktop)
         , style_(std::move(style))
-        , strings_(strings)
+        , strings_(*strings)
         , setup_(std::move(setup))
         , options_(desktop, style_.options, strings, options, setup_.choices)
     {
-        screen_ = &desktop_.root().add<FrontScreen>(std::string(kScreenName), strings_, setup_.expansions, setup_.choices.language);
+        screen_ = &desktop_.root().add<FrontScreen>(std::string(kScreenName), &strings_, setup_.expansions, setup_.choices.language);
         // The career map and the tutorials stand on the front screen's artwork: laid out the same way.
         style_.map.round = style_.round;
         style_.tutorials.round = style_.round;
@@ -60,15 +60,15 @@ namespace rct3::ui::screens::front
         {
             if (folder == file_folder_)
             {
-                desktop_.root().raise(*open);
+                desktop_.root().raise(&*open);
                 return;
             }
-            desktop_.root().remove(*open);
+            desktop_.root().remove(&*open);
         }
         file_folder_ = folder;
         file_action_ = action;
         ++file_dialogs_opened_;
-        desktop_.root().add<dialogs::FileDialog>(std::string(kFilesName), style_.files, strings_, dialogs::FileDialogMode::Load, setup_.twelve_hour);
+        desktop_.root().add<dialogs::FileDialog>(std::string(kFilesName), &style_.files, &strings_, dialogs::FileDialogMode::Load, setup_.twelve_hour);
     }
 
     std::optional<career::CareerDialog&> FrontEnd::career_dialog() const
@@ -82,27 +82,27 @@ namespace rct3::ui::screens::front
         {
             if (pack == career_pack_)
             {
-                desktop_.root().raise(*open);
+                desktop_.root().raise(&*open);
                 return;
             }
-            desktop_.root().remove(*open);
+            desktop_.root().remove(&*open);
         }
         career_pack_ = pack;
         ++career_dialogs_opened_;
-        desktop_.root().add<career::CareerDialog>(std::string(kCareersName), style_.careers, strings_);
+        desktop_.root().add<career::CareerDialog>(std::string(kCareersName), &style_.careers, &strings_);
     }
 
     career::CareerBoard& FrontEnd::open_career_board(std::vector<career::CareerBoardScenario> scenarios, usize picked)
     {
         if (auto dialog = career_dialog())
-            desktop_.root().remove(*dialog);
+            desktop_.root().remove(&*dialog);
         if (auto old = career_board())
-            desktop_.root().remove(*old);
+            desktop_.root().remove(&*old);
         screen_->visible = false;
         ++career_boards_opened_;
-        auto& map = desktop_.root().add<career::CareerBoard>(std::string(kCareerBoardName), style_.map, strings_, std::move(scenarios), picked);
+        auto& map = desktop_.root().add<career::CareerBoard>(std::string(kCareerBoardName), style_.map, &strings_, std::move(scenarios), picked);
         // Under the windows already open, as the front screen was.
-        desktop_.root().lower(map);
+        desktop_.root().lower(&map);
         return map;
     }
 
@@ -122,20 +122,20 @@ namespace rct3::ui::screens::front
         {
             if (pack == tutorial_pack_)
                 return;
-            desktop_.root().remove(*open);
+            desktop_.root().remove(&*open);
         }
         tutorial_pack_ = pack;
         ++tutorial_pickers_opened_;
-        auto& menu = desktop_.root().add<tutorial::TutorialPicker>(std::string(kTutorialsName), style_.tutorials, strings_, tutorials(strings_, pack, setup_.expansions));
+        auto& menu = desktop_.root().add<tutorial::TutorialPicker>(std::string(kTutorialsName), style_.tutorials, &strings_, tutorials(&strings_, pack, setup_.expansions));
         // Part of the screen, under any window open over it.
-        desktop_.root().lower(menu);
-        desktop_.root().lower(*screen_);
+        desktop_.root().lower(&menu);
+        desktop_.root().lower(screen_);
     }
 
     void FrontEnd::ask_quit()
     {
         if (question_ == nullptr)
-            question_ = &desktop_.root().add<widgets::QuestionBox>(std::string(kQuestionName), style_.question, std::u16string(strings_.get(kQuitText)), std::vector<widgets::QuestionAnswer> { { std::u16string(strings_.get(kYes)), style_.question.confirm_icon }, { std::u16string(strings_.get(kNo)), style_.question.cancel_icon } });
+            question_ = &desktop_.root().add<widgets::QuestionBox>(std::string(kQuestionName), &style_.question, std::u16string(strings_.get(kQuitText)), std::vector<widgets::QuestionAnswer> { { std::u16string(strings_.get(kYes)), style_.question.confirm_icon }, { std::u16string(strings_.get(kNo)), style_.question.cancel_icon } });
     }
 
     void FrontEnd::update()
@@ -173,7 +173,7 @@ namespace rct3::ui::screens::front
         if (auto menu = tutorial_picker())
         {
             if (screen_->current() != FrontMenu::Tutorials || !screen_->visible)
-                desktop_.root().remove(*menu);
+                desktop_.root().remove(&*menu);
             else if (auto help = menu->help())
                 screen_->show_help(std::move((*help)[0]), std::move((*help)[1]));
         }
@@ -183,7 +183,7 @@ namespace rct3::ui::screens::front
                 ask_quit();
             if (map->take_menu())
             {
-                desktop_.root().remove(*map);
+                desktop_.root().remove(&*map);
                 screen_->visible = true;
                 screen_->open(FrontMenu::Campaigns);
                 screen_->settle();

@@ -187,7 +187,7 @@ namespace rct3::video
         else
         {
             const auto path = frames_folder() / std::format("{:06}.png", frames_);
-            const rct3::ovl::texture::RgbaImage frame { width_, height_, frame_ };
+            const ovl::texture::RgbaImage frame { width_, height_, frame_ };
             if (auto saved = image::save_png(&path, &frame); !saved)
                 return std::unexpected(std::format("recording: {}", saved.error()));
         }

@@ -70,17 +70,17 @@ TEST_CASE("rows sort by their numbers, then by their text")
     std::vector<TableRow> rows { row(u"Carousel", 30, 0), row(u"Bumper cars", std::nullopt, 1), row(u"Arcade", 5, 2), row(u"Ferris wheel", std::nullopt, 3) };
     SUBCASE("lowest first")
     {
-        sort_table_rows(rows, 1, false);
+        sort_table_rows(&rows, 1, false);
         CHECK(ids(rows) == std::vector<usize> { 2, 0, 1, 3 });
     }
     SUBCASE("highest first keeps rows without a number last, in their order")
     {
-        sort_table_rows(rows, 1, true);
+        sort_table_rows(&rows, 1, true);
         CHECK(ids(rows) == std::vector<usize> { 0, 2, 1, 3 });
     }
     SUBCASE("by text")
     {
-        sort_table_rows(rows, 0, false);
+        sort_table_rows(&rows, 0, false);
         CHECK(ids(rows) == std::vector<usize> { 2, 1, 0, 3 });
     }
 }
@@ -88,7 +88,7 @@ TEST_CASE("rows sort by their numbers, then by their text")
 TEST_CASE("ties keep their order")
 {
     std::vector<TableRow> rows { row(u"B", 1, 0), row(u"A", 1, 1), row(u"C", 1, 2) };
-    sort_table_rows(rows, 1, true);
+    sort_table_rows(&rows, 1, true);
     CHECK(ids(rows) == std::vector<usize> { 0, 1, 2 });
 }
 

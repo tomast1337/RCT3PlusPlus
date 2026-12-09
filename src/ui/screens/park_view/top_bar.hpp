@@ -123,7 +123,7 @@ namespace rct3::ui::screens::park_view
     inline constexpr std::string_view kRatingScore = "Rct3pp_RatingScore";
 
     /// "<Month>, Year <n>", two spaces, then the time: the bar's date. `month` counts from 0, `year` from 1.
-    [[nodiscard]] std::u16string park_bar_date(const StringTable& strings, i32 month, i64 year, i32 minutes, bool twelve_hour);
+    [[nodiscard]] std::u16string park_bar_date(const StringTable* strings, i32 month, i64 year, i32 minutes, bool twelve_hour);
 
     /// How the player asked to see amounts, temperatures and times.
     struct ParkBarUnits
@@ -136,16 +136,16 @@ namespace rct3::ui::screens::park_view
     /// The bar's values for the park's state at `day_time` (a fraction of the day), with the profit of the last
     /// month that ended (hundredths), when one has.
     /// The rating's tooltip: the rating out of the most there is, then a line for each of its parts when known.
-    [[nodiscard]] std::u16string park_rating_help(const StringTable& strings, f32 rating, const std::optional<simulation::park::RatingParts>& parts);
+    [[nodiscard]] std::u16string park_rating_help(const StringTable* strings, f32 rating, std::optional<const simulation::park::RatingParts&> parts);
 
-    [[nodiscard]] ParkBarValues park_bar_values(const simulation::park::ParkState& state, f32 day_time, const StringTable& strings, const ParkBarUnits& units, std::optional<i64> last_month_profit = std::nullopt);
+    [[nodiscard]] ParkBarValues park_bar_values(const simulation::park::ParkState* state, f32 day_time, const StringTable* strings, const ParkBarUnits* units, std::optional<i64> last_month_profit = std::nullopt);
 
     class ParkBar : public Widget
     {
     public:
-        ParkBar(std::string name, ParkBarStyle style, const StringTable& strings);
+        ParkBar(std::string name, ParkBarStyle style, const StringTable* strings);
 
-        void show(const ParkBarValues& values);
+        void show(const ParkBarValues* values);
         /// The speed a button asked for since the last call, worked out from the speed last shown.
         [[nodiscard]] std::optional<simulation::GameSpeed> take_speed()
         {

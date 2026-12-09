@@ -17,6 +17,6 @@ namespace rct3::ui
     using ImageSet = std::map<std::string, ovl::texture::RgbaImage, std::less<>>;
 
     /// Reads the overlay at `path` (either file of the pair, or the stem).
-    [[nodiscard]] std::expected<ImageSet, std::string> load_image_set(const std::filesystem::path& path);
+    [[nodiscard]] std::expected<ImageSet, std::string> load_image_set(const std::filesystem::path* path);
 
 } // namespace rct3::ui

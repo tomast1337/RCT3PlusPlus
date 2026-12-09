@@ -32,7 +32,8 @@ namespace
     {
         Desktop desktop;
         Widget& below = desktop.root().add<Widget>("below");
-        QuestionBox& box = desktop.root().add<QuestionBox>("box", style(), u"Leave the park?", std::vector<QuestionAnswer> { { u"Yes", "Tick" }, { u"Save", "" }, { u"No", "Cross" } });
+        const QuestionBoxStyle question_style = style();
+        QuestionBox& box = desktop.root().add<QuestionBox>("box", &question_style, u"Leave the park?", std::vector<QuestionAnswer> { { u"Yes", "Tick" }, { u"Save", "" }, { u"No", "Cross" } });
 
         Fixture()
         {
@@ -44,7 +45,7 @@ namespace
             KeyboardState k;
             for (Key key : list)
                 k.presses.push_back({ key });
-            desktop.update(at(0, 0), k);
+            desktop.update(at(0, 0), &k);
         }
     };
 } // namespace

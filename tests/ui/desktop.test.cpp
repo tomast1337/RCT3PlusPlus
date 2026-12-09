@@ -110,8 +110,8 @@ TEST_CASE("the pointer goes to the top-most widget that takes it")
         CHECK(desktop.update(at(60, 10)));
         CHECK(front.hovered());
         CHECK_FALSE(back.hovered());
-        desktop.root().remove(back);
-        desktop.root().remove(front);
+        desktop.root().remove(&back);
+        desktop.root().remove(&front);
         CHECK_FALSE(desktop.update(at(60, 10)));
     }
 }
@@ -233,7 +233,7 @@ TEST_CASE("clipped parents hide children outside them")
     SkinLibrary skins;
     const FontSet fonts;
     DrawContext context { list, skins, fonts };
-    desktop.draw(context);
+    desktop.draw(&context);
     CHECK(!list.clip()); // Balanced
 }
 
@@ -297,7 +297,8 @@ namespace
 TEST_CASE("without a focused widget, keys go to the top-most window")
 {
     Fixture f;
-    f.desktop.update(at(0, 0), keys({ Key::Escape }));
+    const auto keyboard_state = keys({ Key::Escape });
+    f.desktop.update(at(0, 0), &keyboard_state);
     CHECK(f.top.seen == std::vector { Key::Escape });
     CHECK(f.back.seen.empty());
     CHECK(f.field.seen.empty());
@@ -316,14 +317,15 @@ TEST_CASE("pressing gives the focus to the nearest widget that takes it")
     SUBCASE("keys go to it, then up to its parents until one uses them")
     {
         f.field.uses = { Key::Down };
-        f.desktop.update(at(120, 20), keys({ Key::Down, Key::Escape }));
+        const auto keyboard_state = keys({ Key::Down, Key::Escape });
+        f.desktop.update(at(120, 20), &keyboard_state);
         CHECK(f.field.seen == std::vector { Key::Down, Key::Escape });
         CHECK(f.top.seen == std::vector { Key::Escape });
         CHECK(f.inner.seen.empty());
     }
     SUBCASE("taking it out of the tree takes it away at once")
     {
-        auto taken = f.field.parent()->remove(f.field);
+        auto taken = f.field.parent()->remove(&f.field);
         CHECK(!f.desktop.keyboard_focus());
     }
     SUBCASE("pressing elsewhere takes it away")
@@ -334,7 +336,8 @@ TEST_CASE("pressing gives the focus to the nearest widget that takes it")
     SUBCASE("hiding or disabling it moves it to the nearest parent still in use")
     {
         f.field.enabled = false;
-        f.desktop.update(at(0, 0), keys({ Key::Up }));
+        const auto keyboard_state_2 = keys({ Key::Up });
+        f.desktop.update(at(0, 0), &keyboard_state_2);
         CHECK(rct3::core::as_pointer(f.desktop.keyboard_focus()) == &f.top);
         CHECK(f.field.seen.empty());
         CHECK(f.top.seen == std::vector { Key::Up });
@@ -344,7 +347,8 @@ TEST_CASE("pressing gives the focus to the nearest widget that takes it")
         f.top.close();
         f.desktop.update(at(0, 0));
         CHECK(!f.desktop.keyboard_focus());
-        f.desktop.update(at(0, 0), keys({ Key::Up }));
+        const auto keyboard_state_3 = keys({ Key::Up });
+        f.desktop.update(at(0, 0), &keyboard_state_3);
         CHECK(f.back.seen == std::vector { Key::Up });
     }
 }
@@ -365,7 +369,8 @@ TEST_CASE("a press moves the focus before keys of the same update")
 {
     Fixture f;
     f.field.uses = { Key::Tab };
-    f.desktop.update(at(120, 20, true), keys({ Key::Tab }));
+    const auto keyboard_state = keys({ Key::Tab });
+    f.desktop.update(at(120, 20, true), &keyboard_state);
     CHECK(f.field.seen == std::vector { Key::Tab });
     CHECK(f.top.seen.empty());
 }
@@ -374,10 +379,12 @@ TEST_CASE("the focus can be set and cleared from outside")
 {
     Fixture f;
     f.desktop.set_keyboard_focus(&f.back);
-    f.desktop.update(at(0, 0), keys({ Key::Home }));
+    const auto keyboard_state = keys({ Key::Home });
+    f.desktop.update(at(0, 0), &keyboard_state);
     CHECK(f.back.seen == std::vector { Key::Home });
     f.desktop.set_keyboard_focus(nullptr);
-    f.desktop.update(at(0, 0), keys({ Key::End }));
+    const auto keyboard_state_2 = keys({ Key::End });
+    f.desktop.update(at(0, 0), &keyboard_state_2);
     CHECK(f.top.seen == std::vector { Key::End });
 }
 
@@ -410,7 +417,7 @@ TEST_CASE("a key that hides the focused widget sends the next keys to its parent
     KeyboardState keys;
     keys.presses.push_back({ Key::Down });
     keys.presses.push_back({ Key::Down });
-    desktop.update({ }, keys);
+    desktop.update({ }, &keys);
     CHECK(field.keys == 1);
     CHECK(window.keys == 1);
     CHECK(rct3::core::as_pointer(desktop.keyboard_focus()) == &window);
@@ -430,7 +437,8 @@ TEST_CASE("a modal widget shuts out the widgets below it")
 
     SUBCASE("keys go to it, not to the focus below")
     {
-        f.desktop.update(at(0, 0), keys({ Key::Escape }));
+        const auto keyboard_state = keys({ Key::Escape });
+        f.desktop.update(at(0, 0), &keyboard_state);
         CHECK(modal.seen == std::vector { Key::Escape });
         CHECK(f.field.seen.empty());
         CHECK(!f.desktop.keyboard_focus());
@@ -450,7 +458,8 @@ TEST_CASE("a modal widget shuts out the widgets below it")
         above.placement = top_left(0, 0, 20, 20);
         f.desktop.layout(kView);
         CHECK(rct3::core::as_pointer(f.desktop.hit({ 10, 10 })) == &above);
-        f.desktop.update(at(0, 0), keys({ Key::Escape }));
+        const auto keyboard_state_2 = keys({ Key::Escape });
+        f.desktop.update(at(0, 0), &keyboard_state_2);
         CHECK(above.seen == std::vector { Key::Escape });
     }
     SUBCASE("everything below is shaded")
@@ -459,7 +468,7 @@ TEST_CASE("a modal widget shuts out the widgets below it")
         const SkinLibrary skins;
         const FontSet fonts;
         DrawContext context { list, skins, fonts };
-        f.desktop.draw(context);
+        f.desktop.draw(&context);
         REQUIRE(list.vertices().size() == 4);
         CHECK(list.vertices()[0].color[3] == f.desktop.modal_shade.a);
     }
@@ -649,7 +658,7 @@ TEST_CASE("under a limit, what is shut is darkened where it draws, once, and wha
     const SkinLibrary skins;
     const FontSet fonts;
     DrawContext context { list, skins, fonts };
-    desktop.draw(context);
+    desktop.draw(&context);
     // Nothing over the park: the shut one drawn once, darkened toward the shade with its own cover kept.
     REQUIRE(list.vertices().size() == 4);
     CHECK(list.vertices()[0].x == shut.rect().x0);
@@ -667,7 +676,7 @@ TEST_CASE("under a limit, what is shut is darkened where it draws, once, and wha
         desktop.layout(kView);
         DrawList parts;
         DrawContext again { parts, skins, fonts };
-        desktop.draw(again);
+        desktop.draw(&again);
         REQUIRE(parts.vertices().size() == 4 + 8); // The window as before, then the panel and its part
         for (const Vertex& v : parts.vertices())
             CHECK(v.x <= 160); // Never out to the view's far side

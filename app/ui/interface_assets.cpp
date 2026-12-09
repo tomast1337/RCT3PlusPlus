@@ -26,7 +26,7 @@ namespace rct3::ui
         const auto main_ovl = install.find(game_skins::kMainOverlay);
         if (!main_ovl)
             return std::unexpected(std::format("{} not found", game_skins::kMainOverlay));
-        auto set = skin::load_skin_set(*main_ovl, game_skins::kWholeTextures);
+        auto set = skin::load_skin_set(&*main_ovl, game_skins::kWholeTextures);
         if (!set)
             return std::unexpected(set.error());
         for (const std::string_view name : more_skins)
@@ -38,7 +38,7 @@ namespace rct3::ui
                 log.info("skins {}: not in this install", name);
                 continue;
             }
-            auto more = skin::load_skin_set(*path);
+            auto more = skin::load_skin_set(&*path);
             if (!more)
             {
                 log.warning("skins {}: {}", name, more.error());
@@ -51,7 +51,7 @@ namespace rct3::ui
         InterfaceAssets assets;
         assets.install = install;
         assets.fonts.language = language;
-        if (auto fallback = load_truetype(fallback_font))
+        if (auto fallback = load_truetype(&fallback_font))
             assets.fonts.fallback = std::move(*fallback);
         else
             log.warning("fallback font {}: {}; characters the game fonts lack will not show (run ./nob fetch)", fallback_font.string(), fallback.error());
@@ -69,7 +69,7 @@ namespace rct3::ui
         }
         assets.textures = std::move(*textures);
         assets.skins = skin_library(set->skins, assets.textures);
-        game_skins::use_coded_skins(assets.skins, assets.palette);
+        game_skins::use_coded_skins(&assets.skins, &assets.palette);
 
         *assets.strings = std::move(*strings);
         // The credits and copyright lines stay the game's own words, read from the install: the language's,
@@ -79,9 +79,9 @@ namespace rct3::ui
             const auto path = install.find(text_overlay(name));
             if (!path)
                 continue;
-            if (auto game = StringTable::load(*path))
+            if (auto game = StringTable::load(&*path))
             {
-                screens::dialogs::add_game_credits(*assets.strings, *game);
+                screens::dialogs::add_game_credits(&*assets.strings, &*game);
                 break;
             }
         }

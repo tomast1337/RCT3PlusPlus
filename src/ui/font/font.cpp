@@ -9,28 +9,28 @@
 namespace rct3::ui::font
 {
 
-    Font Font::from(const ovl::Font& font, std::span<const Page> pages)
+    Font Font::from(const ovl::Font* font, std::span<const Page> pages)
     {
-        return from(font, pages, font.face);
+        return from(font, pages, font->face);
     }
 
-    Font Font::from(const ovl::Font& font, std::span<const Page> pages, std::string_view face)
+    Font Font::from(const ovl::Font* font, std::span<const Page> pages, std::string_view face)
     {
         Font out;
-        if (!(font.metrics[0] > 0))
+        if (!(font->metrics[0] > 0))
             return out;
-        out.cell_ = 1 / font.metrics[0];
+        out.cell_ = 1 / font->metrics[0];
         // A line is the line height and the descent below it; SimSun fonts leave room for the descent twice,
         // the extra above the baseline.
         const f32 descents = face == kRoomyFace ? 2.0f : 1.0f;
-        out.line_height_ = (font.metrics[1] + descents * font.metrics[2]) * out.cell_;
-        out.descent_ = font.metrics[2] * out.cell_;
+        out.line_height_ = (font->metrics[1] + descents * font->metrics[2]) * out.cell_;
+        out.descent_ = font->metrics[2] * out.cell_;
 
-        for (usize i = 0; i < font.glyphs.size(); ++i)
+        for (usize i = 0; i < font->glyphs.size(); ++i)
         {
-            const ovl::FontGlyph& g = font.glyphs[i];
+            const ovl::FontGlyph& g = font->glyphs[i];
             u32 code = 0;
-            if (font.has_code_table)
+            if (font->has_code_table)
             {
                 if (g.code == 0) // The terminator ends the table
                     break;
@@ -38,7 +38,7 @@ namespace rct3::ui::font
             }
             else
             {
-                code = font.first_char + static_cast<u32>(i);
+                code = font->first_char + static_cast<u32>(i);
             }
             if (code == 0 || code > 0xFFFF)
                 continue;
@@ -79,15 +79,15 @@ namespace rct3::ui::font
         return out;
     }
 
-    Font Font::with_fallback(const Font& fallback) const
+    Font Font::with_fallback(const Font* fallback) const
     {
         Font out = *this;
-        for (const auto& [code, index] : fallback.index_)
+        for (const auto& [code, index] : fallback->index_)
         {
             if (find(code))
                 continue;
             out.index_.emplace_back(code, static_cast<u32>(out.glyphs_.size()));
-            out.glyphs_.push_back(fallback.glyphs_[index]);
+            out.glyphs_.push_back(fallback->glyphs_[index]);
         }
         out.sort_index();
         return out;

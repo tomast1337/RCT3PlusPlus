@@ -30,72 +30,72 @@ namespace rct3::ui::screens::tutorial
         using save::model::TutorialTriggerKind;
 
         // Where a trigger's target is ours: a widget for all but anything placed, which names none.
-        std::optional<std::string_view> watched_key(const save::model::TutorialTrigger& t)
+        std::optional<std::string_view> watched_key(const save::model::TutorialTrigger* t)
         {
-            if (t.kind == TutorialTriggerKind::Placed)
+            if (t->kind == TutorialTriggerKind::Placed)
                 return std::string_view { };
-            if (t.kind == TutorialTriggerKind::Unknown)
+            if (t->kind == TutorialTriggerKind::Unknown)
                 return std::nullopt;
-            const auto place = control_place(t.target);
+            const auto place = control_place(t->target);
             return place && !place->key.empty() ? std::optional(place->key) : std::nullopt;
         }
 
         // Shown: it and all that hold it are visible and none is closing.
-        bool shown(const Widget& root, const Widget& w)
+        bool shown(const Widget* root, const Widget* w)
         {
-            for (const Widget* p = &w; p != nullptr; p = p->parent())
+            for (const Widget* p = w; p != nullptr; p = p->parent())
             {
                 if (!p->visible || p->closing())
                     return false;
-                if (p == &root)
+                if (p == root)
                     return true;
             }
             return false;
         }
 
-        std::vector<const Widget*> all_shown(const Widget& root, std::string_view key)
+        std::vector<const Widget*> all_shown(const Widget* root, std::string_view key)
         {
             std::vector<const Widget*> found;
             if (!key.empty())
-                each_control(root, key, [&](const Widget& w) {
-                    if (shown(root, w))
+                each_control(*root, key, [&](const Widget& w) {
+                    if (shown(root, &w))
                         found.push_back(&w);
                 });
             return found;
         }
 
         // Whether `now` holds a widget `before` does not.
-        bool holds_new(const std::vector<const Widget*>& now, const std::vector<const Widget*>& before)
+        bool holds_new(const std::vector<const Widget*>* now, const std::vector<const Widget*>* before)
         {
-            return std::ranges::any_of(now, [&](const Widget* w) { return std::ranges::find(before, w) == before.end(); });
+            return std::ranges::any_of(*now, [&](const Widget* w) { return std::ranges::find(*before, w) == before->end(); });
         }
 
-        void clear_guidance(Widget& w)
+        void clear_guidance(Widget* w)
         {
-            w.guidance = { };
-            for (const auto& c : w.children())
-                clear_guidance(*c);
+            w->guidance = { };
+            for (const auto& c : w->children())
+                clear_guidance(&*c);
         }
 
-        std::u16string in_language(const StringTable& strings, const std::string& key, const std::string& stored)
+        std::u16string in_language(const StringTable* strings, std::string_view key, const std::string* stored)
         {
-            const std::u16string_view text = strings.get(key);
-            return text.empty() ? strings::to_utf16(stored) : std::u16string(text);
+            const std::u16string_view text = strings->get(key);
+            return text.empty() ? strings::to_utf16(*stored) : std::u16string(text);
         }
     } // namespace
 
-    TutorialStepText tutorial_step_text(const StringTable& strings, const save::model::TutorialScript& script, usize index)
+    TutorialStepText tutorial_step_text(const StringTable* strings, const save::model::TutorialScript* script, usize index)
     {
-        if (index >= script.steps.size())
+        if (index >= script->steps.size())
             return { };
-        const save::model::TutorialStep& step = script.steps[index];
-        const std::string key = std::string(kKeyStart) + script.name + std::string(kStep) + std::to_string(index + 1);
-        return { in_language(strings, key + std::string(kTitleEnd), step.title), in_language(strings, key + std::string(kTextEnd), step.text) };
+        const save::model::TutorialStep& step = script->steps[index];
+        const std::string key = std::string(kKeyStart) + script->name + std::string(kStep) + std::to_string(index + 1);
+        return { in_language(strings, key + std::string(kTitleEnd), &step.title), in_language(strings, key + std::string(kTextEnd), &step.text) };
     }
 
-    std::u16string tutorial_title(const StringTable& strings, const save::model::TutorialScript& script)
+    std::u16string tutorial_title(const StringTable* strings, const save::model::TutorialScript* script)
     {
-        return in_language(strings, std::string(kKeyStart) + script.name + std::string(kTutorialTitleEnd), script.title);
+        return in_language(strings, std::string(kKeyStart) + script->name + std::string(kTutorialTitleEnd), &script->title);
     }
 
     TutorialGuidePlace tutorial_guide_place(i32 stored)
@@ -111,22 +111,22 @@ namespace rct3::ui::screens::tutorial
         }
     }
 
-    TutorialGuideSize tutorial_guide_size(const TutorialGuideStyle& style, f32 stored_width, f32 text_height)
+    TutorialGuideSize tutorial_guide_size(const TutorialGuideStyle* style, f32 stored_width, f32 text_height)
     {
-        const Rect& in = style.window.content_inset;
-        const f32 page_width = std::max(style.min_page_width, stored_width);
-        const f32 page_height = std::max(style.min_page_height, style.text_top + text_height + style.text_gap + style.button_size.y);
-        return { { page_width, page_height }, { std::max(style.min_width, page_width + in.x0 + in.x1), page_height + in.y0 + in.y1 } };
+        const Rect& in = style->window.content_inset;
+        const f32 page_width = std::max(style->min_page_width, stored_width);
+        const f32 page_height = std::max(style->min_page_height, style->text_top + text_height + style->text_gap + style->button_size.y);
+        return { { page_width, page_height }, { std::max(style->min_width, page_width + in.x0 + in.x1), page_height + in.y0 + in.y1 } };
     }
 
-    f32 tutorial_guide_text_width(const TutorialGuideStyle& style, f32 page_width)
+    f32 tutorial_guide_text_width(const TutorialGuideStyle* style, f32 page_width)
     {
-        return std::max(0.0f, page_width - 2 * style.text_side);
+        return std::max(0.0f, page_width - 2 * style->text_side);
     }
 
-    Placement tutorial_guide_placement(const TutorialGuideStyle& style, TutorialGuidePlace place, Point size)
+    Placement tutorial_guide_placement(const TutorialGuideStyle* style, TutorialGuidePlace place, Point size)
     {
-        const f32 m = style.screen_margin;
+        const f32 m = style->screen_margin;
         switch (place)
         {
             case TutorialGuidePlace::TopRight:
@@ -139,37 +139,37 @@ namespace rct3::ui::screens::tutorial
         return centred(size.x, size.y);
     }
 
-    TutorialGuide::TutorialGuide(std::string name, const TutorialGuideStyle& style, const StringTable& strings, save::model::TutorialScript script)
-        : widgets::Window(std::move(name), style.window, style.min_width, 0)
-        , style_(style)
-        , strings_(strings)
+    TutorialGuide::TutorialGuide(std::string name, const TutorialGuideStyle* style, const StringTable* strings, save::model::TutorialScript script)
+        : widgets::Window(std::move(name), style->window, style->min_width, 0)
+        , style_(*style)
+        , strings_(*strings)
         , script_(std::move(script))
     {
-        title = tutorial_title(strings, script_);
-        icon = style.portrait;
+        title = tutorial_title(strings, &script_);
+        icon = style->portrait;
         // The game's guide has no close button; Escape asks to quit instead.
         close_button().visible = false;
 
-        const Rect& line = style.step_line;
-        step_line_ = &add<widgets::Label>("step", std::u16string { }, style.font);
+        const Rect& line = style->step_line;
+        step_line_ = &add<widgets::Label>("step", std::u16string { }, style->font);
         step_line_->placement = { { 0, 0, 1, 0 }, { line.x0, line.y0, -line.x1, line.y0 + line.y1 } };
-        step_line_->style.colour = style.text_colour;
+        step_line_->style.colour = style->text_colour;
         step_line_->style.vertical = Align::Centre;
 
-        text_ = &content().add<widgets::Label>("text", std::u16string { }, style.font);
+        text_ = &content().add<widgets::Label>("text", std::u16string { }, style->font);
         text_->style.wrap = true;
-        text_->style.colour = style.text_colour;
+        text_->style.colour = style->text_colour;
         const auto text_button = [&](std::string_view widget, std::string_view key) {
-            widgets::Button& b = content().add<widgets::Button>(std::string(widget), style.button);
-            b.font = style.font;
-            b.text = strings.get(key);
-            b.text_inset = style.button_inset;
+            widgets::Button& b = content().add<widgets::Button>(std::string(widget), style->button);
+            b.font = style->font;
+            b.text = strings->get(key);
+            b.text_inset = style->button_inset;
             return &b;
         };
         quit_ = text_button("quit", kQuit);
         continue_ = text_button("continue", kContinue);
-        quit_->placement = bottom_left(0, 0, style.button_size.x, style.button_size.y);
-        continue_->placement = bottom_right(0, 0, style.button_size.x, style.button_size.y);
+        quit_->placement = bottom_left(0, 0, style->button_size.x, style->button_size.y);
+        continue_->placement = bottom_right(0, 0, style->button_size.x, style->button_size.y);
         default_button = continue_;
         cancel_button = quit_;
         beyond_limits = true;
@@ -185,7 +185,7 @@ namespace rct3::ui::screens::tutorial
         for (const save::model::TutorialStep& step : script_.steps)
         {
             for (const save::model::TutorialTrigger& t : step.triggers)
-                note(t.target, watched_key(t).has_value());
+                note(t.target, watched_key(&t).has_value());
             for (const save::model::TutorialAllowed& a : step.allowed)
                 note(a.target, control_place(a.target).has_value());
             note(step.flashing, control_place(step.flashing).has_value());
@@ -198,7 +198,7 @@ namespace rct3::ui::screens::tutorial
     void TutorialGuide::show(usize index)
     {
         step_ = index;
-        TutorialStepText t = tutorial_step_text(strings_, script_, index);
+        TutorialStepText t = tutorial_step_text(&strings_, &script_, index);
         step_line_->text = std::move(t.title);
         text_->text = std::move(t.text);
         watched_.clear();
@@ -209,7 +209,7 @@ namespace rct3::ui::screens::tutorial
         {
             for (const save::model::TutorialTrigger& trigger : script_.steps[index].triggers)
             {
-                const auto key = watched_key(trigger);
+                const auto key = watched_key(&trigger);
                 all_watched = all_watched && key.has_value();
                 watched_.push_back({ .kind = trigger.kind, .key = key.value_or(std::string_view { }) });
             }
@@ -225,12 +225,12 @@ namespace rct3::ui::screens::tutorial
     void TutorialGuide::fit(f32 text_height, bool measured)
     {
         const f32 stored = step_ < script_.steps.size() ? static_cast<f32>(script_.steps[step_].window_width) : 0;
-        const TutorialGuideSize size = tutorial_guide_size(style_, stored, text_height);
-        text_->placement = top_left(style_.text_side, style_.text_top, tutorial_guide_text_width(style_, size.page.x), size.page.y - style_.text_top - style_.button_size.y);
+        const TutorialGuideSize size = tutorial_guide_size(&style_, stored, text_height);
+        text_->placement = top_left(style_.text_side, style_.text_top, tutorial_guide_text_width(&style_, size.page.x), size.page.y - style_.text_top - style_.button_size.y);
         if (to_place_)
         {
             const TutorialGuidePlace place = step_ < script_.steps.size() ? tutorial_guide_place(script_.steps[step_].window_position) : TutorialGuidePlace::Centre;
-            placement = tutorial_guide_placement(style_, place, size.window);
+            placement = tutorial_guide_placement(&style_, place, size.window);
             // Until the text has been measured the size is a guess; the step goes to its place again then.
             to_place_ = !measured;
         }
@@ -254,9 +254,9 @@ namespace rct3::ui::screens::tutorial
         return std::exchange(quit_out_, false);
     }
 
-    void TutorialGuide::lead(Desktop& desktop, usize placed)
+    void TutorialGuide::lead(Desktop* desktop, usize placed)
     {
-        const Widget& root = desktop.root();
+        const Widget& root = desktop->root();
         if (starting_)
         {
             starting_ = false;
@@ -265,7 +265,7 @@ namespace rct3::ui::screens::tutorial
             bool already = false;
             for (Watched& w : watched_)
             {
-                w.shown = all_shown(root, w.key);
+                w.shown = all_shown(&root, w.key);
                 already = already || (w.kind == TutorialTriggerKind::AlreadyShown && !w.shown.empty());
             }
             if (already && step_ + 1 < script_.steps.size())
@@ -277,20 +277,20 @@ namespace rct3::ui::screens::tutorial
             for (Watched& w : watched_)
             {
                 // Widget by widget, as a key may name several: one opening as another closes counts.
-                std::vector<const Widget*> shown_now = all_shown(root, w.key);
+                std::vector<const Widget*> shown_now = all_shown(&root, w.key);
                 const bool now = !shown_now.empty();
                 switch (w.kind)
                 {
                     case TutorialTriggerKind::Closed:
-                        fired = fired || holds_new(w.shown, shown_now);
+                        fired = fired || holds_new(&w.shown, &shown_now);
                         break;
                     case TutorialTriggerKind::Opened:
-                        fired = fired || holds_new(shown_now, w.shown);
+                        fired = fired || holds_new(&shown_now, &w.shown);
                         // Some name a control shown already, such as a brush beside the one in use: picking it
                         // counts, as the step's text asks for no more.
                         [[fallthrough]];
                     case TutorialTriggerKind::Pressed:
-                        if (const auto pressed = desktop.pressed_now(); pressed && now)
+                        if (const auto pressed = desktop->pressed_now(); pressed && now)
                         {
                             each_control(root, w.key, [&](const Widget& target) {
                                 for (const Widget* p = &*pressed; p != nullptr && !fired; p = p->parent())
@@ -315,18 +315,18 @@ namespace rct3::ui::screens::tutorial
         }
 
         // What the step leaves usable, marked and flashing, set again on the whole tree.
-        clear_guidance(desktop.root());
+        clear_guidance(&desktop->root());
         if (step_ >= script_.steps.size())
         {
-            desktop.limit.reset();
+            desktop->limit.reset();
             return;
         }
         const save::model::TutorialStep& step = script_.steps[step_];
         // Above what the step opens, though not above a question or an open menu, which must stay on top; and
         // while it offers Continue, which a window opened over it would hide.
-        const bool held_above = std::ranges::any_of(desktop.root().children(), [](const auto& w) { return w->visible && (w->modal || w->popup); });
+        const bool held_above = std::ranges::any_of(desktop->root().children(), [](const auto& w) { return w->visible && (w->modal || w->popup); });
         if ((step.on_top || continue_->visible) && !held_above)
-            desktop.root().raise(*this);
+            desktop->root().raise(this);
         Desktop::Limit limit;
         bool all_found = true;
         bool any_usable = false;  // Shown and enabled, so the player can act on it
@@ -338,11 +338,11 @@ namespace rct3::ui::screens::tutorial
             if (!place)
                 return;
             limit.park_view = limit.park_view || place->park_view;
-            park_usable = park_usable || (place->park_view && (place->key.empty() || !all_shown(desktop.root(), place->key).empty()));
+            park_usable = park_usable || (place->park_view && (place->key.empty() || !all_shown(&desktop->root(), place->key).empty()));
             if (!place->key.empty())
-                each_control(desktop.root(), place->key, [&](Widget& w) {
+                each_control(desktop->root(), place->key, [&](Widget& w) {
                     w.guidance = { .usable = true, .marked = a.marked, .flashing = w.guidance.flashing };
-                    const bool usable = w.enabled && shown(desktop.root(), w);
+                    const bool usable = w.enabled && shown(&desktop->root(), &w);
                     const auto* button = dynamic_cast<const widgets::Button*>(&w);
                     any_usable = any_usable || usable;
                     any_fresh = any_fresh || (usable && !(button && button->toggle && button->on));
@@ -351,7 +351,7 @@ namespace rct3::ui::screens::tutorial
                     {
                         Widget& opener = *w.parent()->children().front();
                         opener.guidance.usable = true;
-                        const bool usable = opener.enabled && shown(desktop.root(), opener);
+                        const bool usable = opener.enabled && shown(&desktop->root(), &opener);
                         any_usable = any_usable || usable;
                         any_fresh = any_fresh || usable;
                     }
@@ -363,22 +363,22 @@ namespace rct3::ui::screens::tutorial
             allow(a);
         if (const auto place = step.flashing.empty() ? std::nullopt : control_place(step.flashing); place && !place->key.empty())
         {
-            each_control(desktop.root(), place->key, [](Widget& w) { w.guidance.flashing = true; });
+            each_control(desktop->root(), place->key, [](Widget& w) { w.guidance.flashing = true; });
         }
         // A control the step leaves usable that we lack could be the one it needs: nothing is shut then.
-        desktop.limit = all_found ? std::optional(limit) : std::nullopt;
+        desktop->limit = all_found ? std::optional(limit) : std::nullopt;
         // A step that shuts all the player could act on leaves only Quit: Continue then, as for a control we
         // lack. A window to close counts, as Escape closes it, and the park while what works in it shows. A step
         // leaving usable a control we lack may need it to go on: Continue too.
-        const bool closable = std::ranges::any_of(watched_, [&](const Watched& w) { return w.kind == save::model::TutorialTriggerKind::Closed && !all_shown(desktop.root(), w.key).empty(); });
+        const bool closable = std::ranges::any_of(watched_, [&](const Watched& w) { return w.kind == save::model::TutorialTriggerKind::Closed && !all_shown(&desktop->root(), w.key).empty(); });
         // So does one whose every control it waits on shows only greyed out, such as a choice the ride does not
         // offer yet.
         const bool greyed = std::ranges::all_of(watched_, [&](const Watched& w) {
-            const std::vector<const Widget*> found = all_shown(desktop.root(), w.key);
+            const std::vector<const Widget*> found = all_shown(&desktop->root(), w.key);
             return !found.empty() && std::ranges::none_of(found, &Widget::enabled);
         });
         // While nothing it waits on shows, a tab already open cannot bring it: only fresh controls count then.
-        const bool awaited_shown = std::ranges::any_of(watched_, [&](const Watched& w) { return !all_shown(desktop.root(), w.key).empty(); });
+        const bool awaited_shown = std::ranges::any_of(watched_, [&](const Watched& w) { return !all_shown(&desktop->root(), w.key).empty(); });
         const bool usable = awaited_shown ? any_usable : any_fresh;
         if (!watched_.empty() && step_ + 1 < script_.steps.size())
             continue_->visible = !all_found || (!park_usable && !usable && !closable) || greyed;
@@ -398,8 +398,8 @@ namespace rct3::ui::screens::tutorial
             return;
         }
         const f32 stored = step_ < script_.steps.size() ? static_cast<f32>(script_.steps[step_].window_width) : 0;
-        const f32 page_width = tutorial_guide_size(style_, stored, 0).page.x;
-        const auto lines = break_lines(*f, text_->text, tutorial_guide_text_width(style_, page_width));
+        const f32 page_width = tutorial_guide_size(&style_, stored, 0).page.x;
+        const auto lines = break_lines(&*f, text_->text, tutorial_guide_text_width(&style_, page_width));
         fit(static_cast<f32>(lines.size()) * f->line_height(), true);
     }
 

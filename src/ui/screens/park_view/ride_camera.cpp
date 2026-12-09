@@ -46,25 +46,25 @@ namespace rct3::ui::screens::park_view
         {
             const f32 x = x0 + (i % 2 == 0 ? 0 : half);
             const f32 y = y0 + (i < 2 ? 0 : half);
-            skin::draw_skin(context.list, context.skins.find(style_.quarters[i]), { x, y, x + half, y + half });
+            skin::draw_skin(&context.list, context.skins.find(style_.quarters[i]), { x, y, x + half, y + half });
         }
         const auto back = context.skins.find(style_.back);
         if (x0 > r.x0)
         {
-            skin::draw_skin(context.list, back, { r.x0, r.y0, x0, r.y1 });
-            skin::draw_skin(context.list, back, { x0 + 2 * half, r.y0, r.x1, r.y1 });
+            skin::draw_skin(&context.list, back, { r.x0, r.y0, x0, r.y1 });
+            skin::draw_skin(&context.list, back, { x0 + 2 * half, r.y0, r.x1, r.y1 });
         }
         if (y0 > r.y0)
         {
-            skin::draw_skin(context.list, back, { r.x0, r.y0, r.x1, y0 });
-            skin::draw_skin(context.list, back, { r.x0, y0 + 2 * half, r.x1, r.y1 });
+            skin::draw_skin(&context.list, back, { r.x0, r.y0, r.x1, y0 });
+            skin::draw_skin(&context.list, back, { r.x0, y0 + 2 * half, r.x1, r.y1 });
         }
     }
 
-    RideCameraPanel::RideCameraPanel(std::string name, RideCameraPanelStyle style, const StringTable& strings)
+    RideCameraPanel::RideCameraPanel(std::string name, RideCameraPanelStyle style, const StringTable* strings)
         : Widget(std::move(name))
         , style_(std::move(style))
-        , strings_(strings)
+        , strings_(*strings)
     {
         placement = bottom_right(0, 0, kWidth, kHeight);
         add<widgets::Panel>("back", style_.back);

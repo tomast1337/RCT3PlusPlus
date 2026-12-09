@@ -78,7 +78,7 @@ TEST_CASE("with a menu open, the pointer and the side keys move between menus")
 
     KeyboardState keys;
     keys.presses = { { Key::Right } };
-    f.desktop.update({ { 390, 390 }, false, true }, keys);
+    f.desktop.update({ { 390, 390 }, false, true }, &keys);
     CHECK(f.bar.open_menu() == 0u); // Round to the first
     f.desktop.update({ { 390, 390 }, false, true });
     CHECK(f.desktop.root().children().size() == 2);
@@ -98,10 +98,10 @@ TEST_CASE("the keys open the marked menu from the bar")
     f.desktop.set_keyboard_focus(&f.bar);
     KeyboardState keys;
     keys.presses = { { Key::Left }, { Key::Down } };
-    f.desktop.update({ { 390, 390 }, false, true }, keys);
+    f.desktop.update({ { 390, 390 }, false, true }, &keys);
     CHECK(f.bar.open_menu() == 2u);
     keys.presses = { { Key::Down }, { Key::Down }, { Key::Enter } };
-    f.desktop.update({ { 390, 390 }, false, true }, keys);
-    f.desktop.update({ { 390, 390 }, false, true }, keys);
+    f.desktop.update({ { 390, 390 }, false, true }, &keys);
+    f.desktop.update({ { 390, 390 }, false, true }, &keys);
     CHECK(f.bar.take_choice() == MenuChoice { 2, 1 });
 }

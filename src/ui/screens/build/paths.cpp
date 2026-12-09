@@ -19,7 +19,7 @@ namespace rct3::ui::screens::build
 
         constexpr usize kCutControl = 9;
 
-        Point middle_of(const Rect& r)
+        Point middle_of(Rect r)
         {
             return { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 };
         }
@@ -33,10 +33,10 @@ namespace rct3::ui::screens::build
         return { std::round(info::info_panel::kRingRadius * std::cos(a)), std::round(-info::info_panel::kRingRadius * std::sin(a)) };
     }
 
-    FootpathPanel::FootpathPanel(std::string name, FootpathPanelStyle style, const StringTable& strings)
+    FootpathPanel::FootpathPanel(std::string name, FootpathPanelStyle style, const StringTable* strings)
         : Widget(std::move(name))
         , style_(std::move(style))
-        , strings_(strings)
+        , strings_(*strings)
     {
         // Spans the screen so its parts can sit by its corner; it lets the pointer through elsewhere.
         placement = fill();
@@ -108,7 +108,7 @@ namespace rct3::ui::screens::build
         mark();
     }
 
-    void FootpathPanel::set_controls(const std::array<bool, kFootpathControls>& usable, usize slope_control, bool cut)
+    void FootpathPanel::set_controls(std::array<bool, kFootpathControls> usable, usize slope_control, bool cut)
     {
         usable_ = usable;
         slope_ = slope_control;
@@ -145,7 +145,7 @@ namespace rct3::ui::screens::build
     void FootpathPanel::fill_styles()
     {
         for (widgets::Button* b : styles_)
-            (void)body_->remove(*b);
+            (void)body_->remove(b);
         styles_.clear();
         const bool queue = page_ == FootpathPage::Queues;
         if (page_ != FootpathPage::Paths && !queue)
@@ -332,7 +332,7 @@ namespace rct3::ui::screens::build
             s.corners = corners;
             s.top = colour;
             s.bottom = colour;
-            list.shape(s);
+            list.shape(&s);
         };
 
         // The disc's shadow falls on the strip, so it goes down first.
@@ -381,7 +381,7 @@ namespace rct3::ui::screens::build
         rim.top = c.disc;
         rim.bottom = c.disc;
         rim.ring = c.rim;
-        list.shape(rim);
+        list.shape(&rim);
         const Rect back { d.x0 + c.rim, d.y0 + c.rim, d.x1 - c.rim, d.y1 - c.rim };
         plain(back, round_corners(back.width() / 2), c.band);
         if (chosen_)
@@ -391,7 +391,7 @@ namespace rct3::ui::screens::build
             {
                 const Point m = middle_of(d);
                 const f32 h = footpath_panel::kDiscIcon / 2;
-                skin::draw_skin(list, context.skins.find(styles[chosen_->index].icon), { m.x - h, m.y - h, m.x + h, m.y + h });
+                skin::draw_skin(&list, context.skins.find(styles[chosen_->index].icon), { m.x - h, m.y - h, m.x + h, m.y + h });
             }
         }
     }

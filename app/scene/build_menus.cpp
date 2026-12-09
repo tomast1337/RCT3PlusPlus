@@ -113,9 +113,9 @@ namespace rct3::scene
         if (menus->designs.valid() && menus->designs.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
             for (const DesignFile& d : menus->designs.get())
                 ++design_counts[std::string(design_kind(&d))];
-        auto rows = ui::screens::build::picker_rows(*list, menus->items.get(), menus->offer, *strings, *currency, design_counts, menus->researching, menus->animals);
+        auto rows = ui::screens::build::picker_rows(*list, menus->items.get(), &menus->offer, strings, currency, design_counts, menus->researching, menus->animals);
         const auto* menu_button = dynamic_cast<const ui::widgets::Button*>(button);
-        auto& picker = root->add<ui::screens::build::BuildPicker>(std::string(kListName), skins::build_picker_style(*palette), *strings, button->tooltip, menu_button != nullptr ? menu_button->icon : std::string { }, std::move(rows), ui::screens::build::has_theme_filters(*list) ? ui::screens::build::picker_themes(menus->items.get()) : std::vector<ui::screens::build::PickerTheme> { });
+        auto& picker = root->add<ui::screens::build::BuildPicker>(std::string(kListName), skins::build_picker_style(palette), strings, button->tooltip, menu_button != nullptr ? menu_button->icon : std::string { }, std::move(rows), ui::screens::build::has_theme_filters(*list) ? ui::screens::build::picker_themes(menus->items.get()) : std::vector<ui::screens::build::PickerTheme> { });
         picker.kinds_off = menus->kinds_off;
         picker.styles_off = menus->styles_off;
         picker.packs_only = menus->packs_only;
@@ -138,7 +138,7 @@ namespace rct3::scene
     void close_build_list(ui::Widget* root)
     {
         if (auto open = root->find(kListName))
-            root->remove(*open);
+            root->remove(&*open);
     }
 
     bool build_list_open(const ui::Widget* root)

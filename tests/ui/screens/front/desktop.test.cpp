@@ -17,7 +17,7 @@ namespace
 {
     FrontEndStyle style()
     {
-        return { game_skins::options_dialog_style(kGamePalette), game_skins::question_box_style(kGamePalette), game_skins::file_dialog_style(kGamePalette), game_skins::career_dialog_style(kGamePalette), game_skins::career_board_style(kGamePalette), game_skins::tutorial_picker_style(kGamePalette) };
+        return { game_skins::options_dialog_style(&kGamePalette), game_skins::question_box_style(&kGamePalette), game_skins::file_dialog_style(&kGamePalette), game_skins::career_dialog_style(&kGamePalette), game_skins::career_board_style(&kGamePalette), game_skins::tutorial_picker_style(&kGamePalette) };
     }
 
     struct Fixture
@@ -28,7 +28,7 @@ namespace
         FrontEnd front;
 
         explicit Fixture(FrontEndSetup setup = { })
-            : front(desktop, style(), strings, options, std::move(setup))
+            : front(&desktop, style(), &strings, &options, std::move(setup))
         {
             desktop.layout({ 0, 0, 1024, 768 });
             step();
@@ -75,7 +75,7 @@ TEST_CASE("quitting asks first")
     {
         KeyboardState escape;
         escape.presses.push_back({ Key::Escape });
-        f.desktop.update({ }, escape);
+        f.desktop.update({ }, &escape);
         f.front.update();
         CHECK(!f.front.question());
         CHECK_FALSE(f.front.take_quit());
@@ -84,7 +84,7 @@ TEST_CASE("quitting asks first")
     {
         KeyboardState enter;
         enter.presses.push_back({ Key::Enter });
-        f.desktop.update({ }, enter);
+        f.desktop.update({ }, &enter);
         f.front.update();
         CHECK(f.front.take_quit());
     }

@@ -21,14 +21,14 @@ namespace rct3::ui
     };
 
     /// Whether `w` and everything above it are shown and enabled.
-    [[nodiscard]] bool usable(const Widget& w);
+    [[nodiscard]] bool usable(const Widget* w);
 
     /// The widget after `current` (or before it, `backwards`) among those below `scope` that take the
     /// focus and are usable, wrapping around. From the first or last one when `current` is not among them.
     /// Nothing when none takes it.
-    [[nodiscard]] std::optional<Widget&> next_focus(const Widget& scope, std::optional<const Widget&> current, bool backwards);
+    [[nodiscard]] std::optional<Widget&> next_focus(const Widget* scope, std::optional<const Widget&> current, bool backwards);
 
     /// Draws the mark around `w`, cut by every ancestor that clips its children.
-    void draw_focus_mark(DrawList& list, const Widget& w, const FocusMarkStyle& style);
+    void draw_focus_mark(DrawList* list, const Widget* w, FocusMarkStyle style);
 
 } // namespace rct3::ui

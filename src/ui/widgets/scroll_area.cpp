@@ -12,15 +12,15 @@ namespace rct3::ui::widgets
     {
 
         // The right and bottom edges of anything visible below `w`, no less than `floor`.
-        Point reach_of_children(const Widget& w, Point floor)
+        Point reach_of_children(const Widget* w, Point floor)
         {
             Point reach = floor;
-            for (const auto& c : w.children())
+            for (const auto& c : w->children())
             {
                 if (!c->visible)
                     continue;
                 const Rect e = c->extent();
-                const Point inner = reach_of_children(*c, floor);
+                const Point inner = reach_of_children(&*c, floor);
                 reach = { std::max({ reach.x, e.x1, inner.x }), std::max({ reach.y, e.y1, inner.y }) };
             }
             return reach;
@@ -107,7 +107,7 @@ namespace rct3::ui::widgets
     {
         // Measured as laid out last time; the new position applies at the next layout.
         const Rect& c = content_->rect();
-        const Point reach = reach_of_children(*content_, { c.x0, c.y0 });
+        const Point reach = reach_of_children(content_, { c.x0, c.y0 });
         if (vertical_ != nullptr)
         {
             vertical_->visible = view_->rect().height();

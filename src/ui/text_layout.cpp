@@ -11,9 +11,9 @@ namespace rct3::ui
     namespace
     {
 
-        f32 advance(const font::Font& font, char16_t c)
+        f32 advance(const font::Font* font, char16_t c)
         {
-            const auto g = font.find(c);
+            const auto g = font->find(c);
             return !g ? 0 : g->advance;
         }
 
@@ -60,7 +60,7 @@ namespace rct3::ui
         }
 
         // Width without trailing spaces, which a line ending in a break should not count.
-        TextLine trimmed(const font::Font& font, std::u16string_view text)
+        TextLine trimmed(const font::Font* font, std::u16string_view text)
         {
             while (!text.empty() && text.back() == u' ')
                 text.remove_suffix(1);
@@ -69,7 +69,7 @@ namespace rct3::ui
 
     } // namespace
 
-    f32 text_width(const font::Font& font, std::u16string_view text)
+    f32 text_width(const font::Font* font, std::u16string_view text)
     {
         f32 width = 0;
         for (const char16_t c : text)
@@ -77,7 +77,7 @@ namespace rct3::ui
         return width;
     }
 
-    std::vector<TextLine> break_lines(const font::Font& font, std::u16string_view text, f32 max_width)
+    std::vector<TextLine> break_lines(const font::Font* font, std::u16string_view text, f32 max_width)
     {
         std::vector<TextLine> lines;
         usize start = 0;
@@ -119,25 +119,25 @@ namespace rct3::ui
         return lines;
     }
 
-    void draw_text(DrawList& list, const font::Font& font, std::u16string_view text, const Rect& box, const TextStyle& style)
+    void draw_text(DrawList* list, const font::Font* font, std::u16string_view text, Rect box, TextStyle style)
     {
         const std::vector<TextLine> lines = break_lines(font, text, style.wrap ? box.width() : 0);
-        const f32 height = font.line_height() * static_cast<f32>(lines.size());
+        const f32 height = font->line_height() * static_cast<f32>(lines.size());
         f32 top = box.y0 + offset(style.vertical, box.height(), height);
         for (const TextLine& line : lines)
         {
-            const f32 baseline = top + font.ascent();
+            const f32 baseline = top + font->ascent();
             f32 pen = box.x0 + offset(style.horizontal, box.width(), line.width);
             for (const char16_t c : line.text)
             {
-                const auto g = font.find(c);
+                const auto g = font->find(c);
                 if (!g)
                     continue;
                 if (!g->box.empty())
-                    list.image({ pen + g->box.x0, baseline + g->box.y0, pen + g->box.x1, baseline + g->box.y1 }, g->page, g->uv, style.colour);
+                    list->image({ pen + g->box.x0, baseline + g->box.y0, pen + g->box.x1, baseline + g->box.y1 }, g->page, g->uv, style.colour);
                 pen += g->advance;
             }
-            top += font.line_height();
+            top += font->line_height();
         }
     }
 

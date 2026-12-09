@@ -140,9 +140,9 @@ namespace rct3::ui::screens::management
 
         constexpr usize kRowKindShift = 48;
 
-        std::u16string text(const StringTable& strings, std::string_view key)
+        std::u16string text(const StringTable* strings, std::string_view key)
         {
-            return std::u16string(strings.get(key));
+            return std::u16string(strings->get(key));
         }
 
         std::u16string ascii(std::string_view s)
@@ -161,36 +161,36 @@ namespace rct3::ui::screens::management
             return ascii(std::format("{} %", std::lround(value * units::kPercent)));
         }
 
-        std::u16string money(const info::InfoUnits& units, units::Money amount)
+        std::u16string money(const info::InfoUnits* units, units::Money amount)
         {
-            return money_text(units.currency, amount);
+            return money_text(&units->currency, amount);
         }
 
-        std::u16string optional_money(const info::InfoUnits& units, std::optional<f32> amount)
+        std::u16string optional_money(const info::InfoUnits* units, std::optional<f32> amount)
         {
             return amount ? money(units, { std::llround(*amount) }) : std::u16string(kDash);
         }
 
         /// The weeks gone of a park's series, oldest first: its newest sample is the week still running.
-        std::vector<f32> weeks_gone(const save::model::Series& series)
+        std::vector<f32> weeks_gone(const save::model::Series* series)
         {
-            if (series.samples.size() < 2)
+            if (series->samples.size() < 2)
                 return { };
-            return { series.samples.rbegin(), series.samples.rend() - 1 };
+            return { series->samples.rbegin(), series->samples.rend() - 1 };
         }
 
-        template<usize N> std::vector<ManagementTab> tabs(const std::array<TabSpec, N>& specs, const StringTable& strings)
+        template<usize N> std::vector<ManagementTab> tabs(const std::array<TabSpec, N>* specs, const StringTable* strings)
         {
             std::vector<ManagementTab> out;
-            for (const TabSpec& t : specs)
+            for (const TabSpec& t : *specs)
                 out.push_back({ std::string(t.icon), text(strings, t.name) });
             return out;
         }
 
-        template<usize N> std::vector<ManagementTab> tabs(const std::array<FinanceTab, N>& specs, const StringTable& strings)
+        template<usize N> std::vector<ManagementTab> tabs(const std::array<FinanceTab, N>* specs, const StringTable* strings)
         {
             std::vector<ManagementTab> out;
-            for (const FinanceTab& t : specs)
+            for (const FinanceTab& t : *specs)
                 out.push_back({ std::string(t.spec.icon), text(strings, t.spec.name) });
             return out;
         }
@@ -200,9 +200,9 @@ namespace rct3::ui::screens::management
             return { std::string(icon), std::move(label), std::move(help), false };
         }
 
-        info::PersonFacts guest_facts(const ManagementFacts& f, const save::model::Guest& g)
+        info::PersonFacts guest_facts(const ManagementFacts* f, const save::model::Guest* g)
         {
-            return { .guest = &g, .people = f.people, .rides = f.rides };
+            return { .guest = g, .people = f->people, .rides = f->rides };
         }
 
         /// What a graph's numbers are.
@@ -214,9 +214,9 @@ namespace rct3::ui::screens::management
 
         /// Adds a weekly series of `figure` numbers to a page's graph, on a scale up to `full` (its own when 0).
         /// The graph spans the weeks the longest series has, at least a park file's.
-        void add_series(ManagementPage& page, const StringTable& strings, const info::InfoUnits& units, std::string_view key, const save::model::Series& series, Figure figure, f32 full = 0)
+        void add_series(ManagementPage* page, const StringTable* strings, const info::InfoUnits* units, std::string_view key, const save::model::Series* series, Figure figure, f32 full = 0)
         {
-            if (series.empty())
+            if (series->empty())
                 return;
             std::vector<f32> values = weeks_gone(series);
             const bool centred = std::ranges::any_of(values, [](f32 v) { return v < 0; });
@@ -232,94 +232,94 @@ namespace rct3::ui::screens::management
             std::vector<std::u16string> readings;
             for (const f32 v : values)
                 readings.push_back(words(v));
-            page.graph.push_back({ .name = text(strings, key), .values = std::move(values), .key = std::string(key), .full = full, .centred = centred, .axis = std::move(axis), .readings = std::move(readings) });
+            page->graph.push_back({ .name = text(strings, key), .values = std::move(values), .key = std::string(key), .full = full, .centred = centred, .axis = std::move(axis), .readings = std::move(readings) });
             // At least as many weeks as a park file keeps, the original graphs' span, and more once the park has them.
-            page.graph_slots = std::max(page.graph_slots, std::min<usize>(series.capacity, std::max<usize>(series.samples.size(), simulation::park::kFileWeeks)) - 1);
+            page->graph_slots = std::max(page->graph_slots, std::min<usize>(series->capacity, std::max<usize>(series->samples.size(), simulation::park::kFileWeeks)) - 1);
         }
 
         /// Marks along a weekly graph where each month began, named by the month, back from the week before
         /// `time`'s; each week's day for the readout; and the spans to pick: a month, a year or all of it.
-        void month_ticks(ManagementPage& page, const StringTable& strings, const simulation::park::ParkState* state)
+        void month_ticks(ManagementPage* page, const StringTable* strings, const simulation::park::ParkState* state)
         {
             constexpr auto kWeeksPerMonth = static_cast<usize>(save::model::GameClock::kUnitsPerMonth / save::model::GameClock::kUnitsPerWeek);
             constexpr auto kWeeksPerYear = static_cast<usize>(save::model::GameClock::kUnitsPerYear / save::model::GameClock::kUnitsPerWeek);
-            page.graph_ranges = { { text(strings, kGraphMonth), kWeeksPerMonth }, { text(strings, kGraphYear), kWeeksPerYear }, { text(strings, kGraphAll), 0 } };
+            page->graph_ranges = { { text(strings, kGraphMonth), kWeeksPerMonth }, { text(strings, kGraphYear), kWeeksPerYear }, { text(strings, kGraphAll), 0 } };
             if (state == nullptr)
                 return;
-            for (usize back = 0; back < page.graph_slots; ++back)
+            for (usize back = 0; back < page->graph_slots; ++back)
             {
                 // Nothing before the calendar began.
                 const f32 time = state->time - static_cast<f32>(back + 1) * save::model::GameClock::kUnitsPerWeek;
                 if (time < state->zero_time)
                     break;
                 const save::model::CalendarDate date = save::model::GameClock::date_at(time, state->zero_time);
-                page.graph_when.push_back(date_text(strings, date.week * 7 + 1, date.month, date.year + 1));
+                page->graph_when.push_back(date_text(strings, date.week * 7 + 1, date.month, date.year + 1));
                 if (date.week == 0)
-                    page.graph_ticks.push_back({ static_cast<f32>(back), short_month(strings, date.month) });
+                    page->graph_ticks.push_back({ static_cast<f32>(back), short_month(strings, date.month) });
             }
         }
 
         // ----- park operations -----
 
-        void park_view(ManagementPage& page, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
+        void park_view(ManagementPage* page, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
-            const save::model::ParkModel* m = f.park != nullptr && f.park->has_park ? f.park : nullptr;
-            page.lines.push_back({ text(strings, "Park_Name"), m != nullptr ? park_name(m->park, strings) : std::u16string(kDash), false, "Park_Name" });
+            const save::model::ParkModel* m = f->park != nullptr && f->park->has_park ? f->park : nullptr;
+            page->lines.push_back({ text(strings, "Park_Name"), m != nullptr ? park_name(&m->park, strings) : std::u16string(kDash), false, "Park_Name" });
             std::u16string status(kDash);
             if (m != nullptr)
                 status = text(strings, m->park.flags.has(save::model::ParkFlag::Open) ? "AttractionStatusOpen" : "AttractionStatusClosed");
-            page.lines.push_back({ text(strings, "AttractionListDialogParameterStatus"), status, false, "AttractionListDialogParameterStatus" });
-            const bool finance = f.park != nullptr && f.park->has_finance;
-            page.lines.push_back({ text(strings, "FinancialSummary_EntranceFee"), finance ? money(units, units::Money { f.park->finance.entrance_fee }) : std::u16string(kDash), false, "FinancialSummary_EntranceFee" });
-            page.lines.push_back({ text(strings, "Park_OpeningTime"), m != nullptr ? clock_text(m->park.opening_minutes, false) : std::u16string(kDash), false, "Park_OpeningTime" });
-            page.lines.push_back({ text(strings, "Park_ClosingTime"), m != nullptr ? clock_text(m->park.closing_minutes, false) : std::u16string(kDash), false, "Park_ClosingTime" });
-            page.lines.push_back({ text(strings, "ObjectiveCondition_ParkGuests"), f.state != nullptr ? whole(f.state->guests) : std::u16string(kDash), false, "ObjectiveCondition_ParkGuests" });
+            page->lines.push_back({ text(strings, "AttractionListDialogParameterStatus"), status, false, "AttractionListDialogParameterStatus" });
+            const bool finance = f->park != nullptr && f->park->has_finance;
+            page->lines.push_back({ text(strings, "FinancialSummary_EntranceFee"), finance ? money(units, units::Money { f->park->finance.entrance_fee }) : std::u16string(kDash), false, "FinancialSummary_EntranceFee" });
+            page->lines.push_back({ text(strings, "Park_OpeningTime"), m != nullptr ? clock_text(m->park.opening_minutes, false) : std::u16string(kDash), false, "Park_OpeningTime" });
+            page->lines.push_back({ text(strings, "Park_ClosingTime"), m != nullptr ? clock_text(m->park.closing_minutes, false) : std::u16string(kDash), false, "Park_ClosingTime" });
+            page->lines.push_back({ text(strings, "ObjectiveCondition_ParkGuests"), f->state != nullptr ? whole(f->state->guests) : std::u16string(kDash), false, "ObjectiveCondition_ParkGuests" });
             std::u16string rating(kDash);
-            if (f.state != nullptr && f.state->rating)
-                rating = whole(std::lround(*f.state->rating * save::model::kMaxParkRating));
-            page.lines.push_back({ text(strings, "Graph_ParkRating"), rating, false, "Graph_ParkRating" });
-            page.lines.push_back({ text(strings, "Rct3pp_CheatsUsed"), f.state != nullptr ? text(strings, f.state->cheats_used ? "Yes" : "No") : std::u16string(kDash), false, "Rct3pp_CheatsUsed" });
-            if (finance && f.park->finance.entrance_fee_fixed())
-                page.note = text(strings, "FinancialSummary_EntranceFee_CannotBeChanged_TT");
+            if (f->state != nullptr && f->state->rating)
+                rating = whole(std::lround(*f->state->rating * save::model::kMaxParkRating));
+            page->lines.push_back({ text(strings, "Graph_ParkRating"), rating, false, "Graph_ParkRating" });
+            page->lines.push_back({ text(strings, "Rct3pp_CheatsUsed"), f->state != nullptr ? text(strings, f->state->cheats_used ? "Yes" : "No") : std::u16string(kDash), false, "Rct3pp_CheatsUsed" });
+            if (finance && f->park->finance.entrance_fee_fixed())
+                page->note = text(strings, "FinancialSummary_EntranceFee_CannotBeChanged_TT");
 
             const bool open = m != nullptr && m->park.flags.has(save::model::ParkFlag::Open);
             const bool for_sale = m != nullptr && !m->park.flags.has(save::model::ParkFlag::LandPurchaseLocked);
-            page.buttons.push_back({ open ? "Attraction_General_Open" : "Attraction_General_Closed", { }, text(strings, "Park_OpenCloseHelp"), m != nullptr, { { "Attraction_Button_Open", text(strings, "TT_AttractionDialogIconOpenButton") }, { "Attraction_Button_Closed", text(strings, "TT_AttractionDialogIconClosedButton") } } });
-            page.buttons.push_back({ "ParkInfoIcon_PointCameraAtEntrance", { }, text(strings, "Park_CentreViewHelp"), true });
-            page.buttons.push_back({ "ParkInfoIcon_BuyLand", { }, text(strings, "Park_BuyLandHelp"), for_sale });
-            page.buttons.push_back({ "ParkInfoIcon_BuyConstructionRites", { }, text(strings, "Park_BuyConstructionRitesHelp"), for_sale });
-            std::u16string broken = whole(f.broken_items);
-            if (f.broken_items > 0)
-                broken += u" (" + money(units, f.replace_cost) + u")";
-            page.lines.push_back({ text(strings, "Rct3pp_BrokenItems"), std::move(broken), false, "Rct3pp_BrokenItems" });
-            const bool affordable = f.state == nullptr || !f.state->cash || *f.state->cash >= f.replace_cost;
-            page.buttons.push_back({ "Staff_JobIsMaintenanceIcon", { }, text(strings, "Rct3pp_ReplaceBrokenHelp"), f.broken_items > 0 && affordable });
+            page->buttons.push_back({ open ? "Attraction_General_Open" : "Attraction_General_Closed", { }, text(strings, "Park_OpenCloseHelp"), m != nullptr, { { "Attraction_Button_Open", text(strings, "TT_AttractionDialogIconOpenButton") }, { "Attraction_Button_Closed", text(strings, "TT_AttractionDialogIconClosedButton") } } });
+            page->buttons.push_back({ "ParkInfoIcon_PointCameraAtEntrance", { }, text(strings, "Park_CentreViewHelp"), true });
+            page->buttons.push_back({ "ParkInfoIcon_BuyLand", { }, text(strings, "Park_BuyLandHelp"), for_sale });
+            page->buttons.push_back({ "ParkInfoIcon_BuyConstructionRites", { }, text(strings, "Park_BuyConstructionRitesHelp"), for_sale });
+            std::u16string broken = whole(f->broken_items);
+            if (f->broken_items > 0)
+                broken += u" (" + money(units, f->replace_cost) + u")";
+            page->lines.push_back({ text(strings, "Rct3pp_BrokenItems"), std::move(broken), false, "Rct3pp_BrokenItems" });
+            const bool affordable = f->state == nullptr || !f->state->cash || *f->state->cash >= f->replace_cost;
+            page->buttons.push_back({ "Staff_JobIsMaintenanceIcon", { }, text(strings, "Rct3pp_ReplaceBrokenHelp"), f->broken_items > 0 && affordable });
         }
 
-        void park_graphs(ManagementPage& page, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
+        void park_graphs(ManagementPage* page, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
             // Graphs come from the series alone: a park without its records has them once the simulation starts them.
-            if (f.park != nullptr)
+            if (f->park != nullptr)
             {
-                add_series(page, strings, units, "Graph_ParkValue", f.park->finance.park_value, Figure::Money);
-                const save::model::Park& p = f.park->park;
+                add_series(page, strings, units, "Graph_ParkValue", &f->park->finance.park_value, Figure::Money);
+                const save::model::Park& p = f->park->park;
                 // The guests by age share the scale of all of them, so they read against it.
-                const f32 guests = widgets::full_scale(weeks_gone(p.guests_in_park));
-                add_series(page, strings, units, "Graph_AdultsInPark", p.adults_in_park, Figure::Count, guests);
-                add_series(page, strings, units, "Graph_TeenagersInPark", p.teenagers_in_park, Figure::Count, guests);
-                add_series(page, strings, units, "Graph_ChildrenInPark", p.children_in_park, Figure::Count, guests);
-                add_series(page, strings, units, "Graph_Guests", p.guests_in_park, Figure::Count, guests);
-                add_series(page, strings, units, "Graph_GuestIntake", p.guest_intake, Figure::Count);
-                add_series(page, strings, units, "Graph_PublicityLevel", p.publicity_level, Figure::Count);
-                add_series(page, strings, units, "Graph_ParkRating", p.park_rating, Figure::Count);
+                const f32 guests = widgets::full_scale(weeks_gone(&p.guests_in_park));
+                add_series(page, strings, units, "Graph_AdultsInPark", &p.adults_in_park, Figure::Count, guests);
+                add_series(page, strings, units, "Graph_TeenagersInPark", &p.teenagers_in_park, Figure::Count, guests);
+                add_series(page, strings, units, "Graph_ChildrenInPark", &p.children_in_park, Figure::Count, guests);
+                add_series(page, strings, units, "Graph_Guests", &p.guests_in_park, Figure::Count, guests);
+                add_series(page, strings, units, "Graph_GuestIntake", &p.guest_intake, Figure::Count);
+                add_series(page, strings, units, "Graph_PublicityLevel", &p.publicity_level, Figure::Count);
+                add_series(page, strings, units, "Graph_ParkRating", &p.park_rating, Figure::Count);
             }
-            if (page.graph.empty())
-                page.note = text(strings, kNotRead);
-            month_ticks(page, strings, f.state);
+            if (page->graph.empty())
+                page->note = text(strings, kNotRead);
+            month_ticks(page, strings, f->state);
         }
 
         /// `n` weeks in words: the number and the word for so many.
-        std::u16string weeks_text(const StringTable& strings, i32 n)
+        std::u16string weeks_text(const StringTable* strings, i32 n)
         {
             constexpr std::array<std::string_view, 5> kWords = { "ZeroWeeks", "OneWeeks", "TwoWeeks", "ThreeWeeks", "FourWeeks" };
             return whole(n) + u" " + text(strings, n >= 0 && static_cast<usize>(n) < kWords.size() ? kWords[static_cast<usize>(n)] : "ManyWeeks");
@@ -330,24 +330,24 @@ namespace rct3::ui::screens::management
         /// The tab's words across the page, which report nothing.
         constexpr i32 kCampaignWords = 100;
 
-        void park_campaigns(ManagementPage& page, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
+        void park_campaigns(ManagementPage* page, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
             using save::model::CampaignKind;
-            const std::span<const save::model::Campaign> running = f.park != nullptr ? std::span(f.park->campaigns) : std::span<const save::model::Campaign> { };
-            const f32 now = f.state != nullptr ? f.state->time : 0;
-            page.lines.push_back({ text(strings, "Campaign_Active"), { }, false, "Campaign_Active" });
+            const std::span<const save::model::Campaign> running = f->park != nullptr ? std::span(f->park->campaigns) : std::span<const save::model::Campaign> { };
+            const f32 now = f->state != nullptr ? f->state->time : 0;
+            page->lines.push_back({ text(strings, "Campaign_Active"), { }, false, "Campaign_Active" });
             for (const save::model::Campaign& c : running)
             {
                 std::u16string name = text(strings, simulation::park::campaign_name_key(c.kind));
-                if (c.attraction && f.rides != nullptr)
-                    if (const auto ride = std::ranges::find(f.rides->rides, *c.attraction, [](const save::model::Ride& r) { return r.base.id; }); ride != f.rides->rides.end())
-                        name += u": " + info::attraction_name(ride->base, strings);
-                page.lines.push_back({ std::move(name), u"(" + weeks_text(strings, simulation::park::campaign_weeks_left(c, now)) + text(strings, "Campaign_Remaining"), false, std::string(simulation::park::campaign_name_key(c.kind)) });
+                if (c.attraction && f->rides != nullptr)
+                    if (const auto ride = std::ranges::find(f->rides->rides, *c.attraction, [](const save::model::Ride& r) { return r.base.id; }); ride != f->rides->rides.end())
+                        name += u": " + info::attraction_name(&ride->base, strings);
+                page->lines.push_back({ std::move(name), u"(" + weeks_text(strings, simulation::park::campaign_weeks_left(c, now)) + text(strings, "Campaign_Remaining"), false, std::string(simulation::park::campaign_name_key(c.kind)) });
             }
             if (running.empty())
-                page.lines.push_back({ text(strings, "Campaign_NoActive"), { }, false, "Campaign_NoActive" });
+                page->lines.push_back({ text(strings, "Campaign_NoActive"), { }, false, "Campaign_NoActive" });
             i32 words = kCampaignWords;
-            const auto say = [&](std::string_view key, std::u16string line) { page.controls.push_back({ .id = words++, .name = std::string(key), .kind = info::InfoControlKind::Words, .label = std::move(line) }); };
+            const auto say = [&](std::string_view key, std::u16string line) { page->controls.push_back({ .id = words++, .name = std::string(key), .kind = info::InfoControlKind::Words, .label = std::move(line) }); };
             say("Campaign_Availiable", text(strings, "Campaign_Availiable"));
             const std::optional<CampaignKind> kind = campaign_kind_shown(f);
             if (!kind)
@@ -360,65 +360,65 @@ namespace rct3::ui::screens::management
             // The ride attraction vouchers are for, among the park's rides.
             if (*kind == CampaignKind::AttractionVouchers)
             {
-                const usize rides = f.rides != nullptr ? f.rides->rides.size() : 0;
-                const usize ride = std::min(f.campaign.ride, rides > 0 ? rides - 1 : 0);
-                page.controls.push_back({ .id = kCampaignRideControl, .name = "Campaign_Select_Attraction", .label = text(strings, "TT_AttractionListDialogIconRides"), .value = static_cast<i32>(ride), .maximum = static_cast<i32>(rides > 0 ? rides - 1 : 0), .shown = rides > 0 ? info::attraction_name(f.rides->rides[ride].base, strings) : text(strings, "Campaign_Select_Attraction"), .enabled = rides > 0 });
+                const usize rides = f->rides != nullptr ? f->rides->rides.size() : 0;
+                const usize ride = std::min(f->campaign.ride, rides > 0 ? rides - 1 : 0);
+                page->controls.push_back({ .id = kCampaignRideControl, .name = "Campaign_Select_Attraction", .label = text(strings, "TT_AttractionListDialogIconRides"), .value = static_cast<i32>(ride), .maximum = static_cast<i32>(rides > 0 ? rides - 1 : 0), .shown = rides > 0 ? info::attraction_name(&f->rides->rides[ride].base, strings) : text(strings, "Campaign_Select_Attraction"), .enabled = rides > 0 });
             }
             // Television is the only medium the game offers.
             std::u16string medium = text(strings, "Campaign_Select_Publication");
             std::erase_if(medium, [](char16_t c) { return c == u'<' || c == u'>'; });
-            page.controls.push_back({ .id = kCampaignMediumControl, .name = "Campaign_Select_Publication", .label = std::move(medium), .shown = text(strings, "Campaign_Publication_TV") });
-            page.controls.push_back({ .id = kCampaignWeeksControl, .name = "Campaign_Duration", .label = text(strings, "Campaign_Duration"), .value = f.campaign.weeks, .minimum = simulation::park::kFewestCampaignWeeks, .maximum = simulation::park::kMostCampaignWeeks, .shown = weeks_text(strings, f.campaign.weeks) });
+            page->controls.push_back({ .id = kCampaignMediumControl, .name = "Campaign_Select_Publication", .label = std::move(medium), .shown = text(strings, "Campaign_Publication_TV") });
+            page->controls.push_back({ .id = kCampaignWeeksControl, .name = "Campaign_Duration", .label = text(strings, "Campaign_Duration"), .value = f->campaign.weeks, .minimum = simulation::park::kFewestCampaignWeeks, .maximum = simulation::park::kMostCampaignWeeks, .shown = weeks_text(strings, f->campaign.weeks) });
             const units::Money week = simulation::park::campaign_week_cost(*kind);
             say("Campaign_Week_Cost", text(strings, "Campaign_Week_Cost") + money(units, week));
-            say("Campaign_Total_Cost", text(strings, "Campaign_Total_Cost") + money(units, { week.value * f.campaign.weeks }));
+            say("Campaign_Total_Cost", text(strings, "Campaign_Total_Cost") + money(units, { week.value * f->campaign.weeks }));
             for (usize i = 0; i < save::model::kCampaignKinds; ++i)
             {
                 const auto other = static_cast<CampaignKind>(i);
-                page.buttons.push_back({ std::string(kCampaignIcons[i]), { }, text(strings, simulation::park::campaign_name_key(other)), !std::ranges::contains(running, other, &save::model::Campaign::kind) });
+                page->buttons.push_back({ std::string(kCampaignIcons[i]), { }, text(strings, simulation::park::campaign_name_key(other)), !std::ranges::contains(running, other, &save::model::Campaign::kind) });
             }
-            page.buttons.push_back({ { }, text(strings, "Campaign_Start"), text(strings, kCampaignTitles[k]), campaign_order(f).has_value(), { }, "Campaign_Start" });
+            page->buttons.push_back({ { }, text(strings, "Campaign_Start"), text(strings, kCampaignTitles[k]), campaign_order(f).has_value(), { }, "Campaign_Start" });
         }
 
-        void park_awards(ManagementPage& page, const ManagementFacts& f, const StringTable& strings)
+        void park_awards(ManagementPage* page, const ManagementFacts* f, const StringTable* strings)
         {
-            if (f.park == nullptr || !f.park->has_awards)
+            if (f->park == nullptr || !f->park->has_awards)
             {
-                page.lines.push_back({ text(strings, "PID_TT_AwardTabPopUp"), std::u16string(kDash), false, "PID_TT_AwardTabPopUp" });
+                page->lines.push_back({ text(strings, "PID_TT_AwardTabPopUp"), std::u16string(kDash), false, "PID_TT_AwardTabPopUp" });
                 return;
             }
             // The awards of the last months, a list a month.
-            for (const auto& month : f.park->awards.earned)
+            for (const auto& month : f->park->awards.earned)
                 for (const i32 kind : month)
                 {
                     if (const std::string_view name = simulation::award_name(kind); !name.empty())
-                        page.lines.push_back({ text(strings, name), std::u16string(), false, std::string(name) });
+                        page->lines.push_back({ text(strings, name), std::u16string(), false, std::string(name) });
                 }
-            if (page.lines.empty())
-                page.note = text(strings, "Award_No_Awards");
+            if (page->lines.empty())
+                page->note = text(strings, "Award_No_Awards");
         }
 
         // Our own page: the parts of our rating model, each with what it adds or takes off, then the score they
         // make, which the rating moves towards each week.
-        void park_rating(ManagementPage& page, const ManagementFacts& f, const StringTable& strings)
+        void park_rating(ManagementPage* page, const ManagementFacts* f, const StringTable* strings)
         {
             std::u16string rating(kDash);
-            if (f.state != nullptr && f.state->rating)
-                rating = whole(std::lround(*f.state->rating * save::model::kMaxParkRating));
-            page.lines.push_back({ text(strings, "Graph_ParkRating"), rating, false, "Graph_ParkRating" });
-            const auto* parts = f.state != nullptr && f.state->rating_parts ? &*f.state->rating_parts : nullptr;
+            if (f->state != nullptr && f->state->rating)
+                rating = whole(std::lround(*f->state->rating * save::model::kMaxParkRating));
+            page->lines.push_back({ text(strings, "Graph_ParkRating"), rating, false, "Graph_ParkRating" });
+            const auto* parts = f->state != nullptr && f->state->rating_parts ? &*f->state->rating_parts : nullptr;
             if (parts == nullptr)
             {
-                page.note = text(strings, "Rct3pp_RatingNotYet");
+                page->note = text(strings, "Rct3pp_RatingNotYet");
                 return;
             }
             for (const park_view::RatingLine& line : park_view::kRatingLines)
             {
                 const i32 value = parts->*line.part;
                 if (line.always || value != 0)
-                    page.lines.push_back({ text(strings, line.label), ascii(std::format("{:+}", value)), false, std::string(line.label) });
+                    page->lines.push_back({ text(strings, line.label), ascii(std::format("{:+}", value)), false, std::string(line.label) });
             }
-            page.lines.push_back({ text(strings, park_view::kRatingScore), whole(parts->total), false, std::string(park_view::kRatingScore) });
+            page->lines.push_back({ text(strings, park_view::kRatingScore), whole(parts->total), false, std::string(park_view::kRatingScore) });
         }
 
         // ----- finances -----
@@ -461,20 +461,20 @@ namespace rct3::ui::screens::management
 
         /// What `period` holds on `row`, as the park keeps it (money in negative); none for a line the park does not
         /// have. The total row sums them all.
-        std::optional<i64> ledger_value(const save::model::LedgerPeriod& period, const LedgerRow& row)
+        std::optional<i64> ledger_value(const save::model::LedgerPeriod* period, const LedgerRow* row)
         {
-            if (row.value != nullptr)
-                return period.*row.value;
-            if (row.optional != nullptr)
-                return period.*row.optional;
-            if (row.animal != nullptr)
-                return period.animal_spending.transform([&](const save::model::AnimalSpending& a) { return i64 { a.*row.animal }; });
-            return period.raw_sum();
+            if (row->value != nullptr)
+                return period->*row->value;
+            if (row->optional != nullptr)
+                return period->*row->optional;
+            if (row->animal != nullptr)
+                return period->animal_spending.transform([&](const save::model::AnimalSpending& a) { return i64 { a.*row->animal }; });
+            return period->raw_sum();
         }
 
         /// The name of the ledger's month `back` months before `now`. Months before the calendar began, which a park
         /// file may hold, go by their names alone.
-        std::u16string ledger_month(const StringTable& strings, save::model::CalendarDate now, usize back)
+        std::u16string ledger_month(const StringTable* strings, save::model::CalendarDate now, usize back)
         {
             constexpr auto kMonthsPerYear = static_cast<i64>(save::model::GameClock::kUnitsPerYear / save::model::GameClock::kUnitsPerMonth);
             const i64 month = now.year * kMonthsPerYear + now.month - static_cast<i64>(back);
@@ -482,17 +482,17 @@ namespace rct3::ui::screens::management
             return month >= 0 ? date_text(strings, 0, in_year, static_cast<i32>(month / kMonthsPerYear + 1)) : short_month(strings, in_year);
         }
 
-        void finance_summary(ManagementPage& page, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
+        void finance_summary(ManagementPage* page, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
-            const save::model::Finance* m = f.park != nullptr && f.park->has_finance ? &f.park->finance : nullptr;
-            const auto line = [&](std::string_view key, std::u16string value) { page.lines.push_back({ text(strings, key), std::move(value), true, std::string(key) }); };
+            const save::model::Finance* m = f->park != nullptr && f->park->has_finance ? &f->park->finance : nullptr;
+            const auto line = [&](std::string_view key, std::u16string value) { page->lines.push_back({ text(strings, key), std::move(value), true, std::string(key) }); };
             std::u16string cash(kDash);
-            if (f.state != nullptr)
-                cash = f.state->cash ? money(units, *f.state->cash) : text(strings, "FinancialSummary_MoneyOperates");
+            if (f->state != nullptr)
+                cash = f->state->cash ? money(units, *f->state->cash) : text(strings, "FinancialSummary_MoneyOperates");
             else if (m != nullptr)
                 cash = m->unlimited() ? text(strings, "FinancialSummary_MoneyOperates") : money(units, units::Money { m->cash });
             line("FinancialSummary_Cash", cash);
-            line("FinancialSummary_Loan", f.state != nullptr ? money(units, f.state->loan) : m != nullptr ? money(units, units::Money { m->loan }) : std::u16string(kDash));
+            line("FinancialSummary_Loan", f->state != nullptr ? money(units, f->state->loan) : m != nullptr ? money(units, units::Money { m->loan }) : std::u16string(kDash));
             line("FinancialSummary_MaxLoan", m != nullptr ? money(units, units::Money { m->max_loan }) : std::u16string(kDash));
             std::u16string interest(kDash);
             if (m != nullptr)
@@ -502,11 +502,11 @@ namespace rct3::ui::screens::management
             // While the park runs, what it and the company are worth now; otherwise as saved.
             std::u16string value(kDash);
             std::u16string company(kDash);
-            if (f.state != nullptr && f.rides != nullptr)
+            if (f->state != nullptr && f->rides != nullptr)
             {
-                const units::Money worth = simulation::park::park_value(f.state->guests, *f.rides);
+                const units::Money worth = simulation::park::park_value(f->state->guests, *f->rides);
                 value = money(units, worth);
-                company = money(units, f.state->cash.value_or(units::Money { }) - f.state->loan + worth);
+                company = money(units, f->state->cash.value_or(units::Money { }) - f->state->loan + worth);
             }
             else if (m != nullptr)
             {
@@ -516,14 +516,14 @@ namespace rct3::ui::screens::management
             line("FinancialSummary_ParkValue", value);
             line("FinancialSummary_CompanyValue", company);
             const auto loan_button = [&](std::string_view key, std::string_view help, simulation::park::LoanMove move) {
-                const bool movable = f.state != nullptr && m != nullptr && simulation::park::loan_step(*f.state, { m->max_loan }, move) > units::Money { };
-                page.buttons.push_back({ { }, text(strings, key), text(strings, help), movable, { }, std::string(key) });
+                const bool movable = f->state != nullptr && m != nullptr && simulation::park::loan_step(*f->state, { m->max_loan }, move) > units::Money { };
+                page->buttons.push_back({ { }, text(strings, key), text(strings, help), movable, { }, std::string(key) });
             };
             loan_button("Rct3pp_Borrow", "Rct3pp_BorrowHelp", simulation::park::LoanMove::Borrow);
             loan_button("Rct3pp_Repay", "Rct3pp_RepayHelp", simulation::park::LoanMove::Repay);
             if (m == nullptr || m->ledger.empty())
             {
-                page.note = text(strings, kNotRead);
+                page->note = text(strings, kNotRead);
                 return;
             }
 
@@ -531,12 +531,12 @@ namespace rct3::ui::screens::management
             // name, so the headings do not run into each other.
             constexpr f32 kMonthWidth = 86;
             const usize periods = std::min(m->ledger.size(), save::model::kLedgerPeriods);
-            page.columns.push_back({ std::u16string { }, 0, Align::Start, false });
-            const i32 month = f.state != nullptr ? f.state->date.month : f.park->clock.date().month;
+            page->columns.push_back({ std::u16string { }, 0, Align::Start, false });
+            const i32 month = f->state != nullptr ? f->state->date.month : f->park->clock.date().month;
             for (usize p = 0; p < periods; ++p)
             {
                 const i32 back = ((month - static_cast<i32>(p)) % 8 + 8) % 8;
-                page.columns.push_back({ text(strings, std::format("Month{}", back)), kMonthWidth, Align::End, false });
+                page->columns.push_back({ text(strings, std::format("Month{}", back)), kMonthWidth, Align::End, false });
             }
             for (usize r = 0; r < kLedger.size(); ++r)
             {
@@ -545,7 +545,7 @@ namespace rct3::ui::screens::management
                 bool any = row.optional == nullptr && row.animal == nullptr;
                 for (usize p = 0; p < periods; ++p)
                 {
-                    const std::optional<i64> value = ledger_value(m->ledger.at(p), row);
+                    const std::optional<i64> value = ledger_value(&m->ledger.at(p), &row);
                     any = any || value.has_value();
                     // The park keeps money coming in as negative and money going out as positive; shown the
                     // other way round, as a statement reads.
@@ -553,29 +553,29 @@ namespace rct3::ui::screens::management
                     out.keys.emplace_back(std::nullopt);
                 }
                 if (any)
-                    page.rows.push_back(std::move(out));
+                    page->rows.push_back(std::move(out));
             }
         }
 
-        void finance_ledger(ManagementPage& page, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
+        void finance_ledger(ManagementPage* page, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
             // The last column shows the line picked: any but the total, which the profit already is.
             constexpr usize kLines = kLedger.size() - 1;
-            const usize pick = std::min(f.ledger_line, kLines - 1);
-            page.controls.push_back({ .id = kLedgerLineControl, .name = std::string(kLedgerLine), .label = text(strings, kLedgerLine), .value = static_cast<i32>(pick), .maximum = static_cast<i32>(kLines - 1), .shown = text(strings, kLedger[pick].key), .help = text(strings, kLedgerLineHelp) });
-            page.columns = {
+            const usize pick = std::min(f->ledger_line, kLines - 1);
+            page->controls.push_back({ .id = kLedgerLineControl, .name = std::string(kLedgerLine), .label = text(strings, kLedgerLine), .value = static_cast<i32>(pick), .maximum = static_cast<i32>(kLines - 1), .shown = text(strings, kLedger[pick].key), .help = text(strings, kLedgerLineHelp) });
+            page->columns = {
                 { text(strings, kLedgerMonth), 0, Align::Start, true }, { text(strings, kIncome), 96, Align::End, true }, { text(strings, kSpending), 96, Align::End, true }, { text(strings, kProfit), 96, Align::End, true }, { text(strings, kLedger[pick].key), 150, Align::End, true },
             };
-            page.sort = 0;
-            page.sort_descending = true; // This month first
-            const save::model::Finance* m = f.park != nullptr && f.park->has_finance ? &f.park->finance : nullptr;
+            page->sort = 0;
+            page->sort_descending = true; // This month first
+            const save::model::Finance* m = f->park != nullptr && f->park->has_finance ? &f->park->finance : nullptr;
             if (m == nullptr || m->ledger.empty())
             {
-                page.note = text(strings, kNotRead);
+                page->note = text(strings, kNotRead);
                 return;
             }
-            page.buttons.push_back({ { }, text(strings, kExport), text(strings, kExportHelp), true, { }, std::string(kExport) });
-            const save::model::CalendarDate now = f.state != nullptr ? f.state->date : f.park->clock.date();
+            page->buttons.push_back({ { }, text(strings, kExport), text(strings, kExportHelp), true, { }, std::string(kExport) });
+            const save::model::CalendarDate now = f->state != nullptr ? f->state->date : f->park->clock.date();
             for (usize p = 0; p < m->ledger.size(); ++p)
             {
                 const save::model::LedgerPeriod& period = m->ledger[p];
@@ -584,25 +584,25 @@ namespace rct3::ui::screens::management
                 i64 out = 0;
                 for (usize r = 0; r < kLines; ++r)
                 {
-                    const i64 v = ledger_value(period, kLedger[r]).value_or(0);
+                    const i64 v = ledger_value(&period, &kLedger[r]).value_or(0);
                     (v < 0 ? in : out) += std::abs(v);
                 }
-                const std::optional<i64> line = ledger_value(period, kLedger[pick]);
-                page.rows.push_back({ { ledger_month(strings, now, p), money(units, units::Money { in }), money(units, units::Money { out }), money(units, units::Money { in - out }), line ? money(units, units::Money { -*line }) : std::u16string(kDash) }, { -static_cast<f64>(p), static_cast<f64>(in), static_cast<f64>(out), static_cast<f64>(in - out), line ? std::optional(static_cast<f64>(-*line)) : std::nullopt }, p });
+                const std::optional<i64> line = ledger_value(&period, &kLedger[pick]);
+                page->rows.push_back({ { ledger_month(strings, now, p), money(units, units::Money { in }), money(units, units::Money { out }), money(units, units::Money { in - out }), line ? money(units, units::Money { -*line }) : std::u16string(kDash) }, { -static_cast<f64>(p), static_cast<f64>(in), static_cast<f64>(out), static_cast<f64>(in - out), line ? std::optional(static_cast<f64>(-*line)) : std::nullopt }, p });
             }
         }
 
-        void finance_loan(ManagementPage& page, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
+        void finance_loan(ManagementPage* page, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
-            const save::model::Finance* m = f.park != nullptr && f.park->has_finance ? &f.park->finance : nullptr;
-            const auto line = [&](std::string_view key, std::u16string value) { page.lines.push_back({ text(strings, key), std::move(value), false, std::string(key) }); };
-            if (m == nullptr || f.state == nullptr)
+            const save::model::Finance* m = f->park != nullptr && f->park->has_finance ? &f->park->finance : nullptr;
+            const auto line = [&](std::string_view key, std::u16string value) { page->lines.push_back({ text(strings, key), std::move(value), false, std::string(key) }); };
+            if (m == nullptr || f->state == nullptr)
             {
-                page.note = text(strings, kNotRead);
+                page->note = text(strings, kNotRead);
                 return;
             }
             constexpr auto kWeeksPerMonth = static_cast<i64>(save::model::GameClock::kUnitsPerMonth / save::model::GameClock::kUnitsPerWeek);
-            const units::Money loan = f.state->loan;
+            const units::Money loan = f->state->loan;
             const units::Money weekly = simulation::park::weekly_interest(loan, m->interest_rate_percent);
             line("FinancialSummary_Loan", money(units, loan));
             line("FinancialSummary_MaxLoan", money(units, { m->max_loan }));
@@ -611,27 +611,27 @@ namespace rct3::ui::screens::management
             line("Rct3pp_Loan_MonthlyInterest", money(units, { kWeeksPerMonth * weekly.value }));
             // The cash ahead: last month's profit as if it had paid no interest, less a month of it on this loan.
             // shortcut: one month's profit stands for every month ahead; average the months kept if it swings.
-            const std::optional<i64> month = m->ledger.size() > 1 && f.state->cash ? std::optional(-m->ledger[1].raw_sum() + m->ledger[1].loan_interest - kWeeksPerMonth * weekly.value) : std::nullopt;
+            const std::optional<i64> month = m->ledger.size() > 1 && f->state->cash ? std::optional(-m->ledger[1].raw_sum() + m->ledger[1].loan_interest - kWeeksPerMonth * weekly.value) : std::nullopt;
             for (const auto& [key, months] : { std::pair { "Rct3pp_Loan_In1", 1 }, { "Rct3pp_Loan_In2", 2 }, { "Rct3pp_Loan_In3", 3 }, { "Rct3pp_Loan_In6", 6 } })
-                line(key, month ? money(units, *f.state->cash + units::Money { months * *month }) : std::u16string(kDash));
-            const bool movable = f.state->cash.has_value() && m->max_loan > 0;
-            page.controls.push_back({ .id = kLoanControl, .name = "FinancialSummary_Loan", .kind = info::InfoControlKind::Bar, .label = text(strings, "FinancialSummary_Loan"), .value = static_cast<i32>(loan.value), .maximum = static_cast<i32>(m->max_loan), .step = static_cast<i32>(simulation::park::kLoanStep.value), .shown = money(units, loan), .enabled = movable, .help = text(strings, "Rct3pp_Loan_BarHelp") });
-            page.note = text(strings, "Rct3pp_Loan_Note");
+                line(key, month ? money(units, *f->state->cash + units::Money { months * *month }) : std::u16string(kDash));
+            const bool movable = f->state->cash.has_value() && m->max_loan > 0;
+            page->controls.push_back({ .id = kLoanControl, .name = "FinancialSummary_Loan", .kind = info::InfoControlKind::Bar, .label = text(strings, "FinancialSummary_Loan"), .value = static_cast<i32>(loan.value), .maximum = static_cast<i32>(m->max_loan), .step = static_cast<i32>(simulation::park::kLoanStep.value), .shown = money(units, loan), .enabled = movable, .help = text(strings, "Rct3pp_Loan_BarHelp") });
+            page->note = text(strings, "Rct3pp_Loan_Note");
         }
 
-        void finance_attractions(ManagementPage& page, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
+        void finance_attractions(ManagementPage* page, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
-            page.columns = {
+            page->columns = {
                 { text(strings, "AttractionListDialogName"), 0, Align::Start, true },
                 { text(strings, "AttractionCustomersDialogLabel_TotalCustomers"), 128, Align::End, true },
                 { text(strings, kRunningCost), 150, Align::End, true },
                 { text(strings, "AttractionFinancesDialogLabel_TotalProfit"), 110, Align::End, true },
             };
-            page.sort = 3;
-            page.sort_descending = true; // The best earners first
-            if (f.rides == nullptr)
+            page->sort = 3;
+            page->sort_descending = true; // The best earners first
+            if (f->rides == nullptr)
             {
-                page.note = text(strings, kNotRead);
+                page->note = text(strings, kNotRead);
                 return;
             }
             // shortcut: the running costs charged since the park was opened are not taken off each attraction's profit,
@@ -639,105 +639,108 @@ namespace rct3::ui::screens::management
             const auto add = [&](const save::model::AttractionCommon& a, ManagementRow ref) {
                 if (a.demolished)
                     return;
-                const AttractionTakings now = f.takings ? f.takings(a.id) : AttractionTakings { };
+                const AttractionTakings now = f->takings ? f->takings(a.id) : AttractionTakings { };
                 const i64 guests = a.total_guests + now.customers;
                 const units::Money profit = a.total_profit + now.income;
-                page.rows.push_back({ { info::attraction_name(a, strings), whole(guests), money(units, a.running_cost), money(units, profit) }, { std::nullopt, static_cast<f64>(guests), static_cast<f64>(a.running_cost.value), static_cast<f64>(profit.value) }, management_row_id(ref) });
+                page->rows.push_back({ { info::attraction_name(&a, strings), whole(guests), money(units, a.running_cost), money(units, profit) }, { std::nullopt, static_cast<f64>(guests), static_cast<f64>(a.running_cost.value), static_cast<f64>(profit.value) }, management_row_id(ref) });
             };
-            for (usize i = 0; i < f.rides->rides.size(); ++i)
-                add(f.rides->rides[i].base, { ManagementRow::Kind::Ride, i });
-            for (usize i = 0; i < f.rides->stalls.size(); ++i)
-                add(f.rides->stalls[i].base, { ManagementRow::Kind::Stall, i });
+            for (usize i = 0; i < f->rides->rides.size(); ++i)
+                add(f->rides->rides[i].base, { ManagementRow::Kind::Ride, i });
+            for (usize i = 0; i < f->rides->stalls.size(); ++i)
+                add(f->rides->stalls[i].base, { ManagementRow::Kind::Stall, i });
         }
 
-        void finance_graphs(ManagementPage& page, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
+        void finance_graphs(ManagementPage* page, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
-            if (f.park == nullptr)
+            if (f->park == nullptr)
             {
-                page.note = text(strings, kNotRead);
+                page->note = text(strings, kNotRead);
                 return;
             }
-            const save::model::Finance& m = f.park->finance;
-            add_series(page, strings, units, "Graph_CashLessLoan", m.cash_less_loan, Figure::Money);
-            add_series(page, strings, units, "Graph_ParkValue", m.park_value, Figure::Money);
-            add_series(page, strings, units, "Graph_WeeklyProfit", m.weekly_profit, Figure::Money);
-            add_series(page, strings, units, "Graph_CompanyValue", m.company_value, Figure::Money);
-            add_series(page, strings, units, "Graph_Income", m.income, Figure::Money);
-            add_series(page, strings, units, "Graph_MoneySpent", m.expenditure, Figure::Money);
-            if (page.graph.empty())
-                page.note = text(strings, kNotRead);
-            month_ticks(page, strings, f.state);
+            const save::model::Finance& m = f->park->finance;
+            add_series(page, strings, units, "Graph_CashLessLoan", &m.cash_less_loan, Figure::Money);
+            add_series(page, strings, units, "Graph_ParkValue", &m.park_value, Figure::Money);
+            add_series(page, strings, units, "Graph_WeeklyProfit", &m.weekly_profit, Figure::Money);
+            add_series(page, strings, units, "Graph_CompanyValue", &m.company_value, Figure::Money);
+            add_series(page, strings, units, "Graph_Income", &m.income, Figure::Money);
+            add_series(page, strings, units, "Graph_MoneySpent", &m.expenditure, Figure::Money);
+            if (page->graph.empty())
+                page->note = text(strings, kNotRead);
+            month_ticks(page, strings, f->state);
         }
 
         // ----- guests -----
 
-        std::vector<usize> guests_in_park(const ManagementFacts& f)
+        std::vector<usize> guests_in_park(const ManagementFacts* f)
         {
             std::vector<usize> out;
-            if (f.people == nullptr)
+            if (f->people == nullptr)
                 return out;
-            for (usize i = 0; i < f.people->guests.size(); ++i)
+            for (usize i = 0; i < f->people->guests.size(); ++i)
             {
-                if (f.people->guests[i].in_park)
+                if (f->people->guests[i].in_park)
                     out.push_back(i);
             }
             return out;
         }
 
-        void guest_list(ManagementPage& page, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
+        void guest_list(ManagementPage* page, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
-            page.columns = {
+            page->columns = {
                 { text(strings, "AttractionListDialogName"), 0, Align::Start, true },
                 { text(strings, "AttractionListDialogParameterStatus"), 0, Align::Start, true },
                 { text(strings, "StaffWindow_SortBy_Happiness"), 70, Align::End, true },
                 { text(strings, "GuestDetails_CashHelp"), 70, Align::End, true },
             };
-            page.sort = 0;
+            page->sort = 0;
             for (const usize i : guests_in_park(f))
             {
-                const save::model::Guest& g = f.people->guests[i];
-                const info::PersonFacts facts = guest_facts(f, g);
-                page.rows.push_back({ { info::person_name(facts, strings), info::person_doing(facts, strings), share(g.mood_now.happiness), money(units, units::Money { g.cash.current }) }, { std::nullopt, std::nullopt, g.mood_now.happiness, static_cast<f64>(g.cash.current) }, management_row_id({ ManagementRow::Kind::Guest, i }), mood_icon(happiness_mood(g.mood_now.happiness)) });
+                const save::model::Guest& g = f->people->guests[i];
+                const info::PersonFacts facts = guest_facts(f, &g);
+                page->rows.push_back({ { info::person_name(&facts, strings), info::person_doing(&facts, strings), share(g.mood_now.happiness), money(units, units::Money { g.cash.current }) }, { std::nullopt, std::nullopt, g.mood_now.happiness, static_cast<f64>(g.cash.current) }, management_row_id({ ManagementRow::Kind::Guest, i }), mood_icon(happiness_mood(g.mood_now.happiness)) });
             }
         }
 
-        void guest_summary(ManagementPage& page, const ManagementFacts& f, const StringTable& strings)
+        void guest_summary(ManagementPage* page, const ManagementFacts* f, const StringTable* strings)
         {
-            page.columns = {
+            page->columns = {
                 { text(strings, "AttractionListDialogParameterStatus"), 0, Align::Start, true },
                 { text(strings, kCount), 70, Align::End, true },
             };
-            page.sort = 1;
-            page.sort_descending = true;
+            page->sort = 1;
+            page->sort_descending = true;
             std::map<std::u16string, usize> counts;
             for (const usize i : guests_in_park(f))
-                ++counts[info::person_doing(guest_facts(f, f.people->guests[i]), strings)];
+            {
+                const info::PersonFacts facts = guest_facts(f, &f->people->guests[i]);
+                ++counts[info::person_doing(&facts, strings)];
+            }
             usize n = 0;
             for (const auto& [doing, count] : counts)
             {
                 const auto c = static_cast<f64>(count);
-                page.rows.push_back({ { doing.empty() ? std::u16string(kDash) : doing, whole(static_cast<i64>(count)) }, { std::nullopt, c }, management_row_id({ ManagementRow::Kind::None, n++ }) });
+                page->rows.push_back({ { doing.empty() ? std::u16string(kDash) : doing, whole(static_cast<i64>(count)) }, { std::nullopt, c }, management_row_id({ ManagementRow::Kind::None, n++ }) });
             }
         }
 
-        void guest_stats(ManagementPage& page, const ManagementFacts& f, const StringTable& strings)
+        void guest_stats(ManagementPage* page, const ManagementFacts* f, const StringTable* strings)
         {
             const std::vector<usize> in_park = guests_in_park(f);
-            const auto line = [&](std::string_view key, std::u16string value) { page.lines.push_back({ text(strings, key), std::move(value), false, std::string(key) }); };
-            if (f.people == nullptr)
+            const auto line = [&](std::string_view key, std::u16string value) { page->lines.push_back({ text(strings, key), std::move(value), false, std::string(key) }); };
+            if (f->people == nullptr)
             {
                 line("GuestStats_NumGuests", std::u16string(kDash));
                 line("GuestStats_NumGroups", std::u16string(kDash));
                 return;
             }
             line("GuestStats_NumGuests", whole(static_cast<i64>(in_park.size())));
-            line("GuestStats_NumGroups", whole(static_cast<i64>(f.people->groups.size())));
+            line("GuestStats_NumGroups", whole(static_cast<i64>(f->people->groups.size())));
             const auto average = [&](std::string_view key, auto value) {
                 f32 sum = 0;
                 usize n = 0;
                 for (const usize i : in_park)
                 {
-                    if (const std::optional<f32> v = value(f.people->guests[i]))
+                    if (const std::optional<f32> v = value(f->people->guests[i]))
                     {
                         sum += *v;
                         ++n;
@@ -752,39 +755,39 @@ namespace rct3::ui::screens::management
             average("GuestStats_AverageToilet", [](const save::model::Guest& g) { return std::optional(g.needs.toilet); });
             average("GuestStats_AverageNausea", [](const save::model::Guest& g) { return std::optional(g.mood_now.nausea); });
             average("GuestStats_AverageSunburn", [](const save::model::Guest& g) { return g.mood_now.sunburn; });
-            page.lines.push_back({ text(strings, "GuestStats_GroupsOfType"), { }, false, "GuestStats_GroupsOfType" });
+            page->lines.push_back({ text(strings, "GuestStats_GroupsOfType"), { }, false, "GuestStats_GroupsOfType" });
             std::array<i64, kGroupTypes.size()> types { };
-            for (const save::model::GuestGroup& g : f.people->groups)
+            for (const save::model::GuestGroup& g : f->people->groups)
             {
                 if (g.group_type >= 0 && static_cast<usize>(g.group_type) < types.size())
                     ++types.at(static_cast<usize>(g.group_type));
             }
             for (usize t = 0; t < types.size(); ++t)
-                page.lines.push_back({ text(strings, kGroupTypes.at(t)), whole(types.at(t)), true, std::string(kGroupTypes.at(t)) });
+                page->lines.push_back({ text(strings, kGroupTypes.at(t)), whole(types.at(t)), true, std::string(kGroupTypes.at(t)) });
         }
 
-        void guest_families(ManagementPage& page, const ManagementFacts& f, const StringTable& strings)
+        void guest_families(ManagementPage* page, const ManagementFacts* f, const StringTable* strings)
         {
-            page.columns = {
+            page->columns = {
                 { text(strings, kLeader), 0, Align::Start, true },
                 { text(strings, kMembers), 0, Align::Start, false },
                 { text(strings, kCount), 50, Align::End, true },
             };
-            page.note = text(strings, kFamiliesNote);
-            page.buttons = {
+            page->note = text(strings, kFamiliesNote);
+            page->buttons = {
                 stub("AvatarEditor_AvatarCreateIcon", { }, text(strings, "AvatarEditor_TT_AvatarCreate")), stub("AvatarEditor_AvatarSaveIcon", { }, text(strings, "AvatarEditor_TT_AvatarSave")), stub("AvatarEditor_AvatarDeleteIcon", { }, text(strings, "AvatarEditor_TT_AvatarDelete")),
                 stub("AvatarEditor_MemberCreateIcon", { }, text(strings, "AvatarEditor_TT_MemberCreate")), stub("AvatarEditor_MemberEditIcon", { }, text(strings, "AvatarEditor_TT_MemberEdit")), stub("AvatarEditor_MemberDeleteIcon", { }, text(strings, "AvatarEditor_TT_MemberDelete")),
             };
-            if (f.people == nullptr)
+            if (f->people == nullptr)
                 return;
             std::unordered_map<save::model::PeopleObjectId, usize> by_id;
-            for (usize i = 0; i < f.people->guests.size(); ++i)
-                by_id.emplace(f.people->guests[i].person.id, i);
+            for (usize i = 0; i < f->people->guests.size(); ++i)
+                by_id.emplace(f->people->guests[i].person.id, i);
             const auto name_of = [&](save::model::PeopleRef ref) -> std::optional<usize> {
                 const auto it = by_id.find(ref.id);
                 return ref && it != by_id.end() ? std::optional(it->second) : std::nullopt;
             };
-            for (const save::model::GuestGroup& g : f.people->groups)
+            for (const save::model::GuestGroup& g : f->people->groups)
             {
                 if (g.group_type != kFamilyGroup && !g.avatar)
                     continue;
@@ -798,11 +801,13 @@ namespace rct3::ui::screens::management
                         continue;
                     if (!members.empty())
                         members += u", ";
-                    members += info::person_name(guest_facts(f, f.people->guests[*member]), strings);
+                    const auto person_facts_2 = guest_facts(f, &f->people->guests[*member]);
+                    members += info::person_name(&person_facts_2, strings);
                     ++count;
                 }
-                const std::u16string leader_name = leader ? info::person_name(guest_facts(f, f.people->guests[*leader]), strings) : std::u16string(kDash);
-                page.rows.push_back({ { leader_name, members, whole(static_cast<i64>(count)) }, { std::nullopt, std::nullopt, static_cast<f64>(count) }, leader ? management_row_id({ ManagementRow::Kind::Guest, *leader }) : management_row_id({ ManagementRow::Kind::None, page.rows.size() }) });
+                const auto person_facts_3 = guest_facts(f, &f->people->guests[*leader]);
+                const std::u16string leader_name = leader ? info::person_name(&person_facts_3, strings) : std::u16string(kDash);
+                page->rows.push_back({ { leader_name, members, whole(static_cast<i64>(count)) }, { std::nullopt, std::nullopt, static_cast<f64>(count) }, leader ? management_row_id({ ManagementRow::Kind::Guest, *leader }) : management_row_id({ ManagementRow::Kind::None, page->rows.size() }) });
             }
         }
 
@@ -813,10 +818,10 @@ namespace rct3::ui::screens::management
             return ascii(std::format("{} %", std::lround(value)));
         }
 
-        void attraction_list(ManagementPage& page, AttractionListTab tab, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
+        void attraction_list(ManagementPage* page, AttractionListTab tab, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
             const bool rides = tab == AttractionListTab::Rides;
-            page.columns = {
+            page->columns = {
                 { text(strings, "AttractionListDialogName"), 0, Align::Start, true },
                 { text(strings, "AttractionListDialogParameterStatus"), 76, Align::Start, true },
                 { text(strings, "AttractionListDialogParameterPopularity"), 76, Align::End, true },
@@ -824,23 +829,23 @@ namespace rct3::ui::screens::management
             };
             if (rides)
             {
-                page.columns.push_back({ text(strings, "AttractionListDialogParameterQueueLength"), 100, Align::End, true });
-                page.columns.push_back({ text(strings, "AttractionListDialogParameterQueueTime"), 82, Align::End, true });
-                page.columns.push_back({ text(strings, "AttractionListDialogParameterReliability"), 78, Align::End, true });
-                page.columns.push_back({ text(strings, "AttractionListDialogParameterDownTime"), 76, Align::End, true });
+                page->columns.push_back({ text(strings, "AttractionListDialogParameterQueueLength"), 100, Align::End, true });
+                page->columns.push_back({ text(strings, "AttractionListDialogParameterQueueTime"), 82, Align::End, true });
+                page->columns.push_back({ text(strings, "AttractionListDialogParameterReliability"), 78, Align::End, true });
+                page->columns.push_back({ text(strings, "AttractionListDialogParameterDownTime"), 76, Align::End, true });
             }
             else
             {
-                page.columns.push_back({ text(strings, "AttractionCustomersDialogLabel_TotalCustomers"), 112, Align::End, true });
-                page.columns.push_back({ text(strings, "AttractionFinancesDialogLabel_TotalProfit"), 92, Align::End, true });
+                page->columns.push_back({ text(strings, "AttractionCustomersDialogLabel_TotalCustomers"), 112, Align::End, true });
+                page->columns.push_back({ text(strings, "AttractionFinancesDialogLabel_TotalProfit"), 92, Align::End, true });
             }
-            page.sort = 0;
+            page->sort = 0;
             // Fans out open and close, for every attraction the page lists.
-            page.buttons = { { "Attraction_General_OpenClose", { }, text(strings, "TT_AttractionListDialogIconOpenCloseAll"), true, { { "Attraction_Button_Open", text(strings, "TT_AttractionDialogIconOpenButton") }, { "Attraction_Button_Closed", text(strings, "TT_AttractionDialogIconClosedButton") } } } };
-            if (f.rides == nullptr)
+            page->buttons = { { "Attraction_General_OpenClose", { }, text(strings, "TT_AttractionListDialogIconOpenCloseAll"), true, { { "Attraction_Button_Open", text(strings, "TT_AttractionDialogIconOpenButton") }, { "Attraction_Button_Closed", text(strings, "TT_AttractionDialogIconClosedButton") } } } };
+            if (f->rides == nullptr)
                 return;
             const auto common_row = [&](const save::model::AttractionCommon& a, ManagementRow ref) {
-                widgets::TableRow row { { info::attraction_name(a, strings), info::attraction_status(a, strings), whole_percent(a.popularity), whole_percent(a.satisfaction) }, { std::nullopt, std::nullopt, a.popularity, a.satisfaction }, management_row_id(ref) };
+                widgets::TableRow row { { info::attraction_name(&a, strings), info::attraction_status(&a, strings), whole_percent(a.popularity), whole_percent(a.satisfaction) }, { std::nullopt, std::nullopt, a.popularity, a.satisfaction }, management_row_id(ref) };
                 return row;
             };
             const auto others = [&](widgets::TableRow& row, const save::model::AttractionCommon& a) {
@@ -849,9 +854,9 @@ namespace rct3::ui::screens::management
                 row.cells.push_back(money(units, a.total_profit));
                 row.keys.emplace_back(static_cast<f64>(a.total_profit.value));
             };
-            for (usize i = 0; i < f.rides->rides.size(); ++i)
+            for (usize i = 0; i < f->rides->rides.size(); ++i)
             {
-                const save::model::Ride& r = f.rides->rides[i];
+                const save::model::Ride& r = f->rides->rides[i];
                 const bool facility = r.kind == save::model::RideKind::Special || r.kind == save::model::RideKind::Gallery;
                 if ((tab == AttractionListTab::Rides && facility) || (tab == AttractionListTab::Facilities && !facility) || tab == AttractionListTab::Stalls || r.base.demolished)
                     continue;
@@ -877,25 +882,25 @@ namespace rct3::ui::screens::management
                 }
                 else
                     others(row, r.base);
-                page.rows.push_back(std::move(row));
+                page->rows.push_back(std::move(row));
             }
             if (tab != AttractionListTab::Stalls && tab != AttractionListTab::All)
                 return;
-            for (usize i = 0; i < f.rides->stalls.size(); ++i)
+            for (usize i = 0; i < f->rides->stalls.size(); ++i)
             {
-                if (f.rides->stalls[i].base.demolished)
+                if (f->rides->stalls[i].base.demolished)
                     continue;
-                widgets::TableRow row = common_row(f.rides->stalls[i].base, { ManagementRow::Kind::Stall, i });
-                others(row, f.rides->stalls[i].base);
-                page.rows.push_back(std::move(row));
+                widgets::TableRow row = common_row(f->rides->stalls[i].base, { ManagementRow::Kind::Stall, i });
+                others(row, f->rides->stalls[i].base);
+                page->rows.push_back(std::move(row));
             }
         }
 
         // ----- objectives -----
 
-        std::u16string condition_target(const save::model::Condition& c, const info::InfoUnits& units)
+        std::u16string condition_target(const save::model::Condition* c, const info::InfoUnits* units)
         {
-            return c.value && c.kind != save::model::ConditionKind::RepayLoan ? goal_figure(&c, *c.value, &units) : std::u16string(kDash);
+            return c->value && c->kind != save::model::ConditionKind::RepayLoan ? goal_figure(c, *c->value, units) : std::u16string(kDash);
         }
 
         /// A goal's lines, on the objectives page and the challenges page alike: what is asked with whether it has
@@ -909,11 +914,11 @@ namespace rct3::ui::screens::management
             const std::optional<simulation::GoalReading> reading = place < f->goals.size() ? std::optional(f->goals[place]) : std::nullopt;
             std::u16string met(kDash);
             if (c->completed)
-                met = text(*strings, "Objectives_Completed");
+                met = text(strings, "Objectives_Completed");
             else if (!simulation::judged(c->kind))
-                met = text(*strings, kNotSimulated);
+                met = text(strings, kNotSimulated);
             else if (reading)
-                met = text(*strings, reading->met ? kGoalMet : kGoalNotMet);
+                met = text(strings, reading->met ? kGoalMet : kGoalNotMet);
             const std::string key(simulation::condition_name(c->kind));
             page->lines.push_back({ .label = goal.asked, .value = std::move(met), .name = key });
             for (const std::u16string& detail : goal.details)
@@ -922,16 +927,16 @@ namespace rct3::ui::screens::management
             if (c->completed || !reading)
                 return;
             if (reading->now)
-                page->lines.push_back({ text(*strings, kGoalNow), goal_figure(c, *reading->now, units) });
+                page->lines.push_back({ text(strings, kGoalNow), goal_figure(c, *reading->now, units) });
             if (c->months_to_hold > 0 && f->state != nullptr && reading->met)
-                page->lines.push_back({ text(*strings, kGoalHeld), ascii(std::format("{:.1f}", simulation::months_held(*c, f->state->time))) });
+                page->lines.push_back({ text(strings, kGoalHeld), ascii(std::format("{:.1f}", simulation::months_held(*c, f->state->time))) });
         }
 
         void objectives(ManagementPage* page, usize difficulty, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
             if (f->park == nullptr)
             {
-                page->note = text(*strings, kNotRead);
+                page->note = text(strings, kNotRead);
                 return;
             }
             const save::model::ObjectiveSet& set = f->park->objectives;
@@ -939,117 +944,117 @@ namespace rct3::ui::screens::management
             const auto objective = std::ranges::find_if(set.objectives, [&](const save::model::Objective& o) { return o.difficulty == level && o.objective_id == 0; });
             std::u16string state(kDash);
             if (objective != set.objectives.end() && objective->success)
-                state = text(*strings, "Objectives_Completed");
-            page->lines.push_back({ text(*strings, "AttractionListDialogParameterStatus"), state, false, "AttractionListDialogParameterStatus" });
+                state = text(strings, "Objectives_Completed");
+            page->lines.push_back({ text(strings, "AttractionListDialogParameterStatus"), state, false, "AttractionListDialogParameterStatus" });
             const bool prize = objective != set.objectives.end() && objective->prize_id > 0 && objective->prize_id < simulation::kApprenticePrize;
-            page->lines.push_back({ text(*strings, "Objectives_Prize"), prize ? text(*strings, simulation::prize_name(objective->prize_id)) : std::u16string(kDash), false, "Objectives_Prize" });
+            page->lines.push_back({ text(strings, "Objectives_Prize"), prize ? text(strings, simulation::prize_name(objective->prize_id)) : std::u16string(kDash), false, "Objectives_Prize" });
             const std::vector<const save::model::Condition*> conditions = set.conditions_for(level, 0);
             if (conditions.empty())
-                page->note = text(*strings, kNotRead);
+                page->note = text(strings, kNotRead);
             for (const save::model::Condition* c : conditions)
                 goal_lines(page, c, f, strings, units);
-            if (const std::u16string goal = text(*strings, f->park->park.objective_text); !goal.empty() && page->note.empty())
+            if (const std::u16string goal = text(strings, f->park->park.objective_text); !goal.empty() && page->note.empty())
                 page->note = goal;
         }
 
         // ----- research -----
 
-        void research(ManagementPage& page, usize tab, const ManagementFacts& f, const StringTable& strings, const info::InfoUnits& units)
+        void research(ManagementPage* page, usize tab, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
-            if (f.research == nullptr)
+            if (f->research == nullptr)
             {
-                page.note = text(strings, kNotRead);
+                page->note = text(strings, kNotRead);
                 return;
             }
-            const simulation::Research& r = *f.research;
+            const simulation::Research& r = *f->research;
             const auto name = [&](u64 id) {
-                const std::u16string named = f.research_name ? text(strings, f.research_name(id)) : std::u16string { };
+                const std::u16string named = f->research_name ? text(strings, f->research_name(id)) : std::u16string { };
                 return named.empty() ? std::u16string(kDash) : named;
             };
             // A row is told by its item's place in the park's content, which stays put while the park is open.
             const auto row_id = [&](u64 id) {
-                const std::span<const save::model::AssetRequirement> entries = f.park != nullptr ? std::span(f.park->content.entries) : std::span<const save::model::AssetRequirement> { };
+                const std::span<const save::model::AssetRequirement> entries = f->park != nullptr ? std::span(f->park->content.entries) : std::span<const save::model::AssetRequirement> { };
                 return management_row_id({ ManagementRow::Kind::None, static_cast<usize>(std::ranges::find(entries, id, &save::model::AssetRequirement::id) - entries.begin()) });
             };
 
             if (tab == kInventedTab)
             {
                 // What was invented since the park file was made, newest first.
-                page.columns = {
+                page->columns = {
                     { text(strings, "AttractionListDialogName"), 0, Align::Start, true },
                     { text(strings, "Research_TT_InventedOn"), 110, Align::Start, true },
                 };
                 for (usize i = 0; i < r.invented.size(); ++i)
                 {
                     const f32 at = i < r.invented_at.size() ? r.invented_at[i] : 0;
-                    const save::model::CalendarDate date = save::model::GameClock::date_at(at, f.zero_time);
-                    page.rows.push_back({ { name(r.invented[i]), i < r.invented_at.size() ? date_text(strings, date.day, date.month, static_cast<i32>(date.year + 1)) : std::u16string(kDash) }, { std::nullopt, static_cast<f64>(i) }, row_id(r.invented[i]) });
+                    const save::model::CalendarDate date = save::model::GameClock::date_at(at, f->zero_time);
+                    page->rows.push_back({ { name(r.invented[i]), i < r.invented_at.size() ? date_text(strings, date.day, date.month, static_cast<i32>(date.year + 1)) : std::u16string(kDash) }, { std::nullopt, static_cast<f64>(i) }, row_id(r.invented[i]) });
                 }
-                page.sort = 1;
-                page.sort_descending = true;
+                page->sort = 1;
+                page->sort_descending = true;
                 if (r.invented.empty())
-                    page.note = text(strings, kNothingYet);
+                    page->note = text(strings, kNothingYet);
                 return;
             }
             // What is under way, how far it has got and about how long it has to go at this budget, or that nothing is
             // left.
-            const auto progress = f.research_left ? simulation::research_progress(r, *f.research_left) : std::nullopt;
-            const bool done = f.research_left && f.research_left->empty();
-            page.lines.push_back({ text(strings, r.focus ? kFocused : kResearching), done ? text(strings, kNothingLeft) : progress ? name(progress->id) : std::u16string(kDash), false, std::string(kResearching) });
+            const auto progress = f->research_left ? simulation::research_progress(r, *f->research_left) : std::nullopt;
+            const bool done = f->research_left && f->research_left->empty();
+            page->lines.push_back({ text(strings, r.focus ? kFocused : kResearching), done ? text(strings, kNothingLeft) : progress ? name(progress->id) : std::u16string(kDash), false, std::string(kResearching) });
             if (progress && !done)
             {
                 std::u16string left = progress->months ? text(strings, *progress->months == 1 ? kMonthLeft : kMonthsLeft) : std::u16string(kDash);
                 if (const auto at = left.find(u'#'); at != std::u16string::npos)
                     left.replace(at, 1, whole(*progress->months));
-                page.lines.push_back({ .label = std::move(left), .value = share(progress->done), .name = std::string(kMonthsLeft), .bar = progress->done });
+                page->lines.push_back({ .label = std::move(left), .value = share(progress->done), .name = std::string(kMonthsLeft), .bar = progress->done });
             }
 
             if (tab == kComingTab)
             {
                 // The cheapest few of each area, which the player may focus research on at a higher cost.
-                page.columns = {
+                page->columns = {
                     { text(strings, "AttractionListDialogName"), 0, Align::Start, true },
                     { text(strings, "Rct3pp_Research_Area"), 130, Align::Start, true },
                     { text(strings, "Rct3pp_Research_Cost"), 60, Align::End, true },
                 };
-                const std::vector<simulation::ResearchItem> coming = f.research_left ? simulation::research_preview(r, *f.research_left, kComingPerArea) : std::vector<simulation::ResearchItem> { };
+                const std::vector<simulation::ResearchItem> coming = f->research_left ? simulation::research_preview(r, *f->research_left, kComingPerArea) : std::vector<simulation::ResearchItem> { };
                 for (const simulation::ResearchItem& i : coming)
-                    page.rows.push_back({ { name(i.id), text(strings, kResearchAreas.at(static_cast<usize>(i.area))), money(units, i.cost) }, { std::nullopt, static_cast<f64>(i.area), static_cast<f64>(i.cost.value) }, row_id(i.id) });
-                const auto picked = std::ranges::find(coming, f.research_pick, [](const simulation::ResearchItem& i) { return std::optional(i.id); });
+                    page->rows.push_back({ { name(i.id), text(strings, kResearchAreas.at(static_cast<usize>(i.area))), money(units, i.cost) }, { std::nullopt, static_cast<f64>(i.area), static_cast<f64>(i.cost.value) }, row_id(i.id) });
+                const auto picked = std::ranges::find(coming, f->research_pick, [](const simulation::ResearchItem& i) { return std::optional(i.id); });
                 std::u16string focus = text(strings, kFocus);
                 if (const auto at = focus.find(u"%AMOUNT%"); at != std::u16string::npos)
                     focus.replace(at, 8, picked != coming.end() ? money(units, simulation::research_cost(*picked, true)) : std::u16string(kDash));
-                page.buttons.push_back({ .text = std::move(focus), .enabled = picked != coming.end(), .key = std::string(kFocus) });
-                page.buttons.push_back({ .text = text(strings, kUnfocus), .enabled = r.focus.has_value(), .key = std::string(kUnfocus) });
+                page->buttons.push_back({ .text = std::move(focus), .enabled = picked != coming.end(), .key = std::string(kFocus) });
+                page->buttons.push_back({ .text = text(strings, kUnfocus), .enabled = r.focus.has_value(), .key = std::string(kUnfocus) });
                 if (done)
-                    page.note = text(strings, kNothingLeft);
+                    page->note = text(strings, kNothingLeft);
                 return;
             }
 
-            page.controls.push_back({ .id = kResearchBudgetControl, .name = "Research_Label_Budget", .kind = info::InfoControlKind::Number, .label = text(strings, "Research_Label_Budget"), .value = static_cast<i32>(std::clamp<i64>(r.budget.value, 0, kMostResearchBudget)), .maximum = kMostResearchBudget, .step = kResearchBudgetStep, .shown = money(units, r.budget), .help = text(strings, "Research_TT_AdjustBudget") });
-            page.controls.push_back({ .id = -1, .name = "Research_Label_TechTree", .kind = info::InfoControlKind::Words, .label = text(strings, "Research_Label_TechTree") });
+            page->controls.push_back({ .id = kResearchBudgetControl, .name = "Research_Label_Budget", .kind = info::InfoControlKind::Number, .label = text(strings, "Research_Label_Budget"), .value = static_cast<i32>(std::clamp<i64>(r.budget.value, 0, kMostResearchBudget)), .maximum = kMostResearchBudget, .step = kResearchBudgetStep, .shown = money(units, r.budget), .help = text(strings, "Research_TT_AdjustBudget") });
+            page->controls.push_back({ .id = -1, .name = "Research_Label_TechTree", .kind = info::InfoControlKind::Words, .label = text(strings, "Research_Label_TechTree") });
             // The areas the park keeps a priority for, and any other that has something left to invent.
             for (usize i = 0; i < kResearchAreas.size(); ++i)
             {
-                const bool left = f.research_left && std::ranges::any_of(*f.research_left, [&](const simulation::ResearchItem& item) { return static_cast<usize>(item.area) == i; });
+                const bool left = f->research_left && std::ranges::any_of(*f->research_left, [&](const simulation::ResearchItem& item) { return static_cast<usize>(item.area) == i; });
                 if (i >= r.priorities.size() && !left)
                     continue;
                 const f32 priority = i < r.priorities.size() ? std::clamp(r.priorities[i], 0.0f, 1.0f) : 1.0f;
-                page.controls.push_back({ .id = kFirstPriorityControl + static_cast<i32>(i), .name = std::string(kResearchAreas.at(i)), .kind = info::InfoControlKind::Bar, .label = text(strings, kResearchAreas.at(i)), .value = static_cast<i32>(std::lround(priority * 100)), .maximum = 100, .shown = share(priority), .help = text(strings, "Research_TT_PriorityBar") });
+                page->controls.push_back({ .id = kFirstPriorityControl + static_cast<i32>(i), .name = std::string(kResearchAreas.at(i)), .kind = info::InfoControlKind::Bar, .label = text(strings, kResearchAreas.at(i)), .value = static_cast<i32>(std::lround(priority * 100)), .maximum = 100, .shown = share(priority), .help = text(strings, "Research_TT_PriorityBar") });
             }
         }
 
         // ----- challenges -----
 
         /// A challenge's text by `key`, whatever the case of the key's letters (the files spell some differently).
-        std::u16string challenge_key_text(const StringTable& strings, std::string_view key)
+        std::u16string challenge_key_text(const StringTable* strings, std::string_view key)
         {
-            const std::u16string_view found = strings.get_ignoring_case(key);
+            const std::u16string_view found = strings->get_ignoring_case(key);
             return found.empty() ? strings::to_utf16(key) : std::u16string(found);
         }
 
         /// Whole days, as "# days".
-        std::u16string days(i64 n, const StringTable& strings)
+        std::u16string days(i64 n, const StringTable* strings)
         {
             std::u16string shown = text(strings, n == 1 ? "OneDay" : "ManyDays");
             if (const auto at = shown.find(u'#'); at != std::u16string::npos)
@@ -1061,7 +1066,7 @@ namespace rct3::ui::screens::management
         {
             if (f->park == nullptr)
             {
-                page->note = text(*strings, kNotRead);
+                page->note = text(strings, kNotRead);
                 return;
             }
             // The challenge running, how long it has left, and each of its goals as the objectives page shows one.
@@ -1069,64 +1074,64 @@ namespace rct3::ui::screens::management
             const auto running = std::ranges::find(set.challenges, save::model::ChallengeState::Running, &save::model::Challenge::state);
             if (running == set.challenges.end())
             {
-                page->note = text(*strings, "ChallengeWindow_NoChallenge");
+                page->note = text(strings, "ChallengeWindow_NoChallenge");
                 return;
             }
             const save::model::Challenge& c = *running;
-            page->lines.push_back({ text(*strings, "ChallengeWindow_CurrentChallenge"), challenge_key_text(*strings, c.name_key), false, "ChallengeWindow_CurrentChallenge" });
-            page->lines.push_back({ text(*strings, "ChallengeWindow_TimeLimit"), days(std::lround(c.time_limit), *strings), false, "ChallengeWindow_TimeLimit" });
-            page->lines.push_back({ text(*strings, "ChallengeWindow_TimeRemaining"), days(std::max<i64>(0, static_cast<i64>(std::ceil(c.time_remaining / simulation::kChallengeDay))), *strings), false, "ChallengeWindow_TimeRemaining" });
+            page->lines.push_back({ text(strings, "ChallengeWindow_CurrentChallenge"), challenge_key_text(strings, c.name_key), false, "ChallengeWindow_CurrentChallenge" });
+            page->lines.push_back({ text(strings, "ChallengeWindow_TimeLimit"), days(std::lround(c.time_limit), strings), false, "ChallengeWindow_TimeLimit" });
+            page->lines.push_back({ text(strings, "ChallengeWindow_TimeRemaining"), days(std::max<i64>(0, static_cast<i64>(std::ceil(c.time_remaining / simulation::kChallengeDay))), strings), false, "ChallengeWindow_TimeRemaining" });
             for (const save::model::Condition& g : set.conditions)
                 if (g.challenge == c.challenge_id)
                     goal_lines(page, &g, f, strings, units);
-            page->note = challenge_text(set, static_cast<usize>(running - set.challenges.begin()), *strings, *units);
+            page->note = challenge_text(&set, static_cast<usize>(running - set.challenges.begin()), strings, units);
         }
     } // namespace
 
-    std::u16string park_name(const save::model::Park& park, const StringTable& strings)
+    std::u16string park_name(const save::model::Park* park, const StringTable* strings)
     {
-        if (const auto found = strings.get(park.name); !park.name.empty() && !found.empty())
+        if (const auto found = strings->get(park->name); !park->name.empty() && !found.empty())
             return std::u16string(found);
         // A sandbox's scenario is named by its own text.
-        const std::string_view key = park.scenario_name == "#SANDBOX#" ? std::string_view("SandboxScenario_Name") : std::string_view(park.scenario_name);
-        const auto found = strings.get(key);
-        const std::u16string scenario = !key.empty() && !found.empty() ? std::u16string(found) : strings::to_utf16(park.scenario_name);
-        if (park.name.empty())
+        const std::string_view key = park->scenario_name == "#SANDBOX#" ? std::string_view("SandboxScenario_Name") : std::string_view(park->scenario_name);
+        const auto found = strings->get(key);
+        const std::u16string scenario = !key.empty() && !found.empty() ? std::u16string(found) : strings::to_utf16(park->scenario_name);
+        if (park->name.empty())
             return scenario.empty() ? std::u16string(kDash) : scenario;
-        std::u16string name = strings::to_utf16(park.name);
+        std::u16string name = strings::to_utf16(park->name);
         constexpr std::u16string_view kMe = u"#ME#";
         for (auto at = name.find(kMe); at != std::u16string::npos; at = name.find(kMe, at + scenario.size()))
             name.replace(at, kMe.size(), scenario);
         return name;
     }
 
-    std::u16string challenge_text(const save::model::ObjectiveSet& set, usize which, const StringTable& strings, const info::InfoUnits& units)
+    std::u16string challenge_text(const save::model::ObjectiveSet* set, usize which, const StringTable* strings, const info::InfoUnits* units)
     {
-        const save::model::Challenge& c = set.challenges.at(which);
+        const save::model::Challenge& c = set->challenges.at(which);
         std::u16string description = challenge_key_text(strings, c.description_key);
         constexpr std::u16string_view kAmount = u"%AMOUNT1%";
-        const auto first = std::ranges::find(set.conditions, std::optional(c.challenge_id), &save::model::Condition::challenge);
-        if (const auto at = description.find(kAmount); at != std::u16string::npos && first != set.conditions.end())
-            description.replace(at, kAmount.size(), condition_target(*first, units));
-        const std::u16string prizes = challenge_prizes_text(c, PrizesTold::Offered, strings, units);
+        const auto first = std::ranges::find(set->conditions, std::optional(c.challenge_id), &save::model::Condition::challenge);
+        if (const auto at = description.find(kAmount); at != std::u16string::npos && first != set->conditions.end())
+            description.replace(at, kAmount.size(), condition_target(&*first, units));
+        const std::u16string prizes = challenge_prizes_text(&c, PrizesTold::Offered, strings, units);
         return challenge_key_text(strings, c.name_key) + u"\n" + description + (prizes.empty() ? u"" : u"\n\n" + prizes);
     }
 
-    std::u16string challenge_prizes_text(const save::model::Challenge& c, PrizesTold told, const StringTable& strings, const info::InfoUnits& units)
+    std::u16string challenge_prizes_text(const save::model::Challenge* c, PrizesTold told, const StringTable* strings, const info::InfoUnits* units)
     {
         std::vector<std::u16string> lines;
-        if (c.prize_cash > 0)
+        if (c->prize_cash > 0)
         {
             std::u16string cash = text(strings, "ChallengePrize_Cash");
             if (const auto at = cash.find(u'#'); at != std::u16string::npos)
-                cash.replace(at, 1, money(units, units::Money { c.prize_cash }));
+                cash.replace(at, 1, money(units, units::Money { c->prize_cash }));
             lines.push_back(std::move(cash));
         }
-        if (c.prize_research_boost > 0)
+        if (c->prize_research_boost > 0)
             lines.push_back(text(strings, "ChallengePrize_ResearchBoost"));
         constexpr std::array<std::string_view, 4> kPublicity = { "ChallengePrize_PublicitySmall", "ChallengePrize_PublicityMedium", "ChallengePrize_PublicityLarge", "ChallengePrize_PublicityHuge" };
-        if (c.prize_publicity > 0)
-            lines.push_back(text(strings, std::cmp_less_equal(c.prize_publicity, kPublicity.size()) ? kPublicity[static_cast<usize>(c.prize_publicity - 1)] : "ChallengePrize_PublicityUnspecified"));
+        if (c->prize_publicity > 0)
+            lines.push_back(text(strings, std::cmp_less_equal(c->prize_publicity, kPublicity.size()) ? kPublicity[static_cast<usize>(c->prize_publicity - 1)] : "ChallengePrize_PublicityUnspecified"));
         if (lines.empty())
             return { };
         std::u16string shown = told == PrizesTold::Offered ? text(strings, "ChallengeSetupDialog_Prizes") : text(strings, lines.size() == 1 ? "ChallengePrize_OnePrize" : "ChallengePrize_MultiplePrizes");
@@ -1193,34 +1198,34 @@ namespace rct3::ui::screens::management
         return kFinanceTabs.at(std::min(tab, kFinanceTabs.size() - 1)).page;
     }
 
-    std::vector<ManagementTab> management_tabs(ManagementTopic topic, const StringTable& strings, const info::InfoUnits& units)
+    std::vector<ManagementTab> management_tabs(ManagementTopic topic, const StringTable* strings, const info::InfoUnits* units)
     {
         switch (topic)
         {
             case ManagementTopic::ParkOperations:
-                return tabs(kParkTabs, strings);
+                return tabs(&kParkTabs, strings);
             case ManagementTopic::Finances:
-                return units.original_finances ? tabs(kOriginalFinanceTabs, strings) : tabs(kFinanceTabs, strings);
+                return units->original_finances ? tabs(&kOriginalFinanceTabs, strings) : tabs(&kFinanceTabs, strings);
             case ManagementTopic::Guests:
-                return tabs(kGuestTabs, strings);
+                return tabs(&kGuestTabs, strings);
             case ManagementTopic::Attractions:
-                return tabs(kAttractionTabs, strings);
+                return tabs(&kAttractionTabs, strings);
             case ManagementTopic::Objectives:
-                return tabs(kObjectiveTabs, strings);
+                return tabs(&kObjectiveTabs, strings);
             case ManagementTopic::Research:
-                return tabs(kResearchTabs, strings);
+                return tabs(&kResearchTabs, strings);
             case ManagementTopic::Staff: // A window of its own (staff_roster.hpp)
                 return { };
             case ManagementTopic::Challenges:
             case ManagementTopic::Count_:
                 break;
         }
-        return tabs(kChallengeTabs, strings);
+        return tabs(&kChallengeTabs, strings);
     }
 
-    std::string ledger_csv(const ManagementFacts& f, const StringTable& strings)
+    std::string ledger_csv(const ManagementFacts* f, const StringTable* strings)
     {
-        const save::model::Finance* m = f.park != nullptr && f.park->has_finance ? &f.park->finance : nullptr;
+        const save::model::Finance* m = f->park != nullptr && f->park->has_finance ? &f->park->finance : nullptr;
         if (m == nullptr || m->ledger.empty())
             return { };
         // Text goes in quotes, any quote in it doubled, so commas in names keep to their cell.
@@ -1234,7 +1239,7 @@ namespace rct3::ui::screens::management
         for (const LedgerRow& row : kLedger)
             csv += "," + quoted(text(strings, row.key));
         csv += "\n";
-        const save::model::CalendarDate now = f.state != nullptr ? f.state->date : f.park->clock.date();
+        const save::model::CalendarDate now = f->state != nullptr ? f->state->date : f->park->clock.date();
         for (usize p = m->ledger.size(); p-- > 0;)
         {
             csv += quoted(ledger_month(strings, now, p));
@@ -1242,7 +1247,7 @@ namespace rct3::ui::screens::management
             {
                 csv += ",";
                 // As a statement reads: money in above nought. A line the park does not have is left empty.
-                if (const std::optional<i64> v = ledger_value(m->ledger[p], row))
+                if (const std::optional<i64> v = ledger_value(&m->ledger[p], &row))
                     csv += std::format("{}{}.{:02}", *v > 0 ? "-" : "", std::abs(*v) / 100, std::abs(*v) % 100);
             }
             csv += "\n";
@@ -1250,65 +1255,65 @@ namespace rct3::ui::screens::management
         return csv;
     }
 
-    std::optional<save::model::CampaignKind> campaign_kind_shown(const ManagementFacts& facts)
+    std::optional<save::model::CampaignKind> campaign_kind_shown(const ManagementFacts* facts)
     {
-        const std::span<const save::model::Campaign> running = facts.park != nullptr ? std::span(facts.park->campaigns) : std::span<const save::model::Campaign> { };
+        const std::span<const save::model::Campaign> running = facts->park != nullptr ? std::span(facts->park->campaigns) : std::span<const save::model::Campaign> { };
         const auto free = [&](save::model::CampaignKind kind) { return !std::ranges::contains(running, kind, &save::model::Campaign::kind); };
-        if (free(facts.campaign.kind))
-            return facts.campaign.kind;
+        if (free(facts->campaign.kind))
+            return facts->campaign.kind;
         for (usize i = 0; i < save::model::kCampaignKinds; ++i)
             if (free(static_cast<save::model::CampaignKind>(i)))
                 return static_cast<save::model::CampaignKind>(i);
         return std::nullopt;
     }
 
-    std::optional<simulation::park::CampaignOrder> campaign_order(const ManagementFacts& facts)
+    std::optional<simulation::park::CampaignOrder> campaign_order(const ManagementFacts* facts)
     {
         const std::optional<save::model::CampaignKind> kind = campaign_kind_shown(facts);
-        if (!kind || facts.park == nullptr)
+        if (!kind || facts->park == nullptr)
             return std::nullopt;
-        simulation::park::CampaignOrder order { .kind = *kind, .weeks = facts.campaign.weeks };
-        if (*kind == save::model::CampaignKind::AttractionVouchers && facts.rides != nullptr && !facts.rides->rides.empty())
-            order.attraction = facts.rides->rides[std::min(facts.campaign.ride, facts.rides->rides.size() - 1)].base.id;
-        if (!simulation::park::may_start_campaign(facts.park->campaigns, order))
+        simulation::park::CampaignOrder order { .kind = *kind, .weeks = facts->campaign.weeks };
+        if (*kind == save::model::CampaignKind::AttractionVouchers && facts->rides != nullptr && !facts->rides->rides.empty())
+            order.attraction = facts->rides->rides[std::min(facts->campaign.ride, facts->rides->rides.size() - 1)].base.id;
+        if (!simulation::park::may_start_campaign(facts->park->campaigns, order))
             return std::nullopt;
         return order;
     }
 
-    ManagementPage management_page(ManagementTopic topic, usize tab, const ManagementFacts& facts, const StringTable& strings, const info::InfoUnits& units)
+    ManagementPage management_page(ManagementTopic topic, usize tab, const ManagementFacts* facts, const StringTable* strings, const info::InfoUnits* units)
     {
         ManagementPage page;
         switch (topic)
         {
             case ManagementTopic::ParkOperations:
                 if (tab == 0)
-                    park_view(page, facts, strings, units);
+                    park_view(&page, facts, strings, units);
                 else if (tab == 1)
-                    park_graphs(page, facts, strings, units);
+                    park_graphs(&page, facts, strings, units);
                 else if (tab == kCampaignsTab)
-                    park_campaigns(page, facts, strings, units);
+                    park_campaigns(&page, facts, strings, units);
                 else if (tab == kAwardsTab)
-                    park_awards(page, facts, strings);
+                    park_awards(&page, facts, strings);
                 else
-                    park_rating(page, facts, strings);
+                    park_rating(&page, facts, strings);
                 break;
             case ManagementTopic::Finances:
-                switch (finance_page(tab, units.original_finances))
+                switch (finance_page(tab, units->original_finances))
                 {
                     case FinancePage::Summary:
-                        finance_summary(page, facts, strings, units);
+                        finance_summary(&page, facts, strings, units);
                         break;
                     case FinancePage::Ledger:
-                        finance_ledger(page, facts, strings, units);
+                        finance_ledger(&page, facts, strings, units);
                         break;
                     case FinancePage::Graphs:
-                        finance_graphs(page, facts, strings, units);
+                        finance_graphs(&page, facts, strings, units);
                         break;
                     case FinancePage::Loan:
-                        finance_loan(page, facts, strings, units);
+                        finance_loan(&page, facts, strings, units);
                         break;
                     case FinancePage::Attractions:
-                        finance_attractions(page, facts, strings, units);
+                        finance_attractions(&page, facts, strings, units);
                         break;
                 }
                 break;
@@ -1316,26 +1321,26 @@ namespace rct3::ui::screens::management
                 break;
             case ManagementTopic::Guests:
                 if (tab == 0)
-                    guest_list(page, facts, strings, units);
+                    guest_list(&page, facts, strings, units);
                 else if (tab == 1)
-                    guest_summary(page, facts, strings);
+                    guest_summary(&page, facts, strings);
                 else if (tab == 2)
-                    guest_stats(page, facts, strings);
+                    guest_stats(&page, facts, strings);
                 else
-                    guest_families(page, facts, strings);
+                    guest_families(&page, facts, strings);
                 break;
             case ManagementTopic::Attractions:
-                attraction_list(page, static_cast<AttractionListTab>(std::min<usize>(tab, 3)), facts, strings, units);
+                attraction_list(&page, static_cast<AttractionListTab>(std::min<usize>(tab, 3)), facts, strings, units);
                 break;
             case ManagementTopic::Objectives:
-                objectives(&page, std::min<usize>(tab, 2), &facts, &strings, &units);
+                objectives(&page, std::min<usize>(tab, 2), facts, strings, units);
                 break;
             case ManagementTopic::Research:
-                research(page, tab, facts, strings, units);
+                research(&page, tab, facts, strings, units);
                 break;
             case ManagementTopic::Challenges:
             case ManagementTopic::Count_:
-                challenges(&page, &facts, &strings, &units);
+                challenges(&page, facts, strings, units);
                 break;
         }
         return page;

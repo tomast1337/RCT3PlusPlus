@@ -66,7 +66,7 @@ namespace rct3::ui::screens::options
     public:
         /// Rows go into `page`, `width` units wide, from its top; controls write to `options`, which must
         /// outlive the rows. Rows of the `inert` options cannot be used.
-        OptionRows(Widget& page, f32 width, OptionRowsStyle style, config::game::GameOptions& options, std::bitset<config::game::kGameOptionCount> inert = { });
+        OptionRows(Widget* page, f32 width, OptionRowsStyle style, config::game::GameOptions* options, std::bitset<config::game::kGameOptionCount> inert = { });
 
         widgets::Tickbox& tick(config::game::GameOption option, std::u16string name, std::u16string tip = { });
         widgets::Dropdown& choice(config::game::GameOption option, std::u16string name, std::vector<std::u16string> items, std::u16string tip = { });
@@ -149,12 +149,12 @@ namespace rct3::ui::screens::options
 
         Row& add_row();
         /// `widget` is the name of the control it labels; the label is named after it with "_label".
-        widgets::Label& name_label(Row& row, std::u16string name, f32 x, f32 width, std::u16string tip, std::string_view widget = { });
+        widgets::Label& name_label(Row* row, std::u16string name, f32 x, f32 width, std::u16string tip, std::string_view widget = { });
         /// A control's name: `widget`, or by its place when empty.
         std::string control_name(std::string_view widget, std::string_view kind);
-        void set_control(const Binding& b);
-        void bind(Row& row, const Binding& binding);
-        [[nodiscard]] bool holds(const OptionIs& c) const;
+        void set_control(Binding b);
+        void bind(Row* row, Binding binding);
+        [[nodiscard]] bool holds(OptionIs c) const;
         [[nodiscard]] f32 slider_height() const; // 0: the row's
 
         Widget& page_;

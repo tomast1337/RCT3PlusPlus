@@ -440,11 +440,11 @@ namespace rct3::ui::screens::info
         /// Fills the body with `page`: its title in the band along the strip's top, its lines in two columns, the
         /// values clear of the widest label, its note and its controls, each clear of its label. A page sits on paper,
         /// striped where it has lines, in dark text. An empty page hides the strip.
-        void show_page(const InfoPage& page);
+        void show_page(const InfoPage* page);
         /// Writes the values, bars and wordings of `page` over those of the page shown, leaving its controls as the
         /// player has them: for a page that follows the running park. Lines and wordings the page shown lacks are
         /// left out.
-        void show_values(const InfoPage& page);
+        void show_values(const InfoPage* page);
         /// Moves the line on the page's graph that marks where a train is, as InfoPage::graph_now, without building
         /// the page again.
         void mark_graph(std::optional<f32> now);
@@ -495,8 +495,8 @@ namespace rct3::ui::screens::info
         /// Places the lines' values and the controls across the page, measuring the labels with `font`, or
         /// guessing at their widths without one.
         void place_page(std::optional<const font::Font&> font);
-        void draw_skins(DrawContext& context) const;
-        void draw_coded(DrawList& list) const;
+        void draw_skins(DrawContext* context) const;
+        void draw_coded(DrawList* list) const;
         void mark_picked();
         void open_choices(usize tab);
         void close_choices();

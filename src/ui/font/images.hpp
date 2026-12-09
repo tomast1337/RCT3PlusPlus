@@ -27,6 +27,6 @@ namespace rct3::ui::font
 
     /// Reads every font of the overlay at `path` (either file of the pair, or the stem) whose texture has
     /// pixels in the same overlay.
-    [[nodiscard]] std::expected<std::vector<FontImages>, std::string> load_font_images(const std::filesystem::path& path);
+    [[nodiscard]] std::expected<std::vector<FontImages>, std::string> load_font_images(const std::filesystem::path* path);
 
 } // namespace rct3::ui::font

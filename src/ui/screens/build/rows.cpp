@@ -56,39 +56,39 @@ namespace rct3::ui::screens::build
         constexpr f32 kStrengthRank = 100;
 
         /// Rows by rank, then in name order whatever the case; headings among them by their own.
-        void sort_rows(std::vector<PickerRow>& rows)
+        void sort_rows(std::vector<PickerRow>* rows)
         {
             const auto lower = [](std::u16string_view s) {
                 std::u16string out(s);
                 std::ranges::transform(out, out.begin(), [](char16_t c) { return c >= u'A' && c <= u'Z' ? static_cast<char16_t>(c - u'A' + u'a') : c; });
                 return out;
             };
-            std::ranges::stable_sort(rows, [&](const PickerRow& a, const PickerRow& b) { return a.rank != b.rank ? a.rank < b.rank : lower(a.name) < lower(b.name); });
-            for (PickerRow& r : rows)
-                sort_rows(r.children);
+            std::ranges::stable_sort(*rows, [&](const PickerRow& a, const PickerRow& b) { return a.rank != b.rank ? a.rank < b.rank : lower(a.name) < lower(b.name); });
+            for (PickerRow& r : *rows)
+                sort_rows(&r.children);
         }
 
-        std::u16string name_of(const StringTable& strings, std::string_view key, std::string_view fallback)
+        std::u16string name_of(const StringTable* strings, std::string_view key, std::string_view fallback)
         {
-            const std::u16string_view text = strings.get_ignoring_case(key);
+            const std::u16string_view text = strings->get_ignoring_case(key);
             return text.empty() ? strings::to_utf16(fallback) : std::u16string(text);
         }
 
         /// The weakest offered fence at least as strong as `strength`; nothing when none is.
-        const park::BuildItem* fence_for(f32 strength, std::span<const park::BuildItem> items, const park::BuildOffer& offer)
+        const park::BuildItem* fence_for(f32 strength, std::span<const park::BuildItem> items, const park::BuildOffer* offer)
         {
             const park::BuildItem* best = nullptr;
             for (const park::BuildItem& f : items)
             {
-                if (f.kind == park::BuildKind::EnclosureFence && f.strength >= strength && offer.offers(f) && (best == nullptr || f.strength < best->strength))
+                if (f.kind == park::BuildKind::EnclosureFence && f.strength >= strength && offer->offers(f) && (best == nullptr || f.strength < best->strength))
                     best = &f;
             }
             return best;
         }
 
-        std::u16string name_text(const StringTable& strings, std::string_view key)
+        std::u16string name_text(const StringTable* strings, std::string_view key)
         {
-            return std::u16string(strings.get_ignoring_case(key));
+            return std::u16string(strings->get_ignoring_case(key));
         }
 
         /// The name of the shelter called `symbol`, whatever its case; empty when it is not installed.
@@ -103,19 +103,19 @@ namespace rct3::ui::screens::build
         }
 
         /// What a species' heading adds to its name: the fence it needs.
-        std::u16string fence_note(const park::BuildItem& animal, std::span<const park::BuildItem> items, const park::BuildOffer& offer, const StringTable& strings)
+        std::u16string fence_note(const park::BuildItem* animal, std::span<const park::BuildItem> items, const park::BuildOffer* offer, const StringTable* strings)
         {
-            const park::BuildItem* fence = fence_for(animal.strength, items, offer);
+            const park::BuildItem* fence = fence_for(animal->strength, items, offer);
             return fence == nullptr ? std::u16string { } : u" (" + name_text(strings, fence->name_text) + u")";
         }
 
         /// The line under a species' heading: the shelter it needs.
-        std::u16string shelter_note(const park::BuildItem& animal, std::span<const park::BuildItem> items, const StringTable& strings)
+        std::u16string shelter_note(const park::BuildItem* animal, std::span<const park::BuildItem> items, const StringTable* strings)
         {
-            const std::string_view shelter = shelter_text(animal.needs, items);
+            const std::string_view shelter = shelter_text(animal->needs, items);
             if (shelter.empty())
                 return { };
-            std::u16string needs(strings.get(kShelterNeeded));
+            std::u16string needs(strings->get(kShelterNeeded));
             const std::u16string field = strings::to_utf16(kShelterName);
             if (const auto at = needs.find(field); at != std::u16string::npos)
                 needs.replace(at, field.size(), name_text(strings, shelter));
@@ -161,14 +161,14 @@ namespace rct3::ui::screens::build
         return themes;
     }
 
-    std::string_view object_filter(const park::BuildItem& item) noexcept
+    std::string_view object_filter(const park::BuildItem* item) noexcept
     {
         // Matched to the filters' names by the items of each kind or category in the install: kind 16 holds
         // the inverted and suspended coasters, category 6 the lamps, 31 the benches, 36 the towers and so on.
-        const bool ride = item.kind == park::BuildKind::TrackedRide || item.kind == park::BuildKind::FlatRide;
+        const bool ride = item->kind == park::BuildKind::TrackedRide || item->kind == park::BuildKind::FlatRide;
         if (ride)
         {
-            switch (item.type)
+            switch (item->type)
             {
                 case 0:
                     return "Transport_Standard";
@@ -186,9 +186,9 @@ namespace rct3::ui::screens::build
                     return { };
             }
         }
-        if (item.kind != park::BuildKind::Scenery || item.list == park::BuildList::Billboards)
+        if (item->kind != park::BuildKind::Scenery || item->list == park::BuildList::Billboards)
             return { };
-        switch (item.type)
+        switch (item->type)
         {
             case 0:
                 return "Scenery_Tree";
@@ -301,21 +301,21 @@ namespace rct3::ui::screens::build
         }
     }
 
-    std::u16string placement_text(const park::BuildItem& item, const StringTable& strings)
+    std::u16string placement_text(const park::BuildItem* item, const StringTable* strings)
     {
-        if (item.placement >= 1 && item.placement <= kPlacements.size())
-            return std::u16string(strings.get(kPlacements[item.placement - 1]));
-        return strings::to_utf16(std::format("{} x {}", item.width, item.length));
+        if (item->placement >= 1 && item->placement <= kPlacements.size())
+            return std::u16string(strings->get(kPlacements[item->placement - 1]));
+        return strings::to_utf16(std::format("{} x {}", item->width, item->length));
     }
 
-    std::vector<PickerRow> picker_rows(park::BuildList list, std::span<const park::BuildItem> items, const park::BuildOffer& offer, const StringTable& strings, const Currency& currency, const std::map<std::string, usize, strings::LessIgnoringCase>& design_counts, std::optional<std::pair<usize, f32>> researching, park::AnimalRules animals)
+    std::vector<PickerRow> picker_rows(park::BuildList list, std::span<const park::BuildItem> items, const park::BuildOffer* offer, const StringTable* strings, const Currency* currency, std::map<std::string, usize, strings::LessIgnoringCase> design_counts, std::optional<std::pair<usize, f32>> researching, park::AnimalRules animals)
     {
         std::vector<PickerRow> rows;
         std::map<std::pair<std::string, std::string>, usize> headings; // by set icon and name
         for (usize i = 0; i < items.size(); ++i)
         {
             const park::BuildItem& item = items[i];
-            const park::BuildOffer::State state = offer.state(item);
+            const park::BuildOffer::State state = offer->state(item);
             if (item.list != list || state == park::BuildOffer::State::Hidden || !park::sold(item, animals))
                 continue;
             PickerRow row;
@@ -326,22 +326,22 @@ namespace rct3::ui::screens::build
             switch (item.kind)
             {
                 case park::BuildKind::TrackedRide:
-                    row.size = std::u16string(strings.get(kCustomTrack));
+                    row.size = std::u16string(strings->get(kCustomTrack));
                     if (const auto designs = design_counts.find(item.symbol); designs != design_counts.end())
                     {
-                        std::u16string available(strings.get(kDesignsAvailable));
+                        std::u16string available(strings->get(kDesignsAvailable));
                         if (const auto at = available.find(kNumber); at != std::u16string::npos)
                             available.replace(at, kNumber.size(), strings::to_utf16(std::to_string(designs->second)));
                         row.size = std::move(available);
                     }
                     break;
                 case park::BuildKind::FlatRide:
-                    row.size = std::u16string(strings.get(kPlaceAttraction));
+                    row.size = std::u16string(strings->get(kPlaceAttraction));
                     break;
                 case park::BuildKind::Shop:
                 case park::BuildKind::Scenery:
                 case park::BuildKind::Shelter:
-                    row.size = placement_text(item, strings);
+                    row.size = placement_text(&item, strings);
                     break;
                 case park::BuildKind::EnclosureFence:
                     row.rank = static_cast<i32>(item.strength * kStrengthRank);
@@ -355,9 +355,9 @@ namespace rct3::ui::screens::build
                     break;
                 case park::BuildKind::Animal:
                     row.key = item.name_text; // Its species' four share the symbol
-                    row.size = std::u16string(strings.get(kRarity)) + u' ' + std::u16string(strings.get(rarity_text(item.rarity)));
+                    row.size = std::u16string(strings->get(kRarity)) + u' ' + std::u16string(strings->get(rarity_text(item.rarity)));
                     if (animals.rescued)
-                        row.name += u' ' + std::u16string(strings.get(kRescued));
+                        row.name += u' ' + std::u16string(strings->get(kRescued));
                     break;
             }
             if (item.price > units::Money { })
@@ -365,13 +365,13 @@ namespace rct3::ui::screens::build
             row.cost = item.price;
             row.style = item.style;
             row.addon = item.addon;
-            row.kind = object_filter(item);
+            row.kind = object_filter(&item);
             if (state == park::BuildOffer::State::Locked)
             {
                 row.locked = true;
                 if (researching && researching->first == i)
                     row.progress = researching->second;
-                row.size = std::u16string(strings.get(row.progress ? kUnderWay : kLocked));
+                row.size = std::u16string(strings->get(row.progress ? kUnderWay : kLocked));
             }
             if (item.addon >= 1 && item.addon <= kBadges)
                 row.badge = std::string(kBadgePrefix) + std::to_string(item.addon - 1);
@@ -406,15 +406,15 @@ namespace rct3::ui::screens::build
                 heading.rank = heading_rank;
                 if (item.kind == park::BuildKind::Animal)
                 {
-                    heading.name += fence_note(item, items, offer, strings);
-                    heading.size = shelter_note(item, items, strings);
+                    heading.name += fence_note(&item, items, offer, strings);
+                    heading.size = shelter_note(&item, items, strings);
                 }
                 at = headings.emplace(key, rows.size()).first;
                 rows.push_back(std::move(heading));
             }
             rows[at->second].children.push_back(std::move(row));
         }
-        sort_rows(rows);
+        sort_rows(&rows);
         return rows;
     }
 

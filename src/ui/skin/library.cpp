@@ -42,9 +42,9 @@ namespace rct3::ui::skin
         return { };
     }
 
-    void SkinLibrary::add(std::string name, const SkinRef& skin)
+    void SkinLibrary::add(std::string name, const SkinRef* skin)
     {
-        skins_.insert_or_assign(std::move(name), skin);
+        skins_.insert_or_assign(std::move(name), *skin);
     }
 
     void SkinLibrary::set_coded(std::string_view name, CodedFrame frame)
@@ -104,21 +104,21 @@ namespace rct3::ui::skin
         return find(base);
     }
 
-    void draw_skin(DrawList& list, std::optional<const SkinRef&> skin, const Rect& rect, Color tint)
+    void draw_skin(DrawList* list, std::optional<const SkinRef&> skin, Rect rect, Color tint)
     {
         if (!skin)
             return;
         if (skin->coded)
-            draw_frame(list, *skin->coded, rect, tint);
+            draw_frame(list, &*skin->coded, rect, tint);
         else
-            draw_skin(list, skin->layout, rect, skin->texture, skin->texture_width, skin->texture_height, tint);
+            draw_skin(list, &skin->layout, rect, skin->texture, skin->texture_width, skin->texture_height, tint);
     }
 
-    void draw_skin_state(DrawList& list, const SkinLibrary& skins, std::string_view family, SkinState state, const Rect& rect)
+    void draw_skin_state(DrawList* list, const SkinLibrary* skins, std::string_view family, SkinState state, Rect rect)
     {
-        const auto face = skins.find(family, state);
+        const auto face = skins->find(family, state);
         Color tint = kWhite;
-        const bool fell_back = core::as_pointer(face) == core::as_pointer(skins.find(family, SkinState::Up)); // The same skin, not an equal one
+        const bool fell_back = core::as_pointer(face) == core::as_pointer(skins->find(family, SkinState::Up)); // The same skin, not an equal one
         if (fell_back && (state == SkinState::Pressed || state == SkinState::Down || state == SkinState::DownOver))
             tint = kPressedTint;
         else if (fell_back && state == SkinState::Disabled)

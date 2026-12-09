@@ -27,14 +27,15 @@ namespace
             strings.add("RidecamGUI_DisabledTrain", u"Nur ein #");
             strings.add("RidecamGUI_NextRide", u"Nächster #");
             strings.add("RidecamGUI_Type", u"Zur #-Kamera");
-            panel = &desktop.root().add<RideCameraPanel>("ride_camera", game_skins::ride_camera_panel_style(kGamePalette), strings);
+            panel = &desktop.root().add<RideCameraPanel>("ride_camera", game_skins::ride_camera_panel_style(&kGamePalette), &strings);
             frame();
         }
 
         void frame(f32 seconds = 0, Point at = { 10, 10 }, bool down = false)
         {
             desktop.layout({ 0, 0, 1000, 700 });
-            desktop.update({ at, down }, { }, { .elapsed = units::Seconds { seconds } });
+            const KeyboardState keyboard_state;
+            desktop.update({ at, down }, &keyboard_state, { .elapsed = units::Seconds { seconds } });
         }
 
         void click(const Widget& w)

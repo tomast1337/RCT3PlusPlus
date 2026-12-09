@@ -78,7 +78,7 @@ namespace rct3::config
 
         /// Reads the file at `path`. A file that is not there gives the defaults; one that cannot be read is
         /// an error.
-        [[nodiscard]] static std::expected<Settings, std::string> load(const std::filesystem::path& path, std::optional<std::vector<FileProblem>&> problems = std::nullopt);
+        [[nodiscard]] static std::expected<Settings, std::string> load(const std::filesystem::path* path, std::optional<std::vector<FileProblem>&> problems = std::nullopt);
 
         /// The value set in the file, or the default; nothing when neither gives one.
         [[nodiscard]] std::optional<std::string_view> get(Setting setting) const;
@@ -96,7 +96,7 @@ namespace rct3::config
         [[nodiscard]] std::string text() const;
 
         /// Writes text() to `path`, creating its folder.
-        [[nodiscard]] std::expected<void, std::string> save(const std::filesystem::path& path) const;
+        [[nodiscard]] std::expected<void, std::string> save(const std::filesystem::path* path) const;
 
     private:
         std::array<std::optional<std::string>, kSettingCount> values_;

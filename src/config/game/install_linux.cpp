@@ -10,7 +10,7 @@ namespace rct3::config::game
 
     namespace fs = std::filesystem;
 
-    InstallPlaces usual_install_places(const Environment& env)
+    InstallPlaces usual_install_places(const Environment* env)
     {
         InstallPlaces places;
         std::error_code ec;
@@ -18,7 +18,7 @@ namespace rct3::config::game
         if (!ec)
             places.program_folder = program.parent_path();
 
-        if (const auto home = env.path(EnvVar::Home))
+        if (const auto home = env->path(EnvVar::Home))
         {
             // The usual Steam, the one some distributions link to it, and the Flatpak one.
             for (std::string_view steam : { ".steam/steam", ".local/share/Steam", ".var/app/com.valvesoftware.Steam/.local/share/Steam" })

@@ -20,7 +20,7 @@ TEST_CASE("music plays round and round from its file")
 
     auto engine = AudioEngine::create({ .backend = Backend::Offline, .sample_rate = 48000, .channels = 2 });
     REQUIRE(engine);
-    auto music = MusicPlayer::start(*engine, path, 1.0f);
+    auto music = MusicPlayer::start(&*engine, &path, 1.0f);
     REQUIRE(music);
 
     // Four times the file's length, a frame at a time.
@@ -28,7 +28,7 @@ TEST_CASE("music plays round and round from its file")
     f32 late_peak = 0;
     for (i32 i = 0; i < 60; ++i)
     {
-        REQUIRE(music->update(*engine));
+        REQUIRE(music->update(&*engine));
         CHECK(engine->render(frame) == 800);
         if (i >= 50)
         {
@@ -36,21 +36,22 @@ TEST_CASE("music plays round and round from its file")
                 late_peak = std::max(late_peak, std::abs(v));
         }
     }
-    CHECK(music->playing(*engine));
+    CHECK(music->playing(&*engine));
     CHECK(late_peak > 0.05f);
 
-    CHECK(music->set_volume(*engine, 0.5f));
-    music->stop(*engine);
-    CHECK_FALSE(music->playing(*engine));
-    CHECK_FALSE(MusicPlayer::start(*engine, fs::temp_directory_path() / "rct3pp_no_music.wma", 1.0f));
+    CHECK(music->set_volume(&*engine, 0.5f));
+    music->stop(&*engine);
+    CHECK_FALSE(music->playing(&*engine));
+    const auto missing = fs::temp_directory_path() / "rct3pp_no_music.wma";
+    CHECK_FALSE(MusicPlayer::start(&*engine, &missing, 1.0f));
 
     // Once, as a movie's sound: over by four times the file's length.
-    auto once = MusicPlayer::start(*engine, path, 1.0f, false);
+    auto once = MusicPlayer::start(&*engine, &path, 1.0f, false);
     REQUIRE(once);
     for (i32 i = 0; i < 60; ++i)
     {
-        REQUIRE(once->update(*engine));
+        REQUIRE(once->update(&*engine));
         (void)engine->render(frame);
     }
-    CHECK_FALSE(once->playing(*engine));
+    CHECK_FALSE(once->playing(&*engine));
 }

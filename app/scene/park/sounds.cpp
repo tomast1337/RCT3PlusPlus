@@ -92,7 +92,7 @@ namespace rct3::scene::park
         void stop_ride_music(audio::AudioEngine* engine, ParkSounds* sounds)
         {
             for (auto& [_, music] : sounds->ride_music)
-                music.player.stop(*engine);
+                music.player.stop(engine);
             sounds->ride_music.clear();
         }
 
@@ -107,7 +107,7 @@ namespace rct3::scene::park
                 const auto item = std::ranges::find_if(items, [&](const ovl::SoundItem& i) { return i.info && strings::equals_ignoring_case(i.name, name); });
                 if (item == items.end())
                     continue;
-                if (auto buffer = audio::from_ovl_sound(*item->info))
+                if (auto buffer = audio::from_ovl_sound(&*item->info))
                     made->second = PackSound { .buffer = std::move(*buffer), .loops = item->info->loops };
                 break;
             }
@@ -136,7 +136,7 @@ namespace rct3::scene::park
             std::uniform_int_distribution<usize> pick(0, sounds.size() - 1);
             std::uniform_real_distribution<f32> pitch(kLowestPitch, kHighestPitch);
             params.pitch *= pitch(*random);
-            const auto played = engine->play(sounds[pick(*random)], params);
+            const auto played = engine->play(&sounds[pick(*random)], params);
             return played ? *played : audio::VoiceHandle { };
         }
 
@@ -153,7 +153,7 @@ namespace rct3::scene::park
             if (const auto overlay = ovl::Overlay::load(&*path))
                 for (const ovl::SoundItem& item : ovl::read_sounds(&*overlay, &overlay->common()))
                     if (item.info)
-                        if (auto buffer = audio::from_ovl_sound(*item.info))
+                        if (auto buffer = audio::from_ovl_sound(&*item.info))
                             s.effect_sounds.emplace(item.name, std::move(*buffer));
         // Each of the main overlay's sounds by its name there.
         const auto main = [&](std::span<const std::string_view> names) { return load_named(install, "Main.common.ovl", names); };
@@ -251,12 +251,13 @@ namespace rct3::scene::park
             if (track != sounds->show_track)
             {
                 if (sounds->show_music)
-                    sounds->show_music->stop(*engine);
+                    sounds->show_music->stop(engine);
                 sounds->show_music.reset();
                 sounds->show_track = track;
                 if (!track.empty() && !sounds->music_folder.empty())
                 {
-                    if (auto music = audio::MusicPlayer::start(*engine, sounds->music_folder / track, kShowMusicLevel, false))
+                    const auto track_path = sounds->music_folder / track;
+                    if (auto music = audio::MusicPlayer::start(engine, &track_path, kShowMusicLevel, false))
                         sounds->show_music = std::move(*music);
                     else
                         logging::logger("audio").warning("no display music: {}", music.error());
@@ -264,14 +265,14 @@ namespace rct3::scene::park
             }
             if (sounds->show_music)
             {
-                sounds->show_music->set_volume(*engine, quiet ? 0.0f : kShowMusicLevel);
-                (void)sounds->show_music->update(*engine);
+                sounds->show_music->set_volume(engine, quiet ? 0.0f : kShowMusicLevel);
+                (void)sounds->show_music->update(engine);
             }
         }
         // Particle effects' sounds, from where each began.
         for (const ParkParticles::Sound& heard : scene->particles.heard)
             if (const auto sound = sounds->effect_sounds.find(heard.name); sound != sounds->effect_sounds.end() && !quiet)
-                (void)engine->play(sound->second, { .volume = kEffectLevel, .at = heard.position, .near = heard.near, .far = heard.far });
+                (void)engine->play(&sound->second, { .volume = kEffectLevel, .at = heard.position, .near = heard.near, .far = heard.far });
         // Building, heard paused too, as the player builds then: a thump for what was put down.
         sounds->since_thump += elapsed;
         if (scene->built != std::exchange(sounds->built_heard, scene->built) && sounds->since_thump >= kThumpGap)
@@ -282,7 +283,7 @@ namespace rct3::scene::park
         // A level won, heard paused too.
         if (scene->levels_won != std::exchange(sounds->levels_heard, scene->levels_won) && sounds->fanfare)
         {
-            (void)engine->play(*sounds->fanfare, { });
+            (void)engine->play(&*sounds->fanfare, { });
             logging::logger("audio").info("fanfare for a level won");
         }
         // The DartCam's helicopter, heard while it is on, and its darts, fired and striking an animal.
@@ -292,15 +293,15 @@ namespace rct3::scene::park
             engine->stop(sounds->helicopter);
             sounds->helicopter = { };
             if (const PackSound* rotor = dartcam ? pack_sound(sounds, "Helicopter") : nullptr)
-                if (const auto played = engine->play(rotor->buffer, { .volume = kEffectLevel, .loop = true }))
+                if (const auto played = engine->play(&rotor->buffer, { .volume = kEffectLevel, .loop = true }))
                     sounds->helicopter = *played;
         }
         if (scene->darts_fired != std::exchange(sounds->darts_fired_heard, scene->darts_fired) && !quiet)
             if (const PackSound* fired = pack_sound(sounds, "DartFire"))
-                (void)engine->play(fired->buffer, { .volume = kEffectLevel });
+                (void)engine->play(&fired->buffer, { .volume = kEffectLevel });
         if (scene->darts_hit != std::exchange(sounds->darts_hit_heard, scene->darts_hit) && !quiet)
             if (const PackSound* hit = pack_sound(sounds, "DartHitAnimal"))
-                (void)engine->play(hit->buffer, { .volume = kEffectLevel });
+                (void)engine->play(&hit->buffer, { .volume = kEffectLevel });
         if (!scene->land.rumble)
         {
             engine->stop(sounds->rumble);
@@ -347,7 +348,7 @@ namespace rct3::scene::park
                     engine->stop(voice);
                 else if (engine->is_playing(voice))
                     engine->set_voice_volume(voice, level);
-                else if (const auto played = engine->play(*sounds->rain[i], { .volume = level, .loop = true }))
+                else if (const auto played = engine->play(&(*sounds->rain[i]), { .volume = level, .loop = true }))
                     voice = *played;
             }
             if (scene->thunder && !quiet)
@@ -371,7 +372,7 @@ namespace rct3::scene::park
             const glm::vec3 at = rct3::park::waterfall_point(falls[i], 1.0f);
             if (!engine->is_playing(voice))
             {
-                const auto played = engine->play(sounds->waterfall_loops[i % sounds->waterfall_loops.size()], { .volume = kWaterfallLevel, .at = at, .near = kWaterfallNear.value, .far = kWaterfallFar, .loop = true });
+                const auto played = engine->play(&sounds->waterfall_loops[i % sounds->waterfall_loops.size()], { .volume = kWaterfallLevel, .at = at, .near = kWaterfallNear.value, .far = kWaterfallFar, .loop = true });
                 voice = played ? *played : audio::VoiceHandle { };
             }
             else
@@ -421,7 +422,7 @@ namespace rct3::scene::park
             std::erase_if(sounds->ride_music, [&](auto& playing) {
                 if (std::ranges::any_of(tracks, [&](const Track& t) { return strings::equals_ignoring_case(t.file, playing.first); }))
                     return false;
-                playing.second.player.stop(*engine);
+                playing.second.player.stop(engine);
                 return true;
             });
             for (const Track& track : tracks)
@@ -429,7 +430,8 @@ namespace rct3::scene::park
                 auto music = sounds->ride_music.find(track.file);
                 if (music == sounds->ride_music.end())
                 {
-                    auto started = audio::MusicPlayer::start(*engine, sounds->music_folder / track.file, 0);
+                    const auto track_path = sounds->music_folder / track.file;
+                    auto started = audio::MusicPlayer::start(engine, &track_path, 0);
                     if (!started)
                     {
                         logging::logger("audio").warning("no ride music {}: {}", track.file, started.error());
@@ -439,9 +441,9 @@ namespace rct3::scene::park
                     music = sounds->ride_music.emplace(std::string(track.file), RideMusic { .player = std::move(*started) }).first;
                 }
                 music->second.volume = kRideMusicLevel * track.level;
-                music->second.player.set_volume(*engine, music->second.volume);
-                music->second.player.set_pan(*engine, track.pan);
-                if (const auto read = music->second.player.update(*engine); !read)
+                music->second.player.set_volume(engine, music->second.volume);
+                music->second.player.set_pan(engine, track.pan);
+                if (const auto read = music->second.player.update(engine); !read)
                 {
                     logging::logger("audio").warning("ride music {} stopped: {}", track.file, read.error());
                     sounds->broken_tracks.emplace(track.file);
@@ -474,7 +476,7 @@ namespace rct3::scene::park
         std::ranges::sort(calls, { }, [&](const DrawnAnimals::Call& c) { return glm::distance(c.at, eye); });
         for (const DrawnAnimals::Call& call : calls)
             if (const PackSound* sound = quiet || sounds->animal_voices.size() >= kAnimalVoices ? nullptr : pack_sound(sounds, call.sound->sound))
-                if (const auto played = engine->play(sound->buffer, { .volume = call.volume, .pitch = std::clamp(call.pitch, 0.1f, audio::kMaxPitch), .at = call.at, .near = call.sound->near, .far = call.sound->far }))
+                if (const auto played = engine->play(&sound->buffer, { .volume = call.volume, .pitch = std::clamp(call.pitch, 0.1f, audio::kMaxPitch), .at = call.at, .near = call.sound->near, .far = call.sound->far }))
                     sounds->animal_voices.push_back(*played);
 
         // Divers going under, heard as they come back up.
@@ -607,7 +609,7 @@ namespace rct3::scene::park
             using enum audio::TrackSound;
             if (t.train->running != train.was_running && level > 0)
                 if (const auto& shot = sound(t.train->running ? Start : Stop))
-                    (void)engine->play(*shot, params(level));
+                    (void)engine->play(&*shot, params(level));
             train.was_running = t.train->running;
 
             // A loop at `gain`, started when it is heard and stopped when it is not.
@@ -622,7 +624,7 @@ namespace rct3::scene::park
                 {
                     audio::PlayParams p = params(gain);
                     p.loop = true;
-                    const auto played = engine->play(*loop, p);
+                    const auto played = engine->play(&*loop, p);
                     voice = played ? *played : audio::VoiceHandle { };
                 }
                 engine->set_voice_volume(voice, gain);
@@ -654,7 +656,7 @@ namespace rct3::scene::park
                 if (train.splashes && water.splashes != *train.splashes)
                 {
                     if (const auto& splash = sound(WaterSplash); splash && level > 0)
-                        (void)engine->play(*splash, params(level * kSplashLevels[std::min<usize>(water.strength, 2)]));
+                        (void)engine->play(&*splash, params(level * kSplashLevels[std::min<usize>(water.strength, 2)]));
                     train.plume_left = kPlume;
                 }
                 train.splashes = water.splashes;
@@ -700,7 +702,7 @@ namespace rct3::scene::park
                 {
                     FlatRideSounds::Entry& entry = ride.entries[k];
                     const std::span<const ovl::SoundStep> script = motion < entries[k].scripts.size() ? std::span(entries[k].scripts[motion]) : std::span<const ovl::SoundStep> { };
-                    while (const auto cue = audio::next_cue(script, entry.play, until))
+                    while (const auto cue = audio::next_cue(script, &entry.play, until))
                     {
                         if (*cue == ovl::SoundCue::Stop)
                         {
@@ -719,7 +721,7 @@ namespace rct3::scene::park
                             entry.loop = pick;
                         if (aloud)
                         {
-                            const auto played = engine->play(sound->buffer, { .volume = 0, .at = at, .near = kFlatRideNear.value, .far = kFlatRideFar.value, .loop = sound->loops });
+                            const auto played = engine->play(&sound->buffer, { .volume = 0, .at = at, .near = kFlatRideNear.value, .far = kFlatRideFar.value, .loop = sound->loops });
                             entry.voice = played ? *played : audio::VoiceHandle { };
                         }
                     }
@@ -727,7 +729,7 @@ namespace rct3::scene::park
             };
             const auto restart = [&] {
                 for (FlatRideSounds::Entry& entry : ride.entries)
-                    audio::restart_script(entry.play, kWhole);
+                    audio::restart_script(&entry.play, kWhole);
             };
             // First heard partway through a ride: what its start set going is still going.
             if (fresh && boned.playing.motion > rct3::park::kRideStarting && boned.playing.motion <= rct3::park::kRideStopping)
@@ -756,7 +758,7 @@ namespace rct3::scene::park
                 if (entry.loop && !engine->is_playing(entry.voice))
                     if (const PackSound* sound = pack_sound(sounds, entries[k].names[*entry.loop]))
                     {
-                        const auto played = engine->play(sound->buffer, { .volume = 0, .at = at, .near = kFlatRideNear.value, .far = kFlatRideFar.value, .loop = true });
+                        const auto played = engine->play(&sound->buffer, { .volume = 0, .at = at, .near = kFlatRideNear.value, .far = kFlatRideFar.value, .loop = true });
                         entry.voice = played ? *played : audio::VoiceHandle { };
                     }
                 engine->set_voice_volume(entry.voice, kRideLevel * std::max(entry.play.volume.at(now), 0.0f));
@@ -784,7 +786,7 @@ namespace rct3::scene::park
                 for (audio::VoiceHandle& voice : ride.screams)
                     if (!engine->is_playing(voice))
                     {
-                        const audio::Screamers who = audio::pick_screamers(riders, roll(sounds->random));
+                        const audio::Screamers who = audio::pick_screamers(&riders, roll(sounds->random));
                         voice = play_any(engine, sounds->screams[static_cast<usize>(who)], &sounds->random, { .volume = kScreamLevel, .pitch = pitch(sounds->random), .at = at, .near = kScreamNear.value, .far = kScreamFar.value });
                     }
             }
@@ -797,7 +799,7 @@ namespace rct3::scene::park
     void stop_park_sounds(audio::AudioEngine* engine, ParkSounds* sounds)
     {
         if (sounds->show_music)
-            sounds->show_music->stop(*engine);
+            sounds->show_music->stop(engine);
         sounds->show_music.reset();
         sounds->show_track.clear();
         for (const audio::VoiceHandle voice : sounds->chatter_voices)

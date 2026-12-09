@@ -48,7 +48,7 @@ namespace
             .somewhere = [](std::optional<i32> which, random::RandomState& dice) -> std::optional<glm::vec2> {
                 if (!which || *which > 1)
                     return std::nullopt;
-                return glm::vec2 { static_cast<f32>(*which * 10) + static_cast<f32>(random::between(dice, 0.0, 4.0)), static_cast<f32>(random::between(dice, 0.0, 4.0)) };
+                return glm::vec2 { static_cast<f32>(*which * 10) + static_cast<f32>(random::between(&dice, 0.0, 4.0)), static_cast<f32>(random::between(&dice, 0.0, 4.0)) };
             },
         };
     }
@@ -1123,7 +1123,7 @@ TEST_CASE("animals: a young animal strolls about near its mother")
     AnimalGround ground = two_pens();
     // A wide pen, so a stroll anywhere would take it far off.
     ground.enclosure = [](glm::vec2) -> std::optional<i32> { return 0; };
-    ground.somewhere = [](std::optional<i32>, random::RandomState& dice) -> std::optional<glm::vec2> { return glm::vec2 { static_cast<f32>(random::between(dice, 0.0, 100.0)), static_cast<f32>(random::between(dice, 0.0, 100.0)) }; };
+    ground.somewhere = [](std::optional<i32>, random::RandomState& dice) -> std::optional<glm::vec2> { return glm::vec2 { static_cast<f32>(random::between(&dice, 0.0, 100.0)), static_cast<f32>(random::between(&dice, 0.0, 100.0)) }; };
     const entt::entity mother = add_animal(world, { .species = "zebu", .enclosure = std::optional { 0 } }, { 50, 0, 50 });
     const entt::entity young = add_animal(world, { .species = "zebu", .adult = false, .enclosure = std::optional { 0 }, .mother = mother }, { 50, 0, 50 });
     (void)open_crate(world, mother);

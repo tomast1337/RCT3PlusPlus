@@ -20,9 +20,9 @@ namespace rct3::config
     };
 
     /// The file's contents; nothing when there is no file.
-    [[nodiscard]] std::expected<std::optional<std::string>, std::string> read_text_file(const std::filesystem::path& path);
+    [[nodiscard]] std::expected<std::optional<std::string>, std::string> read_text_file(const std::filesystem::path* path);
 
     /// Writes `text` to `path`, creating its folder.
-    [[nodiscard]] std::expected<void, std::string> write_text_file(const std::filesystem::path& path, std::string_view text);
+    [[nodiscard]] std::expected<void, std::string> write_text_file(const std::filesystem::path* path, std::string_view text);
 
 } // namespace rct3::config

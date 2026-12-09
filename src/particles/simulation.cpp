@@ -17,13 +17,13 @@ namespace rct3::particles
         using units::kGravity;
         constexpr f32 kTau = 2 * std::numbers::pi_v<f32>;
 
-        f32 fraction(random::RandomState& r)
+        f32 fraction(random::RandomState* r)
         {
             return static_cast<f32>(random::unit(r));
         }
 
         /// A point evenly spread in the ball of radius 1.
-        glm::vec3 in_ball(random::RandomState& r)
+        glm::vec3 in_ball(random::RandomState* r)
         {
             const f32 z = 2 * fraction(r) - 1;
             const f32 a = kTau * fraction(r);
@@ -32,7 +32,7 @@ namespace rct3::particles
         }
 
         /// A point evenly spread in the disc of radius 1 across `up`.
-        glm::vec3 in_disc(random::RandomState& r, glm::vec3 up)
+        glm::vec3 in_disc(random::RandomState* r, glm::vec3 up)
         {
             const glm::vec3 side = glm::normalize(glm::cross(up, std::abs(up.y) < 0.9f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0)));
             const glm::vec3 other = glm::cross(up, side);
@@ -41,41 +41,41 @@ namespace rct3::particles
         }
 
         /// The share of `emitter`'s particles due by `t` of its owner's life.
-        f32 due(const Emitter& emitter, f32 t)
+        f32 due(const Emitter* emitter, f32 t)
         {
-            if (emitter.end <= emitter.start)
-                return t >= emitter.start ? 1.0f : 0.0f;
-            return std::clamp((t - emitter.start) / (emitter.end - emitter.start), 0.0f, 1.0f);
+            if (emitter->end <= emitter->start)
+                return t >= emitter->start ? 1.0f : 0.0f;
+            return std::clamp((t - emitter->start) / (emitter->end - emitter->start), 0.0f, 1.0f);
         }
 
     } // namespace
 
-    Look look(const Effect& effect, const ParticleArrays& particles, usize i)
+    Look look(const Effect* effect, const ParticleArrays* particles, usize i)
     {
-        const Particle& kind = effect.particles[particles.kind[i]];
-        const f32 t = std::clamp(particles.age[i] / particles.life[i], 0.0f, 1.0f);
+        const Particle& kind = effect->particles[particles->kind[i]];
+        const f32 t = std::clamp(particles->age[i] / particles->life[i], 0.0f, 1.0f);
         glm::vec4 colour { kind.colour[0].at(t), kind.colour[1].at(t), kind.colour[2].at(t), kind.colour[3].at(t) };
         if (kind.tinted)
-            colour *= effect.tint;
-        return { colour, std::lerp(kind.start_size, kind.end_size, t) * particles.scale[i], kind.stretch > 0 ? particles.velocity[i] * kind.stretch : glm::vec3(0.0f) };
+            colour *= effect->tint;
+        return { colour, std::lerp(kind.start_size, kind.end_size, t) * particles->scale[i], kind.stretch > 0 ? particles->velocity[i] * kind.stretch : glm::vec3(0.0f) };
     }
 
-    Glow glow(const Effect& effect, const ParticleArrays& particles, std::span<const Sprite* const> sprites)
+    Glow glow(const Effect* effect, const ParticleArrays* particles, std::span<const Sprite* const> sprites)
     {
         // A busy burst has thousands of sparks: an even spread of some of them stands for the rest.
-        const usize stride = std::max<usize>(1, (particles.count() + kGlowSamples - 1) / kGlowSamples);
+        const usize stride = std::max<usize>(1, (particles->count() + kGlowSamples - 1) / kGlowSamples);
         glm::vec3 sum { 0.0f };
         glm::vec3 weighted { 0.0f };
         f32 weights = 0;
-        for (usize i = 0; i < particles.count(); i += stride)
+        for (usize i = 0; i < particles->count(); i += stride)
         {
-            const usize kind = particles.kind[i];
-            if (particles.age[i] < 0 || kind >= sprites.size() || sprites[kind] == nullptr || sprites[kind]->blended)
+            const usize kind = particles->kind[i];
+            if (particles->age[i] < 0 || kind >= sprites.size() || sprites[kind] == nullptr || sprites[kind]->blended)
                 continue;
             const glm::vec3 c = glm::max(glm::vec3(look(effect, particles, i).colour), glm::vec3(0.0f));
             const f32 w = c.r + c.g + c.b;
             sum += c;
-            weighted += particles.position[i] * w;
+            weighted += particles->position[i] * w;
             weights += w;
         }
         if (weights <= 0)
@@ -83,21 +83,21 @@ namespace rct3::particles
         return { .position = weighted / weights, .colour = sum * static_cast<f32>(stride) };
     }
 
-    EffectRun::EffectRun(const Effect& effect, random::RandomState random, bool loops, usize capacity, f32 strength, f32 scale)
-        : effect_(&effect)
+    EffectRun::EffectRun(const Effect* effect, random::RandomState random, bool loops, usize capacity, f32 strength, f32 scale)
+        : effect_(effect)
         , random_(random)
         , loops_(loops)
         , capacity_(capacity)
         , strength_(strength)
         , scale_(scale)
-        , root_emitted_(effect.roots.size(), 0.0f)
+        , root_emitted_(effect->roots.size(), 0.0f)
     {
-        for (const Particle& p : effect.particles)
+        for (const Particle& p : effect->particles)
             widest_ = std::max(widest_, p.emitters.size());
-        life_ = effect.lifetime * (1 - fraction(random_) * effect.lifetime_random);
+        life_ = effect->lifetime * (1 - fraction(&random_) * effect->lifetime_random);
     }
 
-    void EffectRun::place(glm::vec3 position, const glm::mat3& axes, glm::vec3 velocity)
+    void EffectRun::place(glm::vec3 position, glm::mat3 axes, glm::vec3 velocity)
     {
         // shortcut: carried particles follow the run's move but not its turn, upgrade if turning rides show it
         const glm::vec3 moved = position - position_;
@@ -119,35 +119,35 @@ namespace rct3::particles
             step(dt);
     }
 
-    f32 EffectRun::emit(const Emitter& emitter, f32 emitted, f32 age, f32 life, glm::vec3 position, glm::vec3 velocity)
+    f32 EffectRun::emit(const Emitter* emitter, f32 emitted, f32 age, f32 life, glm::vec3 position, glm::vec3 velocity)
     {
-        if (!emitter.particle || life <= 0)
+        if (!emitter->particle || life <= 0)
             return emitted;
-        const f32 count = static_cast<f32>(emitter.count) * (emitter.count_scaled ? effect_->strength * strength_ : 1.0f);
+        const f32 count = static_cast<f32>(emitter->count) * (emitter->count_scaled ? effect_->strength * strength_ : 1.0f);
         const f32 target = std::floor(count * due(emitter, age / life));
-        const Particle& kind = effect_->particles[*emitter.particle];
+        const Particle& kind = effect_->particles[*emitter->particle];
         for (; emitted < target; ++emitted)
         {
             // shortcut: a full pool drops new particles, upgrade to recycling the oldest if effects thin out
             if (live_.count() >= capacity_)
                 continue;
             // The emitter turns over its owner's life; its up is where its particles head.
-            const glm::vec3 angles = emitter.spin_offset + emitter.spin_rate * age;
+            const glm::vec3 angles = emitter->spin_offset + emitter->spin_rate * age;
             const glm::quat turn = glm::angleAxis(angles.z, glm::vec3(0, 0, 1)) * glm::angleAxis(angles.y, glm::vec3(0, 1, 0)) * glm::angleAxis(angles.x, glm::vec3(1, 0, 0));
             const glm::vec3 up = glm::normalize(axes_ * (turn * glm::vec3(0, 1, 0)));
             // One draw a statement: within one expression C++ leaves their order open, and a seed must replay.
-            const glm::vec3 place_ball = in_ball(random_);
-            const glm::vec3 place_disc = in_disc(random_, up);
-            const glm::vec3 speed_ball = in_ball(random_);
-            const glm::vec3 speed_disc = in_disc(random_, up);
-            live_.position.push_back(position + (place_ball * emitter.position_random + place_disc * emitter.position_circle) * scale_);
-            live_.velocity.push_back((up * emitter.speed + speed_ball * emitter.speed_random + speed_disc * emitter.speed_circle) * scale_ + velocity * emitter.parent_speed);
-            live_.age.push_back(-fraction(random_) * emitter.time_random * life);
-            live_.life.push_back(std::max(kind.lifetime * (1 - fraction(random_) * kind.lifetime_random), 1 / kParticleSteps));
-            live_.scale.push_back(1 - fraction(random_) * kind.size_random);
-            live_.roll.push_back(kTau * fraction(random_));
-            live_.kind.push_back(static_cast<u32>(*emitter.particle));
-            live_.relative.push_back(emitter.relative ? 1 : 0);
+            const glm::vec3 place_ball = in_ball(&random_);
+            const glm::vec3 place_disc = in_disc(&random_, up);
+            const glm::vec3 speed_ball = in_ball(&random_);
+            const glm::vec3 speed_disc = in_disc(&random_, up);
+            live_.position.push_back(position + (place_ball * emitter->position_random + place_disc * emitter->position_circle) * scale_);
+            live_.velocity.push_back((up * emitter->speed + speed_ball * emitter->speed_random + speed_disc * emitter->speed_circle) * scale_ + velocity * emitter->parent_speed);
+            live_.age.push_back(-fraction(&random_) * emitter->time_random * life);
+            live_.life.push_back(std::max(kind.lifetime * (1 - fraction(&random_) * kind.lifetime_random), 1 / kParticleSteps));
+            live_.scale.push_back(1 - fraction(&random_) * kind.size_random);
+            live_.roll.push_back(kTau * fraction(&random_));
+            live_.kind.push_back(static_cast<u32>(*emitter->particle));
+            live_.relative.push_back(emitter->relative ? 1 : 0);
             emitted_.resize(live_.count() * widest_, 0.0f);
             std::fill(emitted_.end() - static_cast<std::ptrdiff_t>(widest_), emitted_.end(), 0.0f);
         }
@@ -163,12 +163,12 @@ namespace rct3::particles
         {
             const f32 after = std::min(age_ + dt, life_);
             for (usize i = 0; i < effect_->roots.size(); ++i)
-                root_emitted_[i] = emit(effect_->emitters[effect_->roots[i]], root_emitted_[i], after, life_, position_, velocity_);
+                root_emitted_[i] = emit(&effect_->emitters[effect_->roots[i]], root_emitted_[i], after, life_, position_, velocity_);
             age_ += dt;
             if (age_ >= life_ && loops_)
             {
                 age_ = 0;
-                life_ = effect_->lifetime * (1 - fraction(random_) * effect_->lifetime_random);
+                life_ = effect_->lifetime * (1 - fraction(&random_) * effect_->lifetime_random);
                 std::ranges::fill(root_emitted_, 0.0f);
             }
         }
@@ -191,7 +191,7 @@ namespace rct3::particles
             live_.position[i] += live_.velocity[i] * dt;
             live_.roll[i] += kind.roll * dt;
             for (usize e = 0; e < kind.emitters.size(); ++e)
-                emitted_[i * widest_ + e] = emit(effect_->emitters[kind.emitters[e]], emitted_[i * widest_ + e], std::min(live_.age[i], live_.life[i]), live_.life[i], live_.position[i], live_.velocity[i]);
+                emitted_[i * widest_ + e] = emit(&effect_->emitters[kind.emitters[e]], emitted_[i * widest_ + e], std::min(live_.age[i], live_.life[i]), live_.life[i], live_.position[i], live_.velocity[i]);
         }
         // Dead ones are replaced by the last, in every array, counters too.
         const auto replace = [&](auto& field, usize i) {

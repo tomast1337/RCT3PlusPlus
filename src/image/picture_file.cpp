@@ -55,11 +55,11 @@ namespace rct3::image
         return image;
     }
 
-    std::expected<ovl::texture::RgbaImage, std::string> load_picture(const std::filesystem::path& path)
+    std::expected<ovl::texture::RgbaImage, std::string> load_picture(const std::filesystem::path* path)
     {
-        std::ifstream in(path, std::ios::binary);
+        std::ifstream in(*path, std::ios::binary);
         if (!in)
-            return std::unexpected(std::format("cannot read {}", path.string()));
+            return std::unexpected(std::format("cannot read {}", path->string()));
         std::vector<std::byte> data;
         std::array<char, 1 << 16> buffer { };
         while (in.read(buffer.data(), buffer.size()) || in.gcount() > 0)
@@ -69,13 +69,13 @@ namespace rct3::image
         }
         auto image = decode_picture(data);
         if (!image)
-            return std::unexpected(std::format("{}: {}", path.string(), image.error()));
+            return std::unexpected(std::format("{}: {}", path->string(), image.error()));
         return image;
     }
 
-    bool is_picture_file(const std::filesystem::path& path)
+    bool is_picture_file(const std::filesystem::path* path)
     {
-        const std::string extension = path.extension().string();
+        const std::string extension = path->extension().string();
         for (const char* known : { ".jpg", ".jpeg", ".png", ".bmp", ".tga" })
         {
             if (strings::equals_ignoring_case(extension, known))
@@ -84,13 +84,13 @@ namespace rct3::image
         return false;
     }
 
-    std::vector<std::filesystem::path> list_pictures(const std::filesystem::path& folder)
+    std::vector<std::filesystem::path> list_pictures(const std::filesystem::path* folder)
     {
         std::vector<std::filesystem::path> out;
         std::error_code ec;
-        for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec))
+        for (std::filesystem::directory_iterator it(*folder, ec), end; !ec && it != end; it.increment(ec))
         {
-            if (it->is_regular_file(ec) && is_picture_file(it->path()))
+            if (it->is_regular_file(ec) && is_picture_file(&it->path()))
                 out.push_back(it->path());
         }
         std::ranges::sort(out);

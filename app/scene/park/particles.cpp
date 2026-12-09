@@ -38,8 +38,8 @@ namespace rct3::scene::park
             const particles::Effect* effect = particles->library->effect(name);
             if (effect == nullptr)
                 return std::nullopt;
-            const random::RandomState own = random::seeded(random::Seed { random::next(particles->random) });
-            ParkParticles::Shown shown { .run = particles::EffectRun(*effect, own, loops, kRunCapacity, 1, scale), .sprites = { }, .position = position, .effect_file = std::string(name), .size = scale };
+            const random::RandomState own = random::seeded(random::Seed { random::next(&particles->random) });
+            ParkParticles::Shown shown { .run = particles::EffectRun(effect, own, loops, kRunCapacity, 1, scale), .sprites = { }, .position = position, .effect_file = std::string(name), .size = scale };
             shown.run.place(position, axes);
             for (const particles::Particle& kind : effect->particles)
                 shown.sprites.push_back(particles->library->sprite(kind.skin));
@@ -51,7 +51,7 @@ namespace rct3::scene::park
     void load_park_particles(render::Device* device, ParkParticles* particles, const std::filesystem::path* root, random::RandomState random)
     {
         particles->random = random;
-        auto library = particles::Library::load(*root);
+        auto library = particles::Library::load(root);
         if (!library)
         {
             logging::logger("particles").warning("no particles: {}", library.error());
@@ -171,7 +171,7 @@ namespace rct3::scene::park
                         continue;
                     // shortcut: no trails or taller drawing yet (BurnLength, UpScale); upgrade when fireworks are
                     // compared with the original.
-                    const particles::Look look = particles::look(shown.run.effect(), live, i);
+                    const particles::Look look = particles::look(&shown.run.effect(), &live, i);
                     // Added sprites (fire, sparks) are only their colour; their opacity curve is left at 0.
                     if (look.size <= 0 || (sprite->blended ? look.colour.a <= 0 : glm::vec3(look.colour) == glm::vec3(0.0f)))
                         continue;

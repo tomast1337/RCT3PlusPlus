@@ -59,42 +59,42 @@ namespace rct3::strings
 
     } // namespace
 
-    void append_utf8(std::string& out, char32_t cp)
+    void append_utf8(std::string* out, char32_t cp)
     {
         if (cp < 0x80)
         {
-            out.push_back(static_cast<char>(cp));
+            out->push_back(static_cast<char>(cp));
         }
         else if (cp < 0x800)
         {
-            out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
-            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+            out->push_back(static_cast<char>(0xC0 | (cp >> 6)));
+            out->push_back(static_cast<char>(0x80 | (cp & 0x3F)));
         }
         else if (cp < 0x10000)
         {
-            out.push_back(static_cast<char>(0xE0 | (cp >> 12)));
-            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+            out->push_back(static_cast<char>(0xE0 | (cp >> 12)));
+            out->push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+            out->push_back(static_cast<char>(0x80 | (cp & 0x3F)));
         }
         else
         {
-            out.push_back(static_cast<char>(0xF0 | (cp >> 18)));
-            out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+            out->push_back(static_cast<char>(0xF0 | (cp >> 18)));
+            out->push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+            out->push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+            out->push_back(static_cast<char>(0x80 | (cp & 0x3F)));
         }
     }
 
-    void append_utf16(std::u16string& out, char32_t c)
+    void append_utf16(std::u16string* out, char32_t c)
     {
         if (c < 0x10000)
         {
-            out.push_back(static_cast<char16_t>(c));
+            out->push_back(static_cast<char16_t>(c));
             return;
         }
         c -= 0x10000;
-        out.push_back(static_cast<char16_t>(0xD800 + (c >> 10)));
-        out.push_back(static_cast<char16_t>(0xDC00 + (c & 0x3FF)));
+        out->push_back(static_cast<char16_t>(0xD800 + (c >> 10)));
+        out->push_back(static_cast<char16_t>(0xDC00 + (c & 0x3FF)));
     }
 
     std::u16string search_folded(std::u16string_view text)
@@ -121,16 +121,16 @@ namespace rct3::strings
             const char16_t unit = text[i];
             if (is_high_surrogate(unit) && i + 1 < text.size() && is_low_surrogate(text[i + 1]))
             {
-                append_utf8(out, from_surrogates(unit, text[i + 1]));
+                append_utf8(&out, from_surrogates(unit, text[i + 1]));
                 ++i;
             }
             else if (is_high_surrogate(unit) || is_low_surrogate(unit))
             {
-                append_utf8(out, kReplacement);
+                append_utf8(&out, kReplacement);
             }
             else
             {
-                append_utf8(out, unit);
+                append_utf8(&out, unit);
             }
         }
         return out;
@@ -143,7 +143,7 @@ namespace rct3::strings
         for (usize i = 0; i < utf8.size();)
         {
             const auto [cp, length] = decode_utf8(utf8, i);
-            append_utf16(out, cp);
+            append_utf16(&out, cp);
             i += length;
         }
         return out;

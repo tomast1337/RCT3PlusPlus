@@ -115,28 +115,38 @@ TEST_CASE("other data and huge pictures are errors")
 
 TEST_CASE("pictures load from files named by their kind")
 {
-    CHECK(image::is_picture_file("a/b/Shot.JPG"));
-    CHECK(image::is_picture_file("x.jpeg"));
-    CHECK(image::is_picture_file("x.png"));
-    CHECK(image::is_picture_file("x.Bmp"));
-    CHECK(image::is_picture_file("x.tga"));
-    CHECK_FALSE(image::is_picture_file("x.txt"));
-    CHECK_FALSE(image::is_picture_file("jpg"));
+    const std::filesystem::path path = "a/b/Shot.JPG";
+    CHECK(image::is_picture_file(&path));
+    const std::filesystem::path path_2 = "x.jpeg";
+    CHECK(image::is_picture_file(&path_2));
+    const std::filesystem::path path_3 = "x.png";
+    CHECK(image::is_picture_file(&path_3));
+    const std::filesystem::path path_4 = "x.Bmp";
+    CHECK(image::is_picture_file(&path_4));
+    const std::filesystem::path path_5 = "x.tga";
+    CHECK(image::is_picture_file(&path_5));
+    const std::filesystem::path path_6 = "x.txt";
+    CHECK_FALSE(image::is_picture_file(&path_6));
+    const std::filesystem::path path_7 = "jpg";
+    CHECK_FALSE(image::is_picture_file(&path_7));
 
     const fs::path dir = fs::temp_directory_path() / "rct3pp_picture_test";
     fs::remove_all(dir);
     fs::create_directories(dir);
     const auto data = bmp(2, 2, 1, 2, 3);
     std::ofstream(dir / "a.bmp", std::ios::binary).write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
-    const auto image = image::load_picture(dir / "a.bmp");
+    const auto path_8 = dir / "a.bmp";
+    const auto image = image::load_picture(&path_8);
     REQUIRE(image);
     CHECK(image->width == 2);
-    CHECK_FALSE(image::load_picture(dir / "missing.bmp"));
+    const auto path_9 = dir / "missing.bmp";
+    CHECK_FALSE(image::load_picture(&path_9));
 
     std::ofstream(dir / "notes.txt") << "not a picture";
     std::ofstream(dir / "0.PNG") << "x";
     fs::create_directories(dir / "folder.jpg");
-    CHECK(image::list_pictures(dir) == std::vector { dir / "0.PNG", dir / "a.bmp" });
-    CHECK(image::list_pictures(dir / "missing").empty());
+    CHECK(image::list_pictures(&dir) == std::vector { dir / "0.PNG", dir / "a.bmp" });
+    const auto path_10 = dir / "missing";
+    CHECK(image::list_pictures(&path_10).empty());
     fs::remove_all(dir);
 }

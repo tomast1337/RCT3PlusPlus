@@ -27,6 +27,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace rct3::video
@@ -46,9 +47,9 @@ namespace rct3::video
     };
 
     /// How fast a recording plays against the game: below 1 is slow motion (0.125 is 8 times slower).
-    [[nodiscard]] constexpr f64 playback_speed(const RecordSettings& s)
+    [[nodiscard]] constexpr f64 playback_speed(const RecordSettings* s)
     {
-        return static_cast<f64>(s.playback_fps) / s.fps;
+        return static_cast<f64>(s->playback_fps) / s->fps;
     }
 
     /// What a finished recording wrote.
@@ -89,10 +90,10 @@ namespace rct3::video
     [[nodiscard]] i16 pcm16_sample(f32 sample);
 
     /// `text` as one argument of a shell command line.
-    [[nodiscard]] std::string shell_quoted(const std::string& text);
+    [[nodiscard]] std::string shell_quoted(std::string_view text);
 
     /// Whether `program` runs as ffmpeg: a path, or a name looked for on the PATH.
-    [[nodiscard]] bool ffmpeg_runs(const std::filesystem::path& program);
+    [[nodiscard]] bool ffmpeg_runs(const std::filesystem::path* program);
 
     /// One recording, from its first frame to the joined file.
     class Recorder

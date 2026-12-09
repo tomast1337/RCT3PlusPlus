@@ -94,7 +94,7 @@ namespace rct3::audio
         AsfAudioBlocks(u8 stream, u16 block_align);
 
         /// Payloads of other streams are ignored. An object left unfinished when another begins is dropped.
-        void add(const AsfPayload& payload);
+        void add(const AsfPayload* payload);
         [[nodiscard]] bool empty() const
         {
             return blocks_.empty();
@@ -128,7 +128,7 @@ namespace rct3::audio
         explicit AsfObjects(u8 stream);
 
         /// Payloads of other streams are ignored. An object left unfinished when another begins is dropped.
-        void add(const AsfPayload& payload);
+        void add(const AsfPayload* payload);
         [[nodiscard]] bool empty() const
         {
             return done_.empty();

@@ -525,13 +525,14 @@ int main(int argc, char** argv)
     const auto env = config::Environment::from_process();
 
     // Everything kept for the user lives in one folder.
-    const auto data = config::UserData::locate(env);
+    const auto data = config::UserData::locate(&env);
     if (!data)
         log.warning("no folder for the user's data known; set {}: settings, options and keys are not kept", config::env_name(config::EnvVar::DataFolder));
     // Each run's log is kept; a crash appends its report there.
     if (data)
     {
-        if (auto opened = rct3::logging::global().open_file(data->folder(config::UserFolder::Logs)))
+        const auto logs_folder = data->folder(config::UserFolder::Logs);
+        if (auto opened = rct3::logging::global().open_file(&logs_folder))
         {
             rct3::logging::install_crash_report(*opened);
             log.info("log: {}", opened->string());
@@ -547,7 +548,7 @@ int main(int argc, char** argv)
         if (!path)
             return;
         std::vector<config::FileProblem> problems;
-        if (auto loaded = T::load(*path, problems))
+        if (auto loaded = T::load(&*path, problems))
             into = std::move(*loaded);
         else
             log.warning("{}", loaded.error());
@@ -727,7 +728,7 @@ int main(int argc, char** argv)
             std::fprintf(stderr, "no folder for the user's data known; set %.*s\n", static_cast<int>(config::env_name(config::EnvVar::DataFolder).size()), config::env_name(config::EnvVar::DataFolder).data()); // c-api
             return 1;
         }
-        if (auto saved = settings.save(*settings_file); !saved)
+        if (auto saved = settings.save(&*settings_file); !saved)
         {
             std::fprintf(stderr, "%s\n", saved.error().c_str());
             return 1;
@@ -764,7 +765,7 @@ int main(int argc, char** argv)
     rct3::simulation::RatingModel ride_ratings = rct3::simulation::builtin_rating_model();
     if (const auto path = user_file(config::UserFile::RideRatings))
     {
-        const auto text = config::read_text_file(*path);
+        const auto text = config::read_text_file(&*path);
         if (!text)
             log.warning("{}", text.error());
         else if (*text)
@@ -779,11 +780,11 @@ int main(int argc, char** argv)
     bool developer_windows = false;
 
     // Only the startup screens and widget demo use the game so far, so a missing install is not fatal for now.
-    const auto install = config::game::find_game_install(env, settings);
+    const auto install = config::game::find_game_install(&env, settings);
     if (install)
         log.info("game install: {} (from {})", install->root().string(), install->source());
     else
-        log.warning("{}", config::game::describe(install.error()));
+        log.warning("{}", config::game::describe(&install.error()));
 
     const std::string_view renderer = settings.get(config::Setting::Renderer).value_or(std::string_view { });
     render::Backend backend = render::parse_backend(renderer).value_or(render::Backend::Vulkan);
@@ -860,7 +861,8 @@ int main(int argc, char** argv)
             log.warning("picture: no folder for the user's data known; set {}", config::env_name(config::EnvVar::DataFolder));
             return;
         }
-        auto saved = data->make_folder(into).and_then([&](const std::filesystem::path& folder) { return rct3::image::save_numbered_png(folder, prefix, { pixels.size.width, pixels.size.height, std::move(pixels.rgba) }); });
+        const rct3::ovl::texture::RgbaImage shot { pixels.size.width, pixels.size.height, std::move(pixels.rgba) };
+        auto saved = data->make_folder(into).and_then([&](const std::filesystem::path& folder) { return rct3::image::save_numbered_png(&folder, prefix, &shot); });
         if (!saved)
         {
             log.warning("picture: {}", saved.error());
@@ -897,7 +899,7 @@ int main(int argc, char** argv)
         bool keep = options_file.has_value();
         if (options_file)
         {
-            if (auto loaded = config::game::GameOptions::load(*options_file))
+            if (auto loaded = config::game::GameOptions::load(&*options_file))
                 audio_options = std::move(*loaded);
             else
                 keep = false; // The front end reports it; not written over
@@ -906,7 +908,7 @@ int main(int argc, char** argv)
         // The menu music's cycle moved on.
         if (keep)
         {
-            if (auto saved = audio_options.save(*options_file); !saved)
+            if (auto saved = audio_options.save(&*options_file); !saved)
                 log.warning("options: {}", saved.error());
         }
     };
@@ -963,7 +965,7 @@ int main(int argc, char** argv)
         setup.options_file = user_file(config::UserFile::GameOptions);
         setup.data = data;
         if (install)
-            setup.game_saves = config::game::find_game_saves(env, install->root());
+            setup.game_saves = config::game::find_game_saves(&env, &install->root());
         const auto current = window->size();
         for (const auto& s : window->screen_sizes())
         {
@@ -993,7 +995,7 @@ int main(int argc, char** argv)
     const auto save_settings = [&] {
         if (!settings_file)
             return;
-        if (auto saved = settings.save(*settings_file); !saved)
+        if (auto saved = settings.save(&*settings_file); !saved)
             log.warning("settings: {}", saved.error());
     };
     // What the front end asks of the window, and a new language, which loads it again with its options open.
@@ -1128,7 +1130,7 @@ int main(int argc, char** argv)
         if (recorder)
             return;
         wanted.ffmpeg = settings.get(config::Setting::Ffmpeg).value_or("ffmpeg");
-        if (!rct3::video::ffmpeg_runs(wanted.ffmpeg))
+        if (!rct3::video::ffmpeg_runs(&wanted.ffmpeg))
         {
             log.warning("recording: {} does not run; set the ffmpeg setting to where it is", wanted.ffmpeg.string());
             wanted.ffmpeg.clear();
@@ -1567,7 +1569,8 @@ int main(int argc, char** argv)
                             save_picture(std::move(*pixels), config::UserFolder::Photos, *park->photo_reading, "Rct3pp_PhotoSaved");
                         else if (!script_shot.empty())
                         {
-                            if (auto saved = rct3::image::save_png(script_shot, { pixels->size.width, pixels->size.height, std::move(pixels->rgba) }); !saved)
+                            const rct3::ovl::texture::RgbaImage shot { pixels->size.width, pixels->size.height, std::move(pixels->rgba) };
+                            if (auto saved = rct3::image::save_png(&script_shot, &shot); !saved)
                                 log.warning("picture: {}", saved.error());
                             script_shot.clear();
                         }

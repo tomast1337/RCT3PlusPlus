@@ -357,26 +357,26 @@ namespace rct3::audio
     {
     }
 
-    void AsfAudioBlocks::add(const AsfPayload& payload)
+    void AsfAudioBlocks::add(const AsfPayload* payload)
     {
-        if (payload.stream != stream_ || block_align_ == 0)
+        if (payload->stream != stream_ || block_align_ == 0)
             return;
-        if (!open_ || payload.object != object_)
+        if (!open_ || payload->object != object_)
         {
-            open_ = payload.offset == 0 && payload.object_size <= kMaxObject;
+            open_ = payload->offset == 0 && payload->object_size <= kMaxObject;
             if (!open_)
                 return; // The middle of an object whose start was missed, or one too big
-            object_ = payload.object;
-            pieces_.assign(payload.object_size, std::byte { 0 });
+            object_ = payload->object;
+            pieces_.assign(payload->object_size, std::byte { 0 });
             filled_ = 0;
         }
-        if (payload.offset != filled_ || payload.data.size() > pieces_.size() - filled_)
+        if (payload->offset != filled_ || payload->data.size() > pieces_.size() - filled_)
         {
             open_ = false; // A piece out of order: the object is lost
             return;
         }
-        std::ranges::copy(payload.data, pieces_.begin() + static_cast<std::ptrdiff_t>(filled_));
-        filled_ += payload.data.size();
+        std::ranges::copy(payload->data, pieces_.begin() + static_cast<std::ptrdiff_t>(filled_));
+        filled_ += payload->data.size();
         if (filled_ < pieces_.size())
             return;
         for (usize at = 0; at + block_align_ <= pieces_.size(); at += block_align_)
@@ -396,27 +396,27 @@ namespace rct3::audio
     {
     }
 
-    void AsfObjects::add(const AsfPayload& payload)
+    void AsfObjects::add(const AsfPayload* payload)
     {
-        if (payload.stream != stream_)
+        if (payload->stream != stream_)
             return;
-        if (!open_ || payload.object != number_)
+        if (!open_ || payload->object != number_)
         {
-            open_ = payload.offset == 0 && payload.object_size > 0 && payload.object_size <= kMaxObject;
+            open_ = payload->offset == 0 && payload->object_size > 0 && payload->object_size <= kMaxObject;
             if (!open_)
                 return; // The middle of an object whose start was missed, or one too big
-            number_ = payload.object;
-            open_object_ = { payload.time, payload.key_frame, std::vector<std::byte>(payload.object_size) };
+            number_ = payload->object;
+            open_object_ = { payload->time, payload->key_frame, std::vector<std::byte>(payload->object_size) };
             filled_ = 0;
         }
         std::vector<std::byte>& pieces = open_object_.data;
-        if (payload.offset != filled_ || payload.data.size() > pieces.size() - filled_)
+        if (payload->offset != filled_ || payload->data.size() > pieces.size() - filled_)
         {
             open_ = false; // A piece out of order: the object is lost
             return;
         }
-        std::ranges::copy(payload.data, pieces.begin() + static_cast<std::ptrdiff_t>(filled_));
-        filled_ += payload.data.size();
+        std::ranges::copy(payload->data, pieces.begin() + static_cast<std::ptrdiff_t>(filled_));
+        filled_ += payload->data.size();
         if (filled_ < pieces.size())
             return;
         done_.push_back(std::move(open_object_));

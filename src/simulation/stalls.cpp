@@ -40,7 +40,7 @@ namespace rct3::simulation
             {
                 if (!r.all_of<Dice>(e))
                     r.emplace<Dice>(e, dice_for(world, e));
-                upkeep.break_in->value = static_cast<f32>(random::between(r.get<Dice>(e).state, kTuning.wear.stall_shortest.value, kTuning.wear.stall_longest.value));
+                upkeep.break_in->value = static_cast<f32>(random::between(&r.get<Dice>(e).state, kTuning.wear.stall_shortest.value, kTuning.wear.stall_longest.value));
             }
             else if ((upkeep.break_in->value = std::max(upkeep.break_in->value - pace * dt, 0.0f)) == 0)
             {

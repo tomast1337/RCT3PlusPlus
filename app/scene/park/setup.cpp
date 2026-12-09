@@ -387,7 +387,7 @@ namespace rct3::scene::park
                 for (usize i = 0; i < look.colours.size(); ++i)
                 {
                     const u8 saved = a.palettes[i];
-                    look.colours[i] = saved == kPickColour ? static_cast<u8>(random::below(colours, kColourCells)) : static_cast<u8>(saved % kColourCells);
+                    look.colours[i] = saved == kPickColour ? static_cast<u8>(random::below(&colours, kColourCells)) : static_cast<u8>(saved % kColourCells);
                 }
                 // All bits set means none were picked yet.
                 if (a.optionals[0] != ~u32 { 0 })
@@ -1818,8 +1818,9 @@ namespace rct3::scene::park
                 if (strings::equals_ignoring_case(file.path().extension().string(), ".wma"))
                     scene.tunes.push_back(file.path().stem().u16string());
             // Listed style by style, as the music folder's list of styles gives them.
-            const auto styles = config::read_text_file(install->root() / "Music" / "MusicGenre.txt");
-            scene.tune_labels = audio::order_by_style(scene.tunes, styles && *styles ? **styles : std::string { });
+            const auto genre_list = install->root() / "Music" / "MusicGenre.txt";
+            const auto styles = config::read_text_file(&genre_list);
+            scene.tune_labels = audio::order_by_style(&scene.tunes, styles && *styles ? **styles : std::string { });
             load_park_fireworks(device, &scene, &*file, saved && saved->displays ? std::optional<std::span<const particles::DisplayState>>(*saved->displays) : std::nullopt);
             show_park_particles(&scene.particles, rct3::park::object::object_effects(scene.objects, scene.models, scene.grid, scene.fitted, scene.places.transforms, scene.places.models));
             const render::VertexLayout crossing_layout { sizeof(CrossingVertex), kCrossingAttributes };

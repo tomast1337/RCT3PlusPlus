@@ -42,7 +42,7 @@ namespace rct3::ui::screens::dialogs
                 ++gaps;
                 // Alternately from the right and the left edge, moved in by a random amount.
                 const Align align = k % 2 == 0 ? Align::End : Align::Start;
-                const auto inset = static_cast<f32>(random::unit(random));
+                const auto inset = static_cast<f32>(random::unit(&random));
                 bool first = true;
                 for (const auto part : std::views::split(strings.get(key), u'|'))
                 {

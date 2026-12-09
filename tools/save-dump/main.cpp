@@ -360,7 +360,8 @@ namespace
                     pixel[0] = pixel[1] = pixel[2] = grey;
                 }
             }
-            if (rct3::image::save_png(png_path, picture))
+            const auto path = std::filesystem::path(png_path);
+            if (rct3::image::save_png(&path, &picture))
                 out.info("  png          wrote {} (row 0 at the top)", png_path);
             else
                 out.info("  png          cannot write {}", png_path);
@@ -372,7 +373,8 @@ namespace
 
 int main(int argc, char** argv)
 {
-    rct3::logging::configure({ .memory_capacity = 0, .plain = true });
+    const rct3::logging::Config config { .memory_capacity = 0, .plain = true };
+    rct3::logging::configure(&config);
     // `save-dump --effect FILE...`: each particle effect read as the game shows it, or why it could not be.
     if (has_flag(argc, argv, "--effect"))
     {
@@ -393,7 +395,7 @@ int main(int argc, char** argv)
             for (const auto& p : effect->particles)
                 skins += std::format(" {}", p.skin.empty() ? "-" : p.skin);
             // Ten seconds of it running round, for the most particles it keeps alive at once.
-            rct3::particles::EffectRun run(*effect, rct3::random::stream(rct3::random::Seed { 1 }, rct3::random::RandomStream::Particles), true, 1u << 20);
+            rct3::particles::EffectRun run(&*effect, rct3::random::stream(rct3::random::Seed { 1 }, rct3::random::RandomStream::Particles), true, 1u << 20);
             usize peak = 0;
             for (i32 frame = 0; frame < 600; ++frame)
             {

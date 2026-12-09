@@ -747,7 +747,7 @@ namespace rct3::scene
                 {
                     p.scattered.push_back(*spot);
                     const save::model::Tile tile { static_cast<i32>(std::floor(spot->x)), static_cast<i32>(std::floor(spot->y)) };
-                    const rct3::park::ride::RideSite ground = rct3::park::ride::ride_site(tile, squares, rct3::park::ModelTurn::from(static_cast<i32>(random::below(*p.scatter_stream, 4))), scene->grid);
+                    const rct3::park::ride::RideSite ground = rct3::park::ride::ride_site(tile, squares, rct3::park::ModelTurn::from(static_cast<i32>(random::below(&*p.scatter_stream, 4))), scene->grid);
                     save::model::PlacedObject o = *ghost_object(&p);
                     o.col = tile.col;
                     o.row = tile.row;

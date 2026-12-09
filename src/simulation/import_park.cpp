@@ -2078,7 +2078,7 @@ namespace rct3::simulation
                 const auto& tuning = kTuning.rivers;
                 const f32 length = river->course.length();
                 r.emplace_or_replace<Floating>(
-                    e, Floating { .river = ride->second, .along = river->course.distance[static_cast<usize>(near - points.begin())], .stay = static_cast<f32>(random::between(dice, tuning.least_stay, tuning.most_stay)) * length, .lane = static_cast<f32>(random::between(dice, -1.0, 1.0)), .spin = { static_cast<f32>(random::between(dice, -tuning.spin.value, tuning.spin.value)) }, .paddle = { static_cast<f32>(random::between(dice, tuning.least_paddle.value, tuning.most_paddle.value)) } });
+                    e, Floating { .river = ride->second, .along = river->course.distance[static_cast<usize>(near - points.begin())], .stay = static_cast<f32>(random::between(&dice, tuning.least_stay, tuning.most_stay)) * length, .lane = static_cast<f32>(random::between(&dice, -1.0, 1.0)), .spin = { static_cast<f32>(random::between(&dice, -tuning.spin.value, tuning.spin.value)) }, .paddle = { static_cast<f32>(random::between(&dice, tuning.least_paddle.value, tuning.most_paddle.value)) } });
                 r.emplace_or_replace<Swimmer>(e, Swimmer { .changed = true, .left = kTuning.pools.stay, .in_water = true, .room = *room });
                 r.get<Errand>(e) = { ErrandKind::Riding, ride->second, 0 };
                 cycle.riders.push_back(e);

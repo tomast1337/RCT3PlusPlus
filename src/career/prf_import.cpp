@@ -106,25 +106,25 @@ namespace rct3::career
         return name.data();
     }
 
-    Career career_from_prf(const PrfCareer& prf, std::span<const std::string> ids)
+    Career career_from_prf(const PrfCareer* prf, std::span<const std::string> ids)
     {
         Career career;
-        career.name = prf.name;
-        career.pack = prf.pack;
+        career.name = prf->name;
+        career.pack = prf->pack;
         for (usize i = 0; i < ids.size(); ++i)
         {
             ScenarioProgress p { .id = ids[i] };
-            if (i < prf.scenarios.size())
+            if (i < prf->scenarios.size())
             {
-                p.status = status_of(prf.scenarios[i].status);
-                if (!prf.scenarios[i].last_save.empty())
-                    p.last_save = std::format("{}/{}", prf_scenario_folder(i), prf.scenarios[i].last_save);
+                p.status = status_of(prf->scenarios[i].status);
+                if (!prf->scenarios[i].last_save.empty())
+                    p.last_save = std::format("{}/{}", prf_scenario_folder(i), prf->scenarios[i].last_save);
             }
             career.scenarios.push_back(std::move(p));
         }
-        if (prf.current >= 0 && static_cast<usize>(prf.current) < ids.size())
-            career.current = static_cast<usize>(prf.current);
-        open_earned(career);
+        if (prf->current >= 0 && static_cast<usize>(prf->current) < ids.size())
+            career.current = static_cast<usize>(prf->current);
+        open_earned(&career);
         return career;
     }
 

@@ -79,18 +79,18 @@ namespace rct3::config
     {
     }
 
-    std::optional<UserData> UserData::locate(const Environment& env)
+    std::optional<UserData> UserData::locate(const Environment* env)
     {
-        if (const auto folder = env.path(EnvVar::DataFolder))
+        if (const auto folder = env->path(EnvVar::DataFolder))
             return UserData(*folder);
 #ifdef _WIN32
-        if (const auto app_data = env.path(EnvVar::AppData))
+        if (const auto app_data = env->path(EnvVar::AppData))
             return UserData(*app_data / kFolderName);
 #endif
         // The XDG base directory rules ignore a relative XDG_DATA_HOME.
-        if (const auto data = env.path(EnvVar::DataHome); data && data->is_absolute())
+        if (const auto data = env->path(EnvVar::DataHome); data && data->is_absolute())
             return UserData(*data / kFolderName);
-        if (const auto home = env.path(EnvVar::Home))
+        if (const auto home = env->path(EnvVar::Home))
             return UserData(*home / ".local" / "share" / kFolderName);
         return std::nullopt;
     }

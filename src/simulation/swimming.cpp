@@ -146,7 +146,7 @@ namespace rct3::simulation
                     const f32 was = f.facing.value;
                     f.facing.value += f.spin.value * dt;
                     for (const f32 way : { 0.0f, kPi, -kPi })
-                        if ((was - way) * (f.facing.value - way) < 0 && random::chance(dice, tuning.paddle.value))
+                        if ((was - way) * (f.facing.value - way) < 0 && random::chance(&dice, tuning.paddle.value))
                         {
                             f.paddling = true;
                             f.facing.value = way == 0 ? 0 : kPi;
@@ -154,10 +154,10 @@ namespace rct3::simulation
                         }
                     f.facing.value = f.facing.value > kPi ? f.facing.value - 2 * kPi : f.facing.value < -kPi ? f.facing.value + 2 * kPi : f.facing.value;
                 }
-                else if (random::chance(dice, tuning.rest.value * dt))
+                else if (random::chance(&dice, tuning.rest.value * dt))
                 {
                     f.paddling = false;
-                    f.spin = { static_cast<f32>(random::between(dice, -tuning.spin.value, tuning.spin.value)) };
+                    f.spin = { static_cast<f32>(random::between(&dice, -tuning.spin.value, tuning.spin.value)) };
                 }
                 // Carried by the current, faster paddling along it and slower paddling against it.
                 const f32 moved = (tuning.flow.value + (f.paddling ? f.paddle.value * math::cos(f.facing.value) : 0.0f)) * dt;
@@ -858,11 +858,11 @@ namespace rct3::simulation
                         g,
                         Floating { .river = slide,
                                    .along = station->at,
-                                   .stay = static_cast<f32>(random::between(dice, tuning.least_stay, tuning.most_stay)) * river->course.length(),
-                                   .lane = static_cast<f32>(random::between(dice, -1.0, 1.0)),
-                                   .facing = { static_cast<f32>(random::between(dice, -std::numbers::pi, std::numbers::pi)) },
-                                   .spin = { static_cast<f32>(random::between(dice, -tuning.spin.value, tuning.spin.value)) },
-                                   .paddle = { static_cast<f32>(random::between(dice, tuning.least_paddle.value, tuning.most_paddle.value)) } });
+                                   .stay = static_cast<f32>(random::between(&dice, tuning.least_stay, tuning.most_stay)) * river->course.length(),
+                                   .lane = static_cast<f32>(random::between(&dice, -1.0, 1.0)),
+                                   .facing = { static_cast<f32>(random::between(&dice, -std::numbers::pi, std::numbers::pi)) },
+                                   .spin = { static_cast<f32>(random::between(&dice, -tuning.spin.value, tuning.spin.value)) },
+                                   .paddle = { static_cast<f32>(random::between(&dice, tuning.least_paddle.value, tuning.most_paddle.value)) } });
                     swimmer.room = errand.target;
                     swimmer.in_water = true;
                     errand = { .kind = ErrandKind::Riding, .target = slide };
@@ -883,7 +883,7 @@ namespace rct3::simulation
                         swimmer.slide = slide;
                         continue;
                     }
-                    r.emplace_or_replace<Climbing>(g, Climbing { .slide = slide, .way = static_cast<u8>(random::below(dice, climb->ways.size())), .speed = kTuning.climbs.climb });
+                    r.emplace_or_replace<Climbing>(g, Climbing { .slide = slide, .way = static_cast<u8>(random::below(&dice, climb->ways.size())), .speed = kTuning.climbs.climb });
                     swimmer.room = errand.target;
                     swimmer.in_water = false;
                     errand = { .kind = ErrandKind::Riding, .target = slide };
@@ -938,7 +938,7 @@ namespace rct3::simulation
                     swimmer.waited = { };
                     swimmer.height = board.levels.back();
                     for (usize level = 0; level + 1 < board.levels.size(); ++level)
-                        if (random::chance(dice, kTuning.dives.step_off.value))
+                        if (random::chance(&dice, kTuning.dives.step_off.value))
                         {
                             swimmer.height = board.levels[level];
                             break;
@@ -1007,7 +1007,7 @@ namespace rct3::simulation
             swimmer.place.reset();
             swimmer.use = PoolUse::Stand;
             swimmer.waited = { };
-            swimmer.idle.value = static_cast<f32>(random::between(dice, f64 { kTuning.pools.shortest_rest.value }, f64 { kTuning.pools.longest_rest.value }));
+            swimmer.idle.value = static_cast<f32>(random::between(&dice, f64 { kTuning.pools.shortest_rest.value }, f64 { kTuning.pools.longest_rest.value }));
             // Only to what a way leads to from where they are.
             const auto here = pool_walk_at(*pool, pose.position, paths.tile_size, paths.level_height);
             const auto before = here ? pool_ways(*pool, *here) : std::vector<std::optional<usize>> { };
@@ -1081,9 +1081,9 @@ namespace rct3::simulation
                             }
                 }
                 std::erase_if(slides, [&](const auto& slide) { return !reach(slide.on); });
-                if (!slides.empty() && random::chance(dice, kTuning.pools.slide.value))
+                if (!slides.empty() && random::chance(&dice, kTuning.pools.slide.value))
                 {
-                    const Slide& picked = slides[random::below(dice, slides.size())];
+                    const Slide& picked = slides[random::below(&dice, slides.size())];
                     swimmer.slide = picked.ride;
                     swimmer.goal = picked.on;
                     swimmer.to_spa = false;
@@ -1096,9 +1096,9 @@ namespace rct3::simulation
                 for (usize i = 0; i < pool->boards.size(); ++i)
                     if (reach(pool->boards[i].foot))
                         boards.push_back(static_cast<i32>(i));
-                if (!boards.empty() && random::chance(dice, kTuning.dives.chance.value))
+                if (!boards.empty() && random::chance(&dice, kTuning.dives.chance.value))
                 {
-                    const i32 board = boards[random::below(dice, boards.size())];
+                    const i32 board = boards[random::below(&dice, boards.size())];
                     swimmer.board.emplace(board);
                     swimmer.goal = pool->boards[static_cast<usize>(board)].foot;
                     swimmer.to_spa = false;
@@ -1106,11 +1106,11 @@ namespace rct3::simulation
                 }
             }
             // 20. Out on the paving they mostly walk on along it, standing little, before going back in.
-            const bool out = !pool->paved.empty() && random::chance(dice, (swimmer.in_water ? kTuning.pools.poolside : kTuning.pools.stay_out).value);
+            const bool out = !pool->paved.empty() && random::chance(&dice, (swimmer.in_water ? kTuning.pools.poolside : kTuning.pools.stay_out).value);
             if (out)
-                swimmer.idle.value = static_cast<f32>(random::between(dice, 0.0, f64 { kTuning.pools.deck_rest.value }));
-            if (out == swimmer.in_water && !pool->ladders.empty() && random::chance(dice, kTuning.dives.ladder.value))
-                if (const auto which = static_cast<i32>(random::below(dice, pool->ladders.size())); reach(pool->ladders[static_cast<usize>(which)].water) && ladders_taken.insert({ door->pool, which }).second)
+                swimmer.idle.value = static_cast<f32>(random::between(&dice, 0.0, f64 { kTuning.pools.deck_rest.value }));
+            if (out == swimmer.in_water && !pool->ladders.empty() && random::chance(&dice, kTuning.dives.ladder.value))
+                if (const auto which = static_cast<i32>(random::below(&dice, pool->ladders.size())); reach(pool->ladders[static_cast<usize>(which)].water) && ladders_taken.insert({ door->pool, which }).second)
                 {
                     swimmer.ladder.emplace(which);
                     const PoolLadder& ladder = pool->ladders[static_cast<usize>(which)];
@@ -1119,7 +1119,7 @@ namespace rct3::simulation
                     continue;
                 }
             // 21. A spot to go to: in the water, on the paving or at an extra.
-            const bool extra = out && pool->spa.size() + pool->extras.size() > 0 && random::chance(dice, kTuning.pools.extra.value);
+            const bool extra = out && pool->spa.size() + pool->extras.size() > 0 && random::chance(&dice, kTuning.pools.extra.value);
             const auto spot_at = [&](usize i) { return extra ? (i < pool->spa.size() ? pool->spa[i] : pool->extras[i - pool->spa.size()].at) : out ? pool->paved[i] : pool->water[i]; };
             std::vector<usize> spots;
             for (usize i = 0; i < (extra ? pool->spa.size() + pool->extras.size() : out ? pool->paved.size() : pool->water.size()); ++i)
@@ -1127,7 +1127,7 @@ namespace rct3::simulation
                     spots.push_back(i);
             if (spots.empty())
                 continue;
-            usize pick = spots[random::below(dice, spots.size())];
+            usize pick = spots[random::below(&dice, spots.size())];
             swimmer.to_spa = extra && pick < pool->spa.size();
             if (extra)
             {
@@ -1138,12 +1138,12 @@ namespace rct3::simulation
             {
                 // Where two of a square's lanes cross; in the water, a few tries for one clear of the paving round it,
                 // as a curved corner's square has only its open corner.
-                const auto lane = [&] { return (static_cast<f32>(random::below(dice, 3)) - 1.0f) * kTuning.pools.lanes.value; };
+                const auto lane = [&] { return (static_cast<f32>(random::below(&dice, 3)) - 1.0f) * kTuning.pools.lanes.value; };
                 const auto near = [&](const glm::vec3& middle) { return middle + glm::vec3 { lane(), 0, lane() }; };
                 swimmer.goal = near(spot_at(pick));
                 for (usize tries = 0; !out && tries < 8 && !open_water(*pool, pick, swimmer.goal, paths.tile_size); ++tries)
                 {
-                    pick = spots[random::below(dice, spots.size())];
+                    pick = spots[random::below(&dice, spots.size())];
                     swimmer.goal = near(spot_at(pick));
                 }
             }

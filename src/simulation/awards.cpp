@@ -49,7 +49,7 @@ namespace rct3::simulation
             return found != f.thoughts.end() ? found->second : 0;
         };
         const auto share = [&](ThoughtKind thought) { return f.guests > 0 ? static_cast<f32>(count(thought)) / static_cast<f32>(f.guests) : 0.0f; };
-        const auto rand = [&] { return static_cast<f32>(random::unit(dice)); };
+        const auto rand = [&] { return static_cast<f32>(random::unit(&dice)); };
         // Litter, vandalism and sick lying about, as guests see it.
         const i32 litter = count(Litter) + count(Vandalism) + count(Vomit);
         const f32 litter_share = share(Litter) + share(Vandalism) + share(Vomit);
@@ -298,9 +298,9 @@ namespace rct3::simulation
         // Dangerous events are forgotten in time, those at pools sooner.
         constexpr f64 kPoolForgotten = 0.5;     ///< A month's chance one dangerous event at a pool is forgotten
         constexpr f64 kCoasterForgotten = 0.05; ///< And one on a coaster
-        if (awards.dangerous_pool_events && *awards.dangerous_pool_events > 0 && random::chance(dice, kPoolForgotten))
+        if (awards.dangerous_pool_events && *awards.dangerous_pool_events > 0 && random::chance(&dice, kPoolForgotten))
             --*awards.dangerous_pool_events;
-        if (awards.dangerous_coaster_events && *awards.dangerous_coaster_events > 0 && random::chance(dice, kCoasterForgotten))
+        if (awards.dangerous_coaster_events && *awards.dangerous_coaster_events > 0 && random::chance(&dice, kCoasterForgotten))
             --*awards.dangerous_coaster_events;
         return given;
     }

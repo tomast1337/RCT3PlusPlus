@@ -103,13 +103,13 @@ namespace rct3::simulation
 
         f32 idle_seconds(random::RandomState& dice)
         {
-            return static_cast<f32>(random::between(dice, 1.0, static_cast<f64>(kRates.idle.value)));
+            return static_cast<f32>(random::between(&dice, 1.0, static_cast<f64>(kRates.idle.value)));
         }
 
         /// A spot an escaped animal at `at` wanders to, anywhere near.
         glm::vec3 roam_spot(glm::vec3 at, random::RandomState& dice)
         {
-            const auto off = [&] { return static_cast<f32>(random::between(dice, -static_cast<f64>(kRates.roam.value), static_cast<f64>(kRates.roam.value))); };
+            const auto off = [&] { return static_cast<f32>(random::between(&dice, -static_cast<f64>(kRates.roam.value), static_cast<f64>(kRates.roam.value))); };
             return { at.x + off(), 0.0f, at.z + off() };
         }
 
@@ -120,7 +120,7 @@ namespace rct3::simulation
             if (animal.adult || !r.valid(animal.mother) || !r.all_of<Animal, Pose>(animal.mother) || r.get<const Animal>(animal.mother).enclosure != animal.enclosure)
                 return std::nullopt;
             const glm::vec3 at = r.get<const Pose>(animal.mother).position;
-            const auto off = [&] { return static_cast<f32>(random::between(dice, -static_cast<f64>(kRates.following.value), static_cast<f64>(kRates.following.value))); };
+            const auto off = [&] { return static_cast<f32>(random::between(&dice, -static_cast<f64>(kRates.following.value), static_cast<f64>(kRates.following.value))); };
             const glm::vec3 spot { at.x + off(), 0.0f, at.z + off() };
             if ((ground.enclosure && ground.enclosure({ spot.x, spot.z }) != animal.enclosure) || (ground.walkable && !ground.walkable({ spot.x, spot.z })))
                 return std::nullopt;
@@ -136,7 +136,7 @@ namespace rct3::simulation
     Dice dice_for(const SimWorld& world, entt::entity e)
     {
         u64 mix = world.seed.value ^ (u64 { entt::to_integral(e) } << 32);
-        return { random::seeded(random::Seed { random::split_mix(mix) }) };
+        return { random::seeded(random::Seed { random::split_mix(&mix) }) };
     }
 
     entt::entity add_animal_house(SimWorld& world, const AnimalHouse& house, glm::vec3 at)
@@ -640,7 +640,7 @@ namespace rct3::simulation
                             animal.goal = house->troughs;
                             animal.busy = kRates.sleeping;
                         }
-                        else if (const entt::entity other = !animal.escaped && random::chance(dice.state, kRates.play_chance.value) ? playmate(r, e, animal, pose.position) : entt::null; other != entt::null)
+                        else if (const entt::entity other = !animal.escaped && random::chance(&dice.state, kRates.play_chance.value) ? playmate(r, e, animal, pose.position) : entt::null; other != entt::null)
                         {
                             // Off to play beside the other, which waits where it stands.
                             Animal& them = r.get<Animal>(other);
@@ -798,7 +798,7 @@ namespace rct3::simulation
                 }
                 if (animal.due)
                     animal.due->value = std::max(0.0f, animal.due->value - dt.value);
-                if (!animal.adult || !animal.male || animal.job == AnimalJob::Crated || !animal.enclosure || animal.rest.value > 0 || !ground.breeding || !random::chance(dice.state, dt.value / kRates.courting.value))
+                if (!animal.adult || !animal.male || animal.job == AnimalJob::Crated || !animal.enclosure || animal.rest.value > 0 || !ground.breeding || !random::chance(&dice.state, dt.value / kRates.courting.value))
                     continue;
                 const std::optional<AnimalBreeding> facts = ground.breeding(animal.species);
                 if (!facts || content(animal) < facts->contentment.value)
@@ -817,13 +817,13 @@ namespace rct3::simulation
                 const auto count = std::ranges::count_if(females, [&](entt::entity f) { return willing(females.get<Animal>(f)); });
                 if (count == 0)
                     continue;
-                for (auto pick = random::below(dice.state, static_cast<u64>(count)); const entt::entity f : females)
+                for (auto pick = random::below(&dice.state, static_cast<u64>(count)); const entt::entity f : females)
                 {
                     Animal& her = females.get<Animal>(f);
                     if (!willing(her) || pick-- > 0)
                         continue;
                     // About the species' average: one fewer, as many or one more, and never none.
-                    her.litter = std::max(1, facts->litter - 1 + static_cast<i32>(random::below(dice.state, 3)));
+                    her.litter = std::max(1, facts->litter - 1 + static_cast<i32>(random::below(&dice.state, 3)));
                     her.due = facts->pregnancy;
                     her.mate = e;
                     park::post(messages, { .text_key = std::string(kAnimalPregnant), .subject_name = her.name });
@@ -841,9 +841,9 @@ namespace rct3::simulation
             random::RandomState dice = r.get<Dice>(m).state;
             const entt::entity father = r.valid(mother.mate) && r.all_of<Animal>(mother.mate) ? mother.mate : entt::null;
             // A parent's age at growing up, picked at random, give or take a tenth.
-            const std::optional<units::Seconds> parents = father != entt::null && random::chance(dice, 0.5) ? r.get<const Animal>(father).grows_up : mother.grows_up;
-            const units::Seconds grows_up { parents.value_or(kRates.growing_up).value * static_cast<f32>(random::between(dice, 0.9, 1.1)) };
-            Animal young { .species = mother.species, .overlay = mother.overlay, .adult = false, .male = random::chance(dice, 0.5), .enclosure = mother.enclosure, .mother = m, .father = father, .grows_up = grows_up, .origin = AnimalOrigin::Bred };
+            const std::optional<units::Seconds> parents = father != entt::null && random::chance(&dice, 0.5) ? r.get<const Animal>(father).grows_up : mother.grows_up;
+            const units::Seconds grows_up { parents.value_or(kRates.growing_up).value * static_cast<f32>(random::between(&dice, 0.9, 1.1)) };
+            Animal young { .species = mother.species, .overlay = mother.overlay, .adult = false, .male = random::chance(&dice, 0.5), .enclosure = mother.enclosure, .mother = m, .father = father, .grows_up = grows_up, .origin = AnimalOrigin::Bred };
             const bool first_son = young.male && father != entt::null && std::ranges::none_of(r.view<const Animal>(), [&](entt::entity o) {
                                        const Animal& other = r.get<const Animal>(o);
                                        return other.male && other.father == father;
@@ -852,7 +852,7 @@ namespace rct3::simulation
                 young.generation = r.get<const Animal>(father).generation + 1;
             if (ground.name)
                 young.name = ground.name(young, first_son ? std::optional<const Animal&>(r.get<const Animal>(father)) : std::nullopt);
-            const glm::vec3 beside = at + glm::vec3 { static_cast<f32>(random::between(dice, -0.5, 0.5)), 0, static_cast<f32>(random::between(dice, -0.5, 0.5)) };
+            const glm::vec3 beside = at + glm::vec3 { static_cast<f32>(random::between(&dice, -0.5, 0.5)), 0, static_cast<f32>(random::between(&dice, -0.5, 0.5)) };
             const entt::entity y = add_animal(world, young, beside);
             if (const auto* danger = r.try_get<Danger>(m))
                 r.emplace<Danger>(y, *danger);

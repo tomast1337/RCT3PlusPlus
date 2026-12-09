@@ -151,17 +151,17 @@ namespace rct3::particles
     };
 
     /// How far round laser `laser` has turned `seconds` into its run, radians: its spin summed over that time.
-    [[nodiscard]] f32 laser_turn(const Laser& laser, f32 seconds) noexcept;
+    [[nodiscard]] f32 laser_turn(const Laser* laser, f32 seconds) noexcept;
     /// Where the pen of drawing laser `laser` is `seconds` into its run, on the drawing pad measured from where the
     /// pictures are thrown round, and whether it shines. The drawings are traced once from the run's start, one after
     /// another, each starting where the one before left off; past their end the pen stays there, dark.
-    [[nodiscard]] LaserPoint laser_pen(const Laser& laser, f32 seconds);
+    [[nodiscard]] LaserPoint laser_pen(const Laser* laser, f32 seconds);
     /// The ways the beams of a laser point `seconds` into its run, as unit vectors in its tube's frame: y along the
     /// tube, z its front. A cone's beams stand evenly round the tube at its elevation; a fan's lie in one plane
     /// through the tube, from its elevation on one side over to the same on the other. Both turn round the tube as the
     /// laser spins. A drawing laser has one beam, turned off the tube toward its pen by the drawing's scale (pad
     /// across toward x, pad down toward z), while the pen shines. Replaces what `ways` held.
-    void laser_beams(const Laser& laser, f32 seconds, std::vector<glm::vec3>& ways);
+    void laser_beams(const Laser* laser, f32 seconds, std::vector<glm::vec3>* ways);
 
     enum class ShowEffectError : u8
     {
@@ -180,8 +180,8 @@ namespace rct3::particles
     [[nodiscard]] std::expected<LaserDrawing, ShowEffectError> read_laser_drawing(std::span<const std::byte> data);
 
     /// The water jet object `id` of `file` describes, as a park keeps one for a shot; none when it is no water jet.
-    [[nodiscard]] std::optional<JetPattern> water_jet_in(const save::SaveFile& file, const save::ObjectIndex& index, u64 id);
+    [[nodiscard]] std::optional<JetPattern> water_jet_in(const save::SaveFile* file, const save::ObjectIndex* index, u64 id);
     /// The laser object `id` of `file` describes; none when it is no laser.
-    [[nodiscard]] std::optional<Laser> laser_in(const save::SaveFile& file, const save::ObjectIndex& index, u64 id);
+    [[nodiscard]] std::optional<Laser> laser_in(const save::SaveFile* file, const save::ObjectIndex* index, u64 id);
 
 } // namespace rct3::particles

@@ -42,7 +42,7 @@ namespace rct3::config::game
     };
 
     /// One line for logs and error messages, naming the variable to set where that helps.
-    [[nodiscard]] std::string describe(const InstallProblem& problem);
+    [[nodiscard]] std::string describe(const InstallProblem* problem);
 
     struct InstallPlaces;
 
@@ -65,8 +65,8 @@ namespace rct3::config::game
         [[nodiscard]] std::optional<std::filesystem::path> find(std::string_view relative) const;
 
     private:
-        friend std::expected<GameInstall, InstallProblem> open_game_install(const std::filesystem::path& root);
-        friend std::expected<GameInstall, InstallProblem> find_game_install(const Environment& env, const Settings& settings, const InstallPlaces& places);
+        friend std::expected<GameInstall, InstallProblem> open_game_install(const std::filesystem::path* root);
+        friend std::expected<GameInstall, InstallProblem> find_game_install(const Environment* env, const Settings* settings, const InstallPlaces* places);
 
         explicit GameInstall(std::filesystem::path root)
             : root_(std::move(root))
@@ -101,16 +101,16 @@ namespace rct3::config::game
     /// and the GOG and disc install folders. Each platform has its own file: install_linux.cpp,
     /// install_windows.cpp.
     /// shortcut: no macOS file yet; add install_macos.cpp once there is a macOS build.
-    [[nodiscard]] InstallPlaces usual_install_places(const Environment& env);
+    [[nodiscard]] InstallPlaces usual_install_places(const Environment* env);
 
     /// Checks that `root` looks like an install of the game.
-    [[nodiscard]] std::expected<GameInstall, InstallProblem> open_game_install(const std::filesystem::path& root);
+    [[nodiscard]] std::expected<GameInstall, InstallProblem> open_game_install(const std::filesystem::path* root);
 
     /// The install named by RCT3PP_GAME_PATH, else by game_path in `settings`, else the first complete one
     /// in `places`. A named folder that is not an install is an error, not a reason to search.
-    [[nodiscard]] std::expected<GameInstall, InstallProblem> find_game_install(const Environment& env, const Settings& settings, const InstallPlaces& places);
+    [[nodiscard]] std::expected<GameInstall, InstallProblem> find_game_install(const Environment* env, const Settings* settings, const InstallPlaces* places);
 
     /// The same, searching this machine's usual places.
-    [[nodiscard]] std::expected<GameInstall, InstallProblem> find_game_install(const Environment& env, const Settings& settings = { });
+    [[nodiscard]] std::expected<GameInstall, InstallProblem> find_game_install(const Environment* env, std::optional<const Settings&> settings = std::nullopt);
 
 } // namespace rct3::config::game

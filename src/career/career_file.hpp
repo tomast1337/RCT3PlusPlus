@@ -56,7 +56,7 @@ namespace rct3::career
 
     [[nodiscard]] const char* to_string(CareerFileError e) noexcept;
 
-    [[nodiscard]] std::vector<std::byte> write_career(const CareerData& data);
+    [[nodiscard]] std::vector<std::byte> write_career(const CareerData* data);
     [[nodiscard]] std::expected<CareerData, CareerFileError> read_career(std::span<const std::byte> bytes);
 
     inline constexpr std::string_view kCareerExtension = ".rct3career";
@@ -69,19 +69,19 @@ namespace rct3::career
 
     /// The careers of game `pack` in `folder`, in the order of their file names. Files that do not read are
     /// reported and left out.
-    [[nodiscard]] std::vector<CareerEntry> list_careers(const std::filesystem::path& folder, i32 pack, std::optional<std::vector<config::FileProblem>&> problems);
+    [[nodiscard]] std::vector<CareerEntry> list_careers(const std::filesystem::path* folder, i32 pack, std::optional<std::vector<config::FileProblem>&> problems);
 
     /// The first file name "career_NNNN" in `folder` that neither a career nor its folder of games uses.
-    [[nodiscard]] std::filesystem::path free_career_path(const std::filesystem::path& folder);
+    [[nodiscard]] std::filesystem::path free_career_path(const std::filesystem::path* folder);
 
     /// Writes beside the old file first, so a failed write leaves the old one as it was.
-    [[nodiscard]] std::expected<void, std::string> save_career(const std::filesystem::path& path, const CareerData& data);
+    [[nodiscard]] std::expected<void, std::string> save_career(const std::filesystem::path* path, const CareerData* data);
 
     /// Reads the career file at `path`, lets `change` change the career, and writes it back.
-    [[nodiscard]] std::expected<void, std::string> change_career(const std::filesystem::path& path, const std::function<void(Career&)>& change);
+    [[nodiscard]] std::expected<void, std::string> change_career(const std::filesystem::path* path, const std::function<void(Career&)>& change);
 
     /// Deletes the career's file and the folder of the same name beside it where its games are kept.
-    [[nodiscard]] std::expected<void, std::string> delete_career(const std::filesystem::path& path);
+    [[nodiscard]] std::expected<void, std::string> delete_career(const std::filesystem::path* path);
 
     /// The game's id for pack `pack` in the file, and back; nothing for one it does not know.
     [[nodiscard]] std::string_view pack_id(i32 pack);

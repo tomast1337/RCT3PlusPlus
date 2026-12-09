@@ -308,10 +308,10 @@ namespace rct3::ui
             if (combo)
                 names.push_back(to_string(*combo));
         }
-        return config::json_text(json);
+        return config::json_text(&json);
     }
 
-    std::expected<KeyMap, std::string> KeyMap::load(const std::filesystem::path& path, std::optional<std::vector<config::FileProblem>&> problems)
+    std::expected<KeyMap, std::string> KeyMap::load(const std::filesystem::path* path, std::optional<std::vector<config::FileProblem>&> problems)
     {
         auto text = config::read_text_file(path);
         if (!text)
@@ -321,7 +321,7 @@ namespace rct3::ui
 
     std::expected<void, std::string> KeyMap::save(const std::filesystem::path& path) const
     {
-        return config::write_text_file(path, text());
+        return config::write_text_file(&path, text());
     }
 
 } // namespace rct3::ui

@@ -22,7 +22,7 @@ namespace rct3::config::game
 {
 
     /// The game's folder of the player's games, if it is there. `install` is the game's root folder.
-    [[nodiscard]] std::optional<std::filesystem::path> find_game_saves(const Environment& env, const std::filesystem::path& install);
+    [[nodiscard]] std::optional<std::filesystem::path> find_game_saves(const Environment* env, const std::filesystem::path* install);
 
     /// The folder in the game's that holds what our `folder` holds; nothing for folders it has no match for.
     [[nodiscard]] std::optional<std::string_view> game_saves_folder(UserFolder folder);

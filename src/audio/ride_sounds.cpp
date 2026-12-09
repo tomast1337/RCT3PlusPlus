@@ -106,7 +106,7 @@ namespace rct3::audio
         return tune == 0 || tune > tunes.size() ? std::string { } : std::format("{}{}", strings::to_utf8(tunes[tune - 1]), kTuneExtension);
     }
 
-    std::vector<std::u16string> order_by_style(std::vector<std::u16string>& tunes, std::string_view styles)
+    std::vector<std::u16string> order_by_style(std::vector<std::u16string>* tunes, std::string_view styles)
     {
         std::map<std::string, std::string, strings::LessIgnoringCase> style_of;
         for (const auto part : std::views::split(styles, '\n'))
@@ -125,13 +125,13 @@ namespace rct3::audio
             const auto found = style_of.find(tune_file(1, std::span(&tune, 1)));
             return found == style_of.end() ? std::string { } : found->second;
         };
-        std::ranges::sort(tunes, [&](const std::u16string& a, const std::u16string& b) {
+        std::ranges::sort(*tunes, [&](const std::u16string& a, const std::u16string& b) {
             const std::string sa = style(a);
             const std::string sb = style(b);
             return std::tuple(sa.empty(), sa, a) < std::tuple(sb.empty(), sb, b);
         });
         std::vector<std::u16string> shown;
-        for (const std::u16string& tune : tunes)
+        for (const std::u16string& tune : *tunes)
             shown.push_back(style(tune).empty() ? tune : strings::to_utf16(style(tune)) + u" - " + tune);
         return shown;
     }

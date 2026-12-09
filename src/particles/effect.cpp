@@ -20,9 +20,9 @@ namespace rct3::particles
         constexpr std::string_view kEmitterClass = "ParticleEmitterDesc";
         constexpr std::string_view kParticleClass = "ParticleDesc";
 
-        f32 number(const save::DecodedObject& o, std::string_view name, f32 fallback)
+        f32 number(const save::DecodedObject* o, std::string_view name, f32 fallback)
         {
-            const auto v = o.find(name);
+            const auto v = o->find(name);
             if (!v)
                 return fallback;
             if (v->kind() == save::ValueKind::Float)
@@ -32,43 +32,43 @@ namespace rct3::particles
             return fallback;
         }
 
-        std::string text(const save::DecodedObject& o, std::string_view name)
+        std::string text(const save::DecodedObject* o, std::string_view name)
         {
-            const auto v = o.find(name);
+            const auto v = o->find(name);
             return v && v->kind() == save::ValueKind::String ? std::string(v->text()) : std::string { };
         }
 
-        std::vector<u64> references(const save::DecodedObject& o, std::string_view name)
+        std::vector<u64> references(const save::DecodedObject* o, std::string_view name)
         {
             std::vector<u64> out;
-            if (const auto v = o.find(name); v && v->kind() == save::ValueKind::List)
+            if (const auto v = o->find(name); v && v->kind() == save::ValueKind::List)
                 for (const save::Value& item : v->items())
                     if (item.kind() == save::ValueKind::Reference)
                         out.push_back(item.as_reference());
             return out;
         }
 
-        std::vector<f32> floats(const save::Value& list)
+        std::vector<f32> floats(const save::Value* list)
         {
             std::vector<f32> out;
-            if (list.kind() == save::ValueKind::List)
-                for (const save::Value& item : list.items())
+            if (list->kind() == save::ValueKind::List)
+                for (const save::Value& item : list->items())
                     if (item.kind() == save::ValueKind::Float)
                         out.push_back(item.as_float());
             return out;
         }
 
-        Curve curve(const save::DecodedObject& o, char channel)
+        Curve curve(const save::DecodedObject* o, char channel)
         {
             const std::string name = std::string("Colour") + channel;
-            const auto v = o.find(name);
+            const auto v = o->find(name);
             if (!v || v->kind() != save::ValueKind::Struct)
                 return { };
             Curve c;
             if (const auto t = v->field(name + "Times"))
-                c.times = floats(*t);
+                c.times = floats(&*t);
             if (const auto values = v->field(name + "Values"))
-                c.values = floats(*values);
+                c.values = floats(&*values);
             if (const auto w = v->field("wrap"); w && w->kind() == save::ValueKind::Bool)
                 c.wrap = w->as_bool();
             const usize n = std::min(c.times.size(), c.values.size());
@@ -161,14 +161,14 @@ namespace rct3::particles
         const auto base = save::decode_object(&*file, &*root);
         if (!base)
             return std::unexpected(EffectError::BadObject);
-        effect.lifetime = number(*base, "Lifetime", effect.lifetime);
-        effect.lifetime_random = number(*base, "LifetimeRandom", 0);
-        effect.tint = { number(*base, "ColourModifierR", 1), number(*base, "ColourModifierG", 1), number(*base, "ColourModifierB", 1), number(*base, "ColourModifierA", 1) };
-        effect.strength = number(*base, "StrengthModifier", 1);
-        effect.sound = text(*base, "SoundName");
-        effect.sound_near = number(*base, "SoundMinDist", 0);
-        effect.sound_far = number(*base, "SoundMaxDist", 0);
-        for (const u64 id : references(*base, "ParticleEmitterDescs"))
+        effect.lifetime = number(&*base, "Lifetime", effect.lifetime);
+        effect.lifetime_random = number(&*base, "LifetimeRandom", 0);
+        effect.tint = { number(&*base, "ColourModifierR", 1), number(&*base, "ColourModifierG", 1), number(&*base, "ColourModifierB", 1), number(&*base, "ColourModifierA", 1) };
+        effect.strength = number(&*base, "StrengthModifier", 1);
+        effect.sound = text(&*base, "SoundName");
+        effect.sound_near = number(&*base, "SoundMinDist", 0);
+        effect.sound_far = number(&*base, "SoundMaxDist", 0);
+        for (const u64 id : references(&*base, "ParticleEmitterDescs"))
         {
             const auto at = emitter_index(id);
             if (!at)
@@ -187,20 +187,20 @@ namespace rct3::particles
             if (!is_particle)
             {
                 Emitter e {
-                    .start = number(*o, "StartTime", 0),
-                    .end = number(*o, "EndTime", 1),
-                    .time_random = number(*o, "TimeRandom", 0),
-                    .count = static_cast<i32>(number(*o, "NumParticles", 0)),
-                    .count_scaled = number(*o, "NumParticlesModifierEnable", 0) != 0,
-                    .speed = number(*o, "ParticleSpeed", 0),
-                    .speed_random = number(*o, "SpeedRandom", 0),
-                    .speed_circle = number(*o, "SpeedRandomCircle", 0),
-                    .position_random = number(*o, "PositionRandom", 0),
-                    .position_circle = number(*o, "PositionRandomCircle", 0),
-                    .parent_speed = number(*o, "ParentSpeedFactor", 0),
-                    .relative = number(*o, "ParticleRelative", 0) != 0,
-                    .spin_rate = { number(*o, "SpinRateX", 0), number(*o, "SpinRateY", 0), number(*o, "SpinRateZ", 0) },
-                    .spin_offset = { number(*o, "SpinOffsetX", 0), number(*o, "SpinOffsetY", 0), number(*o, "SpinOffsetZ", 0) },
+                    .start = number(&*o, "StartTime", 0),
+                    .end = number(&*o, "EndTime", 1),
+                    .time_random = number(&*o, "TimeRandom", 0),
+                    .count = static_cast<i32>(number(&*o, "NumParticles", 0)),
+                    .count_scaled = number(&*o, "NumParticlesModifierEnable", 0) != 0,
+                    .speed = number(&*o, "ParticleSpeed", 0),
+                    .speed_random = number(&*o, "SpeedRandom", 0),
+                    .speed_circle = number(&*o, "SpeedRandomCircle", 0),
+                    .position_random = number(&*o, "PositionRandom", 0),
+                    .position_circle = number(&*o, "PositionRandomCircle", 0),
+                    .parent_speed = number(&*o, "ParentSpeedFactor", 0),
+                    .relative = number(&*o, "ParticleRelative", 0) != 0,
+                    .spin_rate = { number(&*o, "SpinRateX", 0), number(&*o, "SpinRateY", 0), number(&*o, "SpinRateZ", 0) },
+                    .spin_offset = { number(&*o, "SpinOffsetX", 0), number(&*o, "SpinOffsetY", 0), number(&*o, "SpinOffsetZ", 0) },
                 };
                 if (const auto v = o->find("ParticleDesc"); v && v->kind() == save::ValueKind::Reference && v->as_reference() != 0)
                 {
@@ -212,27 +212,27 @@ namespace rct3::particles
                 continue;
             }
             Particle p {
-                .lifetime = number(*o, "Lifetime", 1),
-                .lifetime_random = number(*o, "LifetimeRandom", 0),
-                .start_size = number(*o, "StartSize", 1),
-                .end_size = number(*o, "EndSize", 1),
-                .size_random = number(*o, "SizeRandom", 0),
-                .gravity = number(*o, "GravityScale", 0),
-                .drag = number(*o, "Drag", 0),
-                .stretch = number(*o, "VelStretch", 0),
-                .up_scale = number(*o, "UpScale", 0),
-                .roll = number(*o, "CameraSpinRate", 0),
-                .spin_rate = { number(*o, "SpinRateX", 0), number(*o, "SpinRateY", 0) },
-                .burn_length = static_cast<i32>(number(*o, "BurnLength", 0)),
-                .burn_size = number(*o, "BurnSize", 0),
-                .skin = text(*o, "TextureNameReduced"),
-                .colour = { curve(*o, 'R'), curve(*o, 'G'), curve(*o, 'B'), curve(*o, 'A') },
-                .tinted = number(*o, "ColourModifierEnable", 0) != 0,
-                .sound = text(*o, "SoundName"),
-                .sound_near = number(*o, "SoundMinDist", 0),
-                .sound_far = number(*o, "SoundMaxDist", 0),
+                .lifetime = number(&*o, "Lifetime", 1),
+                .lifetime_random = number(&*o, "LifetimeRandom", 0),
+                .start_size = number(&*o, "StartSize", 1),
+                .end_size = number(&*o, "EndSize", 1),
+                .size_random = number(&*o, "SizeRandom", 0),
+                .gravity = number(&*o, "GravityScale", 0),
+                .drag = number(&*o, "Drag", 0),
+                .stretch = number(&*o, "VelStretch", 0),
+                .up_scale = number(&*o, "UpScale", 0),
+                .roll = number(&*o, "CameraSpinRate", 0),
+                .spin_rate = { number(&*o, "SpinRateX", 0), number(&*o, "SpinRateY", 0) },
+                .burn_length = static_cast<i32>(number(&*o, "BurnLength", 0)),
+                .burn_size = number(&*o, "BurnSize", 0),
+                .skin = text(&*o, "TextureNameReduced"),
+                .colour = { curve(&*o, 'R'), curve(&*o, 'G'), curve(&*o, 'B'), curve(&*o, 'A') },
+                .tinted = number(&*o, "ColourModifierEnable", 0) != 0,
+                .sound = text(&*o, "SoundName"),
+                .sound_near = number(&*o, "SoundMinDist", 0),
+                .sound_far = number(&*o, "SoundMaxDist", 0),
             };
-            for (const u64 child : references(*o, "ParticleEmitterDescs"))
+            for (const u64 child : references(&*o, "ParticleEmitterDescs"))
             {
                 const auto at = emitter_index(child);
                 if (!at)

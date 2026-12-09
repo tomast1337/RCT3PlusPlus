@@ -21,9 +21,9 @@ namespace rct3::particles
         constexpr std::string_view kParkDisplayClass = "FireworkDisplay";
 
         /// A whole number field. Some files declare one as a 32-bit float yet store the number's own bits.
-        i64 whole(const save::Value& parent, std::string_view name)
+        i64 whole(const save::Value* parent, std::string_view name)
         {
-            const auto v = parent.field(name);
+            const auto v = parent->field(name);
             if (!v)
                 return 0;
             if (v->kind() == save::ValueKind::Integer)
@@ -33,29 +33,29 @@ namespace rct3::particles
             return 0;
         }
 
-        f32 number(const save::Value& parent, std::string_view name)
+        f32 number(const save::Value* parent, std::string_view name)
         {
-            const auto v = parent.field(name);
+            const auto v = parent->field(name);
             if (v && v->kind() == save::ValueKind::Float)
                 return v->as_float();
             return v && v->kind() == save::ValueKind::Integer ? static_cast<f32>(v->as_integer()) : 0.0f;
         }
 
-        bool flag(const save::Value& parent, std::string_view name)
+        bool flag(const save::Value* parent, std::string_view name)
         {
-            const auto v = parent.field(name);
+            const auto v = parent->field(name);
             return v && v->kind() == save::ValueKind::Bool && v->as_bool();
         }
 
-        std::string text(const save::Value& parent, std::string_view name)
+        std::string text(const save::Value* parent, std::string_view name)
         {
-            const auto v = parent.field(name);
+            const auto v = parent->field(name);
             return v && v->kind() == save::ValueKind::String ? std::string(v->text()) : std::string { };
         }
 
-        std::span<const save::Value> list(const save::Value& parent, std::string_view name)
+        std::span<const save::Value> list(const save::Value* parent, std::string_view name)
         {
-            const auto v = parent.field(name);
+            const auto v = parent->field(name);
             return v && v->kind() == save::ValueKind::List ? v->items() : std::span<const save::Value> { };
         }
 
@@ -81,7 +81,7 @@ namespace rct3::particles
     {
 
         /// The display `fields` hold, but for its launchers and its shots.
-        Display display_of(const save::Value& fields)
+        Display display_of(const save::Value* fields)
         {
             return {
                 .name = text(fields, "Name"),
@@ -93,7 +93,7 @@ namespace rct3::particles
         }
 
         /// A shot entry's effect, tube, time and lane, fired from `launcher`.
-        Shot shot_of(const save::Value& entry, usize launcher)
+        Shot shot_of(const save::Value* entry, usize launcher)
         {
             std::string effect = text(entry, "Name");
             // A path inside the install, such as "Fireworks\Name.frw": the name alone.
@@ -113,22 +113,22 @@ namespace rct3::particles
             };
         }
 
-        bool of_class(const save::SaveFile& file, const save::Object& o, std::string_view name)
+        bool of_class(const save::SaveFile* file, const save::Object* o, std::string_view name)
         {
-            return o.class_index < file.classes.size() && file.classes[o.class_index].name == name;
+            return o->class_index < file->classes.size() && file->classes[o->class_index].name == name;
         }
 
         /// The object id of the description a park's laser or water jet shot `entry` keeps: its source names it by
         /// reference `field`.
-        std::optional<u64> described(const save::SaveFile& file, const save::ObjectIndex& index, const save::Value& entry, std::string_view field)
+        std::optional<u64> described(const save::SaveFile* file, const save::ObjectIndex* index, const save::Value* entry, std::string_view field)
         {
-            const auto ref = entry.field("ParticleSourceRef");
+            const auto ref = entry->field("ParticleSourceRef");
             if (!ref || ref->kind() != save::ValueKind::Reference)
                 return std::nullopt;
-            const auto o = index.find(ref->as_reference());
+            const auto o = index->find(ref->as_reference());
             if (!o)
                 return std::nullopt;
-            const auto source = save::decode_object(&file, &*o);
+            const auto source = save::decode_object(file, &*o);
             const auto desc = source ? source->fields.field(field) : std::nullopt;
             if (!desc || desc->kind() != save::ValueKind::Reference)
                 return std::nullopt;
@@ -136,17 +136,17 @@ namespace rct3::particles
         }
 
         /// The object `parent`'s reference `name` points to, decoded.
-        std::optional<save::DecodedObject> referred(const save::SaveFile& file, const save::ObjectIndex& index, const save::Value& parent, std::string_view name)
+        std::optional<save::DecodedObject> referred(const save::SaveFile* file, const save::ObjectIndex* index, const save::Value* parent, std::string_view name)
         {
-            const auto ref = parent.field(name);
-            const auto o = ref && ref->kind() == save::ValueKind::Reference ? index.find(ref->as_reference()) : std::nullopt;
+            const auto ref = parent->field(name);
+            const auto o = ref && ref->kind() == save::ValueKind::Reference ? index->find(ref->as_reference()) : std::nullopt;
             if (!o)
                 return std::nullopt;
-            auto decoded = save::decode_object(&file, &*o);
+            auto decoded = save::decode_object(file, &*o);
             return decoded ? std::optional(std::move(*decoded)) : std::nullopt;
         }
 
-        std::optional<Aim> aim_of(const save::Value& v)
+        std::optional<Aim> aim_of(const save::Value* v)
         {
             const Aim aim { .elevation = { number(v, "Elevation") }, .angle = { number(v, "Angle") } };
             if (!std::isfinite(aim.elevation.value) || !std::isfinite(aim.angle.value))
@@ -157,38 +157,38 @@ namespace rct3::particles
         /// The aims the placed launchers of `display` keep, and its keys (`display_fields`' SlotKeyFrames): a timeline
         /// whose points are each a time in seconds and the aims of some placed launchers then. A key naming a launcher
         /// none of the display's shots fire from is left out, as nothing aims it.
-        void read_aims(const save::SaveFile& file, const save::ObjectIndex& index, const save::Value& display_fields, Display& display)
+        void read_aims(const save::SaveFile* file, const save::ObjectIndex* index, const save::Value* display_fields, Display* display)
         {
-            for (Launcher& launcher : display.launchers)
-                if (const auto o = index.find(*launcher.placed))
-                    if (const auto item = save::decode_object(&file, &*o))
+            for (Launcher& launcher : display->launchers)
+                if (const auto o = index->find(*launcher.placed))
+                    if (const auto item = save::decode_object(file, &*o))
                         if (const auto kept = item->fields.field("FireworkSlotTransform"); kept && kept->kind() == save::ValueKind::Struct)
-                            launcher.aim = aim_of(*kept).value_or(Aim { });
+                            launcher.aim = aim_of(&*kept).value_or(Aim { });
             const auto blender = referred(file, index, display_fields, "SlotKeyFrames");
             if (!blender)
                 return;
-            const auto stored = list(blender->fields, "FixedPts");
+            const auto stored = list(&blender->fields, "FixedPts");
             // Past the count the slots hold leftovers, not points; so do a key's slots past its own count.
-            const usize used = static_cast<usize>(std::clamp<i64>(whole(blender->fields, "NumPts"), 0, static_cast<i64>(stored.size())));
+            const usize used = static_cast<usize>(std::clamp<i64>(whole(&blender->fields, "NumPts"), 0, static_cast<i64>(stored.size())));
             for (const save::Value& point : stored.first(used))
             {
-                const f32 seconds = number(point, "PointTime");
-                const auto key = std::isfinite(seconds) ? referred(file, index, point, "BlenderElement") : std::nullopt;
+                const f32 seconds = number(&point, "PointTime");
+                const auto key = std::isfinite(seconds) ? referred(file, index, &point, "BlenderElement") : std::nullopt;
                 if (!key)
                     continue;
-                const auto slots = list(key->fields, "SlotInfo");
-                const usize count = static_cast<usize>(std::clamp<i64>(whole(key->fields, "NumCachedItems"), 0, static_cast<i64>(slots.size())));
+                const auto slots = list(&key->fields, "SlotInfo");
+                const usize count = static_cast<usize>(std::clamp<i64>(whole(&key->fields, "NumCachedItems"), 0, static_cast<i64>(slots.size())));
                 for (const save::Value& slot : slots.first(count))
                 {
                     const auto item = slot.field("SceneryItem");
                     if (!item || item->kind() != save::ValueKind::Reference)
                         continue;
-                    const auto launcher = std::ranges::find(display.launchers, std::optional(item->as_reference()), &Launcher::placed);
-                    if (const auto aim = aim_of(slot); aim && launcher != display.launchers.end())
+                    const auto launcher = std::ranges::find(display->launchers, std::optional(item->as_reference()), &Launcher::placed);
+                    if (const auto aim = aim_of(&slot); aim && launcher != display->launchers.end())
                         launcher->keys.push_back({ .seconds = seconds, .aim = *aim });
                 }
             }
-            for (Launcher& launcher : display.launchers)
+            for (Launcher& launcher : display->launchers)
                 std::ranges::stable_sort(launcher.keys, { }, &AimKey::seconds);
         }
 
@@ -199,7 +199,7 @@ namespace rct3::particles
         const auto file = save::read_save(data, { .verify_checksum = false });
         if (!file)
             return std::unexpected(DisplayError::Container);
-        const auto root = std::ranges::find_if(file->objects, [&](const save::Object& o) { return of_class(*file, o, kDisplayClass); });
+        const auto root = std::ranges::find_if(file->objects, [&](const save::Object& o) { return of_class(&*file, &o, kDisplayClass); });
         if (root == file->objects.end())
             return std::unexpected(DisplayError::NoDisplay);
         const auto o = save::decode_object(&*file, &*root);
@@ -208,14 +208,14 @@ namespace rct3::particles
         const save::Value& fields = o->fields;
         const save::ObjectIndex index(&*file);
 
-        Display display = display_of(fields);
-        for (const save::Value& entry : list(fields, "SceneryEntries"))
+        Display display = display_of(&fields);
+        for (const save::Value& entry : list(&fields, "SceneryEntries"))
         {
             Launcher l {
-                .col = static_cast<i32>(whole(entry, "Col")),
-                .row = static_cast<i32>(whole(entry, "Row")),
-                .corner = static_cast<i32>(whole(entry, "Corner")),
-                .direction = static_cast<i32>(whole(entry, "Dir")),
+                .col = static_cast<i32>(whole(&entry, "Col")),
+                .row = static_cast<i32>(whole(&entry, "Row")),
+                .corner = static_cast<i32>(whole(&entry, "Corner")),
+                .direction = static_cast<i32>(whole(&entry, "Dir")),
             };
             // The item is a reference to a small object naming it.
             if (const auto sid = entry.field("SID"); sid && sid->kind() == save::ValueKind::Reference)
@@ -224,40 +224,40 @@ namespace rct3::particles
                     const auto named = save::decode_object(&*file, &*item);
                     if (!named)
                         return std::unexpected(DisplayError::BadObject);
-                    l.item = text(named->fields, "SYMBOLNAME");
+                    l.item = text(&named->fields, "SYMBOLNAME");
                 }
             display.launchers.push_back(std::move(l));
         }
-        for (const save::Value& entry : list(fields, "Entries"))
+        for (const save::Value& entry : list(&fields, "Entries"))
         {
-            const i64 launcher = whole(entry, "SceneryEntry");
+            const i64 launcher = whole(&entry, "SceneryEntry");
             if (launcher < 0 || static_cast<usize>(launcher) >= display.launchers.size())
                 return std::unexpected(DisplayError::BadLauncher);
-            display.shots.push_back(shot_of(entry, static_cast<usize>(launcher)));
+            display.shots.push_back(shot_of(&entry, static_cast<usize>(launcher)));
         }
         std::ranges::stable_sort(display.shots, { }, &Shot::seconds);
         return display;
     }
 
-    std::expected<std::vector<Display>, DisplayError> read_park_displays(const save::SaveFile& file)
+    std::expected<std::vector<Display>, DisplayError> read_park_displays(const save::SaveFile* file)
     {
         std::vector<Display> displays;
-        const save::ObjectIndex index(&file);
-        for (const save::Object& root : file.objects)
+        const save::ObjectIndex index(file);
+        for (const save::Object& root : file->objects)
         {
-            if (!of_class(file, root, kParkDisplayClass))
+            if (!of_class(file, &root, kParkDisplayClass))
                 continue;
-            const auto o = save::decode_object(&file, &root);
+            const auto o = save::decode_object(file, &root);
             if (!o)
                 return std::unexpected(DisplayError::BadObject);
             // A show ride keeps its show's timeline as a display too; the ride puts it on, not the calendar. A park's
             // own display may name a show controller too, one no longer in the park.
             if (const auto show = o->fields.field("ShowController"); show && show->kind() == save::ValueKind::Reference)
-                if (const auto controller = index.find(show->as_reference()); controller && of_class(file, *controller, "ShowController"))
+                if (const auto controller = index.find(show->as_reference()); controller && of_class(file, &*controller, "ShowController"))
                     continue;
-            Display display = display_of(o->fields);
+            Display display = display_of(&o->fields);
             display.object = root.id;
-            for (const save::Value& entry : list(o->fields, "Entries"))
+            for (const save::Value& entry : list(&o->fields, "Entries"))
             {
                 const auto item = entry.field("SceneryItemRef");
                 if (!item || item->kind() != save::ValueKind::Reference)
@@ -266,70 +266,70 @@ namespace rct3::particles
                 auto launcher = std::ranges::find(display.launchers, std::optional(id), &Launcher::placed);
                 if (launcher == display.launchers.end())
                     launcher = display.launchers.insert(launcher, Launcher { .placed = id });
-                Shot& shot = display.shots.emplace_back(shot_of(entry, static_cast<usize>(launcher - display.launchers.begin())));
-                if (const auto jet = shot.kind == ShotKind::WaterJet ? described(file, index, entry, "WaterJetBaseDesc") : std::nullopt)
-                    shot.jet = water_jet_in(file, index, *jet);
-                if (const auto laser = shot.kind == ShotKind::Laser ? described(file, index, entry, "LaserBaseDesc") : std::nullopt)
-                    shot.laser = laser_in(file, index, *laser);
+                Shot& shot = display.shots.emplace_back(shot_of(&entry, static_cast<usize>(launcher - display.launchers.begin())));
+                if (const auto jet = shot.kind == ShotKind::WaterJet ? described(file, &index, &entry, "WaterJetBaseDesc") : std::nullopt)
+                    shot.jet = water_jet_in(file, &index, *jet);
+                if (const auto laser = shot.kind == ShotKind::Laser ? described(file, &index, &entry, "LaserBaseDesc") : std::nullopt)
+                    shot.laser = laser_in(file, &index, *laser);
             }
             std::ranges::stable_sort(display.shots, { }, &Shot::seconds);
-            read_aims(file, index, o->fields, display);
+            read_aims(file, &index, &o->fields, &display);
             displays.push_back(std::move(display));
         }
         return displays;
     }
 
-    ShotKind main_kind(const Display& display)
+    ShotKind main_kind(const Display* display)
     {
         std::array<usize, 3> counts { };
-        for (const Shot& shot : display.shots)
+        for (const Shot& shot : display->shots)
             ++counts[static_cast<usize>(shot.kind)];
         return static_cast<ShotKind>(std::ranges::max_element(counts) - counts.begin());
     }
 
-    f32 display_seconds(const Display& display)
+    f32 display_seconds(const Display* display)
     {
         f32 last = 0;
-        for (const Shot& shot : display.shots)
+        for (const Shot& shot : display->shots)
             last = std::max(last, shot.seconds + (shot.jet ? shot.jet->seconds : shot.laser ? shot.laser->seconds : 0.0f));
         return last;
     }
 
-    bool display_due(const Display& display, i32 month, f32 minutes)
+    bool display_due(const Display* display, i32 month, f32 minutes)
     {
-        const bool in_month = month >= 0 && month < 32 && (display.months >> month & 1u) != 0;
-        const f32 since = minutes - static_cast<f32>(display.start_minutes);
+        const bool in_month = month >= 0 && month < 32 && (display->months >> month & 1u) != 0;
+        const f32 since = minutes - static_cast<f32>(display->start_minutes);
         return in_month && since >= 0 && since < kStartWindowMinutes;
     }
 
-    bool display_starts(const Display& display, bool& played_today, i32 month, f32 minutes)
+    bool display_starts(const Display* display, bool* played_today, i32 month, f32 minutes)
     {
-        if (minutes < static_cast<f32>(display.start_minutes))
-            played_today = false;
-        return !played_today && display_due(display, month, minutes);
+        if (minutes < static_cast<f32>(display->start_minutes))
+            *played_today = false;
+        return !*played_today && display_due(display, month, minutes);
     }
 
-    bool display_announces(const Display& display, bool& posted, bool playing, i32 month, f32 minutes)
+    bool display_announces(const Display* display, bool* posted, bool playing, i32 month, f32 minutes)
     {
         if (playing)
         {
-            posted = false;
+            *posted = false;
             return false;
         }
-        const bool in_month = month >= 0 && month < 32 && (display.months >> month & 1u) != 0;
-        f32 before = static_cast<f32>(display.start_minutes) - minutes;
+        const bool in_month = month >= 0 && month < 32 && (display->months >> month & 1u) != 0;
+        f32 before = static_cast<f32>(display->start_minutes) - minutes;
         if (before < 0)
             before += 24 * 60; // Tomorrow's
-        const bool announces = !posted && in_month && before < kNoticeMinutes;
-        posted = posted || announces;
+        const bool announces = !*posted && in_month && before < kNoticeMinutes;
+        *posted = *posted || announces;
         return announces;
     }
 
-    Aim aim_at(const Launcher& launcher, f32 seconds)
+    Aim aim_at(const Launcher* launcher, f32 seconds)
     {
-        const auto& keys = launcher.keys;
+        const auto& keys = launcher->keys;
         if (keys.empty())
-            return launcher.aim;
+            return launcher->aim;
         const auto after = std::ranges::upper_bound(keys, seconds, { }, &AimKey::seconds);
         if (after == keys.begin())
             return after->aim;
@@ -360,15 +360,15 @@ namespace rct3::particles
         return { turn(tilted[0]), turn(tilted[1]), turn(tilted[2]) };
     }
 
-    std::span<const Shot> advance_display(DisplayRun& run, const Display& display, f32 seconds)
+    std::span<const Shot> advance_display(DisplayRun* run, const Display* display, f32 seconds)
     {
-        run.seconds += seconds;
-        const usize first = std::min(run.next_shot, display.shots.size());
+        run->seconds += seconds;
+        const usize first = std::min(run->next_shot, display->shots.size());
         usize last = first;
-        while (last < display.shots.size() && display.shots[last].seconds <= run.seconds)
+        while (last < display->shots.size() && display->shots[last].seconds <= run->seconds)
             ++last;
-        run.next_shot = last;
-        return std::span(display.shots).subspan(first, last - first);
+        run->next_shot = last;
+        return std::span(display->shots).subspan(first, last - first);
     }
 
 } // namespace rct3::particles

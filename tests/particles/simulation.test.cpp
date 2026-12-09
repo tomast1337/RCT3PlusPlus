@@ -44,7 +44,7 @@ namespace
 TEST_CASE("an emitter spreads its particles over its share of the owner's life")
 {
     const Effect e = steady(10, 5);
-    EffectRun run(e, seeded(), false, 64);
+    EffectRun run(&e, seeded(), false, 64);
     run.advance(0.2f);
     run.advance(0.2f);
     run.advance(0.1f);
@@ -61,7 +61,7 @@ TEST_CASE("an emitter spreads its particles over its share of the owner's life")
 TEST_CASE("a looping run starts its effect again")
 {
     const Effect e = steady(4, 0.5f);
-    EffectRun run(e, seeded(), true, 64);
+    EffectRun run(&e, seeded(), true, 64);
     usize most = 0;
     for (i32 i = 0; i < 100; ++i)
     {
@@ -78,8 +78,8 @@ TEST_CASE("the same seed gives the same particles")
     Effect e = steady(20, 2);
     e.emitters[0].speed_random = 3;
     e.emitters[0].position_random = 1;
-    EffectRun a(e, seeded(), false, 64);
-    EffectRun b(e, seeded(), false, 64);
+    EffectRun a(&e, seeded(), false, 64);
+    EffectRun b(&e, seeded(), false, 64);
     a.advance(0.25f);
     a.advance(0.25f);
     b.advance(0.25f);
@@ -95,7 +95,7 @@ TEST_CASE("particles fall with gravity, head along the run's up and slow with dr
     e.emitters[0].end = 0; // All at once, at the start
     e.emitters[0].speed = 2;
     e.particles[0].gravity = 1;
-    EffectRun run(e, seeded(), false, 8);
+    EffectRun run(&e, seeded(), false, 8);
     run.place({ 10, 0, 0 }, glm::mat3(glm::vec3(0, 1, 0), glm::vec3(-1, 0, 0), glm::vec3(0, 0, 1))); // Up is -x
     run_for(run, 1);
     REQUIRE(run.particles().count() == 1);
@@ -106,7 +106,7 @@ TEST_CASE("particles fall with gravity, head along the run's up and slow with dr
 
     e.particles[0].gravity = 0;
     e.particles[0].drag = 1;
-    EffectRun slowed(e, seeded(), false, 8);
+    EffectRun slowed(&e, seeded(), false, 8);
     run_for(slowed, 1);
     CHECK(glm::length(slowed.particles().velocity[0]) == doctest::Approx(2 * 0.3679).epsilon(0.02));
 }
@@ -119,8 +119,8 @@ TEST_CASE("a scaled run is the same effect smaller, in the same time")
     e.emitters[0].speed_circle = 2;
     e.emitters[0].position_circle = 1;
     e.particles[0].gravity = 1;
-    EffectRun whole(e, seeded(), false, 16);
-    EffectRun small(e, seeded(), false, 16, 1, 0.25f);
+    EffectRun whole(&e, seeded(), false, 16);
+    EffectRun small(&e, seeded(), false, 16, 1, 0.25f);
     whole.place({ 3, 1, 0 });
     small.place({ 3, 1, 0 });
     run_for(whole, 1);
@@ -145,7 +145,7 @@ TEST_CASE("a particle's own emitters send theirs from where it is")
     e.emitters.push_back(Emitter { .start = 0.5f, .end = 0.5f, .count = 3, .particle = 1 });
     e.particles[0].emitters = { 1 };
     e.particles.push_back(Particle { .lifetime = 0.5f });
-    EffectRun run(e, seeded(), false, 16);
+    EffectRun run(&e, seeded(), false, 16);
     run_for(run, 1.1f);
     REQUIRE(run.particles().count() == 4);
     CHECK(std::ranges::count(run.particles().kind, 1u) == 3);
@@ -157,7 +157,7 @@ TEST_CASE("a full pool takes no more, and carried particles follow the run")
 {
     Effect e = steady(50, 5);
     e.emitters[0].relative = true;
-    EffectRun run(e, seeded(), false, 8);
+    EffectRun run(&e, seeded(), false, 8);
     run.advance(0.25f);
     run.advance(0.25f);
     run.advance(0.25f);
@@ -177,12 +177,12 @@ TEST_CASE("a particle's look follows its curves, size and the effect's tint")
     kind.end_size = 3;
     kind.colour[3] = Curve { .times = { 0, 1 }, .values = { 1, 0 } };
     const ParticleArrays p { .age = { 0.5f }, .life = { 2 }, .scale = { 0.5f }, .kind = { 0 } };
-    Look l = look(e, p, 0);
+    Look l = look(&e, &p, 0);
     CHECK(l.size == doctest::Approx(0.75));
     CHECK(l.colour.a == doctest::Approx(0.75));
     CHECK(l.colour.r == doctest::Approx(1));
     kind.tinted = true;
-    l = look(e, p, 0);
+    l = look(&e, &p, 0);
     CHECK(l.colour.r == doctest::Approx(0.5));
 }
 
@@ -190,9 +190,9 @@ TEST_CASE("a stretched particle is drawn longer along its motion, by its speed")
 {
     Effect e = steady(1, 2);
     const ParticleArrays p { .velocity = { { 0, -4, 2 } }, .age = { 0.5f }, .life = { 2 }, .scale = { 1 }, .kind = { 0 } };
-    CHECK(look(e, p, 0).stretch == glm::vec3(0.0f));
+    CHECK(look(&e, &p, 0).stretch == glm::vec3(0.0f));
     e.particles[0].stretch = 0.25f;
-    CHECK(look(e, p, 0).stretch == glm::vec3(0, -1, 0.5f));
+    CHECK(look(&e, &p, 0).stretch == glm::vec3(0, -1, 0.5f));
 }
 
 TEST_CASE("a sprite runs through its frames, or keeps the one a particle picks")
@@ -216,7 +216,7 @@ TEST_CASE("a shell rises from its tube and is heard launching there and bursting
     e.emitters.push_back(Emitter { .start = 1, .end = 1, .count = 1, .particle = 1 });
     e.particles[0].emitters = { 1 };
     e.particles.push_back(Particle { .lifetime = 0.5f, .sound = "bang" });
-    EffectRun run(e, seeded(), false, 8);
+    EffectRun run(&e, seeded(), false, 8);
     run.place({ 5, 2, 0 });
     run_for(run, 0.5f);
     REQUIRE(run.sounds().size() == 1);
@@ -244,18 +244,18 @@ TEST_CASE("a burst's sparks glow brightest as it bursts, fading with them to not
     const Sprite added { .frames = { { 0, 0, 1, 1 } } };
     const Sprite mixed { .frames = { { 0, 0, 1, 1 } }, .blended = true };
     const std::array<const Sprite*, 2> sprites { &added, &mixed };
-    EffectRun run(e, seeded(), false, 1024);
+    EffectRun run(&e, seeded(), false, 1024);
     run.place({ 0, 40, 0 });
 
     run_for(run, 0.1f);
-    const Glow burst = glow(e, run.particles(), sprites);
+    const Glow burst = glow(&e, &run.particles(), sprites);
     CHECK(burst.colour.r == doctest::Approx(600 * 0.95f).epsilon(0.1));
     CHECK(burst.colour.g == 0);
     CHECK(burst.position.y == doctest::Approx(40).epsilon(0.1));
     run_for(run, 1);
-    const Glow later = glow(e, run.particles(), sprites);
+    const Glow later = glow(&e, &run.particles(), sprites);
     CHECK(later.colour.r < burst.colour.r * 0.6f);
     CHECK(later.colour.r > 0);
     run_for(run, 1.5f);
-    CHECK(glow(e, run.particles(), sprites).colour == glm::vec3(0));
+    CHECK(glow(&e, &run.particles(), sprites).colour == glm::vec3(0));
 }

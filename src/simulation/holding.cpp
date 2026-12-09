@@ -102,11 +102,11 @@ namespace rct3::simulation
         step_out(r, person);
         auto& dice = r.get<Dice>(person).state;
         const auto& holding = kTuning.holding;
-        const Held held { .height = { static_cast<f32>(random::between(dice, holding.lowest.value, holding.highest.value)) }, .happy = random::chance(dice, holding.happy.value), .swimwear = in_swimwear(r, person) };
+        const Held held { .height = { static_cast<f32>(random::between(&dice, holding.lowest.value, holding.highest.value)) }, .happy = random::chance(&dice, holding.happy.value), .swimwear = in_swimwear(r, person) };
         if (r.all_of<Visitor>(person))
         {
             constexpr std::array kSay { ThoughtKind::PickedUpHappy, ThoughtKind::PickedUpNeutral, ThoughtKind::PickedUpSad };
-            think(r, person, kSay[random::below(dice, kSay.size())], entt::null, static_cast<f32>(world.tick) * kTickSeconds);
+            think(r, person, kSay[random::below(&dice, kSay.size())], entt::null, static_cast<f32>(world.tick) * kTickSeconds);
         }
         r.remove<Errand, Stride, Linger, Gesture, Watching, Swimmer, PoolRoute>(person);
         r.emplace<Held>(person, held);

@@ -22,25 +22,25 @@ namespace rct3::audio
     class MusicPlayer
     {
     public:
-        [[nodiscard]] static std::expected<MusicPlayer, std::string> start(AudioEngine& engine, const std::filesystem::path& file, f32 volume, bool loop = true);
+        [[nodiscard]] static std::expected<MusicPlayer, std::string> start(AudioEngine* engine, const std::filesystem::path* file, f32 volume, bool loop = true);
 
         /// Reads on into the engine, back to the start at the end when looping. An error means the file cannot be read
         /// any more: the music stops when what was read has played, and later calls do nothing.
-        [[nodiscard]] std::expected<void, std::string> update(AudioEngine& engine);
-        bool set_volume(AudioEngine& engine, f32 volume);
-        bool set_pan(AudioEngine& engine, f32 pan)
+        [[nodiscard]] std::expected<void, std::string> update(AudioEngine* engine);
+        bool set_volume(AudioEngine* engine, f32 volume);
+        bool set_pan(AudioEngine* engine, f32 pan)
         {
-            return engine.set_voice_pan(voice_, pan);
+            return engine->set_voice_pan(voice_, pan);
         }
-        bool fade(AudioEngine& engine, f32 level, f32 seconds)
+        bool fade(AudioEngine* engine, f32 level, f32 seconds)
         {
-            return engine.fade_voice(voice_, level, seconds);
+            return engine->fade_voice(voice_, level, seconds);
         }
-        void stop(AudioEngine& engine);
+        void stop(AudioEngine* engine);
 
-        [[nodiscard]] bool playing(const AudioEngine& engine) const
+        [[nodiscard]] bool playing(const AudioEngine* engine) const
         {
-            return engine.is_playing(voice_);
+            return engine->is_playing(voice_);
         }
 
     private:

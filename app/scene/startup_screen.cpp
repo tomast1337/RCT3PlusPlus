@@ -51,7 +51,7 @@ namespace rct3::scene
                     const auto file = install->find(name);
                     if (!file)
                         continue;
-                    auto movie = video::wmv::WmvMovie::open(*file);
+                    auto movie = video::wmv::WmvMovie::open(&*file);
                     if (!movie)
                     {
                         logging::logger("startup").warning("startup movie: {}", movie.error());
@@ -129,7 +129,7 @@ namespace rct3::scene
             if (!current)
             {
                 if (m.sound && audio)
-                    m.sound->stop(*audio);
+                    m.sound->stop(audio);
                 m.sound.reset();
                 continue;
             }
@@ -140,14 +140,14 @@ namespace rct3::scene
             if (!m.sounded)
             {
                 m.sounded = true;
-                if (auto sound = audio::MusicPlayer::start(*audio, m.file, 1.0f, false))
+                if (auto sound = audio::MusicPlayer::start(audio, &m.file, 1.0f, false))
                     m.sound = std::move(*sound);
                 else
                     logging::logger("startup").warning("startup movie sound: {}", sound.error());
             }
             if (m.sound)
             {
-                if (auto fed = m.sound->update(*audio); !fed)
+                if (auto fed = m.sound->update(audio); !fed)
                     logging::logger("startup").warning("startup movie sound: {}", fed.error());
             }
         }
@@ -158,7 +158,7 @@ namespace rct3::scene
         for (auto& [_, m] : screen->movies)
         {
             if (m.sound)
-                m.sound->stop(*audio);
+                m.sound->stop(audio);
             m.sound.reset();
         }
     }

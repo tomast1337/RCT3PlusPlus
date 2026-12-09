@@ -23,51 +23,51 @@ namespace rct3::particles
         constexpr std::array<std::string_view, 2> kLaserClasses { "LaserDesc", "LaserBaseDesc" };
         constexpr std::array<std::string_view, 1> kDrawingClasses { "LaserWritingLetter" };
 
-        f32 number(const save::Value& parent, std::string_view name)
+        f32 number(const save::Value* parent, std::string_view name)
         {
-            const auto v = parent.field(name);
+            const auto v = parent->field(name);
             if (v && v->kind() == save::ValueKind::Float)
                 return v->as_float();
             return v && v->kind() == save::ValueKind::Integer ? static_cast<f32>(v->as_integer()) : 0.0f;
         }
 
-        i64 whole(const save::Value& parent, std::string_view name)
+        i64 whole(const save::Value* parent, std::string_view name)
         {
-            const auto v = parent.field(name);
+            const auto v = parent->field(name);
             return v && v->kind() == save::ValueKind::Integer ? v->as_integer() : 0;
         }
 
-        std::span<const save::Value> list(const save::Value& parent, std::string_view name)
+        std::span<const save::Value> list(const save::Value* parent, std::string_view name)
         {
-            const auto v = parent.field(name);
+            const auto v = parent->field(name);
             return v && v->kind() == save::ValueKind::List ? v->items() : std::span<const save::Value> { };
         }
 
-        bool of_class(const save::SaveFile& file, const save::Object& o, std::span<const std::string_view> names)
+        bool of_class(const save::SaveFile* file, const save::Object* o, std::span<const std::string_view> names)
         {
-            return o.class_index < file.classes.size() && std::ranges::contains(names, file.classes[o.class_index].name);
+            return o->class_index < file->classes.size() && std::ranges::contains(names, file->classes[o->class_index].name);
         }
 
         /// Object `id`, decoded, when it is of one of `classes`.
-        std::optional<save::DecodedObject> object(const save::SaveFile& file, const save::ObjectIndex& index, u64 id, std::span<const std::string_view> classes)
+        std::optional<save::DecodedObject> object(const save::SaveFile* file, const save::ObjectIndex* index, u64 id, std::span<const std::string_view> classes)
         {
-            const auto o = index.find(id);
-            if (!o || !of_class(file, *o, classes))
+            const auto o = index->find(id);
+            if (!o || !of_class(file, &*o, classes))
                 return std::nullopt;
-            auto decoded = save::decode_object(&file, &*o);
+            auto decoded = save::decode_object(file, &*o);
             return decoded ? std::optional(std::move(*decoded)) : std::nullopt;
         }
 
         /// The object `parent`'s reference `name` points to, whatever its class.
-        std::optional<save::DecodedObject> referred(const save::SaveFile& file, const save::ObjectIndex& index, const save::Value& parent, std::string_view name)
+        std::optional<save::DecodedObject> referred(const save::SaveFile* file, const save::ObjectIndex* index, const save::Value* parent, std::string_view name)
         {
-            const auto ref = parent.field(name);
+            const auto ref = parent->field(name);
             if (!ref || ref->kind() != save::ValueKind::Reference)
                 return std::nullopt;
-            const auto o = index.find(ref->as_reference());
+            const auto o = index->find(ref->as_reference());
             if (!o)
                 return std::nullopt;
-            auto decoded = save::decode_object(&file, &*o);
+            auto decoded = save::decode_object(file, &*o);
             return decoded ? std::optional(std::move(*decoded)) : std::nullopt;
         }
 
@@ -79,45 +79,45 @@ namespace rct3::particles
 
         /// The control points in use of timeline `name` of `desc`, earliest first: files keep them in the order they
         /// were added.
-        std::vector<TimelinePoint> timeline(const save::SaveFile& file, const save::ObjectIndex& index, const save::Value& desc, std::string_view name)
+        std::vector<TimelinePoint> timeline(const save::SaveFile* file, const save::ObjectIndex* index, const save::Value* desc, std::string_view name)
         {
             std::vector<TimelinePoint> points;
             const auto blender = referred(file, index, desc, name);
             if (!blender)
                 return points;
-            const f32 longest = number(blender->fields, "MaxTime");
-            const auto stored = list(blender->fields, "FixedPts");
+            const f32 longest = number(&blender->fields, "MaxTime");
+            const auto stored = list(&blender->fields, "FixedPts");
             // Past the count the slots hold leftovers, not points.
-            const usize used = static_cast<usize>(std::clamp<i64>(whole(blender->fields, "NumPts"), 0, static_cast<i64>(stored.size())));
+            const usize used = static_cast<usize>(std::clamp<i64>(whole(&blender->fields, "NumPts"), 0, static_cast<i64>(stored.size())));
             for (const save::Value& point : stored.first(used))
             {
-                const f32 time = longest > 0 ? number(point, "PointTime") / longest : 0.0f;
+                const f32 time = longest > 0 ? number(&point, "PointTime") / longest : 0.0f;
                 // A time that is not a number would leave the points unorderable.
-                if (auto element = std::isfinite(time) ? referred(file, index, point, "BlenderElement") : std::nullopt)
+                if (auto element = std::isfinite(time) ? referred(file, index, &point, "BlenderElement") : std::nullopt)
                     points.push_back({ .time = time, .element = std::move(*element) });
             }
             std::ranges::stable_sort(points, { }, &TimelinePoint::time);
             return points;
         }
 
-        Curve numbers(const save::SaveFile& file, const save::ObjectIndex& index, const save::Value& desc, std::string_view name)
+        Curve numbers(const save::SaveFile* file, const save::ObjectIndex* index, const save::Value* desc, std::string_view name)
         {
             Curve c;
             for (const TimelinePoint& point : timeline(file, index, desc, name))
             {
                 c.times.push_back(point.time);
-                c.values.push_back(number(point.element.fields, "Float"));
+                c.values.push_back(number(&point.element.fields, "Float"));
             }
             return c;
         }
 
         /// A colour timeline: each point a colour packed opacity, red, green, blue from the highest byte down.
-        std::array<Curve, 4> colours(const save::SaveFile& file, const save::ObjectIndex& index, const save::Value& desc)
+        std::array<Curve, 4> colours(const save::SaveFile* file, const save::ObjectIndex* index, const save::Value* desc)
         {
             std::array<Curve, 4> rgba;
             for (const TimelinePoint& point : timeline(file, index, desc, "ColourBlender"))
             {
-                const u32 argb = static_cast<u32>(whole(point.element.fields, "Colour"));
+                const u32 argb = static_cast<u32>(whole(&point.element.fields, "Colour"));
                 for (const auto [channel, shift] : { std::pair { 0, 16 }, { 1, 8 }, { 2, 0 }, { 3, 24 } })
                 {
                     rgba[channel].times.push_back(point.time);
@@ -127,14 +127,14 @@ namespace rct3::particles
             return rgba;
         }
 
-        LaserDrawing drawing_of(const save::Value& letter)
+        LaserDrawing drawing_of(const save::Value* letter)
         {
             const auto stored = list(letter, "DragPoints");
             const auto lit = list(letter, "SolidConnection");
             const usize used = static_cast<usize>(std::clamp<i64>(whole(letter, "NumPts"), 0, static_cast<i64>(stored.size())));
             LaserDrawing drawing { .seconds = number(letter, "Duration") };
             for (usize i = 0; i < used; ++i)
-                drawing.points.push_back({ .at = { number(stored[i], "X"), number(stored[i], "Y") }, .lit = i < lit.size() && lit[i].as_bool() });
+                drawing.points.push_back({ .at = { number(&stored[i], "X"), number(&stored[i], "Y") }, .lit = i < lit.size() && lit[i].as_bool() });
             return drawing;
         }
 
@@ -150,7 +150,7 @@ namespace rct3::particles
             auto file = save::read_save(data, { .verify_checksum = false });
             if (!file)
                 return std::unexpected(ShowEffectError::Container);
-            const auto root = std::ranges::find_if(file->objects, [&](const save::Object& o) { return of_class(*file, o, classes); });
+            const auto root = std::ranges::find_if(file->objects, [&](const save::Object& o) { return of_class(&*file, &o, classes); });
             if (root == file->objects.end())
                 return std::unexpected(ShowEffectError::NoEffect);
             const u64 id = root->id;
@@ -173,7 +173,7 @@ namespace rct3::particles
         return "unknown";
     }
 
-    std::optional<JetPattern> water_jet_in(const save::SaveFile& file, const save::ObjectIndex& index, u64 id)
+    std::optional<JetPattern> water_jet_in(const save::SaveFile* file, const save::ObjectIndex* index, u64 id)
     {
         const auto desc = object(file, index, id, kJetClasses);
         if (!desc)
@@ -182,43 +182,43 @@ namespace rct3::particles
         const auto text = fields.field("Name");
         return JetPattern {
             .name = text && text->kind() == save::ValueKind::String ? std::string(text->text()) : std::string { },
-            .seconds = number(fields, "Duration"),
-            .pressure = numbers(file, index, fields, "PressureBlender"),
-            .elevation = numbers(file, index, fields, "ElevationBlender"),
-            .widening = numbers(file, index, fields, "DiameterDeltaBlender"),
-            .colour = colours(file, index, fields),
+            .seconds = number(&fields, "Duration"),
+            .pressure = numbers(file, index, &fields, "PressureBlender"),
+            .elevation = numbers(file, index, &fields, "ElevationBlender"),
+            .widening = numbers(file, index, &fields, "DiameterDeltaBlender"),
+            .colour = colours(file, index, &fields),
         };
     }
 
-    std::optional<Laser> laser_in(const save::SaveFile& file, const save::ObjectIndex& index, u64 id)
+    std::optional<Laser> laser_in(const save::SaveFile* file, const save::ObjectIndex* index, u64 id)
     {
         const auto desc = object(file, index, id, kLaserClasses);
         if (!desc)
             return std::nullopt;
         const save::Value& fields = desc->fields;
         const auto text = fields.field("Name");
-        const i64 look = whole(fields, "RenderType");
+        const i64 look = whole(&fields, "RenderType");
         Laser laser {
             .name = text && text->kind() == save::ValueKind::String ? std::string(text->text()) : std::string { },
-            .seconds = number(fields, "Duration"),
+            .seconds = number(&fields, "Duration"),
             .look = look == 1 ? LaserLook::Plane
                 : look == 2   ? LaserLook::Drawing
                               : LaserLook::Cone,
-            .beams = static_cast<i32>(whole(fields, "NumBeams")),
-            .power = number(fields, "Power"),
-            .trail_seconds = number(fields, "TrailDuration"),
-            .drawing_scale = number(fields, "ImageSpread"),
-            .centred = whole(fields, "DoCentre") != 0,
-            .colour = colours(file, index, fields),
-            .elevation = numbers(file, index, fields, "ElevationBlender"),
-            .spin = numbers(file, index, fields, "RotVelBlender"),
-            .width = numbers(file, index, fields, "SpreadBlender"),
+            .beams = static_cast<i32>(whole(&fields, "NumBeams")),
+            .power = number(&fields, "Power"),
+            .trail_seconds = number(&fields, "TrailDuration"),
+            .drawing_scale = number(&fields, "ImageSpread"),
+            .centred = whole(&fields, "DoCentre") != 0,
+            .colour = colours(file, index, &fields),
+            .elevation = numbers(file, index, &fields, "ElevationBlender"),
+            .spin = numbers(file, index, &fields, "RotVelBlender"),
+            .width = numbers(file, index, &fields, "SpreadBlender"),
         };
-        if (const auto word = referred(file, index, fields, "LaserWord"))
-            for (const save::Value& ref : list(word->fields, "Letters"))
+        if (const auto word = referred(file, index, &fields, "LaserWord"))
+            for (const save::Value& ref : list(&word->fields, "Letters"))
                 if (ref.kind() == save::ValueKind::Reference)
                     if (const auto letter = object(file, index, ref.as_reference(), kDrawingClasses))
-                        laser.drawings.push_back(drawing_of(letter->fields));
+                        laser.drawings.push_back(drawing_of(&letter->fields));
         return laser;
     }
 
@@ -227,20 +227,21 @@ namespace rct3::particles
         const auto root = root_of(data, kJetClasses);
         if (!root)
             return std::unexpected(root.error());
-        auto jet = water_jet_in(root->file, save::ObjectIndex(&root->file), root->id);
+        const auto object_index = save::ObjectIndex(&root->file);
+        auto jet = water_jet_in(&root->file, &object_index, root->id);
         if (!jet)
             return std::unexpected(ShowEffectError::BadObject);
         return std::move(*jet);
     }
 
-    f32 laser_turn(const Laser& laser, f32 seconds) noexcept
+    f32 laser_turn(const Laser* laser, f32 seconds) noexcept
     {
-        const Curve& spin = laser.spin;
-        if (spin.values.empty() || laser.seconds <= 0)
+        const Curve& spin = laser->spin;
+        if (spin.values.empty() || laser->seconds <= 0)
             return 0;
         // The area under the spin curve, held flat before its first point and after its last: exact by trapezoids,
         // as it runs straight between points.
-        const f32 end = std::max(seconds / laser.seconds, 0.0f);
+        const f32 end = std::max(seconds / laser->seconds, 0.0f);
         f32 area = 0;
         f32 from = 0;
         for (const f32 time : spin.times)
@@ -252,10 +253,10 @@ namespace rct3::particles
         }
         if (end > from)
             area += (end - from) * spin.values.back();
-        return area * laser.seconds;
+        return area * laser->seconds;
     }
 
-    LaserPoint laser_pen(const Laser& laser, f32 seconds)
+    LaserPoint laser_pen(const Laser* laser, f32 seconds)
     {
         // Each drawing is laid from its first point, and the next one goes on from where it ends.
         glm::vec2 start { 0.0f };
@@ -263,7 +264,7 @@ namespace rct3::particles
         LaserPoint pen { };
         bool found = false;
         f32 left = seconds;
-        for (const LaserDrawing& d : laser.drawings)
+        for (const LaserDrawing& d : laser->drawings)
         {
             if (d.points.empty() || d.seconds <= 0)
                 continue;
@@ -288,42 +289,42 @@ namespace rct3::particles
             }
             left -= d.seconds;
             start += d.points.back().at - first;
-            if (found && !laser.centred)
+            if (found && !laser->centred)
                 break;
         }
         if (!found)
             pen = { .at = start, .lit = false };
-        if (laser.centred)
+        if (laser->centred)
             pen.at -= (low + high) / 2.0f;
         return pen;
     }
 
-    void laser_beams(const Laser& laser, f32 seconds, std::vector<glm::vec3>& ways)
+    void laser_beams(const Laser* laser, f32 seconds, std::vector<glm::vec3>* ways)
     {
-        ways.clear();
-        if (laser.look == LaserLook::Drawing)
+        ways->clear();
+        if (laser->look == LaserLook::Drawing)
         {
             const LaserPoint pen = laser_pen(laser, seconds);
             if (!pen.lit)
                 return;
             constexpr f32 kPadWidth = 32; // The drawing pad's units across
-            const glm::vec2 turn = pen.at * (laser.drawing_scale / kPadWidth * std::numbers::pi_v<f32> / 180);
-            ways.push_back({ std::cos(turn.y) * std::sin(turn.x), std::cos(turn.y) * std::cos(turn.x), std::sin(turn.y) });
+            const glm::vec2 turn = pen.at * (laser->drawing_scale / kPadWidth * std::numbers::pi_v<f32> / 180);
+            ways->push_back({ std::cos(turn.y) * std::sin(turn.x), std::cos(turn.y) * std::cos(turn.x), std::sin(turn.y) });
             return;
         }
-        if (laser.beams <= 0)
+        if (laser->beams <= 0)
             return;
-        const f32 t = laser.seconds > 0 ? seconds / laser.seconds : 0.0f;
-        const f32 elevation = laser.elevation.values.empty() ? 0.0f : laser.elevation.at(t);
+        const f32 t = laser->seconds > 0 ? seconds / laser->seconds : 0.0f;
+        const f32 elevation = laser->elevation.values.empty() ? 0.0f : laser->elevation.at(t);
         const f32 turn = laser_turn(laser, seconds);
-        const auto count = static_cast<usize>(laser.beams);
-        const bool cone = laser.look == LaserLook::Cone;
+        const auto count = static_cast<usize>(laser->beams);
+        const bool cone = laser->look == LaserLook::Cone;
         for (usize i = 0; i < count; ++i)
         {
             const f32 share = static_cast<f32>(i) / static_cast<f32>(count);
             const f32 round = cone ? turn + share * 2 * std::numbers::pi_v<f32> : turn;
             const f32 up = cone || count == 1 ? elevation : elevation + (std::numbers::pi_v<f32> - 2 * elevation) * static_cast<f32>(i) / static_cast<f32>(count - 1);
-            ways.push_back({ std::cos(up) * std::sin(round), std::sin(up), std::cos(up) * std::cos(round) });
+            ways->push_back({ std::cos(up) * std::sin(round), std::sin(up), std::cos(up) * std::cos(round) });
         }
     }
 
@@ -332,7 +333,8 @@ namespace rct3::particles
         const auto root = root_of(data, kLaserClasses);
         if (!root)
             return std::unexpected(root.error());
-        auto laser = laser_in(root->file, save::ObjectIndex(&root->file), root->id);
+        const auto object_index_2 = save::ObjectIndex(&root->file);
+        auto laser = laser_in(&root->file, &object_index_2, root->id);
         if (!laser)
             return std::unexpected(ShowEffectError::BadObject);
         return std::move(*laser);
@@ -343,10 +345,11 @@ namespace rct3::particles
         const auto root = root_of(data, kDrawingClasses);
         if (!root)
             return std::unexpected(root.error());
-        const auto letter = object(root->file, save::ObjectIndex(&root->file), root->id, kDrawingClasses);
+        const auto object_index_3 = save::ObjectIndex(&root->file);
+        const auto letter = object(&root->file, &object_index_3, root->id, kDrawingClasses);
         if (!letter)
             return std::unexpected(ShowEffectError::BadObject);
-        return drawing_of(letter->fields);
+        return drawing_of(&letter->fields);
     }
 
 } // namespace rct3::particles

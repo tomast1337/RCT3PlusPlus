@@ -178,7 +178,7 @@ namespace rct3::ui::widgets
             if (upper_case && c >= U'a' && c <= U'z')
                 c = c - U'a' + U'A';
             std::u16string piece;
-            strings::append_utf16(piece, c);
+            strings::append_utf16(&piece, c);
             if (allowed.empty() || allowed.find(piece) != std::u16string::npos)
                 out += piece;
         }
@@ -232,7 +232,7 @@ namespace rct3::ui::widgets
             {
                 std::u16string typed;
                 if (key.character <= 0x10FFFF)
-                    strings::append_utf16(typed, key.character);
+                    strings::append_utf16(&typed, key.character);
                 insert(typed);
                 return true;
             }

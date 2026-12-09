@@ -135,11 +135,11 @@ namespace rct3::config::game
             return found == kOptions.end() ? nullptr : &*found;
         }
 
-        f32 kept(const GameOptionInfo& info, f32 value)
+        f32 kept(const GameOptionInfo* info, f32 value)
         {
-            if (info.step > 0)
-                value = info.minimum + std::round((value - info.minimum) / info.step) * info.step;
-            return std::clamp(value, info.minimum, info.maximum);
+            if (info->step > 0)
+                value = info->minimum + std::round((value - info->minimum) / info->step) * info->step;
+            return std::clamp(value, info->minimum, info->maximum);
         }
 
     } // namespace
@@ -190,7 +190,7 @@ namespace rct3::config::game
         return options;
     }
 
-    std::expected<GameOptions, std::string> GameOptions::load(const fs::path& path, std::optional<std::vector<FileProblem>&> problems)
+    std::expected<GameOptions, std::string> GameOptions::load(const fs::path* path, std::optional<std::vector<FileProblem>&> problems)
     {
         auto text = read_text_file(path);
         if (!text)
@@ -206,7 +206,7 @@ namespace rct3::config::game
     void GameOptions::set(GameOption option, f32 value)
     {
         if (index(option) < kGameOptionCount)
-            values_[index(option)] = kept(kOptions[index(option)], value);
+            values_[index(option)] = kept(&kOptions[index(option)], value);
     }
 
     std::string GameOptions::text() const
@@ -224,10 +224,10 @@ namespace rct3::config::game
         }
         if (background_music_)
             json[kBackgroundMusic] = *background_music_;
-        return json_text(json);
+        return json_text(&json);
     }
 
-    std::expected<void, std::string> GameOptions::save(const fs::path& path) const
+    std::expected<void, std::string> GameOptions::save(const fs::path* path) const
     {
         return write_text_file(path, text());
     }

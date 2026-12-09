@@ -57,10 +57,10 @@ namespace rct3::profiling
                 return path.empty() ? std::string(leaf) : std::format("{}/{}", path, leaf);
             }
 
-            void add(const std::string& path, f64 ms)
+            void add(const std::string* path, f64 ms)
             {
                 std::lock_guard lock(gate);
-                scopes[path].add(ms);
+                scopes[*path].add(ms);
             }
         };
 
@@ -93,20 +93,20 @@ namespace rct3::profiling
                 fn(*c);
         }
 
-        f64 percentile(const std::vector<f64>& sorted, f64 p)
+        f64 percentile(const std::vector<f64>* sorted, f64 p)
         {
-            if (sorted.empty())
+            if (sorted->empty())
                 return 0;
-            const auto rank = static_cast<std::ptrdiff_t>(std::ceil(static_cast<f64>(sorted.size()) * p)) - 1;
-            const auto index = std::clamp<std::ptrdiff_t>(rank, 0, static_cast<std::ptrdiff_t>(sorted.size()) - 1);
-            return sorted[static_cast<usize>(index)];
+            const auto rank = static_cast<std::ptrdiff_t>(std::ceil(static_cast<f64>(sorted->size()) * p)) - 1;
+            const auto index = std::clamp<std::ptrdiff_t>(rank, 0, static_cast<std::ptrdiff_t>(sorted->size()) - 1);
+            return (*sorted)[static_cast<usize>(index)];
         }
 
-        void append_fixed(std::string& out, f64 value)
+        void append_fixed(std::string* out, f64 value)
         {
             std::array<char, 64> buffer { };
             const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value, std::chars_format::fixed, 6);
-            out.append(buffer.data(), result.ptr);
+            out->append(buffer.data(), result.ptr);
         }
 
     } // namespace
@@ -154,7 +154,8 @@ namespace rct3::profiling
     {
         if (t_context == nullptr || !enabled())
             return;
-        t_context->add(t_context->current_path(name), milliseconds);
+        const auto text = t_context->current_path(name);
+        t_context->add(&text, milliseconds);
     }
 
     void update(f64 delta_seconds)
@@ -204,7 +205,7 @@ namespace rct3::profiling
             return;
         const auto elapsed = std::chrono::steady_clock::now() - start_;
         const f64 ms = std::chrono::duration<f64, std::milli>(elapsed).count();
-        context_->add(context_->path, ms);
+        context_->add(&context_->path, ms);
         context_->path.resize(mark_);
     }
 
@@ -227,8 +228,8 @@ namespace rct3::profiling
                     s.history.push_back(data.history[(start + i) % kHistoryLength]);
                 std::vector<f64> sorted = s.history;
                 std::ranges::sort(sorted);
-                s.p50 = percentile(sorted, 0.50);
-                s.p95 = percentile(sorted, 0.95);
+                s.p50 = percentile(&sorted, 0.50);
+                s.p95 = percentile(&sorted, 0.95);
                 result.push_back(std::move(s));
             }
         });
@@ -247,7 +248,7 @@ namespace rct3::profiling
             for (const f64 v : { s.last, s.average, s.p50, s.p95, s.period_max })
             {
                 out += '\t';
-                append_fixed(out, v);
+                append_fixed(&out, v);
             }
             out += '\n';
         }

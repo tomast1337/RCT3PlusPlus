@@ -164,7 +164,7 @@ namespace rct3::simulation
                 for (usize at = 0; at < kResearchAreas; ++at)
                     total += weights[at] = counts[at] > 0 ? 1 : 0;
             }
-            f64 draw = random::unit(dice) * total;
+            f64 draw = random::unit(&dice) * total;
             usize area = 0;
             for (usize at = 0; at < kResearchAreas; ++at)
             {
@@ -175,7 +175,7 @@ namespace rct3::simulation
                 if (draw < 0)
                     break;
             }
-            u64 nth = random::below(dice, counts[area]);
+            u64 nth = random::below(&dice, counts[area]);
             found = std::ranges::find_if(items, [&](const ResearchItem& i) { return static_cast<usize>(i.area) == area && nth-- == 0; });
             work_on(research, found->id);
             return found;

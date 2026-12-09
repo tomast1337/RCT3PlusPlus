@@ -53,7 +53,7 @@ namespace rct3::audio
         return { kQuietMenuTrack, find(kQuietMenuTrack, files), at };
     }
 
-    MenuMusicWish menu_music_wish(bool shuffle, const std::optional<std::string>& picked, std::span<const std::string> files)
+    MenuMusicWish menu_music_wish(bool shuffle, std::optional<const std::string&> picked, std::span<const std::string> files)
     {
         if (shuffle)
             return { MenuMusicSource::Shuffle, 0 };
@@ -66,7 +66,7 @@ namespace rct3::audio
         return { };
     }
 
-    MenuMusicWish park_music_wish(const MenuMusicWish& menu)
+    MenuMusicWish park_music_wish(MenuMusicWish menu)
     {
         if (menu.source == MenuMusicSource::Cycle)
             return { MenuMusicSource::Silent, 0 };

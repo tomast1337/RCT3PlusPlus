@@ -173,7 +173,7 @@ namespace rct3::config::game
 
         [[nodiscard]] static GameOptions parse(std::string_view text, std::optional<std::vector<FileProblem>&> problems = std::nullopt);
         /// Reads the file at `path`. A file that is not there gives the defaults.
-        [[nodiscard]] static std::expected<GameOptions, std::string> load(const std::filesystem::path& path, std::optional<std::vector<FileProblem>&> problems = std::nullopt);
+        [[nodiscard]] static std::expected<GameOptions, std::string> load(const std::filesystem::path* path, std::optional<std::vector<FileProblem>&> problems = std::nullopt);
 
         [[nodiscard]] f32 get(GameOption option) const;
         [[nodiscard]] bool flag(GameOption option) const
@@ -201,7 +201,7 @@ namespace rct3::config::game
         /// The file text: the options that differ from their defaults.
         [[nodiscard]] std::string text() const;
         /// Writes text() to `path`, creating its folder.
-        [[nodiscard]] std::expected<void, std::string> save(const std::filesystem::path& path) const;
+        [[nodiscard]] std::expected<void, std::string> save(const std::filesystem::path* path) const;
 
         friend bool operator==(const GameOptions&, const GameOptions&) = default;
 

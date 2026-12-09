@@ -28,7 +28,7 @@ namespace rct3::video::wmv
     class WmvMovie
     {
     public:
-        [[nodiscard]] static std::expected<WmvMovie, std::string> open(const std::filesystem::path& path);
+        [[nodiscard]] static std::expected<WmvMovie, std::string> open(const std::filesystem::path* path);
         [[nodiscard]] static std::expected<WmvMovie, std::string> open(std::vector<std::byte> file);
 
         WmvMovie(WmvMovie&&) noexcept;

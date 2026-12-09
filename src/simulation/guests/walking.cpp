@@ -191,15 +191,15 @@ namespace rct3::simulation::guests
                 if (auto found = nearest_offer(paths, at, offers, wallet, [](const Offer& o) { return o.kind == AttractionKind::Pool; }))
                     return found;
             const bool maps_sold = std::ranges::any_of(offers, [](const Offer& o) { return o.product == Product::Map && o.kind == AttractionKind::Shop; });
-            if (!guest.with_map && maps_sold && random::chance(dice.state, kTuning.surroundings.map_wish.value))
+            if (!guest.with_map && maps_sold && random::chance(&dice.state, kTuning.surroundings.map_wish.value))
                 if (auto found = shop(Product::Map, Fit::NotWrong))
                     return found;
             const bool souvenirs_sold = std::ranges::any_of(offers, [](const Offer& o) { return o.product == Product::Souvenir && o.kind == AttractionKind::Shop; });
-            if (souvenirs_sold && wallet.cash.value >= kTuning.facilities.low_cash.value && random::chance(dice.state, kSetOutForSouvenir.value * guest.souvenir_keen))
+            if (souvenirs_sold && wallet.cash.value >= kTuning.facilities.low_cash.value && random::chance(&dice.state, kSetOutForSouvenir.value * guest.souvenir_keen))
                 if (auto found = shop(Product::Souvenir, Fit::NotWrong))
                     return found;
             const f64 ride_chance = std::min(1.0, kTuning.needs.ride_chance.value * (guest.with_map ? kTuning.surroundings.map_rides : 1));
-            if (mood.nausea.value >= kTuning.needs.max_nausea.value || !random::chance(dice.state, ride_chance))
+            if (mood.nausea.value >= kTuning.needs.max_nausea.value || !random::chance(&dice.state, ride_chance))
                 return std::nullopt;
             const f32 wildest = std::min(mood.tolerance.value + kTuning.sickness.wildest.value, taste.most.value) + guest.daring;
             const f32 least_cover = guest.rained_on ? kTuning.weather.covered.value : 0;
@@ -224,7 +224,7 @@ namespace rct3::simulation::guests
                     const bool gallery = o.kind == AttractionKind::Gallery;
                     if ((o.kind != AttractionKind::Ride && !gallery) || o.price > wallet.cash || (!o.untested && !tried && !gallery && (o.intensity > wildest || o.intensity < taste.least.value)) || (o.cover < least_cover && !tried) || (rides == Rides::Splashing && !o.splash))
                         continue;
-                    if (o.no_children && (guest.child || (guest.children && !random::chance(dice.state, kTuning.choosing.with_children.value))))
+                    if (o.no_children && (guest.child || (guest.children && !random::chance(&dice.state, kTuning.choosing.with_children.value))))
                         continue;
                     const RideInMind in_mind { .excitement = { o.excitement }, .intensity = { o.intensity }, .nausea = { o.nausea }, .price = o.price, .worth = o.worth, .favourite = o.entity == guest.favourite, .just_been = o.entity == guest.last_ridden, .untested = o.untested };
                     const f32 wants = tried ? std::max(ride_appeal(in_mind, taste, mood), kTuning.choosing.bar) : ride_appeal(in_mind, taste, mood);
@@ -234,7 +234,7 @@ namespace rct3::simulation::guests
                     weighed.emplace_back(&o, ride_pull(wants, near, o.queued));
                     total += weighed.back().second;
                 }
-                f32 roll = static_cast<f32>(random::unit(dice.state)) * total;
+                f32 roll = static_cast<f32>(random::unit(&dice.state)) * total;
                 for (const auto& [o, weight] : weighed)
                 {
                     roll -= weight;
@@ -311,7 +311,7 @@ namespace rct3::simulation::guests
                 fed_up /= static_cast<f64>(std::max<usize>(members.size(), 1));
             }
             const f64 chance = fed_up + (night && age_of(r, guest) != AgeGroup::Teen ? kTuning.leaving.night.value : 0) + (storm ? kTuning.leaving.storm.value : 0);
-            if (vip == nullptr && (chance == 0 || !random::chance(dice.state, chance * kTuning.needs.idle.value)))
+            if (vip == nullptr && (chance == 0 || !random::chance(&dice.state, chance * kTuning.needs.idle.value)))
                 return std::nullopt;
             if (const auto* member = r.try_get<Member>(guest); member != nullptr && (!r.get<Party>(member->party).away.empty() || std::ranges::any_of(r.get<Party>(member->party).members, [&](entt::entity m) { return m != guest && r.get<Errand>(m).kind != ErrandKind::Following; })))
                 return std::nullopt;
@@ -625,9 +625,9 @@ namespace rct3::simulation::guests
                             stride.to = at;
                             stride.progress.value = 1;
                         }
-                        else if (errand.kind == ErrandKind::Wandering && party != nullptr && errand.rest == ticks(kTuning.needs.idle.value) && (world->parties_huddle_often || random::chance(dice.state, kTuning.walking.huddle_chance.value)))
+                        else if (errand.kind == ErrandKind::Wandering && party != nullptr && errand.rest == ticks(kTuning.needs.idle.value) && (world->parties_huddle_often || random::chance(&dice.state, kTuning.walking.huddle_chance.value)))
                         {
-                            party->huddle = ticks(static_cast<f32>(random::between(dice.state, f64 { kTuning.walking.shortest_huddle.value }, f64 { kTuning.walking.longest_huddle.value })));
+                            party->huddle = ticks(static_cast<f32>(random::between(&dice.state, f64 { kTuning.walking.shortest_huddle.value }, f64 { kTuning.walking.longest_huddle.value })));
                             stride.to = at;
                             stride.progress.value = 1;
                         }

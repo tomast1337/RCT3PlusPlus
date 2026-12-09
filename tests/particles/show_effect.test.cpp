@@ -306,14 +306,14 @@ TEST_CASE("a park's laser shot carries its laser, and the display runs until the
     const std::vector<std::byte> park = invented_laser_show();
     const auto file = rct3::save::read_save(park, { .verify_checksum = false });
     REQUIRE(file.has_value());
-    const auto displays = read_park_displays(*file);
+    const auto displays = read_park_displays(&*file);
     REQUIRE(displays.has_value());
     REQUIRE(displays->size() == 1);
     const Shot& shot = displays->front().shots.front();
     CHECK(shot.kind == ShotKind::Laser);
     REQUIRE(shot.laser.has_value());
     CHECK(shot.laser->name == "Sweep");
-    CHECK(display_seconds(displays->front()) == doctest::Approx(11));
+    CHECK(display_seconds(&displays->front()) == doctest::Approx(11));
 }
 
 TEST_CASE("a laser turns by its spin summed over its run")
@@ -321,19 +321,19 @@ TEST_CASE("a laser turns by its spin summed over its run")
     Laser laser { .seconds = 4 };
     SUBCASE("without spin it stays")
     {
-        CHECK(laser_turn(laser, 3) == 0);
+        CHECK(laser_turn(&laser, 3) == 0);
     }
     SUBCASE("a steady spin")
     {
         laser.spin = { .times = { 0.5f }, .values = { 2 } };
-        CHECK(laser_turn(laser, 3) == doctest::Approx(6));
+        CHECK(laser_turn(&laser, 3) == doctest::Approx(6));
     }
     SUBCASE("a spin speeding up from still, held after its last point")
     {
         laser.spin = { .times = { 0, 0.5f }, .values = { 0, 2 } };
-        CHECK(laser_turn(laser, 2) == doctest::Approx(2));
-        CHECK(laser_turn(laser, 4) == doctest::Approx(6));
-        CHECK(laser_turn(laser, -1) == 0);
+        CHECK(laser_turn(&laser, 2) == doctest::Approx(2));
+        CHECK(laser_turn(&laser, 4) == doctest::Approx(6));
+        CHECK(laser_turn(&laser, -1) == 0);
     }
 }
 
@@ -343,7 +343,8 @@ TEST_CASE("a laser's beams point round a cone or across a fan")
     const auto near = [](glm::vec3 a, glm::vec3 b) { return glm::distance(a, b) < 1e-5f; };
     SUBCASE("a level cone of four, a quarter turn apart round the tube")
     {
-        laser_beams({ .seconds = 1, .look = LaserLook::Cone, .beams = 4 }, 0, ways);
+        const rct3::particles::Laser laser { .seconds = 1, .look = LaserLook::Cone, .beams = 4 };
+        laser_beams(&laser, 0, &ways);
         REQUIRE(ways.size() == 4);
         CHECK(near(ways[0], { 0, 0, 1 }));
         CHECK(near(ways[1], { 1, 0, 0 }));
@@ -352,14 +353,16 @@ TEST_CASE("a laser's beams point round a cone or across a fan")
     }
     SUBCASE("a cone raised and turned")
     {
-        laser_beams({ .seconds = 2, .look = LaserLook::Cone, .beams = 2, .elevation = { .times = { 0 }, .values = { 0.5f } }, .spin = { .times = { 0 }, .values = { 0.25f } } }, 2, ways);
+        const rct3::particles::Laser laser_2 { .seconds = 2, .look = LaserLook::Cone, .beams = 2, .elevation = { .times = { 0 }, .values = { 0.5f } }, .spin = { .times = { 0 }, .values = { 0.25f } } };
+        laser_beams(&laser_2, 2, &ways);
         REQUIRE(ways.size() == 2);
         CHECK(near(ways[0], { std::cos(0.5f) * std::sin(0.5f), std::sin(0.5f), std::cos(0.5f) * std::cos(0.5f) }));
         CHECK(near(ways[1], { -ways[0].x, ways[0].y, -ways[0].z }));
     }
     SUBCASE("a level fan of three: front, up the tube, back")
     {
-        laser_beams({ .seconds = 1, .look = LaserLook::Plane, .beams = 3 }, 0, ways);
+        const rct3::particles::Laser laser_3 { .seconds = 1, .look = LaserLook::Plane, .beams = 3 };
+        laser_beams(&laser_3, 0, &ways);
         REQUIRE(ways.size() == 3);
         CHECK(near(ways[0], { 0, 0, 1 }));
         CHECK(near(ways[1], { 0, 1, 0 }));
@@ -368,7 +371,8 @@ TEST_CASE("a laser's beams point round a cone or across a fan")
     SUBCASE("a drawing laser without drawings shines nothing")
     {
         ways.push_back({ });
-        laser_beams({ .seconds = 1, .look = LaserLook::Drawing, .beams = 1 }, 0, ways);
+        const rct3::particles::Laser laser_4 { .seconds = 1, .look = LaserLook::Drawing, .beams = 1 };
+        laser_beams(&laser_4, 0, &ways);
         CHECK(ways.empty());
     }
 }
@@ -390,34 +394,34 @@ TEST_CASE("a drawing laser's pen runs along its drawings")
     Laser laser { .seconds = 10, .look = LaserLook::Drawing, .drawings = { invented_square() } };
     SUBCASE("each point takes the same share of the drawing's time, measured from its first point")
     {
-        CHECK(near(laser_pen(laser, 0).at, { 0, 0 }));
-        CHECK(near(laser_pen(laser, 0.3f).at, { 8, 4 }));
-        CHECK(laser_pen(laser, 0.3f).lit);
+        CHECK(near(laser_pen(&laser, 0).at, { 0, 0 }));
+        CHECK(near(laser_pen(&laser, 0.3f).at, { 8, 4 }));
+        CHECK(laser_pen(&laser, 0.3f).lit);
     }
     SUBCASE("a stroke the drawing does not light is dark all the way")
     {
-        CHECK_FALSE(laser_pen(laser, 0.5f).lit);
-        CHECK(near(laser_pen(laser, 0.5f).at, { 4, 8 }));
-        CHECK(laser_pen(laser, 0.7f).lit);
+        CHECK_FALSE(laser_pen(&laser, 0.5f).lit);
+        CHECK(near(laser_pen(&laser, 0.5f).at, { 4, 8 }));
+        CHECK(laser_pen(&laser, 0.7f).lit);
     }
     SUBCASE("once traced it stays at the end, dark")
     {
-        CHECK_FALSE(laser_pen(laser, 0.9f).lit);
-        CHECK_FALSE(laser_pen(laser, 5).lit);
-        CHECK(near(laser_pen(laser, 5).at, { 0, 0 }));
-        CHECK_FALSE(laser_pen(laser, -1).lit);
+        CHECK_FALSE(laser_pen(&laser, 0.9f).lit);
+        CHECK_FALSE(laser_pen(&laser, 5).lit);
+        CHECK(near(laser_pen(&laser, 5).at, { 0, 0 }));
+        CHECK_FALSE(laser_pen(&laser, -1).lit);
     }
     SUBCASE("a second drawing starts where the first ended")
     {
         laser.drawings.push_back({ .seconds = 2, .points = { { .at = { 20, 20 } }, { .at = { 30, 20 }, .lit = true } } });
-        CHECK(near(laser_pen(laser, 1.5f).at, { 5, 0 }));
-        CHECK(laser_pen(laser, 1.5f).lit);
+        CHECK(near(laser_pen(&laser, 1.5f).at, { 5, 0 }));
+        CHECK(laser_pen(&laser, 1.5f).lit);
     }
     SUBCASE("centred, it is measured from the middle of all its drawings")
     {
         laser.centred = true;
-        CHECK(near(laser_pen(laser, 0).at, { -4, -4 }));
-        CHECK(near(laser_pen(laser, 0.3f).at, { 4, 0 }));
+        CHECK(near(laser_pen(&laser, 0).at, { -4, -4 }));
+        CHECK(near(laser_pen(&laser, 0.3f).at, { 4, 0 }));
     }
 }
 
@@ -429,26 +433,26 @@ TEST_CASE("a drawing laser's beam turns toward its pen by the drawing's scale")
     Laser laser { .seconds = 10, .look = LaserLook::Drawing, .drawing_scale = 90, .drawings = { { .seconds = 1, .points = { { .at = { 0, 5 } }, { .at = { 32, 5 }, .lit = true } } } } };
     SUBCASE("at the first point it shines up the tube")
     {
-        laser_beams(laser, 0, ways);
+        laser_beams(&laser, 0, &ways);
         REQUIRE(ways.size() == 1);
         CHECK(near(ways[0], { 0, 1, 0 }));
     }
     SUBCASE("half way across it has turned 45 degrees toward x")
     {
-        laser_beams(laser, 0.25f, ways);
+        laser_beams(&laser, 0.25f, &ways);
         REQUIRE(ways.size() == 1);
         CHECK(near(ways[0], { std::sqrt(0.5f), std::sqrt(0.5f), 0 }));
     }
     SUBCASE("a pad down the page turns it toward z, scaled the same")
     {
         laser.drawings[0].points[1].at = { 0, 13 };
-        laser_beams(laser, 0.25f, ways);
+        laser_beams(&laser, 0.25f, &ways);
         REQUIRE(ways.size() == 1);
         CHECK(near(ways[0], { 0, std::cos(std::numbers::pi_v<f32> / 16), std::sin(std::numbers::pi_v<f32> / 16) }));
     }
     SUBCASE("with the pen lifted there is no beam")
     {
-        laser_beams(laser, 3, ways);
+        laser_beams(&laser, 3, &ways);
         CHECK(ways.empty());
     }
 }
@@ -458,7 +462,7 @@ TEST_CASE("a park's display reads the aims its launchers keep and its keys for t
     const std::vector<std::byte> park = invented_aimed_show();
     const auto file = rct3::save::read_save(park, { .verify_checksum = false });
     REQUIRE(file.has_value());
-    const auto displays = read_park_displays(*file);
+    const auto displays = read_park_displays(&*file);
     REQUIRE(displays.has_value());
     REQUIRE(displays->size() == 1);
     const auto& launchers = displays->front().launchers;
@@ -479,25 +483,25 @@ TEST_CASE("a launcher's aim runs between its keys and holds before and after the
 
     SUBCASE("without keys it keeps its own")
     {
-        CHECK(aim_at(kept, 4).angle.value == doctest::Approx(0.5));
+        CHECK(aim_at(&kept, 4).angle.value == doctest::Approx(0.5));
     }
     SUBCASE("before the first key it holds that key")
     {
-        CHECK(aim_at(keyed, 0).elevation.value == doctest::Approx(0.5));
+        CHECK(aim_at(&keyed, 0).elevation.value == doctest::Approx(0.5));
     }
     SUBCASE("between two keys straight from one to the other")
     {
-        CHECK(aim_at(keyed, 4).elevation.value == doctest::Approx(1));
-        CHECK(aim_at(keyed, 5).angle.value == doctest::Approx(2.5));
+        CHECK(aim_at(&keyed, 4).elevation.value == doctest::Approx(1));
+        CHECK(aim_at(&keyed, 5).angle.value == doctest::Approx(2.5));
     }
     SUBCASE("after the last it holds that")
     {
-        CHECK(aim_at(keyed, 60).angle.value == doctest::Approx(3));
+        CHECK(aim_at(&keyed, 60).angle.value == doctest::Approx(3));
     }
     SUBCASE("two keys at one time take the later")
     {
         keyed.keys.insert(keyed.keys.begin() + 1, AimKey { .seconds = 2, .aim = { .elevation = { 0.1f }, .angle = { 0 } } });
-        CHECK(aim_at(keyed, 2).elevation.value == doctest::Approx(0.1));
+        CHECK(aim_at(&keyed, 2).elevation.value == doctest::Approx(0.1));
     }
 }
 

@@ -45,9 +45,9 @@ namespace rct3::career
             return ~crc;
         }
 
-        std::span<const std::byte> tag_bytes(const std::array<char, 4>& tag)
+        std::span<const std::byte> tag_bytes(const std::array<char, 4>* tag)
         {
-            return std::as_bytes(std::span(tag));
+            return std::as_bytes(std::span(*tag));
         }
 
         class Writer
@@ -69,9 +69,9 @@ namespace rct3::career
                 const auto b = std::as_bytes(std::span(s));
                 bytes.insert(bytes.end(), b.begin(), b.end());
             }
-            void chunk(const std::array<char, 4>& tag, std::span<const std::byte> payload)
+            void chunk(std::array<char, 4> tag, std::span<const std::byte> payload)
             {
-                const auto t = tag_bytes(tag);
+                const auto t = tag_bytes(&tag);
                 bytes.insert(bytes.end(), t.begin(), t.end());
                 put(static_cast<u32>(payload.size()));
                 bytes.insert(bytes.end(), payload.begin(), payload.end());
@@ -127,15 +127,15 @@ namespace rct3::career
             usize at_ = 0;
         };
 
-        std::vector<std::byte> scenario_payload(const ScenarioProgress& p)
+        std::vector<std::byte> scenario_payload(const ScenarioProgress* p)
         {
             Writer w;
-            w.text(p.id);
-            w.put(static_cast<u8>(p.status));
-            w.text(p.last_save);
-            for (const i64 t : p.reached)
+            w.text(p->id);
+            w.put(static_cast<u8>(p->status));
+            w.text(p->last_save);
+            for (const i64 t : p->reached)
                 w.put(t);
-            w.put(p.play_seconds);
+            w.put(p->play_seconds);
             return w.bytes;
         }
 
@@ -172,9 +172,9 @@ namespace rct3::career
             return std::string(kPrefix) + digits.data() + std::string(kCareerExtension);
         }
 
-        std::optional<std::vector<std::byte>> read_bytes(const fs::path& path)
+        std::optional<std::vector<std::byte>> read_bytes(const fs::path* path)
         {
-            std::ifstream in(path, std::ios::binary);
+            std::ifstream in(*path, std::ios::binary);
             if (!in)
                 return std::nullopt;
             const std::vector<char> chars { std::istreambuf_iterator<char>(in), { } };
@@ -216,11 +216,11 @@ namespace rct3::career
         return static_cast<i32>(it - kPackIds.begin());
     }
 
-    std::vector<std::byte> write_career(const CareerData& data)
+    std::vector<std::byte> write_career(const CareerData* data)
     {
-        const Career& c = data.career;
+        const Career& c = data->career;
         Writer w;
-        const auto magic = tag_bytes(kMagic);
+        const auto magic = tag_bytes(&kMagic);
         w.bytes.insert(w.bytes.end(), magic.begin(), magic.end());
         w.put(kVersion);
         w.put(u16 { 0 });
@@ -234,9 +234,9 @@ namespace rct3::career
         for (const auto* list : { &c.scenarios, &c.unlisted })
         {
             for (const ScenarioProgress& p : *list)
-                w.chunk(kScenario, scenario_payload(p));
+                w.chunk(kScenario, scenario_payload(&p));
         }
-        for (const CareerChunk& chunk : data.unknown)
+        for (const CareerChunk& chunk : data->unknown)
             w.chunk(chunk.tag, chunk.payload);
         w.chunk(kEnd, { });
         return std::move(w.bytes);
@@ -246,7 +246,7 @@ namespace rct3::career
     {
         Reader r(bytes);
         const auto magic = r.take(kMagic.size());
-        if (!magic || !std::ranges::equal(*magic, tag_bytes(kMagic)))
+        if (!magic || !std::ranges::equal(*magic, tag_bytes(&kMagic)))
             return std::unexpected(CareerFileError::NotACareer);
         const auto version = r.get<u16>();
         const auto flags = r.get<u16>();
@@ -309,11 +309,11 @@ namespace rct3::career
         return data;
     }
 
-    std::vector<CareerEntry> list_careers(const fs::path& folder, i32 pack, std::optional<std::vector<config::FileProblem>&> problems)
+    std::vector<CareerEntry> list_careers(const fs::path* folder, i32 pack, std::optional<std::vector<config::FileProblem>&> problems)
     {
         std::vector<fs::path> paths;
         std::error_code error;
-        for (const auto& entry : fs::directory_iterator(folder, error))
+        for (const auto& entry : fs::directory_iterator(*folder, error))
         {
             if (entry.is_regular_file(error) && entry.path().extension() == kCareerExtension)
                 paths.push_back(entry.path());
@@ -322,7 +322,7 @@ namespace rct3::career
         std::vector<CareerEntry> careers;
         for (const fs::path& path : paths)
         {
-            const auto bytes = read_bytes(path);
+            const auto bytes = read_bytes(&path);
             auto data = bytes ? read_career(*bytes) : std::unexpected(CareerFileError::Truncated);
             if (!data)
             {
@@ -336,44 +336,44 @@ namespace rct3::career
         return careers;
     }
 
-    fs::path free_career_path(const fs::path& folder)
+    fs::path free_career_path(const fs::path* folder)
     {
         std::error_code error;
         for (i32 i = 0; i < kMostFiles; ++i)
         {
-            const fs::path path = folder / file_name(i);
+            const fs::path path = *folder / file_name(i);
             if (!fs::exists(path, error) && !fs::exists(fs::path(path).replace_extension(), error))
                 return path;
         }
-        return folder / file_name(kMostFiles);
+        return *folder / file_name(kMostFiles);
     }
 
-    std::expected<void, std::string> save_career(const fs::path& path, const CareerData& data)
+    std::expected<void, std::string> save_career(const fs::path* path, const CareerData* data)
     {
         const std::vector<std::byte> bytes = write_career(data);
         return config::write_text_file(path, std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()));
     }
 
-    std::expected<void, std::string> change_career(const fs::path& path, const std::function<void(Career&)>& change)
+    std::expected<void, std::string> change_career(const fs::path* path, const std::function<void(Career&)>& change)
     {
         const auto bytes = read_bytes(path);
         auto data = bytes ? read_career(*bytes) : std::unexpected(CareerFileError::Truncated);
         if (!data)
-            return std::unexpected(std::format("{}: {}", path.filename().string(), bytes ? to_string(data.error()) : "cannot read"));
+            return std::unexpected(std::format("{}: {}", path->filename().string(), bytes ? to_string(data.error()) : "cannot read"));
         change(data->career);
-        return save_career(path, *data);
+        return save_career(path, &*data);
     }
 
-    std::expected<void, std::string> delete_career(const fs::path& path)
+    std::expected<void, std::string> delete_career(const fs::path* path)
     {
         std::error_code error;
-        const fs::path games = fs::path(path).replace_extension();
+        const fs::path games = fs::path(*path).replace_extension();
         fs::remove_all(games, error);
         if (error)
             return std::unexpected(std::format("cannot delete {}: {}", games.string(), error.message()));
-        fs::remove(path, error);
+        fs::remove(*path, error);
         if (error)
-            return std::unexpected(std::format("cannot delete {}: {}", path.string(), error.message()));
+            return std::unexpected(std::format("cannot delete {}: {}", path->string(), error.message()));
         return { };
     }
 

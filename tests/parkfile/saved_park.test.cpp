@@ -1128,7 +1128,7 @@ TEST_CASE("a save keeps where the run has got: its tick, its rolls, and each one
     r.emplace<Dice>(gate, Dice { rolled(300) });
     world.tick = 1234;
     world.gameplay = rolled(400);
-    (void)random::next(world.gameplay);
+    (void)random::next(&world.gameplay);
 
     parkfile::SavedPark park = small_park();
     const std::unordered_map<entt::entity, i32> no_looks;

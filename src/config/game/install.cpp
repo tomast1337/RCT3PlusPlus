@@ -26,13 +26,13 @@ namespace rct3::config::game
         // The entry of `dir` named `name`: the exact name if it exists, otherwise the first that matches
         // without regard to case. Directory order is unspecified, so two entries differing only in case
         // (which an install never has) resolve to either.
-        std::optional<fs::path> find_entry(const fs::path& dir, std::string_view name)
+        std::optional<fs::path> find_entry(const fs::path* dir, std::string_view name)
         {
             std::error_code ec;
-            fs::path exact = dir / name;
+            fs::path exact = *dir / name;
             if (fs::exists(exact, ec))
                 return exact;
-            for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+            for (fs::directory_iterator it(*dir, ec), end; !ec && it != end; it.increment(ec))
             {
                 if (strings::equals_ignoring_case(it->path().filename().string(), name))
                     return it->path();
@@ -43,10 +43,11 @@ namespace rct3::config::game
         // The Steam install itself, then every library its steamapps/libraryfolders.vdf lists. The file is
         // text another program wrote: only the values of "path" keys are read, every step is bounds-checked,
         // and an unterminated value ends the list.
-        std::vector<fs::path> steam_libraries(const fs::path& steam)
+        std::vector<fs::path> steam_libraries(const fs::path* steam)
         {
-            std::vector<fs::path> libraries { steam };
-            const auto text = read_text_file(steam / "steamapps" / "libraryfolders.vdf");
+            std::vector<fs::path> libraries { *steam };
+            const auto path = *steam / "steamapps" / "libraryfolders.vdf";
+            const auto text = read_text_file(&path);
             if (!text || !*text)
                 return libraries;
             constexpr std::string_view kKey = "\"path\"";
@@ -78,14 +79,14 @@ namespace rct3::config::game
         // object with DisplayName and InstallLocation; Heroic (the launcher Linux players use for Epic) keeps
         // one installed.json, an object per game with title and install_path. Both are text other programs
         // wrote: anything not shaped so is skipped.
-        std::vector<fs::path> epic_installs(const fs::path& list)
+        std::vector<fs::path> epic_installs(const fs::path* list)
         {
             constexpr usize kMaxFiles = 1000; ///< Chosen by eye: far more games than anyone installs
             std::vector<fs::path> files;
             std::error_code ec;
-            if (fs::is_directory(list, ec))
+            if (fs::is_directory(*list, ec))
             {
-                for (fs::directory_iterator it(list, ec), end; !ec && it != end && files.size() < kMaxFiles; it.increment(ec))
+                for (fs::directory_iterator it(*list, ec), end; !ec && it != end && files.size() < kMaxFiles; it.increment(ec))
                 {
                     if (it->path().extension() == ".item")
                         files.push_back(it->path());
@@ -93,7 +94,7 @@ namespace rct3::config::game
             }
             else
             {
-                files.push_back(list);
+                files.push_back(*list);
             }
 
             std::vector<fs::path> installs;
@@ -110,7 +111,7 @@ namespace rct3::config::game
             };
             for (const fs::path& file : files)
             {
-                const auto text = read_text_file(file);
+                const auto text = read_text_file(&file);
                 if (!text || !*text)
                     continue;
                 const auto json = parse_json_object(**text);
@@ -125,19 +126,19 @@ namespace rct3::config::game
 
     } // namespace
 
-    std::string describe(const InstallProblem& problem)
+    std::string describe(const InstallProblem* problem)
     {
-        const std::string variable = problem.source.empty() ? std::string(env_name(EnvVar::GamePath)) : problem.source;
-        switch (problem.error)
+        const std::string variable = problem->source.empty() ? std::string(env_name(EnvVar::GamePath)) : problem->source;
+        switch (problem->error)
         {
             case InstallError::NotConfigured:
                 return std::format("{} and {} in the settings file are not set, and no install was found in the program's folder, the Steam libraries, Epic's installs or the GOG and disc install folders; point one of them at the folder the original game is installed in", env_name(EnvVar::GamePath), setting_name(Setting::GamePath));
             case InstallError::NotFound:
-                return std::format("game folder {} does not exist (from {})", problem.path.string(), variable);
+                return std::format("game folder {} does not exist (from {})", problem->path.string(), variable);
             case InstallError::NotADirectory:
-                return std::format("game folder {} is not a folder (from {})", problem.path.string(), variable);
+                return std::format("game folder {} is not a folder (from {})", problem->path.string(), variable);
             case InstallError::MissingContent:
-                return std::format("game folder {} has no {} folder; is {} the install folder?", problem.path.string(), problem.detail, variable);
+                return std::format("game folder {} has no {} folder; is {} the install folder?", problem->path.string(), problem->detail, variable);
         }
         return "unknown game folder problem";
     }
@@ -154,7 +155,7 @@ namespace rct3::config::game
                 continue;
             if (part == "..")
                 return std::nullopt; // Stay inside the install
-            const auto next = find_entry(current, part);
+            const auto next = find_entry(&current, part);
             if (!next)
                 return std::nullopt;
             current = *next;
@@ -162,35 +163,35 @@ namespace rct3::config::game
         return current;
     }
 
-    std::expected<GameInstall, InstallProblem> open_game_install(const fs::path& root)
+    std::expected<GameInstall, InstallProblem> open_game_install(const fs::path* root)
     {
         std::error_code ec;
-        if (!fs::exists(root, ec))
-            return std::unexpected(InstallProblem { InstallError::NotFound, root, { }, { } });
-        if (!fs::is_directory(root, ec))
-            return std::unexpected(InstallProblem { InstallError::NotADirectory, root, { }, { } });
+        if (!fs::exists(*root, ec))
+            return std::unexpected(InstallProblem { InstallError::NotFound, *root, { }, { } });
+        if (!fs::is_directory(*root, ec))
+            return std::unexpected(InstallProblem { InstallError::NotADirectory, *root, { }, { } });
         for (std::string_view folder : kRequiredFolders)
         {
             const auto entry = find_entry(root, folder);
             if (!entry || !fs::is_directory(*entry, ec))
-                return std::unexpected(InstallProblem { InstallError::MissingContent, root, std::string(folder), { } });
+                return std::unexpected(InstallProblem { InstallError::MissingContent, *root, std::string(folder), { } });
         }
-        return GameInstall(root);
+        return GameInstall(*root);
     }
 
-    std::expected<GameInstall, InstallProblem> find_game_install(const Environment& env, const Settings& settings, const InstallPlaces& places)
+    std::expected<GameInstall, InstallProblem> find_game_install(const Environment* env, const Settings* settings, const InstallPlaces* places)
     {
-        if (const auto root = env.path(EnvVar::GamePath))
+        if (const auto root = env->path(EnvVar::GamePath))
         {
-            auto install = open_game_install(*root);
+            auto install = open_game_install(&*root);
             if (install)
                 install->source_ = env_name(EnvVar::GamePath);
             return install;
         }
-        if (const auto root = settings.path(Setting::GamePath))
+        if (const auto root = settings->path(Setting::GamePath))
         {
             const std::string source = std::format("{} in the settings file", setting_name(Setting::GamePath));
-            auto install = open_game_install(*root);
+            auto install = open_game_install(&*root);
             if (install)
                 install->source_ = source;
             else
@@ -199,31 +200,31 @@ namespace rct3::config::game
         }
 
         std::vector<std::pair<fs::path, std::string>> candidates;
-        if (!places.program_folder.empty())
+        if (!places->program_folder.empty())
         {
             // Unpacked into the game's folder, or into a folder of its own inside it.
-            candidates.emplace_back(places.program_folder, "the program's folder");
-            candidates.emplace_back(places.program_folder.parent_path(), "the folder above the program's");
+            candidates.emplace_back(places->program_folder, "the program's folder");
+            candidates.emplace_back(places->program_folder.parent_path(), "the folder above the program's");
         }
-        for (const fs::path& steam : places.steam_roots)
+        for (const fs::path& steam : places->steam_roots)
         {
-            for (const fs::path& library : steam_libraries(steam))
+            for (const fs::path& library : steam_libraries(&steam))
             {
                 for (std::string_view name : kGameFolderNames)
                     candidates.emplace_back(library / "steamapps" / "common" / name, std::format("Steam library {}", library.string()));
             }
         }
-        for (const fs::path& list : places.epic_lists)
+        for (const fs::path& list : places->epic_lists)
         {
-            for (const fs::path& folder : epic_installs(list))
+            for (const fs::path& folder : epic_installs(&list))
                 candidates.emplace_back(folder, "Epic Games");
         }
-        for (const GameFolder& folder : places.game_folders)
+        for (const GameFolder& folder : places->game_folders)
             candidates.emplace_back(folder.path, std::string(folder.source));
 
         for (auto& [path, source] : candidates)
         {
-            if (auto install = open_game_install(path))
+            if (auto install = open_game_install(&path))
             {
                 install->source_ = std::move(source);
                 return install;
@@ -232,9 +233,11 @@ namespace rct3::config::game
         return std::unexpected(InstallProblem { InstallError::NotConfigured, { }, { }, { } });
     }
 
-    std::expected<GameInstall, InstallProblem> find_game_install(const Environment& env, const Settings& settings)
+    std::expected<GameInstall, InstallProblem> find_game_install(const Environment* env, std::optional<const Settings&> settings)
     {
-        return find_game_install(env, settings, usual_install_places(env));
+        const auto install_places = usual_install_places(env);
+        const Settings defaults;
+        return find_game_install(env, settings ? &*settings : &defaults, &install_places);
     }
 
 } // namespace rct3::config::game

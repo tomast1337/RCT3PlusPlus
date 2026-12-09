@@ -34,7 +34,7 @@ namespace rct3::park
 
         f32 between(random::RandomState& dice, f32 low, f32 high)
         {
-            return static_cast<f32>(random::between(dice, f64 { low }, f64 { high }));
+            return static_cast<f32>(random::between(&dice, f64 { low }, f64 { high }));
         }
     } // namespace
 

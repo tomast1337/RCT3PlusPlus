@@ -21,12 +21,12 @@ namespace rct3::image
     [[nodiscard]] std::expected<ovl::texture::RgbaImage, std::string> decode_picture(std::span<const std::byte> data);
 
     /// Reads and decodes the file at `path`.
-    [[nodiscard]] std::expected<ovl::texture::RgbaImage, std::string> load_picture(const std::filesystem::path& path);
+    [[nodiscard]] std::expected<ovl::texture::RgbaImage, std::string> load_picture(const std::filesystem::path* path);
 
     /// Whether `path` names a kind of picture decode_picture() reads, by its extension in any case.
-    [[nodiscard]] bool is_picture_file(const std::filesystem::path& path);
+    [[nodiscard]] bool is_picture_file(const std::filesystem::path* path);
 
     /// The picture files directly in `folder`, by name. Empty when the folder is not there or cannot be read.
-    [[nodiscard]] std::vector<std::filesystem::path> list_pictures(const std::filesystem::path& folder);
+    [[nodiscard]] std::vector<std::filesystem::path> list_pictures(const std::filesystem::path* folder);
 
 } // namespace rct3::image

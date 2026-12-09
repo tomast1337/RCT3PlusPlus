@@ -43,9 +43,9 @@ namespace rct3::scripting
             return out.is_discarded() ? Json(nullptr) : out;
         }
 
-        JSValue from_json(JSContext* ctx, const Json& json)
+        JSValue from_json(JSContext* ctx, const Json* json)
         {
-            const std::string text = json.dump();
+            const std::string text = json->dump();
             return JS_ParseJSON(ctx, text.c_str(), text.size(), "<native>");
         }
 
@@ -100,7 +100,7 @@ namespace rct3::scripting
             try
             {
                 const Json result = self.natives.at(static_cast<usize>(index))(arguments);
-                return result.is_null() ? JS_UNDEFINED : from_json(ctx, result);
+                return result.is_null() ? JS_UNDEFINED : from_json(ctx, &result);
             }
             catch (const std::exception& e)
             {

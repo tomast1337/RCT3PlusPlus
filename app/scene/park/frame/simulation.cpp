@@ -392,11 +392,11 @@ namespace rct3::scene::park::frame
                     tiles += open(i) ? 1 : 0;
                 if (tiles == 0)
                     return std::nullopt;
-                for (u64 i = 0, pick = random::below(dice, tiles); i < scene->enclosures.tiles.size(); ++i)
+                for (u64 i = 0, pick = random::below(&dice, tiles); i < scene->enclosures.tiles.size(); ++i)
                     if (open(i) && pick-- == 0)
                     {
-                        const auto col = static_cast<f32>(i % static_cast<usize>(scene->enclosures.cols)) + static_cast<f32>(random::unit(dice));
-                        const auto row = static_cast<f32>(i / static_cast<usize>(scene->enclosures.cols)) + static_cast<f32>(random::unit(dice));
+                        const auto col = static_cast<f32>(i % static_cast<usize>(scene->enclosures.cols)) + static_cast<f32>(random::unit(&dice));
+                        const auto row = static_cast<f32>(i / static_cast<usize>(scene->enclosures.cols)) + static_cast<f32>(random::unit(&dice));
                         return glm::vec2 { g.origin_x + col * g.tile_size_x, g.origin_z + row * g.tile_size_z };
                     }
                 return std::nullopt;

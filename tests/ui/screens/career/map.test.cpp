@@ -32,7 +32,7 @@ namespace
             strings.add("CareerMap_Title_ConfirmNew", u"Begin");
             rct3::career::Career c = rct3::career::new_career("A", 1, std::vector<std::string> { "Hill", "Lake", "Mine", "Dune", "Reef", "Cave", "Peak" });
             c.scenarios[0].status = ScenarioStatus::Tycoon;
-            rct3::career::open_earned(c);
+            rct3::career::open_earned(&c);
             std::vector<CareerBoardScenario> scenarios;
             for (usize i = 0; i < c.scenarios.size(); ++i)
             {
@@ -40,7 +40,7 @@ namespace
                 s.info.id = c.scenarios[i].id;
                 s.info.title = u"Title " + std::u16string(1, static_cast<char16_t>(u'A' + i));
                 s.status = c.scenarios[i].status;
-                s.lock = rct3::career::lock(c, i);
+                s.lock = rct3::career::lock(&c, i);
                 s.can_resume = i == 0;
                 scenarios.push_back(std::move(s));
             }

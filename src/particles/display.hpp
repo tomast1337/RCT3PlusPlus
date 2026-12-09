@@ -146,13 +146,13 @@ namespace rct3::particles
 
     /// The displays `file`, a park, schedules, leaving out show rides' own; their launchers are the placed items their
     /// shots name.
-    [[nodiscard]] std::expected<std::vector<Display>, DisplayError> read_park_displays(const save::SaveFile& file);
+    [[nodiscard]] std::expected<std::vector<Display>, DisplayError> read_park_displays(const save::SaveFile* file);
 
     /// What most of `display`'s shots are; fireworks when it has none.
-    [[nodiscard]] ShotKind main_kind(const Display& display);
+    [[nodiscard]] ShotKind main_kind(const Display* display);
 
     /// Seconds from a display's start to its last shot's end: a water jet or a laser runs on past its shot.
-    [[nodiscard]] f32 display_seconds(const Display& display);
+    [[nodiscard]] f32 display_seconds(const Display* display);
 
     /// Game minutes after its start time during which a display due that day still starts, so a clock run fast or
     /// skipped on does not pass it by.
@@ -160,11 +160,11 @@ namespace rct3::particles
 
     /// Whether `display` is due to start in `month` (0-based, as the calendar counts them) at `minutes` after
     /// midnight: a month it runs in, and within the window after its start time.
-    [[nodiscard]] bool display_due(const Display& display, i32 month, f32 minutes);
+    [[nodiscard]] bool display_due(const Display* display, i32 month, f32 minutes);
 
     /// Whether `display` starts now, in `month` at `minutes` after midnight: due, and not played today. `played_today`
     /// is cleared while the clock is before its start time, as a new day has come by then.
-    [[nodiscard]] bool display_starts(const Display& display, bool& played_today, i32 month, f32 minutes);
+    [[nodiscard]] bool display_starts(const Display* display, bool* played_today, i32 month, f32 minutes);
 
     /// Game minutes before its start time in which a display due that day tells the player it is about to begin: a
     /// hundredth of a day, as in the game.
@@ -173,11 +173,11 @@ namespace rct3::particles
     /// Whether `display` tells the player now, in `month` at `minutes` after midnight, that it is about to begin:
     /// within kNoticeMinutes before its start time and not told yet. `posted` is set when it does, and cleared while
     /// it is `playing`, so its next start is told of again.
-    [[nodiscard]] bool display_announces(const Display& display, bool& posted, bool playing, i32 month, f32 minutes);
+    [[nodiscard]] bool display_announces(const Display* display, bool* posted, bool playing, i32 month, f32 minutes);
 
     /// The aim of `launcher` `seconds` into its display. Between two of its keys it runs straight from the one to the
     /// other; before its first key and after its last it holds that key; without keys it keeps its own aim.
-    [[nodiscard]] Aim aim_at(const Launcher& launcher, f32 seconds);
+    [[nodiscard]] Aim aim_at(const Launcher* launcher, f32 seconds);
 
     /// The frame of a tube pointing along unit vector `tube`, turned by `aim`: its columns across the tube, along it
     /// and in front of it. The tube tilts by the elevation toward its front, which is the way it leans away from
@@ -193,6 +193,6 @@ namespace rct3::particles
     };
 
     /// Moves `run` on by `seconds`; the shots due by then that had not gone off, earliest first.
-    [[nodiscard]] std::span<const Shot> advance_display(DisplayRun& run, const Display& display, f32 seconds);
+    [[nodiscard]] std::span<const Shot> advance_display(DisplayRun* run, const Display* display, f32 seconds);
 
 } // namespace rct3::particles

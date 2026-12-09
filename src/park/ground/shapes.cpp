@@ -142,7 +142,7 @@ namespace rct3::park::ground
                     // Rough ground: each corner point a little off the shape, most at the middle, by a draw of its
                     // own that every tile round it shares, so the ground stays in one piece.
                     u64 mix = seed * (grid.cells.size() + 1) + static_cast<usize>(pr) * across + static_cast<usize>(pc);
-                    const f32 roll = static_cast<f32>(random::split_mix(mix) >> 40) / static_cast<f32>(1u << 24);
+                    const f32 roll = static_cast<f32>(random::split_mix(&mix) >> 40) / static_cast<f32>(1u << 24);
                     const f32 rough = shape_roughness(shape) * (0.5f - roll) * std::max(1 - glm::length(offset) / reach, 0.0f);
                     const f32 share = (lined ? shape_share(shape, glm::dot(offset, side) / reach, glm::dot(offset, line) / reach) : shape_share(shape, glm::length(offset) / reach)) + rough;
                     now[k] = was[k] + share * amount;

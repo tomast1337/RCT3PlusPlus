@@ -31,7 +31,7 @@ namespace rct3::config::game
 
     } // namespace
 
-    InstallPlaces usual_install_places(const Environment&)
+    InstallPlaces usual_install_places(const Environment*)
     {
         InstallPlaces places;
         std::wstring program(32768, L'\0'); // The longest path Windows allows

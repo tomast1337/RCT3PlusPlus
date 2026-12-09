@@ -120,7 +120,7 @@ TEST_CASE("sound items convert to playable buffers")
 
     SUBCASE("16-bit PCM is copied")
     {
-        const auto b = from_ovl_sound(info);
+        const auto b = from_ovl_sound(&info);
         REQUIRE(b.has_value());
         CHECK(b->format == SampleFormat::Pcm16);
         CHECK(b->channels == 2);
@@ -137,7 +137,7 @@ TEST_CASE("sound items convert to playable buffers")
         info.bits_per_sample = 8;
         info.channels = 1;
         info.samples = std::span<const std::byte>(pcm_u8);
-        const auto b = from_ovl_sound(info);
+        const auto b = from_ovl_sound(&info);
         REQUIRE(b.has_value());
         REQUIRE(b->frame_count() == 3);
         i16 v[3];
@@ -151,7 +151,7 @@ TEST_CASE("sound items convert to playable buffers")
     {
         info.channels = 1;
         info.samples = std::span<const std::byte>(pcm16.data(), 7);
-        const auto b = from_ovl_sound(info);
+        const auto b = from_ovl_sound(&info);
         REQUIRE(b.has_value());
         CHECK(b->frame_count() == 3);
     }
@@ -160,35 +160,43 @@ TEST_CASE("sound items convert to playable buffers")
     {
         auto bad = info;
         bad.format_tag = 2;
-        CHECK(from_ovl_sound(bad).error() == ConvertError::NotPcm);
+        CHECK(from_ovl_sound(&bad).error() == ConvertError::NotPcm);
         bad = info;
         bad.bits_per_sample = 24;
-        CHECK(from_ovl_sound(bad).error() == ConvertError::UnsupportedDepth);
+        CHECK(from_ovl_sound(&bad).error() == ConvertError::UnsupportedDepth);
         bad = info;
         bad.channels = 0;
-        CHECK(from_ovl_sound(bad).error() == ConvertError::BadChannelCount);
+        CHECK(from_ovl_sound(&bad).error() == ConvertError::BadChannelCount);
         bad = info;
         bad.sample_rate = 0;
-        CHECK(from_ovl_sound(bad).error() == ConvertError::BadSampleRate);
+        CHECK(from_ovl_sound(&bad).error() == ConvertError::BadSampleRate);
         bad = info;
         bad.samples.reset();
-        CHECK(from_ovl_sound(bad).error() == ConvertError::MissingSamples);
+        CHECK(from_ovl_sound(&bad).error() == ConvertError::MissingSamples);
         bad = info;
         bad.samples = std::span<const std::byte>(pcm16.data(), 3);
-        CHECK(from_ovl_sound(bad).error() == ConvertError::Empty);
+        CHECK(from_ovl_sound(&bad).error() == ConvertError::Empty);
     }
 }
 
 TEST_CASE("play parameters are range checked")
 {
-    CHECK(is_valid(PlayParams { }));
-    CHECK(is_valid(PlayParams { 0.0f, -1.0f, 0.5f }));
-    CHECK_FALSE(is_valid(PlayParams { -0.1f, 0.0f, 1.0f }));
-    CHECK_FALSE(is_valid(PlayParams { 1.0f, 1.5f, 1.0f }));
-    CHECK_FALSE(is_valid(PlayParams { 1.0f, 0.0f, 0.0f }));
-    CHECK_FALSE(is_valid(PlayParams { 1.0f, 0.0f, kMaxPitch + 1.0f }));
-    CHECK_FALSE(is_valid(PlayParams { std::numeric_limits<f32>::quiet_NaN(), 0.0f, 1.0f }));
-    CHECK_FALSE(is_valid(PlayParams { 1.0f, std::numeric_limits<f32>::infinity(), 1.0f }));
+    const PlayParams play_params;
+    CHECK(is_valid(&play_params));
+    const PlayParams play_params_2 { 0.0f, -1.0f, 0.5f };
+    CHECK(is_valid(&play_params_2));
+    const PlayParams play_params_3 { -0.1f, 0.0f, 1.0f };
+    CHECK_FALSE(is_valid(&play_params_3));
+    const PlayParams play_params_4 { 1.0f, 1.5f, 1.0f };
+    CHECK_FALSE(is_valid(&play_params_4));
+    const PlayParams play_params_5 { 1.0f, 0.0f, 0.0f };
+    CHECK_FALSE(is_valid(&play_params_5));
+    const PlayParams play_params_6 { 1.0f, 0.0f, kMaxPitch + 1.0f };
+    CHECK_FALSE(is_valid(&play_params_6));
+    const PlayParams play_params_7 { std::numeric_limits<f32>::quiet_NaN(), 0.0f, 1.0f };
+    CHECK_FALSE(is_valid(&play_params_7));
+    const PlayParams play_params_8 { 1.0f, std::numeric_limits<f32>::infinity(), 1.0f };
+    CHECK_FALSE(is_valid(&play_params_8));
 }
 
 TEST_CASE("engine configuration is validated")
@@ -213,8 +221,10 @@ TEST_CASE("engine configuration is validated")
 TEST_CASE("play rejects bad input without starting a voice")
 {
     AudioEngine e = make_engine();
-    CHECK(e.play(SoundBuffer { }).error() == PlayError::InvalidBuffer);
-    CHECK(e.play(constant_mono(100, 10), PlayParams { 2.0f, 5.0f, 1.0f }).error() == PlayError::InvalidParams);
+    const SoundBuffer sound_buffer;
+    CHECK(e.play(&sound_buffer).error() == PlayError::InvalidBuffer);
+    const auto sound_buffer_2 = constant_mono(100, 10);
+    CHECK(e.play(&sound_buffer_2, PlayParams { 2.0f, 5.0f, 1.0f }).error() == PlayError::InvalidParams);
     CHECK(e.active_voices() == 0);
 }
 
@@ -228,7 +238,8 @@ TEST_CASE("an idle engine renders silence")
 TEST_CASE("volume scales the sound")
 {
     AudioEngine e = make_engine();
-    const auto h = e.play(constant_mono(16384, 256), PlayParams { 0.5f, 0.0f, 1.0f });
+    const auto sound_buffer = constant_mono(16384, 256);
+    const auto h = e.play(&sound_buffer, PlayParams { 0.5f, 0.0f, 1.0f });
     REQUIRE(h.has_value());
     CHECK(e.is_playing(*h));
     const auto out = render_frames(e, 128);
@@ -243,28 +254,32 @@ TEST_CASE("pan is a balance: the far channel is attenuated, the near one is not"
 
     SUBCASE("left")
     {
-        REQUIRE(e.play(constant_mono(16384, 256), PlayParams { 1.0f, -1.0f, 1.0f }).has_value());
+        const auto sound_buffer = constant_mono(16384, 256);
+        REQUIRE(e.play(&sound_buffer, PlayParams { 1.0f, -1.0f, 1.0f }).has_value());
         const auto out = render_frames(e, 16);
         CHECK(out[kF] == doctest::Approx(0.5f));
         CHECK(out[kF + 1] == doctest::Approx(0.0f));
     }
     SUBCASE("right")
     {
-        REQUIRE(e.play(constant_mono(16384, 256), PlayParams { 1.0f, 1.0f, 1.0f }).has_value());
+        const auto sound_buffer_2 = constant_mono(16384, 256);
+        REQUIRE(e.play(&sound_buffer_2, PlayParams { 1.0f, 1.0f, 1.0f }).has_value());
         const auto out = render_frames(e, 16);
         CHECK(out[kF] == doctest::Approx(0.0f));
         CHECK(out[kF + 1] == doctest::Approx(0.5f));
     }
     SUBCASE("centre")
     {
-        REQUIRE(e.play(constant_mono(16384, 256), PlayParams { 1.0f, 0.0f, 1.0f }).has_value());
+        const auto sound_buffer_3 = constant_mono(16384, 256);
+        REQUIRE(e.play(&sound_buffer_3, PlayParams { 1.0f, 0.0f, 1.0f }).has_value());
         const auto out = render_frames(e, 16);
         CHECK(out[kF] == doctest::Approx(0.5f));
         CHECK(out[kF + 1] == doctest::Approx(0.5f));
     }
     SUBCASE("halfway to the right halves the left channel")
     {
-        REQUIRE(e.play(constant_mono(16384, 256), PlayParams { 1.0f, 0.5f, 1.0f }).has_value());
+        const auto sound_buffer_4 = constant_mono(16384, 256);
+        REQUIRE(e.play(&sound_buffer_4, PlayParams { 1.0f, 0.5f, 1.0f }).has_value());
         const auto out = render_frames(e, 16);
         CHECK(out[kF] == doctest::Approx(0.25f));
         CHECK(out[kF + 1] == doctest::Approx(0.5f));
@@ -281,27 +296,32 @@ TEST_CASE("a placed sound is heard from the listener: on its side, and fading to
 
     SUBCASE("to the right")
     {
-        REQUIRE(e.play(constant_mono(16384, 1024), at({ 1.0f, 0.0f, 0.0f })).has_value());
+        const auto sound_buffer = constant_mono(16384, 1024);
+        REQUIRE(e.play(&sound_buffer, at({ 1.0f, 0.0f, 0.0f })).has_value());
         const auto out = render_frames(e, 512);
         CHECK(out[kLate + 1] > 0.0f);
         CHECK(out[kLate] < out[kLate + 1]);
     }
     SUBCASE("to the left")
     {
-        REQUIRE(e.play(constant_mono(16384, 1024), at({ -1.0f, 0.0f, 0.0f })).has_value());
+        const auto sound_buffer_2 = constant_mono(16384, 1024);
+        REQUIRE(e.play(&sound_buffer_2, at({ -1.0f, 0.0f, 0.0f })).has_value());
         const auto out = render_frames(e, 512);
         CHECK(out[kLate] > out[kLate + 1]);
     }
     SUBCASE("halfway out is half as loud as near, and past the far end silent")
     {
-        const auto near = e.play(constant_mono(16384, 1024), at({ 0.0f, 0.0f, -1.0f }));
+        const auto sound_buffer_3 = constant_mono(16384, 1024);
+        const auto near = e.play(&sound_buffer_3, at({ 0.0f, 0.0f, -1.0f }));
         REQUIRE(near.has_value());
         const f32 loud = render_frames(e, 512)[kLate];
         e.stop(*near);
-        REQUIRE(e.play(constant_mono(16384, 1024), at({ 0.0f, 0.0f, -6.0f })).has_value());
+        const auto sound_buffer_4 = constant_mono(16384, 1024);
+        REQUIRE(e.play(&sound_buffer_4, at({ 0.0f, 0.0f, -6.0f })).has_value());
         CHECK(render_frames(e, 512)[kLate] == doctest::Approx(loud / 2).epsilon(0.05));
         e.stop_all();
-        const auto far = e.play(constant_mono(16384, 1024), at({ 0.0f, 0.0f, -11.0f }));
+        const auto sound_buffer_5 = constant_mono(16384, 1024);
+        const auto far = e.play(&sound_buffer_5, at({ 0.0f, 0.0f, -11.0f }));
         REQUIRE(far.has_value());
         CHECK(render_frames(e, 512)[kLate] == doctest::Approx(0.0f));
         CHECK(e.set_voice_place(*far, { 0.0f, 0.0f, -1.0f }));
@@ -309,11 +329,13 @@ TEST_CASE("a placed sound is heard from the listener: on its side, and fading to
     }
     SUBCASE("an unplaced voice cannot be moved")
     {
-        const auto h = e.play(constant_mono(16384, 1024));
+        const auto sound_buffer_6 = constant_mono(16384, 1024);
+        const auto h = e.play(&sound_buffer_6);
         REQUIRE(h.has_value());
         CHECK_FALSE(e.set_voice_place(*h, { 1.0f, 0.0f, 0.0f }));
     }
-    CHECK_FALSE(is_valid(PlayParams { .at = glm::vec3 { 0.0f }, .near = 5.0f, .far = 5.0f }));
+    const PlayParams play_params { .at = glm::vec3 { 0.0f }, .near = 5.0f, .far = 5.0f };
+    CHECK_FALSE(is_valid(&play_params));
 }
 
 TEST_CASE("muffled, placed sounds lose their highs as through water, and unplaced ones stay clear")
@@ -327,7 +349,7 @@ TEST_CASE("muffled, placed sounds lose their highs as through water, and unplace
     const SoundBuffer tone = make_pcm16(shrill, 1, kRate);
     // How loud the left channel is over frames 400..511, once filters and smoothing settle.
     const auto loudness = [&](const PlayParams& params) {
-        REQUIRE(e.play(tone, params).has_value());
+        REQUIRE(e.play(&tone, params).has_value());
         const auto out = render_frames(e, 512);
         e.stop_all();
         f32 sum = 0;
@@ -348,7 +370,8 @@ TEST_CASE("muffled, placed sounds lose their highs as through water, and unplace
 TEST_CASE("a voice fades evenly to a level over the time asked, and at once for no time")
 {
     AudioEngine e = make_engine();
-    const auto h = e.play(constant_mono(16384, 4096));
+    const auto sound_buffer = constant_mono(16384, 4096);
+    const auto h = e.play(&sound_buffer);
     REQUIRE(h.has_value());
     CHECK(e.fade_voice(*h, 0.0f, 0.0f));
     CHECK(render_frames(e, 16)[kF] == doctest::Approx(0.0f));
@@ -363,8 +386,10 @@ TEST_CASE("a voice fades evenly to a level over the time asked, and at once for 
 TEST_CASE("concurrent voices are summed and master volume scales the sum")
 {
     AudioEngine e = make_engine();
-    REQUIRE(e.play(constant_mono(8192, 256)).has_value());  // 0.25
-    REQUIRE(e.play(constant_mono(16384, 256)).has_value()); // 0.5
+    const auto sound_buffer_2 = constant_mono(16384, 256);
+    const auto sound_buffer = constant_mono(8192, 256);
+    REQUIRE(e.play(&sound_buffer).has_value());   // 0.25
+    REQUIRE(e.play(&sound_buffer_2).has_value()); // 0.5
     CHECK(e.active_voices() == 2);
 
     SUBCASE("sum")
@@ -386,12 +411,15 @@ TEST_CASE("concurrent voices are summed and master volume scales the sum")
 TEST_CASE("the voice cap is hard and finished voices make room")
 {
     AudioEngine e = make_engine(offline(2));
-    const auto a = e.play(constant_mono(1000, 100));
-    const auto b = e.play(constant_mono(1000, 100000));
+    const auto sound_buffer = constant_mono(1000, 100);
+    const auto a = e.play(&sound_buffer);
+    const auto sound_buffer_2 = constant_mono(1000, 100000);
+    const auto b = e.play(&sound_buffer_2);
     REQUIRE(a.has_value());
     REQUIRE(b.has_value());
     CHECK(e.max_voices() == 2);
-    CHECK(e.play(constant_mono(1000, 100)).error() == PlayError::VoiceLimit);
+    const auto sound_buffer_3 = constant_mono(1000, 100);
+    CHECK(e.play(&sound_buffer_3).error() == PlayError::VoiceLimit);
     CHECK(e.active_voices() == 2);
 
     // Let the short sound run out.
@@ -400,7 +428,8 @@ TEST_CASE("the voice cap is hard and finished voices make room")
     CHECK(e.is_playing(*b));
     CHECK(e.active_voices() == 1);
 
-    const auto c = e.play(constant_mono(1000, 100));
+    const auto sound_buffer_4 = constant_mono(1000, 100);
+    const auto c = e.play(&sound_buffer_4);
     REQUIRE(c.has_value());
     CHECK_FALSE(*c == *a); // slot reused, handle is not
     CHECK_FALSE(e.set_voice_volume(*a, 0.5f));
@@ -410,7 +439,8 @@ TEST_CASE("the voice cap is hard and finished voices make room")
 TEST_CASE("a looping voice plays again from its start until stopped")
 {
     AudioEngine e = make_engine();
-    const auto v = e.play(constant_mono(16384, 100), { .loop = true });
+    const auto sound_buffer = constant_mono(16384, 100);
+    const auto v = e.play(&sound_buffer, { .loop = true });
     REQUIRE(v.has_value());
     const auto out = render_frames(e, 512);
     CHECK(e.is_playing(*v));
@@ -421,8 +451,10 @@ TEST_CASE("a looping voice plays again from its start until stopped")
 TEST_CASE("stop silences a voice and invalidates its handle")
 {
     AudioEngine e = make_engine();
-    const auto a = e.play(constant_mono(16384, 4096));
-    const auto b = e.play(constant_mono(8192, 4096));
+    const auto sound_buffer = constant_mono(16384, 4096);
+    const auto a = e.play(&sound_buffer);
+    const auto sound_buffer_2 = constant_mono(8192, 4096);
+    const auto b = e.play(&sound_buffer_2);
     REQUIRE(a.has_value());
     REQUIRE(b.has_value());
     CHECK(e.stop(*a));
@@ -444,7 +476,8 @@ TEST_CASE("stop silences a voice and invalidates its handle")
 TEST_CASE("per-voice volume and pan change while playing")
 {
     AudioEngine e = make_engine();
-    const auto h = e.play(constant_mono(16384, 4096));
+    const auto sound_buffer = constant_mono(16384, 4096);
+    const auto h = e.play(&sound_buffer);
     REQUIRE(h.has_value());
     CHECK(e.set_voice_volume(*h, 0.5f));
     CHECK(e.set_voice_pan(*h, 1.0f));
@@ -465,7 +498,8 @@ TEST_CASE("stereo sources keep their channels and float buffers play")
         s.push_back(0.5f);
         s.push_back(-0.25f);
     }
-    REQUIRE(e.play(make_float(s, 2, kRate)).has_value());
+    const auto sound_buffer = make_float(s, 2, kRate);
+    REQUIRE(e.play(&sound_buffer).has_value());
     const auto out = render_frames(e, 16);
     CHECK(out[kF] == doctest::Approx(0.5f));
     CHECK(out[kF + 1] == doctest::Approx(-0.25f));
@@ -475,7 +509,8 @@ TEST_CASE("a source at another rate plays for the right time")
 {
     AudioEngine e = make_engine();
     // 1000 frames at half the mixing rate last 2000 mixed frames.
-    REQUIRE(e.play(constant_mono(16384, 1000, kRate / 2)).has_value());
+    const auto sound_buffer = constant_mono(16384, 1000, kRate / 2);
+    REQUIRE(e.play(&sound_buffer).has_value());
     const auto out = render_frames(e, 4000);
     const usize n = count_nonzero_frames(out);
     CHECK(n >= 1990);
@@ -487,7 +522,8 @@ TEST_CASE("pitch changes the playing time")
     AudioEngine e = make_engine();
     PlayParams p;
     p.pitch = 2.0f;
-    REQUIRE(e.play(constant_mono(16384, 2000), p).has_value());
+    const auto sound_buffer = constant_mono(16384, 2000);
+    REQUIRE(e.play(&sound_buffer, p).has_value());
     const auto out = render_frames(e, 4000);
     const usize n = count_nonzero_frames(out);
     CHECK(n >= 990);
@@ -501,7 +537,8 @@ TEST_CASE("the null backend runs without a device and cannot be rendered by hand
     auto e = AudioEngine::create(c);
     REQUIRE(e.has_value());
     CHECK(e->backend() == Backend::Null);
-    const auto h = e->play(constant_mono(1000, 480));
+    const auto sound_buffer = constant_mono(1000, 480);
+    const auto h = e->play(&sound_buffer);
     REQUIRE(h.has_value());
     CHECK(e->stop(*h));
     std::vector<f32> scratch(16);
@@ -515,7 +552,8 @@ TEST_CASE("a captured engine's device stops and the mix is rendered by hand, unt
     auto e = AudioEngine::create(c);
     REQUIRE(e.has_value());
     e->set_captured(true);
-    REQUIRE(e->play(constant_mono(16384, 48000)).has_value());
+    const auto sound_buffer = constant_mono(16384, 48000);
+    REQUIRE(e->play(&sound_buffer).has_value());
     std::vector<f32> out(2 * 100);
     CHECK(e->render(out) == 100);
     CHECK(count_nonzero_frames(out) >= 90); // The pitch stage delays the sound a frame
@@ -536,7 +574,8 @@ TEST_CASE("the default backend falls back to the null backend when there is no d
 TEST_CASE("engines are movable and shut down with voices running")
 {
     AudioEngine a = make_engine();
-    REQUIRE(a.play(constant_mono(1000, 4096)).has_value());
+    const auto sound_buffer = constant_mono(1000, 4096);
+    REQUIRE(a.play(&sound_buffer).has_value());
     AudioEngine b = std::move(a);
     CHECK(b.active_voices() == 1);
 }
@@ -576,12 +615,12 @@ TEST_CASE("a sound item read from an overlay plays through the mixer")
     const auto items = rct3::ovl::read_sounds(&*overlay, &overlay->common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].info.has_value());
-    const auto buffer = from_ovl_sound(*items[0].info);
+    const auto buffer = from_ovl_sound(&(*items[0].info));
     REQUIRE(buffer.has_value());
     CHECK(buffer->frame_count() == 64);
 
     AudioEngine e = make_engine();
-    REQUIRE(e.play(*buffer).has_value());
+    REQUIRE(e.play(&*buffer).has_value());
     const auto out = render_frames(e, 16);
     CHECK(out[kF] == doctest::Approx(0.25f));
     CHECK(out[kF + 1] == doctest::Approx(0.25f));
@@ -615,7 +654,8 @@ TEST_CASE("a stream plays what it is fed, is silent when dry and ends when told"
     render_frames(e, 1024);
     CHECK_FALSE(e.is_playing(*h));
 
-    const auto one_shot = e.play(constant_mono(16384, 64));
+    const auto sound_buffer = constant_mono(16384, 64);
+    const auto one_shot = e.play(&sound_buffer);
     REQUIRE(one_shot.has_value());
     CHECK(e.stream_space(*one_shot) == 0); // Not a stream
     CHECK_FALSE(e.end_stream(*one_shot));

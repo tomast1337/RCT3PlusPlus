@@ -95,24 +95,32 @@ TEST_CASE("media objects are put together and split into blocks")
     const auto data = bytes({ 1, 2, 3, 4, 5, 6 });
     const std::span<const std::byte> all(data);
     AsfAudioBlocks blocks(1, 3);
-    blocks.add({ 2, 9, 0, 6, all }); // Another stream
+    const rct3::audio::AsfPayload asf_payload { 2, 9, 0, 6, all };
+    blocks.add(&asf_payload); // Another stream
     CHECK(blocks.empty());
-    blocks.add({ 1, 4, 3, 6, all.subspan(3) }); // The middle of an object whose start was missed
+    const rct3::audio::AsfPayload asf_payload_2 { 1, 4, 3, 6, all.subspan(3) };
+    blocks.add(&asf_payload_2); // The middle of an object whose start was missed
     CHECK(blocks.empty());
-    blocks.add({ 1, 5, 0, 6, all.first(4) });
+    const rct3::audio::AsfPayload asf_payload_3 { 1, 5, 0, 6, all.first(4) };
+    blocks.add(&asf_payload_3);
     CHECK(blocks.empty());
-    blocks.add({ 1, 5, 4, 6, all.subspan(4) });
+    const rct3::audio::AsfPayload asf_payload_4 { 1, 5, 4, 6, all.subspan(4) };
+    blocks.add(&asf_payload_4);
     REQUIRE_FALSE(blocks.empty());
     CHECK(blocks.take() == bytes({ 1, 2, 3 }));
     CHECK(blocks.take() == bytes({ 4, 5, 6 }));
     CHECK(blocks.empty());
 
-    blocks.add({ 1, 6, 0, 6, all.first(2) });
-    blocks.add({ 1, 6, 3, 6, all.subspan(3) }); // A piece missing: the object is lost
+    const rct3::audio::AsfPayload asf_payload_5 { 1, 6, 0, 6, all.first(2) };
+    blocks.add(&asf_payload_5);
+    const rct3::audio::AsfPayload asf_payload_6 { 1, 6, 3, 6, all.subspan(3) };
+    blocks.add(&asf_payload_6); // A piece missing: the object is lost
     CHECK(blocks.empty());
 
-    blocks.add({ 1, 7, 0, 0xFFFFFFFFu, all }); // Claims more than an audio object can be: not held
-    blocks.add({ 1, 7, 6, 0xFFFFFFFFu, all });
+    const rct3::audio::AsfPayload asf_payload_7 { 1, 7, 0, 0xFFFFFFFFu, all };
+    const rct3::audio::AsfPayload asf_payload_8 { 1, 7, 6, 0xFFFFFFFFu, all };
+    blocks.add(&asf_payload_7); // Claims more than an audio object can be: not held
+    blocks.add(&asf_payload_8);
     CHECK(blocks.empty());
 }
 
@@ -136,7 +144,7 @@ TEST_CASE("a video stream gives its picture's size and codec, and its frames who
         const auto payloads = read_asf_packet(file.subspan(at, h->packet_size));
         REQUIRE(payloads);
         for (const AsfPayload& p : *payloads)
-            frames.add(p);
+            frames.add(&p);
     }
     std::vector<AsfObject> got;
     while (!frames.empty())

@@ -161,7 +161,7 @@ namespace rct3::park::ground
                     continue;
                 // Roughening moves the tiles' corners here by one amount, a cliff between them keeping its height.
                 u64 mix = seed * (grid.cells.size() + 1) + static_cast<usize>(r) * static_cast<usize>(grid.width + 1) + static_cast<usize>(c); // One draw per point and pass
-                const f32 roll = static_cast<f32>(random::split_mix(mix) >> 40) / static_cast<f32>(1u << 24);
+                const f32 roll = static_cast<f32>(random::split_mix(&mix) >> 40) / static_cast<f32>(1u << 24);
                 for (i32 dr = 0; dr < 2; ++dr)
                     for (i32 dc = 0; dc < 2; ++dc)
                     {

@@ -46,8 +46,8 @@ namespace rct3::park
         for (i32 i = 0; i < kTries; ++i)
         {
             // Uniform over the disc: the square root keeps the middle from crowding.
-            const auto along = static_cast<f32>(random::between(stream, 0.0, 2 * std::numbers::pi));
-            const auto out = radius * std::sqrt(static_cast<f32>(random::unit(stream)));
+            const auto along = static_cast<f32>(random::between(&stream, 0.0, 2 * std::numbers::pi));
+            const auto out = radius * std::sqrt(static_cast<f32>(random::unit(&stream)));
             const glm::vec2 spot = centre + out * glm::vec2 { std::cos(along), std::sin(along) };
             if (std::ranges::none_of(taken, [&](glm::vec2 t) { return glm::distance(t, spot) < spacing; }))
                 return spot;

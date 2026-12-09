@@ -135,7 +135,7 @@ TEST_CASE("reconfigure changes capacity and level")
     l.info("a");
     Config c = quiet(5);
     c.minimum_level = Level::Error;
-    log.reconfigure(c);
+    log.reconfigure(&c);
     CHECK(log.recent_entries().empty());
     l.info("hidden");
     l.error("shown");
@@ -149,10 +149,10 @@ TEST_CASE("formatted lines: plain and coloured")
     e.level = Level::Error;
     e.category = "save";
     e.message = "bad header";
-    const std::string plain = format_entry(e, false);
+    const std::string plain = format_entry(&e, false);
     CHECK(plain.find("[ERR] save: bad header") != std::string::npos);
     CHECK(plain.find('\x1b') == std::string::npos);
-    const std::string colored = format_entry(e, true);
+    const std::string colored = format_entry(&e, true);
     CHECK(colored.find('\x1b') != std::string::npos);
     CHECK(colored.find("bad header") != std::string::npos);
     CHECK(colored.find("ERR") != std::string::npos);
@@ -160,8 +160,8 @@ TEST_CASE("formatted lines: plain and coloured")
     Entry other = e;
     other.message = "different";
     const auto at = colored.find("save");
-    const auto at2 = format_entry(other, true).find("save");
-    CHECK(colored.substr(at - 5, 5) == format_entry(other, true).substr(at2 - 5, 5));
+    const auto at2 = format_entry(&other, true).find("save");
+    CHECK(colored.substr(at - 5, 5) == format_entry(&other, true).substr(at2 - 5, 5));
     CHECK(level_tag(Level::Debug) == "DBG");
     CHECK(level_tag(Level::Critical) == "CRT");
 }
@@ -175,7 +175,7 @@ TEST_CASE("each level has a distinct colour")
         e.level = level;
         e.category = "x";
         e.message = "m";
-        const auto line = format_entry(e, true);
+        const auto line = format_entry(&e, true);
         const auto start = line.find("\x1b[", line.find("\x1b[0m") + 4); // the level escape follows the timestamp's reset
         seen.push_back(line.substr(start, line.find('m', start) - start));
     }
@@ -189,9 +189,11 @@ TEST_CASE("a log file is written and write_recent dumps the ring")
     std::filesystem::remove_all(dir);
     {
         Log log(quiet(8));
-        REQUIRE(log.open_file(dir / "logs").has_value());
+        const auto path = dir / "logs";
+        REQUIRE(log.open_file(&path).has_value());
         log.for_category("file").info("hello {}", 1);
-        REQUIRE(log.write_recent(dir / "recent" / "ring.txt").has_value());
+        const auto path_2 = dir / "recent" / "ring.txt";
+        REQUIRE(log.write_recent(&path_2).has_value());
     }
     usize files = 0;
     std::string text;
@@ -218,7 +220,8 @@ TEST_CASE("open_file reports an error when the directory cannot be created")
         std::ofstream(dir) << "a file, not a directory";
     }
     Log log(quiet());
-    const auto result = log.open_file(dir / "sub");
+    const auto path = dir / "sub";
+    const auto result = log.open_file(&path);
     CHECK_FALSE(result.has_value());
     std::filesystem::remove(dir);
 }
@@ -253,7 +256,7 @@ TEST_CASE("an unattached logger is harmless")
 TEST_CASE("the global log is shared")
 {
     Config c = quiet(16);
-    configure(c);
+    configure(&c);
     global().clear();
     const auto before = global().latest_sequence();
     logger("global").info("seen");

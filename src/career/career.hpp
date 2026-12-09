@@ -74,15 +74,15 @@ namespace rct3::career
     /// Fits the career to the game's list of scenarios `ids`: each keeps its progress by id, new ones come
     /// locked, ones no longer listed are kept apart, the scenario last picked stays picked if still listed,
     /// and those the rule opens are opened.
-    void fit(Career& career, std::span<const std::string> ids);
+    void fit(Career* career, std::span<const std::string> ids);
 
-    void open_earned(Career& career);
+    void open_earned(Career* career);
 
     /// Records scenario `index` done at `status`, if that is better than before, at `now` (seconds since
     /// 1970), and opens what it earns.
-    void complete(Career& career, usize index, ScenarioStatus status, i64 now);
+    void complete(Career* career, usize index, ScenarioStatus status, i64 now);
 
-    [[nodiscard]] CareerScore score(const Career& career);
+    [[nodiscard]] CareerScore score(const Career* career);
 
     /// What a locked scenario waits for.
     struct Lock
@@ -97,7 +97,7 @@ namespace rct3::career
         Kind kind = Kind::Open;
         usize levels = 0;
     };
-    [[nodiscard]] Lock lock(const Career& career, usize index);
+    [[nodiscard]] Lock lock(const Career* career, usize index);
 
     [[nodiscard]] bool is_open(ScenarioStatus status);
 

@@ -79,7 +79,8 @@ namespace
 
 int main(int argc, char** argv)
 {
-    rct3::logging::configure({ .memory_capacity = 0, .plain = true });
+    const rct3::logging::Config config { .memory_capacity = 0, .plain = true };
+    rct3::logging::configure(&config);
 
     // 1. Read the arguments.
     bool use_null = false;
@@ -105,7 +106,7 @@ int main(int argc, char** argv)
         else
             return usage(argv[0]);
     }
-    if (!rct3::audio::is_valid(params))
+    if (!rct3::audio::is_valid(&params))
     {
         out.error("volume must be 0..{:g}, pan -1..1, pitch above 0 and at most {:g}", static_cast<f64>(rct3::audio::kMaxVolume), static_cast<f64>(rct3::audio::kMaxPitch));
         return 2;
@@ -156,7 +157,7 @@ int main(int argc, char** argv)
             out.error("no readable sound item named '{}'", positional[1]);
             return 1;
         }
-        auto converted = rct3::audio::from_ovl_sound(*found->info);
+        auto converted = rct3::audio::from_ovl_sound(&*found->info);
         if (!converted)
         {
             out.error("{}: {}", positional[1], rct3::audio::to_string(converted.error()));
@@ -173,7 +174,7 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    auto voice = engine->play(buffer, params);
+    auto voice = engine->play(&buffer, params);
     if (!voice)
     {
         out.error("play: {}", rct3::audio::to_string(voice.error()));

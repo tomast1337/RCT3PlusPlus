@@ -82,11 +82,11 @@ namespace rct3::audio
 
     /// What the menus play for the player's pick of park music: `shuffle` on, else `picked` (empty for no
     /// music, nothing when never picked). A picked track that is not among `files` leaves it to the cycle.
-    [[nodiscard]] MenuMusicWish menu_music_wish(bool shuffle, const std::optional<std::string>& picked, std::span<const std::string> files);
+    [[nodiscard]] MenuMusicWish menu_music_wish(bool shuffle, std::optional<const std::string&> picked, std::span<const std::string> files);
 
     /// What plays while a park is open, for what the menus would play: the player's pick of park music
     /// carries on, the menus' own cycle falls quiet.
-    [[nodiscard]] MenuMusicWish park_music_wish(const MenuMusicWish& menu);
+    [[nodiscard]] MenuMusicWish park_music_wish(MenuMusicWish menu);
 
     /// Picks this run's track. `place` is where the cycle stands, nothing when it is off; `files` are the
     /// names in the music folder, matched in any case.

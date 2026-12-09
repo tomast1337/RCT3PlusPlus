@@ -85,7 +85,7 @@ namespace rct3::simulation
 
         f32 hold(random::RandomState& dice)
         {
-            return static_cast<f32>(random::between(dice, f64 { kShortestHold }, f64 { kLongestHold }));
+            return static_cast<f32>(random::between(&dice, f64 { kShortestHold }, f64 { kLongestHold }));
         }
 
     } // namespace
@@ -172,7 +172,7 @@ namespace rct3::simulation
             const f32 usual = kKindWind[kind_index(state.weather)];
             for (i32 i = 0; i < static_cast<i32>(steps); ++i)
             {
-                state.wind_change += static_cast<f32>(random::between(dice, -1.0, 1.0)) * kGust - state.wind_change * kWindCalm;
+                state.wind_change += static_cast<f32>(random::between(&dice, -1.0, 1.0)) * kGust - state.wind_change * kWindCalm;
                 state.wind = std::clamp(state.wind + state.wind_change + (usual - state.wind) * kWindPull, 0.0f, 1.0f);
             }
             state.wind_wait = std::max(state.wind_wait + steps * kWindStep, 0.0f);

@@ -114,19 +114,20 @@ TEST_CASE("settings are saved to and loaded from a file")
     fs::remove_all(dir);
     const fs::path file = dir / "sub" / "settings.json";
 
-    CHECK(Settings::load(file).has_value()); // Not there yet: defaults
+    CHECK(Settings::load(&file).has_value()); // Not there yet: defaults
 
     Settings settings;
     settings.set(Setting::SkipIntro, "yes");
-    REQUIRE(settings.save(file).has_value());
+    REQUIRE(settings.save(&file).has_value());
     CHECK_FALSE(fs::exists(std::format("{}.new", file.string())));
-    const auto loaded = Settings::load(file);
+    const auto loaded = Settings::load(&file);
     REQUIRE(loaded.has_value());
     CHECK(loaded->flag(Setting::SkipIntro));
 
     SUBCASE("a folder in its place is an error")
     {
-        CHECK_FALSE(Settings::load(dir / "sub").has_value());
+        const auto path = dir / "sub";
+        CHECK_FALSE(Settings::load(&path).has_value());
     }
     fs::remove_all(dir);
 }

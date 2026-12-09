@@ -24,9 +24,9 @@ namespace rct3::config
         return json;
     }
 
-    std::string json_text(const Json& json)
+    std::string json_text(const Json* json)
     {
-        return json.dump(4) + '\n';
+        return json->dump(4) + '\n';
     }
 
     void report(std::optional<std::vector<FileProblem>&> problems, std::string message)

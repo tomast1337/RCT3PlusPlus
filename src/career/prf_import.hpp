@@ -51,7 +51,7 @@ namespace rct3::career
     [[nodiscard]] std::expected<PrfCareer, PrfError> read_prf(std::span<const std::byte> bytes);
 
     /// The career as ours, its scenarios named by `ids`, the game's list for its pack.
-    [[nodiscard]] Career career_from_prf(const PrfCareer& prf, std::span<const std::string> ids);
+    [[nodiscard]] Career career_from_prf(const PrfCareer* prf, std::span<const std::string> ids);
 
     /// Where the game kept scenario `index`'s games, in the career's folder: "Scenario01" and on.
     [[nodiscard]] std::string prf_scenario_folder(usize index);

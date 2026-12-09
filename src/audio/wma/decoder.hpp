@@ -31,7 +31,7 @@ namespace rct3::audio::wma
     {
     public:
         /// None for a format the decoder cannot take.
-        [[nodiscard]] static std::optional<Decoder> open(const Format& format);
+        [[nodiscard]] static std::optional<Decoder> open(const Format* format);
 
         Decoder(Decoder&&) noexcept;
         Decoder& operator=(Decoder&&) noexcept;
@@ -40,7 +40,7 @@ namespace rct3::audio::wma
         /// Decodes one packet of block_align bytes and returns the samples it gives for each channel, one
         /// plane a channel in `planes` (valid until the next call). 0 when the packet gives none yet, or cannot
         /// be read. An empty packet gives the last samples still held back.
-        i32 decode(std::span<const std::byte> packet, const f32* const*& planes);
+        i32 decode(std::span<const std::byte> packet, const f32* const** planes);
 
         /// Samples for each channel at the start of what decode() gives that come before the sound.
         [[nodiscard]] i32 delay() const;

@@ -227,7 +227,7 @@ namespace rct3::simulation
                 boat.marks.clear();
                 for (i32 k = 0; k < kTries && boat.marks.empty(); ++k)
                 {
-                    const glm::ivec2 pick = here + glm::ivec2 { static_cast<i32>(random::between(dice, i64 { -kReach }, i64 { kReach })), static_cast<i32>(random::between(dice, i64 { -kReach }, i64 { kReach })) };
+                    const glm::ivec2 pick = here + glm::ivec2 { static_cast<i32>(random::between(&dice, i64 { -kReach }, i64 { kReach })), static_cast<i32>(random::between(&dice, i64 { -kReach }, i64 { kReach })) };
                     if (pick == here || !water.at(pick.x, pick.y) || (k < kTries / 2 && glm::dot(water.middle(pick) - boat.at, boat.heading) <= 0))
                         continue;
                     boat.marks = marks_to(water, boat.at, water.middle(pick));

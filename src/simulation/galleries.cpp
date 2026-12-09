@@ -94,7 +94,7 @@ namespace rct3::simulation
         if (seen.empty())
             think(r, guest, ThoughtKind::AnimalIsBoring, gallery, now);
         else
-            (void)look_at_animal(r, guest, seen[random::below(r.get<Dice>(guest).state, seen.size())], kAnimalLookRates.gallery, now);
+            (void)look_at_animal(r, guest, seen[random::below(&r.get<Dice>(guest).state, seen.size())], kAnimalLookRates.gallery, now);
         ++g.watched;
         g.pleased += !seen.empty() && g.animals_health.value >= k.unwell.value && g.excitement.value >= k.boring.value ? 1 : 0;
     }

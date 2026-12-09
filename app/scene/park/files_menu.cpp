@@ -193,7 +193,7 @@ namespace rct3::scene::park
                 {
                     const std::string last_save = path.lexically_relative(park->game.games.parent_path()).generic_string();
                     if (auto changed = career::change_career(
-                            park->game.career,
+                            &park->game.career,
                             [&](career::Career& c) {
                                 if (const auto s = std::ranges::find(c.scenarios, park->game.scenario, &career::ScenarioProgress::id); s != c.scenarios.end())
                                     s->last_save = last_save;

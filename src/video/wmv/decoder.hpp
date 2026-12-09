@@ -39,7 +39,7 @@ namespace rct3::video::wmv
     {
     public:
         /// None for a format the decoder cannot take.
-        [[nodiscard]] static std::optional<Decoder> open(const Format& format);
+        [[nodiscard]] static std::optional<Decoder> open(const Format* format);
 
         Decoder(Decoder&&) noexcept;
         Decoder& operator=(Decoder&&) noexcept;

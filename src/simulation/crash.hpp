@@ -57,7 +57,7 @@ namespace rct3::simulation
     };
 
     /// Moves `wreck` on by `seconds` through `around`.
-    WreckEvent fly(Wreck& wreck, f32 seconds, const WreckSurroundings& around);
+    WreckEvent fly(Wreck* wreck, f32 seconds, const WreckSurroundings* around);
 
     /// How the ground given by `ground` (see WreckSurroundings) rises at `at`: its rise over run along x and z,
     /// pointing uphill; a cliff on one side of it is left out. Flat when no ground is given.

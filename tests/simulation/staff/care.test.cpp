@@ -17,16 +17,16 @@ namespace
     void live(Staff& s, f32 load, f32 hours)
     {
         for (i32 minute = 0; minute < static_cast<i32>(hours * 60); ++minute)
-            care_for(s, (minute % 10) < static_cast<i32>(load * 10), 60);
+            care_for(&s, (minute % 10) < static_cast<i32>(load * 10), 60);
     }
 } // namespace
 
 TEST_CASE("training and pay make staff content")
 {
     Staff untrained { .role = StaffRole::Handyman, .training = 0 };
-    set_wage_level(untrained, 0);
+    set_wage_level(&untrained, 0);
     Staff trained { .role = StaffRole::Handyman, .training = kMostTraining };
-    set_wage_level(trained, kMostWageLevel);
+    set_wage_level(&trained, kMostWageLevel);
     live(untrained, 0.5f, 10);
     live(trained, 0.5f, 10);
     CHECK(trained.happiness.value > untrained.happiness.value + 0.3f);
@@ -57,8 +57,8 @@ TEST_CASE("each job has its own monthly wage at each level; inspectors and lifeg
     CHECK(staff_role(rct3::save::model::StaffKind::LifeGuard) == StaffRole::Other);
     // Training leaves the wage alone.
     Staff s { .role = StaffRole::Mechanic, .training = 0 };
-    set_wage_level(s, 1);
-    REQUIRE(train(s));
+    set_wage_level(&s, 1);
+    REQUIRE(train(&s));
     CHECK(s.wage.value == 5500);
 }
 
@@ -78,8 +78,8 @@ TEST_CASE("overwork and idleness both make staff unhappy, and unhappy staff grow
     {
         Staff raw { .training = 0, .happiness = { 0.2f } };
         Staff schooled { .training = kMostTraining, .happiness = { 0.2f } };
-        care_for(raw, false, 60);
-        care_for(schooled, false, 60);
+        care_for(&raw, false, 60);
+        care_for(&schooled, false, 60);
         CHECK(raw.laziness.value > schooled.laziness.value);
     }
 }
@@ -88,10 +88,10 @@ TEST_CASE("laziness slows the work and brings rests")
 {
     Staff keen;
     Staff lazy { .laziness = { 0.5f } };
-    CHECK(work_slowdown(keen) == 1);
-    CHECK(work_slowdown(lazy) == doctest::Approx(1.5));
-    CHECK(rest_chance(keen) == 0);
-    CHECK(rest_chance(lazy) > 0);
+    CHECK(work_slowdown(&keen) == 1);
+    CHECK(work_slowdown(&lazy) == doctest::Approx(1.5));
+    CHECK(rest_chance(&keen) == 0);
+    CHECK(rest_chance(&lazy) > 0);
 }
 
 TEST_CASE("training goes up a level at a time, dearer each time, up to fully trained")
@@ -100,13 +100,13 @@ TEST_CASE("training goes up a level at a time, dearer each time, up to fully tra
     rct3::units::Money last;
     for (i32 level = 0; level < kMostTraining; ++level)
     {
-        CHECK(training_cost(s) > last);
-        last = training_cost(s);
-        CHECK(train(s));
+        CHECK(training_cost(&s) > last);
+        last = training_cost(&s);
+        CHECK(train(&s));
     }
     CHECK(s.training == kMostTraining);
-    CHECK(training_cost(s) == rct3::units::Money { });
-    CHECK_FALSE(train(s));
+    CHECK(training_cost(&s) == rct3::units::Money { });
+    CHECK_FALSE(train(&s));
 }
 
 TEST_CASE("a park without money hires staff fully trained; where money counts they start untrained")
@@ -120,26 +120,26 @@ TEST_CASE("each level of training costs what the tuning says for it")
     Staff s { .training = 0 };
     for (usize level = 0; level < kTuning.staff.training_cost.size(); ++level)
     {
-        CHECK(training_cost(s) == kTuning.staff.training_cost[level]);
-        CHECK(train(s));
+        CHECK(training_cost(&s) == kTuning.staff.training_cost[level]);
+        CHECK(train(&s));
     }
 }
 
 TEST_CASE("a warning shakes off laziness, but upsets a worker who was not lazy")
 {
     Staff lazy { .happiness = { 0.4f }, .laziness = { 0.6f } };
-    warn(lazy);
+    warn(&lazy);
     CHECK(lazy.laziness.value == 0);
     CHECK(lazy.happiness.value == doctest::Approx(0.4f));
     Staff good { .happiness = { 0.9f } };
-    warn(good);
+    warn(&good);
     CHECK(good.happiness.value < 0.9f);
     CHECK(good.warnings == 1);
 }
 
 TEST_CASE("staff think about their work and how they feel")
 {
-    const auto thinks = [](Staff s) { return staff_thoughts(s); };
+    const auto thinks = [](Staff s) { return staff_thoughts(&s); };
     using enum ThoughtKind;
     CHECK(thinks({ .happiness = rct3::units::Share { 1 }, .load = rct3::units::Share { 0 } }) == std::vector { StaffBored, StaffHappy });
     CHECK(thinks({ .wage_level = 2, .happiness = rct3::units::Share { 0.6f }, .load = rct3::units::Share { 1 } }) == std::vector { StaffTooBusy, StaffMotivated });
@@ -148,12 +148,12 @@ TEST_CASE("staff think about their work and how they feel")
     SUBCASE("one miserable for long thinks of quitting, and stops once content again")
     {
         Staff sad { .happiness = { 0.1f }, .load = { 0.5f } };
-        CHECK(staff_thoughts(sad) == std::vector { StaffMiserable });
-        for (i32 i = 0; i < 100 && staff_thoughts(sad) != std::vector { StaffWantToQuit }; ++i)
+        CHECK(staff_thoughts(&sad) == std::vector { StaffMiserable });
+        for (i32 i = 0; i < 100 && staff_thoughts(&sad) != std::vector { StaffWantToQuit }; ++i)
             ;
         CHECK(sad.miserable > 1);
         sad.happiness.value = 0.6f;
-        CHECK(staff_thoughts(sad) == std::vector { StaffMotivated });
+        CHECK(staff_thoughts(&sad) == std::vector { StaffMotivated });
         CHECK(sad.miserable == 0);
     }
 }
@@ -166,8 +166,8 @@ TEST_CASE("a miserable worker thinks of quitting once a stretch, then quits once
     i32 quit = 0;
     for (i32 i = 0; i < 200; ++i)
     {
-        wanted += static_cast<i32>(std::ranges::count(staff_thoughts(sad), StaffWantToQuit));
-        quit += quits(sad) ? 1 : 0;
+        wanted += static_cast<i32>(std::ranges::count(staff_thoughts(&sad), StaffWantToQuit));
+        quit += quits(&sad) ? 1 : 0;
         CHECK(!(quit == 1 && wanted == 0)); // Thought of it before quitting
     }
     CHECK(wanted == 1);
@@ -176,10 +176,10 @@ TEST_CASE("a miserable worker thinks of quitting once a stretch, then quits once
     SUBCASE("cheered up and miserable again, they think of it again")
     {
         sad.happiness.value = 0.6f;
-        (void)staff_thoughts(sad);
+        (void)staff_thoughts(&sad);
         sad.happiness.value = 0.1f;
         for (i32 i = 0; i < 200; ++i)
-            wanted += static_cast<i32>(std::ranges::count(staff_thoughts(sad), StaffWantToQuit));
+            wanted += static_cast<i32>(std::ranges::count(staff_thoughts(&sad), StaffWantToQuit));
         CHECK(wanted == 2);
     }
 }
@@ -189,9 +189,9 @@ TEST_CASE("a park inspector keeps their mood, thinks nothing of it and never qui
     Staff inspector { .role = StaffRole::Inspector, .happiness = { 0.5f }, .load = { 0 } };
     for (i32 i = 0; i < 200; ++i)
     {
-        care_for(inspector, false, 10);
-        CHECK(staff_thoughts(inspector).empty());
-        CHECK(!quits(inspector));
+        care_for(&inspector, false, 10);
+        CHECK(staff_thoughts(&inspector).empty());
+        CHECK(!quits(&inspector));
     }
     CHECK(inspector.happiness.value == 0.5f);
     CHECK(inspector.laziness.value == 0);
@@ -200,11 +200,13 @@ TEST_CASE("a park inspector keeps their mood, thinks nothing of it and never qui
 TEST_CASE("staff take up the work their save counts")
 {
     Staff handyman;
-    take_saved_work(handyman, { .work = rct3::save::model::HandymanWork { .bins_emptied = 4, .paths_swept = 6 } });
+    const rct3::save::model::Staff staff_2 { .work = rct3::save::model::HandymanWork { .bins_emptied = 4, .paths_swept = 6 } };
+    take_saved_work(&handyman, &staff_2);
     CHECK(handyman.swept == 6);
     CHECK(handyman.emptied == 4);
     Staff mechanic;
-    take_saved_work(mechanic, { .work = rct3::save::model::MechanicWork { .objects_fixed = 2, .objects_inspected = 1 } });
+    const rct3::save::model::Staff staff_3 { .work = rct3::save::model::MechanicWork { .objects_fixed = 2, .objects_inspected = 1 } };
+    take_saved_work(&mechanic, &staff_3);
     CHECK(mechanic.fixed == 2);
     CHECK(mechanic.inspected == 1);
 }

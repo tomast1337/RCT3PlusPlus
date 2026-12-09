@@ -68,7 +68,7 @@ namespace rct3::scene::park::frame
             if (const auto answer = question->take_answer(); answer && *answer == 0)
                 if (const auto room = std::exchange(scene->pool_complex_asked, std::nullopt); room && *room < scene->pools.rooms.size())
                 {
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SellPoolComplex { .room = { scene->pools.rooms[*room].col, scene->pools.rooms[*room].row } });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SellPoolComplex { .room = { scene->pools.rooms[*room].col, scene->pools.rooms[*room].row } });
                     if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName); info && scene->shown_prop)
                     {
                         scene->shown_prop.reset();
@@ -80,7 +80,7 @@ namespace rct3::scene::park::frame
         {
             if (const auto answer = question->take_answer(); answer && *answer == 0)
                 if (const auto animal = std::exchange(scene->animal_sale_asked, std::nullopt))
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SellAnimal { .animal = *animal });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SellAnimal { .animal = *animal });
         }
         if (auto question = desktop.root().find_as<ui::widgets::QuestionBox>(kLakeName))
         {
@@ -97,7 +97,7 @@ namespace rct3::scene::park::frame
         {
             if (const auto answer = question->take_answer(); answer && *answer == 0)
                 if (const auto animal = std::exchange(scene->release_asked, std::nullopt))
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::ReleaseAnimal { .animal = *animal });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::ReleaseAnimal { .animal = *animal });
         }
         if (auto question = desktop.root().find_as<ui::widgets::QuestionBox>(kDemolishName))
         {
@@ -137,16 +137,16 @@ namespace rct3::scene::park::frame
         // A challenge offered asks in a box of its own: take it on, put it off (only once) or turn it down. Closing
         // the box gives the last answer.
         save::model::ObjectiveSet& goals = scene->park_model.objectives;
-        const std::optional<usize> offered = simulation::challenge_offered(goals);
+        const std::optional<usize> offered = simulation::challenge_offered(&goals);
         std::vector<simulation::ChallengeAnswer> answers { simulation::ChallengeAnswer::Accept };
-        if (offered && simulation::may_postpone(goals.challenges[*offered]))
+        if (offered && simulation::may_postpone(&goals.challenges[*offered]))
             answers.push_back(simulation::ChallengeAnswer::Postpone);
         answers.push_back(simulation::ChallengeAnswer::Decline);
         if (auto box = desktop.root().find_as<ui::widgets::QuestionBox>(kChallengeName))
         {
             if (const auto answer = box->take_answer(); answer && offered && *answer < answers.size())
             {
-                simulation::answer_challenge(goals, *offered, answers[*answer]);
+                simulation::answer_challenge(&goals, *offered, answers[*answer]);
                 // Taken on, some challenges give a hint.
                 if (const std::u16string_view hint = assets->strings->get_ignoring_case(goals.challenges[*offered].acceptance_key); answers[*answer] == simulation::ChallengeAnswer::Accept && !hint.empty())
                     scene->challenge_notes.emplace_back(hint);
@@ -157,7 +157,7 @@ namespace rct3::scene::park::frame
             const ui::widgets::QuestionBoxStyle style = skins::question_box_style(&assets->palette);
             const auto info_units_2 = info_units(assets, options);
             std::u16string asked = std::u16string(assets->strings->get("ChallengeWindow_NewChallenge")) + u"\n\n" + ui::screens::management::challenge_text(&goals, *offered, &*assets->strings, &info_units_2) + u"\n\n" + std::u16string(assets->strings->get("ChallengeWindow_DoYouAccept"));
-            if (!simulation::may_postpone(goals.challenges[*offered]))
+            if (!simulation::may_postpone(&goals.challenges[*offered]))
                 asked += u"\n" + std::u16string(assets->strings->get("ChallengeWindow_PostponeOnce"));
             std::vector<ui::widgets::QuestionAnswer> named;
             for (const simulation::ChallengeAnswer a : answers)

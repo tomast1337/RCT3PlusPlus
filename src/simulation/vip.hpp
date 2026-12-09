@@ -80,7 +80,7 @@ namespace rct3::simulation
 
     /// How much of what `vip` came to see they have seen, 0..1: each coaster and gallery wanted counts once, as do
     /// fireworks, a themed area, a pool and the species they came for. With nothing to see, how happy they are.
-    [[nodiscard]] f32 vip_opinion(const Vip& vip, const save::model::VipTarget& target, f32 happiness);
+    [[nodiscard]] f32 vip_opinion(const Vip* vip, const save::model::VipTarget* target, f32 happiness);
 
     /// What the park round a VIP holds that the simulation does not know itself.
     struct VipSurroundings
@@ -92,6 +92,6 @@ namespace rct3::simulation
     /// Moves the VIP goals of `set` on to calendar `time`, `game_seconds` after the last call: tells the player
     /// of a visit coming, lets the VIP in on the day with their bodyguards, sends them on to their stops, has them
     /// look round, and judges the visit as they leave, posting each to `messages`.
-    void advance_vips(SimWorld& world, save::model::ObjectiveSet& set, f32 time, f32 game_seconds, park::ParkMessages& messages, const VipSurroundings& around);
+    void advance_vips(SimWorld* world, save::model::ObjectiveSet* set, f32 time, f32 game_seconds, park::ParkMessages* messages, const VipSurroundings* around);
 
 } // namespace rct3::simulation

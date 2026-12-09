@@ -101,10 +101,12 @@ namespace
 TEST_CASE("a pause pressed twice plays the park on at the speed it had")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { SetSpeed { .speed = { .speed = simulation::Speed::Fast } } }));
-    REQUIRE(simulation::actions::apply(p.world, Action { TogglePause { } }));
+    const Action action { SetSpeed { .speed = { .speed = simulation::Speed::Fast } } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
+    const Action action_2 { TogglePause { } };
+    REQUIRE(simulation::actions::apply(&p.world, &action_2));
     CHECK(p.state.speed.paused);
-    REQUIRE(simulation::actions::apply(p.world, Action { TogglePause { } }));
+    REQUIRE(simulation::actions::apply(&p.world, &action_2));
     CHECK_FALSE(p.state.speed.paused);
     CHECK(p.state.speed.speed == simulation::Speed::Fast);
 }
@@ -112,6 +114,7 @@ TEST_CASE("a pause pressed twice plays the park on at the speed it had")
 TEST_CASE("the day and night switch to the mode asked")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { SetDayMode { .mode = simulation::DayMode::AlwaysNight } }));
+    const Action action { SetDayMode { .mode = simulation::DayMode::AlwaysNight } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.day_clock.mode == simulation::DayMode::AlwaysNight);
 }

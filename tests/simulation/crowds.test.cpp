@@ -71,7 +71,7 @@ TEST_CASE("an untrained entertainer keeps their spirits while guests are about, 
         auto& r = stage.park.world().registry;
         Staff& staff = r.get<Staff>(stage.star);
         staff.training = 0;
-        staff::set_wage_level(staff, 0);
+        staff::set_wage_level(&staff, 0);
         stage.park.run_seconds(1800);
         CHECK(staff.happiness.value > kTuning.staff.miserable.value);
         CHECK(staff.miserable == 0);
@@ -83,7 +83,7 @@ TEST_CASE("an untrained entertainer keeps their spirits while guests are about, 
         const entt::entity star = park.staff(StaffRole::Entertainer, { 4, 0 });
         Staff& staff = park.world().registry.get<Staff>(star);
         staff.training = 0;
-        staff::set_wage_level(staff, 0);
+        staff::set_wage_level(&staff, 0);
         staff.happiness.value = content;
         park.run_seconds(1800);
         CHECK(staff.happiness.value < kTuning.staff.miserable.value);
@@ -95,8 +95,10 @@ TEST_CASE("an untrained entertainer's short shows draw parties to watch")
     Stage stage(0.6f, 0);
     auto& r = stage.park.world().registry;
     r.get<Staff>(stage.star).training = 0;
-    stage.park.party({ stage.guests[0], stage.guests[1], stage.guests[2] });
-    stage.park.party({ stage.guests[3], stage.guests[4], stage.guests[5] });
+    const auto vector_2 = std::vector<entt::entity> { stage.guests[0], stage.guests[1], stage.guests[2] };
+    stage.park.party(&vector_2);
+    const auto vector_3 = std::vector<entt::entity> { stage.guests[3], stage.guests[4], stage.guests[5] };
+    stage.park.party(&vector_3);
     for (i32 show = 0; show < 5; ++show)
     {
         CAPTURE(show);
@@ -113,11 +115,11 @@ TEST_CASE("a better trained entertainer's show has more moves and fancier dances
     random::RandomState dice = random::seeded(random::Seed { 3 });
     for (i32 i = 0; i < 20; ++i)
     {
-        const auto plain = show_moves(0, false, dice);
+        const auto plain = show_moves(0, false, &dice);
         CHECK(plain.size() == static_cast<usize>(kTuning.shows.moves));
         CHECK(std::ranges::contains(plain, ShowMove::Wave)); // Their height, untrained
         CHECK(std::ranges::none_of(plain, [](ShowMove m) { return m == ShowMove::DanceTwo || m == ShowMove::DanceThree; }));
-        const auto best = show_moves(3, false, dice);
+        const auto best = show_moves(3, false, &dice);
         CHECK(best.size() == plain.size() + 3);
         CHECK(std::ranges::contains(best, ShowMove::DanceThree));
         CHECK(show_seconds(best) > show_seconds(plain));
@@ -125,17 +127,17 @@ TEST_CASE("a better trained entertainer's show has more moves and fancier dances
     Staff staff { .role = StaffRole::Entertainer, .training = 3 };
     staff.happiness.value = 1;
     staff.laziness.value = 0;
-    CHECK(show_quality(staff) == 3);
-    CHECK_FALSE(poor_show(staff));
-    const f32 keen = show_chance(staff);
+    CHECK(show_quality(&staff) == 3);
+    CHECK_FALSE(poor_show(&staff));
+    const f32 keen = show_chance(&staff);
     staff.training = 0;
-    CHECK(show_chance(staff) < keen);
+    CHECK(show_chance(&staff) < keen);
     staff.training = 3;
     staff.happiness.value = 0.1f;
     staff.laziness.value = 0.9f;
-    CHECK(show_quality(staff) == 1);
-    CHECK(poor_show(staff));
-    CHECK(show_chance(staff) < keen);
+    CHECK(show_quality(&staff) == 1);
+    CHECK(poor_show(&staff));
+    CHECK(show_chance(&staff) < keen);
 }
 
 TEST_CASE("a poor show has a fall in it, getting up after, and ends dejected")
@@ -143,7 +145,7 @@ TEST_CASE("a poor show has a fall in it, getting up after, and ends dejected")
     random::RandomState dice = random::seeded(random::Seed { 5 });
     for (i32 i = 0; i < 20; ++i)
     {
-        const auto moves = show_moves(1, true, dice);
+        const auto moves = show_moves(1, true, &dice);
         const auto fall = std::ranges::find(moves, ShowMove::FallOver);
         REQUIRE(fall != moves.end());
         REQUIRE(fall + 1 != moves.end());
@@ -233,7 +235,7 @@ TEST_CASE("an entertainer picked up mid-show stops it, and the crowd walks on wi
     auto& r = stage.park.world().registry;
     REQUIRE(stage.park.run_until([&] { return stage.performing() && !stage.watching().empty(); }, 40));
     const auto crowd = stage.watching();
-    REQUIRE(pick_up(stage.park.world(), stage.star));
+    REQUIRE(pick_up(&stage.park.world(), stage.star));
     stage.park.run(2);
     CHECK_FALSE(stage.performing());
     CHECK(std::ranges::none_of(crowd, [&](entt::entity g) { return r.any_of<Watching, Gesture>(g); }));
@@ -251,7 +253,8 @@ TEST_CASE("fans gather round a VIP, who signs for them one at a time; each autog
     set.objectives = { { .difficulty = 0 } };
     set.conditions = { { .kind = save::model::ConditionKind::Vip, .id = 7, .vip = T { .wishes = T::kAutographs, .next_visit = 0, .months_to_stay = 4, .autograph_tolerance = 4 } } };
     ParkMessages messages;
-    advance_vips(park.world(), set, 0, 1, messages, { });
+    const VipSurroundings vip_surroundings;
+    advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings);
     const auto vips = r.view<Vip>();
     REQUIRE(vips.begin() != vips.end());
     const entt::entity vip = *vips.begin();
@@ -279,7 +282,7 @@ TEST_CASE("fans gather round a VIP, who signs for them one at a time; each autog
     r.get<Mood>(vip).happiness.value = 0;
     const auto given = r.get<Vip>(vip).signatures;
     CHECK(given >= 1);
-    advance_vips(park.world(), set, 1, kTuning.vips.look.value, messages, { });
+    advance_vips(&park.world(), &set, 1, kTuning.vips.look.value, &messages, &vip_surroundings);
     CHECK(r.get<Vip>(vip).patience.value == doctest::Approx(std::max(0.0f, 1.0f - static_cast<f32>(given) / 4)));
     CHECK(r.get<Vip>(vip).signatures == 0);
 }
@@ -303,7 +306,8 @@ namespace
             set.objectives = { { .difficulty = 0 } };
             set.conditions = { { .kind = save::model::ConditionKind::Vip, .id = 7, .vip = T { .next_visit = 0, .months_to_stay = 4 } } };
             ParkMessages messages;
-            advance_vips(park.world(), set, 0, 1, messages, { });
+            const VipSurroundings vip_surroundings;
+            advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings);
             vip = *r.view<Vip>().begin();
             r.get<Vip>(vip).poll.value = 1000; // No fans of their own finding
             Stride& stride = r.get<Stride>(vip);

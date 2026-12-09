@@ -9,6 +9,7 @@
 // Positions are the park's world x and z. Kept free of the registry so it can be tested on a made-up lake.
 #pragma once
 
+#include "core/empty.hpp"
 #include "core/types.hpp"
 #include "math/glm.hpp"
 #include "ovl/ride_train.hpp"
@@ -42,11 +43,11 @@ namespace rct3::simulation
 
     /// The tiles of `grid` that `bodies` cover wholly, both triangles under the surface, but for those where
     /// something of `solids` stands in the water or low over it.
-    [[nodiscard]] WaterTiles water_tiles(const save::model::TerrainGrid& grid, std::span<const save::model::WaterBody> bodies, const rct3::park::path::SolidTiles& solids = { });
+    [[nodiscard]] WaterTiles water_tiles(const save::model::TerrainGrid* grid, std::span<const save::model::WaterBody> bodies, const rct3::park::path::SolidTiles* solids = &core::kEmpty<rct3::park::path::SolidTiles>);
 
     /// The tiles from `from` to `to` over water, each beside the last (corners only where both sides are water
     /// too), `to` last and `from` left out. None when no way joins them.
-    [[nodiscard]] std::optional<std::vector<glm::ivec2>> water_route(const WaterTiles& water, glm::ivec2 from, glm::ivec2 to);
+    [[nodiscard]] std::optional<std::vector<glm::ivec2>> water_route(const WaterTiles* water, glm::ivec2 from, glm::ivec2 to);
 
     enum class Sailing : u8
     {
@@ -83,7 +84,7 @@ namespace rct3::simulation
         glm::vec2 heading { 0, 1 };
         units::Radians lean { };
     };
-    [[nodiscard]] BoatPose between_sails(const Boat& boat, f32 along);
+    [[nodiscard]] BoatPose between_sails(const Boat* boat, f32 along);
 
     /// The oars a rowing boat pulls on: both while it keeps more or less straight, or those that turn it.
     enum class Stroke : u8
@@ -108,11 +109,11 @@ namespace rct3::simulation
     };
 
     /// Sends a docked boat out from `dock`: to roam, or else straight past each of `calls` in turn and home.
-    void cast_off(Boat& boat, const Dock& dock, bool roams = true, std::span<const glm::vec2> calls = { });
+    void cast_off(Boat* boat, const Dock* dock, bool roams = true, std::span<const glm::vec2> calls = { });
 
     /// Sails `boat` for `seconds`, handling as `handling` says, at up to `top` m/s; after `roam` seconds out it
     /// heads home. It keeps clear of the others of `fleet` (which may hold `boat` itself), or, a boat that
     /// `bumps`, bounces off them. True once it docks.
-    bool sail(Boat& boat, const WaterTiles& water, const Dock& dock, const ovl::BoatHandling& handling, f32 top, f32 roam, f32 seconds, random::RandomState& dice, std::span<const Boat> fleet = { }, bool bumps = false);
+    bool sail(Boat* boat, const WaterTiles* water, const Dock* dock, const ovl::BoatHandling* handling, f32 top, f32 roam, f32 seconds, random::RandomState* dice, std::span<const Boat> fleet = { }, bool bumps = false);
 
 } // namespace rct3::simulation

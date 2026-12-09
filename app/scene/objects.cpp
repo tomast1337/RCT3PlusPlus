@@ -141,9 +141,9 @@ namespace rct3::scene
         const rct3::park::object::ObjectPlaces& places = scene->places;
         scene->anchors.resize(places.transforms.size());
         std::ranges::transform(places.transforms, scene->anchors.begin(), [](const glm::mat4& m) { return glm::vec3(m[3]); });
-        scene->lamps = profiling::section("Lamps", [&] { return rct3::park::object::object_lamps(scene->objects, &scene->models, &scene->grid, scene->fitted, places.transforms, places.models); });
+        scene->lamps = profiling::section("Lamps", [&] { return rct3::park::object::object_lamps(scene->objects, &scene->models, &scene->grid, &scene->fitted, places.transforms, places.models); });
         scene->lamps_due = true;
-        profiling::section("Effects", [&] { park::show_park_particles(&scene->particles, rct3::park::object::object_effects(scene->objects, &scene->models, &scene->grid, scene->fitted, places.transforms, places.models)); });
+        profiling::section("Effects", [&] { park::show_park_particles(&scene->particles, rct3::park::object::object_effects(scene->objects, &scene->models, &scene->grid, &scene->fitted, places.transforms, places.models)); });
         scene->levels = { };
         scene->since_rebuild = park::kObjectRebuildInterval;
         scene->chairs_changed = true;

@@ -30,7 +30,7 @@ TEST_CASE("guests in the park come over with their needs turned the other way up
     people.guests.push_back(outside);
 
     simulation::SimWorld world;
-    const auto made = simulation::import_guests(world, people);
+    const auto made = simulation::import_guests(&world, &people);
     REQUIRE(made.size() == 2);
     CHECK(made[1] == entt::null);
     const auto view = world.registry.view<simulation::Visitor, simulation::Pose, simulation::Needs, simulation::Mood, simulation::Wallet>();

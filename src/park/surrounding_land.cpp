@@ -133,14 +133,14 @@ namespace rct3::park
         return sum / static_cast<f32>(edge.size());
     }
 
-    LandRings land_rings(const save::model::TerrainGrid* grid, save::model::WaterLayer water)
+    LandRings land_rings(const save::model::TerrainGrid* grid, const save::model::WaterLayer* water)
     {
         LandRings out;
         if (!whole(grid))
             return out;
         const std::vector<EdgePoint> edge = edge_points(grid);
         out.points = edge.size();
-        out.sea = sea_levels(grid, &edge, &water);
+        out.sea = sea_levels(grid, &edge, water);
         // Each point's way along the edge to the nearest sea, and how far down the land there comes: all the way
         // at sea, less the farther off.
         out.shore.assign(out.points, std::numeric_limits<f32>::quiet_NaN());
@@ -223,7 +223,7 @@ namespace rct3::park
         return ground;
     }
 
-    TerrainMesh surrounding_land(const save::model::TerrainGrid* grid, save::model::WaterLayer water)
+    TerrainMesh surrounding_land(const save::model::TerrainGrid* grid, const save::model::WaterLayer* water)
     {
         TerrainMesh mesh;
         if (!whole(grid))

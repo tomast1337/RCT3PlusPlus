@@ -14,40 +14,40 @@ using namespace rct3::simulation;
 TEST_CASE("popularity rises with each guest who takes an attraction and falls with each turned away, in whole percents")
 {
     Opinion o { .popularity = 50 };
-    took(o);
+    took(&o);
     CHECK(o.popularity == 52);
     for (i32 i = 0; i < 300; ++i)
-        took(o);
+        took(&o);
     // Rounded down, a step from 76 no longer reaches 77.
     CHECK(o.popularity == 76);
-    turned_away(o);
+    turned_away(&o);
     CHECK(o.popularity == 72);
     for (i32 i = 0; i < 300; ++i)
-        turned_away(o);
+        turned_away(&o);
     CHECK(o.popularity == 0);
 }
 
 TEST_CASE("satisfaction follows the latest riders' liking, twice their points held to 0..100, in whole percents")
 {
     Opinion o { .satisfaction = 60 };
-    rode(o, 20); // Liked at 40
+    rode(&o, 20); // Liked at 40
     CHECK(o.satisfaction == 59);
-    rode(o, 125); // As much as a ride can be liked: 100
+    rode(&o, 125); // As much as a ride can be liked: 100
     CHECK(o.satisfaction == 61);
     for (i32 i = 0; i < 300; ++i)
-        rode(o, 125);
+        rode(&o, 125);
     CHECK(o.satisfaction == 81);
     for (i32 i = 0; i < 300; ++i)
-        rode(o, -60); // Nothing at all
+        rode(&o, -60); // Nothing at all
     CHECK(o.satisfaction == 0);
 }
 
 TEST_CASE("each use of a toilet, first aid or cash machine satisfies fully, and a sale does not")
 {
     Opinion o { .satisfaction = 60 };
-    used(o);
+    used(&o);
     CHECK(o.satisfaction == 62);
-    took(o);
+    took(&o);
     CHECK(o.satisfaction == 62);
 
     Sandbox park;

@@ -23,10 +23,10 @@ namespace rct3::simulation
         return found == kNameCheatKeys.end() ? std::nullopt : std::optional(*found);
     }
 
-    usize set_off(SimWorld& world, NameCheat cheat)
+    usize set_off(SimWorld* world, NameCheat cheat)
     {
-        entt::registry& r = world.registry;
-        NameCheats& on = world.cheats;
+        entt::registry& r = world->registry;
+        NameCheats& on = world->cheats;
         switch (cheat)
         {
             case NameCheat::Cheer:

@@ -53,56 +53,56 @@ namespace rct3::simulation::guests
             bool no_children = false;
         };
 
-        std::vector<Offer> offers(const entt::registry& r)
+        std::vector<Offer> offers(const entt::registry* r)
         {
             std::vector<Offer> out;
-            for (const entt::entity e : sorted(r.view<const Attraction>()))
+            for (const entt::entity e : sorted(r->view<const Attraction>()))
             {
-                const Attraction& a = r.get<Attraction>(e);
+                const Attraction& a = r->get<Attraction>(e);
                 if (!a.open || !a.entrance)
                     continue;
-                if (const auto* shop = r.try_get<Shop>(e))
+                if (const auto* shop = r->try_get<Shop>(e))
                 {
                     out.push_back({ .entity = e, .kind = AttractionKind::Shop, .product = shop->product, .entrance = *a.entrance, .price = a.price, .intensity = 0, .cover = 1, .serve = shop->serve, .splash = false });
                     if (const auto map = std::ranges::find(shop->menu, Product::Map, &Ware::product); map != shop->menu.end() && shop->product != Product::Map)
                         out.push_back({ .entity = e, .kind = AttractionKind::Shop, .product = Product::Map, .entrance = *a.entrance, .price = map->price, .intensity = 0, .cover = 1, .serve = Serve::Any, .splash = false });
                 }
-                else if (const auto* ride = r.try_get<CycleRide>(e))
+                else if (const auto* ride = r->try_get<CycleRide>(e))
                 {
                     // A ride with more than one station is on offer at each, guests going to the nearest.
-                    out.push_back({ .entity = e, .kind = AttractionKind::Ride, .product = Product::Drink, .entrance = *a.entrance, .price = ride_price(r, a), .intensity = ride->intensity.value, .cover = ride->cover.value, .serve = Serve::Any, .splash = ride->splash, .excitement = ride->excitement.value, .nausea = ride->nausea.value, .worth = ride_worth(*ride), .untested = ride->untested, .queued = ride->queue.size(), .tracked = r.all_of<Trains>(e), .no_children = ride->no_children });
+                    out.push_back({ .entity = e, .kind = AttractionKind::Ride, .product = Product::Drink, .entrance = *a.entrance, .price = ride_price(r, &a), .intensity = ride->intensity.value, .cover = ride->cover.value, .serve = Serve::Any, .splash = ride->splash, .excitement = ride->excitement.value, .nausea = ride->nausea.value, .worth = ride_worth(&*ride), .untested = ride->untested, .queued = ride->queue.size(), .tracked = r->all_of<Trains>(e), .no_children = ride->no_children });
                     for (const Stop& stop : ride->stops)
                         if (stop.entrance)
-                            out.push_back({ .entity = e, .kind = AttractionKind::Ride, .product = Product::Drink, .entrance = *stop.entrance, .price = ride_price(r, a), .intensity = ride->intensity.value, .cover = ride->cover.value, .serve = Serve::Any, .splash = ride->splash, .excitement = ride->excitement.value, .nausea = ride->nausea.value, .worth = ride_worth(*ride), .untested = ride->untested, .queued = stop.queue.size(), .tracked = r.all_of<Trains>(e), .no_children = ride->no_children });
+                            out.push_back({ .entity = e, .kind = AttractionKind::Ride, .product = Product::Drink, .entrance = *stop.entrance, .price = ride_price(r, &a), .intensity = ride->intensity.value, .cover = ride->cover.value, .serve = Serve::Any, .splash = ride->splash, .excitement = ride->excitement.value, .nausea = ride->nausea.value, .worth = ride_worth(&*ride), .untested = ride->untested, .queued = stop.queue.size(), .tracked = r->all_of<Trains>(e), .no_children = ride->no_children });
                 }
-                else if (const auto* door = r.try_get<PoolDoor>(e))
+                else if (const auto* door = r->try_get<PoolDoor>(e))
                 {
                     // A full pool is not on offer till some leave.
-                    if (pool_full(&r, door->pool, Counting::AndOnTheWay))
+                    if (pool_full(r, door->pool, Counting::AndOnTheWay))
                         continue;
-                    out.push_back({ .entity = e, .kind = AttractionKind::Pool, .product = Product::Drink, .entrance = *a.entrance, .price = ride_price(r, a), .intensity = 0, .cover = 0, .serve = Serve::Any, .splash = false });
+                    out.push_back({ .entity = e, .kind = AttractionKind::Pool, .product = Product::Drink, .entrance = *a.entrance, .price = ride_price(r, &a), .intensity = 0, .cover = 0, .serve = Serve::Any, .splash = false });
                 }
-                else if (const auto* gallery = r.try_get<Gallery>(e))
+                else if (const auto* gallery = r->try_get<Gallery>(e))
                 {
                     // Nor a gallery with every window taken; those in it are its queue.
-                    const usize in = watching(r, e);
+                    const usize in = watching(&*r, e);
                     if (in >= gallery->windows)
                         continue;
-                    out.push_back({ .entity = e, .kind = AttractionKind::Gallery, .product = Product::Drink, .entrance = *a.entrance, .price = ride_price(r, a), .intensity = 0, .cover = 1, .serve = Serve::Any, .splash = false, .excitement = gallery->excitement.value, .nausea = 0, .worth = gallery_worth(*gallery), .untested = false, .queued = in });
+                    out.push_back({ .entity = e, .kind = AttractionKind::Gallery, .product = Product::Drink, .entrance = *a.entrance, .price = ride_price(r, &a), .intensity = 0, .cover = 1, .serve = Serve::Any, .splash = false, .excitement = gallery->excitement.value, .nausea = 0, .worth = gallery_worth(&*gallery), .untested = false, .queued = in });
                 }
             }
             return out;
         }
 
         /// The nearest offer the guest can pay for that `wanted` picks, with the walk there.
-        template<typename Pick> std::optional<Destination> nearest_offer(const PathNetwork& paths, NodeId at, const std::vector<Offer>& offers, const Wallet& wallet, const Pick& pick)
+        template<typename Pick> std::optional<Destination> nearest_offer(const PathNetwork* paths, NodeId at, const std::vector<Offer>* offers, const Wallet* wallet, const Pick& pick)
         {
             std::vector<entt::entity> wanted;
             std::vector<NodeId> entrances;
             units::Money dearest { };
-            for (const Offer& o : offers)
+            for (const Offer& o : *offers)
             {
-                if (o.price > wallet.cash || !pick(o))
+                if (o.price > wallet->cash || !pick(o))
                     continue;
                 wanted.push_back(o.entity);
                 entrances.push_back(o.entrance);
@@ -111,7 +111,7 @@ namespace rct3::simulation::guests
             if (wanted.empty())
                 return std::nullopt;
             // A ride there on the way only with what they would still have left for it.
-            auto found = paths.route_nearest(at, entrances, Walker::Guest, (wallet.cash - dearest).value);
+            auto found = paths->route_nearest(at, entrances, Walker::Guest, (wallet->cash - dearest).value);
             if (!found)
                 return std::nullopt;
             return Destination { .target = wanted[found->target], .walk = std::move(found->walk) };
@@ -137,7 +137,7 @@ namespace rct3::simulation::guests
             f32 souvenir_keen = 0;
         };
 
-        std::optional<Destination> choose(const PathNetwork& paths, NodeId at, const std::vector<Offer>& offers, const Needs& needs, const Mood& mood, const Wallet& wallet, Dice& dice, const Taste& taste, const NameCheats& cheats, const Chooser& guest)
+        std::optional<Destination> choose(const PathNetwork* paths, NodeId at, const std::vector<Offer>* offers, Needs needs, const Mood* mood, const Wallet* wallet, Dice* dice, Taste taste, NameCheats cheats, const Chooser* guest)
         {
             struct Want
             {
@@ -145,19 +145,19 @@ namespace rct3::simulation::guests
                 Product product;
                 bool cold = false; ///< Only something cold will do
             };
-            const f32 hot = mood.heat.value;
+            const f32 hot = mood->heat.value;
             std::array<Want, 8> wants { {
-                { guest.rained_on && mood.wet.value > 0 ? 1.0f : 0.0f, Product::Umbrella },
+                { guest->rained_on && mood->wet.value > 0 ? 1.0f : 0.0f, Product::Umbrella },
                 { needs.thirst.value, Product::Drink },
                 { needs.hunger.value, Product::Food },
                 { hot, Product::Drink, true },
                 { hot, Product::Food, true },
                 { needs.bladder.value, Product::Toilet },
-                { mood.nausea.value, Product::FirstAid },
-                { (wallet.cash.value < kTuning.facilities.low_cash.value || wallet.needs_cash) && wallet.bank.value > 0 ? 1.0f : 0.0f, Product::CashMachine },
+                { mood->nausea.value, Product::FirstAid },
+                { (wallet->cash.value < kTuning.facilities.low_cash.value || wallet->needs_cash) && wallet->bank.value > 0 ? 1.0f : 0.0f, Product::CashMachine },
             } };
             std::ranges::stable_sort(wants, std::greater { }, &Want::need);
-            const Serve suits = hot >= kTuning.needs.want.value || guest.temperature.value >= kTuning.weather.hot.value ? Serve::Cold : guest.temperature.value < kTuning.weather.cold.value ? Serve::Hot : Serve::Any;
+            const Serve suits = hot >= kTuning.needs.want.value || guest->temperature.value >= kTuning.weather.hot.value ? Serve::Cold : guest->temperature.value < kTuning.weather.cold.value ? Serve::Hot : Serve::Any;
             const Serve wrong = suits == Serve::Cold ? Serve::Hot : suits == Serve::Hot ? Serve::Cold : Serve::Any;
             // What suits the weather, else anything but what does not.
             enum class Fit : u8
@@ -182,29 +182,29 @@ namespace rct3::simulation::guests
                 if (auto found = shop(want.product, Fit::NotWrong))
                     return found;
                 // Only dearer ones than they can pay for: off for more cash first.
-                if (wallet.bank.value > 0 && std::ranges::any_of(offers, [&](const Offer& o) { return o.kind == AttractionKind::Shop && o.product == want.product && o.price > wallet.cash; }))
+                if (wallet->bank.value > 0 && std::ranges::any_of(*offers, [&](const Offer& o) { return o.kind == AttractionKind::Shop && o.product == want.product && o.price > wallet->cash; }))
                     if (auto found = shop(Product::CashMachine, Fit::NotWrong))
                         return found;
             }
             // A swim, when they wish for one enough for the weather.
-            if (needs.swim.value >= swim_wish_needed(guest.temperature.value))
+            if (needs.swim.value >= swim_wish_needed(guest->temperature.value))
                 if (auto found = nearest_offer(paths, at, offers, wallet, [](const Offer& o) { return o.kind == AttractionKind::Pool; }))
                     return found;
-            const bool maps_sold = std::ranges::any_of(offers, [](const Offer& o) { return o.product == Product::Map && o.kind == AttractionKind::Shop; });
-            if (!guest.with_map && maps_sold && random::chance(&dice.state, kTuning.surroundings.map_wish.value))
+            const bool maps_sold = std::ranges::any_of(*offers, [](const Offer& o) { return o.product == Product::Map && o.kind == AttractionKind::Shop; });
+            if (!guest->with_map && maps_sold && random::chance(&dice->state, kTuning.surroundings.map_wish.value))
                 if (auto found = shop(Product::Map, Fit::NotWrong))
                     return found;
-            const bool souvenirs_sold = std::ranges::any_of(offers, [](const Offer& o) { return o.product == Product::Souvenir && o.kind == AttractionKind::Shop; });
-            if (souvenirs_sold && wallet.cash.value >= kTuning.facilities.low_cash.value && random::chance(&dice.state, kSetOutForSouvenir.value * guest.souvenir_keen))
+            const bool souvenirs_sold = std::ranges::any_of(*offers, [](const Offer& o) { return o.product == Product::Souvenir && o.kind == AttractionKind::Shop; });
+            if (souvenirs_sold && wallet->cash.value >= kTuning.facilities.low_cash.value && random::chance(&dice->state, kSetOutForSouvenir.value * guest->souvenir_keen))
                 if (auto found = shop(Product::Souvenir, Fit::NotWrong))
                     return found;
-            const f64 ride_chance = std::min(1.0, kTuning.needs.ride_chance.value * (guest.with_map ? kTuning.surroundings.map_rides : 1));
-            if (mood.nausea.value >= kTuning.needs.max_nausea.value || !random::chance(&dice.state, ride_chance))
+            const f64 ride_chance = std::min(1.0, kTuning.needs.ride_chance.value * (guest->with_map ? kTuning.surroundings.map_rides : 1));
+            if (mood->nausea.value >= kTuning.needs.max_nausea.value || !random::chance(&dice->state, ride_chance))
                 return std::nullopt;
-            const f32 wildest = std::min(mood.tolerance.value + kTuning.sickness.wildest.value, taste.most.value) + guest.daring;
-            const f32 least_cover = guest.rained_on ? kTuning.weather.covered.value : 0;
-            const glm::vec3 here = paths.centre(at);
-            const f32 reach = (guest.with_map ? kTuning.choosing.map_reach : kTuning.choosing.reach) * paths.tile_size;
+            const f32 wildest = std::min(mood->tolerance.value + kTuning.sickness.wildest.value, taste.most.value) + guest->daring;
+            const f32 least_cover = guest->rained_on ? kTuning.weather.covered.value : 0;
+            const glm::vec3 here = paths->centre(at);
+            const f32 reach = (guest->with_map ? kTuning.choosing.map_reach : kTuning.choosing.reach) * paths->tile_size;
             // Any ride in reach that suits them and that they want enough, the likelier the more they want it, the
             // nearer it is and the shorter its queue.
             enum class Rides : u8
@@ -215,33 +215,33 @@ namespace rct3::simulation::guests
             const auto ride = [&](Rides rides) -> std::optional<Destination> {
                 std::vector<std::pair<const Offer*, f32>> weighed;
                 f32 total = 0;
-                for (const Offer& o : offers)
+                for (const Offer& o : *offers)
                 {
                     // An untested ride's intensity is not known yet, so it puts no one off; nor does a ride a cheat has
                     // them try whatever it is like.
                     const bool tried = o.tracked ? cheats.ride_all_tracked : cheats.ride_all_flat;
                     // A gallery is taken as a ride of no intensity, that suits those wanting a calm one.
                     const bool gallery = o.kind == AttractionKind::Gallery;
-                    if ((o.kind != AttractionKind::Ride && !gallery) || o.price > wallet.cash || (!o.untested && !tried && !gallery && (o.intensity > wildest || o.intensity < taste.least.value)) || (o.cover < least_cover && !tried) || (rides == Rides::Splashing && !o.splash))
+                    if ((o.kind != AttractionKind::Ride && !gallery) || o.price > wallet->cash || (!o.untested && !tried && !gallery && (o.intensity > wildest || o.intensity < taste.least.value)) || (o.cover < least_cover && !tried) || (rides == Rides::Splashing && !o.splash))
                         continue;
-                    if (o.no_children && (guest.child || (guest.children && !random::chance(&dice.state, kTuning.choosing.with_children.value))))
+                    if (o.no_children && (guest->child || (guest->children && !random::chance(&dice->state, kTuning.choosing.with_children.value))))
                         continue;
-                    const RideInMind in_mind { .excitement = { o.excitement }, .intensity = { o.intensity }, .nausea = { o.nausea }, .price = o.price, .worth = o.worth, .favourite = o.entity == guest.favourite, .just_been = o.entity == guest.last_ridden, .untested = o.untested };
-                    const f32 wants = tried ? std::max(ride_appeal(in_mind, taste, mood), kTuning.choosing.bar) : ride_appeal(in_mind, taste, mood);
-                    const f32 near = 1 - glm::distance(here, paths.centre(o.entrance)) / reach;
+                    const RideInMind in_mind { .excitement = { o.excitement }, .intensity = { o.intensity }, .nausea = { o.nausea }, .price = o.price, .worth = o.worth, .favourite = o.entity == guest->favourite, .just_been = o.entity == guest->last_ridden, .untested = o.untested };
+                    const f32 wants = tried ? std::max(ride_appeal(&in_mind, taste, &*mood), kTuning.choosing.bar) : ride_appeal(&in_mind, taste, &*mood);
+                    const f32 near = 1 - glm::distance(here, paths->centre(o.entrance)) / reach;
                     if (wants < kTuning.choosing.bar || near <= 0)
                         continue;
                     weighed.emplace_back(&o, ride_pull(wants, near, o.queued));
                     total += weighed.back().second;
                 }
-                f32 roll = static_cast<f32>(random::unit(&dice.state)) * total;
+                f32 roll = static_cast<f32>(random::unit(&dice->state)) * total;
                 for (const auto& [o, weight] : weighed)
                 {
                     roll -= weight;
                     if (roll > 0 && o != weighed.back().first)
                         continue;
                     // On the way only with what they would still have left for it.
-                    auto found = paths.route_nearest(at, std::span(&o->entrance, 1), Walker::Guest, (wallet.cash - o->price).value);
+                    auto found = paths->route_nearest(at, std::span(&o->entrance, 1), Walker::Guest, (wallet->cash - o->price).value);
                     if (!found)
                         return std::nullopt;
                     return Destination { .target = o->entity, .walk = std::move(found->walk) };
@@ -270,12 +270,12 @@ namespace rct3::simulation::guests
             usize place = 0;
             usize of = 1;
         };
-        PartyPlace place_in_party(const entt::registry& r, entt::entity guest)
+        PartyPlace place_in_party(const entt::registry* r, entt::entity guest)
         {
-            const auto* member = r.try_get<Member>(guest);
+            const auto* member = r->try_get<Member>(guest);
             if (member == nullptr)
                 return { };
-            const auto& members = r.get<Party>(member->party).members;
+            const auto& members = r->get<Party>(member->party).members;
             return { .place = static_cast<usize>(std::ranges::find(members, guest) - members.begin()), .of = members.size() };
         }
 
@@ -283,42 +283,42 @@ namespace rct3::simulation::guests
         /// the park, by night a family, in a storm anyone. Where they go, and the way there: out of the gate and
         /// on to the nearest spawn point, or the gate itself when no spawn point can be reached from it. A party
         /// goes by how done its members are on average. `cash_machine` is whether the park has one open.
-        std::optional<Destination> going_home(const entt::registry& r, const PathNetwork& paths, entt::entity guest, NodeId at, Dice& dice, bool night, bool storm, bool cash_machine, u64 tick)
+        std::optional<Destination> going_home(const entt::registry* r, const PathNetwork* paths, entt::entity guest, NodeId at, Dice* dice, bool night, bool storm, bool cash_machine, u64 tick)
         {
             // A guest of honour stays for their whole visit, then heads straight out.
-            const auto* vip = r.try_get<Vip>(guest);
+            const auto* vip = r->try_get<Vip>(guest);
             if (vip != nullptr && !vip->leaving)
                 return std::nullopt;
             const auto done = [&](entt::entity g) {
                 f64 chance = 0;
-                if (const auto* mood = r.try_get<Mood>(g))
+                if (const auto* mood = r->try_get<Mood>(g))
                     chance = mood->happiness.value < kTuning.leaving.fed_up.value ? kTuning.leaving.fed_up_leave.value : mood->energy.value < kTuning.leaving.worn_out.value && mood->happiness.value < kTuning.leaving.enjoying.value ? kTuning.leaving.worn_out_leave.value : 0;
                 // shortcut: guests from a save count their stay from when the park was loaded; read their saved
                 // time in the park once its unit is settled.
-                const f32 hours = static_cast<f32>(tick - r.get<Visitor>(g).arrived) * kTickSeconds / kSecondsPerHour;
+                const f32 hours = static_cast<f32>(tick - r->get<Visitor>(g).arrived) * kTickSeconds / kSecondsPerHour;
                 chance += hours > 2 * kTuning.leaving.long_stay_hours ? 2 * kTuning.leaving.long_stay.value : hours > kTuning.leaving.long_stay_hours ? kTuning.leaving.long_stay.value : 0;
-                if (const auto* wallet = r.try_get<Wallet>(g); wallet != nullptr && wallet->cash.value < kTuning.facilities.low_cash.value && (!cash_machine || wallet->bank.value <= 0))
+                if (const auto* wallet = r->try_get<Wallet>(g); wallet != nullptr && wallet->cash.value < kTuning.facilities.low_cash.value && (!cash_machine || wallet->bank.value <= 0))
                     chance += kTuning.leaving.broke.value;
                 return chance;
             };
             f64 fed_up = done(guest);
-            if (const auto* member = r.try_get<Member>(guest))
+            if (const auto* member = r->try_get<Member>(guest))
             {
-                const auto& members = r.get<Party>(member->party).members;
+                const auto& members = r->get<Party>(member->party).members;
                 fed_up = 0;
                 for (const entt::entity m : members)
                     fed_up += done(m);
                 fed_up /= static_cast<f64>(std::max<usize>(members.size(), 1));
             }
             const f64 chance = fed_up + (night && age_of(r, guest) != AgeGroup::Teen ? kTuning.leaving.night.value : 0) + (storm ? kTuning.leaving.storm.value : 0);
-            if (vip == nullptr && (chance == 0 || !random::chance(&dice.state, chance * kTuning.needs.idle.value)))
+            if (vip == nullptr && (chance == 0 || !random::chance(&dice->state, chance * kTuning.needs.idle.value)))
                 return std::nullopt;
-            if (const auto* member = r.try_get<Member>(guest); member != nullptr && (!r.get<Party>(member->party).away.empty() || std::ranges::any_of(r.get<Party>(member->party).members, [&](entt::entity m) { return m != guest && r.get<Errand>(m).kind != ErrandKind::Following; })))
+            if (const auto* member = r->try_get<Member>(guest); member != nullptr && (!r->get<Party>(member->party).away.empty() || std::ranges::any_of(r->get<Party>(member->party).members, [&](entt::entity m) { return m != guest && r->get<Errand>(m).kind != ErrandKind::Following; })))
                 return std::nullopt;
-            for (const auto [gate, at_gate] : r.view<const ParkGate>().each())
-                if (auto walk = paths.route(at, at_gate.node, Walker::Guest, r.get<Wallet>(guest).cash.value))
+            for (const auto [gate, at_gate] : r->view<const ParkGate>().each())
+                if (auto walk = paths->route(at, at_gate.node, Walker::Guest, r->get<Wallet>(guest).cash.value))
                 {
-                    if (auto off = way_off(&r, &paths, at_gate.node))
+                    if (auto off = way_off(r, paths, at_gate.node))
                     {
                         walk->append_range(off->walk);
                         return Destination { .target = off->target, .walk = std::move(*walk) };
@@ -331,7 +331,7 @@ namespace rct3::simulation::guests
 
     glm::vec2 party_slot(const entt::registry* r, entt::entity guest)
     {
-        const auto [place, of] = place_in_party(*r, guest);
+        const auto [place, of] = place_in_party(r, guest);
         return of > 1 ? ring_lane(place, of) : glm::vec2 { 0.0f };
     }
 
@@ -341,7 +341,7 @@ namespace rct3::simulation::guests
         // count each go.
         const auto* ridden = r->try_get<Ridden>(guest);
         const auto* held = r->try_get<Souvenirs>(guest);
-        return souvenir_keenness(age_of(*r, guest) == AgeGroup::Adult, r->get<Mood>(guest).happiness, ridden != nullptr ? ridden->rides.size() : 0, held != nullptr ? held->bought : u8 { 0 });
+        return souvenir_keenness(age_of(r, guest) == AgeGroup::Adult, r->get<Mood>(guest).happiness, ridden != nullptr ? ridden->rides.size() : 0, held != nullptr ? held->bought : u8 { 0 });
     }
 
     void link_stations(SimWorld* world)
@@ -383,10 +383,13 @@ namespace rct3::simulation::guests
                             passed += k != from && ahead(k) < along;
                         const f32 seconds = kTuning.transport.boarding.value + wait + lap * along / length + kTuning.transport.dwell.value * static_cast<f32>(passed);
                         // A station with no way in or out takes no one across.
-                        const std::optional<NodeId> in = entrance_of(r, e, from);
-                        const std::optional<NodeId> out = exit_of(r, e, to);
+                        const std::optional<NodeId> in = entrance_of(&r, e, from);
+                        const std::optional<NodeId> out = exit_of(&r, e, to);
                         if (in && out)
-                            world->paths.link({ .from = *in, .to = *out, .length = seconds * pace, .toll = ride_price(r, attraction), .owner = entt::to_integral(e) });
+                        {
+                            const PathLink across { .from = *in, .to = *out, .length = seconds * pace, .toll = ride_price(&r, &attraction), .owner = entt::to_integral(e) };
+                            world->paths.link(&across);
+                        }
                     }
                 }
             }
@@ -404,7 +407,7 @@ namespace rct3::simulation::guests
         std::vector<entt::entity> arrived(movers.size(), entt::null);
         // Of those come to a station to ride on across the park: the rest of their way, from its exit.
         std::vector<std::vector<NodeId>> crossing(movers.size());
-        const std::vector<Offer> on_offer = offers(r);
+        const std::vector<Offer> on_offer = offers(&r);
         // Footpath tiles under cover and in the shade, where guests go out of the rain or the sun.
         std::vector<NodeId> covers;
         std::vector<NodeId> shades;
@@ -468,13 +471,13 @@ namespace rct3::simulation::guests
                     f32 left = 0;
                     if (stride.from != stride.to)
                     {
-                        const f32 length = step_length(paths, stride);
+                        const f32 length = step_length(&paths, &stride);
                         stride.progress.value += length > 0 ? gait_pace(stride.speed, mood.energy, stride.gait).value * dt / length : 1;
                         left = (stride.progress.value - 1) * length;
                     }
                     if (stride.progress.value < 1)
                     {
-                        place(paths, stride, pose);
+                        place(&paths, &stride, &pose);
                         continue;
                     }
 
@@ -485,7 +488,7 @@ namespace rct3::simulation::guests
                     stride.progress.value = 0;
                     stride.fresh = true;
                     if (const auto* visitor = r.try_get<Visitor>(movers[i]))
-                        stride.gait = pick_gait(visitor->age, mood, needs, dice.state);
+                        stride.gait = pick_gait(visitor->age, &mood, needs, &dice.state);
                     stride.lane_from = stride.lane_to;
                     bool ringed = false;
 
@@ -506,7 +509,7 @@ namespace rct3::simulation::guests
                         // Waiting for the others: in a ring with them round the middle of the party's own tile.
                         if (stride.route.empty() && errand.kind == ErrandKind::Waiting)
                         {
-                            const auto [place, of] = place_in_party(r, movers[i]);
+                            const auto [place, of] = place_in_party(&r, movers[i]);
                             // Each party's ring turned its own way, so two parties a crowd leaves on one tile do
                             // not stand in each other's places. The golden angle keeps parties one after another
                             // far apart in turn.
@@ -546,13 +549,13 @@ namespace rct3::simulation::guests
                             // A party goes where its neediest member needs to; whoever is sickest decides on rides.
                             Needs want = needs;
                             Mood feel = mood;
-                            const bool child = age_of(r, movers[i]) == AgeGroup::Child;
+                            const bool child = age_of(&r, movers[i]) == AgeGroup::Child;
                             bool children = child;
                             if (const auto* member = r.try_get<Member>(movers[i]))
                             {
                                 for (const entt::entity m : r.get<Party>(member->party).members)
                                 {
-                                    children = children || age_of(r, m) == AgeGroup::Child;
+                                    children = children || age_of(&r, m) == AgeGroup::Child;
                                     const Needs& n = r.get<Needs>(m);
                                     want = { std::max(want.hunger.value, n.hunger.value), std::max(want.thirst.value, n.thirst.value), std::max(want.bladder.value, n.bladder.value), std::max(want.swim.value, n.swim.value) };
                                     feel.nausea.value = std::max(feel.nausea.value, r.get<Mood>(m).nausea.value);
@@ -563,24 +566,25 @@ namespace rct3::simulation::guests
                                 }
                             }
                             // Not more to eat or drink while still at what they have.
-                            if (munching(r, movers[i]))
+                            if (munching(&r, movers[i]))
                                 want.hunger.value = want.thirst.value = 0;
-                            auto goal = going_home(r, paths, movers[i], at, dice, night, weather.storm, cash_machine, world->tick);
+                            auto goal = going_home(&r, &paths, movers[i], at, &dice, night, weather.storm, cash_machine, world->tick);
                             const bool with_map = party_map(&r, movers[i]);
                             if (!goal)
-                                goal = choose(
-                                    paths, at, on_offer, want, feel, wallet, dice, taste_of(r, movers[i]), world->cheats,
-                                    {
-                                        .rained_on = weather.rain && !r.all_of<Umbrella>(movers[i]),
-                                        .daring = night && age_of(r, movers[i]) == AgeGroup::Teen ? kTuning.night.daring.value : 0,
-                                        .temperature = weather.temperature,
-                                        .with_map = with_map,
-                                        .last_ridden = r.all_of<Ridden>(movers[i]) ? r.get<Ridden>(movers[i]).last : entt::null,
-                                        .favourite = r.all_of<Favourite>(movers[i]) ? r.get<Favourite>(movers[i]).ride : entt::null,
-                                        .child = child,
-                                        .children = children,
-                                        .souvenir_keen = souvenir_keenness_of(&r, movers[i]),
-                                    });
+                            {
+                                const Chooser chooser {
+                                    .rained_on = weather.rain && !r.all_of<Umbrella>(movers[i]),
+                                    .daring = night && age_of(&r, movers[i]) == AgeGroup::Teen ? kTuning.night.daring.value : 0,
+                                    .temperature = weather.temperature,
+                                    .with_map = with_map,
+                                    .last_ridden = r.all_of<Ridden>(movers[i]) ? r.get<Ridden>(movers[i]).last : entt::null,
+                                    .favourite = r.all_of<Favourite>(movers[i]) ? r.get<Favourite>(movers[i]).ride : entt::null,
+                                    .child = child,
+                                    .children = children,
+                                    .souvenir_keen = souvenir_keenness_of(&r, movers[i]),
+                                };
+                                goal = choose(&paths, at, &on_offer, want, &feel, &wallet, &dice, taste_of(&r, movers[i]), world->cheats, &chooser);
+                            }
                             // Off to a ride: whoever holds the party's map looks at it, once every guest has
                             // stepped, as that may be another member.
                             if (goal && with_map && r.all_of<CycleRide>(goal->target))
@@ -632,7 +636,7 @@ namespace rct3::simulation::guests
                             stride.progress.value = 1;
                         }
                         else if (errand.kind == ErrandKind::Wandering)
-                            stride.to = wander(paths, at, came, dice, Walker::Guest);
+                            stride.to = wander(&paths, at, came, &dice, Walker::Guest);
                     }
 
                     // 5. The lane for the next step, then the rest of the tick's walk along it.
@@ -640,7 +644,7 @@ namespace rct3::simulation::guests
                         stride.lane_to = stride.lane_from;
                     else if (!ringed)
                     {
-                        stride.lane_to = new_lane(dice, stride.lane_from, party_slot(&r, movers[i]));
+                        stride.lane_to = new_lane(&dice, stride.lane_from, party_slot(&r, movers[i]));
                         // Turning on the next tile: across its inside corner, not out round its middle.
                         if (!stride.route.empty())
                         {
@@ -651,8 +655,8 @@ namespace rct3::simulation::guests
                                 stride.lane_to = glm::clamp(stride.lane_to + glm::normalize(inside) * kTuning.walking.corner_cut.value, -kLaneReach, kLaneReach);
                         }
                     }
-                    walk_on(paths, stride, left);
-                    place(paths, stride, pose);
+                    walk_on(&paths, &stride, left);
+                    place(&paths, &stride, &pose);
                 }
             });
             // In entity order, on one thread: these change guests other than the one stepped.

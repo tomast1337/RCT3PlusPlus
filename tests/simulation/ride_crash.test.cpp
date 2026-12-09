@@ -201,7 +201,7 @@ TEST_CASE("a guest on ground grown too steep slides down it along the ground, fa
     // The ground falls away along +x from just behind them, then levels out four units on.
     const f32 x0 = r.get<Pose>(g).position.x;
     r.ctx().insert_or_assign(WreckSurroundings { .ground = [x0](glm::vec2 p) { return -0.8f * std::clamp(p.x - x0 + 1, 0.0f, 5.0f); } });
-    REQUIRE(slide(park.world(), g));
+    REQUIRE(slide(&park.world(), g));
     REQUIRE(r.all_of<Dropped>(g));
     CHECK(r.get<Dropped>(g).sliding);
     CHECK_FALSE(r.any_of<Errand, Stride>(g));

@@ -59,17 +59,17 @@ namespace rct3::simulation
     /// Wears the fences of `map` by `dt`, the animals of `world` pushing on them, sends its mechanics to mend them and
     /// tells `messages` of fences broken and mended, pointing out where over `ground`. Returns whether the fence of any
     /// tile changed.
-    bool step_fence_wear(SimWorld& world, save::model::EnclosureMap& map, const AnimalGround& ground, Strengths strength, units::Seconds dt, park::ParkMessages& messages);
+    bool step_fence_wear(SimWorld* world, save::model::EnclosureMap* map, const AnimalGround* ground, Strengths strength, units::Seconds dt, park::ParkMessages* messages);
 
     /// A tile of enclosure `which` whose fence is broken: where its animals could get out. None while it is whole.
-    [[nodiscard]] std::optional<save::model::Tile> fence_gap(const save::model::EnclosureMap& map, i32 which);
+    [[nodiscard]] std::optional<save::model::Tile> fence_gap(const save::model::EnclosureMap* map, i32 which);
 
     /// Knocks the fence of a tile of enclosure `which` picked with `dice` one step worse: damaged, or broken once
     /// damaged. Returns the tile; none when the enclosure has no straight panels left to wear.
-    std::optional<save::model::Tile> knock_fence(save::model::EnclosureMap& map, i32 which, random::RandomState& dice);
+    std::optional<save::model::Tile> knock_fence(save::model::EnclosureMap* map, i32 which, random::RandomState* dice);
 
     /// Knocks the fences of `map` `count` times, each time those of an enclosure picked at random. Returns how many
     /// knocks found a panel to wear.
-    usize knock_fences(SimWorld& world, save::model::EnclosureMap& map, usize count);
+    usize knock_fences(SimWorld* world, save::model::EnclosureMap* map, usize count);
 
 } // namespace rct3::simulation

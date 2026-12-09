@@ -97,7 +97,7 @@ namespace rct3::scene::park::frame
 
     ui::screens::management::ManagementFacts management_facts(const ParkScene* scene)
     {
-        const auto broken = simulation::replacement(scene->sim, [&](u64 object) { return replace_price(scene->objects, &scene->models, object); });
+        const auto broken = simulation::replacement(&scene->sim, [&](u64 object) { return replace_price(scene->objects, &scene->models, object); });
         return {
             .park = &scene->park_model,
             .state = &scene->park,
@@ -173,13 +173,13 @@ namespace rct3::scene::park::frame
             std::ofstream out(path, std::ios::binary | std::ios::trunc);
             out << ui::screens::management::ledger_csv(&facts, &*assets->strings);
             if (folder && out)
-                simulation::park::post(scene->park.messages, { .text_key = "Rct3pp_Finance_Exported", .subject_name = path.string() });
+                simulation::park::post(&scene->park.messages, { .text_key = "Rct3pp_Finance_Exported", .subject_name = path.string() });
             else
                 logging::logger("ui").warning("ledger: writing {} failed", folder ? path.string() : folder.error());
         }
         // A worker hired is handed to the pointer once the park takes them on (show_changed_people).
         if (asks.staff.hire)
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::HireStaff { .kind = *asks.staff.hire });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::HireStaff { .kind = *asks.staff.hire });
         // The staff window names workers by their place in the park's staff; the scene by the person shown.
         const auto shown_worker = [&](usize staff) -> std::optional<usize> {
             const auto p = std::ranges::find_if(scene->shown_people, [&](const ShownPerson& p) { return p.staff && p.saved == staff; });
@@ -202,7 +202,7 @@ namespace rct3::scene::park::frame
         {
             const usize who = *shown_worker(change->staff);
             if (change->what.id == ui::screens::info::person_control(ui::screens::info::PersonControl::Sack))
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::FireStaff { .worker = scene->people.staff.at(change->staff).person.id });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::FireStaff { .worker = scene->people.staff.at(change->staff).person.id });
             else
             {
                 // The info panel's changes go to the worker it shows; this one is shown for the change alone,
@@ -219,12 +219,12 @@ namespace rct3::scene::park::frame
         for (const ui::screens::management::ManagementRow& r : asks.listed)
         {
             if (r.kind == ui::screens::management::ManagementRow::Kind::Ride && r.index < scene->rides.rides.size())
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetAttractionState { .attraction = scene->rides.rides[r.index].base.id, .state = *asks.state_all, .tell = false });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetAttractionState { .attraction = scene->rides.rides[r.index].base.id, .state = *asks.state_all, .tell = false });
             else if (r.kind == ui::screens::management::ManagementRow::Kind::Stall && r.index < scene->rides.stalls.size())
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetAttractionState { .attraction = scene->rides.stalls[r.index].base.id, .state = *asks.state_all, .tell = false });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetAttractionState { .attraction = scene->rides.stalls[r.index].base.id, .state = *asks.state_all, .tell = false });
         }
         if (asks.park_open)
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::OpenPark { .open = *asks.park_open });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::OpenPark { .open = *asks.park_open });
         // Each press goes to the next entrance, round to the first.
         if (asks.centre_entrance)
         {
@@ -243,22 +243,22 @@ namespace rct3::scene::park::frame
         if (asks.buy_land || asks.buy_rights)
             buy_land_tool(scene, asks.buy_rights ? rct3::park::LandBuy::Rights : rct3::park::LandBuy::Land, assets);
         if (asks.borrow)
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::LoanStep { .move = *asks.borrow ? simulation::park::LoanMove::Borrow : simulation::park::LoanMove::Repay });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::LoanStep { .move = *asks.borrow ? simulation::park::LoanMove::Borrow : simulation::park::LoanMove::Repay });
         if (asks.loan)
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetLoan { .to = *asks.loan });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetLoan { .to = *asks.loan });
         if (asks.research_budget)
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetResearchBudget { .per_month = *asks.research_budget });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetResearchBudget { .per_month = *asks.research_budget });
         if (asks.campaign_kind)
             scene->campaign.kind = *asks.campaign_kind;
         if (asks.start_campaign)
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::StartCampaign { .order = *asks.start_campaign });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::StartCampaign { .order = *asks.start_campaign });
         if (asks.research_focus)
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::FocusResearch { .item = *asks.research_focus });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::FocusResearch { .item = *asks.research_focus });
         if (const auto& p = asks.research_priority)
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetResearchPriority { .area = p->first, .weight = p->second });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetResearchPriority { .area = p->first, .weight = p->second });
         // Every broken path item back new at once, at the full price of each: the dear way, a handyman's the free one.
         if (asks.replace_broken && facts.broken_items > 0)
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::ReplaceBrokenItems { });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::ReplaceBrokenItems { });
     }
 
 } // namespace rct3::scene::park::frame

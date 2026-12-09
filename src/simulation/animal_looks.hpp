@@ -126,16 +126,16 @@ namespace rct3::simulation
     };
 
     /// The thought a guest has looking at `animal`, by `dice`; none when nothing about it strikes them.
-    [[nodiscard]] std::optional<ThoughtKind> animal_thought(const entt::registry& r, entt::entity animal, const AnimalSight& sight, random::RandomState& dice);
+    [[nodiscard]] std::optional<ThoughtKind> animal_thought(const entt::registry* r, entt::entity animal, AnimalSight sight, random::RandomState* dice);
 
     /// Guest `guest` looks at animal `animal`, with the chances `look` gives, at `now` into the run. Returns whether
     /// they adopted it.
-    bool look_at_animal(entt::registry& r, entt::entity guest, entt::entity animal, const Look& look, f32 now);
+    bool look_at_animal(entt::registry* r, entt::entity guest, entt::entity animal, const Look* look, f32 now);
 
     /// The nearest animal out of its crate a guest at `at` sees, if any is within the sight of kAnimalLookRates.
-    [[nodiscard]] std::optional<entt::entity> animal_in_sight(const entt::registry& r, glm::vec3 at);
+    [[nodiscard]] std::optional<entt::entity> animal_in_sight(const entt::registry* r, glm::vec3 at);
 
     /// A month of adoption for each animal as it comes round: adopters pay, or quit over a raised fee.
-    void step_adoptions(SimWorld& world, units::Seconds dt);
+    void step_adoptions(SimWorld* world, units::Seconds dt);
 
 } // namespace rct3::simulation

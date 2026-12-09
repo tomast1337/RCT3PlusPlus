@@ -691,7 +691,7 @@ TEST_CASE("the finances show what the park and the company are worth now")
     state.cash = units::Money { 42000 };
     state.loan = units::Money { 20000 };
     state.guests = 3;
-    const units::Money worth = simulation::park::park_value(3, rides);
+    const units::Money worth = simulation::park::park_value(3, &rides);
     const ManagementFacts management_facts { .park = &park, .state = &state, .rides = &rides };
     const ManagementPage page = management_page(ManagementTopic::Finances, 0, &management_facts, &s, &kUnits);
     CHECK(value_of(page, u"Park value:") == money(worth.value));

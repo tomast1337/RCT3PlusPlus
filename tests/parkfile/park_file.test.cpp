@@ -231,7 +231,8 @@ TEST_CASE("a park read back keeps each storage's order, the destroyed entities a
     r.destroy(made[2]);
     r.destroy(made[1]);
     r.ctx().emplace<simulation::Turnstile>().in[1] = 7;
-    world.paths.link({ .from = simulation::NodeId { 3 }, .to = simulation::NodeId { 8 }, .length = 2.5f, .toll = { 150 }, .owner = 4 });
+    const simulation::PathLink path_link { .from = simulation::NodeId { 3 }, .to = simulation::NodeId { 8 }, .length = 2.5f, .toll = { 150 }, .owner = 4 };
+    world.paths.link(&path_link);
 
     auto read = parkfile::read_park_file(parkfile::write_park_file(&world));
     REQUIRE_MESSAGE(read, read.error());
@@ -243,7 +244,7 @@ TEST_CASE("a park read back keeps each storage's order, the destroyed entities a
     CHECK(read->registry.ctx().get<simulation::Turnstile>().in[1] == 7);
     REQUIRE(read->paths.link_between(simulation::NodeId { 3 }, simulation::NodeId { 8 }));
     CHECK(read->paths.link_between(simulation::NodeId { 3 }, simulation::NodeId { 8 })->toll.value == 150);
-    CHECK(simulation::fingerprint(*read) == simulation::fingerprint(world));
+    CHECK(simulation::fingerprint(&*read) == simulation::fingerprint(&world));
     // The same entities come next, recycled and then new.
     for (i32 i = 0; i < 3; ++i)
         CHECK(read->registry.create() == r.create());
@@ -266,19 +267,20 @@ TEST_CASE("a park saved mid-run and read back goes on as the run never saved")
         {
             const entt::entity leader = park.guest({ i % 10, 0 }, { .thirst = 0.6f, .hunger = 0.5f });
             park.world().registry.emplace<simulation::ParkMap>(leader);
-            park.party({ leader, park.guest({ i % 10, 0 }), park.guest({ i % 10, 0 }) });
+            const auto vector_2 = std::vector<entt::entity> { leader, park.guest({ i % 10, 0 }), park.guest({ i % 10, 0 }) };
+            park.party(&vector_2);
         }
         for (usize i = 0; i < legs.size(); ++i)
         {
             if (i > 0)
             {
-                CHECK(simulation::untagged_components(park.world().registry).empty());
+                CHECK(simulation::untagged_components(&park.world().registry).empty());
                 const auto read = parkfile::read_park_file(parkfile::write_park_file(&park.world()), &park.world());
                 REQUIRE_MESSAGE(read, read.error());
             }
             park.run(legs[i]);
         }
-        return simulation::fingerprint(park.world());
+        return simulation::fingerprint(&park.world());
     };
     const u64 unbroken = run(std::array { 2400U });
     CHECK(run(std::array { 240U, 960U, 1200U }) == unbroken);

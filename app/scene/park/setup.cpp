@@ -604,8 +604,8 @@ namespace rct3::scene::park
                 const auto model = scene->models.find(rct3::park::object::model_ref(&o));
                 return model != scene->models.end() ? &model->second : nullptr;
             };
-            const glm::mat4 in = rct3::park::object::placed_transform(&*entrance, model_of(*entrance), &scene->grid, scene->fitted);
-            const glm::mat4 out = rct3::park::object::placed_transform(&*exit, model_of(*exit), &scene->grid, scene->fitted);
+            const glm::mat4 in = rct3::park::object::placed_transform(&*entrance, model_of(*entrance), &scene->grid, &scene->fitted);
+            const glm::mat4 out = rct3::park::object::placed_transform(&*exit, model_of(*exit), &scene->grid, &scene->fitted);
             rct3::park::ride::RideWays ways = ways_of(in, out);
             ways.ticket = glm::vec3(in * glm::vec4(kTicketSpot, 0, 0, 1));
             ways.ticket_heading = std::atan2(in[0].x, in[0].z);
@@ -703,7 +703,7 @@ namespace rct3::scene::park
             if (model != scene->models.end() && !model->second.seat_places.empty())
             {
                 scene->ride_seats[entity] = save::model::PlacedObjectIndex { k };
-                const glm::mat4 placed = rct3::park::object::placed_transform(&scene->objects[k], &model->second, &scene->grid, scene->fitted);
+                const glm::mat4 placed = rct3::park::object::placed_transform(&scene->objects[k], &model->second, &scene->grid, &scene->fitted);
                 walk_ride(device, scene, entity, &ride, [&](const glm::mat4& entrance, const glm::mat4& exit) {
                     std::vector<glm::vec3> seats;
                     for (const glm::mat4& seat : model->second.seat_places)
@@ -965,7 +965,7 @@ namespace rct3::scene::park
                     }
                     ++design;
                 }
-                const units::Mass mass = simulation::train_mass(kind, ride.trains.front());
+                const units::Mass mass = simulation::train_mass(&kind, &ride.trains.front());
                 for (simulation::Coaster& train : fleet->trains)
                 {
                     fit_car(&train, &model->second, mass, ride_index.value < scene->track_rules.size() ? &scene->track_rules[ride_index.value] : nullptr);
@@ -1038,7 +1038,7 @@ namespace rct3::scene::park
             return;
         ParkScene::BonedRide& boned = scene->boned_rides.emplace_back();
         boned.object = object;
-        boned.placed = rct3::park::object::placed_transform(&scene->objects[k], &model->second, &scene->grid, scene->fitted);
+        boned.placed = rct3::park::object::placed_transform(&scene->objects[k], &model->second, &scene->grid, &scene->fitted);
         auto [meshes, bones] = rct3::park::boned_meshes(&scene->objects[k], &model->second, &scene->grid);
         boned.mesh = std::move(meshes);
         boned.bones = std::move(bones);
@@ -1066,16 +1066,16 @@ namespace rct3::scene::park
                 std::unordered_set<save::model::PeopleObjectId> person_ids;
                 for (save::model::Staff& s : scene->people.staff)
                     if (s.person.id == 0 || !person_ids.insert(s.person.id).second)
-                        person_ids.insert(s.person.id = simulation::actions::new_person_id(scene->people));
+                        person_ids.insert(s.person.id = simulation::actions::new_person_id(&scene->people));
                 for (save::model::Guest& g : scene->people.guests)
                     if (g.person.id == 0 || !person_ids.insert(g.person.id).second)
-                        person_ids.insert(g.person.id = simulation::actions::new_person_id(scene->people));
+                        person_ids.insert(g.person.id = simulation::actions::new_person_id(&scene->people));
                 load_people_models(device, scene, install, seed);
                 load_zoo_animals(scene, install);
                 load_wild_birds(device, scene, install);
                 profiling::section("Simulation", [&] {
                     scene->sim.ratings = *ratings;
-                    simulation::import_paths(scene->sim, world->paths, scene->grid);
+                    simulation::import_paths(&scene->sim, world->paths, &scene->grid);
                     // The saved ones by their place in scene.people, null for those not drawn.
                     const auto by_look = [](usize count, std::span<const entt::entity> placed, const auto& records) {
                         std::vector<entt::entity> out(count, entt::null);
@@ -1087,10 +1087,10 @@ namespace rct3::scene::park
                         return out;
                     };
                     const auto placed = kept != nullptr ? parkfile::place_guests(&scene->sim, kept) : std::vector<entt::entity> { };
-                    auto guests = kept != nullptr ? by_look(scene->people.guests.size(), placed, kept->guests) : simulation::import_guests(scene->sim, scene->people);
-                    simulation::import_stalls(scene->sim, scene->rides, scene->carried);
-                    simulation::import_pools(scene->sim, scene->pools, scene->scenery_pool_extras);
-                    const auto timings = simulation::flat_ride_timings(scene->rides, scene->objects, [&](const save::model::PlacedObject& o) -> const rct3::park::object::ObjectModel* {
+                    auto guests = kept != nullptr ? by_look(scene->people.guests.size(), placed, kept->guests) : simulation::import_guests(&scene->sim, &scene->people);
+                    simulation::import_stalls(&scene->sim, &scene->rides, &scene->carried);
+                    simulation::import_pools(&scene->sim, &scene->pools, scene->scenery_pool_extras);
+                    const auto timings = simulation::flat_ride_timings(&scene->rides, scene->objects, [&](const save::model::PlacedObject& o) -> const rct3::park::object::ObjectModel* {
                         const auto found = scene->models.find(rct3::park::object::model_ref(&o));
                         return found != scene->models.end() ? &found->second : nullptr;
                     });
@@ -1114,33 +1114,34 @@ namespace rct3::scene::park
                     {
                         if (auto course = rct3::park::track::track_course(&scene->rides.rides[i], scene->objects, &scene->models, &scene->grid, &scene->fitted, shape_of))
                         {
-                            coasters[i] = simulation::coaster_of(*course, scene->rides.rides[i]);
+                            coasters[i] = simulation::coaster_of(&*course, &scene->rides.rides[i]);
                             scene->courses[i] = std::move(*course);
                         }
                     }
-                    const auto guests_room = simulation::ride_guests(scene->rides, [&](std::string_view path) { return install->find(path); });
-                    scene->ride_entities = simulation::import_rides(scene->sim, scene->rides, timings, coasters, guests_room);
+                    const auto guests_room = simulation::ride_guests(&scene->rides, [&](std::string_view path) { return install->find(path); });
+                    scene->ride_entities = simulation::import_rides(&scene->sim, &scene->rides, timings, coasters, guests_room);
                     for (usize i = 0; i < scene->ride_entities.size(); ++i)
                         if (scene->ride_entities[i] == entt::null && scene->courses[i])
                         {
-                            scene->ride_entities[i] = simulation::import_climb_slide(scene->sim, scene->rides.rides[i], *scene->courses[i]);
+                            scene->ride_entities[i] = simulation::import_climb_slide(&scene->sim, &scene->rides.rides[i], &(*scene->courses[i]));
                             if (scene->ride_entities[i] == entt::null)
-                                scene->ride_entities[i] = simulation::import_walk_through(scene->sim, scene->rides.rides[i], *scene->courses[i], guests_room[i]);
+                                scene->ride_entities[i] = simulation::import_walk_through(&scene->sim, &scene->rides.rides[i], &(*scene->courses[i]), guests_room[i]);
                         }
-                    for (usize i = 0; const auto seating : simulation::ride_seatings(scene->rides, [&](std::string_view path) { return install->find(path); }))
+                    for (usize i = 0; const auto seating : simulation::ride_seatings(&scene->rides, [&](std::string_view path) { return install->find(path); }))
                         if (const entt::entity e = scene->ride_entities[i++]; seating && e != entt::null)
                             scene->ride_seatings[e] = static_cast<u8>(*seating);
-                    simulation::bar_children(scene->sim, scene->ride_entities, simulation::ride_flags(scene->rides, [&](std::string_view path) { return install->find(path); }));
-                    for (const auto kind : simulation::ride_kinds(scene->rides, [&](std::string_view path) { return install->find(path); }))
+                    simulation::bar_children(&scene->sim, scene->ride_entities, simulation::ride_flags(&scene->rides, [&](std::string_view path) { return install->find(path); }));
+                    for (const auto kind : simulation::ride_kinds(&scene->rides, [&](std::string_view path) { return install->find(path); }))
                         scene->ride_groups.push_back(kind ? simulation::ride_group(*kind) : simulation::RideGroup::Other);
-                    simulation::import_boats(scene->sim, scene->rides, scene->ride_entities, scene->courses, scene->grid, world->water.bodies, track::boat_obstacles(scene));
+                    const auto solid_tiles = track::boat_obstacles(scene);
+                    simulation::import_boats(&scene->sim, &scene->rides, scene->ride_entities, scene->courses, &scene->grid, world->water.bodies, &solid_tiles);
                     // Each kind of boat handles as its train sets it.
                     for (usize k = 0; k < scene->cars.size(); ++k)
                         if (const usize ride = scene->car_spots[k].ride.value; ride < scene->ride_entities.size() && scene->ride_entities[ride] != entt::null)
                             if (auto* boats = scene->sim.registry.try_get<simulation::Boats>(scene->ride_entities[ride]))
                                 if (const auto model = scene->models.find(rct3::park::object::model_ref(&scene->cars[k])); model != scene->models.end() && model->second.boat_handling.turn_most > 0)
                                     boats->handling = model->second.boat_handling;
-                    simulation::link_stations(scene->sim, scene->ride_entities, scene->courses, scene->grid);
+                    simulation::link_stations(&scene->sim, scene->ride_entities, scene->courses, &scene->grid);
                     for (const save::model::RideShow& show : scene->shows)
                         stage_show(scene, &show);
                     // Each kind's rules read once, before their trains are boarded, however many of its rides the park has.
@@ -1168,7 +1169,7 @@ namespace rct3::scene::park
                         else
                             board_tracked_ride(device, scene, install, ride);
                     }
-                    simulation::start_guests(scene->sim);
+                    simulation::start_guests(&scene->sim);
                     if (kept != nullptr)
                     {
                         parkfile::place_guest_dice(&scene->sim, kept, placed);
@@ -1179,15 +1180,15 @@ namespace rct3::scene::park
                     }
                     else
                     {
-                        simulation::keep_saved_queue_order(scene->sim, scene->people, guests, scene->rides, scene->ride_entities);
-                        simulation::board_saved_riders(scene->sim, scene->people, guests, scene->rides, scene->ride_entities);
-                        simulation::resume_saved_swimmers(scene->sim, scene->people, guests);
-                        simulation::import_parties(scene->sim, scene->people, guests);
+                        simulation::keep_saved_queue_order(&scene->sim, &scene->people, guests, &scene->rides, scene->ride_entities);
+                        simulation::board_saved_riders(&scene->sim, &scene->people, guests, &scene->rides, scene->ride_entities);
+                        simulation::resume_saved_swimmers(&scene->sim, &scene->people, guests);
+                        simulation::import_parties(&scene->sim, &scene->people, guests);
                     }
                     if (*saved && (*saved)->litter)
                         parkfile::place_litter(&scene->sim, *(*saved)->litter);
                     else
-                        simulation::import_litter(scene->sim, scene->people, scene->park.time);
+                        simulation::import_litter(&scene->sim, &scene->people, scene->park.time);
                     // The benches the game's park lists, and those placed in ours, which it does not.
                     // Each seats as many as its model has seats for.
                     std::vector<u64> benches = world->benches;
@@ -1201,8 +1202,8 @@ namespace rct3::scene::park
                         if (!std::ranges::contains(benches, o.id))
                             benches.push_back(o.id);
                     }
-                    simulation::import_path_items(scene->sim, scene->objects, scene->bins, benches, scene->signs);
-                    simulation::import_flower_beds(scene->sim, scene->objects, *saved && !(*saved)->flower_beds.empty() ? (*saved)->flower_beds : world->flower_beds, [&](const save::model::PlacedObject& o) {
+                    simulation::import_path_items(&scene->sim, scene->objects, scene->bins, benches, scene->signs);
+                    simulation::import_flower_beds(&scene->sim, scene->objects, *saved && !(*saved)->flower_beds.empty() ? (*saved)->flower_beds : world->flower_beds, [&](const save::model::PlacedObject& o) {
                         const auto model = scene->models.find(rct3::park::object::model_ref(&o));
                         return model != scene->models.end() ? model->second.water_capacity : std::nullopt;
                     });
@@ -1215,41 +1216,41 @@ namespace rct3::scene::park
                     }
                     for (const save::model::PlacedObject& o : scene->objects)
                         if (const auto wall = rct3::park::edge_wall(&o, &scene->models, &scene->grid))
-                            simulation::set_wall(scene->sim, *wall, true);
-                    simulation::import_cover(scene->sim, [&](std::span<const glm::vec3> points) { return rct3::park::overheads(points, scene->objects, &scene->models, &scene->grid, &scene->fitted); });
-                    simulation::import_facilities(scene->sim, scene->rides, [&](const save::model::Ride& ride) -> std::optional<u32> {
+                            simulation::set_wall(&scene->sim, &*wall, true);
+                    simulation::import_cover(&scene->sim, [&](std::span<const glm::vec3> points) { return rct3::park::overheads(points, scene->objects, &scene->models, &scene->grid, &scene->fitted); });
+                    simulation::import_facilities(&scene->sim, &scene->rides, [&](const save::model::Ride& ride) -> std::optional<u32> {
                         const auto file = install->find(std::format("{}.common.ovl", ride.base.overlay_path));
                         return file ? rct3::park::special_attraction_kind(&*file, std::string_view(ride.base.symbol).substr(0, ride.base.symbol.find(':'))) : std::nullopt;
                     });
-                    simulation::import_galleries(scene->sim, scene->rides, scene->enclosures);
-                    simulation::import_sights(scene->sim, scene->objects, [&](const save::model::PlacedObject& o) -> std::optional<simulation::PathItemKind> {
+                    simulation::import_galleries(&scene->sim, &scene->rides, &scene->enclosures);
+                    simulation::import_sights(&scene->sim, scene->objects, [&](const save::model::PlacedObject& o) -> std::optional<simulation::PathItemKind> {
                         const auto model = scene->models.find(rct3::park::object::model_ref(&o));
                         return model == scene->models.end() ? std::nullopt : simulation::sight_of(model->second.category, model->second.feature);
                     });
-                    simulation::import_scenery(scene->sim, scene->objects, [&](const save::model::PlacedObject& o) {
+                    simulation::import_scenery(&scene->sim, scene->objects, [&](const save::model::PlacedObject& o) {
                         const auto model = scene->models.find(rct3::park::object::model_ref(&o));
                         return model == scene->models.end() ? 0.0f : simulation::scenery_weight(model->second.category, model->second.feature);
                     });
-                    simulation::import_gate(scene->sim, scene->objects, [&](const save::model::PlacedObject& o) -> std::optional<std::array<i32, 2>> {
+                    simulation::import_gate(&scene->sim, scene->objects, [&](const save::model::PlacedObject& o) -> std::optional<std::array<i32, 2>> {
                         const auto model = scene->models.find(rct3::park::object::model_ref(&o));
                         if (model == scene->models.end() || model->second.category != std::to_underlying(rct3::park::ItemCategory::ParkEntrance))
                             return std::nullopt;
                         return model->second.squares;
                     });
-                    simulation::keep_staff_in(scene->sim, scene->grid);
+                    simulation::keep_staff_in(&scene->sim, &scene->grid);
                     for (auto [e, gate] : scene->sim.registry.view<simulation::ParkGate>().each())
                         gate.closed = *park_model && (*park_model)->has_park && !(*park_model)->park.flags.has(save::model::ParkFlag::Open);
                     if (*park_model && (*park_model)->group_mix)
-                        simulation::import_party_mix(scene->sim, *(*park_model)->group_mix);
+                        simulation::import_party_mix(&scene->sim, &(*(*park_model)->group_mix));
                     const auto placed_staff = kept != nullptr ? parkfile::place_staff(&scene->sim, kept) : std::vector<entt::entity> { };
-                    auto staff = kept != nullptr ? by_look(scene->people.staff.size(), placed_staff, kept->staff) : simulation::import_staff(scene->sim, scene->people);
+                    auto staff = kept != nullptr ? by_look(scene->people.staff.size(), placed_staff, kept->staff) : simulation::import_staff(&scene->sim, &scene->people);
                     if (kept == nullptr)
                     {
                         std::vector<u64> displays;
                         std::ranges::transform(scene->fireworks.displays, std::back_inserter(displays), &particles::Display::object);
-                        simulation::resume_saved_uses(scene->sim, scene->people, guests, staff, world->use_points, scene->carried, displays);
+                        simulation::resume_saved_uses(&scene->sim, &scene->people, guests, staff, world->use_points, &scene->carried, displays);
                     }
-                    simulation::import_passport_rules(scene->sim, scene->people, world->use_points, scene->carried);
+                    simulation::import_passport_rules(&scene->sim, &scene->people, world->use_points, &scene->carried);
                     if (kept != nullptr && kept->passport)
                         scene->sim.registry.ctx().insert_or_assign(*kept->passport);
                     // The animals as our save kept them, else as the original park did.
@@ -1295,7 +1296,7 @@ namespace rct3::scene::park
                         for (usize i = 0; kept == nullptr && i < scene->people.staff.size() && i < staff.size(); ++i)
                             if (const auto* work = std::get_if<save::model::KeeperWork>(&scene->people.staff[i].work); work != nullptr && staff[i] != entt::null)
                                 keepers.emplace_back(staff[i], work->enclosure_id);
-                        simulation::import_animal_houses(scene->sim, houses, keepers);
+                        simulation::import_animal_houses(&scene->sim, houses, keepers);
                         // Each house's kind is its symbol, and its keepers fetch their tools from its hut.
                         for (const auto [e, house] : scene->sim.registry.view<const simulation::AnimalHouse>().each())
                         {
@@ -1306,8 +1307,8 @@ namespace rct3::scene::park
                                 care.hut = tile_point(&g, { hut->col, hut->row });
                             scene->sim.registry.emplace<simulation::HouseCare>(e, std::move(care));
                         }
-                        simulation::import_animals(scene->sim, scene->people.zoo_animals, enclosure_at, [&](const save::model::ZooAnimal& z) { return ui::saved_animal_name(strings, &z); }, *park_model ? (*park_model)->clock.time : 0.0f, scene->people.guests, guests);
-                        simulation::import_dung(scene->sim, scene->people.litter, enclosure_at);
+                        simulation::import_animals(&scene->sim, scene->people.zoo_animals, enclosure_at, [&](const save::model::ZooAnimal& z) { return ui::saved_animal_name(strings, &z); }, *park_model ? (*park_model)->clock.time : 0.0f, scene->people.guests, guests);
+                        simulation::import_dung(&scene->sim, scene->people.litter, enclosure_at);
                     }
                     if (!scene->sim.registry.view<const simulation::Animal>().empty())
                     {
@@ -1401,7 +1402,7 @@ namespace rct3::scene::park
                         if (!p.staff && p.saved < guests.size() && guests[p.saved] != entt::null && scene->sim.registry.all_of<simulation::Stride>(guests[p.saved]))
                         {
                             p.guest = guests[p.saved];
-                            p.swimwear = simulation::in_swimwear(scene->sim.registry, p.guest); // As the simulation has them, not as saved
+                            p.swimwear = simulation::in_swimwear(&scene->sim.registry, p.guest); // As the simulation has them, not as saved
                         }
                         // A vendor stands in their booth as saved, serving the riders handing over their tickets, and a
                         // lifeguard sits in their chair.
@@ -1787,7 +1788,7 @@ namespace rct3::scene::park
             {
                 scene.off_map_stream = random::stream(seed, random::RandomStream::Scenery);
                 // The park's own list where it has one; grown round its trees where not.
-                const rct3::park::LandRings land = rct3::park::land_rings(&scene.grid, scene.footpaths.water);
+                const rct3::park::LandRings land = rct3::park::land_rings(&scene.grid, &scene.footpaths.water);
                 std::vector<save::model::PlacedObject> trees = world->skirt_trees.empty() ? rct3::park::off_map_trees(scene.objects, 0, &scene.models, &scene.grid, &land, &*scene.off_map_stream) : rct3::park::listed_off_map_trees(world->skirt_trees, scene.objects, &scene.models, &scene.grid, &land);
                 log.info("{} trees beyond the edge", trees.size());
                 scene.objects.insert(scene.objects.end(), std::make_move_iterator(trees.begin()), std::make_move_iterator(trees.end()));
@@ -1810,7 +1811,7 @@ namespace rct3::scene::park
             scene.level_scales = level_scales(options);
             place_objects(&scene);
             std::ranges::transform(scene.places.transforms, std::back_inserter(scene.anchors), [](const glm::mat4& m) { return glm::vec3(m[3]); });
-            scene.lamps = rct3::park::object::object_lamps(scene.objects, &scene.models, &scene.grid, scene.fitted, scene.places.transforms, scene.places.models);
+            scene.lamps = rct3::park::object::object_lamps(scene.objects, &scene.models, &scene.grid, &scene.fitted, scene.places.transforms, scene.places.models);
             log.info("{} lamps", scene.lamps.size());
             load_park_particles(device, &scene.particles, &install->root(), random::stream(seed, random::RandomStream::Particles));
             load_park_rain(device, &scene.rain, install);
@@ -1824,7 +1825,7 @@ namespace rct3::scene::park
             const auto styles = config::read_text_file(&genre_list);
             scene.tune_labels = audio::order_by_style(&scene.tunes, styles && *styles ? **styles : std::string { });
             load_park_fireworks(device, &scene, &*file, saved && saved->displays ? std::optional<std::span<const particles::DisplayState>>(*saved->displays) : std::nullopt);
-            show_park_particles(&scene.particles, rct3::park::object::object_effects(scene.objects, &scene.models, &scene.grid, scene.fitted, scene.places.transforms, scene.places.models));
+            show_park_particles(&scene.particles, rct3::park::object::object_effects(scene.objects, &scene.models, &scene.grid, &scene.fitted, scene.places.transforms, scene.places.models));
             const render::VertexLayout crossing_layout { sizeof(CrossingVertex), kCrossingAttributes };
             for (auto [pipeline, desc] : { std::pair { &scene.object_pipeline, render::PipelineDesc { .shader = render::Shader::Lit, .layout = ground_layout, .label = "objects" } }, std::pair { &scene.cutout_pipeline, render::PipelineDesc { .shader = render::Shader::LitCutout, .layout = ground_layout, .label = "object cut-outs" } },
                                            std::pair { &scene.see_through_pipeline, render::PipelineDesc { .shader = render::Shader::Lit, .layout = ground_layout, .blend = render::BlendMode::Alpha, .depth_write = false, .label = "see-through objects" } }, std::pair { &scene.crossing_pipeline, render::PipelineDesc { .shader = render::Shader::LitCrossing, .layout = crossing_layout, .label = "crossing objects" } },
@@ -1878,7 +1879,7 @@ namespace rct3::scene::park
         // ── 7. Park state ──
         {
             const auto& model = park_model;
-            scene.park = simulation::park::park_state(model ? &*model : nullptr, *world);
+            scene.park = simulation::park::park_state(model ? &*model : nullptr, &*world);
             scene.build = start_build_menus(install, model ? &model->content : nullptr);
             if (model)
             {
@@ -1932,9 +1933,9 @@ namespace rct3::scene::park
             }
             else
                 scene.week_began.cash = scene.park.cash.value_or(units::Money { }).value;
-            scene.park.publicity = simulation::park::own_publicity(scene.park_model.park.publicity_level, scene.park_model.campaigns);
+            scene.park.publicity = simulation::park::own_publicity(&scene.park_model.park.publicity_level, scene.park_model.campaigns);
             // Research goes on from where the save left it, with what it has invented since the original park.
-            scene.research = saved && saved->research ? *saved->research : simulation::start_research(scene.park_model.research);
+            scene.research = saved && saved->research ? *saved->research : simulation::start_research(&scene.park_model.research);
             for (save::model::AssetRequirement& e : scene.park_model.content.entries)
                 e.invented = e.invented || std::ranges::contains(scene.research.invented, e.id);
             if (model && !scene.research.invented.empty())

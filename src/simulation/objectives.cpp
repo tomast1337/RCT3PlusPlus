@@ -25,20 +25,20 @@ namespace rct3::simulation
             "", "Prize_LargeCash", "Prize_SmallCash", "Prize_Lollipop", "Prize_ParkRatingBonus", "Prize_InterestRateDrop", "Prize_LoanIncrease", "Prize_ConstructionRights", "Prize_CSCoaster", "Prize_ResearchCatagory", "Prize_Apprentice", "Prize_Entrepreneur", "Prize_Tycoon",
         };
 
-        std::optional<save::model::Objective&> objective_of(save::model::ObjectiveSet& set, i32 level)
+        std::optional<save::model::Objective&> objective_of(save::model::ObjectiveSet* set, i32 level)
         {
-            const auto found = std::ranges::find_if(set.objectives, [&](const save::model::Objective& o) { return o.difficulty == level && o.objective_id == 0; });
-            return found != set.objectives.end() ? std::optional<save::model::Objective&>(*found) : std::nullopt;
+            const auto found = std::ranges::find_if(set->objectives, [&](const save::model::Objective& o) { return o.difficulty == level && o.objective_id == 0; });
+            return found != set->objectives.end() ? std::optional<save::model::Objective&>(*found) : std::nullopt;
         }
 
         /// The figure of a tested ride a coaster goal names, in the units the goal's value is kept in.
-        std::optional<f32> ride_figure(const save::model::Ride& ride, u32 figure)
+        std::optional<f32> ride_figure(const save::model::Ride* ride, u32 figure)
         {
             using units::kGravity;
-            if (!ride.stats.last_lap || !ride.stats.last_lap->valid)
+            if (!ride->stats.last_lap || !ride->stats.last_lap->valid)
                 return std::nullopt;
-            const save::model::TestResults& t = *ride.stats.last_lap;
-            const save::model::Assessment& a = ride.assessment;
+            const save::model::TestResults& t = *ride->stats.last_lap;
+            const save::model::Assessment& a = ride->assessment;
             if (figure <= 2 && !a.valid)
                 return std::nullopt;
             switch (figure)
@@ -61,8 +61,8 @@ namespace rct3::simulation
                     return t.max_speed;
                 case 8:
                 {
-                    const auto [low, high] = std::ranges::minmax_element(ride.graphs.altitude);
-                    return low != ride.graphs.altitude.end() ? *high - *low : 0.0f;
+                    const auto [low, high] = std::ranges::minmax_element(ride->graphs.altitude);
+                    return low != ride->graphs.altitude.end() ? *high - *low : 0.0f;
                 }
                 case 9:
                     return t.air_time.value;
@@ -76,7 +76,7 @@ namespace rct3::simulation
         }
 
         /// How many rides of the group a coaster goal names reach its figure; none when one that must does not.
-        std::optional<i32> coasters_passing(const save::model::CoasterTarget& target, std::span<const GoalRide> rides)
+        std::optional<i32> coasters_passing(save::model::CoasterTarget target, std::span<const GoalRide> rides)
         {
             const RideGroup group = (target.flags & save::model::CoasterTarget::kPoolSlides) != 0 ? RideGroup::PoolSlide : RideGroup::Coaster;
             i32 passing = 0;
@@ -84,7 +84,7 @@ namespace rct3::simulation
             {
                 if (r.group != group || r.ride == nullptr)
                     continue;
-                const std::optional<f32> v = ride_figure(*r.ride, target.flags & save::model::CoasterTarget::kFigure);
+                const std::optional<f32> v = ride_figure(r.ride, target.flags & save::model::CoasterTarget::kFigure);
                 if (!v)
                     continue;
                 const bool passes = (target.flags & save::model::CoasterTarget::kAtMost) != 0 ? *v <= target.value : *v >= target.value;
@@ -129,54 +129,54 @@ namespace rct3::simulation
         }
     }
 
-    GoalReading read_goal(const save::model::Condition& c, const ParkFigures& f)
+    GoalReading read_goal(const save::model::Condition* c, const ParkFigures* f)
     {
-        const auto compare = [&](i64 now) { return GoalReading { now, c.value && (c.greater_than.value_or(true) ? now >= *c.value : now <= *c.value) }; };
-        switch (c.kind)
+        const auto compare = [&](i64 now) { return GoalReading { now, c->value && (c->greater_than.value_or(true) ? now >= *c->value : now <= *c->value) }; };
+        switch (c->kind)
         {
             case save::model::ConditionKind::ParkValue:
-                return compare(f.park_value.value);
+                return compare(f->park_value.value);
             case save::model::ConditionKind::ParkGuests:
-                return compare(f.guests);
+                return compare(f->guests);
             case save::model::ConditionKind::ParkRating:
-                return compare(f.rating);
+                return compare(f->rating);
             case save::model::ConditionKind::RideIncome:
-                return compare(-i64 { f.last_month.ride_tickets }); // Income is kept below nought
+                return compare(-i64 { f->last_month.ride_tickets }); // Income is kept below nought
             case save::model::ConditionKind::ShopProfit:
-                return compare(-(i64 { f.last_month.shop_sales } + f.last_month.food_drink_sales + f.last_month.shop_stock + f.last_month.food_drink_stock));
+                return compare(-(i64 { f->last_month.shop_sales } + f->last_month.food_drink_sales + f->last_month.shop_stock + f->last_month.food_drink_stock));
             case save::model::ConditionKind::PoolIncome:
-                return compare(-i64 { f.last_month.pool_tickets.value_or(0) });
+                return compare(-i64 { f->last_month.pool_tickets.value_or(0) });
             case save::model::ConditionKind::PoolGuests:
-                return compare(f.pool_guests);
+                return compare(f->pool_guests);
             case save::model::ConditionKind::SceneryItems:
-                return c.classification && *c.classification >= 0 && std::cmp_less(*c.classification, f.plants.size()) ? compare(f.plants[static_cast<usize>(*c.classification)]) : GoalReading { };
+                return c->classification && *c->classification >= 0 && std::cmp_less(*c->classification, f->plants.size()) ? compare(f->plants[static_cast<usize>(*c->classification)]) : GoalReading { };
             case save::model::ConditionKind::AnimalHealth:
-                return compare(f.animal_health);
+                return compare(f->animal_health);
             case save::model::ConditionKind::Dung:
-                return compare(f.dung);
+                return compare(f->dung);
             case save::model::ConditionKind::RepayLoan:
-                return { f.loan.value, f.loan == units::Money { } };
+                return { f->loan.value, f->loan == units::Money { } };
             case save::model::ConditionKind::Coaster:
             {
-                if (!c.coaster)
+                if (!c->coaster)
                     return { };
-                const std::optional<i32> passing = coasters_passing(*c.coaster, f.rides);
-                return { passing.value_or(0), passing >= c.coaster->rides };
+                const std::optional<i32> passing = coasters_passing(*c->coaster, f->rides);
+                return { passing.value_or(0), passing >= c->coaster->rides };
             }
             case save::model::ConditionKind::Vip:
-                return { std::nullopt, c.vip && c.vip->met }; // Judged as the VIP leaves (vip.hpp)
+                return { std::nullopt, c->vip && c->vip->met }; // Judged as the VIP leaves (vip.hpp)
             case save::model::ConditionKind::ItemsBought:
-                return c.items ? compare(c.items->bought) : GoalReading { };
+                return c->items ? compare(c->items->bought) : GoalReading { };
             case save::model::ConditionKind::ThemedAttractions:
-                return c.theme && *c.theme >= 0 ? compare(std::cmp_less(*c.theme, f.themed.size()) ? f.themed[static_cast<usize>(*c.theme)] : 0) : GoalReading { };
+                return c->theme && *c->theme >= 0 ? compare(std::cmp_less(*c->theme, f->themed.size()) ? f->themed[static_cast<usize>(*c->theme)] : 0) : GoalReading { };
             default:
-                return zoo_goal(c.kind) ? read_zoo_goal(c, f) : GoalReading { };
+                return zoo_goal(c->kind) ? read_zoo_goal(c, f) : GoalReading { };
         }
     }
 
-    f32 months_held(const save::model::Condition& c, f32 time) noexcept
+    f32 months_held(const save::model::Condition* c, f32 time) noexcept
     {
-        return c.has(save::model::ConditionFlag::TimerRunning) ? std::max(0.0f, time - c.start_time) / save::model::GameClock::kUnitsPerMonth : 0.0f;
+        return c->has(save::model::ConditionFlag::TimerRunning) ? std::max(0.0f, time - c->start_time) / save::model::GameClock::kUnitsPerMonth : 0.0f;
     }
 
     RideGroup ride_group(u32 kind) noexcept
@@ -197,23 +197,23 @@ namespace rct3::simulation
         }
     }
 
-    i32 level_playing(const save::model::ObjectiveSet& set)
+    i32 level_playing(const save::model::ObjectiveSet* set)
     {
         for (i32 level = 0; level < kLevels - 1; ++level)
         {
-            const bool won = std::ranges::any_of(set.objectives, [&](const save::model::Objective& o) { return o.difficulty == level && o.objective_id == 0 && o.success; });
+            const bool won = std::ranges::any_of(set->objectives, [&](const save::model::Objective& o) { return o.difficulty == level && o.objective_id == 0 && o.success; });
             if (!won)
                 return level;
         }
         return kLevels - 1;
     }
 
-    std::optional<std::array<i32, 2>> check_goals(save::model::ObjectiveSet& set, const ParkFigures& figures, f32 time, std::optional<park::ParkMessages&> messages)
+    std::optional<std::array<i32, 2>> check_goals(save::model::ObjectiveSet* set, const ParkFigures* figures, f32 time, std::optional<park::ParkMessages&> messages)
     {
         using enum save::model::ConditionFlag;
         const auto tell = [&](const save::model::Condition& c, std::string_view key) {
             if (messages)
-                park::post(*messages, { .text_key = std::string(key), .field_key = std::string(condition_name(c.kind)) });
+                park::post(&*messages, { .text_key = std::string(key), .field_key = std::string(condition_name(c.kind)) });
         };
         const i32 level = level_playing(set);
         std::optional<save::model::Objective&> objective = objective_of(set, level);
@@ -221,14 +221,14 @@ namespace rct3::simulation
             return std::nullopt;
         bool any = false;
         bool all = true;
-        for (save::model::Condition& c : set.conditions)
+        for (save::model::Condition& c : set->conditions)
         {
             if (c.difficulty != level || c.objective_id != 0)
                 continue;
             any = true;
             if (c.completed)
                 continue;
-            const bool met = read_goal(c, figures).met;
+            const bool met = read_goal(&c, figures).met;
             if (!met)
                 c.consistency_flags &= ~std::to_underlying(TimerRunning); // A break starts the count again.
             else if (!c.has(TimerRunning))
@@ -337,7 +337,7 @@ namespace rct3::simulation
         return { };
     }
 
-    void give_prize(park::ParkState& park, save::model::Finance& finance, std::optional<i64>& kept, save::model::TerrainGrid& land, Research& research, i32 id)
+    void give_prize(park::ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, save::model::TerrainGrid* land, Research* research, i32 id)
     {
         const tuning::Prizes& p = kTuning.prizes;
         switch (id)
@@ -347,25 +347,25 @@ namespace rct3::simulation
                 park::book(park, finance, kept, -(id == 1 ? p.large_cash : p.small_cash), park::LedgerLine::PrizeMoney, park::Charge::Always);
                 break;
             case 4:
-                park.rating_bonus += p.rating_bonus.value;
-                if (park.rating)
-                    *park.rating = std::min(*park.rating + p.rating_bonus.value / static_cast<f32>(park::kMaxRating), 1.0f);
+                park->rating_bonus += p.rating_bonus.value;
+                if (park->rating)
+                    *park->rating = std::min(*park->rating + p.rating_bonus.value / static_cast<f32>(park::kMaxRating), 1.0f);
                 break;
             case 5:
-                finance.interest_rate_percent /= 2;
+                finance->interest_rate_percent /= 2;
                 break;
             case 6:
-                finance.max_loan *= 2;
+                finance->max_loan *= 2;
                 break;
             case 7:
-                for (save::model::TerrainCell& cell : land.cells)
+                for (save::model::TerrainCell& cell : land->cells)
                 {
                     if (cell.has(save::model::TileFlag::HeldBack))
                         cell.flags |= std::to_underlying(save::model::TileFlag::ForSale);
                 }
                 break;
             case 9:
-                research.boost += p.research_boost;
+                research->boost += p.research_boost;
                 break;
             default:
                 // A coaster design prize only tells the player: saved designs held back for a scenario's level open once

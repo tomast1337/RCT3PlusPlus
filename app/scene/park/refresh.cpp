@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "scene/park/refresh.hpp"
 
+#include "core/empty.hpp"
 #include "core/hash.hpp"
 #include "core/types.hpp"
 #include "logging/log.hpp"
@@ -151,7 +152,7 @@ namespace rct3::scene::park
                 // On a ride its bones move, the seat's bone carries the seat.
                 if (const auto boned = std::ranges::find(scene->boned_rides, object->second, &ParkScene::BonedRide::object); boned != scene->boned_rides.end() && seat < boned->seats)
                     return Seat { scene->cars.size() + boned->first_seat + seat, model->second.seat_places[seat] };
-                return Seat { std::nullopt, rct3::park::object::placed_transform(&o, &model->second, &scene->grid, scene->fitted) * model->second.seat_places[seat] };
+                return Seat { std::nullopt, rct3::park::object::placed_transform(&o, &model->second, &scene->grid, &scene->fitted) * model->second.seat_places[seat] };
             }
             const auto cars = scene->ride_cars.find(errand.target);
             if (cars == scene->ride_cars.end())
@@ -257,7 +258,7 @@ namespace rct3::scene::park
                 for (const auto [e, toy, pose] : scene->sim.registry.view<const simulation::Toy, const simulation::Pose>().each())
                 {
                     const auto model = scene->toy_looks.find(toy.symbol);
-                    const glm::vec3 at = simulation::between_steps(pose, scene->sim_time / simulation::kTickSeconds).position;
+                    const glm::vec3 at = simulation::between_steps(&pose, scene->sim_time / simulation::kTickSeconds).position;
                     if (model != scene->toy_looks.end() && maybe_in_view(view, at))
                         placed.push_back({ .world = glm::translate(glm::mat4(1.0f), at), .held = &model->second });
                 }
@@ -387,8 +388,8 @@ namespace rct3::scene::park
                 else
                 {
                     const auto* cycle = scene->simulate && boned.ride != entt::null ? scene->sim.registry.try_get<simulation::CycleRide>(boned.ride) : nullptr;
-                    const auto into = cycle != nullptr ? simulation::seconds_into_cycle(*cycle) : std::nullopt;
-                    const f32 length = cycle != nullptr ? simulation::cycle_seconds(*cycle) : 0.0f;
+                    const auto into = cycle != nullptr ? simulation::seconds_into_cycle(cycle) : std::nullopt;
+                    const f32 length = cycle != nullptr ? simulation::cycle_seconds(cycle) : 0.0f;
                     // Scenery and stalls carry on from where the save left them, each at its own point in its loop.
                     const f32 idle = scene->park_clock + (boned.ride == entt::null ? scene->objects[boned.object.value].motion_time.value : 0.0f);
                     const std::optional<f32> now = into ? std::optional(std::min(*into + scene->sim_time, length)) : std::nullopt;
@@ -437,7 +438,7 @@ namespace rct3::scene::park
                         f32 ground = boned.placed[3].y;
                         if (firing && r.valid(firing->target) && r.all_of<simulation::Pose>(firing->target))
                         {
-                            const glm::vec3 at = simulation::between_steps(r.get<simulation::Pose>(firing->target), scene->sim_time / simulation::kTickSeconds).position;
+                            const glm::vec3 at = simulation::between_steps(&r.get<simulation::Pose>(firing->target), scene->sim_time / simulation::kTickSeconds).position;
                             ground = at.y;
                             const glm::vec3 local = glm::vec3(glm::inverse(boned.placed) * glm::vec4(at + glm::vec3(0, 1, 0), 1)) - muzzle;
                             const f32 across = std::hypot(local.x, local.z);
@@ -541,8 +542,8 @@ namespace rct3::scene::park
                     const auto b = scene->models.find(rct3::park::object::model_ref(&scene->objects[to.value]));
                     if (a == scene->models.end() || b == scene->models.end() || b->second.nozzles.empty())
                         return;
-                    const glm::mat4 at = rct3::park::object::placed_transform(&scene->objects[from.value], &a->second, &scene->grid, scene->fitted);
-                    const glm::mat4 into = rct3::park::object::placed_transform(&scene->objects[to.value], &b->second, &scene->grid, scene->fitted);
+                    const glm::mat4 at = rct3::park::object::placed_transform(&scene->objects[from.value], &a->second, &scene->grid, &scene->fitted);
+                    const glm::mat4 into = rct3::park::object::placed_transform(&scene->objects[to.value], &b->second, &scene->grid, &scene->fitted);
                     const glm::vec3 step = glm::vec3(into[3]) - glm::vec3(at[3]);
                     for (const glm::vec3& nozzle : a->second.nozzles)
                     {
@@ -661,7 +662,7 @@ namespace rct3::scene::park
                 return *seat;
         if (scene->simulate && shown->guest != entt::null)
         {
-            const auto at = simulation::between_steps(scene->sim.registry.get<simulation::Pose>(shown->guest), scene->sim_time / simulation::kTickSeconds);
+            const auto at = simulation::between_steps(&scene->sim.registry.get<simulation::Pose>(shown->guest), scene->sim_time / simulation::kTickSeconds);
             return glm::rotate(glm::translate(glm::mat4(1.0f), at.position), at.heading.value, glm::vec3(0.0f, 1.0f, 0.0f));
         }
         return shown->pose.world;
@@ -700,7 +701,7 @@ namespace rct3::scene::park
             return boned->placed * boned->views[at] * (*places)[at];
         if (boned != scene->boned_rides.end() && eye == FlatEye::Seat && at < boned->seats)
             return scene->seat_carriers[boned->first_seat + at] * (*places)[at];
-        return rct3::park::object::placed_transform(&o, &model->second, &scene->grid, scene->fitted) * (*places)[at];
+        return rct3::park::object::placed_transform(&o, &model->second, &scene->grid, &scene->fitted) * (*places)[at];
     }
 
     void place_cars(ParkScene* scene, glm::vec3 eye, glm::mat4 view, units::Seconds elapsed, const config::game::GameOptions* options, const ui::StringTable* strings)
@@ -798,7 +799,7 @@ namespace rct3::scene::park
             {
                 // Out on the water: between where its last step began and ended, turned from the way the park kept
                 // it to the boat's heading and leant into its turn, at its height.
-                const simulation::BoatPose boat = simulation::between_sails(boats->boats[spot.train], scene->sim_time / simulation::kTickSeconds);
+                const simulation::BoatPose boat = simulation::between_sails(&boats->boats[spot.train], scene->sim_time / simulation::kTickSeconds);
                 const glm::vec3 kept(place[3]);
                 const glm::vec2 kept_way = glm::vec2(place[2].x, place[2].z);
                 const f32 turn = glm::length(kept_way) > 0 ? std::atan2(kept_way.x, kept_way.y) - std::atan2(boat.heading.x, boat.heading.y) : 0.0f;
@@ -815,7 +816,7 @@ namespace rct3::scene::park
                 // it went off in.
                 const f32 along = std::clamp(scene->sim_time / simulation::kTickSeconds, 0.0f, 1.0f);
                 const f32 flown_for = train.flight ? train.flight->off.value - (1 - along) * simulation::kTickSeconds : 0.0f;
-                const f32 at = train.flight ? std::max(train.was_at, train.at + train.flight->speed.value * std::min(flown_for, 0.0f)) : simulation::between_drives(train, along);
+                const f32 at = train.flight ? std::max(train.was_at, train.at + train.flight->speed.value * std::min(flown_for, 0.0f)) : simulation::between_drives(&train, along);
                 moved[i] = at - scene->rides.rides[spot.ride.value].trains[spot.train].distance.value;
                 // On a lift, it stands on the track the lift's car carries, as far along it as the train's front is.
                 const auto lifted = train.lifted ? lift_car(spot.ride, train.lifted->lift, fleet) : std::nullopt;
@@ -854,7 +855,7 @@ namespace rct3::scene::park
                     if (const auto& f = train.flight)
                     {
                         flight = simulation::Flight { .from = f->from, .way = f->way, .at = f->from, .velocity = f->way * f->speed.value, .water = f->water, .speed = f->speed, .reach = f->reach };
-                        simulation::fly(*flight, std::max(flown_for, 0.0f));
+                        simulation::fly(&*flight, std::max(flown_for, 0.0f));
                     }
                     // The car comes down with a splash too, ridden or not.
                     if (flight && flight->afloat && !std::exchange(scene->car_waters[i].landed, true))
@@ -871,10 +872,10 @@ namespace rct3::scene::park
                                 // Short of the pool's far wall, as the simulation stops them there.
                                 const auto* door = scene->sim.registry.valid(drop.pool) ? scene->sim.registry.try_get<simulation::PoolDoor>(drop.pool) : nullptr;
                                 if (const auto* pool = door != nullptr && scene->sim.registry.valid(door->pool) ? scene->sim.registry.try_get<simulation::SwimPool>(door->pool) : nullptr)
-                                    down = simulation::pool_stop(*pool, { pose.position.x, pose.position.z }, down, scene->sim.paths.tile_size);
+                                    down = simulation::pool_stop(pool, { pose.position.x, pose.position.z }, down, scene->sim.paths.tile_size);
                                 scene->splashdowns.emplace_back(scene->park_clock + t, glm::vec3 { down.x, drop.ground, down.y });
                             }
-                    place = flight ? simulation::flown(*flight, place) : glm::mat4(0.0f);
+                    place = flight ? simulation::flown(&*flight, &place) : glm::mat4(0.0f);
                 }
                 else if (train.crashed)
                 {
@@ -954,7 +955,7 @@ namespace rct3::scene::park
             const entt::entity ride = scene->simulate && spot.ride.value < scene->ride_entities.size() ? scene->ride_entities[spot.ride.value] : entt::null;
             const auto* fleet = ride != entt::null ? scene->sim.registry.try_get<simulation::Trains>(ride) : nullptr;
             const simulation::Coaster* train = fleet && spot.train < fleet->trains.size() ? &fleet->trains[spot.train] : nullptr;
-            if (train && simulation::chain_at(*train, spot.front_wheels + moved[i]))
+            if (train && simulation::chain_at(train, spot.front_wheels + moved[i]))
             {
                 tuning.shake = tuning.chain_shake;
                 tuning.shake_across = tuning.chain_shake_across;
@@ -1251,7 +1252,7 @@ namespace rct3::scene::park
                 }
                 if (std::ranges::contains(std::span(worn).first(3), nullptr))
                     continue;
-                const save::model::PeopleObjectId id = simulation::actions::new_person_id(scene->people);
+                const save::model::PeopleObjectId id = simulation::actions::new_person_id(&scene->people);
                 save::model::Guest& kept = scene->people.guests.emplace_back();
                 kept.person.id = id;
                 kept.in_park = true;
@@ -1289,7 +1290,7 @@ namespace rct3::scene::park
                         worn[o.section] = &o;
                 if (std::ranges::contains(worn, nullptr))
                     continue;
-                const save::model::PeopleObjectId id = simulation::actions::new_person_id(scene->people);
+                const save::model::PeopleObjectId id = simulation::actions::new_person_id(&scene->people);
                 save::model::Staff& kept = scene->people.staff.emplace_back();
                 scene->staff_walkers.push_back(e);
                 kept.person.id = id;
@@ -1363,10 +1364,10 @@ namespace rct3::scene::park
                             worn[o.section] = &o;
                     if (std::ranges::contains(worn, nullptr))
                         continue;
-                    const glm::mat4 place = rct3::park::object::placed_transform(object->second, &model->second, &scene->grid, scene->fitted) * *model->second.vendor_place;
-                    const entt::entity e = simulation::add_vendor(scene->sim, glm::vec3(place[3]));
+                    const glm::mat4 place = rct3::park::object::placed_transform(object->second, &model->second, &scene->grid, &scene->fitted) * *model->second.vendor_place;
+                    const entt::entity e = simulation::add_vendor(&scene->sim, glm::vec3(place[3]));
                     scene->known_guests.insert(e);
-                    const save::model::PeopleObjectId id = simulation::actions::new_person_id(scene->people);
+                    const save::model::PeopleObjectId id = simulation::actions::new_person_id(&scene->people);
                     save::model::Staff& kept = scene->people.staff.emplace_back();
                     scene->staff_walkers.push_back(e);
                     kept.person.id = id;
@@ -1440,7 +1441,7 @@ namespace rct3::scene::park
                     continue;
                 const auto* swimmer = r.try_get<simulation::Swimmer>(shown.guest);
                 const bool changing = swimmer != nullptr && swimmer->changing.value > 0;
-                const bool swimwear = simulation::in_swimwear(r, shown.guest);
+                const bool swimwear = simulation::in_swimwear(&r, shown.guest);
                 if (swimwear != shown.swimwear && !changing && !shown.changing && i < scene->people_levels.size() && scene->people_levels[i] != rct3::park::object::kNotDrawn)
                     fire_park_particles(&scene->particles, kChangePuff, r.get<simulation::Pose>(shown.guest).position + glm::vec3 { 0, kPuffHeight, 0 }, glm::vec3 { 0, 1, 0 });
                 shown.swimwear = swimwear;
@@ -1555,7 +1556,7 @@ namespace rct3::scene::park
             {
                 for (const u32 i : members[c])
                     only[i] = (*levels)[i];
-                shapes->mesh = profiling::section("Mesh", [&] { return rct3::park::object::object_mesh(scene->objects, &scene->models, &scene->grid, only, { }, scene->leans, scene->fitted, *broken, *chains, *fades, *damaged, *stepped); });
+                shapes->mesh = profiling::section("Mesh", [&] { return rct3::park::object::object_mesh(scene->objects, &scene->models, &scene->grid, only, &core::kEmpty<rct3::park::object::ColourOverrides>, &scene->leans, &scene->fitted, &*broken, &*chains, &*fades, &*damaged, &*stepped); });
                 shapes->billboards = profiling::section("Gather", [&] { return rct3::park::object::gather_billboards(scene->objects, &scene->models, scene->anchors, only); });
                 for (const u32 i : members[c])
                     only[i] = rct3::park::object::kNotDrawn;
@@ -1664,7 +1665,7 @@ namespace rct3::scene::park
                 if (std::ranges::contains(moving, i) || (!scene->show_supports && scene->objects[i].overlay == rct3::park::support::kSupportOverlay))
                     levels[i - from] = rct3::park::object::kNotDrawn;
             }
-            scene->fresh_objects = rct3::park::object::object_mesh(std::span(scene->objects).subspan(from), &scene->models, &scene->grid, levels, { }, scene->leans, scene->fitted, scene->broken_objects, { }, { }, scene->damaged_panels, scene->stepped_panels);
+            scene->fresh_objects = rct3::park::object::object_mesh(std::span(scene->objects).subspan(from), &scene->models, &scene->grid, levels, &core::kEmpty<rct3::park::object::ColourOverrides>, &scene->leans, &scene->fitted, &scene->broken_objects, &core::kEmpty<rct3::park::object::Chains>, &core::kEmpty<rct3::park::object::FlowFades>, &scene->damaged_panels, &scene->stepped_panels);
             add_textures(device, scene, scene->fresh_objects.batches);
             scene->fresh_for = now;
             ++scene->still_changes;

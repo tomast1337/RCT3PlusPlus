@@ -36,7 +36,7 @@ namespace
                 pools.squares.push_back({ .col = col, .row = row });
         pools.squares.push_back({ .col = 7, .row = 3, .kind = beside, .surface = surface - (beside == rct3::park::pools::PoolKind::PathStairs ? rct3::park::pools::kPathStairsRise : 0), .side = rct3::park::Side { 1 } });
         pools.rooms.push_back({ .col = 5, .row = 1, .side = rct3::park::Side { 0 }, .ticket = 200, .open = true });
-        import_pools(park.world(), pools);
+        import_pools(&park.world(), &pools);
         const auto& paths = park.world().paths;
         const auto middle = [&](f32 col, f32 row) { return glm::vec3 { paths.origin.x + (col + 0.5f) * paths.tile_size, 0, paths.origin.y + (row + 0.5f) * paths.tile_size }; };
         Coaster course;
@@ -54,7 +54,7 @@ namespace
         ride.base.state = save::model::AttractionState::Open;
         ride.ticket_price = { 100 };
         const std::array coasters { std::optional(course) };
-        return import_rides(park.world(), rides, { }, coasters).front();
+        return import_rides(&park.world(), &rides, { }, coasters).front();
     }
 } // namespace
 
@@ -67,13 +67,13 @@ TEST_CASE("a swimmer floats round a lazy river joined to their pool, free, and g
     CHECK(r.get<Attraction>(river).price.value == 0);
     CHECK(r.get<CycleRide>(river).excitement.value > 0);
     const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 1000 } });
-    REQUIRE(park.run_until([&] { return r.get<Errand>(guest).kind == ErrandKind::Swimming && in_swimwear(r, guest); }, 120));
+    REQUIRE(park.run_until([&] { return r.get<Errand>(guest).kind == ErrandKind::Swimming && in_swimwear(&r, guest); }, 120));
     const i64 cash = r.get<Wallet>(guest).cash.value;
     REQUIRE(park.run_until([&] { return r.all_of<Floating>(guest); }, 900));
     CHECK(r.get<River>(river).stations.front().pool == r.get<PoolDoor>(r.get<Swimmer>(guest).room).pool);
     CHECK(r.get<Errand>(guest).kind == ErrandKind::Riding);
     CHECK(r.get<Errand>(guest).target == river);
-    CHECK(in_swimwear(r, guest));
+    CHECK(in_swimwear(&r, guest));
     CHECK(r.get<Wallet>(guest).cash.value == cash); // The complex's ticket covers it
     CHECK(r.get<Attraction>(river).customers == 1);
     CHECK(r.get<CycleRide>(river).riders == std::vector { guest });
@@ -89,7 +89,7 @@ TEST_CASE("a swimmer floats round a lazy river joined to their pool, free, and g
     REQUIRE(park.run_until([&] { return !r.all_of<Floating>(guest); }, (kTuning.rivers.most_stay * lap + lap) / (kTuning.rivers.flow.value - kTuning.rivers.most_paddle.value / 2) + 60));
     CHECK(r.get<Errand>(guest).kind == ErrandKind::Swimming);
     CHECK(r.get<CycleRide>(river).riders.empty());
-    CHECK(in_swimwear(r, guest));
+    CHECK(in_swimwear(&r, guest));
     const glm::vec3 square = r.get<River>(river).stations.front().square;
     CHECK(glm::distance(r.get<Pose>(guest).position, square) < 0.01f);
 }
@@ -150,12 +150,12 @@ TEST_CASE("a lazy river's station joins the pool paving or pool path along its s
     const auto river = river_by_pool(park, K::Tile);
     const f32 tile = park.world().paths.tile_size;
     std::vector<glm::vec3> points = park.world().registry.get<River>(river).stations.front().points;
-    REQUIRE(pool_beside(park.world(), points));
+    REQUIRE(pool_beside(&park.world(), points));
     const auto moved = [&](glm::vec3 by) {
         std::vector<glm::vec3> m = points;
         for (glm::vec3& p : m)
             p += by * tile;
-        return pool_beside(park.world(), m).has_value();
+        return pool_beside(&park.world(), m).has_value();
     };
     CHECK_FALSE(moved({ 1, 0, 0 }));
     CHECK(moved({ 0.5f, 0, 0 }));

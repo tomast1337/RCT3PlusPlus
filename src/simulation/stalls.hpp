@@ -69,6 +69,6 @@ namespace rct3::simulation
 
     /// One tick of the stalls and cash machines: while open they wear, and break down, closing until a mechanic
     /// mends them. Times the phase on `phase`.
-    void step_stalls(SimWorld& world, std::optional<profiling::Scope>& phase);
+    void step_stalls(SimWorld* world, std::optional<profiling::Scope>& phase);
 
 } // namespace rct3::simulation

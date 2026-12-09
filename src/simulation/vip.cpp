@@ -31,15 +31,15 @@ namespace rct3::simulation
         constexpr f32 kWeek = save::model::GameClock::kUnitsPerWeek;
 
         /// Whether `ride` has a train lying wrecked.
-        bool crashed(const entt::registry& r, entt::entity ride)
+        bool crashed(const entt::registry* r, entt::entity ride)
         {
-            const auto* wrecks = r.try_get<Wrecks>(ride);
+            const auto* wrecks = r->try_get<Wrecks>(ride);
             return wrecks != nullptr && std::ranges::any_of(wrecks->trains, [](const auto& t) { return !t.empty(); });
         }
 
-        bool broken(const entt::registry& r, entt::entity ride)
+        bool broken(const entt::registry* r, entt::entity ride)
         {
-            const auto* upkeep = r.try_get<Upkeep>(ride);
+            const auto* upkeep = r->try_get<Upkeep>(ride);
             return upkeep != nullptr && upkeep->broken;
         }
     } // namespace
@@ -51,34 +51,34 @@ namespace rct3::simulation
         return who < kNames.size() ? kNames[who] : std::string_view { };
     }
 
-    f32 vip_opinion(const Vip& vip, const save::model::VipTarget& target, f32 happiness)
+    f32 vip_opinion(const Vip* vip, const save::model::VipTarget* target, f32 happiness)
     {
         using T = save::model::VipTarget;
         i32 wanted = 0;
         i32 seen = 0;
         const auto tick = [&](u32 wish, i32 needed, i32 done) {
-            if ((target.wishes & wish) == 0)
+            if ((target->wishes & wish) == 0)
                 return;
             wanted += needed;
             seen += std::min(done, needed);
         };
-        tick(T::kCoasters, std::max(target.coasters_needed, 0), static_cast<i32>(vip.coasters.size()));
-        tick(T::kFireworks, 1, vip.fireworks ? 1 : 0);
-        tick(T::kThemedArea, 1, vip.themed ? 1 : 0);
-        tick(T::kPool, 1, vip.pool ? 1 : 0);
-        tick(T::kGalleries, std::max(target.galleries_needed, 0), static_cast<i32>(vip.galleries.size()));
-        tick(T::kAnimals, 1, vip.animals ? 1 : 0);
+        tick(T::kCoasters, std::max(target->coasters_needed, 0), static_cast<i32>(vip->coasters.size()));
+        tick(T::kFireworks, 1, vip->fireworks ? 1 : 0);
+        tick(T::kThemedArea, 1, vip->themed ? 1 : 0);
+        tick(T::kPool, 1, vip->pool ? 1 : 0);
+        tick(T::kGalleries, std::max(target->galleries_needed, 0), static_cast<i32>(vip->galleries.size()));
+        tick(T::kAnimals, 1, vip->animals ? 1 : 0);
         return wanted > 0 ? static_cast<f32>(seen) / static_cast<f32>(wanted) : happiness;
     }
 
-    void advance_vips(SimWorld& world, save::model::ObjectiveSet& set, f32 time, f32 game_seconds, park::ParkMessages& messages, const VipSurroundings& around)
+    void advance_vips(SimWorld* world, save::model::ObjectiveSet* set, f32 time, f32 game_seconds, park::ParkMessages* messages, const VipSurroundings* around)
     {
         using T = save::model::VipTarget;
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
         const tuning::Vips& tune = kTuning.vips;
         const i32 level = level_playing(set);
         // 1. Messages naming the VIP, and the rides that count as coasters for them.
-        const auto name_of = [&](u8 who) { return around.name ? around.name(who) : std::string { }; };
+        const auto name_of = [&](u8 who) { return around->name ? around->name(who) : std::string { }; };
         const auto tell = [&](std::string_view key, u8 who) { park::post(messages, { .text_key = std::string(key), .subject_name = name_of(who) }); };
         // shortcut: any ride with trains counts as a coaster, as the simulation does not tell coasters from other
         // tracked rides, but a pool's slides do not; tell them apart once it keeps a ride's kind.
@@ -91,7 +91,7 @@ namespace rct3::simulation
         // 2. Each VIP goal: a visit judged, one begun, or one under way.
         // shortcut: VIP messages name the VIP but have no camera on them, as guests who came in since the park
         // was loaded have no id a message can keep; point them at the VIP once such guests are given one.
-        for (save::model::Condition& c : set.conditions)
+        for (save::model::Condition& c : set->conditions)
         {
             if (!c.vip || c.objective_id != 0)
                 continue;
@@ -105,7 +105,7 @@ namespace rct3::simulation
                 const f32 average = vip.looks > 0 ? vip.happiness_sum / static_cast<f32>(vip.looks) : 0.0f;
                 const bool pleased = vip.patience.value > 0 && ((goal.wishes & T::kHappiness) == 0 || average >= goal.target_happiness);
                 const bool wishes = (goal.wishes & (T::kCoasters | T::kFireworks | T::kThemedArea | T::kPool | T::kGalleries | T::kAnimals)) != 0;
-                const bool well = pleased && (!wishes || vip_opinion(vip, goal, average) >= 1.0f);
+                const bool well = pleased && (!wishes || vip_opinion(&vip, &goal, average) >= 1.0f);
                 tell("VIP_LeftPark", vip.who);
                 tell(well ? "VIPCondition_Success" : "VIPCondition_Failure", vip.who);
                 if (well)
@@ -156,7 +156,7 @@ namespace rct3::simulation
                 std::vector<Newcomer> who(static_cast<usize>(guards) + 1, Newcomer { AgeGroup::Adult, false });
                 who.front().is_female = std::ranges::contains(kWomen, goal.who);
                 const NodeId at = gates.get<const ParkGate>(gate).node;
-                const std::vector<entt::entity> party = admit_guests(world, gates.get<Dice>(gate).state, at, who, kTuning.parties.middle);
+                const std::vector<entt::entity> party = admit_guests(world, &gates.get<Dice>(gate).state, at, who, &kTuning.parties.middle);
                 const entt::entity guest = party.front();
                 r.get<Visitor>(guest).name = name_of(goal.who);
                 for (const entt::entity guard : party | std::views::drop(1))
@@ -196,7 +196,7 @@ namespace rct3::simulation
                             doors.push_back(door);
                             entrances.push_back(*entrance);
                         }
-                    if (auto nearest = world.paths.route_nearest(at, entrances))
+                    if (auto nearest = world->paths.route_nearest(at, entrances))
                         stops.push_back(doors[nearest->target]);
                     else if (!doors.empty())
                         stops.push_back(doors.front()); // They say there is no way to it
@@ -266,7 +266,7 @@ namespace rct3::simulation
             if (errand.kind == ErrandKind::Riding && r.valid(errand.target))
             {
                 const entt::entity ride = errand.target;
-                if ((goal.wishes & T::kBreakdowns) != 0 && (broken(r, ride) || crashed(r, ride)))
+                if ((goal.wishes & T::kBreakdowns) != 0 && (broken(&r, ride) || crashed(&r, ride)))
                     lose(goal.breakdown_tolerance, 1.0f);
                 if (coaster(ride, goal) && !std::ranges::contains(vip.coasters, ride))
                     vip.coasters.push_back(ride);
@@ -299,8 +299,8 @@ namespace rct3::simulation
                     const entt::entity stop = vip.stops[vip.next_stop];
                     const Attraction& attraction = r.get<Attraction>(stop);
                     Stride& stride = r.get<Stride>(guest);
-                    auto walk = !on_way && attraction.entrance ? world.paths.route(stride.to, *attraction.entrance, Walker::Guest, r.get<Wallet>(guest).cash.value) : std::nullopt;
-                    const VipSnag snag = crashed(r, stop) ? VipSnag::Crashed : broken(r, stop) ? VipSnag::Broken : !attraction.open ? VipSnag::Closed : !on_way && !walk ? VipSnag::NoWay : VipSnag::None;
+                    auto walk = !on_way && attraction.entrance ? world->paths.route(stride.to, *attraction.entrance, Walker::Guest, r.get<Wallet>(guest).cash.value) : std::nullopt;
+                    const VipSnag snag = crashed(&r, stop) ? VipSnag::Crashed : broken(&r, stop) ? VipSnag::Broken : !attraction.open ? VipSnag::Closed : !on_way && !walk ? VipSnag::NoWay : VipSnag::None;
                     // What they say, first and again, by VipSnag.
                     constexpr std::array<std::array<std::string_view, 2>, 5> kSay { {
                         { },
@@ -348,7 +348,7 @@ namespace rct3::simulation
             // 7. A display that goes up while they are in the park counts, wherever they are.
             if (r.ctx().contains<FireworkShow>())
                 vip.fireworks = true;
-            if ((goal.wishes & T::kThemedArea) != 0 && around.themed && r.all_of<Pose>(guest) && around.themed(r.get<Pose>(guest).position, goal.theme, tune.reach) >= goal.scenery_needed)
+            if ((goal.wishes & T::kThemedArea) != 0 && around->themed && r.all_of<Pose>(guest) && around->themed(r.get<Pose>(guest).position, goal.theme, tune.reach) >= goal.scenery_needed)
                 vip.themed = true;
             // 8. What they have done so far goes with the goal, for a park saved during the visit.
             goal.seen_fireworks = vip.fireworks;

@@ -28,11 +28,11 @@ namespace rct3::simulation
         /// to one of the others; failing that the tile off the queues with the fewest parties on it, the nearest to
         /// the way out among those, so parties crowding round a busy ride spread over the tiles there rather than
         /// all stand on one; failing that the way out.
-        NodeId gather_spot(const PathNetwork& paths, const std::vector<u16>& taken, std::span<const NodeId> starts)
+        NodeId gather_spot(const PathNetwork* paths, const std::vector<u16>* taken, std::span<const NodeId> starts)
         {
-            const auto& nodes = paths.nodes();
+            const auto& nodes = paths->nodes();
             const NodeId from = starts.front();
-            const auto reached = [&](NodeId n) { return std::ranges::all_of(starts, [&](NodeId s) { return s == n || paths.route(s, n).has_value(); }); };
+            const auto reached = [&](NodeId n) { return std::ranges::all_of(starts, [&](NodeId s) { return s == n || paths->route(s, n).has_value(); }); };
             std::optional<NodeId> fallback;
             for (const NodeId origin : starts)
             {
@@ -43,13 +43,13 @@ namespace rct3::simulation
                     if (n != from && !nodes[n.value].queue)
                     {
                         const bool by_queue = std::ranges::any_of(nodes[n.value].next, [&](std::optional<NodeId> m) { return m && nodes[m->value].queue; });
-                        if (!by_queue && taken[n.value] == 0 && reached(n))
+                        if (!by_queue && (*taken)[n.value] == 0 && reached(n))
                             return n;
-                        if (!fallback || taken[n.value] < taken[fallback->value])
+                        if (!fallback || (*taken)[n.value] < (*taken)[fallback->value])
                             fallback = n;
                     }
                     for (const std::optional<NodeId> m : nodes[n.value].next)
-                        if (m && !nodes[m->value].queue && !nodes[m->value].removed && !std::ranges::contains(seen, *m) && paths.may_step(n, *m, Walker::Guest))
+                        if (m && !nodes[m->value].queue && !nodes[m->value].removed && !std::ranges::contains(seen, *m) && paths->may_step(n, *m, Walker::Guest))
                             seen.push_back(*m);
                 }
             }
@@ -57,9 +57,9 @@ namespace rct3::simulation
         }
     } // namespace
 
-    std::array<f64, kPartyKinds> party_weights(const SimWorld& world, bool night)
+    std::array<f64, kPartyKinds> party_weights(const SimWorld* world, bool night)
     {
-        const entt::registry& r = world.registry;
+        const entt::registry& r = world->registry;
         const auto* mix = r.ctx().find<PartyMix>();
         std::array<f64, kPartyKinds> weights { };
         for (usize k = 0; k < kPartyKinds; ++k)
@@ -90,11 +90,11 @@ namespace rct3::simulation
         return weights;
     }
 
-    void step_parties(SimWorld& world, std::optional<profiling::Scope>& phase)
+    void step_parties(SimWorld* world, std::optional<profiling::Scope>& phase)
     {
-        entt::registry& r = world.registry;
-        const PathNetwork& paths = world.paths;
-        const f32 now = static_cast<f32>(world.tick) * kTickSeconds;
+        entt::registry& r = world->registry;
+        const PathNetwork& paths = world->paths;
+        const f32 now = static_cast<f32>(world->tick) * kTickSeconds;
 
         phase.emplace("Parties");
         // 5. Parties: while some are busy (in a ride's queue or on it, at a stall's counter, sitting on a bench, at a
@@ -134,7 +134,7 @@ namespace rct3::simulation
                 {
                     busy_at = errand.target;
                     off_at = errand.off;
-                    near = exit_of(r, busy_at, off_at);
+                    near = exit_of(&r, busy_at, off_at);
                 }
                 else if (errand.kind == ErrandKind::Swimming && r.valid(errand.target) && r.all_of<Attraction>(errand.target))
                 {
@@ -167,7 +167,7 @@ namespace rct3::simulation
                     if (kind != ErrandKind::Queueing && kind != ErrandKind::Riding && kind != ErrandKind::Swimming && kind != ErrandKind::Buying && !r.all_of<Linger>(m) && at.value < paths.nodes().size() && !std::ranges::contains(starts, at))
                         starts.push_back(at);
                 }
-                party.gather = gather_spot(paths, taken, starts);
+                party.gather = gather_spot(&paths, &taken, starts);
                 ++taken[party.gather->value];
             }
             if (busy_at != entt::null || (waiting && party.gather && party.gather->value < taken.size()))
@@ -193,7 +193,7 @@ namespace rct3::simulation
                         stride.to = *spot;
                         stride.progress.value = 1;
                         stride.lane_from = stride.lane_to = glm::vec2 { 0.0f };
-                        place(paths, stride, r.get<Pose>(m));
+                        place(&paths, &stride, &r.get<Pose>(m));
                         errand = { .kind = ErrandKind::Waiting, .target = busy_at, .off = off_at };
                     }
                     // Those going to wait, and those done, who walk over to the others.
@@ -220,7 +220,7 @@ namespace rct3::simulation
                         else if (!r.all_of<Lost>(m))
                         {
                             r.emplace<Lost>(m, ticks(kTuning.walking.lost_wait.value));
-                            think(r, m, ThoughtKind::Lost, entt::null, now);
+                            think(&r, m, ThoughtKind::Lost, entt::null, now);
                         }
                     }
                     if (!way)
@@ -235,7 +235,7 @@ namespace rct3::simulation
                     if (errand.kind != ErrandKind::Waiting)
                         errand = { .kind = ErrandKind::Waiting, .target = busy_at, .off = off_at };
                     if (has_way && busy_at != entt::null && r.all_of<CycleRide>(busy_at))
-                        think(r, m, ThoughtKind::WaitingForFriends, busy_at, now);
+                        think(&r, m, ThoughtKind::WaitingForFriends, busy_at, now);
                     if (stride.route.empty() && at != spot)
                         errand.rest = ticks(kTuning.walking.retry_way.value);
                 }
@@ -269,7 +269,7 @@ namespace rct3::simulation
                 {
                     auto& stride = r.get<Stride>(party.leader);
                     const NodeId at = stride.progress.value < 0.5f ? stride.from : stride.to;
-                    if (auto back = r.valid(was.target) && r.all_of<CycleRide>(was.target) ? exit_of(r, was.target, was.off).and_then([&](NodeId out) { return paths.route(at, out); }) : std::nullopt)
+                    if (auto back = r.valid(was.target) && r.all_of<CycleRide>(was.target) ? exit_of(&r, was.target, was.off).and_then([&](NodeId out) { return paths.route(at, out); }) : std::nullopt)
                     {
                         back->insert(back->end(), crossing->route.begin(), crossing->route.end());
                         stride.route = std::move(*back);

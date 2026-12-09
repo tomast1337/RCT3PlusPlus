@@ -36,12 +36,12 @@ TEST_CASE("a lap run while a ride is tested, or before it was rated, becomes its
         fleet.lap_results = rct3::save::model::TestResults { .max_speed = top_speed, .valid = true };
     };
     rct3::save::model::Ride ride;
-    CHECK_FALSE(take_lap(world, e, ride)); // No lap yet
+    CHECK_FALSE(take_lap(&world, e, &ride)); // No lap yet
     CHECK_FALSE(ride.assessment.valid);
 
     // Never rated: the first lap rates it, and its guests know it.
     lap(40);
-    CHECK(take_lap(world, e, ride));
+    CHECK(take_lap(&world, e, &ride));
     CHECK(ride.graphs.speed == std::vector<f32> { 40 });
     REQUIRE(ride.stats.last_lap);
     CHECK(ride.stats.last_lap->max_speed == 40);
@@ -54,7 +54,7 @@ TEST_CASE("a lap run while a ride is tested, or before it was rated, becomes its
 
     // Rated and open: a lap redraws the graphs but keeps the results.
     lap(60);
-    take_lap(world, e, ride);
+    take_lap(&world, e, &ride);
     CHECK(ride.graphs.speed == std::vector<f32> { 60 });
     CHECK(ride.stats.last_lap->max_speed == 40);
     CHECK(ride.assessment.excitement == doctest::Approx(4));
@@ -62,7 +62,7 @@ TEST_CASE("a lap run while a ride is tested, or before it was rated, becomes its
     // Tested again: measured again.
     r.get<Attraction>(e).testing = true;
     lap(60);
-    take_lap(world, e, ride);
+    take_lap(&world, e, &ride);
     CHECK(ride.stats.last_lap->max_speed == 60);
     CHECK(ride.assessment.excitement == doctest::Approx(6));
 }

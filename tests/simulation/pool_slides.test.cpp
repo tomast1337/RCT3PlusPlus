@@ -34,7 +34,7 @@ namespace
             for (i32 col = 4; col < 7; ++col)
                 pools.squares.push_back({ .col = col, .row = row });
         pools.rooms.push_back({ .col = 5, .row = 1, .side = rct3::park::Side { 0 }, .ticket = 200, .open = true });
-        import_pools(park.world(), pools);
+        import_pools(&park.world(), &pools);
         auto& r = park.world().registry;
         const SwimPool& pool = r.get<SwimPool>(r.get<PoolDoor>(r.view<const PoolDoor>().front()).pool);
         const glm::vec3 top = pool.paved.front() + glm::vec3(0, 2, 0);
@@ -69,13 +69,13 @@ TEST_CASE("a swimmer goes up a slide ending in their pool, rides it free in thei
     const auto slide = slide_by_pool(park);
     auto& r = park.world().registry;
     const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 1000 } });
-    REQUIRE(park.run_until([&] { return r.get<Errand>(guest).kind == ErrandKind::Swimming && in_swimwear(r, guest); }, 120));
+    REQUIRE(park.run_until([&] { return r.get<Errand>(guest).kind == ErrandKind::Swimming && in_swimwear(&r, guest); }, 120));
     const i64 cash = r.get<Wallet>(guest).cash.value;
     // At the station they queue, and board the waiting car at once.
     REQUIRE(park.run_until([&] { return r.get<Errand>(guest).kind == ErrandKind::Riding; }, 600));
     CHECK(r.get<Errand>(guest).target == slide);
     CHECK(r.get<Trains>(slide).riders.front() == std::vector { guest });
-    CHECK(in_swimwear(r, guest));
+    CHECK(in_swimwear(&r, guest));
     CHECK(r.get<Wallet>(guest).cash.value == cash); // The complex's ticket covers it
     CHECK(r.get<Attraction>(slide).customers == 1);
     REQUIRE(park.run_until([&] { return r.all_of<Dropped>(guest); }, 60));
@@ -91,10 +91,10 @@ TEST_CASE("a swimmer goes up a slide ending in their pool, rides it free in thei
         },
         5));
     CHECK(r.get<Trains>(slide).trains.front().flight->at.y == doctest::Approx(water));
-    CHECK(in_swimwear(r, guest));
+    CHECK(in_swimwear(&r, guest));
     REQUIRE(park.run_until([&] { return r.any_of<Errand>(guest) && r.get<Errand>(guest).kind == ErrandKind::Swimming; }, 10));
     park.run(1);
-    CHECK(in_swimwear(r, guest));
+    CHECK(in_swimwear(&r, guest));
     CHECK(r.get<Swimmer>(guest).in_water);
     // No crash: nothing wrecked, nobody hurt, nothing dangerous, the slide still open, and its train back at the
     // station.
@@ -104,7 +104,7 @@ TEST_CASE("a swimmer goes up a slide ending in their pool, rides it free in thei
     CHECK(r.get<Attraction>(slide).open);
     const Coaster& train = r.get<Trains>(slide).trains.front();
     CHECK_FALSE(train.crashed);
-    CHECK(park.run_until([&] { return !train.splashed && standing_at(train).has_value(); }, 10 + kGone.value));
+    CHECK(park.run_until([&] { return !train.splashed && standing_at(&train).has_value(); }, 10 + kGone.value));
 }
 
 TEST_CASE("a fast slide's car and rider thrown at a small pool's far wall stop at it and come down in the water")
@@ -137,7 +137,7 @@ TEST_CASE("a swimmer in a slide's queue swims on when the slide breaks down")
     const auto slide = slide_by_pool(park);
     auto& r = park.world().registry;
     const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 1000 } });
-    REQUIRE(park.run_until([&] { return r.get<Errand>(guest).kind == ErrandKind::Swimming && in_swimwear(r, guest); }, 120));
+    REQUIRE(park.run_until([&] { return r.get<Errand>(guest).kind == ErrandKind::Swimming && in_swimwear(&r, guest); }, 120));
     Errand& errand = r.get<Errand>(guest);
     r.get<Swimmer>(guest).room = errand.target;
     errand = { .kind = ErrandKind::Queueing, .target = slide };
@@ -146,7 +146,7 @@ TEST_CASE("a swimmer in a slide's queue swims on when the slide breaks down")
     park.run(1);
     CHECK(r.get<CycleRide>(slide).queue.empty());
     CHECK(r.get<Errand>(guest).kind == ErrandKind::Swimming);
-    CHECK(in_swimwear(r, guest));
+    CHECK(in_swimwear(&r, guest));
 }
 
 TEST_CASE("a pool slide's train kept past its open end is out of sight there, and the one at the top waits to go")
@@ -164,7 +164,7 @@ TEST_CASE("a pool slide's train kept past its open end is out of sight there, an
     ride.trains[0].distance = { 2 };
     ride.trains[1].distance = { 10 };
     ride.trains[2].distance = { 10 };
-    const Trains trains = trains_of(slide, ride);
+    const Trains trains = trains_of(&slide, &ride);
     REQUIRE(trains.trains.size() == 3);
     CHECK(trains.trains[0].at == doctest::Approx(2));
     CHECK_FALSE(trains.trains[0].running);
@@ -179,7 +179,7 @@ TEST_CASE("a pool slide's train kept past its open end is out of sight there, an
     // A coaster's train at the same place is only round its circuit again, at its start.
     slide.splash_out = false;
     slide.closed = true;
-    CHECK_FALSE(trains_of(slide, ride).trains[1].splashed);
+    CHECK_FALSE(trains_of(&slide, &ride).trains[1].splashed);
 }
 
 TEST_CASE("a pool slide's train the park held out of sight, waiting or gone into the pool, stays out of sight")
@@ -201,7 +201,7 @@ TEST_CASE("a pool slide's train the park held out of sight, waiting or gone into
     ride.trains[2].cars = { save::model::Car { .crash = save::model::CarCrash::Gone } };
     ride.trains[3].distance = { 5 }; // Flying, its train still counted on the track
     ride.trains[3].cars = { save::model::Car { }, save::model::Car { .crash = save::model::CarCrash::Flying } };
-    const Trains trains = trains_of(slide, ride);
+    const Trains trains = trains_of(&slide, &ride);
     REQUIRE(trains.trains.size() == 4);
     CHECK_FALSE(trains.trains[0].splashed);
     for (usize t = 1; t < 4; ++t)
@@ -213,7 +213,7 @@ TEST_CASE("a pool slide's train the park held out of sight, waiting or gone into
     // A coaster's train held so is left on its track: no park was seen to do that.
     slide.splash_out = false;
     slide.closed = true;
-    CHECK_FALSE(trains_of(slide, ride).trains[1].splashed);
+    CHECK_FALSE(trains_of(&slide, &ride).trains[1].splashed);
 }
 
 TEST_CASE("a mechanic mends a broken pool slide from its complex's changing room door, never going in")

@@ -40,7 +40,7 @@ namespace rct3::simulation::actions
         std::vector<save::model::StallItem> items { };
     };
 
-    [[nodiscard]] Outcome check(const World& world, const ChangeStall& action);
-    void apply(World& world, const ChangeStall& action);
+    [[nodiscard]] Outcome check(const World* world, const ChangeStall* action);
+    void apply(World* world, const ChangeStall* action);
 
 } // namespace rct3::simulation::actions

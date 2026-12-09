@@ -96,7 +96,7 @@ namespace rct3::park::track
                     break;
                 }
                 const auto model = models->find(object::model_ref(&object));
-                const glm::mat4 to_world = object::placed_transform(&object, model != models->end() ? &model->second : nullptr, grid, *fitted);
+                const glm::mat4 to_world = object::placed_transform(&object, model != models->end() ? &model->second : nullptr, grid, fitted);
                 CourseKind kind = shape->use == PieceUse::Station ? CourseKind::Station : (shape->toggles & toggle_bit(PieceToggle::Chain)) != 0 ? CourseKind::Chain : CourseKind::Plain;
                 const u32 role = shape->record.role;
                 const bool tower_cap = role >= kRoleTowerCapFirst && role <= kRoleTowerLast;

@@ -59,22 +59,22 @@ namespace rct3::simulation
     inline constexpr ToyRates kToyRates { };
 
     /// Whether `toy` is food rather than a plaything: an ice block, for one diet alone.
-    [[nodiscard]] bool edible(const Toy& toy);
+    [[nodiscard]] bool edible(const Toy* toy);
 
     /// Whether the animal `animal` of `r` plays with `toy`, or bites at it: a toy for meat-eaters only those that hunt,
     /// one for plant-eaters only those that do not, one for strong animals only those dangerous enough.
     // shortcut: strength is read from how dangerous the animal is; take it from the species' data once a field for it
     // is found.
-    [[nodiscard]] bool suits(const entt::registry& r, entt::entity animal, const Toy& toy);
+    [[nodiscard]] bool suits(const entt::registry* r, entt::entity animal, const Toy* toy);
 
     /// `toy` lying at `at`. Returns it.
-    entt::entity add_toy(SimWorld& world, const Toy& toy, glm::vec3 at);
+    entt::entity add_toy(SimWorld* world, const Toy* toy, glm::vec3 at);
 
     /// Takes `toy` away, sending the animal playing with it back to standing about.
-    void remove_toy(SimWorld& world, entt::entity toy);
+    void remove_toy(SimWorld* world, entt::entity toy);
 
     /// Moves the toys on by `dt` over `ground`: sliding toys slow and stop at their enclosure's edge, free ones call
     /// animals, and those played with are hit or bitten, wear, and are gone once worn through.
-    void step_toys(SimWorld& world, const AnimalGround& ground, units::Seconds dt);
+    void step_toys(SimWorld* world, const AnimalGround* ground, units::Seconds dt);
 
 } // namespace rct3::simulation

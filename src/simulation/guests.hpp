@@ -157,10 +157,10 @@ namespace rct3::simulation
     };
 
     /// What a ride, pool or viewing gallery charges a guest: its ticket price, or nothing in a park with free rides.
-    [[nodiscard]] inline units::Money ride_price(const entt::registry& r, const Attraction& ride)
+    [[nodiscard]] inline units::Money ride_price(const entt::registry* r, const Attraction* ride)
     {
-        const auto* draw = r.ctx().find<Draw>();
-        return draw != nullptr && draw->free_rides ? units::Money { } : ride.price;
+        const auto* draw = r->ctx().find<Draw>();
+        return draw != nullptr && draw->free_rides ? units::Money { } : ride->price;
     }
 
     /// A coupon from a marketing campaign that a guest came with: free entry to the park, or with a `ride` a free
@@ -216,63 +216,63 @@ namespace rct3::simulation
 
     /// Most a guest pays for `ware`: its item's worth for the weather, more in the cold for a hot drink and in
     /// the heat for an ice cream; `flat` where that is not known.
-    [[nodiscard]] units::Money worth_of(const Ware& ware, units::Money flat, f32 temperature);
+    [[nodiscard]] units::Money worth_of(const Ware* ware, units::Money flat, f32 temperature);
 
     /// The guest pays the park `price`, counted in all and under `on` (none: in all only), whether they
     /// could. The rest of their party makes up what they are short of, the richest first. The park takes it in
     /// on `line` of its Receipts.
-    bool pay(entt::registry& r, entt::entity guest, units::Money price, units::Money Wallet::* on, park::LedgerLine line);
+    bool pay(entt::registry* r, entt::entity guest, units::Money price, units::Money Wallet::* on, park::LedgerLine line);
 
     /// The next tile for `who` wandering at `at`, not back where they came from unless it is the only way.
-    [[nodiscard]] NodeId wander(const PathNetwork& paths, NodeId at, std::optional<NodeId> came, Dice& dice, Walker who, const staff::Patrol* patrol = nullptr);
+    [[nodiscard]] NodeId wander(const PathNetwork* paths, NodeId at, std::optional<NodeId> came, Dice* dice, Walker who, const staff::Patrol* patrol = nullptr);
 
     /// A lane near `was`, so walkers drift across the path rather than zigzag from tile to tile. A party
     /// member keeps `slot` off their party's middle, and the middle drifts so the whole ring stays on the path.
-    [[nodiscard]] glm::vec2 new_lane(Dice& dice, glm::vec2 was, glm::vec2 slot = { });
+    [[nodiscard]] glm::vec2 new_lane(Dice* dice, glm::vec2 was, glm::vec2 slot = { });
 
     /// How far a walker on `s` goes from tile to tile, lane to lane.
-    [[nodiscard]] f32 step_length(const PathNetwork& paths, const Stride& s);
+    [[nodiscard]] f32 step_length(const PathNetwork* paths, const Stride* s);
 
     /// Takes a step just begun `left` world units along, what the tick's walk had left past the tile, so
     /// walkers keep their pace through tiles.
-    void walk_on(const PathNetwork& paths, Stride& s, f32 left);
+    void walk_on(const PathNetwork* paths, Stride* s, f32 left);
 
     /// Walkers turn half way towards the way they moved this tick, so a step aside every other tick does not
     /// swing them to and fro, and no faster than turn_rate.
-    void face_moved(Pose& pose, f32 dt);
+    void face_moved(Pose* pose, f32 dt);
 
     /// Whether a guest is still eating what they bought.
-    [[nodiscard]] bool eating(const entt::registry& r, entt::entity guest);
+    [[nodiscard]] bool eating(const entt::registry* r, entt::entity guest);
 
     /// Whether a guest is still eating or drinking what they bought.
-    [[nodiscard]] bool munching(const entt::registry& r, entt::entity guest);
+    [[nodiscard]] bool munching(const entt::registry* r, entt::entity guest);
 
     /// Frees a guest's hand of the empty in it: into a pocket, or onto path tile `at` when both are full.
     /// Their carried rubbish is gone once nothing is left of it.
-    void free_hand(entt::registry& r, entt::entity guest, Carried& carried, NodeId at);
+    void free_hand(entt::registry* r, entt::entity guest, Carried* carried, NodeId at);
 
     /// A guest puts the empty in their hand, then those in their pockets, into `bin`, as many as it has room for.
     /// Their carried rubbish is gone once nothing is left of it.
-    void bin_empties(entt::registry& r, entt::entity guest, Carried& carried, entt::entity bin);
+    void bin_empties(entt::registry* r, entt::entity guest, Carried* carried, entt::entity bin);
 
     /// A guest is sick on the path tile `at`, and feels better for it. Returns the mess.
-    entt::entity be_sick(entt::registry& r, entt::entity guest, NodeId at);
+    entt::entity be_sick(entt::registry* r, entt::entity guest, NodeId at);
 
     /// A guest's age group; adults' for one without a Visitor.
-    [[nodiscard]] AgeGroup age_of(const entt::registry& r, entt::entity guest);
+    [[nodiscard]] AgeGroup age_of(const entt::registry* r, entt::entity guest);
 
     /// A guest's taste in rides; any ride for one without a Taste.
-    [[nodiscard]] Taste taste_of(const entt::registry& r, entt::entity guest);
+    [[nodiscard]] Taste taste_of(const entt::registry* r, entt::entity guest);
 
     /// The time of day the guests feel, from the Daylight in the registry's context.
-    [[nodiscard]] f32 time_of_day(const entt::registry& r);
+    [[nodiscard]] f32 time_of_day(const entt::registry* r);
 
     /// The weather the guests feel, from the registry's context.
-    [[nodiscard]] Weather weather_in(const entt::registry& r);
+    [[nodiscard]] Weather weather_in(const entt::registry* r);
 
     /// How far right of a line's middle a guest stands: to the other side from `ahead`, the one before them,
     /// so a line of people fills its width two abreast.
-    [[nodiscard]] f32 side_after(random::RandomState& dice, f32 ahead);
+    [[nodiscard]] f32 side_after(random::RandomState* dice, f32 ahead);
 
     /// One tick of the guests: needs and moods, walking, followers keeping to their leader, spacing out on the
     /// paths and in queues, and arriving where they headed. Times each phase on `phase`.
@@ -281,39 +281,39 @@ namespace rct3::simulation
     /// One tick at the park's gates, in `weather`: guests outside with nowhere to go walk to the gate to come in,
     /// or off to the nearest spawn point; new parties come, families by day and mostly teens after dark, at a
     /// spawn point to walk to the gate, or at the gate itself. Run as part of the "Tidy" phase.
-    void step_gates(SimWorld& world, const Weather& weather);
+    void step_gates(SimWorld* world, Weather weather);
 
     /// The gait a guest of `age`, feeling as `mood` and `needs` have them, goes on in from a tile: worn out,
     /// sick or bursting they show it, and otherwise now and then they run, children most and the fresher the
     /// likelier. Drawn with `dice`.
-    [[nodiscard]] Gait pick_gait(AgeGroup age, const Mood& mood, const Needs& needs, random::RandomState& dice);
+    [[nodiscard]] Gait pick_gait(AgeGroup age, const Mood* mood, Needs needs, random::RandomState* dice);
 
     /// The ground covered in a second by a guest whose own walk is `walk`, with `energy` left, in `gait`.
     [[nodiscard]] units::Pace gait_pace(units::Pace walk, units::Share energy, Gait gait);
 
     /// Guests a second coming in at a gate in `weather`: fewer in rain, storms and the cold, more on sunny days.
-    [[nodiscard]] f64 arrivals_per_second(const Weather& weather);
+    [[nodiscard]] f64 arrivals_per_second(Weather weather);
 
     /// Guests the park has room for, with some to spare: what its open rides that are not broken down make
     /// room for (or a share for each seat, where a ride's data does not say), and a share for each square of
     /// pool water, and the room of rides not simulated (RoomElsewhere).
-    [[nodiscard]] u32 ideal_guests(const SimWorld& world);
+    [[nodiscard]] u32 ideal_guests(const SimWorld* world);
 
     /// The entrance fee guests think fair: what the open rides are worth to them over what they
     /// charge.
-    [[nodiscard]] units::Money fair_entrance_fee(const SimWorld& world);
+    [[nodiscard]] units::Money fair_entrance_fee(const SimWorld* world);
 
     /// How many guests come in against a plain park, from the park's rating, how crowded it is (`guests`
     /// against `ideal`) and its entrance fee against `fair_fee`.
-    [[nodiscard]] f64 drawn(const Draw& draw, u32 guests, u32 ideal, units::Money fair_fee);
+    [[nodiscard]] f64 drawn(const Draw* draw, u32 guests, u32 ideal, units::Money fair_fee);
 
     /// Gives guest `guest` what it needs to walk, standing on path node `at` with nothing to do. Its dice are
     /// seeded from the world's seed and its id, so the same park always plays out the same way.
-    void start_walking(SimWorld& world, entt::entity guest, NodeId at);
+    void start_walking(SimWorld* world, entt::entity guest, NodeId at);
 
     /// Brings a whole party in on path node `at`, of a kind the park's mix picks, as the gate does: a lone guest
     /// or a party, each walking with nothing to do yet. Returns its members, the leader first.
-    std::vector<entt::entity> admit_party(SimWorld& world, random::RandomState& dice, NodeId at);
+    std::vector<entt::entity> admit_party(SimWorld* world, random::RandomState* dice, NodeId at);
 
     /// One guest of a party coming in.
     struct Newcomer
@@ -324,6 +324,6 @@ namespace rct3::simulation
 
     /// Brings in `who` on path node `at` as one party, the first its leader, with tastes from `band`. Returns its
     /// members.
-    std::vector<entt::entity> admit_guests(SimWorld& world, random::RandomState& dice, NodeId at, std::span<const Newcomer> who, const tuning::TasteBand& band);
+    std::vector<entt::entity> admit_guests(SimWorld* world, random::RandomState* dice, NodeId at, std::span<const Newcomer> who, const tuning::TasteBand* band);
 
 } // namespace rct3::simulation

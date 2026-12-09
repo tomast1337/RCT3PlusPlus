@@ -42,13 +42,13 @@ namespace rct3::simulation::park
 
     /// The park's own publicity, without what `campaigns` add: the newest level of `series` (kept with them
     /// added), or kPlainPublicity when the park kept none.
-    [[nodiscard]] f32 own_publicity(const save::model::Series& series, std::span<const save::model::Campaign> campaigns);
+    [[nodiscard]] f32 own_publicity(const save::model::Series* series, std::span<const save::model::Campaign> campaigns);
 
     /// Whole weeks a campaign runs.
-    [[nodiscard]] i32 campaign_weeks(const save::model::Campaign& campaign);
+    [[nodiscard]] i32 campaign_weeks(const save::model::Campaign* campaign);
 
     /// Whole weeks of `campaign` still to begin at calendar time `time`, counting the one under way.
-    [[nodiscard]] i32 campaign_weeks_left(const save::model::Campaign& campaign, f32 time);
+    [[nodiscard]] i32 campaign_weeks_left(const save::model::Campaign* campaign, f32 time);
 
     /// A campaign the player asks for.
     struct CampaignOrder
@@ -60,16 +60,16 @@ namespace rct3::simulation::park
 
     /// Whether `order` may start beside `campaigns`: none of its kind runs (one of each kind at a time), its weeks
     /// are within range, and attraction vouchers name an attraction.
-    [[nodiscard]] bool may_start_campaign(std::span<const save::model::Campaign> campaigns, const CampaignOrder& order);
+    [[nodiscard]] bool may_start_campaign(std::span<const save::model::Campaign> campaigns, const CampaignOrder* order);
 
     /// Starts `order` at the park's time, paying its first week on the ledger's marketing line. Refused, with
     /// false, when it may not start (may_start_campaign), or when the park cannot pay all its weeks: then the
     /// player is told (cannot_pay).
-    bool start_campaign(ParkState& park, save::model::Finance& finance, std::optional<i64>& kept, std::vector<save::model::Campaign>& campaigns, const CampaignOrder& order);
+    bool start_campaign(ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, std::vector<save::model::Campaign>* campaigns, const CampaignOrder* order);
 
     /// Moves `campaigns` on from calendar time `before` to the park's: each week begun since is paid on the
     /// marketing line whether the park can pay or not, and each campaign past its end is dropped, the player
     /// told.
-    void step_campaigns(ParkState& park, save::model::Finance& finance, std::optional<i64>& kept, std::vector<save::model::Campaign>& campaigns, f32 before);
+    void step_campaigns(ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, std::vector<save::model::Campaign>* campaigns, f32 before);
 
 } // namespace rct3::simulation::park

@@ -37,13 +37,13 @@ namespace rct3::simulation
         }
     } // namespace
 
-    std::vector<entt::entity> import_guests(SimWorld& world, const save::model::PeopleModel& people)
+    std::vector<entt::entity> import_guests(SimWorld* world, const save::model::PeopleModel* people)
     {
-        entt::registry& r = world.registry;
-        std::vector<entt::entity> out(people.guests.size(), entt::null);
-        for (usize i = 0; i < people.guests.size(); ++i)
+        entt::registry& r = world->registry;
+        std::vector<entt::entity> out(people->guests.size(), entt::null);
+        for (usize i = 0; i < people->guests.size(); ++i)
         {
-            const save::model::Guest& g = people.guests[i];
+            const save::model::Guest& g = people->guests[i];
             if (!g.in_park)
                 continue;
             const save::model::Person& p = g.person;
@@ -73,15 +73,15 @@ namespace rct3::simulation
         return out;
     }
 
-    usize import_parties(SimWorld& world, const save::model::PeopleModel& people, std::span<const entt::entity> guests)
+    usize import_parties(SimWorld* world, const save::model::PeopleModel* people, std::span<const entt::entity> guests)
     {
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
         std::unordered_map<save::model::PeopleObjectId, entt::entity> by_id;
-        for (usize i = 0; i < people.guests.size() && i < guests.size(); ++i)
+        for (usize i = 0; i < people->guests.size() && i < guests.size(); ++i)
             if (guests[i] != entt::null)
-                by_id.emplace(people.guests[i].person.id, guests[i]);
+                by_id.emplace(people->guests[i].person.id, guests[i]);
         usize made = 0;
-        for (const save::model::GuestGroup& group : people.groups)
+        for (const save::model::GuestGroup& group : people->groups)
         {
             Party party;
             for (const save::model::PeopleRef ref : group.members)

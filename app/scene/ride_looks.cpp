@@ -128,7 +128,7 @@ namespace rct3::scene
             {
                 const rct3::park::BuildItem& fence = *std::ranges::next(fences.begin(), static_cast<std::ptrdiff_t>(picked));
                 if (const save::model::PlacedObject look { .symbol = fence.symbol, .overlay = fence.overlay }; load_object_model(scene, &p.models, assets, &look))
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetRideFence { .ride = ride.base.id, .symbol = fence.symbol, .overlay = fence.overlay, .colours = ride.fence_colours });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetRideFence { .ride = ride.base.id, .symbol = fence.symbol, .overlay = fence.overlay, .colours = ride.fence_colours });
             }
             else if (const std::vector<rct3::park::ride::DoorStyle> doors = rct3::park::ride::door_styles(items); !fenced && picked < doors.size())
             {
@@ -138,7 +138,7 @@ namespace rct3::scene
                 const std::string& symbol = exits ? style.exit_symbol : style.symbol;
                 if (const save::model::PlacedObject look { .symbol = symbol, .overlay = style.overlay }; load_object_model(scene, &p.models, assets, &look))
                 {
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetRideDoors { .ride = ride.base.id, .exits = exits, .symbol = symbol, .overlay = style.overlay });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetRideDoors { .ride = ride.base.id, .exits = exits, .symbol = symbol, .overlay = style.overlay });
                     if (placing_door)
                     {
                         p.item->entrance = style.symbol;
@@ -157,7 +157,7 @@ namespace rct3::scene
             if (paint->pot < slots.size())
             {
                 colours.at(slots[paint->pot]) = static_cast<u8>(paint->colour);
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetRideFence { .ride = ride.base.id, .symbol = ride.fence_symbol, .overlay = ride.fence_overlay, .colours = colours });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetRideFence { .ride = ride.base.id, .symbol = ride.fence_symbol, .overlay = ride.fence_overlay, .colours = colours });
             }
         }
         // Of the levelling tabs, at most one is lit; pressing the lit one puts it out.

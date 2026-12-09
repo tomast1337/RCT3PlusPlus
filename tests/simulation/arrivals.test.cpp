@@ -20,17 +20,17 @@ TEST_CASE("the park has room for guests on its working rides and in its pools")
     const auto spinner = park.flat_ride("Spinner", { 1, 0 }, 100, { .capacity = 10 });
     const auto swing = park.flat_ride("Swing", { 3, 0 }, 100, { .capacity = 10 });
     auto& r = park.world().registry;
-    const u32 both = ideal_guests(park.world());
+    const u32 both = ideal_guests(&park.world());
     CHECK(both > 0);
     r.emplace_or_replace<Upkeep>(swing, Upkeep { .broken = true });
-    CHECK(ideal_guests(park.world()) == both / 2);
+    CHECK(ideal_guests(&park.world()) == both / 2);
     r.get<Attraction>(spinner).open = false;
-    CHECK(ideal_guests(park.world()) == 0);
+    CHECK(ideal_guests(&park.world()) == 0);
     r.ctx().emplace<Draw>(Draw { .pool_squares = 25 });
-    CHECK(ideal_guests(park.world()) > 25);
-    const u32 pools = ideal_guests(park.world());
+    CHECK(ideal_guests(&park.world()) > 25);
+    const u32 pools = ideal_guests(&park.world());
     r.ctx().emplace<RoomElsewhere>(RoomElsewhere { 40 }); // Rides not simulated
-    CHECK(ideal_guests(park.world()) > pools + 40);
+    CHECK(ideal_guests(&park.world()) > pools + 40);
 }
 
 TEST_CASE("cheaper rides make a higher entrance fee fair")
@@ -38,22 +38,28 @@ TEST_CASE("cheaper rides make a higher entrance fee fair")
     Sandbox park;
     park.path({ 0, 0 }, { 3, 0 });
     const auto ride = park.flat_ride("Spinner", { 1, 0 }, 300, { .excitement = 0.8f });
-    const units::Money dear = fair_entrance_fee(park.world());
+    const units::Money dear = fair_entrance_fee(&park.world());
     park.world().registry.get<Attraction>(ride).price.value = 0;
-    CHECK(fair_entrance_fee(park.world()) > dear);
+    CHECK(fair_entrance_fee(&park.world()) > dear);
 }
 
 TEST_CASE("a well rated park with room draws more guests; a full or overpriced one fewer")
 {
     const Draw plain { };
-    CHECK(drawn(plain, 0, 100, units::Money { 0 }) == doctest::Approx(1));
-    CHECK(drawn({ .rating = 0.9f }, 0, 100, units::Money { 0 }) > 1);
-    CHECK(drawn({ .rating = 0.2f }, 0, 100, units::Money { 0 }) < drawn({ .rating = 0.4f }, 0, 100, units::Money { 0 }));
-    CHECK(drawn({ .rating = 0.2f }, 0, 100, units::Money { 0 }) > 0); // A few still come to a park nobody rates
-    CHECK(drawn(plain, 100, 100, units::Money { 0 }) < 1);
-    const f64 fair = drawn({ .entrance_fee = units::Money { 1000 } }, 0, 100, units::Money { 1000 });
-    CHECK(drawn({ .entrance_fee = units::Money { 1500 } }, 0, 100, units::Money { 1000 }) < fair);
-    CHECK(drawn({ .entrance_fee = units::Money { 2500 } }, 0, 100, units::Money { 1000 }) < drawn({ .entrance_fee = units::Money { 1500 } }, 0, 100, units::Money { 1000 }));
+    CHECK(drawn(&plain, 0, 100, units::Money { 0 }) == doctest::Approx(1));
+    const Draw draw { .rating = 0.9f };
+    CHECK(drawn(&draw, 0, 100, units::Money { 0 }) > 1);
+    const Draw draw_3 { .rating = 0.4f };
+    const Draw draw_2 { .rating = 0.2f };
+    CHECK(drawn(&draw_2, 0, 100, units::Money { 0 }) < drawn(&draw_3, 0, 100, units::Money { 0 }));
+    CHECK(drawn(&draw_2, 0, 100, units::Money { 0 }) > 0); // A few still come to a park nobody rates
+    CHECK(drawn(&plain, 100, 100, units::Money { 0 }) < 1);
+    const Draw draw_5 { .entrance_fee = units::Money { 1000 } };
+    const f64 fair = drawn(&draw_5, 0, 100, units::Money { 1000 });
+    const Draw draw_6 { .entrance_fee = units::Money { 1500 } };
+    CHECK(drawn(&draw_6, 0, 100, units::Money { 1000 }) < fair);
+    const Draw draw_7 { .entrance_fee = units::Money { 2500 } };
+    CHECK(drawn(&draw_7, 0, 100, units::Money { 1000 }) < drawn(&draw_6, 0, 100, units::Money { 1000 }));
 }
 
 TEST_CASE("a park with room for many guests draws them in faster")
@@ -100,7 +106,7 @@ TEST_CASE("wild rides draw teens' parties, gentle ones families; a park's own mi
         Sandbox park;
         park.path({ 0, 0 }, { 3, 0 });
         park.flat_ride("Ride", { 1, 0 }, 100, { .intensity = intensity });
-        return party_weights(park.world(), false);
+        return party_weights(&park.world(), false);
     };
     const auto wild = weights(1);
     const auto gentle = weights(0);

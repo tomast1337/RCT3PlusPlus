@@ -80,10 +80,10 @@ namespace rct3::simulation
     /// How often each PartyKind comes in at the gate against the others: the park's mix (PartyMix, else the
     /// tuning's), tilted toward teens by wild rides and toward families by gentle ones, and after dark mostly
     /// teens.
-    [[nodiscard]] std::array<f64, kPartyKinds> party_weights(const SimWorld& world, bool night);
+    [[nodiscard]] std::array<f64, kPartyKinds> party_weights(const SimWorld* world, bool night);
 
     /// One tick of the parties: while some members are busy the others wait near them, and once all are back
     /// they stand together a moment and go on behind the leader. Times the phase on `phase`.
-    void step_parties(SimWorld& world, std::optional<profiling::Scope>& phase);
+    void step_parties(SimWorld* world, std::optional<profiling::Scope>& phase);
 
 } // namespace rct3::simulation

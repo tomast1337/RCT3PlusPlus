@@ -37,8 +37,8 @@ namespace
         f32 t = 0;
         for (; t < most && !until(); t += 0.1f)
         {
-            lower_carriages(c, cars, 0.1f);
-            drive(c, 0.1f, room, cars);
+            lower_carriages(&c, cars, 0.1f);
+            drive(&c, 0.1f, room, cars);
         }
         return t;
     }
@@ -47,10 +47,10 @@ namespace
 TEST_CASE("a train boards a lift's car, is carried up, let go at the top, and the car goes back down")
 {
     Coaster c = tower_lift();
-    std::vector<Carriage> cars = carriages_of(c);
+    std::vector<Carriage> cars = carriages_of(&c);
     REQUIRE(cars.size() == 1);
     c.running = true;
-    drive(c, 0.1f, kOpen, cars);
+    drive(&c, 0.1f, kOpen, cars);
     REQUIRE(c.lifted);
     CHECK(c.lifted->phase == LiftPhase::Boarding);
     CHECK(cars[0].state == CarriageState::Taken);
@@ -65,7 +65,7 @@ TEST_CASE("a train boards a lift's car, is carried up, let go at the top, and th
     drive_until(c, cars, [&] { return c.lifted->phase != LiftPhase::Rising; });
     // With the block ahead clear, it is let go as soon as it is up.
     if (c.lifted->phase == LiftPhase::AtTop)
-        drive(c, 0.1f, kOpen, cars);
+        drive(&c, 0.1f, kOpen, cars);
     CHECK(c.lifted->phase == LiftPhase::Releasing);
     CHECK(cars[0].at.value == doctest::Approx(40));
     CHECK(c.at == doctest::Approx(40));
@@ -86,7 +86,7 @@ TEST_CASE("a train boards a lift's car, is carried up, let go at the top, and th
 TEST_CASE("a lift's car holds a train at the top while the block ahead is taken")
 {
     Coaster c = tower_lift();
-    std::vector<Carriage> cars = carriages_of(c);
+    std::vector<Carriage> cars = carriages_of(&c);
     c.running = true;
     drive_until(c, cars, [&] { return c.lifted && c.lifted->phase == LiftPhase::Rising; });
     REQUIRE(c.lifted);
@@ -102,9 +102,9 @@ TEST_CASE("a train waits short of a lift till its car is back down")
 {
     Coaster first = tower_lift();
     Coaster second = tower_lift();
-    std::vector<Carriage> cars = carriages_of(first);
+    std::vector<Carriage> cars = carriages_of(&first);
     first.running = true;
-    drive(first, 0.1f, kOpen, cars);
+    drive(&first, 0.1f, kOpen, cars);
     REQUIRE(first.lifted);
     // The second, set off from the station's start, comes to the lift while the car is away.
     second.start = 0;
@@ -113,12 +113,12 @@ TEST_CASE("a train waits short of a lift till its car is back down")
     second.speed = 2;
     second.running = true;
     for (i32 k = 0; k < 100; ++k)
-        drive(second, 0.1f, kOpen, cars);
+        drive(&second, 0.1f, kOpen, cars);
     CHECK_FALSE(second.lifted);
     CHECK(second.at == doctest::Approx(10));
     cars[0] = { };
     cars[0].at = { 14 };
-    drive(second, 0.1f, kOpen, cars);
+    drive(&second, 0.1f, kOpen, cars);
     CHECK(second.lifted);
 }
 
@@ -128,7 +128,7 @@ TEST_CASE("without its car known, a lift tower pulls a train up as a chain does"
     c.running = true;
     f32 t = 0;
     for (; t < 120 && c.running; t += 0.1f)
-        drive(c, 0.1f);
+        drive(&c, 0.1f);
     CHECK_FALSE(c.lifted);
     CHECK_FALSE(c.running);
     CHECK(t < 60);
@@ -162,7 +162,7 @@ TEST_CASE("a rotating tower's cap slows a fast train to a crawl up to where it h
     c.at = 20;
     c.travelled = 10;
     c.speed = 8;
-    drive(c, 0.1f, kOpen, cars);
+    drive(&c, 0.1f, kOpen, cars);
     CHECK(c.speed < 8);
     drive_until(c, cars, [&] { return c.at > 30; });
     CHECK(c.speed == doctest::Approx(2.5f));
@@ -185,7 +185,7 @@ TEST_CASE("a rotating tower's cap holds a train standing for its time and the bl
     CHECK(c.speed == 0);
     CHECK(c.at == doctest::Approx(36));
     // Clear, it is let go standing and the chain pulls it on at the lift's speed.
-    drive(c, 0.1f, kOpen, cars);
+    drive(&c, 0.1f, kOpen, cars);
     CHECK(c.speed == doctest::Approx(3));
     CHECK(c.at > 36);
     CHECK(c.at < 36.2f);

@@ -23,25 +23,25 @@
 namespace rct3::simulation
 {
 
-    f32 show_chance(const Staff& staff)
+    f32 show_chance(const Staff* staff)
     {
         const auto& t = kTuning.shows;
-        const f32 keen = t.keen.value + t.keen_per_training.value * static_cast<f32>(staff.training) + (staff.happiness.value - 0.5f) / 2 - staff.laziness.value / 2;
+        const f32 keen = t.keen.value + t.keen_per_training.value * static_cast<f32>(staff->training) + (staff->happiness.value - 0.5f) / 2 - staff->laziness.value / 2;
         return std::clamp(keen, t.least_keen.value, 1.0f);
     }
 
-    bool poor_show(const Staff& staff)
+    bool poor_show(const Staff* staff)
     {
-        return staff.happiness.value < kTuning.staff.miserable.value || staff.laziness.value >= kTuning.shows.poor_lazy.value;
+        return staff->happiness.value < kTuning.staff.miserable.value || staff->laziness.value >= kTuning.shows.poor_lazy.value;
     }
 
-    i32 show_quality(const Staff& staff)
+    i32 show_quality(const Staff* staff)
     {
-        const i32 less = (staff.happiness.value < kTuning.staff.miserable.value ? 1 : 0) + (staff.laziness.value >= kTuning.staff.tired.value ? 1 : 0);
-        return std::clamp(staff.training - less, 0, staff::kMostTraining);
+        const i32 less = (staff->happiness.value < kTuning.staff.miserable.value ? 1 : 0) + (staff->laziness.value >= kTuning.staff.tired.value ? 1 : 0);
+        return std::clamp(staff->training - less, 0, staff::kMostTraining);
     }
 
-    std::vector<ShowMove> show_moves(i32 quality, bool poor, random::RandomState& dice)
+    std::vector<ShowMove> show_moves(i32 quality, bool poor, random::RandomState* dice)
     {
         using enum ShowMove;
         quality = std::clamp(quality, 0, staff::kMostTraining);
@@ -50,7 +50,7 @@ namespace rct3::simulation
         if (poor)
         {
             constexpr std::array kTired { Idle, IdleTwo, Wave };
-            const usize fall = random::below(&dice, count - 1);
+            const usize fall = random::below(dice, count - 1);
             for (usize i = 0; moves.size() < count; ++i)
             {
                 if (i == fall)
@@ -59,7 +59,7 @@ namespace rct3::simulation
                     moves.push_back(GetUp);
                 }
                 else
-                    moves.push_back(kTired[random::below(&dice, kTired.size())]);
+                    moves.push_back(kTired[random::below(dice, kTired.size())]);
             }
             moves.resize(count);
             moves.push_back(Dejected);
@@ -68,9 +68,9 @@ namespace rct3::simulation
         // Better shows have more moves on offer, the fancier last.
         constexpr std::array kOffered { Wave, Idle, DanceOne, IdleTwo, DanceTwo, DanceThree };
         constexpr std::array kHeight { Wave, DanceOne, DanceTwo, DanceThree };
-        const usize height = random::below(&dice, count);
+        const usize height = random::below(dice, count);
         for (usize i = 0; i < count; ++i)
-            moves.push_back(i == height ? kHeight[static_cast<usize>(quality)] : kOffered[random::below(&dice, static_cast<usize>(quality) + 3)]);
+            moves.push_back(i == height ? kHeight[static_cast<usize>(quality)] : kOffered[random::below(dice, static_cast<usize>(quality) + 3)]);
         return moves;
     }
 
@@ -82,25 +82,25 @@ namespace rct3::simulation
         return seconds;
     }
 
-    ShowMoment show_move_at(const Show& show)
+    ShowMoment show_move_at(const Show* show)
     {
-        f32 into = show.into.value;
-        for (const ShowMove m : show.moves)
+        f32 into = show->into.value;
+        for (const ShowMove m : show->moves)
         {
             const f32 length = kTuning.shows.move_length[std::to_underlying(m)].value;
-            if (into < length || &m == &show.moves.back())
+            if (into < length || &m == &show->moves.back())
                 return { m, units::Seconds { std::min(into, length) } };
             into -= length;
         }
         return { ShowMove::Idle, { } };
     }
 
-    void step_crowds(SimWorld& world)
+    void step_crowds(SimWorld* world)
     {
-        entt::registry& r = world.registry;
-        const PathNetwork& paths = world.paths;
+        entt::registry& r = world->registry;
+        const PathNetwork& paths = world->paths;
         constexpr f32 dt = kTickSeconds;
-        const f32 now = static_cast<f32>(world.tick) * kTickSeconds;
+        const f32 now = static_cast<f32>(world->tick) * kTickSeconds;
         if (paths.nodes().empty())
             return;
         const auto staff_view = r.view<Staff, Stride, Pose, Dice>();
@@ -165,7 +165,7 @@ namespace rct3::simulation
                         r.emplace_or_replace<Gesture>(g, kind, kind == GestureKind::Clap ? kTuning.shows.clap.value : kTuning.gestures.shown.value);
                         mood.happiness.value = clamp01(mood.happiness.value + kTuning.shows.cheer.value);
                     }
-                    think(r, g, *poor ? ThoughtKind::BoringEntertainer : ThoughtKind::GreatEntertainer, star, now);
+                    think(&r, g, *poor ? ThoughtKind::BoringEntertainer : ThoughtKind::GreatEntertainer, star, now);
                 }
             }
             const auto view = r.view<const Watching>();
@@ -213,10 +213,10 @@ namespace rct3::simulation
             if (!show.moves.empty() || show.gap.value > 0 || staff.busy.value > 0 || r.any_of<Held, Dropped>(e) || stride.from.value >= paths.nodes().size())
                 continue;
             show.gap = kTuning.shows.look;
-            if (free_near(e, kTuning.shows.reach.value).empty() || !random::chance(&dice.state, show_chance(staff)))
+            if (free_near(e, kTuning.shows.reach.value).empty() || !random::chance(&dice.state, show_chance(&staff)))
                 continue;
-            show.poor = poor_show(staff);
-            show.moves = show_moves(show_quality(staff), show.poor, dice.state);
+            show.poor = poor_show(&staff);
+            show.moves = show_moves(show_quality(&staff), show.poor, &dice.state);
             show.into = { };
             staff.busy.value = dt;
         }
@@ -333,7 +333,7 @@ namespace rct3::simulation
             const f32 most = kTuning.walking.lane_drift.value * 4 * dt;
             const glm::vec2 now_lane = was + (glm::length(step) > most ? step * (most / glm::length(step)) : step);
             stride.lane_from = stride.lane_to = now_lane;
-            place(paths, stride, pose);
+            place(&paths, &stride, &pose);
             const glm::vec2 look = star - flat(pose.position);
             if (glm::dot(look, look) > 0.0001f)
                 pose.heading.value = math::atan2(look.x, look.y);

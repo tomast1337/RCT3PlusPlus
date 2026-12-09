@@ -68,19 +68,19 @@ namespace rct3::simulation::actions
         std::vector<save::model::WorldPoint3> tops { };
     };
 
-    [[nodiscard]] Outcome check(const World& world, const ShapeGround& action);
-    void apply(World& world, const ShapeGround& action);
-    [[nodiscard]] Outcome check(const World& world, const PaintGround& action);
-    void apply(World& world, const PaintGround& action);
-    [[nodiscard]] Outcome check(const World& world, const BuyLand& action);
-    void apply(World& world, const BuyLand& action);
-    [[nodiscard]] Outcome check(const World& world, const PourWater& action);
-    void apply(World& world, const PourWater& action);
-    [[nodiscard]] Outcome check(const World& world, const RemoveLake& action);
-    void apply(World& world, const RemoveLake& action);
-    [[nodiscard]] Outcome check(const World& world, const MakeWaterfall& action);
-    void apply(World& world, const MakeWaterfall& action);
-    [[nodiscard]] Outcome check(const World& world, const RemoveWaterfalls& action);
-    void apply(World& world, const RemoveWaterfalls& action);
+    [[nodiscard]] Outcome check(const World* world, const ShapeGround* action);
+    void apply(World* world, const ShapeGround* action);
+    [[nodiscard]] Outcome check(const World* world, const PaintGround* action);
+    void apply(World* world, const PaintGround* action);
+    [[nodiscard]] Outcome check(const World* world, const BuyLand* action);
+    void apply(World* world, const BuyLand* action);
+    [[nodiscard]] Outcome check(const World* world, PourWater action);
+    void apply(World* world, PourWater action);
+    [[nodiscard]] Outcome check(const World* world, RemoveLake action);
+    void apply(World* world, RemoveLake action);
+    [[nodiscard]] Outcome check(const World* world, MakeWaterfall action);
+    void apply(World* world, MakeWaterfall action);
+    [[nodiscard]] Outcome check(const World* world, const RemoveWaterfalls* action);
+    void apply(World* world, const RemoveWaterfalls* action);
 
 } // namespace rct3::simulation::actions

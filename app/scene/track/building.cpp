@@ -409,7 +409,8 @@ namespace rct3::scene::track
     {
         if (const auto overlay = ride_track_overlay(scene, ride))
             (void)load_catalogue(&scene->building, &*overlay, assets);
-        return simulation::actions::track_cost(park::action_world(scene), ride);
+        const auto world_2 = park::action_world(scene);
+        return simulation::actions::track_cost(&world_2, ride);
     }
 
     void tell_stall(park::ParkScene* scene, const ui::InterfaceAssets* assets, const save::model::Ride* ride, glm::vec3 at)
@@ -418,7 +419,7 @@ namespace rct3::scene::track
         constexpr std::string_view kKey = "RideTestStalled";
         if (assets->strings->get(kKey).empty())
             assets->strings->add(std::string(kKey), u"%NAME% stalled in testing: its train ground to a halt or rolled back on a rise. Click to see where.");
-        simulation::park::post(scene->park.messages, { .text_key = std::string(kKey), .subject = ride->base.id, .place = at });
+        simulation::park::post(&scene->park.messages, { .text_key = std::string(kKey), .subject = ride->base.id, .place = at });
     }
 
     bool new_tracked_ride(park::ParkScene* scene, const rct3::park::BuildItem* item, const ui::InterfaceAssets* assets)
@@ -499,14 +500,14 @@ namespace rct3::scene::track
         // Its platforms' pieces are read for the actions that build them.
         (void)platform_names(&scene->building, simulation::actions::platform_file(begin.platform_style, begin.platform_type), &*assets->install);
         scene->building.begun = std::move(begun);
-        simulation::actions::ask(scene->actions, scene->sim, std::move(begin));
+        simulation::actions::ask(&scene->actions, &scene->sim, std::move(begin));
         return true;
     }
 
     void show_new_tracked_ride(park::ParkScene* scene, const ui::InterfaceAssets* assets, save::model::ObjectId id)
     {
         const auto begun = std::exchange(scene->building.begun, std::nullopt);
-        const auto found = simulation::actions::ride_of(scene->rides, id);
+        const auto found = simulation::actions::ride_of(&scene->rides, id);
         if (!found || !begun || !assets->install)
             return;
         const save::model::RideIndex index { static_cast<usize>(&*found - scene->rides.rides.data()) };
@@ -650,7 +651,7 @@ namespace rct3::scene::track
         // A design of two tracks side by side holds both halves of each joined piece, laid as they come rather
         // than each laying its other half.
         b.design_laid = TrackBuilding::DesignLaid { .design = design, .settings = settings, .split = std::exchange(b.split, rct3::park::track::SplitState::None) };
-        simulation::actions::ask(scene->actions, scene->sim, std::move(lay));
+        simulation::actions::ask(&scene->actions, &scene->sim, std::move(lay));
         return true;
     }
 
@@ -855,7 +856,7 @@ namespace rct3::scene::track
             }
             enable.ticked = angles.has_value();
             if (angles != piece.arm_angles)
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetArmAngles { .ride = scene->rides.rides.at(b->ride->value).base.id, .piece = piece.id, .angles = angles });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetArmAngles { .ride = scene->rides.rides.at(b->ride->value).base.id, .piece = piece.id, .angles = angles });
             b->arm_piece = piece.id;
         }
     } // namespace
@@ -927,7 +928,7 @@ namespace rct3::scene::track
         if (const auto choice = placing->take_choice(); choice && choice->tab == State && choice->choice < states.size())
         {
             scene->refusal.clear();
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetAttractionState { .attraction = scene->rides.rides.at(b.ride->value).base.id, .state = states[choice->choice].state });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetAttractionState { .attraction = scene->rides.rides.at(b.ride->value).base.id, .state = states[choice->choice].state });
             b.tabs_for.reset();
         }
         // A design in hand has its own round panel, as a flat ride being placed has, in this order: turning it, with
@@ -1162,7 +1163,7 @@ namespace rct3::scene::track
                     break;
                 case NewSegment:
                 {
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::NewTrackStretch { .ride = scene->rides.rides.at(b.ride->value).base.id });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::NewTrackStretch { .ride = scene->rides.rides.at(b.ride->value).base.id });
                     b.selected.reset();
                     b.design.clear();
                     b.design_ride.reset();
@@ -1215,7 +1216,7 @@ namespace rct3::scene::track
             ghost.trains.resize(1);
             rct3::park::track::TrackCourse round = *course;
             round.closed = true;
-            if (auto train = simulation::coaster_of(round, ghost))
+            if (auto train = simulation::coaster_of(&round, &ghost))
             {
                 train->closed = false;
                 train->ghost = true;
@@ -1230,7 +1231,7 @@ namespace rct3::scene::track
                     for (usize i = 0; i < cars.pieces.size(); ++i)
                         if (const auto piece = scene->models.find(rct3::park::object::model_ref(&cars.pieces[i])); piece != scene->models.end() && cars.designs[i].slot < kind.designs.size())
                             kind.designs[cars.designs[i].slot] = simulation::CarTraits { .mass = units::Mass { piece->second.mass } };
-                    park::fit_car(&*train, &model->second, simulation::train_mass(kind, ghost.trains.front()), b.ride->value < scene->track_rules.size() ? &scene->track_rules[b.ride->value] : nullptr);
+                    park::fit_car(&*train, &model->second, simulation::train_mass(&kind, &ghost.trains.front()), b.ride->value < scene->track_rules.size() ? &scene->track_rules[b.ride->value] : nullptr);
                 }
                 TrackBuilding::GhostTrain& t = b.test.emplace(TrackBuilding::GhostTrain { .train = *train, .spots = cars.spots, .stood_at = ghost.trains.front().distance.value });
                 for (const save::model::PlacedObject& car : cars.pieces)
@@ -1249,24 +1250,24 @@ namespace rct3::scene::track
         {
             TrackBuilding::GhostTrain& t = *b.test;
             if (const auto at = std::exchange(t.train.stalled, std::nullopt))
-                tell_stall(scene, assets, &tested, simulation::track_point(t.train, *at));
-            if (!t.train.crashed && simulation::drive(t.train, elapsed.value) && t.train.splashed)
+                tell_stall(scene, assets, &tested, simulation::track_point(&t.train, *at));
+            if (!t.train.crashed && simulation::drive(&t.train, elapsed.value) && t.train.splashed)
             {
                 // Off a pool slide's end, its car flies on down to the ground there.
-                const glm::vec3 at = simulation::track_point(t.train, t.train.at);
-                const glm::vec3 way = simulation::track_way(t.train, t.train.at);
+                const glm::vec3 at = simulation::track_point(&t.train, t.train.at);
+                const glm::vec3 way = simulation::track_way(&t.train, t.train.at);
                 t.train.flight = simulation::Flight { .from = at, .way = way, .at = at, .velocity = way * t.train.speed, .water = std::min(scene->grid.height_at(at.x, at.z).value_or(0.0f), at.y) };
             }
-            if (t.train.flight && !simulation::fly(*t.train.flight, elapsed.value))
+            if (t.train.flight && !simulation::fly(&*t.train.flight, elapsed.value))
                 t.train.flight.reset();
             if (t.train.crashed && t.wrecks.empty())
-                t.wrecks = simulation::thrown_cars(t.train, t.dice);
+                t.wrecks = simulation::thrown_cars(&t.train, &t.dice);
             // shortcut: wrecks fly through what stands in the park until the park has run, upgrade if a test with
             // the park paused should hit scenery too.
             const auto* standing = scene->sim.registry.ctx().find<simulation::WreckSurroundings>();
             const simulation::WreckSurroundings around = standing != nullptr ? *standing : simulation::WreckSurroundings { .ground = [scene](glm::vec2 p) { return scene->grid.height_at(p.x, p.y).value_or(0.0f); } };
             for (simulation::Wreck& wreck : t.wrecks)
-                if (simulation::fly(wreck, elapsed.value, around) == simulation::WreckEvent::BlewUp)
+                if (simulation::fly(&wreck, elapsed.value, &around) == simulation::WreckEvent::BlewUp)
                     for (const std::string_view effect : { "CoasterExplosion", "CoasterSmoke" })
                         park::fire_park_particles(&scene->particles, effect, wreck.at, glm::vec3(0, 1, 0));
             // Its wrecks gone, or stuck a while short of the end, it is back at the station and sets off again.
@@ -1290,7 +1291,7 @@ namespace rct3::scene::track
             {
                 glm::mat4 place = rct3::park::track::moved_along(&*course, &t.stood[i], { t.spots[i].front_wheels, t.spots[i].rear_wheels }, t.train.at - t.stood_at);
                 if (t.train.splashed)
-                    place = t.train.flight ? simulation::flown(*t.train.flight, place) : glm::mat4(0.0f); // Off a pool slide's end, flying on and afloat till gone
+                    place = t.train.flight ? simulation::flown(&*t.train.flight, &place) : glm::mat4(0.0f); // Off a pool slide's end, flying on and afloat till gone
                 // Crashed, each car flies and tumbles as its wreck does, and is gone with it.
                 if (const simulation::Wreck* wreck = t.train.crashed && i < t.wrecks.size() ? &t.wrecks[i] : nullptr)
                 {

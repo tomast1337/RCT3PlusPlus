@@ -92,13 +92,13 @@ TEST_CASE("staff are paid a quarter of their monthly wage as each week ends, ven
     Sandbox park;
     park.path({ 0, 0 }, { 2, 0 });
     auto& r = park.world().registry;
-    staff::set_wage_level(r.get<Staff>(park.staff(StaffRole::Handyman, { 0, 0 })), 1);
-    (void)add_vendor(park.world(), { 0, 0, 0 });
+    staff::set_wage_level(&r.get<Staff>(park.staff(StaffRole::Handyman, { 0, 0 })), 1);
+    (void)add_vendor(&park.world(), { 0, 0, 0 });
     // A keeper and an inspector, paid or not wherever they are.
     for (const StaffRole role : { StaffRole::Keeper, StaffRole::Inspector })
     {
         Staff s { .role = role };
-        staff::set_wage_level(s, staff::kMostWageLevel - (role == StaffRole::Keeper));
+        staff::set_wage_level(&s, staff::kMostWageLevel - (role == StaffRole::Keeper));
         const entt::entity e = r.create();
         r.emplace<Staff>(e, s);
     }
@@ -114,8 +114,8 @@ TEST_CASE("a vendor's mood moves as other staff's do, but they never quit")
     Sandbox park;
     park.path({ 0, 0 }, { 2, 0 });
     auto& r = park.world().registry;
-    const entt::entity vendor = add_vendor(park.world(), { 0, 0, 0 });
-    staff::set_wage_level(r.get<Staff>(vendor), 0);
+    const entt::entity vendor = add_vendor(&park.world(), { 0, 0, 0 });
+    staff::set_wage_level(&r.get<Staff>(vendor), 0);
     r.get<Staff>(vendor).training = 0;
     // No guest ever comes by: idle, they grow unhappy and think so.
     park.run_seconds(3 * 3600);
@@ -130,7 +130,7 @@ TEST_CASE("a lifeguard's mood moves as other staff's do, but they never quit")
     Sandbox park;
     park.path({ 0, 0 }, { 2, 0 });
     auto& r = park.world().registry;
-    const entt::entity guard = add_lifeguard(park.world(), { 0, 0, 0 }, { });
+    const entt::entity guard = add_lifeguard(&park.world(), { 0, 0, 0 }, { });
     r.get<Staff>(guard).training = 0;
     park.run_seconds(3 * 3600);
     CHECK(r.get<Staff>(guard).happiness.value < 0.5f);
@@ -144,8 +144,9 @@ TEST_CASE("an idle keeper grows unhappy and, unhappy enough, quits")
     Sandbox park;
     park.path({ 0, 0 }, { 2, 0 });
     auto& r = park.world().registry;
-    const entt::entity keeper = add_animal_house(park.world(), { .enclosure = std::optional { 0 } }, { 50, 0, 50 });
-    staff::set_wage_level(r.get<Staff>(keeper), 0);
+    const AnimalHouse animal_house { .enclosure = std::optional { 0 } };
+    const entt::entity keeper = add_animal_house(&park.world(), &animal_house, { 50, 0, 50 });
+    staff::set_wage_level(&r.get<Staff>(keeper), 0);
     r.get<Staff>(keeper).training = 0;
     CHECK(park.run_until(
         [&] {
@@ -161,16 +162,16 @@ TEST_CASE("a saved ride brings its reliability, breakdown and inspections")
     ride.breakdown.reliability = 80;
     ride.breakdown.inspection_interval = 4; // Every hour
     ride.base.time_since_inspection.emplace(90);
-    Upkeep upkeep = upkeep_of(ride);
+    Upkeep upkeep = upkeep_of(&ride);
     CHECK(upkeep.reliability.value == doctest::Approx(0.8f));
     CHECK_FALSE(upkeep.broken);
     CHECK(upkeep.inspect_every == rct3::units::Seconds { 3600 });
     CHECK(upkeep.since_inspection->value == 90);
     ride.base.repair_status = rct3::save::model::RepairStatus::MechanicCalled; // Kept on some fixed rides too
-    CHECK_FALSE(upkeep_of(ride).broken);
+    CHECK_FALSE(upkeep_of(&ride).broken);
     ride.base.flags |= rct3::save::model::AttractionCommon::kBrokenDown;
     ride.breakdown.inspection_interval = 6; // Never
-    upkeep = upkeep_of(ride);
+    upkeep = upkeep_of(&ride);
     CHECK(upkeep.broken);
     CHECK_FALSE(upkeep.inspect_every);
 }
@@ -239,10 +240,10 @@ TEST_CASE("a ride breaking down breaks in one of the ways its sort can, and a sa
     rct3::save::model::Ride saved;
     saved.breakdown.current = rct3::save::model::BreakdownKind::DoorsFailToOpen;
     saved.base.flags = rct3::save::model::AttractionCommon::kBrokenDown;
-    CHECK(upkeep_of(saved).kind == Breakdown::DoorsFailToOpen);
+    CHECK(upkeep_of(&saved).kind == Breakdown::DoorsFailToOpen);
     saved.base.flags = 0; // A kind kept on a ride running fine
-    CHECK_FALSE(upkeep_of(saved).broken);
-    CHECK(upkeep_of(saved).kind == Breakdown::None);
+    CHECK_FALSE(upkeep_of(&saved).broken);
+    CHECK(upkeep_of(&saved).kind == Breakdown::None);
 }
 
 TEST_CASE("a ride's downtime counts the samples it was down in, window by window")
@@ -261,7 +262,7 @@ TEST_CASE("a ride's downtime counts the samples it was down in, window by window
     CHECK(upkeep.downtime_share() == 0);
     rct3::save::model::Ride saved;
     saved.breakdown.downtime_windows = { 1, 2, 3, 4, 5, 6, 7, 8 };
-    CHECK(upkeep_of(saved).downtime_share() == doctest::Approx(36.0 / 160));
+    CHECK(upkeep_of(&saved).downtime_share() == doctest::Approx(36.0 / 160));
 }
 
 TEST_CASE("a breakdown goes to the mechanic whose patrol takes the ride in, before a nearer one")
@@ -298,7 +299,7 @@ TEST_CASE("a mechanic the park was loaded with sees to the rides on their list i
     const glm::vec3 start = park.world().paths.centre(NodeId { 0 }); // The path's first tile, its far end
     saved.person.position = { start.x, start.y, start.z };
     saved.work = rct3::save::model::MechanicWork { .jobs = { { .attraction = { 11 }, .tasks = kFixRidesTask }, { .attraction = { 12 }, .tasks = kInspectRidesTask } } };
-    const entt::entity mechanic = import_staff(park.world(), people)[0];
+    const entt::entity mechanic = import_staff(&park.world(), &people)[0];
     CHECK(r.get<Upkeep>(second).called); // To be inspected, so due
     park.run(1);
     CHECK(r.get<Upkeep>(first).mechanic == mechanic);

@@ -20,27 +20,27 @@ namespace rct3::simulation::actions
 {
 
     /// The ride saved under `id`, unless the park has none or it is demolished.
-    [[nodiscard]] std::optional<save::model::Ride&> ride_of(save::model::RideModel& rides, save::model::ObjectId id);
+    [[nodiscard]] std::optional<save::model::Ride&> ride_of(save::model::RideModel* rides, save::model::ObjectId id);
 
     /// The stall saved under `id`, unless the park has none or it is demolished.
-    [[nodiscard]] std::optional<save::model::Stall&> stall_of(save::model::RideModel& rides, save::model::ObjectId id);
+    [[nodiscard]] std::optional<save::model::Stall&> stall_of(save::model::RideModel* rides, save::model::ObjectId id);
 
     /// The worker saved under `id`, unless the park has none.
-    [[nodiscard]] std::optional<save::model::Staff&> staff_of(save::model::PeopleModel& people, save::model::PeopleObjectId id);
+    [[nodiscard]] std::optional<save::model::Staff&> staff_of(save::model::PeopleModel* people, save::model::PeopleObjectId id);
 
     /// The guest saved under `id`, unless the park has none.
-    [[nodiscard]] std::optional<save::model::Guest&> guest_of(save::model::PeopleModel& people, save::model::PeopleObjectId id);
+    [[nodiscard]] std::optional<save::model::Guest&> guest_of(save::model::PeopleModel* people, save::model::PeopleObjectId id);
 
     /// The highest id a placed object, ride or stall of the park is saved under; a new object's goes past it. Objects
     /// built only to be seen (save::model::kFirstLookId) are left out.
-    [[nodiscard]] u64 last_object_id(std::span<const save::model::PlacedObject> objects, const save::model::RideModel& rides);
+    [[nodiscard]] u64 last_object_id(std::span<const save::model::PlacedObject> objects, const save::model::RideModel* rides);
 
     /// An id for a new placed object, path, ride or stall of `world`'s park, past every one it has: handed out as an
     /// action applies, so the same action gives the same id on every machine.
-    [[nodiscard]] u64 new_object_id(const World& world);
+    [[nodiscard]] u64 new_object_id(const World* world);
 
     /// An id for a new person that none of `people`'s people or part groups has: past those the game saves (32
     /// bits), as the part groups rct3++ adds are.
-    [[nodiscard]] save::model::PeopleObjectId new_person_id(const save::model::PeopleModel& people);
+    [[nodiscard]] save::model::PeopleObjectId new_person_id(const save::model::PeopleModel* people);
 
 } // namespace rct3::simulation::actions

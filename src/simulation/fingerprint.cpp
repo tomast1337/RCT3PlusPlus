@@ -15,16 +15,16 @@
 namespace rct3::simulation
 {
 
-    u64 fingerprint(const SimWorld& world)
+    u64 fingerprint(const SimWorld* world)
     {
         u64 h = core::kFnv64Offset;
         const auto mix = [&h](u64 v) { h = (h ^ v) * core::kFnv64Prime; };
         const auto mix_f = [&mix](f32 v) { mix(std::bit_cast<u32>(v)); };
         const auto mix_v = [&mix_f](glm::vec3 v) { mix_f(v.x), mix_f(v.y), mix_f(v.z); };
-        const entt::registry& r = world.registry;
-        mix(world.tick);
-        mix(world.seed.value);
-        for (const u64 w : world.gameplay.words)
+        const entt::registry& r = world->registry;
+        mix(world->tick);
+        mix(world->seed.value);
+        for (const u64 w : world->gameplay.words)
             mix(w);
         const auto storage = [&mix](u32 id, const entt::sparse_set* set) {
             mix(id);

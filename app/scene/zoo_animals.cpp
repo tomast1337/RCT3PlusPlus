@@ -95,7 +95,7 @@ namespace rct3::scene
             if (animal->job == AnimalJob::PlayingWithToy)
                 for (const auto [t, toy] : r->view<const simulation::Toy>().each())
                     if (toy.player == e)
-                        return simulation::edible(toy) ? Eating : HittingToy;
+                        return simulation::edible(&toy) ? Eating : HittingToy;
             return Standing;
         }
     } // namespace
@@ -174,7 +174,7 @@ namespace rct3::scene
         const usize darts = scene->models.contains(rct3::park::object::model_key(&dart)) ? scene->darts.size() : 0;
         for (const auto [e, animal, pose] : r.view<const simulation::Animal, const simulation::Pose>().each())
         {
-            simulation::Pose at = simulation::between_steps(pose, scene->sim_time / simulation::kTickSeconds);
+            simulation::Pose at = simulation::between_steps(&pose, scene->sim_time / simulation::kTickSeconds);
             at.position = park::held_at(scene, e).value_or(at.position); // A crate carried hangs under the pointer
             const glm::mat4 world = glm::rotate(glm::translate(glm::mat4(1.0f), at.position), at.heading.value, glm::vec3(0.0f, 1.0f, 0.0f));
             // A darted animal still shows asleep while its crate fades in round it.

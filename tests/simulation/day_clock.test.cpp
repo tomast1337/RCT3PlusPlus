@@ -86,36 +86,36 @@ TEST_CASE("the clock starts inside its window")
 TEST_CASE("the clock runs at its rate and skips the hours outside the window")
 {
     DayClock c = start_day(hours(10), { hours(8), hours(20) }, DayTransition::Instant);
-    advance(c, seconds_for(3));
+    advance(&c, seconds_for(3));
     CHECK(c.time == doctest::Approx(hours(13)));
     CHECK(c.shown == c.time);
-    advance(c, 0);
-    advance(c, -5);
+    advance(&c, 0);
+    advance(&c, -5);
     CHECK(c.time == doctest::Approx(hours(13)));
 
     // Seven hours on from 13:00 reaches closing time, so it is 08:00 again; one more is 09:00.
-    advance(c, seconds_for(8));
+    advance(&c, seconds_for(8));
     CHECK(c.time == doctest::Approx(hours(9)));
     CHECK(c.shown == c.time);
 
     SUBCASE("a whole-day window never skips")
     {
         DayClock all = start_day(hours(22), { }, DayTransition::Instant);
-        advance(all, seconds_for(4));
+        advance(&all, seconds_for(4));
         CHECK(all.time == doctest::Approx(hours(2)));
     }
     SUBCASE("a window past midnight runs through it")
     {
         DayClock late = start_day(hours(23), { hours(17), hours(2) }, DayTransition::Instant);
-        advance(late, seconds_for(2));
+        advance(&late, seconds_for(2));
         CHECK(late.time == doctest::Approx(hours(1)));
-        advance(late, seconds_for(2));
+        advance(&late, seconds_for(2));
         CHECK(late.time == doctest::Approx(hours(18)));
     }
     SUBCASE("a long step stays in the window")
     {
         DayClock far = start_day(hours(10), { hours(8), hours(20) }, DayTransition::Instant);
-        advance(far, seconds_for(100));
+        advance(&far, seconds_for(100));
         CHECK(in_window(far.window, far.time));
     }
 }
@@ -123,21 +123,21 @@ TEST_CASE("the clock runs at its rate and skips the hours outside the window")
 TEST_CASE("blend fades the closing look into the opening look")
 {
     DayClock c = start_day(hours(19.5f), { hours(8), hours(20) }, DayTransition::Blend);
-    advance(c, seconds_for(1));
+    advance(&c, seconds_for(1));
     CHECK(c.time == doctest::Approx(hours(8.5f)));
     CHECK(c.shown == c.time);
     CHECK(c.faded == doctest::Approx(hours(19.5f)));
     CHECK(c.fade == 1);
-    advance(c, kBlendSeconds / 2);
+    advance(&c, kBlendSeconds / 2);
     CHECK(c.fade == doctest::Approx(0.5f));
-    advance(c, kBlendSeconds);
+    advance(&c, kBlendSeconds);
     CHECK(c.fade == 0);
 }
 
 TEST_CASE("cycle runs the shown time on through the skipped hours")
 {
     DayClock c = start_day(hours(19.999f), { hours(8), hours(20) }, DayTransition::Cycle);
-    advance(c, 0.1f);
+    advance(&c, 0.1f);
     CHECK(c.time == doctest::Approx(hours(8)).epsilon(1e-3));
     // The look runs forwards from closing time, not back, and much faster than the clock.
     CHECK(c.shown > hours(20.2f));
@@ -148,13 +148,13 @@ TEST_CASE("cycle runs the shown time on through the skipped hours")
     f32 waited = 0;
     while (c.shown != c.time && waited < skipped / kCatchUpHoursPerSecond + 1)
     {
-        advance(c, 0.1f);
+        advance(&c, 0.1f);
         waited += 0.1f;
     }
     CHECK(c.shown == c.time);
     CHECK(waited < skipped / kCatchUpHoursPerSecond + 1);
     // Once caught up it follows the clock.
-    advance(c, seconds_for(1));
+    advance(&c, seconds_for(1));
     CHECK(c.shown == c.time);
 }
 
@@ -164,7 +164,7 @@ TEST_CASE("changing the mode moves the clock into the new window")
     DayClock clock = start_day(hours(12), park, DayTransition::Instant);
     clock.park_hours = park;
 
-    change_mode(clock, DayMode::AlwaysNight);
+    change_mode(&clock, DayMode::AlwaysNight);
     CHECK(clock.mode == DayMode::AlwaysNight);
     CHECK(clock.window == kAlwaysNightWindow);
     CHECK(clock.time == doctest::Approx(kAlwaysNightWindow.open));
@@ -172,23 +172,23 @@ TEST_CASE("changing the mode moves the clock into the new window")
 
     SUBCASE("day starts its window even from inside it")
     {
-        change_mode(clock, DayMode::AlwaysDay);
-        advance(clock, seconds_for(1));
-        change_mode(clock, DayMode::AlwaysDay);
+        change_mode(&clock, DayMode::AlwaysDay);
+        advance(&clock, seconds_for(1));
+        change_mode(&clock, DayMode::AlwaysDay);
         CHECK(clock.time == doctest::Approx(kAlwaysDayWindow.open));
     }
     SUBCASE("park hours keep a time that lies in them")
     {
-        change_mode(clock, DayMode::AlwaysDay);
-        advance(clock, seconds_for(2));
+        change_mode(&clock, DayMode::AlwaysDay);
+        advance(&clock, seconds_for(2));
         const f32 before = clock.time;
-        change_mode(clock, DayMode::ParkHours);
+        change_mode(&clock, DayMode::ParkHours);
         CHECK(clock.window == park);
         CHECK(clock.time == doctest::Approx(before));
     }
     SUBCASE("park hours move a time outside them to opening")
     {
-        change_mode(clock, DayMode::ParkHours);
+        change_mode(&clock, DayMode::ParkHours);
         CHECK(clock.time == doctest::Approx(park.open));
     }
 }
@@ -198,14 +198,14 @@ TEST_CASE("changing the mode leaves the look to the transition")
     const DayWindow park = opening_hours(9 * 60, 22 * 60);
     DayClock blend = start_day(hours(12), park, DayTransition::Blend);
     blend.park_hours = park;
-    change_mode(blend, DayMode::AlwaysNight);
+    change_mode(&blend, DayMode::AlwaysNight);
     CHECK(blend.fade == doctest::Approx(1));
     CHECK(blend.faded == doctest::Approx(hours(12)));
 
     DayClock cycle = start_day(hours(12), park, DayTransition::Cycle);
     cycle.park_hours = park;
-    change_mode(cycle, DayMode::AlwaysNight);
+    change_mode(&cycle, DayMode::AlwaysNight);
     CHECK(cycle.shown == doctest::Approx(hours(12)));
-    advance(cycle, 60);
+    advance(&cycle, 60);
     CHECK(cycle.shown == doctest::Approx(cycle.time));
 }

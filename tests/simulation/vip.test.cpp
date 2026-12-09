@@ -70,13 +70,13 @@ TEST_CASE("the player is told a month and a week ahead, then the VIP comes in at
     auto set = one_goal({ .who = 2, .next_visit = 10 * kMonth, .months_to_stay = 1 });
     ParkMessages messages;
     const VipSurroundings around { .name = [](u8 who) { return who == 2 ? std::string("Kara") : std::string(); } };
-    advance_vips(park.world(), set, 8 * kMonth, 1, messages, around);
+    advance_vips(&park.world(), &set, 8 * kMonth, 1, &messages, &around);
     CHECK(messages.list.empty());
-    advance_vips(park.world(), set, 9.1f * kMonth, 1, messages, around);
-    advance_vips(park.world(), set, 9.8f * kMonth, 1, messages, around);
+    advance_vips(&park.world(), &set, 9.1f * kMonth, 1, &messages, &around);
+    advance_vips(&park.world(), &set, 9.8f * kMonth, 1, &messages, &around);
     CHECK(keys(messages) == std::vector<std::string> { "VIPCondition_MonthNotice", "VIPCondition_WeekNotice" });
     CHECK_FALSE(the_vip(park.world().registry));
-    advance_vips(park.world(), set, 10 * kMonth, 1, messages, around);
+    advance_vips(&park.world(), &set, 10 * kMonth, 1, &messages, &around);
     auto& r = park.world().registry;
     const auto vip = the_vip(r);
     REQUIRE(vip);
@@ -86,7 +86,7 @@ TEST_CASE("the player is told a month and a week ahead, then the VIP comes in at
     CHECK(messages.list.back().text_key == "VIP_ArrivedInPark");
     CHECK(messages.list.back().subject_name == "Kara");
     // Only one comes at a time.
-    advance_vips(park.world(), set, 10.1f * kMonth, 1, messages, around);
+    advance_vips(&park.world(), &set, 10.1f * kMonth, 1, &messages, &around);
     CHECK(std::ranges::distance(r.view<Vip>()) == 1);
 }
 
@@ -96,7 +96,8 @@ TEST_CASE("a VIP of another level sends no one; their date keeps ahead of the ca
     auto set = one_goal({ .next_visit = 2 * kMonth });
     set.conditions[0].difficulty = 1;
     ParkMessages messages;
-    advance_vips(park.world(), set, 5.5f * kMonth, 1, messages, { });
+    const VipSurroundings vip_surroundings;
+    advance_vips(&park.world(), &set, 5.5f * kMonth, 1, &messages, &vip_surroundings);
     CHECK(messages.list.empty());
     CHECK_FALSE(the_vip(park.world().registry));
     CHECK(set.conditions[0].vip->next_visit >= 5.5f * kMonth);
@@ -108,7 +109,8 @@ TEST_CASE("litter on their path wears a VIP's patience down till they leave, and
     Sandbox park = gated();
     auto set = one_goal({ .wishes = T::kLitter, .next_visit = 0, .retry_months = 3, .months_to_stay = 4, .litter_tolerance = 2 });
     ParkMessages messages;
-    advance_vips(park.world(), set, 0, 1, messages, { });
+    const VipSurroundings vip_surroundings;
+    advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings);
     auto& r = park.world().registry;
     const auto vip = the_vip(r);
     REQUIRE(vip);
@@ -118,12 +120,12 @@ TEST_CASE("litter on their path wears a VIP's patience down till they leave, and
     for (const auto [e, l] : r.view<Litter>().each())
         l.node = stride.from;
     for (i32 i = 0; i < 10 && !r.get<Vip>(*vip).leaving; ++i)
-        advance_vips(park.world(), set, 1, kTuning.vips.look.value, messages, { });
+        advance_vips(&park.world(), &set, 1, kTuning.vips.look.value, &messages, &vip_surroundings);
     CHECK(r.get<Vip>(*vip).leaving);
     CHECK(r.get<Vip>(*vip).patience.value == 0);
     CHECK(messages.list.back().text_key == "VIP_IsLeavingPark");
     CHECK(park.run_until([&] { return r.all_of<Left>(*vip); }, 300)); // They walk out at the gate
-    advance_vips(park.world(), set, 2, 1, messages, { });
+    advance_vips(&park.world(), &set, 2, 1, &messages, &vip_surroundings);
     CHECK(messages.list.back().text_key == "VIPCondition_Failure");
     CHECK_FALSE(set.conditions[0].vip->met);
     CHECK(set.conditions[0].vip->next_visit == doctest::Approx(2 + 3 * kMonth));
@@ -135,7 +137,8 @@ TEST_CASE("a VIP who saw what they came for and kept their patience meets the go
     Sandbox park = gated();
     auto set = one_goal({ .wishes = T::kThemedArea | T::kFireworks, .next_visit = 0, .months_to_stay = 1, .theme = 4, .scenery_needed = 40 });
     ParkMessages messages;
-    advance_vips(park.world(), set, 0, 1, messages, { });
+    const VipSurroundings vip_surroundings;
+    advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings);
     auto& r = park.world().registry;
     const auto vip = the_vip(r);
     REQUIRE(vip);
@@ -145,31 +148,33 @@ TEST_CASE("a VIP who saw what they came for and kept their patience meets the go
         asked_theme = theme;
         return 40;
     } };
-    advance_vips(park.world(), set, 0.5f * kMonth, kTuning.vips.look.value, messages, around);
+    advance_vips(&park.world(), &set, 0.5f * kMonth, kTuning.vips.look.value, &messages, &around);
     CHECK(asked_theme == 4);
-    CHECK(vip_opinion(r.get<Vip>(*vip), *set.conditions[0].vip, 0) == doctest::Approx(1));
+    CHECK(vip_opinion(&r.get<Vip>(*vip), &(*set.conditions[0].vip), 0) == doctest::Approx(1));
     r.ctx().erase<FireworkShow>(); // Over, so they may walk out
-    advance_vips(park.world(), set, 1.1f * kMonth, kTuning.vips.look.value, messages, around);
+    advance_vips(&park.world(), &set, 1.1f * kMonth, kTuning.vips.look.value, &messages, &around);
     CHECK(r.get<Vip>(*vip).leaving);
     REQUIRE(park.run_until([&] { return r.all_of<Left>(*vip); }, 300));
-    advance_vips(park.world(), set, 1.2f * kMonth, 1, messages, around);
+    advance_vips(&park.world(), &set, 1.2f * kMonth, 1, &messages, &around);
     CHECK(messages.list.back().text_key == "VIPCondition_Success");
     CHECK(set.conditions[0].vip->met);
     CHECK_FALSE(set.conditions[0].vip->started); // The visit is over
     CHECK_FALSE(set.conditions[0].vip->seen_fireworks);
-    CHECK(check_goals(set, { }, 1.2f * kMonth).has_value()); // The level is won
+    const ParkFigures park_figures;
+    CHECK(check_goals(&set, &park_figures, 1.2f * kMonth).has_value()); // The level is won
 }
 
 TEST_CASE("a VIP's opinion counts each coaster wanted once, and is their happiness when they want nothing")
 {
     Vip vip;
     const T wants { .wishes = T::kCoasters | T::kFireworks, .coasters_needed = 2 };
-    CHECK(vip_opinion(vip, wants, 0.8f) == 0);
+    CHECK(vip_opinion(&vip, &wants, 0.8f) == 0);
     vip.coasters = { entt::entity { 1 }, entt::entity { 2 }, entt::entity { 3 } };
-    CHECK(vip_opinion(vip, wants, 0.8f) == doctest::Approx(2.0f / 3.0f));
+    CHECK(vip_opinion(&vip, &wants, 0.8f) == doctest::Approx(2.0f / 3.0f));
     vip.fireworks = true;
-    CHECK(vip_opinion(vip, wants, 0.8f) == 1);
-    CHECK(vip_opinion(vip, { .wishes = T::kLitter }, 0.8f) == doctest::Approx(0.8f));
+    CHECK(vip_opinion(&vip, &wants, 0.8f) == 1);
+    const save::model::VipTarget vip_target { .wishes = T::kLitter };
+    CHECK(vip_opinion(&vip, &vip_target, 0.8f) == doctest::Approx(0.8f));
 }
 
 TEST_CASE("a VIP comes in with the bodyguards their goal names, who walk with them as their party")
@@ -177,7 +182,8 @@ TEST_CASE("a VIP comes in with the bodyguards their goal names, who walk with th
     Sandbox park = gated();
     auto set = one_goal({ .next_visit = 0, .months_to_stay = 1, .guards = 3 });
     ParkMessages messages;
-    advance_vips(park.world(), set, 0, 1, messages, { });
+    const VipSurroundings vip_surroundings;
+    advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings);
     auto& r = park.world().registry;
     const auto vip = the_vip(r);
     REQUIRE(vip);
@@ -198,7 +204,8 @@ TEST_CASE("a VIP whose goal names no bodyguards comes in alone")
     Sandbox park = gated();
     auto set = one_goal({ .next_visit = 0, .months_to_stay = 1, .guards = 0 });
     ParkMessages messages;
-    advance_vips(park.world(), set, 0, 1, messages, { });
+    const VipSurroundings vip_surroundings;
+    advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings);
     auto& r = park.world().registry;
     REQUIRE(the_vip(r));
     CHECK(r.view<Bodyguard>().empty());
@@ -215,18 +222,19 @@ TEST_CASE("a VIP walks to the coasters they want, most exciting first, and goes 
         r.emplace<Trains>(ride);
     auto set = one_goal({ .wishes = T::kCoasters, .next_visit = 0, .months_to_stay = 1, .coasters_needed = 1, .min_excitement = 5 });
     ParkMessages messages;
-    advance_vips(park.world(), set, 0, 1, messages, { });
+    const VipSurroundings vip_surroundings;
+    advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings);
     const auto vip = the_vip(r);
     REQUIRE(vip);
     CHECK(r.get<Vip>(*vip).stops == std::vector { wild, tame }); // Not the one too dull for them
-    advance_vips(park.world(), set, 1, kTuning.vips.look.value, messages, { });
+    advance_vips(&park.world(), &set, 1, kTuning.vips.look.value, &messages, &vip_surroundings);
     CHECK(r.get<Errand>(*vip).kind == ErrandKind::Heading);
     CHECK(r.get<Errand>(*vip).target == wild);
     r.get<Errand>(*vip) = { ErrandKind::Riding, wild, 0 };
-    advance_vips(park.world(), set, 2, kTuning.vips.look.value, messages, { });
+    advance_vips(&park.world(), &set, 2, kTuning.vips.look.value, &messages, &vip_surroundings);
     CHECK(r.get<Vip>(*vip).coasters == std::vector { wild });
     CHECK(r.get<Vip>(*vip).next_stop == 2); // One was all they wanted
-    CHECK(vip_opinion(r.get<Vip>(*vip), *set.conditions[0].vip, 0) == 1);
+    CHECK(vip_opinion(&r.get<Vip>(*vip), &(*set.conditions[0].vip), 0) == 1);
 }
 
 TEST_CASE("a VIP held up on the way to a stop says why, says so again later, then gives it up")
@@ -270,11 +278,12 @@ TEST_CASE("a VIP held up on the way to a stop says why, says so again later, the
     }
     auto set = one_goal({ .wishes = T::kCoasters, .next_visit = 0, .months_to_stay = 1, .coasters_needed = 2, .min_excitement = 5 });
     ParkMessages messages;
-    advance_vips(park.world(), set, 0, 1, messages, { });
+    const VipSurroundings vip_surroundings;
+    advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings);
     const auto vip = the_vip(r);
     REQUIRE(vip);
     REQUIRE(r.get<Vip>(*vip).stops.front() == held);
-    const auto look = [&] { advance_vips(park.world(), set, 1, kTuning.vips.look.value, messages, { }); };
+    const auto look = [&] { advance_vips(&park.world(), &set, 1, kTuning.vips.look.value, &messages, &vip_surroundings); };
     look();
     CHECK(messages.list.back().text_key == first);
     CHECK(r.get<Errand>(*vip).kind == ErrandKind::Wandering);
@@ -289,16 +298,16 @@ TEST_CASE("a VIP held up on the way to a stop says why, says so again later, the
     CHECK(r.get<Vip>(*vip).next_stop == 1);
     look(); // Off to the other one
     CHECK(r.get<Errand>(*vip).kind == (held == apart ? ErrandKind::Heading : ErrandKind::Wandering));
-    CHECK(vip_opinion(r.get<Vip>(*vip), *set.conditions[0].vip, 0) < 1); // Short of what they came for so far
+    CHECK(vip_opinion(&r.get<Vip>(*vip), &(*set.conditions[0].vip), 0) < 1); // Short of what they came for so far
 }
 
 TEST_CASE("a VIP who wants a swim has seen the pool once they swim in one")
 {
     Vip vip;
     const T wants { .wishes = T::kPool };
-    CHECK(vip_opinion(vip, wants, 1) == 0);
+    CHECK(vip_opinion(&vip, &wants, 1) == 0);
     vip.pool = true;
-    CHECK(vip_opinion(vip, wants, 1) == 1);
+    CHECK(vip_opinion(&vip, &wants, 1) == 1);
 }
 
 TEST_CASE("what a VIP has done goes with their goal, and a visit kept that way goes on from it")
@@ -314,13 +323,14 @@ TEST_CASE("what a VIP has done goes with their goal, and a visit kept that way g
     SUBCASE("a visit under way is kept with the goal")
     {
         auto set = one_goal(wants);
-        advance_vips(park.world(), set, 0, 1, messages, { });
+        const VipSurroundings vip_surroundings;
+        advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings);
         const auto vip = the_vip(r);
         REQUIRE(vip);
         CHECK(set.conditions[0].vip->started);
         CHECK(set.conditions[0].vip->ever_visited);
         r.get<Errand>(*vip) = { ErrandKind::Riding, wild, 0 };
-        advance_vips(park.world(), set, 1, kTuning.vips.look.value, messages, { });
+        advance_vips(&park.world(), &set, 1, kTuning.vips.look.value, &messages, &vip_surroundings);
         CHECK(set.conditions[0].vip->coasters_done == std::vector<u64> { 40 });
         CHECK_FALSE(set.conditions[0].vip->seen_fireworks);
         CHECK(set.conditions[0].vip->happiness_known == 1);
@@ -334,7 +344,8 @@ TEST_CASE("what a VIP has done goes with their goal, and a visit kept that way g
         saved.average_happiness = 0.5f;
         saved.happiness_known = 4;
         auto set = one_goal(saved);
-        advance_vips(park.world(), set, 0, 1, messages, { });
+        const VipSurroundings vip_surroundings_3;
+        advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings_3);
         const auto vip = the_vip(r);
         REQUIRE(vip);
         const Vip& v = r.get<Vip>(*vip);
@@ -342,14 +353,15 @@ TEST_CASE("what a VIP has done goes with their goal, and a visit kept that way g
         CHECK(v.fireworks);
         CHECK(v.looks == 4);
         CHECK(v.happiness_sum == doctest::Approx(2));
-        CHECK(vip_opinion(v, *set.conditions[0].vip, 0) == 1);
+        CHECK(vip_opinion(&v, &(*set.conditions[0].vip), 0) == 1);
     }
     SUBCASE("a new visit starts with nothing done")
     {
         T stale = wants;
         stale.seen_fireworks = true; // Left from a visit that is over
         auto set = one_goal(stale);
-        advance_vips(park.world(), set, 0, 1, messages, { });
+        const VipSurroundings vip_surroundings_4;
+        advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings_4);
         const auto vip = the_vip(r);
         REQUIRE(vip);
         CHECK_FALSE(r.get<Vip>(*vip).fireworks);
@@ -361,7 +373,8 @@ TEST_CASE("dung about a zoo's VIP wears their patience, and they tick off the sp
     Sandbox park = gated();
     auto set = one_goal({ .wishes = T::kDung | T::kAnimals | T::kGalleries, .next_visit = 0, .months_to_stay = 4, .galleries_needed = 1, .dung_tolerance = 4, .species = "Beast" });
     ParkMessages messages;
-    advance_vips(park.world(), set, 0, 1, messages, { });
+    const VipSurroundings vip_surroundings;
+    advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings);
     auto& r = park.world().registry;
     const auto vip = the_vip(r);
     REQUIRE(vip);
@@ -378,19 +391,19 @@ TEST_CASE("dung about a zoo's VIP wears their patience, and they tick off the sp
     const entt::entity dung = r.create();
     r.emplace<Dung>(dung);
     r.emplace<Pose>(dung, Pose { .position = at });
-    advance_vips(park.world(), set, 0.1f, kTuning.vips.look.value, messages, { });
+    advance_vips(&park.world(), &set, 0.1f, kTuning.vips.look.value, &messages, &vip_surroundings);
     const Vip& v = r.get<Vip>(*vip);
     CHECK(v.patience.value < 1);
     CHECK_FALSE(v.animals);
     animal("beast", r.get<Pose>(*vip).position);
-    advance_vips(park.world(), set, 0.2f, kTuning.vips.look.value, messages, { });
+    advance_vips(&park.world(), &set, 0.2f, kTuning.vips.look.value, &messages, &vip_surroundings);
     CHECK(r.get<Vip>(*vip).animals);
     CHECK(set.conditions[0].vip->seen_animals); // Kept with the goal
-    CHECK(vip_opinion(r.get<Vip>(*vip), *set.conditions[0].vip, 0) == doctest::Approx(0.5f));
+    CHECK(vip_opinion(&r.get<Vip>(*vip), &(*set.conditions[0].vip), 0) == doctest::Approx(0.5f));
     // Watching at a gallery ticks it off.
     const entt::entity gallery = r.create();
     r.emplace<Gallery>(gallery);
     r.get<Errand>(*vip) = { ErrandKind::Buying, gallery, 0 };
-    advance_vips(park.world(), set, 0.3f, kTuning.vips.look.value, messages, { });
-    CHECK(vip_opinion(r.get<Vip>(*vip), *set.conditions[0].vip, 0) == 1);
+    advance_vips(&park.world(), &set, 0.3f, kTuning.vips.look.value, &messages, &vip_surroundings);
+    CHECK(vip_opinion(&r.get<Vip>(*vip), &(*set.conditions[0].vip), 0) == 1);
 }

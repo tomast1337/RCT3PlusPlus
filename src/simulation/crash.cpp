@@ -23,44 +23,44 @@ namespace rct3::simulation
         constexpr units::Seconds kBurnsFor { 6 };   ///< It burns where it lies before it is gone
     } // namespace
 
-    WreckEvent fly(Wreck& w, f32 seconds, const WreckSurroundings& around)
+    WreckEvent fly(Wreck* w, f32 seconds, const WreckSurroundings* around)
     {
         WreckEvent event = WreckEvent::None;
         const i32 steps = static_cast<i32>(std::ceil(seconds / kStep.value));
-        for (i32 step = 0; step < steps && w.state != WreckState::Gone; ++step)
+        for (i32 step = 0; step < steps && w->state != WreckState::Gone; ++step)
         {
             const f32 dt = std::min(seconds - static_cast<f32>(step) * kStep.value, kStep.value);
-            if (w.state == WreckState::Burning)
+            if (w->state == WreckState::Burning)
             {
-                w.burnt.value += dt;
-                if (w.burnt >= kBurnsFor)
+                w->burnt.value += dt;
+                if (w->burnt >= kBurnsFor)
                 {
-                    w.state = WreckState::Gone;
+                    w->state = WreckState::Gone;
                     event = WreckEvent::Vanished;
                 }
                 continue;
             }
-            w.velocity.y -= kGravity.value * dt;
-            w.at += w.velocity * dt;
-            if (const f32 turn = glm::length(w.spin); turn > 0)
-                w.turned = glm::normalize(math::angle_axis(turn * dt, w.spin / turn) * w.turned);
-            w.flying.value += dt;
-            const f32 ground = around.ground ? around.ground({ w.at.x, w.at.z }) : 0.0f;
-            bool blown = w.flying >= kFlightMost || (around.struck && around.struck(w.at));
-            if (w.at.y <= ground && w.velocity.y < 0)
+            w->velocity.y -= kGravity.value * dt;
+            w->at += w->velocity * dt;
+            if (const f32 turn = glm::length(w->spin); turn > 0)
+                w->turned = glm::normalize(math::angle_axis(turn * dt, w->spin / turn) * w->turned);
+            w->flying.value += dt;
+            const f32 ground = around->ground ? around->ground({ w->at.x, w->at.z }) : 0.0f;
+            bool blown = w->flying >= kFlightMost || (around->struck && around->struck(w->at));
+            if (w->at.y <= ground && w->velocity.y < 0)
             {
-                w.at.y = ground;
-                blown = blown || ++w.landings >= kLandings;
-                w.velocity = { w.velocity.x * kSkid, -w.velocity.y * kKept, w.velocity.z * kSkid };
-                w.spin *= kSkid;
+                w->at.y = ground;
+                blown = blown || ++w->landings >= kLandings;
+                w->velocity = { w->velocity.x * kSkid, -w->velocity.y * kKept, w->velocity.z * kSkid };
+                w->spin *= kSkid;
                 event = WreckEvent::Bounced;
             }
             if (blown)
             {
-                w.state = WreckState::Burning;
-                w.velocity = { };
-                w.spin = { };
-                w.at.y = std::max(w.at.y, ground);
+                w->state = WreckState::Burning;
+                w->velocity = { };
+                w->spin = { };
+                w->at.y = std::max(w->at.y, ground);
                 event = WreckEvent::BlewUp;
             }
         }

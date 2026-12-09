@@ -49,7 +49,8 @@ TEST_CASE("a train gets as many cars as its station takes, and the course as man
     const park::track::TrackCourse course = loop(10);
     save::model::Ride ride = ride_with_a_train();
     // Four cars (3 + 2 + 2 + 2) fill 9 of the 10 m station; trains of 9 and their gap fill half the 100 m course four times.
-    const auto fitted = simulation::fit_trains(ride, invented_kind(), course, std::nullopt, 6, 6);
+    const auto train_kind = invented_kind();
+    const auto fitted = simulation::fit_trains(&ride, &train_kind, course, std::nullopt, 6, 6);
     REQUIRE(fitted);
     CHECK(fitted->fits.size() == 4);
     CHECK_FALSE(fitted->arms);
@@ -66,19 +67,21 @@ TEST_CASE("a train gets as many cars as its station takes, and the course as man
 
     SUBCASE("its kind may set fewer trains")
     {
-        CHECK(simulation::fit_trains(ride, invented_kind(), course, 2u, 6, 6));
+        const auto train_kind_2 = invented_kind();
+        CHECK(simulation::fit_trains(&ride, &train_kind_2, course, 2u, 6, 6));
         CHECK(ride.train_count == 2);
     }
     SUBCASE("no longer than the track a lift's car carries")
     {
         simulation::TrainKind kind = invented_kind();
         kind.lift_carries = units::Distance { 6 };
-        CHECK(simulation::fit_trains(ride, kind, course, std::nullopt, 1, 6));
+        CHECK(simulation::fit_trains(&ride, &kind, course, std::nullopt, 1, 6));
         CHECK(ride.cars_per_train == 2);
     }
     SUBCASE("a car more where the one there has no seat")
     {
-        CHECK(simulation::fit_trains(ride, invented_kind(), std::nullopt, std::nullopt, 1, 1));
+        const auto train_kind_3 = invented_kind();
+        CHECK(simulation::fit_trains(&ride, &train_kind_3, std::nullopt, std::nullopt, 1, 1));
         CHECK(ride.cars_per_train == 2);
         CHECK(ride.seats.size() == 4);
     }
@@ -86,14 +89,17 @@ TEST_CASE("a train gets as many cars as its station takes, and the course as man
     {
         simulation::TrainKind kind = invented_kind();
         kind.designs[2]->arms = true;
-        CHECK(simulation::fit_trains(ride, kind, course, std::nullopt, 1, 2)->arms);
+        CHECK(simulation::fit_trains(&ride, &kind, course, std::nullopt, 1, 2)->arms);
     }
     SUBCASE("nothing for a ride without a train, or no trains or cars asked for")
     {
-        CHECK_FALSE(simulation::fit_trains(ride, invented_kind(), course, std::nullopt, 0, 2));
-        CHECK_FALSE(simulation::fit_trains(ride, invented_kind(), course, std::nullopt, 1, 0));
+        const auto train_kind_4 = invented_kind();
+        CHECK_FALSE(simulation::fit_trains(&ride, &train_kind_4, course, std::nullopt, 0, 2));
+        const auto train_kind_5 = invented_kind();
+        CHECK_FALSE(simulation::fit_trains(&ride, &train_kind_5, course, std::nullopt, 1, 0));
         save::model::Ride empty;
-        CHECK_FALSE(simulation::fit_trains(empty, invented_kind(), course, std::nullopt, 1, 2));
+        const auto train_kind_6 = invented_kind();
+        CHECK_FALSE(simulation::fit_trains(&empty, &train_kind_6, course, std::nullopt, 1, 2));
     }
 }
 
@@ -101,17 +107,18 @@ TEST_CASE("trains stand at the station, those with no block of their own left ou
 {
     const park::track::TrackCourse course = loop(10);
     save::model::Ride ride = ride_with_a_train();
-    const auto fitted = simulation::fit_trains(ride, invented_kind(), course, std::nullopt, 2, 4);
+    const auto train_kind = invented_kind();
+    const auto fitted = simulation::fit_trains(&ride, &train_kind, course, std::nullopt, 2, 4);
     REQUIRE(fitted);
     REQUIRE(ride.trains.size() == 2);
-    simulation::stand_trains(ride, course, fitted->fits);
+    simulation::stand_trains(&ride, &course, fitted->fits);
     // The first at the station's end, the second queued behind it, round over the course's end.
     CHECK(ride.trains[0].distance.value == doctest::Approx(10));
     CHECK(ride.trains[1].distance.value == doctest::Approx(10 - 9 - park::track::kTrainGap + 100));
 
     // Kept a block apart, the one block takes one.
     ride.options.block_sectioned = true;
-    simulation::stand_trains(ride, course, fitted->fits);
+    simulation::stand_trains(&ride, &course, fitted->fits);
     CHECK(ride.train_count == 1);
     CHECK(ride.trains.size() == 1);
     CHECK(ride.seats.size() == 3 * 4);
@@ -124,10 +131,11 @@ TEST_CASE("boats wait back along their dock from its end")
     dock.kinds[0] = park::track::CourseKind::Plain;
     save::model::Ride ride = ride_with_a_train();
     ride.mode = save::model::OperatingMode::Boat;
-    const auto fitted = simulation::fit_trains(ride, invented_kind(), dock, std::nullopt, 2, 2);
+    const auto train_kind = invented_kind();
+    const auto fitted = simulation::fit_trains(&ride, &train_kind, dock, std::nullopt, 2, 2);
     REQUIRE(fitted);
     REQUIRE(ride.trains.size() == 2);
-    simulation::stand_trains(ride, dock, fitted->fits);
+    simulation::stand_trains(&ride, &dock, fitted->fits);
     CHECK(ride.trains[0].distance.value == doctest::Approx(40));
     CHECK(ride.trains[1].distance.value == doctest::Approx(40 - 5 - park::track::kTrainGap));
 }
@@ -141,11 +149,11 @@ TEST_CASE("a train weighs each of its cars and links as its design does")
     save::model::Train train;
     for (const i32 slot : { 0, 5, 2, 5, 2 })
         train.cars.push_back({ .design_slot = slot });
-    CHECK(simulation::train_mass(kind, train).value == doctest::Approx(400 + 2 * 700 + 2 * 30));
+    CHECK(simulation::train_mass(&kind, &train).value == doctest::Approx(400 + 2 * 700 + 2 * 30));
     SUBCASE("a car whose design the kind lacks weighs nothing")
     {
         train.cars.push_back({ .design_slot = 4 });
         train.cars.push_back({ .design_slot = -1 });
-        CHECK(simulation::train_mass(kind, train).value == doctest::Approx(1860));
+        CHECK(simulation::train_mass(&kind, &train).value == doctest::Approx(1860));
     }
 }

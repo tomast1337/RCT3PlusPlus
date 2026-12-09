@@ -13,10 +13,10 @@
 namespace rct3::simulation
 {
 
-    void step_ride_walks(SimWorld& world, std::optional<profiling::Scope>& phase)
+    void step_ride_walks(SimWorld* world, std::optional<profiling::Scope>& phase)
     {
-        entt::registry& r = world.registry;
-        const PathNetwork& paths = world.paths;
+        entt::registry& r = world->registry;
+        const PathNetwork& paths = world->paths;
         constexpr f32 dt = kTickSeconds;
 
         phase.emplace("Ride walks");
@@ -56,7 +56,7 @@ namespace rct3::simulation
             const bool off = walk.off;
             r.remove<RideWalk>(g);
             if (off && r.valid(ride) && r.all_of<CycleRide>(ride))
-                let_out(r, paths, g, ride, gesture);
+                let_out(&r, &paths, g, ride, gesture);
         }
     }
 

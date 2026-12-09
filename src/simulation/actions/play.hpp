@@ -27,11 +27,11 @@ namespace rct3::simulation::actions
         DayMode mode { };
     };
 
-    [[nodiscard]] Outcome check(const World& world, const SetSpeed& action);
-    void apply(World& world, const SetSpeed& action);
-    [[nodiscard]] Outcome check(const World& world, const TogglePause& action);
-    void apply(World& world, const TogglePause& action);
-    [[nodiscard]] Outcome check(const World& world, const SetDayMode& action);
-    void apply(World& world, const SetDayMode& action);
+    [[nodiscard]] Outcome check(const World* world, SetSpeed action);
+    void apply(World* world, SetSpeed action);
+    [[nodiscard]] Outcome check(const World* world, TogglePause action);
+    void apply(World* world, TogglePause action);
+    [[nodiscard]] Outcome check(const World* world, SetDayMode action);
+    void apply(World* world, SetDayMode action);
 
 } // namespace rct3::simulation::actions

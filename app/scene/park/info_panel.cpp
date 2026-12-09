@@ -124,9 +124,9 @@ namespace rct3::scene::park
             {
                 f.staff = &scene->people.staff[p.saved];
                 simulation::Staff pay { .role = simulation::staff::staff_role(f.staff->kind), .training = f.staff->training };
-                simulation::staff::set_wage_level(pay, f.staff->wage_level);
+                simulation::staff::set_wage_level(&pay, f.staff->wage_level);
                 f.wage = pay.wage;
-                f.training_cost = simulation::staff::training_cost(pay);
+                f.training_cost = simulation::staff::training_cost(&pay);
             }
             else if (!p.staff && p.saved < scene->people.guests.size())
                 f.guest = &scene->people.guests[p.saved];
@@ -138,7 +138,7 @@ namespace rct3::scene::park
                 f.patrol_brush = scene->patrol_brush;
                 f.patrol_zone = patrol != nullptr ? patrol->zone : 0;
                 const auto& staff = scene->sim.registry.get<simulation::Staff>(e);
-                f.uncovered_paths = simulation::staff::uncovered_paths(scene->sim, staff.role);
+                f.uncovered_paths = simulation::staff::uncovered_paths(&scene->sim, staff.role);
                 if (staff.role == simulation::StaffRole::Handyman)
                     f.items_mended = staff.mended;
                 const auto& r = scene->sim.registry;
@@ -157,7 +157,7 @@ namespace rct3::scene::park
                 const auto goal = std::ranges::find(goals, vip.goal, &save::model::Condition::id);
                 const f32 happiness = r.all_of<simulation::Mood>(p.guest) ? r.get<simulation::Mood>(p.guest).happiness.value : 0.0f;
                 if (goal != goals.end() && goal->vip)
-                    f.vip = { vip.patience.value, simulation::vip_opinion(vip, *goal->vip, happiness) };
+                    f.vip = { vip.patience.value, simulation::vip_opinion(&vip, &*goal->vip, happiness) };
             }
             // Their passport as the simulation keeps it, the stamps in the inks their posts print in (0xAARRGGBB).
             if (const ShownPerson& p = scene->shown_people[shown]; !p.staff)
@@ -308,7 +308,7 @@ namespace rct3::scene::park
                         kept.push_back({ .length = car.length.value });
                     const auto fits = scene->car_fits.find(ref.ride());
                     // A shuttle runs one (fit_trains).
-                    const auto coaster = course ? simulation::coaster_of(*course, *f.ride) : std::nullopt;
+                    const auto coaster = course ? simulation::coaster_of(&*course, f.ride) : std::nullopt;
                     f.trains->most_trains = course && !(coaster && coaster->shuttle != simulation::Shuttle::None) ? rct3::park::track::trains_fitting(&*course, fits != scene->car_fits.end() ? std::span<const rct3::park::object::CarFit>(fits->second) : kept, f.ride->options.block_sectioned, kind_rules.most_trains) : 1;
                 }
             }
@@ -411,7 +411,7 @@ namespace rct3::scene::park
             }))
         {
             f.passport = ui::screens::info::PassportFacts { .stamps_for_gift = static_cast<i32>(rules->stamps_for_gift), .most_stamps = static_cast<i32>(simulation::kTuning.surroundings.most_stamps) };
-            for (const rct3::park::CarriedKind* gift : simulation::passport_gifts(scene->carried))
+            for (const rct3::park::CarriedKind* gift : simulation::passport_gifts(&scene->carried))
             {
                 if (gift->symbol == rules->gift)
                     f.passport->gift = static_cast<i32>(f.passport->gifts.size());
@@ -461,7 +461,7 @@ namespace rct3::scene::park
                                                            .free = scene->park_model.has_finance && scene->park_model.finance.free_rides(),
                                                            .open = at.open,
                                                            .people = people,
-                                                           .dirt = pool != nullptr ? simulation::dirt_step(*pool) : 0,
+                                                           .dirt = pool != nullptr ? simulation::dirt_step(pool) : 0,
                                                            .fluid = at.fluid,
                                                            .waves = at.waves,
                                                            .refill = simulation::kTuning.pools.refill.at(std::min<usize>(at.fluid, 2)) };
@@ -853,7 +853,7 @@ namespace rct3::scene::park
         using enum ui::screens::info::AttractionControl;
         save::model::Ride* ride = ref.kind == rct3::park::AttractionRef::Kind::Ride && ref.index < scene->rides.rides.size() ? &scene->rides.rides[ref.index] : nullptr;
         save::model::Stall* stall = ref.kind == rct3::park::AttractionRef::Kind::Stall && ref.index < scene->rides.stalls.size() ? &scene->rides.stalls[ref.index] : nullptr;
-        const auto set_ride = [&](simulation::actions::RideSetting setting, std::optional<i32> value) { simulation::actions::ask(scene->actions, scene->sim, simulation::actions::ChangeRide { .ride = ride->base.id, .setting = setting, .value = value }); };
+        const auto set_ride = [&](simulation::actions::RideSetting setting, std::optional<i32> value) { simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::ChangeRide { .ride = ride->base.id, .setting = setting, .value = value }); };
         const auto wait_on = [&](simulation::actions::RideSetting wait, ui::screens::info::AttractionControl seconds) {
             const auto field = panel->control(ui::screens::info::control_id(seconds));
             set_ride(wait, change->value != 0 ? std::optional(field ? static_cast<const ui::widgets::Spinner&>(*field).value() : 0) : std::nullopt);
@@ -867,12 +867,12 @@ namespace rct3::scene::park
             if (!painted || change->pot >= painted->second.size())
                 return;
             if (const save::model::AttractionCommon* common = ride != nullptr ? &ride->base : stall != nullptr ? &stall->base : nullptr)
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PaintAttraction { .attraction = common->id, .slot = painted->second[change->pot], .colour = change->value });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PaintAttraction { .attraction = common->id, .slot = painted->second[change->pot], .colour = change->value });
         }
         else if (change->id == ui::screens::info::control_id(Name))
         {
             if (const save::model::AttractionCommon* common = ride != nullptr ? &ride->base : stall != nullptr ? &stall->base : nullptr)
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::RenameAttraction { .attraction = common->id, .name = strings::to_utf8(change->text) });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::RenameAttraction { .attraction = common->id, .name = strings::to_utf8(change->text) });
         }
         else if (change->id == ui::screens::info::control_id(Locate))
         {
@@ -885,7 +885,7 @@ namespace rct3::scene::park
                 if (owner == scene->attractions.end() || owner->second != ref)
                     continue;
                 const auto model = scene->models.find(rct3::park::object::model_ref(&o));
-                sum += glm::vec3(rct3::park::object::placed_transform(&o, model == scene->models.end() ? nullptr : &model->second, &scene->grid, scene->fitted)[3]);
+                sum += glm::vec3(rct3::park::object::placed_transform(&o, model == scene->models.end() ? nullptr : &model->second, &scene->grid, &scene->fitted)[3]);
                 ++count;
             }
             if (count > 0)
@@ -937,7 +937,7 @@ namespace rct3::scene::park
                 edit = { .stall = edit.stall, .edit = StallEdit::ExtraLevel, .item = *extra, .value = change->value };
             else
                 return;
-            simulation::actions::ask(scene->actions, scene->sim, std::move(edit));
+            simulation::actions::ask(&scene->actions, &scene->sim, std::move(edit));
             // The menu's rows follow what changed; a price typed in stays as it is.
             if (!ui::screens::info::listed(change->id, ItemPrice))
                 scene->info_after_actions = true;
@@ -949,7 +949,7 @@ namespace rct3::scene::park
         else if (change->id == ui::screens::info::control_id(Inspection))
             set_ride(simulation::actions::RideSetting::InspectEvery, change->value);
         else if (change->id == ui::screens::info::control_id(Mechanic))
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::CallMechanic { .ride = ride->base.id });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::CallMechanic { .ride = ride->base.id });
         else if (change->id == ui::screens::info::control_id(MinWaitOn))
             wait_on(simulation::actions::RideSetting::MinWait, MinWait);
         else if (change->id == ui::screens::info::control_id(MaxWaitOn))
@@ -982,9 +982,9 @@ namespace rct3::scene::park
             const usize place = std::min(scene->info_section, show->order.size());
             const std::vector<u32> offers = ui::screens::info::show_offers(&*show);
             if (change->id == ui::screens::info::control_id(ShowDelete))
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::EditShow { .ride = ride->base.id, .place = place });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::EditShow { .ride = ride->base.id, .place = place });
             else if (change->value >= 0 && std::cmp_less(change->value, offers.size()))
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::EditShow { .ride = ride->base.id, .place = place, .trick = offers[static_cast<usize>(change->value)] });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::EditShow { .ride = ride->base.id, .place = place, .trick = offers[static_cast<usize>(change->value)] });
         }
         else if (change->id == ui::screens::info::control_id(BlockSection))
             set_ride(simulation::actions::RideSetting::BlockSections, change->value);
@@ -1003,7 +1003,7 @@ namespace rct3::scene::park
         {
             // The page shows hundredths of the player's unit.
             const f32 speed = static_cast<f32>(change->value) / 100 / ui::screens::info::speed_scale(info_units(assets, options).distance);
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetRideSpeed { .ride = ride->base.id, .launch = change->id == ui::screens::info::control_id(LaunchSpeed), .speed = speed });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetRideSpeed { .ride = ride->base.id, .launch = change->id == ui::screens::info::control_id(LaunchSpeed), .speed = speed });
         }
         else if (change->id >= ui::screens::info::control_id(SpeedSeries) && change->id <= ui::screens::info::control_id(LateralSeries))
         {
@@ -1012,13 +1012,13 @@ namespace rct3::scene::park
             shown = static_cast<u8>(change->value != 0 ? shown | bit : shown & ~bit);
         }
         else if (change->id == ui::screens::info::control_id(Music))
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetRideMusic { .ride = ride->base.id, .file = audio::tune_file(static_cast<usize>(std::max(change->value, 0)), scene->tunes) });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetRideMusic { .ride = ride->base.id, .file = audio::tune_file(static_cast<usize>(std::max(change->value, 0)), scene->tunes) });
         else if (change->id == ui::screens::info::control_id(NoFence))
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetRideFence { .ride = ride->base.id, .colours = ride->fence_colours });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetRideFence { .ride = ride->base.id, .colours = ride->fence_colours });
         else if (change->id == ui::screens::info::control_id(QueueSigns))
         {
             // The button turns them round.
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::ShowQueueSigns { .ride = ride->base.id, .shown = scene->led_signs.hidden.contains(ride->base.id) });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::ShowQueueSigns { .ride = ride->base.id, .shown = scene->led_signs.hidden.contains(ride->base.id) });
             scene->info_after_actions = true;
         }
     }

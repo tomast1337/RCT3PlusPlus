@@ -53,19 +53,19 @@ namespace rct3::simulation
     };
 
     /// The chance an entertainer starts a show when they find guests near: higher trained, happy and keen.
-    [[nodiscard]] f32 show_chance(const Staff& staff);
+    [[nodiscard]] f32 show_chance(const Staff* staff);
 
     /// Whether a show they put on now is a poor one: they are miserable or lazy.
-    [[nodiscard]] bool poor_show(const Staff& staff);
+    [[nodiscard]] bool poor_show(const Staff* staff);
 
     /// How good a show they put on now is, 0 to 3: their training, a level less when miserable and another when
     /// lazy.
-    [[nodiscard]] i32 show_quality(const Staff& staff);
+    [[nodiscard]] i32 show_quality(const Staff* staff);
 
     /// The moves of a show of `quality` (0 to 3), poor or not, drawn with `dice`. A good show has one move at its
     /// height, the best dance its quality allows (a wave untrained), and the others from those it allows, more
     /// on offer the better it is. A poor one falls over somewhere and ends dejected.
-    [[nodiscard]] std::vector<ShowMove> show_moves(i32 quality, bool poor, random::RandomState& dice);
+    [[nodiscard]] std::vector<ShowMove> show_moves(i32 quality, bool poor, random::RandomState* dice);
 
     /// How long `moves` take in turn.
     [[nodiscard]] f32 show_seconds(std::span<const ShowMove> moves);
@@ -77,11 +77,11 @@ namespace rct3::simulation
         units::Seconds into { }; ///< Of it
     };
 
-    [[nodiscard]] ShowMoment show_move_at(const Show& show);
+    [[nodiscard]] ShowMoment show_move_at(const Show* show);
 
     /// One tick of the crowds: entertainers' shows go on or start, fans gather round VIPs for autographs, and
     /// those watching step to their place round the star; nothing without paths. Run as part of the "Tidy"
     /// phase, after the staff.
-    void step_crowds(SimWorld& world);
+    void step_crowds(SimWorld* world);
 
 } // namespace rct3::simulation

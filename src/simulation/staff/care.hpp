@@ -36,40 +36,40 @@ namespace rct3::simulation::staff
     [[nodiscard]] i64 wage_at(StaffRole role, i32 level);
 
     /// Sets the wage level, clamped to 0 to 2, and the wage with it.
-    void set_wage_level(Staff& staff, i32 level);
+    void set_wage_level(Staff* staff, i32 level);
 
     /// What their next level of training costs; nothing once fully trained.
-    [[nodiscard]] units::Money training_cost(const Staff& staff);
+    [[nodiscard]] units::Money training_cost(const Staff* staff);
 
     /// The training a new hire comes with: in a park without money, such as a sandbox, all of it; where money
     /// counts, none, and the park buys each level.
     [[nodiscard]] i32 hired_training(bool park_has_money);
 
     /// Trains them one level up; false when they already are fully trained.
-    bool train(Staff& staff);
+    bool train(Staff* staff);
 
     /// A warning: laziness gone if they had grown lazy, else unhappier.
-    void warn(Staff& staff);
+    void warn(Staff* staff);
 
     /// `seconds` more of their mood: `working` whether they were at a job then, or for an entertainer, whether there
     /// were guests near to entertain; with none, an entertainer only grows glummer, the less so the better trained.
-    void care_for(Staff& staff, bool working, f32 seconds);
+    void care_for(Staff* staff, bool working, f32 seconds);
 
     /// How many times as long a job takes them.
-    [[nodiscard]] f32 work_slowdown(const Staff& staff);
+    [[nodiscard]] f32 work_slowdown(const Staff* staff);
 
     /// The chance, a second, that they stop to rest while they have nothing to do.
-    [[nodiscard]] f32 rest_chance(const Staff& staff);
+    [[nodiscard]] f32 rest_chance(const Staff* staff);
 
     /// Takes up the work the saved worker `saved` had done.
-    void take_saved_work(Staff& staff, const save::model::Staff& saved);
+    void take_saved_work(Staff* staff, const save::model::Staff* saved);
 
     /// What they think now, at most one thought about their work and one about how they feel; counts the
     /// thoughts in a row they have been miserable.
-    [[nodiscard]] std::vector<ThoughtKind> staff_thoughts(Staff& staff);
+    [[nodiscard]] std::vector<ThoughtKind> staff_thoughts(Staff* staff);
 
     /// Whether their last thought was the one that made them quit: true once, however long they stay miserable.
-    [[nodiscard]] bool quits(const Staff& staff);
+    [[nodiscard]] bool quits(const Staff* staff);
 
     inline constexpr f32 kRestSeconds = 20;   ///< A rest a lazy staff member takes
     inline constexpr f32 kWatchSeconds = 6;   ///< Chosen by eye: how long a guard stops on their rounds to keep watch

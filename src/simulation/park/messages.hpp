@@ -50,12 +50,12 @@ namespace rct3::simulation::park
     };
 
     /// The list a saved park starts with: its messages oldest first, the newest kept when there are too many.
-    [[nodiscard]] ParkMessages park_messages(const save::model::MessageLog& log);
+    [[nodiscard]] ParkMessages park_messages(const save::model::MessageLog* log);
 
     /// Adds `message` as the newest, numbering it, and drops the oldest when the list is full.
-    void post(ParkMessages& messages, ParkMessage message);
+    void post(ParkMessages* messages, ParkMessage message);
 
     /// Ages every message by `game_seconds` and drops those past their lifetime.
-    void age(ParkMessages& messages, f32 game_seconds);
+    void age(ParkMessages* messages, f32 game_seconds);
 
 } // namespace rct3::simulation::park

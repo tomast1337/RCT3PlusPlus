@@ -22,6 +22,6 @@ namespace rct3::simulation
     /// Sells `animal` of `r`, one of whose kind costs `buy_price`: books its sale_price coming in on the animal
     /// purchase/sale line of `finance` (see park::book) and takes it out of the park. One still in its crate is not
     /// sold, and nothing comes back.
-    std::optional<units::Money> sell_animal(entt::registry& r, entt::entity animal, units::Money buy_price, park::ParkState& park, save::model::Finance& finance, std::optional<i64>& kept);
+    std::optional<units::Money> sell_animal(entt::registry* r, entt::entity animal, units::Money buy_price, park::ParkState* park, save::model::Finance* finance, std::optional<i64>& kept);
 
 } // namespace rct3::simulation

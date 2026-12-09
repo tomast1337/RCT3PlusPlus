@@ -16,15 +16,15 @@ TEST_CASE("a ride or stall is found by its id however the lists around it change
     rides.stalls.push_back({ .base = { .id = 21 } });
     // The first ride goes; the third keeps its id, though not its place.
     rides.rides.erase(rides.rides.begin());
-    REQUIRE(ride_of(rides, 13));
-    CHECK(ride_of(rides, 13)->base.id == 13);
-    CHECK_FALSE(ride_of(rides, 11));
+    REQUIRE(ride_of(&rides, 13));
+    CHECK(ride_of(&rides, 13)->base.id == 13);
+    CHECK_FALSE(ride_of(&rides, 11));
     // A ride's id is not a stall's.
-    CHECK_FALSE(stall_of(rides, 13));
-    CHECK(stall_of(rides, 21));
+    CHECK_FALSE(stall_of(&rides, 13));
+    CHECK(stall_of(&rides, 21));
     // A demolished one is gone, though its entry stays.
     rides.stalls.front().base.demolished = true;
-    CHECK_FALSE(stall_of(rides, 21));
+    CHECK_FALSE(stall_of(&rides, 21));
 }
 
 TEST_CASE("objects built only to be seen never move the id a new object gets")
@@ -39,8 +39,8 @@ TEST_CASE("objects built only to be seen never move the id a new object gets")
     for (u64 last = save::model::last_look_id(shown), i = 0; i < 4; ++i)
         shown.push_back({ .id = ++last });
     CHECK(shown.back().id == save::model::kFirstLookId + 3);
-    CHECK(last_object_id(plain, rides) == 7);
-    CHECK(last_object_id(shown, rides) == last_object_id(plain, rides));
+    CHECK(last_object_id(plain, &rides) == 7);
+    CHECK(last_object_id(shown, &rides) == last_object_id(plain, &rides));
     // The next one to be seen goes past them, the first from its own range.
     CHECK(save::model::last_look_id(plain) == save::model::kFirstLookId - 1);
     CHECK(save::model::last_look_id(shown) == save::model::kFirstLookId + 3);

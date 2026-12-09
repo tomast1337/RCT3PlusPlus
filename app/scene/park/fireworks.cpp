@@ -54,7 +54,7 @@ namespace rct3::scene::park
             if (i < scene->places.transforms.size())
                 return scene->places.transforms[i];
             const auto model = scene->models.find(rct3::park::object::model_ref(&scene->objects[i]));
-            return rct3::park::object::placed_transform(&scene->objects[i], model != scene->models.end() ? &model->second : nullptr, &scene->grid, scene->fitted);
+            return rct3::park::object::placed_transform(&scene->objects[i], model != scene->models.end() ? &model->second : nullptr, &scene->grid, &scene->fitted);
         }
 
         /// Where launcher object `i` shoots from by tube `tube`, pointing the way the tube does turned by `aim`.
@@ -268,7 +268,7 @@ namespace rct3::scene::park
             // A start the clock came to without passing the time before it, as an always-night park's does from
             // its morning to its evening, is told of as it begins.
             if (announces || (starts && !posted))
-                simulation::park::post(scene->park.messages, { .text_key = std::string(kDisplayMessage), .subject_name = fireworks.displays[i].name });
+                simulation::park::post(&scene->park.messages, { .text_key = std::string(kDisplayMessage), .subject_name = fireworks.displays[i].name });
             fireworks.posted_message[i] = posted || starts ? 1 : 0;
             if (starts)
                 (void)start_park_display(scene, i);

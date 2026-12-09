@@ -372,7 +372,7 @@ namespace rct3::scene::park
         }
         // The land round the park meets only the tiles along its edge.
         if (!reach || reach->col <= 0 || reach->row <= 0 || reach->end_col >= scene->grid.width || reach->end_row >= scene->grid.height)
-            show(scene->ground_chunks.back(), profiling::section("Surroundings", [&] { return rct3::park::surrounding_land(&scene->grid, f.water); }));
+            show(scene->ground_chunks.back(), profiling::section("Surroundings", [&] { return rct3::park::surrounding_land(&scene->grid, &f.water); }));
         profiling::section("Water", [&] {
             // The lakes, the pools, then the water round the park.
             std::vector<rct3::park::WaterVertex> water;

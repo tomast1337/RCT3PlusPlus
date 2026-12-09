@@ -67,6 +67,6 @@ namespace rct3::simulation
 
     /// Moves the weather on by `units` of calendar time, rolling forecasts with `dice`. Nothing changes while
     /// `frozen` (the Disable weather option).
-    void advance_weather(park::ParkState& state, f32 units, random::RandomState& dice, bool frozen);
+    void advance_weather(park::ParkState* state, f32 units, random::RandomState* dice, bool frozen);
 
 } // namespace rct3::simulation

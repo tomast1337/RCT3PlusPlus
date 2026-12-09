@@ -61,7 +61,7 @@ namespace rct3::scene::park
             ride_person(scene, assets, shown, false);
         else if (found->cheat == simulation::NameCheat::NotYet)
             logging::logger("park").info("name cheat {} is not in rct3++ yet", found->key);
-        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::UseNameCheat { .cheat = found->cheat });
+        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::UseNameCheat { .cheat = found->cheat });
     }
 
     bool change_person(ParkScene* scene, usize shown, const ui::screens::info::InfoChange* change)
@@ -105,7 +105,7 @@ namespace rct3::scene::park
                 setting = StaffSetting::Task;
             if (!setting)
                 return false;
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::ChangeStaff { .worker = scene->people.staff[p.saved].person.id, .setting = *setting, .value = *setting == StaffSetting::Task ? task : change->value, .text = strings::to_utf8(change->text) });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::ChangeStaff { .worker = scene->people.staff[p.saved].person.id, .setting = *setting, .value = *setting == StaffSetting::Task ? task : change->value, .text = strings::to_utf8(change->text) });
             // Pay, the tasks and the costume are shown by the controls that set them.
             scene->info_after_actions |= *setting != StaffSetting::Wage && *setting != StaffSetting::Task && *setting != StaffSetting::Costume;
             return *setting == StaffSetting::Name; // For its cheats
@@ -115,7 +115,7 @@ namespace rct3::scene::park
         save::model::Person& person = scene->people.guests[p.saved].person;
         if (change->id == ui::screens::info::person_control(Name))
         {
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::ChangeGuest { .guest = person.id, .text = strings::to_utf8(change->text) });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::ChangeGuest { .guest = person.id, .text = strings::to_utf8(change->text) });
             scene->info_after_actions = true;
             return true;
         }
@@ -141,17 +141,18 @@ namespace rct3::scene::park
         const auto c = static_cast<u8>(colour);
         if (p.staff)
         {
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::ChangeStaff { .worker = scene->people.staff.at(p.saved).person.id, .setting = simulation::actions::StaffSetting::Colour, .value = c, .pot = palette });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::ChangeStaff { .worker = scene->people.staff.at(p.saved).person.id, .setting = simulation::actions::StaffSetting::Colour, .value = c, .pot = palette });
             return;
         }
-        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::ChangeGuest { .guest = scene->people.guests.at(p.saved).person.id, .setting = simulation::actions::GuestSetting::Colour, .value = c, .pot = palette });
+        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::ChangeGuest { .guest = scene->people.guests.at(p.saved).person.id, .setting = simulation::actions::GuestSetting::Colour, .value = c, .pot = palette });
     }
 
     void fire(ParkScene* scene, usize shown)
     {
         // Not the player's doing, but the park's own as it runs, so it is done at once rather than queued.
         simulation::actions::World world = action_world(scene);
-        (void)simulation::actions::apply(world, simulation::actions::Action { simulation::actions::FireStaff { .worker = scene->people.staff.at(scene->shown_people.at(shown).saved).person.id } });
+        const simulation::actions::Action action { simulation::actions::FireStaff { .worker = scene->people.staff.at(scene->shown_people.at(shown).saved).person.id } };
+        (void)simulation::actions::apply(&world, &action);
         show_changed_people(scene);
     }
 
@@ -211,15 +212,15 @@ namespace rct3::scene::park
             if (const auto hired = std::ranges::find(scene->shown_people, changed.hired_staff.back(), &ShownPerson::guest); hired != scene->shown_people.end())
             {
                 (void)hold_person(scene, { }, { }, Hold::GiveBack);
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PickUp { .who = hired->guest, .back = simulation::entrance_drop(scene->sim) });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PickUp { .who = hired->guest, .back = simulation::entrance_drop(&scene->sim) });
             }
         for (const save::model::PeopleObjectId id : changed.dressed_staff)
-            if (const auto worker = simulation::actions::staff_of(scene->people, id))
+            if (const auto worker = simulation::actions::staff_of(&scene->people, id))
                 if (const auto shown = shown_page(static_cast<usize>(&*worker - scene->people.staff.data())); shown != scene->shown_people.end())
                     dress(*shown, worker->person.appearance);
         // A guest's colours as saved; their clothes stay, swimwear or not.
         for (const save::model::PeopleObjectId id : changed.dressed_guests)
-            if (const auto guest = simulation::actions::guest_of(scene->people, id))
+            if (const auto guest = simulation::actions::guest_of(&scene->people, id))
                 if (const auto shown = std::ranges::find_if(scene->shown_people, [&](const ShownPerson& p) { return !p.staff && p.saved == static_cast<usize>(&*guest - scene->people.guests.data()); }); shown != scene->shown_people.end())
                     for (usize i = 0; i < shown->pose.look.colours.size(); ++i)
                         if (guest->person.appearance.palettes[i] < kColourCells)

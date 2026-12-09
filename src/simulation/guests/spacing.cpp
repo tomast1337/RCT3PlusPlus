@@ -91,7 +91,7 @@ namespace rct3::simulation::guests
                     auto& stride = r.get<Stride>(bodies[i].who);
                     stride.lane_from = glm::clamp(stride.lane_from + steps[i], -kLaneReach, kLaneReach);
                     stride.lane_to = glm::clamp(stride.lane_to + steps[i], -kLaneReach, kLaneReach);
-                    place(paths, stride, r.get<Pose>(bodies[i].who));
+                    place(&paths, &stride, &r.get<Pose>(bodies[i].who));
                 }
             });
         }

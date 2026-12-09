@@ -145,7 +145,7 @@ namespace rct3::scene
         {
             const bool cheated = park->park.cheats_used;
             simulation::actions::World world = park::action_world(park);
-            const simulation::actions::Outcome done = simulation::actions::apply(world, action);
+            const simulation::actions::Outcome done = simulation::actions::apply(&world, &action);
             park->park.cheats_used = cheated;
             return done;
         }
@@ -469,7 +469,7 @@ namespace rct3::scene
             const park::ParkScene& scene = park_of(park_);
             const simulation::park::ParkState& p = scene.park;
             // As text: script numbers keep only 53 bits.
-            return Json { { "tick", scene.sim.tick }, { "simulation", std::format("{:016x}", simulation::fingerprint(scene.sim)) }, { "time", std::format("{:08x}", std::bit_cast<u32>(p.time)) }, { "day", std::format("{:08x}", std::bit_cast<u32>(scene.day_clock.time)) }, { "cash", p.cash ? Json(p.cash->value) : Json() }, { "rating", p.rating ? Json(*p.rating) : Json() }, { "guests", p.guests }, { "weather", std::to_underlying(p.weather) } };
+            return Json { { "tick", scene.sim.tick }, { "simulation", std::format("{:016x}", simulation::fingerprint(&scene.sim)) }, { "time", std::format("{:08x}", std::bit_cast<u32>(p.time)) }, { "day", std::format("{:08x}", std::bit_cast<u32>(scene.day_clock.time)) }, { "cash", p.cash ? Json(p.cash->value) : Json() }, { "rating", p.rating ? Json(*p.rating) : Json() }, { "guests", p.guests }, { "weather", std::to_underlying(p.weather) } };
         });
         engine_.define("park.ledger", [this](const Json&) -> Json {
             if (park_ == nullptr)
@@ -484,7 +484,7 @@ namespace rct3::scene
             for (const save::model::Campaign& c : scene.park_model.campaigns)
             {
                 const auto ride = c.attraction ? std::ranges::find(scene.rides.rides, *c.attraction, [](const save::model::Ride& r) { return r.base.id; }) : scene.rides.rides.end();
-                out.push_back({ { "kind", kCampaignKinds[std::to_underlying(c.kind)] }, { "ride", ride != scene.rides.rides.end() ? Json(ride - scene.rides.rides.begin()) : Json(nullptr) }, { "start", c.start }, { "end", c.end }, { "weeksLeft", simulation::park::campaign_weeks_left(c, scene.park.time) } });
+                out.push_back({ { "kind", kCampaignKinds[std::to_underlying(c.kind)] }, { "ride", ride != scene.rides.rides.end() ? Json(ride - scene.rides.rides.begin()) : Json(nullptr) }, { "start", c.start }, { "end", c.end }, { "weeksLeft", simulation::park::campaign_weeks_left(&c, scene.park.time) } });
             }
             return out;
         });
@@ -530,7 +530,7 @@ namespace rct3::scene
             Json next = Json::array();
             if (scene.research_items)
             {
-                for (const simulation::ResearchItem& i : simulation::research_preview(r, *scene.research_items, ui::screens::management::kComingPerArea))
+                for (const simulation::ResearchItem& i : simulation::research_preview(&r, *scene.research_items, ui::screens::management::kComingPerArea))
                     next.push_back(symbol(i.id));
             }
             return { { "budget", r.budget.value }, { "spent", r.spent.value }, { "current", r.current ? symbol(*r.current) : Json(nullptr) }, { "invented", std::move(invented) }, { "inventedAt", r.invented_at }, { "focus", r.focus ? symbol(*r.focus) : Json(nullptr) }, { "next", std::move(next) }, { "left", scene.research_items ? Json(scene.research_items->size()) : Json(nullptr) }, { "priorities", r.priorities } };
@@ -652,7 +652,7 @@ namespace rct3::scene
             for (auto n = static_cast<i32>(number(&a, 0)); n > 0; --n)
             {
                 const auto spot = spots[random::below(&dice, spots.size())];
-                const auto party = simulation::admit_party(park_->sim, dice, spot);
+                const auto party = simulation::admit_party(&park_->sim, &dice, spot);
                 dropped.push_back({ { "col", nodes[spot.value].tile.col }, { "row", nodes[spot.value].tile.row }, { "guests", party.size() } });
             }
             return dropped;
@@ -670,7 +670,7 @@ namespace rct3::scene
                 throw std::runtime_error("no park is open");
             const auto* rules = park_->sim.registry.ctx().find<simulation::PassportRules>();
             Json gifts = Json::array();
-            for (const rct3::park::CarriedKind* g : simulation::passport_gifts(park_->carried))
+            for (const rct3::park::CarriedKind* g : simulation::passport_gifts(&park_->carried))
                 gifts.push_back(g->symbol);
             return { { "stampsForGift", rules != nullptr ? rules->stamps_for_gift : 0 }, { "gift", rules != nullptr ? rules->gift : std::string { } }, { "gifts", std::move(gifts) } };
         });
@@ -793,7 +793,7 @@ namespace rct3::scene
             auto& r = park_->sim.registry;
             const entt::entity e = r.create();
             r.emplace<simulation::Staff>(e, simulation::StaffRole::Handyman);
-            simulation::start_walking(park_->sim, e, *at);
+            simulation::start_walking(&park_->sim, e, *at);
             return Json(true);
         });
         engine_.define("park.postMessage", [this](const Json& a) -> Json {
@@ -806,7 +806,7 @@ namespace rct3::scene
                 message.subject = park.rides.rides[a[1].get<usize>()].base.id;
             if (a.size() > 2 && a[2].is_number_integer())
                 message.panel = a[2].get<i32>();
-            simulation::park::post(park.park.messages, std::move(message));
+            simulation::park::post(&park.park.messages, std::move(message));
             return Json(nullptr);
         });
         engine_.define("park.messages", [this](const Json&) {
@@ -892,7 +892,7 @@ namespace rct3::scene
                     }
                 const entt::entity e = index < scene.ride_entities.size() ? scene.ride_entities[index] : entt::null;
                 const auto* cycle = e != entt::null ? scene.sim.registry.try_get<simulation::CycleRide>(e) : nullptr;
-                const std::optional<f32> into = cycle != nullptr ? simulation::seconds_into_cycle(*cycle) : std::nullopt;
+                const std::optional<f32> into = cycle != nullptr ? simulation::seconds_into_cycle(cycle) : std::nullopt;
                 const auto moment = into ? rct3::park::ride::show_moment(&show, *into) : std::nullopt;
                 out.push_back({ { "ride", index }, { "name", ride->base.name }, { "tricks", std::move(tricks) }, { "seconds", seconds }, { "running", into.has_value() }, { "into", into.value_or(0.0f) }, { "trick", moment ? Json(show.tricks[moment->trick].name) : Json(nullptr) } });
             }
@@ -923,7 +923,7 @@ namespace rct3::scene
             if (a.size() != 1 || !a[0].is_number_integer())
                 throw std::invalid_argument("park.givePrize takes a prize number");
             park::ParkScene& scene = park_of(park_);
-            simulation::give_prize(scene.park, scene.park_model.finance, scene.ledger_month, scene.grid, scene.research, a[0].get<i32>());
+            simulation::give_prize(&scene.park, &scene.park_model.finance, scene.ledger_month, &scene.grid, &scene.research, a[0].get<i32>());
             scene.prizes.emplace_back(simulation::prize_message(a[0].get<i32>()));
             scene.map.stale = true;
             return Json(nullptr);
@@ -1509,9 +1509,9 @@ namespace rct3::scene
             for (usize k = 0; k < simulation::kGuestLevels; ++k)
             {
                 const auto level = static_cast<simulation::GuestLevel>(k);
-                if (const auto at = simulation::level_of(r, guest, level))
+                if (const auto at = simulation::level_of(&r, guest, level))
                     levels[std::string(simulation::level_name(level))] = at->value;
-                if (simulation::level_held(r, guest, level))
+                if (simulation::level_held(&r, guest, level))
                     held.push_back(simulation::level_name(level));
             }
             return { { "name", r.get<simulation::Visitor>(guest).name }, { "levels", std::move(levels) }, { "held", std::move(held) } };
@@ -1662,7 +1662,7 @@ namespace rct3::scene
                     if (r.all_of<simulation::Glance>(p.guest))
                         person["glancing"] = true;
                     // In their swimwear, inside a pool complex or held or falling out of one.
-                    if (simulation::in_swimwear(r, p.guest))
+                    if (simulation::in_swimwear(&r, p.guest))
                         person["swimwear"] = true;
                     // In a pool, in its water rather than on the paving round it.
                     if (const auto* swimmer = r.try_get<simulation::Swimmer>(p.guest))
@@ -1695,7 +1695,7 @@ namespace rct3::scene
                     if (const auto* show = r.try_get<simulation::Show>(p.guest); show != nullptr && !show->moves.empty())
                     {
                         constexpr std::array<std::string_view, 9> kMoves { "wave", "idle1", "idle2", "dancelevel1", "dancelevel2", "dancelevel3", "falloverin", "falloverout", "dejection" };
-                        person["show"] = kMoves[std::to_underlying(simulation::show_move_at(*show).move)];
+                        person["show"] = kMoves[std::to_underlying(simulation::show_move_at(show).move)];
                     }
                     // Sliding down a slope, the motion they slide in.
                     if (const auto* drop = r.try_get<simulation::Dropped>(p.guest); drop != nullptr && state == "sliding")
@@ -1760,7 +1760,7 @@ namespace rct3::scene
                       { "for_plant_eaters", toy.fit.plant_eaters },
                       { "for_meat_eaters", toy.fit.meat_eaters },
                       { "for_strong", toy.fit.strong },
-                      { "food", simulation::edible(toy) },
+                      { "food", simulation::edible(&toy) },
                       { "enclosure", toy.enclosure.value_or(-1) },
                       { "player", toy.player == entt::null ? -1 : static_cast<i64>(entt::to_integral(toy.player)) },
                       { "at", { { "col", g.tile_size_x > 0 ? (pose.position.x - g.origin_x) / g.tile_size_x : 0 }, { "row", g.tile_size_z > 0 ? (pose.position.z - g.origin_z) / g.tile_size_z : 0 } } } });
@@ -2130,8 +2130,8 @@ namespace rct3::scene
                         for (usize t = 0; t < fleet->trains.size(); ++t)
                         {
                             const simulation::Coaster& c = fleet->trains[t];
-                            const auto standing = simulation::standing_at(c);
-                            const auto held = simulation::held_in_station(c);
+                            const auto standing = simulation::standing_at(&c);
+                            const auto held = simulation::held_in_station(&c);
                             constexpr std::array kPhases { "Boarding", "Engaging", "Rising", "AtTop", "Releasing", "Leaving" };
                             constexpr std::array kDoors { "shut", "opening", "open", "closing" };
                             Json swings = Json::array();
@@ -2164,7 +2164,7 @@ namespace rct3::scene
                     if (const auto* c = registry.try_get<simulation::CycleRide>(e))
                     {
                         one["capacity"] = c->capacity;
-                        one["cycleSeconds"] = simulation::cycle_seconds(*c);
+                        one["cycleSeconds"] = simulation::cycle_seconds(c);
                         one["queue"] = c->queue.size();
                         one["queueLine"] = c->line.size();
                         one["stops"] = c->stops.size();

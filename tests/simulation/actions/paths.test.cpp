@@ -125,7 +125,7 @@ namespace
             bench.positioning = std::to_underlying(rct3::park::object::Positioning::PathSide);
             const auto placed_object = bench_at(0);
             models.emplace(rct3::park::object::model_key(&placed_object), bench);
-            simulation::import_paths(sim, paths, grid);
+            simulation::import_paths(&sim, paths, &grid);
         }
 
         static save::model::PlacedObject bench_at(i32 col)
@@ -162,7 +162,8 @@ TEST_CASE("a click lays the trail's next piece, paid at its style's price, and t
 {
     Park p;
     const LayPath click { .trail = Park::trail_at(0), .style = "Gravel", .steps = p.straight_on(0, 1) };
-    REQUIRE(simulation::actions::apply(p.world, Action { click }));
+    const Action action { click };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.state.cash == units::Money { 999'000 });
     REQUIRE(p.paths.size() == 1);
     CHECK(p.paths[0].surface_name == "Gravel");
@@ -179,7 +180,7 @@ TEST_CASE("a click lays the trail's next piece, paid at its style's price, and t
 
     SUBCASE("the same piece again is walked over, for nothing")
     {
-        REQUIRE(simulation::actions::apply(p.world, Action { click }));
+        REQUIRE(simulation::actions::apply(&p.world, &action));
         CHECK(p.paths.size() == 1);
         CHECK(p.state.cash == units::Money { 999'000 });
         REQUIRE(p.changed.laid_paths.size() == 2);
@@ -190,12 +191,14 @@ TEST_CASE("a click lays the trail's next piece, paid at its style's price, and t
 TEST_CASE("laying a piece is refused off the park's land, in a style it lacks, or when the park cannot pay")
 {
     Park p;
-    CHECK(check(p.world, LayPath { .trail = Park::trail_at(4), .style = "Gravel", .steps = p.straight_on(4, 1) }).error() == Refusal::Forbidden);
-    CHECK(check(p.world, LayPath { .trail = Park::trail_at(0), .style = "Marble", .steps = p.straight_on(0, 1) }).error() == Refusal::Missing);
+    const LayPath lay_path { .trail = Park::trail_at(4), .style = "Gravel", .steps = p.straight_on(4, 1) };
+    CHECK(check(&p.world, &lay_path).error() == Refusal::Forbidden);
+    const LayPath lay_path_2 { .trail = Park::trail_at(0), .style = "Marble", .steps = p.straight_on(0, 1) };
+    CHECK(check(&p.world, &lay_path_2).error() == Refusal::Missing);
     p.state.cash = units::Money { 500 };
     ActionQueue queue;
-    ask(queue, p.sim, LayPath { .trail = Park::trail_at(0), .style = "Gravel", .steps = p.straight_on(0, 1) });
-    apply_due(queue, p.world);
+    ask(&queue, &p.sim, LayPath { .trail = Park::trail_at(0), .style = "Gravel", .steps = p.straight_on(0, 1) });
+    apply_due(&queue, &p.world);
     CHECK(p.paths.empty());
     CHECK(std::ranges::contains(p.state.messages.list, simulation::park::kCannotPayKey, &simulation::park::ParkMessage::text_key));
 }
@@ -209,7 +212,8 @@ TEST_CASE("a raised piece is drawn by an object of its own, and a queue has the 
         b.start_height = 2;
         const park::NextPiece piece = *rct3::park::next_piece(&b, &p.grid);
         REQUIRE_FALSE(piece.ground);
-        REQUIRE(simulation::actions::apply(p.world, Action { LayPath { .trail = b, .style = "Gravel", .steps = { { .heading = b.heading, .slope = b.slope, .piece = piece } } } }));
+        const Action action { LayPath { .trail = b, .style = "Gravel", .steps = { { .heading = b.heading, .slope = b.slope, .piece = piece } } } };
+        REQUIRE(simulation::actions::apply(&p.world, &action));
         REQUIRE(p.paths.size() == 1);
         REQUIRE(p.paths[0].elevation);
         REQUIRE(p.objects.size() == 1);
@@ -221,7 +225,8 @@ TEST_CASE("a raised piece is drawn by an object of its own, and a queue has the 
     {
         rct3::park::FootpathBuilder b = Park::trail_at(0);
         b.queue = true;
-        REQUIRE(simulation::actions::apply(p.world, Action { LayPath { .trail = b, .style = "Line", .steps = p.straight_on(0, 1) } }));
+        const Action action_2 { LayPath { .trail = b, .style = "Line", .steps = p.straight_on(0, 1) } };
+        REQUIRE(simulation::actions::apply(&p.world, &action_2));
         REQUIRE(p.paths.size() == 1);
         REQUIRE(p.paths[0].queue);
         CHECK(p.paths[0].queue->fence_symbol == rct3::park::kPlainQueueRailing);
@@ -235,8 +240,8 @@ TEST_CASE("a route is refused whole when the park cannot pay for all of it, and 
     Park p;
     p.state.cash = units::Money { 2'500 };
     const LayPath route { .trail = Park::trail_at(0), .style = "Gravel", .steps = p.straight_on(0, 3) };
-    CHECK(check(p.world, route).error() == Refusal::CannotAfford);
-    simulation::actions::apply(p.world, route);
+    CHECK(check(&p.world, &route).error() == Refusal::CannotAfford);
+    simulation::actions::apply(&p.world, &route);
     CHECK(p.paths.size() == 2);
     CHECK(p.state.cash == units::Money { 500 });
     REQUIRE(p.changed.laid_paths.size() == 1);
@@ -249,7 +254,8 @@ TEST_CASE("a stroke lays paths on the ground of the tiles without one, paid for 
     Park p;
     p.paths.push_back(rct3::park::ground_path({ 1, 0 }, "Gravel", 7));
     const PaintPaths stroke { .area = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 4, 0 } }, .style = "Gravel" };
-    REQUIRE(simulation::actions::apply(p.world, Action { stroke }));
+    const Action action { stroke };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.paths.size() == 3);
     CHECK(p.state.cash == units::Money { 998'000 });
     REQUIRE(p.changed.laid_paths.size() == 1);
@@ -258,12 +264,14 @@ TEST_CASE("a stroke lays paths on the ground of the tiles without one, paid for 
 
     SUBCASE("refused where every tile has its path already")
     {
-        CHECK(check(p.world, PaintPaths { .area = { { 1, 0 } }, .style = "Gravel" }).error() == Refusal::NothingToDo);
+        const PaintPaths paint_paths { .area = { { 1, 0 } }, .style = "Gravel" };
+        CHECK(check(&p.world, &paint_paths).error() == Refusal::NothingToDo);
     }
     SUBCASE("refused when the park cannot pay for the whole stroke")
     {
         p.state.cash = units::Money { 500 };
-        CHECK(check(p.world, PaintPaths { .area = { { 3, 0 } }, .style = "Gravel" }).error() == Refusal::CannotAfford);
+        const PaintPaths paint_paths_2 { .area = { { 3, 0 } }, .style = "Gravel" };
+        CHECK(check(&p.world, &paint_paths_2).error() == Refusal::CannotAfford);
     }
 }
 
@@ -272,7 +280,8 @@ TEST_CASE("taking a path away pays it back, and takes what guests use on its til
     Park p;
     p.paths.push_back(rct3::park::ground_path({ 1, 0 }, "Gravel", 7));
     p.objects.push_back(Park::bench_at(1));
-    REQUIRE(simulation::actions::apply(p.world, Action { RemovePaths { .paths = { 7 } } }));
+    const Action action { RemovePaths { .paths = { 7 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.paths.empty());
     CHECK(p.objects[0].hidden);
     CHECK(p.state.cash == units::Money { 999'000 });
@@ -285,7 +294,8 @@ TEST_CASE("taking a path away pays it back, and takes what guests use on its til
 
     SUBCASE("a path gone already is refused")
     {
-        CHECK(check(p.world, RemovePaths { .paths = { 7 } }).error() == Refusal::Missing);
+        const RemovePaths remove_paths { .paths = { 7 } };
+        CHECK(check(&p.world, &remove_paths).error() == Refusal::Missing);
     }
 }
 
@@ -300,7 +310,8 @@ TEST_CASE("taking a path away leaves what stands on its tile while another path 
         bridge.kind = save::model::PathKind::Flying;
         bridge.elevation = save::model::PathElevation { .quantised_height = 4 };
         p.paths.push_back(bridge);
-        REQUIRE(simulation::actions::apply(p.world, Action { RemovePaths { .paths = { 7 } } }));
+        const Action action { RemovePaths { .paths = { 7 } } };
+        REQUIRE(simulation::actions::apply(&p.world, &action));
         CHECK(p.paths.size() == 1);
         CHECK_FALSE(p.objects[0].hidden);
         CHECK(p.state.cash == units::Money { 1'001'000 });
@@ -308,7 +319,8 @@ TEST_CASE("taking a path away leaves what stands on its tile while another path 
     SUBCASE("the bench costs more than the park has with the path paid back")
     {
         p.state.cash = units::Money { 500 };
-        const Outcome refused = check(p.world, RemovePaths { .paths = { 7 } });
+        const RemovePaths remove_paths { .paths = { 7 } };
+        const Outcome refused = check(&p.world, &remove_paths);
         REQUIRE_FALSE(refused);
         CHECK(refused.error() == Refusal::CannotAfford);
         CHECK(refused.error().told == simulation::park::kCannotPayKey);

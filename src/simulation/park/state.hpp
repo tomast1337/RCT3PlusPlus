@@ -61,17 +61,17 @@ namespace rct3::simulation::park
     inline constexpr f32 kCalendarUnitsPerHour = 24.0f;
 
     /// The state a saved park starts in. `park` is null when the park's model could not be read.
-    [[nodiscard]] ParkState park_state(const save::model::ParkModel* park, const save::model::WorldModel& world);
+    [[nodiscard]] ParkState park_state(const save::model::ParkModel* park, const save::model::WorldModel* world);
 
     /// The weather the simulated guests feel, from the park's.
-    [[nodiscard]] Weather guest_weather(const ParkState& state);
+    [[nodiscard]] Weather guest_weather(const ParkState* state);
 
     /// Moves the calendar on by `seconds` of game time, at the clock's rate of real seconds per hour. Returns
     /// how many new calendar weeks were started.
-    i32 pass_time(ParkState& state, f32 seconds);
+    i32 pass_time(ParkState* state, f32 seconds);
 
     /// Scores the park for a new week from `input` (see rating_input), and moves the rating towards the score.
     /// The guest count, the harder flag and the prize come from the state.
-    void rate_week(ParkState& state, RatingInput input);
+    void rate_week(ParkState* state, RatingInput input);
 
 } // namespace rct3::simulation::park

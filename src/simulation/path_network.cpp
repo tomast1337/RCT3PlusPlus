@@ -243,9 +243,9 @@ namespace rct3::simulation
         return (b.no_entry & across) == 0;
     }
 
-    void PathNetwork::link(const PathLink& link)
+    void PathNetwork::link(const PathLink* link)
     {
-        links_.emplace(link.from, link);
+        links_.emplace(link->from, *link);
     }
 
     std::vector<PathLink> PathNetwork::links() const

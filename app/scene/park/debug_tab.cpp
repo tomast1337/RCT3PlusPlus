@@ -94,7 +94,7 @@ namespace rct3::scene::park
         void pick_tool(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, DebugTool tool, i64 amount)
         {
             if (const auto action = developer_tool(tool))
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::UseDeveloperTool { .tool = *action, .amount = amount });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::UseDeveloperTool { .tool = *action, .amount = amount });
             else
                 (void)use_debug_tool(device, scene, assets, tool, amount);
         }
@@ -114,7 +114,7 @@ namespace rct3::scene::park
             simulation::actions::World world = action_world(scene);
             const simulation::actions::UseDeveloperTool used { .tool = *action, .amount = amount };
             const bool playing = !scene->fireworks.playing.empty();
-            const usize changed = simulation::actions::check(world, used) ? simulation::actions::apply(world, used) : 0;
+            const usize changed = simulation::actions::check(&world, used) ? simulation::actions::apply(&world, used) : 0;
             show_changed_park(device, scene, assets);
             // A display started counts only when the park has it, one stopped only when one was going up.
             if (tool == DebugTool::StartDisplay || tool == DebugTool::StopDisplay)
@@ -127,11 +127,17 @@ namespace rct3::scene::park
             // Wild birds are only to be looked at: they roll on the looks' dice, nothing is saved of them and no
             // guest heeds them, so they come and go at once on this machine alone.
             case DebugTool::AddDucks:
-                return simulation::add_ducks(scene->sim, bird_ground(scene), kDebugFlock);
+            {
+                const simulation::BirdGround ground = bird_ground(scene);
+                return simulation::add_ducks(&scene->sim, &ground, kDebugFlock);
+            }
             case DebugTool::AddGulls:
-                return simulation::add_gulls(scene->sim, bird_ground(scene), kDebugGulls);
+            {
+                const simulation::BirdGround ground = bird_ground(scene);
+                return simulation::add_gulls(&scene->sim, &ground, kDebugGulls);
+            }
             case DebugTool::RemoveWildBirds:
-                return simulation::remove_wild_birds(scene->sim);
+                return simulation::remove_wild_birds(&scene->sim);
             case DebugTool::RebuildWaterfalls:
                 refresh_park_waterfalls(device, &scene->waterfalls, scene->footpaths.waterfalls, &scene->water.surface);
                 return scene->footpaths.waterfalls.size();
@@ -358,14 +364,14 @@ namespace rct3::scene::park
                 {
                     const save::model::WeatherType type = save::model::weather_type_from(raw);
                     if (ImGui::Selectable(save::model::to_string(type), raw == weather))
-                        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetParkValues { .weather = type });
+                        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetParkValues { .weather = type });
                 }
                 ImGui::EndCombo();
             }
             ImGui::SetItemTooltip("Holds till the next forecast; the Disable weather option holds it for good");
             f32 hour = scene->day_clock.time * 24;
             if (ImGui::SliderFloat("Time of day", &hour, 0, 24, "%.1f h"))
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetParkValues { .time_of_day = hour / 24 });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetParkValues { .time_of_day = hour / 24 });
             bool rain = scene->rain_strength.has_value();
             if (ImGui::Checkbox("Set rain", &rain))
                 scene->rain_strength = rain ? std::optional(scene->weather_look.rain) : std::nullopt;

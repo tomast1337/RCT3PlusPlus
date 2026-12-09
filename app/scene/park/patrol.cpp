@@ -117,14 +117,14 @@ namespace rct3::scene::park
         }
         const i32 across = ui::screens::info::kPatrolBrushes.at(static_cast<usize>(std::clamp(scene->patrol_brush, 0, static_cast<i32>(ui::screens::info::kPatrolBrushes.size()) - 1)));
         const save::model::PeopleObjectId worker = scene->people.staff.at(scene->shown_people.at(*scene->shown_person).saved).person.id;
-        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PaintPatrol { .worker = worker, .tile = *tile, .across = across, .add = *scene->patrol_stroke });
+        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PaintPatrol { .worker = worker, .tile = *tile, .across = across, .add = *scene->patrol_stroke });
         return false;
     }
 
     void copy_patrol(ParkScene* scene)
     {
         if (shown_staff(scene) != entt::null)
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::CopyPatrol { .worker = scene->people.staff.at(scene->shown_people.at(*scene->shown_person).saved).person.id });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::CopyPatrol { .worker = scene->people.staff.at(scene->shown_people.at(*scene->shown_person).saved).person.id });
     }
 
     void draw_patrol(render::Device* device, const ParkScene* scene, glm::mat4 transform, const render::SceneLight* light)

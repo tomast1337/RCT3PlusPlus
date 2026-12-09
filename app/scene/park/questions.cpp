@@ -117,7 +117,7 @@ namespace rct3::scene::park
         const auto* a = scene->sim.registry.valid(animal) ? scene->sim.registry.try_get<simulation::Animal>(animal) : nullptr;
         if (a == nullptr || scene->desktop->root().find(kReleaseName))
             return;
-        if (!simulation::may_release(*a))
+        if (!simulation::may_release(a))
         {
             scene->prizes.emplace_back(kReleaseRefused);
             return;

@@ -179,7 +179,7 @@ namespace rct3::scene
                 return;
             if (!scene->land.cost_at)
                 scene->land.cost_at = park::tile_point(&scene->grid, tile);
-            simulation::actions::ask(scene->actions, scene->sim, std::move(step));
+            simulation::actions::ask(&scene->actions, &scene->sim, std::move(step));
         }
 
         /// The tiles a tile tool works on with the pointer at `spot`, from the first to the last, and the part.
@@ -362,7 +362,7 @@ namespace rct3::scene
             for (i32 tries = 0; tries < 8 && trial && scene->park.cash && moved_since(&scene->grid, &trial->first) > allowance; ++tries)
             {
                 if (tries == 0)
-                    simulation::park::cannot_pay(scene->park);
+                    simulation::park::cannot_pay(&scene->park);
                 amount = l.amount + (amount - l.amount) * std::min(0.95f, allowance / moved_since(&scene->grid, &trial->first));
                 trial = try_shape(&scene->land, &scene->grid, shaped);
             }
@@ -432,7 +432,7 @@ namespace rct3::scene
             simulation::actions::PaintGround paint { .surface = l.cliff ? l.cliffs[*l.cliff].index : l.surfaces[l.surface].index, .cliff = l.cliff.has_value() };
             for (const save::model::Tile t : rct3::park::ground::round_brush_tiles(*spot, static_cast<f32>(l.brush) / scene->grid.tile_size_x, scene->grid.width, scene->grid.height))
                 paint.tiles.push_back(t);
-            simulation::actions::ask(scene->actions, scene->sim, std::move(paint));
+            simulation::actions::ask(&scene->actions, &scene->sim, std::move(paint));
         }
 
         /// A click with the water tool: takes the lake clicked away, or pours one up to the height clicked.
@@ -480,7 +480,7 @@ namespace rct3::scene
                     return park::ask_flood_falls(scene, &*assets->strings, &assets->palette, std::move(tops));
                 }
             }
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PourWater { .tile = *l.tile, .level = height });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PourWater { .tile = *l.tile, .level = height });
         }
 
         /// A click with the waterfall tool: picks the first lake, or makes the waterfall to the second.
@@ -506,7 +506,7 @@ namespace rct3::scene
                 return;
             }
             l.upper_lake.reset();
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::MakeWaterfall { .upper = l.upper_tile, .lower = tile });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::MakeWaterfall { .upper = l.upper_tile, .lower = tile });
         }
 
     } // namespace
@@ -552,7 +552,7 @@ namespace rct3::scene
                 return;
             l.tile = tile;
             const auto tiles = rct3::park::ground::brush_tiles(tile, rct3::park::ground::brush_across(l.brush, scene->grid.tile_size_x), scene->grid.width, scene->grid.height);
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::BuyLand { .tiles = { tiles.begin(), tiles.end() }, .what = l.buying });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::BuyLand { .tiles = { tiles.begin(), tiles.end() }, .what = l.buying });
         }
 
         void read_surfaces(LandTools* l, const ui::InterfaceAssets* assets)
@@ -689,18 +689,18 @@ namespace rct3::scene
         const auto fall = rct3::park::waterfall_at(falls, g.origin_x + spot->x * g.tile_size_x, g.origin_z + spot->y * g.tile_size_z);
         if (!fall)
             return false;
-        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::RemoveWaterfalls { .tops = { falls[*fall].top } });
+        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::RemoveWaterfalls { .tops = { falls[*fall].top } });
         return true;
     }
 
     void remove_lake(park::ParkScene* scene, save::model::Tile tile)
     {
-        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::RemoveLake { .tile = tile });
+        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::RemoveLake { .tile = tile });
     }
 
     void remove_falls(park::ParkScene* scene, std::span<const save::model::WorldPoint3> tops)
     {
-        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::RemoveWaterfalls { .tops = { tops.begin(), tops.end() } });
+        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::RemoveWaterfalls { .tops = { tops.begin(), tops.end() } });
     }
 
     void show_changed_ground(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets)

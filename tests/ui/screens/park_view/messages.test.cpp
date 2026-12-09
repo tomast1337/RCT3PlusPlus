@@ -162,10 +162,10 @@ TEST_CASE("every message has an icon for its kind; only an award's leads somewhe
     StringTable strings;
     const MessageDrawerStyle style = game_skins::message_drawer_style(&kGamePalette);
     simulation::park::ParkMessages messages;
-    simulation::park::post(messages, { .text_key = "Award_Award", .award = 11 });
-    simulation::park::post(messages, { .text_key = "ObjectiveMessage_WeekWarning" });
-    simulation::park::post(messages, { .text_key = "Thought_PI_Park_Litter1" });
-    simulation::park::post(messages, { .text_key = "RideFixedMessage", .subject = 7 });
+    simulation::park::post(&messages, { .text_key = "Award_Award", .award = 11 });
+    simulation::park::post(&messages, { .text_key = "ObjectiveMessage_WeekWarning" });
+    simulation::park::post(&messages, { .text_key = "Thought_PI_Park_Litter1" });
+    simulation::park::post(&messages, { .text_key = "RideFixedMessage", .subject = 7 });
     const std::vector<DrawerMessage> shown = drawer_messages(&messages, &strings, &style);
     REQUIRE(shown.size() == 4);
     CHECK(shown[0].icon == style.award);
@@ -182,8 +182,8 @@ TEST_CASE("a message telling a thought has the thought's face; others have none"
     StringTable strings;
     const MessageDrawerStyle style = game_skins::message_drawer_style(&kGamePalette);
     simulation::park::ParkMessages messages;
-    simulation::park::post(messages, { .text_key = "Thought_PI_Stall_TooExpensive1", .subject = 3 });
-    simulation::park::post(messages, { .text_key = "RideFixedMessage", .subject = 7 });
+    simulation::park::post(&messages, { .text_key = "Thought_PI_Stall_TooExpensive1", .subject = 3 });
+    simulation::park::post(&messages, { .text_key = "RideFixedMessage", .subject = 7 });
     const std::vector<DrawerMessage> shown = drawer_messages(&messages, &strings, &style);
     REQUIRE(shown.size() == 2);
     CHECK(shown[0].mood == mood_icon(Mood::Sad));

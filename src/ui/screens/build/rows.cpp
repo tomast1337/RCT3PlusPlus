@@ -308,7 +308,7 @@ namespace rct3::ui::screens::build
         return strings::to_utf16(std::format("{} x {}", item->width, item->length));
     }
 
-    std::vector<PickerRow> picker_rows(park::BuildList list, std::span<const park::BuildItem> items, const park::BuildOffer* offer, const StringTable* strings, const Currency* currency, std::map<std::string, usize, strings::LessIgnoringCase> design_counts, std::optional<std::pair<usize, f32>> researching, park::AnimalRules animals)
+    std::vector<PickerRow> picker_rows(park::BuildList list, std::span<const park::BuildItem> items, const park::BuildOffer* offer, const StringTable* strings, const Currency* currency, const std::map<std::string, usize, strings::LessIgnoringCase>* design_counts, std::optional<std::pair<usize, f32>> researching, park::AnimalRules animals)
     {
         std::vector<PickerRow> rows;
         std::map<std::pair<std::string, std::string>, usize> headings; // by set icon and name
@@ -327,7 +327,7 @@ namespace rct3::ui::screens::build
             {
                 case park::BuildKind::TrackedRide:
                     row.size = std::u16string(strings->get(kCustomTrack));
-                    if (const auto designs = design_counts.find(item.symbol); designs != design_counts.end())
+                    if (const auto designs = design_counts->find(item.symbol); designs != design_counts->end())
                     {
                         std::u16string available(strings->get(kDesignsAvailable));
                         if (const auto at = available.find(kNumber); at != std::u16string::npos)

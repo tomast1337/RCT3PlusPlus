@@ -49,9 +49,9 @@ namespace rct3::simulation::actions
         CloseGate, EditGuest>;
 
     /// Whether `action` can be done in `world` as it is now, and what it costs.
-    [[nodiscard]] Outcome check(const World& world, const Action& action);
+    [[nodiscard]] Outcome check(const World* world, const Action* action);
 
     /// Checks `action` and, when it can be done, does it. A refused action changes nothing.
-    Outcome apply(World& world, const Action& action);
+    Outcome apply(World* world, const Action* action);
 
 } // namespace rct3::simulation::actions

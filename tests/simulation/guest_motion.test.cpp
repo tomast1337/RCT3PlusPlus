@@ -22,7 +22,7 @@ namespace
         const Mood mood { .happiness = { 0.5f }, .energy = { energy } };
         i32 runs = 0;
         for (i32 i = 0; i < tries; ++i)
-            runs += pick_gait(age, mood, Needs { }, dice) == Gait::Run;
+            runs += pick_gait(age, &mood, Needs { }, &dice) == Gait::Run;
         return static_cast<f64>(runs) / tries;
     }
 
@@ -46,9 +46,12 @@ TEST_CASE("children run most, adults seldom, and the tired less than the fresh")
 TEST_CASE("worn out, sick or bursting guests show it in how they walk")
 {
     auto dice = dice_rolls::seeded(dice_rolls::Seed { 1 });
-    CHECK(pick_gait(AgeGroup::Child, Mood { .energy = { 0.05f } }, Needs { }, dice) == Gait::Weary);
-    CHECK(pick_gait(AgeGroup::Child, Mood { .nausea = { 0.95f } }, Needs { }, dice) == Gait::Queasy);
-    CHECK(pick_gait(AgeGroup::Child, Mood { }, Needs { .bladder = { 0.95f } }, dice) == Gait::Bursting);
+    const Mood mood { .energy = { 0.05f } };
+    CHECK(pick_gait(AgeGroup::Child, &mood, Needs { }, &dice) == Gait::Weary);
+    const Mood mood_2 { .nausea = { 0.95f } };
+    CHECK(pick_gait(AgeGroup::Child, &mood_2, Needs { }, &dice) == Gait::Queasy);
+    const Mood mood_3;
+    CHECK(pick_gait(AgeGroup::Child, &mood_3, Needs { .bladder = { 0.95f } }, &dice) == Gait::Bursting);
 }
 
 TEST_CASE("a guest's pace grows with their energy and with their gait")
@@ -83,8 +86,8 @@ TEST_CASE("the guests walking a park do not all go at one pace")
 TEST_CASE("riders wait in the station and up the lift")
 {
     auto dice = dice_rolls::seeded(dice_rolls::Seed { 2 });
-    CHECK(react(RideReaction::HandsUp, kCruising, TrainRun::Standing, { 1 }, 0, kKeen, CarPlace::Front, dice, 1) == RideReaction::Waiting);
-    CHECK(react(RideReaction::HandsUp, kCruising, TrainRun::Lifting, { 1 }, 0, kKeen, CarPlace::Front, dice, 1) == RideReaction::Waiting);
+    CHECK(react(RideReaction::HandsUp, kCruising, TrainRun::Standing, { 1 }, 0, kKeen, CarPlace::Front, &dice, 1) == RideReaction::Waiting);
+    CHECK(react(RideReaction::HandsUp, kCruising, TrainRun::Lifting, { 1 }, 0, kKeen, CarPlace::Front, &dice, 1) == RideReaction::Waiting);
 }
 
 TEST_CASE("thrilled riders throw their hands up and keep them up till the forces grow strong")
@@ -92,10 +95,10 @@ TEST_CASE("thrilled riders throw their hands up and keep them up till the forces
     auto dice = dice_rolls::seeded(dice_rolls::Seed { 3 });
     RideReaction now = RideReaction::Calm;
     for (i32 i = 0; i < 40 && now != RideReaction::HandsUp; ++i)
-        now = react(now, kCruising, TrainRun::Free, { 1 }, 0, kKeen, CarPlace::Behind, dice, 0.25f);
+        now = react(now, kCruising, TrainRun::Free, { 1 }, 0, kKeen, CarPlace::Behind, &dice, 0.25f);
     CHECK(now == RideReaction::HandsUp);
-    CHECK(react(now, kCruising, TrainRun::Free, { 0.5f }, 0, kKeen, CarPlace::Behind, dice, 0.25f) == RideReaction::HandsUp);
-    CHECK(react(now, Felt { .vertical = 2.5f, .lateral = 5 }, TrainRun::Free, { 0.5f }, 0, Leanings { .hands = 1 }, CarPlace::Behind, dice, 0.25f) == RideReaction::Calm);
+    CHECK(react(now, kCruising, TrainRun::Free, { 0.5f }, 0, kKeen, CarPlace::Behind, &dice, 0.25f) == RideReaction::HandsUp);
+    CHECK(react(now, Felt { .vertical = 2.5f, .lateral = 5 }, TrainRun::Free, { 0.5f }, 0, Leanings { .hands = 1 }, CarPlace::Behind, &dice, 0.25f) == RideReaction::Calm);
 }
 
 TEST_CASE("riders who are not thrilled raise their hands only floating over a hill")
@@ -104,8 +107,8 @@ TEST_CASE("riders who are not thrilled raise their hands only floating over a hi
     i32 cruising = 0, floating = 0;
     for (i32 i = 0; i < 400; ++i)
     {
-        cruising += react(RideReaction::Calm, kCruising, TrainRun::Free, { 0.5f }, 0, kKeen, CarPlace::Behind, dice, 0.25f) == RideReaction::HandsUp;
-        floating += react(RideReaction::Calm, Felt { .vertical = 0 }, TrainRun::Free, { 0.5f }, 0, kKeen, CarPlace::Behind, dice, 0.25f) == RideReaction::HandsUp;
+        cruising += react(RideReaction::Calm, kCruising, TrainRun::Free, { 0.5f }, 0, kKeen, CarPlace::Behind, &dice, 0.25f) == RideReaction::HandsUp;
+        floating += react(RideReaction::Calm, Felt { .vertical = 0 }, TrainRun::Free, { 0.5f }, 0, kKeen, CarPlace::Behind, &dice, 0.25f) == RideReaction::HandsUp;
     }
     CHECK(cruising == 0);
     CHECK(floating > 0);
@@ -115,13 +118,13 @@ TEST_CASE("timid riders never raise their hands, and the front car has fewer of 
 {
     auto dice = dice_rolls::seeded(dice_rolls::Seed { 5 });
     for (i32 i = 0; i < 200; ++i)
-        CHECK(react(RideReaction::Calm, kCruising, TrainRun::Free, { 1 }, 0, kTimid, CarPlace::Front, dice, 1) != RideReaction::HandsUp);
+        CHECK(react(RideReaction::Calm, kCruising, TrainRun::Free, { 1 }, 0, kTimid, CarPlace::Front, &dice, 1) != RideReaction::HandsUp);
     const Leanings middling { .hands = 0.2f };
     i32 front = 0, back = 0;
     for (i32 i = 0; i < 200; ++i)
     {
-        front += react(RideReaction::Calm, kCruising, TrainRun::Free, { 1 }, 0, middling, CarPlace::Front, dice, 1) == RideReaction::HandsUp;
-        back += react(RideReaction::Calm, kCruising, TrainRun::Free, { 1 }, 0, middling, CarPlace::Behind, dice, 1) == RideReaction::HandsUp;
+        front += react(RideReaction::Calm, kCruising, TrainRun::Free, { 1 }, 0, middling, CarPlace::Front, &dice, 1) == RideReaction::HandsUp;
+        back += react(RideReaction::Calm, kCruising, TrainRun::Free, { 1 }, 0, middling, CarPlace::Behind, &dice, 1) == RideReaction::HandsUp;
     }
     CHECK(front > 0);
     CHECK(back == 0);
@@ -130,19 +133,19 @@ TEST_CASE("timid riders never raise their hands, and the front car has fewer of 
 TEST_CASE("riders brace against strong forces and cover their eyes going down a ride too wild for them")
 {
     auto dice = dice_rolls::seeded(dice_rolls::Seed { 6 });
-    CHECK(react(RideReaction::Calm, Felt { .vertical = 4 }, TrainRun::Free, { 0.5f }, 0, kKeen, CarPlace::Behind, dice, 0.25f) == RideReaction::Strained);
-    CHECK(react(RideReaction::Calm, Felt { .vertical = 4 }, TrainRun::Free, { 0.5f }, 0, kTimid, CarPlace::Behind, dice, 0.25f) != RideReaction::Strained);
+    CHECK(react(RideReaction::Calm, Felt { .vertical = 4 }, TrainRun::Free, { 0.5f }, 0, kKeen, CarPlace::Behind, &dice, 0.25f) == RideReaction::Strained);
+    CHECK(react(RideReaction::Calm, Felt { .vertical = 4 }, TrainRun::Free, { 0.5f }, 0, kTimid, CarPlace::Behind, &dice, 0.25f) != RideReaction::Strained);
     const Leanings shy { .eyes = 0 };
-    CHECK(react(RideReaction::Calm, Felt { .slope = -0.8f }, TrainRun::Free, { 0.5f }, 0.4f, shy, CarPlace::Behind, dice, 0.25f) == RideReaction::CoverEyes);
-    CHECK(react(RideReaction::Calm, Felt { .slope = 0.2f }, TrainRun::Free, { 0.5f }, 0.4f, shy, CarPlace::Behind, dice, 0.25f) != RideReaction::CoverEyes);
-    CHECK(react(RideReaction::Calm, Felt { .slope = -0.8f }, TrainRun::Free, { 0.5f }, 0, shy, CarPlace::Behind, dice, 0.25f) != RideReaction::CoverEyes);
+    CHECK(react(RideReaction::Calm, Felt { .slope = -0.8f }, TrainRun::Free, { 0.5f }, 0.4f, shy, CarPlace::Behind, &dice, 0.25f) == RideReaction::CoverEyes);
+    CHECK(react(RideReaction::Calm, Felt { .slope = 0.2f }, TrainRun::Free, { 0.5f }, 0.4f, shy, CarPlace::Behind, &dice, 0.25f) != RideReaction::CoverEyes);
+    CHECK(react(RideReaction::Calm, Felt { .slope = -0.8f }, TrainRun::Free, { 0.5f }, 0, shy, CarPlace::Behind, &dice, 0.25f) != RideReaction::CoverEyes);
 }
 
 TEST_CASE("flat ride riders wait while it stands and cover their eyes when it is too wild for them")
 {
     auto dice = dice_rolls::seeded(dice_rolls::Seed { 8 });
-    CHECK(react_flat(RideReaction::HandsUp, false, { 1 }, 0, kKeen, dice, 1) == RideReaction::Waiting);
-    CHECK(react_flat(RideReaction::Calm, true, { 1 }, 0.5f, kKeen, dice, 1) == RideReaction::CoverEyes);
+    CHECK(react_flat(RideReaction::HandsUp, false, { 1 }, 0, kKeen, &dice, 1) == RideReaction::Waiting);
+    CHECK(react_flat(RideReaction::Calm, true, { 1 }, 0.5f, kKeen, &dice, 1) == RideReaction::CoverEyes);
 }
 
 TEST_CASE("flat ride riders the ride suits throw their hands up and keep them up for the run")
@@ -150,9 +153,9 @@ TEST_CASE("flat ride riders the ride suits throw their hands up and keep them up
     auto dice = dice_rolls::seeded(dice_rolls::Seed { 9 });
     RideReaction now = RideReaction::Calm;
     for (i32 i = 0; i < 40 && now != RideReaction::HandsUp; ++i)
-        now = react_flat(now, true, { 0.5f }, 0, kKeen, dice, 0.25f);
+        now = react_flat(now, true, { 0.5f }, 0, kKeen, &dice, 0.25f);
     CHECK(now == RideReaction::HandsUp);
-    CHECK(react_flat(now, true, { 0.1f }, -1, kKeen, dice, 0.25f) == RideReaction::HandsUp);
+    CHECK(react_flat(now, true, { 0.1f }, -1, kKeen, &dice, 0.25f) == RideReaction::HandsUp);
     for (i32 i = 0; i < 400; ++i)
-        CHECK(react_flat(RideReaction::Calm, true, { 0.5f }, -0.8f, kKeen, dice, 0.25f) == RideReaction::Calm);
+        CHECK(react_flat(RideReaction::Calm, true, { 0.5f }, -0.8f, kKeen, &dice, 0.25f) == RideReaction::Calm);
 }

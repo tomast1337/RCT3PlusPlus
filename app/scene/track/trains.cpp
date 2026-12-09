@@ -136,7 +136,7 @@ namespace rct3::scene::track
     {
         const auto& course = index.value < scene->courses.size() ? scene->courses[index.value] : std::nullopt;
         if (const auto fits = scene->car_fits.find(index); course && fits != scene->car_fits.end())
-            simulation::stand_trains(scene->rides.rides[index.value], *course, fits->second);
+            simulation::stand_trains(&scene->rides.rides[index.value], &*course, fits->second);
     }
 
     rct3::park::path::SolidTiles boat_obstacles(const park::ParkScene* scene)
@@ -153,7 +153,8 @@ namespace rct3::scene::track
             return;
         save::model::RideModel one;
         one.rides.push_back(scene->rides.rides[index.value]);
-        simulation::import_boats(scene->sim, one, std::span(&e, 1), std::span(&scene->courses[index.value], 1), scene->grid, scene->footpaths.water.bodies, boat_obstacles(scene));
+        const auto solid_tiles_2 = boat_obstacles(scene);
+        simulation::import_boats(&scene->sim, &one, std::span(&e, 1), std::span(&scene->courses[index.value], 1), &scene->grid, scene->footpaths.water.bodies, &solid_tiles_2);
         auto* boats = scene->sim.registry.try_get<simulation::Boats>(e);
         // As its kind of train handles, once loaded here; else as its drawn boats do, as a park loaded has them.
         if (const auto kind = scene->train_kinds.find(index); boats && kind != scene->train_kinds.end())
@@ -183,7 +184,7 @@ namespace rct3::scene::track
             const std::string_view symbol = ride.trains.front().symbol;
             scene->train_kinds[index] = load_train_kind(scene, install, index, symbol.substr(0, symbol.find(':')), ride.trains.front().overlay_path);
         }
-        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetTrains { .ride = ride.base.id, .trains = trains, .cars = cars });
+        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetTrains { .ride = ride.base.id, .trains = trains, .cars = cars });
     }
 
     bool ask_train_kind(park::ParkScene* scene, const config::game::GameInstall* install, save::model::RideIndex index, std::string_view train_name)
@@ -196,7 +197,7 @@ namespace rct3::scene::track
         // The platforms its train brings are read for the action, which builds them.
         if (!kind.platform.empty())
             (void)platform_names(&scene->building, simulation::actions::platform_file(ride.platform_style, kind.platform), install);
-        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::SetCarKind { .ride = ride.base.id, .train = std::string(train_name) });
+        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetCarKind { .ride = ride.base.id, .train = std::string(train_name) });
         return true;
     }
 
@@ -205,7 +206,7 @@ namespace rct3::scene::track
         simulation::actions::Changed& changed = scene->actions.changed;
         for (const save::model::ObjectId id : changed.retrained_rides)
         {
-            const auto ride = simulation::actions::ride_of(scene->rides, id);
+            const auto ride = simulation::actions::ride_of(&scene->rides, id);
             if (!ride || !assets->install)
                 continue;
             const save::model::RideIndex index { static_cast<usize>(&*ride - scene->rides.rides.data()) };
@@ -236,7 +237,7 @@ namespace rct3::scene::track
         changed.retrained_rides.clear();
         // The ghost being built on shows the platforms of the ride's new kind of train.
         for (const save::model::ObjectId id : changed.rekinded_rides)
-            if (const auto ride = simulation::actions::ride_of(scene->rides, id); ride && scene->building.ride && scene->building.ride->value == static_cast<usize>(&*ride - scene->rides.rides.data()))
+            if (const auto ride = simulation::actions::ride_of(&scene->rides, id); ride && scene->building.ride && scene->building.ride->value == static_cast<usize>(&*ride - scene->rides.rides.data()))
                 refresh(scene, &scene->building, assets);
         changed.rekinded_rides.clear();
     }

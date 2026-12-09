@@ -56,10 +56,10 @@ namespace rct3::simulation
     [[nodiscard]] f64 chance_in(f64 rate, f64 hours);
 
     /// The events that happen in the next `hours`, in the order of RandomEvent, each at most once.
-    [[nodiscard]] std::vector<RandomEvent> roll_events(random::RandomState& gameplay, const EventRates& rates, f64 hours);
+    [[nodiscard]] std::vector<RandomEvent> roll_events(random::RandomState* gameplay, const EventRates* rates, f64 hours);
 
     /// An index into `weights` picked in proportion to its weight. Nothing when no weight is above zero;
     /// negative weights count as zero. For picking what kind of breakdown, which weather, and so on.
-    [[nodiscard]] std::optional<usize> pick_weighted(random::RandomState& state, std::span<const f64> weights);
+    [[nodiscard]] std::optional<usize> pick_weighted(random::RandomState* state, std::span<const f64> weights);
 
 } // namespace rct3::simulation

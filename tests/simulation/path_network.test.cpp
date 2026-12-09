@@ -350,7 +350,8 @@ TEST_CASE("given a purse, a route takes a link through a queue when it is shorte
     const NodeId start = *p.find({ 0, 0, 0 });
     const NodeId far = *p.find({ 20, 0, 0 });
     const NodeId queue = p.add({ 0, 1, 0 }, true);
-    p.link({ .from = queue, .to = *p.find({ 19, 0, 0 }), .length = 5, .toll = rct3::units::Money { 100 } });
+    const PathLink path_link { .from = queue, .to = *p.find({ 19, 0, 0 }), .length = 5, .toll = rct3::units::Money { 100 } };
+    p.link(&path_link);
     CHECK(p.link_between(queue, *p.find({ 19, 0, 0 })));
     CHECK_FALSE(p.link_between(queue, far));
     // Without a purse, or one too light, the walk is along the path.
@@ -361,7 +362,8 @@ TEST_CASE("given a purse, a route takes a link through a queue when it is shorte
     CHECK(*ride == std::vector<NodeId> { queue, *p.find({ 19, 0, 0 }), far });
     // A link longer than the walk is left alone, and the queue is no way through otherwise.
     p.clear_links();
-    p.link({ .from = queue, .to = *p.find({ 19, 0, 0 }), .length = 30, .toll = rct3::units::Money { 0 } });
+    const PathLink path_link_2 { .from = queue, .to = *p.find({ 19, 0, 0 }), .length = 30, .toll = rct3::units::Money { 0 } };
+    p.link(&path_link_2);
     CHECK(p.route(start, far, Walker::Guest, 0)->size() == 20);
     CHECK_FALSE(p.route(start, p.add({ 0, 2, 0 }), Walker::Guest, 0));
 }

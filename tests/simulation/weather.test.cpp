@@ -84,12 +84,12 @@ TEST_CASE("the park's weather tells the guests whether it rains")
     ParkState state;
     state.weather = rct3::save::model::WeatherType::Thunderstorm;
     state.temperature = rct3::units::Degrees { 12 };
-    const Weather w = guest_weather(state);
+    const Weather w = guest_weather(&state);
     CHECK(w.rain);
     CHECK(w.storm);
     CHECK(w.temperature.value == 12);
     state.weather = rct3::save::model::WeatherType::Cloudy;
-    CHECK_FALSE(guest_weather(state).rain);
+    CHECK_FALSE(guest_weather(&state).rain);
 }
 
 TEST_CASE("in the rain a guest with no umbrella walks to cover and stays there; one with an umbrella walks on")
@@ -220,9 +220,9 @@ TEST_CASE("a snowstorm keeps guests in as a thunderstorm does; sun is told apart
 {
     ParkState state;
     state.weather = rct3::save::model::WeatherType::Snowstorm;
-    CHECK(guest_weather(state).storm);
+    CHECK(guest_weather(&state).storm);
     state.weather = rct3::save::model::WeatherType::Sunny;
-    CHECK(guest_weather(state).sunny);
+    CHECK(guest_weather(&state).sunny);
     state.weather = rct3::save::model::WeatherType::Cloudy;
-    CHECK_FALSE(guest_weather(state).sunny);
+    CHECK_FALSE(guest_weather(&state).sunny);
 }

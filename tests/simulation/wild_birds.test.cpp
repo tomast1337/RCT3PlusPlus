@@ -31,7 +31,7 @@ namespace
     void run(SimWorld& world, const BirdGround& ground, f32 seconds)
     {
         for (f32 t = 0; t < seconds; t += kStep.value)
-            step_wild_birds(world, ground, kStep);
+            step_wild_birds(&world, &ground, kStep);
     }
 
     bool all_in(SimWorld& world, BirdJob job)
@@ -46,7 +46,7 @@ TEST_CASE("a flock of ducks comes down on the pond and stays on it")
     SimWorld world;
     const BirdGround ground = pond_park();
     world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 3 }), .automatic = false });
-    REQUIRE(add_ducks(world, ground, 12) == 12);
+    REQUIRE(add_ducks(&world, &ground, 12) == 12);
     run(world, ground, 60);
     CHECK(world.registry.view<WildBird>().size() == 12);
     CHECK(all_in(world, BirdJob::Resting));
@@ -65,7 +65,7 @@ TEST_CASE("ducks on the water keep together")
     SimWorld world;
     const BirdGround ground = pond_park();
     world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 4 }), .automatic = false });
-    add_ducks(world, ground, 10);
+    add_ducks(&world, &ground, 10);
     run(world, ground, 60);
     glm::vec2 sum { 0.0f };
     for (const auto [e, pose] : world.registry.view<const Pose>().each())
@@ -80,7 +80,7 @@ TEST_CASE("a guest walking up makes the flock take off")
     SimWorld world;
     const BirdGround ground = pond_park();
     world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 5 }), .automatic = false });
-    add_ducks(world, ground, 8);
+    add_ducks(&world, &ground, 8);
     run(world, ground, 40);
     REQUIRE(all_in(world, BirdJob::Resting));
     glm::vec2 where { 0.0f };
@@ -99,7 +99,8 @@ TEST_CASE("a flock that is done leaves the park")
     BirdGround ground = pond_park();
     ground.water_spot = nullptr;
     world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 6 }), .automatic = false });
-    add_ducks(world, pond_park(), 6);
+    const auto bird_ground = pond_park();
+    add_ducks(&world, &bird_ground, 6);
     run(world, pond_park(), 30);
     run(world, ground, 400);
     CHECK(world.registry.view<WildBird>().empty());
@@ -110,7 +111,7 @@ TEST_CASE("no ducks come to a park without water")
     SimWorld world;
     BirdGround ground = pond_park();
     ground.water_spot = nullptr;
-    CHECK(add_ducks(world, ground, 5) == 0);
+    CHECK(add_ducks(&world, &ground, 5) == 0);
 }
 
 TEST_CASE("a gull comes down at litter and then goes")
@@ -118,10 +119,10 @@ TEST_CASE("a gull comes down at litter and then goes")
     SimWorld world;
     const BirdGround ground = pond_park();
     world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 7 }), .automatic = false });
-    add_gulls(world, ground, 3);
+    add_gulls(&world, &ground, 3);
     CHECK(world.registry.view<WildBird>().size() == 3);
     run(world, ground, 300);
     CHECK(world.registry.view<WildBird>().empty());
-    add_gulls(world, ground, 2);
-    CHECK(remove_wild_birds(world) == 2);
+    add_gulls(&world, &ground, 2);
+    CHECK(remove_wild_birds(&world) == 2);
 }

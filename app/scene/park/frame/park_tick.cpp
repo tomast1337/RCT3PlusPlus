@@ -87,7 +87,7 @@ namespace rct3::scene::park::frame
         // on placing too if players notice.
         void judge_themes(ParkScene* scene)
         {
-            const std::vector<u64> off = simulation::off_theme_attractions(scene->rides, scene->objects, scene->build.items.get());
+            const std::vector<u64> off = simulation::off_theme_attractions(&scene->rides, scene->objects, scene->build.items.get());
             for (auto [e, attraction] : scene->sim.registry.view<simulation::Attraction>().each())
                 attraction.off_theme = attraction.saved != 0 && std::ranges::contains(off, attraction.saved);
             scene->themes_judged = true;
@@ -103,10 +103,10 @@ namespace rct3::scene::park::frame
                 if (!scene->research_items)
                 {
                     read_path_styles(&scene->footpaths, assets);
-                    scene->research_items = simulation::research_items(scene->park_model.content, catalogue, scene->footpaths.styles);
+                    scene->research_items = simulation::research_items(&scene->park_model.content, catalogue, scene->footpaths.styles);
                 }
                 const usize had = scene->research.invented.size();
-                simulation::step_research(scene->research, scene->park.time - scene->research_time.value_or(scene->park.time), *scene->research_items, scene->park, scene->park_model.finance, scene->ledger_month, scene->sim.gameplay);
+                simulation::step_research(&scene->research, scene->park.time - scene->research_time.value_or(scene->park.time), &*scene->research_items, &scene->park, &scene->park_model.finance, scene->ledger_month, &scene->sim.gameplay);
                 // Each new invention can be built from now on, and the player is told.
                 for (usize i = had; i < scene->research.invented.size(); ++i)
                 {
@@ -119,13 +119,13 @@ namespace rct3::scene::park::frame
                     const std::string_view key = entry->kind == AssetKind::Scenery ? simulation::kInventedSceneryKey : entry->kind == AssetKind::PathType ? simulation::kInventedPathKey : entry->kind == AssetKind::QueueType ? simulation::kInventedQueueKey : simulation::kInventedKey;
                     // Named as its build list names it.
                     const std::u16string_view name = assets->strings->get_ignoring_case(content_name(&scene->park_model, &scene->build, &scene->footpaths, entry->id));
-                    simulation::park::post(scene->park.messages, { .text_key = std::string(key), .subject_name = name.empty() ? entry->symbol : strings::to_utf8(name), .build_item = item });
+                    simulation::park::post(&scene->park.messages, { .text_key = std::string(key), .subject_name = name.empty() ? entry->symbol : strings::to_utf8(name), .build_item = item });
                 }
                 if (scene->research.invented.size() != had)
                     scene->build.offer = rct3::park::BuildOffer(&scene->park_model.content);
                 // shortcut: an open list shows the progress it had when opened; refresh it if players watch it grow.
                 scene->build.researching = std::nullopt;
-                if (const auto progress = simulation::research_progress(scene->research, *scene->research_items))
+                if (const auto progress = simulation::research_progress(&scene->research, *scene->research_items))
                 {
                     if (const auto item = content_item(&scene->park_model, &scene->build, progress->id))
                         scene->build.researching = std::pair { *item, progress->done };
@@ -138,18 +138,18 @@ namespace rct3::scene::park::frame
         void close_park_week(ParkScene* scene)
         {
             // While the park runs, its own litter and lost guests count, and much litter is told to the player.
-            const std::optional<i32> old = scene->simulate ? std::optional(simulation::old_litter(scene->sim)) : std::nullopt;
+            const std::optional<i32> old = scene->simulate ? std::optional(simulation::old_litter(&scene->sim)) : std::nullopt;
             profiling::section("Rating", [&] {
-                simulation::park::RatingInput in = simulation::park::rating_input(scene->people, scene->rides, scene->park_model.awards, scene->park.time);
+                simulation::park::RatingInput in = simulation::park::rating_input(&scene->people, &scene->rides, &scene->park_model.awards, scene->park.time);
                 if (old)
                 {
                     in.old_litter = *old;
                     in.lost_guests = static_cast<i32>(std::ranges::distance(scene->sim.registry.view<const simulation::Lost, const simulation::Visitor>()));
                 }
-                simulation::park::rate_week(scene->park, in);
+                simulation::park::rate_week(&scene->park, in);
             });
             if (old >= kLitterWarning)
-                simulation::park::post(scene->park.messages, { .text_key = "Thought_PI_Park_Litter1" });
+                simulation::park::post(&scene->park.messages, { .text_key = "Thought_PI_Park_Litter1" });
             {
                 // The week's figures for the park's graphs.
                 std::array<i32, 3> ages { };
@@ -158,21 +158,20 @@ namespace rct3::scene::park::frame
                 const auto [intake, income] = week_totals(&scene->park, &scene->sim);
                 const i64 cash = scene->park.cash.value_or(units::Money { }).value;
                 auto& began = scene->week_began;
-                simulation::park::close_week(
-                    scene->park_model,
-                    {
-                        .rating = static_cast<i32>(std::lround(scene->park.rating.value_or(0) * simulation::park::kMaxRating)),
-                        .guests = scene->park.guests,
-                        .adults = ages[static_cast<usize>(simulation::AgeGroup::Adult)],
-                        .teenagers = ages[static_cast<usize>(simulation::AgeGroup::Teen)],
-                        .children = ages[static_cast<usize>(simulation::AgeGroup::Child)],
-                        .intake = static_cast<i32>(intake - began.intake),
-                        .cash_less_loan = units::Money { cash } - scene->park.loan,
-                        .income = units::Money { income - began.income },
-                        .profit = units::Money { cash - began.cash },
-                        .park_value = simulation::park::park_value(scene->park.guests, scene->rides),
-                        .publicity = scene->park.publicity + simulation::park::campaigns_publicity(scene->park_model.campaigns),
-                    });
+                const simulation::park::WeekFigures week {
+                    .rating = static_cast<i32>(std::lround(scene->park.rating.value_or(0) * simulation::park::kMaxRating)),
+                    .guests = scene->park.guests,
+                    .adults = ages[static_cast<usize>(simulation::AgeGroup::Adult)],
+                    .teenagers = ages[static_cast<usize>(simulation::AgeGroup::Teen)],
+                    .children = ages[static_cast<usize>(simulation::AgeGroup::Child)],
+                    .intake = static_cast<i32>(intake - began.intake),
+                    .cash_less_loan = units::Money { cash } - scene->park.loan,
+                    .income = units::Money { income - began.income },
+                    .profit = units::Money { cash - began.cash },
+                    .park_value = simulation::park::park_value(scene->park.guests, &scene->rides),
+                    .publicity = scene->park.publicity + simulation::park::campaigns_publicity(scene->park_model.campaigns),
+                };
+                simulation::park::close_week(&scene->park_model, &week);
                 began = { .intake = intake, .income = income, .cash = cash };
             }
             // Awards, as each month begins, from the park as it runs. The month the park opens in is not judged.
@@ -188,8 +187,8 @@ namespace rct3::scene::park::frame
                     .money = scene->park.cash.has_value(),
                     .fee_charged = scene->park.cash.has_value() && !money.unlimited() && !money.entrance_fee_fixed(),
                     .entrance_fee = { money.entrance_fee },
-                    .fair_fee = simulation::fair_entrance_fee(scene->sim),
-                    .old_litter = simulation::old_litter(scene->sim),
+                    .fair_fee = simulation::fair_entrance_fee(&scene->sim),
+                    .old_litter = simulation::old_litter(&scene->sim),
                 };
                 for (const entt::entity guest : r.view<const simulation::Thoughts, const simulation::Mood>())
                 {
@@ -237,7 +236,7 @@ namespace rct3::scene::park::frame
                 f.pool_dangers = scene->park_model.awards.dangerous_pool_events.value_or(0);
                 if (items_loaded(&scene->build))
                 {
-                    f.themed = simulation::themed_attractions(scene->rides, scene->objects, scene->build.items.get());
+                    f.themed = simulation::themed_attractions(&scene->rides, scene->objects, scene->build.items.get());
                     judge_themes(scene);
                 }
                 const std::span<const rct3::park::BuildItem> catalogue = loaded_items(&scene->build);
@@ -266,12 +265,12 @@ namespace rct3::scene::park::frame
                         kinds[role] = true;
                 }
                 f.every_staff_kind = std::ranges::all_of(kinds, std::identity { });
-                for (const i32 kind : simulation::award_month(scene->park_model.awards, f, scene->sim.gameplay))
+                for (const i32 kind : simulation::award_month(&scene->park_model.awards, &f, &scene->sim.gameplay))
                 {
                     const auto slot = static_cast<usize>(kind);
                     if (slot < scene->park_model.awards.prize_money.size())
-                        simulation::park::book(scene->park, scene->park_model.finance, scene->ledger_month, units::Money { -scene->park_model.awards.prize_money[slot] }, simulation::park::LedgerLine::PrizeMoney, simulation::park::Charge::Always);
-                    simulation::park::post(scene->park.messages, { .text_key = std::string(simulation::award_message(kind)), .award = kind });
+                        simulation::park::book(&scene->park, &scene->park_model.finance, scene->ledger_month, units::Money { -scene->park_model.awards.prize_money[slot] }, simulation::park::LedgerLine::PrizeMoney, simulation::park::Charge::Always);
+                    simulation::park::post(&scene->park.messages, { .text_key = std::string(simulation::award_message(kind)), .award = kind });
                 }
             }
         }
@@ -298,7 +297,7 @@ namespace rct3::scene::park::frame
                 }
                 // The ledger moved on to this month, so that the period before it is last month's.
                 save::model::Finance& money = scene->park_model.finance;
-                (void)simulation::park::ledger_month(money, scene->ledger_month, scene->park.date);
+                (void)simulation::park::ledger_month(&money, scene->ledger_month, &scene->park.date);
                 const save::model::LedgerPeriod last_month = money.ledger.size() > 1 ? money.ledger[1] : save::model::LedgerPeriod { };
                 // The rides and stalls of each theme, counted only while a challenge running asks for them.
                 save::model::ObjectiveSet& goals = scene->park_model.objectives;
@@ -306,7 +305,7 @@ namespace rct3::scene::park::frame
                 std::vector<i32> themed;
                 if (running != goals.challenges.end() && std::ranges::any_of(goals.conditions, [&](const save::model::Condition& c) { return c.theme && c.challenge == running->challenge_id; }) && items_loaded(&scene->build))
                 {
-                    const std::map<std::string, i32, std::less<>> by_name = simulation::themed_attractions(scene->rides, scene->objects, scene->build.items.get());
+                    const std::map<std::string, i32, std::less<>> by_name = simulation::themed_attractions(&scene->rides, scene->objects, scene->build.items.get());
                     for (const rct3::park::BuildItem& item : scene->build.items.get())
                         if (const auto n = by_name.find(item.style); item.style_index && *item.style_index >= 0 && n != by_name.end())
                         {
@@ -322,7 +321,7 @@ namespace rct3::scene::park::frame
                         ++swimming[reg.get<simulation::PoolDoor>(errand.target).pool];
                 i32 pool_guests = 0;
                 for (const auto [pool, n] : swimming)
-                    if (const auto* water = reg.valid(pool) ? reg.try_get<simulation::SwimPool>(pool) : nullptr; water != nullptr && simulation::dirt_step(*water) == 0)
+                    if (const auto* water = reg.valid(pool) ? reg.try_get<simulation::SwimPool>(pool) : nullptr; water != nullptr && simulation::dirt_step(water) == 0)
                         pool_guests = std::max(pool_guests, n);
                 // The plants standing in the park, counted only while a goal asks for them.
                 std::array<i32, 3> plants { };
@@ -351,7 +350,7 @@ namespace rct3::scene::park::frame
                 for (const auto [e, a, gallery] : scene->sim.registry.view<const simulation::Attraction, const simulation::Gallery>().each())
                     gallery_visitors += a.customers;
                 const simulation::ParkFigures figures {
-                    .park_value = { simulation::park::park_value(scene->park.guests, scene->rides).value },
+                    .park_value = { simulation::park::park_value(scene->park.guests, &scene->rides).value },
                     .guests = scene->park.guests,
                     .rating = static_cast<i32>(std::lround(scene->park.rating.value_or(0) * simulation::park::kMaxRating)),
                     .loan = scene->park.loan,
@@ -370,14 +369,14 @@ namespace rct3::scene::park::frame
                 };
                 scene->goal_readings.clear();
                 for (const save::model::Condition& c : scene->park_model.objectives.conditions)
-                    scene->goal_readings.push_back(simulation::read_goal(c, figures));
-                if (const auto won = simulation::check_goals(scene->park_model.objectives, figures, scene->park.time, scene->park.messages))
+                    scene->goal_readings.push_back(simulation::read_goal(&c, &figures));
+                if (const auto won = simulation::check_goals(&scene->park_model.objectives, &figures, scene->park.time, scene->park.messages))
                 {
                     for (const i32 prize : *won)
                     {
                         if (prize == 0)
                             continue;
-                        simulation::give_prize(scene->park, scene->park_model.finance, scene->ledger_month, scene->grid, scene->research, prize);
+                        simulation::give_prize(&scene->park, &scene->park_model.finance, scene->ledger_month, &scene->grid, &scene->research, prize);
                         scene->prizes.emplace_back(simulation::prize_message(prize));
                         scene->map.stale = true; // Land put on sale shows on the map
                         // A level won, every guest out on the paths jumps for joy.
@@ -405,14 +404,14 @@ namespace rct3::scene::park::frame
                 }
                 // The scenario's challenges: offered in turn, and judged while one runs. One met gives its prizes,
                 // told with its completion text.
-                if (const auto met = simulation::step_challenges(goals, figures, static_cast<f32>(days_passed) * simulation::kChallengeDay, scene->park.messages))
+                if (const auto met = simulation::step_challenges(&goals, &figures, static_cast<f32>(days_passed) * simulation::kChallengeDay, &scene->park.messages))
                 {
                     const save::model::Challenge& c = goals.challenges[*met];
-                    simulation::give_challenge_prizes(scene->park, scene->park_model.finance, scene->ledger_month, scene->research, goals, c);
+                    simulation::give_challenge_prizes(&scene->park, &scene->park_model.finance, scene->ledger_month, &scene->research, &goals, &c);
                     const std::u16string_view done = assets->strings->get_ignoring_case(c.completion_key);
                     const auto units = info_units(assets, options);
                     scene->challenge_notes.push_back(std::u16string(done.empty() ? assets->strings->get("Challenge_DefaultCompletionText") : done) + u"\n\n" + ui::screens::management::challenge_prizes_text(&c, ui::screens::management::PrizesTold::Won, &*assets->strings, &units));
-                    simulation::park::post(scene->park.messages, { .text_key = "Challenge_DefaultCompletionText" });
+                    simulation::park::post(&scene->park.messages, { .text_key = "Challenge_DefaultCompletionText" });
                 }
             }
         }
@@ -420,7 +419,7 @@ namespace rct3::scene::park::frame
         /// Who the park draws to its gates, from its fee, rating and campaigns.
         void set_guest_draw(ParkScene* scene)
         {
-            scene->sim.registry.ctx().insert_or_assign(simulation::park::guest_weather(scene->park));
+            scene->sim.registry.ctx().insert_or_assign(simulation::park::guest_weather(&scene->park));
             scene->sim.registry.ctx().insert_or_assign(simulation::Daylight { scene->day_clock.time });
             const i64 fee = scene->park_model.has_finance ? scene->park_model.finance.entrance_fee : 0;
             simulation::Draw draw { .entrance_fee = { fee }, .pool_squares = static_cast<u32>(scene->footpaths.pools.size()), .rating = scene->park.rating, .guest_cash = { scene->park_model.has_finance ? scene->park_model.finance.average_guest_cash : 0 }, .guest_bank = { scene->park_model.has_finance ? scene->park_model.finance.average_guest_bank_funds : 0 } };
@@ -470,7 +469,7 @@ namespace rct3::scene::park::frame
                 if (!scene->sim.registry.view<const simulation::Gallery>().empty())
                 {
                     constexpr f32 kLevel = 0.5f; ///< Chosen by eye: corners this close in height read as flat ground
-                    const simulation::WaterTiles water = simulation::water_tiles(scene->grid, scene->footpaths.water.bodies);
+                    const simulation::WaterTiles water = simulation::water_tiles(&scene->grid, scene->footpaths.water.bodies);
                     for (i32 row = 0; row < scene->grid.height; ++row)
                         for (i32 col = 0; col < scene->grid.width; ++col)
                         {
@@ -482,7 +481,7 @@ namespace rct3::scene::park::frame
                             site.level += high - low < kLevel ? 1 : 0;
                             site.water += water.at(col, row) ? 1 : 0;
                         }
-                    simulation::rate_galleries(scene->sim, scene->enclosure_sites);
+                    simulation::rate_galleries(&scene->sim, scene->enclosure_sites);
                     // The window shows a gallery's excitement as a ride's, out of ten.
                     for (const auto [e, a, gallery] : scene->sim.registry.view<const simulation::Attraction, const simulation::Gallery>().each())
                         if (const auto ride = std::ranges::find(scene->rides.rides, a.saved, [](const save::model::Ride& r) { return r.base.id; }); a.saved != 0 && ride != scene->rides.rides.end())
@@ -533,7 +532,8 @@ namespace rct3::scene::park::frame
                 }));
             };
             const auto name = [&](u8 who) { return strings::to_utf8(assets->strings->get(simulation::vip_name_key(who))); };
-            simulation::advance_vips(scene->sim, scene->park_model.objectives, scene->park.time, game_seconds, scene->park.messages, { .name = name, .themed = themed });
+            const simulation::VipSurroundings vip_surroundings { .name = name, .themed = themed };
+            simulation::advance_vips(&scene->sim, &scene->park_model.objectives, scene->park.time, game_seconds, &scene->park.messages, &vip_surroundings);
         }
 
         /// What the park's inspector found wrong, each told about the attraction or worker they found it at, or about
@@ -617,7 +617,7 @@ namespace rct3::scene::park::frame
                     }
                     else if (r.valid(at))
                         continue; // Gone since
-                    simulation::park::post(scene->park.messages, std::move(message));
+                    simulation::park::post(&scene->park.messages, std::move(message));
                 }
                 findings->found.clear();
                 // A worker who quits goes as one sacked does, their window with them.
@@ -637,7 +637,7 @@ namespace rct3::scene::park::frame
         {
             if (const auto* payroll = scene->sim.registry.ctx().find<simulation::Payroll>())
             {
-                simulation::park::book(scene->park, scene->park_model.finance, scene->ledger_month, units::Money { payroll->paid.value - scene->wages_seen }, simulation::park::LedgerLine::StaffWages, simulation::park::Charge::Always);
+                simulation::park::book(&scene->park, &scene->park_model.finance, scene->ledger_month, units::Money { payroll->paid.value - scene->wages_seen }, simulation::park::LedgerLine::StaffWages, simulation::park::Charge::Always);
                 scene->wages_seen = payroll->paid.value;
             }
             // So are pools' cleaning fluids and stalls' stock, and what guests pay for rides, shops and entry
@@ -647,11 +647,11 @@ namespace rct3::scene::park::frame
             const auto* receipts = scene->sim.registry.ctx().find<simulation::Receipts>();
             for (usize line = 0; line < simulation::park::kLedgerLines; ++line)
                 if (const i64 cost = (supplies ? supplies->paid[line].value - scene->supplies_seen.paid[line].value : 0) - (receipts ? receipts->paid[line].value - scene->receipts_seen.paid[line].value : 0); cost != 0)
-                    simulation::park::book(scene->park, scene->park_model.finance, scene->ledger_month, units::Money { cost }, static_cast<simulation::park::LedgerLine>(line), simulation::park::Charge::Always);
+                    simulation::park::book(&scene->park, &scene->park_model.finance, scene->ledger_month, units::Money { cost }, static_cast<simulation::park::LedgerLine>(line), simulation::park::Charge::Always);
             // Adopters' fees, each on its species' spending too.
             if (auto* adopted = scene->sim.registry.ctx().find<simulation::AdoptionIncome>())
                 for (const auto& paid : std::exchange(adopted->paid, { }))
-                    simulation::park::book(scene->park, scene->park_model.finance, scene->ledger_month, units::Money { -paid.fee.value }, simulation::park::LedgerLine::AnimalAdoptions, simulation::park::Charge::Always, paid.species);
+                    simulation::park::book(&scene->park, &scene->park_model.finance, scene->ledger_month, units::Money { -paid.fee.value }, simulation::park::LedgerLine::AnimalAdoptions, simulation::park::Charge::Always, paid.species);
             if (supplies)
                 scene->supplies_seen = *supplies;
             if (receipts)
@@ -661,8 +661,8 @@ namespace rct3::scene::park::frame
                 auto& charges = scene->sim.registry.ctx().emplace<simulation::Charges>();
                 charges.loan = scene->park.loan;
                 charges.rate = scene->park_model.finance.interest_rate_percent;
-                simulation::park::book(scene->park, scene->park_model.finance, scene->ledger_month, std::exchange(charges.interest, { }), simulation::park::LedgerLine::LoanInterest, simulation::park::Charge::Always);
-                simulation::park::book(scene->park, scene->park_model.finance, scene->ledger_month, std::exchange(charges.running, { }), simulation::park::LedgerLine::RideRunningCosts, simulation::park::Charge::Always);
+                simulation::park::book(&scene->park, &scene->park_model.finance, scene->ledger_month, std::exchange(charges.interest, { }), simulation::park::LedgerLine::LoanInterest, simulation::park::Charge::Always);
+                simulation::park::book(&scene->park, &scene->park_model.finance, scene->ledger_month, std::exchange(charges.running, { }), simulation::park::LedgerLine::RideRunningCosts, simulation::park::Charge::Always);
             }
         }
 
@@ -711,7 +711,7 @@ namespace rct3::scene::park::frame
                     continue;
                 crashes = wrecks->crashes;
                 const u32 hurt = wrecks->injured - std::exchange(injured, wrecks->injured);
-                simulation::park::post(scene->park.messages, { .text_key = hurt > 0 ? "Thought_PI_Ride_Crashed_Injuries1" : "Thought_PI_Ride_Crashed1", .subject = ride.base.id, .number = hurt });
+                simulation::park::post(&scene->park.messages, { .text_key = hurt > 0 ? "Thought_PI_Ride_Crashed_Injuries1" : "Thought_PI_Ride_Crashed1", .subject = ride.base.id, .number = hurt });
                 ride.base.state = save::model::AttractionState::Closed;
                 scene->shown_closed = scene->shown_closed || (scene->shown && scene->shown->kind == rct3::park::AttractionRef::Kind::Ride && scene->shown->index == i);
                 auto& events = scene->park_model.awards.dangerous_coaster_events;
@@ -740,9 +740,9 @@ namespace rct3::scene::park::frame
                 // Named once shown, as the window names them.
                 const auto tell = [&](std::string_view key) {
                     if (stall)
-                        simulation::park::post(scene->park.messages, { .text_key = std::string(key), .subject = attraction.saved != 0 ? std::optional(attraction.saved) : std::nullopt, .panel = ui::screens::info::message_panel(ui::screens::info::AttractionTab::View) });
+                        simulation::park::post(&scene->park.messages, { .text_key = std::string(key), .subject = attraction.saved != 0 ? std::optional(attraction.saved) : std::nullopt, .panel = ui::screens::info::message_panel(ui::screens::info::AttractionTab::View) });
                     else
-                        simulation::park::post(scene->park.messages, { .text_key = std::string(key), .subject = index < scene->rides.rides.size() ? std::optional(scene->rides.rides[index].base.id) : std::nullopt, .panel = ui::screens::info::message_panel(ui::screens::info::AttractionTab::Maintenance), .field_key = std::string(ui::screens::info::breakdown_key(static_cast<save::model::BreakdownKind>(std::to_underlying(upkeep.kind)))) });
+                        simulation::park::post(&scene->park.messages, { .text_key = std::string(key), .subject = index < scene->rides.rides.size() ? std::optional(scene->rides.rides[index].base.id) : std::nullopt, .panel = ui::screens::info::message_panel(ui::screens::info::AttractionTab::Maintenance), .field_key = std::string(ui::screens::info::breakdown_key(static_cast<save::model::BreakdownKind>(std::to_underlying(upkeep.kind)))) });
                 };
                 const auto* shop = scene->sim.registry.try_get<simulation::Shop>(e);
                 const bool cash = shop != nullptr && shop->product == simulation::Product::CashMachine;
@@ -840,17 +840,17 @@ namespace rct3::scene::park::frame
     TickNews run_park_tick(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const simulation::AnimalGround* animal_ground, const simulation::BirdGround* birds)
     {
         constexpr f32 game_seconds = simulation::kTickSeconds;
-        simulation::advance(scene->day_clock, game_seconds);
+        simulation::advance(&scene->day_clock, game_seconds);
         const f32 before = scene->park.time;
-        const i32 weeks = simulation::park::pass_time(scene->park, game_seconds);
-        simulation::park::step_campaigns(scene->park, scene->park_model.finance, scene->ledger_month, scene->park_model.campaigns, before);
-        simulation::advance_weather(scene->park, scene->park.time - before, scene->sim.gameplay, options->flag(config::game::GameOption::DisableWeather));
+        const i32 weeks = simulation::park::pass_time(&scene->park, game_seconds);
+        simulation::park::step_campaigns(&scene->park, &scene->park_model.finance, scene->ledger_month, &scene->park_model.campaigns, before);
+        simulation::advance_weather(&scene->park, scene->park.time - before, &scene->sim.gameplay, options->flag(config::game::GameOption::DisableWeather));
         advance_research(scene, assets);
         // Each new week rates the park again; weeks run through in one frame are rated once.
         if (weeks > 0)
             close_park_week(scene);
         check_park_goals(scene, assets, options);
-        simulation::park::age(scene->park.messages, game_seconds);
+        simulation::park::age(&scene->park.messages, game_seconds);
         tick_park_fireworks(scene);
         if (!scene->simulate)
             return { };
@@ -866,17 +866,17 @@ namespace rct3::scene::park::frame
             return found != items.get().end() ? found->strength : 0.0f;
         };
         profiling::section("Guests", [&] {
-            simulation::step(scene->sim);
-            news.born = simulation::step_animals(scene->sim, *animal_ground, { simulation::kTickSeconds }, scene->park.messages);
-            simulation::step_toys(scene->sim, *animal_ground, { simulation::kTickSeconds });
-            simulation::step_adoptions(scene->sim, { simulation::kTickSeconds });
-            simulation::step_animal_care(scene->sim, scene->enclosure_sites, { simulation::kTickSeconds }, scene->park.messages);
-            news.fences_worn = simulation::step_fence_wear(scene->sim, scene->enclosures, *animal_ground, strength, { simulation::kTickSeconds }, scene->park.messages);
-            simulation::step_wild_birds(scene->sim, *birds, { simulation::kTickSeconds });
+            simulation::step(&scene->sim);
+            news.born = simulation::step_animals(&scene->sim, animal_ground, { simulation::kTickSeconds }, &scene->park.messages);
+            simulation::step_toys(&scene->sim, animal_ground, { simulation::kTickSeconds });
+            simulation::step_adoptions(&scene->sim, { simulation::kTickSeconds });
+            simulation::step_animal_care(&scene->sim, scene->enclosure_sites, { simulation::kTickSeconds }, &scene->park.messages);
+            news.fences_worn = simulation::step_fence_wear(&scene->sim, &scene->enclosures, animal_ground, strength, { simulation::kTickSeconds }, &scene->park.messages);
+            simulation::step_wild_birds(&scene->sim, birds, { simulation::kTickSeconds });
         });
         // A coaster's lap just run becomes its graphs, and its test results.
         for (usize i = 0; i < scene->ride_entities.size() && i < scene->rides.rides.size(); ++i)
-            if (scene->ride_entities[i] != entt::null && simulation::take_lap(scene->sim, scene->ride_entities[i], scene->rides.rides[i]))
+            if (scene->ride_entities[i] != entt::null && simulation::take_lap(&scene->sim, scene->ride_entities[i], &scene->rides.rides[i]))
                 scene->info_after_actions = scene->info_after_actions || (scene->shown == rct3::park::AttractionRef::of(save::model::RideIndex { i }) && (scene->info_tab == ui::screens::info::AttractionTab::Tests || scene->info_tab == ui::screens::info::AttractionTab::Graphs));
         // The scenario's VIPs: told of, let in, looking round and judging the park as they go.
         advance_park_vips(scene, assets);
@@ -889,7 +889,7 @@ namespace rct3::scene::park::frame
             if (attraction == nullptr || shop == nullptr)
                 continue;
             const auto stall = std::ranges::find(scene->rides.stalls, attraction->saved, [](const save::model::Stall& st) { return st.base.id; });
-            simulation::count_sale(scene->park_model.objectives, stall != scene->rides.stalls.end() ? std::string_view(stall->base.symbol) : std::string_view { }, sale.ware < shop->menu.size() ? std::string_view(shop->menu[sale.ware].symbol) : std::string_view { });
+            simulation::count_sale(&scene->park_model.objectives, stall != scene->rides.stalls.end() ? std::string_view(stall->base.symbol) : std::string_view { }, sale.ware < shop->menu.size() ? std::string_view(shop->menu[sale.ware].symbol) : std::string_view { });
         }
         sales.sold.clear();
         // The guests in the park now, coming in at the gate and going home, for the bar and the rating.
@@ -903,7 +903,7 @@ namespace rct3::scene::park::frame
                 *scene->park.rating = std::max(0.0f, *scene->park.rating - kVandalismPenalty * broken / static_cast<f32>(simulation::park::kMaxRating));
             scene->vandalism_seen = vandalism->broken;
             for (; scene->vandalism_warnings_seen < vandalism->warnings; ++scene->vandalism_warnings_seen)
-                simulation::park::post(scene->park.messages, { .text_key = "Thought_PI_Park_Vandalism1" });
+                simulation::park::post(&scene->park.messages, { .text_key = "Thought_PI_Park_Vandalism1" });
         }
         if (!scene->themes_judged && items_loaded(&scene->build))
             judge_themes(scene);
@@ -924,7 +924,7 @@ namespace rct3::scene::park::frame
                     r.get_or_emplace<simulation::Hunter>(e).prey = item->prey; // Keeping a chase a save carried on
                 r.emplace_or_replace<simulation::Danger>(e, simulation::Danger { .by_age = item->danger });
                 if (care.house.empty() && care.space == 0)
-                    care = simulation::care_for(item->care, item->needs, scene->sim.gameplay);
+                    care = simulation::care_for(item->care, item->needs, &scene->sim.gameplay);
                 care.rarity = item->rarity;
             }
             scene->animals_cared = true;

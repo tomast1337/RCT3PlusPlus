@@ -71,17 +71,17 @@ namespace rct3::simulation::actions
         std::string file { };
     };
 
-    [[nodiscard]] Outcome check(const World& world, const ChangeRide& action);
-    void apply(World& world, const ChangeRide& action);
-    [[nodiscard]] Outcome check(const World& world, const CallMechanic& action);
-    void apply(World& world, const CallMechanic& action);
-    [[nodiscard]] Outcome check(const World& world, const RenameAttraction& action);
-    void apply(World& world, const RenameAttraction& action);
-    [[nodiscard]] Outcome check(const World& world, const EditShow& action);
-    void apply(World& world, const EditShow& action);
-    [[nodiscard]] Outcome check(const World& world, const SetRideSpeed& action);
-    void apply(World& world, const SetRideSpeed& action);
-    [[nodiscard]] Outcome check(const World& world, const SetRideMusic& action);
-    void apply(World& world, const SetRideMusic& action);
+    [[nodiscard]] Outcome check(const World* world, const ChangeRide* action);
+    void apply(World* world, const ChangeRide* action);
+    [[nodiscard]] Outcome check(const World* world, CallMechanic action);
+    void apply(World* world, CallMechanic action);
+    [[nodiscard]] Outcome check(const World* world, const RenameAttraction* action);
+    void apply(World* world, const RenameAttraction* action);
+    [[nodiscard]] Outcome check(const World* world, const EditShow* action);
+    void apply(World* world, const EditShow* action);
+    [[nodiscard]] Outcome check(const World* world, SetRideSpeed action);
+    void apply(World* world, SetRideSpeed action);
+    [[nodiscard]] Outcome check(const World* world, const SetRideMusic* action);
+    void apply(World* world, const SetRideMusic* action);
 
 } // namespace rct3::simulation::actions

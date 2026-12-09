@@ -16,9 +16,9 @@
 namespace rct3::simulation
 {
 
-    void step_stalls(SimWorld& world, std::optional<profiling::Scope>& phase)
+    void step_stalls(SimWorld* world, std::optional<profiling::Scope>& phase)
     {
-        entt::registry& r = world.registry;
+        entt::registry& r = world->registry;
         constexpr f32 dt = kTickSeconds;
 
         phase.emplace("Stalls");

@@ -120,7 +120,7 @@ namespace rct3::simulation
 
     /// The way through `walk` on foot: along its track from the point nearest `in` on to the point nearest `out`;
     /// on a circuit always round past its end, the whole course. Nothing for a track with no point.
-    [[nodiscard]] std::vector<glm::vec3> way_through(const WalkThrough& walk, glm::vec3 in, glm::vec3 out);
+    [[nodiscard]] std::vector<glm::vec3> way_through(const WalkThrough* walk, glm::vec3 in, glm::vec3 out);
 
     /// How full a train must be to leave: Departure::wait_for, in the order the operating panel lists them.
     enum class LoadWait : u8
@@ -228,36 +228,36 @@ namespace rct3::simulation
     /// Whether a train (or a ride's next go) with `riders` of `capacity` seats aboard leaves after `waited`
     /// seconds of loading, as `departure` says: never before its least wait; then once it has its load, or
     /// whatever its load (even none) once its longest wait is up.
-    [[nodiscard]] bool departs(const Departure& departure, usize riders, usize capacity, f32 waited);
+    [[nodiscard]] bool departs(const Departure* departure, usize riders, usize capacity, f32 waited);
 
     /// How long a whole cycle of `ride` lasts: starting, its loops of running, and stopping.
-    [[nodiscard]] f32 cycle_seconds(const CycleRide& ride);
+    [[nodiscard]] f32 cycle_seconds(const CycleRide* ride);
     /// How far into its cycle `ride` is; nothing while it loads.
-    [[nodiscard]] std::optional<f32> seconds_into_cycle(const CycleRide& ride);
+    [[nodiscard]] std::optional<f32> seconds_into_cycle(const CycleRide* ride);
     /// Moves a ride that has left on by `dt` seconds through starting, running and stopping. True when it has
     /// just stopped, back to loading, and its riders get off; a `held` ride (its restraints or doors stuck shut)
     /// stays stopped with its riders aboard till it is not.
-    bool advance_cycle(CycleRide& ride, f32 dt, bool held);
+    bool advance_cycle(CycleRide* ride, f32 dt, bool held);
 
     /// Moves the lap the first train of `ride` last ran, if one ended since, into `saved`: its graphs, and, run while
     /// it is tested or before it was ever rated, its test results and the ratings they earn, which its guests then go
     /// by too. Whether a lap had ended.
-    bool take_lap(SimWorld& world, entt::entity ride, save::model::Ride& saved);
+    bool take_lap(SimWorld* world, entt::entity ride, save::model::Ride* saved);
 
     /// One tick of the rides, in entity order: queues shuffle forward, riders get off, the next ones board, and
     /// trains and boats run. `weather` and `night` are the tick's, as the riders feel them. Times the phase on
     /// `phase`.
-    void step_rides(SimWorld& world, const Weather& weather, bool night, std::optional<profiling::Scope>& phase);
+    void step_rides(SimWorld* world, Weather weather, bool night, std::optional<profiling::Scope>& phase);
 
     /// Where guests come into `ride`'s station `station` (0 the first).
-    [[nodiscard]] std::optional<NodeId> entrance_of(const entt::registry& r, entt::entity ride, usize station);
+    [[nodiscard]] std::optional<NodeId> entrance_of(const entt::registry* r, entt::entity ride, usize station);
 
     /// Where riders come off `ride` on to the paths at its station `station` (0 the first).
-    [[nodiscard]] std::optional<NodeId> exit_of(const entt::registry& r, entt::entity ride, usize station = 0);
+    [[nodiscard]] std::optional<NodeId> exit_of(const entt::registry* r, entt::entity ride, usize station = 0);
 
     /// A rider off `ride` and on the paths at the exit of the station they get off at: on to what they do
     /// next, showing how the ride left them, and sick there if it turned their stomach.
-    void let_out(entt::registry& r, const PathNetwork& paths, entt::entity guest, entt::entity ride, std::optional<GestureKind> gesture);
+    void let_out(entt::registry* r, const PathNetwork* paths, entt::entity guest, entt::entity ride, std::optional<GestureKind> gesture);
 
     /// A coaster rider's own leanings, each a share fixed for the rider: towards raising their hands, bracing
     /// against the forces and covering their eyes; the higher, the likelier.
@@ -288,19 +288,19 @@ namespace rct3::simulation
     /// (intensity past what they like) too wild for them; throwing up their hands when `happiness` thrills them
     /// or floating over a hill, more readily in the front car, and keeping them up till the forces grow too
     /// strong. Drawn with `dice`.
-    [[nodiscard]] RideReaction react(RideReaction now, const Felt& feel, TrainRun run, units::Share happiness, f32 over, const Leanings& leanings, CarPlace car, random::RandomState& dice, f32 dt);
+    [[nodiscard]] RideReaction react(RideReaction now, Felt feel, TrainRun run, units::Share happiness, f32 over, Leanings leanings, CarPlace car, random::RandomState* dice, f32 dt);
 
     /// How a flat ride's rider reacting as `now` reacts `dt` seconds on, the ride `running` its cycle or not:
     /// waiting while it stands; covering their eyes on a ride `over` (intensity past what they like) too wild
     /// for them; otherwise throwing up their hands, once and for the rest of the run, when `happiness` thrills
     /// them or the ride suits them. Drawn with `dice`.
-    [[nodiscard]] RideReaction react_flat(RideReaction now, bool running, units::Share happiness, f32 over, const Leanings& leanings, random::RandomState& dice, f32 dt);
+    [[nodiscard]] RideReaction react_flat(RideReaction now, bool running, units::Share happiness, f32 over, Leanings leanings, random::RandomState* dice, f32 dt);
 
     /// How exciting a guest of `age` finds a ride rated `excitement`: in the dark a coaster thrills teens more
     /// and families less.
     [[nodiscard]] f32 felt_excitement(f32 excitement, bool coaster, AgeGroup age, bool night);
 
     /// What a ride is worth to a guest, from its excitement and intensity; half that for one too intense for most.
-    [[nodiscard]] units::Money ride_worth(const CycleRide& ride);
+    [[nodiscard]] units::Money ride_worth(const CycleRide* ride);
 
 } // namespace rct3::simulation

@@ -24,7 +24,7 @@ TEST_CASE("a park whose money never runs out books nothing")
     ParkState park;
     save::model::Finance money;
     std::optional<i64> kept;
-    CHECK(book(park, money, kept, units::Money { 5000 }, LedgerLine::StaffTraining, Charge::IfAffordable));
+    CHECK(book(&park, &money, kept, units::Money { 5000 }, LedgerLine::StaffTraining, Charge::IfAffordable));
     CHECK_FALSE(park.cash.has_value());
     CHECK(money.ledger.empty());
 }
@@ -35,10 +35,10 @@ TEST_CASE("a spend the park cannot afford is refused and changes nothing")
     park.cash = units::Money { 4000 };
     save::model::Finance money;
     std::optional<i64> kept;
-    CHECK_FALSE(book(park, money, kept, units::Money { 5000 }, LedgerLine::StaffTraining, Charge::IfAffordable));
+    CHECK_FALSE(book(&park, &money, kept, units::Money { 5000 }, LedgerLine::StaffTraining, Charge::IfAffordable));
     CHECK(park.cash == units::Money { 4000 });
     CHECK(money.ledger.empty());
-    CHECK(book(park, money, kept, units::Money { 4000 }, LedgerLine::StaffTraining, Charge::IfAffordable));
+    CHECK(book(&park, &money, kept, units::Money { 4000 }, LedgerLine::StaffTraining, Charge::IfAffordable));
     CHECK(park.cash == units::Money { 0 });
     CHECK(money.ledger[0].staff_training == 4000);
 }
@@ -51,18 +51,18 @@ TEST_CASE("a refused spend tells the player, once in a while however often it is
     std::optional<i64> kept;
     const auto told = [&] { return std::ranges::count(park.messages.list, kCannotPayKey, &ParkMessage::text_key); };
     for (i32 i = 0; i < 10; ++i)
-        CHECK_FALSE(book(park, money, kept, units::Money { 300 }, LedgerLine::Landscaping, Charge::IfAffordable));
+        CHECK_FALSE(book(&park, &money, kept, units::Money { 300 }, LedgerLine::Landscaping, Charge::IfAffordable));
     CHECK(told() == 1);
-    age(park.messages, kCannotPayGap.value / 2);
-    CHECK_FALSE(book(park, money, kept, units::Money { 300 }, LedgerLine::Landscaping, Charge::IfAffordable));
+    age(&park.messages, kCannotPayGap.value / 2);
+    CHECK_FALSE(book(&park, &money, kept, units::Money { 300 }, LedgerLine::Landscaping, Charge::IfAffordable));
     CHECK(told() == 1);
-    age(park.messages, kCannotPayGap.value);
-    CHECK_FALSE(book(park, money, kept, units::Money { 300 }, LedgerLine::Landscaping, Charge::IfAffordable));
+    age(&park.messages, kCannotPayGap.value);
+    CHECK_FALSE(book(&park, &money, kept, units::Money { 300 }, LedgerLine::Landscaping, Charge::IfAffordable));
     CHECK(told() == 2);
     // Forced or paid for, nothing is said.
-    CHECK(book(park, money, kept, units::Money { 300 }, LedgerLine::StaffWages, Charge::Always));
-    age(park.messages, kCannotPayGap.value);
-    CHECK(book(park, money, kept, units::Money { -50 }, LedgerLine::RideTickets, Charge::IfAffordable));
+    CHECK(book(&park, &money, kept, units::Money { 300 }, LedgerLine::StaffWages, Charge::Always));
+    age(&park.messages, kCannotPayGap.value);
+    CHECK(book(&park, &money, kept, units::Money { -50 }, LedgerLine::RideTickets, Charge::IfAffordable));
     CHECK(told() == 2);
 }
 
@@ -72,7 +72,7 @@ TEST_CASE("a forced spend may take the cash below nought")
     park.cash = units::Money { 100 };
     save::model::Finance money;
     std::optional<i64> kept;
-    CHECK(book(park, money, kept, units::Money { 300 }, LedgerLine::StaffWages, Charge::Always));
+    CHECK(book(&park, &money, kept, units::Money { 300 }, LedgerLine::StaffWages, Charge::Always));
     CHECK(park.cash == units::Money { -200 });
     CHECK(money.ledger[0].staff_wages == 300);
 }
@@ -83,11 +83,11 @@ TEST_CASE("money coming in adds to the cash and books negative")
     park.cash = units::Money { -200 };
     save::model::Finance money;
     std::optional<i64> kept;
-    CHECK(book(park, money, kept, units::Money { -250 }, LedgerLine::RideTickets, Charge::IfAffordable));
+    CHECK(book(&park, &money, kept, units::Money { -250 }, LedgerLine::RideTickets, Charge::IfAffordable));
     CHECK(park.cash == units::Money { 50 });
     CHECK(money.ledger[0].ride_tickets == -250);
     // A line only some parks have starts when first booked.
-    CHECK(book(park, money, kept, units::Money { -30 }, LedgerLine::PoolTickets, Charge::IfAffordable));
+    CHECK(book(&park, &money, kept, units::Money { -30 }, LedgerLine::PoolTickets, Charge::IfAffordable));
     CHECK(money.ledger[0].pool_tickets == -30);
 }
 
@@ -97,11 +97,13 @@ TEST_CASE("the ledger books into this month's period and starts a new one as eac
     // This month so far, as the park file left it, and the month before.
     money.ledger = { { .staff_wages = 700, .pool_tickets = -50 }, { .staff_wages = 900 } };
     std::optional<i64> kept;
-    ledger_month(money, kept, { .year = 1, .month = 3 }).staff_wages += 100;
+    const save::model::CalendarDate calendar_date { .year = 1, .month = 3 };
+    ledger_month(&money, kept, &calendar_date).staff_wages += 100;
     CHECK(money.ledger[0].staff_wages == 800);
     CHECK(money.ledger.size() == 2);
     // The next month: the older ones move back a place.
-    ledger_month(money, kept, { .year = 1, .month = 4 }).staff_training += 5000;
+    const save::model::CalendarDate calendar_date_2 { .year = 1, .month = 4 };
+    ledger_month(&money, kept, &calendar_date_2).staff_training += 5000;
     CHECK(money.ledger[0].staff_wages == 0);
     CHECK(money.ledger[0].staff_training == 5000);
     CHECK(money.ledger[0].pool_tickets == 0); // A counter the park has stays shown
@@ -110,12 +112,14 @@ TEST_CASE("the ledger books into this month's period and starts a new one as eac
     CHECK(money.ledger[2].staff_wages == 900);
     CHECK(money.ledger.size() == 3);
     // Across the year's end, each month passed a period of its own, more than a park file keeps.
-    ledger_month(money, kept, { .year = 2, .month = 0 }).staff_wages += 1;
+    const save::model::CalendarDate calendar_date_3 { .year = 2, .month = 0 };
+    ledger_month(&money, kept, &calendar_date_3).staff_wages += 1;
     CHECK(money.ledger[4].staff_training == 5000);
     CHECK(money.ledger.size() == 7);
     CHECK(money.ledger.size() > save::model::kLedgerPeriods);
     // Months passed in one go keep only as many as the ledger holds.
-    (void)ledger_month(money, kept, { .year = 90, .month = 0 });
+    const save::model::CalendarDate calendar_date_4 { .year = 90, .month = 0 };
+    (void)ledger_month(&money, kept, &calendar_date_4);
     CHECK(money.ledger.size() == save::model::kKeptMonths);
     CHECK(std::ranges::all_of(money.ledger, [](const save::model::LedgerPeriod& p) { return p.staff_wages == 0; }));
 }
@@ -127,9 +131,9 @@ TEST_CASE("an animal bought books on the purchase line, for the park and for its
     save::model::Finance money;
     money.ledger = { { .animal_spending = save::model::AnimalSpending { } } };
     std::optional<i64> kept;
-    CHECK(book(park, money, kept, units::Money { 30'000 }, LedgerLine::AnimalPurchaseSale, Charge::IfAffordable, "zebra"));
-    CHECK(book(park, money, kept, units::Money { 20'000 }, LedgerLine::AnimalPurchaseSale, Charge::IfAffordable, "lion"));
-    CHECK(book(park, money, kept, units::Money { 5'000 }, LedgerLine::AnimalPurchaseSale, Charge::IfAffordable, "zebra"));
+    CHECK(book(&park, &money, kept, units::Money { 30'000 }, LedgerLine::AnimalPurchaseSale, Charge::IfAffordable, "zebra"));
+    CHECK(book(&park, &money, kept, units::Money { 20'000 }, LedgerLine::AnimalPurchaseSale, Charge::IfAffordable, "lion"));
+    CHECK(book(&park, &money, kept, units::Money { 5'000 }, LedgerLine::AnimalPurchaseSale, Charge::IfAffordable, "zebra"));
     CHECK(park.cash == units::Money { 45'000 });
     const save::model::LedgerPeriod& month = money.ledger[0];
     CHECK(month.animal_spending->purchase_sale == 55'000);
@@ -141,7 +145,8 @@ TEST_CASE("an animal bought books on the purchase line, for the park and for its
     CHECK(month.species_spending[0].spending.purchase_sale == 35'000);
     CHECK(month.species_spending[1].spending.purchase_sale == 20'000);
     // The next month the park keeps its animal lines, at nought, and no species has spent yet.
-    ledger_month(money, kept, { .year = 0, .month = 1 }).staff_wages += 1;
+    const save::model::CalendarDate calendar_date { .year = 0, .month = 1 };
+    ledger_month(&money, kept, &calendar_date).staff_wages += 1;
     CHECK(money.ledger[0].animal_spending.has_value());
     CHECK(money.ledger[0].animal_spending->purchase_sale == 0);
     CHECK(money.ledger[0].species_spending.empty());
@@ -151,8 +156,9 @@ TEST_CASE("an animal bought books on the purchase line, for the park and for its
     CHECK(money.cumulative->animal_spending->purchase_sale == 55'000);
     REQUIRE(money.cumulative->species_spending.size() == 2);
     CHECK(money.cumulative->species_spending[0].spending.purchase_sale == 35'000);
-    CHECK(book(park, money, kept, units::Money { -8'000 }, LedgerLine::AnimalPurchaseSale, Charge::IfAffordable, "lion"));
-    ledger_month(money, kept, { .year = 0, .month = 2 }).staff_wages += 1;
+    CHECK(book(&park, &money, kept, units::Money { -8'000 }, LedgerLine::AnimalPurchaseSale, Charge::IfAffordable, "lion"));
+    const save::model::CalendarDate calendar_date_2 { .year = 0, .month = 2 };
+    ledger_month(&money, kept, &calendar_date_2).staff_wages += 1;
     CHECK(money.cumulative->species_spending[1].spending.purchase_sale == 12'000);
 }
 
@@ -160,7 +166,8 @@ TEST_CASE("a park whose file kept no ledger starts one at its first booking")
 {
     save::model::Finance money;
     std::optional<i64> kept;
-    ledger_month(money, kept, { }).staff_wages += 875;
+    const save::model::CalendarDate calendar_date;
+    ledger_month(&money, kept, &calendar_date).staff_wages += 875;
     CHECK(money.ledger.size() == 1);
     CHECK(money.ledger[0].staff_wages == 875);
 }
@@ -168,18 +175,18 @@ TEST_CASE("a park whose file kept no ledger starts one at its first booking")
 TEST_CASE("the loan moves a step at a time between nought and the maximum, cash and loan together")
 {
     ParkState park { .cash = units::Money { 50'000 }, .loan = units::Money { 0 } };
-    CHECK_FALSE(change_loan(park, units::Money { 250'000 }, LoanMove::Repay)); // Nothing to repay
-    CHECK(change_loan(park, units::Money { 250'000 }, LoanMove::Borrow));
+    CHECK_FALSE(change_loan(&park, units::Money { 250'000 }, LoanMove::Repay)); // Nothing to repay
+    CHECK(change_loan(&park, units::Money { 250'000 }, LoanMove::Borrow));
     CHECK(park.cash == units::Money { 150'000 });
     CHECK(park.loan == kLoanStep);
-    CHECK(change_loan(park, units::Money { 250'000 }, LoanMove::Borrow));
-    CHECK(change_loan(park, units::Money { 250'000 }, LoanMove::Borrow)); // The last step is cut short at the maximum
+    CHECK(change_loan(&park, units::Money { 250'000 }, LoanMove::Borrow));
+    CHECK(change_loan(&park, units::Money { 250'000 }, LoanMove::Borrow)); // The last step is cut short at the maximum
     CHECK(park.loan == units::Money { 250'000 });
     CHECK(park.cash == units::Money { 300'000 });
-    CHECK(loan_step(park, units::Money { 250'000 }, LoanMove::Borrow) == units::Money { 0 });
-    CHECK_FALSE(change_loan(park, units::Money { 250'000 }, LoanMove::Borrow));
+    CHECK(loan_step(&park, units::Money { 250'000 }, LoanMove::Borrow) == units::Money { 0 });
+    CHECK_FALSE(change_loan(&park, units::Money { 250'000 }, LoanMove::Borrow));
     CHECK(park.loan == units::Money { 250'000 });
-    CHECK(change_loan(park, units::Money { 250'000 }, LoanMove::Repay));
+    CHECK(change_loan(&park, units::Money { 250'000 }, LoanMove::Repay));
     CHECK(park.loan == units::Money { 150'000 });
     CHECK(park.cash == units::Money { 200'000 });
 }
@@ -187,12 +194,12 @@ TEST_CASE("the loan moves a step at a time between nought and the maximum, cash 
 TEST_CASE("repaying the loan needs the cash in hand")
 {
     ParkState park { .cash = kLoanStep - units::Money { 1 }, .loan = units::Money { 300'000 } };
-    CHECK(loan_step(park, units::Money { 500'000 }, LoanMove::Repay) == units::Money { 0 });
-    CHECK_FALSE(change_loan(park, units::Money { 500'000 }, LoanMove::Repay));
+    CHECK(loan_step(&park, units::Money { 500'000 }, LoanMove::Repay) == units::Money { 0 });
+    CHECK_FALSE(change_loan(&park, units::Money { 500'000 }, LoanMove::Repay));
     CHECK(park.cash == kLoanStep - units::Money { 1 });
     CHECK(park.loan == units::Money { 300'000 });
     park.loan = units::Money { 40'000 }; // Less than a step left: only that is repaid
-    CHECK(change_loan(park, units::Money { 500'000 }, LoanMove::Repay));
+    CHECK(change_loan(&park, units::Money { 500'000 }, LoanMove::Repay));
     CHECK(park.loan == units::Money { 0 });
     CHECK(park.cash == kLoanStep - units::Money { 1 + 40'000 });
 }
@@ -200,8 +207,8 @@ TEST_CASE("repaying the loan needs the cash in hand")
 TEST_CASE("a park whose money never runs out has no loan to change")
 {
     ParkState park { .loan = { 0 } };
-    CHECK(loan_step(park, units::Money { 500'000 }, LoanMove::Borrow) == units::Money { 0 });
-    CHECK_FALSE(change_loan(park, units::Money { 500'000 }, LoanMove::Borrow));
+    CHECK(loan_step(&park, units::Money { 500'000 }, LoanMove::Borrow) == units::Money { 0 });
+    CHECK_FALSE(change_loan(&park, units::Money { 500'000 }, LoanMove::Borrow));
     CHECK(park.loan == units::Money { 0 });
 }
 
@@ -216,12 +223,12 @@ TEST_CASE("a park is worth its guests and its open rides by their excitement")
     save::model::RideModel rides;
     const auto guest = kTuning.park_value.per_guest.value;
     const auto point = kTuning.park_value.per_excitement.value;
-    CHECK(park_value(10, rides) == units::Money { 10 * guest });
+    CHECK(park_value(10, &rides) == units::Money { 10 * guest });
     rides.rides.push_back(ride(save::model::RideKind::Tracked, save::model::AttractionState::Open, 2));
-    CHECK(park_value(10, rides) == units::Money { 10 * guest + 4 * point });
+    CHECK(park_value(10, &rides) == units::Money { 10 * guest + 4 * point });
     // Twice as exciting, four times the worth.
     rides.rides.push_back(ride(save::model::RideKind::Flat, save::model::AttractionState::Open, 4));
-    CHECK(park_value(0, rides) == units::Money { 20 * point });
+    CHECK(park_value(0, &rides) == units::Money { 20 * point });
     // Closed, untested, pulled down, and facilities: nothing.
     rides.rides.push_back(ride(save::model::RideKind::Tracked, save::model::AttractionState::Closed, 5));
     rides.rides.push_back(ride(save::model::RideKind::Special, save::model::AttractionState::Open, 5));
@@ -229,7 +236,7 @@ TEST_CASE("a park is worth its guests and its open rides by their excitement")
     rides.rides.back().assessment.valid = false;
     rides.rides.push_back(ride(save::model::RideKind::Flat, save::model::AttractionState::Open, 5));
     rides.rides.back().base.demolished = true;
-    CHECK(park_value(0, rides) == units::Money { 20 * point });
+    CHECK(park_value(0, &rides) == units::Money { 20 * point });
 }
 
 namespace
@@ -304,8 +311,8 @@ TEST_CASE("a park whose money never runs out pays no interest or running costs")
     ParkState park;
     save::model::Finance money;
     std::optional<i64> kept;
-    CHECK(book(park, money, kept, weekly_interest(units::Money { 1'000'000 }, 6), LedgerLine::LoanInterest, Charge::Always));
-    CHECK(book(park, money, kept, units::Money { 500 }, LedgerLine::RideRunningCosts, Charge::Always));
+    CHECK(book(&park, &money, kept, weekly_interest(units::Money { 1'000'000 }, 6), LedgerLine::LoanInterest, Charge::Always));
+    CHECK(book(&park, &money, kept, units::Money { 500 }, LedgerLine::RideRunningCosts, Charge::Always));
     CHECK(money.ledger.empty());
 }
 
@@ -328,7 +335,7 @@ TEST_CASE("an attraction's takings an hour follow what it takes, and fall away o
             a.income.value += 100;
             ++a.customers;
         }
-        step_charges(park.world());
+        step_charges(&park.world());
     }
     const auto& rate = r.get<TakingsRate>(shop);
     CHECK(rate.customers == doctest::Approx(units::kHour.value).epsilon(0.02));
@@ -337,7 +344,7 @@ TEST_CASE("an attraction's takings an hour follow what it takes, and fall away o
     a.income = { };
     a.customers = 0;
     for (i32 i = 0; i < static_cast<i32>(kTakingsSmoothing.value) * steps_per_second; ++i)
-        step_charges(park.world());
+        step_charges(&park.world());
     CHECK(rate.customers < 0.4f * units::kHour.value);
     CHECK(rate.customers > 0);
 }

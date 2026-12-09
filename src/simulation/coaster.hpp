@@ -170,11 +170,11 @@ namespace rct3::simulation
     /// and sinks in its last second. False once kGone seconds have passed since it left the track and it is gone.
     /// Where it is comes out the same however its time is cut into steps, so a flight can be flown again from its
     /// start to any moment of it.
-    bool fly(Flight& flight, f32 seconds);
+    bool fly(Flight* flight, f32 seconds);
 
     /// Moves a car drawn at `flight`'s start, as it left the track, to where the flight has it: nose along its
     /// way while it flies, level once afloat.
-    [[nodiscard]] glm::mat4 flown(const Flight& flight, const glm::mat4& place);
+    [[nodiscard]] glm::mat4 flown(const Flight* flight, const glm::mat4* place);
 
     /// A push a piece gives each car on a stretch of the track while the train goes at a speed within a range.
     struct Push
@@ -327,31 +327,31 @@ namespace rct3::simulation
     };
 
     /// The lifts' cars of `coaster`'s track, each waiting at the bottom.
-    [[nodiscard]] std::vector<Carriage> carriages_of(const Coaster& coaster);
+    [[nodiscard]] std::vector<Carriage> carriages_of(const Coaster* coaster);
 
     /// Brings the lifts' cars of `coaster`'s track that have let their train go back down by `seconds`, to wait at
     /// the bottom.
-    void lower_carriages(const Coaster& coaster, std::span<Carriage> carriages, f32 seconds);
+    void lower_carriages(const Coaster* coaster, std::span<Carriage> carriages, f32 seconds);
 
     /// Whether either end of `coaster`'s train is on a lift chain or up a lift tower.
-    [[nodiscard]] bool on_chain(const Coaster& coaster);
+    [[nodiscard]] bool on_chain(const Coaster* coaster);
 
     /// Whether the stretch `at` along `coaster`'s track, round again past either end, is a lift chain or tower.
-    [[nodiscard]] bool chain_at(const Coaster& coaster, f32 at);
+    [[nodiscard]] bool chain_at(const Coaster* coaster, f32 at);
 
     /// The point `d` along `coaster`'s track, round again past the end of a circuit and held at the ends of a
     /// track with two; under its points, at the height, when only that is known.
-    [[nodiscard]] glm::vec3 track_point(const Coaster& coaster, f32 d);
+    [[nodiscard]] glm::vec3 track_point(const Coaster* coaster, f32 d);
 
     /// Up for `coaster`'s track `d` along it, leaning with its bank, a unit vector; straight up when not known.
-    [[nodiscard]] glm::vec3 track_up(const Coaster& coaster, f32 d);
+    [[nodiscard]] glm::vec3 track_up(const Coaster* coaster, f32 d);
 
     /// The way `coaster`'s track runs `d` along it, a unit vector; +z when it is not known.
-    [[nodiscard]] glm::vec3 track_way(const Coaster& coaster, f32 d);
+    [[nodiscard]] glm::vec3 track_way(const Coaster* coaster, f32 d);
 
     /// The wrecks of `coaster`'s crashed train, a car each from the front back, thrown on from where each left the
     /// track at the train's speed, tumbling as `dice` has them.
-    [[nodiscard]] std::vector<Wreck> thrown_cars(const Coaster& coaster, random::RandomState& dice);
+    [[nodiscard]] std::vector<Wreck> thrown_cars(const Coaster* coaster, random::RandomState* dice);
 
     /// Moves `coaster`'s running train on by `seconds`, but no further than `room` (the clear track ahead of it,
     /// up to the train in front), where it stops and waits; whether it has come round to its start (on a shuttle,
@@ -359,7 +359,7 @@ namespace rct3::simulation
     /// but this gives false. A train that runs off an end of a track with two ends is left crashed instead, or
     /// off the end of a pool slide left splashed, which counts as coming round. The cars of its track's lifts are
     /// `carriages`, by lift, shared with the other trains; without them a chain pulls it up each lift tower.
-    bool drive(Coaster& coaster, f32 seconds, f32 room = std::numeric_limits<f32>::infinity(), std::span<Carriage> carriages = { });
+    bool drive(Coaster* coaster, f32 seconds, f32 room = std::numeric_limits<f32>::infinity(), std::span<Carriage> carriages = { });
 
     /// What riders of a train feel at its front, from the bend of the track at its speed and gravity: in g, up
     /// through their seats and across them, and the track's way there (1 straight up, -1 straight down).
@@ -369,7 +369,7 @@ namespace rct3::simulation
         f32 lateral = 0;
         f32 slope = 0;
     };
-    [[nodiscard]] Felt felt(const Coaster& coaster);
+    [[nodiscard]] Felt felt(const Coaster* coaster);
 
     /// A lap's graphs taken from a train as it runs: a sample each tenth of a second of its speed, height and the
     /// forces its riders feel, each the average over that tenth. The forces are in the track's own frame, so a
@@ -393,30 +393,30 @@ namespace rct3::simulation
 
     /// Adds `seconds` of the run of `coaster`'s train, as it is now, to `lap`: nothing while it stands still, as
     /// a lap's time and graphs leave out its waits on the way, though not a lift's car setting off with it.
-    void record(LapRecorder& lap, const Coaster& coaster, f32 seconds);
+    void record(LapRecorder* lap, const Coaster* coaster, f32 seconds);
 
     /// The lap recorded into `lap`, newest sample first as saved and no more than kLapSamples, and starts the
     /// next.
-    [[nodiscard]] save::model::RideGraphs end_lap(LapRecorder& lap);
+    [[nodiscard]] save::model::RideGraphs end_lap(LapRecorder* lap);
 
     /// The test results of the lap recorded into `lap` so far, measured from all its samples. Forces are kept as a
     /// park keeps them: in metres per second squared, over and under what riders feel at rest.
-    [[nodiscard]] save::model::TestResults lap_results(const LapRecorder& lap);
+    [[nodiscard]] save::model::TestResults lap_results(const LapRecorder* lap);
 
     /// Where `coaster`'s front is drawn `along` (0 to 1) through its last step, between where it began and ended it.
-    [[nodiscard]] f32 between_drives(const Coaster& coaster, f32 along);
+    [[nodiscard]] f32 between_drives(const Coaster* coaster, f32 along);
 
     /// Metres short of a place on the track that a train's front counts as there: so a train held up by the block
     /// ahead right at the station's end has come in, lets its riders off and loads, and a block's end is reached.
     inline constexpr f32 kArrived = 0.01f;
 
     /// The station `coaster`'s train stands at, if it stands at one: 0 at its start, k at the k-th of its stops.
-    [[nodiscard]] std::optional<usize> standing_at(const Coaster& coaster);
+    [[nodiscard]] std::optional<usize> standing_at(const Coaster* coaster);
 
     /// The station `coaster`'s running train is held up in by the train ahead, short of where it stops there, as
     /// standing_at numbers them. Its riders get off there, as they would at its end. Nothing while it moves, or when
     /// held anywhere else.
-    [[nodiscard]] std::optional<usize> held_in_station(const Coaster& coaster);
+    [[nodiscard]] std::optional<usize> held_in_station(const Coaster* coaster);
 
     /// How long a lap of `coaster` takes from a standing start, without stopping on the way, by driving a copy of
     /// it; nothing if the train

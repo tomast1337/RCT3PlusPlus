@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "simulation/import_park.hpp"
 
+#include "core/empty.hpp"
 #include "core/types.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
@@ -25,8 +26,8 @@ TEST_CASE("a show ride's go lasts as long as the tricks of its show")
 {
     simulation::CycleRide ride { .start = { 3 }, .run = { 10 }, .stop = { 2 }, .loops = 4 };
     const save::model::RideShow show { .ride = 1, .tricks = { { .name = "a", .seconds = 5 }, { .name = "b", .seconds = 20 }, { .name = "c", .seconds = 7 } }, .order = { 1, 2, 1, 9 } }; // 9: no such trick
-    simulation::stage_show(ride, show);
-    CHECK(simulation::cycle_seconds(ride) == 47);
+    simulation::stage_show(&ride, &show);
+    CHECK(simulation::cycle_seconds(&ride) == 47);
     CHECK(ride.loops == 1);
 }
 
@@ -73,7 +74,7 @@ TEST_CASE("a stall sells what its items are named, or their kinds are, or its ow
     stall("HotDogStall:sta", "%ME%", 1);
     stall("SouvenirStall:sta", "%ME%", 2);                // Neither: left out
     stall("GenericStall:sta", "%ME%", 3, "RootBeer:cid"); // A custom stall, told by its item's kind
-    CHECK(simulation::import_stalls(world, rides) == 3);
+    CHECK(simulation::import_stalls(&world, &rides) == 3);
     std::vector<simulation::Product> sold;
     for (const auto [e, shop, attraction] : world.registry.view<const simulation::Shop, const simulation::Attraction>().each())
     {
@@ -98,7 +99,7 @@ TEST_CASE("a stall's item is food or drink by what its kind feeds or quenches, w
         s.base.spot = save::model::PlacementSpot { .col = col, .row = 1 };
         s.items.push_back({ .kind_symbol = kind, .price = { 100 }, .name = "%ME%" });
     }
-    REQUIRE(simulation::import_stalls(world, rides, kinds) == 2);
+    REQUIRE(simulation::import_stalls(&world, &rides, &kinds) == 2);
     std::vector<simulation::Product> sold;
     for (const auto [_, shop] : world.registry.view<const simulation::Shop>().each())
         sold.push_back(shop.product);
@@ -118,7 +119,7 @@ TEST_CASE("a stall's food and drink is cold or hot by its name, and plain otherw
         s.base.spot = save::model::PlacementSpot { .col = col, .row = 1 };
         s.items.push_back({ .price = { 100 }, .name = item });
     }
-    REQUIRE(simulation::import_stalls(world, rides) == 4);
+    REQUIRE(simulation::import_stalls(&world, &rides) == 4);
     std::vector<simulation::Serve> served;
     for (const auto [_, shop] : world.registry.view<const simulation::Shop>().each())
         served.push_back(shop.serve);
@@ -139,7 +140,7 @@ TEST_CASE("a stall's ware takes the extras ticked on it or left to the guest, as
     s.base.spot = save::model::PlacementSpot { .col = 0, .row = 1 };
     s.items.push_back({ .kind_symbol = "Burger:cid", .price = { 200 }, .name = "%ME%", .extras = 0b011 }); // Ketchup and cheese ticked
     s.extras = { { .kind_symbol = "ketchup:ced", .level = save::model::StallExtra::kNone }, { .kind_symbol = "Cheese:ced", .level = 4 }, { .kind_symbol = "Onion:ced", .level = save::model::StallExtra::kGuestChoice } };
-    REQUIRE(simulation::import_stalls(world, rides, kinds) == 1);
+    REQUIRE(simulation::import_stalls(&world, &rides, &kinds) == 1);
     const auto& menu = world.registry.get<simulation::Shop>(world.registry.view<simulation::Shop>().front()).menu;
     REQUIRE(menu.size() == 1);
     const simulation::Ware& w = menu.front();
@@ -154,7 +155,7 @@ TEST_CASE("a stall's ware takes the extras ticked on it or left to the guest, as
     CHECK(w.worth[0].value == 200 + cheese);
     CHECK(w.worth[1].value == 240 + cheese);
     CHECK(w.worth[2].value == 170 + cheese);
-    simulation::restock(world, s, { });
+    simulation::restock(&world, &s);
     CHECK(world.registry.get<simulation::Shop>(world.registry.view<simulation::Shop>().front()).menu.front().extras == 0); // Kinds unknown: no extras
 }
 
@@ -183,7 +184,7 @@ TEST_CASE("a ride comes over with its queue line, from the entrance back to the 
     ride.options.min_wait = 10;
     const std::array<std::optional<simulation::RideTiming>, 1> timings { simulation::RideTiming { .seats = 12, .run = 40 } };
 
-    const auto added = simulation::import_rides(world, rides, timings);
+    const auto added = simulation::import_rides(&world, &rides, timings);
     REQUIRE(added.size() == 1);
     const auto e = added[0];
     REQUIRE(world.registry.valid(e));
@@ -224,14 +225,14 @@ TEST_CASE("a ride's door joins only the path on the tile behind it, near its hei
         station.entrance_spot = save::model::PlacementSpot { .col = 2, .row = 2, .direction = facing };
         station.exit_spot = save::model::PlacementSpot { .col = 8, .row = 8, .direction = facing };
         const std::array<std::optional<simulation::RideTiming>, 1> timings { simulation::RideTiming { .seats = 4, .run = 30 } };
-        const auto e = simulation::import_rides(world, rides, timings).front();
+        const auto e = simulation::import_rides(&world, &rides, timings).front();
         REQUIRE(world.registry.valid(e));
         CHECK(world.registry.get<simulation::Attraction>(e).entrance == *world.paths.find({ 2 + bc, 2 + br, 0 }));
         CHECK_FALSE(world.registry.get<simulation::CycleRide>(e).exit.has_value());
 
         // A path laid behind it a level up, as a ramp's middle may lie, joins it.
         const auto behind = world.paths.add({ 8 + bc, 8 + br, 1 });
-        CHECK(simulation::relink_attractions(world, rides) == 1);
+        CHECK(simulation::relink_attractions(&world, &rides) == 1);
         CHECK(world.registry.get<simulation::CycleRide>(e).exit == behind);
     }
 }
@@ -256,11 +257,11 @@ TEST_CASE("a stall joins only the path on the tile in front of it, near its heig
         stall.base.facing = static_cast<u8>((facing + 2) % 4);
         stall.base.spot = save::model::PlacementSpot { .col = 5, .row = 5, .direction = facing };
         stall.items.push_back({ .price = { 100 }, .name = "Cola" });
-        CHECK(simulation::import_stalls(world, rides) == 0);
+        CHECK(simulation::import_stalls(&world, &rides) == 0);
 
         // A path laid in front a level up, as a ramp's middle may lie, joins it.
         const auto front = world.paths.add({ 5 + fc, 5 + fr, 1 });
-        REQUIRE(simulation::import_stalls(world, rides) == 1);
+        REQUIRE(simulation::import_stalls(&world, &rides) == 1);
         CHECK(world.registry.get<simulation::Attraction>(world.registry.view<simulation::Shop>().front()).entrance == front);
     }
 }
@@ -279,9 +280,9 @@ TEST_CASE("a toilet or other facility joins a path on any side of it, near its h
         toilet.kind = save::model::RideKind::Special;
         toilet.base.spot = save::model::PlacementSpot { .col = 5, .row = 5 };
         const auto kind_of = [](const save::model::Ride&) -> std::optional<u32> { return 11; };
-        CHECK(simulation::import_facilities(world, rides, kind_of) == 0);
+        CHECK(simulation::import_facilities(&world, &rides, kind_of) == 0);
         world.paths.add({ 5 + dc, 5 + dr, 0 });
-        CHECK(simulation::import_facilities(world, rides, kind_of) == 1);
+        CHECK(simulation::import_facilities(&world, &rides, kind_of) == 1);
     }
 }
 
@@ -295,20 +296,20 @@ TEST_CASE("a facility follows the paths beside it as they change; one pulled dow
     toilet.base.id = 9;
     toilet.base.spot = save::model::PlacementSpot { .col = 5, .row = 5 };
     const auto kind_of = [](const save::model::Ride&) -> std::optional<u32> { return 11; };
-    REQUIRE(simulation::import_facilities(world, rides, kind_of) == 1);
+    REQUIRE(simulation::import_facilities(&world, &rides, kind_of) == 1);
     const auto e = world.registry.view<simulation::Shop>().front();
     CHECK(world.registry.get<simulation::Attraction>(e).entrance == west);
 
     // Its path taken away and one laid on another side: it serves from that one. A corner path never counts.
     world.paths.remove(west);
     world.paths.add({ 6, 6, 0 });
-    CHECK(simulation::relink_attractions(world, rides) == 0);
+    CHECK(simulation::relink_attractions(&world, &rides) == 0);
     const auto south = world.paths.add({ 5, 6, 0 });
-    CHECK(simulation::relink_attractions(world, rides) == 1);
+    CHECK(simulation::relink_attractions(&world, &rides) == 1);
     CHECK(world.registry.get<simulation::Attraction>(e).entrance == south);
 
     rides.rides.front().base.demolished = true;
-    CHECK(simulation::import_facilities(world, rides, kind_of) == 0);
+    CHECK(simulation::import_facilities(&world, &rides, kind_of) == 0);
 }
 
 TEST_CASE("a path laid to a busy ride's exit lets its riders out at once; its way in waits for the queue")
@@ -323,7 +324,7 @@ TEST_CASE("a path laid to a busy ride's exit lets its riders out at once; its wa
     station.entrance_spot = save::model::PlacementSpot { .col = 1, .row = 1, .direction = 2 }; // Its back to (0, 1)
     station.exit_spot = save::model::PlacementSpot { .col = 3, .row = 1, .direction = 0 };     // Its back to (4, 1)
     const std::array<std::optional<simulation::RideTiming>, 1> timings { simulation::RideTiming { .seats = 4, .run = 30 } };
-    const auto e = simulation::import_rides(world, rides, timings).front();
+    const auto e = simulation::import_rides(&world, &rides, timings).front();
     REQUIRE(world.registry.valid(e));
     auto& cycle = world.registry.get<simulation::CycleRide>(e);
     CHECK_FALSE(cycle.exit.has_value());
@@ -333,12 +334,12 @@ TEST_CASE("a path laid to a busy ride's exit lets its riders out at once; its wa
     world.paths.remove(in);
     const auto again = world.paths.add({ 0, 1, 0 });
     const auto out = world.paths.add({ 4, 1, 0 });
-    CHECK(simulation::relink_attractions(world, rides) == 1);
+    CHECK(simulation::relink_attractions(&world, &rides) == 1);
     CHECK(cycle.exit == out);
     CHECK(world.registry.get<simulation::Attraction>(e).entrance == in);
 
     cycle.queue.clear();
-    CHECK(simulation::relink_attractions(world, rides) == 1);
+    CHECK(simulation::relink_attractions(&world, &rides) == 1);
     CHECK(world.registry.get<simulation::Attraction>(e).entrance == again);
 }
 
@@ -348,12 +349,12 @@ TEST_CASE("a tracked ride leaves the station as its saved operating settings say
     o.wait_for_load = 1;
     o.min_wait.emplace(10);
     o.max_wait = std::nullopt;
-    const simulation::Departure d = simulation::departure_of(o);
+    const simulation::Departure d = simulation::departure_of(&o);
     CHECK(d.wait_for == simulation::LoadWait::ThreeQuarters);
     CHECK(d.min_wait->value == 10);
     CHECK_FALSE(d.max_wait);
     o.wait_for_load = 9;
-    CHECK(simulation::departure_of(o).wait_for == simulation::LoadWait::Any);
+    CHECK(simulation::departure_of(&o).wait_for == simulation::LoadWait::Any);
 }
 
 TEST_CASE("boats for hire carry their riders out and back, though their dock is no circuit")
@@ -367,7 +368,7 @@ TEST_CASE("boats for hire carry their riders out and back, though their dock is 
     ride.mode = save::model::OperatingMode::Boat;
     ride.seats.resize(8); // Four boats of two
     ride.stations.emplace_back().entrance_spot = save::model::PlacementSpot { .col = 4, .row = 0, .direction = 2 };
-    const auto added = simulation::import_rides(world, rides, { });
+    const auto added = simulation::import_rides(&world, &rides, { });
     REQUIRE(world.registry.valid(added[0]));
     const auto& cycle = world.registry.get<simulation::CycleRide>(added[0]);
     CHECK(cycle.capacity == 8);
@@ -392,7 +393,7 @@ TEST_CASE("a coaster tested with no path to its doors runs its train, and takes 
     circuit.height = { 0, 0, 15, 0, 0 };
     circuit.kinds = { simulation::Stretch::Station, simulation::Stretch::Chain, simulation::Stretch::Plain, simulation::Stretch::Plain, simulation::Stretch::Plain };
     const std::array<std::optional<simulation::Coaster>, 1> coasters { circuit };
-    auto added = simulation::import_rides(world, rides, { }, coasters);
+    auto added = simulation::import_rides(&world, &rides, { }, coasters);
     REQUIRE(world.registry.valid(added[0]));
     CHECK_FALSE(world.registry.get<simulation::Attraction>(added[0]).entrance.has_value());
     CHECK(world.registry.get<simulation::Trains>(added[0]).trains.size() == 1);
@@ -403,14 +404,14 @@ TEST_CASE("a coaster tested with no path to its doors runs its train, and takes 
     g.person.id = 1;
     g.person.state = save::model::PersonState::OnRide;
     g.person.state_target.id = 7;
-    const auto guests = simulation::import_guests(world, people);
-    CHECK(simulation::board_saved_riders(world, people, guests, rides, added) == 0);
+    const auto guests = simulation::import_guests(&world, &people);
+    CHECK(simulation::board_saved_riders(&world, &people, guests, &rides, added) == 0);
 
     // Closed, it is left for the paths to reach, as before.
     ride.base.state = save::model::AttractionState::Closed;
     simulation::SimWorld other;
     other.paths.add({ 0, 0, 0 });
-    CHECK(simulation::import_rides(other, rides, { }, coasters)[0] == entt::null);
+    CHECK(simulation::import_rides(&other, &rides, { }, coasters)[0] == entt::null);
 }
 
 TEST_CASE("a coaster with two stations tested before its doors are placed sets off from the first and stops at the other")
@@ -430,7 +431,7 @@ TEST_CASE("a coaster with two stations tested before its doors are placed sets o
     circuit.points = { { 0, 0, 0 }, { 10, 0, 0 }, { 50, 0, 0 }, { 60, 0, 0 }, { 30, 0, 20 } };
     circuit.kinds = { simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Plain };
     const std::array<std::optional<simulation::Coaster>, 1> coasters { circuit };
-    const auto added = simulation::import_rides(world, rides, { }, coasters);
+    const auto added = simulation::import_rides(&world, &rides, { }, coasters);
     REQUIRE(world.registry.valid(added[0]));
     const simulation::Coaster& train = world.registry.get<simulation::Trains>(added[0]).trains.front();
     CHECK(train.start == doctest::Approx(10));
@@ -456,7 +457,7 @@ TEST_CASE("a coaster's second station running round the end of its track stops i
     // The track's first piece is no station, its last is: that station runs on round the end to the first point.
     circuit.kinds = { simulation::Stretch::Plain, simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Plain, simulation::Stretch::Station };
     const std::array<std::optional<simulation::Coaster>, 1> coasters { circuit };
-    const auto added = simulation::import_rides(world, rides, { }, coasters);
+    const auto added = simulation::import_rides(&world, &rides, { }, coasters);
     REQUIRE(world.registry.valid(added[0]));
     const simulation::Coaster& train = world.registry.get<simulation::Trains>(added[0]).trains.front();
     CHECK(train.start == doctest::Approx(40));
@@ -482,7 +483,7 @@ TEST_CASE("a coaster's doors count where they stand, a path to them or not, a st
     circuit.points = { { 0, 0, 0 }, { 10, 0, 0 }, { 50, 0, 0 }, { 60, 0, 0 }, { 30, 0, 20 } };
     circuit.kinds = { simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Plain };
     const std::array<std::optional<simulation::Coaster>, 1> coasters { circuit };
-    const auto added = simulation::import_rides(world, rides, { }, coasters);
+    const auto added = simulation::import_rides(&world, &rides, { }, coasters);
     REQUIRE(world.registry.valid(added[0]));
     const auto& cycle = world.registry.get<simulation::CycleRide>(added[0]);
     CHECK(cycle.entrance_placed);
@@ -508,7 +509,7 @@ TEST_CASE("guests the park had queueing stand in its line in the order it listed
     station.queue_line = 7;
     station.queue = { 3, 1, 99 }; // Front first; 99 is no guest the park has
     const std::array<std::optional<simulation::RideTiming>, 1> timings { simulation::RideTiming { .seats = 2, .run = 40 } };
-    const auto added = simulation::import_rides(world, rides, timings);
+    const auto added = simulation::import_rides(&world, &rides, timings);
     REQUIRE(world.registry.valid(added[0]));
 
     // Guest 1 stands at the back of the line, 2 (listed nowhere) at its front, 3 in its middle.
@@ -522,12 +523,12 @@ TEST_CASE("guests the park had queueing stand in its line in the order it listed
         const glm::vec3 at = world.paths.centre(*world.paths.find({ col, 0, 0 }));
         g.person.position = { at.x, at.y, at.z };
     }
-    const auto guests = simulation::import_guests(world, people);
-    simulation::start_guests(world);
+    const auto guests = simulation::import_guests(&world, &people);
+    simulation::start_guests(&world);
     auto& r = world.registry;
     const auto& cycle = r.get<simulation::CycleRide>(added[0]);
     REQUIRE(cycle.queue == std::vector { guests[1], guests[2], guests[0] }); // By where they stand
-    CHECK(simulation::keep_saved_queue_order(world, people, guests, rides, added) == 2);
+    CHECK(simulation::keep_saved_queue_order(&world, &people, guests, &rides, added) == 2);
     CHECK(cycle.queue == std::vector { guests[2], guests[0], guests[1] });
     for (usize k = 0; k < cycle.queue.size(); ++k)
         CHECK(r.get<simulation::Stride>(cycle.queue[k]).along.value == doctest::Approx(static_cast<f32>(k)));
@@ -544,7 +545,7 @@ TEST_CASE("guests the park had on a ride are put back on it, as many as it seats
     ride.base.id = 42;
     ride.stations.emplace_back().entrance_spot = save::model::PlacementSpot { .col = 4, .row = 0, .direction = 2 };
     const std::array<std::optional<simulation::RideTiming>, 1> timings { simulation::RideTiming { .seats = 2, .run = 40 } };
-    const auto added = simulation::import_rides(world, rides, timings);
+    const auto added = simulation::import_rides(&world, &rides, timings);
     REQUIRE(world.registry.valid(added[0]));
 
     // Three up in the air on the ride, far from any path, and one walking by on the path.
@@ -558,9 +559,9 @@ TEST_CASE("guests the park had on a ride are put back on it, as many as it seats
         g.person.state_target.id = 42;
         g.person.position = k < 3 ? save::model::PeopleVec3 { 40, 12, 40 } : save::model::PeopleVec3 { 2, 0, 0 };
     }
-    const auto guests = simulation::import_guests(world, people);
-    simulation::start_guests(world);
-    CHECK(simulation::board_saved_riders(world, people, guests, rides, added) == 2);
+    const auto guests = simulation::import_guests(&world, &people);
+    simulation::start_guests(&world);
+    CHECK(simulation::board_saved_riders(&world, &people, guests, &rides, added) == 2);
     auto& r = world.registry;
     const auto& cycle = r.get<simulation::CycleRide>(added[0]);
     CHECK(cycle.riders == std::vector { guests[0], guests[1] });
@@ -586,8 +587,8 @@ TEST_CASE("a guest saved off the paths or on a queue no ride owns walks from the
         g.person.state = save::model::PersonState::Swimming;
         g.person.position = { at.x, at.y, at.z };
     }
-    const auto guests = simulation::import_guests(world, people);
-    CHECK(simulation::start_guests(world) == 2);
+    const auto guests = simulation::import_guests(&world, &people);
+    CHECK(simulation::start_guests(&world) == 2);
     for (const entt::entity g : guests)
         CHECK(world.registry.get<simulation::Stride>(g).from == path);
 }
@@ -603,7 +604,7 @@ TEST_CASE("saved litter, bins, benches, signs and staff come over onto the path 
     people.litter.push_back({ .position = { middle.x, 0, middle.z }, .state = save::model::LitterState::Carried });
     people.litter.push_back({ .position = { middle.x, 0, middle.z }, .type = save::model::kFirstDungType }); // The animals'
     people.litter.push_back({ .position = { 50, 0, 50 } });                                                  // Off the paths
-    CHECK(simulation::import_litter(world, people, 124) == 1);
+    CHECK(simulation::import_litter(&world, &people, 124) == 1);
     const auto pieces = world.registry.view<simulation::Litter>();
     REQUIRE(pieces.size() == 1);
     const auto& piece = world.registry.get<simulation::Litter>(pieces.front());
@@ -617,7 +618,7 @@ TEST_CASE("saved litter, bins, benches, signs and staff come over onto the path 
     w.bins.push_back({ .object_ref = 1, .capacity = 0.4f, .contents = 0.03f });
     w.benches = { 2, 4 }; // The second stands off the paths
     w.signs.push_back({ .object_ref = 3 });
-    CHECK(simulation::import_path_items(world, w.objects, w.bins, w.benches, w.signs) == 3);
+    CHECK(simulation::import_path_items(&world, w.objects, w.bins, w.benches, w.signs) == 3);
     const auto bins = world.registry.view<simulation::Bin>();
     REQUIRE(bins.size() == 1);
     CHECK(world.registry.get<simulation::Bin>(bins.front()).capacity == doctest::Approx(40));
@@ -629,7 +630,7 @@ TEST_CASE("saved litter, bins, benches, signs and staff come over onto the path 
     }
     save::model::PlacedObject gone { .id = 5, .col = 2, .row = 1 };
     gone.hidden = true;
-    CHECK(simulation::add_path_item(world, gone, simulation::PathItemKind::Bench) == entt::null);
+    CHECK(simulation::add_path_item(&world, &gone, simulation::PathItemKind::Bench) == entt::null);
 
     people.staff.resize(4);
     people.staff[0].kind = save::model::StaffKind::Handyman;
@@ -641,7 +642,7 @@ TEST_CASE("saved litter, bins, benches, signs and staff come over onto the path 
     people.staff[3].person.position = { 51, 0, 52 };
     people.staff[0].patrol = { .start_col = 2, .start_row = 1, .size_x = 1, .size_y = 2, .start_state = true, .runs = { 1, 1 } };
     people.staff[1].patrol = { .start_col = 2, .start_row = 1, .size_x = 1, .size_y = 2, .start_state = true, .runs = { 1, 5 } }; // Does not fit its box
-    const auto staff = simulation::import_staff(world, people);
+    const auto staff = simulation::import_staff(&world, &people);
     REQUIRE(staff.size() == 4);
     // The saved patrol area comes over; one that does not decode is left out, the whole park theirs.
     CHECK(world.registry.get<simulation::staff::Patrol>(staff[0]).tiles == std::vector<glm::ivec2> { { 2, 1 } });
@@ -666,9 +667,9 @@ TEST_CASE("guests the park had on a bench, at a view, a water cannon or a show g
     save::model::WorldModel w;
     for (u64 id = 1; id <= 3; ++id)
         w.objects.push_back({ .id = id, .col = 2, .row = 1 });
-    const entt::entity bench = simulation::add_path_item(world, w.objects[0], simulation::PathItemKind::Bench);
-    const entt::entity view = simulation::add_path_item(world, w.objects[1], simulation::PathItemKind::PhotoSpot);
-    const entt::entity cannon = simulation::add_path_item(world, w.objects[2], simulation::PathItemKind::WaterCannon);
+    const entt::entity bench = simulation::add_path_item(&world, &w.objects[0], simulation::PathItemKind::Bench);
+    const entt::entity view = simulation::add_path_item(&world, &w.objects[1], simulation::PathItemKind::PhotoSpot);
+    const entt::entity cannon = simulation::add_path_item(&world, &w.objects[2], simulation::PathItemKind::WaterCannon);
     const std::array<save::model::UsePoint, 3> points { { { .id = 101, .object_ref = 1 }, { .id = 102, .object_ref = 2 }, { .id = 103, .object_ref = 3 } } };
 
     save::model::PeopleModel people;
@@ -700,10 +701,10 @@ TEST_CASE("guests the park had on a bench, at a view, a water cannon or a show g
     kinds.items.push_back({ .symbol = "Cup:cid", .empty = true });
     kinds.items.push_back({ .symbol = "Map:cid", .map = true });
 
-    const auto guests = simulation::import_guests(world, people);
-    simulation::start_guests(world);
-    const auto staff = simulation::import_staff(world, people);
-    CHECK(simulation::resume_saved_uses(world, people, guests, staff, points, kinds) == 5);
+    const auto guests = simulation::import_guests(&world, &people);
+    simulation::start_guests(&world);
+    const auto staff = simulation::import_staff(&world, &people);
+    CHECK(simulation::resume_saved_uses(&world, &people, guests, staff, points, &kinds) == 5);
 
     const auto& seated = r.get<simulation::Linger>(guests[0]);
     CHECK(seated.bench == bench);
@@ -739,7 +740,7 @@ TEST_CASE("a guest the park had heading for a bin puts their empties in it, as m
     const glm::vec3 middle = world.paths.centre(tile);
     auto& r = world.registry;
     const save::model::PlacedObject placed { .id = 1, .col = 2, .row = 1 };
-    const entt::entity bin = simulation::add_path_item(world, placed, simulation::PathItemKind::Bin);
+    const entt::entity bin = simulation::add_path_item(&world, &placed, simulation::PathItemKind::Bin);
     r.get<simulation::Bin>(bin) = { .capacity = 2, .contents = 1 };
     const std::array<save::model::UsePoint, 1> points { { { .id = 101, .object_ref = 1 } } };
 
@@ -755,9 +756,9 @@ TEST_CASE("a guest the park had heading for a bin puts their empties in it, as m
     rct3::park::CarriedKinds kinds;
     kinds.items.push_back({ .symbol = "Cup:cid", .empty = true });
 
-    const auto guests = simulation::import_guests(world, people);
-    simulation::start_guests(world);
-    CHECK(simulation::resume_saved_uses(world, people, guests, { }, points, kinds) == 1);
+    const auto guests = simulation::import_guests(&world, &people);
+    simulation::start_guests(&world);
+    CHECK(simulation::resume_saved_uses(&world, &people, guests, { }, points, &kinds) == 1);
     CHECK(r.get<simulation::Bin>(bin).contents == 2);
     // The bin is full with the one in hand; the pocketed one stays.
     const auto& left = r.get<simulation::Carried>(guests[0]);
@@ -777,6 +778,7 @@ TEST_CASE("guests the park had watching a display watch on with what they had se
         save::model::Guest& g = people.guests.emplace_back();
         g.in_park = true;
         g.person.id = people.guests.size();
+        // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): guest states reuse the person state field, past its named values
         g.person.state = static_cast<save::model::PersonState>(save::model::GuestState::WatchingFireworks);
         g.person.state_target.id = display;
         g.person.position = { middle.x, 0, middle.z };
@@ -784,16 +786,16 @@ TEST_CASE("guests the park had watching a display watch on with what they had se
     }
     const std::array<u64, 2> displays { 600, 700 };
 
-    const auto guests = simulation::import_guests(world, people);
-    simulation::start_guests(world);
-    CHECK(simulation::resume_saved_uses(world, people, guests, { }, { }, { }, displays) == 2);
+    const auto guests = simulation::import_guests(&world, &people);
+    simulation::start_guests(&world);
+    CHECK(simulation::resume_saved_uses(&world, &people, guests, { }, { }, &core::kEmpty<park::CarriedKinds>, displays) == 2);
     const auto& watching = r.get<simulation::FireworkWatcher>(guests[0]);
     CHECK(watching.display == 1);
     CHECK(watching.seen == std::array<u16, 3> { 1, 4, 0xffff });
     CHECK(r.get<simulation::Linger>(guests[0]).at == simulation::PathItemKind::Sight);
     // A display the park does not list plays for no one: its watcher is let down once the shows are looked at.
     CHECK(r.get<simulation::FireworkWatcher>(guests[1]).display == displays.size());
-    simulation::watch_fireworks(world);
+    simulation::watch_fireworks(&world);
     CHECK(r.get<simulation::FireworkWatcher>(guests[1]).let_down.has_value());
 }
 
@@ -804,7 +806,7 @@ TEST_CASE("passport stamps, the gift and the park's passport rules come back fro
     auto& r = world.registry;
     save::model::WorldModel w;
     w.objects.push_back({ .id = 1, .col = 2, .row = 1 });
-    const entt::entity post = simulation::add_path_item(world, w.objects[0], simulation::PathItemKind::PassportPost);
+    const entt::entity post = simulation::add_path_item(&world, &w.objects[0], simulation::PathItemKind::PassportPost);
     const std::array<save::model::UsePoint, 1> points { { { .id = 101, .object_ref = 1, .stamp_colour = 7 } } };
 
     save::model::PeopleModel people;
@@ -818,10 +820,10 @@ TEST_CASE("passport stamps, the gift and the park's passport rules come back fro
     rct3::park::CarriedKinds kinds;
     kinds.items.push_back({ .symbol = "Badge:cid", .cost = 150 });
 
-    const auto guests = simulation::import_guests(world, people);
-    simulation::start_guests(world);
-    simulation::resume_saved_uses(world, people, guests, { }, points, kinds);
-    simulation::import_passport_rules(world, people, points, kinds);
+    const auto guests = simulation::import_guests(&world, &people);
+    simulation::start_guests(&world);
+    simulation::resume_saved_uses(&world, &people, guests, { }, points, &kinds);
+    simulation::import_passport_rules(&world, &people, points, &kinds);
 
     CHECK(r.get<simulation::StampColour>(post).value == 7);
     const auto& passport = r.get<simulation::Passport>(guests[0]);
@@ -846,17 +848,18 @@ TEST_CASE("a park that keeps no passport gift gives its cheapest souvenir, and t
     kinds.items.push_back({ .symbol = "Hat:cid", .cost = 300, .worth = { 500, 500, 500 } });
     kinds.items.push_back({ .symbol = "Autograph:cid", .cost = 0 }); // Never sold
     kinds.items.push_back({ .symbol = "Badge:cid", .cost = 150, .worth = { 300, 300, 300 } });
-    const auto gifts = simulation::passport_gifts(kinds);
+    const auto gifts = simulation::passport_gifts(&kinds);
     REQUIRE(gifts.size() == 2);
     CHECK(gifts[0]->symbol == "Hat:cid");
     CHECK(gifts[1]->symbol == "Badge:cid");
 
-    simulation::import_passport_rules(world, { }, { }, kinds);
+    const save::model::PeopleModel people_model;
+    simulation::import_passport_rules(&world, &people_model, { }, &kinds);
     auto& rules = world.registry.ctx().get<simulation::PassportRules>();
     CHECK(rules.stamps_for_gift == simulation::kTuning.surroundings.stamps_for_gift);
     CHECK(rules.gift == "Badge:cid");
     CHECK(rules.gift_cost == units::Money { 150 });
-    simulation::set_passport_gift(rules, "Hat:cid", kinds);
+    simulation::set_passport_gift(&rules, "Hat:cid", &kinds);
     CHECK(rules.gift == "Hat:cid");
     CHECK(rules.gift_cost == units::Money { 300 });
 }
@@ -866,16 +869,16 @@ TEST_CASE("a sight placed beside a path is used from it at once; a bench there i
     simulation::SimWorld world;
     const auto tile = world.paths.add({ 2, 1, 0 });
     const save::model::PlacedObject grass { .id = 1, .col = 3, .row = 1 }; // East of the path, on no path
-    const entt::entity fire = simulation::add_path_item(world, grass, simulation::PathItemKind::Sight);
+    const entt::entity fire = simulation::add_path_item(&world, &grass, simulation::PathItemKind::Sight);
     REQUIRE(fire != entt::null);
     CHECK(world.registry.get<simulation::PathItem>(fire).node == tile);
-    CHECK(simulation::add_path_item(world, grass, simulation::PathItemKind::Bench) == entt::null);
+    CHECK(simulation::add_path_item(&world, &grass, simulation::PathItemKind::Bench) == entt::null);
 }
 
 TEST_CASE("a seller hired with a placed stall stands in their booth, off the paths, paid as new staff are")
 {
     simulation::SimWorld world;
-    const entt::entity seller = simulation::add_vendor(world, { 3, 1, 4 });
+    const entt::entity seller = simulation::add_vendor(&world, { 3, 1, 4 });
     const auto& staff = world.registry.get<simulation::Staff>(seller);
     CHECK(staff.role == simulation::StaffRole::Vendor);
     CHECK(staff.wage.value > 0);
@@ -896,7 +899,7 @@ TEST_CASE("a saved lifeguard sits where the park left them, off the paths, unles
     }
     people.staff[0].work = save::model::LifeGuardWork { .chair = { 7 }, .chair_been_set = true };
     people.staff[1].work = save::model::LifeGuardWork { };
-    const auto staff = simulation::import_staff(world, people);
+    const auto staff = simulation::import_staff(&world, &people);
     REQUIRE(staff[0] != entt::null);
     CHECK(world.registry.get<simulation::Staff>(staff[0]).role == simulation::StaffRole::Other);
     CHECK_FALSE(world.registry.all_of<simulation::Stride>(staff[0]));
@@ -907,7 +910,7 @@ TEST_CASE("a saved lifeguard sits where the park left them, off the paths, unles
 TEST_CASE("a lifeguard come with a placed chair sits in it, unpaid")
 {
     simulation::SimWorld world;
-    const entt::entity guard = simulation::add_lifeguard(world, { 3, 1, 4 }, { 1.5f });
+    const entt::entity guard = simulation::add_lifeguard(&world, { 3, 1, 4 }, { 1.5f });
     const auto& staff = world.registry.get<simulation::Staff>(guard);
     CHECK(staff.role == simulation::StaffRole::Other);
     CHECK(staff.wage.value == 0);
@@ -927,7 +930,7 @@ TEST_CASE("paths laid and taken away come and go from the network; walkers and r
     grid.cells.resize(32);
     save::model::WorldModel model;
     model.terrain = grid;
-    simulation::import_paths(world, model.paths, model.terrain);
+    simulation::import_paths(&world, model.paths, &model.terrain);
     // A row of paths along row 0, and a ride whose entrance at (5, 1) has no path beside it yet.
     std::vector<save::model::PathTile> laid;
     for (i32 c = 0; c <= 3; ++c)
@@ -936,7 +939,7 @@ TEST_CASE("paths laid and taken away come and go from the network; walkers and r
         p.kind = save::model::PathKind::Ground;
         p.col = static_cast<u8>(c);
         p.id = static_cast<u64>(c + 1);
-        CHECK(simulation::add_path(world, p, grid).has_value());
+        CHECK(simulation::add_path(&world, &p, &grid).has_value());
     }
     save::model::RideModel rides;
     save::model::Ride& ride = rides.rides.emplace_back();
@@ -949,21 +952,21 @@ TEST_CASE("paths laid and taken away come and go from the network; walkers and r
     save::model::PathTile stub;
     stub.kind = save::model::PathKind::Ground;
     stub.col = 5;
-    (void)simulation::add_path(world, stub, grid);
-    const auto e = simulation::import_rides(world, rides, timings).front();
+    (void)simulation::add_path(&world, &stub, &grid);
+    const auto e = simulation::import_rides(&world, &rides, timings).front();
     REQUIRE(world.registry.valid(e));
-    simulation::remove_path(world, stub, grid);
+    simulation::remove_path(&world, &stub, &grid);
     save::model::PathTile& joining = laid.emplace_back();
     joining.kind = save::model::PathKind::Ground;
     joining.col = 4;
-    (void)simulation::add_path(world, joining, grid);
+    (void)simulation::add_path(&world, &joining, &grid);
     save::model::PathTile& front = laid.emplace_back();
     front.kind = save::model::PathKind::Ground;
     front.col = 5;
-    (void)simulation::add_path(world, front, grid);
-    CHECK(simulation::relink_attractions(world, rides) == 1);
+    (void)simulation::add_path(&world, &front, &grid);
+    CHECK(simulation::relink_attractions(&world, &rides) == 1);
     CHECK(world.registry.get<simulation::Attraction>(e).entrance == at(5));
-    CHECK(simulation::relink_attractions(world, rides) == 0);
+    CHECK(simulation::relink_attractions(&world, &rides) == 0);
 
     // A guest walking from (1, 0) to (2, 0) on the way to (3, 0); then (2, 0) is taken away.
     auto& r = world.registry;
@@ -974,7 +977,7 @@ TEST_CASE("paths laid and taken away come and go from the network; walkers and r
     const simulation::NodeId middle = at(2);
     const entt::entity litter = r.create();
     r.emplace<simulation::Litter>(litter, simulation::Litter { .node = middle });
-    simulation::remove_path(world, laid[2], grid);
+    simulation::remove_path(&world, &laid[2], &grid);
     CHECK_FALSE(world.paths.find({ 2, 0, 0 }));
     const auto& stride = r.get<simulation::Stride>(walker);
     CHECK(stride.from == at(1));
@@ -996,14 +999,14 @@ TEST_CASE("paths on the ground and the people on them follow the ground when it 
     grid.cells.resize(4);
     save::model::WorldModel model;
     model.terrain = grid;
-    simulation::import_paths(world, model.paths, model.terrain);
+    simulation::import_paths(&world, model.paths, &model.terrain);
     std::vector<save::model::PathTile> laid;
     for (i32 c = 0; c <= 2; ++c)
     {
         save::model::PathTile& p = laid.emplace_back();
         p.kind = save::model::PathKind::Ground;
         p.col = static_cast<u8>(c);
-        (void)simulation::add_path(world, p, grid);
+        (void)simulation::add_path(&world, &p, &grid);
     }
     const auto at = [&](i32 c, i32 level) { return *world.paths.find({ c, 0, level }); };
     auto& r = world.registry;
@@ -1033,7 +1036,7 @@ TEST_CASE("paths on the ground and the people on them follow the ground when it 
     const save::model::TerrainGrid was = grid;
     for (auto& cell : grid.cells)
         cell.corners = { 2.0f, 2.0f, 2.0f, 2.0f };
-    simulation::follow_ground(world, laid, was, grid, { 0, 0 }, { 3, 0 });
+    simulation::follow_ground(&world, laid, &was, &grid, { 0, 0 }, { 3, 0 });
     CHECK_FALSE(world.paths.find({ 1, 0, 0 }));
     const simulation::NodeId raised = at(1, 2);
     CHECK(world.paths.nodes()[raised.value].height == doctest::Approx(2.0f));
@@ -1060,14 +1063,14 @@ TEST_CASE("people on foot whose ground the land tips too steep start sliding dow
     grid.cells.resize(3);
     save::model::WorldModel model;
     model.terrain = grid;
-    simulation::import_paths(world, model.paths, model.terrain);
+    simulation::import_paths(&world, model.paths, &model.terrain);
     std::vector<save::model::PathTile> laid;
     for (i32 c = 0; c <= 2; ++c)
     {
         save::model::PathTile& p = laid.emplace_back();
         p.kind = save::model::PathKind::Ground;
         p.col = static_cast<u8>(c);
-        (void)simulation::add_path(world, p, grid);
+        (void)simulation::add_path(&world, &p, &grid);
     }
     auto& r = world.registry;
     const auto person = [&](i32 col) {
@@ -1088,7 +1091,7 @@ TEST_CASE("people on foot whose ground the land tips too steep start sliding dow
     const save::model::TerrainGrid was = grid;
     grid.cells[1].corners = { 3.0f, 0.0f, 3.0f, 0.0f };
     grid.cells[2].corners = { 0.5f, 0.0f, 0.5f, 0.0f };
-    simulation::follow_ground(world, laid, was, grid, { 0, 0 }, { 2, 0 });
+    simulation::follow_ground(&world, laid, &was, &grid, { 0, 0 }, { 2, 0 });
     REQUIRE(r.all_of<simulation::Dropped>(on_steep));
     CHECK(r.get<simulation::Dropped>(on_steep).sliding);
     CHECK_FALSE(r.all_of<simulation::Dropped>(on_gentle));
@@ -1107,11 +1110,11 @@ TEST_CASE("walkers stand on a ramp's slope and on the ground's own tilt under a 
     grid.cells[1].corners = { 0.0f, 0.0f, 1.0f, 1.0f }; // Tile (1, 0) rises towards higher rows
     save::model::WorldModel model;
     model.terrain = grid;
-    simulation::import_paths(world, model.paths, model.terrain);
+    simulation::import_paths(&world, model.paths, &model.terrain);
     save::model::PathTile ground;
     ground.kind = save::model::PathKind::Ground;
     ground.col = 1;
-    const auto bank = simulation::add_path(world, ground, grid);
+    const auto bank = simulation::add_path(&world, &ground, &grid);
     // A gentle ramp on tile (2, 1), from 2 at its low-column edge up to 3 at its high-column edge.
     save::model::PathTile ramp;
     ramp.kind = save::model::PathKind::Flying;
@@ -1119,7 +1122,7 @@ TEST_CASE("walkers stand on a ramp's slope and on the ground's own tilt under a 
     ramp.row = 1;
     ramp.direction = 1;
     ramp.elevation = save::model::PathElevation { .slope = 4, .quantised_height = 2 };
-    const auto up = simulation::add_path(world, ramp, grid);
+    const auto up = simulation::add_path(&world, &ramp, &grid);
     REQUIRE(bank.has_value());
     REQUIRE(up.has_value());
     CHECK(world.paths.surface(*bank, *bank, { 6.0f, 1.0f }) == doctest::Approx(0.25f));
@@ -1139,13 +1142,13 @@ TEST_CASE("a queue joins the paths beside it only at its open ends, not along it
     grid.cells.resize(16);
     save::model::WorldModel model;
     model.terrain = grid;
-    simulation::import_paths(world, model.paths, model.terrain);
+    simulation::import_paths(&world, model.paths, &model.terrain);
     const auto lay = [&](u8 col, u8 row) {
         save::model::PathTile p;
         p.kind = save::model::PathKind::Ground;
         p.col = col;
         p.row = row;
-        return simulation::add_path(world, p, grid);
+        return simulation::add_path(&world, &p, &grid);
     };
     // A ground queue on (1, 1) running along the columns: its ends face (0, 1) and (2, 1).
     save::model::PathTile q;
@@ -1154,7 +1157,7 @@ TEST_CASE("a queue joins the paths beside it only at its open ends, not along it
     q.row = 1;
     q.elevation = save::model::PathElevation { .slope = save::model::kSlopeOnGround };
     q.queue = save::model::PathQueueInfo { .start_direction = 0, .end_direction = 1 };
-    const auto queue = simulation::add_path(world, q, grid);
+    const auto queue = simulation::add_path(&world, &q, &grid);
     const auto front = lay(0, 1);
     const auto beside = lay(1, 0);
     const auto& next = world.paths.nodes()[queue->value].next;
@@ -1177,7 +1180,7 @@ TEST_CASE("rides whose stations stand side by side on one level are linked, othe
         return std::optional(c);
     };
     const std::array courses { station(0, 0), station(1, 0), station(3, 0), station(1, 5) }; // Beside, apart, above
-    simulation::link_stations(world, rides, courses, grid);
+    simulation::link_stations(&world, rides, courses, &grid);
     REQUIRE(r.all_of<simulation::StationNeighbours>(rides[0]));
     CHECK(r.get<simulation::StationNeighbours>(rides[0]).rides == std::vector { rides[1] });
     CHECK(r.get<simulation::StationNeighbours>(rides[1]).rides == std::vector { rides[0] });
@@ -1201,7 +1204,7 @@ TEST_CASE("a no-entry sign bars the side its front faces; staff are kept off lan
         save::model::PathTile p;
         p.kind = save::model::PathKind::Ground;
         p.col = static_cast<u8>(c);
-        (void)simulation::add_path(world, p, grid);
+        (void)simulation::add_path(&world, &p, &grid);
     }
     const auto at = [&](i32 c) { return *world.paths.find({ c, 0, 0 }); };
     CHECK(world.paths.nodes()[at(4).value].staff_kept_off); // Not the park's
@@ -1209,15 +1212,15 @@ TEST_CASE("a no-entry sign bars the side its front faces; staff are kept off lan
 
     // An entrance two tiles across its own X, turned a quarter so they lie along the row: columns 2 and 3.
     const std::array<save::model::PlacedObject, 2> objects { save::model::PlacedObject { .id = 1, .col = 2, .row = 0, .rotation = 1 }, save::model::PlacedObject { .id = 2, .col = 1, .row = 0 } };
-    REQUIRE(simulation::import_gate(world, objects, [](const save::model::PlacedObject& o) { return o.id == 1 ? std::optional(std::array<i32, 2> { 1, 2 }) : std::nullopt; }) != entt::null);
-    simulation::keep_staff_in(world, grid);
+    REQUIRE(simulation::import_gate(&world, objects, [](const save::model::PlacedObject& o) { return o.id == 1 ? std::optional(std::array<i32, 2> { 1, 2 }) : std::nullopt; }) != entt::null);
+    simulation::keep_staff_in(&world, &grid);
     CHECK(world.paths.nodes()[at(2).value].staff_kept_off);
     CHECK(world.paths.nodes()[at(3).value].staff_kept_off);
     CHECK_FALSE(world.paths.nodes()[at(1).value].staff_kept_off);
 
     // Unturned, a sign's front faces lower columns.
     const std::array<save::model::SignState, 1> signs { save::model::SignState { .object_ref = 2, .kind = 1 } };
-    CHECK(simulation::import_path_items(world, objects, { }, { }, signs) == 1);
+    CHECK(simulation::import_path_items(&world, objects, { }, { }, signs) == 1);
     CHECK(world.paths.nodes()[at(1).value].no_entry == 1U << 2);
     CHECK_FALSE(world.paths.may_step(at(0), at(1), simulation::Walker::Guest));
     CHECK(world.paths.may_step(at(2), at(1), simulation::Walker::Guest));
@@ -1237,10 +1240,10 @@ TEST_CASE("the park's spawn points come over on the path tiles they stand on")
         save::model::PathTile p;
         p.kind = save::model::PathKind::Ground;
         p.col = static_cast<u8>(c);
-        (void)simulation::add_path(world, p, grid);
+        (void)simulation::add_path(&world, &p, &grid);
     }
     const std::array<save::model::PlacedObject, 3> objects { save::model::PlacedObject { .id = 1, .col = 0, .row = 0 }, save::model::PlacedObject { .id = 2, .symbol = "InjectionPoint", .col = 3, .row = 0, .hidden = true }, save::model::PlacedObject { .id = 3, .symbol = "InjectionPoint", .col = 3, .row = 5, .hidden = true } };
-    REQUIRE(simulation::import_gate(world, objects, [](const save::model::PlacedObject& o) { return o.id == 1 ? std::optional(std::array<i32, 2> { 1, 1 }) : std::nullopt; }) != entt::null);
+    REQUIRE(simulation::import_gate(&world, objects, [](const save::model::PlacedObject& o) { return o.id == 1 ? std::optional(std::array<i32, 2> { 1, 1 }) : std::nullopt; }) != entt::null);
     const auto spawns = world.registry.view<const simulation::GuestSpawn>();
     REQUIRE(spawns.size() == 1); // The one off the paths is left out
     CHECK(spawns.get<const simulation::GuestSpawn>(spawns.front()).node == *world.paths.find({ 3, 0, 0 }));
@@ -1266,21 +1269,21 @@ TEST_CASE("a reverse lift hill ride is pulled up its hill backwards, let go, and
     save::model::Ride ride;
     ride.mode = save::model::OperatingMode::ReverseCableLiftHill;
     ride.options.lift_speed = { 4 };
-    const auto c = simulation::coaster_of(course, ride);
+    const auto c = simulation::coaster_of(&course, &ride);
     REQUIRE(c);
     CHECK(c->shuttle == simulation::Shuttle::Back);
     CHECK(c->passes == 2);
     // The cable reaches up till the train's back is at the hill's top piece, no further.
-    CHECK_FALSE(simulation::chain_at(*c, course.distance[1] + c->train_length - 1));
-    CHECK(simulation::chain_at(*c, course.distance[1] + c->train_length + 2));
+    CHECK_FALSE(simulation::chain_at(&*c, course.distance[1] + c->train_length - 1));
+    CHECK(simulation::chain_at(&*c, course.distance[1] + c->train_length + 2));
     simulation::Coaster train = *c;
     train.running = true;
     bool home = false;
     f32 highest = 0;
     for (i32 i = 0; i < 4000 && train.running; ++i)
     {
-        home = simulation::drive(train, 0.05f);
-        highest = std::max(highest, simulation::track_point(train, train.at - train.train_length).y);
+        home = simulation::drive(&train, 0.05f);
+        highest = std::max(highest, simulation::track_point(&train, train.at - train.train_length).y);
     }
     CHECK(home);
     CHECK_FALSE(train.crashed);

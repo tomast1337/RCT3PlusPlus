@@ -56,19 +56,19 @@ namespace rct3::simulation::actions
         park::CampaignOrder order { };
     };
 
-    [[nodiscard]] Outcome check(const World& world, const LoanStep& action);
-    void apply(World& world, const LoanStep& action);
-    [[nodiscard]] Outcome check(const World& world, const SetLoan& action);
-    void apply(World& world, const SetLoan& action);
-    [[nodiscard]] Outcome check(const World& world, const OpenPark& action);
-    void apply(World& world, const OpenPark& action);
-    [[nodiscard]] Outcome check(const World& world, const SetResearchBudget& action);
-    void apply(World& world, const SetResearchBudget& action);
-    [[nodiscard]] Outcome check(const World& world, const FocusResearch& action);
-    void apply(World& world, const FocusResearch& action);
-    [[nodiscard]] Outcome check(const World& world, const SetResearchPriority& action);
-    void apply(World& world, const SetResearchPriority& action);
-    [[nodiscard]] Outcome check(const World& world, const StartCampaign& action);
-    void apply(World& world, const StartCampaign& action);
+    [[nodiscard]] Outcome check(const World* world, LoanStep action);
+    void apply(World* world, LoanStep action);
+    [[nodiscard]] Outcome check(const World* world, SetLoan action);
+    void apply(World* world, SetLoan action);
+    [[nodiscard]] Outcome check(const World* world, OpenPark action);
+    void apply(World* world, OpenPark action);
+    [[nodiscard]] Outcome check(const World* world, SetResearchBudget action);
+    void apply(World* world, SetResearchBudget action);
+    [[nodiscard]] Outcome check(const World* world, FocusResearch action);
+    void apply(World* world, FocusResearch action);
+    [[nodiscard]] Outcome check(const World* world, SetResearchPriority action);
+    void apply(World* world, SetResearchPriority action);
+    [[nodiscard]] Outcome check(const World* world, const StartCampaign* action);
+    void apply(World* world, const StartCampaign* action);
 
 } // namespace rct3::simulation::actions

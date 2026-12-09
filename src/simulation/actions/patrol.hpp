@@ -28,9 +28,9 @@ namespace rct3::simulation::actions
         save::model::PeopleObjectId worker = 0;
     };
 
-    [[nodiscard]] Outcome check(const World& world, const PaintPatrol& action);
-    void apply(World& world, const PaintPatrol& action);
-    [[nodiscard]] Outcome check(const World& world, const CopyPatrol& action);
-    void apply(World& world, const CopyPatrol& action);
+    [[nodiscard]] Outcome check(const World* world, const PaintPatrol* action);
+    void apply(World* world, const PaintPatrol* action);
+    [[nodiscard]] Outcome check(const World* world, CopyPatrol action);
+    void apply(World* world, CopyPatrol action);
 
 } // namespace rct3::simulation::actions

@@ -72,7 +72,7 @@ namespace rct3::scene::park
         void edit(ParkScene* scene, simulation::actions::EditGuest change)
         {
             change.guest = scene->editor.guest;
-            simulation::actions::ask(scene->actions, scene->sim, std::move(change));
+            simulation::actions::ask(&scene->actions, &scene->sim, std::move(change));
         }
 
         /// A level's slider and its hold switch.
@@ -80,13 +80,13 @@ namespace rct3::scene::park
         {
             const entt::registry& r = scene->sim.registry;
             const entt::entity guest = scene->editor.guest;
-            const auto now = simulation::level_of(r, guest, level);
+            const auto now = simulation::level_of(&r, guest, level);
             if (!now)
                 return;
             using simulation::actions::GuestEdit;
             const std::string_view name = simulation::level_name(level);
             ImGui::PushID(static_cast<int>(level)); // c-api
-            bool held = simulation::level_held(r, guest, level);
+            bool held = simulation::level_held(&r, guest, level);
             if (ImGui::Checkbox("hold", &held))
                 edit(scene, { .edit = GuestEdit::Hold, .level = level, .amount = held ? 1 : 0 });
             ImGui::SetItemTooltip("Kept at this level while the park runs on; not saved with the park");
@@ -137,7 +137,7 @@ namespace rct3::scene::park
             {
                 const auto column = static_cast<Column>(sort->Specs[0].ColumnIndex);
                 const bool descending = sort->Specs[0].SortDirection == ImGuiSortDirection_Descending;
-                const auto level = [&](entt::entity e, simulation::GuestLevel l) { return simulation::level_of(r, e, l).value_or(units::Share { }).value; };
+                const auto level = [&](entt::entity e, simulation::GuestLevel l) { return simulation::level_of(&r, e, l).value_or(units::Share { }).value; };
                 const auto less = [&](entt::entity a, entt::entity b) {
                     switch (column)
                     {
@@ -183,7 +183,7 @@ namespace rct3::scene::park
                     for (const auto level : { simulation::GuestLevel::Happiness, simulation::GuestLevel::Energy, simulation::GuestLevel::Nausea, simulation::GuestLevel::Hunger, simulation::GuestLevel::Thirst })
                     {
                         ImGui::TableNextColumn();
-                        ImGui::Text("%3.0f%%", static_cast<f64>(simulation::level_of(r, e, level).value_or(units::Share { }).value) * 100);
+                        ImGui::Text("%3.0f%%", static_cast<f64>(simulation::level_of(&r, e, level).value_or(units::Share { }).value) * 100);
                     }
                     ImGui::TableNextColumn();
                     if (const auto* wallet = r.try_get<simulation::Wallet>(e))
@@ -220,7 +220,7 @@ namespace rct3::scene::park
                     // The simulation's name is saved; the page's is what the game's windows show.
                     edit(scene, { .text = ed.name.data() });
                     if (page != nullptr)
-                        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::ChangeGuest { .guest = page->person.id, .text = ed.name.data() });
+                        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::ChangeGuest { .guest = page->person.id, .text = ed.name.data() });
                 }
                 ImGui::SameLine();
                 if (ImGui::Button("Look at") && r.all_of<simulation::Pose>(guest))
@@ -369,7 +369,7 @@ namespace rct3::scene::park
 
             ImGui::SeparatorText("Live values");
             using simulation::actions::SetParkValues;
-            const auto set = [&](const SetParkValues& values) { simulation::actions::ask(scene->actions, scene->sim, values); };
+            const auto set = [&](const SetParkValues& values) { simulation::actions::ask(&scene->actions, &scene->sim, values); };
             f32 rating = park.rating.value_or(0);
             if (ImGui::SliderFloat("Rating", &rating, 0, 1, "%.3f"))
                 set({ .rating = rating });
@@ -402,7 +402,7 @@ namespace rct3::scene::park
             {
                 ImGui::PushID(static_cast<int>(entt::to_integral(e))); // c-api
                 if (bool closed = gate.closed; ImGui::Checkbox("Gate closed", &closed))
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::CloseGate { .gate = e, .closed = closed });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::CloseGate { .gate = e, .closed = closed });
                 ImGui::PopID();
             }
 
@@ -412,7 +412,7 @@ namespace rct3::scene::park
             ed.groups = std::clamp(ed.groups, 1, 500);
             ImGui::SameLine();
             using simulation::actions::DeveloperTool;
-            const auto use = [&](DeveloperTool tool, i64 amount) { simulation::actions::ask(scene->actions, scene->sim, simulation::actions::UseDeveloperTool { .tool = tool, .amount = amount }); };
+            const auto use = [&](DeveloperTool tool, i64 amount) { simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::UseDeveloperTool { .tool = tool, .amount = amount }); };
             if (ImGui::Button("Let groups in at the gate"))
                 use(DeveloperTool::AdmitParties, ed.groups);
             ImGui::SetItemTooltip("Free of the entrance fee");

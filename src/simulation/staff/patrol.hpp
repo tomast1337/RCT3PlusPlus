@@ -28,7 +28,7 @@ namespace rct3::simulation::staff
         std::vector<glm::ivec2> tiles; ///< (col, row), any level
         u32 zone = 0;                  ///< A shared zone: painting one on it paints all on it; 0 none
 
-        [[nodiscard]] bool covers(const PathTileSpot& at) const
+        [[nodiscard]] bool covers(PathTileSpot at) const
         {
             return std::ranges::contains(tiles, glm::ivec2(at.col, at.row));
         }
@@ -36,19 +36,19 @@ namespace rct3::simulation::staff
 
     /// Path tiles (not queues) that no member of staff in `role` has in their patrol. None when any of them has
     /// no patrol, as they walk the whole park, or when there is no one in the role.
-    [[nodiscard]] usize uncovered_paths(const SimWorld& world, StaffRole role);
+    [[nodiscard]] usize uncovered_paths(const SimWorld* world, StaffRole role);
 
     /// Adds the square of tiles `across` wide round `at` to `staff`'s patrol area, or takes them away, and does
     /// the same to everyone sharing their zone. An area left with no tiles goes: the whole park again.
-    void paint_patrol(entt::registry& r, entt::entity staff, glm::ivec2 at, i32 across, bool add);
+    void paint_patrol(entt::registry* r, entt::entity staff, glm::ivec2 at, i32 across, bool add);
 
     /// Empties `staff`'s patrol area and their zone's: the whole park again. They stay on their zone.
-    void clear_patrol(entt::registry& r, entt::entity staff);
+    void clear_patrol(entt::registry* r, entt::entity staff);
 
     /// Fills the box round `staff`'s patrol area, for them and everyone sharing their zone.
-    void fill_patrol(entt::registry& r, entt::entity staff);
+    void fill_patrol(entt::registry* r, entt::entity staff);
 
     /// Puts `staff` on shared zone `zone` (0 none). Joining a zone others are on takes its tiles.
-    void join_zone(entt::registry& r, entt::entity staff, u32 zone);
+    void join_zone(entt::registry* r, entt::entity staff, u32 zone);
 
 } // namespace rct3::simulation::staff

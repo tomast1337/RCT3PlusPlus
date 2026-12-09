@@ -22,7 +22,7 @@ namespace rct3::scene::park
 
     std::optional<std::string> state_refusal(const ParkScene* scene, rct3::park::AttractionRef ref, save::model::AttractionState state)
     {
-        return simulation::actions::state_refusal(scene->rides, scene->sim, scene->track_rules, scene->courses, scene->pools, scene->building.ride, ref, state);
+        return simulation::actions::state_refusal(&scene->rides, &scene->sim, &scene->track_rules, &scene->courses, &scene->pools, scene->building.ride, ref, state);
     }
 
     std::vector<ui::screens::info::StateChoice> state_choices(const ParkScene* scene, rct3::park::AttractionRef ref)
@@ -60,7 +60,7 @@ namespace rct3::scene::park
         for (auto [e, a, ride] : scene->sim.registry.view<simulation::Attraction, simulation::CycleRide>().each())
             if (a.saved == show->ride)
             {
-                simulation::stage_show(ride, *show);
+                simulation::stage_show(&ride, show);
                 if (centre)
                     scene->sim.registry.emplace_or_replace<simulation::Stage>(e, simulation::Stage { .centre = *centre });
             }

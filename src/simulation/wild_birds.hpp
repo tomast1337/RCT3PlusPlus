@@ -122,15 +122,15 @@ namespace rct3::simulation
 
     /// A flock of `count` ducks coming in from beyond the park for some water, the first the leader. None when the
     /// park has no water. Returns how many.
-    usize add_ducks(SimWorld& world, const BirdGround& ground, usize count);
+    usize add_ducks(SimWorld* world, const BirdGround* ground, usize count);
 
     /// `count` gulls coming in from beyond the park, together. Returns how many.
-    usize add_gulls(SimWorld& world, const BirdGround& ground, usize count);
+    usize add_gulls(SimWorld* world, const BirdGround* ground, usize count);
 
     /// Takes every wild bird out of the park. Returns how many.
-    usize remove_wild_birds(SimWorld& world);
+    usize remove_wild_birds(SimWorld* world);
 
     /// Moves the birds on by `dt`, and lets new ones come when it is time.
-    void step_wild_birds(SimWorld& world, const BirdGround& ground, units::Seconds dt);
+    void step_wild_birds(SimWorld* world, const BirdGround* ground, units::Seconds dt);
 
 } // namespace rct3::simulation

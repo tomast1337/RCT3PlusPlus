@@ -121,7 +121,8 @@ namespace
 TEST_CASE("a prop painted takes the colour in that slot only, and is listed to be drawn again")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { PaintObject { .object = kTree, .slot = 1, .colour = 9 } }));
+    const Action action { PaintObject { .object = kTree, .slot = 1, .colour = 9 } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.object(kTree).colours == std::array { 0, 9, 0 });
     CHECK(p.changed.painted_objects == std::vector { kTree });
 }
@@ -129,41 +130,49 @@ TEST_CASE("a prop painted takes the colour in that slot only, and is listed to b
 TEST_CASE("painting a prop the park has not, or a slot past its three, is refused")
 {
     Park p;
-    CHECK(simulation::actions::apply(p.world, Action { PaintObject { .object = 999, .colour = 9 } }).error() == Refusal::Missing);
-    CHECK(simulation::actions::apply(p.world, Action { PaintObject { .object = kTree, .slot = 3, .colour = 9 } }).error() == Refusal::Missing);
+    const Action action { PaintObject { .object = 999, .colour = 9 } };
+    CHECK(simulation::actions::apply(&p.world, &action).error() == Refusal::Missing);
+    const Action action_2 { PaintObject { .object = kTree, .slot = 3, .colour = 9 } };
+    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
     CHECK(p.changed.painted_objects.empty());
 }
 
 TEST_CASE("an attraction painted paints every object of it and nothing else")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { PaintAttraction { .attraction = kRideId, .slot = 2, .colour = 4 } }));
+    const Action action { PaintAttraction { .attraction = kRideId, .slot = 2, .colour = 4 } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     for (const u64 id : { kRideBuilding, kRidePart, kEntrance, kExit })
         CHECK(p.object(id).colours[2] == 4);
     CHECK(p.object(kTree).colours[2] == 0);
     CHECK(p.changed.painted_objects == std::vector { kRideBuilding, kRidePart, kEntrance, kExit });
-    CHECK(simulation::actions::apply(p.world, Action { PaintAttraction { .attraction = 999, .colour = 4 } }).error() == Refusal::Missing);
+    const Action action_2 { PaintAttraction { .attraction = 999, .colour = 4 } };
+    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
 }
 
 TEST_CASE("a ride's new fence is saved with its colours, and the ride listed for its fence and queues to be built again")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { SetRideFence { .ride = kRideId, .symbol = "Fence", .overlay = "Theme", .colours = { 1, 2, 3 } } }));
+    const Action action { SetRideFence { .ride = kRideId, .symbol = "Fence", .overlay = "Theme", .colours = { 1, 2, 3 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     const save::model::Ride& ride = p.rides.rides.front();
     CHECK(ride.fence_symbol == "Fence");
     CHECK(ride.fence_overlay == "Theme");
     CHECK(ride.fence_colours == save::model::RideColours { 1, 2, 3 });
     CHECK(p.changed.fenced_rides == std::vector { kRideId });
-    CHECK(simulation::actions::apply(p.world, Action { SetRideFence { .ride = 999 } }).error() == Refusal::Missing);
+    const Action action_2 { SetRideFence { .ride = 999 } };
+    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
 }
 
 TEST_CASE("a ride's exits shown as another item leave its entrances as they were")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { SetRideDoors { .ride = kRideId, .exits = true, .symbol = "NewExit", .overlay = "Theme" } }));
+    const Action action { SetRideDoors { .ride = kRideId, .exits = true, .symbol = "NewExit", .overlay = "Theme" } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.object(kExit).symbol == "NewExit");
     CHECK(p.object(kExit).overlay == "Theme");
     CHECK(p.object(kEntrance).symbol == "OldEntrance");
     CHECK(p.changed.redoored_rides == std::vector { kRideId });
-    CHECK(simulation::actions::apply(p.world, Action { SetRideDoors { .ride = kRideId } }).error() == Refusal::Missing);
+    const Action action_2 { SetRideDoors { .ride = kRideId } };
+    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
 }

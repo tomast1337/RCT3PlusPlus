@@ -17,7 +17,8 @@ TEST_CASE("a week's end puts its figures in the week's slot and starts the next"
     park.park.guests_in_park = { .samples = { 90, 80, 70 }, .capacity = 3 };
     park.park.guest_intake = { .samples = { 12, 40 }, .capacity = 3 };
     park.finance.share_price = { .samples = { 5000 }, .capacity = 3 };
-    close_week(park, { .guests = 100, .intake = 30, .income = units::Money { 700 }, .profit = units::Money { 500 } });
+    const WeekFigures week_figures { .guests = 100, .intake = 30, .income = units::Money { 700 }, .profit = units::Money { 500 } };
+    close_week(&park, &week_figures);
     // A level starts the new week where it is. A park file's series keeps its oldest, growing to the weeks a graph
     // keeps.
     CHECK(park.park.guests_in_park.samples == std::vector<f32> { 100, 100, 80, 70 });
@@ -35,7 +36,8 @@ TEST_CASE("a week's end puts its figures in the week's slot and starts the next"
 TEST_CASE("a park without its records starts its graphs as a week ends")
 {
     save::model::ParkModel park;
-    close_week(park, { .guests = 100, .income = units::Money { 50 } });
+    const WeekFigures week_figures { .guests = 100, .income = units::Money { 50 } };
+    close_week(&park, &week_figures);
     CHECK(park.park.guests_in_park.samples == std::vector<f32> { 100, 100 });
     CHECK(park.park.guests_in_park.capacity == kGraphWeeks);
     CHECK(park.finance.income.samples == std::vector<f32> { 0, 50 });
@@ -46,7 +48,8 @@ TEST_CASE("a park without its records starts its graphs as a week ends")
 TEST_CASE("the company is worth its cash less its loan and the park's value")
 {
     save::model::ParkModel park;
-    close_week(park, { .cash_less_loan = units::Money { -2000 }, .park_value = units::Money { 9000 } });
+    const WeekFigures week_figures { .cash_less_loan = units::Money { -2000 }, .park_value = units::Money { 9000 } };
+    close_week(&park, &week_figures);
     CHECK(park.finance.park_value.samples == std::vector<f32> { 9000, 9000 });
     CHECK(park.finance.company_value.samples == std::vector<f32> { 7000, 7000 });
 }

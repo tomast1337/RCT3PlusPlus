@@ -16,7 +16,7 @@ TEST_CASE("in a park with free rides a ride lets everyone on without paying, eve
     const auto ride = park.flat_ride("Spinner", { 4, 0 }, 200, { .capacity = 2, .cycle_seconds = 20, .excitement = 0.6f });
     auto& r = park.world().registry;
     r.ctx().emplace<Draw>(Draw { .free_rides = true });
-    CHECK(ride_price(r, r.get<Attraction>(ride)).value == 0);
+    CHECK(ride_price(&r, &r.get<Attraction>(ride)).value == 0);
     std::vector<entt::entity> guests;
     for (const i64 cash : { 1000, 50 })
     {

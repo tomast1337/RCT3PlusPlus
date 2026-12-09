@@ -11,34 +11,34 @@
 namespace rct3::simulation
 {
 
-    bool edible(const Toy& toy)
+    bool edible(const Toy* toy)
     {
-        return toy.fit.plant_eaters != toy.fit.meat_eaters && !toy.fit.strong;
+        return toy->fit.plant_eaters != toy->fit.meat_eaters && !toy->fit.strong;
     }
 
-    bool suits(const entt::registry& r, entt::entity animal, const Toy& toy)
+    bool suits(const entt::registry* r, entt::entity animal, const Toy* toy)
     {
-        const bool hunts = r.all_of<Hunter>(animal);
-        if ((toy.fit.meat_eaters && !hunts) || (toy.fit.plant_eaters && hunts))
+        const bool hunts = r->all_of<Hunter>(animal);
+        if ((toy->fit.meat_eaters && !hunts) || (toy->fit.plant_eaters && hunts))
             return false;
-        if (!toy.fit.strong)
+        if (!toy->fit.strong)
             return true;
-        const auto* danger = r.try_get<Danger>(animal);
-        const auto* a = r.try_get<Animal>(animal);
+        const auto* danger = r->try_get<Danger>(animal);
+        const auto* a = r->try_get<Animal>(animal);
         return danger != nullptr && a != nullptr && danger->by_age[(a->adult ? 0u : 2u) + (a->male ? 0u : 1u)] >= kToyRates.strong;
     }
 
-    entt::entity add_toy(SimWorld& world, const Toy& toy, glm::vec3 at)
+    entt::entity add_toy(SimWorld* world, const Toy* toy, glm::vec3 at)
     {
-        const entt::entity e = world.registry.create();
-        world.registry.emplace<Toy>(e, toy);
-        world.registry.emplace<Pose>(e, Pose { .position = at, .was = at });
+        const entt::entity e = world->registry.create();
+        world->registry.emplace<Toy>(e, *toy);
+        world->registry.emplace<Pose>(e, Pose { .position = at, .was = at });
         return e;
     }
 
-    void remove_toy(SimWorld& world, entt::entity toy)
+    void remove_toy(SimWorld* world, entt::entity toy)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         const Toy* t = r.valid(toy) ? r.try_get<Toy>(toy) : nullptr;
         if (t == nullptr)
             return;
@@ -50,10 +50,10 @@ namespace rct3::simulation
         r.destroy(toy);
     }
 
-    void step_toys(SimWorld& world, const AnimalGround& ground, units::Seconds dt)
+    void step_toys(SimWorld* world, const AnimalGround* ground, units::Seconds dt)
     {
         const auto& k = kToyRates;
-        auto& r = world.registry;
+        auto& r = world->registry;
         const auto flat = [](glm::vec3 v) { return glm::vec2 { v.x, v.z }; };
         std::vector<entt::entity> worn;
         for (auto [e, toy, pose] : r.view<Toy, Pose>().each())
@@ -63,9 +63,9 @@ namespace rct3::simulation
             if (const f32 speed = glm::length(toy.sliding); speed > 0)
             {
                 const glm::vec2 next = flat(pose.position) + toy.sliding * dt.value;
-                const bool inside = (!ground.enclosure || ground.enclosure(next) == toy.enclosure) && (!ground.walkable || ground.walkable(next));
+                const bool inside = (!ground->enclosure || ground->enclosure(next) == toy.enclosure) && (!ground->walkable || ground->walkable(next));
                 if (inside)
-                    pose.position = { next.x, ground.height ? ground.height(next) : pose.position.y, next.y };
+                    pose.position = { next.x, ground->height ? ground->height(next) : pose.position.y, next.y };
                 toy.sliding = inside ? toy.sliding * std::max(0.0f, 1 - k.drag.value * dt.value / speed) : glm::vec2 { 0.0f };
             }
             Animal* player = r.valid(toy.player) ? r.try_get<Animal>(toy.player) : nullptr;
@@ -79,13 +79,13 @@ namespace rct3::simulation
                 if (toy.call.value > 0 || !toy.enclosure)
                     continue;
                 toy.call = k.calls;
-                if (ground.walkable && !ground.walkable(flat(pose.position)))
+                if (ground->walkable && !ground->walkable(flat(pose.position)))
                     continue;
                 f32 nearest = k.reach.value;
                 for (const auto [a, animal, at] : r.view<const Animal, const Pose>(entt::exclude<Held>).each())
                 {
                     const bool content = std::max({ animal.hunger.value, animal.thirst.value, animal.tiredness.value }) < kAnimalRates.wants.value;
-                    if (const f32 d = glm::distance(flat(at.position), flat(pose.position)); animal.job == AnimalJob::Idle && !animal.escaped && animal.enclosure == toy.enclosure && !animal.due && content && d < nearest && suits(r, a, toy))
+                    if (const f32 d = glm::distance(flat(at.position), flat(pose.position)); animal.job == AnimalJob::Idle && !animal.escaped && animal.enclosure == toy.enclosure && !animal.due && content && d < nearest && suits(&r, a, &toy))
                     {
                         nearest = d;
                         toy.player = a;
@@ -121,7 +121,7 @@ namespace rct3::simulation
                 continue;
             toy.hit = k.hits;
             random::RandomState& dice = r.get<Dice>(toy.player).state;
-            if (edible(toy))
+            if (edible(&toy))
                 player->hunger.value = std::max(0.0f, player->hunger.value - k.bite.value);
             else
             {

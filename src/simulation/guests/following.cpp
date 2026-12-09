@@ -73,7 +73,7 @@ namespace rct3::simulation::guests
                         const f32 until = in_step ? lead.progress.value : 1.0f;
                         if (stride.progress.value >= until)
                             break;
-                        const f32 length = step_length(paths, stride);
+                        const f32 length = step_length(&paths, &stride);
                         const f32 gain = length > 0 ? std::min(left / length, until - stride.progress.value) : until - stride.progress.value;
                         stride.progress.value += gain;
                         left -= gain * length;
@@ -104,7 +104,7 @@ namespace rct3::simulation::guests
                     if (stride.from == stride.to)
                         break;
                 }
-                place(paths, stride, pose);
+                place(&paths, &stride, &pose);
             }
         });
     }

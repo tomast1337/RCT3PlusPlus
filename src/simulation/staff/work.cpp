@@ -33,15 +33,15 @@
 namespace rct3::simulation::staff
 {
 
-    void step_work(SimWorld& world)
+    void step_work(SimWorld* world)
     {
-        entt::registry& r = world.registry;
-        const PathNetwork& paths = world.paths;
+        entt::registry& r = world->registry;
+        const PathNetwork& paths = world->paths;
         constexpr f32 dt = kTickSeconds;
-        const f32 now = static_cast<f32>(world.tick) * kTickSeconds;
-        const Weather weather = weather_in(r);
-        auto& litter_at = world.buffers.litter_at;
-        const auto& items_at = world.buffers.items_at;
+        const f32 now = static_cast<f32>(world->tick) * kTickSeconds;
+        const Weather weather = weather_in(&r);
+        auto& litter_at = world->buffers.litter_at;
+        const auto& items_at = world->buffers.items_at;
         const auto items = [&](NodeId node) -> std::span<const entt::entity> {
             const auto found = items_at.find(node);
             return found != items_at.end() ? std::span<const entt::entity>(found->second) : std::span<const entt::entity> { };
@@ -70,21 +70,21 @@ namespace rct3::simulation::staff
             const auto* duty = r.try_get<KeeperDuty>(e);
             if (staff.role != StaffRole::Vendor && staff.role != StaffRole::Other && duty == nullptr)
                 continue;
-            staff::care_for(staff, duty != nullptr ? duty->job != KeeperJob::Idle && duty->job != KeeperJob::Strolling : guests_near(pose.position), dt);
+            staff::care_for(&staff, duty != nullptr ? duty->job != KeeperJob::Idle && duty->job != KeeperJob::Strolling : guests_near(pose.position), dt);
             if (staff.think.value -= dt; staff.think.value <= 0)
             {
                 staff.think = kTuning.staff.think;
                 if (!r.all_of<Dice>(e))
                     r.emplace<Dice>(e, dice_for(world, e));
-                for (const ThoughtKind kind : staff::staff_thoughts(staff))
+                for (const ThoughtKind kind : staff::staff_thoughts(&staff))
                 {
                     if (kind == ThoughtKind::StaffWantToQuit && duty == nullptr)
                         continue;
-                    think(r, e, kind, entt::null, now);
+                    think(&r, e, kind, entt::null, now);
                     if (kind == ThoughtKind::StaffWantToQuit)
                         r.ctx().emplace<Findings>().found.emplace_back(Finding::WantsToQuit, e);
                 }
-                if (duty != nullptr && staff::quits(staff))
+                if (duty != nullptr && staff::quits(&staff))
                     r.ctx().emplace<Findings>().found.emplace_back(Finding::Quit, e);
             }
         }
@@ -164,7 +164,7 @@ namespace rct3::simulation::staff
                 if (who == free.end())
                 {
                     if (asked && !at.empty() && inspector != inspectors.end())
-                        tell(r, *inspector, zoned_out ? Finding::BadZones : Finding::NoMechanicCanReach, ride, now);
+                        tell(&r, *inspector, zoned_out ? Finding::BadZones : Finding::NoMechanicCanReach, ride, now);
                     return;
                 }
                 r.get<Staff>(*who).ride = ride;
@@ -222,13 +222,13 @@ namespace rct3::simulation::staff
                 auto* lost = r.try_get<Lost>(e);
                 if (lost == nullptr)
                 {
-                    step_out(r, e);
+                    step_out(&r, e);
                     r.emplace<Lost>(e, ticks(kTuning.walking.lost_wait.value));
                 }
                 else if (lost->left == 0 || --lost->left == 0)
                 {
                     r.remove<Lost>(e);
-                    if (const auto node = path_to_rejoin(paths, pose.position))
+                    if (const auto node = path_to_rejoin(&paths, pose.position))
                     {
                         r.remove<Errand, Stride>(e);
                         r.emplace<Dropped>(e, Dropped { .ground = pose.position.y, .node = *node });
@@ -244,21 +244,21 @@ namespace rct3::simulation::staff
             if (staff.ride != entt::null && !r.valid(staff.ride))
                 staff.ride = entt::null;
             // An entertainer is at work while there are guests near to entertain.
-            staff::care_for(staff, staff.role == StaffRole::Entertainer ? guests_near(pose.position) : (staff.busy.value > 0 && staff.job != StaffJob::Rest) || staff.ride != entt::null, dt);
+            staff::care_for(&staff, staff.role == StaffRole::Entertainer ? guests_near(pose.position) : (staff.busy.value > 0 && staff.job != StaffJob::Rest) || staff.ride != entt::null, dt);
             if (staff.think.value -= dt; staff.think.value <= 0)
             {
                 staff.think = kTuning.staff.think;
-                for (const ThoughtKind kind : staff::staff_thoughts(staff))
+                for (const ThoughtKind kind : staff::staff_thoughts(&staff))
                 {
-                    think(r, e, kind, entt::null, now);
+                    think(&r, e, kind, entt::null, now);
                     if (kind == ThoughtKind::StaffWantToQuit)
                         r.ctx().emplace<Findings>().found.emplace_back(Finding::WantsToQuit, e);
                 }
-                if (staff::quits(staff))
+                if (staff::quits(&staff))
                     r.ctx().emplace<Findings>().found.emplace_back(Finding::Quit, e);
             }
             // A lazy one, with nothing to do, stops where they are now and then.
-            if (staff.busy.value == 0 && staff.ride == entt::null && random::chance(&dice.state, staff::rest_chance(staff) * dt))
+            if (staff.busy.value == 0 && staff.ride == entt::null && random::chance(&dice.state, staff::rest_chance(&staff) * dt))
             {
                 staff.busy.value = staff.job_length.value = staff::kRestSeconds;
                 staff.job = StaffJob::Rest;
@@ -299,11 +299,11 @@ namespace rct3::simulation::staff
             f32 left = 0;
             if (stride.from != stride.to)
             {
-                const f32 length = step_length(paths, stride);
+                const f32 length = step_length(&paths, &stride);
                 stride.progress.value += length > 0 ? stride.speed.value * dt / length : 1;
                 if (stride.progress.value < 1)
                 {
-                    place(paths, stride, pose);
+                    place(&paths, &stride, &pose);
                     continue;
                 }
                 left = (stride.progress.value - 1) * length;
@@ -419,7 +419,7 @@ namespace rct3::simulation::staff
                     }
                     const auto most = std::ranges::max_element(wanting, { }, &Wanting::guests);
                     if (static_cast<f32>(most->guests) > kTuning.inspector.crowd.value * static_cast<f32>(guests) && std::ranges::count(wanting, most->guests, &Wanting::guests) == 1)
-                        tell(r, e, most->finding, entt::null, now);
+                        tell(&r, e, most->finding, entt::null, now);
                 }
                 // With the rides, whether many of the attractions that can break are broken down.
                 if (task == kTrackedRidesTask || task == kFlatRidesTask)
@@ -433,7 +433,7 @@ namespace rct3::simulation::staff
                             broken += upkeep.broken ? 1 : 0;
                         }
                     if (broken > 1 && static_cast<f32>(broken) >= kTuning.inspector.breakdowns.value * static_cast<f32>(breakable))
-                        tell(r, e, Finding::Breakdowns, entt::null, now);
+                        tell(&r, e, Finding::Breakdowns, entt::null, now);
                 }
                 bool visiting = false;
                 for (const entt::entity w : task == kStaffTask ? sorted(staff_view) : std::vector<entt::entity> { })
@@ -445,7 +445,7 @@ namespace rct3::simulation::staff
                     auto way = paths.route(at, r.get<Stride>(w).to, Walker::Staff);
                     if (!way)
                     {
-                        tell(r, e, Finding::NoPathToStaff, w, now);
+                        tell(&r, e, Finding::NoPathToStaff, w, now);
                         continue;
                     }
                     rounds->seen.emplace_back(w, units::Seconds { now });
@@ -471,7 +471,7 @@ namespace rct3::simulation::staff
                         for (const auto [m, worker, walk, at_m, _] : staff_view.each())
                             near = near || (worker.role == StaffRole::Mechanic && glm::distance(at_m.position, paths.centre(*attraction.entrance)) <= kTuning.inspector.mechanic_near.value);
                         if (!near)
-                            tell(r, e, Finding::NoMechanic, a, now);
+                            tell(&r, e, Finding::NoMechanic, a, now);
                         continue;
                     }
                     if (!attraction.open)
@@ -480,7 +480,7 @@ namespace rct3::simulation::staff
                     if (task == kVistasTask)
                     {
                         rounds->seen.emplace_back(a, units::Seconds { now });
-                        tell(r, e, Finding::OffTheme, a, now);
+                        tell(&r, e, Finding::OffTheme, a, now);
                         break;
                     }
                     // A lazy river or pool slide has no entrance on the paths: swimmers get on from its pools.
@@ -489,7 +489,7 @@ namespace rct3::simulation::staff
                         if (r.any_of<River, ClimbSlide>(a) || pool_ride_pool(world, a))
                             continue;
                         rounds->seen.emplace_back(a, units::Seconds { now });
-                        tell(r, e, Finding::NoPath, a, now);
+                        tell(&r, e, Finding::NoPath, a, now);
                         continue;
                     }
                     auto way = paths.route(at, *attraction.entrance, Walker::Guest);
@@ -510,11 +510,11 @@ namespace rct3::simulation::staff
                         if (shop->menu.empty())
                             judge(attraction.price, flat(shop->product));
                         for (const Ware& w : shop->menu)
-                            judge(w.price, worth_of(w, flat(w.product), weather.temperature.value));
+                            judge(w.price, worth_of(&w, flat(w.product), weather.temperature.value));
                         if (dear)
-                            tell(r, e, Finding::TooDear, a, now);
+                            tell(&r, e, Finding::TooDear, a, now);
                         if (cheap)
-                            tell(r, e, Finding::TooCheap, a, now);
+                            tell(&r, e, Finding::TooCheap, a, now);
                     }
                     r.emplace_or_replace<Needs>(e);
                     r.emplace_or_replace<Mood>(e);
@@ -523,7 +523,7 @@ namespace rct3::simulation::staff
                     stride.route = std::move(*way);
                     stride.to = at;
                     stride.progress.value = 1;
-                    place(paths, stride, pose);
+                    place(&paths, &stride, &pose);
                     visiting = true;
                     break;
                 }
@@ -547,9 +547,9 @@ namespace rct3::simulation::staff
                 {
                     const Staff& worker = r.get<Staff>(w);
                     if (worker.laziness.value > kTuning.inspector.lazy.value)
-                        tell(r, e, Finding::Lazy, w, now);
+                        tell(&r, e, Finding::Lazy, w, now);
                     if (worker.happiness.value < kTuning.inspector.unhappy.value)
-                        tell(r, e, Finding::Unhappy, w, now);
+                        tell(&r, e, Finding::Unhappy, w, now);
                 }
                 if (!near && there && !watched && stride.route.empty())
                     if (auto way = paths.route(at, r.get<Stride>(w).to, Walker::Staff))
@@ -560,7 +560,7 @@ namespace rct3::simulation::staff
                     stride.to = stride.route.front();
                     stride.route.erase(stride.route.begin());
                     stride.progress.value = 0;
-                    stride.lane_to = new_lane(dice, stride.lane_from);
+                    stride.lane_to = new_lane(&dice, stride.lane_from);
                 }
                 else
                 {
@@ -579,14 +579,14 @@ namespace rct3::simulation::staff
                     stride.to = stride.route.front();
                     stride.route.erase(stride.route.begin());
                     stride.progress.value = 0;
-                    stride.lane_to = new_lane(dice, stride.lane_from);
+                    stride.lane_to = new_lane(&dice, stride.lane_from);
                 }
                 else
                 {
                     if (mending == nullptr || mending->step == MendingStep::Walking)
                     {
                         const bool broken = mending != nullptr ? mending->wear == save::model::FenceWear::Broken : r.get<Upkeep>(staff.ride).broken;
-                        staff.busy.value = staff.job_length.value = (broken ? kTuning.wear.repair.value : kTuning.wear.inspect.value) * staff::work_slowdown(staff);
+                        staff.busy.value = staff.job_length.value = (broken ? kTuning.wear.repair.value : kTuning.wear.inspect.value) * staff::work_slowdown(&staff);
                         staff.job = broken ? StaffJob::Fix : StaffJob::Inspect;
                         if (mending != nullptr)
                             mending->step = MendingStep::Mending;
@@ -597,7 +597,7 @@ namespace rct3::simulation::staff
             }
             else if (const f32 busy = job(); busy > 0)
             {
-                staff.busy.value = staff.job_length.value = busy * staff::work_slowdown(staff);
+                staff.busy.value = staff.job_length.value = busy * staff::work_slowdown(&staff);
                 stride.to = at;
                 stride.progress.value = 1;
             }
@@ -646,14 +646,14 @@ namespace rct3::simulation::staff
                 stride.to = stride.route.front();
                 stride.route.erase(stride.route.begin());
                 stride.progress.value = 0;
-                stride.lane_to = new_lane(dice, stride.lane_from);
+                stride.lane_to = new_lane(&dice, stride.lane_from);
             }
             else if (!inside && back_to(*patrol, at))
             {
                 stride.to = stride.route.front();
                 stride.route.erase(stride.route.begin());
                 stride.progress.value = 0;
-                stride.lane_to = new_lane(dice, stride.lane_from);
+                stride.lane_to = new_lane(&dice, stride.lane_from);
             }
             else
             {
@@ -662,7 +662,7 @@ namespace rct3::simulation::staff
                 // rest of the time staff wander. No way back to a patrol off the paths: wander the park as if
                 // they had none.
                 const Patrol* keep_to = inside ? patrol : nullptr;
-                NodeId next = wander(paths, at, came != at ? std::optional(came) : std::nullopt, dice, Walker::Staff, keep_to);
+                NodeId next = wander(&paths, at, came != at ? std::optional(came) : std::nullopt, &dice, Walker::Staff, keep_to);
                 const auto work_on = [&](NodeId n) { return (sweeps ? litter_on(n) : 0) + (mends ? static_cast<usize>(std::ranges::count_if(items(n), [&](entt::entity i) { return r.get<PathItem>(i).broken; })) : 0); };
                 if (sweeps || mends)
                     for (const std::optional<NodeId> n : paths.nodes()[at.value].next)
@@ -670,18 +670,18 @@ namespace rct3::simulation::staff
                             next = *n;
                 stride.to = next;
                 stride.progress.value = 0;
-                stride.lane_to = next != at ? new_lane(dice, stride.lane_from) : stride.lane_from;
+                stride.lane_to = next != at ? new_lane(&dice, stride.lane_from) : stride.lane_from;
             }
 
             // 9. On into the next step.
-            walk_on(paths, stride, left);
-            place(paths, stride, pose);
+            walk_on(&paths, &stride, left);
+            place(&paths, &stride, &pose);
         }
 
         // 6. They walk after everyone else has turned this tick; those let go face as they are put down.
         for (const entt::entity e : staff_view)
             if (!r.any_of<Held, Dropped>(e))
-                face_moved(staff_view.get<Pose>(e), dt);
+                face_moved(&staff_view.get<Pose>(e), dt);
     }
 
 } // namespace rct3::simulation::staff

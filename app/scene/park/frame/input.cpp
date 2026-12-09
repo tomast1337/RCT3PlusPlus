@@ -232,7 +232,7 @@ namespace rct3::scene::park::frame
                     return (dart.left -= elapsed).value <= 0;
                 fire_park_particles(&scene->particles, "Dust", ray.origin + ray.direction * nearest, glm::vec3(0, 1, 0));
                 if (struck)
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::TranquiliseAnimal { .animal = *struck });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::TranquiliseAnimal { .animal = *struck });
                 return true;
             });
         }
@@ -250,7 +250,7 @@ namespace rct3::scene::park::frame
         for (const ui::PlayCommand c : input->commands)
         {
             if (c == ui::PlayCommand::TogglePause)
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::TogglePause { });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::TogglePause { });
             // The ride camera key leaves, or rides along on the ride whose window is open.
             else if (c == ui::PlayCommand::ToggleRideCamera && scene->riding_along())
                 stop_riding(scene);

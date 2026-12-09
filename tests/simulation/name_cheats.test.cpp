@@ -28,7 +28,7 @@ TEST_CASE("name cheats: every guest on foot jumps for joy, laughs or retches at 
         const auto a = park.guest({ 0, 0 });
         const auto b = park.guest({ 3, 0 });
         auto& r = park.world().registry;
-        CHECK(set_off(park.world(), cheat) == 2);
+        CHECK(set_off(&park.world(), cheat) == 2);
         for (const auto g : { a, b })
         {
             REQUIRE(r.all_of<Gesture>(g));
@@ -47,7 +47,7 @@ TEST_CASE("name cheats: with rides unbreakable a ride worn right down runs on, n
         park.guest({ i % 4, 0 });
     auto& r = park.world().registry;
     r.emplace<Upkeep>(ride, Upkeep { .reliability = { 0 }, .inspect_every = std::nullopt });
-    set_off(park.world(), NameCheat::Unbreakable);
+    set_off(&park.world(), NameCheat::Unbreakable);
     park.run_seconds(600);
     CHECK(r.get<Attraction>(ride).customers > 4);
     CHECK(r.get<Upkeep>(ride).breakdowns == 0);
@@ -63,7 +63,7 @@ TEST_CASE("name cheats: guests try any ride off track, however wild for them; th
         const auto ride = park.flat_ride("Top Spin", { 3, 0 }, 0, { .intensity = 0.9f });
         const auto g = park.guest({ 0, 0 });
         park.world().registry.get<Mood>(g).tolerance.value = 0.1f;
-        set_off(park.world(), cheat);
+        set_off(&park.world(), cheat);
         park.run_seconds(300);
         CHECK((park.world().registry.get<Attraction>(ride).customers > 0) == (cheat == NameCheat::RideAllFlat));
     }
@@ -92,7 +92,7 @@ TEST_CASE("name cheats: a big blast knocks over a guest out of an ordinary one's
         r.get<Attraction>(ride).testing = true;
         const auto near = park.guest({ 0, 0 }, { .nausea = 0.7f }); // Too queasy to queue, so on foot
         if (big)
-            set_off(park.world(), NameCheat::BigBlasts);
+            set_off(&park.world(), NameCheat::BigBlasts);
         REQUIRE(park.run_until([&] { return r.all_of<Wrecks>(ride); }, 30));
         // Twice an ordinary blast's reach away from the wreck till it blows up.
         Wreck& wreck = r.get<Wrecks>(ride).trains[0][0];
@@ -115,7 +115,7 @@ TEST_CASE("name cheats: guests in a hurry walk faster for a while, then at their
         const auto g = park.guest({ 0, 0 });
         auto& r = park.world().registry;
         if (hurry)
-            set_off(park.world(), NameCheat::Hurry);
+            set_off(&park.world(), NameCheat::Hurry);
         f32 total = 0;
         for (i32 i = 0; i < 40; ++i)
         {
@@ -130,7 +130,8 @@ TEST_CASE("name cheats: guests in a hurry walk faster for a while, then at their
     CHECK(rushed > calm * 1.5f);
     CHECK(none == 0);
     CHECK(left == doctest::Approx(kHurry.value - 40 * kTickSeconds));
-    CHECK(current_guest_slowdown(SimWorld { }) == 1);
+    const SimWorld sim_world;
+    CHECK(current_guest_slowdown(&sim_world) == 1);
 }
 
 TEST_CASE("name cheats: nervous guests now and then look round behind them, sure they are watched, for a while")
@@ -139,7 +140,7 @@ TEST_CASE("name cheats: nervous guests now and then look round behind them, sure
     park.path({ 0, 0 }, { 30, 0 });
     const auto g = park.guest({ 0, 0 });
     auto& r = park.world().registry;
-    set_off(park.world(), NameCheat::Nervous);
+    set_off(&park.world(), NameCheat::Nervous);
     bool looked = false;
     for (i32 i = 0; i < 120 && !looked; ++i)
     {
@@ -165,7 +166,7 @@ TEST_CASE("name cheats: guests now and then stop to take a photo, for a while")
     park.path({ 0, 0 }, { 30, 0 });
     const auto g = park.guest({ 0, 0 });
     auto& r = park.world().registry;
-    set_off(park.world(), NameCheat::Photos);
+    set_off(&park.world(), NameCheat::Photos);
     bool snapped = false;
     for (i32 i = 0; i < 120 && !snapped; ++i)
     {
@@ -201,7 +202,7 @@ TEST_CASE("name cheats: a name the game knows but rct3++ has no system for says 
         Sandbox park;
         park.path({ 0, 0 }, { 4, 0 });
         const auto g = park.guest({ 0, 0 });
-        CHECK(set_off(park.world(), cheat) == 0);
+        CHECK(set_off(&park.world(), cheat) == 0);
         const NameCheats& on = park.world().cheats;
         CHECK_FALSE((on.unbreakable || on.ride_all_flat || on.ride_all_tracked || on.big_blasts));
         CHECK(on.hurry.value == 0);

@@ -62,7 +62,7 @@ namespace rct3::simulation
         return e;
     }
 
-    entt::entity Sandbox::flat_ride(std::string name, glm::ivec2 entrance, i64 price, const RideSetup& setup, i32 level)
+    entt::entity Sandbox::flat_ride(std::string name, glm::ivec2 entrance, i64 price, RideSetup setup, i32 level)
     {
         auto& r = world_.registry;
         const entt::entity e = r.create();
@@ -88,7 +88,7 @@ namespace rct3::simulation
     {
         const entt::entity e = world_.registry.create();
         world_.registry.emplace<Staff>(e, role);
-        start_walking(world_, e, node(at, level));
+        start_walking(&world_, e, node(at, level));
         return e;
     }
 
@@ -99,7 +99,7 @@ namespace rct3::simulation
         return *this;
     }
 
-    entt::entity Sandbox::guest(glm::ivec2 at, const GuestSetup& setup, i32 level)
+    entt::entity Sandbox::guest(glm::ivec2 at, GuestSetup setup, i32 level)
     {
         auto& r = world_.registry;
         const NodeId n = node(at, level);
@@ -109,28 +109,28 @@ namespace rct3::simulation
         r.emplace<Needs>(e, setup.hunger, setup.thirst, setup.bladder, setup.swim);
         r.emplace<Mood>(e, setup.happiness, setup.energy, setup.nausea);
         r.emplace<Wallet>(e, setup.cash, setup.bank);
-        start_walking(world_, e, n);
+        start_walking(&world_, e, n);
         return e;
     }
 
-    entt::entity Sandbox::party(const std::vector<entt::entity>& members)
+    entt::entity Sandbox::party(const std::vector<entt::entity>* members)
     {
         auto& r = world_.registry;
         const entt::entity e = r.create();
-        for (const entt::entity m : members)
+        for (const entt::entity m : *members)
         {
             r.emplace<Member>(m, e);
-            if (m != members.front())
+            if (m != members->front())
                 r.get<Errand>(m) = { ErrandKind::Following, entt::null, 0 };
         }
-        r.emplace<Party>(e, members.front(), members);
+        r.emplace<Party>(e, members->front(), *members);
         return e;
     }
 
     void Sandbox::run(u32 count)
     {
         for (u32 i = 0; i < count; ++i)
-            step(world_, core::maybe(workers_.get()));
+            step(&world_, core::maybe(workers_.get()));
     }
 
     void Sandbox::run_seconds(f32 seconds)
@@ -144,7 +144,7 @@ namespace rct3::simulation
         {
             if (done())
                 return true;
-            step(world_, core::maybe(workers_.get()));
+            step(&world_, core::maybe(workers_.get()));
         }
         return done();
     }

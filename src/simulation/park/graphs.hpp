@@ -39,6 +39,6 @@ namespace rct3::simulation::park
     /// Ends the week in `park`'s graphs with `figures`, starting any series it has none of. The company is worth
     /// its cash less its loan and the park's value. Share price, which the simulation does not work out, carries on
     /// as it was.
-    void close_week(save::model::ParkModel& park, const WeekFigures& figures);
+    void close_week(save::model::ParkModel* park, const WeekFigures* figures);
 
 } // namespace rct3::simulation::park

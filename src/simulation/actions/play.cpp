@@ -4,34 +4,34 @@
 namespace rct3::simulation::actions
 {
 
-    Outcome check(const World&, const SetSpeed&)
+    Outcome check(const World*, SetSpeed)
     {
         return Checked { };
     }
 
-    void apply(World& world, const SetSpeed& action)
+    void apply(World* world, SetSpeed action)
     {
-        world.park.speed = action.speed;
+        world->park.speed = action.speed;
     }
 
-    Outcome check(const World&, const TogglePause&)
+    Outcome check(const World*, TogglePause)
     {
         return Checked { };
     }
 
-    void apply(World& world, const TogglePause&)
+    void apply(World* world, TogglePause)
     {
-        world.park.speed = pause_toggled(world.park.speed);
+        world->park.speed = pause_toggled(world->park.speed);
     }
 
-    Outcome check(const World&, const SetDayMode&)
+    Outcome check(const World*, SetDayMode)
     {
         return Checked { };
     }
 
-    void apply(World& world, const SetDayMode& action)
+    void apply(World* world, SetDayMode action)
     {
-        change_mode(world.day_clock, action.mode);
+        change_mode(&world->day_clock, action.mode);
     }
 
 } // namespace rct3::simulation::actions

@@ -143,7 +143,8 @@ namespace
 TEST_CASE("a ride given more trains runs as many as its course takes, each with the cars its station takes")
 {
     Park p;
-    REQUIRE(simulation::actions::apply(p.world, Action { SetTrains { .ride = kRideId, .trains = 3, .cars = 6 } }));
+    const Action action { SetTrains { .ride = kRideId, .trains = 3, .cars = 6 } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     const save::model::Ride& ride = p.rides.rides.front();
     // Four cars (3 + 2 + 2 + 2) fill 9 of the 10 m station.
     CHECK(ride.cars_per_train == 4);
@@ -159,7 +160,8 @@ TEST_CASE("a ride given more trains runs as many as its course takes, each with 
 
     SUBCASE("below one car, as many as its kind usually has")
     {
-        REQUIRE(simulation::actions::apply(p.world, Action { SetTrains { .ride = kRideId, .trains = 1, .cars = 0 } }));
+        const Action action_2 { SetTrains { .ride = kRideId, .trains = 1, .cars = 0 } };
+        REQUIRE(simulation::actions::apply(&p.world, &action_2));
         CHECK(ride.cars_per_train == 4);
         CHECK(ride.train_count == 1);
     }
@@ -169,7 +171,8 @@ TEST_CASE("a ride given another kind of train runs one of it, as long as that ki
 {
     Park p;
     p.train_kinds[kRide] = invented_kind("Other", 2);
-    REQUIRE(simulation::actions::apply(p.world, Action { SetCarKind { .ride = kRideId, .train = "Other" } }));
+    const Action action { SetCarKind { .ride = kRideId, .train = "Other" } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
     const save::model::Ride& ride = p.rides.rides.front();
     REQUIRE(ride.trains.size() == 1);
     CHECK(ride.trains.front().symbol == "Other:rit");
@@ -187,18 +190,23 @@ TEST_CASE("trains are not changed while riders are aboard, nor to a kind not loa
     SUBCASE("riders aboard")
     {
         p.sandbox.world().registry.get<simulation::Trains>(p.ride).riders.front().push_back(p.sandbox.world().registry.create());
-        CHECK(simulation::actions::apply(p.world, Action { SetTrains { .ride = kRideId, .trains = 2, .cars = 3 } }).error() == Refusal::Forbidden);
-        CHECK(simulation::actions::apply(p.world, Action { SetCarKind { .ride = kRideId, .train = "Invented" } }).error() == Refusal::Forbidden);
+        const Action action { SetTrains { .ride = kRideId, .trains = 2, .cars = 3 } };
+        CHECK(simulation::actions::apply(&p.world, &action).error() == Refusal::Forbidden);
+        const Action action_2 { SetCarKind { .ride = kRideId, .train = "Invented" } };
+        CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Forbidden);
     }
     SUBCASE("a kind other than the one loaded")
     {
-        CHECK(simulation::actions::apply(p.world, Action { SetCarKind { .ride = kRideId, .train = "Other" } }).error() == Refusal::Missing);
+        const Action action_3 { SetCarKind { .ride = kRideId, .train = "Other" } };
+        CHECK(simulation::actions::apply(&p.world, &action_3).error() == Refusal::Missing);
         p.train_kinds[kRide] = invented_kind("Other", 2);
-        CHECK(simulation::actions::apply(p.world, Action { SetTrains { .ride = kRideId, .trains = 2, .cars = 3 } }).error() == Refusal::Missing);
+        const Action action_4 { SetTrains { .ride = kRideId, .trains = 2, .cars = 3 } };
+        CHECK(simulation::actions::apply(&p.world, &action_4).error() == Refusal::Missing);
     }
     SUBCASE("a ride the park does not have")
     {
-        CHECK(simulation::actions::apply(p.world, Action { SetTrains { .ride = kRideId + 1, .trains = 2, .cars = 3 } }).error() == Refusal::Missing);
+        const Action action_5 { SetTrains { .ride = kRideId + 1, .trains = 2, .cars = 3 } };
+        CHECK(simulation::actions::apply(&p.world, &action_5).error() == Refusal::Missing);
     }
     CHECK(p.rides.rides.front().trains.size() == before.trains.size());
     CHECK(p.rides.rides.front().trains.front().symbol == before.trains.front().symbol);

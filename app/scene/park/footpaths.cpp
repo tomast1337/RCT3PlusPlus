@@ -487,17 +487,19 @@ namespace rct3::scene::park
         /// rides find their way in.
         void sim_paths(ParkScene* scene, std::span<const save::model::PathTile> laid, std::span<const save::model::PathTile> gone)
         {
-            simulation::change_paths(scene->sim, laid, gone, scene->grid, scene->rides, scene->pools, scene->scenery_pool_extras, scene->footpaths.water.bodies, track::boat_obstacles(scene));
+            const auto solid_tiles_2 = track::boat_obstacles(scene);
+            simulation::change_paths(&scene->sim, laid, gone, &scene->grid, &scene->rides, &scene->pools, scene->scenery_pool_extras, scene->footpaths.water.bodies, &solid_tiles_2);
         }
 
         /// Asks for `action`, the panel telling at once when the park cannot pay for it; once applied it shows
         /// (show_changed_paths).
         void ask_paths(ParkScene* scene, const ui::InterfaceAssets* assets, simulation::actions::Action action)
         {
-            const simulation::actions::Outcome checked = simulation::actions::check(action_world(scene), action);
+            const auto world = action_world(scene);
+            const simulation::actions::Outcome checked = simulation::actions::check(&world, &action);
             if (!checked && checked.error() == simulation::actions::Refusal::CannotAfford)
                 scene->footpaths.notice = std::u16string(assets->strings->get(kNoMoney));
-            simulation::actions::ask(scene->actions, scene->sim, std::move(action));
+            simulation::actions::ask(&scene->actions, &scene->sim, std::move(action));
         }
 
         /// Lays the paths of the stroke just ended.
@@ -547,7 +549,7 @@ namespace rct3::scene::park
             // The last stroke or route may be part of it.
             scene->footpaths.stroke.clear();
             scene->footpaths.route_laid = 0;
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::RemovePaths { .paths = { ids.begin(), ids.end() } });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::RemovePaths { .paths = { ids.begin(), ids.end() } });
         }
 
         std::u16string problem_text(const ui::InterfaceAssets* assets, rct3::park::LayProblem problem)
@@ -770,7 +772,7 @@ namespace rct3::scene::park
                         if (const auto laid = rct3::park::step_back(&f.builder))
                             ids.push_back(*laid);
                 if (!ids.empty())
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::RemovePaths { .paths = std::move(ids) });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::RemovePaths { .paths = std::move(ids) });
             }
             f.dirty = true;
         }

@@ -55,7 +55,8 @@ TEST_CASE("in the dark a family heads for the gate and goes home, together")
     const auto parent = park.guest({ 5, 0 });
     const auto child = park.guest({ 5, 0 });
     r.get<Visitor>(child).age = AgeGroup::Child;
-    park.party({ parent, child });
+    const auto vector_2 = std::vector<entt::entity> { parent, child };
+    park.party(&vector_2);
     CHECK(park.run_until([&] { return r.all_of<Left>(parent); }, 3600));
     CHECK(r.all_of<Left>(child));
     CHECK_FALSE(r.all_of<Errand>(child));
@@ -70,7 +71,8 @@ TEST_CASE("a party member held up as the others walk out of the gate stays on al
     r.ctx().emplace<Daylight>(Daylight { 22.0f / 24 });
     const auto parent = park.guest({ 5, 0 });
     const auto child = park.guest({ 5, 0 });
-    park.party({ parent, child });
+    const auto vector_2 = std::vector<entt::entity> { parent, child };
+    park.party(&vector_2);
     // The child stops following just as the parent heads out, as one back from a fall would.
     CHECK(park.run_until(
         [&] {

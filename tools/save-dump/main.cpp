@@ -551,7 +551,7 @@ int main(int argc, char** argv)
             out.info("  clock      time {:g} year {:d} month {:d} week {:d}", static_cast<f64>(m.clock.time), static_cast<i64>(date.year), date.month, date.week);
             out.info("  finance    cash {:d} loan {:d}/{:d} ledger periods {:d} sum0 {:d}", m.finance.cash, m.finance.loan, m.finance.max_loan, m.finance.ledger.size(), static_cast<i64>(m.finance.ledger.empty() ? 0 : m.finance.ledger.front().raw_sum()));
             if (const auto rides = rct3::save::model::load_rides(&*file, &index))
-                out.info("  value      saved {:.0f} ours {:d}", static_cast<f64>(m.finance.park_value.latest().value_or(-1.0f)), rct3::simulation::park::park_value(static_cast<i32>(m.park.guests_in_park.latest().value_or(0.0f)), *rides).value);
+                out.info("  value      saved {:.0f} ours {:d}", static_cast<f64>(m.finance.park_value.latest().value_or(-1.0f)), rct3::simulation::park::park_value(static_cast<i32>(m.park.guests_in_park.latest().value_or(0.0f)), &*rides).value);
             out.info(
                 "  scenario   objectives {:d} conditions {:d} challenges {:d} categories {:d} messages {:d}/{:d}"
                 " particles {:d}",
@@ -596,10 +596,10 @@ int main(int argc, char** argv)
             const auto ride_model = load_rides(&*file, &index);
             if (!park || !people || !ride_model || !park->park.rating())
                 continue;
-            auto input = rct3::simulation::park::rating_input(*people, *ride_model, park->awards, park->clock.time);
+            auto input = rct3::simulation::park::rating_input(&*people, &*ride_model, &park->awards, park->clock.time);
             input.guests = static_cast<i32>(park->park.guests_in_park.latest().value_or(0.0f));
             input.harder = park->park.flags.has(ParkFlag::HarderRating);
-            const auto p = rct3::simulation::park::rate_park(input);
+            const auto p = rct3::simulation::park::rate_park(&input);
             const f32 saved = *park->park.rating();
             error_sum += std::abs(static_cast<f64>(p.total) - static_cast<f64>(saved));
             ++compared;

@@ -68,7 +68,7 @@ namespace rct3::scene
 
     u64 last_id(const park::ParkScene* scene)
     {
-        return simulation::actions::last_object_id(scene->objects, scene->rides);
+        return simulation::actions::last_object_id(scene->objects, &scene->rides);
     }
 
     std::optional<save::model::Tile> ground_tile(const park::ParkScene* scene, ui::Point at, ui::Point size)
@@ -207,7 +207,7 @@ namespace rct3::scene
             // station already, and its guests find the doors from the paths.
             if (i < scene->ride_entities.size() && scene->ride_entities[i] != entt::null)
             {
-                (void)simulation::relink_attractions(scene->sim, scene->rides);
+                (void)simulation::relink_attractions(&scene->sim, &scene->rides);
                 return true;
             }
             // A tracked ride runs its train round the course it was built with. Trains made here stand at its
@@ -215,31 +215,31 @@ namespace rct3::scene
             const auto& course = i < scene->courses.size() ? scene->courses[i] : std::nullopt;
             // An unfinished track waits while the panel builds it: a test of it runs a ghost till then.
             if (scene->building.ride == index && course && !course->closed)
-                if (const auto runs = simulation::coaster_of(*course, ride); runs && runs->shuttle == simulation::Shuttle::None)
+                if (const auto runs = simulation::coaster_of(&*course, &ride); runs && runs->shuttle == simulation::Shuttle::None)
                     return false;
             track::stand_trains(scene, index);
-            const std::array coaster { course ? simulation::coaster_of(*course, ride) : std::nullopt };
+            const std::array coaster { course ? simulation::coaster_of(&*course, &ride) : std::nullopt };
             save::model::RideModel one;
             one.rides.push_back(ride);
-            const auto timings = simulation::flat_ride_timings(one, scene->objects, [&](const save::model::PlacedObject& o) -> const rct3::park::object::ObjectModel* {
+            const auto timings = simulation::flat_ride_timings(&one, scene->objects, [&](const save::model::PlacedObject& o) -> const rct3::park::object::ObjectModel* {
                 const auto found = scene->models.find(rct3::park::object::model_ref(&o));
                 return found != scene->models.end() ? &found->second : nullptr;
             });
-            auto added = simulation::import_rides(scene->sim, one, timings, coaster);
+            auto added = simulation::import_rides(&scene->sim, &one, timings, coaster);
             if (!added.empty() && added.front() == entt::null && course)
-                added.front() = simulation::import_climb_slide(scene->sim, ride, *course);
+                added.front() = simulation::import_climb_slide(&scene->sim, &ride, &*course);
             if (!added.empty() && added.front() == entt::null && course)
-                added.front() = simulation::import_walk_through(scene->sim, ride, *course, assets->install ? simulation::ride_guests(one, [&](std::string_view path) { return assets->install->find(path); }).front() : std::nullopt);
+                added.front() = simulation::import_walk_through(&scene->sim, &ride, &*course, assets->install ? simulation::ride_guests(&one, [&](std::string_view path) { return assets->install->find(path); }).front() : std::nullopt);
             if (added.empty() || added.front() == entt::null)
                 return false;
             scene->ride_entities.resize(scene->rides.rides.size(), entt::null);
             scene->ride_entities[i] = added.front();
             if (auto* cycle = scene->sim.registry.try_get<simulation::CycleRide>(added.front()); cycle != nullptr && i < scene->track_rules.size())
                 cycle->untested = rct3::park::track::awaits_first_lap(&scene->track_rules[i], &ride);
-            if (const auto seating = assets->install ? simulation::ride_seatings(one, [&](std::string_view path) { return assets->install->find(path); }).front() : std::nullopt)
+            if (const auto seating = assets->install ? simulation::ride_seatings(&one, [&](std::string_view path) { return assets->install->find(path); }).front() : std::nullopt)
                 scene->ride_seatings[added.front()] = static_cast<u8>(*seating);
             if (assets->install)
-                simulation::bar_children(scene->sim, added, simulation::ride_flags(one, [&](std::string_view path) { return assets->install->find(path); }));
+                simulation::bar_children(&scene->sim, added, simulation::ride_flags(&one, [&](std::string_view path) { return assets->install->find(path); }));
             if (const auto show = std::ranges::find(scene->shows, ride.base.id, &save::model::RideShow::ride); show != scene->shows.end())
                 park::stage_show(scene, &*show);
             park::seat_flat_ride(device, scene, index);
@@ -256,7 +256,7 @@ namespace rct3::scene
                 return true;
             save::model::RideModel one;
             one.stalls.push_back(scene->rides.stalls[i]);
-            return simulation::import_stalls(scene->sim, one, scene->carried) > 0;
+            return simulation::import_stalls(&scene->sim, &one, &scene->carried) > 0;
         });
         // A facility serves from a path on any side.
         std::erase_if(p.unjoined_facilities, [&](const std::pair<save::model::RideIndex, u32>& f) {
@@ -264,7 +264,7 @@ namespace rct3::scene
                 return true;
             save::model::RideModel one;
             one.rides.push_back(scene->rides.rides[f.first.value]);
-            return simulation::import_facilities(scene->sim, one, [&](const save::model::Ride&) { return std::optional(f.second); }) > 0;
+            return simulation::import_facilities(&scene->sim, &one, [&](const save::model::Ride&) { return std::optional(f.second); }) > 0;
         });
     }
 
@@ -432,7 +432,7 @@ namespace rct3::scene
                     // What was moved or pulled down since is left as it is.
                     RidePlacing::Placed last = std::move(p.placed_scenery.back());
                     p.placed_scenery.pop_back();
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::TakeBackScenery { .objects = std::move(last.ids) });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::TakeBackScenery { .objects = std::move(last.ids) });
                 }
             }
         }
@@ -545,7 +545,7 @@ namespace rct3::scene
                 {
                     const auto [motion, time] = rct3::park::flat_ride_motion(model.animation_seconds, 0, 0, false, scene->clock);
                     const std::vector<glm::mat4> moves = rct3::park::bone_moves(&*model.rig, motion, time);
-                    const glm::mat4 placed = rct3::park::object::placed_transform(&alone, &model, &scene->grid, scene->fitted);
+                    const glm::mat4 placed = rct3::park::object::placed_transform(&alone, &model, &scene->grid, &scene->fitted);
                     std::vector<glm::mat4> places(p.preview_bones.size(), placed);
                     for (usize k = 0; k < places.size(); ++k)
                         if (static_cast<usize>(p.preview_bones[k]) < moves.size())
@@ -625,7 +625,7 @@ namespace rct3::scene
                 const std::vector<save::model::PlacedObject> run = std::move(p.drag->fitting);
                 p.drag.reset();
                 if (run.size() >= 2)
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PlaceScenery { .objects = run });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = run });
                 end_stroke();
                 p.ghost_mesh = { };
                 return;
@@ -758,7 +758,7 @@ namespace rct3::scene
                     o.base_height = ground.height;
                     o.height_offset = 0;
                     if (fits(o))
-                        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PlaceScenery { .objects = { o } });
+                        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = { o } });
                 }
                 p.ghost_mesh = { };
                 return;
@@ -882,14 +882,14 @@ namespace rct3::scene
                 park::change_object(device, scene, save::model::PlacedObjectIndex { static_cast<usize>(o - scene->objects.begin()) }, [](save::model::PlacedObject&) { });
         // New doors are placed again, and the fence round them, painted as it is.
         for (const save::model::ObjectId id : changed.redoored_rides)
-            if (const auto ride = simulation::actions::ride_of(scene->rides, id))
+            if (const auto ride = simulation::actions::ride_of(&scene->rides, id))
             {
                 objects_changed(scene);
                 fence_ride(scene, assets, &*ride);
             }
         // A new fence stands round the ride and rails its queues.
         for (const save::model::ObjectId id : changed.fenced_rides)
-            if (const auto ride = simulation::actions::ride_of(scene->rides, id))
+            if (const auto ride = simulation::actions::ride_of(&scene->rides, id))
             {
                 wait_for_build(scene);
                 fence_ride(scene, assets, &*ride);
@@ -961,7 +961,7 @@ namespace rct3::scene
             // The woods beyond the edge grow with the park's: a tree planted near it seeds some there.
             if (item && scene->off_map_stream && rct3::park::is_plant(&placed, &scene->models))
             {
-                const auto land_rings_2 = rct3::park::land_rings(&scene->grid, scene->footpaths.water);
+                const auto land_rings_2 = rct3::park::land_rings(&scene->grid, &scene->footpaths.water);
                 std::vector<save::model::PlacedObject> trees = rct3::park::off_map_trees(scene->objects, from->value, &scene->models, &scene->grid, &land_rings_2, &*scene->off_map_stream);
                 if (!trees.empty())
                 {
@@ -1006,14 +1006,14 @@ namespace rct3::scene
                 track::show_new_tracked_ride(scene, assets, built.attraction);
                 continue;
             }
-            const auto stall = built.kind == Kind::Stall ? simulation::actions::stall_of(scene->rides, built.attraction) : std::nullopt;
-            const auto ride = built.kind == Kind::Stall ? std::nullopt : simulation::actions::ride_of(scene->rides, built.attraction);
+            const auto stall = built.kind == Kind::Stall ? simulation::actions::stall_of(&scene->rides, built.attraction) : std::nullopt;
+            const auto ride = built.kind == Kind::Stall ? std::nullopt : simulation::actions::ride_of(&scene->rides, built.attraction);
             save::model::AttractionCommon* base = stall ? &stall->base : ride ? &ride->base : nullptr;
             if (base == nullptr || !base->spot)
                 continue;
             const rct3::park::AttractionRef ref = stall ? rct3::park::AttractionRef::of(save::model::StallIndex { static_cast<usize>(&*stall - scene->rides.stalls.data()) }) : rct3::park::AttractionRef::of(save::model::RideIndex { static_cast<usize>(&*ride - scene->rides.rides.data()) });
             const save::model::PlacementSpot spot = *base->spot;
-            const auto item = simulation::actions::built_from(world, *base);
+            const auto item = simulation::actions::built_from(&world, base);
             const std::array squares { item ? static_cast<i32>(item->width) : 1, item ? static_cast<i32>(item->length) : 1 };
             const rct3::park::ride::RideSite site { .col = spot.col, .row = spot.row, .turn = rct3::park::ride::spot_turn(&spot), .height = spot.height, .span = spot.direction % 2 == 0 ? squares : std::array { squares[1], squares[0] } };
             ++scene->built;
@@ -1052,7 +1052,7 @@ namespace rct3::scene
         }
         for (const simulation::actions::PlacedDoor& placed : changed.placed_doors)
         {
-            const auto ride = simulation::actions::ride_of(scene->rides, placed.ride);
+            const auto ride = simulation::actions::ride_of(&scene->rides, placed.ride);
             if (!ride || placed.station >= ride->stations.size())
                 continue;
             const save::model::RideIndex index { static_cast<usize>(&*ride - scene->rides.rides.data()) };
@@ -1117,9 +1117,9 @@ namespace rct3::scene
                     (void)load_object_model(scene, &p.models, assets, &hut);
                 }
                 if (!p.moving)
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PlaceScenery { .objects = { *o } });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = { *o } });
                 else if (p.moving->value < scene->objects.size() && !scene->objects[p.moving->value].hidden)
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::MoveScenery { .object = scene->objects[p.moving->value].id, .to = *o });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::MoveScenery { .object = scene->objects[p.moving->value].id, .to = *o });
                 else // Pulled down meanwhile
                     stop_ride_placing(scene);
                 p.ghost_mesh = { };
@@ -1143,7 +1143,7 @@ namespace rct3::scene
                         if (const ovl::SymbolName n = ovl::split_symbol_name(symbol.name); n.tag == "txt" && n.name.contains("Show") && n.name.ends_with("Skin"))
                             p.trick_names->emplace_back(n.name.substr(0, n.name.size() - 4));
                 }
-                simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PlaceAttraction { .item = p.item->symbol, .overlay = p.item->overlay, .col = p.site->col, .row = p.site->row, .turn = p.site->turn, .height = p.site->height, .flatten = p.flatten });
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceAttraction { .item = p.item->symbol, .overlay = p.item->overlay, .col = p.site->col, .row = p.site->row, .turn = p.site->turn, .height = p.site->height, .flatten = p.flatten });
                 p.ghost_mesh = { };
                 return true;
             }
@@ -1153,7 +1153,7 @@ namespace rct3::scene
             // Its station's platforms, which show steps down to the door, are built as it is placed.
             if (ride.kind != save::model::RideKind::Flat)
                 (void)track::read_platforms(scene, save::model::RideIndex { p.placed.index }, assets);
-            simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PlaceRideDoor { .ride = ride.base.id, .door = { .col = p.door->col, .row = p.door->row, .turn = p.door->turn, .height = p.site->height }, .exit = p.step == RidePlacing::Step::Exit, .station = station, .symbol = o->symbol, .overlay = o->overlay });
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceRideDoor { .ride = ride.base.id, .door = { .col = p.door->col, .row = p.door->row, .turn = p.door->turn, .height = p.site->height }, .exit = p.step == RidePlacing::Step::Exit, .station = station, .symbol = o->symbol, .overlay = o->overlay });
             p.door.reset();
             p.ghost_mesh = { };
             return true;

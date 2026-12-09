@@ -188,7 +188,7 @@ TEST_CASE("an inspector swims free in a pool and tells how dirty it is")
         for (i32 col = 4; col < 7; ++col)
             pools.squares.push_back({ .col = col, .row = row });
     pools.rooms.push_back({ .col = 5, .row = 1, .side = rct3::park::Side { 0 }, .ticket = 200, .open = true });
-    import_pools(park.world(), pools);
+    import_pools(&park.world(), &pools);
     auto& r = park.world().registry;
     const entt::entity room = r.view<const PoolDoor>().front();
     auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room).pool);

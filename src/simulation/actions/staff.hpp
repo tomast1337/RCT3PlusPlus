@@ -54,14 +54,14 @@ namespace rct3::simulation::actions
         std::string text { };
     };
 
-    [[nodiscard]] Outcome check(const World& world, const HireStaff& action);
-    void apply(World& world, const HireStaff& action);
-    [[nodiscard]] Outcome check(const World& world, const FireStaff& action);
-    void apply(World& world, const FireStaff& action);
-    [[nodiscard]] Outcome check(const World& world, const ChangeStaff& action);
-    void apply(World& world, const ChangeStaff& action);
+    [[nodiscard]] Outcome check(const World* world, HireStaff action);
+    void apply(World* world, HireStaff action);
+    [[nodiscard]] Outcome check(const World* world, FireStaff action);
+    void apply(World* world, FireStaff action);
+    [[nodiscard]] Outcome check(const World* world, const ChangeStaff* action);
+    void apply(World* world, const ChangeStaff* action);
 
     /// What the saved worker's window shows of `staff`'s pay, training, mood and work done.
-    void copy_mood(const Staff& staff, save::model::Staff& saved);
+    void copy_mood(const Staff* staff, save::model::Staff* saved);
 
 } // namespace rct3::simulation::actions

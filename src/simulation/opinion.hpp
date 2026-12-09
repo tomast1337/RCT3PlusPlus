@@ -19,19 +19,19 @@ namespace rct3::simulation
     };
 
     /// A guest paid for it and went on: its popularity rises a step.
-    void took(Opinion& opinion);
+    void took(Opinion* opinion);
 
     /// A guest came for it and went away without (could not pay, or found nothing they wanted): its popularity
     /// falls a step.
-    void turned_away(Opinion& opinion);
+    void turned_away(Opinion* opinion);
 
     /// A rider got off having given it `points` (enjoyment_points): its satisfaction moves a step towards twice
     /// those points, held to 0..100, so a ride that suits them in every way satisfies fully and one they gave
     /// nothing or less satisfies not at all.
-    void rode(Opinion& opinion, i32 points);
+    void rode(Opinion* opinion, i32 points);
 
     /// A guest used a toilet, first aid or cash machine: its satisfaction moves a step towards full, as for a rider
     /// it suited in every way.
-    void used(Opinion& opinion);
+    void used(Opinion* opinion);
 
 } // namespace rct3::simulation

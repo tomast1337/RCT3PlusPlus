@@ -43,7 +43,7 @@ namespace rct3::ui::screens::management
                 continue;
             const info::PersonFacts person { .staff = &s, .people = facts->people, .rides = facts->rides };
             simulation::Staff pay { .role = simulation::staff::staff_role(s.kind), .training = s.training };
-            simulation::staff::set_wage_level(pay, s.wage_level);
+            simulation::staff::set_wage_level(&pay, s.wage_level);
             const StaffLook look = i < facts->staff_looks.size() ? facts->staff_looks[i] : StaffLook { };
             // Staff a scenario starts with were hired before its calendar began: they show its first day.
             const save::model::CalendarDate hired = save::model::GameClock::date_at(s.person.start_time, facts->zero_time);
@@ -60,7 +60,7 @@ namespace rct3::ui::screens::management
                     .training = s.training,
                     .wage_level = pay.wage_level,
                     .wage = pay.wage,
-                    .training_cost = simulation::staff::training_cost(pay),
+                    .training_cost = simulation::staff::training_cost(&pay),
                     .tasks = s.task_flags,
                     .patrol_tiles = look.patrol_tiles,
                     .painting_patrol = look.painting_patrol,

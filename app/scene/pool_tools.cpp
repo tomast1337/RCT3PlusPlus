@@ -327,7 +327,7 @@ namespace rct3::scene
                 {
                     save::model::PlacedObject model { .symbol = item.symbol, .overlay = item.overlay };
                     (void)load_object_model(scene, &scene->placing.models, assets, &model);
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::PutPoolExtra { .symbol = item.symbol, .overlay = item.overlay, .at = *tile, .side = side });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PutPoolExtra { .symbol = item.symbol, .overlay = item.overlay, .at = *tile, .side = side });
                 }
             }
             draw_marks(device, scene, tile ? std::optional(marked(*tile, *tile)) : std::nullopt, rct3::park::TilePart::Whole, ok);
@@ -391,7 +391,7 @@ namespace rct3::scene
                 if (const auto piece = rct3::park::pools::next_pool_path(&t.trail); step == rct3::park::PathStep::Lay && piece)
                 {
                     const save::model::Tile spot { piece->square.col, piece->square.row };
-                    simulation::actions::ask(scene->actions, scene->sim, simulation::actions::LayPool { .squares = { piece->square }, .from = spot, .to = spot, .by = simulation::actions::LayPool::By::Trail });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::LayPool { .squares = { piece->square }, .from = spot, .to = spot, .by = simulation::actions::LayPool::By::Trail });
                 }
                 else if (step == rct3::park::PathStep::Remove && !t.trail.trail.empty() && t.trail.trail.back().laid != 0)
                 {
@@ -400,7 +400,7 @@ namespace rct3::scene
                     const save::model::Tile spot = t.trail.trail.back().spot;
                     t.trail.trail.pop_back();
                     if (const auto square = scene->pools.at(spot.col, spot.row); square && rct3::park::pools::is_pool_path(square->kind))
-                        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::TakeUpPool { .from = spot, .to = spot, .level = square->surface });
+                        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::TakeUpPool { .from = spot, .to = spot, .level = square->surface });
                     const auto back = t.trail.trail.empty() ? std::nullopt : scene->pools.at(t.trail.trail.back().spot.col, t.trail.trail.back().spot.row);
                     t.trail.on_slope = back && back->kind != rct3::park::pools::PoolKind::Path;
                 }
@@ -667,7 +667,7 @@ namespace rct3::scene
             // or a high diving board faces away from the water. Work the park cannot pay for is turned down with
             // a message.
             if (t.faces && allowed(scene, marked(*t.corner, *t.other), units::Money { }))
-                simulation::actions::ask(scene->actions, scene->sim, marked_pools(scene, *t.corner, *t.other).action);
+                simulation::actions::ask(&scene->actions, &scene->sim, marked_pools(scene, *t.corner, *t.other).action);
             t.corner.reset();
             t.other.reset();
             t.press_y.reset();
@@ -752,7 +752,7 @@ namespace rct3::scene
         if (!top || !ready || type == items.get().end())
             return false;
         // The top square there goes as the delete tool takes it up, with what stands on it, the ground it dug put back.
-        simulation::actions::ask(scene->actions, scene->sim, simulation::actions::TakeUpPool { .from = *tile, .to = *tile, .level = top->surface });
+        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::TakeUpPool { .from = *tile, .to = *tile, .level = top->surface });
         return true;
     }
 

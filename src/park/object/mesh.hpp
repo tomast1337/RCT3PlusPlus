@@ -14,6 +14,7 @@
 // meet the ground round them without a seam.
 #pragma once
 
+#include "core/empty.hpp"
 #include "core/types.hpp"
 #include "park/lamp_grid.hpp"
 #include "park/object/models.hpp"
@@ -110,7 +111,7 @@ namespace rct3::park::object
     [[nodiscard]] ModelRef model_ref(const save::model::PlacedObject* object);
 
     /// Where `object` stands in the world, model to world: as `fitted` has it, else as its model places it.
-    [[nodiscard]] glm::mat4 placed_transform(const save::model::PlacedObject* object, const ObjectModel* model, const save::model::TerrainGrid* grid, Fitted fitted = { });
+    [[nodiscard]] glm::mat4 placed_transform(const save::model::PlacedObject* object, const ObjectModel* model, const save::model::TerrainGrid* grid, const Fitted* fitted = &core::kEmpty<Fitted>);
 
     /// Where each placed object stands and the model it is drawn with, kept from one change of the objects to
     /// the next: looking a model up by its key is most of the cost, so it is done again only for objects whose
@@ -127,7 +128,7 @@ namespace rct3::park::object
     std::vector<usize> update_places(ObjectPlaces* places, std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, const Fitted* fitted);
 
     /// Where each object's model origin lands in the park, by index.
-    [[nodiscard]] std::vector<glm::vec3> object_anchors(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, Fitted fitted = { });
+    [[nodiscard]] std::vector<glm::vec3> object_anchors(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, const Fitted* fitted = &core::kEmpty<Fitted>);
 
     /// The lamps the objects' models carry, placed in the park, in the colour each names or each object's slot
     /// gives, at full strength. Each object stands at `places` by index when given (moving ride cars), else
@@ -135,7 +136,7 @@ namespace rct3::park::object
     /// Hidden objects are left out.
     /// shortcut: lamps on bones stand where the bone rests, so a turning ride's or an arm's lamps stay put;
     /// move them with the bones once ride lighting at night shows it.
-    [[nodiscard]] std::vector<Lamp> object_lamps(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, Fitted fitted = { }, std::span<const glm::mat4> places = { }, std::span<const ObjectModel* const> found = { });
+    [[nodiscard]] std::vector<Lamp> object_lamps(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, const Fitted* fitted = &core::kEmpty<Fitted>, std::span<const glm::mat4> places = { }, std::span<const ObjectModel* const> found = { });
 
     /// A particle effect a placed object shows.
     struct PlacedEffect
@@ -149,7 +150,7 @@ namespace rct3::park::object
 
     /// The particle effects the objects' models show, placed in the park as object_lamps places lamps.
     /// shortcut: effects on bones stand where the bone rests, as lamps do.
-    [[nodiscard]] std::vector<PlacedEffect> object_effects(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, Fitted fitted = { }, std::span<const glm::mat4> places = { }, std::span<const ObjectModel* const> found = { });
+    [[nodiscard]] std::vector<PlacedEffect> object_effects(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, const Fitted* fitted = &core::kEmpty<Fitted>, std::span<const glm::mat4> places = { }, std::span<const ObjectModel* const> found = { });
 
     /// Where a firework shell leaves tube `tube` of `model` standing at `placed`, its second axis the way the shell
     /// flies. Tubes past the model's last start again at its first; a model with none fires straight up from its
@@ -182,7 +183,9 @@ namespace rct3::park::object
 
     /// The shapes of the objects at `levels` (by index; when it does not cover every object, each is drawn at
     /// its finest level), leaning those in `leans`, those in `broken`, `damaged` and `stepped` drawn so. Billboard levels are left out.
-    [[nodiscard]] ObjectMesh object_mesh(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, std::span<const i8> levels = { }, ColourOverrides overrides = { }, Leans leans = { }, Fitted fitted = { }, Broken broken = { }, Chains chains = { }, FlowFades fades = { }, Broken damaged = { }, Broken stepped = { });
+    [[nodiscard]] ObjectMesh object_mesh(
+        std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, std::span<const i8> levels = { }, const ColourOverrides* overrides = &core::kEmpty<ColourOverrides>, const Leans* leans = &core::kEmpty<Leans>, const Fitted* fitted = &core::kEmpty<Fitted>, const Broken* broken = &core::kEmpty<Broken>, const Chains* chains = &core::kEmpty<Chains>, const FlowFades* fades = &core::kEmpty<FlowFades>, const Broken* damaged = &core::kEmpty<Broken>,
+        const Broken* stepped = &core::kEmpty<Broken>);
 
     /// Where a billboard stands and how big it is. Its four corners are the next four vertices of the mesh.
     struct BillboardStand
@@ -200,13 +203,13 @@ namespace rct3::park::object
     };
 
     /// The billboards of the objects at `levels`, each standing on its anchor, not yet turned.
-    [[nodiscard]] Billboards gather_billboards(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, std::span<const glm::vec3> anchors, std::span<const i8> levels, ColourOverrides overrides = { });
+    [[nodiscard]] Billboards gather_billboards(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, std::span<const glm::vec3> anchors, std::span<const i8> levels, const ColourOverrides* overrides = &core::kEmpty<ColourOverrides>);
 
     /// Places the corners of `boards` so each faces `eye`, turning only round the upright.
     void face_billboards(Billboards* boards, glm::vec3 eye);
 
     /// The billboards of the objects at `levels`, each standing on its anchor and turned to face `eye`.
-    [[nodiscard]] ObjectMesh billboard_mesh(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, std::span<const glm::vec3> anchors, std::span<const i8> levels, glm::vec3 eye, ColourOverrides overrides = { });
+    [[nodiscard]] ObjectMesh billboard_mesh(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, std::span<const glm::vec3> anchors, std::span<const i8> levels, glm::vec3 eye, const ColourOverrides* overrides = &core::kEmpty<ColourOverrides>);
 
     /// The painted pictures `batches` draw with, by their names. Batches whose picture is missing get none.
     [[nodiscard]] std::map<std::string, ovl::texture::RgbaImage, std::less<>> paint_batches(std::span<const ObjectBatch> batches, const ModelPictures* pictures);

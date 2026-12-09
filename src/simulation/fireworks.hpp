@@ -84,6 +84,6 @@ namespace rct3::simulation
     /// Stops guests near this tick's shots, or near a stage while its show runs, to watch, facing it; counts the
     /// shots watchers see; and lets watchers go once the show they watched is over. Guests already stopped, busy at
     /// an attraction or held are left alone.
-    void watch_fireworks(SimWorld& world);
+    void watch_fireworks(SimWorld* world);
 
 } // namespace rct3::simulation

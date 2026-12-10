@@ -275,6 +275,8 @@ namespace rct3::ui::screens::info
         JoinPool,       ///< Opens the pool complex's path tool, to join a pool ride's station to its paving
         SellsAs,        ///< The kind of stall a custom stall sells as: 0 none, k for AttractionFacts::stall_kinds[k - 1]
         NoFence,        ///< Takes a ride's fence away
+        CarColours,     ///< A tracked ride's cars' pots
+        TunnelLights,   ///< The pot of the lights in a tracked ride's tunnels
         /// Families of a stall's controls, one for each of its items, offers or extras: the first's id, the next's
         /// one more, and so on, up to kMostListed.
         ItemPrice = 64,   ///< An item's price

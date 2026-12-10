@@ -5,6 +5,7 @@
 #include "simulation/actions/ids.hpp"
 
 #include <algorithm>
+#include <limits>
 
 namespace rct3::simulation::actions
 {
@@ -26,12 +27,29 @@ namespace rct3::simulation::actions
     {
         if (action->slot >= save::model::PlacedObject { }.colours.size() || (!ride_of(&world->rides, action->attraction) && !stall_of(&world->rides, action->attraction)))
             return std::unexpected(Refusal::Missing);
+        if (action->part == AttractionPart::Objects)
+            return Checked { };
+        // Cars are a tracked ride's, tunnel lights its track's, one colour slot.
+        const auto ride = ride_of(&world->rides, action->attraction);
+        if (!ride || ride->kind != save::model::RideKind::Tracked || action->colour < 0 || action->colour > std::numeric_limits<u8>::max() || (action->part == AttractionPart::TunnelLights && (!ride->track || action->slot != 0)))
+            return std::unexpected(Refusal::Missing);
         return Checked { };
     }
 
     void apply(World* world, const PaintAttraction* action)
     {
         const auto ride = ride_of(&world->rides, action->attraction);
+        if (action->part == AttractionPart::Cars)
+        {
+            ride->car_colours[action->slot] = static_cast<u8>(action->colour);
+            world->changed.painted_cars.push_back(action->attraction);
+            return;
+        }
+        if (action->part == AttractionPart::TunnelLights)
+        {
+            ride->track->tunnel_light = static_cast<u8>(action->colour);
+            return;
+        }
         const rct3::park::AttractionRef painted = ride ? rct3::park::AttractionRef::of(save::model::RideIndex { static_cast<usize>(&*ride - world->rides.rides.data()) }) : rct3::park::AttractionRef::of(save::model::StallIndex { static_cast<usize>(&*stall_of(&world->rides, action->attraction) - world->rides.stalls.data()) });
         const rct3::park::AttractionObjects owners = rct3::park::attraction_objects(&world->rides, world->objects);
         for (save::model::PlacedObject& o : world->objects)

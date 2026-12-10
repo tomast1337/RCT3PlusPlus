@@ -150,6 +150,28 @@ TEST_CASE("an attraction painted paints every object of it and nothing else")
     CHECK(simulation::actions::apply(&p.world, &paint_missing).error() == Refusal::Missing);
 }
 
+TEST_CASE("a tracked ride's cars and tunnel lights are painted on the ride, apart from its objects")
+{
+    Park p;
+    save::model::Ride& ride = p.rides.rides.front();
+    ride.kind = save::model::RideKind::Flat;
+    const Action cars { PaintAttraction { .attraction = kRideId, .slot = 1, .colour = 5, .part = AttractionPart::Cars } };
+    CHECK(simulation::actions::apply(&p.world, &cars).error() == Refusal::Missing); // Not a tracked ride
+    ride.kind = save::model::RideKind::Tracked;
+    REQUIRE(simulation::actions::apply(&p.world, &cars));
+    CHECK(ride.car_colours == save::model::RideColours { 0, 5, 0 });
+    CHECK(p.changed.painted_cars == std::vector { kRideId });
+    CHECK(p.object(kRideBuilding).colours[1] == 0);
+    const Action lights { PaintAttraction { .attraction = kRideId, .colour = 7, .part = AttractionPart::TunnelLights } };
+    CHECK(simulation::actions::apply(&p.world, &lights).error() == Refusal::Missing); // No track yet
+    ride.track.emplace();
+    REQUIRE(simulation::actions::apply(&p.world, &lights));
+    CHECK(ride.track->tunnel_light == 7);
+    const Action second_light { PaintAttraction { .attraction = kRideId, .slot = 1, .colour = 7, .part = AttractionPart::TunnelLights } };
+    CHECK(simulation::actions::apply(&p.world, &second_light).error() == Refusal::Missing);
+    CHECK(p.changed.painted_objects.empty());
+}
+
 TEST_CASE("a ride's new fence is saved with its colours, and the ride listed for its fence and queues to be built again")
 {
     Park p;

@@ -88,10 +88,10 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
 
     // The value decoder must accept every object the container reader accepted, and never produce more values
     // than there are payload bytes.
-    const rct3::save::ObjectIndex index(*file);
+    const rct3::save::ObjectIndex index(&*file);
     for (const auto& o : file->objects)
     {
-        const auto decoded = rct3::save::decode_object(*file, o);
+        const auto decoded = rct3::save::decode_object(&*file, &o);
         if (!decoded)
             __builtin_trap();
         if (decoded->stats.values > 2 * o.bytes.size() + file->classes[o.class_index].attributes.size())
@@ -108,20 +108,20 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         payloads.reserve(file->objects.size());
         for (const auto& o : file->objects)
         {
-            auto encoded = rct3::save::encode_object(file->classes[o.class_index], rct3::save::decode_object(*file, o)->fields);
+            auto encoded = rct3::save::encode_object(&file->classes[o.class_index], &rct3::save::decode_object(&*file, &o)->fields);
             if (!encoded)
                 __builtin_trap();
             payloads.push_back(std::move(*encoded));
             records.push_back({ .class_index = o.class_index, .id = o.id, .payload = payloads.back() });
         }
-        const auto written = rct3::save::write_save(file->has_header ? std::optional(file->header) : std::nullopt, file->classes, records);
+        const auto written = rct3::save::write_save(file->has_header ? std::optional<const rct3::save::Header&>(file->header) : std::nullopt, file->classes, records);
         const auto back = written ? rct3::save::read_save(*written) : std::unexpected(rct3::save::Error::Truncated);
         if (!back || back->objects.size() != file->objects.size())
             __builtin_trap();
     }
     // BEGIN park: the park loader accepts everything that decodes and yields a self-consistent model.
     {
-        const auto model = rct3::save::model::load_park(*file, index);
+        const auto model = rct3::save::model::load_park(&*file, &index);
         if (!model)
             __builtin_trap();
         if (model->messages.ordered.size() > model->messages.ring_size)
@@ -135,22 +135,22 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             if (e.overlay_stem.empty())
                 __builtin_trap();
         }
-        (void)rct3::save::model::validate(*model);
+        (void)rct3::save::model::validate(&*model);
     }
     // END park
 
     // --- people model loader (begin) ---
     // Must accept anything the decoder accepted, and its validation must terminate without trapping.
     {
-        const auto people = rct3::save::model::load_people(*file, index);
+        const auto people = rct3::save::model::load_people(&*file, &index);
         if (!people)
             __builtin_trap();
-        (void)rct3::save::model::validate(*people);
+        (void)rct3::save::model::validate(&*people);
         // A patrol area decodes to tiles inside its box, or to an error.
         for (const auto& s : people->staff)
         {
             const auto& area = s.patrol;
-            if (const auto tiles = rct3::save::model::patrol_tiles(area))
+            if (const auto tiles = rct3::save::model::patrol_tiles(&area))
                 for (const auto t : *tiles)
                     if (t.col < area.start_col || t.row < area.start_row || t.col >= area.start_col + area.size_y || t.row >= area.start_row + area.size_x)
                         __builtin_trap();
@@ -160,7 +160,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
 
     // ---- world model fuzz block begin ----
     // The loader never fails on a file whose objects all decode; its parts must stay consistent.
-    const auto world = rct3::save::model::load_world(*file, index);
+    const auto world = rct3::save::model::load_world(&*file, &index);
     if (!world)
         __builtin_trap();
     if (world->terrain.cells.size() != static_cast<usize>(world->terrain.width) * static_cast<usize>(world->terrain.height))
@@ -169,12 +169,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         __builtin_trap();
     // ---- world model fuzz block end ----
     // The tutorial loader takes whatever decodes.
-    if (!rct3::save::model::load_tutorial(*file))
+    if (!rct3::save::model::load_tutorial(&*file))
         __builtin_trap();
     // --- rides: begin ---
     // The ride loader must accept anything that decodes, with every walk bounded by the input.
     {
-        const auto model = rct3::save::model::load_rides(*file, index);
+        const auto model = rct3::save::model::load_rides(&*file, &index);
         if (!model)
             __builtin_trap();
         usize pieces = 0;
@@ -183,7 +183,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             if (r.track)
                 pieces += r.track->pieces.size();
             // A ride written as a design reads back as one.
-            if (const auto design = rct3::save::model::write_design(r, world->objects, { }); design && !rct3::save::model::read_design_summary(*design))
+            if (const auto design = rct3::save::model::write_design(&r, world->objects, { }); design && !rct3::save::model::read_design_summary(*design))
                 __builtin_trap();
         }
         if (pieces > file->objects.size())

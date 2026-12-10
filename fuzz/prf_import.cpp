@@ -16,7 +16,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (prf)
     {
         const std::vector<std::string> ids { "A", "B", "C" };
-        (void)rct3::career::career_from_prf(*prf, ids);
+        (void)rct3::career::career_from_prf(&*prf, ids);
     }
     return 0;
 }

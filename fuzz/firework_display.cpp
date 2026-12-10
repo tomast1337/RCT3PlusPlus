@@ -27,7 +27,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (const auto display = rct3::particles::read_display(bytes))
         check(*display);
     if (const auto park = rct3::save::read_save(bytes, { .verify_checksum = false }))
-        if (const auto displays = rct3::particles::read_park_displays(*park))
+        if (const auto displays = rct3::particles::read_park_displays(&*park))
             std::ranges::for_each(*displays, check);
     return 0;
 }

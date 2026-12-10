@@ -199,7 +199,7 @@ namespace rct3::audio::wma
             return std::nullopt;
 
         // The input type from the wave format with its codec bytes after it, as the file holds it.
-        std::vector<std::byte> wave(sizeof(WAVEFORMATEX) + format.extra.size());
+        std::vector<std::byte> wave(sizeof(WAVEFORMATEX) + format->extra.size());
         WAVEFORMATEX head { };
         head.wFormatTag = format->version == 1 ? 0x160 : 0x161;
         head.nChannels = format->channels;
@@ -215,7 +215,7 @@ namespace rct3::audio::wma
         ComPtr<IMFMediaType> in;
         if (FAILED(MFCreateMediaType(&in)) || FAILED(MFInitMediaTypeFromWaveFormatEx(in.Get(), reinterpret_cast<const WAVEFORMATEX*>(wave.data()), static_cast<UINT32>(wave.size()))))
             return std::nullopt;
-        in->SetGUID(MF_MT_SUBTYPE, subtype_of(format.version));
+        in->SetGUID(MF_MT_SUBTYPE, subtype_of(format->version));
         if (FAILED(s->mft->SetInputType(0, in.Get(), 0)) || !s->choose_output())
             return std::nullopt;
         s->begin();

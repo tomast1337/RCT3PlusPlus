@@ -55,9 +55,9 @@ namespace
         return json::array({ v.x, v.y, v.z });
     }
 
-    json park_json(const simulation::SimWorld& world)
+    json park_json(const simulation::SimWorld* world)
     {
-        const auto& r = world.registry;
+        const auto& r = world->registry;
         // In ascending ids, as the park file stores them.
         std::vector<entt::entity> ids(r.view<entt::entity>().begin(), r.view<entt::entity>().end());
         std::ranges::sort(ids);
@@ -77,7 +77,7 @@ namespace
                 j["wallet"] = { { "cash", w->cash.value } };
             entities.push_back(std::move(j));
         }
-        return { { "tick", world.tick }, { "seed", world.seed.value }, { "entities", std::move(entities) } };
+        return { { "tick", world->tick }, { "seed", world->seed.value }, { "entities", std::move(entities) } };
     }
 } // namespace
 
@@ -143,7 +143,7 @@ int main(int argc, char** argv)
     }
 
     // 3. Print it, and write it as a park file when asked.
-    out.info("{}", park_json(world).dump(2));
+    out.info("{}", park_json(&world).dump(2));
     if (write)
     {
         const auto bytes = parkfile::write_park_file(&world);

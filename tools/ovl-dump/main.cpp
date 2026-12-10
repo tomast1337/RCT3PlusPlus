@@ -142,9 +142,9 @@ namespace
         ListingFlag { "--vwg", &Options::vwg },         ListingFlag { "--ent", &Options::ent },         ListingFlag { "--mms", &Options::mms },
     };
 
-    void print_part(const char* title, const rct3::ovl::Overlay& overlay, const Part& part, const Options& opt)
+    void print_part(const char* title, const rct3::ovl::Overlay* overlay, const Part* part, const Options* opt)
     {
-        const auto& file = part.file;
+        const auto& file = part->file;
         const auto& header = file.header;
         out.info("== {}", title);
 
@@ -179,7 +179,7 @@ namespace
                 out.info("  {:<4d} {:<7d} {:<10d} {:<10d} {:d}", t, type.blocks.size(), static_cast<u64>(bytes), type.unknown, type.extra);
             }
             out.info("data size      {:d}", file.data_size);
-            out.info("base           {:d}", part.base);
+            out.info("base           {:d}", part->base);
             out.info("unknown bytes  {:d}", file.unknown_bytes.size());
             out.info("unknown words  {:d}", file.unknown_words.size());
         }
@@ -190,15 +190,15 @@ namespace
             usize leaving = 0; // stored pointer values past the end of the shared address space
             for (const auto address : file.relocations)
             {
-                const auto at = file.locate(address, part.base);
+                const auto at = file.locate(address, part->base);
                 if (!at || at->offset + 4 > file.block_types[at->type].blocks[at->index].size)
                 {
                     ++misplaced;
                     continue;
                 }
                 u32 value = 0;
-                std::memcpy(&value, part.bytes.data() + file.block_types[at->type].blocks[at->index].file_offset + at->offset, 4);
-                if (value >= part.base + file.data_size)
+                std::memcpy(&value, part->bytes.data() + file.block_types[at->type].blocks[at->index].file_offset + at->offset, 4);
+                if (value >= part->base + file.data_size)
                     ++leaving;
             }
             out.info("relocations    {:d} ({:d} outside blocks, {:d} pointing past own data)", file.relocations.size(), misplaced, leaving);
@@ -212,7 +212,7 @@ namespace
         {
             usize unresolved = 0;
             usize untagged = 0;
-            for (const auto& sym : part.symbols)
+            for (const auto& sym : part->symbols)
             {
                 if (sym.name.empty())
                     ++unresolved;
@@ -222,14 +222,14 @@ namespace
             u64 loader_symbols = 0;
             for (const auto& l : header.loaders)
                 loader_symbols += l.symbol_count;
-            out.info("symbols        {:d} ({:d} unresolved names, {:d} without a tag, {:d} counted by loaders)", part.symbols.size(), unresolved, untagged, static_cast<u64>(loader_symbols));
+            out.info("symbols        {:d} ({:d} unresolved names, {:d} without a tag, {:d} counted by loaders)", part->symbols.size(), unresolved, untagged, static_cast<u64>(loader_symbols));
         }
 
         // 4. Loader rows and the bytes left over.
         {
             usize chunks = 0;
             u64 chunk_bytes = 0;
-            for (const auto& list : part.loaders.extra)
+            for (const auto& list : part->loaders.extra)
             {
                 chunks += list.size();
                 for (const auto& ch : list)
@@ -239,33 +239,33 @@ namespace
             usize unlinked = 0; // rows whose symbol address does not land on a symbol table row
             // A symbol table row is 12 bytes in files without streams, 16 with them; the table is block 0 of type 2.
             const usize stride = header.layout == rct3::ovl::OvlLayout::NoStream ? 12 : 16;
-            for (const auto& e : part.loaders.entries)
+            for (const auto& e : part->loaders.entries)
             {
                 if (e.loader_type >= header.loaders.size())
                     ++bad_type;
                 if (e.symbol_address == 0)
                     continue;
-                const auto at = file.locate(e.symbol_address, part.base);
+                const auto at = file.locate(e.symbol_address, part->base);
                 if (!at || at->type != 2 || at->index != 0 || at->offset % stride != 0)
                     ++unlinked;
             }
-            out.info("loader rows    {:d} ({:d} bad type, {:d} with an unusable symbol address)", part.loaders.entries.size(), bad_type, unlinked);
+            out.info("loader rows    {:d} ({:d} bad type, {:d} with an unusable symbol address)", part->loaders.entries.size(), bad_type, unlinked);
             out.info("extra chunks   {:d} ({:d} bytes)", chunks, static_cast<u64>(chunk_bytes));
-            out.info("trailing       {:d} bytes after relocations", part.bytes.size() - file.end_offset);
-            out.info("unparsed tail  {:d} bytes", part.bytes.size() - part.loaders.end_offset);
+            out.info("trailing       {:d} bytes after relocations", part->bytes.size() - file.end_offset);
+            out.info("unparsed tail  {:d} bytes", part->bytes.size() - part->loaders.end_offset);
         }
 
         // 5. The listings asked for on the command line, one block per item type.
-        if (opt.symbols)
+        if (opt->symbols)
         {
-            for (const auto& sym : part.symbols)
+            for (const auto& sym : part->symbols)
             {
                 out.info("  {:<8} {:08x} {}", sym.is_pointer ? "pointer" : "value", sym.data, sym.name.empty() ? "<unresolved>" : sym.name);
             }
         }
-        if (opt.ftx)
+        if (opt->ftx)
         {
-            const auto textures = rct3::ovl::read_flexi_textures(&overlay, &part);
+            const auto textures = rct3::ovl::read_flexi_textures(overlay, part);
             const auto bad = std::ranges::count_if(textures, [](const auto& item) { return !item.texture; });
             out.info("flexi textures {:d} ({:d} unreadable)", textures.size(), bad);
             for (const auto& item : textures)
@@ -282,9 +282,9 @@ namespace
                 out.info("  {:<32} {:d}x{:d} frames {:d} sequence {:d} alpha {:d} animation {:d} flags {:d}", item.name, t.width, t.height, t.frames.size(), t.sequence.size(), alpha, t.animation, t.flags);
             }
         }
-        if (opt.shs)
+        if (opt->shs)
         {
-            const auto shapes = rct3::ovl::read_static_shapes(&overlay, &part);
+            const auto shapes = rct3::ovl::read_static_shapes(overlay, part);
             const auto bad = std::ranges::count_if(shapes, [](const auto& item) { return !item.shape; });
             out.info("static shapes  {:d} ({:d} unreadable)", shapes.size(), bad);
             for (const auto& item : shapes)
@@ -303,9 +303,9 @@ namespace
                     out.info("    effect {} at {:.2f} {:.2f} {:.2f}", e.name, e.transform[12], e.transform[13], e.transform[14]);
             }
         }
-        if (opt.svd)
+        if (opt->svd)
         {
-            const auto visuals = rct3::ovl::read_scenery_visuals(&overlay, &part);
+            const auto visuals = rct3::ovl::read_scenery_visuals(overlay, part);
             const auto bad = std::ranges::count_if(visuals, [](const auto& item) { return !item.visual; });
             out.info("scenery visuals {:d} ({:d} unreadable)", visuals.size(), bad);
             for (const auto& item : visuals)
@@ -326,9 +326,9 @@ namespace
                 }
             }
         }
-        if (opt.ban)
+        if (opt->ban)
         {
-            const auto anims = rct3::ovl::read_bone_anims(&overlay, &part);
+            const auto anims = rct3::ovl::read_bone_anims(overlay, part);
             const auto bad = std::ranges::count_if(anims, [](const auto& item) { return !item.anim; });
             out.info("bone anims     {:d} ({:d} unreadable)", anims.size(), bad);
             for (const auto& item : anims)
@@ -344,9 +344,9 @@ namespace
                 out.info("  {:<32} bones {:d} keyframes {:d} duration {:g}", item.name, item.anim->bones.size(), keys, item.anim->duration);
             }
         }
-        if (opt.bsh)
+        if (opt->bsh)
         {
-            const auto shapes = rct3::ovl::read_bone_shapes(&overlay, &part);
+            const auto shapes = rct3::ovl::read_bone_shapes(overlay, part);
             const auto bad = std::ranges::count_if(shapes, [](const auto& item) { return !item.shape; });
             out.info("bone shapes    {:d} ({:d} unreadable)", shapes.size(), bad);
             for (const auto& item : shapes)
@@ -365,27 +365,27 @@ namespace
                     out.info("    bone {:<24} parent {} at {:g} {:g} {:g}", b.name, b.parent ? std::format("{}", b.parent->value) : "none", b.world[12], b.world[13], b.world[14]);
             }
         }
-        if (opt.flt)
+        if (opt->flt)
         {
-            const auto floats = rct3::ovl::read_floats(&overlay, &part);
+            const auto floats = rct3::ovl::read_floats(overlay, part);
             out.info("float values   {:d}", floats.size());
             for (const auto& item : floats)
             {
                 out.info("  {:<32} {:g}", item.name, item.value);
             }
         }
-        if (opt.int_values)
+        if (opt->int_values)
         {
-            const auto values = rct3::ovl::read_integers(&overlay, &part);
+            const auto values = rct3::ovl::read_integers(overlay, part);
             out.info("integer values {:d}", values.size());
             for (const auto& item : values)
             {
                 out.info("  {:<32} {:d}", item.name, item.value);
             }
         }
-        if (opt.spl)
+        if (opt->spl)
         {
-            const auto splines = rct3::ovl::read_splines(&overlay, &part);
+            const auto splines = rct3::ovl::read_splines(overlay, part);
             const auto bad = std::ranges::count_if(splines, [](const auto& item) { return !item.spline; });
             out.info("splines        {:d} ({:d} unreadable)", splines.size(), bad);
             for (const auto& item : splines)
@@ -400,9 +400,9 @@ namespace
                     out.info("    node {:g} {:g} {:g} in {:g} {:g} {:g} out {:g} {:g} {:g}", node.position[0], node.position[1], node.position[2], node.tangent_in[0], node.tangent_in[1], node.tangent_in[2], node.tangent_out[0], node.tangent_out[1], node.tangent_out[2]);
             }
         }
-        if (opt.san)
+        if (opt->san)
         {
-            const auto anims = rct3::ovl::read_simple_anims(overlay, part);
+            const auto anims = rct3::ovl::read_simple_anims(*overlay, *part);
             const auto bad = std::ranges::count_if(anims, [](const auto& item) { return !item.anim; });
             out.info("simple anims   {:d} ({:d} unreadable)", anims.size(), bad);
             for (const auto& item : anims)
@@ -415,9 +415,9 @@ namespace
                 out.info("  {:<32} keys {:d} channels {:d}", item.name, item.anim->times.size(), item.anim->channels);
             }
         }
-        if (opt.modelanim)
+        if (opt->modelanim)
         {
-            const auto anims = rct3::ovl::read_model_anims(overlay, part);
+            const auto anims = rct3::ovl::read_model_anims(*overlay, *part);
             const auto bad = std::ranges::count_if(anims, [](const auto& item) { return !item.anim; });
             out.info("model anims    {:d} ({:d} unreadable)", anims.size(), bad);
             for (const auto& item : anims)
@@ -430,9 +430,9 @@ namespace
                 out.info("  {:<32} frames {:d} duration {:g} moving {:d} turning {:d}", item.name, item.anim->frame_count, item.anim->duration, item.anim->position_bones.size(), item.anim->rotation_bones.size());
             }
         }
-        if (opt.mdl)
+        if (opt->mdl)
         {
-            const auto models = rct3::ovl::animal::read_animal_models(overlay, part);
+            const auto models = rct3::ovl::animal::read_animal_models(*overlay, *part);
             const auto bad = std::ranges::count_if(models, [](const auto& item) { return !item.model; });
             out.info("animal models  {:d} ({:d} unreadable)", models.size(), bad);
             for (const auto& item : models)
@@ -457,9 +457,9 @@ namespace
                     out.info("    material {} vertices {:d} triangles {:d}", mesh.texture, mesh.vertex_count, mesh.index_count / 3);
             }
         }
-        if (opt.was)
+        if (opt->was)
         {
-            for (const auto& item : rct3::ovl::animal::read_animal_species(overlay, part))
+            for (const auto& item : rct3::ovl::animal::read_animal_species(*overlay, *part))
             {
                 if (!item.species)
                 {
@@ -475,9 +475,9 @@ namespace
                 out.info("  {:<32} danger by age{} shelter {} fence {:g} prey{}", item.name, danger, item.species->shelter, item.species->fence_strength, prey);
             }
         }
-        if (opt.wad)
+        if (opt->wad)
         {
-            for (const auto& item : rct3::ovl::animal::read_animal_motions(overlay, part))
+            for (const auto& item : rct3::ovl::animal::read_animal_motions(*overlay, *part))
             {
                 if (!item.motions)
                 {
@@ -492,9 +492,9 @@ namespace
                 }
             }
         }
-        if (opt.ssk)
+        if (opt->ssk)
         {
-            const auto skins = rct3::ovl::read_simple_skins(overlay, part);
+            const auto skins = rct3::ovl::read_simple_skins(*overlay, *part);
             const auto bad = std::ranges::count_if(skins, [](const auto& item) { return !item.skin; });
             out.info("simple skins   {:d} ({:d} unreadable)", skins.size(), bad);
             for (const auto& item : skins)
@@ -513,9 +513,9 @@ namespace
                 out.info("  {:<32} parts {:d} vertices {:d} triangles {:d} outside {:d}", item.name, item.skin->part_ids.size(), item.skin->vertices.size(), item.skin->indices.size() / 3, outside);
             }
         }
-        if (opt.mam)
+        if (opt->mam)
         {
-            const auto meshes = rct3::ovl::read_manifold_meshes(&overlay, &part);
+            const auto meshes = rct3::ovl::read_manifold_meshes(overlay, part);
             const auto bad = std::ranges::count_if(meshes, [](const auto& item) { return !item.mesh; });
             out.info("manifold meshes {:d} ({:d} unreadable)", meshes.size(), bad);
             for (const auto& item : meshes)
@@ -528,9 +528,9 @@ namespace
                 out.info("  {:<32} vertices {:d} triangles {:d}", item.name, item.mesh->vertices.size(), item.mesh->indices.size() / 3);
             }
         }
-        if (opt.tks)
+        if (opt->tks)
         {
-            const auto items = rct3::ovl::read_track_sections(&overlay, &part);
+            const auto items = rct3::ovl::read_track_sections(overlay, part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.section; });
             out.info("track sections {:d} ({:d} unreadable)", items.size(), bad);
             for (const auto& item : items)
@@ -552,9 +552,9 @@ namespace
                     out.info("    square {:d} {:d} height {:d} flags {:#x}", q.x, q.z, q.height, q.flags);
             }
         }
-        if (opt.ric)
+        if (opt->ric)
         {
-            const auto items = rct3::ovl::read_ride_cars(&overlay, &part);
+            const auto items = rct3::ovl::read_ride_cars(overlay, part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.car; });
             out.info("ride cars      {:d} ({:d} unreadable)", items.size(), bad);
             for (const auto& item : items)
@@ -572,9 +572,9 @@ namespace
                         out.info("    moving part {:d}: motion {:d} damping {:g} centring {:g} fastest {} pull {:g} spring {:g} friction {:g} furthest {}", i, std::to_underlying(m->motion), m->damping.value, m->centring.value, m->fastest ? std::format("{:g}", m->fastest->value) : "none", m->pull.value, m->spring, m->friction, m->furthest ? std::format("{:g}", m->furthest->value) : "none");
             }
         }
-        if (opt.rit)
+        if (opt->rit)
         {
-            const auto items = rct3::ovl::read_ride_trains(&overlay, &part);
+            const auto items = rct3::ovl::read_ride_trains(overlay, part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.train; });
             out.info("ride trains    {:d} ({:d} unreadable)", items.size(), bad);
             for (const auto& item : items)
@@ -590,9 +590,9 @@ namespace
                 out.info("{} platform {} cars {}..{} (usually {}) rolling {:g} resting {:g} air {:g}", line, item.train->platform.empty() ? std::string_view("-") : item.train->platform, item.train->fewest_cars, item.train->most_cars, item.train->usual_cars, item.train->rolling, item.train->resting, item.train->air);
             }
         }
-        if (opt.trr)
+        if (opt->trr)
         {
-            const auto items = rct3::ovl::read_tracked_rides(&overlay, &part);
+            const auto items = rct3::ovl::read_tracked_rides(overlay, part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.ride; });
             out.info("tracked rides  {:d} ({:d} unreadable)", items.size(), bad);
             for (const auto& item : items)
@@ -624,9 +624,9 @@ namespace
                 out.info("{}", listed);
             }
         }
-        if (opt.anr)
+        if (opt->anr)
         {
-            const auto items = rct3::ovl::read_animated_rides(&overlay, &part);
+            const auto items = rct3::ovl::read_animated_rides(overlay, part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.ride; });
             out.info("animated rides {:d} ({:d} unreadable)", items.size(), bad);
             for (const auto& item : items)
@@ -640,9 +640,9 @@ namespace
                 out.info("  {:<32} type {:d} text {} icon {} sid {} seating {} flags {:#x}", item.name, i.type_id, i.name_text, i.icon, i.style, item.ride->seating ? std::format("{}", *item.ride->seating) : "-", i.flags);
             }
         }
-        if (opt.sta)
+        if (opt->sta)
         {
-            const auto items = rct3::ovl::read_stalls(&overlay, &part);
+            const auto items = rct3::ovl::read_stalls(overlay, part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.stall; });
             out.info("stalls         {:d} ({:d} unreadable)", items.size(), bad);
             for (const auto& item : items)
@@ -658,9 +658,9 @@ namespace
                     out.info("    sells {} at {:d}", g.item, g.price);
             }
         }
-        if (opt.sat)
+        if (opt->sat)
         {
-            const auto items = rct3::ovl::read_special_attractions(&overlay, &part);
+            const auto items = rct3::ovl::read_special_attractions(overlay, part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.attraction; });
             out.info("special attrs  {:d} ({:d} unreadable)", items.size(), bad);
             for (const auto& item : items)
@@ -674,9 +674,9 @@ namespace
                 out.info("  {:<32} type {:d} text {} icon {} sid {}", item.name, i.type_id, i.name_text, i.icon, i.style);
             }
         }
-        if (opt.btbl)
+        if (opt->btbl)
         {
-            const auto tables = rct3::ovl::read_bitmap_tables(&overlay, &part);
+            const auto tables = rct3::ovl::read_bitmap_tables(overlay, part);
             const auto bad = std::ranges::count_if(tables, [](const auto& item) { return !item.table; });
             out.info("bitmap tables  {:d} ({:d} unreadable)", tables.size(), bad);
             for (const auto& item : tables)
@@ -692,9 +692,9 @@ namespace
                 out.info("  row {:<6d} bitmaps {:d} bytes {:d}", item.row, item.table->bitmaps.size(), bytes);
             }
         }
-        if (opt.gsi)
+        if (opt->gsi)
         {
-            const auto skins = rct3::ovl::read_gui_skins(&overlay, &part);
+            const auto skins = rct3::ovl::read_gui_skins(overlay, part);
             const auto bad = std::ranges::count_if(skins, [](const auto& item) { return !item.skin; });
             out.info("gui skins      {:d} ({:d} unreadable)", skins.size(), bad);
             for (const auto& item : skins)
@@ -708,9 +708,9 @@ namespace
                 out.info("  {:<40} kind {:d} values {:d} texture {} at {}", item.name, s.kind, s.coordinates.size(), s.texture.empty() ? "<none>" : s.texture, s.coordinates);
             }
         }
-        if (opt.psi)
+        if (opt->psi)
         {
-            for (const auto& item : rct3::ovl::read_particle_skins(&overlay, &part))
+            for (const auto& item : rct3::ovl::read_particle_skins(overlay, part))
             {
                 if (!item.skin)
                 {
@@ -721,9 +721,9 @@ namespace
                 out.info("  {:<24} frames {:<3d} {} {} loop {:.2f} texture {}", item.name, s.frames.size(), s.blended ? "blended " : "additive", s.animated ? "animated" : "single  ", static_cast<f64>(s.loop_time), s.texture.empty() ? "<none>" : s.texture);
             }
         }
-        if (opt.tex)
+        if (opt->tex)
         {
-            const auto textures = rct3::ovl::texture::read_textures(overlay, part);
+            const auto textures = rct3::ovl::texture::read_textures(*overlay, *part);
             const auto bad = std::ranges::count_if(textures, [](const auto& item) { return !item.texture; });
             out.info("textures       {:d} ({:d} unreadable)", textures.size(), bad);
             for (const auto& item : textures)
@@ -737,9 +737,9 @@ namespace
                 out.info("  {:<32} style {:<24} params {:d} {:d} {:d} first {:d} count {:d} node {}", item.name, t.style, t.parameters[0], t.parameters[1], t.parameters[2], t.first, t.count, t.node ? "yes" : "no");
             }
         }
-        if (opt.fct)
+        if (opt->fct)
         {
-            const auto fonts = rct3::ovl::read_fonts(&overlay, &part);
+            const auto fonts = rct3::ovl::read_fonts(overlay, part);
             const auto bad = std::ranges::count_if(fonts, [](const auto& item) { return !item.font; });
             out.info("fonts          {:d} ({:d} unreadable)", fonts.size(), bad);
             for (const auto& item : fonts)
@@ -753,9 +753,9 @@ namespace
                 out.info("  {:<28} face {:<20} texture {:<24} weight {:d} glyphs {:d}", item.name, f.face, f.texture, f.weight, f.glyphs.size());
             }
         }
-        if (opt.flic)
+        if (opt->flic)
         {
-            const auto flics = rct3::ovl::read_flics(&overlay, &part);
+            const auto flics = rct3::ovl::read_flics(overlay, part);
             const auto bad = std::ranges::count_if(flics, [](const auto& item) { return !item.flic; });
             out.info("flics          {:d} ({:d} unreadable)", flics.size(), bad);
             for (const auto& item : flics)
@@ -774,9 +774,9 @@ namespace
                 out.info("{}", line);
             }
         }
-        if (opt.sound)
+        if (opt->sound)
         {
-            const auto sounds = rct3::ovl::read_sounds(&overlay, &part);
+            const auto sounds = rct3::ovl::read_sounds(overlay, part);
             usize bad = 0;
             usize no_samples = 0;
             for (const auto& item : sounds)
@@ -798,9 +798,9 @@ namespace
                 out.info("  {:<32} fmt {:d} ch {:d} rate {:d} bits {:d} size {:d} addr {:08x} loops {:d} fade {:g}/{:g}s near {:g} far {:g}", item.name, s.format_tag, s.channels, s.sample_rate, s.bits_per_sample, s.data_size, s.data_address, s.loops, s.fade_in_seconds, s.fade_out_seconds, s.near_distance, s.far_distance);
             }
         }
-        if (opt.text)
+        if (opt->text)
         {
-            const auto texts = rct3::ovl::read_texts(&overlay, &part);
+            const auto texts = rct3::ovl::read_texts(overlay, part);
             const auto bad = std::ranges::count_if(texts, [](const auto& item) { return !item.value; });
             out.info("texts          {:d} ({:d} unreadable)", texts.size(), bad);
             for (const auto& item : texts)
@@ -817,31 +817,31 @@ namespace
                     out.info("  {} = <unreadable>", item.name);
             }
         }
-        if (opt.loaders)
+        if (opt->loaders)
         {
-            for (usize i = 0; i < part.loaders.entries.size(); ++i)
+            for (usize i = 0; i < part->loaders.entries.size(); ++i)
             {
-                const auto& e = part.loaders.entries[i];
-                out.info("  type {:<3d} data {:08x} symbol {:08x} resolve {:<3d} chunks {:d}", e.loader_type, e.data, e.symbol_address, e.symbols_to_resolve, part.loaders.extra[i].size());
+                const auto& e = part->loaders.entries[i];
+                out.info("  type {:<3d} data {:08x} symbol {:08x} resolve {:<3d} chunks {:d}", e.loader_type, e.data, e.symbol_address, e.symbols_to_resolve, part->loaders.extra[i].size());
             }
         }
     }
 
     // One line per piece item: name text and shape of the first visual, to see that the run decoded sensibly.
-    void print_piece_items(const std::vector<rct3::ovl::SceneryItem>& items)
+    void print_piece_items(const std::vector<rct3::ovl::SceneryItem>* items)
     {
-        for (const auto& it : items)
+        for (const auto& it : *items)
         {
             out.info("    item v{:d} type {:d} flags {:08x} squares {:d}x{:d} visuals {:d} text {} group {}", it.version, it.type, it.flags, it.x_squares, it.z_squares, it.visuals.size(), it.name_text, it.group);
         }
     }
 
-    void print_scenery_types(const char* title, const rct3::ovl::Overlay& overlay, const Part& part, const Options& opt)
+    void print_scenery_types(const char* title, const rct3::ovl::Overlay* overlay, const Part* part, const Options* opt)
     {
         // 1. Carried items, then the extras sold with them.
-        if (opt.cid)
+        if (opt->cid)
         {
-            const auto items = rct3::ovl::read_carried_items(&overlay, &part);
+            const auto items = rct3::ovl::read_carried_items(overlay, part);
             const auto bad = std::ranges::count_if(items, [](const auto& entry) { return !entry.item; });
             out.info("carried items ({}) {:d} ({:d} unreadable)", title, items.size(), bad);
             for (const auto& entry : items)
@@ -855,9 +855,9 @@ namespace
                 out.info("  {:<28} flags {:08x} extras {:d} text {} remains '{}' food {} drink {} nausea {} cost {} worth {} {} {}", entry.name, it.flags, it.extras.size(), it.name_text, it.remains, it.effects[0], it.effects[1], it.effects[2], it.cost, it.worth[0], it.worth[1], it.worth[2]);
             }
         }
-        if (opt.ced)
+        if (opt->ced)
         {
-            const auto extras = rct3::ovl::read_carried_item_extras(&overlay, &part);
+            const auto extras = rct3::ovl::read_carried_item_extras(overlay, part);
             const auto bad = std::ranges::count_if(extras, [](const auto& entry) { return !entry.extra; });
             out.info("carried item extras ({}) {:d} ({:d} unreadable)", title, extras.size(), bad);
             for (const auto& entry : extras)
@@ -872,9 +872,9 @@ namespace
             }
         }
         // 2. Frame meshes and costumes.
-        if (opt.mms)
+        if (opt->mms)
         {
-            for (const auto& entry : rct3::ovl::read_frame_meshes(overlay, part))
+            for (const auto& entry : rct3::ovl::read_frame_meshes(*overlay, *part))
             {
                 std::string motions;
                 for (const auto& a : entry.mesh ? entry.mesh->animations : std::vector<rct3::ovl::FrameAnimation> { })
@@ -882,9 +882,9 @@ namespace
                 out.info("frame mesh ({}) {}{}", title, entry.name, entry.mesh ? motions : " <unreadable>");
             }
         }
-        if (opt.ent)
+        if (opt->ent)
         {
-            for (const auto& entry : rct3::ovl::read_costumes(&overlay, &part))
+            for (const auto& entry : rct3::ovl::read_costumes(overlay, part))
             {
                 std::string sections;
                 for (const std::string_view s : entry.costume ? entry.costume->sections : std::vector<std::string_view> { })
@@ -893,9 +893,9 @@ namespace
             }
         }
         // 3. Research categories and terrain types.
-        if (opt.rcg)
+        if (opt->rcg)
         {
-            const auto categories = rct3::ovl::read_research_categories(&overlay, &part);
+            const auto categories = rct3::ovl::read_research_categories(overlay, part);
             const auto bad = std::ranges::count_if(categories, [](const auto& entry) { return !entry.category; });
             out.info("research categories ({}) {:d} ({:d} unreadable)", title, categories.size(), bad);
             for (const auto& entry : categories)
@@ -909,9 +909,9 @@ namespace
                 out.info("  {:<28} kind {:d} prerequisites {:d} text {}", entry.name, c.kind, c.prerequisites.size(), c.name_text);
             }
         }
-        if (opt.ter)
+        if (opt->ter)
         {
-            const auto types = rct3::ovl::read_terrain_types(&overlay, &part);
+            const auto types = rct3::ovl::read_terrain_types(overlay, part);
             const auto bad = std::ranges::count_if(types, [](const auto& entry) { return !entry.terrain; });
             out.info("terrain types ({}) {:d} ({:d} unreadable)", title, types.size(), bad);
             for (const auto& entry : types)
@@ -925,9 +925,9 @@ namespace
             }
         }
         // 4. Path, queue, pool and enclosure types, with the piece items each run holds.
-        if (opt.ptd)
+        if (opt->ptd)
         {
-            const auto types = rct3::ovl::read_path_types(&overlay, &part);
+            const auto types = rct3::ovl::read_path_types(overlay, part);
             const auto bad = std::ranges::count_if(types, [](const auto& entry) { return !entry.path; });
             out.info("path types ({}) {:d} ({:d} unreadable)", title, types.size(), bad);
             for (const auto& entry : types)
@@ -942,12 +942,12 @@ namespace
                 for (const std::string_view n : entry.path->piece_names)
                     line += std::format(" {}", n);
                 out.info("{}", line);
-                print_piece_items(entry.path->items);
+                print_piece_items(&entry.path->items);
             }
         }
-        if (opt.qtd)
+        if (opt->qtd)
         {
-            const auto types = rct3::ovl::read_queue_types(&overlay, &part);
+            const auto types = rct3::ovl::read_queue_types(overlay, part);
             const auto bad = std::ranges::count_if(types, [](const auto& entry) { return !entry.queue; });
             out.info("queue types ({}) {:d} ({:d} unreadable)", title, types.size(), bad);
             for (const auto& entry : types)
@@ -962,12 +962,12 @@ namespace
                 for (const std::string_view n : entry.queue->piece_names)
                     line += std::format(" {}", n);
                 out.info("{}", line);
-                print_piece_items(entry.queue->items);
+                print_piece_items(&entry.queue->items);
             }
         }
-        if (opt.pty)
+        if (opt->pty)
         {
-            const auto types = rct3::ovl::read_pool_types(&overlay, &part);
+            const auto types = rct3::ovl::read_pool_types(overlay, part);
             const auto bad = std::ranges::count_if(types, [](const auto& entry) { return !entry.pool; });
             out.info("pool types ({}) {:d} ({:d} unreadable)", title, types.size(), bad);
             for (const auto& entry : types)
@@ -978,12 +978,12 @@ namespace
                     continue;
                 }
                 out.info("  {:<20} names {:d} splines {:d} items {:d} text {}", entry.name, entry.pool->piece_names.size(), entry.pool->splines.size(), entry.pool->items.size(), entry.pool->name_text);
-                print_piece_items(entry.pool->items);
+                print_piece_items(&entry.pool->items);
             }
         }
-        if (opt.enc)
+        if (opt->enc)
         {
-            const auto types = rct3::ovl::read_enclosure_types(&overlay, &part);
+            const auto types = rct3::ovl::read_enclosure_types(overlay, part);
             const auto bad = std::ranges::count_if(types, [](const auto& entry) { return !entry.enclosure; });
             out.info("enclosure types ({}) {:d} ({:d} unreadable)", title, types.size(), bad);
             for (const auto& entry : types)
@@ -994,13 +994,13 @@ namespace
                     continue;
                 }
                 out.info("  {:<20} items {:d} text {}", entry.name, entry.enclosure->items.size(), entry.enclosure->name_text);
-                print_piece_items(entry.enclosure->items);
+                print_piece_items(&entry.enclosure->items);
             }
         }
         // 5. Changing rooms and viewing galleries.
-        if (opt.chg)
+        if (opt->chg)
         {
-            const auto rooms = rct3::ovl::read_changing_rooms(&overlay, &part);
+            const auto rooms = rct3::ovl::read_changing_rooms(overlay, part);
             const auto bad = std::ranges::count_if(rooms, [](const auto& entry) { return !entry.room; });
             out.info("changing rooms ({}) {:d} ({:d} unreadable)", title, rooms.size(), bad);
             for (const auto& entry : rooms)
@@ -1013,9 +1013,9 @@ namespace
                 out.info("  {:<20} item {} text {}", entry.name, entry.room->scenery_item, entry.room->name_text);
             }
         }
-        if (opt.vwg)
+        if (opt->vwg)
         {
-            const auto galleries = rct3::ovl::read_viewing_galleries(&overlay, &part);
+            const auto galleries = rct3::ovl::read_viewing_galleries(overlay, part);
             const auto bad = std::ranges::count_if(galleries, [](const auto& entry) { return !entry.gallery; });
             out.info("viewing galleries ({}) {:d} ({:d} unreadable)", title, galleries.size(), bad);
             for (const auto& entry : galleries)
@@ -1029,9 +1029,9 @@ namespace
             }
         }
         // 6. Scenery items.
-        if (opt.sid)
+        if (opt->sid)
         {
-            const auto items = rct3::ovl::read_scenery_items(&overlay, &part);
+            const auto items = rct3::ovl::read_scenery_items(overlay, part);
             const auto bad = std::ranges::count_if(items, [](const auto& item) { return !item.item; });
             out.info("scenery items ({}) {:d} ({:d} unreadable)", title, items.size(), bad);
             for (const auto& entry : items)
@@ -1072,7 +1072,7 @@ namespace
 
     // Decodes every flexi texture frame, bitmap-table bitmap and revision 2 flic image of a part, and writes each
     // as an uncompressed TGA when the export has a folder. Meant for checking the decoders against real files.
-    void export_textures(const char* title, const rct3::ovl::Overlay& overlay, const Part& part, const TextureExport& to)
+    void export_textures(const char* title, const rct3::ovl::Overlay* overlay, const Part* part, const TextureExport* to)
     {
         namespace ovl = rct3::ovl;
         constexpr usize kFormats = 32;
@@ -1081,7 +1081,7 @@ namespace
 
         auto save = [&](const ovl::texture::RgbaImage& image, const std::string& name) {
             ++images;
-            if (!to.folder)
+            if (!to->folder)
                 return;
             const auto tga = ovl::texture::encode_tga(&image);
             std::string safe = name;
@@ -1090,7 +1090,7 @@ namespace
                 if (c == '/' || c == '\\' || c == '\0')
                     c = '_';
             }
-            const std::string path = std::format("{}/{}_{}_{}.tga", *to.folder, to.stem, title, safe);
+            const std::string path = std::format("{}/{}_{}_{}.tga", *to->folder, to->stem, title, safe);
             if (std::FILE* f = std::fopen(path.c_str(), "wb"))
             {
                 std::fwrite(tga.data(), 1, tga.size(), f);
@@ -1103,7 +1103,7 @@ namespace
         };
 
         // 1. Flexi texture frames.
-        for (const auto& item : ovl::read_flexi_textures(&overlay, &part))
+        for (const auto& item : ovl::read_flexi_textures(overlay, part))
         {
             if (!item.texture)
                 continue;
@@ -1120,7 +1120,7 @@ namespace
             }
         }
         // 2. Bitmap tables, counted by pixel format.
-        for (const auto& item : ovl::read_bitmap_tables(&overlay, &part))
+        for (const auto& item : ovl::read_bitmap_tables(overlay, part))
         {
             if (!item.table)
                 continue;
@@ -1140,7 +1140,7 @@ namespace
             }
         }
         // 3. Flic images; only revision 2 holds one.
-        for (const auto& item : ovl::read_flics(&overlay, &part))
+        for (const auto& item : ovl::read_flics(overlay, part))
         {
             if (!item.flic || item.flic->revision != 2)
                 continue;
@@ -1163,7 +1163,7 @@ namespace
                 out.info("tex format     {}: {:d} x format {:d}", title, by_format[f], f);
         }
     }
-    bool write_text_file(const std::filesystem::path& path, const std::string& text)
+    bool write_text_file(std::filesystem::path path, std::string text)
     {
         std::ofstream f(path, std::ios::binary);
         f.write(text.data(), static_cast<std::streamsize>(text.size()));
@@ -1172,7 +1172,7 @@ namespace
 
     // Writes one mesh as <prefix>__<kind>_<name>.obj and .mtl in `dir`, with every character a file name may not
     // safely hold turned into '_'. Returns false when a file cannot be written.
-    bool export_mesh(const std::filesystem::path& dir, std::string_view prefix, std::string_view name, const char* kind, const rct3::ovl::Mesh& mesh)
+    bool export_mesh(std::filesystem::path dir, std::string_view prefix, std::string_view name, const char* kind, const rct3::ovl::Mesh* mesh)
     {
         std::string base = std::format("{}__{}_{}", prefix, kind, name);
         for (char& c : base)
@@ -1181,7 +1181,7 @@ namespace
             if (!safe)
                 c = '_';
         }
-        return write_text_file(dir / std::format("{}.obj", base), rct3::ovl::write_obj(&mesh, std::format("{}.mtl", base))) && write_text_file(dir / std::format("{}.mtl", base), rct3::ovl::write_mtl(&mesh));
+        return write_text_file(dir / std::format("{}.obj", base), rct3::ovl::write_obj(mesh, std::format("{}.mtl", base))) && write_text_file(dir / std::format("{}.mtl", base), rct3::ovl::write_mtl(mesh));
     }
 
     struct MeshExport
@@ -1191,10 +1191,10 @@ namespace
     };
 
     // Writes every static shape and bone shape (rest pose) of one part.
-    MeshExport export_part_meshes(const std::filesystem::path& dir, std::string_view prefix, const rct3::ovl::Overlay& overlay, const Part& part)
+    MeshExport export_part_meshes(std::filesystem::path dir, std::string_view prefix, const rct3::ovl::Overlay* overlay, const Part* part)
     {
         MeshExport counts;
-        for (const auto& item : rct3::ovl::read_static_shapes(&overlay, &part))
+        for (const auto& item : rct3::ovl::read_static_shapes(overlay, part))
         {
             if (!item.shape)
             {
@@ -1202,12 +1202,13 @@ namespace
                 out.error("  {} <unreadable static shape>", item.name);
                 continue;
             }
-            if (export_mesh(dir, prefix, item.name, "shs", rct3::ovl::mesh_from_static_shape(&*item.shape)))
+            const auto mesh = rct3::ovl::mesh_from_static_shape(&*item.shape);
+            if (export_mesh(dir, prefix, item.name, "shs", &mesh))
                 ++counts.written;
             else
                 ++counts.failed;
         }
-        for (const auto& item : rct3::ovl::read_bone_shapes(&overlay, &part))
+        for (const auto& item : rct3::ovl::read_bone_shapes(overlay, part))
         {
             if (!item.shape)
             {
@@ -1215,7 +1216,8 @@ namespace
                 out.error("  {} <unreadable bone shape>", item.name);
                 continue;
             }
-            if (export_mesh(dir, prefix, item.name, "bsh", rct3::ovl::mesh_from_bone_shape(&*item.shape)))
+            const auto mesh = rct3::ovl::mesh_from_bone_shape(&*item.shape);
+            if (export_mesh(dir, prefix, item.name, "bsh", &mesh))
                 ++counts.written;
             else
                 ++counts.failed;
@@ -1271,9 +1273,9 @@ int main(int argc, char** argv)
     const auto unique = overlay->unique();
 
     // 3. The structure of each part, with the listings asked for.
-    print_part("common", *overlay, overlay->common(), opt);
+    print_part("common", &*overlay, &overlay->common(), &opt);
     if (unique)
-        print_part("unique", *overlay, *unique, opt);
+        print_part("unique", &*overlay, &*unique, &opt);
     else
         out.info("== unique\n(none)");
 
@@ -1286,15 +1288,15 @@ int main(int argc, char** argv)
         };
         if (to.folder)
             std::filesystem::create_directories(*to.folder);
-        export_textures("common", *overlay, overlay->common(), to);
+        export_textures("common", &*overlay, &overlay->common(), &to);
         if (unique)
-            export_textures("unique", *overlay, *unique, to);
+            export_textures("unique", &*overlay, &*unique, &to);
     }
 
     // 5. Scenery and placement item types.
-    print_scenery_types("common", *overlay, overlay->common(), opt);
+    print_scenery_types("common", &*overlay, &overlay->common(), &opt);
     if (unique)
-        print_scenery_types("unique", *overlay, *unique, opt);
+        print_scenery_types("unique", &*overlay, &*unique, &opt);
 
     // 6. Write the meshes as OBJ, named after the pair's stem.
     if (obj_dir)
@@ -1315,8 +1317,8 @@ int main(int argc, char** argv)
                 break;
             }
         }
-        const MeshExport common = export_part_meshes(obj_dir, std::format("{}_c", stem), *overlay, overlay->common());
-        const MeshExport unique_part = unique ? export_part_meshes(obj_dir, std::format("{}_u", stem), *overlay, *unique) : MeshExport { };
+        const MeshExport common = export_part_meshes(obj_dir, std::format("{}_c", stem), &*overlay, &overlay->common());
+        const MeshExport unique_part = unique ? export_part_meshes(obj_dir, std::format("{}_u", stem), &*overlay, &*unique) : MeshExport { };
         const usize failed = common.failed + unique_part.failed;
         out.info("exported meshes {:d} ({:d} failed)", common.written + unique_part.written, failed);
         if (failed != 0)

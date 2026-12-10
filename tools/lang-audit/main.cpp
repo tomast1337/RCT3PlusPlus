@@ -62,10 +62,10 @@ namespace
         i32 unread = 0;
     };
 
-    GameKeys read_game(const config::game::GameInstall& install)
+    GameKeys read_game(const config::game::GameInstall* install)
     {
         GameKeys out;
-        if (const auto text = install.find(ui::text_overlay(ui::kDefaultLanguage)))
+        if (const auto text = install->find(ui::text_overlay(ui::kDefaultLanguage)))
         {
             if (const auto overlay = ovl::Overlay::load(&*text))
             {
@@ -77,7 +77,7 @@ namespace
             }
         }
         std::error_code error;
-        for (auto it = std::filesystem::recursive_directory_iterator(install.root(), error); !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error))
+        for (auto it = std::filesystem::recursive_directory_iterator(install->root(), error); !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error))
         {
             const std::string name = it->path().filename().string();
             if (!it->is_regular_file() || !lower(name).ends_with(".common.ovl"))
@@ -91,7 +91,7 @@ namespace
                 ++out.unread;
                 continue;
             }
-            const std::string where = it->path().lexically_relative(install.root()).generic_string();
+            const std::string where = it->path().lexically_relative(install->root()).generic_string();
             const auto space = overlay->space();
             for (const auto part : { core::maybe(&overlay->common()), overlay->unique() })
             {
@@ -169,7 +169,7 @@ int main(int argc, char** argv)
     const auto install = game_dir ? config::game::open_game_install(&*game_dir) : config::game::find_game_install(&environment);
     if (install)
     {
-        game = read_game(*install);
+        game = read_game(&*install);
         std::println("game: {} keys listed, {} text names in data, {} overlays unread", game.listed.size(), game.data.size(), game.unread);
     }
     else if (game_dir)

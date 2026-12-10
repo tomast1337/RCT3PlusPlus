@@ -51,7 +51,7 @@ namespace rct3::config::game
         if (const auto app_data = env->path(EnvVar::AppData))
         {
             const fs::path saves = app_data->parent_path().parent_path() / "Documents" / kFolderName;
-            if (is_folder(saves))
+            if (is_folder(&saves))
                 return saves;
         }
 #endif

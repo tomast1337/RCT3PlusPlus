@@ -15,7 +15,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     const auto world = rct3::parkfile::read_park_file(bytes);
     if (world)
     {
-        const auto again = rct3::parkfile::read_park_file(rct3::parkfile::write_park_file(*world));
+        const auto again = rct3::parkfile::read_park_file(rct3::parkfile::write_park_file(&*world));
         if (!again)
             __builtin_trap();
     }

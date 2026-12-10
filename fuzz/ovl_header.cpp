@@ -40,8 +40,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
 
     // Symbols: names resolve through the file's own space. A resolved name must stay inside the input.
     rct3::ovl::AddressSpace space;
-    space.add(*file, bytes, 0);
-    if (const auto symbols = rct3::ovl::read_symbols(*file, bytes, space))
+    space.add(&*file, bytes, 0);
+    if (const auto symbols = rct3::ovl::read_symbols(&*file, bytes, &space))
     {
         const auto* begin = reinterpret_cast<const std::byte*>(bytes.data());
         for (const auto& sym : *symbols)
@@ -55,7 +55,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
 
     // Loader table and extra chunks: every chunk lies inside the input and the stream never moves backwards.
-    if (const auto loaders = rct3::ovl::read_loaders(*file, bytes))
+    if (const auto loaders = rct3::ovl::read_loaders(&*file, bytes))
     {
         if (loaders->end_offset < file->end_offset || loaders->end_offset > size)
             __builtin_trap();

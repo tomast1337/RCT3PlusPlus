@@ -12,6 +12,6 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
 {
     const auto career = rct3::career::read_career(std::as_bytes(std::span(data, size)));
     if (career)
-        (void)rct3::career::write_career(*career);
+        (void)rct3::career::write_career(&*career);
     return 0;
 }

@@ -1381,6 +1381,7 @@ namespace rct3::scene
                      { "cost", b.ghost_cost.value },
                      { "clashes", b.clashes },
                      { "unowned", b.unowned },
+                     { "tooHigh", b.too_high },
                      { "refusal", std::string(rct3::park::refusal_key(b.refusal)) },
                      { "turn", b.turn.value },
                      { "poolSides",

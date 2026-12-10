@@ -205,6 +205,7 @@
             "RideAllFlat": "Cheat on: guests try any ride, however wild or tame",
             "RideAllTracked": "Cheat on: guests try any coaster, however wild or tame",
             "BigBlasts": "Cheat on: crashed trains blow up far bigger",
+            "AnyHeight": "Cheat on: track may be built at any height",
             "NotYet": "This cheat is not in rct3++ yet"
         },
         "Debug": {

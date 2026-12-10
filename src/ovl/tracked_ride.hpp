@@ -91,6 +91,8 @@ namespace rct3::ovl
         /// least one, 4 none.
         u32 entrances = 3;
         u32 exits = 3;
+        /// Most height units a piece of its track may stand over the ground; none when the file sets no limit.
+        std::optional<u32> most_height;
         /// The player sets how far the cars turn on each piece, as on the 4D coasters. Version 4 and 5 files only.
         bool car_rotation = false;
         /// The player sets which way the cars face on each piece, or lets them spin, as on the spinning coaster.

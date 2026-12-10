@@ -125,6 +125,7 @@ namespace rct3::scene::track
         bool clashes = false;       ///< The ghost's piece (or any of a design) takes room a solid item or a path takes, or is off owned land
         bool unowned = false;       ///< Of those, it stands off land the park owns
         bool in_ground = false;     ///< Of those, it cuts into the ground
+        bool too_high = false;      ///< Of those, it stands higher over the ground than its ride's kind allows
         usize ghost_doors = 0;      ///< The design's doors the ghost shows with its track
         units::Money ghost_cost;    ///< What laying the picked piece, or the design, where the ghost shows it costs
         std::string ghost_platform; ///< The platform piece the ghost shows beside its station piece, if any

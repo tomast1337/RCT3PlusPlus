@@ -127,6 +127,9 @@ namespace rct3::ovl
             }
             if (const auto block = fields == 0 ? std::nullopt : ItemRecord::open(space, refs, fields + attraction_offset(layout), 0x34))
                 rules.flags = block->read_u32(0x30);
+            // Attraction fields 0x34: the most height units the track may stand over the ground, -1 for no limit.
+            if (const auto block = fields == 0 ? std::nullopt : ItemRecord::open(space, refs, fields + attraction_offset(layout), 0x38); block && block->read_i32(0x34) >= 0)
+                rules.most_height = block->read_u32(0x34);
             const auto r = ItemRecord::open(space, refs, address, 0x184);
             if (!r)
                 return rules;

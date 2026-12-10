@@ -115,6 +115,9 @@ namespace rct3::park::track
         /// What its track costs for height over the ground (ground.hpp, raised_cost); nothing on kinds whose track
         /// costs the same at any height.
         units::Money height_rate { };
+        /// Most units a piece of its track may stand over the ground (ground.hpp, over_height_limit); nothing on kinds
+        /// whose track may stand at any height.
+        std::optional<u32> most_height { };
         /// Its trains crawl, hang or roll back as a matter of course (slides and rafts in water, rides on lift towers,
         /// kinds whose track is in several parts), so a train that all but stops on it is no fault of the track.
         [[nodiscard]] bool trains_stall_by_design() const

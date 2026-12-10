@@ -63,6 +63,7 @@ namespace rct3::park::track
         rules.most_trains = stored.most_trains;
         rules.entrances = stored.entrances;
         rules.exits = stored.exits;
+        rules.most_height = stored.most_height;
         rules.pool_ride = (stored.flags & kPoolRide) != 0;
         rules.car_rotation = stored.car_rotation;
         rules.car_facing = stored.car_facing;

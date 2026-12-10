@@ -207,3 +207,16 @@ TEST_CASE("taking a raised piece away from a ride never opened pays back what it
     CHECK(paid > units::Money { 1000 });
     CHECK(demolish_refund(paid, false) == paid);
 }
+
+TEST_CASE("a piece stands too high once its floor is further over the highest corner of its ground than its kind allows")
+{
+    save::model::TerrainGrid g = owned_grid(5, 3);
+    auto [pieces, models] = one_piece();
+    g.at(2, 1).corners = { 1, 1, 2, 3 };
+    pieces[0].base_height = 13;
+    CHECK_FALSE(over_height_limit(pieces.data(), 10, &models, &g));
+    pieces[0].base_height = 14;
+    CHECK(over_height_limit(pieces.data(), 10, &models, &g));
+    g.at(2, 1).corners = { 4, 1, 1, 1 };
+    CHECK_FALSE(over_height_limit(pieces.data(), 10, &models, &g));
+}

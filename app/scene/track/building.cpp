@@ -83,6 +83,7 @@ namespace rct3::scene::track
         constexpr std::string_view kCannotPlace = "IllegalTrackPlacement";
         constexpr std::string_view kNotOwned = "PlaceObject_NotOwned"; ///< A piece off land the park owns
         constexpr std::string_view kInGround = "PlaceObject_IntersectsGround";
+        constexpr std::string_view kTooHigh = "PlaceObject_TooHigh";
         constexpr std::string_view kCostLabel = "ShopItem_CostValue";
         /// The roles track files give pieces (ovl::TrackSection::role) that have a picture of their own in the
         /// construction panel, and the picture.
@@ -304,7 +305,7 @@ namespace rct3::scene::track
                 const rct3::park::track::PieceShape& shape = c->pieces[b->picked->index];
                 v.piece = piece_name(&*assets->strings, shape.record.name);
                 if (!b->ghost || b->clashes)
-                    v.piece = assets->strings->get(b->unowned ? kNotOwned : b->in_ground ? kInGround : kCannotPlace);
+                    v.piece = assets->strings->get(b->unowned ? kNotOwned : b->too_high ? kTooHigh : b->in_ground ? kInGround : kCannotPlace);
                 else if (b->off_water)
                     v.piece = assets->strings->get("PlaceObject_MustBeOnWater");
                 if (!b->complaint.empty())
@@ -1196,6 +1197,8 @@ namespace rct3::scene::track
             }
             changed = true;
         }
+        // A piece refused as too high may stand once a cheat lifts the limit, with the pointer still.
+        changed = changed || (b.too_high && scene->sim.cheats.any_height);
         if (changed)
             refresh(scene, &b, assets);
         // While the panel has the ride, its own trains are ghosts too, so a crash off a track being built is only shown.

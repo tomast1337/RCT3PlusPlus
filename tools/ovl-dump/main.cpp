@@ -604,7 +604,7 @@ namespace
                 }
                 const auto& r = *item.ride;
                 out.info("  {:<32} type {:d} flags {:#x} text {} splines {} sections {}", item.name, r.info.type_id, r.info.flags, r.info.name_text, r.splines[0], r.track_sections[0]);
-                out.info("    car rotation {} car facing {} most trains {}", r.rules.car_rotation, r.rules.car_facing, r.rules.most_trains ? std::format("{}", *r.rules.most_trains) : "any");
+                out.info("    car rotation {} car facing {} most trains {} most height {}", r.rules.car_rotation, r.rules.car_facing, r.rules.most_trains ? std::format("{}", *r.rules.most_trains) : "any", r.rules.most_height ? std::format("{}", *r.rules.most_height) : "any");
                 if (const auto& d = r.operating)
                     out.info(
                         "    mode {:d} allowed 0x{:x} station {:g} launch {:g} [{:g}, {:g}] lift {:g} [{:g}, {:g}] brake {:g} ({:g} N) block {:g} ({:g} N) fixed {:g} water {:g} {:g} flow {:g} ({:g} N, held {:g} N{}) cost {:d} height cost {:d}", d->mode, d->allowed_modes, d->station_speed, d->launch_speed, d->launch_min, d->launch_max, d->lift_speed, d->lift_min, d->lift_max, d->brake_speed, d->brake_force, d->block_brake_speed, d->block_brake_force, d->fixed_speed.value_or(-1), d->water_pace, d->water_hold,

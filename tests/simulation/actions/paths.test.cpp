@@ -193,8 +193,8 @@ TEST_CASE("laying a piece is refused off the park's land, in a style it lacks, o
     Park p;
     const LayPath lay_path { .trail = Park::trail_at(4), .style = "Gravel", .steps = p.straight_on(4, 1) };
     CHECK(check(&p.world, &lay_path).error() == Refusal::Forbidden);
-    const LayPath lay_path_2 { .trail = Park::trail_at(0), .style = "Marble", .steps = p.straight_on(0, 1) };
-    CHECK(check(&p.world, &lay_path_2).error() == Refusal::Missing);
+    const LayPath marble_path { .trail = Park::trail_at(0), .style = "Marble", .steps = p.straight_on(0, 1) };
+    CHECK(check(&p.world, &marble_path).error() == Refusal::Missing);
     p.state.cash = units::Money { 500 };
     ActionQueue queue;
     ask(&queue, &p.sim, LayPath { .trail = Park::trail_at(0), .style = "Gravel", .steps = p.straight_on(0, 1) });
@@ -225,8 +225,8 @@ TEST_CASE("a raised piece is drawn by an object of its own, and a queue has the 
     {
         rct3::park::FootpathBuilder b = Park::trail_at(0);
         b.queue = true;
-        const Action action_2 { LayPath { .trail = b, .style = "Line", .steps = p.straight_on(0, 1) } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_2));
+        const Action lay_line { LayPath { .trail = b, .style = "Line", .steps = p.straight_on(0, 1) } };
+        REQUIRE(simulation::actions::apply(&p.world, &lay_line));
         REQUIRE(p.paths.size() == 1);
         REQUIRE(p.paths[0].queue);
         CHECK(p.paths[0].queue->fence_symbol == rct3::park::kPlainQueueRailing);
@@ -270,8 +270,8 @@ TEST_CASE("a stroke lays paths on the ground of the tiles without one, paid for 
     SUBCASE("refused when the park cannot pay for the whole stroke")
     {
         p.state.cash = units::Money { 500 };
-        const PaintPaths paint_paths_2 { .area = { { 3, 0 } }, .style = "Gravel" };
-        CHECK(check(&p.world, &paint_paths_2).error() == Refusal::CannotAfford);
+        const PaintPaths gravel { .area = { { 3, 0 } }, .style = "Gravel" };
+        CHECK(check(&p.world, &gravel).error() == Refusal::CannotAfford);
     }
 }
 

@@ -165,8 +165,8 @@ namespace rct3::park
                 if (!grid->contains(t) || grid->at(t.col, t.row).ownership() != save::model::Ownership::Owned)
                     return StructureProblem::NotOwned;
             }
-        const auto solid_tiles_2 = path::solid_tiles(placed, models, grid);
-        const path::Clash c = path::clash(&solid_tiles_2, solids, paths, grid);
+        const auto placed_solids = path::solid_tiles(placed, models, grid);
+        const path::Clash c = path::clash(&placed_solids, solids, paths, grid);
         return c == path::Clash::None ? StructureProblem::None : c == path::Clash::Path ? StructureProblem::Path : StructureProblem::Blocked;
     }
 

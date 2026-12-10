@@ -32,8 +32,8 @@ namespace
         {
             const entt::entity leader = park->guest({ i % 10, 0 }, { .thirst = 0.6f, .hunger = 0.5f });
             park->world().registry.emplace<ParkMap>(leader);
-            const auto vector_2 = std::vector<entt::entity> { leader, park->guest({ i % 10, 0 }), park->guest({ i % 10, 0 }) };
-            park->party(&vector_2);
+            const auto members = std::vector<entt::entity> { leader, park->guest({ i % 10, 0 }), park->guest({ i % 10, 0 }) };
+            park->party(&members);
         }
     }
 

@@ -52,13 +52,13 @@ namespace
         m.emplace(object::model_key(&placed_object), tree);
         object::ObjectModel bench;
         bench.category = std::to_underlying(ItemCategory::Bench);
-        const auto placed_object_2 = item("bench", 0, 0, 0);
-        m.emplace(object::model_key(&placed_object_2), bench);
+        const auto bench_item = item("bench", 0, 0, 0);
+        m.emplace(object::model_key(&bench_item), bench);
         object::ObjectModel wall;
         wall.category = std::to_underlying(ItemCategory::Wall);
         wall.squares = { 2, 1 };
-        const auto placed_object_3 = item("wall", 0, 0, 0);
-        m.emplace(object::model_key(&placed_object_3), wall);
+        const auto wall_item = item("wall", 0, 0, 0);
+        m.emplace(object::model_key(&wall_item), wall);
         return m;
     }
 } // namespace
@@ -140,14 +140,13 @@ TEST_CASE("a structure fits on the park's own land, clear of solid items and pat
     const object::ObjectModels m = models();
     const save::model::Structure s { .cols = 1, .rows = 1, .tiles = { 1 }, .pieces = { { .symbol = "tree", .overlay = "Scenery/Invented" } } };
     const auto at = [&](save::model::Tile t) { return structure_objects(&s, t, ModelTurn { 0 }, 0, &m); };
-    const path::SolidTiles solid_tiles_2;
-    CHECK(structure_problem(&s, { 3, 3 }, { }, at({ 3, 3 }), &m, &solid_tiles_2, { }, &g) == StructureProblem::None);
-    CHECK(structure_problem(&s, { 9, 3 }, { }, at({ 9, 3 }), &m, &solid_tiles_2, { }, &g) == StructureProblem::NotOwned);
+    const path::SolidTiles no_solid;
+    CHECK(structure_problem(&s, { 3, 3 }, { }, at({ 3, 3 }), &m, &no_solid, { }, &g) == StructureProblem::None);
+    CHECK(structure_problem(&s, { 9, 3 }, { }, at({ 9, 3 }), &m, &no_solid, { }, &g) == StructureProblem::NotOwned);
     g.cells[3 * 8 + 4].flags = 0;
-    CHECK(structure_problem(&s, { 4, 3 }, { }, at({ 4, 3 }), &m, &solid_tiles_2, { }, &g) == StructureProblem::NotOwned);
+    CHECK(structure_problem(&s, { 4, 3 }, { }, at({ 4, 3 }), &m, &no_solid, { }, &g) == StructureProblem::NotOwned);
     const std::vector<save::model::PlacedObject> standing { item("tree", 3, 3, 0) };
-    const auto solid_tiles_5 = path::solid_tiles(standing, &m, &g);
-    CHECK(structure_problem(&s, { 3, 3 }, { }, at({ 3, 3 }), &m, &solid_tiles_5, { }, &g) == StructureProblem::Blocked);
-    const auto solid_tiles_6 = path::solid_tiles(standing, &m, &g);
-    CHECK(structure_problem(&s, { 3, 3 }, { }, structure_objects(&s, { 3, 3 }, ModelTurn { 0 }, 8, &m), &m, &solid_tiles_6, { }, &g) == StructureProblem::None);
+    const auto solids = path::solid_tiles(standing, &m, &g);
+    CHECK(structure_problem(&s, { 3, 3 }, { }, at({ 3, 3 }), &m, &solids, { }, &g) == StructureProblem::Blocked);
+    CHECK(structure_problem(&s, { 3, 3 }, { }, structure_objects(&s, { 3, 3 }, ModelTurn { 0 }, 8, &m), &m, &solids, { }, &g) == StructureProblem::None);
 }

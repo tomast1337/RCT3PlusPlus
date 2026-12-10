@@ -54,9 +54,9 @@ TEST_CASE("the park fence runs round the land the park owns outright, the map's 
         CHECK((o.col == 1 || o.col == 2));
         CHECK(o.row == 1);
     }
-    const auto terrain_grid_2 = small_park();
+    const auto small_grid = small_park();
     CHECK(fence.leans.empty()); // Flat ground
-    CHECK(boundary_fence("", "", &terrain_grid_2, { }, 0).pieces.empty());
+    CHECK(boundary_fence("", "", &small_grid, { }, 0).pieces.empty());
 }
 
 TEST_CASE("a path across the park's edge leaves it open; one only on the inside does not")
@@ -66,8 +66,8 @@ TEST_CASE("a path across the park's edge leaves it open; one only on the inside 
     const auto terrain_grid = small_park();
     CHECK(boundary_fence("Chain", "", &terrain_grid, across, 0).pieces.size() == 5);
     const std::vector<save::model::PathTile> inside { path_at(1, 1) };
-    const auto terrain_grid_2 = small_park();
-    CHECK(boundary_fence("Chain", "", &terrain_grid_2, inside, 0).pieces.size() == 6);
+    const auto small_grid = small_park();
+    CHECK(boundary_fence("Chain", "", &small_grid, inside, 0).pieces.size() == 6);
 }
 
 TEST_CASE("a park fence panel on a slope leans with its edge")

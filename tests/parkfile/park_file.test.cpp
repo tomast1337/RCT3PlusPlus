@@ -117,16 +117,16 @@ TEST_CASE("writing a park that was read gives the same bytes")
 
 TEST_CASE("an empty park has a file too")
 {
-    const SimWorld sim_world_2;
-    const auto read = parkfile::read_park_file(parkfile::write_park_file(&sim_world_2));
+    const SimWorld empty_world;
+    const auto read = parkfile::read_park_file(parkfile::write_park_file(&empty_world));
     REQUIRE(read);
     CHECK(read->registry.view<entt::entity>().empty());
 }
 
 TEST_CASE("chunks of a newer build are skipped, but other versions of known ones are refused")
 {
-    const auto sim_world_3 = two_guests();
-    auto bytes = parkfile::write_park_file(&sim_world_3);
+    const auto guests_world = two_guests();
+    auto bytes = parkfile::write_park_file(&guests_world);
     const u32 chunks = 1 + std::to_integer<u32>(bytes[12]) + (std::to_integer<u32>(bytes[13]) << 8);
     bytes[12] = std::byte { static_cast<u8>(chunks) };
     bytes[13] = std::byte { static_cast<u8>(chunks >> 8) };
@@ -149,8 +149,8 @@ TEST_CASE("a file from a newer format is refused")
 
 TEST_CASE("broken files are refused, not trusted")
 {
-    const auto sim_world_4 = two_guests();
-    const auto good = parkfile::write_park_file(&sim_world_4);
+    const auto guests_world = two_guests();
+    const auto good = parkfile::write_park_file(&guests_world);
 
     SUBCASE("every cut is refused")
     {
@@ -267,8 +267,8 @@ TEST_CASE("a park saved mid-run and read back goes on as the run never saved")
         {
             const entt::entity leader = park.guest({ i % 10, 0 }, { .thirst = 0.6f, .hunger = 0.5f });
             park.world().registry.emplace<simulation::ParkMap>(leader);
-            const auto vector_2 = std::vector<entt::entity> { leader, park.guest({ i % 10, 0 }), park.guest({ i % 10, 0 }) };
-            park.party(&vector_2);
+            const auto party_members = std::vector<entt::entity> { leader, park.guest({ i % 10, 0 }), park.guest({ i % 10, 0 }) };
+            park.party(&party_members);
         }
         for (usize i = 0; i < legs.size(); ++i)
         {

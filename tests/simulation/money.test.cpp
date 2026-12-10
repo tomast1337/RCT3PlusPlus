@@ -129,8 +129,8 @@ TEST_CASE("a guest short of a ride's price is helped out by their party")
     const auto ride = park.flat_ride("Spinner", { 8, 0 }, 300, { .capacity = 8, .cycle_seconds = 5, .excitement = 0.6f });
     const auto child = park.guest({ 0, 0 }, { .cash = { 100 } });
     const auto parent = park.guest({ 0, 0 }, { .cash = { 1000 } });
-    const auto vector_2 = std::vector<entt::entity> { child, parent };
-    park.party(&vector_2);
+    const auto members = std::vector<entt::entity> { child, parent };
+    park.party(&members);
     auto& r = park.world().registry;
     r.get<Errand>(child) = { ErrandKind::Heading, ride, 0 };
     CHECK(park.run_until([&] { return r.get<Attraction>(ride).customers >= 1; }, 60));
@@ -147,8 +147,8 @@ TEST_CASE("at a stall each member of a party pays for their own, and one short o
     const auto parent = park.guest({ 0, 0 }, { .cash = { 1000 } });
     const auto child = park.guest({ 0, 0 }, { .thirst = 0.9f, .cash = { 100 } });
     const auto teen = park.guest({ 0, 0 }, { .thirst = 0.9f, .cash = { 350 } });
-    const auto vector_2 = std::vector<entt::entity> { parent, child, teen };
-    park.party(&vector_2);
+    const auto members = std::vector<entt::entity> { parent, child, teen };
+    park.party(&members);
     auto& r = park.world().registry;
     CHECK(park.run_until([&] { return r.get<Attraction>(stand).customers >= 1; }, 60));
     park.run(1);

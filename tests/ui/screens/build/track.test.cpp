@@ -24,8 +24,8 @@ namespace
 
         Fixture()
         {
-            const auto construction_panel_style_2 = game_skins::construction_panel_style(&kGamePalette);
-            panel = &desktop.root().add<ConstructionPanel>("construction", &construction_panel_style_2, std::array<std::u16string, cp::kToggles> { u"Chain", u"Enclosed", u"Water", u"Wide", u"Booster" }, u"Demolish");
+            const auto panel_style = game_skins::construction_panel_style(&kGamePalette);
+            panel = &desktop.root().add<ConstructionPanel>("construction", &panel_style, std::array<std::u16string, cp::kToggles> { u"Chain", u"Enclosed", u"Water", u"Wide", u"Booster" }, u"Demolish");
             desktop.layout({ 0, 0, 1280, 720 });
             desktop.update({ });
         }

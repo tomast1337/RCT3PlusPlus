@@ -167,8 +167,8 @@ namespace rct3::ui
             {
                 std::ifstream in(path, std::ios::binary);
                 const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-                const auto text_2 = path.lexically_relative(*root).generic_string();
-                scan_file(&out, text, &text_2);
+                const auto rel_path = path.lexically_relative(*root).generic_string();
+                scan_file(&out, text, &rel_path);
             }
         }
         return out;

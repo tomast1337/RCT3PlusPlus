@@ -85,10 +85,10 @@ TEST_CASE("every item with squares has a footprint, as columns stop at it, but j
 {
     const auto scenery_item = item(0x1, 3);
     CHECK(support_footprint(&scenery_item));
-    const auto scenery_item_2 = item(0x100, 3);
-    CHECK(support_footprint(&scenery_item_2));
-    const auto scenery_item_3 = item((1u << 26) | 0x1, 3);
-    CHECK_FALSE(support_footprint(&scenery_item_3));
+    const auto plain_item = item(0x100, 3);
+    CHECK(support_footprint(&plain_item));
+    const auto flagged_item = item((1u << 26) | 0x1, 3);
+    CHECK_FALSE(support_footprint(&flagged_item));
 }
 
 TEST_CASE("column facings turn with the item")

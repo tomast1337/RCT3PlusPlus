@@ -21,9 +21,9 @@ TEST_CASE("cliff faces are told from land surfaces by their name")
 TEST_CASE("an overlay that is not there is an error")
 {
     GroundImages images;
-    const std::filesystem::path path_2 = "no such overlay.ovl";
-    CHECK_FALSE(add_ground_images(&images, &path_2).has_value());
-    CHECK_FALSE(ground_surfaces(&path_2).has_value());
+    const std::filesystem::path missing_file = "no such overlay.ovl";
+    CHECK_FALSE(add_ground_images(&images, &missing_file).has_value());
+    CHECK_FALSE(ground_surfaces(&missing_file).has_value());
     CHECK(images.empty());
 }
 

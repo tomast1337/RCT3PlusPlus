@@ -114,11 +114,11 @@ TEST_CASE("the park window says whether a cheat was ever used in the park")
     s.add("No", u"No");
     simulation::park::ParkState state;
     const ManagementFacts management_facts { .state = &state };
-    const auto management_page_2 = management_page(ManagementTopic::ParkOperations, 0, &management_facts, &s, &kUnits);
-    CHECK(value_of(&management_page_2, u"Cheats used:") == u"No");
+    const auto honest_page = management_page(ManagementTopic::ParkOperations, 0, &management_facts, &s, &kUnits);
+    CHECK(value_of(&honest_page, u"Cheats used:") == u"No");
     state.cheats_used = true;
-    const auto management_page_3 = management_page(ManagementTopic::ParkOperations, 0, &management_facts, &s, &kUnits);
-    CHECK(value_of(&management_page_3, u"Cheats used:") == u"Yes");
+    const auto cheated_page = management_page(ManagementTopic::ParkOperations, 0, &management_facts, &s, &kUnits);
+    CHECK(value_of(&cheated_page, u"Cheats used:") == u"Yes");
 }
 
 TEST_CASE("the rating breakdown lists each part with its sign, leaving out penalties that take nothing, then the score")
@@ -241,8 +241,8 @@ TEST_CASE("the ledger writes out as comma-separated values, every line, the olde
     CHECK(older.starts_with("\"Mar, Year 1\","));
     CHECK(older.find(",-9.05,") != std::string::npos);
     CHECK(newer.find(",12.50,") != std::string::npos);
-    const ManagementFacts management_facts_2;
-    CHECK(ledger_csv(&management_facts_2, &s).empty());
+    const ManagementFacts no_facts;
+    CHECK(ledger_csv(&no_facts, &s).empty());
 }
 
 TEST_CASE("the finances' attractions tab lists each ride and stall with its takings so far, the best first")
@@ -339,9 +339,9 @@ TEST_CASE("the loan buttons borrow and repay, each greyed out at its limit")
     CHECK(enabled() == std::pair { false, false }); // Not the cash to repay a step
     state.cash.reset();
     state.loan = units::Money { 0 };
-    const ManagementFacts management_facts_2;
+    const ManagementFacts no_facts;
     CHECK(enabled() == std::pair { false, false }); // Money never runs out
-    CHECK(std::ranges::none_of(management_page(ManagementTopic::Finances, 0, &management_facts_2, &s, &kUnits).buttons, &ManagementButton::enabled));
+    CHECK(std::ranges::none_of(management_page(ManagementTopic::Finances, 0, &no_facts, &s, &kUnits).buttons, &ManagementButton::enabled));
 }
 
 TEST_CASE("a weekly graph leaves out the week still running, oldest first, with a mark where each month began")
@@ -566,8 +566,8 @@ TEST_CASE("the research window sets the budget and a priority an area")
     CHECK(page.controls[5].value == 100); // Not set, so the most
 
     left.clear();
-    const ManagementFacts management_facts_2 { .research = &research, .research_left = left };
-    page = management_page(ManagementTopic::Research, 0, &management_facts_2, &s, &kUnits);
+    const ManagementFacts research_facts { .research = &research, .research_left = left };
+    page = management_page(ManagementTopic::Research, 0, &research_facts, &s, &kUnits);
     CHECK(value_of(&page, u"Researching:") == u"Nothing left");
     CHECK(page.lines.size() == 1);
 }
@@ -606,8 +606,8 @@ TEST_CASE("the research window's list of what may come next offers a focus on th
     REQUIRE(page.buttons.size() == 2);
     CHECK_FALSE(page.buttons[kFocusButton].enabled);
     CHECK_FALSE(page.buttons[kUnfocusButton].enabled);
-    const ManagementFacts management_facts_2 { .research = &research, .research_left = left, .research_pick = 2 };
-    page = management_page(ManagementTopic::Research, kComingTab, &management_facts_2, &s, &kUnits);
+    const ManagementFacts picked_facts { .research = &research, .research_left = left, .research_pick = 2 };
+    page = management_page(ManagementTopic::Research, kComingTab, &picked_facts, &s, &kUnits);
     CHECK(page.buttons[kFocusButton].enabled);
     CHECK(page.buttons[kFocusButton].text == u"Focus (" + money(9000) + u")"); // 60.00 half as much again
 }
@@ -656,8 +656,8 @@ TEST_CASE("the challenges window shows the one running: its time left, its goals
     CHECK(challenge_prizes_text(&park.objectives.challenges[0], PrizesTold::Won, &s, &kUnits).starts_with(u"Rewards:\n- Cash"));
     // Over, it is no longer shown.
     park.objectives.challenges[0].state = save::model::ChallengeState::Done;
-    const ManagementFacts management_facts_2 { .park = &park };
-    CHECK(management_page(ManagementTopic::Challenges, 0, &management_facts_2, &s, &kUnits).note == u"None now.");
+    const ManagementFacts park_facts { .park = &park };
+    CHECK(management_page(ManagementTopic::Challenges, 0, &park_facts, &s, &kUnits).note == u"None now.");
 }
 
 TEST_CASE("a park's name fills in the scenario's for its placeholder")

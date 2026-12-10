@@ -250,8 +250,8 @@ TEST_CASE("a party with the player's guest in it has its photo taken at a photo 
         park.item(PathItemKind::PhotoSpot, { 0, 0 });
         const auto leader = park.guest({ 1, 0 });
         const auto friend_ = park.guest({ 1, 0 });
-        const auto vector_2 = std::vector<entt::entity> { leader, friend_ };
-        park.party(&vector_2);
+        const auto members = std::vector<entt::entity> { leader, friend_ };
+        park.party(&members);
         auto& r = park.world().registry;
         r.get<Visitor>(friend_).avatar = avatar;
         CHECK(park.run_until([&] { return r.all_of<Linger>(leader); }, 120));
@@ -457,8 +457,8 @@ TEST_CASE("a party stops together at a view and likes it with scenery round it, 
         import_scenery(&park.world(), trees, [&](const rct3::save::model::PlacedObject&) { return planted ? 1.0f : 0.0f; });
         const auto leader = park.guest({ 1, 0 });
         const auto friend_ = park.guest({ 1, 0 });
-        const auto vector_2 = std::vector<entt::entity> { leader, friend_ };
-        park.party(&vector_2);
+        const auto members = std::vector<entt::entity> { leader, friend_ };
+        park.party(&members);
         auto& r = park.world().registry;
         REQUIRE(park.run_until([&] { return r.all_of<Linger>(leader); }, 120));
         for (const auto g : { leader, friend_ })
@@ -504,8 +504,8 @@ TEST_CASE("a guest stops at a passport post while it stamps their passport, thei
     const auto g = park.guest({ 2, 0 });
     const auto mate = park.guest({ 2, 0 });
     r.emplace<Passport>(mate, Passport { .stamps = { { .post = 7 } } }); // Stamped there before
-    const auto vector_2 = std::vector<entt::entity> { g, mate };
-    park.party(&vector_2);
+    const auto members = std::vector<entt::entity> { g, mate };
+    park.party(&members);
     CHECK(park.run_until([&] { return r.all_of<Passport>(g); }, 600));
     REQUIRE(r.all_of<Linger>(g));
     CHECK(r.get<Linger>(g).at == PathItemKind::PassportPost);

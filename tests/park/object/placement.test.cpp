@@ -84,12 +84,11 @@ TEST_CASE("a larger item covers the tiles from its own onwards, its model round 
     // Three tiles along its X, two along its Z: across the park unturned, along it a quarter turn on.
     const auto placed_object = at(1, 0, 0);
     CHECK(footprint_middle(&placed_object, { 3, 2 }) == glm::vec2(2.5f, 1));
-    const auto placed_object_2 = at(1, 0, 1);
-    CHECK(footprint_middle(&placed_object_2, { 3, 2 }) == glm::vec2(2, 1.5f));
-    const auto placed_object_3 = at(1, 0, 2);
-    CHECK(footprint_middle(&placed_object_3, { 3, 2 }) == glm::vec2(2.5f, 1));
-    const auto placed_object_4 = at(1, 0, 1);
-    const auto mat4 = object_transform(&placed_object_4, Positioning::Tile, &g, { 3, 2 });
+    const auto turned_once = at(1, 0, 1);
+    CHECK(footprint_middle(&turned_once, { 3, 2 }) == glm::vec2(2, 1.5f));
+    const auto turned_twice = at(1, 0, 2);
+    CHECK(footprint_middle(&turned_twice, { 3, 2 }) == glm::vec2(2.5f, 1));
+    const auto mat4 = object_transform(&turned_once, Positioning::Tile, &g, { 3, 2 });
     const glm::vec3 p = place(&mat4, { });
     CHECK(p.x == doctest::Approx(8));
     CHECK(p.z == doctest::Approx(6));
@@ -129,8 +128,8 @@ TEST_CASE("an edge item goes to the edge its turn faces")
     const glm::vec3 west = place(&mat4, { });
     CHECK(west.x == doctest::Approx(0));
     CHECK(west.z == doctest::Approx(6));
-    const auto placed_object_2 = at(0, 1, 1);
-    const auto mat4_2 = object_transform(&placed_object_2, Positioning::Edge, &g);
+    const auto edge_object = at(0, 1, 1);
+    const auto mat4_2 = object_transform(&edge_object, Positioning::Edge, &g);
     const glm::vec3 south = place(&mat4_2, { });
     CHECK(south.x == doctest::Approx(2));
     CHECK(south.z == doctest::Approx(8));
@@ -202,8 +201,8 @@ TEST_CASE("a half-tile item goes to the half it faces")
     const glm::vec3 west = place(&mat4, { });
     CHECK(west.x == doctest::Approx(1));
     CHECK(west.z == doctest::Approx(2));
-    const auto placed_object_2 = at(0, 0, 2);
-    const auto mat4_2 = object_transform(&placed_object_2, Positioning::Half, &g);
+    const auto half_object = at(0, 0, 2);
+    const auto mat4_2 = object_transform(&half_object, Positioning::Half, &g);
     const glm::vec3 east = place(&mat4_2, { });
     CHECK(east.x == doctest::Approx(3));
     CHECK(east.z == doctest::Approx(2));
@@ -217,14 +216,14 @@ TEST_CASE("an item is on the park's land when every tile it covers is owned")
     own(1, 0, save::model::TileFlag::Owned);
     const auto placed_object = at(0, 0, 0);
     CHECK(on_owned_land(&placed_object, { 1, 1 }, &g));
-    const auto placed_object_2 = at(0, 0, 0);
-    CHECK(on_owned_land(&placed_object_2, { 2, 1 }, &g));
+    const auto owned = at(0, 0, 0);
+    CHECK(on_owned_land(&owned, { 2, 1 }, &g));
     // Turned a quarter, the same item lies along the rows, onto land not owned.
-    const auto placed_object_3 = at(0, 0, 1);
-    CHECK_FALSE(on_owned_land(&placed_object_3, { 2, 1 }, &g));
+    const auto turned = at(0, 0, 1);
+    CHECK_FALSE(on_owned_land(&turned, { 2, 1 }, &g));
     // Off the map.
-    const auto placed_object_4 = at(1, 1, 0);
-    CHECK_FALSE(on_owned_land(&placed_object_4, { 2, 2 }, &g));
+    const auto off_corner = at(1, 1, 0);
+    CHECK_FALSE(on_owned_land(&off_corner, { 2, 2 }, &g));
 
     // Land bought only to build over takes things above the ground but not on it.
     g.cells[2].flags = static_cast<u8>(save::model::TileFlag::Owned) | static_cast<u8>(save::model::TileFlag::RightsOnly);

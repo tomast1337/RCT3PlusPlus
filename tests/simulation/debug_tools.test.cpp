@@ -64,8 +64,8 @@ TEST_CASE("debug tools: everyone goes home from the queues, the rides and their 
     const auto ride = park.flat_ride("Twister", { 4, 0 }, 0, { .capacity = 2, .cycle_seconds = 30, .excitement = 1, .intensity = 0.3f });
     for (i32 i = 0; i < 6; ++i)
         park.guest({ i % 4, 0 }, { .happiness = 1 });
-    const auto vector_2 = std::vector<entt::entity> { park.guest({ 0, 0 }), park.guest({ 0, 0 }) };
-    (void)park.party(&vector_2);
+    const auto members = std::vector<entt::entity> { park.guest({ 0, 0 }), park.guest({ 0, 0 }) };
+    (void)park.party(&members);
     auto& r = park.world().registry;
     REQUIRE(park.run_until([&] { return !r.get<CycleRide>(ride).riders.empty() && !r.get<CycleRide>(ride).queue.empty(); }, 120));
     CHECK(send_guests_home(&park.world()) == 8);
@@ -131,8 +131,8 @@ TEST_CASE("debug tools: animals are taken away, and needs are met")
     SimWorld world;
     const AnimalHouse animal_house { .object = 7, .enclosure = std::optional { 0 } };
     const entt::entity keeper = add_animal_house(&world, &animal_house, { 1, 0, 1 });
-    const Animal animal_2 { .species = "Lion", .enclosure = 0, .job = AnimalJob::Idle, .hunger = units::Share { 0.8f }, .health = units::Share { 0.3f } };
-    const entt::entity animal = add_animal(&world, &animal_2, { 2, 0, 2 });
+    const Animal sick_lion { .species = "Lion", .enclosure = 0, .job = AnimalJob::Idle, .hunger = units::Share { 0.8f }, .health = units::Share { 0.3f } };
+    const entt::entity animal = add_animal(&world, &sick_lion, { 2, 0, 2 });
     refresh_animals(&world);
     CHECK(world.registry.get<Animal>(animal).hunger.value == 0);
     CHECK(world.registry.get<Animal>(animal).health.value == 1);
@@ -147,12 +147,12 @@ TEST_CASE("debug tools: every adult female out of her crate falls pregnant, by a
     SimWorld world;
     const Animal animal { .species = "Lion", .male = true, .enclosure = 0, .job = AnimalJob::Idle };
     const entt::entity male = add_animal(&world, &animal, { 2, 0, 2 });
-    const Animal animal_2 { .species = "Lion", .enclosure = 0, .job = AnimalJob::Idle };
-    const entt::entity female = add_animal(&world, &animal_2, { 2, 0, 2 });
-    const Animal animal_3 { .species = "Lion", .enclosure = 1, .job = AnimalJob::Idle };
-    const entt::entity alone = add_animal(&world, &animal_3, { 2, 0, 2 });
-    const Animal animal_4 { .species = "Lion", .adult = false, .enclosure = 0, .job = AnimalJob::Idle };
-    const entt::entity young = add_animal(&world, &animal_4, { 2, 0, 2 });
+    const Animal lioness { .species = "Lion", .enclosure = 0, .job = AnimalJob::Idle };
+    const entt::entity female = add_animal(&world, &lioness, { 2, 0, 2 });
+    const Animal lone_lion { .species = "Lion", .enclosure = 1, .job = AnimalJob::Idle };
+    const entt::entity alone = add_animal(&world, &lone_lion, { 2, 0, 2 });
+    const Animal cub { .species = "Lion", .adult = false, .enclosure = 0, .job = AnimalJob::Idle };
+    const entt::entity young = add_animal(&world, &cub, { 2, 0, 2 });
     for (const entt::entity e : { male, female, alone, young })
         world.registry.get<Animal>(e).job = AnimalJob::Idle;
     CHECK(make_animals_pregnant(&world, units::Seconds { 30 }) == 2);

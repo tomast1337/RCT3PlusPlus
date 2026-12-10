@@ -23,8 +23,8 @@ namespace
     /// An animal standing about in enclosure 0, grown unless `young`, with `health` and `appeal`.
     entt::entity animal(SimWorld* world, f32 health, i32 appeal = 10, bool young = false)
     {
-        const Animal animal_2 { .species = "Zebra", .name = "Zed", .adult = !young, .enclosure = 0 };
-        const entt::entity e = add_animal(world, &animal_2, { 5, 0, 5 });
+        const Animal zed { .species = "Zebra", .name = "Zed", .adult = !young, .enclosure = 0 };
+        const entt::entity e = add_animal(world, &zed, { 5, 0, 5 });
         Animal& a = world->registry.get<Animal>(e);
         a.job = AnimalJob::Idle;
         a.health = { health };

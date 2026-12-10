@@ -136,8 +136,8 @@ TEST_CASE("careers are listed by game, numbered from the first free name and del
     REQUIRE(config::write_text_file(&path, "not a career"));
     CareerData two;
     two.career = new_career("Two", 0, std::vector<std::string> { "A" });
-    const auto path_2 = free_career_path(&folder.path);
-    REQUIRE(save_career(&path_2, &two));
+    const auto free_path = free_career_path(&folder.path);
+    REQUIRE(save_career(&free_path, &two));
 
     std::vector<config::FileProblem> problems;
     const auto careers = list_careers(&folder.path, 0, problems);

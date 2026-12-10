@@ -68,8 +68,8 @@ TEST_CASE("a party member picked up or sliding away stays in the party, which wa
         const auto a = park.guest({ 0, 0 });
         const auto b = park.guest({ 0, 0 });
         const auto c = park.guest({ 0, 0 });
-        const auto vector_2 = std::vector<entt::entity> { a, b, c };
-        const auto party = park.party(&vector_2);
+        const auto members = std::vector<entt::entity> { a, b, c };
+        const auto party = park.party(&members);
         auto& r = park.world().registry;
         park.run(2);
         REQUIRE((held ? pick_up(&park.world(), c) : slide(&park.world(), c)));
@@ -99,8 +99,8 @@ TEST_CASE("a party's leader picked up hands the lead to the next, whom the rest 
     park.path({ 0, 0 }, { 8, 0 });
     const auto a = park.guest({ 0, 0 });
     const auto b = park.guest({ 0, 0 });
-    const auto vector_2 = std::vector<entt::entity> { a, b };
-    const auto party = park.party(&vector_2);
+    const auto members = std::vector<entt::entity> { a, b };
+    const auto party = park.party(&members);
     auto& r = park.world().registry;
     REQUIRE(pick_up(&park.world(), a));
     REQUIRE(r.valid(party));

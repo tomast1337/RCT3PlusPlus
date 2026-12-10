@@ -91,8 +91,8 @@ TEST_CASE("the tabs pick the page and its caption; the credits roll and start ov
     const StringTable s = sample_strings();
     Desktop desktop;
     const AddOnPacks add_on_packs;
-    const auto about_window_style_2 = game_skins::about_window_style(&kGamePalette);
-    auto& about = desktop.root().add<GameInfoBox>("about", &about_window_style_2, &s, &add_on_packs, random::Seed { 1 });
+    const auto about_style = game_skins::about_window_style(&kGamePalette);
+    auto& about = desktop.root().add<GameInfoBox>("about", &about_style, &s, &add_on_packs, random::Seed { 1 });
     desktop.layout({ 0, 0, 1024, 768 });
     desktop.update({ });
     CHECK(about.page() == AboutPage::Info);

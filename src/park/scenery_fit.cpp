@@ -35,8 +35,8 @@ namespace rct3::park
             if (rules == FitRules::Park ? !object::on_owned_land(&o, squares, grid) : !on_map)
                 return ride::SiteProblem::NotOwned;
         }
-        const auto solid_tiles_2 = path::solid_tiles(placed, models, grid);
-        const path::Clash c = path::clash(&solid_tiles_2, room, rules == FitRules::Park ? paths : std::span<const save::model::PathTile> { }, grid);
+        const auto solids = path::solid_tiles(placed, models, grid);
+        const path::Clash c = path::clash(&solids, room, rules == FitRules::Park ? paths : std::span<const save::model::PathTile> { }, grid);
         return c == path::Clash::None ? ride::SiteProblem::None : c == path::Clash::Path ? ride::SiteProblem::Path : ride::SiteProblem::Blocked;
     }
 

@@ -56,9 +56,9 @@ namespace
         void press(Point p)
         {
             desktop.layout({ 0, 0, 1000, 700 });
-            const KeyboardState keyboard_state_2;
-            desktop.update({ p, true }, &keyboard_state_2, { units::Seconds { 0.1f }, nullptr });
-            desktop.update({ p, false }, &keyboard_state_2, { units::Seconds { 0.1f }, nullptr });
+            const KeyboardState no_keys;
+            desktop.update({ p, true }, &no_keys, { units::Seconds { 0.1f }, nullptr });
+            desktop.update({ p, false }, &no_keys, { units::Seconds { 0.1f }, nullptr });
         }
     };
 } // namespace

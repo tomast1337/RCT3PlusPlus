@@ -108,8 +108,8 @@ TEST_CASE("closing the park shuts its gates, and opening it lets guests in again
     REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.sim.registry.get<simulation::ParkGate>(gate).closed);
     CHECK((p.model.park.flags.raw & std::to_underlying(save::model::ParkFlag::Open)) == 0);
-    const Action action_2 { OpenPark { .open = true } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
+    const Action open_park { OpenPark { .open = true } };
+    REQUIRE(simulation::actions::apply(&p.world, &open_park));
     CHECK_FALSE(p.sim.registry.get<simulation::ParkGate>(gate).closed);
     CHECK((p.model.park.flags.raw & std::to_underlying(save::model::ParkFlag::Open)) != 0);
 }
@@ -120,8 +120,8 @@ TEST_CASE("a research area's priority is set, the areas before it weighing the m
     const Action action { SetResearchPriority { .area = 2, .weight = 0.25f } };
     REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.research.priorities == std::vector { 1.0f, 1.0f, 0.25f });
-    const Action action_2 { SetResearchPriority { .area = simulation::kResearchAreas, .weight = 0.5f } };
-    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+    const Action research_missing { SetResearchPriority { .area = simulation::kResearchAreas, .weight = 0.5f } };
+    CHECK(simulation::actions::apply(&p.world, &research_missing).error() == Refusal::Missing);
     CHECK(p.research.priorities.size() == 3);
 }
 

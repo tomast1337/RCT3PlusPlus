@@ -142,16 +142,13 @@ TEST_CASE("curves take their size from the curve pair and their side from the tu
     CHECK(shape_piece(record("Helix"), &right).use == PieceUse::Special);
     const auto piece_line = straight_line();
     CHECK(shape_piece(record("Station", kPieceStation), &piece_line).use == PieceUse::Station);
-    const auto piece_line_2 = straight_line();
-    CHECK(shape_piece(record("Lift", kPieceChain), &piece_line_2).toggles == toggle_bit(PieceToggle::Chain));
-    const auto piece_line_3 = straight_line();
-    CHECK(shape_piece(record("Tube", kPieceEnclosed | kPieceBooster), &piece_line_3).toggles == (toggle_bit(PieceToggle::Enclosed) | toggle_bit(PieceToggle::Booster)));
-    const auto piece_line_4 = straight_line();
-    CHECK(shape_piece(record("Splash", kPieceWater), &piece_line_4).toggles == toggle_bit(PieceToggle::Water));
+    const auto straight = straight_line();
+    CHECK(shape_piece(record("Lift", kPieceChain), &straight).toggles == toggle_bit(PieceToggle::Chain));
+    CHECK(shape_piece(record("Tube", kPieceEnclosed | kPieceBooster), &straight).toggles == (toggle_bit(PieceToggle::Enclosed) | toggle_bit(PieceToggle::Booster)));
+    CHECK(shape_piece(record("Splash", kPieceWater), &straight).toggles == toggle_bit(PieceToggle::Water));
     PieceRecord widening = record("Widening");
     widening.joins[1].width = 1;
-    const auto piece_line_5 = straight_line();
-    CHECK(shape_piece(widening, &piece_line_5).toggles == toggle_bit(PieceToggle::Wide));
+    CHECK(shape_piece(widening, &straight).toggles == toggle_bit(PieceToggle::Wide));
 }
 
 TEST_CASE("each shape keeps one plain piece, the one with the fewest flags")
@@ -237,13 +234,12 @@ TEST_CASE("the tip of a placed piece is its line's end in the park, turned with 
     CHECK(tip.position.y == doctest::Approx(3));
     CHECK(tip.position.z == doctest::Approx(5.5f * kTile));
     CHECK(tip.end == PieceEnd { 0, 0, 0 });
-    const auto placed_object_2 = placed(5, 5, 1, 3);
-    CHECK(tip_of(&placed_object_2, &s, false, &g).end.heading == Heading8 { 2 });
-    const auto placed_object_3 = placed(5, 5, 0, 3);
-    CHECK(tip_of(&placed_object_3, &s, true, &g).end.heading == Heading8 { 4 });
+    const auto turned_object = placed(5, 5, 1, 3);
+    CHECK(tip_of(&turned_object, &s, false, &g).end.heading == Heading8 { 2 });
+    const auto object = placed(5, 5, 0, 3);
+    CHECK(tip_of(&object, &s, true, &g).end.heading == Heading8 { 4 });
     // Its start, as the end of a piece before it.
-    const auto placed_object_4 = placed(5, 5, 0, 3);
-    const TrackTip start = start_of(&placed_object_4, &s, false, &g);
+    const TrackTip start = start_of(&object, &s, false, &g);
     CHECK(start.position.x == doctest::Approx(5 * kTile));
     CHECK(start.end == PieceEnd { 0, 0, 0 });
     CHECK(place_after(&start, &s, false, &g)->object.col == 5);
@@ -296,8 +292,8 @@ TEST_CASE("a saved layout moved and turned keeps each piece where the one before
         CAPTURE(turns);
         const save::model::PlacedObject to = placed(5, 4, turns, 7);
         const save::model::PlacedObject moved = object::moved_with(second->object, r.squares, &first, { 1, 1 }, &to);
-        const auto track_tip_2 = tip_of(&to, &s, false, &g);
-        const auto laid = place_after(&track_tip_2, &longer, false, &g);
+        const auto to_tip = tip_of(&to, &s, false, &g);
+        const auto laid = place_after(&to_tip, &longer, false, &g);
         REQUIRE(laid);
         CHECK(moved.col == laid->object.col);
         CHECK(moved.row == laid->object.row);
@@ -334,38 +330,30 @@ TEST_CASE("a piece whose start cannot meet the tip at a whole tile and height is
 TEST_CASE("ends meet by name, width and the tags each side needs and forbids")
 {
     const auto end = [](std::string name, std::vector<std::string> offers = { }, std::vector<std::string> needs = { }, std::vector<std::string> forbids = { }, u32 width = 0) { return PieceJoin { std::move(name), std::move(offers), std::move(needs), std::move(forbids), width }; };
-    const auto piece_join_2 = end("");
+    const auto plain_end = end("");
     const auto piece_join = end("");
-    CHECK(ends_meet(&piece_join, &piece_join_2));
-    const auto piece_join_4 = end("rope");
-    const auto piece_join_3 = end("Rope");
-    CHECK(ends_meet(&piece_join_3, &piece_join_4));
-    const auto piece_join_6 = end("");
-    const auto piece_join_5 = end("Rope");
-    CHECK_FALSE(ends_meet(&piece_join_5, &piece_join_6));
-    const auto piece_join_8 = end("cap");
-    const auto piece_join_7 = end("");
-    CHECK_FALSE(ends_meet(&piece_join_7, &piece_join_8));
-    const auto piece_join_10 = end("");
-    const auto piece_join_9 = end("", { }, { }, { }, 1);
-    CHECK_FALSE(ends_meet(&piece_join_9, &piece_join_10));
+    CHECK(ends_meet(&piece_join, &plain_end));
+    const auto lower_rope = end("rope");
+    const auto rope = end("Rope");
+    CHECK(ends_meet(&rope, &lower_rope));
+    CHECK_FALSE(ends_meet(&rope, &plain_end));
+    const auto cap = end("cap");
+    CHECK_FALSE(ends_meet(&plain_end, &cap));
+    const auto wide_end = end("", { }, { }, { }, 1);
+    CHECK_FALSE(ends_meet(&wide_end, &plain_end));
     // Needs one of the other's offers, from either side.
-    const auto piece_join_12 = end("", { }, { "Ledge", "Shelf" });
-    const auto piece_join_11 = end("", { "Shelf" });
-    CHECK(ends_meet(&piece_join_11, &piece_join_12));
-    const auto piece_join_14 = end("", { }, { "Shelf" });
-    const auto piece_join_13 = end("");
-    CHECK_FALSE(ends_meet(&piece_join_13, &piece_join_14));
-    const auto piece_join_16 = end("", { "Ledge" });
-    const auto piece_join_15 = end("", { }, { "Shelf" });
-    CHECK_FALSE(ends_meet(&piece_join_15, &piece_join_16));
+    const auto needs_ledge_shelf = end("", { }, { "Ledge", "Shelf" });
+    const auto offers_shelf = end("", { "Shelf" });
+    CHECK(ends_meet(&offers_shelf, &needs_ledge_shelf));
+    const auto needs_shelf = end("", { }, { "Shelf" });
+    CHECK_FALSE(ends_meet(&plain_end, &needs_shelf));
+    const auto offers_ledge = end("", { "Ledge" });
+    CHECK_FALSE(ends_meet(&needs_shelf, &offers_ledge));
     // Forbids none of them.
-    const auto piece_join_18 = end("", { }, { }, { "shelf" });
-    const auto piece_join_17 = end("", { "Shelf" });
-    CHECK_FALSE(ends_meet(&piece_join_17, &piece_join_18));
-    const auto piece_join_20 = end("", { }, { }, { "Shelf" });
-    const auto piece_join_19 = end("", { "Ledge" });
-    CHECK(ends_meet(&piece_join_19, &piece_join_20));
+    const auto forbids_lower_shelf = end("", { }, { }, { "shelf" });
+    CHECK_FALSE(ends_meet(&offers_shelf, &forbids_lower_shelf));
+    const auto forbids_shelf = end("", { }, { }, { "Shelf" });
+    CHECK(ends_meet(&offers_ledge, &forbids_shelf));
 }
 
 TEST_CASE("after a piece, only pieces whose start meets its end follow")
@@ -432,8 +420,8 @@ TEST_CASE("a track set's pieces are also looked for in the files beside it whose
     write("Bend_data.common.ovl", "shs");
     write("Set_More.unique.ovl", "tks");
     std::ofstream(dir / "object::Broken.common.ovl") << "not an overlay";
-    const auto path_2 = dir / "Set.common.ovl";
-    CHECK(piece_files_beside(&path_2) == std::vector { dir / "Set_More.common.ovl" });
+    const auto set_file = dir / "Set.common.ovl";
+    CHECK(piece_files_beside(&set_file) == std::vector { dir / "Set_More.common.ovl" });
     fs::remove_all(dir);
 }
 
@@ -468,9 +456,9 @@ TEST_CASE("a piece's middle line follows its rails even when they are split into
         }
         return s;
     };
-    const auto spline_2 = rail(0.5f, { 4, -4 });
+    const auto rail_line = rail(0.5f, { 4, -4 });
     const auto spline = rail(-0.5f, { 4, 0, -4 });
-    const auto line = middle_line(&spline, &spline_2);
+    const auto line = middle_line(&spline, &rail_line);
     REQUIRE(line);
     REQUIRE(line->path.size() > 2);
     f32 length = 0;

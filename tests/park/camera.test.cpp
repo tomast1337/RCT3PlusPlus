@@ -233,13 +233,13 @@ TEST_CASE("riding along looks at the track ahead, sways against the pull and sha
     CHECK(glm::vec3(ride_look(&nose, &still, std::nullopt, false, &tuning, 0.1f, { })[3]) == glm::vec3(0, 2, 0));
 
     // Fast, it shakes; at a crawl it does not.
-    const auto mat_2 = glm::translate(glm::mat4(1.0f), glm::vec3(0, 2, along + 4));
-    const glm::mat4 shaken = ride_look(&view, &mat_2, std::nullopt, true, &tuning, 0.1f, { 1, 1 });
+    const auto car_ahead = glm::translate(glm::mat4(1.0f), glm::vec3(0, 2, along + 4));
+    const glm::mat4 shaken = ride_look(&view, &car_ahead, std::nullopt, true, &tuning, 0.1f, { 1, 1 });
     CHECK(shaken[2].x > 0.01f);
     RideView slow;
     slow.last = glm::vec3(0, 2, 0);
-    const auto mat_3 = glm::translate(glm::mat4(1.0f), glm::vec3(0, 2, 0.05f));
-    CHECK(ride_look(&slow, &mat_3, std::nullopt, true, &tuning, 0.1f, { 1, 1 })[2].x == doctest::Approx(0));
+    const auto car_close = glm::translate(glm::mat4(1.0f), glm::vec3(0, 2, 0.05f));
+    CHECK(ride_look(&slow, &car_close, std::nullopt, true, &tuning, 0.1f, { 1, 1 })[2].x == doctest::Approx(0));
 }
 
 TEST_CASE("a rider looks round from their seat, the way the seat is turned")

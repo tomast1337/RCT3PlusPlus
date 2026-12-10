@@ -142,8 +142,8 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
 
     SUBCASE("the program's folder")
     {
-        const std::filesystem::path path_2 = "game";
-        FakeInstall fake(&path_2);
+        const std::filesystem::path game_dir = "game";
+        FakeInstall fake(&game_dir);
         const Environment environment;
         const Settings settings;
         const InstallPlaces install_places { .program_folder = fake.root / "game" };
@@ -154,8 +154,8 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
     }
     SUBCASE("the folder above the program's")
     {
-        const std::filesystem::path path_3 = "game";
-        FakeInstall fake(&path_3);
+        const std::filesystem::path game_dir = "game";
+        FakeInstall fake(&game_dir);
         fs::create_directories(fake.root / "game" / "rct3pp");
         const Environment environment;
         const Settings settings;
@@ -166,8 +166,8 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
     }
     SUBCASE("a Steam install's own library")
     {
-        const auto path_4 = fs::path("steam") / "steamapps" / "common" / kGame;
-        FakeInstall fake(&path_4);
+        const auto steam_game = fs::path("steam") / "steamapps" / "common" / kGame;
+        FakeInstall fake(&steam_game);
         const Environment environment;
         const Settings settings;
         const InstallPlaces install_places { .program_folder = fake.root / "elsewhere", .steam_roots = { fake.root / "steam" } };
@@ -180,8 +180,8 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
     {
         // A backslash in a folder name tests the unescaping on every system; on Windows it is a separator.
         const fs::path library = "lib\\rary";
-        const auto path_5 = library / "steamapps" / "common" / kGame;
-        FakeInstall fake(&path_5);
+        const auto library_game = library / "steamapps" / "common" / kGame;
+        FakeInstall fake(&library_game);
         const auto escaped = [](const fs::path& path) {
             std::string text;
             for (char c : path.string())
@@ -199,8 +199,8 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
     }
     SUBCASE("a broken libraryfolders.vdf is read safely")
     {
-        const std::filesystem::path path_6 = "steam";
-        FakeInstall fake(&path_6);
+        const std::filesystem::path steam_dir = "steam";
+        FakeInstall fake(&steam_dir);
         fs::create_directories(fake.root / "steam" / "steamapps");
         for (std::string_view text : { "\"path\"", "\"path\" \"", "\"path\" \"/unterminated\\", "\"path\" x \"path\"\t\"", "{ \"path\" }", "" })
         {
@@ -214,8 +214,8 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
     }
     SUBCASE("a GOG folder")
     {
-        const std::filesystem::path path_7 = "gog";
-        FakeInstall fake(&path_7);
+        const std::filesystem::path gog_dir = "gog";
+        FakeInstall fake(&gog_dir);
         const InstallPlaces install_places { .game_folders = { { .path = fake.root / "nowhere", .source = "GOG" }, { .path = fake.root / "gog", .source = "GOG" } } };
         const Settings settings;
         const Environment environment;
@@ -226,8 +226,8 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
     }
     SUBCASE("Epic's launcher: its folder of .item files")
     {
-        const std::filesystem::path path_8 = "epic game";
-        FakeInstall fake(&path_8);
+        const std::filesystem::path epic_dir = "epic game";
+        FakeInstall fake(&epic_dir);
         fs::create_directories(fake.root / "manifests");
         std::ofstream(fake.root / "manifests" / "other.item") << R"({ "DisplayName": "Some Other Game", "InstallLocation": "/elsewhere" })";
         std::ofstream(fake.root / "manifests" / "not json.item") << "{ \"DisplayName\": ";
@@ -242,8 +242,8 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
     }
     SUBCASE("Heroic's list of Epic installs")
     {
-        const std::filesystem::path path_9 = "heroic game";
-        FakeInstall fake(&path_9);
+        const std::filesystem::path heroic_dir = "heroic game";
+        FakeInstall fake(&heroic_dir);
         std::ofstream(fake.root / "installed.json") << std::format(R"({{ "AnId": {{ "title": "Wrong Shape", "install_path": 5 }}, "Another": {{ "title": "RollerCoaster Tycoon 3 Complete Edition", "install_path": "{}" }} }})", (fake.root / "heroic game").generic_string());
         const InstallPlaces install_places { .epic_lists = { fake.root / "installed.json" } };
         const Settings settings;
@@ -254,8 +254,8 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
     }
     SUBCASE("a disc install folder")
     {
-        const auto path_10 = fs::path("Atari") / "RollerCoaster Tycoon 3 Platinum";
-        FakeInstall fake(&path_10);
+        const auto atari_game = fs::path("Atari") / "RollerCoaster Tycoon 3 Platinum";
+        FakeInstall fake(&atari_game);
         const InstallPlaces install_places { .game_folders = { { .path = fake.root / "Atari" / "RollerCoaster Tycoon 3 Platinum", .source = "disc install" } } };
         const Settings settings;
         const Environment environment;
@@ -265,8 +265,8 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
     }
     SUBCASE("the variable and the setting still win, and a broken one is not searched past")
     {
-        const std::filesystem::path path_11 = "game";
-        FakeInstall fake(&path_11);
+        const std::filesystem::path game_dir = "game";
+        FakeInstall fake(&game_dir);
         const InstallPlaces places { .program_folder = fake.root / "game" };
         Settings settings;
         settings.set(Setting::GamePath, (fake.root / "nowhere").string());
@@ -283,8 +283,8 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
     }
     SUBCASE("nothing found says it searched")
     {
-        const auto path_12 = fs::path("deep") / "inside";
-        FakeInstall fake(&path_12);
+        const auto deep_path = fs::path("deep") / "inside";
+        FakeInstall fake(&deep_path);
         const Environment environment;
         const InstallPlaces install_places { .program_folder = fake.root / "deep" / "x", .steam_roots = { fake.root }, .epic_lists = { fake.root }, .game_folders = { { .path = fake.root, .source = "GOG" } } };
         const Settings settings;

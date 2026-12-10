@@ -27,8 +27,8 @@ namespace
 TEST_CASE("skins are found by name")
 {
     SkinLibrary skins;
-    const auto skin_ref_2 = skin_ref(1, 30, 20);
-    skins.add("Frame", &skin_ref_2);
+    const auto frame = skin_ref(1, 30, 20);
+    skins.add("Frame", &frame);
     REQUIRE(skins.find("Frame"));
     CHECK(skins.find("Frame")->texture == 1);
     CHECK(skins.find("Frame")->size() == std::array<f32, 2> { 30, 20 });
@@ -39,8 +39,8 @@ TEST_CASE("skins are found by name")
 TEST_CASE("skins are found whatever the case of their name")
 {
     SkinLibrary skins;
-    const auto skin_ref_2 = skin_ref(2, 40, 40);
-    skins.add("Obj_Rides_RollerCoasters", &skin_ref_2);
+    const auto coasters = skin_ref(2, 40, 40);
+    skins.add("Obj_Rides_RollerCoasters", &coasters);
     REQUIRE(skins.find("Obj_Rides_Rollercoasters"));
     CHECK(skins.find("obj_rides_rollercoasters")->texture == 2);
     CHECK_FALSE(skins.find("Obj_Rides_Roller"));
@@ -49,12 +49,12 @@ TEST_CASE("skins are found whatever the case of their name")
 TEST_CASE("state lookups fall back to the nearest member of the family")
 {
     SkinLibrary skins;
-    const auto skin_ref_2 = skin_ref(1);
-    skins.add("ButtonUp", &skin_ref_2);
-    const auto skin_ref_3 = skin_ref(2);
-    skins.add("ButtonUpOver", &skin_ref_3);
-    const auto skin_ref_4 = skin_ref(3);
-    skins.add("ButtonDown", &skin_ref_4);
+    const auto up = skin_ref(1);
+    skins.add("ButtonUp", &up);
+    const auto up_over = skin_ref(2);
+    skins.add("ButtonUpOver", &up_over);
+    const auto down = skin_ref(3);
+    skins.add("ButtonDown", &down);
 
     CHECK(skins.find("Button", SkinState::Up)->texture == 1);
     CHECK(skins.find("Button", SkinState::UpOver)->texture == 2);
@@ -64,8 +64,8 @@ TEST_CASE("state lookups fall back to the nearest member of the family")
 
     SUBCASE("a skin without a family is used for every state")
     {
-        const auto skin_ref_5 = skin_ref(9);
-        skins.add("Plain", &skin_ref_5);
+        const auto plain = skin_ref(9);
+        skins.add("Plain", &plain);
         CHECK(skins.find("Plain", SkinState::Pressed)->texture == 9);
         CHECK(skins.find("Plain", SkinState::UpOver)->texture == 9);
     }
@@ -89,8 +89,8 @@ TEST_CASE("drawing a missing skin draws nothing")
 TEST_CASE("a skin with a coded frame draws the frame instead of its picture")
 {
     SkinLibrary skins;
-    const auto skin_ref_2 = skin_ref(1, 30, 20);
-    skins.add("Frame", &skin_ref_2);
+    const auto frame_skin = skin_ref(1, 30, 20);
+    skins.add("Frame", &frame_skin);
     CodedFrame frame;
     frame.layers.push_back({ inset_box(0, 0, 0, 0), Shape { }, { } });
     skins.set_coded("frame", frame); // Whatever the case

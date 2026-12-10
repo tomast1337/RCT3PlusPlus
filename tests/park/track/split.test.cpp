@@ -23,14 +23,14 @@ TEST_CASE("a piece is laid in the split state of its track and kind")
 {
     const auto piece_record = piece(1, "Other");
     CHECK(split_of(&piece_record) == SplitState::JoinedLeft);
-    const auto piece_record_2 = piece(1);
-    CHECK(split_of(&piece_record_2) == SplitState::LeftAlone);
-    const auto piece_record_3 = piece(2, "Other");
-    CHECK(split_of(&piece_record_3) == SplitState::JoinedRight);
-    const auto piece_record_4 = piece(2);
-    CHECK(split_of(&piece_record_4) == SplitState::RightAlone);
-    const auto piece_record_5 = piece(0);
-    CHECK(split_of(&piece_record_5) == SplitState::None);
+    const auto left_alone = piece(1);
+    CHECK(split_of(&left_alone) == SplitState::LeftAlone);
+    const auto joined_right = piece(2, "Other");
+    CHECK(split_of(&joined_right) == SplitState::JoinedRight);
+    const auto right_alone = piece(2);
+    CHECK(split_of(&right_alone) == SplitState::RightAlone);
+    const auto unsplit = piece(0);
+    CHECK(split_of(&unsplit) == SplitState::None);
     CHECK(split_side(SplitState::LeftAlone) == 1);
     CHECK(split_joined(SplitState::JoinedRight));
 }

@@ -73,8 +73,8 @@ TEST_CASE("a value is offered when some fitting piece has it")
     CHECK_FALSE(o.banks.at(bank_index(kUpsideDown)));
     CHECK(o.any_toggles == (kChain | kEnclosed));
     CHECK(o.toggles == 0);
-    const auto track_choice_2 = picks(0, 1);
-    CHECK(choice_options(all, fitting(), &track_choice_2).toggles == (kChain | kEnclosed));
+    const auto picked = picks(0, 1);
+    CHECK(choice_options(all, fitting(), &picked).toggles == (kChain | kEnclosed));
 }
 
 TEST_CASE("pieces picked by name are listed stations first")
@@ -92,12 +92,12 @@ TEST_CASE("the picks name the piece laid as drawn first")
     const auto all = pieces();
     const TrackChoice track_choice;
     CHECK(chosen_piece(all, fitting(), &track_choice) == LaidPiece { 0, false });
-    const auto track_choice_2 = picks(2);
-    CHECK(chosen_piece(all, fitting(), &track_choice_2) == LaidPiece { 1, false });
-    const auto track_choice_3 = picks(-2);
-    CHECK(chosen_piece(all, fitting(), &track_choice_3) == LaidPiece { 1, true });
-    const auto track_choice_4 = picks(1);
-    CHECK_FALSE(chosen_piece(all, fitting(), &track_choice_4));
+    const auto forward = picks(2);
+    CHECK(chosen_piece(all, fitting(), &forward) == LaidPiece { 1, false });
+    const auto backward = picks(-2);
+    CHECK(chosen_piece(all, fitting(), &backward) == LaidPiece { 1, true });
+    const auto missing = picks(1);
+    CHECK_FALSE(chosen_piece(all, fitting(), &missing));
     TrackChoice named;
     named.named = LaidPiece { 5, false };
     CHECK(chosen_piece(all, fitting(), &named) == LaidPiece { 5, false });
@@ -108,15 +108,15 @@ TEST_CASE("without the lift chain asked for, the piece without one is picked")
     const auto all = pieces();
     const auto track_choice = picks(0, 1);
     CHECK(chosen_piece(all, fitting(), &track_choice) == LaidPiece { 2, false });
-    const auto track_choice_2 = picks(0, 1, 0, kChain);
-    CHECK(chosen_piece(all, fitting(), &track_choice_2) == LaidPiece { 3, false });
-    const auto track_choice_3 = picks(0, 1, 0, kChain | kEnclosed);
-    CHECK(chosen_piece(all, fitting(), &track_choice_3) == LaidPiece { 7, false });
+    const auto chained = picks(0, 1, 0, kChain);
+    CHECK(chosen_piece(all, fitting(), &chained) == LaidPiece { 3, false });
+    const auto chained_enclosed = picks(0, 1, 0, kChain | kEnclosed);
+    CHECK(chosen_piece(all, fitting(), &chained_enclosed) == LaidPiece { 7, false });
     // A toggle asked for where no piece has it falls back to the piece with the fewest others.
-    const auto track_choice_4 = picks(0, 0, 0, kChain);
-    CHECK(chosen_piece(all, fitting(), &track_choice_4) == LaidPiece { 0, false });
-    const auto track_choice_5 = picks(0, 1, 0, kEnclosed);
-    CHECK(chosen_piece(all, fitting(), &track_choice_5) == LaidPiece { 2, false });
+    const auto chain_on_first = picks(0, 0, 0, kChain);
+    CHECK(chosen_piece(all, fitting(), &chain_on_first) == LaidPiece { 0, false });
+    const auto enclosed = picks(0, 1, 0, kEnclosed);
+    CHECK(chosen_piece(all, fitting(), &enclosed) == LaidPiece { 2, false });
 }
 
 TEST_CASE("picking a value keeps it and moves the other picks to the nearest that have a piece")
@@ -184,8 +184,8 @@ TEST_CASE("wide is of the end a piece is laid to")
     const std::vector<LaidPiece> both { { 0, false }, { 0, true } };
     const auto track_choice = picks(0, 0, 0, toggle_bit(PieceToggle::Wide));
     CHECK(chosen_piece(all, both, &track_choice) == LaidPiece { 0, false });
-    const auto track_choice_2 = picks(0);
-    CHECK(chosen_piece(all, both, &track_choice_2) == LaidPiece { 0, true });
+    const auto first = picks(0);
+    CHECK(chosen_piece(all, both, &first) == LaidPiece { 0, true });
 }
 
 TEST_CASE("a piece already built is picked again by its shape, or by name when it has none to pick")
@@ -219,8 +219,8 @@ TEST_CASE("of a piece picked by name and its enclosed twin, the one nearest the 
     const std::vector<LaidPiece> fits { { 0, false }, { 1, false }, { 2, false } };
     const auto track_choice = picks(0);
     CHECK(choice_options(all, fits, &track_choice).named == std::vector<LaidPiece> { { 1, false }, { 2, false }, { 0, false } });
-    const auto track_choice_2 = picks(0, 0, 0, kEnclosed);
-    CHECK(choice_options(all, fits, &track_choice_2).named == std::vector<LaidPiece> { { 0, false }, { 1, false }, { 2, false } });
+    const auto enclosed = picks(0, 0, 0, kEnclosed);
+    CHECK(choice_options(all, fits, &enclosed).named == std::vector<LaidPiece> { { 0, false }, { 1, false }, { 2, false } });
 }
 
 TEST_CASE("turning the enclosed toggle over swaps a piece picked by name for its twin")

@@ -117,36 +117,36 @@ TEST_CASE("pictures load from files named by their kind")
 {
     const std::filesystem::path path = "a/b/Shot.JPG";
     CHECK(image::is_picture_file(&path));
-    const std::filesystem::path path_2 = "x.jpeg";
-    CHECK(image::is_picture_file(&path_2));
-    const std::filesystem::path path_3 = "x.png";
-    CHECK(image::is_picture_file(&path_3));
-    const std::filesystem::path path_4 = "x.Bmp";
-    CHECK(image::is_picture_file(&path_4));
-    const std::filesystem::path path_5 = "x.tga";
-    CHECK(image::is_picture_file(&path_5));
-    const std::filesystem::path path_6 = "x.txt";
-    CHECK_FALSE(image::is_picture_file(&path_6));
-    const std::filesystem::path path_7 = "jpg";
-    CHECK_FALSE(image::is_picture_file(&path_7));
+    const std::filesystem::path jpeg_file = "x.jpeg";
+    CHECK(image::is_picture_file(&jpeg_file));
+    const std::filesystem::path png_file = "x.png";
+    CHECK(image::is_picture_file(&png_file));
+    const std::filesystem::path bmp_file = "x.Bmp";
+    CHECK(image::is_picture_file(&bmp_file));
+    const std::filesystem::path tga_file = "x.tga";
+    CHECK(image::is_picture_file(&tga_file));
+    const std::filesystem::path txt_file = "x.txt";
+    CHECK_FALSE(image::is_picture_file(&txt_file));
+    const std::filesystem::path bare_extension = "jpg";
+    CHECK_FALSE(image::is_picture_file(&bare_extension));
 
     const fs::path dir = fs::temp_directory_path() / "rct3pp_picture_test";
     fs::remove_all(dir);
     fs::create_directories(dir);
     const auto data = bmp(2, 2, 1, 2, 3);
     std::ofstream(dir / "a.bmp", std::ios::binary).write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
-    const auto path_8 = dir / "a.bmp";
-    const auto image = image::load_picture(&path_8);
+    const auto picture = dir / "a.bmp";
+    const auto image = image::load_picture(&picture);
     REQUIRE(image);
     CHECK(image->width == 2);
-    const auto path_9 = dir / "missing.bmp";
-    CHECK_FALSE(image::load_picture(&path_9));
+    const auto missing_picture = dir / "missing.bmp";
+    CHECK_FALSE(image::load_picture(&missing_picture));
 
     std::ofstream(dir / "notes.txt") << "not a picture";
     std::ofstream(dir / "0.PNG") << "x";
     fs::create_directories(dir / "folder.jpg");
     CHECK(image::list_pictures(&dir) == std::vector { dir / "0.PNG", dir / "a.bmp" });
-    const auto path_10 = dir / "missing";
-    CHECK(image::list_pictures(&path_10).empty());
+    const auto missing_dir = dir / "missing";
+    CHECK(image::list_pictures(&missing_dir).empty());
     fs::remove_all(dir);
 }

@@ -206,8 +206,8 @@ namespace rct3::scene
             }
             const std::vector<ui::screens::info::InfoTab> tabs = looks_tabs();
             panel->show(tabs, tabs.size());
-            const auto info_page_2 = ui::screens::info::looks_page(tiles, picked);
-            panel->show_page(&info_page_2);
+            const auto page = ui::screens::info::looks_page(tiles, picked);
+            panel->show_page(&page);
             looks.shown = key;
         }
         if (new_look || looks.painted != ride.fence_colours)

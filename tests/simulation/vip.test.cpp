@@ -344,8 +344,8 @@ TEST_CASE("what a VIP has done goes with their goal, and a visit kept that way g
         saved.average_happiness = 0.5f;
         saved.happiness_known = 4;
         auto set = one_goal(saved);
-        const VipSurroundings vip_surroundings_3;
-        advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings_3);
+        const VipSurroundings nothing_near;
+        advance_vips(&park.world(), &set, 0, 1, &messages, &nothing_near);
         const auto vip = the_vip(&r);
         REQUIRE(vip);
         const Vip& v = r.get<Vip>(*vip);
@@ -360,8 +360,8 @@ TEST_CASE("what a VIP has done goes with their goal, and a visit kept that way g
         T stale = wants;
         stale.seen_fireworks = true; // Left from a visit that is over
         auto set = one_goal(stale);
-        const VipSurroundings vip_surroundings_4;
-        advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings_4);
+        const VipSurroundings nothing_near;
+        advance_vips(&park.world(), &set, 0, 1, &messages, &nothing_near);
         const auto vip = the_vip(&r);
         REQUIRE(vip);
         CHECK_FALSE(r.get<Vip>(*vip).fireworks);

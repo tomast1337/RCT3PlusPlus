@@ -105,8 +105,8 @@ namespace rct3::park::track
     save::model::TrackPiece take_out_piece(save::model::Track* track, usize piece)
     {
         std::vector<Stretch> parts = stretches(track);
-        const auto vector_2 = segments_of(track);
-        const auto at = find_piece(&vector_2, piece);
+        const auto segments = segments_of(track);
+        const auto at = find_piece(&segments, piece);
         Stretch part = std::move(parts.at(at.value().first));
         parts.erase(parts.begin() + static_cast<std::ptrdiff_t>(at->first));
         const auto cut = part.pieces.begin() + static_cast<std::ptrdiff_t>(at->second);

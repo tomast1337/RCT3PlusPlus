@@ -91,12 +91,12 @@ TEST_CASE("buttons draw the family member for their state, then the icon")
 {
     Fixture f;
     SkinLibrary skins;
-    const auto skin_ref_2 = skin_ref(1);
-    skins.add("BtnUp", &skin_ref_2);
-    const auto skin_ref_3 = skin_ref(2);
-    skins.add("BtnUpOver", &skin_ref_3);
-    const auto skin_ref_4 = skin_ref(7);
-    skins.add("Icon", &skin_ref_4);
+    const auto up = skin_ref(1);
+    skins.add("BtnUp", &up);
+    const auto up_over = skin_ref(2);
+    skins.add("BtnUpOver", &up_over);
+    const auto icon_skin = skin_ref(7);
+    skins.add("Icon", &icon_skin);
     DrawList list;
     const FontSet fonts;
     DrawContext context { list, skins, fonts };
@@ -126,8 +126,8 @@ TEST_CASE("a toggle whose face has one picture shows lit while on and dimmed whi
     Fixture f;
     f.button.toggle = true;
     SkinLibrary skins;
-    const auto skin_ref_2 = skin_ref(1);
-    skins.add("Btn", &skin_ref_2);
+    const auto plain = skin_ref(1);
+    skins.add("Btn", &plain);
     DrawList list;
     const FontSet fonts;
     DrawContext context { list, skins, fonts };

@@ -49,8 +49,8 @@ namespace rct3::ui
             const auto json = config::parse_json_object(text, problems);
             if (!json)
                 return std::unexpected(problems.empty() ? std::string("not JSON") : problems.front().message);
-            const std::string text_2;
-            return add_group(table, &*json, &text_2, 0);
+            const std::string no_prefix;
+            return add_group(table, &*json, &no_prefix, 0);
         }
 
     } // namespace

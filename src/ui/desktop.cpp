@@ -181,8 +181,8 @@ namespace rct3::ui
             const bool round = std::max(w, h) <= kRoundMost && std::abs(w - h) <= 0.2f * std::max(w, h);
             const Rect grown { r.x0 - grow, r.y0 - grow, r.x1 + grow, r.y1 + grow };
             const f32 radius = round ? std::min(w, h) / 2 + grow : grow + 4;
-            const Shape shape_2 { .rect = grown, .corners = round_corners(radius), .top = colour, .bottom = colour, .softness = round ? 1.0f : 2.0f };
-            list->shape(&shape_2);
+            const Shape box { .rect = grown, .corners = round_corners(radius), .top = colour, .bottom = colour, .softness = round ? 1.0f : 2.0f };
+            list->shape(&box);
         }
 
         struct LimitLook

@@ -107,12 +107,12 @@ namespace rct3::park
                 if (i > 0 && std::ranges::all_of(alpha, [](f32 a) { return a <= 0; }))
                     continue;
                 const Key key { GroundPaint::Surface, surfaces[i] };
-                const auto array_2 = std::array<glm::vec3, 3> { (*n)[0], (*n)[1], (*n)[2] };
-                const Triangle triangle_2 { (*c)[0], (*c)[1], (*c)[2] };
-                b->ground(key, &triangle_2, &array_2, { alpha[0], alpha[1], alpha[2] });
-                const auto array_3 = std::array<glm::vec3, 3> { (*n)[3], (*n)[2], (*n)[1] };
-                const Triangle triangle_3 { (*c)[3], (*c)[2], (*c)[1] };
-                b->ground(key, &triangle_3, &array_3, { alpha[3], alpha[2], alpha[1] });
+                const auto first_normals = std::array<glm::vec3, 3> { (*n)[0], (*n)[1], (*n)[2] };
+                const Triangle first_corners { (*c)[0], (*c)[1], (*c)[2] };
+                b->ground(key, &first_corners, &first_normals, { alpha[0], alpha[1], alpha[2] });
+                const auto second_normals = std::array<glm::vec3, 3> { (*n)[3], (*n)[2], (*n)[1] };
+                const Triangle second_corners { (*c)[3], (*c)[2], (*c)[1] };
+                b->ground(key, &second_corners, &second_normals, { alpha[3], alpha[2], alpha[1] });
             }
         }
 
@@ -131,8 +131,8 @@ namespace rct3::park
                 return;
             // The higher side's cliff face shows.
             const u8 cliff = a0.y + a1.y >= b0.y + b1.y ? cliff_a : cliff_b;
-            const auto array_4 = std::array<glm::vec3, 4> { a0, a1, b1, b0 };
-            b->wall({ GroundPaint::Cliff, cliff }, &array_4, along_x);
+            const auto cliff_corners = std::array<glm::vec3, 4> { a0, a1, b1, b0 };
+            b->wall({ GroundPaint::Cliff, cliff }, &cliff_corners, along_x);
         }
 
         /// The same wall without the bands in `open`: each part between them, its ends' heights held to it.

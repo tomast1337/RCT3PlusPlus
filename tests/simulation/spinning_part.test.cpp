@@ -57,9 +57,9 @@ TEST_CASE("in a steady turn a spinning part turns its weight out of the turn and
     CHECK(spin.rate.value == doctest::Approx(turning().turning.value).epsilon(1e-2));
     // Settled: a further second moves it no more on its car.
     const f32 settled = spin.angle.value;
-    const auto spin_car_2 = turning();
-    const auto spinning_part_2 = tub();
-    run(&spin, &spinning_part_2, &spin_car_2, 1);
+    const auto turning_car = turning();
+    const auto tub_part = tub();
+    run(&spin, &tub_part, &turning_car, 1);
     CHECK(spin.angle.value == doctest::Approx(settled).epsilon(1e-3));
 }
 
@@ -139,16 +139,16 @@ TEST_CASE("at a station a spinning part squares up to the nearest of its stops, 
                 SpinningPart part = tub();
                 part.stops = stops;
                 Spin spin { .angle = { from }, .rate = { rate } };
-                const SpinCar spin_car_2 { .ground = SpinGround::Station };
-                run(&spin, &part, &spin_car_2, 20);
+                const SpinCar station_car { .ground = SpinGround::Station };
+                run(&spin, &part, &station_car, 20);
                 CHECK(spin.squaring == Squaring::Squared);
                 CHECK(spin.rate.value == 0);
                 const f32 step = 2 * std::numbers::pi_v<f32> / static_cast<f32>(stops);
                 const f32 off = std::remainder(spin.angle.value, step);
                 CHECK(std::abs(off) < 1e-4f);
                 const f32 squared = spin.angle.value;
-                const SpinCar spin_car_3 { .acceleration = { 3, 0, 0 }, .ground = SpinGround::Station };
-                run(&spin, &part, &spin_car_3, 2);
+                const SpinCar pushed_car { .acceleration = { 3, 0, 0 }, .ground = SpinGround::Station };
+                run(&spin, &part, &pushed_car, 2);
                 CHECK(spin.angle.value == squared);
             }
     // All but still, it turns the shorter way back to facing ahead.
@@ -187,7 +187,7 @@ TEST_CASE("a sprung spinning part is drawn back to face ahead, and held within i
         CHECK(std::abs(spin.rate.value) <= 1 + 1e-6f);
     }
     Spin back { .angle = { 0.4f } };
-    const SpinCar spin_car_2;
-    run(&back, &part, &spin_car_2, 10);
+    const SpinCar still_car;
+    run(&back, &part, &still_car, 10);
     CHECK(std::abs(back.angle.value) < 0.02f);
 }

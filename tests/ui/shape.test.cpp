@@ -25,8 +25,8 @@ TEST_CASE("the distance to a shape's edge is negative inside, zero on it and pos
 {
     SUBCASE("a square")
     {
-        const auto shape_2 = square(20, 0);
-        const ShapeMetrics m = shape_metrics(&shape_2, 1);
+        const auto sharp = square(20, 0);
+        const ShapeMetrics m = shape_metrics(&sharp, 1);
         CHECK(shape_distance(&m, 0, 0) == doctest::Approx(-10));
         CHECK(shape_distance(&m, 10, 0) == doctest::Approx(0));
         CHECK(shape_distance(&m, 13, 0) == doctest::Approx(3));
@@ -35,8 +35,8 @@ TEST_CASE("the distance to a shape's edge is negative inside, zero on it and pos
     }
     SUBCASE("a disc: a square rounded by half its side")
     {
-        const auto shape_3 = square(20, 10);
-        const ShapeMetrics m = shape_metrics(&shape_3, 1);
+        const auto rounded = square(20, 10);
+        const ShapeMetrics m = shape_metrics(&rounded, 1);
         CHECK(shape_distance(&m, 0, 0) == doctest::Approx(-10));
         CHECK(shape_distance(&m, 6, 8) == doctest::Approx(0));
         CHECK(shape_distance(&m, 12, 16) == doctest::Approx(10));
@@ -148,9 +148,9 @@ TEST_CASE("a cut takes a disc out of a shape")
     CHECK(shape_distance(&m, -10, 0) == doctest::Approx(0));
     CHECK(shape_distance(&m, 5, 5) == doctest::Approx(-5));
     // No cut leaves the box whole.
-    const auto shape_2 = square(20, 0);
-    const auto shape_metrics_2 = shape_metrics(&shape_2, 1);
-    CHECK(shape_distance(&shape_metrics_2, -9, -9) < 0);
+    const auto sharp = square(20, 0);
+    const auto metrics = shape_metrics(&sharp, 1);
+    CHECK(shape_distance(&metrics, -9, -9) < 0);
 }
 
 TEST_CASE("the fill changes only between its two shares of the height")

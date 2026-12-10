@@ -128,14 +128,14 @@ TEST_CASE("only pieces that end where the next piece starts, and meet its start,
     const std::vector<PieceShape> pieces { straight(), straight("cap") };
     const auto placed_object = placed(5, 5);
     const TrackTip tip = tip_of(&placed_object, &pieces[0], false, &g);
-    const auto placed_object_2 = placed(7, 5);
-    const TrackTip goal = start_of(&placed_object_2, &pieces[0], false, &g);
+    const auto goal_object = placed(7, 5);
+    const TrackTip goal = start_of(&goal_object, &pieces[0], false, &g);
     const std::vector<LaidPiece> fit = pieces_between(pieces, &tip, { 0, false }, &goal, { 0, false }, &g);
     // The plain straight fits either way round.
     CHECK(fit == std::vector<LaidPiece> { { 0, false }, { 0, true } });
     // A gap two tiles long takes no one piece.
-    const auto placed_object_3 = placed(8, 5);
-    const auto track_tip = start_of(&placed_object_3, &pieces[0], false, &g);
+    const auto start_object = placed(8, 5);
+    const auto track_tip = start_of(&start_object, &pieces[0], false, &g);
     CHECK(pieces_between(pieces, &tip, { 0, false }, &track_tip, { 0, false }, &g).empty());
 }
 

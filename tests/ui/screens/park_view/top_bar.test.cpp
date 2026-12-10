@@ -280,8 +280,8 @@ TEST_CASE("the escaped animals button may be pressed only while animals are loos
     CHECK(button.tooltip == u"Ruhig");
     f.click(&button);
     CHECK_FALSE(button.take_click());
-    const ParkBarValues park_bar_values_2 { .animals_loose = true };
-    f.bar->show(&park_bar_values_2);
+    const ParkBarValues animals_loose { .animals_loose = true };
+    f.bar->show(&animals_loose);
     CHECK(button.enabled);
     CHECK(button.tooltip == u"Los");
     f.click(&button);

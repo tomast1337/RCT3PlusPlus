@@ -217,8 +217,8 @@ namespace rct3::ui::screens::park_view
         put(highlight_, park_bar::kWidth - kEndGap - kSmallIcon, kSmallIcon, kSmallIcon);
 
         show_speed();
-        const ParkBarValues park_bar_values_2;
-        show(&park_bar_values_2);
+        const ParkBarValues no_values;
+        show(&no_values);
     }
 
     void ParkBar::place_left()

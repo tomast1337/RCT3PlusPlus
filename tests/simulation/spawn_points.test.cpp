@@ -88,8 +88,8 @@ TEST_CASE("guests going home walk out of the gate and on to the nearest spawn po
     const auto parent = road.park.guest({ 0, 0 });
     const auto child = road.park.guest({ 0, 0 });
     r.get<Visitor>(child).age = AgeGroup::Child;
-    const auto vector_2 = std::vector<entt::entity> { parent, child };
-    road.park.party(&vector_2);
+    const auto members = std::vector<entt::entity> { parent, child };
+    road.park.party(&members);
     REQUIRE(road.park.run_until([&] { return r.all_of<Left>(parent); }, 3600));
     CHECK(r.all_of<Left>(child));
     CHECK(road.from(parent, road.spawn) < 2.0f);

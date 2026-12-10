@@ -62,8 +62,8 @@ namespace rct3::scene::park
         void show(ui::screens::management::ManagementWindow* window, ui::screens::management::ManagementTopic topic, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::screens::info::InfoUnits* units)
         {
             const auto management_facts = shown_facts(window, topic, facts);
-            const auto management_page_2 = ui::screens::management::management_page(topic, window->tab(), &management_facts, strings, units);
-            window->show_page(&management_page_2);
+            const auto page = ui::screens::management::management_page(topic, window->tab(), &management_facts, strings, units);
+            window->show_page(&page);
         }
     } // namespace
 
@@ -95,15 +95,15 @@ namespace rct3::scene::park
         {
             if (find_roster(desktop))
                 return;
-            const auto staff_roster_style_2 = ui::game_skins::staff_roster_style(palette);
-            auto& roster = desktop->root().add<ui::screens::management::StaffRoster>(window_name(topic), &staff_roster_style_2, strings, layout.width, layout.height);
+            const auto roster_style = ui::game_skins::staff_roster_style(palette);
+            auto& roster = desktop->root().add<ui::screens::management::StaffRoster>(window_name(topic), &roster_style, strings, layout.width, layout.height);
             roster.title = strings->get(layout.title);
             roster.icon = layout.icon;
             roster.show(facts, strings, units);
             return;
         }
-        const auto management_window_style_2 = ui::game_skins::management_window_style(palette);
-        auto& window = desktop->root().add<ui::screens::management::ManagementWindow>(window_name(topic), &management_window_style_2, layout.width, layout.height, ui::screens::management::management_tabs(topic, strings, units), tab);
+        const auto window_style = ui::game_skins::management_window_style(palette);
+        auto& window = desktop->root().add<ui::screens::management::ManagementWindow>(window_name(topic), &window_style, layout.width, layout.height, ui::screens::management::management_tabs(topic, strings, units), tab);
         window.title = strings->get(layout.title);
         window.icon = layout.icon;
         show(&window, topic, facts, strings, units);
@@ -154,8 +154,8 @@ namespace rct3::scene::park
             }
             if (button && campaigns && *button == ui::screens::management::kStartCampaignButton)
             {
-                const auto management_facts_2 = shown_facts(&*window, topic, facts);
-                asks.start_campaign = ui::screens::management::campaign_order(&management_facts_2);
+                const auto shown = shown_facts(&*window, topic, facts);
+                asks.start_campaign = ui::screens::management::campaign_order(&shown);
                 window->age_page();
             }
             const auto choice = window->take_choice();

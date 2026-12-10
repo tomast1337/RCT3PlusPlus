@@ -58,8 +58,8 @@ TEST_CASE("a flat ride without walkways is walked straight across")
     const std::vector<glm::vec3> seats { { 0, 1, 0 } };
     const auto mat4_2 = building({ -6, 0, 4 });
     const auto mat4 = building({ -6, 0, 0 });
-    const Walkways walkways_2;
-    const RideWays w = flat_ride_ways(&walkways_2, seats, &mat4, &mat4_2);
+    const Walkways no_walkways;
+    const RideWays w = flat_ride_ways(&no_walkways, seats, &mat4, &mat4_2);
     CHECK(w.on[0] == std::vector<glm::vec3> { { -4, 0, 0 }, { 0, 1, 0 } });
     CHECK(w.off[0] == std::vector<glm::vec3> { { 0, 1, 0 }, { -4, 0, 4 }, { -8, 0, 4 } });
 }
@@ -77,8 +77,8 @@ TEST_CASE("tracked ride riders climb to the platform edge and walk along it to b
     // Boarding from the top of the step, riders do not walk along.
     const auto mat4_4 = building({ 0, 0, 12 });
     const auto mat4_3 = building({ 0, 0, 0 });
-    const Platform platform_2 { .height = 1, .walk_along = false };
-    const RideWays top = track_ride_ways(&platform_2, seats, &mat4_3, &mat4_4);
+    const Platform raised_platform { .height = 1, .walk_along = false };
+    const RideWays top = track_ride_ways(&raised_platform, seats, &mat4_3, &mat4_4);
     CHECK(top.on[0].back() == glm::vec3 { 1.75f, 1, 0 });
     CHECK(top.off[0].front() == glm::vec3 { 1.75f, 1, 12 });
 }

@@ -362,8 +362,8 @@ TEST_CASE("given a purse, a route takes a link through a queue when it is shorte
     CHECK(*ride == std::vector<NodeId> { queue, *p.find({ 19, 0, 0 }), far });
     // A link longer than the walk is left alone, and the queue is no way through otherwise.
     p.clear_links();
-    const PathLink path_link_2 { .from = queue, .to = *p.find({ 19, 0, 0 }), .length = 30, .toll = rct3::units::Money { 0 } };
-    p.link(&path_link_2);
+    const PathLink queue_link { .from = queue, .to = *p.find({ 19, 0, 0 }), .length = 30, .toll = rct3::units::Money { 0 } };
+    p.link(&queue_link);
     CHECK(p.route(start, far, Walker::Guest, 0)->size() == 20);
     CHECK_FALSE(p.route(start, p.add({ 0, 2, 0 }), Walker::Guest, 0));
 }

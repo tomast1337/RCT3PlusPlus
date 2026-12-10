@@ -48,13 +48,13 @@ TEST_CASE("more water, mixed depths, lamps, ladders and lifeguards each make a p
     const PoolTally plain = pool_tally(water(4, 4), { });
     const f32 base = pool_excitement(&plain, 0);
     CHECK(base > 0);
-    const auto pool_tally_2 = pool_tally(water(8, 8), { });
-    CHECK(pool_excitement(&pool_tally_2, 0) > base);
+    const auto open_water = pool_tally(water(8, 8), { });
+    CHECK(pool_excitement(&open_water, 0) > base);
     auto deep = water(4, 4);
     for (usize i = 0; i < 8; ++i)
         deep[i].depth = 3;
-    const auto pool_tally_3 = pool_tally(deep, { });
-    CHECK(pool_excitement(&pool_tally_3, 0) > base);
+    const auto deep_water = pool_tally(deep, { });
+    CHECK(pool_excitement(&deep_water, 0) > base);
     for (const PoolExtraFit fit : { PoolExtraFit { .ladder = true }, PoolExtraFit { .light = true }, PoolExtraFit { .lifeguard = true } })
     {
         const auto tally = pool_tally(water(4, 4), std::vector { extra(1, 1, fit) });

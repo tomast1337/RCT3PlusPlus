@@ -62,8 +62,8 @@ namespace
             fonts.set(FontRole::Small, test_font());
             strings.add("TutorialText_Lessons_Step1_Text", u"Regardez.");
             strings.add("TutorialWindow_Continue", u"On");
-            const auto tutorial_guide_style_2 = game_skins::tutorial_guide_style(&kGamePalette);
-            window = &desktop.root().add<TutorialGuide>("tutorial", &tutorial_guide_style_2, &strings, std::move(script));
+            const auto guide_style = game_skins::tutorial_guide_style(&kGamePalette);
+            window = &desktop.root().add<TutorialGuide>("tutorial", &guide_style, &strings, std::move(script));
             desktop.layout(kView);
             update();
         }
@@ -151,10 +151,10 @@ TEST_CASE("the corners keep the margin from the desktop's edges")
     const Point size { 300, 400 };
     const auto placement = tutorial_guide_placement(&style, TutorialGuidePlace::Centre, size);
     CHECK(place(&placement, kView) == Rect { 362, 184, 662, 584 });
-    const auto placement_2 = tutorial_guide_placement(&style, TutorialGuidePlace::TopRight, size);
-    CHECK(place(&placement_2, kView) == Rect { 700, 24, 1000, 424 });
-    const auto placement_3 = tutorial_guide_placement(&style, TutorialGuidePlace::BottomRight, size);
-    CHECK(place(&placement_3, kView) == Rect { 700, 344, 1000, 744 });
+    const auto top_right = tutorial_guide_placement(&style, TutorialGuidePlace::TopRight, size);
+    CHECK(place(&top_right, kView) == Rect { 700, 24, 1000, 424 });
+    const auto bottom_right = tutorial_guide_placement(&style, TutorialGuidePlace::BottomRight, size);
+    CHECK(place(&bottom_right, kView) == Rect { 700, 344, 1000, 744 });
 }
 
 TEST_CASE("the window shows the tutorial's name, the step line and the text, with no close button")
@@ -235,8 +235,8 @@ TEST_CASE("a long text makes the window taller, keeping it in its place")
         s.steps[0].text += "word word word word ";
     Fixture f(std::move(s));
     const Rect r = f.window->rect();
-    const auto tutorial_guide_style_2 = game_skins::tutorial_guide_style(&kGamePalette);
-    CHECK(r.height() > tutorial_guide_size(&tutorial_guide_style_2, 0, 0).window.y);
+    const auto guide_style = game_skins::tutorial_guide_style(&kGamePalette);
+    CHECK(r.height() > tutorial_guide_size(&guide_style, 0, 0).window.y);
     CHECK(r.y0 + r.y1 == doctest::Approx(768));
 }
 

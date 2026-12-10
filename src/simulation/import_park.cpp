@@ -1520,8 +1520,8 @@ namespace rct3::simulation
     {
         if (ride->kind != save::model::RideKind::Tracked || ride->mode != save::model::OperatingMode::Aquarium || course->points.empty() || ride->stations.empty())
             return entt::null;
-        const auto station_2 = walked_doors(ride);
-        const auto links = ride_links(&world->paths, &station_2);
+        const auto doors = walked_doors(ride);
+        const auto links = ride_links(&world->paths, &doors);
         auto& r = world->registry;
         const entt::entity e = r.create();
         r.emplace<Attraction>(e, Attraction { .kind = AttractionKind::Ride, .name = ride->base.name, .entrance = links ? links->entrance : std::nullopt, .price = ride->ticket_price, .open = ride->base.state == save::model::AttractionState::Open, .testing = ride->base.state == save::model::AttractionState::Testing, .saved = ride->base.id, .running_cost = ride->base.running_cost });

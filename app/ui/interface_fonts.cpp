@@ -47,8 +47,8 @@ namespace rct3::ui
             auto refs = upload_pages(device, fonts, std::format("{}#fallback", prefix), std::move(baked->pages));
             if (!refs)
                 return std::unexpected(refs.error());
-            const auto font_2 = font_from_baked(&*baked, *refs);
-            return font.with_fallback(&font_2);
+            const auto baked_font = font_from_baked(&*baked, *refs);
+            return font.with_fallback(&baked_font);
         }
 
     } // namespace

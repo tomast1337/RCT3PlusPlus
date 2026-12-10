@@ -101,8 +101,8 @@ TEST_CASE("a flock that is done leaves the park")
     world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 6 }), .automatic = false });
     const auto bird_ground = pond_park();
     add_ducks(&world, &bird_ground, 6);
-    const auto bird_ground_2 = pond_park();
-    run(&world, &bird_ground_2, 30);
+    const auto pond = pond_park();
+    run(&world, &pond, 30);
     run(&world, &ground, 400);
     CHECK(world.registry.view<WildBird>().empty());
 }

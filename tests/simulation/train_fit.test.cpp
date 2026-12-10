@@ -67,8 +67,8 @@ TEST_CASE("a train gets as many cars as its station takes, and the course as man
 
     SUBCASE("its kind may set fewer trains")
     {
-        const auto train_kind_2 = invented_kind();
-        CHECK(simulation::fit_trains(&ride, &train_kind_2, course, 2u, 6, 6));
+        const auto invented = invented_kind();
+        CHECK(simulation::fit_trains(&ride, &invented, course, 2u, 6, 6));
         CHECK(ride.train_count == 2);
     }
     SUBCASE("no longer than the track a lift's car carries")
@@ -80,8 +80,8 @@ TEST_CASE("a train gets as many cars as its station takes, and the course as man
     }
     SUBCASE("a car more where the one there has no seat")
     {
-        const auto train_kind_3 = invented_kind();
-        CHECK(simulation::fit_trains(&ride, &train_kind_3, std::nullopt, std::nullopt, 1, 1));
+        const auto invented = invented_kind();
+        CHECK(simulation::fit_trains(&ride, &invented, std::nullopt, std::nullopt, 1, 1));
         CHECK(ride.cars_per_train == 2);
         CHECK(ride.seats.size() == 4);
     }
@@ -93,13 +93,11 @@ TEST_CASE("a train gets as many cars as its station takes, and the course as man
     }
     SUBCASE("nothing for a ride without a train, or no trains or cars asked for")
     {
-        const auto train_kind_4 = invented_kind();
-        CHECK_FALSE(simulation::fit_trains(&ride, &train_kind_4, course, std::nullopt, 0, 2));
-        const auto train_kind_5 = invented_kind();
-        CHECK_FALSE(simulation::fit_trains(&ride, &train_kind_5, course, std::nullopt, 1, 0));
+        const auto invented = invented_kind();
+        CHECK_FALSE(simulation::fit_trains(&ride, &invented, course, std::nullopt, 0, 2));
+        CHECK_FALSE(simulation::fit_trains(&ride, &invented, course, std::nullopt, 1, 0));
         save::model::Ride empty;
-        const auto train_kind_6 = invented_kind();
-        CHECK_FALSE(simulation::fit_trains(&empty, &train_kind_6, course, std::nullopt, 1, 2));
+        CHECK_FALSE(simulation::fit_trains(&empty, &invented, course, std::nullopt, 1, 2));
     }
 }
 

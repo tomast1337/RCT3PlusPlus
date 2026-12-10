@@ -155,8 +155,8 @@ namespace rct3::scene::park::frame
         else if (offered && !desktop.root().find_as<ui::widgets::QuestionBox>(kPrizeName))
         {
             const ui::widgets::QuestionBoxStyle style = skins::question_box_style(&assets->palette);
-            const auto info_units_2 = info_units(assets, options);
-            std::u16string asked = std::u16string(assets->strings->get("ChallengeWindow_NewChallenge")) + u"\n\n" + ui::screens::management::challenge_text(&goals, *offered, &*assets->strings, &info_units_2) + u"\n\n" + std::u16string(assets->strings->get("ChallengeWindow_DoYouAccept"));
+            const auto units = info_units(assets, options);
+            std::u16string asked = std::u16string(assets->strings->get("ChallengeWindow_NewChallenge")) + u"\n\n" + ui::screens::management::challenge_text(&goals, *offered, &*assets->strings, &units) + u"\n\n" + std::u16string(assets->strings->get("ChallengeWindow_DoYouAccept"));
             if (!simulation::may_postpone(&goals.challenges[*offered]))
                 asked += u"\n" + std::u16string(assets->strings->get("ChallengeWindow_PostponeOnce"));
             std::vector<ui::widgets::QuestionAnswer> named;

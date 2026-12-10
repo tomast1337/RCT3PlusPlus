@@ -86,9 +86,9 @@ TEST_CASE("party_page: the kind names the party, the leader heads it")
     const auto string_table = table();
     const auto party_facts = party(&p, 6);
     CHECK(party_page(PartyTab::Stats, &party_facts, &string_table, &info_units).title == u"Family");
-    const auto string_table_2 = table();
-    const auto party_facts_2 = party(&p);
-    const InfoPage unknown = party_page(PartyTab::Stats, &party_facts_2, &string_table_2, &info_units);
+    const auto strings = table();
+    const auto facts = party(&p);
+    const InfoPage unknown = party_page(PartyTab::Stats, &facts, &strings, &info_units);
     CHECK(unknown.title == u"Party");
     CHECK(unknown.heading == u"Ada");
 }
@@ -119,8 +119,8 @@ TEST_CASE("party_page: cash adds up the members' money, row by row as one guest'
     CHECK(value(&page, "Guest_PaidToEnterPark") == u"5.00");
     CHECK(value(&page, "Guest_CashWithdrawn") == u"10.00");
     // The same rows, in the same order and halves, as the guest window's Cash tab.
-    const auto string_table_2 = table();
-    const InfoPage one = person_page(PersonTab::Cash, &party(&p).members.front(), &string_table_2, &units);
+    const auto strings = table();
+    const InfoPage one = person_page(PersonTab::Cash, &party(&p).members.front(), &strings, &units);
     REQUIRE(one.lines.size() == page.lines.size());
     for (usize i = 0; i < one.lines.size(); ++i)
     {

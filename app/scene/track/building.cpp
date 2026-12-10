@@ -315,8 +315,8 @@ namespace rct3::scene::track
                     if (const auto at = v.piece.find(kNameMark); at != std::u16string::npos)
                         v.piece.replace(at, kNameMark.size(), ui::screens::info::attraction_name(&scene->rides.rides.at(b->ride->value).base, &*assets->strings));
                 }
-                const auto currency_2 = ui::currency(&*assets->strings, currency);
-                v.cost = std::u16string(assets->strings->get(kCostLabel)) + u" " + ui::money_text(&currency_2, b->ghost_cost);
+                const auto shown_currency = ui::currency(&*assets->strings, currency);
+                v.cost = std::u16string(assets->strings->get(kCostLabel)) + u" " + ui::money_text(&shown_currency, b->ghost_cost);
                 // The settings the piece is built with. A brake's or block brake's speed is stored in whole m/s and
                 // shown in tenths of the player's unit, a step a metre a second; the ride's for its kind until set.
                 // shortcut: nothing holds a train for the time or turns the cars yet, upgrade with holding brakes
@@ -409,8 +409,8 @@ namespace rct3::scene::track
     {
         if (const auto overlay = ride_track_overlay(scene, ride))
             (void)load_catalogue(&scene->building, &*overlay, assets);
-        const auto world_2 = park::action_world(scene);
-        return simulation::actions::track_cost(&world_2, ride);
+        const auto world = park::action_world(scene);
+        return simulation::actions::track_cost(&world, ride);
     }
 
     void tell_stall(park::ParkScene* scene, const ui::InterfaceAssets* assets, const save::model::Ride* ride, glm::vec3 at)
@@ -692,8 +692,8 @@ namespace rct3::scene::track
             return false;
         // Its platforms' pieces are read for the actions that build them.
         (void)platform_names(&b, simulation::actions::platform_file(scene->rides.rides[ride.value].platform_style, scene->rides.rides[ride.value].platform_type), &*assets->install);
-        const auto track_rules_2 = ride.value < scene->track_rules.size() ? scene->track_rules[ride.value] : rct3::park::track::TrackRules { };
-        rct3::park::track::shape_for_ride(&b.catalogues.at(overlay).pieces, &track_rules_2);
+        const auto rules = ride.value < scene->track_rules.size() ? scene->track_rules[ride.value] : rct3::park::track::TrackRules { };
+        rct3::park::track::shape_for_ride(&b.catalogues.at(overlay).pieces, &rules);
         // Golf paths are never banked, and their pieces list the path's edges either way round, which reads as
         // upside down against the station.
         if (scene->rides.rides[ride.value].mode == save::model::OperatingMode::MiniGolf)
@@ -727,10 +727,10 @@ namespace rct3::scene::track
             return false;
         if (!scene->desktop->root().find(kPanelName))
         {
-            const auto construction_panel_style_2 = ui::game_skins::construction_panel_style(&assets->palette);
+            const auto panel_style = ui::game_skins::construction_panel_style(&assets->palette);
             const ui::screens::info::InfoPage info_page;
             placing->show_page(&info_page); // Of a ride's looks, say, its window left open
-            auto& panel = placing->body().add<ui::screens::build::ConstructionPanel>("construction", &construction_panel_style_2, std::array { std::u16string(assets->strings->get(kToggleHelps[0])), std::u16string(assets->strings->get(kToggleHelps[1])), std::u16string(assets->strings->get(kToggleHelps[2])), std::u16string(assets->strings->get(kToggleHelps[3])), std::u16string(assets->strings->get(kToggleHelps[4])) }, std::u16string(assets->strings->get(kDemolishHelp)));
+            auto& panel = placing->body().add<ui::screens::build::ConstructionPanel>("construction", &panel_style, std::array { std::u16string(assets->strings->get(kToggleHelps[0])), std::u16string(assets->strings->get(kToggleHelps[1])), std::u16string(assets->strings->get(kToggleHelps[2])), std::u16string(assets->strings->get(kToggleHelps[3])), std::u16string(assets->strings->get(kToggleHelps[4])) }, std::u16string(assets->strings->get(kDemolishHelp)));
             panel.placement = ui::top_left(-kControlsLeft, -kControlsTop, ui::screens::build::construction_panel::kWidth, ui::screens::build::construction_panel::kHeight);
             panel.complete_button().tooltip = assets->strings->get(kCompleteHelp);
             panel.new_segment_button().tooltip = assets->strings->get(kNewSegmentHelp);
@@ -1020,8 +1020,8 @@ namespace rct3::scene::track
             }
             if (auto status = design->find_as<ui::widgets::Label>("body/status_label"))
                 status->text = assets->strings->get(rct3::park::refusal_key(b.refusal));
-            const auto currency_3 = ui::currency(&*assets->strings, currency);
-            design->show_view_text(ui::money_text(&currency_3, b.ghost_cost));
+            const auto shown_currency = ui::currency(&*assets->strings, currency);
+            design->show_view_text(ui::money_text(&shown_currency, b.ghost_cost));
         }
         else if (design && design->showing())
         {
@@ -1332,8 +1332,8 @@ namespace rct3::scene::track
                 b.preview_item = alone.symbol;
             }
             scene->placing.preview_camera = rct3::park::framed(rct3::park::object::object_corners(&alone, &scene->models, &scene->grid, &scene->fitted), kPreviewTurn * scene->clock, kPreviewPitch, kPreviewClosest);
-            const auto currency_4 = ui::currency(&*assets->strings, currency);
-            price = ui::money_text(&currency_4, b.ghost_cost);
+            const auto shown_currency = ui::currency(&*assets->strings, currency);
+            price = ui::money_text(&shown_currency, b.ghost_cost);
         }
         else
         {
@@ -1377,8 +1377,8 @@ namespace rct3::scene::track
                 const auto key_of = [&](f32 v) { return d.assessment.valid ? std::optional<f64>(v) : std::nullopt; };
                 rows.push_back({ .cells = { std::move(text), rated(d.assessment.excitement), rated(d.assessment.intensity) }, .keys = { std::nullopt, key_of(d.assessment.excitement), key_of(d.assessment.intensity) }, .id = i + 1 });
             }
-            const auto design_browser_style_2 = ui::game_skins::design_browser_style(&assets->palette);
-            browser = scene->desktop->root().add<ui::screens::build::DesignBrowser>(std::string(kBrowserName), &design_browser_style_2, std::u16string(strings.get("TrackBrowser_Title")), "Ride_Coaster", std::move(columns), std::move(rows), std::u16string(strings.get("TrackBrowser_BuildThis")), std::u16string(strings.get("TrackBrowser_Cancel")));
+            const auto browser_style = ui::game_skins::design_browser_style(&assets->palette);
+            browser = scene->desktop->root().add<ui::screens::build::DesignBrowser>(std::string(kBrowserName), &browser_style, std::u16string(strings.get("TrackBrowser_Title")), "Ride_Coaster", std::move(columns), std::move(rows), std::u16string(strings.get("TrackBrowser_BuildThis")), std::u16string(strings.get("TrackBrowser_Cancel")));
             b.browsing = true;
         }
         if (!browser)

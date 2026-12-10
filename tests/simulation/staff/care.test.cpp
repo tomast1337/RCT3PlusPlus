@@ -200,13 +200,13 @@ TEST_CASE("a park inspector keeps their mood, thinks nothing of it and never qui
 TEST_CASE("staff take up the work their save counts")
 {
     Staff handyman;
-    const rct3::save::model::Staff staff_2 { .work = rct3::save::model::HandymanWork { .bins_emptied = 4, .paths_swept = 6 } };
-    take_saved_work(&handyman, &staff_2);
+    const rct3::save::model::Staff handyman_record { .work = rct3::save::model::HandymanWork { .bins_emptied = 4, .paths_swept = 6 } };
+    take_saved_work(&handyman, &handyman_record);
     CHECK(handyman.swept == 6);
     CHECK(handyman.emptied == 4);
     Staff mechanic;
-    const rct3::save::model::Staff staff_3 { .work = rct3::save::model::MechanicWork { .objects_fixed = 2, .objects_inspected = 1 } };
-    take_saved_work(&mechanic, &staff_3);
+    const rct3::save::model::Staff mechanic_record { .work = rct3::save::model::MechanicWork { .objects_fixed = 2, .objects_inspected = 1 } };
+    take_saved_work(&mechanic, &mechanic_record);
     CHECK(mechanic.fixed == 2);
     CHECK(mechanic.inspected == 1);
 }

@@ -28,12 +28,12 @@ namespace
 
 TEST_CASE("a new career opens six scenarios of the original game, three of an expansion")
 {
-    const auto career_2 = new_career("A", 0, ids(18));
-    CHECK(open_count(&career_2) == 6);
-    const auto career_3 = new_career("B", 1, ids(9));
-    CHECK(open_count(&career_3) == 3);
-    const auto career_4 = new_career("C", 2, ids(4));
-    CHECK(open_count(&career_4) == 2); // Never the last two
+    const auto eighteen_parks = new_career("A", 0, ids(18));
+    CHECK(open_count(&eighteen_parks) == 6);
+    const auto nine_parks = new_career("B", 1, ids(9));
+    CHECK(open_count(&nine_parks) == 3);
+    const auto four_parks = new_career("C", 2, ids(4));
+    CHECK(open_count(&four_parks) == 2); // Never the last two
     CHECK(new_career("D", 0, ids(3)).scenarios[2].id == "S2");
 }
 

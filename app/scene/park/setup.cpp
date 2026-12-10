@@ -708,8 +708,8 @@ namespace rct3::scene::park
                     std::vector<glm::vec3> seats;
                     for (const glm::mat4& seat : model->second.seat_places)
                         seats.emplace_back((placed * seat)[3]);
-                    const auto walkways_2 = rct3::park::ride::placed_walkways(&model->second.walkways, &placed);
-                    return rct3::park::ride::flat_ride_ways(&walkways_2, seats, &entrance, &exit);
+                    const auto placed_ways = rct3::park::ride::placed_walkways(&model->second.walkways, &placed);
+                    return rct3::park::ride::flat_ride_ways(&placed_ways, seats, &entrance, &exit);
                 });
                 if (model->second.rig)
                 {

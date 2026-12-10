@@ -141,8 +141,8 @@ namespace
         Bytes lit;
         lit.put_u32(3).put_u8(0).put_u8(1).put_u8(1);
         b.put_u32(8);
-        const auto bytes_2 = text("Sweep");
-        b.put_u32(0).put_u64(1).put_u64(3).put_f32(8).put_u64(2).put_u64(6).field(&bytes_2).put_u32(4).put_f32(150).put_u32(1);
+        const auto sweep_name = text("Sweep");
+        b.put_u32(0).put_u64(1).put_u64(3).put_f32(8).put_u64(2).put_u64(6).field(&sweep_name).put_u32(4).put_f32(150).put_u32(1);
         Bytes elevation = timeline({ { 4, 6 }, { 5, 2 }, { 4, 0 } }, 2, 8);
         b.put_u32(1).put_u64(2);
         b.v.insert(b.v.end(), elevation.v.begin(), elevation.v.end());
@@ -167,8 +167,8 @@ namespace
                 kNumber,
             });
         b.put_u32(4);
-        const auto bytes_3 = text("Spout");
-        b.put_u32(0).put_u64(1).put_f32(10).field(&bytes_3).put_u64(2);
+        const auto spout_name = text("Spout");
+        b.put_u32(0).put_u64(1).put_f32(10).field(&spout_name).put_u64(2);
         Bytes pressure = timeline({ { 3, 0 }, { 4, 10 } }, 2, 10);
         b.put_u32(1).put_u64(2);
         b.v.insert(b.v.end(), pressure.v.begin(), pressure.v.end());
@@ -188,16 +188,16 @@ namespace
                 { "LaserBaseDesc", { { "Duration", "float32", 4 }, { "Name", "string", 0 } } },
             });
         Bytes one;
-        const auto bytes_4 = text("Lasers\\Sweep.las");
-        one.put_u32(1).field(&bytes_4).put_u64(2).put_u64(40).put_f32(3);
+        const auto sweep_file = text("Lasers\\Sweep.las");
+        one.put_u32(1).field(&sweep_file).put_u64(2).put_u64(40).put_f32(3);
         Bytes shots;
         shots.put_u32(1).field(&one);
         b.put_u32(3);
-        const auto bytes_5 = text("Beams");
-        b.put_u32(0).put_u64(1).field(&bytes_5).field(&shots);
+        const auto beams_name = text("Beams");
+        b.put_u32(0).put_u64(1).field(&beams_name).field(&shots);
         b.put_u32(1).put_u64(2).put_u64(3);
-        const auto bytes_6 = text("Sweep");
-        b.put_u32(2).put_u64(3).put_f32(8).field(&bytes_6);
+        const auto sweep_name = text("Sweep");
+        b.put_u32(2).put_u64(3).put_f32(8).field(&sweep_name);
         return b.v;
     }
 
@@ -219,14 +219,14 @@ namespace
             });
         const auto entry = [](u64 item, f32 seconds) {
             Bytes one;
-            const auto bytes_7 = text("Fireworks\\Peony.frw");
-            one.put_u32(0).field(&bytes_7).put_u64(0).put_u64(item).put_f32(seconds);
+            const auto peony_file = text("Fireworks\\Peony.frw");
+            one.put_u32(0).field(&peony_file).put_u64(0).put_u64(item).put_f32(seconds);
             return one;
         };
         Bytes shots;
-        const auto bytes_9 = entry(41, 3);
-        const auto bytes_8 = entry(40, 1);
-        shots.put_u32(2).field(&bytes_8).field(&bytes_9);
+        const auto second_entry = entry(41, 3);
+        const auto first_entry = entry(40, 1);
+        shots.put_u32(2).field(&first_entry).field(&second_entry);
         const auto aimed = [](f32 angle, f32 elevation) {
             Bytes one;
             one.put_f32(angle).put_f32(elevation);
@@ -238,24 +238,24 @@ namespace
             return one;
         };
         b.put_u32(6);
-        const auto bytes_10 = text("Aimed");
-        b.put_u32(0).put_u64(1).field(&bytes_10).field(&shots).put_u64(5);
-        const auto bytes_11 = aimed(0.5f, 0.2f);
-        b.put_u32(1).put_u64(40).field(&bytes_11);
-        const auto bytes_12 = aimed(0, 0);
-        b.put_u32(1).put_u64(41).field(&bytes_12);
+        const auto aimed_name = text("Aimed");
+        b.put_u32(0).put_u64(1).field(&aimed_name).field(&shots).put_u64(5);
+        const auto tilted = aimed(0.5f, 0.2f);
+        b.put_u32(1).put_u64(40).field(&tilted);
+        const auto level = aimed(0, 0);
+        b.put_u32(1).put_u64(41).field(&level);
         Bytes keys = timeline({ { 7, 6 }, { 6, 2 }, { 6, 99 } }, 2, 10);
         b.put_u32(2).put_u64(5);
         b.v.insert(b.v.end(), keys.v.begin(), keys.v.end());
         Bytes early;
-        const auto bytes_14 = slot_of(9, 9, 41);
-        const auto bytes_13 = slot_of(1, 0.5f, 40);
-        early.put_u32(2).field(&bytes_13).field(&bytes_14);
+        const auto early_second = slot_of(9, 9, 41);
+        const auto early_first = slot_of(1, 0.5f, 40);
+        early.put_u32(2).field(&early_first).field(&early_second);
         b.put_u32(3).put_u64(6).put_u32(1).field(&early);
         Bytes late;
-        const auto bytes_16 = slot_of(-1, 0.25f, 99);
-        const auto bytes_15 = slot_of(3, 1.5f, 40);
-        late.put_u32(2).field(&bytes_15).field(&bytes_16);
+        const auto late_second = slot_of(-1, 0.25f, 99);
+        const auto late_first = slot_of(3, 1.5f, 40);
+        late.put_u32(2).field(&late_first).field(&late_second);
         b.put_u32(3).put_u64(7).put_u32(2).field(&late);
         return b.v;
     }
@@ -368,16 +368,16 @@ TEST_CASE("a laser's beams point round a cone or across a fan")
     }
     SUBCASE("a cone raised and turned")
     {
-        const Laser laser_2 { .seconds = 2, .look = LaserLook::Cone, .beams = 2, .elevation = { .times = { 0 }, .values = { 0.5f } }, .spin = { .times = { 0 }, .values = { 0.25f } } };
-        laser_beams(&laser_2, 2, &ways);
+        const Laser cone { .seconds = 2, .look = LaserLook::Cone, .beams = 2, .elevation = { .times = { 0 }, .values = { 0.5f } }, .spin = { .times = { 0 }, .values = { 0.25f } } };
+        laser_beams(&cone, 2, &ways);
         REQUIRE(ways.size() == 2);
         CHECK(near(ways[0], { std::cos(0.5f) * std::sin(0.5f), std::sin(0.5f), std::cos(0.5f) * std::cos(0.5f) }));
         CHECK(near(ways[1], { -ways[0].x, ways[0].y, -ways[0].z }));
     }
     SUBCASE("a level fan of three: front, up the tube, back")
     {
-        const Laser laser_3 { .seconds = 1, .look = LaserLook::Plane, .beams = 3 };
-        laser_beams(&laser_3, 0, &ways);
+        const Laser plane { .seconds = 1, .look = LaserLook::Plane, .beams = 3 };
+        laser_beams(&plane, 0, &ways);
         REQUIRE(ways.size() == 3);
         CHECK(near(ways[0], { 0, 0, 1 }));
         CHECK(near(ways[1], { 0, 1, 0 }));
@@ -386,8 +386,8 @@ TEST_CASE("a laser's beams point round a cone or across a fan")
     SUBCASE("a drawing laser without drawings shines nothing")
     {
         ways.push_back({ });
-        const Laser laser_4 { .seconds = 1, .look = LaserLook::Drawing, .beams = 1 };
-        laser_beams(&laser_4, 0, &ways);
+        const Laser drawing { .seconds = 1, .look = LaserLook::Drawing, .beams = 1 };
+        laser_beams(&drawing, 0, &ways);
         CHECK(ways.empty());
     }
 }

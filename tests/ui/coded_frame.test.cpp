@@ -42,8 +42,8 @@ TEST_CASE("a layer's box is pinned to the frame edge by edge")
     }
     SUBCASE("a corner box keeps its size at the top-left")
     {
-        const auto frame_box_2 = corner_box(10, 20, 30, 40);
-        CHECK(frame_rect(&frame_box_2, target, 0, 0) == Rect { 110, 70, 140, 110 });
+        const auto offset_box = corner_box(10, 20, 30, 40);
+        CHECK(frame_rect(&offset_box, target, 0, 0) == Rect { 110, 70, 140, 110 });
     }
     SUBCASE("shares follow the frame's size")
     {
@@ -53,8 +53,8 @@ TEST_CASE("a layer's box is pinned to the frame edge by edge")
     SUBCASE("a frame with a size it was measured at scales its units")
     {
         // Measured at 100 by 50, drawn at twice that.
-        const auto frame_box_3 = corner_box(10, 10, 20, 20);
-        CHECK(frame_rect(&frame_box_3, target, 100, 50) == Rect { 120, 70, 160, 110 });
+        const auto square_box = corner_box(10, 10, 20, 20);
+        CHECK(frame_rect(&square_box, target, 100, 50) == Rect { 120, 70, 160, 110 });
     }
 }
 

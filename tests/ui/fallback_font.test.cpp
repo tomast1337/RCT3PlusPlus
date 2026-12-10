@@ -43,8 +43,8 @@ namespace
 
 TEST_CASE("the primary font's own glyphs win; the fallback fills the gaps")
 {
-    const auto font_2 = fallback();
-    const Font f = primary().with_fallback(&font_2);
+    const auto fallback_font = fallback();
+    const Font f = primary().with_fallback(&fallback_font);
     REQUIRE(f.find(u'a'));
     CHECK(f.find(u'a')->page == 1);
     REQUIRE(f.find(u'b'));
@@ -88,8 +88,8 @@ TEST_CASE("width and line breaks count borrowed glyphs")
     const Font f = primary().with_fallback(&font);
     CHECK(text_width(&f, u"abc") == 34);
     using V = std::vector<std::u16string_view>;
-    const auto vector_2 = break_lines(&f, u"abcab", 30);
-    CHECK(texts(&vector_2) == V { u"ab", u"ca", u"b" });
+    const auto lines = break_lines(&f, u"abcab", 30);
+    CHECK(texts(&lines) == V { u"ab", u"ca", u"b" });
 }
 
 TEST_CASE("the fallback is sized by capital height")

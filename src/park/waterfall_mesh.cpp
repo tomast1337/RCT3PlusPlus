@@ -122,8 +122,8 @@ namespace rct3::park
 
     glm::vec3 waterfall_point(const save::model::Waterfall* fall, f32 along)
     {
-        const auto shape_2 = shape_of(fall);
-        return point(&shape_2, along);
+        const auto fall_shape = shape_of(fall);
+        return point(&fall_shape, along);
     }
 
     units::Seconds fall_seconds(units::Distance drop)

@@ -20,8 +20,8 @@ TEST_CASE("missing keys read as empty")
 
 TEST_CASE("loading a file that is not there fails")
 {
-    const std::filesystem::path path_2 = "does-not-exist.common.ovl";
-    CHECK_FALSE(StringTable::load(&path_2).has_value());
+    const std::filesystem::path missing_file = "does-not-exist.common.ovl";
+    CHECK_FALSE(StringTable::load(&missing_file).has_value());
 }
 
 TEST_CASE("merging keeps the strings already there")

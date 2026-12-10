@@ -132,8 +132,8 @@ TEST_CASE("painting a prop the park has not, or a slot past its three, is refuse
     Park p;
     const Action action { PaintObject { .object = 999, .colour = 9 } };
     CHECK(simulation::actions::apply(&p.world, &action).error() == Refusal::Missing);
-    const Action action_2 { PaintObject { .object = kTree, .slot = 3, .colour = 9 } };
-    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+    const Action paint_tree { PaintObject { .object = kTree, .slot = 3, .colour = 9 } };
+    CHECK(simulation::actions::apply(&p.world, &paint_tree).error() == Refusal::Missing);
     CHECK(p.changed.painted_objects.empty());
 }
 
@@ -146,8 +146,8 @@ TEST_CASE("an attraction painted paints every object of it and nothing else")
         CHECK(p.object(id).colours[2] == 4);
     CHECK(p.object(kTree).colours[2] == 0);
     CHECK(p.changed.painted_objects == std::vector { kRideBuilding, kRidePart, kEntrance, kExit });
-    const Action action_2 { PaintAttraction { .attraction = 999, .colour = 4 } };
-    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+    const Action paint_missing { PaintAttraction { .attraction = 999, .colour = 4 } };
+    CHECK(simulation::actions::apply(&p.world, &paint_missing).error() == Refusal::Missing);
 }
 
 TEST_CASE("a ride's new fence is saved with its colours, and the ride listed for its fence and queues to be built again")
@@ -160,8 +160,8 @@ TEST_CASE("a ride's new fence is saved with its colours, and the ride listed for
     CHECK(ride.fence_overlay == "Theme");
     CHECK(ride.fence_colours == save::model::RideColours { 1, 2, 3 });
     CHECK(p.changed.fenced_rides == std::vector { kRideId });
-    const Action action_2 { SetRideFence { .ride = 999 } };
-    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+    const Action fence_missing { SetRideFence { .ride = 999 } };
+    CHECK(simulation::actions::apply(&p.world, &fence_missing).error() == Refusal::Missing);
 }
 
 TEST_CASE("a ride's exits shown as another item leave its entrances as they were")
@@ -173,6 +173,6 @@ TEST_CASE("a ride's exits shown as another item leave its entrances as they were
     CHECK(p.object(kExit).overlay == "Theme");
     CHECK(p.object(kEntrance).symbol == "OldEntrance");
     CHECK(p.changed.redoored_rides == std::vector { kRideId });
-    const Action action_2 { SetRideDoors { .ride = kRideId } };
-    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+    const Action doors_missing { SetRideDoors { .ride = kRideId } };
+    CHECK(simulation::actions::apply(&p.world, &doors_missing).error() == Refusal::Missing);
 }

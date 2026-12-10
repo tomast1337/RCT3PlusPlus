@@ -71,12 +71,12 @@ TEST_CASE("the walls round a hollowed tile leave the hollow open")
     save::model::TerrainGrid g = flat(3, 3);
     raise(&g, 1, 1, 6);
     const save::model::WaterLayer water_layer;
-    const auto terrain_mesh_2 = terrain_mesh(&g, &water_layer);
-    const auto whole = cliff_points(&terrain_mesh_2);
+    const auto whole_mesh = terrain_mesh(&g, &water_layer);
+    const auto whole = cliff_points(&whole_mesh);
     CHECK(std::ranges::any_of(whole, [](glm::vec3 p) { return p.y < 1; }));
     const std::vector<GroundOpening> hollow { { 1, 1, -kTunnelFloor, kTunnelHeight } };
-    const auto terrain_mesh_3 = terrain_mesh(&g, &water_layer, hollow);
-    const auto open = cliff_points(&terrain_mesh_3);
+    const auto hollow_mesh = terrain_mesh(&g, &water_layer, hollow);
+    const auto open = cliff_points(&hollow_mesh);
     CHECK(open.size() == whole.size()); // Each wall keeps its part above the hollow
     CHECK(std::ranges::all_of(open, [](glm::vec3 p) { return p.y >= kTunnelHeight - 0.001f; }));
 }

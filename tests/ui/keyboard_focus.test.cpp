@@ -80,14 +80,13 @@ TEST_CASE("tab moves the focus within the top-most window and shows it")
     desktop.update({ }, &keyboard_state);
     CHECK(rct3::core::as_pointer(desktop.keyboard_focus()) == &first);
     CHECK(desktop.keyboard_focus_shown());
-    const auto keyboard_state_2 = tab();
-    desktop.update({ }, &keyboard_state_2);
+    const auto tab_key = tab();
+    desktop.update({ }, &tab_key);
     CHECK(rct3::core::as_pointer(desktop.keyboard_focus()) == &second);
-    const auto keyboard_state_3 = tab();
-    desktop.update({ }, &keyboard_state_3);
+    desktop.update({ }, &tab_key);
     CHECK(rct3::core::as_pointer(desktop.keyboard_focus()) == &first);
-    const auto keyboard_state_4 = tab(true);
-    desktop.update({ }, &keyboard_state_4);
+    const auto back_tab = tab(true);
+    desktop.update({ }, &back_tab);
     CHECK(rct3::core::as_pointer(desktop.keyboard_focus()) == &second);
 
     SUBCASE("a press hides the mark")

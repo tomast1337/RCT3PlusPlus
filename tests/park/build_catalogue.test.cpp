@@ -98,21 +98,19 @@ TEST_CASE("a park offers what it made available and invented")
     };
     const auto build_item = item("Fizz");
     CHECK(offer.offers(&build_item));
-    const auto build_item_2 = item("fizz");
-    CHECK(offer.offers(&build_item_2));
-    const auto build_item_3 = item("Later");
-    CHECK_FALSE(offer.offers(&build_item_3));
-    const auto build_item_4 = item("Gone");
-    CHECK_FALSE(offer.offers(&build_item_4));
-    const auto build_item_5 = item("Later");
-    const auto build_item_7 = item("Unlisted");
-    CHECK(offer.offers(&build_item_7));                             // Added later, as the expansions' items are to older parks
-    CHECK(offer.state(&build_item_5) == BuildOffer::State::Hidden); // Only attractions are invented
+    const auto fizz = item("fizz");
+    CHECK(offer.offers(&fizz));
+    const auto later = item("Later");
+    CHECK_FALSE(offer.offers(&later));
+    const auto gone = item("Gone");
+    CHECK_FALSE(offer.offers(&gone));
+    const auto unlisted = item("Unlisted");
+    CHECK(offer.offers(&unlisted));                          // Added later, as the expansions' items are to older parks
+    CHECK(offer.state(&later) == BuildOffer::State::Hidden); // Only attractions are invented
 
     const BuildOffer open;
     CHECK_FALSE(open.known());
-    const auto build_item_6 = item("Unlisted");
-    CHECK(open.offers(&build_item_6));
+    CHECK(open.offers(&unlisted));
 }
 
 TEST_CASE("an attraction made available but not invented is locked, and an entry listed twice takes the most")
@@ -138,12 +136,12 @@ TEST_CASE("an attraction made available but not invented is locked, and an entry
     };
     const auto build_item = item("Later");
     CHECK(offer.state(&build_item) == BuildOffer::State::Locked);
-    const auto build_item_2 = item("Later");
-    CHECK_FALSE(offer.offers(&build_item_2));
-    const auto build_item_3 = item("Secret");
-    CHECK(offer.state(&build_item_3) == BuildOffer::State::Hidden);
-    const auto build_item_4 = item("Twice");
-    CHECK(offer.state(&build_item_4) == BuildOffer::State::Offered);
+    const auto later = item("Later");
+    CHECK_FALSE(offer.offers(&later));
+    const auto secret = item("Secret");
+    CHECK(offer.state(&secret) == BuildOffer::State::Hidden);
+    const auto twice = item("Twice");
+    CHECK(offer.state(&twice) == BuildOffer::State::Offered);
 }
 
 TEST_CASE("a species gives an animal item for each animal, under the species")
@@ -201,18 +199,17 @@ TEST_CASE("a park offers the species it unlocked, and every fence, shelter and t
     };
     const auto build_item = item(BuildKind::Animal, "Wombat");
     CHECK(offer.offers(&build_item));
-    const auto build_item_2 = item(BuildKind::Animal, "koala");
-    CHECK_FALSE(offer.offers(&build_item_2));
-    const auto build_item_3 = item(BuildKind::EnclosureFence, "Rope");
-    CHECK(offer.offers(&build_item_3));
-    const auto build_item_4 = item(BuildKind::Shelter, "Den");
-    CHECK(offer.offers(&build_item_4));
-    const auto build_item_5 = item(BuildKind::AnimalToy, "Hoop");
-    CHECK(offer.offers(&build_item_5));
+    const auto koala = item(BuildKind::Animal, "koala");
+    CHECK_FALSE(offer.offers(&koala));
+    const auto rope_fence = item(BuildKind::EnclosureFence, "Rope");
+    CHECK(offer.offers(&rope_fence));
+    const auto den = item(BuildKind::Shelter, "Den");
+    CHECK(offer.offers(&den));
+    const auto hoop = item(BuildKind::AnimalToy, "Hoop");
+    CHECK(offer.offers(&hoop));
     // A park that records no species offers them all.
-    const auto build_item_6 = item(BuildKind::Animal, "koala");
     const rct3::save::model::RequiredContent required_content;
-    CHECK(BuildOffer(&required_content).offers(&build_item_6));
+    CHECK(BuildOffer(&required_content).offers(&koala));
 }
 
 TEST_CASE("a park offers scenery by its kind: what research invents once invented, the rest when available")
@@ -305,10 +302,10 @@ TEST_CASE("a park offering one list of rides hides the other rides and shops, no
     };
     const auto build_item = item(BuildList::Coasters);
     CHECK(offer.state(&build_item) == BuildOffer::State::Offered);
-    const auto build_item_2 = item(BuildList::ThrillRides);
-    CHECK(offer.state(&build_item_2) == BuildOffer::State::Hidden);
-    const auto build_item_3 = item(BuildList::FoodShops);
-    CHECK(offer.state(&build_item_3) == BuildOffer::State::Hidden);
-    const auto build_item_4 = item(BuildList::Trees);
-    CHECK(offer.state(&build_item_4) == BuildOffer::State::Offered);
+    const auto thrill_rides = item(BuildList::ThrillRides);
+    CHECK(offer.state(&thrill_rides) == BuildOffer::State::Hidden);
+    const auto food_shops = item(BuildList::FoodShops);
+    CHECK(offer.state(&food_shops) == BuildOffer::State::Hidden);
+    const auto trees = item(BuildList::Trees);
+    CHECK(offer.state(&trees) == BuildOffer::State::Offered);
 }

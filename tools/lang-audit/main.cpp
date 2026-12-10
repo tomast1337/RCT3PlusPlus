@@ -155,8 +155,8 @@ int main(int argc, char** argv)
     }
 
     // 3. The keys the code names, in full or as a prefix.
-    const std::filesystem::path path_2 = ".";
-    const ui::CodeKeys code = ui::scan_code(&path_2);
+    const std::filesystem::path here = ".";
+    const ui::CodeKeys code = ui::scan_code(&here);
     if (code.literals.empty())
     {
         std::println(stderr, "no sources under src/, app/ or tools/: run from the repository root");

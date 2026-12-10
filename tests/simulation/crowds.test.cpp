@@ -95,10 +95,10 @@ TEST_CASE("an untrained entertainer's short shows draw parties to watch")
     Stage stage(0.6f, 0);
     auto& r = stage.park.world().registry;
     r.get<Staff>(stage.star).training = 0;
-    const auto vector_2 = std::vector<entt::entity> { stage.guests[0], stage.guests[1], stage.guests[2] };
-    stage.park.party(&vector_2);
-    const auto vector_3 = std::vector<entt::entity> { stage.guests[3], stage.guests[4], stage.guests[5] };
-    stage.park.party(&vector_3);
+    const auto first_party = std::vector<entt::entity> { stage.guests[0], stage.guests[1], stage.guests[2] };
+    stage.park.party(&first_party);
+    const auto second_party = std::vector<entt::entity> { stage.guests[3], stage.guests[4], stage.guests[5] };
+    stage.park.party(&second_party);
     for (i32 show = 0; show < 5; ++show)
     {
         CAPTURE(show);

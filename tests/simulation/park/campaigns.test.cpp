@@ -88,22 +88,22 @@ TEST_CASE("a campaign the park cannot pay for, or may not start, is refused")
     }
     SUBCASE("one of each kind at a time")
     {
-        const CampaignOrder campaign_order_2 { .kind = CampaignKind::ParkVouchers, .weeks = 1 };
-        REQUIRE(start_campaign(&park, &money, kept, &campaigns, &campaign_order_2));
-        CHECK_FALSE(may_start_campaign(campaigns, &campaign_order_2));
-        const CampaignOrder campaign_order_4 { .kind = CampaignKind::Advertising, .weeks = 1 };
-        CHECK(may_start_campaign(campaigns, &campaign_order_4));
+        const CampaignOrder park_vouchers { .kind = CampaignKind::ParkVouchers, .weeks = 1 };
+        REQUIRE(start_campaign(&park, &money, kept, &campaigns, &park_vouchers));
+        CHECK_FALSE(may_start_campaign(campaigns, &park_vouchers));
+        const CampaignOrder advertising { .kind = CampaignKind::Advertising, .weeks = 1 };
+        CHECK(may_start_campaign(campaigns, &advertising));
     }
     SUBCASE("attraction vouchers need an attraction, and weeks are within range")
     {
-        const CampaignOrder campaign_order_5 { .kind = CampaignKind::AttractionVouchers, .weeks = 2 };
-        CHECK_FALSE(may_start_campaign(campaigns, &campaign_order_5));
-        const CampaignOrder campaign_order_6 { .kind = CampaignKind::AttractionVouchers, .weeks = 2, .attraction = 7 };
-        CHECK(may_start_campaign(campaigns, &campaign_order_6));
-        const CampaignOrder campaign_order_7 { .kind = CampaignKind::Advertising, .weeks = 0 };
-        CHECK_FALSE(may_start_campaign(campaigns, &campaign_order_7));
-        const CampaignOrder campaign_order_8 { .kind = CampaignKind::Advertising, .weeks = kMostCampaignWeeks + 1 };
-        CHECK_FALSE(may_start_campaign(campaigns, &campaign_order_8));
+        const CampaignOrder vouchers_for_nothing { .kind = CampaignKind::AttractionVouchers, .weeks = 2 };
+        CHECK_FALSE(may_start_campaign(campaigns, &vouchers_for_nothing));
+        const CampaignOrder ride_vouchers { .kind = CampaignKind::AttractionVouchers, .weeks = 2, .attraction = 7 };
+        CHECK(may_start_campaign(campaigns, &ride_vouchers));
+        const CampaignOrder no_weeks { .kind = CampaignKind::Advertising, .weeks = 0 };
+        CHECK_FALSE(may_start_campaign(campaigns, &no_weeks));
+        const CampaignOrder too_many_weeks { .kind = CampaignKind::Advertising, .weeks = kMostCampaignWeeks + 1 };
+        CHECK_FALSE(may_start_campaign(campaigns, &too_many_weeks));
     }
 }
 
@@ -114,6 +114,6 @@ TEST_CASE("running campaigns add to the park's publicity, which the graph keeps 
     CHECK(added == doctest::Approx((campaign_pull(CampaignKind::Advertising) + campaign_pull(CampaignKind::ParkVouchers)) * kPlainPublicity));
     const save::model::Series series;
     CHECK(own_publicity(&series, campaigns) == doctest::Approx(kPlainPublicity));
-    const save::model::Series series_2 { .samples = { 200 + added } };
-    CHECK(own_publicity(&series_2, campaigns) == doctest::Approx(200));
+    const save::model::Series publicity { .samples = { 200 + added } };
+    CHECK(own_publicity(&publicity, campaigns) == doctest::Approx(200));
 }

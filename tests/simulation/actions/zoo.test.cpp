@@ -163,8 +163,8 @@ TEST_CASE("an animal is refused off the park's land, of a kind not sold, or when
     Park p;
     const BuyAnimal buy_animal { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::AdultMale, .at = { 5, 1 } };
     CHECK(check(&p.world, &buy_animal).error() == Refusal::Forbidden);
-    const BuyAnimal buy_animal_2 { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::YoungFemale, .at = { 1, 1 } };
-    CHECK(check(&p.world, &buy_animal_2).error() == Refusal::Missing);
+    const BuyAnimal zebra_missing { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::YoungFemale, .at = { 1, 1 } };
+    CHECK(check(&p.world, &zebra_missing).error() == Refusal::Missing);
     p.state.cash = units::Money { 100 };
     ActionQueue queue;
     ask(&queue, &p.sim, BuyAnimal { .symbol = "Zebra", .overlay = "Animals", .age = AnimalAge::AdultMale, .at = { 1, 1 } });
@@ -188,8 +188,8 @@ TEST_CASE("an enclosure drawn takes in the tiles, its fence paid for; taken out,
 
     SUBCASE("taken out")
     {
-        const Action action_2 { Enclose { .fence = std::string(rct3::park::kEnclosureDelete), .from = { 1, 0 }, .to = { 2, 1 } } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_2));
+        const Action delete_fence { Enclose { .fence = std::string(rct3::park::kEnclosureDelete), .from = { 1, 0 }, .to = { 2, 1 } } };
+        REQUIRE(simulation::actions::apply(&p.world, &delete_fence));
         CHECK_FALSE(p.enclosures.at(1, 0).has_value());
         CHECK(*p.state.cash > units::Money { 1'000'000 } - paid);
     }
@@ -197,10 +197,10 @@ TEST_CASE("an enclosure drawn takes in the tiles, its fence paid for; taken out,
     {
         const Enclose enclose { .fence = "Brick", .from = { 3, 0 }, .to = { 3, 0 } };
         CHECK(check(&p.world, &enclose).error() == Refusal::Missing);
-        const Enclose enclose_2 { .fence = "Wire", .from = { 5, 0 }, .to = { 5, 2 } };
-        CHECK(check(&p.world, &enclose_2).error() == Refusal::NothingToDo); // Not the park's
-        const Enclose enclose_3 { .fence = "Wire", .from = { 1, 0 }, .to = { 2, 1 } };
-        CHECK(check(&p.world, &enclose_3).error() == Refusal::NothingToDo);
+        const Enclose outside_fence { .fence = "Wire", .from = { 5, 0 }, .to = { 5, 2 } };
+        CHECK(check(&p.world, &outside_fence).error() == Refusal::NothingToDo); // Not the park's
+        const Enclose same_fence { .fence = "Wire", .from = { 1, 0 }, .to = { 2, 1 } };
+        CHECK(check(&p.world, &same_fence).error() == Refusal::NothingToDo);
     }
 }
 
@@ -219,8 +219,8 @@ TEST_CASE("an animal is sold out of its crate, released when grown and well, and
         p.sim.registry.get<simulation::Animal>(z).job = simulation::AnimalJob::Crated;
         CHECK(check(&p.world, SellAnimal { .animal = z }).error() == Refusal::Forbidden); // Still in its crate
         p.sim.registry.get<simulation::Animal>(z).job = simulation::AnimalJob::Idle;
-        const Action action_2 { SellAnimal { .animal = z } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_2));
+        const Action sell { SellAnimal { .animal = z } };
+        REQUIRE(simulation::actions::apply(&p.world, &sell));
         CHECK_FALSE(p.sim.registry.valid(z));
         CHECK(*p.state.cash > units::Money { 1'000'000 });
         CHECK(check(&p.world, SellAnimal { .animal = z }).error() == Refusal::Missing);
@@ -232,8 +232,8 @@ TEST_CASE("an animal is sold out of its crate, released when grown and well, and
         REQUIRE_FALSE(refused);
         CHECK(refused.error().shown == Refusal::Shown::Box);
         p.sim.registry.get<simulation::Animal>(z).adult = true;
-        const Action action_3 { ReleaseAnimal { .animal = z } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_3));
+        const Action release { ReleaseAnimal { .animal = z } };
+        REQUIRE(simulation::actions::apply(&p.world, &release));
         CHECK_FALSE(p.sim.registry.valid(z));
     }
 }
@@ -248,8 +248,8 @@ TEST_CASE("a dart puts an escaped animal to sleep, and a crate set down opens on
     REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.sim.registry.get<simulation::Animal>(z).job == simulation::AnimalJob::Tranquilised);
     p.sim.registry.get<simulation::Animal>(z).job = simulation::AnimalJob::Crated;
-    const Action action_2 { OpenCrate { .animal = z } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
+    const Action open_crate { OpenCrate { .animal = z } };
+    REQUIRE(simulation::actions::apply(&p.world, &open_crate));
     CHECK(p.sim.registry.get<simulation::Animal>(z).job == simulation::AnimalJob::Idle);
     CHECK(check(&p.world, OpenCrate { .animal = z }).error() == Refusal::NothingToDo);
 }
@@ -262,15 +262,15 @@ TEST_CASE("an animal picked up goes into its crate, carried unseen, and set down
     const Action action { Enclose { .fence = "Wire", .from = { 3, 0 }, .to = { 4, 2 } } };
     REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(check(&p.world, SetDown { .who = z, .at = { 14, 4, 6 } }).error() == Refusal::Missing); // Not held
-    const Action action_2 { PickUp { .who = z } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
+    const Action pick_up_zebra { PickUp { .who = z } };
+    REQUIRE(simulation::actions::apply(&p.world, &pick_up_zebra));
     CHECK(p.sim.registry.all_of<simulation::Held>(z));
     CHECK(p.changed.zoo.back().by == ZooChanged::By::PickedUp);
     CHECK(p.changed.zoo.back().at == glm::vec3 { 6, 4, 6 });
     const PickUp pick_up { .who = z };
     CHECK(check(&p.world, &pick_up).error() == Refusal::Forbidden); // Held already
-    const Action action_3 { SetDown { .who = z, .at = { 14, 4, 6 } } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_3));
+    const Action set_down { SetDown { .who = z, .at = { 14, 4, 6 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &set_down));
     CHECK_FALSE(p.sim.registry.all_of<simulation::Held>(z));
     const simulation::Animal& a = p.sim.registry.get<simulation::Animal>(z);
     CHECK(a.enclosure == p.enclosures.at(3, 1));
@@ -300,10 +300,10 @@ TEST_CASE("a toy is bought into an enclosure and taken away for nothing")
     const units::Money before = *p.state.cash;
     const PlaceToy place_toy { .symbol = "Ball", .overlay = "Items", .at = { 3, 1 } };
     CHECK(check(&p.world, &place_toy).error() == Refusal::Forbidden); // Outside every enclosure
-    const PlaceToy place_toy_2 { .symbol = "Tyre", .overlay = "Items", .at = { 1, 1 } };
-    CHECK(check(&p.world, &place_toy_2).error() == Refusal::Missing);
-    const Action action_2 { PlaceToy { .symbol = "Ball", .overlay = "Items", .at = { 1, 1 } } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
+    const PlaceToy tyre_missing { .symbol = "Tyre", .overlay = "Items", .at = { 1, 1 } };
+    CHECK(check(&p.world, &tyre_missing).error() == Refusal::Missing);
+    const Action place_ball { PlaceToy { .symbol = "Ball", .overlay = "Items", .at = { 1, 1 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &place_ball));
     CHECK(*p.state.cash == before - units::Money { 5'000 });
     const auto toys = p.sim.registry.view<const simulation::Toy>();
     REQUIRE(toys.size() == 1);
@@ -315,8 +315,8 @@ TEST_CASE("a toy is bought into an enclosure and taken away for nothing")
 
     SUBCASE("taken away, paying nothing back")
     {
-        const Action action_3 { RemoveToy { .toy = toy } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_3));
+        const Action remove_ball { RemoveToy { .toy = toy } };
+        REQUIRE(simulation::actions::apply(&p.world, &remove_ball));
         CHECK_FALSE(p.sim.registry.valid(toy));
         CHECK(*p.state.cash == before - units::Money { 5'000 });
         CHECK(check(&p.world, RemoveToy { .toy = toy }).error() == Refusal::Missing);
@@ -324,8 +324,8 @@ TEST_CASE("a toy is bought into an enclosure and taken away for nothing")
     SUBCASE("refused when the park cannot pay")
     {
         p.state.cash = units::Money { 100 };
-        const PlaceToy place_toy_3 { .symbol = "Ball", .overlay = "Items", .at = { 1, 1 } };
-        CHECK(check(&p.world, &place_toy_3).error() == Refusal::CannotAfford);
+        const PlaceToy ball_too_dear { .symbol = "Ball", .overlay = "Items", .at = { 1, 1 } };
+        CHECK(check(&p.world, &ball_too_dear).error() == Refusal::CannotAfford);
     }
 }
 

@@ -94,8 +94,8 @@ TEST_CASE("the map is about a thousand pixels across within its limits")
 {
     const auto terrain_grid = flat(10, 10);
     CHECK(map_scale(&terrain_grid) == kMaxMapScale);
-    const auto terrain_grid_2 = flat(200, 100);
-    CHECK(map_scale(&terrain_grid_2) == 5);
+    const auto wide_grid = flat(200, 100);
+    CHECK(map_scale(&wide_grid) == 5);
     save::model::TerrainGrid huge;
     huge.width = 1000;
     huge.height = 10;

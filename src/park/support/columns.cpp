@@ -159,15 +159,15 @@ namespace rct3::park::support
             u64 last_id = 0;
             BuiltSupports out;
 
-            save::model::PlacedObject& add(const save::model::PlacedObject* held, const SupportPiece* piece, const Tile* tile, i32 level, ModelTurn turn)
+            save::model::PlacedObject& add(const save::model::PlacedObject* held, const SupportPiece* piece, Tile tile, i32 level, ModelTurn turn)
             {
                 save::model::PlacedObject& o = out.pieces.emplace_back();
                 o.id = ++last_id;
                 o.owner_ref = o.id;
                 o.symbol = piece->symbol;
                 o.overlay = std::string(kSupportOverlay);
-                o.col = tile->col;
-                o.row = tile->row;
+                o.col = tile.col;
+                o.row = tile.row;
                 o.base_height = level;
                 o.height_adjust = 0.0f;
                 o.force_absolute_height = true;
@@ -179,8 +179,7 @@ namespace rct3::park::support
             /// A piece stood at `at`, turned `turn` and stretched up by `stretch`.
             void stand(const save::model::PlacedObject* held, const SupportPiece* piece, glm::vec2 tiles, f32 level, ModelTurn turn, f32 stretch)
             {
-                const auto tile_2 = tile_of(tiles);
-                save::model::PlacedObject& o = add(held, piece, &tile_2, static_cast<i32>(std::floor(level)), turn);
+                save::model::PlacedObject& o = add(held, piece, tile_of(tiles), static_cast<i32>(std::floor(level)), turn);
                 const glm::vec2 x = object::turned_x(turn);
                 glm::mat4 m { 1.0f };
                 m[0] = glm::vec4(x.x, 0, x.y, 0);
@@ -202,8 +201,7 @@ namespace rct3::park::support
                 const glm::vec3 side = glm::normalize(glm::cross(along, glm::vec3 { 0, 1, 0 }));
                 const glm::vec3 up = glm::cross(side, along);
                 const glm::vec3 middle = (from + to) / 2.0f;
-                const Tile tile_3 { static_cast<i32>(std::floor((middle.x - grid.world_x(0)) / grid.tile_size_x)), static_cast<i32>(std::floor((middle.z - grid.world_z(0)) / grid.tile_size_z)) };
-                save::model::PlacedObject& o = add(held, piece, &tile_3, static_cast<i32>(std::floor(middle.y)), ModelTurn::from(held->rotation));
+                save::model::PlacedObject& o = add(held, piece, { static_cast<i32>(std::floor((middle.x - grid.world_x(0)) / grid.tile_size_x)), static_cast<i32>(std::floor((middle.z - grid.world_z(0)) / grid.tile_size_z)) }, static_cast<i32>(std::floor(middle.y)), ModelTurn::from(held->rotation));
                 glm::mat4 m { 1.0f };
                 m[0] = glm::vec4(along * ((distance + 2 * overhang) / length), 0);
                 m[1] = glm::vec4(up, 0);
@@ -355,7 +353,7 @@ namespace rct3::park::support
                     continue;
                 for (const Piece& p : column(found.set, base->first, c.low, base->second))
                 {
-                    build.add(c.object, p.piece, &tile, static_cast<i32>(p.level), found.turn);
+                    build.add(c.object, p.piece, tile, static_cast<i32>(p.level), found.turn);
                     build.out.of.push_back({ c.object->id, tile });
                 }
             }

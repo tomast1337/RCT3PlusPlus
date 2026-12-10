@@ -50,14 +50,14 @@ TEST_CASE("an animal set free leaves the park and draws parties; one refused sta
 {
     simulation::SimWorld world;
     save::model::ObjectiveSet goals { .conditions = { released_goal("MadeUpCat") } };
-    const simulation::Animal animal_2 { .species = "MadeUpCat", .adult = false };
-    const entt::entity young = simulation::add_animal(&world, &animal_2, { });
+    const simulation::Animal kitten { .species = "MadeUpCat", .adult = false };
+    const entt::entity young = simulation::add_animal(&world, &kitten, { });
     CHECK_FALSE(simulation::release_animal(&world, young, 0.5f, &goals, 100));
     CHECK(world.registry.valid(young));
     CHECK(goals.publicity_until == 0);
 
-    const simulation::Animal animal_3 { .species = "MadeUpCat" };
-    const entt::entity grown = simulation::add_animal(&world, &animal_3, { });
+    const simulation::Animal cat { .species = "MadeUpCat" };
+    const entt::entity grown = simulation::add_animal(&world, &cat, { });
     CHECK(simulation::release_animal(&world, grown, 0.5f, &goals, 100));
     CHECK_FALSE(world.registry.valid(grown));
     CHECK(goals.conditions[0].animals->done == 1);

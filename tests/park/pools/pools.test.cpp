@@ -169,13 +169,12 @@ TEST_CASE("pools: the edge setting shapes a pool's outside corners")
 {
     const auto pool_map = ringed(4, 4);
     CHECK(tops(&pool_map, 1, 1) == Tops { { "Corner1Top", 2 } });
-    const auto pool_map_2 = edged(ringed(4, 4), PoolEdge::Diagonal);
-    CHECK(tops(&pool_map_2, 1, 1) == Tops { { "Corner2Top", 2 } });
-    const auto pool_map_3 = edged(ringed(4, 4), PoolEdge::Tight);
-    CHECK(tops(&pool_map_3, 4, 4) == Tops { { "CurveCorner5Top", 0 } });
+    const auto diagonal = edged(ringed(4, 4), PoolEdge::Diagonal);
+    CHECK(tops(&diagonal, 1, 1) == Tops { { "Corner2Top", 2 } });
+    const auto tight = edged(ringed(4, 4), PoolEdge::Tight);
+    CHECK(tops(&tight, 4, 4) == Tops { { "CurveCorner5Top", 0 } });
     // The edges beside a tight curve stay straight.
-    const auto pool_map_4 = edged(ringed(4, 4), PoolEdge::Tight);
-    CHECK(tops(&pool_map_4, 2, 1) == Tops { { "EdgeTop", 2 } });
+    CHECK(tops(&tight, 2, 1) == Tops { { "EdgeTop", 2 } });
 }
 
 TEST_CASE("pools: a loose curve sweeps into the squares beside its corner")
@@ -247,11 +246,11 @@ TEST_CASE("pools: an inside corner meeting a sweep at its second side, or at bot
     };
     const auto pool_map = loose(3);
     CHECK(tops(&pool_map, 2, 3) == Tops { { "CurveCorner9Top", 0 } });
-    const auto pool_map_2 = loose(3);
-    CHECK(tops(&pool_map_2, 2, 2) == Tops { { "CurveCorner4Top", 1 } });
+    const auto loose_three = loose(3);
+    CHECK(tops(&loose_three, 2, 2) == Tops { { "CurveCorner4Top", 1 } });
     // A row longer under it, the next row's square is an edge: only the next column's square sweeps.
-    const auto pool_map_3 = loose(4);
-    CHECK(tops(&pool_map_3, 2, 2) == Tops { { "CurveCorner2Top", 1 } });
+    const auto loose_four = loose(4);
+    CHECK(tops(&loose_four, 2, 2) == Tops { { "CurveCorner2Top", 1 } });
 }
 
 TEST_CASE("pools: laid curved, the ends of strips and lone squares are rounded")
@@ -308,9 +307,9 @@ TEST_CASE("pools: a high diving board climbs from its paved stack in levels, a b
     using Piece = std::pair<std::string_view, i32>;
     CHECK(above == std::vector<Piece> { { "DBBase", 4 }, { "DBMidBoard", 6 }, { "DBMid", 7 }, { "DBMidBoard", 9 }, { "DBMid", 10 }, { "DBTopBoard", 12 } });
     // Its climb is paid by the unit, in whole levels.
-    const PoolSquare pool_square_2 { .kind = PoolKind::HighDive, .depth = 2, .board = 10 };
-    CHECK(pool_build_cost(kPrices, &pool_square_2).value == 70 + 2 * 10 + 9 * 40);
-    CHECK(pool_refund(kPrices, &pool_square_2).value == -60 - 2 * 5 - 9 * 30);
+    const PoolSquare high_dive { .kind = PoolKind::HighDive, .depth = 2, .board = 10 };
+    CHECK(pool_build_cost(kPrices, &high_dive).value == 70 + 2 * 10 + 9 * 40);
+    CHECK(pool_refund(kPrices, &high_dive).value == -60 - 2 * 5 - 9 * 30);
 }
 
 TEST_CASE("pools: a high diving board's boards are named by the first of the three squares they cover")
@@ -431,8 +430,8 @@ TEST_CASE("pools: a pool path's piece follows the paths joining it, slopes by th
     // A path costs its flat price.
     const PoolSquare pool_square { .kind = PoolKind::Path, .depth = 0 };
     CHECK(pool_build_cost(kPrices, &pool_square).value == 11);
-    const PoolSquare pool_square_2 { .kind = PoolKind::PathStairs, .depth = 0 };
-    CHECK(pool_refund(kPrices, &pool_square_2).value == -9);
+    const PoolSquare path_stairs { .kind = PoolKind::PathStairs, .depth = 0 };
+    CHECK(pool_refund(kPrices, &path_stairs).value == -9);
 }
 
 TEST_CASE("pools: a pool path joins a slide's station, the paving, the water and a spiral staircase's top beside it")
@@ -576,11 +575,11 @@ TEST_CASE("pools: each square costs its kind's price and its depth's")
     const PoolSquare pool_square { .kind = PoolKind::Water, .depth = 2 };
     CHECK(pool_build_cost(kPrices, &pool_square).value == 100 + 2 * 300);
     CHECK(pool_refund(kPrices, &pool_square).value == 50 - 2 * 200);
-    const PoolSquare pool_square_3 { .kind = PoolKind::Tile, .depth = 3 };
-    CHECK(pool_build_cost(kPrices, &pool_square_3).value == 70 + 3 * 10);
-    const PoolSquare pool_square_4 { .kind = PoolKind::Jacuzzi, .depth = 2 };
-    CHECK(pool_build_cost(kPrices, &pool_square_4).value == 70 + 2 * 10 + 900);
-    CHECK(pool_refund(kPrices, &pool_square_4).value == -60 - 2 * 5 - 800);
+    const PoolSquare deep_tile { .kind = PoolKind::Tile, .depth = 3 };
+    CHECK(pool_build_cost(kPrices, &deep_tile).value == 70 + 3 * 10);
+    const PoolSquare jacuzzi { .kind = PoolKind::Jacuzzi, .depth = 2 };
+    CHECK(pool_build_cost(kPrices, &jacuzzi).value == 70 + 2 * 10 + 900);
+    CHECK(pool_refund(kPrices, &jacuzzi).value == -60 - 2 * 5 - 800);
 }
 
 TEST_CASE("pools: laying over a square costs the new one and refunds the old")

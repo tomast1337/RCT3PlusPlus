@@ -103,10 +103,10 @@ TEST_CASE("a pause pressed twice plays the park on at the speed it had")
     Park p;
     const Action action { SetSpeed { .speed = { .speed = simulation::Speed::Fast } } };
     REQUIRE(simulation::actions::apply(&p.world, &action));
-    const Action action_2 { TogglePause { } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
+    const Action pause { TogglePause { } };
+    REQUIRE(simulation::actions::apply(&p.world, &pause));
     CHECK(p.state.speed.paused);
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
+    REQUIRE(simulation::actions::apply(&p.world, &pause));
     CHECK_FALSE(p.state.speed.paused);
     CHECK(p.state.speed.speed == simulation::Speed::Fast);
 }

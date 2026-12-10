@@ -100,8 +100,8 @@ TEST_CASE("a lone path tile is drawn whole, closed all round")
 {
     const save::model::TerrainGrid g = flat_grid(3, 3, 2);
     const std::vector<save::model::PathTile> paths { ground_tile(1, 1) };
-    const auto ground_path_map_2 = ground_path_map(paths, &g);
-    const TerrainMesh m = ground_path_mesh(&ground_path_map_2, &g);
+    const auto path_map = ground_path_map(paths, &g);
+    const TerrainMesh m = ground_path_mesh(&path_map, &g);
     REQUIRE(m.batches.size() == 1);
     CHECK(m.batches[0].paint == (path_cell(PathLook::Closed).sheet == 0 ? GroundPaint::PathA : GroundPaint::PathB));
     CHECK(m.batches[0].count == 6);
@@ -113,8 +113,8 @@ TEST_CASE("a straight run along x shows edges along z, and its ends split into q
 {
     const save::model::TerrainGrid g = flat_grid(5, 3);
     const std::vector<save::model::PathTile> paths { ground_tile(1, 1), ground_tile(2, 1), ground_tile(3, 1) };
-    const auto ground_path_map_2 = ground_path_map(paths, &g);
-    const TerrainMesh m = ground_path_mesh(&ground_path_map_2, &g);
+    const auto path_map = ground_path_map(paths, &g);
+    const TerrainMesh m = ground_path_mesh(&path_map, &g);
     // The middle tile is one quad; each end has two quarters closed and two edged.
     CHECK(m.vertices.size() == 6 + 2 * 4 * 6);
     CHECK(vertices_of(&m, GroundPaint::PathA) + vertices_of(&m, GroundPaint::PathB) == m.vertices.size());
@@ -126,8 +126,8 @@ TEST_CASE("the path follows the ground's slope")
     g.cells[0].corners = { 0, 4, 0, 4 }; // Rising along x
     g.cells[1].corners = { 4, 4, 4, 4 };
     const std::vector<save::model::PathTile> paths { ground_tile(0, 0), ground_tile(1, 0) };
-    const auto ground_path_map_2 = ground_path_map(paths, &g);
-    const TerrainMesh m = ground_path_mesh(&ground_path_map_2, &g);
+    const auto path_map = ground_path_map(paths, &g);
+    const TerrainMesh m = ground_path_mesh(&path_map, &g);
     for (const GroundVertex& v : m.vertices)
     {
         if (v.position.x <= g.world_x(1))
@@ -171,8 +171,8 @@ TEST_CASE("a mesh cut down to some tiles keeps their triangles in their batches"
 {
     const save::model::TerrainGrid g = flat_grid(5, 3);
     const std::vector<save::model::PathTile> paths { ground_tile(1, 1), ground_tile(2, 1), ground_tile(3, 1) };
-    const auto ground_path_map_2 = ground_path_map(paths, &g);
-    const TerrainMesh m = ground_path_mesh(&ground_path_map_2, &g);
+    const auto path_map = ground_path_map(paths, &g);
+    const TerrainMesh m = ground_path_mesh(&path_map, &g);
     std::vector<bool> keep(15, false);
     keep[1 * 5 + 2] = true; // The middle tile only
     const TerrainMesh middle = only_tiles(&m, &g, &keep);
@@ -397,8 +397,8 @@ TEST_CASE("paving joins only itself and its links, never a path beside it, fence
     CHECK(may_join(&map, { 1, 3 }, { 2, 3 }));
 
     // The path past draws its edge along the floor: closed on the floor's side all the way.
-    const auto ground_path_map_2 = ground_path_map(std::array { ground_tile(1, 3), ground_tile(2, 3), ground_tile(3, 3) }, &g);
-    const TerrainMesh alone = ground_path_mesh(&ground_path_map_2, &g);
+    const auto row_map = ground_path_map(std::array { ground_tile(1, 3), ground_tile(2, 3), ground_tile(3, 3) }, &g);
+    const TerrainMesh alone = ground_path_mesh(&row_map, &g);
     const TerrainMesh beside = ground_path_mesh(&map, &g);
     CHECK(vertices_of(&beside, GroundPaint::PathA) + vertices_of(&beside, GroundPaint::PathB) > vertices_of(&alone, GroundPaint::PathA) + vertices_of(&alone, GroundPaint::PathB));
 }

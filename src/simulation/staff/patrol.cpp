@@ -60,8 +60,8 @@ namespace rct3::simulation::staff
 
     void clear_patrol(entt::registry* r, entt::entity staff)
     {
-        const auto vector_2 = std::vector<glm::ivec2> { };
-        set_tiles(r, staff, &vector_2);
+        const auto no_tiles = std::vector<glm::ivec2> { };
+        set_tiles(r, staff, &no_tiles);
     }
 
     void fill_patrol(entt::registry* r, entt::entity staff)

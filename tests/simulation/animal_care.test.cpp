@@ -68,8 +68,8 @@ namespace
     /// its crate.
     entt::entity animal(SimWorld* world, std::string species, std::string house, i32 space, i32 sociability, glm::vec3 at)
     {
-        const Animal animal_2 { .species = std::move(species), .enclosure = std::optional { 0 } };
-        const entt::entity e = add_animal(world, &animal_2, at);
+        const Animal animal { .species = std::move(species), .enclosure = std::optional { 0 } };
+        const entt::entity e = add_animal(world, &animal, at);
         world->registry.emplace<AnimalCare>(e, AnimalCare { .house = std::move(house), .space = space, .sociability = sociability });
         (void)open_crate(world, e);
         return e;
@@ -329,9 +329,9 @@ TEST_CASE("animal care: animals of a species differ a little in appetite and soc
     CHECK(std::ranges::min(appetites) != std::ranges::max(appetites));
     // A hungrier animal is hungry sooner.
     SimWorld world;
-    const Animal animal_2;
-    const entt::entity big = add_animal(&world, &animal_2, { });
-    const entt::entity small = add_animal(&world, &animal_2, { });
+    const Animal any_animal;
+    const entt::entity big = add_animal(&world, &any_animal, { });
+    const entt::entity small = add_animal(&world, &any_animal, { });
     world.registry.emplace<AnimalCare>(big, AnimalCare { .appetite = 15 });
     world.registry.emplace<AnimalCare>(small, AnimalCare { .appetite = 5 });
     CHECK(hungry_after(&world.registry, big) < hungry_after(&world.registry, small));

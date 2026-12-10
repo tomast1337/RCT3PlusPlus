@@ -664,13 +664,13 @@ TEST_CASE("load_world: a complete synthetic save")
     Bytes queue_line;
     queue_line.put_u64(210).put_i32(5).put_u64(0).put_i32(2);
 
-    const auto bytes_2 = make_water(3, 2, { { 2.5f, { { 0, 0, 0, 0b011 }, { 1, 0, 0, 0b011 } } } });
+    const auto water = make_water(3, 2, { { 2.5f, { { 0, 0, 0, 0b011 }, { 1, 0, 0, 0b011 } } } });
     const auto bytes = make_terrain_3x2();
     const auto l = load(
         schema(),
         {
             terrain_obj(1, &bytes, skirt),
-            water_obj(2, &bytes_2),
+            water_obj(2, &water),
             { kSurface, 60, surface },
             { kPathPlain, 200, path_obj(kPathPlain, 200, 1, 0, 0).payload },
             path_obj(kPathFlying, 201, 2, 1, 1, 400, -1, 4, 1),
@@ -918,12 +918,12 @@ TEST_CASE("load_world: consistency findings")
 {
     const auto bytes = make_terrain_3x2();
     // Layer written for a different map size, an out-of-range tile, a bad triangle and a wrong mask.
-    const auto bytes_2 = make_water(4, 2, { { 0.5f, { { 0, 0, 0, 0b001 }, { 7, 7, 0, 1 }, { 0, 0, 2, 1 }, { 1, 0, 0, 0b111 } } } });
+    const auto water = make_water(4, 2, { { 0.5f, { { 0, 0, 0, 0b001 }, { 7, 7, 0, 1 }, { 0, 0, 2, 1 }, { 1, 0, 0, 0b111 } } } });
     const auto l = load(
         schema(),
         {
             terrain_obj(1, &bytes),
-            water_obj(2, &bytes_2),
+            water_obj(2, &water),
             path_obj(kPathFlying, 201, 2, 1, 1, 400),   // scenery on another tile
             path_obj(kPathFlying, 202, 0, 0, 1, 12345), // scenery link not found
             path_obj(kPathFlying, 203, 9, 9, 1),        // outside the map

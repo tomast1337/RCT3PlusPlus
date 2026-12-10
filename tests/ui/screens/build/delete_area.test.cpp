@@ -22,8 +22,8 @@ namespace
 
         Fixture()
         {
-            const auto delete_area_panel_style_2 = game_skins::delete_area_panel_style();
-            panel = &desktop.root().add<DeleteAreaPanel>("delete_area", &delete_area_panel_style_2, &strings);
+            const auto panel_style = game_skins::delete_area_panel_style();
+            panel = &desktop.root().add<DeleteAreaPanel>("delete_area", &panel_style, &strings);
             frame();
         }
 

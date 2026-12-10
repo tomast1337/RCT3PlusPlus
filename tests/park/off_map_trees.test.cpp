@@ -109,17 +109,17 @@ TEST_CASE("a plant far from the edge seeds no trees beyond it")
     objects[0].col = 20;
     objects[0].row = 20;
     random::RandomState s = random::stream(random::Seed { 1 }, random::RandomStream::Scenery);
-    const auto land_rings_2 = land_rings(&g);
-    CHECK(off_map_trees(objects, 0, &models, &g, &land_rings_2, &s).empty());
+    const auto rings = land_rings(&g);
+    CHECK(off_map_trees(objects, 0, &models, &g, &rings, &s).empty());
 }
 
 TEST_CASE("a park without plants has no trees beyond it")
 {
     random::RandomState s = random::seeded(random::Seed { 1 });
     const save::model::TerrainGrid g = flat(4, 0);
-    const auto land_rings_2 = land_rings(&g);
+    const auto rings = land_rings(&g);
     const object::ObjectModels object_models;
-    CHECK(off_map_trees({ }, 0, &object_models, &g, &land_rings_2, &s).empty());
+    CHECK(off_map_trees({ }, 0, &object_models, &g, &rings, &s).empty());
 }
 
 TEST_CASE("planting a tree seeds trees beyond the edge round it alone")
@@ -163,8 +163,8 @@ TEST_CASE("a park's own list of trees beyond the edge copies the plants it names
         { .scenery_ref = 1, .position = { 40, 0, 40 } },                                                     // On the map
         { .scenery_ref = 1, .position = { 100, 0, 60 } },
     };
-    const auto land_rings_2 = land_rings(&g);
-    const auto trees = listed_off_map_trees(listed, objects, &models, &g, &land_rings_2);
+    const auto rings = land_rings(&g);
+    const auto trees = listed_off_map_trees(listed, objects, &models, &g, &rings);
     REQUIRE(trees.size() == 2);
     CHECK(trees[0].id == save::model::kFirstLookId);
     CHECK(trees[1].id == save::model::kFirstLookId + 1);

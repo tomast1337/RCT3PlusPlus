@@ -205,8 +205,8 @@ namespace rct3::ui::screens::front
     void draw_front_arc(DrawContext* context, const fs::Frame* frame, std::string_view logo)
     {
         // Always drawn in code: our layout does not place the game's arc pictures.
-        const auto coded_frame_2 = game_frames::front_arc(&context->palette);
-        draw_frame(&context->list, &coded_frame_2, frame->stretched({ 0, 0, fs::kDesignWidth, fs::kDesignHeight }));
+        const auto arc = game_frames::front_arc(&context->palette);
+        draw_frame(&context->list, &arc, frame->stretched({ 0, 0, fs::kDesignWidth, fs::kDesignHeight }));
         draw_at_size(context, frame, context->skins.find(logo) ? logo : kLogoSkin, fs::kLogo);
     }
 

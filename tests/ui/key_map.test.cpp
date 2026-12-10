@@ -45,12 +45,12 @@ TEST_CASE("the usual keys arrive as the presses the widgets know")
     REQUIRE(out.keyboard.presses.size() == 4);
     const KeyPress key_press { Key::Tab, false, true };
     CHECK(same(&out.keyboard.presses[0], &key_press));
-    const KeyPress key_press_2 { Key::Copy };
-    CHECK(same(&out.keyboard.presses[1], &key_press_2));
-    const KeyPress key_press_3 { Key::Cut };
-    CHECK(same(&out.keyboard.presses[2], &key_press_3));
-    const KeyPress key_press_4 { Key::Character, false, false, U'q' };
-    CHECK(same(&out.keyboard.presses[3], &key_press_4));
+    const KeyPress copy { Key::Copy };
+    CHECK(same(&out.keyboard.presses[1], &copy));
+    const KeyPress cut { Key::Cut };
+    CHECK(same(&out.keyboard.presses[2], &cut));
+    const KeyPress plain_q { Key::Character, false, false, U'q' };
+    CHECK(same(&out.keyboard.presses[3], &plain_q));
     CHECK(out.commands == std::vector { Command::DeveloperWindows });
 }
 
@@ -63,8 +63,8 @@ TEST_CASE("a command's usual keys do nothing once it is moved")
     REQUIRE(out.keyboard.presses.size() == 2);
     const KeyPress key_press { Key::Escape };
     CHECK(same(&out.keyboard.presses[0], &key_press));
-    const KeyPress key_press_2 { Key::Left, false, true };
-    CHECK(same(&out.keyboard.presses[1], &key_press_2)); // Not a command
+    const KeyPress control_left { Key::Left, false, true };
+    CHECK(same(&out.keyboard.presses[1], &control_left)); // Not a command
 }
 
 TEST_CASE("binding keys takes them from other commands")

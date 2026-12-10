@@ -23,8 +23,8 @@ TEST_CASE("a person's colour picks a cell along the bottom row first, then up")
 TEST_CASE("nobody to draw makes an empty mesh")
 {
     const std::array<std::string_view, 1> folders { "Characters" };
-    const std::filesystem::path path_2 = "/nonexistent";
-    const park::person::PersonLibrary library(&path_2, folders);
+    const std::filesystem::path nowhere = "/nonexistent";
+    const park::person::PersonLibrary library(&nowhere, folders);
     park::person::PersonRuns runs;
     const park::object::ObjectMesh mesh = park::person::person_mesh(&library, { }, &runs);
     CHECK(mesh.vertices.empty());
@@ -34,8 +34,8 @@ TEST_CASE("nobody to draw makes an empty mesh")
 TEST_CASE("groups of people carried together are each one piece, standing where their carrier puts them")
 {
     const std::array<std::string_view, 1> folders { "Characters" };
-    const std::filesystem::path path_2 = "/nonexistent";
-    const park::person::PersonLibrary library(&path_2, folders);
+    const std::filesystem::path nowhere = "/nonexistent";
+    const park::person::PersonLibrary library(&nowhere, folders);
     const std::array<park::person::PlacedPerson, 3> riders { };
     const std::array<std::span<const park::person::PlacedPerson>, 2> cars { std::span(riders).first(1), std::span(riders).subspan(1) };
     park::person::PersonRuns runs, gathered;

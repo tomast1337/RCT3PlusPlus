@@ -61,7 +61,7 @@ namespace rct3::park::person
             if (std::max(from, to) + size > motion.keys.size())
                 return;
 
-            Run& run = (*runs)[piece->texture];
+            Run& run = (*runs)[{ piece->texture, object::PartBlend::Opaque }];
             const auto base = static_cast<u32>(run.vertices.size());
             const glm::mat3 turn { person->world };
             const glm::vec2 cell = colour_cell(colour);
@@ -140,7 +140,7 @@ namespace rct3::park::person
                 return;
             const ovl::SimpleSkin& skin = *head->skins[level];
             const std::vector<glm::mat4> bones = pose_bones(head, person);
-            Run& run = (*runs)[head->texture];
+            Run& run = (*runs)[{ head->texture, object::PartBlend::Opaque }];
             const auto base = static_cast<u32>(run.vertices.size());
             const glm::vec2 cell = colour_cell(person->look.colours[0]);
             usize vertex = 0;
@@ -193,7 +193,7 @@ namespace rct3::park::person
             const glm::mat3 turn { *place };
             for (const object::ModelPart& part : held->levels.front().parts)
             {
-                Run& run = (*runs)[painted_name(part.texture, part.slots, { })];
+                Run& run = (*runs)[{ painted_name(part.texture, part.slots, { }), part.blend }];
                 const auto base = static_cast<u32>(run.vertices.size());
                 for (const object::ModelVertex& v : part.vertices)
                     run.vertices.push_back({ glm::vec3(*place * glm::vec4(v.position, 1.0f)), glm::vec4(1.0f), v.uv, glm::normalize(turn * v.normal) });
@@ -270,7 +270,7 @@ namespace rct3::park::person
         own.world = glm::mat4(1.0f);
         Runs runs;
         add_piece(&runs, socket, &own, 0);
-        const auto& posed = runs[socket->texture].vertices;
+        const auto& posed = runs[{ socket->texture, object::PartBlend::Opaque }].vertices;
         if (posed.empty())
             return std::nullopt;
         glm::vec3 sum { 0.0f };
@@ -357,12 +357,13 @@ namespace rct3::park::person
     {
         gather_people(runs, library, people);
         object::ObjectMesh mesh { .drawn = people.size() };
-        for (auto& [texture, run] : *runs)
+        for (auto& [key, run] : *runs)
         {
             if (run.vertices.empty())
                 continue; // A picture only an earlier mesh had
+            const auto& [texture, blend] = key;
             const auto base = static_cast<u32>(mesh.vertices.size());
-            mesh.batches.push_back({ texture, texture, { }, object::PartBlend::Opaque, static_cast<u32>(mesh.indices.size()), static_cast<u32>(run.indices.size()) });
+            mesh.batches.push_back({ texture, texture, { }, blend, static_cast<u32>(mesh.indices.size()), static_cast<u32>(run.indices.size()) });
             mesh.vertices.insert(mesh.vertices.end(), run.vertices.begin(), run.vertices.end());
             for (const u32 i : run.indices)
                 mesh.indices.push_back(base + i);
@@ -380,22 +381,23 @@ namespace rct3::park::person
             // The group's vertices stay together, as one piece to move; its triangles join those of the same
             // picture from every group.
             gather_people(runs, library, people);
-            for (const auto& [texture, run] : *runs)
+            for (const auto& [key, run] : *runs)
             {
                 const auto base = static_cast<u32>(out.own.size());
                 out.own.insert(out.own.end(), run.vertices.begin(), run.vertices.end());
-                auto& indices = (*gathered)[texture].indices;
+                auto& indices = (*gathered)[key].indices;
                 for (const u32 i : run.indices)
                     indices.push_back(base + i);
             }
             out.ends.push_back(static_cast<u32>(out.own.size()));
             out.mesh.drawn += people.size();
         }
-        for (const auto& [texture, run] : *gathered)
+        for (const auto& [key, run] : *gathered)
         {
             if (run.indices.empty())
                 continue;
-            out.mesh.batches.push_back({ texture, texture, { }, object::PartBlend::Opaque, static_cast<u32>(out.mesh.indices.size()), static_cast<u32>(run.indices.size()) });
+            const auto& [texture, blend] = key;
+            out.mesh.batches.push_back({ texture, texture, { }, blend, static_cast<u32>(out.mesh.indices.size()), static_cast<u32>(run.indices.size()) });
             out.mesh.indices.insert(out.mesh.indices.end(), run.indices.begin(), run.indices.end());
         }
         out.mesh.vertices = out.own;

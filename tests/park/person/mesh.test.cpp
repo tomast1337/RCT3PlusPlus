@@ -107,3 +107,28 @@ TEST_CASE("a walk's pace is how fast the foot on the ground slides back beneath 
     legs.mesh.animations.clear();
     CHECK_FALSE(park::person::walk_pace(&legs, park::person::motion::kWalk).has_value());
 }
+
+TEST_CASE("a shape lying on its own keeps its part's blend, so a cut-out picture stays cut out")
+{
+    const std::array<std::string_view, 1> folders { "Characters" };
+    const std::filesystem::path nowhere = "/nonexistent";
+    const park::person::PersonLibrary library(&nowhere, folders);
+    park::object::ObjectModel sheet;
+    park::object::ModelPart& part = sheet.levels.emplace_back().parts.emplace_back();
+    part.texture = "sheet";
+    part.blend = park::object::PartBlend::Cutout;
+    part.vertices.resize(3);
+    part.indices = { 0, 1, 2 };
+    const std::array<park::person::PlacedPerson, 1> lying { park::person::PlacedPerson { .held = &sheet } };
+    park::person::PersonRuns runs;
+    const park::object::ObjectMesh mesh = park::person::person_mesh(&library, lying, &runs);
+    REQUIRE(mesh.batches.size() == 1);
+    CHECK(mesh.batches.front().blend == park::object::PartBlend::Cutout);
+    CHECK(mesh.batches.front().count == 3);
+
+    park::person::PersonRuns carried, gathered;
+    const std::array<std::span<const park::person::PlacedPerson>, 1> groups { lying };
+    const park::MovingMeshes meshes = park::person::carried_people_meshes(&library, groups, &carried, &gathered);
+    REQUIRE(meshes.mesh.batches.size() == 1);
+    CHECK(meshes.mesh.batches.front().blend == park::object::PartBlend::Cutout);
+}

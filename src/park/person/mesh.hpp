@@ -25,6 +25,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace rct3::park::person
@@ -84,9 +85,10 @@ namespace rct3::park::person
         std::vector<GroundVertex> vertices { };
         std::vector<u32> indices { };
     };
-    /// Those of every picture, by picture. Kept by a caller that builds mesh after mesh and passed to each, so
+    /// Those of every picture, by picture and how it is blended: one picture may be solid in one part and cut
+    /// out in another (litter is cut out). Kept by a caller that builds mesh after mesh and passed to each, so
     /// the lists' memory is reused.
-    using PersonRuns = std::map<std::string, PersonRun, std::less<>>;
+    using PersonRuns = std::map<std::pair<std::string, object::PartBlend>, PersonRun, std::less<>>;
 
     /// The mesh of `people`, gathered in `runs`, which is emptied first.
     [[nodiscard]] object::ObjectMesh person_mesh(const PersonLibrary* library, std::span<const PlacedPerson> people, PersonRuns* runs);

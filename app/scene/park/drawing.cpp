@@ -100,6 +100,21 @@ namespace rct3::scene::park
             }
         }
 
+        /// How a batch of people is drawn: their bodies solid, a shape they hold or that lies on a path (litter)
+        /// as its part asks.
+        render::PipelineHandle people_pipeline(const ParkScene* scene, const rct3::park::object::ObjectBatch* batch)
+        {
+            switch (batch->blend)
+            {
+                case rct3::park::object::PartBlend::Cutout:
+                    return scene->cutout_pipeline;
+                case rct3::park::object::PartBlend::Blended:
+                    return scene->see_through_pipeline;
+                default:
+                    return scene->object_pipeline;
+            }
+        }
+
         /// Which of the things casting shadows a draw takes: the shadow keeps those standing still in a drawing of
         /// their own, and draws only the others each frame.
         enum class Casters : u8
@@ -272,10 +287,10 @@ namespace rct3::scene::park
                 });
             if (scene->show_people && parts.people && parts.guests && moving)
                 profiling::section("People", [&] {
-                    draw_transient(device, scene->blank, scene->frame_uploads, &scene->still_people, &scene->people_textures, transform, light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
-                    draw_transient(device, scene->blank, scene->frame_uploads, &scene->moving_people, &scene->people_textures, transform, light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
+                    draw_transient(device, scene->blank, scene->frame_uploads, &scene->still_people, &scene->people_textures, transform, light, [&](const rct3::park::object::ObjectBatch& b) { return people_pipeline(scene, &b); }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
+                    draw_transient(device, scene->blank, scene->frame_uploads, &scene->moving_people, &scene->people_textures, transform, light, [&](const rct3::park::object::ObjectBatch& b) { return people_pipeline(scene, &b); }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
                     if (scene->simulate)
-                        draw_transient(device, scene->blank, scene->frame_uploads, &scene->riders.mesh, &scene->people_textures, transform, light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
+                        draw_transient(device, scene->blank, scene->frame_uploads, &scene->riders.mesh, &scene->people_textures, transform, light, [&](const rct3::park::object::ObjectBatch& b) { return people_pipeline(scene, &b); }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
                 });
             if (parts.animals && moving)
                 profiling::section("ZooAnimals", [&] { draw_transient(device, scene->blank, scene->frame_uploads, &scene->drawn_animals.mesh, &scene->drawn_animals.textures, transform, light, object_pipeline, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; }); });
@@ -595,7 +610,7 @@ namespace rct3::scene::park
             constexpr f32 kNoon = 0.5f; ///< Of a day from midnight
             const rct3::park::Daylight noon = rct3::park::daylight(kNoon);
             const render::SceneLight light { .sun_direction = noon.sun_direction, .sun = noon.sun, .sky = noon.sky, .ground = noon.ground };
-            draw_transient(device, scene->blank, std::nullopt, &mesh, &scene->people_textures, rct3::park::view_projection(&camera, 1), &light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
+            draw_transient(device, scene->blank, std::nullopt, &mesh, &scene->people_textures, rct3::park::view_projection(&camera, 1), &light, [&](const rct3::park::object::ObjectBatch& b) { return people_pipeline(scene, &b); }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
         }
 
         /// Draws the first photo waiting into the photo target and asks for its pixels, for the app to save.
@@ -626,7 +641,7 @@ namespace rct3::scene::park
             if (scene->show_people)
             {
                 const rct3::park::object::ObjectMesh people = photo_people(scene, eye, transform);
-                draw_transient(device, scene->blank, std::nullopt, &people, &scene->people_textures, transform, &scene->light, [&](const rct3::park::object::ObjectBatch&) { return scene->object_pipeline; }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
+                draw_transient(device, scene->blank, std::nullopt, &people, &scene->people_textures, transform, &scene->light, [&](const rct3::park::object::ObjectBatch& b) { return people_pipeline(scene, &b); }, [](const rct3::park::object::ObjectBatch&) { return render::AddressMode::Clamp; });
             }
             device->end_pass();
             if (device->read_screen(scene->photo_target))

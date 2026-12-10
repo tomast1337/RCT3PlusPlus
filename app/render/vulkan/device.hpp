@@ -194,23 +194,23 @@ namespace rct3::render::vulkan
 
         void destroy_swapchain();
         void recreate_swapchain();
-        void release(Garbage& garbage);
+        void release(Garbage* garbage);
         [[nodiscard]] Garbage& garbage_slot();
-        void reset_transient(Frame& frame);
+        void reset_transient(Frame* frame);
 
         // Resources (resources.cpp)
         [[nodiscard]] u32 find_memory_type(u32 type_bits, VkMemoryPropertyFlags properties) const;
         [[nodiscard]] Buffer make_buffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags memory = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-        void destroy(const Buffer& buffer);
-        void destroy(const Texture& texture);
+        void destroy(Buffer buffer);
+        void destroy(const Texture* texture);
         [[nodiscard]] TransientBlock make_transient_block(VkDeviceSize size);
         void submit_once(const std::function<void(VkCommandBuffer)>& record);
         /// Lets go of the uploads the GPU is done with; all of them, waiting, when `wait`.
         void release_uploads(bool wait);
-        void upload(const Buffer& staging, const Texture& texture, u32 width, u32 height);
-        void make_depth_readable(Texture& texture, u32 id);
+        void upload(Buffer staging, const Texture* texture, u32 width, u32 height);
+        void make_depth_readable(Texture* texture, u32 id);
         /// `desc` as a pipeline drawing with `samples` per pixel, and the same outlining triangles where it can.
-        [[nodiscard]] std::pair<VkPipeline, VkPipeline> build_pipeline(const PipelineDesc& desc, VkSampleCountFlagBits samples);
+        [[nodiscard]] std::pair<VkPipeline, VkPipeline> build_pipeline(const PipelineDesc* desc, VkSampleCountFlagBits samples);
         void create_multisample();
         [[nodiscard]] ImGui_ImplVulkan_PipelineInfo ui_pipeline_info() const;
         void destroy_multisample();

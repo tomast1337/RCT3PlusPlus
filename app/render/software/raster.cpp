@@ -90,7 +90,7 @@ namespace rct3::render::software
         }
 
         // Cuts the polygon in `corners` by the planes it crosses (Sutherland-Hodgman). Returns the corners left.
-        usize clip(std::array<Corner, kMaxCorners>& corners, usize count, usize stride)
+        usize clip(std::array<Corner, kMaxCorners>* corners, usize count, usize stride)
         {
             std::array<Corner, kMaxCorners> out;
             for (i32 p = 0; p < 6 && count >= 3; ++p)
@@ -98,8 +98,8 @@ namespace rct3::render::software
                 usize kept = 0;
                 for (usize i = 0; i < count; ++i)
                 {
-                    const Corner& a = corners[i];
-                    const Corner& b = corners[(i + 1) % count];
+                    const Corner& a = (*corners)[i];
+                    const Corner& b = (*corners)[(i + 1) % count];
                     const f32 da = inside(a.data(), p);
                     const f32 db = inside(b.data(), p);
                     if (da >= 0.0f && kept < kMaxCorners)
@@ -112,7 +112,7 @@ namespace rct3::render::software
                             c[k] = a[k] + (b[k] - a[k]) * t;
                     }
                 }
-                std::copy_n(out.begin(), kept, corners.begin());
+                std::copy_n(out.begin(), kept, corners->begin());
                 count = kept;
             }
             return count;
@@ -129,7 +129,7 @@ namespace rct3::render::software
 
         // Sets up the triangle a, b, c (as on screen) into `triangles` and `planes`. False when it covers no pixel
         // or is culled.
-        bool set_up(std::vector<Batch::Triangle>& triangles, std::vector<f32>& planes, u32 draw_index, const DrawState& draw, ScreenCorner a, ScreenCorner b, ScreenCorner c, CullMode cull)
+        bool set_up(std::vector<Batch::Triangle>* triangles, std::vector<f32>* planes, u32 draw_index, const DrawState* draw, ScreenCorner a, ScreenCorner b, ScreenCorner c, CullMode cull)
         {
             f32 area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
             if (!(area != 0.0f) || !std::isfinite(area))
@@ -143,7 +143,7 @@ namespace rct3::render::software
                 std::swap(b, c);
                 area = -area;
             }
-            const ScreenView& s = draw.scissor;
+            const ScreenView& s = draw->scissor;
             const i32 x0 = std::max(static_cast<i32>(s.x), static_cast<i32>(std::ceil(std::min({ a.x, b.x, c.x }) - 0.5f)));
             const i32 y0 = std::max(static_cast<i32>(s.y), static_cast<i32>(std::ceil(std::min({ a.y, b.y, c.y }) - 0.5f)));
             const i32 x1 = std::min(static_cast<i32>(s.x + s.size.width), static_cast<i32>(std::floor(std::max({ a.x, b.x, c.x }) - 0.5f)) + 1);
@@ -151,7 +151,7 @@ namespace rct3::render::software
             if (x0 >= x1 || y0 >= y1)
                 return false;
 
-            Batch::Triangle t { .draw = draw_index, .planes = static_cast<u32>(planes.size()), .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1, .origin = { a.x, a.y } };
+            Batch::Triangle t { .draw = draw_index, .planes = static_cast<u32>(planes->size()), .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1, .origin = { a.x, a.y } };
             const std::array<const ScreenCorner*, 3> corner { &a, &b, &c };
             for (usize e = 0; e < 3; ++e)
             {
@@ -170,15 +170,15 @@ namespace rct3::render::software
             const f32 ey2 = c.y - a.y;
             const auto plane = [&](f32 fa, f32 fb, f32 fc) { return glm::vec3(fa, ((fb - fa) * ey2 - (fc - fa) * ey1) / area, ((fc - fa) * ex1 - (fb - fa) * ex2) / area); };
             t.depth = plane(a.z, b.z, c.z);
-            const u32 n = draw.program.varyings;
+            const u32 n = draw->program.varyings;
             for (u32 k = 0; k < n; ++k)
             {
                 const glm::vec3 p = plane(a.varyings[k] * a.iw, b.varyings[k] * b.iw, c.varyings[k] * c.iw);
-                planes.insert(planes.end(), { p.x, p.y, p.z });
+                planes->insert(planes->end(), { p.x, p.y, p.z });
             }
             const glm::vec3 w = plane(a.iw, b.iw, c.iw);
-            planes.insert(planes.end(), { w.x, w.y, w.z });
-            triangles.push_back(t);
+            planes->insert(planes->end(), { w.x, w.y, w.z });
+            triangles->push_back(t);
             return true;
         }
 
@@ -198,21 +198,21 @@ namespace rct3::render::software
             return src;
         }
 
-        void draw_tile(const Batch& batch, Texture& target, i32 tile)
+        void draw_tile(const Batch* batch, Texture* target, i32 tile)
         {
-            const i32 across = (static_cast<i32>(target.extent.width) + kTileSize - 1) / kTileSize;
+            const i32 across = (static_cast<i32>(target->extent.width) + kTileSize - 1) / kTileSize;
             const i32 tx0 = (tile % across) * kTileSize;
             const i32 ty0 = (tile / across) * kTileSize;
-            const i32 tx1 = std::min(tx0 + kTileSize, static_cast<i32>(target.extent.width));
-            const i32 ty1 = std::min(ty0 + kTileSize, static_cast<i32>(target.extent.height));
-            const bool has_depth = !target.depth.empty();
+            const i32 tx1 = std::min(tx0 + kTileSize, static_cast<i32>(target->extent.width));
+            const i32 ty1 = std::min(ty0 + kTileSize, static_cast<i32>(target->extent.height));
+            const bool has_depth = !target->depth.empty();
             std::array<f32, kMaxVaryings> varyings;
-            for (const u32 index : batch.tiles[static_cast<usize>(tile)])
+            for (const u32 index : batch->tiles[static_cast<usize>(tile)])
             {
-                const Batch::Triangle& t = batch.triangles[index];
-                const DrawState& d = batch.draws[t.draw];
+                const Batch::Triangle& t = batch->triangles[index];
+                const DrawState& d = batch->draws[t.draw];
                 const usize n = d.program.varyings;
-                const f32* planes = batch.planes.data() + t.planes;
+                const f32* planes = batch->planes.data() + t.planes;
                 const f32* w = planes + n * 3;
                 const i32 x0 = std::max(t.x0, tx0);
                 const i32 x1 = std::min(t.x1, tx1);
@@ -244,9 +244,9 @@ namespace rct3::render::software
                                 }
                                 if (!in)
                                     continue;
-                                const usize i = static_cast<usize>(y) * target.extent.width + static_cast<usize>(x);
+                                const usize i = static_cast<usize>(y) * target->extent.width + static_cast<usize>(x);
                                 const f32 z = t.depth.x + t.depth.y * px + t.depth.z * py;
-                                if (d.depth_test && has_depth && !(z <= target.depth[i]))
+                                if (d.depth_test && has_depth && !(z <= target->depth[i]))
                                     continue;
                                 const f32 iw = w[0] + w[1] * px + w[2] * py;
                                 const f32 inv = 1.0f / iw;
@@ -254,13 +254,13 @@ namespace rct3::render::software
                                     varyings[k] = (planes[k * 3] + planes[k * 3 + 1] * px + planes[k * 3 + 2] * py) * inv;
                                 const Fragment fragment { .position = { static_cast<f32>(x) + 0.5f, static_cast<f32>(y) + 0.5f, z, iw }, .varyings = std::span<const f32>(varyings.data(), n), .planes = planes, .origin = t.origin };
                                 glm::vec4 colour;
-                                if (!d.program.fragment(d, fragment, colour))
+                                if (!d.program.fragment(&d, &fragment, &colour))
                                     continue;
                                 // As on the GPU, depth is only written where it is tested.
                                 if (d.depth_test && d.depth_write && has_depth)
-                                    target.depth[i] = z;
+                                    target->depth[i] = z;
                                 if (d.colour_write)
-                                    target.texels[i] = pack(blend(d.blend, d.fade, colour, d.blend == BlendMode::Opaque ? glm::vec4(0.0f) : unpack(target.texels[i])));
+                                    target->texels[i] = pack(blend(d.blend, d.fade, colour, d.blend == BlendMode::Opaque ? glm::vec4(0.0f) : unpack(target->texels[i])));
                             }
                         }
                     }
@@ -325,19 +325,19 @@ namespace rct3::render::software
             (*job_)(i);
     }
 
-    void queue_draw(Batch& batch, const DrawState& draw, const VertexSource& source, CullMode cull)
+    void queue_draw(Batch* batch, const DrawState* draw, const VertexSource* source, CullMode cull)
     {
-        batch.queued.push_back({ .draw = static_cast<u32>(batch.draws.size()), .source = source, .cull = cull });
-        batch.draws.push_back(draw);
-        batch.queued_triangles += source.count / 3;
+        batch->queued.push_back({ .draw = static_cast<u32>(batch->draws.size()), .source = *source, .cull = cull });
+        batch->draws.push_back(*draw);
+        batch->queued_triangles += source->count / 3;
     }
 
-    void set_up_queued(Batch& batch, WorkerPool& pool)
+    void set_up_queued(Batch* batch, WorkerPool* pool)
     {
-        if (batch.queued.empty())
+        if (batch->queued.empty())
             return;
-        if (batch.vertices.size() < batch.queued.size())
-            batch.vertices.resize(batch.queued.size());
+        if (batch->vertices.size() < batch->queued.size())
+            batch->vertices.resize(batch->queued.size());
         const auto index_size = [](const VertexSource& source) -> usize { return source.index_type == IndexType::U16 ? 2 : 4; };
         const auto vertex_at = [&](const VertexSource& source, u32 i) -> i64 {
             if (source.indices.empty())
@@ -361,13 +361,13 @@ namespace rct3::render::software
                 if (a.location < kMaxAttributes)
                     attributes[a.location] = read_attribute(at + a.offset, a.format);
             glm::vec4 clip;
-            draw.program.vertex(draw, attributes, clip, std::span<f32>(out + 4, draw.program.varyings));
+            draw.program.vertex(&draw, attributes, &clip, std::span<f32>(out + 4, draw.program.varyings));
             std::memcpy(out, &clip, sizeof clip);
         };
 
         // 1. Each draw checked, and its vertices run once each when they lie close together, as most do.
-        pool.run(static_cast<u32>(batch.queued.size()), [&](u32 i) {
-            Batch::Queued& q = batch.queued[i];
+        pool->run(static_cast<u32>(batch->queued.size()), [&](u32 i) {
+            Batch::Queued& q = batch->queued[i];
             const VertexSource& source = q.source;
             if (!source.indices.empty() && (usize { source.first } + source.count) * index_size(source) > source.indices.size())
             {
@@ -395,9 +395,9 @@ namespace rct3::render::software
             q.shared = static_cast<u64>(highest - lowest) < u64 { source.count } * 2 + 64;
             if (!q.shared)
                 return;
-            const DrawState& draw = batch.draws[q.draw];
+            const DrawState& draw = batch->draws[q.draw];
             const usize stride = 4 + draw.program.varyings;
-            std::vector<f32>& vertices = batch.vertices[i];
+            std::vector<f32>& vertices = batch->vertices[i];
             vertices.resize(static_cast<usize>(highest - lowest + 1) * stride);
             for (i64 v = lowest; v <= highest; ++v)
                 shade(draw, source, v, vertices.data() + static_cast<usize>(v - lowest) * stride);
@@ -406,17 +406,17 @@ namespace rct3::render::software
         // 2. The draws' triangles cut into runs, so a big draw is shared out too.
         constexpr u32 kPartTriangles = 1024;
         usize parts = 0;
-        for (u32 i = 0; i < batch.queued.size(); ++i)
+        for (u32 i = 0; i < batch->queued.size(); ++i)
         {
-            const Batch::Queued& q = batch.queued[i];
+            const Batch::Queued& q = batch->queued[i];
             if (!q.valid)
                 continue;
             const u32 triangles = q.source.count / 3;
             for (u32 first = 0; first < triangles; first += kPartTriangles)
             {
-                if (batch.parts.size() <= parts)
-                    batch.parts.emplace_back();
-                Batch::Part& part = batch.parts[parts++];
+                if (batch->parts.size() <= parts)
+                    batch->parts.emplace_back();
+                Batch::Part& part = batch->parts[parts++];
                 part.queued = i;
                 part.first = first * 3;
                 part.count = std::min(kPartTriangles, triangles - first) * 3;
@@ -426,13 +426,13 @@ namespace rct3::render::software
         }
 
         // 3. Each run's triangles clipped, culled and set up.
-        pool.run(static_cast<u32>(parts), [&](u32 part_index) {
-            Batch::Part& part = batch.parts[part_index];
-            const Batch::Queued& q = batch.queued[part.queued];
-            const DrawState& draw = batch.draws[q.draw];
+        pool->run(static_cast<u32>(parts), [&](u32 part_index) {
+            Batch::Part& part = batch->parts[part_index];
+            const Batch::Queued& q = batch->queued[part.queued];
+            const DrawState& draw = batch->draws[q.draw];
             const VertexSource& source = q.source;
             const usize stride = 4 + draw.program.varyings;
-            const std::vector<f32>& vertices = batch.vertices[part.queued];
+            const std::vector<f32>& vertices = batch->vertices[part.queued];
             const ScreenView& view = draw.viewport;
             const auto to_screen = [&](const f32* c) {
                 const f32 iw = 1.0f / c[3];
@@ -461,64 +461,64 @@ namespace rct3::render::software
                         all_inside = all_inside && inside(c, p) >= 0.0f;
                 if (all_inside)
                 {
-                    set_up(part.triangles, part.planes, q.draw, draw, to_screen(v[0]), to_screen(v[1]), to_screen(v[2]), q.cull);
+                    set_up(&part.triangles, &part.planes, q.draw, &draw, to_screen(v[0]), to_screen(v[1]), to_screen(v[2]), q.cull);
                     continue;
                 }
                 if (q.shared)
                     for (u32 k = 0; k < 3; ++k)
                         std::copy_n(v[k], stride, corners[k].begin());
-                const usize count = clip(corners, 3, stride);
+                const usize count = clip(&corners, 3, stride);
                 for (usize k = 1; k + 1 < count; ++k)
-                    set_up(part.triangles, part.planes, q.draw, draw, to_screen(corners[0].data()), to_screen(corners[k].data()), to_screen(corners[k + 1].data()), q.cull);
+                    set_up(&part.triangles, &part.planes, q.draw, &draw, to_screen(corners[0].data()), to_screen(corners[k].data()), to_screen(corners[k + 1].data()), q.cull);
             }
         });
 
         // 4. The runs put back in the order they were drawn.
-        usize triangles = batch.triangles.size();
-        usize planes = batch.planes.size();
+        usize triangles = batch->triangles.size();
+        usize planes = batch->planes.size();
         for (usize i = 0; i < parts; ++i)
         {
-            Batch::Part& part = batch.parts[i];
+            Batch::Part& part = batch->parts[i];
             part.triangles_at = triangles;
             part.planes_at = planes;
             triangles += part.triangles.size();
             planes += part.planes.size();
         }
-        batch.triangles.resize(triangles);
-        batch.planes.resize(planes);
-        pool.run(static_cast<u32>(parts), [&](u32 part_index) {
-            const Batch::Part& part = batch.parts[part_index];
+        batch->triangles.resize(triangles);
+        batch->planes.resize(planes);
+        pool->run(static_cast<u32>(parts), [&](u32 part_index) {
+            const Batch::Part& part = batch->parts[part_index];
             for (usize i = 0; i < part.triangles.size(); ++i)
             {
-                Batch::Triangle& t = batch.triangles[part.triangles_at + i];
+                Batch::Triangle& t = batch->triangles[part.triangles_at + i];
                 t = part.triangles[i];
                 t.planes += static_cast<u32>(part.planes_at);
             }
-            std::ranges::copy(part.planes, batch.planes.begin() + static_cast<std::ptrdiff_t>(part.planes_at));
+            std::ranges::copy(part.planes, batch->planes.begin() + static_cast<std::ptrdiff_t>(part.planes_at));
         });
-        batch.queued.clear();
-        batch.queued_triangles = 0;
+        batch->queued.clear();
+        batch->queued_triangles = 0;
     }
 
-    void draw_batch(Batch& batch, Texture& target, WorkerPool& pool)
+    void draw_batch(Batch* batch, Texture* target, WorkerPool* pool)
     {
         set_up_queued(batch, pool);
-        const i32 across = (static_cast<i32>(target.extent.width) + kTileSize - 1) / kTileSize;
-        const i32 down = (static_cast<i32>(target.extent.height) + kTileSize - 1) / kTileSize;
+        const i32 across = (static_cast<i32>(target->extent.width) + kTileSize - 1) / kTileSize;
+        const i32 down = (static_cast<i32>(target->extent.height) + kTileSize - 1) / kTileSize;
         const auto tiles = static_cast<usize>(across * down);
-        if (batch.tiles.size() < tiles)
-            batch.tiles.resize(tiles);
+        if (batch->tiles.size() < tiles)
+            batch->tiles.resize(tiles);
         for (usize i = 0; i < tiles; ++i)
-            batch.tiles[i].clear();
-        for (u32 i = 0; i < batch.triangles.size(); ++i)
+            batch->tiles[i].clear();
+        for (u32 i = 0; i < batch->triangles.size(); ++i)
         {
-            const Batch::Triangle& t = batch.triangles[i];
+            const Batch::Triangle& t = batch->triangles[i];
             for (i32 ty = t.y0 / kTileSize; ty <= (t.y1 - 1) / kTileSize && ty < down; ++ty)
                 for (i32 tx = t.x0 / kTileSize; tx <= (t.x1 - 1) / kTileSize && tx < across; ++tx)
-                    batch.tiles[static_cast<usize>(ty * across + tx)].push_back(i);
+                    batch->tiles[static_cast<usize>(ty * across + tx)].push_back(i);
         }
-        pool.run(static_cast<u32>(tiles), [&](u32 tile) { draw_tile(batch, target, static_cast<i32>(tile)); });
-        batch.clear();
+        pool->run(static_cast<u32>(tiles), [&](u32 tile) { draw_tile(batch, target, static_cast<i32>(tile)); });
+        batch->clear();
     }
 
 } // namespace rct3::render::software

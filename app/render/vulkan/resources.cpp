@@ -220,22 +220,22 @@ namespace rct3::render::vulkan
         return b;
     }
 
-    void VulkanDevice::destroy(const Buffer& buffer)
+    void VulkanDevice::destroy(Buffer buffer)
     {
         vkDestroyBuffer(device_, buffer.buffer, nullptr);
         vkFreeMemory(device_, buffer.memory, nullptr); // Also unmaps
     }
 
-    void VulkanDevice::destroy(const Texture& texture)
+    void VulkanDevice::destroy(const Texture* texture)
     {
-        if (texture.set != VK_NULL_HANDLE)
-            vkFreeDescriptorSets(device_, descriptor_pool_, 1, &texture.set);
-        vkDestroyImageView(device_, texture.depth_view, nullptr);
-        vkDestroyImage(device_, texture.depth_image, nullptr);
-        vkFreeMemory(device_, texture.depth_memory, nullptr);
-        vkDestroyImageView(device_, texture.view, nullptr);
-        vkDestroyImage(device_, texture.image, nullptr);
-        vkFreeMemory(device_, texture.memory, nullptr);
+        if (texture->set != VK_NULL_HANDLE)
+            vkFreeDescriptorSets(device_, descriptor_pool_, 1, &texture->set);
+        vkDestroyImageView(device_, texture->depth_view, nullptr);
+        vkDestroyImage(device_, texture->depth_image, nullptr);
+        vkFreeMemory(device_, texture->depth_memory, nullptr);
+        vkDestroyImageView(device_, texture->view, nullptr);
+        vkDestroyImage(device_, texture->image, nullptr);
+        vkFreeMemory(device_, texture->memory, nullptr);
     }
 
     std::expected<BufferHandle, std::string> VulkanDevice::create_buffer(const BufferDesc& desc)
@@ -395,7 +395,7 @@ namespace rct3::render::vulkan
             check(vkMapMemory(device_, staging.memory, 0, pixels.size(), 0, &mapped), "vkMapMemory");
             std::memcpy(mapped, pixels.data(), pixels.size());
             vkUnmapMemory(device_, staging.memory);
-            upload(staging, t, desc.width, desc.height);
+            upload(staging, &t, desc.width, desc.height);
             destroy(staging);
             staging = { };
 
@@ -414,17 +414,17 @@ namespace rct3::render::vulkan
             write.pImageInfo = &info;
             vkUpdateDescriptorSets(device_, 1, &write, 0, nullptr);
             if (desc.target && desc.readable_depth)
-                make_depth_readable(t, next_id_++);
+                make_depth_readable(&t, next_id_++);
         }
         catch (const std::exception& e)
         {
             destroy(staging);
             if (const auto depth = textures_.find(t.depth_id); t.depth_id != 0 && depth != textures_.end())
             {
-                destroy(depth->second);
+                destroy(&depth->second);
                 textures_.erase(depth);
             }
-            destroy(t);
+            destroy(&t);
             return std::unexpected(e.what());
         }
         const u32 id = next_id_++;
@@ -497,20 +497,20 @@ namespace rct3::render::vulkan
 
     // The slot's fence has been waited on, so its blocks are free. Several blocks mean last time's frame
     // outgrew them; one block of the combined size avoids that next time.
-    void VulkanDevice::reset_transient(Frame& frame)
+    void VulkanDevice::reset_transient(Frame* frame)
     {
-        frame.transient_used = 0;
-        if (frame.transient.size() <= 1)
+        frame->transient_used = 0;
+        if (frame->transient.size() <= 1)
             return;
         VkDeviceSize total = 0;
-        for (const TransientBlock& block : frame.transient)
+        for (const TransientBlock& block : frame->transient)
         {
             total += block.size;
             destroy(buffers_.at(block.id));
             buffers_.erase(block.id);
         }
-        frame.transient.clear();
-        frame.transient.push_back(make_transient_block(total));
+        frame->transient.clear();
+        frame->transient.push_back(make_transient_block(total));
     }
 
     std::expected<BufferSlice, std::string> VulkanDevice::allocate_transient(std::span<const std::byte> data)
@@ -558,7 +558,7 @@ namespace rct3::render::vulkan
         made.desc.layout.attributes = { };
         try
         {
-            std::tie(made.pipeline, made.wire) = build_pipeline(desc, VK_SAMPLE_COUNT_1_BIT);
+            std::tie(made.pipeline, made.wire) = build_pipeline(&desc, VK_SAMPLE_COUNT_1_BIT);
         }
         catch (const std::exception& e)
         {
@@ -625,9 +625,9 @@ namespace rct3::render::vulkan
         check(made, "vkCreateGraphicsPipelines");
     }
 
-    std::pair<VkPipeline, VkPipeline> VulkanDevice::build_pipeline(const PipelineDesc& desc, VkSampleCountFlagBits samples)
+    std::pair<VkPipeline, VkPipeline> VulkanDevice::build_pipeline(const PipelineDesc* desc, VkSampleCountFlagBits samples)
     {
-        const ShaderCode code = shader_code(desc.shader);
+        const ShaderCode code = shader_code(desc->shader);
         VkShaderModule vert = VK_NULL_HANDLE;
         VkShaderModule frag = VK_NULL_HANDLE;
         VkPipeline pipeline = VK_NULL_HANDLE;
@@ -650,21 +650,21 @@ namespace rct3::render::vulkan
             const VkSpecializationInfo specialisation { 1, &entry, sizeof code.mode, &code.mode };
             stages[1].pSpecializationInfo = &specialisation;
 
-            VkVertexInputBindingDescription binding { 0, desc.layout.stride, VK_VERTEX_INPUT_RATE_VERTEX };
+            VkVertexInputBindingDescription binding { 0, desc->layout.stride, VK_VERTEX_INPUT_RATE_VERTEX };
             std::array<VkVertexInputAttributeDescription, kMaxVertexAttributes> attributes { };
-            for (usize i = 0; i < desc.layout.attributes.size(); ++i)
+            for (usize i = 0; i < desc->layout.attributes.size(); ++i)
             {
-                const VertexAttribute& a = desc.layout.attributes[i];
+                const VertexAttribute& a = desc->layout.attributes[i];
                 attributes[i] = { a.location, 0, vertex_format(a.format), a.offset };
             }
             VkPipelineVertexInputStateCreateInfo vertex_input { VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
             vertex_input.vertexBindingDescriptionCount = 1;
             vertex_input.pVertexBindingDescriptions = &binding;
-            vertex_input.vertexAttributeDescriptionCount = static_cast<u32>(desc.layout.attributes.size());
+            vertex_input.vertexAttributeDescriptionCount = static_cast<u32>(desc->layout.attributes.size());
             vertex_input.pVertexAttributeDescriptions = attributes.data();
 
             VkPipelineInputAssemblyStateCreateInfo assembly { VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO };
-            assembly.topology = desc.topology == Topology::Lines ? VK_PRIMITIVE_TOPOLOGY_LINE_LIST : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+            assembly.topology = desc->topology == Topology::Lines ? VK_PRIMITIVE_TOPOLOGY_LINE_LIST : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
 
             VkPipelineViewportStateCreateInfo viewport { VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO };
             viewport.viewportCount = 1;
@@ -672,7 +672,7 @@ namespace rct3::render::vulkan
 
             VkPipelineRasterizationStateCreateInfo raster { VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO };
             raster.polygonMode = VK_POLYGON_MODE_FILL;
-            raster.cullMode = cull_mode(desc.cull);
+            raster.cullMode = cull_mode(desc->cull);
             raster.frontFace = VK_FRONT_FACE_CLOCKWISE; // As seen on screen, see render/types.hpp
             raster.lineWidth = 1.0f;
 
@@ -680,13 +680,13 @@ namespace rct3::render::vulkan
             multisample.rasterizationSamples = samples;
 
             VkPipelineDepthStencilStateCreateInfo depth { VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
-            depth.depthTestEnable = desc.depth_test ? VK_TRUE : VK_FALSE;
-            depth.depthWriteEnable = desc.depth_write ? VK_TRUE : VK_FALSE;
+            depth.depthTestEnable = desc->depth_test ? VK_TRUE : VK_FALSE;
+            depth.depthWriteEnable = desc->depth_write ? VK_TRUE : VK_FALSE;
             depth.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
 
             VkPipelineColorBlendAttachmentState attachment { };
-            attachment.colorWriteMask = desc.colour_write ? VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT : 0;
-            if (desc.blend == BlendMode::Alpha)
+            attachment.colorWriteMask = desc->colour_write ? VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT : 0;
+            if (desc->blend == BlendMode::Alpha)
             {
                 attachment.blendEnable = VK_TRUE;
                 attachment.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
@@ -696,7 +696,7 @@ namespace rct3::render::vulkan
                 attachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
                 attachment.alphaBlendOp = VK_BLEND_OP_ADD;
             }
-            else if (desc.blend == BlendMode::Add)
+            else if (desc->blend == BlendMode::Add)
             {
                 attachment.blendEnable = VK_TRUE;
                 attachment.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
@@ -706,7 +706,7 @@ namespace rct3::render::vulkan
                 attachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
                 attachment.alphaBlendOp = VK_BLEND_OP_ADD;
             }
-            else if (desc.blend == BlendMode::Faded)
+            else if (desc->blend == BlendMode::Faded)
             {
                 attachment.blendEnable = VK_TRUE;
                 attachment.srcColorBlendFactor = VK_BLEND_FACTOR_CONSTANT_ALPHA;
@@ -717,7 +717,7 @@ namespace rct3::render::vulkan
                 attachment.alphaBlendOp = VK_BLEND_OP_ADD;
             }
             VkPipelineColorBlendStateCreateInfo blend { VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
-            blend.blendConstants[3] = desc.fade;
+            blend.blendConstants[3] = desc->fade;
             blend.attachmentCount = 1;
             blend.pAttachments = &attachment;
 
@@ -745,7 +745,7 @@ namespace rct3::render::vulkan
             info.pDynamicState = &dynamic;
             info.layout = pipeline_layout_;
             check(vkCreateGraphicsPipelines(device_, VK_NULL_HANDLE, 1, &info, nullptr, &pipeline), "vkCreateGraphicsPipelines");
-            if (line_fill_ && desc.topology == Topology::Triangles)
+            if (line_fill_ && desc->topology == Topology::Triangles)
             {
                 raster.polygonMode = VK_POLYGON_MODE_LINE;
                 check(vkCreateGraphicsPipelines(device_, VK_NULL_HANDLE, 1, &info, nullptr, &wire), "vkCreateGraphicsPipelines");

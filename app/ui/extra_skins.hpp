@@ -16,6 +16,6 @@ namespace rct3::ui
     /// Adds the skins of each overlay in `files` (paths in the install) to `assets`, with their pictures.
     /// Skins and pictures it already has keep theirs. Files that are missing or unreadable are skipped and
     /// logged. Returns how many skins were added.
-    usize add_extra_skins(render::Device& device, InterfaceAssets& assets, std::span<const std::string_view> files);
+    usize add_extra_skins(render::Device* device, InterfaceAssets* assets, std::span<const std::string_view> files);
 
 } // namespace rct3::ui

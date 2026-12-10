@@ -64,7 +64,7 @@ namespace rct3::scene
         if (images.empty())
             return;
         park::fit_texture_detail(scene, &images);
-        if (auto uploaded = ui::upload_textures(*device, images))
+        if (auto uploaded = ui::upload_textures(device, &images))
             drawn.textures.merge(*uploaded);
         else
             logging::logger("park").warning("bird pictures: {}", uploaded.error());

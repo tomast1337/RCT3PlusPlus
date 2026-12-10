@@ -60,7 +60,7 @@ namespace rct3::scene
     std::expected<UiDemo, std::string> create_ui_demo(render::Device* device)
     {
         UiDemo demo;
-        auto renderer = ui::create_ui_renderer(*device);
+        auto renderer = ui::create_ui_renderer(device);
         if (!renderer)
             return std::unexpected(renderer.error());
         demo.renderer = *renderer;
@@ -119,13 +119,13 @@ namespace rct3::scene
             ui::skin::draw_skin(&list, &button_skin, { x, window.y1 - 40, x + button_width, window.y1 - 14 }, skins, kSize, kSize, kTints[i]);
         }
 
-        ui::render_draw_list(*device, demo->renderer, list);
+        ui::render_draw_list(device, demo->renderer, &list);
     }
 
     void destroy_ui_demo(render::Device* device, UiDemo* demo)
     {
         device->destroy_texture(demo->skins);
-        ui::destroy_ui_renderer(*device, demo->renderer);
+        ui::destroy_ui_renderer(device, &demo->renderer);
         *demo = { };
     }
 

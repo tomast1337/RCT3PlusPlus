@@ -10,16 +10,16 @@
 namespace rct3::ui
 {
 
-    std::expected<UiTextures, std::string> upload_textures(render::Device& device, const std::map<std::string, ovl::texture::RgbaImage, std::less<>>& images)
+    std::expected<UiTextures, std::string> upload_textures(render::Device* device, const std::map<std::string, ovl::texture::RgbaImage, std::less<>>* images)
     {
         UiTextures textures;
-        for (const auto& [name, image] : images)
+        for (const auto& [name, image] : *images)
         {
             const auto pixels = std::as_bytes(std::span(image.pixels));
-            auto texture = device.create_texture({ image.width, image.height, render::TextureFormat::Rgba8, pixels, name });
+            auto texture = device->create_texture({ image.width, image.height, render::TextureFormat::Rgba8, pixels, name });
             if (!texture)
             {
-                destroy_textures(device, textures);
+                destroy_textures(device, &textures);
                 return std::unexpected(std::format("{}: {}", name, texture.error()));
             }
             textures.emplace(name, UiTexture { *texture, static_cast<f32>(image.width), static_cast<f32>(image.height) });
@@ -27,13 +27,13 @@ namespace rct3::ui
         return textures;
     }
 
-    skin::SkinLibrary skin_library(const std::map<std::string, skin::NamedSkin, std::less<>>& skins, const UiTextures& textures)
+    skin::SkinLibrary skin_library(const std::map<std::string, skin::NamedSkin, std::less<>>* skins, const UiTextures* textures)
     {
         skin::SkinLibrary library;
-        for (const auto& [name, skin] : skins)
+        for (const auto& [name, skin] : *skins)
         {
-            const auto texture = textures.find(skin.texture);
-            if (texture != textures.end())
+            const auto texture = textures->find(skin.texture);
+            if (texture != textures->end())
             {
                 const ui::skin::SkinRef ref { skin.layout, texture_id(texture->second.handle), texture->second.width, texture->second.height };
                 library.add(name, &ref);
@@ -42,11 +42,11 @@ namespace rct3::ui
         return library;
     }
 
-    void destroy_textures(render::Device& device, UiTextures& textures)
+    void destroy_textures(render::Device* device, UiTextures* textures)
     {
-        for (auto& [_, texture] : textures)
-            device.destroy_texture(texture.handle);
-        textures.clear();
+        for (auto& [_, texture] : *textures)
+            device->destroy_texture(texture.handle);
+        textures->clear();
     }
 
 } // namespace rct3::ui

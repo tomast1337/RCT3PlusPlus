@@ -25,7 +25,7 @@ namespace rct3::ui
         render::TextureHandle white;
     };
 
-    [[nodiscard]] std::expected<UiRenderer, std::string> create_ui_renderer(render::Device& device);
+    [[nodiscard]] std::expected<UiRenderer, std::string> create_ui_renderer(render::Device* device);
 
     /// A DrawList TextureId for a device texture. The list stores the handle's id as is.
     [[nodiscard]] inline TextureId texture_id(render::TextureHandle texture)
@@ -34,8 +34,8 @@ namespace rct3::ui
     }
 
     /// Records the list's draws into the current pass.
-    void render_draw_list(render::Device& device, const UiRenderer& renderer, const DrawList& list);
+    void render_draw_list(render::Device* device, UiRenderer renderer, const DrawList* list);
 
-    void destroy_ui_renderer(render::Device& device, UiRenderer& renderer);
+    void destroy_ui_renderer(render::Device* device, UiRenderer* renderer);
 
 } // namespace rct3::ui

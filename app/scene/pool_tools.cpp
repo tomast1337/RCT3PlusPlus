@@ -446,7 +446,7 @@ namespace rct3::scene
         {
             // The extras' pictures live in an overlay of their own.
             constexpr std::array<std::string_view, 1> kIconFiles { "Pool/PoolIcons.common.ovl" };
-            (void)ui::add_extra_skins(*device, *assets, kIconFiles);
+            (void)ui::add_extra_skins(device, assets, kIconFiles);
             panel = scene->desktop->root().add<ui::screens::build::PoolPanel>(std::string(kPanelName), ui::game_skins::pool_panel_style(&assets->palette), &*assets->strings);
         }
         const Offered offer = offered(&scene->build);

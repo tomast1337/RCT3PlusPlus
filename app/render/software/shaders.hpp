@@ -15,6 +15,6 @@ namespace rct3::render::software
     [[nodiscard]] Program program(Shader shader);
 
     /// Where the transform's eye is, w 1; w 0 in a view without perspective (eye_of in app/shaders/common.slang).
-    [[nodiscard]] glm::vec4 eye_of(const glm::mat4& m);
+    [[nodiscard]] glm::vec4 eye_of(const glm::mat4* m);
 
 } // namespace rct3::render::software

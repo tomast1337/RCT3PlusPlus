@@ -72,14 +72,14 @@ namespace rct3::scene::park
             log.warning("loading screen logo: no {} in {}", loading::kLogo, loading::kLogoFile);
             return;
         }
-        auto uploaded = ui::upload_textures(*device, *images);
+        auto uploaded = ui::upload_textures(device, &*images);
         if (!uploaded)
         {
             log.warning("loading screen logo: {}", uploaded.error());
             return;
         }
         assets->textures.merge(*uploaded);
-        ui::destroy_textures(*device, *uploaded); // Left over only where the name was taken already
+        ui::destroy_textures(device, &*uploaded); // Left over only where the name was taken already
     }
 
     void draw_park_loading(render::Device* device, ui::InterfaceAssets* assets, ui::DrawList* list, ParkLoadStage stage, u64 log_from)
@@ -90,7 +90,7 @@ namespace rct3::scene::park
         list->clear();
         // In pixels: the column is sized from the window, and text keeps its font's size, as in the game's menus.
         list->set_scale(1);
-        const ui::font::FontSet& fonts = ui::fonts_for(*device, *assets, screen.width());
+        const ui::font::FontSet& fonts = ui::fonts_for(device, assets, screen.width());
         loading::Look look {
             .heading_font = core::as_pointer(fonts.get(ui::font::FontRole::Large)),
             .stage_font = core::as_pointer(fonts.get(ui::font::FontRole::Medium)),
@@ -122,7 +122,7 @@ namespace rct3::scene::park
         const f32 progress = loading::stage_progress(static_cast<usize>(stage), kParkLoadStages);
         const ui::screens::loading_screen::Content content { assets->strings->get(loading::kHeadingText), stages, detail, warning, progress };
         loading::draw(list, screen, &look, &content);
-        ui::render_draw_list(*device, assets->renderer, *list);
+        ui::render_draw_list(device, assets->renderer, list);
     }
 
 } // namespace rct3::scene::park

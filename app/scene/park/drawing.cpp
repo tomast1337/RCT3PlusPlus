@@ -926,7 +926,7 @@ namespace rct3::scene::park
         static const ui::font::FontSet kNoFonts;
         ui::DrawContext context { scene->list, assets->skins, scene->current_fonts != nullptr ? *scene->current_fonts : kNoFonts, assets->palette };
         scene->desktop->draw(&context);
-        ui::render_draw_list(*device, assets->renderer, scene->list);
+        ui::render_draw_list(device, assets->renderer, &scene->list);
     }
 
 } // namespace rct3::scene::park

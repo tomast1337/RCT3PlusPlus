@@ -627,7 +627,7 @@ namespace rct3::scene::park
         if (!f.loaded)
         {
             f.loaded = true;
-            const usize skins = ui::add_extra_skins(*device, *assets, kIconFiles);
+            const usize skins = ui::add_extra_skins(device, assets, kIconFiles);
             read_path_styles(&f, assets);
             logging::logger("park").info("{} path and queue styles, {} pictures", f.styles.size(), skins);
             const auto first = std::ranges::find_if(f.styles, [&](const rct3::park::path::PathStyle& s) { return !s.queue && offered(&scene->build.offer, &s); });

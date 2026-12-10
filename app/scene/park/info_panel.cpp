@@ -500,7 +500,7 @@ namespace rct3::scene::park
         for (const std::filesystem::path& path : rct3::park::carried_overlays(&*folder))
             files.push_back(std::format("{}/{}", folder->filename().string(), path.filename().string()));
         const std::vector<std::string_view> names(files.begin(), files.end());
-        const usize skins = ui::add_extra_skins(*device, *assets, names);
+        const usize skins = ui::add_extra_skins(device, assets, names);
         logging::logger("park").info("{} carried items, {} extras, {} pictures", scene->carried.items.size(), scene->carried.extras.size(), skins);
     }
 

@@ -54,7 +54,7 @@ namespace rct3::scene
         if (scene->relief_maps)
             rct3::park::add_relief_maps(&pictures); // The pictures stay for the object once it is built
         std::erase_if(pictures, [&](const auto& entry) { return scene->object_textures.contains(entry.first); });
-        auto uploaded = ui::upload_textures(*device, pictures);
+        auto uploaded = ui::upload_textures(device, &pictures);
         if (uploaded)
             scene->object_textures.merge(*uploaded);
     }

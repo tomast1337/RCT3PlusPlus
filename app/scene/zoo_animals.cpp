@@ -47,7 +47,7 @@ namespace rct3::scene
             if (fresh.empty())
                 return;
             park::fit_texture_detail(scene, &fresh);
-            if (auto uploaded = ui::upload_textures(*device, fresh))
+            if (auto uploaded = ui::upload_textures(device, &fresh))
                 drawn.textures.merge(*uploaded);
             else
                 logging::logger("park").warning("animal pictures: {}", uploaded.error());

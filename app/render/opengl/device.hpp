@@ -141,14 +141,14 @@ namespace rct3::render::opengl
         void destroy_screen();
         void create_multisample();
         void destroy_multisample();
-        void reset_transient(Frame& frame);
-        void apply(const Pipeline& pipeline, bool wire);
+        void reset_transient(Frame* frame);
+        void apply(const Pipeline* pipeline, bool wire);
         /// Where passes into the screen draw: the view, kept inside the screen, or all of it.
         [[nodiscard]] ScreenView screen_area() const;
 
         // Resources (resources.cpp)
-        [[nodiscard]] std::expected<Texture, std::string> make_texture(const TextureDesc& desc);
-        void destroy(const Texture& texture);
+        [[nodiscard]] std::expected<Texture, std::string> make_texture(const TextureDesc* desc);
+        void destroy(const Texture* texture);
         [[nodiscard]] u32 make_transient_block(usize size);
         [[nodiscard]] std::expected<GLuint, std::string> compile_program(const char* vertex, const char* fragment, i32 mode);
         [[nodiscard]] std::expected<GLuint, std::string> program(Shader shader);

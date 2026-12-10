@@ -36,17 +36,17 @@ namespace rct3::render::software
             return { .extent = extent, .texels = std::vector<u32>(pixels, 0u), .depth = std::vector<f32>(pixels, 1.0f), .target = true };
         }
 
-        void copy_pixels(Texture& t, std::span<const std::byte> pixels)
+        void copy_pixels(Texture* t, std::span<const std::byte> pixels)
         {
-            if (t.format == TextureFormat::Rgba32Float)
+            if (t->format == TextureFormat::Rgba32Float)
             {
-                t.floats.resize(usize { t.extent.width } * t.extent.height);
-                std::memcpy(t.floats.data(), pixels.data(), std::min(pixels.size(), t.floats.size() * sizeof(glm::vec4)));
+                t->floats.resize(usize { t->extent.width } * t->extent.height);
+                std::memcpy(t->floats.data(), pixels.data(), std::min(pixels.size(), t->floats.size() * sizeof(glm::vec4)));
                 return;
             }
-            t.texels.resize(usize { t.extent.width } * t.extent.height);
+            t->texels.resize(usize { t->extent.width } * t->extent.height);
             // Rgba8 bytes in memory order are the texel with red lowest, on the little-endian machines we build for.
-            std::memcpy(t.texels.data(), pixels.data(), std::min(pixels.size(), t.texels.size() * sizeof(u32)));
+            std::memcpy(t->texels.data(), pixels.data(), std::min(pixels.size(), t->texels.size() * sizeof(u32)));
         }
 
     } // namespace
@@ -157,7 +157,7 @@ namespace rct3::render::software
             return;
         // Queued draws may read it.
         if (!batch_.queued.empty())
-            set_up_queued(batch_, *pool_);
+            set_up_queued(&batch_, &*pool_);
         buffers_.erase(buffer.id);
     }
 
@@ -180,7 +180,7 @@ namespace rct3::render::software
         if (desc.pixels.size() != texture_bytes(desc.width, desc.height, desc.format))
             return std::unexpected(std::format("texture of {}x{} has {} bytes of pixels", desc.width, desc.height, desc.pixels.size()));
         Texture t { .extent = { desc.width, desc.height }, .format = desc.format };
-        copy_pixels(t, desc.pixels);
+        copy_pixels(&t, desc.pixels);
         textures_.emplace(id, std::move(t));
         return TextureHandle { id };
     }
@@ -206,7 +206,7 @@ namespace rct3::render::software
             return;
         Texture& t = found->second;
         assert(pixels.size() == texture_bytes(t.extent.width, t.extent.height, t.format));
-        copy_pixels(t, pixels);
+        copy_pixels(&t, pixels);
     }
 
     TextureHandle SoftwareDevice::depth_texture(TextureHandle target) const
@@ -240,7 +240,7 @@ namespace rct3::render::software
         const usize offset = (memory.size() + 15) & ~usize { 15 };
         // Growing it may move it, and queued draws may read it.
         if (offset + data.size() > memory.capacity() && !batch_.queued.empty())
-            set_up_queued(batch_, *pool_);
+            set_up_queued(&batch_, &*pool_);
         memory.resize(offset + data.size());
         std::memcpy(memory.data() + offset, data.data(), data.size());
         frame_stats_.transient_bytes += data.size();
@@ -331,20 +331,20 @@ namespace rct3::render::software
             .colour_write = p.desc.colour_write,
             .shade = &*pass_target_ == &screen_ || pass_target_->colour_read,
             .fade = p.desc.fade,
-            .constants = shader_constants(command, p.desc.shader),
+            .constants = shader_constants(&command, p.desc.shader),
             .texture = texture,
             .filter = command.filter,
             .address = command.address,
-            .eye = eye_of(command.transform),
+            .eye = eye_of(&command.transform),
             .viewport = pass_area_,
             .scissor = pass_area_,
             .target = pass_target_->extent,
         };
-        const std::array<TextureHandle, kExtraTextures> extras = bound_extra_textures(command, p.desc.shader);
+        const std::array<TextureHandle, kExtraTextures> extras = bound_extra_textures(&command, p.desc.shader);
         for (usize i = 0; i < kExtraTextures; ++i)
             state.extras[i] = find_texture(extras[i]);
         if (state.program.prepare != nullptr)
-            state.program.prepare(state);
+            state.program.prepare(&state);
         std::span<const std::byte> indices;
         if (command.indices.buffer)
         {
@@ -356,7 +356,8 @@ namespace rct3::render::software
         }
         if (command.vertices.offset > vertices->second.size())
             return;
-        queue_draw(batch_, state, { .vertices = std::span<const std::byte>(vertices->second).subspan(command.vertices.offset), .indices = indices, .index_type = command.index_type, .count = command.count, .first = command.first, .vertex_offset = command.vertex_offset, .layout = p.desc.layout }, p.desc.cull);
+        const VertexSource source { .vertices = std::span<const std::byte>(vertices->second).subspan(command.vertices.offset), .indices = indices, .index_type = command.index_type, .count = command.count, .first = command.first, .vertex_offset = command.vertex_offset, .layout = p.desc.layout };
+        queue_draw(&batch_, &state, &source, p.desc.cull);
         if (batch_.queued_triangles >= kBatchTriangles)
             flush();
     }
@@ -364,7 +365,7 @@ namespace rct3::render::software
     void SoftwareDevice::flush()
     {
         if (!batch_.empty() && pass_target_)
-            draw_batch(batch_, *pass_target_, *pool_);
+            draw_batch(&batch_, &*pass_target_, &*pool_);
     }
 
     void SoftwareDevice::draw_ui()
@@ -463,7 +464,7 @@ namespace rct3::render::software
             for (u32 y = job * kRows; y < std::min(w.height, (job + 1) * kRows); ++y)
                 for (u32 x = 0; x < w.width; ++x)
                 {
-                    const u32 c = same ? screen_.texels[usize { y } * s.width + x] : pack(sample(screen_, { (static_cast<f32>(x) + 0.5f) / static_cast<f32>(w.width), (static_cast<f32>(y) + 0.5f) / static_cast<f32>(w.height) }, filter, AddressMode::Clamp));
+                    const u32 c = same ? screen_.texels[usize { y } * s.width + x] : pack(sample(&screen_, { (static_cast<f32>(x) + 0.5f) / static_cast<f32>(w.width), (static_cast<f32>(y) + 0.5f) / static_cast<f32>(w.height) }, filter, AddressMode::Clamp));
                     window_.texels[usize { y } * w.width + x] = curve[c & 255u] | (curve[(c >> 8) & 255u] << 8) | (curve[(c >> 16) & 255u] << 16) | 0xff000000u;
                 }
         });
@@ -540,11 +541,12 @@ namespace rct3::render::software
                 const auto left = static_cast<u32>(x0);
                 const auto top = static_cast<u32>(y0);
                 state.scissor = { left, top, { static_cast<u32>(x1) - left, static_cast<u32>(y1) - top } };
-                queue_draw(batch_, state, { .vertices = vertices, .indices = indices, .index_type = sizeof(ImDrawIdx) == 2 ? IndexType::U16 : IndexType::U32, .count = cmd.ElemCount, .first = cmd.IdxOffset, .vertex_offset = static_cast<i32>(cmd.VtxOffset), .layout = { .stride = sizeof(ImDrawVert), .attributes = kAttributes } }, CullMode::None);
+                const VertexSource source { .vertices = vertices, .indices = indices, .index_type = sizeof(ImDrawIdx) == 2 ? IndexType::U16 : IndexType::U32, .count = cmd.ElemCount, .first = cmd.IdxOffset, .vertex_offset = static_cast<i32>(cmd.VtxOffset), .layout = { .stride = sizeof(ImDrawVert), .attributes = kAttributes } };
+                queue_draw(&batch_, &state, &source, CullMode::None);
             }
         }
         if (!batch_.empty())
-            draw_batch(batch_, window_, *pool_);
+            draw_batch(&batch_, &window_, &*pool_);
     }
 
     void SoftwareDevice::end_frame()

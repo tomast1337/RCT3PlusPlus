@@ -63,8 +63,8 @@ namespace rct3::render::software
 
     /// A program's stages. The vertex stage reads attributes by location (missing ones read (0, 0, 0, 1)) and
     /// fills the clip position and `varyings` numbers; the fragment stage returns false to discard the pixel.
-    using VertexStage = void (*)(const DrawState& draw, std::span<const glm::vec4> attributes, glm::vec4& clip, std::span<f32> varyings);
-    using FragmentStage = bool (*)(const DrawState& draw, const Fragment& fragment, glm::vec4& colour);
+    using VertexStage = void (*)(const DrawState* draw, std::span<const glm::vec4> attributes, glm::vec4* clip, std::span<f32> varyings);
+    using FragmentStage = bool (*)(const DrawState* draw, const Fragment* fragment, glm::vec4* colour);
 
     struct Program
     {
@@ -72,7 +72,7 @@ namespace rct3::render::software
         FragmentStage fragment = nullptr;
         u32 varyings = 0;
         /// Reads what every pixel of a draw needs from its textures into the draw, once (DrawState::sun_views).
-        void (*prepare)(DrawState& draw) = nullptr;
+        void (*prepare)(DrawState* draw) = nullptr;
     };
 
     inline constexpr usize kMaxAttributes = 10;
@@ -209,12 +209,12 @@ namespace rct3::render::software
     };
 
     /// Queues `draw` into `batch`. What `source` reads must stay as it is until the batch's draws are set up.
-    void queue_draw(Batch& batch, const DrawState& draw, const VertexSource& source, CullMode cull);
+    void queue_draw(Batch* batch, const DrawState* draw, const VertexSource* source, CullMode cull);
 
     /// Runs the queued draws' vertex stages and sets up their triangles, on `pool`'s threads.
-    void set_up_queued(Batch& batch, WorkerPool& pool);
+    void set_up_queued(Batch* batch, WorkerPool* pool);
 
     /// Sets up what is queued, draws `batch` into `target` and empties it.
-    void draw_batch(Batch& batch, Texture& target, WorkerPool& pool);
+    void draw_batch(Batch* batch, Texture* target, WorkerPool* pool);
 
 } // namespace rct3::render::software

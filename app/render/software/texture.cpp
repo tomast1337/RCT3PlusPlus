@@ -24,27 +24,27 @@ namespace rct3::render::software
             return std::clamp(i, 0, size - 1);
         }
 
-        glm::vec4 fetch(const Texture& t, i32 x, i32 y)
+        glm::vec4 fetch(const Texture* t, i32 x, i32 y)
         {
-            const usize i = static_cast<usize>(y) * t.extent.width + static_cast<usize>(x);
-            if (t.depth_of)
+            const usize i = static_cast<usize>(y) * t->extent.width + static_cast<usize>(x);
+            if (t->depth_of)
             {
-                const f32 d = t.depth_of->depth[i];
+                const f32 d = t->depth_of->depth[i];
                 return { d, d, d, 1.0f };
             }
-            if (t.format == TextureFormat::Rgba32Float)
-                return t.floats[i];
-            return unpack(t.texels[i]);
+            if (t->format == TextureFormat::Rgba32Float)
+                return t->floats[i];
+            return unpack(t->texels[i]);
         }
 
-        Extent extent_of(const Texture& t)
+        Extent extent_of(const Texture* t)
         {
-            return t.depth_of ? t.depth_of->extent : t.extent;
+            return t->depth_of ? t->depth_of->extent : t->extent;
         }
 
     } // namespace
 
-    glm::vec4 load(const Texture& texture, i32 x, i32 y)
+    glm::vec4 load(const Texture* texture, i32 x, i32 y)
     {
         const Extent e = extent_of(texture);
         if (e.width == 0 || e.height == 0)
@@ -52,7 +52,7 @@ namespace rct3::render::software
         return fetch(texture, std::clamp(x, 0, static_cast<i32>(e.width) - 1), std::clamp(y, 0, static_cast<i32>(e.height) - 1));
     }
 
-    glm::vec4 sample(const Texture& texture, glm::vec2 uv, Filter filter, AddressMode address)
+    glm::vec4 sample(const Texture* texture, glm::vec2 uv, Filter filter, AddressMode address)
     {
         const Extent e = extent_of(texture);
         if (e.width == 0 || e.height == 0)
@@ -79,7 +79,7 @@ namespace rct3::render::software
         return glm::mix(top, bottom, ay);
     }
 
-    glm::vec4 gather_red(const Texture& texture, glm::vec2 uv, AddressMode address)
+    glm::vec4 gather_red(const Texture* texture, glm::vec2 uv, AddressMode address)
     {
         const Extent e = extent_of(texture);
         if (e.width == 0 || e.height == 0)

@@ -88,7 +88,7 @@ namespace rct3::scene::park
             fit_texture_detail(scene, images);
             if (scene->relief_maps)
                 rct3::park::add_relief_maps(images);
-            auto uploaded = ui::upload_textures(*device, *images);
+            auto uploaded = ui::upload_textures(device, images);
             if (!uploaded)
             {
                 logging::logger("park").warning("path pictures: {}", uploaded.error());

@@ -44,11 +44,11 @@ namespace rct3::ui
     /// Loads the skins of the main overlay and of `more_skins` (paths in the install; missing ones are
     /// skipped), the strings of `language` (English's when it has none) with the main overlay's, and the
     /// fallback font. Fonts load as they are asked for (fonts_for).
-    [[nodiscard]] std::expected<InterfaceAssets, std::string> load_interface_assets(render::Device& device, const config::game::GameInstall& install, const std::string& language, const std::filesystem::path& fallback_font, std::span<const std::string_view> more_skins = { });
+    [[nodiscard]] std::expected<InterfaceAssets, std::string> load_interface_assets(render::Device* device, const config::game::GameInstall* install, const std::string* language, const std::filesystem::path* fallback_font, std::span<const std::string_view> more_skins = { });
 
     /// The fonts for an interface `view_width` units wide.
-    [[nodiscard]] const font::FontSet& fonts_for(render::Device& device, InterfaceAssets& assets, f32 view_width);
+    [[nodiscard]] const font::FontSet& fonts_for(render::Device* device, InterfaceAssets* assets, f32 view_width);
 
-    void destroy_interface_assets(render::Device& device, InterfaceAssets& assets);
+    void destroy_interface_assets(render::Device* device, InterfaceAssets* assets);
 
 } // namespace rct3::ui

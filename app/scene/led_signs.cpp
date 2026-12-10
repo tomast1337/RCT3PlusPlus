@@ -115,7 +115,8 @@ namespace rct3::scene
             }
             if (missing.empty())
                 return;
-            auto uploaded = ui::upload_textures(*device, rct3::park::object::paint_batches(missing, &scene->pictures));
+            const auto painted = rct3::park::object::paint_batches(missing, &scene->pictures);
+            auto uploaded = ui::upload_textures(device, &painted);
             if (uploaded)
                 scene->object_textures.merge(*uploaded);
         }
@@ -123,7 +124,7 @@ namespace rct3::scene
         void put_up(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets)
         {
             LedSigns& q = scene->led_signs;
-            ui::destroy_textures(*device, q.board_textures);
+            ui::destroy_textures(device, &q.board_textures);
             q.signs.clear();
             std::map<u64, save::model::RideIndex> ride_of_line;
             for (usize r = 0; r < scene->rides.rides.size(); ++r)
@@ -154,7 +155,8 @@ namespace rct3::scene
                 blank.width = sign.width;
                 blank.height = rct3::park::kSignTextHeight;
                 blank.pixels.assign(static_cast<usize>(blank.width) * blank.height * 4, rct3::park::kSignDark);
-                auto made = ui::upload_textures(*device, { { sign.board, std::move(blank) } });
+                const std::map<std::string, ovl::texture::RgbaImage, std::less<>> board { { sign.board, std::move(blank) } };
+                auto made = ui::upload_textures(device, &board);
                 if (!made)
                     return false;
                 q.board_textures.merge(*made);
@@ -358,7 +360,7 @@ namespace rct3::scene
 
     void destroy_led_signs(render::Device* device, LedSigns* signs)
     {
-        ui::destroy_textures(*device, signs->board_textures);
+        ui::destroy_textures(device, &signs->board_textures);
         signs->signs.clear();
     }
 

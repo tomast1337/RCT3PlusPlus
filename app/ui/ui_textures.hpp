@@ -27,11 +27,11 @@ namespace rct3::ui
     using UiTextures = std::map<std::string, UiTexture, std::less<>>;
 
     /// Uploads every image; on failure, destroys what it uploaded and names the image that failed.
-    [[nodiscard]] std::expected<UiTextures, std::string> upload_textures(render::Device& device, const std::map<std::string, ovl::texture::RgbaImage, std::less<>>& images);
+    [[nodiscard]] std::expected<UiTextures, std::string> upload_textures(render::Device* device, const std::map<std::string, ovl::texture::RgbaImage, std::less<>>* images);
 
-    void destroy_textures(render::Device& device, UiTextures& textures);
+    void destroy_textures(render::Device* device, UiTextures* textures);
 
     /// The skins whose texture is among `textures`, ready for widgets.
-    [[nodiscard]] skin::SkinLibrary skin_library(const std::map<std::string, skin::NamedSkin, std::less<>>& skins, const UiTextures& textures);
+    [[nodiscard]] skin::SkinLibrary skin_library(const std::map<std::string, skin::NamedSkin, std::less<>>* skins, const UiTextures* textures);
 
 } // namespace rct3::ui

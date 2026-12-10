@@ -124,14 +124,14 @@ namespace rct3::render::vulkan
             release_uploads(true);
             // Garbage first: freeing a texture's descriptor set needs the pool still alive.
             for (Frame& f : frames_)
-                release(f.garbage);
+                release(&f.garbage);
             for (auto& [_, b] : buffers_) // Includes the transient blocks
                 destroy(b);
             destroy(reading_);
             for (Frame& f : frames_)
                 destroy(f.streamed);
             for (auto& [_, t] : textures_)
-                destroy(t);
+                destroy(&t);
             destroy_screen();
             vkDestroyPipeline(device_, present_pipeline_, nullptr);
             for (auto& [_, p] : pipelines_)
@@ -435,7 +435,7 @@ namespace rct3::render::vulkan
     void VulkanDevice::destroy_screen()
     {
         destroy_multisample();
-        destroy(screen_);
+        destroy(&screen_);
         screen_ = { };
     }
 
@@ -712,17 +712,17 @@ namespace rct3::render::vulkan
         ui_ready_ = true;
     }
 
-    void VulkanDevice::release(Garbage& garbage)
+    void VulkanDevice::release(Garbage* garbage)
     {
-        for (const Buffer& b : garbage.buffers)
+        for (const Buffer& b : garbage->buffers)
             destroy(b);
-        for (const Texture& t : garbage.textures)
-            destroy(t);
-        for (VkPipeline p : garbage.pipelines)
+        for (const Texture& t : garbage->textures)
+            destroy(&t);
+        for (VkPipeline p : garbage->pipelines)
             vkDestroyPipeline(device_, p, nullptr);
-        garbage.buffers.clear();
-        garbage.textures.clear();
-        garbage.pipelines.clear();
+        garbage->buffers.clear();
+        garbage->textures.clear();
+        garbage->pipelines.clear();
     }
 
     // Recording a frame puts released objects in its own slot. Between frames they go to the slot of the
@@ -766,27 +766,27 @@ namespace rct3::render::vulkan
     }
 
     // Copies staging into the whole image and leaves it ready for sampling. Waits for the GPU.
-    void VulkanDevice::upload(const Buffer& staging, const Texture& texture, u32 width, u32 height)
+    void VulkanDevice::upload(Buffer staging, const Texture* texture, u32 width, u32 height)
     {
         submit_once([&](VkCommandBuffer cmd) {
-            image_barrier(cmd, texture.image, VK_IMAGE_ASPECT_COLOR_BIT, { VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_NONE, 0, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT });
+            image_barrier(cmd, texture->image, VK_IMAGE_ASPECT_COLOR_BIT, { VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_NONE, 0, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT });
             VkBufferImageCopy region { };
             region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
             region.imageExtent = { width, height, 1 };
-            vkCmdCopyBufferToImage(cmd, staging.buffer, texture.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
-            image_barrier(cmd, texture.image, VK_IMAGE_ASPECT_COLOR_BIT, { VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT });
+            vkCmdCopyBufferToImage(cmd, staging.buffer, texture->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+            image_barrier(cmd, texture->image, VK_IMAGE_ASPECT_COLOR_BIT, { VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT });
         });
     }
 
     // Clears a target's depth to the far plane, leaves it ready for sampling, and registers it as texture `id`.
-    void VulkanDevice::make_depth_readable(Texture& texture, u32 id)
+    void VulkanDevice::make_depth_readable(Texture* texture, u32 id)
     {
         submit_once([&](VkCommandBuffer cmd) {
-            image_barrier(cmd, texture.depth_image, VK_IMAGE_ASPECT_DEPTH_BIT, { VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_NONE, 0, VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT });
+            image_barrier(cmd, texture->depth_image, VK_IMAGE_ASPECT_DEPTH_BIT, { VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_NONE, 0, VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT });
             const VkClearDepthStencilValue far { 1.0f, 0 };
             const VkImageSubresourceRange range { VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, 1 };
-            vkCmdClearDepthStencilImage(cmd, texture.depth_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &far, 1, &range);
-            image_barrier(cmd, texture.depth_image, VK_IMAGE_ASPECT_DEPTH_BIT, { VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT });
+            vkCmdClearDepthStencilImage(cmd, texture->depth_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &far, 1, &range);
+            image_barrier(cmd, texture->depth_image, VK_IMAGE_ASPECT_DEPTH_BIT, { VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT });
         });
         Texture depth;
         VkDescriptorSetAllocateInfo set { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
@@ -795,7 +795,7 @@ namespace rct3::render::vulkan
         set.pSetLayouts = &texture_set_layout_;
         check(vkAllocateDescriptorSets(device_, &set, &depth.set), "vkAllocateDescriptorSets");
         VkDescriptorImageInfo info { };
-        info.imageView = texture.depth_view; // Owned by the target
+        info.imageView = texture->depth_view; // Owned by the target
         info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         VkWriteDescriptorSet write { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
         write.dstSet = depth.set;
@@ -803,9 +803,9 @@ namespace rct3::render::vulkan
         write.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
         write.pImageInfo = &info;
         vkUpdateDescriptorSets(device_, 1, &write, 0, nullptr);
-        depth.extent = texture.extent;
+        depth.extent = texture->extent;
         textures_.emplace(id, depth);
-        texture.depth_id = id;
+        texture->depth_id = id;
     }
 
     void VulkanDevice::ui_new_frame()
@@ -836,9 +836,9 @@ namespace rct3::render::vulkan
                 profiling::record("GPU", static_cast<f64>(stamps[frame.stamps - 1] - stamps[0]) * stamp_ms_);
             }
         }
-        release(frame.garbage);
+        release(&frame.garbage);
         release_uploads(false);
-        reset_transient(frame);
+        reset_transient(&frame);
 
         for (;;)
         {
@@ -989,7 +989,7 @@ namespace rct3::render::vulkan
             desc.layout.attributes = p.attributes;
             try
             {
-                std::tie(p.multi, p.multi_wire) = build_pipeline(desc, static_cast<VkSampleCountFlagBits>(pass_samples_));
+                std::tie(p.multi, p.multi_wire) = build_pipeline(&desc, static_cast<VkSampleCountFlagBits>(pass_samples_));
             }
             catch (const std::exception& e)
             {
@@ -1007,7 +1007,7 @@ namespace rct3::render::vulkan
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, drawn);
             bound_.pipeline = drawn;
         }
-        if (const ShaderConstants block = shader_constants(command, p.shader); !bound_.has_constants || std::memcmp(&block, &bound_.constants, sizeof block) != 0)
+        if (const ShaderConstants block = shader_constants(&command, p.shader); !bound_.has_constants || std::memcmp(&block, &bound_.constants, sizeof block) != 0)
         {
             vkCmdPushConstants(cmd, pipeline_layout_, kPushStages, 0, sizeof block, &block);
             bound_.constants = block;
@@ -1027,7 +1027,7 @@ namespace rct3::render::vulkan
             const Shader shader = pipeline->second.shader;
             const bool water = shader == Shader::Water || shader == Shader::Waterfall;
             const u32 count = water ? set_count_ : lit_shader(shader) ? 8 : shader == Shader::Occlusion || shader == Shader::Shafts ? 5 : 2;
-            const std::array<TextureHandle, kExtraTextures> extras = bound_extra_textures(command, shader);
+            const std::array<TextureHandle, kExtraTextures> extras = bound_extra_textures(&command, shader);
             for (u32 i = 2; i < count; ++i)
             {
                 const TextureHandle extra = extras[i - 2];

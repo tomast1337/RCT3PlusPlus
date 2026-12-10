@@ -793,7 +793,8 @@ int main(int argc, char** argv)
     // OpenGL falls back to Vulkan when its window or device cannot be made; the window goes first, as it holds
     // the OpenGL context.
     const std::string title = std::format("rct3++ {}", rct3::core::version());
-    auto window = rct3::platform::Window::open({ .title = title.c_str(), .headless = headless }, backend);
+    const rct3::platform::WindowConfig window_config { .title = title.c_str(), .headless = headless };
+    auto window = rct3::platform::Window::open(&window_config, backend);
     std::unique_ptr<render::Device> device;
     for (;;)
     {
@@ -819,7 +820,7 @@ int main(int argc, char** argv)
         }
         backend = render::Backend::Vulkan;
         log.warning("{}; falling back to {}", failure, render::backend_name(backend));
-        if (auto opened = rct3::platform::Window::open({ .title = title.c_str(), .headless = headless }, backend))
+        if (auto opened = rct3::platform::Window::open(&window_config, backend))
             window.emplace(std::move(*opened));
         else
             window = std::unexpected(opened.error());

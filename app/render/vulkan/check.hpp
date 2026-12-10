@@ -32,7 +32,7 @@ namespace rct3::render::vulkan
         VkAccessFlags2 dst_access;
     };
 
-    inline void image_barrier(VkCommandBuffer cmd, VkImage image, VkImageAspectFlags aspect, const Barrier& b)
+    inline void image_barrier(VkCommandBuffer cmd, VkImage image, VkImageAspectFlags aspect, Barrier b)
     {
         VkImageMemoryBarrier2 barrier { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2 };
         barrier.srcStageMask = b.src_stage;

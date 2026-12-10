@@ -230,16 +230,16 @@ namespace rct3::render::opengl
     }
 
     // A texture, or a target with its depth and framebuffer, cleared as create_texture promises.
-    std::expected<OpenGlDevice::Texture, std::string> OpenGlDevice::make_texture(const TextureDesc& desc)
+    std::expected<OpenGlDevice::Texture, std::string> OpenGlDevice::make_texture(const TextureDesc* desc)
     {
-        Texture t { .extent = { desc.width, desc.height }, .format = desc.format, .target = desc.target };
-        const auto width = static_cast<GLsizei>(desc.width);
-        const auto height = static_cast<GLsizei>(desc.height);
+        Texture t { .extent = { desc->width, desc->height }, .format = desc->format, .target = desc->target };
+        const auto width = static_cast<GLsizei>(desc->width);
+        const auto height = static_cast<GLsizei>(desc->height);
         gl.CreateTextures(GL_TEXTURE_2D, 1, &t.texture);
-        gl.TextureStorage2D(t.texture, 1, gl_format(desc.format), width, height);
-        if (!desc.target)
+        gl.TextureStorage2D(t.texture, 1, gl_format(desc->format), width, height);
+        if (!desc->target)
         {
-            gl.TextureSubImage2D(t.texture, 0, 0, 0, width, height, GL_RGBA, gl_type(desc.format), desc.pixels.data());
+            gl.TextureSubImage2D(t.texture, 0, 0, 0, width, height, GL_RGBA, gl_type(desc->format), desc->pixels.data());
             return t;
         }
         const std::array<f32, 4> clear { };
@@ -253,19 +253,19 @@ namespace rct3::render::opengl
         gl.NamedFramebufferTexture(t.framebuffer, GL_DEPTH_ATTACHMENT, t.depth, 0);
         if (gl.CheckNamedFramebufferStatus(t.framebuffer, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         {
-            destroy(t);
+            destroy(&t);
             return std::unexpected("target framebuffer incomplete");
         }
         return t;
     }
 
-    void OpenGlDevice::destroy(const Texture& texture)
+    void OpenGlDevice::destroy(const Texture* texture)
     {
-        if (!texture.owned)
+        if (!texture->owned)
             return;
-        gl.DeleteFramebuffers(1, &texture.framebuffer);
-        gl.DeleteTextures(1, &texture.depth);
-        gl.DeleteTextures(1, &texture.texture);
+        gl.DeleteFramebuffers(1, &texture->framebuffer);
+        gl.DeleteTextures(1, &texture->depth);
+        gl.DeleteTextures(1, &texture->texture);
     }
 
     std::expected<TextureHandle, std::string> OpenGlDevice::create_texture(const TextureDesc& desc)
@@ -276,7 +276,7 @@ namespace rct3::render::opengl
             return std::unexpected("pixel data does not match the texture size");
         if (desc.target && desc.format != TextureFormat::Rgba8)
             return std::unexpected("targets take the screen's format");
-        auto made = make_texture(desc);
+        auto made = make_texture(&desc);
         if (!made)
             return std::unexpected(made.error());
         if (desc.target && desc.readable_depth)
@@ -296,7 +296,7 @@ namespace rct3::render::opengl
             return;
         if (it->second.depth_id != 0)
             textures_.erase(it->second.depth_id);
-        destroy(it->second);
+        destroy(&it->second);
         textures_.erase(it);
         bound_ = { };
     }
@@ -335,19 +335,19 @@ namespace rct3::render::opengl
 
     // The slot's fence has been waited on, so its blocks are free. Several blocks mean last time's frame
     // outgrew them; one block of the combined size avoids that next time.
-    void OpenGlDevice::reset_transient(Frame& frame)
+    void OpenGlDevice::reset_transient(Frame* frame)
     {
-        frame.transient_used = 0;
-        if (frame.transient.size() <= 1)
+        frame->transient_used = 0;
+        if (frame->transient.size() <= 1)
             return;
         usize total = 0;
-        for (const u32 block : frame.transient)
+        for (const u32 block : frame->transient)
         {
             total += buffers_.at(block).size;
             destroy_buffer(BufferHandle { block });
         }
-        frame.transient.clear();
-        frame.transient.push_back(make_transient_block(total));
+        frame->transient.clear();
+        frame->transient.push_back(make_transient_block(total));
     }
 
     std::expected<BufferSlice, std::string> OpenGlDevice::allocate_transient(std::span<const std::byte> data)

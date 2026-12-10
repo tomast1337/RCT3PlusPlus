@@ -37,7 +37,7 @@ namespace rct3::platform
     {
     public:
         /// Initialises GLFW, opens a window with the hints `backend` needs and sets up ImGui for it.
-        [[nodiscard]] static std::expected<Window, std::string> open(const WindowConfig& config, render::Backend backend);
+        [[nodiscard]] static std::expected<Window, std::string> open(const WindowConfig* config, render::Backend backend);
 
         Window(Window&& other) noexcept;
         Window& operator=(Window&&) = delete;
@@ -71,7 +71,7 @@ namespace rct3::platform
         /// Whether `key` is held down now; for keys that act for as long as they are held.
         [[nodiscard]] bool held(ui::Key key) const;
         /// Whether the keys of `combo` are held down now, with no other of Control, Shift and Alt.
-        [[nodiscard]] bool held(const ui::KeyCombo& combo) const;
+        [[nodiscard]] bool held(ui::KeyCombo combo) const;
         /// Keys pressed and text typed since the last poll_events, in order.
         [[nodiscard]] const ui::KeyboardState& keyboard() const
         {

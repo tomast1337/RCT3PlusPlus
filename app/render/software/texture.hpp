@@ -46,18 +46,18 @@ namespace rct3::render::software
     }
 
     /// The texel at (x, y), kept inside the picture, as the shaders' Load reads it.
-    [[nodiscard]] glm::vec4 load(const Texture& texture, i32 x, i32 y);
+    [[nodiscard]] glm::vec4 load(const Texture* texture, i32 x, i32 y);
 
     /// What a sampler with `filter` and `address` reads at `uv` (0..1 across the picture), as the shaders' Sample.
-    [[nodiscard]] glm::vec4 sample(const Texture& texture, glm::vec2 uv, Filter filter, AddressMode address);
+    [[nodiscard]] glm::vec4 sample(const Texture* texture, glm::vec2 uv, Filter filter, AddressMode address);
 
     /// The red channels of the 2 by 2 texels a linear read at `uv` blends, as the shaders' Gather orders them:
     /// (0, 1), (1, 1), (1, 0), (0, 0) from the top-left one.
-    [[nodiscard]] glm::vec4 gather_red(const Texture& texture, glm::vec2 uv, AddressMode address);
+    [[nodiscard]] glm::vec4 gather_red(const Texture* texture, glm::vec2 uv, AddressMode address);
 
-    [[nodiscard]] inline glm::vec2 size_of(const Texture& texture)
+    [[nodiscard]] inline glm::vec2 size_of(const Texture* texture)
     {
-        return { static_cast<f32>(texture.extent.width), static_cast<f32>(texture.extent.height) };
+        return { static_cast<f32>(texture->extent.width), static_cast<f32>(texture->extent.height) };
     }
 
 } // namespace rct3::render::software

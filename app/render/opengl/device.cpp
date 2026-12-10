@@ -176,7 +176,7 @@ namespace rct3::render::opengl
         for (auto& [_, b] : buffers_) // Includes the transient blocks
             gl.DeleteBuffers(1, &b.buffer);
         for (auto& [_, t] : textures_)
-            destroy(t);
+            destroy(&t);
         destroy_screen();
         for (auto& [_, p] : pipelines_)
             gl.DeleteVertexArrays(1, &p.vertex_array);
@@ -214,7 +214,8 @@ namespace rct3::render::opengl
         gl.GetIntegerv(GL_MAX_TEXTURE_SIZE, &largest);
         const auto scaled = [&](u32 side) { return std::clamp(static_cast<u32>(std::lround(static_cast<f32>(side) * render_scale_)), 1u, static_cast<u32>(largest)); };
         // Left empty when it cannot be made, which init reports.
-        const auto made = make_texture({ .width = scaled(window_.width), .height = scaled(window_.height), .target = true });
+        const rct3::render::TextureDesc screen_desc { .width = scaled(window_.width), .height = scaled(window_.height), .target = true };
+        const auto made = make_texture(&screen_desc);
         screen_ = made ? *made : Texture { };
         create_multisample();
     }
@@ -222,7 +223,7 @@ namespace rct3::render::opengl
     void OpenGlDevice::destroy_screen()
     {
         destroy_multisample();
-        destroy(screen_);
+        destroy(&screen_);
         screen_ = { };
     }
 
@@ -302,7 +303,7 @@ namespace rct3::render::opengl
             gl.DeleteSync(frame.done);
             frame.done = nullptr;
         }
-        reset_transient(frame);
+        reset_transient(&frame);
         // ImGui's renderer sets its own and puts most back, but not what it never reads.
         gl.BindBufferBase(GL_UNIFORM_BUFFER, 0, constants_);
         frame_stats_ = { };
@@ -366,14 +367,14 @@ namespace rct3::render::opengl
     }
 
     // Sets the fixed-function state `pipeline` was made with, only what differs from the pipeline set before.
-    void OpenGlDevice::apply(const Pipeline& pipeline, bool wire)
+    void OpenGlDevice::apply(const Pipeline* pipeline, bool wire)
     {
-        const std::optional<const Pipeline&> before = std::exchange(applied_, pipeline);
+        const std::optional<const Pipeline&> before = std::exchange(applied_, *pipeline);
         const bool wire_before = std::exchange(applied_wire_, wire);
-        const PipelineDesc& d = pipeline.desc;
-        if (!before || before->shader != pipeline.shader)
-            gl.UseProgram(programs_.at(static_cast<usize>(pipeline.shader)));
-        gl.BindVertexArray(pipeline.vertex_array);
+        const PipelineDesc& d = pipeline->desc;
+        if (!before || before->shader != pipeline->shader)
+            gl.UseProgram(programs_.at(static_cast<usize>(pipeline->shader)));
+        gl.BindVertexArray(pipeline->vertex_array);
         if (!before || before->desc.cull != d.cull)
         {
             if (d.cull == CullMode::None)
@@ -438,9 +439,9 @@ namespace rct3::render::opengl
         Pipeline& p = pipeline->second;
         if (const bool wire = wireframe_ && p.desc.topology == Topology::Triangles; !applied_ || &*applied_ != &p || applied_wire_ != wire)
         {
-            apply(p, wire);
+            apply(&p, wire);
         }
-        if (const ShaderConstants constants = shader_constants(command, p.shader); !bound_.has_constants || std::memcmp(&constants, &bound_.constants, sizeof constants) != 0)
+        if (const ShaderConstants constants = shader_constants(&command, p.shader); !bound_.has_constants || std::memcmp(&constants, &bound_.constants, sizeof constants) != 0)
         {
             gl.NamedBufferSubData(constants_, 0, sizeof constants, &constants);
             bound_.constants = constants;
@@ -455,7 +456,7 @@ namespace rct3::render::opengl
             std::array<GLuint, kUnits> units { };
             units.fill(texture->second.texture);
             units[1] = 0;
-            const std::array<TextureHandle, kExtraTextures> extras = bound_extra_textures(command, p.shader);
+            const std::array<TextureHandle, kExtraTextures> extras = bound_extra_textures(&command, p.shader);
             for (usize i = 0; i < kExtraTextures; ++i)
             {
                 if (const auto found = textures_.find(extras[i].id); extras[i] && found != textures_.end())

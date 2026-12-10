@@ -319,7 +319,7 @@ namespace rct3::scene
 
     std::expected<WidgetDemo, std::string> create_widget_demo(render::Device* device, const config::game::GameInstall* install, const std::string* language, const std::filesystem::path* fallback_font)
     {
-        auto assets = ui::load_interface_assets(*device, *install, *language, *fallback_font);
+        auto assets = ui::load_interface_assets(device, install, language, fallback_font);
         if (!assets)
             return std::unexpected(assets.error());
         WidgetDemo demo;
@@ -342,7 +342,7 @@ namespace rct3::scene
 
         ui::PointerState pointer = *pointer_pixels;
         pointer.position = { pointer.position.x / scale, pointer.position.y / scale };
-        demo->current_fonts = &ui::fonts_for(*device, demo->assets, demo->desktop.root().rect().width());
+        demo->current_fonts = &ui::fonts_for(device, &demo->assets, demo->desktop.root().rect().width());
         const bool over = demo->desktop.update(pointer, keyboard, { elapsed, demo->current_fonts });
         follow_bars(demo);
         return over;
@@ -355,12 +355,12 @@ namespace rct3::scene
         static const ui::font::FontSet kNoFonts;
         ui::DrawContext context { demo->list, demo->assets.skins, demo->current_fonts != nullptr ? *demo->current_fonts : kNoFonts, demo->assets.palette };
         demo->desktop.draw(&context);
-        ui::render_draw_list(*device, demo->assets.renderer, demo->list);
+        ui::render_draw_list(device, demo->assets.renderer, &demo->list);
     }
 
     void destroy_widget_demo(render::Device* device, WidgetDemo* demo)
     {
-        ui::destroy_interface_assets(*device, demo->assets);
+        ui::destroy_interface_assets(device, &demo->assets);
         *demo = { };
     }
 

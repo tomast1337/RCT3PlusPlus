@@ -43,7 +43,7 @@ namespace rct3::scene
     std::expected<FrontEndScene, std::string> create_front_end_scene(render::Device* device, const config::game::GameInstall* install, FrontEndSceneSetup setup)
     {
         const auto log = logging::logger("ui");
-        auto assets = ui::load_interface_assets(*device, *install, setup.language, setup.fallback_font, kMoreSkins);
+        auto assets = ui::load_interface_assets(device, install, &setup.language, &setup.fallback_font, kMoreSkins);
         if (!assets)
             return std::unexpected(assets.error());
 
@@ -100,7 +100,7 @@ namespace rct3::scene
 
         ui::PointerState pointer = *pointer_pixels;
         pointer.position = { pointer.position.x / scale, pointer.position.y / scale };
-        scene->current_fonts = &ui::fonts_for(*device, scene->assets, desktop.root().rect().width());
+        scene->current_fonts = &ui::fonts_for(device, &scene->assets, desktop.root().rect().width());
         const bool over = desktop.update(pointer, keyboard, { elapsed, scene->current_fonts });
         update_slideshow_view(device, &scene->slideshow, elapsed);
         scene->live->front->update();
@@ -220,7 +220,7 @@ namespace rct3::scene
         const ui::Rect& screen = scene->live->desktop.root().rect();
         draw_slideshow_view(&scene->slideshow, &scene->list, ui::slideshow_rect(screen.width(), screen.height()));
         scene->live->desktop.draw(&context);
-        ui::render_draw_list(*device, scene->assets.renderer, scene->list);
+        ui::render_draw_list(device, scene->assets.renderer, &scene->list);
     }
 
     void destroy_front_end_scene(render::Device* device, FrontEndScene* scene)
@@ -230,7 +230,7 @@ namespace rct3::scene
         destroy_slideshow_view(device, &scene->slideshow);
         destroy_save_browser(device, &scene->saves);
         destroy_career_browser(device, &scene->careers);
-        ui::destroy_interface_assets(*device, scene->assets);
+        ui::destroy_interface_assets(device, &scene->assets);
         *scene = { };
     }
 

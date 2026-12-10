@@ -68,13 +68,13 @@ namespace rct3::platform
 
     } // namespace
 
-    std::expected<Window, std::string> Window::open(const WindowConfig& config, render::Backend backend)
+    std::expected<Window, std::string> Window::open(const WindowConfig* config, render::Backend backend)
     {
-        glfwInitHint(GLFW_PLATFORM, config.headless ? GLFW_PLATFORM_NULL : GLFW_ANY_PLATFORM);
+        glfwInitHint(GLFW_PLATFORM, config->headless ? GLFW_PLATFORM_NULL : GLFW_ANY_PLATFORM);
         if (!glfwInit())
             return std::unexpected("cannot initialise GLFW");
         render::set_window_hints(backend);
-        GLFWwindow* window = glfwCreateWindow(config.width, config.height, config.title, nullptr, nullptr);
+        GLFWwindow* window = glfwCreateWindow(config->width, config->height, config->title, nullptr, nullptr);
         if (window == nullptr)
         {
             glfwTerminate();
@@ -267,7 +267,7 @@ namespace rct3::platform
         return false;
     }
 
-    bool Window::held(const ui::KeyCombo& combo) const
+    bool Window::held(ui::KeyCombo combo) const
     {
         const auto down = [&](i32 k) { return glfwGetKey(window_, k) == GLFW_PRESS; };
         const bool control = down(GLFW_KEY_LEFT_CONTROL) || down(GLFW_KEY_RIGHT_CONTROL);

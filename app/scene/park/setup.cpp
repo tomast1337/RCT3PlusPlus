@@ -343,7 +343,7 @@ namespace rct3::scene::park
                 scene->carried_looks.emplace(std::format("{}:cid", item), CarriedLook { shape_of(item), look.remains.empty() ? std::nullopt : shape_of(look.remains) });
             auto pictures = rct3::park::object::paint_batches(batches, &loader.pictures());
             fit_texture_detail(scene, &pictures);
-            if (auto uploaded = ui::upload_textures(*device, pictures))
+            if (auto uploaded = ui::upload_textures(device, &pictures))
                 scene->people_textures.merge(*uploaded);
             else
                 logging::logger("park").warning("carried item pictures: {}", uploaded.error());
@@ -524,7 +524,7 @@ namespace rct3::scene::park
                 shrunk = library.pictures();
                 fit_texture_detail(scene, &shrunk);
             }
-            if (auto uploaded = ui::upload_textures(*device, scene->texture_detail < 1 ? shrunk : library.pictures()))
+            if (auto uploaded = ui::upload_textures(device, &(scene->texture_detail < 1 ? shrunk : library.pictures())))
                 scene->people_textures = std::move(*uploaded);
             else
                 logging::logger("park").warning("people pictures: {}", uploaded.error());
@@ -550,7 +550,7 @@ namespace rct3::scene::park
                 log.warning("sky: {}", sky.error());
                 return { };
             }
-            auto textures = ui::upload_textures(*device, sky->images);
+            auto textures = ui::upload_textures(device, &sky->images);
             if (!textures)
                 return std::unexpected(textures.error());
             scene->sky_textures = std::move(*textures);
@@ -680,7 +680,7 @@ namespace rct3::scene::park
         fit_texture_detail(scene, &pictures);
         if (scene->relief_maps)
             rct3::park::add_relief_maps(&pictures);
-        auto uploaded = ui::upload_textures(*device, pictures);
+        auto uploaded = ui::upload_textures(device, &pictures);
         if (!uploaded)
         {
             logging::logger("park").warning("object pictures: {}", uploaded.error());
@@ -1612,7 +1612,7 @@ namespace rct3::scene::park
             fit_texture_detail(&scene, &images);
             if (scene.relief_maps)
                 rct3::park::add_relief_maps(&images, kGroundRelief);
-            auto textures = ui::upload_textures(*device, images);
+            auto textures = ui::upload_textures(device, &images);
             if (!textures)
                 return fail(textures.error());
             scene.ground_textures = std::move(*textures);
@@ -1633,7 +1633,8 @@ namespace rct3::scene::park
                 // The water running down slides; without it they are drawn dry.
                 if (auto flow = rct3::park::water::load_flow_picture(&*flow_file))
                 {
-                    if (auto uploaded = ui::upload_textures(*device, { { std::string(rct3::park::water::kFlowPicture), *flow } }))
+                    const std::map<std::string, ovl::texture::RgbaImage, std::less<>> flow_picture { { std::string(rct3::park::water::kFlowPicture), *flow } };
+                    if (auto uploaded = ui::upload_textures(device, &flow_picture))
                         scene.object_textures.merge(*uploaded);
                 }
                 else
@@ -1651,7 +1652,7 @@ namespace rct3::scene::park
                         else
                             logging::logger("park").warning("jets: {}", image.error());
                     }
-                if (auto uploaded = ui::upload_textures(*device, pictures))
+                if (auto uploaded = ui::upload_textures(device, &pictures))
                     scene.object_textures.merge(*uploaded);
             }
             scene.modelled_plants = options->flag(config::game::GameOption::Trees3D);
@@ -1861,7 +1862,7 @@ namespace rct3::scene::park
                             if (auto image = item.texture && item.name == "EnvMapChrome" ? pixels.first_frame(&*item.texture) : std::nullopt)
                                 chrome.insert_or_assign(std::string(rct3::park::object::kChromePicture), std::move(*image));
                     }
-                    if (auto uploaded = ui::upload_textures(*device, chrome))
+                    if (auto uploaded = ui::upload_textures(device, &chrome))
                         scene.object_textures.merge(*uploaded);
                 }
             }
@@ -2053,12 +2054,12 @@ namespace rct3::scene::park
         scene->front_only.clear();
         destroy_park_map(device, &scene->map);
         drop_view_lines(device, scene);
-        ui::destroy_textures(*device, scene->ground_textures);
-        ui::destroy_textures(*device, scene->object_textures);
-        ui::destroy_textures(*device, scene->people_textures);
-        ui::destroy_textures(*device, scene->drawn_animals.textures);
-        ui::destroy_textures(*device, scene->drawn_birds.textures);
-        ui::destroy_textures(*device, scene->sky_textures);
+        ui::destroy_textures(device, &scene->ground_textures);
+        ui::destroy_textures(device, &scene->object_textures);
+        ui::destroy_textures(device, &scene->people_textures);
+        ui::destroy_textures(device, &scene->drawn_animals.textures);
+        ui::destroy_textures(device, &scene->drawn_birds.textures);
+        ui::destroy_textures(device, &scene->sky_textures);
         for (const render::TextureHandle t : { scene->blank, scene->variation })
         {
             if (t)

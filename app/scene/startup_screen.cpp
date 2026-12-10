@@ -78,7 +78,7 @@ namespace rct3::scene
             auto images = ui::load_image_set(&*banner);
             if (!images)
                 return std::unexpected(std::format("banner: {}", images.error()));
-            auto logos = ui::upload_textures(*device, *images);
+            auto logos = ui::upload_textures(device, &*images);
             if (!logos)
                 return std::unexpected(logos.error());
             screen->logos = std::move(*logos);
@@ -91,7 +91,7 @@ namespace rct3::scene
     std::expected<StartupScreen, std::string> create_startup_screen(render::Device* device, const config::game::GameInstall* install, ui::StartupOptions options)
     {
         StartupScreen screen;
-        auto renderer = ui::create_ui_renderer(*device);
+        auto renderer = ui::create_ui_renderer(device);
         if (!renderer)
             return std::unexpected(renderer.error());
         screen.renderer = *renderer;
@@ -185,7 +185,7 @@ namespace rct3::scene
                 screen->list.image({ x, y, x + w, y + h }, ui::texture_id(shown->handle), { 0, 0, 1, 1 }, { 255, 255, 255, alpha });
             }
         }
-        ui::render_draw_list(*device, screen->renderer, screen->list);
+        ui::render_draw_list(device, screen->renderer, &screen->list);
     }
 
     void draw_loading_screen(render::Device* device, StartupScreen* screen)
@@ -200,15 +200,15 @@ namespace rct3::scene
             look.logo = loading::Picture { ui::texture_id(logo->second.handle), logo->second.width, logo->second.height };
         const ui::screens::loading_screen::Content content;
         loading::draw(&screen->list, { 0, 0, static_cast<f32>(extent.width), static_cast<f32>(extent.height) }, &look, &content);
-        ui::render_draw_list(*device, screen->renderer, screen->list);
+        ui::render_draw_list(device, screen->renderer, &screen->list);
     }
 
     void destroy_startup_screen(render::Device* device, StartupScreen* screen)
     {
         for (auto& [_, m] : screen->movies)
             device->destroy_texture(m.picture.handle);
-        ui::destroy_textures(*device, screen->logos);
-        ui::destroy_ui_renderer(*device, screen->renderer);
+        ui::destroy_textures(device, &screen->logos);
+        ui::destroy_ui_renderer(device, &screen->renderer);
         *screen = { };
     }
 

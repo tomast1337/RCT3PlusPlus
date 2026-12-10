@@ -24,10 +24,10 @@ namespace rct3::render
     };
     static_assert(sizeof(ShaderConstants) == 128);
 
-    [[nodiscard]] ShaderConstants shader_constants(const DrawCommand& command, Shader shader);
+    [[nodiscard]] ShaderConstants shader_constants(const DrawCommand* command, Shader shader);
 
     /// The textures bound after `command.texture`, in the order the program for `shader` reads them (Vulkan
     /// descriptor set 2 onward, OpenGL texture unit 2 onward). Missing ones read as `command.texture`.
-    [[nodiscard]] std::array<TextureHandle, kExtraTextures> bound_extra_textures(const DrawCommand& command, Shader shader);
+    [[nodiscard]] std::array<TextureHandle, kExtraTextures> bound_extra_textures(const DrawCommand* command, Shader shader);
 
 } // namespace rct3::render

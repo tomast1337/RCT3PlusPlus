@@ -10,7 +10,7 @@
 //                                                 typescript) first. Reports: build/scripts/report/NAME/
 //   ./nob fuzz [TARGET] [--seconds N]
 //   ./nob tidy [FILE...]                          writes the compile database, then runs clang-tidy over FILEs, or
-//                                                 over src, tools and fuzz
+//                                                 over src, tools, fuzz and app (app needs slangc)
 //   ./nob format [--check]                        clang-format our sources (never third_party/), Prettier the
 //                                                 scripts (needs npx); --check also fails on bare int/long
 //   ./nob fetch                                   downloads optional assets (the fallback font) into downloads/
@@ -1101,14 +1101,14 @@ namespace
         return run(prettier) && ok;
     }
 
-    // Runs clang-tidy over `files`, or over all our library, tool and fuzz sources when none are given, using the
+    // Runs clang-tidy over `files`, or over all our library, tool, fuzz and app sources when none are given, using the
     // compile database written by the build. The checks come from .clang-tidy. The files are split across the
     // available cores. CLANGTIDY overrides the binary.
     bool run_tidy(std::size_t jobs, std::vector<fs::path> files)
     {
         if (files.empty())
         {
-            for (const char* dir : { "src", "tools", "fuzz" })
+            for (const char* dir : { "src", "tools", "fuzz", "app" })
             {
                 const auto found = find_sources(dir, ".cpp");
                 files.insert(files.end(), found.begin(), found.end());
@@ -1437,7 +1437,15 @@ int main(int argc, char** argv)
     if (!build_all(cfg, tools))
         return 1;
     if (command == "tidy")
+    {
+        // The app's renderers include the shaders build_app compiles (with slangc); with database_only it compiles
+        // nothing else.
+        fs::path unused;
+        const bool app = tidy_files.empty() || std::ranges::any_of(tidy_files, [](const fs::path& f) { return *f.begin() == "app"; });
+        if (app && !build_app(cfg, unused))
+            return 1;
         return run_tidy(job_count(jobs), tidy_files) ? 0 : 1;
+    }
     if (command != "test")
         return 0;
 

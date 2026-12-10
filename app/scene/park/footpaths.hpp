@@ -79,6 +79,7 @@ namespace rct3::scene::park
     /// The widget's name on the park's desktop.
     inline constexpr std::string_view kFootpathPanelName = "footpaths";
 
+    // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): one per scene, fields grouped by the tool they serve
     struct ParkFootpaths
     {
         std::vector<rct3::park::path::PathStyle> styles; ///< Path styles, then queue styles; read when the panel first opens

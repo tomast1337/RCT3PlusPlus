@@ -77,6 +77,7 @@ namespace rct3::scene::park
 namespace rct3::scene::track
 {
 
+    // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): one per scene, fields grouped by the tool they serve
     struct TrackBuilding
     {
         std::optional<save::model::RideIndex> ride; ///< None while idle

@@ -40,6 +40,7 @@ namespace rct3::scene
         struct ParkScene;
     }
 
+    // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): one per scene, fields grouped by the tool they serve
     struct StructureTools
     {
         enum class Tool : u8

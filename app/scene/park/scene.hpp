@@ -477,6 +477,7 @@ namespace rct3::scene::park
         };
     }
 
+    // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): one per scene, fields grouped by the tool they serve
     struct ParkScene
     {
         save::model::TerrainGrid grid;

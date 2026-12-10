@@ -127,19 +127,19 @@ TEST_CASE("one item stands against each side of a tile, and one in its middle")
     std::vector<save::model::PlacedObject> objects { placed("Bench", 1), placed("Fountain", 0), placed("Tree", 2) };
     const auto placed_object = placed("Bench", 1);
     CHECK(furniture_taken(objects, &models, &placed_object, object::Positioning::PathSide));
-    const auto placed_object_2 = placed("Bench", 3);
-    CHECK_FALSE(furniture_taken(objects, &models, &placed_object_2, object::Positioning::PathSide));
+    const auto far_bench = placed("Bench", 3);
+    CHECK_FALSE(furniture_taken(objects, &models, &far_bench, object::Positioning::PathSide));
     // The tree is no path item, and the fountain takes only the middle.
-    const auto placed_object_3 = placed("Bench", 2);
-    CHECK_FALSE(furniture_taken(objects, &models, &placed_object_3, object::Positioning::PathSide));
-    const auto placed_object_4 = placed("Fountain", 2);
-    CHECK(furniture_taken(objects, &models, &placed_object_4, object::Positioning::PathCentre));
+    const auto next_bench = placed("Bench", 2);
+    CHECK_FALSE(furniture_taken(objects, &models, &next_bench, object::Positioning::PathSide));
+    const auto fountain = placed("Fountain", 2);
+    CHECK(furniture_taken(objects, &models, &fountain, object::Positioning::PathCentre));
     // On a deck far above, the side is free; once taken away, free again.
-    const auto placed_object_5 = placed("Bench", 1, 8);
-    CHECK_FALSE(furniture_taken(objects, &models, &placed_object_5, object::Positioning::PathSide));
+    const auto raised_bench = placed("Bench", 1, 8);
+    CHECK_FALSE(furniture_taken(objects, &models, &raised_bench, object::Positioning::PathSide));
     objects[0].hidden = true;
-    const auto placed_object_6 = placed("Bench", 1);
-    CHECK_FALSE(furniture_taken(objects, &models, &placed_object_6, object::Positioning::PathSide));
+    const auto other_bench = placed("Bench", 1);
+    CHECK_FALSE(furniture_taken(objects, &models, &other_bench, object::Positioning::PathSide));
 }
 
 TEST_CASE("on a sloped deck a level-only item keeps to the slope's ends, and nothing stands in its middle")

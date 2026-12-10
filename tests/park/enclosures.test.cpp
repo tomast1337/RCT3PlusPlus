@@ -85,21 +85,20 @@ TEST_CASE("enclosures: one-tile pens, strips and L shapes take full, end, panel 
     SUBCASE("a strip one tile wide")
     {
         save::model::EnclosureMap map;
-        const auto text_2 = std::string("Chain");
-        (void)enclose(&map, &g, { 1, 2 }, { 4, 2 }, &text_2, any);
-        const auto boundary_fence_2 = enclosure_fences(&map, &g, { }, 0);
-        CHECK(kinds(&boundary_fence_2, "Chain") == std::map<std::string, i32> { { "End", 2 }, { "Edge", 4 } });
+        const auto chain = std::string("Chain");
+        (void)enclose(&map, &g, { 1, 2 }, { 4, 2 }, &chain, any);
+        const auto fences = enclosure_fences(&map, &g, { }, 0);
+        CHECK(kinds(&fences, "Chain") == std::map<std::string, i32> { { "End", 2 }, { "Edge", 4 } });
     }
     SUBCASE("an L")
     {
         save::model::EnclosureMap map;
-        const auto text_3 = std::string("Chain");
-        (void)enclose(&map, &g, { 0, 0 }, { 2, 2 }, &text_3, any);
-        const auto text_4 = std::string("Chain");
-        (void)enclose(&map, &g, { 3, 0 }, { 4, 0 }, &text_4, any);
+        const auto chain = std::string("Chain");
+        (void)enclose(&map, &g, { 0, 0 }, { 2, 2 }, &chain, any);
+        (void)enclose(&map, &g, { 3, 0 }, { 4, 0 }, &chain, any);
         // The inside corner where the arm leaves the square gets a post.
-        const auto boundary_fence_3 = enclosure_fences(&map, &g, { }, 0);
-        CHECK(kinds(&boundary_fence_3, "Chain").at("CornerI") == 1);
+        const auto joined_fences = enclosure_fences(&map, &g, { }, 0);
+        CHECK(kinds(&joined_fences, "Chain").at("CornerI") == 1);
     }
 }
 
@@ -110,14 +109,13 @@ TEST_CASE("enclosures: a drag takes only free tiles the test allows")
     const auto text = std::string("Electric");
     (void)enclose(&map, &g, { 0, 0 }, { 1, 1 }, &text, any);
     const auto no_middle = [](save::model::Tile t) { return !(t.col == 3 && t.row == 1); };
-    const auto text_2 = std::string("Wood");
-    CHECK(enclose(&map, &g, { 1, 0 }, { 4, 2 }, &text_2, no_middle) == 1);
+    const auto wood = std::string("Wood");
+    CHECK(enclose(&map, &g, { 1, 0 }, { 4, 2 }, &wood, no_middle) == 1);
     CHECK(map.at(1, 1) == 0); // Still the electric one's
     CHECK_FALSE(map.at(3, 1));
     CHECK(enclosure_size(&map, 0) == 4);
     CHECK(enclosure_size(&map, 1) == 9);
-    const auto text_3 = std::string("Wood");
-    CHECK_FALSE(enclose(&map, &g, { 5, 5 }, { 5, 5 }, &text_3, [](save::model::Tile) { return false; }));
+    CHECK_FALSE(enclose(&map, &g, { 5, 5 }, { 5, 5 }, &wood, [](save::model::Tile) { return false; }));
     CHECK(map.fences == std::vector<std::string> { "Electric", "Wood", "" });
 }
 
@@ -127,18 +125,17 @@ TEST_CASE("enclosures: touching areas join only when they have the same fence")
     save::model::EnclosureMap map;
     const auto text = std::string("Wood");
     (void)enclose(&map, &g, { 0, 0 }, { 1, 1 }, &text, any);
-    const auto text_2 = std::string("Wood");
-    CHECK(enclose(&map, &g, { 2, 0 }, { 3, 1 }, &text_2, any) == 0);
+    const auto wood = std::string("Wood");
+    CHECK(enclose(&map, &g, { 2, 0 }, { 3, 1 }, &wood, any) == 0);
     CHECK(enclosure_size(&map, 0) == 8);
-    const auto text_3 = std::string("Chain");
-    CHECK(enclose(&map, &g, { 4, 0 }, { 4, 1 }, &text_3, any) == 1);
+    const auto chain = std::string("Chain");
+    CHECK(enclose(&map, &g, { 4, 0 }, { 4, 1 }, &chain, any) == 1);
     CHECK(map.fences == std::vector<std::string> { "Wood", "Chain" });
     // A fence each along the side they share: 12 lengths round the wood one, 6 round the chain one.
     const save::model::EnclosureMap enclosure_map;
     CHECK(fence_cost(&enclosure_map, &map, [](std::string_view) { return FencePrice { .build = units::Money { 1 } }; }).value == 18);
     // Corner to corner is apart.
-    const auto text_4 = std::string("Chain");
-    CHECK(enclose(&map, &g, { 5, 2 }, { 5, 2 }, &text_4, any) == 2);
+    CHECK(enclose(&map, &g, { 5, 2 }, { 5, 2 }, &chain, any) == 2);
 }
 
 TEST_CASE("enclosures: cutting an enclosure in two makes two; the larger part keeps its place")
@@ -147,17 +144,17 @@ TEST_CASE("enclosures: cutting an enclosure in two makes two; the larger part ke
     save::model::EnclosureMap map;
     const auto text = std::string("Chain");
     (void)enclose(&map, &g, { 0, 0 }, { 0, 0 }, &text, any);
-    const auto text_2 = std::string("Wood");
-    (void)enclose(&map, &g, { 0, 2 }, { 7, 3 }, &text_2, any);
+    const auto wood = std::string("Wood");
+    (void)enclose(&map, &g, { 0, 2 }, { 7, 3 }, &wood, any);
     REQUIRE(map.at(0, 2) == 1);
     unenclose(&map, { 2, 0 }, { 2, 3 }, any);
     CHECK(map.at(3, 2) == 1); // Five columns wide
     CHECK(map.at(0, 2) == 2); // Two wide, a new place
     CHECK(map.fences[2] == "Wood");
     unenclose(&map, { 0, 0 }, { 0, 0 }, any);
-    const auto text_3 = std::string("Electric");
+    const auto electric = std::string("Electric");
     CHECK(map.fences[0].empty()); // Ended, its place free again
-    CHECK(enclose(&map, &g, { 7, 0 }, { 7, 0 }, &text_3, any) == 0);
+    CHECK(enclose(&map, &g, { 7, 0 }, { 7, 0 }, &electric, any) == 0);
 }
 
 TEST_CASE("enclosures: tiles the test refuses stay in their enclosure")
@@ -181,8 +178,8 @@ TEST_CASE("enclosures: fence put up is paid for, fence taken down paid back")
     CHECK(fence_cost(&none, &map, wood).value == 8 * 500);
     // Joining: four lengths more, the two lengths between come down.
     save::model::EnclosureMap bigger = map;
-    const auto text_2 = std::string("Wood");
-    (void)enclose(&bigger, &g, { 2, 0 }, { 2, 1 }, &text_2, any);
+    const auto wood_name = std::string("Wood");
+    (void)enclose(&bigger, &g, { 2, 0 }, { 2, 1 }, &wood_name, any);
     CHECK(fence_cost(&map, &bigger, wood).value == 4 * 500 - 2 * 400);
     // Taking out a corner tile: its two lengths come down, two go up round the gap.
     save::model::EnclosureMap smaller = map;
@@ -196,8 +193,8 @@ TEST_CASE("enclosures: an animal house fits only wholly inside one enclosure")
     save::model::EnclosureMap map;
     const auto text = std::string("Wood");
     (void)enclose(&map, &g, { 0, 0 }, { 3, 3 }, &text, any);
-    const auto text_2 = std::string("Chain");
-    (void)enclose(&map, &g, { 5, 0 }, { 7, 3 }, &text_2, any);
+    const auto chain = std::string("Chain");
+    (void)enclose(&map, &g, { 5, 0 }, { 7, 3 }, &chain, any);
     CHECK(enclosure_under(&map, { 1, 1 }, { 3, 3 }) == 0);
     CHECK_FALSE(enclosure_under(&map, { 2, 2 }, { 3, 3 })); // Over the edge
     CHECK(enclosure_under(&map, { 5, 1 }, { 3, 2 }) == 1);
@@ -269,13 +266,13 @@ TEST_CASE("enclosures: an inside corner's post over a step is left out")
     save::model::EnclosureMap map;
     const auto text = std::string("Chain");
     (void)enclose(&map, &g, { 0, 0 }, { 2, 2 }, &text, any);
-    const auto text_2 = std::string("Chain");
-    (void)enclose(&map, &g, { 3, 0 }, { 4, 0 }, &text_2, any);
+    const auto chain = std::string("Chain");
+    (void)enclose(&map, &g, { 3, 0 }, { 4, 0 }, &chain, any);
     const auto boundary_fence = enclosure_fences(&map, &g, { }, 0);
     REQUIRE(kinds(&boundary_fence, "Chain").at("CornerI") == 1);
     g.at(3, 1).corners[0] = -1; // The tile across the inside corner, outside the enclosure
-    const auto boundary_fence_2 = enclosure_fences(&map, &g, { }, 0);
-    CHECK_FALSE(kinds(&boundary_fence_2, "Chain").contains("CornerI"));
+    const auto fences = enclosure_fences(&map, &g, { }, 0);
+    CHECK_FALSE(kinds(&fences, "Chain").contains("CornerI"));
 }
 
 TEST_CASE("enclosures: a safari track crossing the fence near the ground takes a gate there")
@@ -296,8 +293,8 @@ TEST_CASE("enclosures: a safari track crossing the fence near the ground takes a
     {
         std::vector<u8> crossed;
         mark_crossings(&crossed, &map, &g, through_at(0.5f));
-        const auto boundary_fence_2 = enclosure_fences(&map, &g, crossed, 0);
-        const std::map<std::string, i32> gated = kinds(&boundary_fence_2, "Chain");
+        const auto gated_fences = enclosure_fences(&map, &g, crossed, 0);
+        const std::map<std::string, i32> gated = kinds(&gated_fences, "Chain");
         CHECK(gated.at("Gate") == 2);
         CHECK(gated.at("Edge") == plain.at("Edge") - 2);
     }
@@ -305,7 +302,7 @@ TEST_CASE("enclosures: a safari track crossing the fence near the ground takes a
     {
         std::vector<u8> crossed;
         mark_crossings(&crossed, &map, &g, through_at(5));
-        const auto boundary_fence_3 = enclosure_fences(&map, &g, crossed, 0);
-        CHECK_FALSE(kinds(&boundary_fence_3, "Chain").contains("Gate"));
+        const auto ungated_fences = enclosure_fences(&map, &g, crossed, 0);
+        CHECK_FALSE(kinds(&ungated_fences, "Chain").contains("Gate"));
     }
 }

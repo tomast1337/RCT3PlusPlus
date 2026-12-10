@@ -32,8 +32,8 @@ namespace
                 s.kind = kind;
                 people.staff.push_back(s);
             }
-            const auto staff_roster_style_2 = game_skins::staff_roster_style(&kGamePalette);
-            window = &desktop.root().add<StaffRoster>("Staff_Title", &staff_roster_style_2, &strings, 520, 420);
+            const auto roster_style = game_skins::staff_roster_style(&kGamePalette);
+            window = &desktop.root().add<StaffRoster>("Staff_Title", &roster_style, &strings, 520, 420);
             show();
         }
 

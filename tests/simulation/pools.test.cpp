@@ -514,10 +514,10 @@ TEST_CASE("a pool's dirt shows in six steps")
 {
     const SwimPool swim_pool { .dirt = { 0 } };
     CHECK(dirt_step(&swim_pool) == 0);
-    const SwimPool swim_pool_2 { .dirt = { 0.5f } };
-    CHECK(dirt_step(&swim_pool_2) == 3);
-    const SwimPool swim_pool_3 { .dirt = { 1 } };
-    CHECK(dirt_step(&swim_pool_3) == 5);
+    const SwimPool half_dirty { .dirt = { 0.5f } };
+    CHECK(dirt_step(&half_dirty) == 3);
+    const SwimPool filthy { .dirt = { 1 } };
+    CHECK(dirt_step(&filthy) == 5);
 }
 
 TEST_CASE("guests a park saved swimming go on swimming in their pool for the time they had left")

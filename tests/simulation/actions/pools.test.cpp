@@ -162,8 +162,8 @@ TEST_CASE("a drag lays its squares, paid at the pool type's prices, digging the 
 
     SUBCASE("taken up again, it is paid back and the ground put back")
     {
-        const Action action_2 { TakeUpPool { .from = { 1, 1 }, .to = { 2, 1 } } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_2));
+        const Action take_up { TakeUpPool { .from = { 1, 1 }, .to = { 2, 1 } } };
+        REQUIRE(simulation::actions::apply(&p.world, &take_up));
         CHECK(p.pools.squares.empty());
         CHECK(p.grid.at(1, 1).corners[0] == 4.0f);
         const units::Money back = rct3::park::pools::pool_refund(p.prices(), &lay.squares[0]);
@@ -205,46 +205,46 @@ TEST_CASE("an extra is paid for where it fits; a changing room goes beside the p
     const PutPoolExtra lamp { .symbol = "Lamp", .overlay = std::string(rct3::park::kPoolOverlay), .at = { 2, 1 } };
     const PutPoolExtra put_pool_extra { .symbol = "Lamp", .overlay = std::string(rct3::park::kPoolOverlay), .at = { 0, 0 } };
     CHECK(check(&p.world, &put_pool_extra).error() == Refusal::Forbidden);
-    const PutPoolExtra put_pool_extra_2 { .symbol = "Slide", .overlay = std::string(rct3::park::kPoolOverlay), .at = { 2, 1 } };
-    CHECK(check(&p.world, &put_pool_extra_2).error() == Refusal::Missing);
+    const PutPoolExtra slide { .symbol = "Slide", .overlay = std::string(rct3::park::kPoolOverlay), .at = { 2, 1 } };
+    CHECK(check(&p.world, &slide).error() == Refusal::Missing);
     const units::Money before = *p.state.cash;
-    const Action action_2 { lamp };
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
+    const Action place_lamp { lamp };
+    REQUIRE(simulation::actions::apply(&p.world, &place_lamp));
     CHECK(*p.state.cash == before - units::Money { 500 });
     REQUIRE(p.pools.extras.size() == 1);
     CHECK(p.changed.pools.back().by == PoolsChanged::By::Extra);
 
     const PutPoolExtra room { .symbol = "Room", .overlay = "Rooms", .at = { 1, 0 }, .side = rct3::park::Side::kNextRow };
-    const Action action_3 { room };
-    REQUIRE(simulation::actions::apply(&p.world, &action_3));
+    const Action place_room { room };
+    REQUIRE(simulation::actions::apply(&p.world, &place_room));
     CHECK(*p.state.cash == before - units::Money { 500 });
     REQUIRE(p.pools.rooms.size() == 1);
     CHECK(check(&p.world, &room).error() == Refusal::Forbidden); // Another room cannot open on the same square
 
     SUBCASE("the complex's settings go to all its rooms; a blank name is refused")
     {
-        const Action action_4 { ChangePoolComplex { .room = { 1, 0 }, .edit = PoolEdit::Ticket, .value = 250 } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_4));
+        const Action set_ticket { ChangePoolComplex { .room = { 1, 0 }, .edit = PoolEdit::Ticket, .value = 250 } };
+        REQUIRE(simulation::actions::apply(&p.world, &set_ticket));
         CHECK(p.pools.rooms[0].ticket == 250);
-        const Action action_5 { ChangePoolComplex { .room = { 1, 0 }, .edit = PoolEdit::Open, .value = 1 } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_5));
+        const Action open_room { ChangePoolComplex { .room = { 1, 0 }, .edit = PoolEdit::Open, .value = 1 } };
+        REQUIRE(simulation::actions::apply(&p.world, &open_room));
         CHECK(p.pools.rooms[0].open);
         const ChangePoolComplex change_pool_complex { .room = { 1, 0 }, .edit = PoolEdit::Name, .text = "  " };
         CHECK(check(&p.world, &change_pool_complex).error() == Refusal::NothingToDo);
-        const ChangePoolComplex change_pool_complex_2 { .room = { 3, 0 }, .edit = PoolEdit::Ticket, .value = 250 };
-        CHECK(check(&p.world, &change_pool_complex_2).error() == Refusal::Missing);
-        const ChangePoolComplex change_pool_complex_3 { .room = { 1, 0 }, .edit = PoolEdit::Mechanic };
-        CHECK(check(&p.world, &change_pool_complex_3).error() == Refusal::Missing); // Not taken into the simulation yet
+        const ChangePoolComplex ticket_missing { .room = { 3, 0 }, .edit = PoolEdit::Ticket, .value = 250 };
+        CHECK(check(&p.world, &ticket_missing).error() == Refusal::Missing);
+        const ChangePoolComplex mechanic_check { .room = { 1, 0 }, .edit = PoolEdit::Mechanic };
+        CHECK(check(&p.world, &mechanic_check).error() == Refusal::Missing); // Not taken into the simulation yet
         const entt::entity door = p.sim.registry.create();
         p.sim.registry.emplace<simulation::PoolDoor>(door, simulation::PoolDoor { .col = 1, .row = 0 });
-        const Action action_6 { ChangePoolComplex { .room = { 1, 0 }, .edit = PoolEdit::Mechanic } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_6));
+        const Action set_mechanic { ChangePoolComplex { .room = { 1, 0 }, .edit = PoolEdit::Mechanic } };
+        REQUIRE(simulation::actions::apply(&p.world, &set_mechanic));
         CHECK(p.sim.registry.get<simulation::Upkeep>(door).called);
     }
     SUBCASE("the room taken away")
     {
-        const Action action_7 { RemovePoolRoom { .room = { 1, 0 } } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_7));
+        const Action remove_room { RemovePoolRoom { .room = { 1, 0 } } };
+        REQUIRE(simulation::actions::apply(&p.world, &remove_room));
         CHECK(p.pools.rooms.empty());
         CHECK(check(&p.world, RemovePoolRoom { .room = { 1, 0 } }).error() == Refusal::Missing);
     }
@@ -252,8 +252,8 @@ TEST_CASE("an extra is paid for where it fits; a changing room goes beside the p
     {
         const units::Money each = rct3::park::pools::pool_refund(p.prices(), &p.pools.squares[0]);
         const units::Money back = each + each + each;
-        const Action action_8 { SellPoolComplex { .room = { 1, 0 } } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_8));
+        const Action sell_complex { SellPoolComplex { .room = { 1, 0 } } };
+        REQUIRE(simulation::actions::apply(&p.world, &sell_complex));
         CHECK(p.pools.squares.empty());
         CHECK(p.pools.rooms.empty());
         CHECK(p.grid.at(3, 1).corners[0] == 4.0f);

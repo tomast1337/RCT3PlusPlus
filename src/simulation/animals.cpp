@@ -301,8 +301,8 @@ namespace rct3::simulation
             const std::optional<i32> in = enclosure ? enclosure({ at.x, at.z }) : std::nullopt;
             // The park keeps how fed, watered and in company it is, where we keep how much it wants each.
             const auto share = [](f32 v) { return units::Share { std::clamp(v, 0.0f, 1.0f) }; };
-            const Animal animal_2 { .species = z.species, .name = name(z), .adult = z.is_adult, .male = z.is_male, .enclosure = in, .hunger = share(1 - z.food), .thirst = share(1 - z.drink), .tiredness = share(z.tiredness), .loneliness = share(1 - z.social), .health = share(z.health) };
-            const entt::entity e = add_animal(world, &animal_2, at);
+            const Animal loaded { .species = z.species, .name = name(z), .adult = z.is_adult, .male = z.is_male, .enclosure = in, .hunger = share(1 - z.food), .thirst = share(1 - z.drink), .tiredness = share(z.tiredness), .loneliness = share(1 - z.social), .health = share(z.health) };
+            const entt::entity e = add_animal(world, &loaded, at);
             auto& r = world->registry;
             r.get<Pose>(e).heading.value = r.get<Pose>(e).was_heading.value = math::atan2(z.world[8], z.world[10]);
             Animal& animal = r.get<Animal>(e);

@@ -140,14 +140,14 @@ TEST_CASE("the ground is shaped where the park owns it, paid by how far its corn
     }
     SUBCASE("a step however small is never free")
     {
-        const Action action_2 { ShapeGround { .cuts = { { .tile = { 0, 0 }, .corners = { 0.01f, 0, 0, 0 } } } } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_2));
+        const Action nudge_corner { ShapeGround { .cuts = { { .tile = { 0, 0 }, .corners = { 0.01f, 0, 0, 0 } } } } };
+        REQUIRE(simulation::actions::apply(&p.world, &nudge_corner));
         CHECK(p.state.cash == units::Money { 99'999 });
     }
     SUBCASE("land the park does not own stays")
     {
-        const Action action_3 { ShapeGround { .cuts = { { .tile = { 0, 0 }, .corners = { 1, 1, 1, 1 } }, { .tile = { 0, 2 }, .corners = { 1, 1, 1, 1 } } } } };
-        const auto done = simulation::actions::apply(&p.world, &action_3);
+        const Action raise_two { ShapeGround { .cuts = { { .tile = { 0, 0 }, .corners = { 1, 1, 1, 1 } }, { .tile = { 0, 2 }, .corners = { 1, 1, 1, 1 } } } } };
+        const auto done = simulation::actions::apply(&p.world, &raise_two);
         REQUIRE(!done);
         CHECK(done.error() == Refusal::Forbidden);
         CHECK(p.grid.at(0, 0).corners == std::array { 0.0f, 0.0f, 0.0f, 0.0f });
@@ -173,8 +173,8 @@ TEST_CASE("the ground is painted where the park owns it, for nothing")
     CHECK(p.state.cash == units::Money { 100'000 });
     SUBCASE("cliffs apart from the surface")
     {
-        const Action action_2 { PaintGround { .tiles = { { 0, 0 } }, .surface = 2, .cliff = true } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_2));
+        const Action paint_cliff { PaintGround { .tiles = { { 0, 0 } }, .surface = 2, .cliff = true } };
+        REQUIRE(simulation::actions::apply(&p.world, &paint_cliff));
         CHECK(p.grid.at(0, 0).cliff_style == 2);
         CHECK(p.grid.at(0, 0).surface == 3);
     }
@@ -198,14 +198,14 @@ TEST_CASE("land on sale is bought at the park's price")
     }
     SUBCASE("nothing on sale: refused")
     {
-        const Action action_2 { BuyLand { .tiles = { { 0, 2 } } } };
-        CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+        const Action buy_outside { BuyLand { .tiles = { { 0, 2 } } } };
+        CHECK(simulation::actions::apply(&p.world, &buy_outside).error() == Refusal::Missing);
     }
     SUBCASE("the park cannot pay: refused")
     {
         p.state.cash = units::Money { 1'000 };
-        const Action action_3 { BuyLand { .tiles = { { 1, 2 } } } };
-        CHECK(simulation::actions::apply(&p.world, &action_3).error() == Refusal::CannotAfford);
+        const Action buy_dear { BuyLand { .tiles = { { 1, 2 } } } };
+        CHECK(simulation::actions::apply(&p.world, &buy_dear).error() == Refusal::CannotAfford);
         CHECK(!rct3::park::owned_outright(&p.grid.at(1, 2)));
     }
 }
@@ -217,12 +217,12 @@ TEST_CASE("water is poured where the ground holds it, and taken away")
     REQUIRE(simulation::actions::apply(&p.world, &action));
     REQUIRE(p.water.bodies.size() == 1);
     CHECK(p.changed.ground.back().water);
-    const Action action_2 { RemoveLake { .tile = { 1, 1 } } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
+    const Action remove_lake { RemoveLake { .tile = { 1, 1 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &remove_lake));
     CHECK(p.water.bodies.empty());
     SUBCASE("no lake to take away: refused")
     {
-        CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+        CHECK(simulation::actions::apply(&p.world, &remove_lake).error() == Refusal::Missing);
     }
     SUBCASE("not on land the park does not own, and the park says so")
     {
@@ -239,6 +239,6 @@ TEST_CASE("waterfalls need lakes at both ends, and to be there to go")
     Park p;
     const Action action { MakeWaterfall { .upper = { 0, 0 }, .lower = { 1, 1 } } };
     CHECK(simulation::actions::apply(&p.world, &action).error() == Refusal::Missing);
-    const Action action_2 { RemoveWaterfalls { .tops = { { 1, 2, 3 } } } };
-    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+    const Action waterfall_missing { RemoveWaterfalls { .tops = { { 1, 2, 3 } } } };
+    CHECK(simulation::actions::apply(&p.world, &waterfall_missing).error() == Refusal::Missing);
 }

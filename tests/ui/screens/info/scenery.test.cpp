@@ -41,8 +41,8 @@ TEST_CASE("every prop can be pulled down at once, and bins and signs get a tab o
 
     const save::model::BinState bin;
     const save::model::SignState sign;
-    const SceneryFacts scenery_facts_2 { .symbol = { }, .bin = &bin, .sign = &sign };
-    const auto both = scenery_tabs(&scenery_facts_2);
+    const SceneryFacts bin_and_sign { .symbol = { }, .bin = &bin, .sign = &sign };
+    const auto both = scenery_tabs(&bin_and_sign);
     REQUIRE(both.size() == 3);
     CHECK(both[1].tab == SceneryTab::Bin);
     CHECK(both[2].tab == SceneryTab::Sign);
@@ -87,10 +87,10 @@ TEST_CASE("a prop is named after its asset, whatever the case of the name")
     const StringTable s = table();
     const SceneryFacts scenery_facts { .symbol = "stonebin", .bin = nullptr, .sign = nullptr };
     CHECK(scenery_name(&scenery_facts, &s) == u"Stone bin");
-    const SceneryFacts scenery_facts_2 { .symbol = "Unknown", .bin = nullptr, .sign = nullptr };
-    CHECK(scenery_name(&scenery_facts_2, &s).empty());
-    const SceneryFacts scenery_facts_3 { .symbol = "StoneBin", .bin = nullptr, .sign = nullptr };
-    const InfoPage page = scenery_page(std::nullopt, &scenery_facts_3, &s);
+    const SceneryFacts unknown { .symbol = "Unknown", .bin = nullptr, .sign = nullptr };
+    CHECK(scenery_name(&unknown, &s).empty());
+    const SceneryFacts stone_bin { .symbol = "StoneBin", .bin = nullptr, .sign = nullptr };
+    const InfoPage page = scenery_page(std::nullopt, &stone_bin, &s);
     CHECK(page.title == u"Stone bin");
     CHECK(page.lines.empty());
 }
@@ -153,11 +153,11 @@ TEST_CASE("a changing room's window is an attraction's, its tabs round the ring 
     CHECK(std::ranges::count_if(tabs, &SceneryTabInfo::action) == 1);
     CHECK(tabs[5].action);
     CHECK(tabs[3].icon == "Attraction_General_Closed");
-    const SceneryFacts scenery_facts_2 { .pool = PoolComplexFacts { .open = true } };
-    CHECK(scenery_tabs(&scenery_facts_2)[3].icon == "Attraction_General_Open");
+    const SceneryFacts open_pool { .pool = PoolComplexFacts { .open = true } };
+    CHECK(scenery_tabs(&open_pool)[3].icon == "Attraction_General_Open");
     CHECK(scenery_page(RoomFinances, &scenery_facts, &s).title == u"Pool complex");
-    const SceneryFacts scenery_facts_4 { .pool = PoolComplexFacts { .name = u"Lagoon" } };
-    CHECK(scenery_page(RoomFinances, &scenery_facts_4, &s).title == u"Lagoon");
+    const SceneryFacts lagoon { .pool = PoolComplexFacts { .name = u"Lagoon" } };
+    CHECK(scenery_page(RoomFinances, &lagoon, &s).title == u"Lagoon");
 }
 
 TEST_CASE("a changing room's details name the room and the complex, tell its state, and pull either down")

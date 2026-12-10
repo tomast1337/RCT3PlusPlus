@@ -531,8 +531,8 @@ namespace rct3::scene
                 }
                 if (const auto paint = panel->take_paint())
                 {
-                    const ui::screens::info::SceneryFacts scenery_facts_2 { .colour_slots = rct3::park::object::colour_slots(&scene->models.at(rct3::park::object::model_key(&alone))), .colours = p.colours };
-                    const auto slots = ui::screens::info::scenery_paint_slots(&scenery_facts_2);
+                    const ui::screens::info::SceneryFacts facts { .colour_slots = rct3::park::object::colour_slots(&scene->models.at(rct3::park::object::model_key(&alone))), .colours = p.colours };
+                    const auto slots = ui::screens::info::scenery_paint_slots(&facts);
                     if (paint->pot < slots.size())
                     {
                         p.colours.at(slots[paint->pot]) = static_cast<i32>(paint->colour);
@@ -961,8 +961,8 @@ namespace rct3::scene
             // The woods beyond the edge grow with the park's: a tree planted near it seeds some there.
             if (item && scene->off_map_stream && rct3::park::is_plant(&placed, &scene->models))
             {
-                const auto land_rings_2 = rct3::park::land_rings(&scene->grid, &scene->footpaths.water);
-                std::vector<save::model::PlacedObject> trees = rct3::park::off_map_trees(scene->objects, from->value, &scene->models, &scene->grid, &land_rings_2, &*scene->off_map_stream);
+                const auto rings = rct3::park::land_rings(&scene->grid, &scene->footpaths.water);
+                std::vector<save::model::PlacedObject> trees = rct3::park::off_map_trees(scene->objects, from->value, &scene->models, &scene->grid, &rings, &*scene->off_map_stream);
                 if (!trees.empty())
                 {
                     logging::logger("park").info("{} more trees beyond the edge", trees.size());

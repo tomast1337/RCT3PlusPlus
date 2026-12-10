@@ -138,6 +138,6 @@ TEST_CASE("a themed-attraction goal counts the attractions of its theme")
     const std::array<i32, 4> themed { 5, 0, 0, 2 };
     const simulation::ParkFigures park_figures { .themed = themed };
     CHECK(simulation::read_goal(&goal, &park_figures).met);
-    const simulation::ParkFigures park_figures_2 { .themed = std::span(themed).first(3) };
-    CHECK(simulation::read_goal(&goal, &park_figures_2).now == 0); // None counted
+    const simulation::ParkFigures three_themed { .themed = std::span(themed).first(3) };
+    CHECK(simulation::read_goal(&goal, &three_themed).now == 0); // None counted
 }

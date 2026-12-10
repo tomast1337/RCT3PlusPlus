@@ -161,8 +161,8 @@ namespace rct3::park::track
                 choice.bank = value;
                 break;
         }
-        const auto vector_2 = offers(pieces, candidates);
-        return nearest(&vector_2, choice, [&](const Offer& o) { return on_axis(o) == value; });
+        const auto offered = offers(pieces, candidates);
+        return nearest(&offered, choice, [&](const Offer& o) { return on_axis(o) == value; });
     }
 
     TrackChoice pick_toggle(std::span<const PieceShape> pieces, std::span<const LaidPiece> candidates, TrackChoice choice, PieceToggle toggle)

@@ -75,8 +75,8 @@ TEST_CASE("glyph lookup follows the file's rules")
 {
     SUBCASE("first match wins and the terminator ends the table")
     {
-        const auto font_2 = font_with({ glyph('a', 0.5f), glyph('a', 0.9f), glyph(0, 0), glyph('b', 0.5f) });
-        const Font f = Font::from(&font_2, kPages);
+        const auto doubled_a = font_with({ glyph('a', 0.5f), glyph('a', 0.9f), glyph(0, 0), glyph('b', 0.5f) });
+        const Font f = Font::from(&doubled_a, kPages);
         REQUIRE(f.find(u'a'));
         CHECK(f.find(u'a')->advance == doctest::Approx(5));
         CHECK_FALSE(f.find(u'b'));
@@ -93,8 +93,8 @@ TEST_CASE("glyph lookup follows the file's rules")
     }
     SUBCASE("blank glyphs and glyphs on missing pages advance but draw nothing")
     {
-        const auto font_3 = font_with({ glyph(' ', 0.3f, { 0, 1, 0, 1 }), glyph('x', 0.5f, { 0, 0, 0.1f, 0.1f }, { }, 7) });
-        const Font f = Font::from(&font_3, kPages);
+        const auto spaced = font_with({ glyph(' ', 0.3f, { 0, 1, 0, 1 }), glyph('x', 0.5f, { 0, 0, 0.1f, 0.1f }, { }, 7) });
+        const Font f = Font::from(&spaced, kPages);
         REQUIRE(f.find(u' '));
         CHECK(f.find(u' ')->box.empty());
         REQUIRE(f.find(u'x'));

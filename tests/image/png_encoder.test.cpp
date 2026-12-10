@@ -38,8 +38,8 @@ TEST_CASE("an image without its pixels encodes to nothing")
 {
     const ovl::texture::RgbaImage rgba_image;
     CHECK(image::encode_png(&rgba_image).empty());
-    const ovl::texture::RgbaImage rgba_image_2 { 4, 4, { 1, 2, 3 } };
-    CHECK(image::encode_png(&rgba_image_2).empty());
+    const ovl::texture::RgbaImage too_few_pixels { 4, 4, { 1, 2, 3 } };
+    CHECK(image::encode_png(&too_few_pixels).empty());
 }
 
 TEST_CASE("numbered pictures go one past the highest number and never replace a file")

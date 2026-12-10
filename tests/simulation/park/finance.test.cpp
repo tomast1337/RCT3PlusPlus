@@ -102,8 +102,8 @@ TEST_CASE("the ledger books into this month's period and starts a new one as eac
     CHECK(money.ledger[0].staff_wages == 800);
     CHECK(money.ledger.size() == 2);
     // The next month: the older ones move back a place.
-    const save::model::CalendarDate calendar_date_2 { .year = 1, .month = 4 };
-    ledger_month(&money, kept, &calendar_date_2).staff_training += 5000;
+    const save::model::CalendarDate fifth_month { .year = 1, .month = 4 };
+    ledger_month(&money, kept, &fifth_month).staff_training += 5000;
     CHECK(money.ledger[0].staff_wages == 0);
     CHECK(money.ledger[0].staff_training == 5000);
     CHECK(money.ledger[0].pool_tickets == 0); // A counter the park has stays shown
@@ -112,14 +112,14 @@ TEST_CASE("the ledger books into this month's period and starts a new one as eac
     CHECK(money.ledger[2].staff_wages == 900);
     CHECK(money.ledger.size() == 3);
     // Across the year's end, each month passed a period of its own, more than a park file keeps.
-    const save::model::CalendarDate calendar_date_3 { .year = 2, .month = 0 };
-    ledger_month(&money, kept, &calendar_date_3).staff_wages += 1;
+    const save::model::CalendarDate third_year { .year = 2, .month = 0 };
+    ledger_month(&money, kept, &third_year).staff_wages += 1;
     CHECK(money.ledger[4].staff_training == 5000);
     CHECK(money.ledger.size() == 7);
     CHECK(money.ledger.size() > save::model::kLedgerPeriods);
     // Months passed in one go keep only as many as the ledger holds.
-    const save::model::CalendarDate calendar_date_4 { .year = 90, .month = 0 };
-    (void)ledger_month(&money, kept, &calendar_date_4);
+    const save::model::CalendarDate far_year { .year = 90, .month = 0 };
+    (void)ledger_month(&money, kept, &far_year);
     CHECK(money.ledger.size() == save::model::kKeptMonths);
     CHECK(std::ranges::all_of(money.ledger, [](const save::model::LedgerPeriod& p) { return p.staff_wages == 0; }));
 }
@@ -157,8 +157,8 @@ TEST_CASE("an animal bought books on the purchase line, for the park and for its
     REQUIRE(money.cumulative->species_spending.size() == 2);
     CHECK(money.cumulative->species_spending[0].spending.purchase_sale == 35'000);
     CHECK(book(&park, &money, kept, units::Money { -8'000 }, LedgerLine::AnimalPurchaseSale, Charge::IfAffordable, "lion"));
-    const save::model::CalendarDate calendar_date_2 { .year = 0, .month = 2 };
-    ledger_month(&money, kept, &calendar_date_2).staff_wages += 1;
+    const save::model::CalendarDate third_month { .year = 0, .month = 2 };
+    ledger_month(&money, kept, &third_month).staff_wages += 1;
     CHECK(money.cumulative->species_spending[1].spending.purchase_sale == 12'000);
 }
 

@@ -152,8 +152,8 @@ namespace rct3::simulation::actions
                 return std::unexpected(Refusal::Forbidden);
             return Checked { };
         }
-        const auto pool_extra_fit_2 = rct3::park::pools::pool_extra_fit(item->pool_extra);
-        if (!rct3::park::pools::pool_extra_fits(&world->pools, col, row, &pool_extra_fit_2, action->side))
+        const auto fit = rct3::park::pools::pool_extra_fit(item->pool_extra);
+        if (!rct3::park::pools::pool_extra_fits(&world->pools, col, row, &fit, action->side))
             return std::unexpected(Refusal::Forbidden);
         if (!affordable(world, item->price))
             return std::unexpected(Refusal::CannotAfford);

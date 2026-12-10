@@ -109,10 +109,10 @@ TEST_CASE("bad bytes surface the parser error")
 TEST_CASE("load finds the pair from either file or the stem")
 {
     TempDir dir;
-    const auto path_2 = dir.path / "demo.common.ovl";
-    write(&path_2, common_bytes());
-    const auto path_3 = dir.path / "demo.unique.ovl";
-    write(&path_3, unique_bytes());
+    const auto common_file = dir.path / "demo.common.ovl";
+    write(&common_file, common_bytes());
+    const auto unique_file = dir.path / "demo.unique.ovl";
+    write(&unique_file, unique_bytes());
 
     for (const auto& name : { "demo.common.ovl", "demo.unique.ovl", "demo" })
     {
@@ -128,20 +128,18 @@ TEST_CASE("load finds the pair from either file or the stem")
 TEST_CASE("load tolerates a missing unique file but not a missing common file")
 {
     TempDir dir;
-    const auto path_5 = dir.path / "solo.common.ovl";
-    write(&path_5, common_bytes());
-    const auto path_6 = dir.path / "orphan.unique.ovl";
-    write(&path_6, unique_bytes());
+    const auto solo_file = dir.path / "solo.common.ovl";
+    write(&solo_file, common_bytes());
+    const auto orphan_file = dir.path / "orphan.unique.ovl";
+    write(&orphan_file, unique_bytes());
 
-    const auto path_2 = dir.path / "solo.common.ovl";
-    auto solo = Overlay::load(&path_2);
+    auto solo = Overlay::load(&solo_file);
     REQUIRE(solo.has_value());
     CHECK(!solo->unique());
 
-    const auto path_3 = dir.path / "orphan.unique.ovl";
-    CHECK(Overlay::load(&path_3).error() == Error::MissingFile);
-    const auto path_4 = dir.path / "nothing";
-    CHECK(Overlay::load(&path_4).error() == Error::MissingFile);
+    CHECK(Overlay::load(&orphan_file).error() == Error::MissingFile);
+    const auto nothing = dir.path / "nothing";
+    CHECK(Overlay::load(&nothing).error() == Error::MissingFile);
 }
 
 TEST_CASE("a file's header tells which kinds of items it holds")
@@ -162,18 +160,15 @@ TEST_CASE("a file's header tells which kinds of items it holds")
             b.put_u32(static_cast<u32>(i)), b.put_u32(1); // Symbol count by loader
         return b.bytes;
     };
-    const auto path_2 = dir.path / "Ride.common.ovl";
-    write(&path_2, header({ "ftx", "trr" }));
-    const auto path_3 = dir.path / "Bend_data.common.ovl";
-    write(&path_3, header({ "tks" }));
-    const auto path_4 = dir.path / "Broken.common.ovl";
-    write(&path_4, { std::byte { 'N' }, std::byte { 'O' } });
-    const auto path_5 = dir.path / "Ride.common.ovl";
-    CHECK(rct3::ovl::lists_loader(&path_5, "trr"));
-    const auto path_6 = dir.path / "Bend_data.common.ovl";
-    CHECK_FALSE(rct3::ovl::lists_loader(&path_6, "trr"));
-    const auto path_7 = dir.path / "Broken.common.ovl";
-    CHECK_FALSE(rct3::ovl::lists_loader(&path_7, "trr"));
-    const auto path_8 = dir.path / "Missing.common.ovl";
-    CHECK_FALSE(rct3::ovl::lists_loader(&path_8, "trr"));
+    const auto ride_file = dir.path / "Ride.common.ovl";
+    write(&ride_file, header({ "ftx", "trr" }));
+    const auto bend_file = dir.path / "Bend_data.common.ovl";
+    write(&bend_file, header({ "tks" }));
+    const auto broken_file = dir.path / "Broken.common.ovl";
+    write(&broken_file, { std::byte { 'N' }, std::byte { 'O' } });
+    CHECK(rct3::ovl::lists_loader(&ride_file, "trr"));
+    CHECK_FALSE(rct3::ovl::lists_loader(&bend_file, "trr"));
+    CHECK_FALSE(rct3::ovl::lists_loader(&broken_file, "trr"));
+    const auto missing_file = dir.path / "Missing.common.ovl";
+    CHECK_FALSE(rct3::ovl::lists_loader(&missing_file, "trr"));
 }

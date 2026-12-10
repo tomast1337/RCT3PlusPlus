@@ -88,8 +88,8 @@ TEST_CASE("frames keep their indices and are painted per slot")
     CHECK(painted.pixels == std::vector<u8> { 255, 0, 0, 255, shade.r, shade.g, shade.b, 7 });
 
     // Without that slot the texture's own colour stays.
-    const auto flexi_frame_2 = frame.view(false);
-    const auto plain = palette_image(&flexi_frame_2, 0b011);
+    const auto plain_view = frame.view(false);
+    const auto plain = palette_image(&plain_view, 0b011);
     REQUIRE(plain);
     CHECK(paint(&*plain, { orange, orange, orange }).pixels == std::vector<u8> { 255, 0, 0, 255, 55, 0, 200, 255 });
 }

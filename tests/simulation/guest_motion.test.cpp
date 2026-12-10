@@ -48,10 +48,10 @@ TEST_CASE("worn out, sick or bursting guests show it in how they walk")
     auto dice = dice_rolls::seeded(dice_rolls::Seed { 1 });
     const Mood mood { .energy = { 0.05f } };
     CHECK(pick_gait(AgeGroup::Child, &mood, Needs { }, &dice) == Gait::Weary);
-    const Mood mood_2 { .nausea = { 0.95f } };
-    CHECK(pick_gait(AgeGroup::Child, &mood_2, Needs { }, &dice) == Gait::Queasy);
-    const Mood mood_3;
-    CHECK(pick_gait(AgeGroup::Child, &mood_3, Needs { .bladder = { 0.95f } }, &dice) == Gait::Bursting);
+    const Mood queasy_mood { .nausea = { 0.95f } };
+    CHECK(pick_gait(AgeGroup::Child, &queasy_mood, Needs { }, &dice) == Gait::Queasy);
+    const Mood calm_mood;
+    CHECK(pick_gait(AgeGroup::Child, &calm_mood, Needs { .bladder = { 0.95f } }, &dice) == Gait::Bursting);
 }
 
 TEST_CASE("a guest's pace grows with their energy and with their gait")

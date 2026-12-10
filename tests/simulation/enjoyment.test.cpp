@@ -102,8 +102,8 @@ TEST_CASE("after a ride a guest is happier by its points and its best one is the
 
     SUBCASE("a worse ride leaves the favourite")
     {
-        const auto ride_taken_2 = suiting();
-        CHECK_FALSE(take_ride(&mood, &favourite, second, 0, &ride_taken_2, 60));
+        const auto suits = suiting();
+        CHECK_FALSE(take_ride(&mood, &favourite, second, 0, &suits, 60));
         CHECK(favourite.ride == first);
     }
     SUBCASE("a better one takes its place")
@@ -117,16 +117,16 @@ TEST_CASE("after a ride a guest is happier by its points and its best one is the
     {
         Mood glum { .happiness = { 0.1f } };
         Favourite none { };
-        const auto ride_taken_3 = suiting();
-        CHECK_FALSE(take_ride(&glum, &none, second, 0, &ride_taken_3, 20));
+        const auto suits = suiting();
+        CHECK_FALSE(take_ride(&glum, &none, second, 0, &suits, 20));
         CHECK(none.ride == entt::null);
     }
     SUBCASE("nor does one it only cheered up")
     {
         Mood glum { .happiness = { 0.3f } };
         Favourite none { };
-        const auto ride_taken_4 = suiting();
-        CHECK_FALSE(take_ride(&glum, &none, second, 0, &ride_taken_4, 125));
+        const auto suits = suiting();
+        CHECK_FALSE(take_ride(&glum, &none, second, 0, &suits, 125));
         CHECK(glum.happiness.value > kTuning.enjoyment.content.value);
         CHECK(none.ride == entt::null);
     }

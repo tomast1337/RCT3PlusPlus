@@ -139,16 +139,16 @@ TEST_CASE("an action refused by its check changes nothing")
     SUBCASE("repaying more than the cash in hand")
     {
         p.state.cash = units::Money { 50 };
-        const Action action_2 { LoanStep { .move = simulation::park::LoanMove::Repay } };
-        CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::NothingToDo);
+        const Action repay_nothing { LoanStep { .move = simulation::park::LoanMove::Repay } };
+        CHECK(simulation::actions::apply(&p.world, &repay_nothing).error() == Refusal::NothingToDo);
         CHECK(p.state.loan == units::Money { 300'000 });
         CHECK(*p.state.cash == units::Money { 50 });
     }
     SUBCASE("borrowing past the most the park may")
     {
         p.state.loan = units::Money { 1'000'000 };
-        const Action action_3 { SetLoan { .to = units::Money { 2'000'000 } } };
-        CHECK(simulation::actions::apply(&p.world, &action_3).error() == Refusal::NothingToDo);
+        const Action same_loan { SetLoan { .to = units::Money { 2'000'000 } } };
+        CHECK(simulation::actions::apply(&p.world, &same_loan).error() == Refusal::NothingToDo);
         CHECK(p.state.loan == units::Money { 1'000'000 });
         CHECK(*p.state.cash == units::Money { 500'000 });
     }

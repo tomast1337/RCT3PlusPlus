@@ -252,8 +252,8 @@ TEST_CASE("a saved park keeps where its firework displays stand in their day")
 
 TEST_CASE("a cut or changed saved park is refused")
 {
-    const auto saved_park_2 = small_park();
-    auto bytes = parkfile::write_saved_park(&saved_park_2);
+    const auto small = small_park();
+    auto bytes = parkfile::write_saved_park(&small);
     CHECK_FALSE(parkfile::read_saved_park(std::span(bytes).first(bytes.size() - 1)));
     // The first chunk's layout hash, just after its header.
     bytes[16 + 16] ^= std::byte { 1 };
@@ -612,8 +612,8 @@ TEST_CASE("a save keeps the enclosures with their fences' wear, animal houses wi
     r.emplace<Pose>(sweeper);
     const simulation::AnimalHouse animal_house { .object = 7, .enclosure = std::optional { 0 }, .troughs = { 2, 0, 2 }, .food = { 0.5f } };
     const entt::entity keeper = add_animal_house(&world, &animal_house, { 1, 0, 1 });
-    const simulation::Animal animal_2 { .species = "yak", .name = "Yak", .enclosure = std::optional { 0 } };
-    const entt::entity yak = add_animal(&world, &animal_2, { 3, 0, 1 });
+    const simulation::Animal yak_record { .species = "yak", .name = "Yak", .enclosure = std::optional { 0 } };
+    const entt::entity yak = add_animal(&world, &yak_record, { 3, 0, 1 });
     r.get<Animal>(yak).hunger = { 0.25f };
     const entt::entity dung = r.create();
     r.emplace<Dung>(dung, Dung { 0 });
@@ -662,12 +662,12 @@ TEST_CASE("a save keeps an animal's toys, the thoughts guests had about it and i
     using namespace simulation;
     SimWorld world;
     auto& r = world.registry;
-    const simulation::Animal animal_2 { .species = "yak", .name = "Yak", .enclosure = std::optional { 0 } };
-    const entt::entity yak = add_animal(&world, &animal_2, { 3, 0, 1 });
+    const simulation::Animal yak_record { .species = "yak", .name = "Yak", .enclosure = std::optional { 0 } };
+    const entt::entity yak = add_animal(&world, &yak_record, { 3, 0, 1 });
     r.emplace<AnimalThoughts>(yak, AnimalThoughts { .recent = { { .kind = ThoughtKind::AnimalLooksLike, .guest = "Ann B", .like = "Bob C" } } });
     r.emplace<Adoption>(yak, Adoption { .fee = { 250 }, .adopters = { { .name = "Ann B", .signed_at = { 200 } } } });
-    const simulation::Toy toy_2 { .symbol = "Ball", .overlay = "Items", .wear = { 0.1f }, .condition = { 0.6f }, .enclosure = std::optional { 0 } };
-    const entt::entity ball = add_toy(&world, &toy_2, { 2, 0, 2 });
+    const simulation::Toy ball_toy { .symbol = "Ball", .overlay = "Items", .wear = { 0.1f }, .condition = { 0.6f }, .enclosure = std::optional { 0 } };
+    const entt::entity ball = add_toy(&world, &ball_toy, { 2, 0, 2 });
     r.get<Toy>(ball).player = yak;
 
     parkfile::SavedPark park = small_park();
@@ -712,8 +712,8 @@ TEST_CASE("a save keeps the house a keeper is filling the troughs of")
     auto& r = world.registry;
     const simulation::AnimalHouse animal_house { .object = 7, .enclosure = std::optional { 0 }, .troughs = { 2, 0, 2 } };
     const entt::entity keeper = add_animal_house(&world, &animal_house, { 1, 0, 1 });
-    const simulation::AnimalHouse animal_house_2 { .object = 8, .enclosure = std::optional { 0 }, .troughs = { 3, 0, 3 } };
-    const entt::entity other = r.get<KeeperDuty>(add_animal_house(&world, &animal_house_2, { 3, 0, 1 })).house;
+    const simulation::AnimalHouse house { .object = 8, .enclosure = std::optional { 0 }, .troughs = { 3, 0, 3 } };
+    const entt::entity other = r.get<KeeperDuty>(add_animal_house(&world, &house, { 3, 0, 1 })).house;
     r.get<KeeperDuty>(keeper) = { .house = r.get<KeeperDuty>(keeper).house, .job = KeeperJob::Filling, .goal = { 3, 0, 3 }, .target = other, .busy = { 2 } };
     parkfile::SavedPark park = small_park();
     const std::unordered_map<entt::entity, i32> no_looks;
@@ -736,11 +736,11 @@ TEST_CASE("a save keeps the animals' families, ages, pregnancies and births unde
     auto& r = world.registry;
     const simulation::Animal animal { .species = "zebu", .name = "Zack", .male = true };
     const entt::entity father = add_animal(&world, &animal, { 1, 0, 1 });
-    const simulation::Animal animal_2 { .species = "zebu", .name = "Zoe", .due = units::Seconds { 30 }, .litter = 2, .mate = father, .rest = units::Seconds { 5 }, .missed_house = 2 };
-    const entt::entity mother = add_animal(&world, &animal_2, { 2, 0, 1 });
+    const simulation::Animal mother_zebu { .species = "zebu", .name = "Zoe", .due = units::Seconds { 30 }, .litter = 2, .mate = father, .rest = units::Seconds { 5 }, .missed_house = 2 };
+    const entt::entity mother = add_animal(&world, &mother_zebu, { 2, 0, 1 });
     r.get<Animal>(mother).job = AnimalJob::Birthing;
-    const simulation::Animal animal_3 { .species = "zebu", .name = "Zack Jr", .adult = false, .male = true, .mother = mother, .father = father, .generation = 2, .age = units::Seconds { 40 }, .grows_up = units::Seconds { 90 }, .origin = AnimalOrigin::Bred };
-    (void)add_animal(&world, &animal_3, { 3, 0, 1 });
+    const simulation::Animal calf { .species = "zebu", .name = "Zack Jr", .adult = false, .male = true, .mother = mother, .father = father, .generation = 2, .age = units::Seconds { 40 }, .grows_up = units::Seconds { 90 }, .origin = AnimalOrigin::Bred };
+    (void)add_animal(&world, &calf, { 3, 0, 1 });
     r.destroy(father);
     parkfile::SavedPark park = small_park();
     park.animals = parkfile::keep_animals(&world, { });
@@ -781,8 +781,8 @@ TEST_CASE("a save keeps a chase under way and the bodies of killed animals, sink
     auto& r = world.registry;
     const simulation::Animal animal { .species = "lion", .name = "Leo" };
     const entt::entity lion = add_animal(&world, &animal, { 1, 0, 1 });
-    const simulation::Animal animal_2 { .species = "zebra", .name = "Stripes" };
-    const entt::entity zebra = add_animal(&world, &animal_2, { 5, 0, 1 });
+    const simulation::Animal stripes { .species = "zebra", .name = "Stripes" };
+    const entt::entity zebra = add_animal(&world, &stripes, { 5, 0, 1 });
     r.emplace<Hunter>(lion, Hunter { .prey = { "zebra" }, .quarry = zebra });
     const entt::entity body = r.create();
     r.emplace<Carcass>(body, Carcass { .species = "gnu", .adult = false, .male = true, .left = units::Seconds { 300 }, .sunk = units::Distance { 0.5f } });

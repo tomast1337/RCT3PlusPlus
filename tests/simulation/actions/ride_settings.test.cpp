@@ -129,11 +129,11 @@ TEST_CASE("a ride's waits turn off and on again")
     REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.rides.rides.front().options.min_wait == 20);
     p.sandbox.world().registry.emplace_or_replace<simulation::Departure>(p.ride);
-    const Action action_2 { ChangeRide { .ride = kRideId, .setting = RideSetting::MaxWait, .value = 30 } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
+    const Action max_wait { ChangeRide { .ride = kRideId, .setting = RideSetting::MaxWait, .value = 30 } };
+    REQUIRE(simulation::actions::apply(&p.world, &max_wait));
     CHECK(p.sandbox.world().registry.get<simulation::Departure>(p.ride).max_wait == units::Seconds { 30 });
-    const Action action_3 { ChangeRide { .ride = kRideId, .setting = RideSetting::MinWait, .value = std::nullopt } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_3));
+    const Action no_min_wait { ChangeRide { .ride = kRideId, .setting = RideSetting::MinWait, .value = std::nullopt } };
+    REQUIRE(simulation::actions::apply(&p.world, &no_min_wait));
     CHECK_FALSE(p.rides.rides.front().options.min_wait);
 }
 
@@ -148,13 +148,13 @@ TEST_CASE("a ride setting or name refused changes nothing")
     SUBCASE("a demolished ride")
     {
         p.rides.rides.front().base.demolished = true;
-        const Action action_2 { ChangeRide { .ride = kRideId, .setting = RideSetting::TicketPrice, .value = 350 } };
-        CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+        const Action price_missing { ChangeRide { .ride = kRideId, .setting = RideSetting::TicketPrice, .value = 350 } };
+        CHECK(simulation::actions::apply(&p.world, &price_missing).error() == Refusal::Missing);
     }
     SUBCASE("a blank name")
     {
-        const Action action_3 { RenameAttraction { .attraction = kRideId, .name = "   " } };
-        CHECK(simulation::actions::apply(&p.world, &action_3).error() == Refusal::NothingToDo);
+        const Action blank_name { RenameAttraction { .attraction = kRideId, .name = "   " } };
+        CHECK(simulation::actions::apply(&p.world, &blank_name).error() == Refusal::NothingToDo);
     }
     CHECK(p.rides.rides.front().ticket_price == units::Money { 200 });
     CHECK(p.rides.rides.front().base.name == "Ride");
@@ -170,8 +170,8 @@ TEST_CASE("a stall synchronised passes a new price on to the stalls of its kind"
     REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.rides.stalls[0].items[0].price == units::Money { 150 });
     CHECK(p.rides.stalls[1].items[0].price == units::Money { 150 });
-    const Action action_2 { ChangeStall { .stall = 20, .edit = StallEdit::ItemPrice, .item = 1, .value = 150 } };
-    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+    const Action stall_missing { ChangeStall { .stall = 20, .edit = StallEdit::ItemPrice, .item = 1, .value = 150 } };
+    CHECK(simulation::actions::apply(&p.world, &stall_missing).error() == Refusal::Missing);
 }
 
 TEST_CASE("a stall left with nothing to sell closes")
@@ -206,9 +206,9 @@ TEST_CASE("a show ride's show keeps one trick at least")
     const Action action { EditShow { .ride = kRideId, .place = 5, .trick = 3 } };
     REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.shows[0].order == std::vector<u32> { 1, 2, 3 });
-    const Action action_2 { EditShow { .ride = kRideId, .place = 0 } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
-    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+    const Action edit_show { EditShow { .ride = kRideId, .place = 0 } };
+    REQUIRE(simulation::actions::apply(&p.world, &edit_show));
+    REQUIRE(simulation::actions::apply(&p.world, &edit_show));
+    CHECK(simulation::actions::apply(&p.world, &edit_show).error() == Refusal::Missing);
     CHECK(p.shows[0].order == std::vector<u32> { 3 });
 }

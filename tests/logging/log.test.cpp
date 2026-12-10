@@ -192,8 +192,8 @@ TEST_CASE("a log file is written and write_recent dumps the ring")
         const auto path = dir / "logs";
         REQUIRE(log.open_file(&path).has_value());
         log.for_category("file").info("hello {}", 1);
-        const auto path_2 = dir / "recent" / "ring.txt";
-        REQUIRE(log.write_recent(&path_2).has_value());
+        const auto ring_file = dir / "recent" / "ring.txt";
+        REQUIRE(log.write_recent(&ring_file).has_value());
     }
     usize files = 0;
     std::string text;

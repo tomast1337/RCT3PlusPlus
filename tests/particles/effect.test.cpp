@@ -127,16 +127,16 @@ namespace
         Bytes skin;
         skin.put("Glow", 4);
         Bytes curve;
-        const auto bytes_3 = float_list({ 0.0f, 1.0f });
-        const auto bytes_2 = float_list({ 0.0f, 0.5f });
-        curve.field(&bytes_2).field(&bytes_3).put_u8(0);
+        const auto full_curve = float_list({ 0.0f, 1.0f });
+        const auto half_curve = float_list({ 0.0f, 0.5f });
+        curve.field(&half_curve).field(&full_curve).put_u8(0);
         b.put_u32(5);
-        const auto bytes_4 = ref_list({ 2, 3 });
-        b.put_u32(kEffect).put_u64(1).put_f32(2.5f).field(&bytes_4).field(&sound);
+        const auto refs = ref_list({ 2, 3 });
+        b.put_u32(kEffect).put_u64(1).put_f32(2.5f).field(&refs).field(&sound);
         b.put_u32(kEmitter).put_u64(2).put_u32(10).put_u64(4).put_f32(0.0f);
         b.put_u32(kEmitter).put_u64(3).put_u32(20).put_u64(second_emits).put_f32(0.5f);
-        const auto bytes_5 = ref_list({ 5 });
-        b.put_u32(kParticle).put_u64(4).field(&curve).put_f32(0.75f).field(&bytes_5).field(&skin);
+        const auto particle_refs = ref_list({ 5 });
+        b.put_u32(kParticle).put_u64(4).field(&curve).put_f32(0.75f).field(&particle_refs).field(&skin);
         b.put_u32(kEmitter).put_u64(5).put_u32(1).put_u64(4).put_f32(0.25f);
         return b.v;
     }
@@ -172,8 +172,8 @@ namespace
         // The lane is a whole number in a float-typed field.
         const auto put_shot = [](Bytes& shots, const std::string& effect, u32 from, u32 tube, f32 seconds, i32 lane) {
             Bytes one;
-            const auto bytes_6 = text(effect);
-            one.field(&bytes_6).put_u32(from).put_u32(tube).put_f32(seconds).put_f32(std::bit_cast<f32>(lane));
+            const auto effect_name = text(effect);
+            one.field(&effect_name).put_u32(from).put_u32(tube).put_f32(seconds).put_f32(std::bit_cast<f32>(lane));
             shots.field(&one); // An element with a string in it is variable in size: it carries its length
         };
         Bytes shots;
@@ -182,10 +182,10 @@ namespace
         put_shot(shots, "Fireworks\\Comet.frw", 1, 0, 0.5f, 0);
         put_shot(shots, "Willow", last_launcher, 7, 2.0f, 3);
         b.put_u32(2);
-        const auto bytes_7 = text("Night Sky");
-        b.put_u32(0).put_u64(1).field(&bytes_7).put_u32(0x0f0).field(&launchers).field(&shots);
-        const auto bytes_8 = text("Mortar");
-        b.put_u32(1).put_u64(2).field(&bytes_8);
+        const auto show_name = text("Night Sky");
+        b.put_u32(0).put_u64(1).field(&show_name).put_u32(0x0f0).field(&launchers).field(&shots);
+        const auto mortar_name = text("Mortar");
+        b.put_u32(1).put_u64(2).field(&mortar_name);
         return b.v;
     }
 
@@ -209,8 +209,8 @@ namespace
         }
         const auto put_shot = [](Bytes& shots, const std::string& effect, u64 launcher, u32 tube, f32 seconds) {
             Bytes one;
-            const auto bytes_9 = text(effect);
-            one.field(&bytes_9).put_u64(launcher).put_u32(tube).put_f32(seconds);
+            const auto effect_name = text(effect);
+            one.field(&effect_name).put_u64(launcher).put_u32(tube).put_f32(seconds);
             shots.field(&one);
         };
         Bytes shots;
@@ -222,12 +222,12 @@ namespace
         none.put_u32(0);
         b.put_u32(3);
         // The park's own names a show controller the park no longer has.
-        const auto bytes_11 = text("Tune.wma");
-        const auto bytes_10 = text("Evening Show");
-        b.put_u32(0).put_u64(1).field(&bytes_10).field(&bytes_11).put_u32(0b1100).put_u32(21 * 60).field(&shots).put_u64(7).put_u8(1).put_u8(1).put_u8(1).put_f32(1.5f);
-        const auto bytes_13 = text("");
-        const auto bytes_12 = text("Whale Show");
-        b.put_u32(0).put_u64(2).field(&bytes_12).field(&bytes_13).put_u32(0xffff).put_u32(22 * 60).field(&none).put_u64(9).put_u8(0).put_u8(0).put_u8(0).put_f32(0);
+        const auto tune_name = text("Tune.wma");
+        const auto show_name = text("Evening Show");
+        b.put_u32(0).put_u64(1).field(&show_name).field(&tune_name).put_u32(0b1100).put_u32(21 * 60).field(&shots).put_u64(7).put_u8(1).put_u8(1).put_u8(1).put_f32(1.5f);
+        const auto no_tune = text("");
+        const auto whale_name = text("Whale Show");
+        b.put_u32(0).put_u64(2).field(&whale_name).field(&no_tune).put_u32(0xffff).put_u32(22 * 60).field(&none).put_u64(9).put_u8(0).put_u8(0).put_u8(0).put_f32(0);
         b.put_u32(1).put_u64(9).put_u64(2);
         return b.v;
     }
@@ -256,8 +256,8 @@ namespace
         }
         const auto put_shot = [](Bytes& shots, u32 kind, const std::string& effect, u64 source, u64 launcher, f32 seconds) {
             Bytes one;
-            const auto bytes_14 = text(effect);
-            one.put_u32(kind).field(&bytes_14).put_u64(source).put_u64(launcher).put_f32(seconds);
+            const auto effect_name = text(effect);
+            one.put_u32(kind).field(&effect_name).put_u64(source).put_u64(launcher).put_f32(seconds);
             shots.field(&one);
         };
         Bytes shots;
@@ -271,8 +271,8 @@ namespace
         points.put_u64(6).put_f32(6.0f);
         points.put_u64(5).put_f32(-1.0f); // Past the blender's count: not one of its points
         b.put_u32(6);
-        const auto bytes_15 = text("Fountains");
-        b.put_u32(0).put_u64(1).field(&bytes_15).put_u32(0xffff).put_u32(20 * 60).field(&shots);
+        const auto fountains_name = text("Fountains");
+        b.put_u32(0).put_u64(1).field(&fountains_name).put_u32(0xffff).put_u32(20 * 60).field(&shots);
         b.put_u32(1).put_u64(2).put_u64(3);
         b.put_u32(2).put_u64(3).put_f32(10.0f).put_u64(4).put_u64(0);
         b.put_u32(3).put_u64(4).put_f32(10.0f).put_u32(2).field(&points);
@@ -313,8 +313,8 @@ TEST_CASE("a display with no shots is a firework display that ends at once")
 {
     const Display display;
     CHECK(main_kind(&display) == ShotKind::Firework);
-    const Display display_2;
-    CHECK(display_seconds(&display_2) == doctest::Approx(0));
+    const Display no_display;
+    CHECK(display_seconds(&no_display) == doctest::Approx(0));
 }
 
 TEST_CASE("a firework display reads its launchers and its shots, earliest first")

@@ -24,8 +24,8 @@ TEST_CASE("only keys that do not type or move can be bound")
         CHECK_MESSAGE(!parse_key_combo(text), text);
     const KeyPress key_press { Key::Home, false, true };
     CHECK_FALSE(key_combo(&key_press));
-    const KeyPress key_press_2 { Key::Character, false, false, U'd' };
-    CHECK_FALSE(key_combo(&key_press_2));
+    const KeyPress plain_d { Key::Character, false, false, U'd' };
+    CHECK_FALSE(key_combo(&plain_d));
 }
 
 TEST_CASE("a combination matches only its own modifiers")
@@ -33,15 +33,15 @@ TEST_CASE("a combination matches only its own modifiers")
     const KeyCombo f12 { Key::F12 };
     const KeyPress key_press { Key::F12 };
     CHECK(matches(f12, &key_press));
-    const KeyPress key_press_2 { Key::F12, true };
-    CHECK_FALSE(matches(f12, &key_press_2));
-    const KeyPress key_press_3 { Key::F11 };
-    CHECK_FALSE(matches(f12, &key_press_3));
+    const KeyPress shift_f12 { Key::F12, true };
+    CHECK_FALSE(matches(f12, &shift_f12));
+    const KeyPress f11 { Key::F11 };
+    CHECK_FALSE(matches(f12, &f11));
     const KeyCombo d { Key::Shortcut, U'd', true, false };
-    const KeyPress key_press_4 { Key::Shortcut, false, true, U'd' };
-    CHECK(matches(d, &key_press_4));
-    const KeyPress key_press_5 { Key::Shortcut, true, true, U'd' };
-    CHECK_FALSE(matches(d, &key_press_5));
+    const KeyPress control_d { Key::Shortcut, false, true, U'd' };
+    CHECK(matches(d, &control_d));
+    const KeyPress shift_control_d { Key::Shortcut, true, true, U'd' };
+    CHECK_FALSE(matches(d, &shift_control_d));
 }
 
 TEST_CASE("game keys can be any key, shown as the game shows them")
@@ -50,15 +50,15 @@ TEST_CASE("game keys can be any key, shown as the game shows them")
     const auto letter = play_key_combo(&key_press);
     REQUIRE(letter);
     CHECK(key_text(*letter) == "Shift+N");
-    const KeyPress key_press_2 { Key::Shortcut, false, true, U'c' };
-    CHECK(play_key_combo(&key_press_2) == KeyCombo { Key::Letter, U'c', true });
-    const KeyPress key_press_3 { Key::Left };
-    CHECK(play_key_combo(&key_press_3) == KeyCombo { Key::Left });
-    const KeyPress key_press_4 { Key::Character, false, false, U'n' };
-    CHECK_FALSE(play_key_combo(&key_press_4));
-    CHECK_FALSE(key_combo(&key_press_3));
-    const KeyPress key_press_6 { Key::F5, false, false, 0, { }, true };
-    CHECK_FALSE(key_combo(&key_press_6)); // Alt is for game keys
+    const KeyPress control_c { Key::Shortcut, false, true, U'c' };
+    CHECK(play_key_combo(&control_c) == KeyCombo { Key::Letter, U'c', true });
+    const KeyPress left { Key::Left };
+    CHECK(play_key_combo(&left) == KeyCombo { Key::Left });
+    const KeyPress plain_n { Key::Character, false, false, U'n' };
+    CHECK_FALSE(play_key_combo(&plain_n));
+    CHECK_FALSE(key_combo(&left));
+    const KeyPress alt_f5 { Key::F5, false, false, 0, { }, true };
+    CHECK_FALSE(key_combo(&alt_f5)); // Alt is for game keys
 
     const KeyCombo all { Key::F11, 0, true, true, true };
     CHECK(key_text(all) == "Alt+Shift+Ctrl+F11");
@@ -71,7 +71,7 @@ TEST_CASE("game keys can be any key, shown as the game shows them")
     CHECK_FALSE(parse_key_combo("B"));
     // The comma and full stop keys, the < and > keys of US keyboards, turn the item being placed.
     CHECK(parse_play_key_combo(",") == KeyCombo { Key::Letter, U',' });
-    const KeyPress key_press_7 { Key::Letter, false, false, U'.' };
-    CHECK(play_key_combo(&key_press_7) == KeyCombo { Key::Letter, U'.' });
+    const KeyPress dot { Key::Letter, false, false, U'.' };
+    CHECK(play_key_combo(&dot) == KeyCombo { Key::Letter, U'.' });
     CHECK(to_string(KeyCombo { Key::Letter, U'.' }) == ".");
 }

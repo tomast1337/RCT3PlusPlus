@@ -243,8 +243,8 @@ namespace rct3::scene::park
             rct3::park::ground::GroundQueues queues = rct3::park::ground::ground_queues(paved, &scene->grid, area);
             picture_queues(device, scene, assets, &queues.paintings);
             rct3::park::add_ground(&mesh, &queues.mesh);
-            const auto vector_2 = around(&scene->grid, spots);
-            rct3::park::TerrainMesh ghost = rct3::park::only_tiles(&mesh, &scene->grid, &vector_2);
+            const auto tiles_around = around(&scene->grid, spots);
+            rct3::park::TerrainMesh ghost = rct3::park::only_tiles(&mesh, &scene->grid, &tiles_around);
             for (rct3::park::GroundVertex& v : ghost.vertices)
             {
                 v.colour = tint;
@@ -487,8 +487,8 @@ namespace rct3::scene::park
         /// rides find their way in.
         void sim_paths(ParkScene* scene, std::span<const save::model::PathTile> laid, std::span<const save::model::PathTile> gone)
         {
-            const auto solid_tiles_2 = track::boat_obstacles(scene);
-            simulation::change_paths(&scene->sim, laid, gone, &scene->grid, &scene->rides, &scene->pools, scene->scenery_pool_extras, scene->footpaths.water.bodies, &solid_tiles_2);
+            const auto obstacles = track::boat_obstacles(scene);
+            simulation::change_paths(&scene->sim, laid, gone, &scene->grid, &scene->rides, &scene->pools, scene->scenery_pool_extras, scene->footpaths.water.bodies, &obstacles);
         }
 
         /// Asks for `action`, the panel telling at once when the park cannot pay for it; once applied it shows

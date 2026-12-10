@@ -46,8 +46,8 @@ namespace rct3::simulation::actions
             if (!rct3::park::path::on_paths(positioning))
                 return rct3::park::scenery_problem(one, &world->models, room, world->paths, &world->grid, fit_rules(world)) == rct3::park::ride::SiteProblem::None;
             // With no room taken and no paths, only the land can be in the way.
-            const rct3::park::path::SolidTiles solid_tiles_2;
-            return rct3::park::scenery_problem(one, &world->models, &solid_tiles_2, { }, &world->grid, fit_rules(world)) == rct3::park::ride::SiteProblem::None && std::ranges::any_of(world->paths, [&](const save::model::PathTile& p) { return p.col == o->col && p.row == o->row; }) && !rct3::park::path::furniture_taken(standing, &world->models, o, positioning);
+            const rct3::park::path::SolidTiles no_room;
+            return rct3::park::scenery_problem(one, &world->models, &no_room, { }, &world->grid, fit_rules(world)) == rct3::park::ride::SiteProblem::None && std::ranges::any_of(world->paths, [&](const save::model::PathTile& p) { return p.col == o->col && p.row == o->row; }) && !rct3::park::path::furniture_taken(standing, &world->models, o, positioning);
         }
 
         /// What `o`'s item costs to build; nothing for one whose model is not read.
@@ -249,8 +249,8 @@ namespace rct3::simulation::actions
         // Picked up, it leaves its own room free.
         std::vector<save::model::PlacedObject> others = world->objects;
         others[static_cast<usize>(from - world->objects.begin())].hidden = true;
-        const auto solid_tiles_3 = rct3::park::scenery_room(others, &world->models, &world->grid, fit_rules(world));
-        if (!fits(world, &action->to, others, &solid_tiles_3))
+        const auto room = rct3::park::scenery_room(others, &world->models, &world->grid, fit_rules(world));
+        if (!fits(world, &action->to, others, &room))
             return std::unexpected(Refusal::Forbidden);
         return Checked { };
     }

@@ -77,8 +77,8 @@ TEST_CASE("faint detail is stretched to the same relief as strong detail")
 {
     const auto rgba_image = ridge(100, 8);
     const RgbaImage faint = relief_map(&rgba_image);
-    const auto rgba_image_2 = ridge(60, 120);
-    const RgbaImage strong = relief_map(&rgba_image_2);
+    const auto ridge_heights = ridge(60, 120);
+    const RgbaImage strong = relief_map(&ridge_heights);
     for (u32 x = 0; x < kSide; ++x)
         CHECK(std::abs(texel(&faint, x, 0, 0) - texel(&strong, x, 0, 0)) <= 2);
 }

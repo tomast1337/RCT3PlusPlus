@@ -124,8 +124,8 @@ namespace
                 const save::model::PlacedObject placed_object { .symbol = symbol, .overlay = "Kit" };
                 models.emplace(rct3::park::object::model_key(&placed_object), m);
             }
-            const save::model::PlacedObject placed_object_2 { .symbol = "swing", .overlay = "Kit" };
-            models.find(rct3::park::object::model_key(&placed_object_2))->second.price = 5'000;
+            const save::model::PlacedObject swing_record { .symbol = "swing", .overlay = "Kit" };
+            models.find(rct3::park::object::model_key(&swing_record))->second.price = 5'000;
             objects.push_back({ .id = kTree, .symbol = "tree", .overlay = "Kit", .owner_ref = kTree });
             const auto whole = [&](rct3::park::BuildKind kind, const char* symbol, i64 price) -> rct3::park::BuildItem& {
                 rct3::park::BuildItem& i = build_items.emplace_back();
@@ -177,8 +177,8 @@ TEST_CASE("a stall set down is a new attraction past every id, built closed, and
 
     SUBCASE("pulled down, it is marked and gives back what it is worth, its building gone")
     {
-        const Action action_2 { DemolishAttraction { .attraction = kTree + 2, .stall = true } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_2));
+        const Action demolish_stall { DemolishAttraction { .attraction = kTree + 2, .stall = true } };
+        REQUIRE(simulation::actions::apply(&p.world, &demolish_stall));
         CHECK(p.rides.stalls[0].base.demolished);
         CHECK(p.objects[1].hidden);
         REQUIRE(p.changed.demolished.size() == 1);
@@ -193,13 +193,13 @@ TEST_CASE("an attraction needs its item, room, and the money")
     Park p;
     const auto place_attraction = Park::at("kiosk", 1);
     CHECK(check(&p.world, &place_attraction).error() == Refusal::Missing);
-    const auto place_attraction_2 = Park::at("booth", 0);
-    CHECK(check(&p.world, &place_attraction_2).error() == Refusal::Forbidden); // The tree stands there
-    const auto place_attraction_3 = Park::at("booth", 3);
-    CHECK(check(&p.world, &place_attraction_3).error() == Refusal::Forbidden); // Not the park's land
+    const auto on_tree = Park::at("booth", 0);
+    CHECK(check(&p.world, &on_tree).error() == Refusal::Forbidden); // The tree stands there
+    const auto off_land = Park::at("booth", 3);
+    CHECK(check(&p.world, &off_land).error() == Refusal::Forbidden); // Not the park's land
     p.state.cash = units::Money { 1'000 };
-    const auto place_attraction_4 = Park::at("booth", 1);
-    CHECK(check(&p.world, &place_attraction_4).error() == Refusal::CannotAfford);
+    const auto too_dear = Park::at("booth", 1);
+    CHECK(check(&p.world, &too_dear).error() == Refusal::CannotAfford);
 }
 
 TEST_CASE("a facility is a special ride; a ride placed whole waits for its doors")
@@ -207,8 +207,8 @@ TEST_CASE("a facility is a special ride; a ride placed whole waits for its doors
     Park p;
     const Action action { Park::at("toilet", 1) };
     REQUIRE(simulation::actions::apply(&p.world, &action));
-    const Action action_2 { Park::at("swing", 2) };
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
+    const Action place_swing { Park::at("swing", 2) };
+    REQUIRE(simulation::actions::apply(&p.world, &place_swing));
     REQUIRE(p.rides.rides.size() == 2);
     CHECK(p.rides.rides[0].kind == save::model::RideKind::Special);
     CHECK(p.rides.rides[0].base.symbol == "toilet:sat");
@@ -230,8 +230,8 @@ TEST_CASE("a facility is a special ride; a ride placed whole waits for its doors
     SUBCASE("pulled down, it gives back from its item's price")
     {
         const units::Money before = *p.state.cash;
-        const Action action_3 { DemolishAttraction { .attraction = swing.base.id } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_3));
+        const Action demolish_swing { DemolishAttraction { .attraction = swing.base.id } };
+        REQUIRE(simulation::actions::apply(&p.world, &demolish_swing));
         CHECK(*p.state.cash == before + rct3::park::demolish_refund(units::Money { 5'000 }, false));
         CHECK(p.changed.demolished[0].back == rct3::park::demolish_refund(units::Money { 5'000 }, false));
     }
@@ -265,8 +265,8 @@ TEST_CASE("a tracked ride begins with no track, past every id, and is built on s
     const SetArmAngles set_arm_angles { .ride = ride.base.id, .piece = 5 };
     CHECK(check(&p.world, &set_arm_angles).error() == Refusal::Missing);
 
-    const Action action_2 { NewTrackStretch { .ride = ride.base.id } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
+    const Action new_stretch { NewTrackStretch { .ride = ride.base.id } };
+    REQUIRE(simulation::actions::apply(&p.world, &new_stretch));
     CHECK(ride.track->segments.size() == 2);
     CHECK(check(&p.world, NewTrackStretch { .ride = kTree }).error() == Refusal::Missing);
 }

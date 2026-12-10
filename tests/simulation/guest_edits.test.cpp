@@ -114,8 +114,8 @@ TEST_CASE("a guest sent home walks out through the gate, with their party")
     r.emplace<ParkGate>(r.create(), ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
     const auto leader = park.guest({ 6, 0 });
     const auto follower = park.guest({ 6, 0 });
-    const auto vector_2 = std::vector<entt::entity> { leader, follower };
-    (void)park.party(&vector_2);
+    const auto members = std::vector<entt::entity> { leader, follower };
+    (void)park.party(&members);
 
     // Asking for the follower sends the party, which the leader leads.
     REQUIRE(send_home(&park.world(), follower));

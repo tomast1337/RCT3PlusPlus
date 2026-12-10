@@ -174,13 +174,13 @@ TEST_CASE("placing scenery adds each item under a new id, paid for apiece at its
         const PlaceScenery place_scenery { .objects = { item("tree", 3, 0) } };
         CHECK(check(&p.world, &place_scenery).error() == Refusal::Forbidden);
         p.sandbox = true;
-        const PlaceScenery place_scenery_2 { .objects = { item("tree", 3, 0) } };
-        CHECK(check(&p.world, &place_scenery_2));
+        const PlaceScenery tree_beside { .objects = { item("tree", 3, 0) } };
+        CHECK(check(&p.world, &tree_beside));
     }
     SUBCASE("an item whose model is not read is refused")
     {
-        const PlaceScenery place_scenery_3 { .objects = { item("bush", 0, 0) } };
-        CHECK(check(&p.world, &place_scenery_3).error() == Refusal::Missing);
+        const PlaceScenery bush { .objects = { item("bush", 0, 0) } };
+        CHECK(check(&p.world, &bush).error() == Refusal::Missing);
     }
 }
 
@@ -195,27 +195,26 @@ TEST_CASE("scenery needs room where it goes")
     SUBCASE("on a path it is refused, unless in a sandbox")
     {
         p.paths.push_back({ .kind = save::model::PathKind::Ground, .col = 1, .row = 0 });
-        const PlaceScenery place_scenery_2 { .objects = { item("tree", 1, 0) } };
-        CHECK(check(&p.world, &place_scenery_2).error() == Refusal::Forbidden);
+        const PlaceScenery tree_taken { .objects = { item("tree", 1, 0) } };
+        CHECK(check(&p.world, &tree_taken).error() == Refusal::Forbidden);
         p.sandbox = true;
-        const PlaceScenery place_scenery_3 { .objects = { item("tree", 1, 0) } };
-        CHECK(check(&p.world, &place_scenery_3));
+        const PlaceScenery tree_free { .objects = { item("tree", 1, 0) } };
+        CHECK(check(&p.world, &tree_free));
     }
     SUBCASE("a path item goes only on a path, and not on a side one has already")
     {
-        const PlaceScenery place_scenery_4 { .objects = { item("bench", 1, 0) } };
-        CHECK(check(&p.world, &place_scenery_4).error() == Refusal::Forbidden);
+        const PlaceScenery bench_taken { .objects = { item("bench", 1, 0) } };
+        CHECK(check(&p.world, &bench_taken).error() == Refusal::Forbidden);
         p.paths.push_back({ .kind = save::model::PathKind::Ground, .col = 1, .row = 0 });
         const Action action { PlaceScenery { .objects = { item("bench", 1, 0) } } };
         REQUIRE(simulation::actions::apply(&p.world, &action));
         CHECK(p.state.cash == units::Money { 99'500 });
-        const PlaceScenery place_scenery_5 { .objects = { item("bench", 1, 0) } };
-        CHECK(check(&p.world, &place_scenery_5).error() == Refusal::Forbidden);
+        CHECK(check(&p.world, &bench_taken).error() == Refusal::Forbidden);
     }
     SUBCASE("a run passes over the items with no room")
     {
-        const Action action_2 { PlaceScenery { .objects = { item("tree", 0, 0), item("tree", 1, 0) } } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_2));
+        const Action two_trees { PlaceScenery { .objects = { item("tree", 0, 0), item("tree", 1, 0) } } };
+        REQUIRE(simulation::actions::apply(&p.world, &two_trees));
         CHECK(p.objects.size() == 3);
         CHECK(p.objects.back().col == 1);
     }
@@ -271,8 +270,8 @@ TEST_CASE("a structure is paid for as one, at its items' prices")
     SUBCASE("refused when the park cannot pay for the whole")
     {
         p.state.cash = units::Money { 2'000 };
-        const PlaceStructure place_structure_2 { .pieces = { item("bench", 1, 0), item("bench", 2, 0), item("bench", 1, 0), item("bench", 2, 0), item("bench", 1, 0) } };
-        CHECK(check(&p.world, &place_structure_2).error() == Refusal::CannotAfford);
+        const PlaceStructure benches { .pieces = { item("bench", 1, 0), item("bench", 2, 0), item("bench", 1, 0), item("bench", 2, 0), item("bench", 1, 0) } };
+        CHECK(check(&p.world, &benches).error() == Refusal::CannotAfford);
     }
 }
 
@@ -305,8 +304,8 @@ TEST_CASE("a moved item needs room where it goes, though not from itself")
     CHECK(check(&p.world, &move_scenery));
     const Action action { PlaceScenery { .objects = { item("tree", 2, 0) } } };
     REQUIRE(simulation::actions::apply(&p.world, &action));
-    const MoveScenery move_scenery_2 { .object = kTree, .to = item("tree", 2, 0) };
-    CHECK(check(&p.world, &move_scenery_2).error() == Refusal::Forbidden);
+    const MoveScenery move_tree { .object = kTree, .to = item("tree", 2, 0) };
+    CHECK(check(&p.world, &move_tree).error() == Refusal::Forbidden);
 }
 
 TEST_CASE("pulling scenery down pays what its item says, passing over what is gone")
@@ -328,8 +327,8 @@ TEST_CASE("pulling scenery down pays what its item says, passing over what is go
 
     SUBCASE("the park's entrance stays, told in a box")
     {
-        const RemoveScenery remove_scenery_2 { .objects = { kEntrance } };
-        const Outcome refused = check(&p.world, &remove_scenery_2);
+        const RemoveScenery remove_entrance { .objects = { kEntrance } };
+        const Outcome refused = check(&p.world, &remove_entrance);
         CHECK(refused.error() == Refusal::Forbidden);
         CHECK(refused.error().told == kParkEntranceStays);
         CHECK(refused.error().shown == Refusal::Shown::Box);
@@ -352,11 +351,11 @@ TEST_CASE("taking back what was just placed gives back its price for each still 
     Park p;
     const Action action { PlaceScenery { .objects = { item("tree", 1, 0), item("tree", 2, 0) } } };
     REQUIRE(simulation::actions::apply(&p.world, &action));
-    const Action action_2 { RemoveScenery { .objects = { kRideId + 2 } } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
+    const Action remove_part { RemoveScenery { .objects = { kRideId + 2 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &remove_part));
     const units::Money before = *p.state.cash;
-    const Action action_3 { TakeBackScenery { .objects = { kRideId + 1, kRideId + 2 } } };
-    const Outcome done = simulation::actions::apply(&p.world, &action_3);
+    const Action take_back { TakeBackScenery { .objects = { kRideId + 1, kRideId + 2 } } };
+    const Outcome done = simulation::actions::apply(&p.world, &take_back);
     REQUIRE(done);
     CHECK(*p.state.cash == before + units::Money { 1'500 });
     CHECK(p.object(kRideId + 1).hidden);

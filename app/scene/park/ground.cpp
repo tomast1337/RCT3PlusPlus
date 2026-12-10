@@ -359,8 +359,8 @@ namespace rct3::scene::park
             rct3::park::TerrainMesh mesh = profiling::section("Terrain", [&] { return rct3::park::terrain_mesh(&scene->grid, &f.water, hollows, area); });
             std::vector<rct3::park::GroundOpening> inside;
             std::ranges::copy_if(hollows, std::back_inserter(inside), [&](const rct3::park::GroundOpening& h) { return area.contains(h.col, h.row); });
-            const auto terrain_mesh_2 = rct3::park::path::tunnel_lining(inside, &scene->grid);
-            rct3::park::add_ground(&mesh, &terrain_mesh_2);
+            const auto lining = rct3::park::path::tunnel_lining(inside, &scene->grid);
+            rct3::park::add_ground(&mesh, &lining);
             profiling::section("PathMesh", [&] {
                 const auto path_mesh = rct3::park::ground::ground_path_mesh(&paths, &scene->grid, area);
                 rct3::park::add_ground(&mesh, &path_mesh);

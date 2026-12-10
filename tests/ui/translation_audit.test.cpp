@@ -55,8 +55,8 @@ TEST_CASE("every key our code names is in the English files, and each of our key
 {
     const auto english = load_translation(kOwnBaseLanguage);
     REQUIRE_MESSAGE(english, english.error());
-    const std::filesystem::path path_2 = ".";
-    const CodeKeys code = scan_code(&path_2);
+    const std::filesystem::path here = ".";
+    const CodeKeys code = scan_code(&here);
     REQUIRE_MESSAGE(!code.literals.empty(), "no sources: the tests run from the repository root");
     for (const auto& [key, place] : missing_keys(&code, &*english))
         FAIL_CHECK(key << " (" << place.file << ":" << place.line << ") is in no file under assets/lang");

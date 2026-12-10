@@ -125,21 +125,18 @@ TEST_CASE("the box fits the wrapped text and stays in the view")
     Tooltip t;
     const auto tooltip_style = style();
     t.update(&w, { 20, 30 }, false, units::Seconds { }, &tooltip_style);
-    const auto tooltip_style_2 = style();
-    t.update(&w, { 20, 30 }, false, units::Seconds { 1 }, &tooltip_style_2);
+    const auto tip_style = style();
+    t.update(&w, { 20, 30 }, false, units::Seconds { 1 }, &tip_style);
     REQUIRE(t.shown());
 
     // "abc defg" is 80 wide: it wraps to "abc" and "defg" (40) under a 50 limit.
-    const auto tooltip_style_3 = style();
-    const Rect r = t.box(&tooltip_style_3, &fonts, { 0, 0, 200, 200 });
+    const Rect r = t.box(&tip_style, &fonts, { 0, 0, 200, 200 });
     CHECK(r == Rect { 20, 40, 20 + 40 + 6, 40 + 40 + 8 });
-    const auto tooltip_style_4 = style();
-    const Rect corner = t.box(&tooltip_style_4, &fonts, { 0, 0, 50, 60 });
+    const Rect corner = t.box(&tip_style, &fonts, { 0, 0, 50, 60 });
     CHECK(corner.x1 == 50);
     CHECK(corner.y1 == 60);
     const FontSet font_set;
-    const auto tooltip_style_5 = style();
-    CHECK(t.box(&tooltip_style_5, &font_set, { 0, 0, 200, 200 }).empty());
+    CHECK(t.box(&tip_style, &font_set, { 0, 0, 200, 200 }).empty());
 }
 
 TEST_CASE("the desktop draws the tooltip over the tree")

@@ -217,8 +217,8 @@ TEST_CASE("quads and shapes keep painter's order in separate batches")
     CHECK(list.batches()[2].kind == BatchKind::Quads);
     // A shape too small to see, or one cut away, adds nothing.
     list.clear();
-    const Shape shape_2;
-    list.shape(&shape_2);
+    const Shape empty_shape;
+    list.shape(&empty_shape);
     CHECK(list.batches().empty());
     CHECK(list.shape_vertices().empty());
 }

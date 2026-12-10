@@ -286,8 +286,8 @@ namespace rct3::simulation::actions
                 const save::model::TrackPiece* start = segments[s].closed || segments[s].piece_count == 0 ? nullptr : &track.pieces.at(segments[s].first_piece);
                 const auto start_shape = start != nullptr ? rct3::park::track::shape_named(&*c, start->symbol) : std::nullopt;
                 const save::model::PlacedObject* start_object = start != nullptr ? object_of(world, start->scenery) : nullptr;
-                const auto track_tip_3 = rct3::park::track::start_of(start_object, &*start_shape, start->reversed, &world->grid);
-                if (start_shape && start_object != nullptr && start_shape->record.side == shape.record.side && meets(&next, &track_tip_3))
+                const auto start_tip = rct3::park::track::start_of(start_object, &*start_shape, start->reversed, &world->grid);
+                if (start_shape && start_object != nullptr && start_shape->record.side == shape.record.side && meets(&next, &start_tip))
                 {
                     rct3::park::track::join_stretch(&track, s);
                     break;
@@ -352,8 +352,8 @@ namespace rct3::simulation::actions
                 continue;
             // shortcut: the open end being built on counts as the track's end, which only the aquarium's platforms
             // show; upgrade by leaving that end open while the construction panel is on it.
-            const rct3::park::ride::PlatformPlace platform_place_2 { .station_before = i > 0 ? station(i - 1) : ride.track->circuit && station(pieces.size() - 1), .station_after = i + 1 < pieces.size() ? station(i + 1) : ride.track->circuit && station(0), .track_before = i > 0 || ride.track->circuit, .track_after = i + 1 < pieces.size() || ride.track->circuit };
-            const rct3::park::ride::PlatformPlace place = platform_place(&*shape, &platform_place_2);
+            const rct3::park::ride::PlatformPlace beside { .station_before = i > 0 ? station(i - 1) : ride.track->circuit && station(pieces.size() - 1), .station_after = i + 1 < pieces.size() ? station(i + 1) : ride.track->circuit && station(0), .track_before = i > 0 || ride.track->circuit, .track_after = i + 1 < pieces.size() || ride.track->circuit };
+            const rct3::park::ride::PlatformPlace place = platform_place(&*shape, &beside);
             const auto name = rct3::park::ride::platform_symbol(ride.platform_type, &pieces[i], &place, doors, names->second);
             if (!name)
             {

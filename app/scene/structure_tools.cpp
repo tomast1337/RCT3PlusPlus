@@ -146,8 +146,8 @@ namespace rct3::scene
         t.tool = StructureTools::Tool::Place;
         t.structure = std::move(read);
         t.turn = { };
-        const auto delete_area_panel_style_2 = skins::structure_place_panel_style();
-        auto& panel = scene->desktop->root().add<ui::screens::build::DeleteAreaPanel>(std::string(kPlaceName), &delete_area_panel_style_2, &*assets->strings);
+        const auto panel_style = skins::structure_place_panel_style();
+        auto& panel = scene->desktop->root().add<ui::screens::build::DeleteAreaPanel>(std::string(kPlaceName), &panel_style, &*assets->strings);
         panel.set_marked(true);
         logging::logger("park").info("structures: placing {} ({} items)", t.structure->name, t.structure->pieces.size());
         return true;

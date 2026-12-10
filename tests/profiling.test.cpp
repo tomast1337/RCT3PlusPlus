@@ -46,8 +46,8 @@ TEST_CASE("profiler: nested lambda sections build slash separated paths")
     REQUIRE(all.size() == 2);
     const auto text = std::string("[Test] Render");
     CHECK(find(&all, &text) != nullptr);
-    const auto text_2 = std::string("[Test] Render/Entities");
-    const auto* entities = find(&all, &text_2);
+    const auto entities_name = std::string("[Test] Render/Entities");
+    const auto* entities = find(&all, &entities_name);
     REQUIRE(entities != nullptr);
     CHECK(entities->last >= 0.0);
 }
@@ -61,10 +61,10 @@ TEST_CASE("profiler: scope ends when the body throws")
     const auto all = prof::stats();
     const auto text = std::string("[Test] Load");
     CHECK(find(&all, &text) != nullptr);
-    const auto text_2 = std::string("[Test] After");
-    CHECK(find(&all, &text_2) != nullptr);
-    const auto text_3 = std::string("[Test] Load/After");
-    CHECK(find(&all, &text_3) == nullptr);
+    const auto after_name = std::string("[Test] After");
+    CHECK(find(&all, &after_name) != nullptr);
+    const auto after_load_name = std::string("[Test] Load/After");
+    CHECK(find(&all, &after_load_name) == nullptr);
 }
 
 TEST_CASE("profiler: unregistered thread and disabled profiler record nothing")
@@ -134,8 +134,8 @@ TEST_CASE("profiler: period maximum rolls after one second")
     CHECK(spike->period_max == 9.0);
     prof::update(1.0); // rolls again: previous = 2
     const auto again = prof::stats();
-    const auto text_2 = std::string("[Test] Spike");
-    CHECK(find(&again, &text_2)->period_max == 2.0);
+    const auto spike_name = std::string("[Test] Spike");
+    CHECK(find(&again, &spike_name)->period_max == 2.0);
 }
 
 TEST_CASE("profiler: tsv snapshot has a header and one row per scope")

@@ -91,8 +91,8 @@ TEST_CASE("a route over flat ground lies on the ground, short and with one turn"
     for (usize i = 2; i < route->size(); ++i)
         turns += (*route)[i].heading != (*route)[i - 1].heading;
     CHECK(turns == 1);
-    const auto footpath_builder_2 = started_at({ 1, 1 });
-    CHECK(route_price(*route, &footpath_builder_2, &g, { }, Money { 1000 }) == Money { 9000 });
+    const auto start = started_at({ 1, 1 });
+    CHECK(route_price(*route, &start, &g, { }, Money { 1000 }) == Money { 9000 });
 }
 
 TEST_CASE("a route goes round land the park does not own")
@@ -121,8 +121,8 @@ TEST_CASE("across a ridge a route climbs over it, or cuts through when cutting i
     CHECK(std::ranges::none_of(*over, [](const RouteStep& s) { return s.piece.cut; }));
     CHECK(over->back().piece.ground);
 
-    const auto footpath_builder_2 = started_at({ 1, 1 }, true);
-    const auto through = find_route(&footpath_builder_2, { 10, 1 }, &g, { }, Money { 1000 });
+    const auto start = started_at({ 1, 1 }, true);
+    const auto through = find_route(&start, { 10, 1 }, &g, { }, Money { 1000 });
     REQUIRE(through);
     CHECK(joined(*through));
     CHECK(std::ranges::any_of(*through, [](const RouteStep& s) { return s.piece.cut; }));
@@ -163,8 +163,8 @@ TEST_CASE("a route to a raised path ends on it, not on the ground under it")
     CHECK_FALSE(route->back().piece.ground);
     CHECK(std::ranges::any_of(*route, [](const RouteStep& s) { return s.slope != PathSlope::Flat; }));
     // Without the height, the ground under it will do.
-    const auto footpath_builder_2 = started_at({ 1, 1 });
-    const auto ground = find_route(&footpath_builder_2, { 7, 1 }, &g, paths, Money { 1000 });
+    const auto start = started_at({ 1, 1 });
+    const auto ground = find_route(&start, { 7, 1 }, &g, paths, Money { 1000 });
     REQUIRE(ground);
     CHECK(ground->back().piece.end == 0);
 }
@@ -233,8 +233,8 @@ TEST_CASE("a straight route steps along the line to its goal, where the default 
     CHECK(straight->size() == 13);
     CHECK(straight->back().piece.spot == save::model::Tile { 7, 7 });
     CHECK(std::ranges::all_of(*straight, [&](const RouteStep& s) { return off_diagonal(s) <= 1; }));
-    const auto footpath_builder_2 = started_at({ 1, 1 });
-    const auto corner = find_route(&footpath_builder_2, { 7, 7 }, &g, { }, Money { 1000 });
+    const auto start = started_at({ 1, 1 });
+    const auto corner = find_route(&start, { 7, 7 }, &g, { }, Money { 1000 });
     REQUIRE(corner);
     CHECK(corner->size() == 13);
     CHECK(std::ranges::any_of(*corner, [&](const RouteStep& s) { return off_diagonal(s) >= 3; }));

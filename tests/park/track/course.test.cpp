@@ -307,9 +307,9 @@ TEST_CASE("a piece is as long along the course as the mean of its rails, and car
         s.nodes = { { .position = { 2, 0, z }, .tangent_out = { -4.0f / 3, 0, 0 } }, { .position = { -2, 0, z }, .tangent_in = { 4.0f / 3, 0, 0 } } };
         return s;
     };
-    const auto spline_2 = rail(0.5f, 5.5f);
+    const auto rail_line = rail(0.5f, 5.5f);
     const auto spline = rail(-0.5f, 4.5f);
-    const auto line = park::track::middle_line(&spline, &spline_2);
+    const auto line = park::track::middle_line(&spline, &rail_line);
     REQUIRE(line);
     CHECK(line->length == doctest::Approx(5));
     park::track::PieceShape piece;

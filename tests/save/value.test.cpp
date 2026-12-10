@@ -667,12 +667,12 @@ TEST_CASE("encoding refuses values that do not fit their attributes")
     };
     const auto value = fields(Value::make_integer(1), "n", point(2));
     CHECK(encode_object(&schema->classes[0], &value));
-    const auto value_2 = fields(Value::make_float(1), "n", point(2));
-    CHECK(encode_object(&schema->classes[0], &value_2).error() == Error::ValueMismatch);
-    const auto value_3 = fields(Value::make_integer(1), "m", point(2));
-    CHECK(encode_object(&schema->classes[0], &value_3).error() == Error::ValueMismatch);
-    const auto value_4 = fields(Value::make_integer(1), "n", point(1));
-    CHECK(encode_object(&schema->classes[0], &value_4).error() == Error::ValueMismatch);
-    const auto value_5 = Value::make_integer(1);
-    CHECK(encode_object(&schema->classes[0], &value_5).error() == Error::ValueMismatch);
+    const auto float_field = fields(Value::make_float(1), "n", point(2));
+    CHECK(encode_object(&schema->classes[0], &float_field).error() == Error::ValueMismatch);
+    const auto wrong_name = fields(Value::make_integer(1), "m", point(2));
+    CHECK(encode_object(&schema->classes[0], &wrong_name).error() == Error::ValueMismatch);
+    const auto wrong_point = fields(Value::make_integer(1), "n", point(1));
+    CHECK(encode_object(&schema->classes[0], &wrong_point).error() == Error::ValueMismatch);
+    const auto bare_integer = Value::make_integer(1);
+    CHECK(encode_object(&schema->classes[0], &bare_integer).error() == Error::ValueMismatch);
 }

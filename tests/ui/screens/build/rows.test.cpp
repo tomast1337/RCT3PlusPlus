@@ -106,8 +106,8 @@ TEST_CASE("rows are the items of one list the park offers, in name order, sets u
     CHECK(rows[2].size == u"1 x 2");
     CHECK(rows[2].badge == "ObjectSelectionWindow_AOPBadge_1");
 
-    const BuildOffer build_offer_2;
-    const auto all = picker_rows(BuildList::Props, items, &build_offer_2, &strings, &kCoins);
+    const BuildOffer no_offer;
+    const auto all = picker_rows(BuildList::Props, items, &no_offer, &strings, &kCoins);
     CHECK(all.size() == 4); // peach too, when the park says nothing
 }
 

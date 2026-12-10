@@ -93,10 +93,9 @@ TEST_CASE("the goals on money read last month's ledger: ride tickets, and shop a
     const simulation::ParkFigures f { .last_month = { .food_drink_sales = -900, .food_drink_stock = 300, .park_entrance_tickets = -5000, .ride_tickets = -1200, .shop_sales = -100, .shop_stock = 60 } };
     const auto condition = goal(0, save::model::ConditionKind::RideIncome, 1000);
     CHECK(simulation::read_goal(&condition, &f).now == 1200);
-    const auto condition_2 = goal(0, save::model::ConditionKind::ShopProfit, 1000);
-    CHECK(simulation::read_goal(&condition_2, &f).now == 640);
-    const auto condition_3 = goal(0, save::model::ConditionKind::ShopProfit, 1000);
-    CHECK_FALSE(simulation::read_goal(&condition_3, &f).met);
+    const auto shop_profit = goal(0, save::model::ConditionKind::ShopProfit, 1000);
+    CHECK(simulation::read_goal(&shop_profit, &f).now == 640);
+    CHECK_FALSE(simulation::read_goal(&shop_profit, &f).met);
 }
 
 TEST_CASE("prizes pay out, their cash booked as prize money")
@@ -231,13 +230,13 @@ TEST_CASE("a goal reads where the park stands on it and whether that meets it")
     const simulation::GoalReading guests = simulation::read_goal(&condition, &f);
     CHECK(guests.now == 250);
     CHECK(guests.met);
-    const auto condition_2 = goal(0, save::model::ConditionKind::AnimalHealth, 50);
-    CHECK_FALSE(simulation::read_goal(&condition_2, &f).met);
+    const auto animal_health = goal(0, save::model::ConditionKind::AnimalHealth, 50);
+    CHECK_FALSE(simulation::read_goal(&animal_health, &f).met);
     save::model::Condition dung = goal(0, save::model::ConditionKind::Dung, 30);
     dung.greater_than = false; // At most
     CHECK(simulation::read_goal(&dung, &f).met);
-    const save::model::Condition condition_3 { .kind = save::model::ConditionKind::RepayLoan };
-    const simulation::GoalReading loan = simulation::read_goal(&condition_3, &f);
+    const save::model::Condition repay_loan { .kind = save::model::ConditionKind::RepayLoan };
+    const simulation::GoalReading loan = simulation::read_goal(&repay_loan, &f);
     CHECK(loan.now == 500);
     CHECK_FALSE(loan.met);
     CHECK(simulation::judged(save::model::ConditionKind::AnimalHealth));
@@ -252,13 +251,13 @@ TEST_CASE("pool goals read the busiest clean pool and last month's pool tickets,
     const simulation::GoalReading swimmers = simulation::read_goal(&condition, &f);
     CHECK(swimmers.now == 40);
     CHECK(swimmers.met);
-    const auto condition_2 = goal(0, save::model::ConditionKind::PoolIncome, 800);
-    CHECK(simulation::read_goal(&condition_2, &f).met);
-    const auto condition_3 = goal(0, save::model::ConditionKind::PoolIncome, 801);
-    CHECK_FALSE(simulation::read_goal(&condition_3, &f).met);
+    const auto pool_income = goal(0, save::model::ConditionKind::PoolIncome, 800);
+    CHECK(simulation::read_goal(&pool_income, &f).met);
+    const auto pool_income_above = goal(0, save::model::ConditionKind::PoolIncome, 801);
+    CHECK_FALSE(simulation::read_goal(&pool_income_above, &f).met);
     const simulation::ParkFigures park_figures;
-    const auto condition_4 = goal(0, save::model::ConditionKind::PoolIncome, 1);
-    CHECK(simulation::read_goal(&condition_4, &park_figures).now == 0); // No pool before a month has ended
+    const auto any_pool_income = goal(0, save::model::ConditionKind::PoolIncome, 1);
+    CHECK(simulation::read_goal(&any_pool_income, &park_figures).now == 0); // No pool before a month has ended
     save::model::Condition flowers = goal(0, save::model::ConditionKind::SceneryItems, 100);
     flowers.classification = 2;
     CHECK(simulation::read_goal(&flowers, &f).now == 120);

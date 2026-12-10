@@ -50,36 +50,26 @@ TEST_CASE("with every shape each kind takes its best one")
 {
     const auto standard_cursor_set = everything();
     CHECK(resolve_cursor(CursorKind::Arrow, &standard_cursor_set) == StandardCursor::Arrow);
-    const auto standard_cursor_set_2 = everything();
-    CHECK(resolve_cursor(CursorKind::Hand, &standard_cursor_set_2) == StandardCursor::PointingHand);
-    const auto standard_cursor_set_3 = everything();
-    CHECK(resolve_cursor(CursorKind::Text, &standard_cursor_set_3) == StandardCursor::IBeam);
-    const auto standard_cursor_set_4 = everything();
-    CHECK(resolve_cursor(CursorKind::NotAllowed, &standard_cursor_set_4) == StandardCursor::NotAllowed);
-    const auto standard_cursor_set_5 = everything();
-    CHECK(resolve_cursor(CursorKind::Move, &standard_cursor_set_5) == StandardCursor::ResizeAll);
-    const auto standard_cursor_set_6 = everything();
-    CHECK(resolve_cursor(CursorKind::ResizeHorizontal, &standard_cursor_set_6) == StandardCursor::ResizeEW);
-    const auto standard_cursor_set_7 = everything();
-    CHECK(resolve_cursor(CursorKind::ResizeVertical, &standard_cursor_set_7) == StandardCursor::ResizeNS);
-    const auto standard_cursor_set_8 = everything();
-    CHECK(resolve_cursor(CursorKind::ResizeDiagonalDown, &standard_cursor_set_8) == StandardCursor::ResizeNWSE);
-    const auto standard_cursor_set_9 = everything();
-    CHECK(resolve_cursor(CursorKind::ResizeDiagonalUp, &standard_cursor_set_9) == StandardCursor::ResizeNESW);
-    const auto standard_cursor_set_10 = everything();
-    CHECK(resolve_cursor(CursorKind::Grabbing, &standard_cursor_set_10) == StandardCursor::ResizeAll);
-    const auto standard_cursor_set_11 = everything();
-    CHECK(resolve_cursor(CursorKind::Hidden, &standard_cursor_set_11) == StandardCursor::Hidden);
+    const auto cursors = everything();
+    CHECK(resolve_cursor(CursorKind::Hand, &cursors) == StandardCursor::PointingHand);
+    CHECK(resolve_cursor(CursorKind::Text, &cursors) == StandardCursor::IBeam);
+    CHECK(resolve_cursor(CursorKind::NotAllowed, &cursors) == StandardCursor::NotAllowed);
+    CHECK(resolve_cursor(CursorKind::Move, &cursors) == StandardCursor::ResizeAll);
+    CHECK(resolve_cursor(CursorKind::ResizeHorizontal, &cursors) == StandardCursor::ResizeEW);
+    CHECK(resolve_cursor(CursorKind::ResizeVertical, &cursors) == StandardCursor::ResizeNS);
+    CHECK(resolve_cursor(CursorKind::ResizeDiagonalDown, &cursors) == StandardCursor::ResizeNWSE);
+    CHECK(resolve_cursor(CursorKind::ResizeDiagonalUp, &cursors) == StandardCursor::ResizeNESW);
+    CHECK(resolve_cursor(CursorKind::Grabbing, &cursors) == StandardCursor::ResizeAll);
+    CHECK(resolve_cursor(CursorKind::Hidden, &cursors) == StandardCursor::Hidden);
 }
 
 TEST_CASE("kinds without a shape of their own fall back to the closest one")
 {
     const auto standard_cursor_set = everything();
     CHECK(resolve_cursor(CursorKind::Grab, &standard_cursor_set) == StandardCursor::PointingHand);
-    const auto standard_cursor_set_2 = everything();
-    CHECK(resolve_cursor(CursorKind::ZoomIn, &standard_cursor_set_2) == StandardCursor::Crosshair);
-    const auto standard_cursor_set_3 = everything();
-    CHECK(resolve_cursor(CursorKind::ZoomOut, &standard_cursor_set_3) == StandardCursor::Crosshair);
+    const auto cursors = everything();
+    CHECK(resolve_cursor(CursorKind::ZoomIn, &cursors) == StandardCursor::Crosshair);
+    CHECK(resolve_cursor(CursorKind::ZoomOut, &cursors) == StandardCursor::Crosshair);
 }
 
 TEST_CASE("a backend with only the older shapes falls back further")

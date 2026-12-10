@@ -90,8 +90,8 @@ TEST_CASE("objects are placed and batched by blending, then picture")
 
 TEST_CASE("a model is kept by its overlay and symbol")
 {
-    const auto placed_object_2 = placed_object("Tree", 0);
-    CHECK(model_key(&placed_object_2) == "Things/Things|Tree");
+    const auto tree = placed_object("Tree", 0);
+    CHECK(model_key(&tree) == "Things/Things|Tree");
     // Found by its parts as by the joined key, among keys that share its start or sort right beside it.
     ObjectModels models;
     for (const char* key : { "Things/Things|Tre", "Things/Things|Tree", "Things/Things|Tree2", "Things/Things|Tref", "Things/Thing|Tree", "Things/Things0|Tree" })
@@ -217,14 +217,12 @@ TEST_CASE("objects are drawn at the level their distance calls for")
     CHECK(object_levels(objects, &models, anchors, { 2, 0, 102 }) == ObjectLevels { 2, kNotDrawn, kNotDrawn });
     CHECK(object_levels(objects, &models, anchors, { 2, 0, 502 }) == ObjectLevels { kNotDrawn, kNotDrawn, kNotDrawn });
 
-    const auto terrain_grid_2 = flat();
-    const ObjectMesh coarse = object_mesh(objects, &models, &terrain_grid_2, ObjectLevels { 1, kNotDrawn, kNotDrawn });
+    const auto grid = flat();
+    const ObjectMesh coarse = object_mesh(objects, &models, &grid, ObjectLevels { 1, kNotDrawn, kNotDrawn });
     REQUIRE(coarse.batches.size() == 1);
     CHECK(coarse.batches[0].texture == "coarse");
-    const auto terrain_grid_3 = flat();
-    CHECK(object_mesh(objects, &models, &terrain_grid_3, ObjectLevels { 2, kNotDrawn, kNotDrawn }).indices.empty());
-    const auto terrain_grid_4 = flat();
-    CHECK(object_mesh(objects, &models, &terrain_grid_4).batches[0].texture == "fine");
+    CHECK(object_mesh(objects, &models, &grid, ObjectLevels { 2, kNotDrawn, kNotDrawn }).indices.empty());
+    CHECK(object_mesh(objects, &models, &grid).batches[0].texture == "fine");
 }
 
 TEST_CASE("billboards stand on their anchor facing the viewer")
@@ -346,8 +344,8 @@ TEST_CASE("each vertex of a mesh knows the object it belongs to")
     const auto terrain_grid = flat();
     const ObjectMesh mesh = object_mesh(objects, &models, &terrain_grid);
     CHECK(mesh.owners == std::vector<u32> { 1, 1, 1, 2, 2, 2 });
-    const auto terrain_grid_2 = flat();
-    const std::vector<glm::vec3> anchors = object_anchors(objects, &models, &terrain_grid_2);
+    const auto grid = flat();
+    const std::vector<glm::vec3> anchors = object_anchors(objects, &models, &grid);
     CHECK(gather_billboards(objects, &models, anchors, ObjectLevels { kNotDrawn, kNotDrawn, 2 }).mesh.owners == std::vector<u32> { 2, 2, 2, 2 });
 }
 

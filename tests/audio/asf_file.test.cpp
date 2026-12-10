@@ -98,29 +98,29 @@ TEST_CASE("media objects are put together and split into blocks")
     const AsfPayload asf_payload { 2, 9, 0, 6, all };
     blocks.add(&asf_payload); // Another stream
     CHECK(blocks.empty());
-    const AsfPayload asf_payload_2 { 1, 4, 3, 6, all.subspan(3) };
-    blocks.add(&asf_payload_2); // The middle of an object whose start was missed
+    const AsfPayload missed_start { 1, 4, 3, 6, all.subspan(3) };
+    blocks.add(&missed_start); // The middle of an object whose start was missed
     CHECK(blocks.empty());
-    const AsfPayload asf_payload_3 { 1, 5, 0, 6, all.first(4) };
-    blocks.add(&asf_payload_3);
+    const AsfPayload whole_first { 1, 5, 0, 6, all.first(4) };
+    blocks.add(&whole_first);
     CHECK(blocks.empty());
-    const AsfPayload asf_payload_4 { 1, 5, 4, 6, all.subspan(4) };
-    blocks.add(&asf_payload_4);
+    const AsfPayload whole_rest { 1, 5, 4, 6, all.subspan(4) };
+    blocks.add(&whole_rest);
     REQUIRE_FALSE(blocks.empty());
     CHECK(blocks.take() == bytes({ 1, 2, 3 }));
     CHECK(blocks.take() == bytes({ 4, 5, 6 }));
     CHECK(blocks.empty());
 
-    const AsfPayload asf_payload_5 { 1, 6, 0, 6, all.first(2) };
-    blocks.add(&asf_payload_5);
-    const AsfPayload asf_payload_6 { 1, 6, 3, 6, all.subspan(3) };
-    blocks.add(&asf_payload_6); // A piece missing: the object is lost
+    const AsfPayload gapped_first { 1, 6, 0, 6, all.first(2) };
+    blocks.add(&gapped_first);
+    const AsfPayload gapped_rest { 1, 6, 3, 6, all.subspan(3) };
+    blocks.add(&gapped_rest); // A piece missing: the object is lost
     CHECK(blocks.empty());
 
-    const AsfPayload asf_payload_7 { 1, 7, 0, 0xFFFFFFFFu, all };
-    const AsfPayload asf_payload_8 { 1, 7, 6, 0xFFFFFFFFu, all };
-    blocks.add(&asf_payload_7); // Claims more than an audio object can be: not held
-    blocks.add(&asf_payload_8);
+    const AsfPayload huge_first { 1, 7, 0, 0xFFFFFFFFu, all };
+    const AsfPayload huge_rest { 1, 7, 6, 0xFFFFFFFFu, all };
+    blocks.add(&huge_first); // Claims more than an audio object can be: not held
+    blocks.add(&huge_rest);
     CHECK(blocks.empty());
 }
 

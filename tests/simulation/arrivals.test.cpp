@@ -49,17 +49,17 @@ TEST_CASE("a well rated park with room draws more guests; a full or overpriced o
     CHECK(drawn(&plain, 0, 100, units::Money { 0 }) == doctest::Approx(1));
     const Draw draw { .rating = 0.9f };
     CHECK(drawn(&draw, 0, 100, units::Money { 0 }) > 1);
-    const Draw draw_3 { .rating = 0.4f };
-    const Draw draw_2 { .rating = 0.2f };
-    CHECK(drawn(&draw_2, 0, 100, units::Money { 0 }) < drawn(&draw_3, 0, 100, units::Money { 0 }));
-    CHECK(drawn(&draw_2, 0, 100, units::Money { 0 }) > 0); // A few still come to a park nobody rates
+    const Draw better_rated { .rating = 0.4f };
+    const Draw rated { .rating = 0.2f };
+    CHECK(drawn(&rated, 0, 100, units::Money { 0 }) < drawn(&better_rated, 0, 100, units::Money { 0 }));
+    CHECK(drawn(&rated, 0, 100, units::Money { 0 }) > 0); // A few still come to a park nobody rates
     CHECK(drawn(&plain, 100, 100, units::Money { 0 }) < 1);
-    const Draw draw_5 { .entrance_fee = units::Money { 1000 } };
-    const f64 fair = drawn(&draw_5, 0, 100, units::Money { 1000 });
-    const Draw draw_6 { .entrance_fee = units::Money { 1500 } };
-    CHECK(drawn(&draw_6, 0, 100, units::Money { 1000 }) < fair);
-    const Draw draw_7 { .entrance_fee = units::Money { 2500 } };
-    CHECK(drawn(&draw_7, 0, 100, units::Money { 1000 }) < drawn(&draw_6, 0, 100, units::Money { 1000 }));
+    const Draw fair_fee { .entrance_fee = units::Money { 1000 } };
+    const f64 fair = drawn(&fair_fee, 0, 100, units::Money { 1000 });
+    const Draw dear_fee { .entrance_fee = units::Money { 1500 } };
+    CHECK(drawn(&dear_fee, 0, 100, units::Money { 1000 }) < fair);
+    const Draw dearer_fee { .entrance_fee = units::Money { 2500 } };
+    CHECK(drawn(&dearer_fee, 0, 100, units::Money { 1000 }) < drawn(&dear_fee, 0, 100, units::Money { 1000 }));
 }
 
 TEST_CASE("a park with room for many guests draws them in faster")

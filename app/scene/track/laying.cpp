@@ -514,8 +514,8 @@ namespace rct3::scene::track
             if (piece)
                 b->ghost_cost += i < pieces ? piece_price(scene, *b->ride, &*piece, &shown[i]) : units::Money { piece->record.cost };
         }
-        const auto solid_tiles_2 = taken_room(scene, b);
-        const auto refused = rct3::park::path::first_refused(shown, &scene->models, &solid_tiles_2, scene->footpaths.paths, &scene->grid);
+        const auto taken = taken_room(scene, b);
+        const auto refused = rct3::park::path::first_refused(shown, &scene->models, &taken, scene->footpaths.paths, &scene->grid);
         // shortcut: the ground a ghost would cut is cut only once it is built, upgrade to show the cut under the
         // ghost if pieces into hills are hard to see.
         b->in_ground = whole && !refused && cut_refused(scene, std::span(shown).first(pieces));
@@ -562,8 +562,8 @@ namespace rct3::scene::track
             // track is built back from it.
             const std::optional<usize> before = around ? std::optional(around->before) : starting ? std::nullopt : std::optional(b->backward ? 0 : ride.track->pieces.size() - 1);
             const std::optional<usize> after = around ? std::optional(around->after) : std::nullopt;
-            const rct3::park::ride::PlatformPlace platform_place_2 { .station_before = before && station(*before), .station_after = after && station(*after), .track_before = before.has_value(), .track_after = after.has_value() };
-            const rct3::park::ride::PlatformPlace place = platform_place(&shape, &platform_place_2);
+            const rct3::park::ride::PlatformPlace beside { .station_before = before && station(*before), .station_after = after && station(*after), .track_before = before.has_value(), .track_after = after.has_value() };
+            const rct3::park::ride::PlatformPlace place = platform_place(&shape, &beside);
             const save::model::TrackPiece laid { .tile_x = o.col, .tile_z = o.row, .height = o.base_height.value_or(0), .direction = static_cast<u8>(o.rotation) };
             if (const auto name = rct3::park::ride::platform_symbol(ride.platform_type, &laid, &place, kit->doors, kit->names))
             {
@@ -787,8 +787,8 @@ namespace rct3::scene::track
             // shortcut: the way found may cross itself, as only what stands already is in its way; keep the pieces
             // laid in thought in its way too if a found way does.
             const rct3::park::track::TrackRules rules = b->ride->value < scene->track_rules.size() ? scene->track_rules[b->ride->value] : rct3::park::track::TrackRules { };
-            const auto track_tip_2 = rct3::park::track::start_of(&scene->objects[object->second.value], &*shape, first.reversed, &scene->grid);
-            b->completing = rct3::park::track::start_completion(c->pieces, &*b->tip, *last, &track_tip_2, start, &scene->grid, [scene, b, assets, c, rules, taken = taken_room(scene, b)](save::model::PlacedObject o) {
+            const auto start_tip = rct3::park::track::start_of(&scene->objects[object->second.value], &*shape, first.reversed, &scene->grid);
+            b->completing = rct3::park::track::start_completion(c->pieces, &*b->tip, *last, &start_tip, start, &scene->grid, [scene, b, assets, c, rules, taken = taken_room(scene, b)](save::model::PlacedObject o) {
                 o.overlay = b->overlay;
                 const bool listed = std::ranges::any_of(c->pieces, [&](const rct3::park::track::PieceShape& p) { return p.record.item == o.symbol && rct3::park::track::lists_piece(&rules, p.record.name); });
                 return listed && !off_water(scene, b, assets, o) && !clashes(scene, &taken, &o);

@@ -43,11 +43,11 @@ TEST_CASE("a dragged item fills the area spanned, the first where the drag began
     for (const save::model::Tile t : std::vector<save::model::Tile> { { 1, 3 }, { 2, 4 }, { 3, 4 } })
         CHECK(std::ranges::contains(tiles(items), t));
     CHECK(std::ranges::all_of(items, [](const save::model::PlacedObject& o) { return o.rotation == 1 && o.quadrant == 2; }));
-    const auto placed_object_2 = at(2, 2);
-    CHECK(dragged_items(&placed_object_2, { 2, 2 }, object::Positioning::Tile).size() == 1);
+    const auto start = at(2, 2);
+    CHECK(dragged_items(&start, { 2, 2 }, object::Positioning::Tile).size() == 1);
     // An item two tiles wide is set down two tiles apart, short of a tile it would only half cover.
-    const auto placed_object_3 = at(0, 0);
-    CHECK(tiles(dragged_items(&placed_object_3, { 4, 0 }, object::Positioning::Tile, { 2, 1 })) == std::vector<save::model::Tile> { { 0, 0 }, { 2, 0 }, { 4, 0 } });
+    const auto corner_start = at(0, 0);
+    CHECK(tiles(dragged_items(&corner_start, { 4, 0 }, object::Positioning::Tile, { 2, 1 })) == std::vector<save::model::Tile> { { 0, 0 }, { 2, 0 }, { 4, 0 } });
 }
 
 TEST_CASE("a dragged wall runs along the edge it stands on, whichever way the pointer strays")
@@ -56,8 +56,8 @@ TEST_CASE("a dragged wall runs along the edge it stands on, whichever way the po
     const auto placed_object = at(2, 2, 0);
     const auto down = dragged_items(&placed_object, { 5, 6 }, object::Positioning::Edge);
     CHECK(tiles(down) == std::vector<save::model::Tile> { { 2, 2 }, { 2, 3 }, { 2, 4 }, { 2, 5 }, { 2, 6 } });
-    const auto placed_object_2 = at(2, 2, 1);
-    const auto across = dragged_items(&placed_object_2, { 0, 6 }, object::Positioning::Edge);
+    const auto edge_start = at(2, 2, 1);
+    const auto across = dragged_items(&edge_start, { 0, 6 }, object::Positioning::Edge);
     CHECK(tiles(across) == std::vector<save::model::Tile> { { 2, 2 }, { 1, 2 }, { 0, 2 } });
 }
 

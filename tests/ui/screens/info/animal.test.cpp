@@ -55,8 +55,8 @@ TEST_CASE("an animal's details name it, give its kind and say what it is doing")
     CHECK(page.title == u"Digger");
     CHECK(page.heading == u"Boy Grown");
     const simulation::Animal saved { .species = "wombat", .adult = false, .male = false, .rescued = true };
-    const AnimalFacts animal_facts_2 { .animal = saved, .species_text = "name_wombat" };
-    CHECK(animal_page(AnimalTab::Details, &animal_facts_2, &strings).heading == u"Girl Little (saved)");
+    const AnimalFacts saved_wombat { .animal = saved, .species_text = "name_wombat" };
+    CHECK(animal_page(AnimalTab::Details, &saved_wombat, &strings).heading == u"Girl Little (saved)");
     CHECK(line(&page, "WildAnimal_Species").value == u"Wombat");
     const auto name = std::ranges::find(page.controls, "AnimalName", &InfoControl::name);
     REQUIRE(name != page.controls.end());

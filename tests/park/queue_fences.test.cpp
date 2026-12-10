@@ -104,8 +104,8 @@ TEST_CASE("a level raised queue is fenced at its height; queues without a fence 
 
     save::model::PathTile bare = queue(0, 1, save::model::kSlopeOnGround);
     bare.queue->fence_symbol.clear();
-    const auto terrain_grid_2 = flat_grid();
-    CHECK(queue_fences(std::vector<save::model::PathTile> { bare }, &terrain_grid_2, 0).pieces.empty());
+    const auto flat = flat_grid();
+    CHECK(queue_fences(std::vector<save::model::PathTile> { bare }, &flat, 0).pieces.empty());
 }
 
 TEST_CASE("a ground queue's railing leans with its edge of the ground")
@@ -142,8 +142,8 @@ TEST_CASE("a sloping queue is fenced along its slope, halfway up and leaning wit
     }
 
     // A gentle climb towards +z.
-    const auto terrain_grid_2 = flat_grid();
-    const QueueFences climbing = queue_fences(std::vector<save::model::PathTile> { queue(2, 3, 4) }, &terrain_grid_2, 0);
+    const auto flat = flat_grid();
+    const QueueFences climbing = queue_fences(std::vector<save::model::PathTile> { queue(2, 3, 4) }, &flat, 0);
     REQUIRE(climbing.pieces.size() == 2);
     const save::model::PlacedObject& f = climbing.pieces[0];
     CHECK(f.base_height == 6);
@@ -154,8 +154,7 @@ TEST_CASE("a sloping queue is fenced along its slope, halfway up and leaning wit
     // A line running the other way over the same piece leaves its railings as they were.
     save::model::PathTile reversed = queue(3, 2, 4);
     reversed.direction = 3;
-    const auto terrain_grid_3 = flat_grid();
-    const QueueFences turned = queue_fences(std::vector<save::model::PathTile> { reversed }, &terrain_grid_3, 0);
+    const QueueFences turned = queue_fences(std::vector<save::model::PathTile> { reversed }, &flat, 0);
     REQUIRE(turned.pieces.size() == 2);
     CHECK(turned.pieces[0].base_height == 6);
     CHECK(turned.leans.at(turned.pieces[0].id).y == doctest::Approx(0.25f));

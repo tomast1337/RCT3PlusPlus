@@ -147,12 +147,10 @@ TEST_CASE("a column under track on the ground: deep foot, middles lined up on th
     CHECK(built.pieces.front().force_absolute_height);
     // Models handed in by index stand for those looked up; none handed in means none.
     const std::vector<const object::ObjectModel*> found { &park.models.at(object::model_key(&park.objects[0])) };
-    const auto support_sets_2 = girders();
-    const auto terrain_grid_2 = flat_grid(8, 2);
-    CHECK(stack(support_columns(park.objects, &park.models, { }, &terrain_grid_2, &support_sets_2, 100, { }, std::nullopt, found).pieces, 3, 3) == stack(built.pieces, 3, 3));
-    const auto support_sets_3 = girders();
-    const auto terrain_grid_3 = flat_grid(8, 2);
-    CHECK(support_columns(park.objects, &park.models, { }, &terrain_grid_3, &support_sets_3, 100, { }, std::nullopt, std::vector<const object::ObjectModel*> { nullptr }).pieces.empty());
+    const auto girder_sets = girders();
+    const auto wide_grid = flat_grid(8, 2);
+    CHECK(stack(support_columns(park.objects, &park.models, { }, &wide_grid, &girder_sets, 100, { }, std::nullopt, found).pieces, 3, 3) == stack(built.pieces, 3, 3));
+    CHECK(support_columns(park.objects, &park.models, { }, &wide_grid, &girder_sets, 100, { }, std::nullopt, std::vector<const object::ObjectModel*> { nullptr }).pieces.empty());
 }
 
 TEST_CASE("a column needs room above the ground and no ground path under it")
@@ -183,9 +181,9 @@ TEST_CASE("a raised path or queue piece reaching the ground keeps the column off
     CHECK(support_columns(park.objects, &park.models, std::vector { low }, &terrain_grid, &support_sets, 0).pieces.empty());
     save::model::PathTile high = low;
     high.elevation = save::model::PathElevation { .slope = 0, .quantised_height = 5 };
-    const auto support_sets_2 = girders();
-    const auto terrain_grid_2 = flat_grid(4, 2);
-    CHECK_FALSE(support_columns(park.objects, &park.models, std::vector { high }, &terrain_grid_2, &support_sets_2, 0).pieces.empty());
+    const auto girder_sets = girders();
+    const auto short_grid = flat_grid(4, 2);
+    CHECK_FALSE(support_columns(park.objects, &park.models, std::vector { high }, &short_grid, &girder_sets, 0).pieces.empty());
 }
 
 TEST_CASE("a column stands on track below only when that track or the set allows, a level clear of it")
@@ -308,8 +306,8 @@ TEST_CASE("a column over a raised path, a ride or scenery is left out, unless it
 
     SupportSets anything = girders();
     anything.at(std::string(kGroup)).front().stands_on_anything = true;
-    const auto terrain_grid_2 = flat_grid(8, 0);
-    const BuiltSupports on = support_columns(park.objects, &park.models, { }, &terrain_grid_2, &anything, 0);
+    const auto low_grid = flat_grid(8, 0);
+    const BuiltSupports on = support_columns(park.objects, &park.models, { }, &low_grid, &anything, 0);
     // On the deck's top, with no level kept clear: it is no track.
     CHECK(std::ranges::count(stack(on.pieces, 3, 3), std::pair<std::string, i32> { "Foot", 10 }) == 1);
     CHECK(std::ranges::count(stack(on.pieces, 6, 6), std::pair<std::string, i32> { "Foot", 4 }) == 1);
@@ -327,8 +325,8 @@ TEST_CASE("a column passes by items it is told to, and stands on the ground over
     const save::model::TerrainGrid grid = flat_grid(8, 0);
     const auto support_sets = girders();
     CHECK(stack(support_columns(park.objects, &park.models, { }, &grid, &support_sets, 0).pieces, 3, 3).empty());
-    const auto support_sets_2 = girders();
-    const BuiltSupports passed = support_columns(park.objects, &park.models, { }, &grid, &support_sets_2, 0, { 2 });
+    const auto girder_sets = girders();
+    const BuiltSupports passed = support_columns(park.objects, &park.models, { }, &grid, &girder_sets, 0, { 2 });
     REQUIRE_FALSE(stack(passed.pieces, 3, 3).empty());
     CHECK(stack(passed.pieces, 3, 3).front() == std::pair<std::string, i32> { "DeepFoot", 0 });
     // Over track in a tunnel: on the ground, as on an item.
@@ -379,6 +377,6 @@ TEST_CASE("a placed object that names a support set gets its columns from that s
     const auto terrain_grid = flat_grid(8, 0);
     CHECK(stack(support_columns(park.objects, &park.models, { }, &terrain_grid, &sets, 100).pieces, 3, 3) == Stack { { "Post4", 0 }, { "Post1", 4 }, { "Post1", 5 } });
     park.objects.front().support_set.clear();
-    const auto terrain_grid_2 = flat_grid(8, 0);
-    CHECK(stack(support_columns(park.objects, &park.models, { }, &terrain_grid_2, &sets, 100).pieces, 3, 3).front().first == "DeepFoot");
+    const auto low_grid = flat_grid(8, 0);
+    CHECK(stack(support_columns(park.objects, &park.models, { }, &low_grid, &sets, 100).pieces, 3, 3).front().first == "DeepFoot");
 }

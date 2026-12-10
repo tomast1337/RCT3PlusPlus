@@ -507,9 +507,9 @@ TEST_CASE("uninitialised fill is masked or defaulted")
         return b;
     };
     Bytes testing;
-    const auto bytes_3 = results(12.5f, 0x6EF301u);
-    const auto bytes_2 = results(std::bit_cast<f32>(0xCCCCCCCCu), 0x6EF300u);
-    testing.cat(&bytes_2).cat(&bytes_3);
+    const auto later_results = results(12.5f, 0x6EF301u);
+    const auto stale_results = results(std::bit_cast<f32>(0xCCCCCCCCu), 0x6EF300u);
+    testing.cat(&stale_results).cat(&later_results);
     r.raw("TrackedRideStats", testing);
     const auto schema = ride_schema();
     const auto w = build(&schema, { r });
@@ -653,9 +653,9 @@ TEST_CASE("stations resolve through the holder object and count queue tiles")
         return b;
     };
     Bytes list;
-    const auto bytes_2 = station(kStale, 72);
+    const auto stale_station = station(kStale, 72);
     const auto bytes = station(80, 71);
-    list.put_u32(2).cat(&bytes).cat(&bytes_2);
+    list.put_u32(2).cat(&bytes).cat(&stale_station);
     Obj holder { "RideStations", 70, { } };
     holder.raw("RideStations", Bytes().blob(&list));
     Obj entrance { "TrackedRideInstance", 80, { } }; // any live object works as the placement target

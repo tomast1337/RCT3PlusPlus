@@ -63,8 +63,8 @@ TEST_CASE("referenced overlays that are not indexed are missing")
 {
     AssetIndex index;
     CHECK(index.missing_references().empty());
-    const std::filesystem::path path_2 = "Nowhere/None.common.ovl";
-    CHECK_FALSE(index.add_file(&path_2));
+    const std::filesystem::path missing_file = "Nowhere/None.common.ovl";
+    CHECK_FALSE(index.add_file(&missing_file));
 }
 
 TEST_CASE("a symbol is found whatever its case")

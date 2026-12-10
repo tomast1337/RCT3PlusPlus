@@ -145,21 +145,21 @@ TEST_CASE("pages are written from the attraction's state")
     const auto info_page = attraction_page(AttractionTab::View, &running, &counted, &units);
     CHECK(status_words(&info_page) == u"Open, 3 aboard");
     running.flow->riding = 1;
-    const auto info_page_2 = attraction_page(AttractionTab::View, &running, &counted, &units);
-    CHECK(status_words(&info_page_2) == u"Open, 1 alone");
+    const auto one_alone = attraction_page(AttractionTab::View, &running, &counted, &units);
+    CHECK(status_words(&one_alone) == u"Open, 1 alone");
     // With no one on it, how many queue; with neither, its state alone.
     counted.add("PeopleQueueing0", u"# waiting");
     running.flow = RideFlow { .queued = 4 };
-    const auto info_page_3 = attraction_page(AttractionTab::View, &running, &counted, &units);
-    CHECK(status_words(&info_page_3) == u"Open, 4 waiting");
+    const auto four_waiting = attraction_page(AttractionTab::View, &running, &counted, &units);
+    CHECK(status_words(&four_waiting) == u"Open, 4 waiting");
     running.flow->queued = 0;
-    const auto info_page_4 = attraction_page(AttractionTab::View, &running, &counted, &units);
-    CHECK(status_words(&info_page_4) == u"Open");
+    const auto open_page = attraction_page(AttractionTab::View, &running, &counted, &units);
+    CHECK(status_words(&open_page) == u"Open");
     // Only while it is open.
     ride.base.state = save::model::AttractionState::Closed;
     running.flow->riding = 2;
-    const auto info_page_5 = attraction_page(AttractionTab::View, &running, &counted, &units);
-    CHECK(status_words(&info_page_5) == u"Closed");
+    const auto closed_page = attraction_page(AttractionTab::View, &running, &counted, &units);
+    CHECK(status_words(&closed_page) == u"Closed");
     ride.base.state = save::model::AttractionState::Open;
 
     const InfoPage money = attraction_page(AttractionTab::Finances, &f, &s, &units);

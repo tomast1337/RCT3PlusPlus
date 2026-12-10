@@ -336,8 +336,8 @@ TEST_CASE("pressing gives the focus to the nearest widget that takes it")
     SUBCASE("hiding or disabling it moves it to the nearest parent still in use")
     {
         f.field.enabled = false;
-        const auto keyboard_state_2 = keys({ Key::Up });
-        f.desktop.update(at(0, 0), &keyboard_state_2);
+        const auto up = keys({ Key::Up });
+        f.desktop.update(at(0, 0), &up);
         CHECK(rct3::core::as_pointer(f.desktop.keyboard_focus()) == &f.top);
         CHECK(f.field.seen.empty());
         CHECK(f.top.seen == std::vector { Key::Up });
@@ -347,8 +347,8 @@ TEST_CASE("pressing gives the focus to the nearest widget that takes it")
         f.top.close();
         f.desktop.update(at(0, 0));
         CHECK(!f.desktop.keyboard_focus());
-        const auto keyboard_state_3 = keys({ Key::Up });
-        f.desktop.update(at(0, 0), &keyboard_state_3);
+        const auto up = keys({ Key::Up });
+        f.desktop.update(at(0, 0), &up);
         CHECK(f.back.seen == std::vector { Key::Up });
     }
 }
@@ -383,8 +383,8 @@ TEST_CASE("the focus can be set and cleared from outside")
     f.desktop.update(at(0, 0), &keyboard_state);
     CHECK(f.back.seen == std::vector { Key::Home });
     f.desktop.set_keyboard_focus(nullptr);
-    const auto keyboard_state_2 = keys({ Key::End });
-    f.desktop.update(at(0, 0), &keyboard_state_2);
+    const auto end_key = keys({ Key::End });
+    f.desktop.update(at(0, 0), &end_key);
     CHECK(f.top.seen == std::vector { Key::End });
 }
 
@@ -458,8 +458,8 @@ TEST_CASE("a modal widget shuts out the widgets below it")
         above.placement = top_left(0, 0, 20, 20);
         f.desktop.layout(kView);
         CHECK(rct3::core::as_pointer(f.desktop.hit({ 10, 10 })) == &above);
-        const auto keyboard_state_2 = keys({ Key::Escape });
-        f.desktop.update(at(0, 0), &keyboard_state_2);
+        const auto escape = keys({ Key::Escape });
+        f.desktop.update(at(0, 0), &escape);
         CHECK(above.seen == std::vector { Key::Escape });
     }
     SUBCASE("everything below is shaded")

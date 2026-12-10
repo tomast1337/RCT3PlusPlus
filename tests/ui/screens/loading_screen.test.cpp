@@ -94,15 +94,15 @@ TEST_CASE("the backdrop splits through the logo's middle, a band behind it, the 
 TEST_CASE("parts left out take no room")
 {
     const Rect screen { 0, 0, 1280, 720 };
-    const Parts parts_2 { .logo_width = 512, .logo_height = 256 };
-    const Layout l = layout_for(screen, &parts_2);
+    const Parts logo { .logo_width = 512, .logo_height = 256 };
+    const Layout l = layout_for(screen, &logo);
     CHECK(l.heading.empty());
     CHECK(l.bar.empty());
     CHECK(l.stages.empty());
     CHECK(l.detail.empty());
     CHECK((l.logo.y0 + l.logo.y1) / 2 == doctest::Approx(360).epsilon(0.01));
-    const Parts parts_3;
-    CHECK(layout_for(screen, &parts_3).logo.empty());
+    const Parts no_parts;
+    CHECK(layout_for(screen, &no_parts).logo.empty());
 }
 
 TEST_CASE("the bar fills from the left, its ends round however little is done")
@@ -149,8 +149,8 @@ TEST_CASE("the screen draws the logo, its text, the bar and a marker per stage")
     {
         const Look look { Picture { 5, 512, 256 } };
         DrawList list;
-        const Content content_2;
-        draw(&list, screen, &look, &content_2);
+        const Content no_content;
+        draw(&list, screen, &look, &no_content);
         CHECK(quads_with(&list, 5) == 1);
         CHECK(quads_with(&list, 9) == 0);
         CHECK(shapes(&list) == 0);
@@ -159,8 +159,8 @@ TEST_CASE("the screen draws the logo, its text, the bar and a marker per stage")
     {
         const Look look { std::nullopt, &font, &font, &font };
         DrawList list;
-        const Content content_3 { u"aa", { }, { }, { }, 0.0f };
-        draw(&list, screen, &look, &content_3);
+        const Content short_text { u"aa", { }, { }, { }, 0.0f };
+        draw(&list, screen, &look, &short_text);
         CHECK(shapes(&list) == 1);
     }
 }

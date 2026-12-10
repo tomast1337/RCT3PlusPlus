@@ -107,12 +107,12 @@ TEST_CASE("ground in front hides an object, and a fitted object is found where i
     // A hill on tile 0 stands between the line and the object.
     g.cells[0].corners = { 10, 10, 10, 10 };
     const Ray along { { -10, 1, 2 }, { 1, 0, 0 } };
-    const Fitted fitted_2;
-    CHECK_FALSE(pick_object(along, objects, &models, &g, &fitted_2, any));
+    const Fitted none_fitted;
+    CHECK_FALSE(pick_object(along, objects, &models, &g, &none_fitted, any));
 
     const Fitted fitted { { 1, glm::translate(glm::mat4(1.0f), glm::vec3(10, 0, 10)) } };
-    const auto terrain_grid_2 = flat(0);
-    CHECK(index_of(pick_object(down_at(10, 10), objects, &models, &terrain_grid_2, &fitted, any)) == 0u);
+    const auto grid = flat(0);
+    CHECK(index_of(pick_object(down_at(10, 10), objects, &models, &grid, &fitted, any)) == 0u);
     const auto terrain_grid = flat(0);
     CHECK_FALSE(pick_object(down_at(6, 2), objects, &models, &terrain_grid, &fitted, any));
 }

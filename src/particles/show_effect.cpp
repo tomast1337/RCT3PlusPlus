@@ -333,8 +333,8 @@ namespace rct3::particles
         const auto root = root_of(data, kLaserClasses);
         if (!root)
             return std::unexpected(root.error());
-        const auto object_index_2 = save::ObjectIndex(&root->file);
-        auto laser = laser_in(&root->file, &object_index_2, root->id);
+        const auto index = save::ObjectIndex(&root->file);
+        auto laser = laser_in(&root->file, &index, root->id);
         if (!laser)
             return std::unexpected(ShowEffectError::BadObject);
         return std::move(*laser);
@@ -345,8 +345,8 @@ namespace rct3::particles
         const auto root = root_of(data, kDrawingClasses);
         if (!root)
             return std::unexpected(root.error());
-        const auto object_index_3 = save::ObjectIndex(&root->file);
-        const auto letter = object(&root->file, &object_index_3, root->id, kDrawingClasses);
+        const auto index = save::ObjectIndex(&root->file);
+        const auto letter = object(&root->file, &index, root->id, kDrawingClasses);
         if (!letter)
             return std::unexpected(ShowEffectError::BadObject);
         return drawing_of(&letter->fields);

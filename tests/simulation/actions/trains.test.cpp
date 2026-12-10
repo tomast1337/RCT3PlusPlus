@@ -160,8 +160,8 @@ TEST_CASE("a ride given more trains runs as many as its course takes, each with 
 
     SUBCASE("below one car, as many as its kind usually has")
     {
-        const Action action_2 { SetTrains { .ride = kRideId, .trains = 1, .cars = 0 } };
-        REQUIRE(simulation::actions::apply(&p.world, &action_2));
+        const Action one_train { SetTrains { .ride = kRideId, .trains = 1, .cars = 0 } };
+        REQUIRE(simulation::actions::apply(&p.world, &one_train));
         CHECK(ride.cars_per_train == 4);
         CHECK(ride.train_count == 1);
     }
@@ -192,21 +192,21 @@ TEST_CASE("trains are not changed while riders are aboard, nor to a kind not loa
         p.sandbox.world().registry.get<simulation::Trains>(p.ride).riders.front().push_back(p.sandbox.world().registry.create());
         const Action action { SetTrains { .ride = kRideId, .trains = 2, .cars = 3 } };
         CHECK(simulation::actions::apply(&p.world, &action).error() == Refusal::Forbidden);
-        const Action action_2 { SetCarKind { .ride = kRideId, .train = "Invented" } };
-        CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Forbidden);
+        const Action invented_cars { SetCarKind { .ride = kRideId, .train = "Invented" } };
+        CHECK(simulation::actions::apply(&p.world, &invented_cars).error() == Refusal::Forbidden);
     }
     SUBCASE("a kind other than the one loaded")
     {
-        const Action action_3 { SetCarKind { .ride = kRideId, .train = "Other" } };
-        CHECK(simulation::actions::apply(&p.world, &action_3).error() == Refusal::Missing);
+        const Action other_cars { SetCarKind { .ride = kRideId, .train = "Other" } };
+        CHECK(simulation::actions::apply(&p.world, &other_cars).error() == Refusal::Missing);
         p.train_kinds[kRide] = invented_kind("Other", 2);
-        const Action action_4 { SetTrains { .ride = kRideId, .trains = 2, .cars = 3 } };
-        CHECK(simulation::actions::apply(&p.world, &action_4).error() == Refusal::Missing);
+        const Action more_trains { SetTrains { .ride = kRideId, .trains = 2, .cars = 3 } };
+        CHECK(simulation::actions::apply(&p.world, &more_trains).error() == Refusal::Missing);
     }
     SUBCASE("a ride the park does not have")
     {
-        const Action action_5 { SetTrains { .ride = kRideId + 1, .trains = 2, .cars = 3 } };
-        CHECK(simulation::actions::apply(&p.world, &action_5).error() == Refusal::Missing);
+        const Action trains_missing { SetTrains { .ride = kRideId + 1, .trains = 2, .cars = 3 } };
+        CHECK(simulation::actions::apply(&p.world, &trains_missing).error() == Refusal::Missing);
     }
     CHECK(p.rides.rides.front().trains.size() == before.trains.size());
     CHECK(p.rides.rides.front().trains.front().symbol == before.trains.front().symbol);

@@ -159,8 +159,8 @@ TEST_CASE("files that are not TrueType are refused")
 {
     CHECK_FALSE(read_truetype({ }).has_value());
     CHECK_FALSE(read_truetype(Bytes(64, 0)).has_value());
-    const std::filesystem::path path_2 = "does-not-exist.ttf";
-    CHECK_FALSE(load_truetype(&path_2).has_value());
+    const std::filesystem::path missing_font = "does-not-exist.ttf";
+    CHECK_FALSE(load_truetype(&missing_font).has_value());
 }
 
 TEST_CASE("baking renders the asked codes the font has")

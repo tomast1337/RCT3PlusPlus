@@ -888,8 +888,8 @@ namespace rct3::park::object
                 for (ModelPart& part : level.parts)
                     if (part.blend == PartBlend::Blended)
                     {
-                        const auto spline_2 = track != nullptr ? *track : ovl::Spline { };
-                        water::flowing_sheet(&part, &spline_2, std::string(water::kFlowPicture));
+                        const auto sheet_track = track != nullptr ? *track : ovl::Spline { };
+                        water::flowing_sheet(&part, &sheet_track, std::string(water::kFlowPicture));
                         model->flows = true;
                     }
             return;
@@ -901,8 +901,8 @@ namespace rct3::park::object
         // Off a slide's open end its water pours from where the water's edges end.
         if (section->role == track::kRoleSlideEnd && left->nodes.size() >= 2 && !right->nodes.empty())
             model->pour = SlidePour { .left = position(left->nodes.back()), .right = position(right->nodes.back()), .way = glm::normalize(position(left->nodes.back()) - position(left->nodes[left->nodes.size() - 2])) };
-        const auto spline_3 = track != nullptr ? *track : ovl::Spline { };
-        const auto strip = water::flow_strip(left, right, &spline_3, std::string(water::kFlowPicture));
+        const auto strip_track = track != nullptr ? *track : ovl::Spline { };
+        const auto strip = water::flow_strip(left, right, &strip_track, std::string(water::kFlowPicture));
         if (!strip)
             return;
         for (ModelLevel& level : model->levels)

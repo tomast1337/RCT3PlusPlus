@@ -92,8 +92,8 @@ TEST_CASE("water poured on flat ground at a whole height leaves the water as it 
     save::model::WaterLayer water;
     const auto terrain_grid = valley();
     water.bodies.push_back(*fill_water(&terrain_grid, { 4, 0 }, 2, any));
-    const auto terrain_grid_2 = valley();
-    const auto poured = pour_water(&water, &terrain_grid_2, { 0, 0 }, 4, any);
+    const auto valley_grid = valley();
+    const auto poured = pour_water(&water, &valley_grid, { 0, 0 }, 4, any);
     REQUIRE(poured.has_value());
     CHECK(poured->bodies.size() == 1);
 }
@@ -103,8 +103,8 @@ TEST_CASE("water poured over a ridge takes in the lake beyond it")
     save::model::WaterLayer water;
     const auto terrain_grid = valley();
     water.bodies.push_back(*fill_water(&terrain_grid, { 4, 0 }, 2, any));
-    const auto terrain_grid_2 = valley();
-    const auto poured = pour_water(&water, &terrain_grid_2, { 1, 0 }, 4.5f, any);
+    const auto valley_grid = valley();
+    const auto poured = pour_water(&water, &valley_grid, { 1, 0 }, 4.5f, any);
     REQUIRE(poured.has_value());
     REQUIRE(poured->bodies.size() == 1);
     CHECK(poured->bodies[0].level == 5);
@@ -124,8 +124,8 @@ TEST_CASE("water that would reach a higher lake is refused")
     const auto terrain_grid = valley();
     water.bodies.push_back(*fill_water(&terrain_grid, { 1, 0 }, 3, any));
     // A stand-in: a lower pour from the same dip reaches the higher lake's tiles.
-    const auto terrain_grid_2 = valley();
-    CHECK_FALSE(pour_water(&water, &terrain_grid_2, { 2, 0 }, 1.5f, any).has_value());
+    const auto valley_grid = valley();
+    CHECK_FALSE(pour_water(&water, &valley_grid, { 2, 0 }, 1.5f, any).has_value());
 }
 
 TEST_CASE("taking a lake away takes the waterfalls pouring from or into it")

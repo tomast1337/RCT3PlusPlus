@@ -85,13 +85,13 @@ TEST_CASE("track keeps paths and scenery out of its riders' room, over it or und
     CHECK_FALSE(blocked(&solids, { 2, 1 }, -kPathHeadroom, -kPathHeadroom)); // Under it, as before
 
     auto [prop, prop_models] = one_item(ItemCategory::SmallScenery);
-    const auto solid_tiles_2 = solid_tiles(prop, &prop_models, &g);
+    const auto prop_solids = solid_tiles(prop, &prop_models, &g);
     prop[0].base_height = 4; // On its top, in the riders' room
-    CHECK(clash(&solid_tiles_2, &solids, { }, &g) == Clash::Solid);
+    CHECK(clash(&prop_solids, &solids, { }, &g) == Clash::Solid);
     auto [above, above_models] = one_item(ItemCategory::TrackPiece);
     above[0].base_height = 4;
-    const auto solid_tiles_3 = solid_tiles(above, &above_models, &g);
-    CHECK(clash(&solid_tiles_3, &solids, { }, &g) == Clash::None);
+    const auto above_solids = solid_tiles(above, &above_models, &g);
+    CHECK(clash(&above_solids, &solids, { }, &g) == Clash::None);
 
     support::SupportFootprint f;
     f.points.emplace_back().hanging = true;
@@ -146,13 +146,13 @@ TEST_CASE("an item clashes with one in the same room of a tile, not with one bes
 
     auto [beside, beside_models] = one_item(ItemCategory::TrackPiece);
     beside[0].col = 3;
-    const auto solid_tiles_2 = solid_tiles(beside, &beside_models, &g);
-    CHECK(clash(&solid_tiles_2, &standing, { }, &g) == Clash::None);
+    const auto beside_solids = solid_tiles(beside, &beside_models, &g);
+    CHECK(clash(&beside_solids, &standing, { }, &g) == Clash::None);
 
     auto [above, above_models] = one_item(ItemCategory::TrackPiece);
     above[0].base_height = 4;
-    const auto solid_tiles_3 = solid_tiles(above, &above_models, &g);
-    CHECK(clash(&solid_tiles_3, &standing, { }, &g) == Clash::None);
+    const auto above_solids = solid_tiles(above, &above_models, &g);
+    CHECK(clash(&above_solids, &standing, { }, &g) == Clash::None);
 }
 
 TEST_CASE("pieces of track filling other thirds of a tile pass each other, turned as they stand")

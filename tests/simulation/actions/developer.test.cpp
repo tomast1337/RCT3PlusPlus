@@ -202,19 +202,19 @@ TEST_CASE("the park's live values are set outright, each given one alone")
     CHECK(p.state.rating == 0.75f);
     CHECK(p.state.cash == units::Money { 100 });
     CHECK(p.state.cheats_used);
-    const Action action_2 { SetParkValues { .loan = units::Money { -5 } } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
+    const Action negative_loan { SetParkValues { .loan = units::Money { -5 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &negative_loan));
     CHECK(p.state.loan == units::Money { 0 });
-    const Action action_3 { SetParkValues { .hours = std::pair { 540, 1260 } } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_3));
+    const Action open_hours { SetParkValues { .hours = std::pair { 540, 1260 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &open_hours));
     CHECK(p.model.park.opening_minutes == 540);
     CHECK(p.model.park.closing_minutes == 1260);
-    const Action action_4 { SetParkValues { .weather = save::model::WeatherType::Snowstorm } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_4));
+    const Action snowstorm { SetParkValues { .weather = save::model::WeatherType::Snowstorm } };
+    REQUIRE(simulation::actions::apply(&p.world, &snowstorm));
     CHECK(p.state.weather == save::model::WeatherType::Snowstorm);
     CHECK(p.state.forecast == save::model::WeatherType::Snowstorm);
-    const Action action_5 { SetParkValues { .time_of_day = 0.25f } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_5));
+    const Action morning { SetParkValues { .time_of_day = 0.25f } };
+    REQUIRE(simulation::actions::apply(&p.world, &morning));
     CHECK(p.day_clock.time == 0.25f);
     CHECK(p.day_clock.shown == 0.25f);
 }
@@ -224,8 +224,8 @@ TEST_CASE("a value the park does not keep is refused")
     Park p;
     const Action action { SetParkValues { .cash = units::Money { 100 } } };
     CHECK(simulation::actions::apply(&p.world, &action).error() == Refusal::Missing);
-    const Action action_2 { SetParkValues { .entrance_fee = units::Money { 100 } } };
-    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+    const Action set_fee { SetParkValues { .entrance_fee = units::Money { 100 } } };
+    CHECK(simulation::actions::apply(&p.world, &set_fee).error() == Refusal::Missing);
     CHECK_FALSE(p.state.cheats_used);
 }
 
@@ -237,14 +237,14 @@ TEST_CASE("a guest's page is renamed and coloured by the id it is saved under")
     const Action action { ChangeGuest { .guest = 42, .text = "Pat" } };
     REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(kept.name == "Pat");
-    const Action action_2 { ChangeGuest { .guest = 42 } };
-    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::NothingToDo);
-    const Action action_3 { ChangeGuest { .guest = 42, .setting = GuestSetting::Colour, .value = 5, .pot = 3 } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_3));
+    const Action no_change { ChangeGuest { .guest = 42 } };
+    CHECK(simulation::actions::apply(&p.world, &no_change).error() == Refusal::NothingToDo);
+    const Action recolour { ChangeGuest { .guest = 42, .setting = GuestSetting::Colour, .value = 5, .pot = 3 } };
+    REQUIRE(simulation::actions::apply(&p.world, &recolour));
     CHECK(kept.appearance.palettes[3] == 5);
     CHECK(p.changed.dressed_guests == std::vector<save::model::PeopleObjectId> { 42 });
-    const Action action_4 { ChangeGuest { .guest = 7, .text = "Pat" } };
-    CHECK(simulation::actions::apply(&p.world, &action_4).error() == Refusal::Missing);
+    const Action rename_missing { ChangeGuest { .guest = 7, .text = "Pat" } };
+    CHECK(simulation::actions::apply(&p.world, &rename_missing).error() == Refusal::Missing);
     CHECK_FALSE(p.state.cheats_used);
 }
 
@@ -255,8 +255,8 @@ TEST_CASE("a name's cheat counts as one used, but for a name that does nothing")
     const Action action { UseNameCheat { .cheat = simulation::NameCheat::Nothing } };
     REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK_FALSE(p.state.cheats_used);
-    const Action action_2 { UseNameCheat { .cheat = simulation::NameCheat::Money } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_2));
+    const Action money_cheat { UseNameCheat { .cheat = simulation::NameCheat::Money } };
+    REQUIRE(simulation::actions::apply(&p.world, &money_cheat));
     CHECK(p.state.cash == simulation::kCheatMoney);
     CHECK(p.state.cheats_used);
 }
@@ -269,10 +269,10 @@ TEST_CASE("the passport's rules are the park's, and a gift or count it cannot ke
     p.sim.registry.ctx().emplace<simulation::PassportRules>();
     REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.sim.registry.ctx().get<simulation::PassportRules>().stamps_for_gift == 3);
-    const Action action_3 { SetPassportRules { .stamps = 0 } };
-    CHECK(simulation::actions::apply(&p.world, &action_3).error() == Refusal::Forbidden);
-    const Action action_4 { SetPassportRules { .gift = "NoSuchGift" } };
-    CHECK(simulation::actions::apply(&p.world, &action_4).error() == Refusal::Missing);
+    const Action no_stamps { SetPassportRules { .stamps = 0 } };
+    CHECK(simulation::actions::apply(&p.world, &no_stamps).error() == Refusal::Forbidden);
+    const Action unknown_gift { SetPassportRules { .gift = "NoSuchGift" } };
+    CHECK(simulation::actions::apply(&p.world, &unknown_gift).error() == Refusal::Missing);
 }
 
 TEST_CASE("broken path items are replaced at once, paid for at their objects' prices")
@@ -302,8 +302,8 @@ TEST_CASE("queue signs shown or taken down go on the record for the ride's id")
     const Action action { ShowQueueSigns { .ride = 9, .shown = false } };
     REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.changed.queue_signs == std::vector<std::pair<save::model::ObjectId, bool>> { { 9, false } });
-    const Action action_2 { ShowQueueSigns { .ride = 10 } };
-    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+    const Action show_signs { ShowQueueSigns { .ride = 10 } };
+    CHECK(simulation::actions::apply(&p.world, &show_signs).error() == Refusal::Missing);
 }
 
 TEST_CASE("a gate is closed by its entity, and the editor changes a guest the simulation walks")
@@ -315,8 +315,8 @@ TEST_CASE("a gate is closed by its entity, and the editor changes a guest the si
     const Action action { CloseGate { .gate = gate } };
     REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(r.get<simulation::ParkGate>(gate).closed);
-    const Action action_2 { CloseGate { .gate = r.create() } };
-    CHECK(simulation::actions::apply(&p.world, &action_2).error() == Refusal::Missing);
+    const Action close_gate { CloseGate { .gate = r.create() } };
+    CHECK(simulation::actions::apply(&p.world, &close_gate).error() == Refusal::Missing);
     CHECK(CloseGate::kHostOnly);
     CHECK(EditGuest::kHostOnly);
 
@@ -326,24 +326,24 @@ TEST_CASE("a gate is closed by its entity, and the editor changes a guest the si
     r.emplace<simulation::Wallet>(guest);
     r.emplace<simulation::Mood>(guest);
     r.emplace<simulation::Needs>(guest);
-    const Action action_3 { EditGuest { .guest = guest, .text = "Lee" } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_3));
+    const Action rename { EditGuest { .guest = guest, .text = "Lee" } };
+    REQUIRE(simulation::actions::apply(&p.world, &rename));
     CHECK(r.get<simulation::Visitor>(guest).name == "Lee");
     CHECK_FALSE(p.state.cheats_used);
-    const Action action_4 { EditGuest { .guest = guest, .edit = GuestEdit::Cash, .amount = 1234 } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_4));
+    const Action set_cash { EditGuest { .guest = guest, .edit = GuestEdit::Cash, .amount = 1234 } };
+    REQUIRE(simulation::actions::apply(&p.world, &set_cash));
     CHECK(r.get<simulation::Wallet>(guest).cash == units::Money { 1234 });
     CHECK(p.state.cheats_used);
-    const Action action_5 { EditGuest { .guest = guest, .edit = GuestEdit::Level, .level = simulation::GuestLevel::Hunger, .share = 0.8f } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_5));
+    const Action set_hunger { EditGuest { .guest = guest, .edit = GuestEdit::Level, .level = simulation::GuestLevel::Hunger, .share = 0.8f } };
+    REQUIRE(simulation::actions::apply(&p.world, &set_hunger));
     CHECK(simulation::level_of(&r, guest, simulation::GuestLevel::Hunger)->value == doctest::Approx(0.8f));
-    const Action action_6 { EditGuest { .guest = guest, .edit = GuestEdit::Taste, .share = 0.2f, .most = 0.6f } };
-    REQUIRE(simulation::actions::apply(&p.world, &action_6));
+    const Action set_taste { EditGuest { .guest = guest, .edit = GuestEdit::Taste, .share = 0.2f, .most = 0.6f } };
+    REQUIRE(simulation::actions::apply(&p.world, &set_taste));
     CHECK(r.get<simulation::Taste>(guest).most.value == doctest::Approx(0.6f));
-    const Action action_7 { EditGuest { .guest = guest, .edit = GuestEdit::SendTo, .amount = 77 } };
-    CHECK(simulation::actions::apply(&p.world, &action_7).error() == Refusal::Missing);
-    const Action action_8 { EditGuest { .guest = r.create(), .edit = GuestEdit::Cheer } };
-    CHECK(simulation::actions::apply(&p.world, &action_8).error() == Refusal::Missing);
+    const Action send_nowhere { EditGuest { .guest = guest, .edit = GuestEdit::SendTo, .amount = 77 } };
+    CHECK(simulation::actions::apply(&p.world, &send_nowhere).error() == Refusal::Missing);
+    const Action cheer_missing { EditGuest { .guest = r.create(), .edit = GuestEdit::Cheer } };
+    CHECK(simulation::actions::apply(&p.world, &cheer_missing).error() == Refusal::Missing);
 }
 
 TEST_CASE("a display started or stopped is for whoever shows the park to put on")

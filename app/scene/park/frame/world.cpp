@@ -169,9 +169,9 @@ namespace rct3::scene::park::frame
     void show_time_of_day(ParkScene* scene, glm::vec3 viewer)
     {
         const simulation::DayClock& day = scene->day_clock;
-        const auto daylight_3 = rct3::park::daylight(day.faded);
-        const auto daylight_2 = rct3::park::daylight(day.shown);
-        const rct3::park::Daylight light = rct3::park::mixed(&daylight_2, &daylight_3, day.fade);
+        const auto faded_light = rct3::park::daylight(day.faded);
+        const auto shown_light = rct3::park::daylight(day.shown);
+        const rct3::park::Daylight light = rct3::park::mixed(&shown_light, &faded_light, day.fade);
         scene->light = { .sun_direction = light.sun_direction, .sun = light.sun, .sky = light.sky, .ground = light.ground };
         const f32 column = rct3::park::sky::sky_column(day.shown);
         const f32 faded = rct3::park::sky::sky_column(day.faded);
@@ -222,9 +222,9 @@ namespace rct3::scene::park::frame
             for (const save::model::PlacedObject& o : scene->objects)
                 if (!o.hidden && scene->enclosures.at(o.col, o.row) && !o.overlay.starts_with("Enclosures/"))
                     (safari_pieces.contains(o.id) ? safari : standing).push_back(o);
-            const auto solid_tiles_3 = rct3::park::path::solid_tiles(safari, &scene->models, &scene->grid);
-            const auto solid_tiles_2 = rct3::park::path::solid_tiles(standing, &scene->models, &scene->grid);
-            rct3::park::animal_walkable(&scene->animal_walkable, &scene->enclosures, &scene->grid, &solid_tiles_2, &solid_tiles_3, scene->footpaths.paths, scene->footpaths.water.bodies);
+            const auto safari_solids = rct3::park::path::solid_tiles(safari, &scene->models, &scene->grid);
+            const auto standing_solids = rct3::park::path::solid_tiles(standing, &scene->models, &scene->grid);
+            rct3::park::animal_walkable(&scene->animal_walkable, &scene->enclosures, &scene->grid, &standing_solids, &safari_solids, scene->footpaths.paths, scene->footpaths.water.bodies);
             scene->animal_tiles.stale = true;
         }
         if (std::exchange(scene->gates_stale, false))

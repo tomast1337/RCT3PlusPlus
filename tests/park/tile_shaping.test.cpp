@@ -65,12 +65,12 @@ TEST_CASE("an edge or a corner moves only its own corners, and a slope lifts fro
     const auto tile_stroke = begin_tile_stroke(&g, 0, 0, 0, 0, TilePart::Right);
     shape_tiles(&g, &tile_stroke, TileShaping::Free, 1, anywhere);
     CHECK(g.at(0, 0).corners == std::array<f32, 4> { 2, 3, 2, 3 });
-    const auto tile_stroke_2 = begin_tile_stroke(&g, 1, 0, 1, 0, TilePart::FarLeft);
-    shape_tiles(&g, &tile_stroke_2, TileShaping::Free, -1, anywhere);
+    const auto far_left_stroke = begin_tile_stroke(&g, 1, 0, 1, 0, TilePart::FarLeft);
+    shape_tiles(&g, &far_left_stroke, TileShaping::Free, -1, anywhere);
     CHECK(g.at(1, 0).corners == std::array<f32, 4> { 2, 2, 1, 2 });
     // The sloped tile, lifted by half: its low corners rise to 2.5, its high ones stay.
-    const auto tile_stroke_3 = begin_tile_stroke(&g, 0, 0, 0, 0, TilePart::Whole);
-    shape_tiles(&g, &tile_stroke_3, TileShaping::Free, 0.5f, anywhere);
+    const auto whole_stroke = begin_tile_stroke(&g, 0, 0, 0, 0, TilePart::Whole);
+    shape_tiles(&g, &whole_stroke, TileShaping::Free, 0.5f, anywhere);
     CHECK(g.at(0, 0).corners == std::array<f32, 4> { 2.5f, 3, 2.5f, 3 });
 }
 

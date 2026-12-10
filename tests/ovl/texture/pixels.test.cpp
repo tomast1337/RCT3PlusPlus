@@ -28,8 +28,7 @@ TEST_CASE("textures without a node have no pixels")
     const TexturePixels empty;
     const Texture texture;
     CHECK_FALSE(empty.first_frame(&texture).has_value());
-    const Texture texture_2;
-    CHECK(empty.frame_count(&texture_2) == 0);
-    const Texture texture_3;
-    CHECK_FALSE(empty.frame(&texture_3, 3).has_value());
+    const Texture no_texture;
+    CHECK(empty.frame_count(&no_texture) == 0);
+    CHECK_FALSE(empty.frame(&no_texture, 3).has_value());
 }

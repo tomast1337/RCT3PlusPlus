@@ -102,8 +102,8 @@ namespace rct3::ui::screens::tutorial
             start_out_ = picked_;
         start_->enabled = picked_ < buttons_.size() && buttons_[picked_]->enabled;
 
-        const auto frame_2 = fs::frame_for(rect(), style_.round);
-        const tm::DiscPlace disc = tm::disc_place(&frame_2);
+        const auto disc_frame = fs::frame_for(rect(), style_.round);
+        const tm::DiscPlace disc = tm::disc_place(&disc_frame);
         const f32 size = tm::kButtonSize * disc.scale;
         const auto lay = [&](front::FrontButton& b, f32 angle) {
             const Point c = disc.at(fs::on_ring(angle, tm::kRadius));
@@ -125,8 +125,8 @@ namespace rct3::ui::screens::tutorial
     void TutorialPicker::draw(DrawContext& context) const
     {
         // Each quarter at its own size times the disc's one scale, its inner corner on the disc's middle.
-        const auto frame_3 = fs::frame_for(rect(), style_.round);
-        const tm::DiscPlace disc = tm::disc_place(&frame_3);
+        const auto disc_frame = fs::frame_for(rect(), style_.round);
+        const tm::DiscPlace disc = tm::disc_place(&disc_frame);
         for (usize q = 0; q < style_.quarters.size(); ++q)
         {
             const auto skin = context.skins.find(style_.quarters[q]);

@@ -231,8 +231,8 @@ namespace rct3::ui::game_skins
     /// scale (front/layout.hpp).
     [[nodiscard]] inline bool front_screen_round()
     {
-        const Palette palette_2;
-        return std::ranges::any_of(coded_skins(&palette_2), [](const CodedSkin& c) { return c.panel == "front-backdrop" && c.look == PanelLook::Coded; });
+        const Palette palette;
+        return std::ranges::any_of(coded_skins(&palette), [](const CodedSkin& c) { return c.panel == "front-backdrop" && c.look == PanelLook::Coded; });
     }
 
     /// Has `skins` draw in code, in the colours of `p`, every skin whose panel the game's look has moved to

@@ -77,8 +77,8 @@ TEST_CASE("a ride needs owned land clear of paths and of solid things above its 
     const RideSite site = ride_site({ 2, 2 }, { 3, 3 }, { }, &grid);
     const path::SolidTiles solid_tiles;
     CHECK(site_problem(&site, &grid, { }, &solid_tiles) == SiteProblem::None);
-    const auto ride_site_2 = ride_site({ 0, 0 }, { 3, 3 }, { }, &grid);
-    CHECK(site_problem(&ride_site_2, &grid, { }, &solid_tiles) == SiteProblem::NotOwned);
+    const auto unowned_site = ride_site({ 0, 0 }, { 3, 3 }, { }, &grid);
+    CHECK(site_problem(&unowned_site, &grid, { }, &solid_tiles) == SiteProblem::NotOwned);
     grid.at(3, 1).flags |= std::to_underlying(save::model::TileFlag::RightsOnly);
     CHECK(site_problem(&site, &grid, { }, &solid_tiles) == SiteProblem::NotOwned);
     grid = owned_land();
@@ -292,20 +292,20 @@ TEST_CASE("a ride that stands only on water needs water under every tile, and ot
     const std::vector bodies { lake };
     const RideSite ride_site { 2, 2, 0, 2, { 3, 2 } };
     CHECK(water_problem(&ride_site, true, bodies) == SiteProblem::None);
-    const RideSite ride_site_2 { 2, 2, 0, 2, { 3, 3 } };
-    CHECK(water_problem(&ride_site_2, true, bodies) == SiteProblem::OffWater);
-    const RideSite ride_site_3 { 2, 2, 0, 2, { 1, 1 } };
-    CHECK(water_problem(&ride_site_3, true, { }) == SiteProblem::OffWater);
-    const RideSite ride_site_4 { 0, 0, 0, 2, { 2, 2 } };
-    CHECK(water_problem(&ride_site_4, false, bodies) == SiteProblem::None);
-    const RideSite ride_site_5 { 1, 1, 0, 2, { 2, 2 } };
-    CHECK(water_problem(&ride_site_5, false, bodies) == SiteProblem::UnderWater);
+    const RideSite beside_water { 2, 2, 0, 2, { 3, 3 } };
+    CHECK(water_problem(&beside_water, true, bodies) == SiteProblem::OffWater);
+    const RideSite small_dry { 2, 2, 0, 2, { 1, 1 } };
+    CHECK(water_problem(&small_dry, true, { }) == SiteProblem::OffWater);
+    const RideSite on_land { 0, 0, 0, 2, { 2, 2 } };
+    CHECK(water_problem(&on_land, false, bodies) == SiteProblem::None);
+    const RideSite under_water { 1, 1, 0, 2, { 2, 2 } };
+    CHECK(water_problem(&under_water, false, bodies) == SiteProblem::UnderWater);
     // Raised over the water, it stands clear of it, as it does at the surface itself: saved parks keep land rides
     // standing level with a lake over deep water.
-    const RideSite ride_site_6 { 1, 1, 0, 6, { 2, 2 } };
-    CHECK(water_problem(&ride_site_6, false, bodies) == SiteProblem::None);
-    const RideSite ride_site_7 { 1, 1, 0, 5, { 2, 2 } };
-    CHECK(water_problem(&ride_site_7, false, bodies) == SiteProblem::None);
+    const RideSite tall_ride { 1, 1, 0, 6, { 2, 2 } };
+    CHECK(water_problem(&tall_ride, false, bodies) == SiteProblem::None);
+    const RideSite just_tall_enough { 1, 1, 0, 5, { 2, 2 } };
+    CHECK(water_problem(&just_tall_enough, false, bodies) == SiteProblem::None);
 }
 
 TEST_CASE("a new ride is named after its kind with the lowest number its kind has free")
@@ -456,8 +456,8 @@ TEST_CASE("a ride on ground left as it is stands clear of its footprint's highes
     const save::model::TerrainGrid grid = owned_land();
     const RideSite site = ride_site({ 6, 6 }, { 3, 3 }, { }, &grid);
     CHECK(clear_height(&site, &grid) == 7);
-    const auto ride_site_2 = ride_site({ 2, 2 }, { 3, 3 }, { }, &grid);
-    CHECK(clear_height(&ride_site_2, &grid) == 2);
+    const auto lower_site = ride_site({ 2, 2 }, { 3, 3 }, { }, &grid);
+    CHECK(clear_height(&lower_site, &grid) == 2);
 }
 
 TEST_CASE("levelling sharply sets the footprint's own corners; smoothly, also the corners round it on its edge")

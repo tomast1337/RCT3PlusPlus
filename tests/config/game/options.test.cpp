@@ -107,11 +107,11 @@ TEST_CASE("options are saved to and loaded from a file")
     options.set(GameOption::CameraMode, 1);
     const auto path = folder / "options.json";
     REQUIRE(options.save(&path));
-    const auto path_2 = folder / "options.json";
-    const auto loaded = GameOptions::load(&path_2);
+    const auto options_file = folder / "options.json";
+    const auto loaded = GameOptions::load(&options_file);
     REQUIRE(loaded);
     CHECK(*loaded == options);
-    const auto path_3 = folder / "missing.json";
-    CHECK(GameOptions::load(&path_3) == GameOptions { });
+    const auto missing_file = folder / "missing.json";
+    CHECK(GameOptions::load(&missing_file) == GameOptions { });
     fs::remove_all(folder);
 }

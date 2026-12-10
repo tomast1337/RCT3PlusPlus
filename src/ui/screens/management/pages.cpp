@@ -801,12 +801,12 @@ namespace rct3::ui::screens::management
                         continue;
                     if (!members.empty())
                         members += u", ";
-                    const auto person_facts_2 = guest_facts(f, &f->people->guests[*member]);
-                    members += info::person_name(&person_facts_2, strings);
+                    const auto member_facts = guest_facts(f, &f->people->guests[*member]);
+                    members += info::person_name(&member_facts, strings);
                     ++count;
                 }
-                const auto person_facts_3 = guest_facts(f, &f->people->guests[*leader]);
-                const std::u16string leader_name = leader ? info::person_name(&person_facts_3, strings) : std::u16string(kDash);
+                const auto leader_facts = guest_facts(f, &f->people->guests[*leader]);
+                const std::u16string leader_name = leader ? info::person_name(&leader_facts, strings) : std::u16string(kDash);
                 page->rows.push_back({ { leader_name, members, whole(static_cast<i64>(count)) }, { std::nullopt, std::nullopt, static_cast<f64>(count) }, leader ? management_row_id({ ManagementRow::Kind::Guest, *leader }) : management_row_id({ ManagementRow::Kind::None, page->rows.size() }) });
             }
         }

@@ -153,8 +153,8 @@ namespace rct3::scene::track
             return;
         save::model::RideModel one;
         one.rides.push_back(scene->rides.rides[index.value]);
-        const auto solid_tiles_2 = boat_obstacles(scene);
-        simulation::import_boats(&scene->sim, &one, std::span(&e, 1), std::span(&scene->courses[index.value], 1), &scene->grid, scene->footpaths.water.bodies, &solid_tiles_2);
+        const auto obstacles = boat_obstacles(scene);
+        simulation::import_boats(&scene->sim, &one, std::span(&e, 1), std::span(&scene->courses[index.value], 1), &scene->grid, scene->footpaths.water.bodies, &obstacles);
         auto* boats = scene->sim.registry.try_get<simulation::Boats>(e);
         // As its kind of train handles, once loaded here; else as its drawn boats do, as a park loaded has them.
         if (const auto kind = scene->train_kinds.find(index); boats && kind != scene->train_kinds.end())

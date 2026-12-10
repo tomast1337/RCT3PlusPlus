@@ -60,10 +60,10 @@ TEST_CASE("only the chunks holding an object planned differently have changed, a
     crossing.bands[2] = { 10.0f, 12.0f };
     CHECK(changed_chunks(&crossing, &shown, members) == std::vector { true, false, false });
 
-    const auto level_plan_2 = plan({ 0, 1, 2, 0 });
-    CHECK(changed_chunks(&level_plan_2, &shown, members) == std::vector { true, true, true });
-    const LevelPlan level_plan_3;
-    CHECK(changed_chunks(&shown, &level_plan_3, members) == std::vector { true, true, true });
+    const auto levels = plan({ 0, 1, 2, 0 });
+    CHECK(changed_chunks(&levels, &shown, members) == std::vector { true, true, true });
+    const LevelPlan no_plan;
+    CHECK(changed_chunks(&shown, &no_plan, members) == std::vector { true, true, true });
 }
 
 TEST_CASE("a chunk's box holds its shapes and its billboards turned any way")

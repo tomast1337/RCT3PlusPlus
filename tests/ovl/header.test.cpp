@@ -39,7 +39,7 @@ namespace
     }
 
     // v5 with one data stream and a stream block of `size` bytes holding `tag`, zero padded.
-    std::vector<std::byte> make_v5_streamed(u32 size, const std::string& tag)
+    std::vector<std::byte> make_v5_streamed(u32 size, std::string tag)
     {
         Builder b;
         b.raw("FGRK", 4);
@@ -62,7 +62,7 @@ namespace
         return b.bytes;
     }
 
-    void check_every_prefix_fails(const std::vector<std::byte>& file)
+    void check_every_prefix_fails(std::vector<std::byte> file)
     {
         for (usize n = 0; n < file.size(); ++n)
         {

@@ -39,7 +39,7 @@ namespace
             desktop.update({ });
         }
 
-        static Point middle(const Rect& r)
+        static Point middle(Rect r)
         {
             return { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 };
         }

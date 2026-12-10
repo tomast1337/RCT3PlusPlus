@@ -22,11 +22,11 @@ namespace
     std::vector<std::byte> row(u32 name, u32 data, bool pointer)
     {
         std::vector<std::byte> out;
-        append_u32(out, name);
-        append_u32(out, data);
-        append_u16(out, pointer ? 1 : 0);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        append_u32(&out, name);
+        append_u32(&out, data);
+        append_u16(&out, pointer ? 1 : 0);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
@@ -35,7 +35,7 @@ namespace
         return std::bit_cast<u32>(f);
     }
 
-    Overlay make(const std::vector<std::vector<std::byte>>& rows)
+    Overlay make(std::vector<std::vector<std::byte>> rows)
     {
         std::vector<std::byte> table;
         for (const auto& r : rows)

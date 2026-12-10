@@ -28,10 +28,10 @@ namespace
         return t;
     }
 
-    std::vector<save::model::ObjectId> ids(const save::model::Track& t)
+    std::vector<save::model::ObjectId> ids(const save::model::Track* t)
     {
         std::vector<save::model::ObjectId> out;
-        for (const save::model::TrackPiece& p : t.pieces)
+        for (const save::model::TrackPiece& p : t->pieces)
             out.push_back(p.id);
         return out;
     }
@@ -96,7 +96,7 @@ TEST_CASE("a piece taken out of a closed stretch opens it there, building on fro
     save::model::Track t = stretched_track({ { 5, true } });
     t.circuit = true;
     CHECK(take_out_piece(&t, 1).id == 2);
-    CHECK(ids(t) == std::vector<save::model::ObjectId> { 3, 4, 5, 1 });
+    CHECK(ids(&t) == std::vector<save::model::ObjectId> { 3, 4, 5, 1 });
     REQUIRE(t.segments.size() == 1);
     CHECK_FALSE(t.segments[0].closed);
     CHECK(t.segments[0].piece_count == 4);
@@ -107,7 +107,7 @@ TEST_CASE("a piece taken out of an open stretch splits it, the pieces before it 
 {
     save::model::Track t = stretched_track({ { 2, true }, { 5, false } });
     CHECK(take_out_piece(&t, 4).id == 5);
-    CHECK(ids(t) == std::vector<save::model::ObjectId> { 1, 2, 6, 7, 3, 4 });
+    CHECK(ids(&t) == std::vector<save::model::ObjectId> { 1, 2, 6, 7, 3, 4 });
     REQUIRE(t.segments.size() == 3);
     CHECK(t.segments[1].first_piece == 2);
     CHECK(t.segments[2].first_piece == 4);
@@ -115,7 +115,7 @@ TEST_CASE("a piece taken out of an open stretch splits it, the pieces before it 
     CHECK(t.pieces[5].segment == 2);
     // Built across the gap, the stretch after it joins on.
     join_stretch(&t, 1);
-    CHECK(ids(t) == std::vector<save::model::ObjectId> { 1, 2, 3, 4, 6, 7 });
+    CHECK(ids(&t) == std::vector<save::model::ObjectId> { 1, 2, 3, 4, 6, 7 });
     REQUIRE(t.segments.size() == 2);
     CHECK(t.segments[1].piece_count == 4);
     CHECK(t.segments[0].closed);
@@ -143,12 +143,12 @@ TEST_CASE("a stretch made last is built on, and a piece added to another keeps t
 {
     save::model::Track t = stretched_track({ { 2, false }, { 3, false } });
     make_last(&t, 0);
-    CHECK(ids(t) == std::vector<save::model::ObjectId> { 3, 4, 5, 1, 2 });
+    CHECK(ids(&t) == std::vector<save::model::ObjectId> { 3, 4, 5, 1, 2 });
     CHECK(add_piece(&t, 0, { .id = 9 }) == 0);
-    CHECK(ids(t) == std::vector<save::model::ObjectId> { 3, 4, 5, 9, 1, 2 });
+    CHECK(ids(&t) == std::vector<save::model::ObjectId> { 3, 4, 5, 9, 1, 2 });
     // With no stretch to add to, it begins one just before the last.
     CHECK(add_piece(&t, std::nullopt, { .id = 8 }) == 1);
-    CHECK(ids(t) == std::vector<save::model::ObjectId> { 3, 4, 5, 9, 8, 1, 2 });
+    CHECK(ids(&t) == std::vector<save::model::ObjectId> { 3, 4, 5, 9, 8, 1, 2 });
     CHECK(t.segments.size() == 3);
     CHECK(t.segments[2].first_piece == 5);
 }

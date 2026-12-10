@@ -29,13 +29,13 @@ namespace
     constexpr u32 kKeySize = 12; // two point words, three normal bytes padded to four
     constexpr u32 kEnd = kKeys + 2 * kKeySize;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
     }
 
-    void real(std::vector<std::byte>& out, f32 v)
+    void real(std::vector<std::byte>* out, f32 v)
     {
         append_u32(out, std::bit_cast<u32>(v));
     }
@@ -50,10 +50,10 @@ namespace
     std::vector<std::byte> symbol_row()
     {
         std::vector<std::byte> out;
-        words(out, { 0, kBase });
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        words(&out, { 0, kBase });
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
@@ -65,30 +65,30 @@ namespace
     std::vector<std::byte> structure(u32 tracks = 0, u32 keys = 2)
     {
         std::vector<std::byte> out;
-        words(out, { 2, 3, 2, 1, tracks, 1, kBase + kCorners, kBase + kIndices, 0, kBase + kAnimation });
+        words(&out, { 2, 3, 2, 1, tracks, 1, kBase + kCorners, kBase + kIndices, 0, kBase + kAnimation });
         // Corners: {point, normal} then u, v.
-        words(out, { 0 });
-        real(out, 0.125f);
-        real(out, 0.875f);
-        words(out, { 1 });
-        real(out, 0.25f);
-        real(out, 0.75f);
+        words(&out, { 0 });
+        real(&out, 0.125f);
+        real(&out, 0.875f);
+        words(&out, { 1 });
+        real(&out, 0.25f);
+        real(&out, 0.75f);
         for (u16 i : { 0, 1, 1, 0 })
-            append_u16(out, i);
+            append_u16(&out, i);
         for (f32 f : { 1.0f, 2.0f, 3.0f, 0.0f, 0.5f, 0.25f, 2.0f, 0.0f })
-            real(out, f);
-        words(out, { 6, keys, kBase + kTimes, kBase + kKeys, 0, 0, 0, 0 });
-        real(out, 0.5f);
-        real(out, 1.0f);
-        words(out, { point_word(3, 2, 1), point_word(2047, 1023, 2047) });
+            real(&out, f);
+        words(&out, { 6, keys, kBase + kTimes, kBase + kKeys, 0, 0, 0, 0 });
+        real(&out, 0.5f);
+        real(&out, 1.0f);
+        words(&out, { point_word(3, 2, 1), point_word(2047, 1023, 2047) });
         out.insert(out.end(), { std::byte { 255 }, std::byte { 0 }, std::byte { 255 }, std::byte { 0 } });
-        words(out, { point_word(0, 0, 0), point_word(1, 1, 1) });
+        words(&out, { point_word(0, 0, 0), point_word(1, 1, 1) });
         out.insert(out.end(), { std::byte { 0 }, std::byte { 255 }, std::byte { 0 }, std::byte { 0 } });
         REQUIRE(out.size() == kEnd);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block)
+    Overlay make(std::vector<std::byte> block)
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row() } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());

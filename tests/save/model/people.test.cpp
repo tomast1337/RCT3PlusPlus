@@ -53,21 +53,21 @@ namespace
             v.insert(v.end(), b, b + n);
             return *this;
         }
-        Bytes& cat(const Bytes& o)
+        Bytes& cat(const Bytes* o)
         {
-            v.insert(v.end(), o.v.begin(), o.v.end());
+            v.insert(v.end(), o->v.begin(), o->v.end());
             return *this;
         }
-        Bytes& name(const std::string& s)
+        Bytes& name(std::string s)
         {
             put_u16(static_cast<u16>(s.size()));
             for (const char c : s)
                 put_u8(static_cast<u8>(c));
             return *this;
         }
-        Bytes& blob(const Bytes& payload)
+        Bytes& blob(const Bytes* payload)
         {
-            put_u32(static_cast<u32>(payload.v.size()));
+            put_u32(static_cast<u32>(payload->v.size()));
             return cat(payload);
         }
     };
@@ -81,9 +81,9 @@ namespace
         std::vector<Attr> children;
     };
 
-    void write_attr(Bytes& b, const Attr& a)
+    void write_attr(Bytes* b, Attr a)
     {
-        b.name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
+        b->name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
         for (const auto& c : a.children)
             write_attr(b, c);
     }
@@ -102,43 +102,43 @@ namespace
         {
         }
 
-        Obj& put_i32(const std::string& n, i32 x)
+        Obj& put_i32(std::string n, i32 x)
         {
             attrs.push_back({ n, "int32", 4, { } });
             payload.put_u32(static_cast<u32>(x));
             return *this;
         }
-        Obj& put_u8(const std::string& n, u8 x)
+        Obj& put_u8(std::string n, u8 x)
         {
             attrs.push_back({ n, "uint8", 1, { } });
             payload.put_u8(x);
             return *this;
         }
-        Obj& put_f32(const std::string& n, f32 x)
+        Obj& put_f32(std::string n, f32 x)
         {
             attrs.push_back({ n, "float32", 4, { } });
             payload.put_f32(x);
             return *this;
         }
-        Obj& boolean(const std::string& n, bool x)
+        Obj& boolean(std::string n, bool x)
         {
             attrs.push_back({ n, "bool", 1, { } });
             payload.put_u8(x ? 1 : 0);
             return *this;
         }
-        Obj& ref(const std::string& n, u64 x)
+        Obj& ref(std::string n, u64 x)
         {
             attrs.push_back({ n, "reference", 8, { } });
             payload.put_u64(x);
             return *this;
         }
-        Obj& vec3(const std::string& n, f32 x, f32 y, f32 z)
+        Obj& vec3(std::string n, f32 x, f32 y, f32 z)
         {
             attrs.push_back({ n, "vector3", 12, { } });
             payload.put_f32(x).put_f32(y).put_f32(z);
             return *this;
         }
-        Obj& matrix(const std::string& n, f32 x, f32 y, f32 z)
+        Obj& matrix(std::string n, f32 x, f32 y, f32 z)
         {
             attrs.push_back({ n, "matrix44", 64, { } });
             for (i32 i = 0; i < 12; ++i)
@@ -146,53 +146,53 @@ namespace
             payload.put_f32(x).put_f32(y).put_f32(z).put_f32(1);
             return *this;
         }
-        Obj& str(const std::string& n, const std::u16string& s)
+        Obj& str(std::string n, std::u16string s)
         {
             attrs.push_back({ n, "string", 0, { } });
             Bytes p;
             p.put_u32(0xEFEFEFEFu);
             for (const auto c : s)
                 p.put_u16(c);
-            payload.blob(p);
+            payload.blob(&p);
             return *this;
         }
-        Obj& refs(const std::string& n, const std::vector<u64>& ids)
+        Obj& refs(std::string n, std::vector<u64> ids)
         {
             attrs.push_back({ n, "list", 0, { { "r", "reference", 8, { } } } });
             Bytes p;
             p.put_u32(static_cast<u32>(ids.size()));
             for (const auto id_ : ids)
                 p.put_u64(id_);
-            payload.blob(p);
+            payload.blob(&p);
             return *this;
         }
-        Obj& ints(const std::string& n, const std::vector<i32>& xs)
+        Obj& ints(std::string n, std::vector<i32> xs)
         {
             attrs.push_back({ n, "list", 0, { { "i", "int32", 4, { } } } });
             Bytes p;
             p.put_u32(static_cast<u32>(xs.size()));
             for (const i32 x : xs)
                 p.put_u32(static_cast<u32>(x));
-            payload.blob(p);
+            payload.blob(&p);
             return *this;
         }
         /// A list that claims `count` elements but carries no data.
-        Obj& hostile_refs(const std::string& n, u32 count)
+        Obj& hostile_refs(std::string n, u32 count)
         {
             attrs.push_back({ n, "list", 0, { { "r", "reference", 8, { } } } });
             Bytes p;
             p.put_u32(count);
-            payload.blob(p);
+            payload.blob(&p);
             return *this;
         }
-        Obj& vec3s(const std::string& n, const std::vector<PeopleVec3>& pts)
+        Obj& vec3s(std::string n, std::vector<PeopleVec3> pts)
         {
             attrs.push_back({ n, "list", 0, { { "p", "vector3", 12, { } } } });
             Bytes p;
             p.put_u32(static_cast<u32>(pts.size()));
             for (const auto& q : pts)
                 p.put_f32(q.x).put_f32(q.y).put_f32(q.z);
-            payload.blob(p);
+            payload.blob(&p);
             return *this;
         }
         struct T
@@ -202,14 +202,14 @@ namespace
             f32 time = -1;
             i32 variant = 0;
         };
-        Obj& thoughts(const std::string& n, const std::vector<T>& ts)
+        Obj& thoughts(std::string n, std::vector<T> ts)
         {
             attrs.push_back({ n, "list", 0, { { "About", "reference", 8, { } }, { "GuestReference", "reference", 8, { } }, { "Thought", "int32", 4, { } }, { "Time", "float32", 4, { } }, { "Variant", "int32", 4, { } } } });
             Bytes p;
             p.put_u32(static_cast<u32>(ts.size()));
             for (const auto& t : ts)
                 p.put_u64(t.about).put_u64(t.other).put_u32(static_cast<u32>(t.id)).put_f32(t.time).put_u32(static_cast<u32>(t.variant));
-            payload.blob(p);
+            payload.blob(&p);
             return *this;
         }
         struct Adopted
@@ -218,7 +218,7 @@ namespace
             std::u16string name { };
             i32 fee = 0;
         };
-        Obj& adopters(const std::string& n, const std::vector<Adopted>& as)
+        Obj& adopters(std::string n, std::vector<Adopted> as)
         {
             attrs.push_back({ n, "list", 0, { { "GuestPtr", "reference", 8, { } }, { "PeepName", "string", 0, { } }, { "InitialFee", "int32", 4, { } } } });
             Bytes p;
@@ -227,20 +227,20 @@ namespace
             {
                 Obj name("", 0); // Its payload is the name as a string attribute is kept
                 name.str("", a.name);
-                p.put_u64(a.guest).cat(name.payload).put_u32(static_cast<u32>(a.fee));
+                p.put_u64(a.guest).cat(&name.payload).put_u32(static_cast<u32>(a.fee));
             }
-            payload.blob(p);
+            payload.blob(&p);
             return *this;
         }
         /// A mechanic's job list: each an attraction and the tasks to do there.
-        Obj& jobs(const std::string& n, const std::vector<std::pair<u64, i32>>& js)
+        Obj& jobs(std::string n, std::vector<std::pair<u64, i32>> js)
         {
             attrs.push_back({ n, "list", 0, { { "Attraction", "reference", 8, { } }, { "Tasks", "int32", 4, { } } } });
             Bytes p;
             p.put_u32(static_cast<u32>(js.size()));
             for (const auto& [attraction, tasks] : js)
                 p.put_u64(attraction).put_u32(static_cast<u32>(tasks));
-            payload.blob(p);
+            payload.blob(&p);
             return *this;
         }
         /// Fixed-size struct of int32 and float32 children, written in order.
@@ -250,19 +250,19 @@ namespace
             bool is_float;
             u32 bits;
         };
-        static Field fi(const std::string& n, i32 v)
+        static Field fi(std::string n, i32 v)
         {
             return { n, false, static_cast<u32>(v) };
         }
-        static Field ff(const std::string& n, f32 v)
+        static Field ff(std::string n, f32 v)
         {
             return { n, true, std::bit_cast<u32>(v) };
         }
-        static Field ffill(const std::string& n)
+        static Field ffill(std::string n)
         {
             return { n, true, kFill };
         }
-        Obj& group(const std::string& n, const std::vector<Field>& fs)
+        Obj& group(std::string n, std::vector<Field> fs)
         {
             Attr a { n, "struct", static_cast<u32>(fs.size() * 4), { } };
             for (const auto& f : fs)
@@ -282,7 +282,7 @@ namespace
         std::unique_ptr<ObjectIndex> index;
     };
 
-    std::unique_ptr<World> make_world(const std::vector<Obj>& objs)
+    std::unique_ptr<World> make_world(std::vector<Obj> objs)
     {
         // One class per distinct class name, taking the attribute set of its first object.
         std::vector<std::string> names;
@@ -296,13 +296,13 @@ namespace
             const auto first = std::find_if(objs.begin(), objs.end(), [&](const Obj& o) { return o.cls == n; });
             b.name(n).put_u32(static_cast<u32>(first->attrs.size()));
             for (const auto& a : first->attrs)
-                write_attr(b, a);
+                write_attr(&b, a);
         }
         b.put_u32(static_cast<u32>(objs.size()));
         for (const auto& o : objs)
         {
             const auto idx = std::find(names.begin(), names.end(), o.cls) - names.begin();
-            b.put_u32(static_cast<u32>(idx)).put_u64(o.id).cat(o.payload);
+            b.put_u32(static_cast<u32>(idx)).put_u64(o.id).cat(&o.payload);
         }
         auto w = std::make_unique<World>();
         w->bytes = std::move(b.v);
@@ -314,16 +314,16 @@ namespace
     }
 
     /// Decodes the object with this id and runs `builder` on it.
-    template<class F> auto build(const World& w, u64 id, F builder)
+    template<class F> auto build(const World* w, u64 id, F builder)
     {
-        const auto o = w.index->find(id);
+        const auto o = w->index->find(id);
         REQUIRE(o);
-        const auto d = decode_object(&w.file, &*o);
+        const auto d = decode_object(&w->file, &*o);
         REQUIRE(d);
-        return builder(*d, *w.index);
+        return builder(*d, *w->index);
     }
 
-    Obj blank(const std::string& cls, u64 id)
+    Obj blank(std::string cls, u64 id)
     {
         return Obj(cls, id);
     }
@@ -347,7 +347,7 @@ TEST_CASE("a minimal guest decodes into typed fields")
     g.put_u8("SkinPalette", 3).put_u8("UpperClothingPalette", 255).put_i32("HeadOptionals", 6).ref("HeadPartGroup", 11);
     const auto w = make_world({ g, blank("GuestGroup", 12), blank("GuestHolders", 13), blank("Ride", 11) });
 
-    const auto guest = build(*w, 10, make_guest);
+    const auto guest = build(&*w, 10, make_guest);
     REQUIRE(guest);
     const auto& p = guest->person;
     CHECK(p.id == 10);
@@ -403,7 +403,7 @@ TEST_CASE("missing attributes take defaults")
     Obj g("Guest", 1);
     g.put_i32("State", 4);
     const auto w = make_world({ g });
-    const auto guest = build(*w, 1, make_guest);
+    const auto guest = build(&*w, 1, make_guest);
     REQUIRE(guest);
     CHECK(guest->person.state == PersonState::Wandering);
     CHECK(guest->person.name.empty());
@@ -430,7 +430,7 @@ TEST_CASE("uninitialised fill becomes the default or none")
     g.matrix("WorldMatrix", std::bit_cast<f32>(kFill), 2, 3);
     g.put_f32("MoveSpeed", std::numeric_limits<f32>::quiet_NaN());
     const auto w = make_world({ g });
-    const auto guest = build(*w, 1, make_guest);
+    const auto guest = build(&*w, 1, make_guest);
     REQUIRE(guest);
     CHECK(guest->person.heading.value == 0.0f);
     CHECK(guest->counters.rides == 0);
@@ -449,7 +449,7 @@ TEST_CASE("dangling references are none, live ones kept")
     g.ref("GuestGroup", 424242).ref("StateTarget", 2).ref("RouteController", 0).ref("LookAtTarget", 3);
     g.put_i32("FavouriteRide", 2); // a reference stored under an integer type still resolves
     const auto w = make_world({ g, blank("Bench", 2) });
-    const auto guest = build(*w, 1, make_guest);
+    const auto guest = build(&*w, 1, make_guest);
     REQUIRE(guest);
     CHECK(guest->group.is_none());
     CHECK(guest->person.state_target.id == 2);
@@ -468,7 +468,7 @@ TEST_CASE("values stored under the wrong declared type are reinterpreted")
     g.put_i32("IsInPark", 0).put_i32("PersonType", 2).put_i32("LookAtExtra", std::bit_cast<i32>(0.5f));
     g.put_i32("NameS", 5).put_f32("StateTarget", 1.0f).str("PhotosTaken", u"x");
     const auto w = make_world({ g });
-    const auto guest = build(*w, 1, make_guest);
+    const auto guest = build(&*w, 1, make_guest);
     REQUIRE(guest);
     CHECK(guest->person.time_to_next_think.value == 2.5f);
     CHECK(guest->person.thinks_to_big_think == 7);
@@ -485,7 +485,7 @@ TEST_CASE("unknown enumeration values are kept")
     Obj g("Guest", 1);
     g.put_i32("State", 9999).put_i32("SubState", -3).put_i32("PersonType", 77).put_u8("PreferedRideIntensity", 9).put_u8("NauseaTolerance", 200);
     const auto w = make_world({ g });
-    const auto guest = build(*w, 1, make_guest);
+    const auto guest = build(&*w, 1, make_guest);
     REQUIRE(guest);
     CHECK(static_cast<i32>(guest->person.state) == 9999);
     CHECK(guest->person.sub_state == -3);
@@ -500,11 +500,11 @@ TEST_CASE("unknown enumeration values are kept")
 TEST_CASE("builders reject objects of another class")
 {
     const auto w = make_world({ blank("Ride", 1) });
-    CHECK_FALSE(build(*w, 1, make_guest).has_value());
-    CHECK_FALSE(build(*w, 1, make_staff).has_value());
-    CHECK_FALSE(build(*w, 1, make_animal).has_value());
-    CHECK_FALSE(build(*w, 1, make_guest_group).has_value());
-    CHECK_FALSE(build(*w, 1, make_litter).has_value());
+    CHECK_FALSE(build(&*w, 1, make_guest).has_value());
+    CHECK_FALSE(build(&*w, 1, make_staff).has_value());
+    CHECK_FALSE(build(&*w, 1, make_animal).has_value());
+    CHECK_FALSE(build(&*w, 1, make_guest_group).has_value());
+    CHECK_FALSE(build(&*w, 1, make_litter).has_value());
 }
 
 TEST_CASE("staff roles carry their own data")
@@ -529,7 +529,7 @@ TEST_CASE("staff roles carry their own data")
     Obj s("SecurityGuard", 8);
     const auto w = make_world({ h, v, m, k, l, i, e, s });
 
-    const auto hs = build(*w, 1, make_staff);
+    const auto hs = build(&*w, 1, make_staff);
     REQUIRE(hs);
     CHECK(hs->kind == StaffKind::Handyman);
     CHECK(hs->person.type == PersonType::Handyman);
@@ -548,7 +548,7 @@ TEST_CASE("staff roles carry their own data")
     CHECK(hw->paths_swept == 8);
     CHECK(hw->duty_waypoint == PeopleVec3 { 1, 2, 3 });
 
-    const auto vs = build(*w, 2, make_staff);
+    const auto vs = build(&*w, 2, make_staff);
     REQUIRE(vs);
     const auto* vw = std::get_if<VendorWork>(&vs->work);
     REQUIRE(vw != nullptr);
@@ -557,7 +557,7 @@ TEST_CASE("staff roles carry their own data")
     CHECK(vs->wage_level == 1);   // default
     CHECK(vs->happiness == 0.5f); // default
 
-    const auto ms = build(*w, 3, make_staff);
+    const auto ms = build(&*w, 3, make_staff);
     REQUIRE(ms);
     CHECK(ms->person.type == PersonType::Mechanic); // from the class when the attribute is absent
     const auto* mw = std::get_if<MechanicWork>(&ms->work);
@@ -571,7 +571,7 @@ TEST_CASE("staff roles carry their own data")
     CHECK(mw->jobs[1].attraction.id == 1);
     CHECK(mw->jobs[1].tasks == 1);
 
-    const auto ks = build(*w, 4, make_staff);
+    const auto ks = build(&*w, 4, make_staff);
     REQUIRE(ks);
     const auto* kw = std::get_if<KeeperWork>(&ks->work);
     REQUIRE(kw != nullptr);
@@ -579,23 +579,23 @@ TEST_CASE("staff roles carry their own data")
     CHECK(kw->shelters_to_fill[2].is_none());
     CHECK(kw->enclosure_id == 3);
 
-    const auto ls = build(*w, 5, make_staff);
+    const auto ls = build(&*w, 5, make_staff);
     REQUIRE(ls);
     CHECK(ls->kind == StaffKind::LifeGuard);
     CHECK(std::get<LifeGuardWork>(ls->work).chair_been_set);
 
-    const auto is = build(*w, 6, make_staff);
+    const auto is = build(&*w, 6, make_staff);
     REQUIRE(is);
     CHECK(is->kind == StaffKind::ParkInspector);
     CHECK(is->person.type == PersonType::Special);
     CHECK(std::holds_alternative<std::monostate>(is->work));
 
-    const auto es = build(*w, 7, make_staff);
+    const auto es = build(&*w, 7, make_staff);
     REQUIRE(es);
     CHECK(es->person.sub_type == 5);
     CHECK(std::get<EntertainerWork>(es->work).bad);
 
-    const auto ss = build(*w, 8, make_staff);
+    const auto ss = build(&*w, 8, make_staff);
     REQUIRE(ss);
     CHECK(ss->kind == StaffKind::SecurityGuard);
     CHECK(std::string(to_string(ss->kind)) == "security-guard");
@@ -614,7 +614,7 @@ TEST_CASE("animals of each kind")
     g.ref("Victim", 1).put_i32("LitterPecked", 4).put_i32("GuestsAttacked", 1);
     const auto w = make_world({ d, f, g });
 
-    const auto da = build(*w, 1, make_animal);
+    const auto da = build(&*w, 1, make_animal);
     REQUIRE(da);
     CHECK(da->kind == AnimalKind::Duck);
     CHECK(da->position == PeopleVec3 { 7, 8, 9 });
@@ -626,7 +626,7 @@ TEST_CASE("animals of each kind")
     CHECK(da->state_timer == 4.5f);
     CHECK(da->target == PeopleVec3 { 1, 2, 3 });
 
-    const auto fa = build(*w, 2, make_animal);
+    const auto fa = build(&*w, 2, make_animal);
     REQUIRE(fa);
     CHECK(fa->kind == AnimalKind::Fish);
     CHECK(fa->fish_type == 2);
@@ -634,7 +634,7 @@ TEST_CASE("animals of each kind")
     CHECK(fa->swim_speed_per_step == 0.25f);
     CHECK(fa->normal_swim_speed == 3.0f);
 
-    const auto ga = build(*w, 3, make_animal);
+    const auto ga = build(&*w, 3, make_animal);
     REQUIRE(ga);
     CHECK(ga->kind == AnimalKind::Seagull);
     CHECK(ga->victim.id == 1);
@@ -650,7 +650,7 @@ TEST_CASE("zoo animal")
     // One adopter still in the park, one long gone.
     z.adopters("AdoptionList", { { 3, u"Ann B", 125 }, { 31337, u"Cy D", 100 } });
     const auto w = make_world({ z, blank("Entry", 2), blank("Guest", 3) });
-    const auto a = build(*w, 1, make_zoo_animal);
+    const auto a = build(&*w, 1, make_zoo_animal);
     REQUIRE(a);
     CHECK(a->first_names == "Rex the");
     CHECK(a->is_male);
@@ -758,7 +758,7 @@ TEST_CASE("guest groups, holders, items and litter")
     t.vec3("Position", 1, 0, 2).vec3("Orientation", 0, 1.5f, 0).put_u8("LitterType", 3).put_u8("LitterState", 1).put_f32("CreateTime", 9).ref("PathTile", 10);
     const auto w = make_world({ g, h, c, s, x, t, blank("Guest", 10), blank("Guest", 11) });
 
-    const auto grp = build(*w, 1, make_guest_group);
+    const auto grp = build(&*w, 1, make_guest_group);
     REQUIRE(grp);
     CHECK(grp->group_type == 4);
     CHECK(grp->num_members == 3);
@@ -772,7 +772,7 @@ TEST_CASE("guest groups, holders, items and litter")
     CHECK(grp->set_piece_positions[1] == PeopleVec3 { 4, 5, 6 });
     CHECK(grp->set_piece_take_photo);
 
-    const auto hold = build(*w, 2, make_item_holder);
+    const auto hold = build(&*w, 2, make_item_holder);
     REQUIRE(hold);
     CHECK(hold->owner.id == 10);
     CHECK_FALSE(hold->consuming_slot);
@@ -780,7 +780,7 @@ TEST_CASE("guest groups, holders, items and litter")
     CHECK(hold->right_hand.is_none());
     CHECK(hold->hidden_parts == 88u);
 
-    const auto item = build(*w, 3, make_carried_item);
+    const auto item = build(&*w, 3, make_carried_item);
     REQUIRE(item);
     CHECK(item->definition.id == 10);
     CHECK(item->name == "Thing");
@@ -789,17 +789,17 @@ TEST_CASE("guest groups, holders, items and litter")
     CHECK(item->colours[1] == 4);
     CHECK_FALSE(item->inventory_choice);
 
-    const auto shop = build(*w, 4, make_shop_item);
+    const auto shop = build(&*w, 4, make_shop_item);
     REQUIRE(shop);
     CHECK(shop->price == 150);
     CHECK(shop->total_sold == 12);
     CHECK(shop->stall.id == 10);
 
-    const auto extra = build(*w, 5, make_shop_extra);
+    const auto extra = build(&*w, 5, make_shop_extra);
     REQUIRE(extra);
     CHECK(extra->setting == 3);
 
-    const auto lit = build(*w, 6, make_litter);
+    const auto lit = build(&*w, 6, make_litter);
     REQUIRE(lit);
     CHECK(lit->position == PeopleVec3 { 1, 0, 2 });
     CHECK(lit->orientation.y == 1.5f);
@@ -838,7 +838,7 @@ TEST_CASE("oversized member lists are truncated")
     Obj g("GuestGroup", 1);
     g.refs("Members", many);
     const auto w = make_world({ g, blank("Guest", 2) });
-    const auto grp = build(*w, 1, make_guest_group);
+    const auto grp = build(&*w, 1, make_guest_group);
     REQUIRE(grp);
     CHECK(grp->members.size() == kMaxGroupMembers);
 }
@@ -906,8 +906,8 @@ TEST_CASE("part groups name the sets people are dressed from")
     Obj g("PPGDatabaseEntry", 7);
     g.str("SymbolName", u"XY01_BODY").put_u8("PartGroup", 1).put_u8("PeopleSex", 1).put_u8("PeopleType", 2);
     const auto w = make_world({ g, blank("Ride", 1) });
-    CHECK_FALSE(build(*w, 1, [](const auto& d, const auto&) { return make_part_group(&d); }).has_value());
-    const auto group = build(*w, 7, [](const auto& d, const auto&) { return make_part_group(&d); });
+    CHECK_FALSE(build(&*w, 1, [](const auto& d, const auto&) { return make_part_group(&d); }).has_value());
+    const auto group = build(&*w, 7, [](const auto& d, const auto&) { return make_part_group(&d); });
     REQUIRE(group);
     CHECK(group->id == 7);
     CHECK(group->symbol == "XY01_BODY");
@@ -972,7 +972,7 @@ TEST_CASE("make_staff reads the patrol area's runs")
     Obj h("Handyman", 1);
     h.put_u8("StartCol", 4).put_u8("StartRow", 5).put_u8("GridSizeX", 2).put_u8("GridSizeY", 2).boolean("StartState", true).ints("PatrolZoneEncoded", { 1, 2, 1 });
     const auto w = make_world({ h });
-    const auto s = build(*w, 1, make_staff);
+    const auto s = build(&*w, 1, make_staff);
     REQUIRE(s);
     CHECK(s->patrol.runs == std::vector<i32> { 1, 2, 1 });
     CHECK(patrol_tiles(&s->patrol) == std::vector<PatrolTile> { { 4, 6 }, { 5, 5 } });

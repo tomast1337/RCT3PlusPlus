@@ -41,30 +41,30 @@ namespace
         {
             return put(&x, 8);
         }
-        Bytes& cat(const Bytes& o)
+        Bytes& cat(const Bytes* o)
         {
-            v.insert(v.end(), o.v.begin(), o.v.end());
+            v.insert(v.end(), o->v.begin(), o->v.end());
             return *this;
         }
-        Bytes& name(const std::string& s)
+        Bytes& name(std::string s)
         {
             put_u16(static_cast<u16>(s.size()));
             for (const char c : s)
                 put_u8(static_cast<u8>(c));
             return *this;
         }
-        Bytes& blob(const Bytes& payload)
+        Bytes& blob(const Bytes* payload)
         {
-            put_u32(static_cast<u32>(payload.v.size()));
+            put_u32(static_cast<u32>(payload->v.size()));
             return cat(payload);
         }
-        Bytes& text(const std::u16string& s)
+        Bytes& text(std::u16string s)
         {
             Bytes p;
             p.put_u32(0xEFEFEFEFu); // Marks UTF-16 text
             for (const char16_t c : s)
                 p.put_u16(c);
-            return blob(p);
+            return blob(&p);
         }
     };
 
@@ -75,9 +75,9 @@ namespace
         std::vector<Attr> children { };
     };
 
-    void write_attr(Bytes& b, const Attr& a)
+    void write_attr(Bytes* b, Attr a)
     {
-        b.name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
+        b->name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
         for (const auto& c : a.children)
             write_attr(b, c);
     }
@@ -88,7 +88,7 @@ namespace
         u32 status = 0;
     };
 
-    std::vector<std::byte> make_prf(const std::u16string& name, i32 pack, i32 current, const std::vector<Entry>& entries, std::string class_name = "ManagedPlayerProfile")
+    std::vector<std::byte> make_prf(std::u16string name, i32 pack, i32 current, std::vector<Entry> entries, std::string class_name = "ManagedPlayerProfile")
     {
         const std::vector<Attr> attrs = {
             { "AOPIndex", "int32", 4 },
@@ -100,13 +100,13 @@ namespace
         b.put_u32(1);
         b.name(class_name).put_u32(static_cast<u32>(attrs.size()));
         for (const auto& a : attrs)
-            write_attr(b, a);
+            write_attr(&b, a);
         Bytes list;
         list.put_u32(static_cast<u32>(entries.size()));
         for (const auto& e : entries)
             list.text(e.last_save).put_u32(e.status);
         b.put_u32(1).put_u32(0).put_u64(5);
-        b.put_u32(static_cast<u32>(pack)).put_u32(static_cast<u32>(current)).text(name).blob(list);
+        b.put_u32(static_cast<u32>(pack)).put_u32(static_cast<u32>(current)).text(name).blob(&list);
         return b.v;
     }
 

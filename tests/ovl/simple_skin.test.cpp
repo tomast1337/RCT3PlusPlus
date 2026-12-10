@@ -23,13 +23,13 @@ namespace
     constexpr u32 kIndices = 44;  // 1 triangle * 6 bytes, padded to 8
     constexpr u32 kVertices = 52; // 3 vertices * 32
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
     }
 
-    void real(std::vector<std::byte>& out, f32 v)
+    void real(std::vector<std::byte>* out, f32 v)
     {
         append_u32(out, std::bit_cast<u32>(v));
     }
@@ -44,30 +44,30 @@ namespace
     std::vector<std::byte> symbol_row()
     {
         std::vector<std::byte> out;
-        words(out, { 0, kBase });
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        words(&out, { 0, kBase });
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
     std::vector<std::byte> structure(u32 parts = 2, u32 triangles = 1, u32 vertices = 3)
     {
         std::vector<std::byte> out;
-        words(out, { parts, kBase + kIds, kBase + kCounts, triangles, kBase + kIndices, vertices, kBase + kVertices });
-        words(out, { 100, 110 }); // ids
-        words(out, { 1, 2 });     // counts
+        words(&out, { parts, kBase + kIds, kBase + kCounts, triangles, kBase + kIndices, vertices, kBase + kVertices });
+        words(&out, { 100, 110 }); // ids
+        words(&out, { 1, 2 });     // counts
         for (u16 i : { 0, 1, 2, 0 })
-            append_u16(out, i);
+            append_u16(&out, i);
         for (u32 i = 0; i < 3; ++i)
         {
             for (f32 v : { f32(i), 1.0f, 2.0f, 0.0f, 1.0f, 0.0f, 0.25f * f32(i), 0.5f })
-                real(out, v);
+                real(&out, v);
         }
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block)
+    Overlay make(std::vector<std::byte> block)
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row() } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());

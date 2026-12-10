@@ -27,18 +27,18 @@ TEST_CASE("an animal species points to its animals and names its shelter")
     const u32 at = pool.base();
     // The species, then two animal blocks and the statistics; the female slots are null.
     std::vector<std::byte> bytes;
-    put(bytes, { 0, own, 0, 0, 0, 0, at + 0x40, 0, at + 0x74, 0, 0, at + 0xA8, shelter, 0, bits(1.5f) });
+    put(&bytes, { 0, own, 0, 0, 0, 0, at + 0x40, 0, at + 0x74, 0, 0, at + 0xA8, shelter, 0, bits(1.5f) });
     bytes.resize(0x40, std::byte { 0 });
     for (const u32 price : { 12500u, 16000u })
     {
         const usize start = bytes.size();
         bytes.resize(start + 0x34, std::byte { 0 });
         std::vector<std::byte> p;
-        put(p, { price, bits(0.7f) });
+        put(&p, { price, bits(0.7f) });
         std::copy(p.begin(), p.end(), bytes.begin() + static_cast<std::ptrdiff_t>(start + 0x14));
     }
-    put(bytes, { 0, 0, 70, 12, 0, 0, 3, 2, 5 });
-    const auto overlay = make_record_overlay(5, pool, "wombat:was", bytes, { { 8, "WombatName:txt" }, { 0xC, "WombatDesc:txt" }, { 0x10, "WombatIcon:gsi" }, { 0x40, "BigWombat:mdl" }, { 0x40 + 0x04, "wombat:wad" }, { 0x40 + 0x1C, "BigWombat:txt" }, { 0x40 + 0x30, "WombatAdult:gsi" }, { 0x74 + 0x1C, "SmallWombat:txt" }, { 0x74 + 0x30, "WombatYoung:gsi" } });
+    put(&bytes, { 0, 0, 70, 12, 0, 0, 3, 2, 5 });
+    const auto overlay = make_record_overlay(5, &pool, "wombat:was", bytes, { { 8, "WombatName:txt" }, { 0xC, "WombatDesc:txt" }, { 0x10, "WombatIcon:gsi" }, { 0x40, "BigWombat:mdl" }, { 0x40 + 0x04, "wombat:wad" }, { 0x40 + 0x1C, "BigWombat:txt" }, { 0x40 + 0x30, "WombatAdult:gsi" }, { 0x74 + 0x1C, "SmallWombat:txt" }, { 0x74 + 0x30, "WombatYoung:gsi" } });
     const auto items = read_animal_species(overlay, overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "wombat");
@@ -76,9 +76,9 @@ TEST_CASE("an animal pointer outside the data leaves that animal out")
     Pool pool;
     pool.add("lost:was");
     std::vector<std::byte> bytes;
-    put(bytes, { 0, 0, 0, 0, 0, 0, 1u << 30 });
+    put(&bytes, { 0, 0, 0, 0, 0, 0, 1u << 30 });
     bytes.resize(0x3C, std::byte { 0 });
-    const auto overlay = make_record_overlay(5, pool, "lost:was", bytes);
+    const auto overlay = make_record_overlay(5, &pool, "lost:was", bytes);
     const auto items = read_animal_species(overlay, overlay.common());
     REQUIRE(items[0].species.has_value());
     CHECK_FALSE(items[0].species->variants[0].has_value());
@@ -93,11 +93,11 @@ TEST_CASE("an animal species gives the space, appetite, appeal and sociability i
     const u32 at = pool.base();
     // The species with its nature block after it, then its statistics block.
     std::vector<std::byte> bytes;
-    put(bytes, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, at + 0x3C, at + 0x48 });
+    put(&bytes, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, at + 0x3C, at + 0x48 });
     bytes.resize(0x3C, std::byte { 0 });
-    put(bytes, { 7, 11, 16 });
-    put(bytes, { 0, 0, 95, 40 });
-    const auto overlay = make_record_overlay(5, pool, "wombat:was", bytes);
+    put(&bytes, { 7, 11, 16 });
+    put(&bytes, { 0, 0, 95, 40 });
+    const auto overlay = make_record_overlay(5, &pool, "wombat:was", bytes);
     const auto items = read_animal_species(overlay, overlay.common());
     REQUIRE(items[0].species.has_value());
     CHECK(items[0].species->care.appetite == 7);
@@ -115,11 +115,11 @@ TEST_CASE("an animal species names the species it preys on, from its statistics 
     const u32 at = pool.base();
     // The species, its statistics block after it, then the list of its prey.
     std::vector<std::byte> bytes;
-    put(bytes, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, at + 0x3C });
+    put(&bytes, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, at + 0x3C });
     bytes.resize(0x3C, std::byte { 0 });
-    put(bytes, { 2, at + 0x4C, 95, 120 });
-    put(bytes, { gnu, hare });
-    const auto overlay = make_record_overlay(5, pool, "jackal:was", bytes);
+    put(&bytes, { 2, at + 0x4C, 95, 120 });
+    put(&bytes, { gnu, hare });
+    const auto overlay = make_record_overlay(5, &pool, "jackal:was", bytes);
     const auto items = read_animal_species(overlay, overlay.common());
     REQUIRE(items[0].species.has_value());
     REQUIRE(items[0].species->prey.size() == 2);
@@ -133,10 +133,10 @@ TEST_CASE("a prey count over the list's bytes leaves the prey out")
     pool.add("jackal:was");
     const u32 at = pool.base();
     std::vector<std::byte> bytes;
-    put(bytes, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, at + 0x3C });
+    put(&bytes, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, at + 0x3C });
     bytes.resize(0x3C, std::byte { 0 });
-    put(bytes, { 40, at + 0x4C, 95, 120 });
-    const auto overlay = make_record_overlay(5, pool, "jackal:was", bytes);
+    put(&bytes, { 40, at + 0x4C, 95, 120 });
+    const auto overlay = make_record_overlay(5, &pool, "jackal:was", bytes);
     const auto items = read_animal_species(overlay, overlay.common());
     REQUIRE(items[0].species.has_value());
     CHECK(items[0].species->prey.empty());
@@ -151,13 +151,13 @@ TEST_CASE("an animal's sounds name the motion each goes with, its pitch and volu
     const u32 at = pool.base();
     // The species, its one animal block with two sounds, then the sounds; the second keeps the usual distances.
     std::vector<std::byte> bytes;
-    put(bytes, { 0, 0, 0, 0, 0, 0, at + 0x40 });
+    put(&bytes, { 0, 0, 0, 0, 0, 0, at + 0x40 });
     bytes.resize(0x40, std::byte { 0 });
     bytes.resize(0x40 + 0x50, std::byte { 0 });
-    put(bytes, { 2, at + 0x98 });
-    put(bytes, { 0, 21, bits(0.5f), bits(0.8f), bits(1.2f), bits(0.3f), bits(0.6f), bits(4), bits(40), 0, 0 });
-    put(bytes, { 0, 15, 0, bits(1), bits(1), bits(1), bits(1), bits(-1), bits(-1), 0, 0 });
-    const auto overlay = make_record_overlay(5, pool, "wombat:was", bytes, { { 0x98, "Grunt:snd" }, { 0x98 + 0x2C, "Snore:snd" } });
+    put(&bytes, { 2, at + 0x98 });
+    put(&bytes, { 0, 21, bits(0.5f), bits(0.8f), bits(1.2f), bits(0.3f), bits(0.6f), bits(4), bits(40), 0, 0 });
+    put(&bytes, { 0, 15, 0, bits(1), bits(1), bits(1), bits(1), bits(-1), bits(-1), 0, 0 });
+    const auto overlay = make_record_overlay(5, &pool, "wombat:was", bytes, { { 0x98, "Grunt:snd" }, { 0x98 + 0x2C, "Snore:snd" } });
     const auto items = read_animal_species(overlay, overlay.common());
     REQUIRE(items[0].species.has_value());
     REQUIRE(items[0].species->variants[0].has_value());
@@ -185,12 +185,12 @@ TEST_CASE("an animal says how dangerous it is to people, from its block past the
     const u32 at = pool.base();
     // The species with its grown male and a young male; only the grown one's block reaches that far.
     std::vector<std::byte> bytes;
-    put(bytes, { 0, 0, 0, 0, 0, 0, at + 0x40, 0, at + 0x98 });
+    put(&bytes, { 0, 0, 0, 0, 0, 0, at + 0x40, 0, at + 0x98 });
     bytes.resize(0x40, std::byte { 0 });
     bytes.resize(0x40 + 0x4C, std::byte { 0 });
-    put(bytes, { 3, 0, 0 });
+    put(&bytes, { 3, 0, 0 });
     bytes.resize(0x98 + 0x34, std::byte { 0 });
-    const auto overlay = make_record_overlay(5, pool, "wombat:was", bytes, { });
+    const auto overlay = make_record_overlay(5, &pool, "wombat:was", bytes, { });
     const auto items = read_animal_species(overlay, overlay.common());
     REQUIRE(items[0].species.has_value());
     REQUIRE(items[0].species->variants[0].has_value());

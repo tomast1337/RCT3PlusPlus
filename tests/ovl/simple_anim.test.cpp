@@ -21,13 +21,13 @@ namespace
     constexpr u32 kTimes = 16;   // 3 keys * 4
     constexpr u32 kSamples = 28; // 3 keys * 2 channels * 24
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
     }
 
-    void real(std::vector<std::byte>& out, f32 v)
+    void real(std::vector<std::byte>* out, f32 v)
     {
         append_u32(out, std::bit_cast<u32>(v));
     }
@@ -42,33 +42,33 @@ namespace
     std::vector<std::byte> symbol_row()
     {
         std::vector<std::byte> out;
-        words(out, { 0, kBase });
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        words(&out, { 0, kBase });
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
     std::vector<std::byte> structure(u32 keys = 3, u32 channels = 2)
     {
         std::vector<std::byte> out;
-        words(out, { keys, channels, kBase + kTimes, kBase + kSamples });
+        words(&out, { keys, channels, kBase + kTimes, kBase + kSamples });
         for (f32 t : { 0.5f, 1.0f, 1.5f })
-            real(out, t);
+            real(&out, t);
         for (u32 i = 0; i < 6; ++i)
         {
             for (f32 v : { f32(i), f32(i) + 0.5f, -f32(i) })
-                real(out, v);
+                real(&out, v);
             for (u16 p : { u16(i), u16(0x7FFF), u16(0x8001), u16(0), u16(0), u16(0) })
             {
-                append_u16(out, p);
+                append_u16(&out, p);
             }
         }
         REQUIRE(out.size() == kSamples + 6 * 24);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block)
+    Overlay make(std::vector<std::byte> block)
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row() } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());

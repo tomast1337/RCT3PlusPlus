@@ -28,8 +28,8 @@ TEST_CASE("version 5 animated rides, with the type id offset removed")
     w[0x30 / 4] = 11; // How riders sit
     std::vector<std::byte> bytes;
     for (auto v : w)
-        append_u32(bytes, v);
-    const auto overlay = make_record_overlay(5, pool, "Carousel:anr", bytes, { { 0x18, "Carousel:sid" }, { 0x74, "CarouselName:txt" }, { 0x78, "CarouselDescription:txt" }, { 0x7C, "CarouselIcon:gsi" }, { 0x94, "Path:spl" }, { 0xB4, "Path:spl" }, { 0xC0, "Path:spl" } });
+        append_u32(&bytes, v);
+    const auto overlay = make_record_overlay(5, &pool, "Carousel:anr", bytes, { { 0x18, "Carousel:sid" }, { 0x74, "CarouselName:txt" }, { 0x78, "CarouselDescription:txt" }, { 0x7C, "CarouselIcon:gsi" }, { 0x94, "Path:spl" }, { 0xB4, "Path:spl" }, { 0xC0, "Path:spl" } });
     const auto items = read_animated_rides(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].ride.has_value());
@@ -63,8 +63,8 @@ TEST_CASE("version 1 animated rides keep their guests in whichever of two places
         w[(at + 4) / 4] = 22;
         std::vector<std::byte> bytes;
         for (auto v : w)
-            append_u32(bytes, v);
-        const auto overlay = make_record_overlay(1, pool, "Carousel:anr", bytes);
+            append_u32(&bytes, v);
+        const auto overlay = make_record_overlay(1, &pool, "Carousel:anr", bytes);
         const auto items = read_animated_rides(&overlay, &overlay.common());
         REQUIRE(items[0].ride.has_value());
         CHECK(items[0].ride->guests == 30u);
@@ -77,7 +77,7 @@ TEST_CASE("a version 5 animated ride without its last spline slot is still read"
     Pool pool;
     pool.add("Carousel:anr");
     std::vector<std::byte> bytes(0xC0, std::byte { 0 }); // ends where the fourth slot would start
-    const auto overlay = make_record_overlay(5, pool, "Carousel:anr", bytes);
+    const auto overlay = make_record_overlay(5, &pool, "Carousel:anr", bytes);
     const auto items = read_animated_rides(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].ride.has_value());
@@ -89,7 +89,7 @@ TEST_CASE("an animated ride too short for its fields is unreadable")
     Pool pool;
     pool.add("Carousel:anr");
     std::vector<std::byte> bytes(0x40, std::byte { 0 });
-    const auto overlay = make_record_overlay(5, pool, "Carousel:anr", bytes);
+    const auto overlay = make_record_overlay(5, &pool, "Carousel:anr", bytes);
     const auto items = read_animated_rides(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK_FALSE(items[0].ride.has_value());
@@ -104,8 +104,8 @@ TEST_CASE("an animated ride whose seating word is out of range has no seating")
     w[0x30 / 4] = 300;
     std::vector<std::byte> bytes;
     for (auto v : w)
-        append_u32(bytes, v);
-    const auto overlay = make_record_overlay(5, pool, "Carousel:anr", bytes);
+        append_u32(&bytes, v);
+    const auto overlay = make_record_overlay(5, &pool, "Carousel:anr", bytes);
     const auto items = read_animated_rides(&overlay, &overlay.common());
     REQUIRE(items[0].ride.has_value());
     CHECK(items[0].ride->guests == 40u);

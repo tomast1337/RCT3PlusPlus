@@ -53,16 +53,16 @@ namespace
         };
     }
 
-    void run(SimWorld& world, const AnimalGround& ground, f32 seconds, ParkMessages& messages)
+    void run(SimWorld* world, const AnimalGround* ground, f32 seconds, ParkMessages* messages)
     {
         for (f32 t = 0; t < seconds; t += 0.25f)
-            step_animals(&world, &ground, { 0.25f }, &messages);
+            step_animals(world, ground, { 0.25f }, messages);
     }
 
-    void run(SimWorld& world, const AnimalGround& ground, f32 seconds)
+    void run(SimWorld* world, const AnimalGround* ground, f32 seconds)
     {
         ParkMessages messages;
-        run(world, ground, seconds, messages);
+        run(world, ground, seconds, &messages);
     }
 } // namespace
 
@@ -89,7 +89,7 @@ TEST_CASE("animals: a keeper strolls about their own enclosure and nowhere else,
     bool moved = false;
     for (i32 i = 0; i < 400; ++i)
     {
-        run(world, ground, 1);
+        run(&world, &ground, 1);
         const glm::vec3 at = world.registry.get<Pose>(keeper).position;
         REQUIRE(ground.enclosure({ at.x, at.z }) == 1);
         const KeeperDuty& duty = world.registry.get<KeeperDuty>(keeper);
@@ -103,12 +103,12 @@ namespace
 {
     /// A house in enclosure 0 with its troughs at (3, 2), and an animal of `species` let out of its crate at
     /// (1, 1); returns the animal.
-    entt::entity animal_at_home(SimWorld& world, const AnimalGround& ground, std::string species = "zebu")
+    entt::entity animal_at_home(SimWorld* world, const AnimalGround* ground, std::string species = "zebu")
     {
         const AnimalHouse animal_house { .enclosure = std::optional { 0 }, .troughs = { 3, 0, 2 }, .low = { 3.5f, 0 }, .high = { 4, 4 } };
-        (void)add_animal_house(&world, &animal_house, { 3, 0, 3 });
+        (void)add_animal_house(world, &animal_house, { 3, 0, 3 });
         const Animal animal_2 { .species = std::move(species), .enclosure = std::optional { 0 } };
-        const entt::entity e = add_animal(&world, &animal_2, { 1, 0, 1 });
+        const entt::entity e = add_animal(world, &animal_2, { 1, 0, 1 });
         run(world, ground, kAnimalRates.crated.value + 0.5f);
         return e;
     }
@@ -120,13 +120,13 @@ TEST_CASE("animals: an animal stays in its crate a while, then walks out about i
     const AnimalGround ground = two_pens();
     const Animal animal_2 { .species = "zebu", .enclosure = std::optional { 0 } };
     const entt::entity e = add_animal(&world, &animal_2, { 1, 0, 1 });
-    run(world, ground, kAnimalRates.crated.value - 1);
+    run(&world, &ground, kAnimalRates.crated.value - 1);
     CHECK(world.registry.get<Animal>(e).job == AnimalJob::Crated);
     CHECK(world.registry.get<Pose>(e).position == glm::vec3 { 1, 0, 1 });
     bool moved = false;
     for (i32 i = 0; i < 120; ++i)
     {
-        run(world, ground, 1);
+        run(&world, &ground, 1);
         const glm::vec3 at = world.registry.get<Pose>(e).position;
         REQUIRE(ground.enclosure({ at.x, at.z }) == 0);
         moved = moved || at != glm::vec3 { 1, 0, 1 };
@@ -144,7 +144,7 @@ TEST_CASE("animals: an animal keeps to the ground it may walk on, though asked t
     bool moved = false;
     for (i32 i = 0; i < 240; ++i)
     {
-        run(world, ground, 1);
+        run(&world, &ground, 1);
         const glm::vec3 at = world.registry.get<Pose>(e).position;
         REQUIRE(at.x < 2);
         moved = moved || at != glm::vec3 { 1, 0, 1 };
@@ -179,7 +179,7 @@ TEST_CASE("animals: a crate the helicopter is lowering stays shut, then waits as
     const Animal animal { .species = "zebu", .enclosure = std::optional { 0 }, .flying = kAnimalRates.delivery };
     const entt::entity e = add_animal(&world, &animal, { 1, 0, 1 });
     CHECK_FALSE(open_crate(&world, e));
-    run(world, ground, kAnimalRates.delivery.value + kAnimalRates.crated.value - 1);
+    run(&world, &ground, kAnimalRates.delivery.value + kAnimalRates.crated.value - 1);
     CHECK(world.registry.get<Animal>(e).job == AnimalJob::Crated);
     CHECK(world.registry.get<Animal>(e).flying.value == 0);
     CHECK(open_crate(&world, e));
@@ -207,7 +207,7 @@ TEST_CASE("animals: an animal lifted into its crate stays shut while carried, an
     auto& r = world.registry;
     const Animal animal_2 { .species = "zebu", .enclosure = std::optional { 0 }, .health = units::Share { 0.8f } };
     const entt::entity e = add_animal(&world, &animal_2, { 1, 0, 1 });
-    run(world, ground, kAnimalRates.crated.value + 1);
+    run(&world, &ground, kAnimalRates.crated.value + 1);
     REQUIRE(r.get<Animal>(e).job != AnimalJob::Crated);
 
     CHECK(lift_animal(&world, e));
@@ -215,14 +215,14 @@ TEST_CASE("animals: an animal lifted into its crate stays shut while carried, an
     CHECK_FALSE(lift_animal(&world, e)); // Held already
     CHECK_FALSE(open_crate(&world, e));
     r.get<Pose>(e).position = { 7, 3, 2 }; // Hanging from the pointer, which moves it
-    run(world, ground, kAnimalRates.crated.value * 3);
+    run(&world, &ground, kAnimalRates.crated.value * 3);
     CHECK(r.get<Animal>(e).job == AnimalJob::Crated);
     CHECK(r.get<Pose>(e).position == glm::vec3 { 7, 3, 2 });
 
     CHECK(set_down_animal(&world, e, { 11, 0, 2 }, 1));
     CHECK_FALSE(set_down_animal(&world, e, { 11, 0, 2 }, 1)); // No longer carried
     CHECK(r.get<Animal>(e).enclosure == 1);
-    run(world, ground, kAnimalRates.crated.value + 1);
+    run(&world, &ground, kAnimalRates.crated.value + 1);
     const Animal& moved = r.get<Animal>(e);
     CHECK(moved.job != AnimalJob::Crated);
     CHECK(moved.enclosure == 1);
@@ -234,7 +234,7 @@ TEST_CASE("animals: an animal lifted into its crate stays shut while carried, an
     // And back into the first.
     CHECK(lift_animal(&world, e));
     CHECK(set_down_animal(&world, e, { 2, 0, 2 }, 0));
-    run(world, ground, kAnimalRates.crated.value + 1);
+    run(&world, &ground, kAnimalRates.crated.value + 1);
     CHECK(r.get<Animal>(e).enclosure == 0);
 }
 
@@ -248,14 +248,14 @@ TEST_CASE("animals: an animal set down outside every enclosure escapes once out;
     const entt::entity e = add_animal(&world, &animal_2, { 1, 0, 1 });
     REQUIRE(lift_animal(&world, e));
     REQUIRE(set_down_animal(&world, e, { 7, 0, 2 }, std::nullopt));
-    run(world, ground, kAnimalRates.crated.value + 1, messages);
+    run(&world, &ground, kAnimalRates.crated.value + 1, &messages);
     CHECK(r.get<Animal>(e).escaped);
     CHECK(messages.list.size() == 1);
 
     REQUIRE(lift_animal(&world, e));
     REQUIRE(set_down_animal(&world, e, { 12, 0, 2 }, 1));
     CHECK_FALSE(r.get<Animal>(e).escaped);
-    run(world, ground, kAnimalRates.crated.value + 1, messages);
+    run(&world, &ground, kAnimalRates.crated.value + 1, &messages);
     CHECK_FALSE(r.get<Animal>(e).escaped);
     CHECK(r.get<Animal>(e).enclosure == 1);
 }
@@ -279,10 +279,10 @@ TEST_CASE("animals: a hungry animal eats at its house's troughs, which empty as 
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    const entt::entity e = animal_at_home(world, ground);
+    const entt::entity e = animal_at_home(&world, &ground);
     auto& r = world.registry;
     r.get<Animal>(e).hunger = { 0.9f };
-    run(world, ground, 30);
+    run(&world, &ground, 30);
     CHECK(r.get<Animal>(e).hunger.value < 0.5f);
     const auto houses = r.view<const AnimalHouse>();
     CHECK(houses.get<const AnimalHouse>(houses.front()).food.value < 1);
@@ -292,13 +292,13 @@ TEST_CASE("animals: the keeper fills the troughs once they run low")
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    (void)animal_at_home(world, ground);
+    (void)animal_at_home(&world, &ground);
     auto& r = world.registry;
     const auto houses = r.view<AnimalHouse>();
     AnimalHouse& house = houses.get<AnimalHouse>(houses.front());
     house.food = { 0.1f };
     house.water = { 0.2f };
-    run(world, ground, 40);
+    run(&world, &ground, 40);
     CHECK(house.food.value > 0.8f);
     CHECK(house.water.value > 0.8f);
     CHECK(house.since_fed.value < 40);
@@ -308,17 +308,17 @@ TEST_CASE("animals: an animal leaves dung now and then, which its keeper clears"
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    (void)animal_at_home(world, ground);
+    (void)animal_at_home(&world, &ground);
     auto& r = world.registry;
     const auto dung = [&] { return r.view<const Dung>().size(); };
     usize most = 0;
     for (i32 i = 0; i < static_cast<i32>(kAnimalRates.dung.value) * 3; ++i)
     {
-        run(world, ground, 1);
+        run(&world, &ground, 1);
         most = std::max(most, dung());
     }
     CHECK(most >= 1);
-    run(world, ground, 60);
+    run(&world, &ground, 60);
     CHECK(dung() <= 1); // Cleared, bar what was just left
 }
 
@@ -326,12 +326,12 @@ TEST_CASE("animals: a keeper counts the troughs they fill and the dung they clea
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    (void)animal_at_home(world, ground);
+    (void)animal_at_home(&world, &ground);
     auto& r = world.registry;
     const entt::entity keeper = r.view<KeeperDuty>().front();
     const auto houses = r.view<AnimalHouse>();
     houses.get<AnimalHouse>(houses.front()).food = { 0.1f };
-    run(world, ground, kAnimalRates.dung.value * 3 + 60);
+    run(&world, &ground, kAnimalRates.dung.value * 3 + 60);
     CHECK(r.get<Staff>(keeper).filled >= 1);
     CHECK(r.get<Staff>(keeper).cleared >= 1);
 }
@@ -340,13 +340,13 @@ TEST_CASE("animals: a keeper told off filling troughs leaves them, and one told 
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    (void)animal_at_home(world, ground);
+    (void)animal_at_home(&world, &ground);
     auto& r = world.registry;
     const entt::entity keeper = r.view<KeeperDuty>().front();
     r.get<Staff>(keeper).tasks = 0;
     const auto houses = r.view<AnimalHouse>();
     houses.get<AnimalHouse>(houses.front()).food = { 0.1f };
-    run(world, ground, kAnimalRates.dung.value * 3 + 60);
+    run(&world, &ground, kAnimalRates.dung.value * 3 + 60);
     CHECK(houses.get<AnimalHouse>(houses.front()).food.value < 0.2f);
     CHECK(r.view<const Dung>().size() >= 2);
     CHECK(r.get<Staff>(keeper).filled == 0);
@@ -366,19 +366,19 @@ TEST_CASE("animals: a keeper fills another house in their enclosure, but not one
     r.get<AnimalHouse>(other).food = { 0.1f };
     world.paths.tile_size = 1;
     r.emplace<staff::Patrol>(keeper, staff::Patrol { .tiles = { { 0, 0 } } });
-    run(world, ground, 40);
+    run(&world, &ground, 40);
     CHECK(r.get<AnimalHouse>(other).food.value < 0.2f);
     r.get<staff::Patrol>(keeper).tiles.push_back({ 3, 3 });
-    run(world, ground, 40);
+    run(&world, &ground, 40);
     CHECK(r.get<AnimalHouse>(other).food.value > 0.8f);
 }
 
 namespace
 {
     /// Hires the park an inspector and returns the Findings left after `seconds` of the animals.
-    std::vector<Findings::Found> found_after(SimWorld& world, const AnimalGround& ground, f32 seconds, i32 tasks = 0)
+    std::vector<Findings::Found> found_after(SimWorld* world, const AnimalGround* ground, f32 seconds, i32 tasks = 0)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         if (std::ranges::none_of(r.view<const Staff>(), [&](entt::entity e) { return r.get<const Staff>(e).role == StaffRole::Inspector; }))
             r.emplace<Staff>(r.create(), Staff { .role = StaffRole::Inspector, .tasks = tasks });
         r.ctx().erase<Findings>();
@@ -391,36 +391,36 @@ TEST_CASE("animals: the inspector tells of a house due its filling with no keepe
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    (void)animal_at_home(world, ground);
+    (void)animal_at_home(&world, &ground);
     auto& r = world.registry;
     const entt::entity house = r.view<AnimalHouse>().front();
     r.get<AnimalHouse>(house).food = { 0.1f };
     r.get<Staff>(r.view<KeeperDuty>().front()).tasks = kClearDungTask;
-    CHECK(std::ranges::contains(found_after(world, ground, 1), Findings::Found { Finding::NoKeeperCanReach, house }));
+    CHECK(std::ranges::contains(found_after(&world, &ground, 1), Findings::Found { Finding::NoKeeperCanReach, house }));
 }
 
 TEST_CASE("animals: the inspector tells of a house its keepers' patrols all leave out")
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    (void)animal_at_home(world, ground);
+    (void)animal_at_home(&world, &ground);
     auto& r = world.registry;
     const entt::entity house = r.view<AnimalHouse>().front();
     r.get<AnimalHouse>(house).food = { 0.1f };
     world.paths.tile_size = 1;
     r.emplace<staff::Patrol>(r.view<KeeperDuty>().front(), staff::Patrol { .tiles = { { 0, 0 } } });
-    CHECK(std::ranges::contains(found_after(world, ground, 1), Findings::Found { Finding::KeeperBadZones, house }));
+    CHECK(std::ranges::contains(found_after(&world, &ground, 1), Findings::Found { Finding::KeeperBadZones, house }));
 }
 
 TEST_CASE("animals: without an inspector nobody tells of an unfilled house")
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    (void)animal_at_home(world, ground);
+    (void)animal_at_home(&world, &ground);
     auto& r = world.registry;
     r.get<AnimalHouse>(r.view<AnimalHouse>().front()).food = { 0.1f };
     r.get<Staff>(r.view<KeeperDuty>().front()).tasks = 0;
-    run(world, ground, 1);
+    run(&world, &ground, 1);
     CHECK(!r.ctx().contains<Findings>());
 }
 
@@ -428,19 +428,19 @@ TEST_CASE("animals: the inspector tells of an animal that keeps finding its food
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    const entt::entity e = animal_at_home(world, ground);
+    const entt::entity e = animal_at_home(&world, &ground);
     auto& r = world.registry;
     r.get<Staff>(r.view<KeeperDuty>().front()).tasks = 0;
     r.get<AnimalHouse>(r.view<AnimalHouse>().front()).food = { };
     r.get<Animal>(e).hunger = { 0.9f };
-    CHECK(std::ranges::contains(found_after(world, ground, 120), Findings::Found { Finding::TroughsEmpty, e }));
+    CHECK(std::ranges::contains(found_after(&world, &ground, 120), Findings::Found { Finding::TroughsEmpty, e }));
 }
 
 TEST_CASE("animals: an inspector watching the galleries tells of an enclosure deep in dung")
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    (void)animal_at_home(world, ground);
+    (void)animal_at_home(&world, &ground);
     auto& r = world.registry;
     r.get<Staff>(r.view<KeeperDuty>().front()).tasks = 0;
     for (i32 i = 0; i <= kAnimalRates.dung_limit; ++i)
@@ -450,22 +450,22 @@ TEST_CASE("animals: an inspector watching the galleries tells of an enclosure de
         r.emplace<Pose>(d, Pose { .position = { 1, 0, 1 } });
     }
     const entt::entity house = r.view<AnimalHouse>().front();
-    CHECK(!std::ranges::contains(found_after(world, ground, 1), Findings::Found { Finding::TooMuchDung, house }));
+    CHECK(!std::ranges::contains(found_after(&world, &ground, 1), Findings::Found { Finding::TooMuchDung, house }));
     r.get<Staff>(*std::ranges::find_if(r.view<const Staff>(), [&](entt::entity s) { return r.get<const Staff>(s).role == StaffRole::Inspector; })).tasks = kGalleriesTask;
-    CHECK(std::ranges::contains(found_after(world, ground, 1), Findings::Found { Finding::TooMuchDung, house }));
+    CHECK(std::ranges::contains(found_after(&world, &ground, 1), Findings::Found { Finding::TooMuchDung, house }));
 }
 
 TEST_CASE("animals: with empty troughs and no keeper to fill them, a starving animal sickens")
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    const entt::entity e = animal_at_home(world, ground);
+    const entt::entity e = animal_at_home(&world, &ground);
     auto& r = world.registry;
     r.destroy(r.view<KeeperDuty>().front());
     const auto houses = r.view<AnimalHouse>();
     houses.get<AnimalHouse>(houses.front()).food = { };
     houses.get<AnimalHouse>(houses.front()).water = { };
-    run(world, ground, kAnimalRates.thirsty.value + kAnimalRates.sickening.value / 2);
+    run(&world, &ground, kAnimalRates.thirsty.value + kAnimalRates.sickening.value / 2);
     CHECK(r.get<Animal>(e).health.value < 0.75f);
 }
 
@@ -473,11 +473,11 @@ TEST_CASE("animals: an animal alone grows lonely; one with its own kind about do
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    const entt::entity alone = animal_at_home(world, ground, "zebu");
+    const entt::entity alone = animal_at_home(&world, &ground, "zebu");
     const Animal animal_2 { .species = "yak", .enclosure = std::optional { 1 } };
     const entt::entity a = add_animal(&world, &animal_2, { 11, 0, 1 });
     const entt::entity b = add_animal(&world, &animal_2, { 12, 0, 1 });
-    run(world, ground, 120);
+    run(&world, &ground, 120);
     auto& r = world.registry;
     CHECK(r.get<Animal>(alone).loneliness.value > 0.2f);
     CHECK(r.get<Animal>(a).loneliness.value == 0);
@@ -491,13 +491,13 @@ TEST_CASE("animals: an animal let out of its crate outside every enclosure escap
     ParkMessages messages;
     const Animal animal_2 { .species = "zebu", .name = "Zebu" };
     const entt::entity e = add_animal(&world, &animal_2, { 7, 0, 2 });
-    run(world, ground, kAnimalRates.crated.value + 1, messages);
+    run(&world, &ground, kAnimalRates.crated.value + 1, &messages);
     const Animal& animal = world.registry.get<Animal>(e);
     CHECK(animal.escaped);
     REQUIRE(messages.list.size() == 1);
     CHECK(messages.list.front().text_key == kAnimalEscaped);
     CHECK(messages.list.front().subject_name == "Zebu");
-    run(world, ground, 20, messages);
+    run(&world, &ground, 20, &messages);
     CHECK(messages.list.size() == 1); // Said once
 }
 
@@ -507,10 +507,10 @@ TEST_CASE("animals: an animal whose enclosure is taken from under it escapes")
     AnimalGround ground = two_pens();
     const Animal animal_2 { .species = "zebu", .enclosure = std::optional { 0 } };
     const entt::entity e = add_animal(&world, &animal_2, { 1, 0, 1 });
-    run(world, ground, kAnimalRates.crated.value + 1);
+    run(&world, &ground, kAnimalRates.crated.value + 1);
     CHECK_FALSE(world.registry.get<Animal>(e).escaped);
     ground.enclosure = [](glm::vec2) -> std::optional<i32> { return std::nullopt; };
-    run(world, ground, 1);
+    run(&world, &ground, 1);
     CHECK(world.registry.get<Animal>(e).escaped);
 }
 
@@ -523,11 +523,11 @@ TEST_CASE("animals: no keeper leaves their enclosure for an escaped animal, whic
     const Animal animal_2 { .species = "zebu" };
     const entt::entity e = add_animal(&world, &animal_2, { 7, 0, 2 });
     auto& r = world.registry;
-    run(world, ground, kAnimalRates.crated.value + 1);
+    run(&world, &ground, kAnimalRates.crated.value + 1);
     REQUIRE(r.get<Animal>(e).escaped);
     for (i32 i = 0; i < 240; ++i)
     {
-        run(world, ground, 1);
+        run(&world, &ground, 1);
         const glm::vec3 at = r.get<Pose>(keeper).position;
         REQUIRE(ground.enclosure({ at.x, at.z }) == 1);
         REQUIRE(r.get<KeeperDuty>(keeper).target != e);
@@ -543,7 +543,7 @@ TEST_CASE("animals: a dart sends an escaped animal to sleep in a crate, which ca
     const Animal animal_2 { .species = "zebu" };
     const entt::entity home = add_animal(&world, &animal_2, { 1, 0, 1 });
     const entt::entity e = add_animal(&world, &animal_2, { 7, 0, 2 });
-    run(world, ground, kAnimalRates.crated.value + 1);
+    run(&world, &ground, kAnimalRates.crated.value + 1);
     REQUIRE_FALSE(r.get<Animal>(home).escaped);
     REQUIRE(r.get<Animal>(e).escaped);
     CHECK_FALSE(tranquilise(&world, home)); // In its enclosure
@@ -552,11 +552,11 @@ TEST_CASE("animals: a dart sends an escaped animal to sleep in a crate, which ca
     CHECK(tranquilise(&world, e));
     CHECK(r.get<Animal>(e).job == AnimalJob::Tranquilised);
     CHECK_FALSE(tranquilise(&world, e)); // Asleep already
-    run(world, ground, kAnimalRates.dozing.value + 0.5f);
+    run(&world, &ground, kAnimalRates.dozing.value + 0.5f);
     CHECK(r.get<Animal>(e).job == AnimalJob::AwaitingPickup);
     CHECK_FALSE(tranquilise(&world, e));
     const glm::vec3 lying = r.get<Pose>(e).position;
-    run(world, ground, 120);
+    run(&world, &ground, 120);
     CHECK(r.get<Animal>(e).job == AnimalJob::AwaitingPickup);
     CHECK(r.get<Pose>(e).position == lying);
     CHECK(r.get<Animal>(e).escaped);
@@ -573,7 +573,7 @@ TEST_CASE("animals: a dart sends an escaped animal to sleep in a crate, which ca
     REQUIRE(lift_animal(&world, e));
     REQUIRE(set_down_animal(&world, e, { 2, 0, 2 }, 0, goals)); // Moved between enclosures: not an escape caught
     CHECK(goals.conditions[0].animals->done == 1);
-    run(world, ground, kAnimalRates.crated.value + 1);
+    run(&world, &ground, kAnimalRates.crated.value + 1);
     CHECK(r.get<Animal>(e).job != AnimalJob::Crated);
     CHECK(r.get<Animal>(e).enclosure == 0);
 }
@@ -628,7 +628,7 @@ TEST_CASE("animals: a park's dung lies where it lay, in its enclosure, and its k
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    (void)animal_at_home(world, ground);
+    (void)animal_at_home(&world, &ground);
     auto& r = world.registry;
     r.clear<Dung>();
     const auto piece = [](u8 type, f32 x, save::model::LitterState state = save::model::LitterState::OnGround) { return save::model::Litter { .position = { x, 0, 2 }, .type = type, .state = state }; };
@@ -644,7 +644,7 @@ TEST_CASE("animals: a park's dung lies where it lay, in its enclosure, and its k
         CHECK(dung.get<const Dung>(e).size == (at.x == 1 ? 0 : at.x == 2 ? 2 : 1));
     }
     // The keeper of enclosure 0 clears its two; enclosure 1 has no keeper.
-    run(world, ground, 30);
+    run(&world, &ground, 30);
     const auto in = [&](i32 enclosure) { return std::ranges::count_if(r.view<const Dung>(), [&](entt::entity e) { return r.get<const Dung>(e).enclosure == enclosure; }); };
     CHECK(in(0) == 0);
     CHECK(in(1) == 1);
@@ -683,7 +683,7 @@ TEST_CASE("animals: over a game month a house fed often has its troughs filled m
     const AnimalHouse animal_house_2 { .enclosure = std::optional { 1 }, .troughs = { 12, 0, 2 }, .schedule = FeedingSchedule::Infrequent };
     const entt::entity seldom = add_animal_house(&world, &animal_house_2, { 12, 0, 2 });
     constexpr f32 kSecondsPerMonth = kSecondsPerHour * save::model::GameClock::kUnitsPerMonth / kCalendarUnitsPerHour;
-    run(world, ground, kSecondsPerMonth);
+    run(&world, &ground, kSecondsPerMonth);
     const auto& r = world.registry;
     const i32 fillings = r.get<Staff>(often).filled + r.get<Staff>(seldom).filled;
     CHECK(r.get<Staff>(often).filled > r.get<Staff>(seldom).filled);
@@ -713,7 +713,7 @@ TEST_CASE("animals: a called keeper is the nearest free one of the house's enclo
     CHECK(call_keeper(&world, r.get<KeeperDuty>(far).house) == entt::null);
     CHECK(r.get<KeeperDuty>(beyond).job != KeeperJob::Filling);
 
-    run(world, ground, 20);
+    run(&world, &ground, 20);
     CHECK(r.get<Staff>(near).filled == 1);
     CHECK(r.get<AnimalHouse>(house).since_fed.value < 20);
 }
@@ -726,16 +726,16 @@ namespace
         entt::entity lion = entt::null;
         entt::entity zebra = entt::null;
     };
-    LionAndZebra lion_and_zebra(SimWorld& world, units::Share hunger)
+    LionAndZebra lion_and_zebra(SimWorld* world, units::Share hunger)
     {
-        auto& r = world.registry;
+        auto& r = world->registry;
         const Animal animal { .species = "lion", .name = "Leo", .enclosure = std::optional { 0 }, .hunger = hunger };
-        const entt::entity lion = add_animal(&world, &animal, { 0.5f, 0, 0.5f });
+        const entt::entity lion = add_animal(world, &animal, { 0.5f, 0, 0.5f });
         r.emplace<Hunter>(lion, Hunter { .prey = { "zebra", "horse" } });
         const Animal animal_2 { .species = "Zebra", .name = "Stripes", .enclosure = std::optional { 0 } };
-        const entt::entity zebra = add_animal(&world, &animal_2, { 3.5f, 0, 3.5f });
-        open_crate(&world, lion);
-        open_crate(&world, zebra);
+        const entt::entity zebra = add_animal(world, &animal_2, { 3.5f, 0, 3.5f });
+        open_crate(world, lion);
+        open_crate(world, zebra);
         return { lion, zebra };
     }
 } // namespace
@@ -745,7 +745,7 @@ TEST_CASE("animals: a grown predator runs down its prey in its enclosure, hungry
     SimWorld world;
     const AnimalGround ground = two_pens();
     auto& r = world.registry;
-    const auto [lion, zebra] = lion_and_zebra(world, { 0 });
+    const auto [lion, zebra] = lion_and_zebra(&world, { 0 });
     const entt::entity guest = r.create();
     r.emplace<Visitor>(guest);
     r.emplace<Pose>(guest, Pose { .position = { 6, 0, 2 } });
@@ -755,7 +755,7 @@ TEST_CASE("animals: a grown predator runs down its prey in its enclosure, hungry
     REQUIRE(r.valid(zebra));
     CHECK(r.get<Hunter>(lion).quarry == zebra);
     // The zebra runs from the lion, which runs faster.
-    run(world, ground, 10, messages);
+    run(&world, &ground, 10, &messages);
     CHECK_FALSE(r.valid(zebra));
     CHECK(r.view<const Animal>().size() == 1);
     CHECK(r.get<Animal>(lion).hunger.value < 0.1f);
@@ -766,10 +766,10 @@ TEST_CASE("animals: a grown predator runs down its prey in its enclosure, hungry
     CHECK(r.get<Carcass>(body).species == "Zebra");
     CHECK(r.get<Carcass>(body).sunk.value < 0.05f);
     // It sinks slowly, about halfway by half its time, and is gone after it.
-    run(world, ground, kAnimalRates.carcass.value / 2, messages);
+    run(&world, &ground, kAnimalRates.carcass.value / 2, &messages);
     REQUIRE(r.valid(body));
     CHECK(r.get<Carcass>(body).sunk.value == doctest::Approx(kAnimalRates.sunk.value / 2).epsilon(0.05));
-    run(world, ground, kAnimalRates.carcass.value / 2, messages);
+    run(&world, &ground, kAnimalRates.carcass.value / 2, &messages);
     CHECK(r.view<const Carcass>().empty());
 }
 
@@ -779,7 +779,7 @@ TEST_CASE("animals: prey running from a predator never runs out of its enclosure
     AnimalGround ground = two_pens();
     ground.somewhere = nullptr; // No spot to pick: only straight on, which is out past the fence
     auto& r = world.registry;
-    const auto [lion, zebra] = lion_and_zebra(world, { 0 });
+    const auto [lion, zebra] = lion_and_zebra(&world, { 0 });
     ParkMessages messages;
     for (i32 i = 0; i < 40 && r.valid(zebra); ++i)
     {
@@ -800,9 +800,9 @@ TEST_CASE("animals: a young predator, one far off, and plant-eaters, live with o
     auto& r = world.registry;
     SUBCASE("a young lion, however hungry")
     {
-        const auto [lion, zebra] = lion_and_zebra(world, { 1 });
+        const auto [lion, zebra] = lion_and_zebra(&world, { 1 });
         r.get<Animal>(lion).adult = false;
-        run(world, ground, 30);
+        run(&world, &ground, 30);
         CHECK(r.valid(zebra));
         CHECK(r.get<Hunter>(lion).quarry == entt::null);
     }
@@ -810,13 +810,13 @@ TEST_CASE("animals: a young predator, one far off, and plant-eaters, live with o
     {
         ground.enclosure = [](glm::vec2 p) -> std::optional<i32> { return p.x >= 0 && p.x < 100 && p.y >= 0 && p.y < 4 ? std::optional { 0 } : std::nullopt; };
         ground.somewhere = [](std::optional<i32> which, random::RandomState&) -> std::optional<glm::vec2> { return which == 0 ? std::optional { glm::vec2 { 1, 1 } } : std::nullopt; };
-        const auto [lion, zebra] = lion_and_zebra(world, { 1 });
+        const auto [lion, zebra] = lion_and_zebra(&world, { 1 });
         r.get<Pose>(zebra).position = { 60, 0, 2 };
-        run(world, ground, 0.25f);
+        run(&world, &ground, 0.25f);
         CHECK(r.get<Hunter>(lion).quarry == entt::null);
         // Nearer than the zebra sees the lion from, not as near as the lion goes after it from: the zebra runs.
         r.get<Pose>(zebra).position = { 45, 0, 2 };
-        run(world, ground, 0.25f);
+        run(&world, &ground, 0.25f);
         CHECK(r.get<Hunter>(lion).quarry == zebra);
     }
     SUBCASE("a zebra and a horse, hungry as they get")
@@ -825,16 +825,16 @@ TEST_CASE("animals: a young predator, one far off, and plant-eaters, live with o
         const entt::entity zebra = add_animal(&world, &animal, { 1, 0, 1 });
         const Animal animal_2 { .species = "horse", .enclosure = std::optional { 0 }, .hunger = { 1 } };
         const entt::entity horse = add_animal(&world, &animal_2, { 2, 0, 2 });
-        run(world, ground, 300);
+        run(&world, &ground, 300);
         CHECK(r.valid(zebra));
         CHECK(r.valid(horse));
     }
     SUBCASE("a lion in another enclosure")
     {
-        const auto [lion, zebra] = lion_and_zebra(world, { 0.9f });
+        const auto [lion, zebra] = lion_and_zebra(&world, { 0.9f });
         r.get<Pose>(zebra).position = { 12, 0, 2 };
         r.get<Animal>(zebra).enclosure = 1;
-        run(world, ground, 30);
+        run(&world, &ground, 30);
         CHECK(r.valid(zebra));
     }
 }
@@ -856,25 +856,25 @@ namespace
     }
 
     /// Runs `seconds` with every animal kept fed, watered and in company, and `health` well.
-    void run_cared_for(SimWorld& world, const AnimalGround& ground, f32 seconds, ParkMessages& messages, f32 health = 1)
+    void run_cared_for(SimWorld* world, const AnimalGround* ground, f32 seconds, ParkMessages* messages, f32 health = 1)
     {
         for (f32 t = 0; t < seconds; t += 0.25f)
         {
-            for (auto [e, animal] : world.registry.view<Animal>().each())
+            for (auto [e, animal] : world->registry.view<Animal>().each())
             {
                 animal.hunger = animal.thirst = animal.loneliness = { };
                 animal.health = { health };
             }
-            step_animals(&world, &ground, { 0.25f }, &messages);
+            step_animals(world, ground, { 0.25f }, messages);
         }
     }
 
     /// An adult of `species` out of its crate in enclosure 0.
-    entt::entity adult(SimWorld& world, bool male, std::string species = "zebu")
+    entt::entity adult(SimWorld* world, bool male, std::string species = "zebu")
     {
         const Animal animal_2 { .species = std::move(species), .name = male ? "Zack" : "Zoe", .male = male, .enclosure = std::optional { 0 } };
-        const entt::entity e = add_animal(&world, &animal_2, { 2, 0, 2 });
-        (void)open_crate(&world, e);
+        const entt::entity e = add_animal(world, &animal_2, { 2, 0, 2 });
+        (void)open_crate(world, e);
         return e;
     }
 } // namespace
@@ -883,10 +883,10 @@ TEST_CASE("animals: a content adult pair in an enclosure with room breeds within
 {
     SimWorld world;
     const AnimalGround ground = breeding_pens();
-    const entt::entity father = adult(world, true);
-    const entt::entity mother = adult(world, false);
+    const entt::entity father = adult(&world, true);
+    const entt::entity mother = adult(&world, false);
     ParkMessages messages;
-    run_cared_for(world, ground, 600, messages);
+    run_cared_for(&world, &ground, 600, &messages);
     const Animal& her = world.registry.get<Animal>(mother);
     REQUIRE(her.due.has_value());
     CHECK(her.due->value > 0);
@@ -907,42 +907,42 @@ TEST_CASE("animals: no young without a willing pair, content enough and with roo
     std::vector<entt::entity> females;
     SUBCASE("two females")
     {
-        females = { adult(world, false), adult(world, false) };
-        run_cared_for(world, ground, 1200, messages);
+        females = { adult(&world, false), adult(&world, false) };
+        run_cared_for(&world, &ground, 1200, &messages);
     }
     SUBCASE("a sick pair")
     {
-        (void)adult(world, true);
-        females = { adult(world, false) };
-        run_cared_for(world, ground, 1200, messages, 0.4f);
+        (void)adult(&world, true);
+        females = { adult(&world, false) };
+        run_cared_for(&world, &ground, 1200, &messages, 0.4f);
     }
     SUBCASE("a full enclosure")
     {
-        (void)adult(world, true);
-        females = { adult(world, false) };
+        (void)adult(&world, true);
+        females = { adult(&world, false) };
         ground.tiles = [](i32) { return 11; };
-        run_cared_for(world, ground, 1200, messages);
+        run_cared_for(&world, &ground, 1200, &messages);
     }
     SUBCASE("a pair of different species")
     {
-        (void)adult(world, true, "okapi");
-        females = { adult(world, false) };
-        run_cared_for(world, ground, 1200, messages);
+        (void)adult(&world, true, "okapi");
+        females = { adult(&world, false) };
+        run_cared_for(&world, &ground, 1200, &messages);
     }
     SUBCASE("a pair in different enclosures")
     {
         const Animal animal { .species = "zebu", .male = true, .enclosure = std::optional { 1 } };
         (void)add_animal(&world, &animal, { 11, 0, 2 });
-        females = { adult(world, false) };
-        run_cared_for(world, ground, 1200, messages);
+        females = { adult(&world, false) };
+        run_cared_for(&world, &ground, 1200, &messages);
     }
     SUBCASE("a male still young")
     {
         const Animal animal_2 { .species = "zebu", .adult = false, .male = true, .enclosure = std::optional { 0 } };
         const entt::entity e = add_animal(&world, &animal_2, { 2, 0, 2 });
         (void)open_crate(&world, e);
-        females = { adult(world, false) };
-        run_cared_for(world, ground, 1200, messages);
+        females = { adult(&world, false) };
+        run_cared_for(&world, &ground, 1200, &messages);
     }
     for (const entt::entity f : females)
         CHECK_FALSE(world.registry.get<Animal>(f).due.has_value());
@@ -953,13 +953,13 @@ TEST_CASE("animals: a female carrying young or resting from a birth does not bre
 {
     SimWorld world;
     const AnimalGround ground = breeding_pens();
-    (void)adult(world, true);
-    const entt::entity carrying = adult(world, false);
-    const entt::entity resting = adult(world, false);
+    (void)adult(&world, true);
+    const entt::entity carrying = adult(&world, false);
+    const entt::entity resting = adult(&world, false);
     world.registry.get<Animal>(carrying).due = units::Seconds { 5000 };
     world.registry.get<Animal>(resting).rest = units::Seconds { 5000 };
     ParkMessages messages;
-    run_cared_for(world, ground, 1200, messages);
+    run_cared_for(&world, &ground, 1200, &messages);
     CHECK(world.registry.get<Animal>(carrying).due->value == doctest::Approx(3800));
     CHECK(world.registry.get<Animal>(carrying).litter == 0);
     CHECK_FALSE(world.registry.get<Animal>(resting).due.has_value());
@@ -969,13 +969,13 @@ TEST_CASE("animals: a female carrying young or resting from a birth does not bre
 namespace
 {
     /// Breeding pens whose newborns are named "son of" their father, or after how many animals there are.
-    AnimalGround naming_pens(const SimWorld& world)
+    AnimalGround naming_pens(const SimWorld* world)
     {
         AnimalGround ground = breeding_pens();
-        ground.name = [&world](const Animal& young, std::optional<const Animal&> father) {
+        ground.name = [world](const Animal& young, std::optional<const Animal&> father) {
             if (father)
                 return father->name + " Jr";
-            return std::format("{} {}", young.male ? "Son" : "Daughter", world.registry.view<const Animal>().size());
+            return std::format("{} {}", young.male ? "Son" : "Daughter", world->registry.view<const Animal>().size());
         };
         return ground;
     }
@@ -984,11 +984,11 @@ namespace
 TEST_CASE("animals: a due mother walks to her house, announced, and gives birth there one young at a time, then rests")
 {
     SimWorld world;
-    const AnimalGround ground = naming_pens(world);
+    const AnimalGround ground = naming_pens(&world);
     const AnimalHouse animal_house { .enclosure = std::optional { 0 }, .troughs = { 3.5f, 0, 3.5f }, .low = { 3, 3 }, .high = { 4, 4 } };
     (void)add_animal_house(&world, &animal_house, { 3, 0, 3 });
-    const entt::entity father = adult(world, true);
-    const entt::entity mother = adult(world, false);
+    const entt::entity father = adult(&world, true);
+    const entt::entity mother = adult(&world, false);
     {
         Animal& her = world.registry.get<Animal>(mother);
         her.due = units::Seconds { 10 };
@@ -1057,7 +1057,7 @@ TEST_CASE("animals: a due mother who keeps finding no house gives birth where sh
 {
     SimWorld world;
     const AnimalGround ground = breeding_pens();
-    const entt::entity mother = adult(world, false);
+    const entt::entity mother = adult(&world, false);
     {
         Animal& her = world.registry.get<Animal>(mother);
         her.due = units::Seconds { 1 };
@@ -1090,16 +1090,16 @@ TEST_CASE("animals: a due mother who keeps finding no house gives birth where sh
 TEST_CASE("animals: a son is named after a father who has a son already only if he is the first")
 {
     SimWorld world;
-    const AnimalGround ground = naming_pens(world);
-    const entt::entity father = adult(world, true);
+    const AnimalGround ground = naming_pens(&world);
+    const entt::entity father = adult(&world, true);
     const Animal animal_2 { .species = "zebu", .name = "Zack Jr", .adult = false, .male = true, .enclosure = std::optional { 0 }, .father = father, .generation = 2 };
     (void)add_animal(&world, &animal_2, { 1, 0, 1 });
-    const entt::entity mother = adult(world, false);
+    const entt::entity mother = adult(&world, false);
     world.registry.get<Animal>(mother).due = units::Seconds { 1 };
     world.registry.get<Animal>(mother).litter = 8;
     world.registry.get<Animal>(mother).mate = father;
     ParkMessages messages;
-    run_cared_for(world, ground, 70, messages);
+    run_cared_for(&world, &ground, 70, &messages);
     for (const auto [e, animal] : world.registry.view<const Animal>().each())
         if (animal.mother == mother)
             CHECK(animal.generation == 1);
@@ -1135,7 +1135,7 @@ TEST_CASE("animals: a young animal grows up at its age for it, with a message, a
 TEST_CASE("animals: the young grow up at about a parent's age for it")
 {
     SimWorld world;
-    const AnimalGround ground = naming_pens(world);
+    const AnimalGround ground = naming_pens(&world);
     const Animal animal_2 { .species = "zebu", .male = true, .enclosure = std::optional { 0 }, .grows_up = units::Seconds { 1000 } };
     const entt::entity father = add_animal(&world, &animal_2, { 2, 0, 2 });
     const Animal animal_3 { .species = "zebu", .enclosure = std::optional { 0 }, .due = units::Seconds { 1 }, .litter = 20, .mate = father, .grows_up = units::Seconds { 1000 } };
@@ -1143,7 +1143,7 @@ TEST_CASE("animals: the young grow up at about a parent's age for it")
     (void)open_crate(&world, father);
     (void)open_crate(&world, mother);
     ParkMessages messages;
-    run_cared_for(world, ground, 130, messages);
+    run_cared_for(&world, &ground, 130, &messages);
     usize young = 0;
     for (const auto [e, animal] : world.registry.view<const Animal>().each())
         if (animal.mother == mother)
@@ -1173,7 +1173,7 @@ TEST_CASE("animals: a young animal strolls about near its mother")
     for (i32 i = 0; i < 300; ++i)
     {
         world.registry.get<Pose>(mother).position = { 50, 0, 50 };
-        run(world, ground, 1);
+        run(&world, &ground, 1);
         farthest = std::max(farthest, glm::distance(world.registry.get<Pose>(young).position, glm::vec3 { 50, 0, 50 }));
     }
     CHECK(farthest > 0);
@@ -1210,7 +1210,7 @@ TEST_CASE("animals: a park's saved young come in at their age, growing up when t
         }
     // Two months on, the young one grows up.
     ParkMessages messages;
-    run(world, ground, 2 * kAnimalMonth.value + 1, messages);
+    run(&world, &ground, 2 * kAnimalMonth.value + 1, &messages);
     for (const auto [e, a] : world.registry.view<const Animal>().each())
         if (a.name == "Zia")
             CHECK(a.adult);
@@ -1305,7 +1305,7 @@ TEST_CASE("animals: two animals of an enclosure now and then play together, faci
     bool played = false;
     for (i32 i = 0; i < 2400 && !played; ++i)
     {
-        run(world, ground, 0.25f);
+        run(&world, &ground, 0.25f);
         const Animal& one = r.get<Animal>(a);
         const Animal& two = r.get<Animal>(b);
         if (one.job != AnimalJob::Playing || two.job != AnimalJob::Playing || one.busy.value >= kAnimalRates.playing.value || two.busy.value >= kAnimalRates.playing.value)
@@ -1321,7 +1321,7 @@ TEST_CASE("animals: two animals of an enclosure now and then play together, faci
         CHECK(std::sin(q.heading.value) == doctest::Approx((p.position.x - q.position.x) / glm::distance(p.position, q.position)).epsilon(0.01));
     }
     REQUIRE(played);
-    run(world, ground, kAnimalRates.playing.value + 0.5f);
+    run(&world, &ground, kAnimalRates.playing.value + 0.5f);
     CHECK(r.get<Animal>(a).job != AnimalJob::Playing);
     CHECK(r.get<Animal>(b).job != AnimalJob::Playing);
     CHECK(r.get<Animal>(a).partner == entt::null);
@@ -1337,7 +1337,7 @@ TEST_CASE("animals: an animal whose playmate is taken off stops playing")
     auto& r = world.registry;
     r.get<Animal>(a) = { .species = "zebu", .enclosure = std::optional { 0 }, .job = AnimalJob::Playing, .goal = { 2, 0, 2 }, .busy = kAnimalRates.playing, .partner = b };
     r.get<Animal>(b).job = AnimalJob::Crated;
-    run(world, ground, 2);
+    run(&world, &ground, 2);
     CHECK(r.get<Animal>(a).job != AnimalJob::Playing);
     CHECK(r.get<Animal>(a).partner == entt::null);
 }
@@ -1346,14 +1346,14 @@ TEST_CASE("animals: after eating it stands while it gets up")
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
-    const entt::entity e = animal_at_home(world, ground);
+    const entt::entity e = animal_at_home(&world, &ground);
     auto& r = world.registry;
     r.get<Animal>(e).hunger = { 0.9f };
     bool fed = false;
     for (i32 i = 0; i < 400; ++i)
     {
         const bool eating = r.get<Animal>(e).job == AnimalJob::Feeding;
-        run(world, ground, 0.25f);
+        run(&world, &ground, 0.25f);
         if (eating && r.get<Animal>(e).job == AnimalJob::Idle)
         {
             fed = true;

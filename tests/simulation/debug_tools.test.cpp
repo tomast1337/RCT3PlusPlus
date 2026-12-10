@@ -19,9 +19,9 @@ using namespace rct3::simulation;
 
 namespace
 {
-    usize guests_in(const entt::registry& r)
+    usize guests_in(const entt::registry* r)
     {
-        return static_cast<usize>(std::ranges::distance(r.view<const Visitor>(entt::exclude<Left>)));
+        return static_cast<usize>(std::ranges::distance(r->view<const Visitor>(entt::exclude<Left>)));
     }
 } // namespace
 
@@ -50,11 +50,11 @@ TEST_CASE("debug tools: guests come in on the spots given until there are enough
     const std::array spots { NodeId { 1 }, NodeId { 4 } };
     const usize came = add_guests(&park.world(), &dice, spots, 10);
     CHECK(came >= 10);
-    CHECK(guests_in(r) == came);
+    CHECK(guests_in(&r) == came);
     for (const auto [e, stride] : r.view<const Stride>().each())
         CHECK((stride.from == spots[0] || stride.from == spots[1]));
     park.run_seconds(5);
-    CHECK(guests_in(r) == came);
+    CHECK(guests_in(&r) == came);
 }
 
 TEST_CASE("debug tools: everyone goes home from the queues, the rides and their parties, and the park runs on")
@@ -69,12 +69,12 @@ TEST_CASE("debug tools: everyone goes home from the queues, the rides and their 
     auto& r = park.world().registry;
     REQUIRE(park.run_until([&] { return !r.get<CycleRide>(ride).riders.empty() && !r.get<CycleRide>(ride).queue.empty(); }, 120));
     CHECK(send_guests_home(&park.world()) == 8);
-    CHECK(guests_in(r) == 0);
+    CHECK(guests_in(&r) == 0);
     CHECK(r.get<CycleRide>(ride).riders.empty());
     CHECK(r.get<CycleRide>(ride).queue.empty());
     CHECK(r.view<Party>().empty());
     park.run_seconds(60);
-    CHECK(guests_in(r) == 0);
+    CHECK(guests_in(&r) == 0);
 }
 
 TEST_CASE("debug tools: refreshing guests meets their needs")

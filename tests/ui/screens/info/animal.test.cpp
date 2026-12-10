@@ -38,10 +38,10 @@ namespace
         return s;
     }
 
-    const InfoLine& line(const InfoPage& page, std::string_view name)
+    const InfoLine& line(const InfoPage* page, std::string_view name)
     {
-        const auto at = std::ranges::find(page.lines, name, &InfoLine::name);
-        REQUIRE(at != page.lines.end());
+        const auto at = std::ranges::find(page->lines, name, &InfoLine::name);
+        REQUIRE(at != page->lines.end());
         return *at;
     }
 } // namespace
@@ -57,7 +57,7 @@ TEST_CASE("an animal's details name it, give its kind and say what it is doing")
     const simulation::Animal saved { .species = "wombat", .adult = false, .male = false, .rescued = true };
     const AnimalFacts animal_facts_2 { .animal = saved, .species_text = "name_wombat" };
     CHECK(animal_page(AnimalTab::Details, &animal_facts_2, &strings).heading == u"Girl Little (saved)");
-    CHECK(line(page, "WildAnimal_Species").value == u"Wombat");
+    CHECK(line(&page, "WildAnimal_Species").value == u"Wombat");
     const auto name = std::ranges::find(page.controls, "AnimalName", &InfoControl::name);
     REQUIRE(name != page.controls.end());
     CHECK(name->text == u"Digger");
@@ -97,9 +97,9 @@ TEST_CASE("an animal's stats are six bars, its enclosure's dung making it less c
     const InfoPage page = animal_page(AnimalTab::Stats, &animal_facts, &strings);
     CHECK(page.lines.size() == 6);
     CHECK(std::ranges::all_of(page.lines, [](const InfoLine& l) { return l.bar.has_value(); }));
-    CHECK(*line(page, "WildAnimalStat_Hunger").bar == doctest::Approx(0.25f));
-    CHECK(*line(page, "WildAnimalStat_Cleanliness").bar == doctest::Approx(0.4f));
-    CHECK(line(page, "WildAnimalStat_Cleanliness").value == u"40 %");
+    CHECK(*line(&page, "WildAnimalStat_Hunger").bar == doctest::Approx(0.25f));
+    CHECK(*line(&page, "WildAnimalStat_Cleanliness").bar == doctest::Approx(0.4f));
+    CHECK(line(&page, "WildAnimalStat_Cleanliness").value == u"40 %");
 }
 
 TEST_CASE("an animal's species page gives its kind's facts and its house")
@@ -109,6 +109,6 @@ TEST_CASE("an animal's species page gives its kind's facts and its house")
     const AnimalFacts animal_facts { .animal = a, .species_own_name = "Wombat", .house_text = "burrowname" };
     const InfoPage page = animal_page(AnimalTab::Species, &animal_facts, &strings);
     CHECK(page.heading == u"Common wombat");
-    CHECK(line(page, "AnimalInfo_DietLabel").label == u"Eats: Grass");
-    CHECK(line(page, "AnimalInfo_House").label == u"Lives in a burrow");
+    CHECK(line(&page, "AnimalInfo_DietLabel").label == u"Eats: Grass");
+    CHECK(line(&page, "AnimalInfo_House").label == u"Lives in a burrow");
 }

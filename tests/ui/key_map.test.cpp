@@ -16,9 +16,9 @@ namespace
         return keyboard;
     }
 
-    bool same(const KeyPress& a, const KeyPress& b)
+    bool same(const KeyPress* a, const KeyPress* b)
     {
-        return a.key == b.key && a.shift == b.shift && a.control == b.control && a.character == b.character;
+        return a->key == b->key && a->shift == b->shift && a->control == b->control && a->character == b->character;
     }
 } // namespace
 
@@ -43,10 +43,14 @@ TEST_CASE("the usual keys arrive as the presses the widgets know")
         });
     const auto out = map.translate(&keyboard);
     REQUIRE(out.keyboard.presses.size() == 4);
-    CHECK(same(out.keyboard.presses[0], { Key::Tab, false, true }));
-    CHECK(same(out.keyboard.presses[1], { Key::Copy }));
-    CHECK(same(out.keyboard.presses[2], { Key::Cut }));
-    CHECK(same(out.keyboard.presses[3], { Key::Character, false, false, U'q' }));
+    const KeyPress key_press { Key::Tab, false, true };
+    CHECK(same(&out.keyboard.presses[0], &key_press));
+    const KeyPress key_press_2 { Key::Copy };
+    CHECK(same(&out.keyboard.presses[1], &key_press_2));
+    const KeyPress key_press_3 { Key::Cut };
+    CHECK(same(&out.keyboard.presses[2], &key_press_3));
+    const KeyPress key_press_4 { Key::Character, false, false, U'q' };
+    CHECK(same(&out.keyboard.presses[3], &key_press_4));
     CHECK(out.commands == std::vector { Command::DeveloperWindows });
 }
 
@@ -57,8 +61,10 @@ TEST_CASE("a command's usual keys do nothing once it is moved")
     const KeyboardState keyboard = pressed({ { Key::Escape }, { Key::F4 }, { Key::Left, false, true } });
     const auto out = map.translate(&keyboard);
     REQUIRE(out.keyboard.presses.size() == 2);
-    CHECK(same(out.keyboard.presses[0], { Key::Escape }));
-    CHECK(same(out.keyboard.presses[1], { Key::Left, false, true })); // Not a command
+    const KeyPress key_press { Key::Escape };
+    CHECK(same(&out.keyboard.presses[0], &key_press));
+    const KeyPress key_press_2 { Key::Left, false, true };
+    CHECK(same(&out.keyboard.presses[1], &key_press_2)); // Not a command
 }
 
 TEST_CASE("binding keys takes them from other commands")
@@ -70,7 +76,8 @@ TEST_CASE("binding keys takes them from other commands")
     const KeyboardState keyboard = pressed({ { Key::Escape }, { Key::Enter } });
     const auto out = map.translate(&keyboard);
     REQUIRE(out.keyboard.presses.size() == 1);
-    CHECK(same(out.keyboard.presses[0], { Key::Enter }));
+    const KeyPress key_press { Key::Enter };
+    CHECK(same(&out.keyboard.presses[0], &key_press));
     map.reset();
     CHECK(map == KeyMap { });
 }

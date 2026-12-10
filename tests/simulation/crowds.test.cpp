@@ -55,9 +55,9 @@ namespace
         }
     };
 
-    bool thought(entt::registry& r, entt::entity g, ThoughtKind kind)
+    bool thought(entt::registry* r, entt::entity g, ThoughtKind kind)
     {
-        const auto* t = r.try_get<Thoughts>(g);
+        const auto* t = r->try_get<Thoughts>(g);
         return t != nullptr && std::ranges::any_of(t->recent, [&](const Thought& x) { return x.kind == kind; });
     }
 } // namespace
@@ -191,7 +191,7 @@ TEST_CASE("guests near an entertainer's show gather round, facing them, and clap
         const GestureKind kind = r.get<Gesture>(g).kind;
         CHECK((kind == GestureKind::Clap || kind == GestureKind::Cheer || kind == GestureKind::Laugh));
         CHECK(r.get<Mood>(g).happiness.value > happy[i]);
-        CHECK(thought(r, g, ThoughtKind::GreatEntertainer));
+        CHECK(thought(&r, g, ThoughtKind::GreatEntertainer));
     }
     // After a rest they walk on, and the entertainer waits a while before the next show.
     stage.park.run_seconds(kTuning.shows.clap.value + 1);
@@ -224,7 +224,7 @@ TEST_CASE("after a poor show children cry or take fright, the rest look bored, n
         CHECK(upset == (r.get<Visitor>(crowd[i]).age == AgeGroup::Child));
         CHECK((upset || kind == GestureKind::Grumble || kind == GestureKind::LookWatch || kind == GestureKind::Disapproval));
         CHECK(r.get<Mood>(crowd[i]).happiness.value <= happy[i]);
-        CHECK(thought(r, crowd[i], ThoughtKind::BoringEntertainer));
+        CHECK(thought(&r, crowd[i], ThoughtKind::BoringEntertainer));
     }
     CHECK(r.get<Staff>(stage.star).happiness.value < glum);
 }

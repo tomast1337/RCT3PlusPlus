@@ -36,7 +36,7 @@ namespace
         {
             put(&v, 8);
         }
-        void str16(const std::string& s)
+        void str16(std::string s)
         {
             put_u16(static_cast<u16>(s.size()));
             for (const char c : s)
@@ -48,7 +48,7 @@ namespace
             bytes.insert(bytes.end(), b, b + n);
         }
         // name, type, size, child count (children appended by the caller)
-        void attribute(const std::string& name, const std::string& type, u32 size, u32 children = 0)
+        void attribute(std::string name, std::string type, u32 size, u32 children = 0)
         {
             str16(name);
             str16(type);
@@ -84,46 +84,46 @@ namespace
     };
 
     // Two classes: "Widget" with a fixed u32 and a variable blob, "Gadget" with a compound field.
-    void class_table(Builder& b)
+    void class_table(Builder* b)
     {
-        b.put_u32(2);
-        b.str16("Widget");
-        b.put_u32(2);
-        b.attribute("count", "u32", 4);
-        b.attribute("label", "text", 0);
-        b.str16("Gadget");
-        b.put_u32(1);
-        b.attribute("items", "seq", 0, 1);
-        b.attribute("element", "u16", 2);
+        b->put_u32(2);
+        b->str16("Widget");
+        b->put_u32(2);
+        b->attribute("count", "u32", 4);
+        b->attribute("label", "text", 0);
+        b->str16("Gadget");
+        b->put_u32(1);
+        b->attribute("items", "seq", 0, 1);
+        b->attribute("element", "u16", 2);
     }
 
     // Three objects: Widget, Gadget, Widget.
-    void objects(Builder& b)
+    void objects(Builder* b)
     {
-        b.put_u32(3);
-        b.put_u32(0);
-        b.put_u64(7);
-        b.put_u32(42);
-        b.put_u32(3);
-        b.put_u8('a');
-        b.put_u8('b');
-        b.put_u8('c');
-        b.put_u32(1);
-        b.put_u64(9);
-        b.put_u32(6); // payload length
-        b.put_u32(1); // element count
-        b.put_u16(0xBEEF);
-        b.put_u32(0);
-        b.put_u64(11);
-        b.put_u32(0);
-        b.put_u32(0);
+        b->put_u32(3);
+        b->put_u32(0);
+        b->put_u64(7);
+        b->put_u32(42);
+        b->put_u32(3);
+        b->put_u8('a');
+        b->put_u8('b');
+        b->put_u8('c');
+        b->put_u32(1);
+        b->put_u64(9);
+        b->put_u32(6); // payload length
+        b->put_u32(1); // element count
+        b->put_u16(0xBEEF);
+        b->put_u32(0);
+        b->put_u64(11);
+        b->put_u32(0);
+        b->put_u32(0);
     }
 
     std::vector<std::byte> headerless()
     {
         Builder b;
-        class_table(b);
-        objects(b);
+        class_table(&b);
+        objects(&b);
         return b.bytes;
     }
 
@@ -131,8 +131,8 @@ namespace
     {
         Builder b;
         b.header(version);
-        class_table(b);
-        objects(b);
+        class_table(&b);
+        objects(&b);
         b.checksum();
         return b.bytes;
     }
@@ -202,8 +202,8 @@ TEST_CASE("the short header is read like the full one")
 {
     Builder b;
     b.short_header(2);
-    class_table(b);
-    objects(b);
+    class_table(&b);
+    objects(&b);
     b.checksum();
     const auto file = read_save(b.bytes);
     REQUIRE(file);
@@ -274,7 +274,7 @@ TEST_CASE("structural corruption")
         auto bytes = headerless();
         // First object's class index follows the class table and the u32 object count.
         Builder t;
-        class_table(t);
+        class_table(&t);
         bytes[t.bytes.size() + 4] = std::byte { 9 };
         CHECK(read_save(bytes).error() == Error::BadClassIndex);
     }
@@ -282,7 +282,7 @@ TEST_CASE("structural corruption")
     {
         auto bytes = headerless();
         Builder t;
-        class_table(t);
+        class_table(&t);
         // First object: class, id, fixed u32, then the blob length.
         const auto length_at = t.bytes.size() + 4 + 12 + 4;
         bytes[length_at + 3] = std::byte { 0x7F };
@@ -297,7 +297,7 @@ TEST_CASE("structural corruption")
     SUBCASE("object count larger than the data")
     {
         Builder b;
-        class_table(b);
+        class_table(&b);
         b.put_u32(0xFFFFFFFFu);
         CHECK(read_save(b.bytes).error() == Error::ImplausibleCount);
     }

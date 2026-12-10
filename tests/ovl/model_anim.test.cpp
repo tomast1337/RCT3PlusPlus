@@ -21,22 +21,22 @@ namespace
     constexpr u32 kPositions = 48; // frames * 1 bone * 12
     constexpr u32 kFrames = 2;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
     }
 
-    void real(std::vector<std::byte>& out, f32 v)
+    void real(std::vector<std::byte>* out, f32 v)
     {
         append_u32(out, std::bit_cast<u32>(v));
     }
 
-    void text(std::vector<std::byte>& out, const std::string& s)
+    void text(std::vector<std::byte>* out, std::string s)
     {
         append_u16(out, static_cast<u16>(s.size()));
         for (char c : s)
-            out.push_back(static_cast<std::byte>(c));
+            out->push_back(static_cast<std::byte>(c));
     }
 
     std::vector<std::byte> names()
@@ -50,22 +50,22 @@ namespace
     std::vector<std::byte> item(u32 position_bones = 1, u32 plain = 0, u32 frames = kFrames)
     {
         std::vector<std::byte> out;
-        real(out, 0.5f);
-        words(out, { frames, 0, 0, 0, 0, position_bones, 2, plain, 0, kBase + kPositions, kBase + kPositions + 24 });
+        real(&out, 0.5f);
+        words(&out, { frames, 0, 0, 0, 0, position_bones, 2, plain, 0, kBase + kPositions, kBase + kPositions + 24 });
         for (f32 v : { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f })
-            real(out, v);
+            real(&out, v);
         for (u32 i = 0; i < 4; ++i)
         {
             for (f32 v : { 0.0f, 0.0f, 0.0f, 1.0f })
-                real(out, v + f32(i) * 10);
+                real(&out, v + f32(i) * 10);
         }
         return out;
     }
 
-    std::vector<std::byte> chunk_of(const std::string& names_text)
+    std::vector<std::byte> chunk_of(std::string names_text)
     {
         std::vector<std::byte> out;
-        append_u32(out, static_cast<u32>(names_text.size()));
+        append_u32(&out, static_cast<u32>(names_text.size()));
         for (char c : names_text)
             out.push_back(static_cast<std::byte>(c));
         return out;
@@ -74,32 +74,32 @@ namespace
     std::vector<std::byte> symbol_row()
     {
         std::vector<std::byte> out;
-        words(out, { 0, kBase, 1 });
+        words(&out, { 0, kBase, 1 });
         return out;
     }
 
     std::vector<std::byte> loader_row()
     {
         std::vector<std::byte> out;
-        words(out, { 0, kBase, 1, 0, 0 });
+        words(&out, { 0, kBase, 1, 0, 0 });
         return out;
     }
 
-    std::vector<std::byte> make_file(const std::vector<std::byte>& item_bytes, const std::vector<std::byte>& chunk)
+    std::vector<std::byte> make_file(std::vector<std::byte> item_bytes, std::vector<std::byte> chunk)
     {
         auto file = build_file(1, { { names() }, { item_bytes }, { symbol_row(), loader_row() } }, { }, chunk);
         constexpr usize kLoaderCount = 20;
         file[kLoaderCount] = std::byte { 1 };
         std::vector<std::byte> declaration;
-        text(declaration, "FGDK");
-        text(declaration, "ModelAnim");
-        append_u32(declaration, 2);
-        text(declaration, "modelanim");
+        text(&declaration, "FGDK");
+        text(&declaration, "ModelAnim");
+        append_u32(&declaration, 2);
+        text(&declaration, "modelanim");
         file.insert(file.begin() + kLoaderCount + 4, declaration.begin(), declaration.end());
         return file;
     }
 
-    Overlay load(const std::vector<std::byte>& file)
+    Overlay load(std::vector<std::byte> file)
     {
         auto overlay = Overlay::from_bytes(file, std::nullopt);
         REQUIRE(overlay.has_value());

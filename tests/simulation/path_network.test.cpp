@@ -82,10 +82,10 @@ TEST_CASE("a point on a path tile finds it")
 
 namespace
 {
-    usize corners(const PathNetwork& p)
+    usize corners(const PathNetwork* p)
     {
         usize n = 0;
-        for (const PathNode& node : p.nodes())
+        for (const PathNode& node : p->nodes())
             n += static_cast<usize>(std::ranges::count_if(node.corner, [](std::optional<NodeId> c) { return c.has_value(); }));
         return n;
     }
@@ -117,7 +117,7 @@ TEST_CASE("no diagonal round a corner, over a gap, across a step in height or th
         corner.add({ 0, 0, 0 });
         corner.add({ 1, 0, 0 });
         corner.add({ 1, 1, 0 });
-        CHECK(corners(corner) == 0);
+        CHECK(corners(&corner) == 0);
         CHECK(corner.route(NodeId { 0 }, NodeId { 2 })->size() == 2);
     }
     {
@@ -126,7 +126,7 @@ TEST_CASE("no diagonal round a corner, over a gap, across a step in height or th
         slope.add({ 1, 0, 0 });
         slope.add({ 0, 1, 0 });
         slope.add({ 1, 1, 1 }); // A step up
-        CHECK(corners(slope) == 0);
+        CHECK(corners(&slope) == 0);
     }
     {
         PathNetwork queue;
@@ -134,15 +134,15 @@ TEST_CASE("no diagonal round a corner, over a gap, across a step in height or th
         queue.add({ 1, 0, 0 });
         queue.add({ 0, 1, 0 });
         queue.add({ 1, 1, 0 }, true);
-        CHECK(corners(queue) == 0);
+        CHECK(corners(&queue) == 0);
     }
     PathNetwork square; // The fourth tile added last closes it, both ways across
     square.add({ 0, 0, 0 });
     square.add({ 1, 0, 0 });
     square.add({ 0, 1, 0 });
-    CHECK(corners(square) == 0);
+    CHECK(corners(&square) == 0);
     square.add({ 1, 1, 0 });
-    CHECK(corners(square) == 4);
+    CHECK(corners(&square) == 4);
 }
 
 TEST_CASE("a tile taken away is joined to nothing and found by nothing; one laid there again is new")
@@ -153,9 +153,9 @@ TEST_CASE("a tile taken away is joined to nothing and found by nothing; one laid
             p.add({ col, row, 0 });
     p.add({ 2, 0, 0 });
     const NodeId gone = *p.find({ 1, 0, 0 });
-    CHECK(corners(p) > 0);
+    CHECK(corners(&p) > 0);
     p.remove(gone);
-    CHECK(corners(p) == 0); // The square is broken
+    CHECK(corners(&p) == 0); // The square is broken
     CHECK(p.nodes()[gone.value].removed);
     CHECK_FALSE(p.find({ 1, 0, 0 }));
     CHECK(std::ranges::all_of(p.nodes(), [&](const PathNode& n) { return !std::ranges::contains(n.next, gone); }));

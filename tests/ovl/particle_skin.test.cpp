@@ -25,7 +25,7 @@ namespace
     constexpr u32 kFrames = 36;
     constexpr u32 kEnd = 68;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
@@ -39,25 +39,25 @@ namespace
     std::vector<std::byte> structure(u32 count, u32 blended, u32 single)
     {
         std::vector<std::byte> out;
-        words(out, { count, kBase + kList, 0, blended, single, bits(0.5f), 0 });
-        words(out, { kBase + kFrames, kBase + kFrames + 16 });
-        words(out, { bits(0), bits(0), bits(0.125f), bits(0.125f) });
-        words(out, { bits(0.125f), bits(0), bits(0.25f), bits(0.125f) });
+        words(&out, { count, kBase + kList, 0, blended, single, bits(0.5f), 0 });
+        words(&out, { kBase + kFrames, kBase + kFrames + 16 });
+        words(&out, { bits(0), bits(0), bits(0.125f), bits(0.125f) });
+        words(&out, { bits(0.125f), bits(0), bits(0.25f), bits(0.125f) });
         REQUIRE(out.size() == kEnd);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block)
+    Overlay make(std::vector<std::byte> block)
     {
         std::string text("P:psi\0Img:tex\0", 14);
         text.resize(kBase, '\0');
         std::vector<std::byte> symbol;
-        words(symbol, { 0, kBase });
-        append_u16(symbol, 1);
-        append_u16(symbol, 0xFFFF);
-        append_u32(symbol, 0);
+        words(&symbol, { 0, kBase });
+        append_u16(&symbol, 1);
+        append_u16(&symbol, 0xFFFF);
+        append_u32(&symbol, 0);
         std::vector<std::byte> reference;
-        words(reference, { kBase + 8, kNameTexture, 0, 0 });
+        words(&reference, { kBase + 8, kNameTexture, 0, 0 });
         auto overlay = Overlay::from_bytes(build_file(5, { { bytes_of_string(text) }, { block }, { symbol, { }, reference } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
         return std::move(*overlay);

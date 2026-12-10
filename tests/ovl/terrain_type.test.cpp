@@ -20,7 +20,7 @@ namespace
     const std::string kNames(kNameData, sizeof kNameData);
     const u32 kBase = (static_cast<u32>(sizeof kNameData) + 3) & ~3u;
 
-    u32 name_at(const std::string& needle)
+    u32 name_at(std::string needle)
     {
         const auto at = kNames.find(needle);
         REQUIRE(at != std::string::npos);
@@ -39,11 +39,11 @@ namespace
         std::vector<std::byte> out;
         for (const auto& [name, data] : { std::pair<std::string, u32> { "Ground:ter", 0 }, { "Rock:ter", 60 } })
         {
-            append_u32(out, name_at(name));
-            append_u32(out, kBase + data);
-            append_u16(out, 1);
-            append_u16(out, 0xFFFF);
-            append_u32(out, 0);
+            append_u32(&out, name_at(name));
+            append_u32(&out, kBase + data);
+            append_u16(&out, 1);
+            append_u16(&out, 0xFFFF);
+            append_u32(&out, 0);
         }
         return out;
     }
@@ -52,11 +52,11 @@ namespace
     {
         std::vector<std::byte> out;
         for (auto v : { kBase + 0x14, name_at("Ground:tex"), 0u, 0u })
-            append_u32(out, v);
+            append_u32(&out, v);
         if (second_texture)
         {
             for (auto v : { kBase + 60 + 0x14, name_at("Rock:tex"), 0u, 0u })
-                append_u32(out, v);
+                append_u32(&out, v);
         }
         return out;
     }
@@ -81,11 +81,11 @@ namespace
         w[15 + 7] = name_at("RockLabel");
         std::vector<std::byte> out;
         for (auto v : w)
-            append_u32(out, v);
+            append_u32(&out, v);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& data, const std::vector<std::byte>& refs = references())
+    Overlay make(std::vector<std::byte> data, std::vector<std::byte> refs = references())
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { data }, { symbols(), { }, refs } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());

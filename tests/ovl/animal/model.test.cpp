@@ -20,39 +20,39 @@ namespace
     // Name block: "A:mdl" at 0, padded to 16. The item block follows at address 16.
     constexpr u32 kBase = 16;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
     }
 
-    void reals(std::vector<std::byte>& out, std::initializer_list<f32> values)
+    void reals(std::vector<std::byte>* out, std::initializer_list<f32> values)
     {
         for (auto v : values)
             append_u32(out, std::bit_cast<u32>(v));
     }
 
-    void align(std::vector<std::byte>& out)
+    void align(std::vector<std::byte>* out)
     {
-        out.resize((out.size() + 15) & ~usize { 15 });
+        out->resize((out->size() + 15) & ~usize { 15 });
     }
 
-    void text(std::vector<std::byte>& out, const std::string& s)
+    void text(std::vector<std::byte>* out, std::string s)
     {
         append_u16(out, static_cast<u16>(s.size()));
         for (char c : s)
-            out.push_back(static_cast<std::byte>(c));
+            out->push_back(static_cast<std::byte>(c));
     }
 
     std::vector<std::byte> header(u8 levels = 2, u32 flags = 0x10000)
     {
         std::vector<std::byte> out;
-        append_u32(out, flags);
+        append_u32(&out, flags);
         out.push_back(std::byte { levels });
         out.push_back(std::byte { levels });
-        append_u16(out, 1); // one material
-        words(out, { 0 });
-        reals(out, { 1, 0, -1, 0, -2, 1, 3, 2 }); // two words, then the bounds from 0x14
+        append_u16(&out, 1); // one material
+        words(&out, { 0 });
+        reals(&out, { 1, 0, -1, 0, -2, 1, 3, 2 }); // two words, then the bounds from 0x14
         out.resize(0x50);
         return out;
     }
@@ -66,77 +66,77 @@ namespace
     };
 
     // Two bones, one material "Skin", a level with one triangle and an empty second level.
-    std::vector<std::byte> data_chunk(const Options& o = { })
+    std::vector<std::byte> data_chunk(Options o = { })
     {
         std::vector<std::byte> out;
-        words(out, { 2, 0, 0, 0 });
-        align(out);
+        words(&out, { 2, 0, 0, 0 });
+        align(&out);
         for (i32 bone = 0; bone < 2; ++bone)
         {
-            reals(out, { 0, static_cast<f32>(bone), 0, 1, 0, 0, 0, 1 });
+            reals(&out, { 0, static_cast<f32>(bone), 0, 1, 0, 0, 0, 1 });
             for (i32 k = 0; k < 16; ++k)
-                reals(out, { k % 5 == 0 ? 1.0f : 0.0f });
+                reals(&out, { k % 5 == 0 ? 1.0f : 0.0f });
         }
-        append_u16(out, 0xFFFF), append_u16(out, 1);
-        append_u16(out, static_cast<u16>(o.second_parent)), append_u16(out, 0xFFFF);
-        align(out);
-        words(out, { 5 });
+        append_u16(&out, 0xFFFF), append_u16(&out, 1);
+        append_u16(&out, static_cast<u16>(o.second_parent)), append_u16(&out, 0xFFFF);
+        align(&out);
+        words(&out, { 5 });
         for (char c : std::string("Skin", 5))
             out.push_back(static_cast<std::byte>(c));
-        align(out);
+        align(&out);
         // Levels: one group and one mesh, then nothing.
-        append_u16(out, 1), append_u16(out, 1), words(out, { 2, 0, 0, 0 });
-        append_u16(out, 1), append_u16(out, 0), words(out, { 2, 0, 0, 0 });
-        words(out, { 0, 0 });
-        align(out);
-        words(out, { o.format, 3 });
-        append_u16(out, 1), append_u16(out, 3);
+        append_u16(&out, 1), append_u16(&out, 1), words(&out, { 2, 0, 0, 0 });
+        append_u16(&out, 1), append_u16(&out, 0), words(&out, { 2, 0, 0, 0 });
+        words(&out, { 0, 0 });
+        align(&out);
+        words(&out, { o.format, 3 });
+        append_u16(&out, 1), append_u16(&out, 3);
         out.resize(out.size() + 20);
-        align(out);
+        align(&out);
         for (i32 v = 0; v < 3; ++v)
         {
-            reals(out, { static_cast<f32>(v), 1, 2, 0, 1, 0 });
+            reals(&out, { static_cast<f32>(v), 1, 2, 0, 1, 0 });
             out.push_back(std::byte { 0 }), out.push_back(std::byte { o.vertex_bone }), out.push_back(std::byte { 0 }), out.push_back(std::byte { 0 });
             out.push_back(std::byte { 55 }), out.push_back(std::byte { 200 }), out.push_back(std::byte { 0 }), out.push_back(std::byte { 0 });
-            words(out, { 0xFFFFFFFF });
-            reals(out, { 0.25f, 0.75f });
+            words(&out, { 0xFFFFFFFF });
+            reals(&out, { 0.25f, 0.75f });
         }
-        append_u16(out, 0), append_u16(out, 1), append_u16(out, o.index);
+        append_u16(&out, 0), append_u16(&out, 1), append_u16(&out, o.index);
         out.resize((out.size() + 3) & ~usize { 3 });
-        append_u16(out, 0), append_u16(out, 1), append_u16(out, 0), append_u16(out, 0), words(out, { 0, 0 });
-        words(out, { 0x10000 });
+        append_u16(&out, 0), append_u16(&out, 1), append_u16(&out, 0), append_u16(&out, 0), words(&out, { 0, 0 });
+        words(&out, { 0x10000 });
         // The empty level's group.
-        append_u16(out, 0), append_u16(out, 0), append_u16(out, 0), append_u16(out, 0), words(out, { 0, 0 });
+        append_u16(&out, 0), append_u16(&out, 0), append_u16(&out, 0), append_u16(&out, 0), words(&out, { 0, 0 });
         return out;
     }
 
-    std::vector<std::byte> chunks(const std::vector<std::byte>& data, const std::string& names = std::string("root\0leg\0", 9))
+    std::vector<std::byte> chunks(std::vector<std::byte> data, std::string names = std::string("root\0leg\0", 9))
     {
         std::vector<std::byte> out;
-        append_u32(out, static_cast<u32>(data.size()));
+        append_u32(&out, static_cast<u32>(data.size()));
         out.insert(out.end(), data.begin(), data.end());
-        append_u32(out, static_cast<u32>(names.size()));
+        append_u32(&out, static_cast<u32>(names.size()));
         for (char c : names)
             out.push_back(static_cast<std::byte>(c));
         return out;
     }
 
-    Overlay load(const std::vector<std::byte>& item_bytes, const std::vector<std::byte>& tail)
+    Overlay load(std::vector<std::byte> item_bytes, std::vector<std::byte> tail)
     {
         std::string n("A:mdl\0", 6);
         n.resize(kBase, '\0');
         std::vector<std::byte> symbol;
-        words(symbol, { 0, kBase, 1 });
+        words(&symbol, { 0, kBase, 1 });
         std::vector<std::byte> loader;
-        words(loader, { 0, kBase, 2, 0, 0 });
+        words(&loader, { 0, kBase, 2, 0, 0 });
         auto file = build_file(1, { { bytes_of_string(n) }, { item_bytes }, { symbol, loader } }, { }, tail);
         constexpr usize kLoaderCount = 20;
         file[kLoaderCount] = std::byte { 1 };
         std::vector<std::byte> declaration;
-        text(declaration, "FGDK");
-        text(declaration, "Model");
-        append_u32(declaration, 16);
-        text(declaration, "mdl");
+        text(&declaration, "FGDK");
+        text(&declaration, "Model");
+        append_u32(&declaration, 16);
+        text(&declaration, "mdl");
         file.insert(file.begin() + kLoaderCount + 4, declaration.begin(), declaration.end());
         auto overlay = Overlay::from_bytes(file, std::nullopt);
         REQUIRE(overlay.has_value());

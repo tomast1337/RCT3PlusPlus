@@ -20,11 +20,11 @@ namespace
     {
         std::vector<std::byte> row;
         for (auto v : { type, data, extra, symbol, resolve })
-            append_u32(row, v);
+            append_u32(&row, v);
         return row;
     }
 
-    std::vector<std::byte> concat(std::vector<std::byte> a, const std::vector<std::byte>& b)
+    std::vector<std::byte> concat(std::vector<std::byte> a, std::vector<std::byte> b)
     {
         a.insert(a.end(), b.begin(), b.end());
         return a;
@@ -34,7 +34,7 @@ namespace
     std::vector<std::byte> chunk(u32 size)
     {
         std::vector<std::byte> out;
-        append_u32(out, size);
+        append_u32(&out, size);
         out.insert(out.end(), size, std::byte { 0x5A });
         return out;
     }
@@ -135,7 +135,7 @@ TEST_CASE("loader table edge cases")
     SUBCASE("a chunk larger than the rest of the file fails")
     {
         std::vector<std::byte> tail;
-        append_u32(tail, 1000);
+        append_u32(&tail, 1000);
         const auto rows = loader_row(0, 0, 1, 0, 0);
         const auto file = build_file(1, { { }, { }, { std::vector<std::byte>(16, std::byte { 0 }), rows } }, { }, tail);
         auto f = parse(file);

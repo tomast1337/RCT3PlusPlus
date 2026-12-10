@@ -13,12 +13,12 @@ using namespace rct3::park::water;
 namespace
 {
     /// A square of water at `level` from (x, z) to (x + size, z + size), `depth` deep.
-    void square(std::vector<WaterVertex>& out, f32 level, f32 x, f32 z, f32 size, f32 depth = 1)
+    void square(std::vector<WaterVertex>* out, f32 level, f32 x, f32 z, f32 size, f32 depth = 1)
     {
         const glm::vec4 colour { 0.2f, 0.4f, 0.5f, 0.6f };
         const glm::vec3 a { x, level, z }, b { x + size, level, z }, c { x, level, z + size }, d { x + size, level, z + size };
         for (const glm::vec3& p : { a, b, c, d, c, b })
-            out.push_back({ p, colour, depth });
+            out->push_back({ p, colour, depth });
     }
 
     glm::mat4 looking_down(glm::vec3 eye)
@@ -30,9 +30,9 @@ namespace
 TEST_CASE("water is grouped by height, lowest first, keeping each corner's depth")
 {
     std::vector<WaterVertex> water;
-    square(water, 5, 0, 0, 4, 2);
-    square(water, -1, 10, 0, 4);
-    square(water, 5, 20, 0, 4);
+    square(&water, 5, 0, 0, 4, 2);
+    square(&water, -1, 10, 0, 4);
+    square(&water, 5, 20, 0, 4);
     const WaterSurface s = water_surface(water);
     REQUIRE(s.batches.size() == 2);
     CHECK(s.batches[0].level == doctest::Approx(-1));
@@ -48,9 +48,9 @@ TEST_CASE("water is grouped by height, lowest first, keeping each corner's depth
 TEST_CASE("the reflected heights are those covering most of the view, below the eye")
 {
     std::vector<WaterVertex> water;
-    square(water, 0, -50, -50, 100);  // Fills the view
-    square(water, 3, -2, -2, 4);      // A small pool
-    square(water, 50, -50, -50, 100); // Above the eye
+    square(&water, 0, -50, -50, 100);  // Fills the view
+    square(&water, 3, -2, -2, 4);      // A small pool
+    square(&water, 50, -50, -50, 100); // Above the eye
     const WaterSurface s = water_surface(water);
     const glm::vec3 eye { 0, 20, 0 };
     const auto mat4 = looking_down(eye);
@@ -67,8 +67,8 @@ TEST_CASE("the reflected heights are those covering most of the view, below the 
 TEST_CASE("water close in height to a reflected one shares it")
 {
     std::vector<WaterVertex> water;
-    square(water, 0, -50, -50, 100);
-    square(water, 0.25f, -2, -2, 4);
+    square(&water, 0, -50, -50, 100);
+    square(&water, 0.25f, -2, -2, 4);
     const WaterSurface s = water_surface(water);
     const glm::vec3 eye { 0, 20, 0 };
     const auto mat4 = looking_down(eye);
@@ -117,8 +117,8 @@ TEST_CASE("an oblique near plane puts depth 0 on the plane and keeps the far cor
 TEST_CASE("a line of sight meets the nearest water it crosses, not beside it")
 {
     std::vector<WaterVertex> water;
-    square(water, 0, 0, 0, 4);
-    square(water, 2, 0, 0, 4);
+    square(&water, 0, 0, 0, 4);
+    square(&water, 2, 0, 0, 4);
     const WaterSurface s = water_surface(water);
     const auto hit = water_hit({ { 1, 10, 1 }, { 0, -1, 0 } }, &s);
     REQUIRE(hit);
@@ -131,8 +131,8 @@ TEST_CASE("a line of sight meets the nearest water it crosses, not beside it")
 TEST_CASE("a point is under the water whose surface stands over it, and nowhere else")
 {
     std::vector<WaterVertex> water;
-    square(water, 0, 0, 0, 4);
-    square(water, 5, 10, 0, 4);
+    square(&water, 0, 0, 0, 4);
+    square(&water, 5, 10, 0, 4);
     const WaterSurface s = water_surface(water);
     const auto under = water_above(&s, { 1, -0.5f, 1 });
     REQUIRE(under);

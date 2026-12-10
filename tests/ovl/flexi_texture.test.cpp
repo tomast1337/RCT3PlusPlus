@@ -18,7 +18,7 @@ namespace
     // Symbol name block: "T:ftx" and NUL, 6 bytes. The structure block follows it at address 6.
     constexpr u32 kBase = 6;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
@@ -27,10 +27,10 @@ namespace
     std::vector<std::byte> row(u32 name, u32 data)
     {
         std::vector<std::byte> out;
-        words(out, { name, data });
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        words(&out, { name, data });
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
@@ -40,10 +40,10 @@ namespace
     std::vector<std::byte> structure(u32 second_frame_pixels = kBase + 2180)
     {
         std::vector<std::byte> out;
-        words(out, { 2, 4, 4, 9, 3, 2, kBase + 36, 2, kBase + 44 });
-        words(out, { 1, 0 });
-        words(out, { 2, 4, 4, 3, kBase + 100, kBase + 1124, kBase + 1140 });
-        words(out, { 2, 4, 4, 3, kBase + 1156, second_frame_pixels, 0 });
+        words(&out, { 2, 4, 4, 9, 3, 2, kBase + 36, 2, kBase + 44 });
+        words(&out, { 1, 0 });
+        words(&out, { 2, 4, 4, 3, kBase + 100, kBase + 1124, kBase + 1140 });
+        words(&out, { 2, 4, 4, 3, kBase + 1156, second_frame_pixels, 0 });
         for (usize i = 0; i < 1024; ++i)
             out.push_back(static_cast<std::byte>(i & 0xFF));
         for (usize i = 0; i < 16; ++i)
@@ -57,7 +57,7 @@ namespace
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block)
+    Overlay make(std::vector<std::byte> block)
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { bytes_of_string(std::string("T:ftx\0", 6)) }, { block }, { row(0, kBase) } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());

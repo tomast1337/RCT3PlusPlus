@@ -32,10 +32,10 @@ namespace
         return Font::from_glyphs(glyphs, 30, 2);
     }
 
-    std::vector<std::u16string_view> texts(const std::vector<TextLine>& lines)
+    std::vector<std::u16string_view> texts(const std::vector<TextLine>* lines)
     {
         std::vector<std::u16string_view> out;
-        for (const TextLine& l : lines)
+        for (const TextLine& l : *lines)
             out.push_back(l.text);
         return out;
     }
@@ -88,7 +88,8 @@ TEST_CASE("width and line breaks count borrowed glyphs")
     const Font f = primary().with_fallback(&font);
     CHECK(text_width(&f, u"abc") == 34);
     using V = std::vector<std::u16string_view>;
-    CHECK(texts(break_lines(&f, u"abcab", 30)) == V { u"ab", u"ca", u"b" });
+    const auto vector_2 = break_lines(&f, u"abcab", 30);
+    CHECK(texts(&vector_2) == V { u"ab", u"ca", u"b" });
 }
 
 TEST_CASE("the fallback is sized by capital height")

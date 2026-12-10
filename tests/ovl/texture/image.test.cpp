@@ -15,16 +15,16 @@ namespace
 
     // All values here are invented. Nothing is taken from real files.
 
-    void push(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void push(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
-            out.push_back(static_cast<std::byte>(v));
+            out->push_back(static_cast<std::byte>(v));
     }
 
-    void word(std::vector<std::byte>& out, u32 v)
+    void word(std::vector<std::byte>* out, u32 v)
     {
         for (i32 i = 0; i < 4; ++i)
-            out.push_back(static_cast<std::byte>((v >> (8 * i)) & 0xFF));
+            out->push_back(static_cast<std::byte>((v >> (8 * i)) & 0xFF));
     }
 
     struct Px
@@ -33,14 +33,14 @@ namespace
         bool operator==(const Px&) const = default;
     };
 
-    Px at(const RgbaImage& image, usize x, usize y)
+    Px at(const RgbaImage* image, usize x, usize y)
     {
-        const usize i = (y * image.width + x) * 4;
-        return { image.pixels[i], image.pixels[i + 1], image.pixels[i + 2], image.pixels[i + 3] };
+        const usize i = (y * image->width + x) * 4;
+        return { image->pixels[i], image->pixels[i + 1], image->pixels[i + 2], image->pixels[i + 3] };
     }
 
     // A colour block: endpoints, then four rows of index bits (two bits per pixel, first pixel lowest).
-    void colour_block(std::vector<std::byte>& out, u32 c0, u32 c1, u32 row0, u32 row1 = 0, u32 row2 = 0, u32 row3 = 0)
+    void colour_block(std::vector<std::byte>* out, u32 c0, u32 c1, u32 row0, u32 row1 = 0, u32 row2 = 0, u32 row3 = 0)
     {
         push(out, { c0 & 0xFF, c0 >> 8, c1 & 0xFF, c1 >> 8, row0, row1, row2, row3 });
     }
@@ -79,10 +79,10 @@ TEST_CASE("flexi frames read palette entries as blue, green, red")
         CHECK(image->width == 3);
         CHECK(image->height == 2);
         REQUIRE(image->pixels.size() == 24);
-        CHECK(at(*image, 0, 0) == Px { 30, 20, 10, 255 });
-        CHECK(at(*image, 1, 0) == Px { 3, 2, 1, 255 });
-        CHECK(at(*image, 2, 0) == Px { 0, 0, 0, 255 });
-        CHECK(at(*image, 2, 1) == Px { 3, 2, 1, 255 });
+        CHECK(at(&*image, 0, 0) == Px { 30, 20, 10, 255 });
+        CHECK(at(&*image, 1, 0) == Px { 3, 2, 1, 255 });
+        CHECK(at(&*image, 2, 0) == Px { 0, 0, 0, 255 });
+        CHECK(at(&*image, 2, 1) == Px { 3, 2, 1, 255 });
     }
 
     SUBCASE("an alpha plane supplies the alpha channel")
@@ -90,10 +90,10 @@ TEST_CASE("flexi frames read palette entries as blue, green, red")
         frame.alpha = std::span<const std::byte>(alpha);
         const auto image = decode_flexi_frame(&frame);
         REQUIRE(image.has_value());
-        CHECK(at(*image, 0, 0) == Px { 30, 20, 10, 255 });
-        CHECK(at(*image, 1, 0).a == 128);
-        CHECK(at(*image, 0, 1).a == 1);
-        CHECK(at(*image, 2, 1).a == 3);
+        CHECK(at(&*image, 0, 0) == Px { 30, 20, 10, 255 });
+        CHECK(at(&*image, 1, 0).a == 128);
+        CHECK(at(&*image, 0, 1).a == 1);
+        CHECK(at(&*image, 2, 1).a == 3);
     }
 
     SUBCASE("short planes and bad sizes are refused")
@@ -123,11 +123,11 @@ TEST_CASE("flexi frames read palette entries as blue, green, red")
 TEST_CASE("raw pixels are stored as blue, green, red, alpha")
 {
     std::vector<std::byte> data;
-    push(data, { 1, 2, 3, 4, 5, 6, 7, 8 }); // two pixels
+    push(&data, { 1, 2, 3, 4, 5, 6, 7, 8 }); // two pixels
     const auto image = decode_pixels(2, 2, 1, data);
     REQUIRE(image.has_value());
-    CHECK(at(*image, 0, 0) == Px { 3, 2, 1, 4 });
-    CHECK(at(*image, 1, 0) == Px { 7, 6, 5, 8 });
+    CHECK(at(&*image, 0, 0) == Px { 3, 2, 1, 4 });
+    CHECK(at(&*image, 1, 0) == Px { 7, 6, 5, 8 });
 
     CHECK_FALSE(decode_pixels(2, 2, 2, data).has_value()); // too short for 2 x 2
     CHECK_FALSE(decode_pixels(0, 2, 1, data).has_value()); // unknown format
@@ -140,49 +140,49 @@ TEST_CASE("format 18 blocks decode with four colours or three and a transparent 
     {
         // Endpoint 0 is pure red, endpoint 1 pure blue; first row picks 0, 1, 2, 3.
         std::vector<std::byte> data;
-        colour_block(data, 0xF800, 0x001F, 0b11100100, 0b00000000);
+        colour_block(&data, 0xF800, 0x001F, 0b11100100, 0b00000000);
         const auto image = decode_pixels(18, 4, 4, data);
         REQUIRE(image.has_value());
-        CHECK(at(*image, 0, 0) == Px { 255, 0, 0, 255 });
-        CHECK(at(*image, 1, 0) == Px { 0, 0, 255, 255 });
-        CHECK(at(*image, 2, 0) == Px { 170, 0, 85, 255 });
-        CHECK(at(*image, 3, 0) == Px { 85, 0, 170, 255 });
-        CHECK(at(*image, 0, 1) == Px { 255, 0, 0, 255 });
+        CHECK(at(&*image, 0, 0) == Px { 255, 0, 0, 255 });
+        CHECK(at(&*image, 1, 0) == Px { 0, 0, 255, 255 });
+        CHECK(at(&*image, 2, 0) == Px { 170, 0, 85, 255 });
+        CHECK(at(&*image, 3, 0) == Px { 85, 0, 170, 255 });
+        CHECK(at(&*image, 0, 1) == Px { 255, 0, 0, 255 });
     }
 
     SUBCASE("three colour mode")
     {
         std::vector<std::byte> data;
-        colour_block(data, 0x001F, 0xF800, 0b11100100);
+        colour_block(&data, 0x001F, 0xF800, 0b11100100);
         const auto image = decode_pixels(18, 4, 4, data);
         REQUIRE(image.has_value());
-        CHECK(at(*image, 0, 0) == Px { 0, 0, 255, 255 });
-        CHECK(at(*image, 1, 0) == Px { 255, 0, 0, 255 });
-        CHECK(at(*image, 2, 0) == Px { 127, 0, 127, 255 });
-        CHECK(at(*image, 3, 0) == Px { 0, 0, 0, 0 });
+        CHECK(at(&*image, 0, 0) == Px { 0, 0, 255, 255 });
+        CHECK(at(&*image, 1, 0) == Px { 255, 0, 0, 255 });
+        CHECK(at(&*image, 2, 0) == Px { 127, 0, 127, 255 });
+        CHECK(at(&*image, 3, 0) == Px { 0, 0, 0, 0 });
     }
 
     SUBCASE("blocks are laid out left to right, then down, and clipped to the image")
     {
         std::vector<std::byte> data;
-        colour_block(data, 0xF800, 0x0000, 0); // block 0: red
-        colour_block(data, 0x07E0, 0x0000, 0); // block 1: green
-        colour_block(data, 0x001F, 0x0000, 0); // block 2: blue
-        colour_block(data, 0xFFFF, 0x0000, 0); // block 3: white
+        colour_block(&data, 0xF800, 0x0000, 0); // block 0: red
+        colour_block(&data, 0x07E0, 0x0000, 0); // block 1: green
+        colour_block(&data, 0x001F, 0x0000, 0); // block 2: blue
+        colour_block(&data, 0xFFFF, 0x0000, 0); // block 3: white
         const auto image = decode_pixels(18, 8, 8, data);
         REQUIRE(image.has_value());
-        CHECK(at(*image, 0, 0) == Px { 255, 0, 0, 255 });
-        CHECK(at(*image, 4, 3) == Px { 0, 255, 0, 255 });
-        CHECK(at(*image, 0, 4) == Px { 0, 0, 255, 255 });
-        CHECK(at(*image, 7, 7) == Px { 255, 255, 255, 255 });
+        CHECK(at(&*image, 0, 0) == Px { 255, 0, 0, 255 });
+        CHECK(at(&*image, 4, 3) == Px { 0, 255, 0, 255 });
+        CHECK(at(&*image, 0, 4) == Px { 0, 0, 255, 255 });
+        CHECK(at(&*image, 7, 7) == Px { 255, 255, 255, 255 });
 
         // A 2 x 2 image still takes one block and uses its top left corner.
         std::vector<std::byte> one;
-        colour_block(one, 0x07E0, 0x0000, 0);
+        colour_block(&one, 0x07E0, 0x0000, 0);
         const auto small = decode_pixels(18, 2, 2, one);
         REQUIRE(small.has_value());
         CHECK(small->pixels.size() == 16);
-        CHECK(at(*small, 1, 1) == Px { 0, 255, 0, 255 });
+        CHECK(at(&*small, 1, 1) == Px { 0, 255, 0, 255 });
     }
 }
 
@@ -190,25 +190,25 @@ TEST_CASE("format 19 blocks carry explicit four bit alpha")
 {
     std::vector<std::byte> data;
     // Alpha: pixel 0 nibble 0, pixel 1 nibble 15, pixel 2 nibble 4, pixel 3 nibble 8, rest 0xA.
-    push(data, { 0xF0, 0x84, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA });
-    colour_block(data, 0xF800, 0x001F, 0); // red everywhere, and endpoint 0 > endpoint 1
+    push(&data, { 0xF0, 0x84, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA });
+    colour_block(&data, 0xF800, 0x001F, 0); // red everywhere, and endpoint 0 > endpoint 1
     const auto image = decode_pixels(19, 4, 4, data);
     REQUIRE(image.has_value());
-    CHECK(at(*image, 0, 0) == Px { 255, 0, 0, 0 });
-    CHECK(at(*image, 1, 0) == Px { 255, 0, 0, 255 });
-    CHECK(at(*image, 2, 0) == Px { 255, 0, 0, 68 });
-    CHECK(at(*image, 3, 0) == Px { 255, 0, 0, 136 });
-    CHECK(at(*image, 0, 1).a == 170);
+    CHECK(at(&*image, 0, 0) == Px { 255, 0, 0, 0 });
+    CHECK(at(&*image, 1, 0) == Px { 255, 0, 0, 255 });
+    CHECK(at(&*image, 2, 0) == Px { 255, 0, 0, 68 });
+    CHECK(at(&*image, 3, 0) == Px { 255, 0, 0, 136 });
+    CHECK(at(&*image, 0, 1).a == 170);
 
     SUBCASE("the colour part never uses the transparent entry")
     {
         std::vector<std::byte> block;
-        push(block, { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF });
-        colour_block(block, 0x001F, 0xF800, 0b11100100); // endpoint 0 < endpoint 1
+        push(&block, { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF });
+        colour_block(&block, 0x001F, 0xF800, 0b11100100); // endpoint 0 < endpoint 1
         const auto result = decode_pixels(19, 4, 4, block);
         REQUIRE(result.has_value());
         // Four colour interpolation: one third blue plus two thirds red.
-        CHECK(at(*result, 3, 0) == Px { 170, 0, 85, 255 });
+        CHECK(at(&*result, 3, 0) == Px { 170, 0, 85, 255 });
     }
 
     SUBCASE("a truncated block is refused")
@@ -242,7 +242,7 @@ TEST_CASE("bitmap mip levels follow each other, largest first")
     CHECK(levels[3].width == 1);
     CHECK(levels[3].height == 1);
     for (u32 level = 0; level < 4; ++level)
-        CHECK(at(levels[level], 0, 0).r == 10 + level);
+        CHECK(at(&levels[level], 0, 0).r == 10 + level);
 
     SUBCASE("short data fails the whole chain")
     {
@@ -255,7 +255,7 @@ TEST_CASE("bitmap mip levels follow each other, largest first")
         std::vector<std::byte> blocks;
         // 8 x 8 with three levels: 4 blocks, then 1, then 1 for the 2 x 2 level.
         for (u32 i = 0; i < 6; ++i)
-            colour_block(blocks, i % 2 ? 0x07E0 : 0xF800, 0, 0);
+            colour_block(&blocks, i % 2 ? 0x07E0 : 0xF800, 0, 0);
         Bitmap b;
         b.format = 18;
         b.width = 8;
@@ -265,7 +265,7 @@ TEST_CASE("bitmap mip levels follow each other, largest first")
         const auto result = decode_bitmap(&b);
         REQUIRE(result.size() == 3);
         CHECK(result[2].width == 2);
-        CHECK(at(result[2], 0, 0) == Px { 0, 255, 0, 255 }); // sixth block
+        CHECK(at(&result[2], 0, 0) == Px { 0, 255, 0, 255 }); // sixth block
     }
 
     SUBCASE("a zero level count or unknown format gives nothing")
@@ -284,15 +284,15 @@ TEST_CASE("flic images store later levels behind a small size record")
     {
         std::vector<std::byte> chunk;
         for (u32 v : { 2u, 4u, 4u, 3u, 4u, 4u, 16u, 4u })
-            word(chunk, v);
+            word(&chunk, v);
         for (i32 i = 0; i < 16 * 4; ++i)
             chunk.push_back(std::byte { 0x21 }); // 4 x 4
         for (u32 v : { 2u, 2u, 8u, 2u })
-            word(chunk, v);
+            word(&chunk, v);
         for (i32 i = 0; i < 2 * 2 * 4; ++i)
             chunk.push_back(std::byte { 0x32 });
         for (u32 v : { 1u, 1u, 4u, 1u })
-            word(chunk, v);
+            word(&chunk, v);
         for (i32 i = 0; i < 4; ++i)
             chunk.push_back(std::byte { 0x43 });
         chunk.resize(chunk.size() + 16, std::byte { 0 }); // padding
@@ -304,23 +304,23 @@ TEST_CASE("flic images store later levels behind a small size record")
         const auto levels = decode_flic_image(&flic);
         REQUIRE(levels.size() == 3);
         CHECK(levels[0].width == 4);
-        CHECK(at(levels[0], 3, 3).r == 0x21);
+        CHECK(at(&levels[0], 3, 3).r == 0x21);
         CHECK(levels[1].width == 2);
-        CHECK(at(levels[1], 1, 1).r == 0x32);
+        CHECK(at(&levels[1], 1, 1).r == 0x32);
         CHECK(levels[2].width == 1);
-        CHECK(at(levels[2], 0, 0).r == 0x43);
+        CHECK(at(&levels[2], 0, 0).r == 0x43);
     }
 
     SUBCASE("block levels stop at 4 x 4 and the declared count may be larger")
     {
         std::vector<std::byte> chunk;
         for (u32 v : { 18u, 8u, 8u, 4u, 8u, 8u, 16u, 2u })
-            word(chunk, v);
+            word(&chunk, v);
         for (i32 i = 0; i < 4; ++i)
-            colour_block(chunk, 0xF800, 0, 0); // 8 x 8, four blocks
+            colour_block(&chunk, 0xF800, 0, 0); // 8 x 8, four blocks
         for (u32 v : { 4u, 4u, 8u, 1u })
-            word(chunk, v);
-        colour_block(chunk, 0x07E0, 0, 0); // 4 x 4, one block
+            word(&chunk, v);
+        colour_block(&chunk, 0x07E0, 0, 0); // 4 x 4, one block
         chunk.resize(chunk.size() + 16, std::byte { 0 });
 
         Flic flic;
@@ -329,8 +329,8 @@ TEST_CASE("flic images store later levels behind a small size record")
         flic.image = FlicImageHeader { 18, 8, 8, 4, 16, 2 };
         const auto levels = decode_flic_image(&flic);
         REQUIRE(levels.size() == 2);
-        CHECK(at(levels[0], 7, 7) == Px { 255, 0, 0, 255 });
-        CHECK(at(levels[1], 0, 0) == Px { 0, 255, 0, 255 });
+        CHECK(at(&levels[0], 7, 7) == Px { 255, 0, 0, 255 });
+        CHECK(at(&levels[1], 0, 0) == Px { 0, 255, 0, 255 });
     }
 
     SUBCASE("a flic without an image, or with short data, gives nothing")

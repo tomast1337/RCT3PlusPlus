@@ -15,7 +15,7 @@ namespace
 {
 
     // Blocks filled with a marker byte, sized per type.
-    std::vector<std::byte> make(u32 version, const std::vector<std::vector<u32>>& sizes, const std::vector<u32>& relocations)
+    std::vector<std::byte> make(u32 version, std::vector<std::vector<u32>> sizes, std::vector<u32> relocations)
     {
         rct3::test::BlockBytes blocks;
         for (const auto& type : sizes)

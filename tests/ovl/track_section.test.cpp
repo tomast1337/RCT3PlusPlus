@@ -15,10 +15,10 @@ namespace
     constexpr u32 kSize[] = { 0, 228, 0, 0, 364, 392 };
 
     // A record of `words` 32-bit fields with the given pointer and number fields filled in.
-    std::vector<std::byte> record(u32 version, Pool& pool)
+    std::vector<std::byte> record(u32 version, Pool* pool)
     {
         std::vector<u32> w(kSize[version] / 4, 0);
-        w[0] = pool.add("Curve");
+        w[0] = pool->add("Curve");
         w[2] = 3;
         w[3] = 6;
         w[4] = 2;
@@ -30,7 +30,7 @@ namespace
         w[0xC4 / 4] = bits(3.0f);
         std::vector<std::byte> out;
         for (auto v : w)
-            append_u32(out, v);
+            append_u32(&out, v);
         return out;
     }
 
@@ -50,8 +50,8 @@ TEST_CASE("track sections are read in every file version")
         pool.add("Extra:spl");
         pool.add("CurveL_WaterSpline:spl");
         pool.add("CurveR_WaterSpline:spl");
-        const auto bytes = record(version, pool);
-        const auto overlay = make_record_overlay(version, pool, "Curve:tks", bytes, { { 4, "Curve:sid" }, { 0x20, "CurveL:spl" }, { 0x24, "CurveR:spl" }, { 0x28, "CurveL:spl" }, { 0x2C, "CurveR:spl" }, { 0x30, "Extra:spl" }, { 0xD8, "CurveL_WaterSpline:spl" }, { 0xDC, "CurveR_WaterSpline:spl" } });
+        const auto bytes = record(version, &pool);
+        const auto overlay = make_record_overlay(version, &pool, "Curve:tks", bytes, { { 4, "Curve:sid" }, { 0x20, "CurveL:spl" }, { 0x24, "CurveR:spl" }, { 0x28, "CurveL:spl" }, { 0x2C, "CurveR:spl" }, { 0x30, "Extra:spl" }, { 0xD8, "CurveL_WaterSpline:spl" }, { 0xDC, "CurveR_WaterSpline:spl" } });
         const auto items = read_track_sections(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK(items[0].name == "Curve");
@@ -84,8 +84,8 @@ TEST_CASE("a track section that does not fit its block is unreadable")
     Pool pool;
     pool.add("Curve:tks");
     std::vector<std::byte> bytes;
-    put(bytes, { 0, 0, 0, 0 }); // far shorter than a record
-    const auto overlay = make_record_overlay(5, pool, "Curve:tks", bytes);
+    put(&bytes, { 0, 0, 0, 0 }); // far shorter than a record
+    const auto overlay = make_record_overlay(5, &pool, "Curve:tks", bytes);
     const auto items = read_track_sections(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK_FALSE(items[0].section.has_value());
@@ -97,7 +97,7 @@ TEST_CASE("references of the wrong type are not used")
     pool.add("Curve:tks");
     pool.add("Curve:ftx");
     std::vector<std::byte> bytes(392, std::byte { 0 });
-    const auto overlay = make_record_overlay(5, pool, "Curve:tks", bytes, { { 4, "Curve:ftx" } });
+    const auto overlay = make_record_overlay(5, &pool, "Curve:tks", bytes, { { 4, "Curve:ftx" } });
     const auto items = read_track_sections(&overlay, &overlay.common());
     REQUIRE(items[0].section.has_value());
     CHECK(items[0].section->scenery_item.empty());
@@ -137,8 +137,8 @@ TEST_CASE("later track sections give their join names, widths, group, tags and s
             w[0x16C / 4] = 2;
         std::vector<std::byte> bytes;
         for (auto v : w)
-            append_u32(bytes, v);
-        const auto overlay = make_record_overlay(version, pool, "Base:tks", bytes);
+            append_u32(&bytes, v);
+        const auto overlay = make_record_overlay(version, &pool, "Base:tks", bytes);
         const auto items = read_track_sections(&overlay, &overlay.common());
         REQUIRE(items[0].section.has_value());
         const auto& s = *items[0].section;
@@ -164,8 +164,8 @@ TEST_CASE("a joined piece of side by side tracks names the section of its other 
     w[0x16C / 4] = 1;
     std::vector<std::byte> bytes;
     for (auto v : w)
-        append_u32(bytes, v);
-    const auto overlay = make_record_overlay(5, pool, "Joined:tks", bytes, { { 0x170, "Joined_R:tks" } });
+        append_u32(&bytes, v);
+    const auto overlay = make_record_overlay(5, &pool, "Joined:tks", bytes, { { 0x170, "Joined_R:tks" } });
     const auto items = read_track_sections(&overlay, &overlay.common());
     REQUIRE(items[0].section.has_value());
     CHECK(items[0].section->side == 1);

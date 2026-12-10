@@ -31,12 +31,12 @@ namespace
         return map;
     }
 
-    std::vector<PoolWallPiece> walls_at(const PoolMap& map, i32 col, i32 row)
+    std::vector<PoolWallPiece> walls_at(const PoolMap* map, i32 col, i32 row)
     {
-        return pool_walls(water_around(&map, &(*map.at(col, row))));
+        return pool_walls(water_around(map, &(*map->at(col, row))));
     }
 
-    bool has(const std::vector<PoolWallPiece>& walls, PoolWall shape, i32 turn)
+    bool has(std::vector<PoolWallPiece> walls, PoolWall shape, i32 turn)
     {
         return std::ranges::any_of(walls, [&](const PoolWallPiece& w) { return w.shape == shape && w.side.value == turn; });
     }
@@ -46,18 +46,18 @@ namespace
 TEST_CASE("pools: a ringed pool has edges along its sides and outer corners in its corners")
 {
     const PoolMap map = ringed(6, 6);
-    CHECK(walls_at(map, 3, 3).empty());
+    CHECK(walls_at(&map, 3, 3).empty());
     // Along the row before, the column before, the next row and the next column.
-    CHECK(walls_at(map, 3, 1).size() == 1);
-    CHECK(has(walls_at(map, 3, 1), PoolWall::Edge, 2));
-    CHECK(has(walls_at(map, 1, 3), PoolWall::Edge, 3));
-    CHECK(has(walls_at(map, 3, 6), PoolWall::Edge, 0));
-    CHECK(has(walls_at(map, 6, 3), PoolWall::Edge, 1));
-    CHECK(walls_at(map, 1, 1).size() == 1);
-    CHECK(has(walls_at(map, 1, 1), PoolWall::OuterCorner, 2));
-    CHECK(has(walls_at(map, 6, 1), PoolWall::OuterCorner, 1));
-    CHECK(has(walls_at(map, 1, 6), PoolWall::OuterCorner, 3));
-    CHECK(has(walls_at(map, 6, 6), PoolWall::OuterCorner, 0));
+    CHECK(walls_at(&map, 3, 1).size() == 1);
+    CHECK(has(walls_at(&map, 3, 1), PoolWall::Edge, 2));
+    CHECK(has(walls_at(&map, 1, 3), PoolWall::Edge, 3));
+    CHECK(has(walls_at(&map, 3, 6), PoolWall::Edge, 0));
+    CHECK(has(walls_at(&map, 6, 3), PoolWall::Edge, 1));
+    CHECK(walls_at(&map, 1, 1).size() == 1);
+    CHECK(has(walls_at(&map, 1, 1), PoolWall::OuterCorner, 2));
+    CHECK(has(walls_at(&map, 6, 1), PoolWall::OuterCorner, 1));
+    CHECK(has(walls_at(&map, 1, 6), PoolWall::OuterCorner, 3));
+    CHECK(has(walls_at(&map, 6, 6), PoolWall::OuterCorner, 0));
 }
 
 TEST_CASE("pools: a corner missing its water takes an inner corner")
@@ -65,7 +65,7 @@ TEST_CASE("pools: a corner missing its water takes an inner corner")
     // An L: the square at the next column and next row of (1, 1) is paved.
     PoolMap map = ringed(3, 3);
     std::ranges::find_if(map.squares, [](const PoolSquare& s) { return s.col == 2 && s.row == 2; })->kind = PoolKind::Tile;
-    const auto walls = walls_at(map, 1, 1);
+    const auto walls = walls_at(&map, 1, 1);
     CHECK(has(walls, PoolWall::OuterCorner, 2));
     CHECK(has(walls, PoolWall::InnerCorner, 0));
     CHECK(walls.size() == 2);
@@ -152,10 +152,10 @@ namespace
     }
 
     /// The top pieces of the walls of the square at (`col`, `row`), as name and turn.
-    std::vector<std::pair<std::string_view, i32>> tops(const PoolMap& map, i32 col, i32 row)
+    std::vector<std::pair<std::string_view, i32>> tops(const PoolMap* map, i32 col, i32 row)
     {
         std::vector<std::pair<std::string_view, i32>> out;
-        for (const PoolPiece& p : pool_pieces(&map, &(*map.at(col, row))))
+        for (const PoolPiece& p : pool_pieces(map, &(*map->at(col, row))))
             if (p.symbol.ends_with("Top") && !p.symbol.starts_with("Solid"))
                 out.emplace_back(p.symbol, p.turn.value);
         return out;
@@ -167,38 +167,43 @@ namespace
 
 TEST_CASE("pools: the edge setting shapes a pool's outside corners")
 {
-    CHECK(tops(ringed(4, 4), 1, 1) == Tops { { "Corner1Top", 2 } });
-    CHECK(tops(edged(ringed(4, 4), PoolEdge::Diagonal), 1, 1) == Tops { { "Corner2Top", 2 } });
-    CHECK(tops(edged(ringed(4, 4), PoolEdge::Tight), 4, 4) == Tops { { "CurveCorner5Top", 0 } });
+    const auto pool_map = ringed(4, 4);
+    CHECK(tops(&pool_map, 1, 1) == Tops { { "Corner1Top", 2 } });
+    const auto pool_map_2 = edged(ringed(4, 4), PoolEdge::Diagonal);
+    CHECK(tops(&pool_map_2, 1, 1) == Tops { { "Corner2Top", 2 } });
+    const auto pool_map_3 = edged(ringed(4, 4), PoolEdge::Tight);
+    CHECK(tops(&pool_map_3, 4, 4) == Tops { { "CurveCorner5Top", 0 } });
     // The edges beside a tight curve stay straight.
-    CHECK(tops(edged(ringed(4, 4), PoolEdge::Tight), 2, 1) == Tops { { "EdgeTop", 2 } });
+    const auto pool_map_4 = edged(ringed(4, 4), PoolEdge::Tight);
+    CHECK(tops(&pool_map_4, 2, 1) == Tops { { "EdgeTop", 2 } });
 }
 
 TEST_CASE("pools: a loose curve sweeps into the squares beside its corner")
 {
     const PoolMap map = edged(ringed(5, 4), PoolEdge::Loose);
-    CHECK(tops(map, 1, 1) == Tops { { "CurveCorner9Top", 2 } });
-    CHECK(tops(map, 5, 4) == Tops { { "CurveCorner9Top", 0 } });
+    CHECK(tops(&map, 1, 1) == Tops { { "CurveCorner9Top", 2 } });
+    CHECK(tops(&map, 5, 4) == Tops { { "CurveCorner9Top", 0 } });
     // Along the row before: meeting the sweep at the column before, then at the next column.
-    CHECK(tops(map, 2, 1) == Tops { { "CurveEdge1Top", 2 } });
-    CHECK(tops(map, 3, 1) == Tops { { "EdgeTop", 2 } });
-    CHECK(tops(map, 4, 1) == Tops { { "CurveEdge2Top", 2 } });
+    CHECK(tops(&map, 2, 1) == Tops { { "CurveEdge1Top", 2 } });
+    CHECK(tops(&map, 3, 1) == Tops { { "EdgeTop", 2 } });
+    CHECK(tops(&map, 4, 1) == Tops { { "CurveEdge2Top", 2 } });
     // Down the column before: meeting the sweep at the row before.
-    CHECK(tops(map, 1, 2) == Tops { { "CurveEdge2Top", 3 } });
+    CHECK(tops(&map, 1, 2) == Tops { { "CurveEdge2Top", 3 } });
     // Three wide, the middle square meets a sweep at both ends.
-    CHECK(tops(edged(ringed(3, 3), PoolEdge::Loose), 2, 1) == Tops { { "CurveEdge3Top", 2 } });
+    const auto pool_map = edged(ringed(3, 3), PoolEdge::Loose);
+    CHECK(tops(&pool_map, 2, 1) == Tops { { "CurveEdge3Top", 2 } });
 }
 
 TEST_CASE("pools: a loose curve beside a straight wall is tight, and the curves beside it meet its neighbours' sweeps")
 {
     PoolMap map = edged(ringed(4, 4), PoolEdge::Loose);
     std::ranges::find_if(map.squares, [](const PoolSquare& s) { return s.col == 2 && s.row == 1; })->edge = PoolEdge::Straight;
-    CHECK(tops(map, 1, 1) == Tops { { "CurveCorner5Top", 2 } });
-    CHECK(tops(map, 1, 2) == Tops { { "EdgeTop", 3 } });
+    CHECK(tops(&map, 1, 1) == Tops { { "CurveCorner5Top", 2 } });
+    CHECK(tops(&map, 1, 2) == Tops { { "EdgeTop", 3 } });
     // Two wide: each corner tight beside a sweep along the next column or the row before.
     PoolMap narrow = edged(ringed(2, 4), PoolEdge::Loose);
     std::ranges::find_if(narrow.squares, [](const PoolSquare& s) { return s.col == 1 && s.row == 1; })->edge = PoolEdge::Tight;
-    CHECK(tops(narrow, 1, 1) == Tops { { "CurveCorner7Top", 2 } });
+    CHECK(tops(&narrow, 1, 1) == Tops { { "CurveCorner7Top", 2 } });
 }
 
 TEST_CASE("pools: an inside corner has its own wall, a plain one where a corner cut across meets it")
@@ -209,13 +214,14 @@ TEST_CASE("pools: an inside corner has its own wall, a plain one where a corner 
         for (i32 col = 1; col <= (row <= 2 ? 4 : 2); ++col)
             map.squares.push_back({ .col = col, .row = row, .kind = PoolKind::Water, .surface = 4, .depth = 2 });
     // Turned to the first of the two sides round it: the next row.
-    CHECK(tops(map, 2, 2) == Tops { { "CurveCorner1Top", 0 } });
+    CHECK(tops(&map, 2, 2) == Tops { { "CurveCorner1Top", 0 } });
     // A ring round a paved middle: each corner square's square outside corner leaves its inside corner as it is.
     PoolMap ring = ringed(3, 3);
     std::ranges::find_if(ring.squares, [](const PoolSquare& s) { return s.col == 2 && s.row == 2; })->kind = PoolKind::Tile;
-    CHECK(std::ranges::contains(tops(ring, 1, 1), std::pair { std::string_view("CurveCorner1Top"), 0 }));
+    CHECK(std::ranges::contains(tops(&ring, 1, 1), std::pair { std::string_view("CurveCorner1Top"), 0 }));
     // Laid cut across, the corner squares' inside corners are plain.
-    CHECK(tops(edged(ring, PoolEdge::Diagonal), 1, 1) == Tops { { "Corner2Top", 2 }, { "Corner3Top", 0 } });
+    const auto pool_map = edged(ring, PoolEdge::Diagonal);
+    CHECK(tops(&pool_map, 1, 1) == Tops { { "Corner2Top", 2 }, { "Corner3Top", 0 } });
 }
 
 TEST_CASE("pools: a loose corner with water round its inside too does not sweep, nor do the squares beside it meet it")
@@ -225,7 +231,7 @@ TEST_CASE("pools: a loose corner with water round its inside too does not sweep,
     PoolMap map;
     for (const auto [col, row] : { std::pair { 0, 1 }, { 1, 0 }, { 1, 1 } })
         map.squares.push_back({ .col = col, .row = row, .kind = PoolKind::Water, .surface = 4, .depth = 2, .edge = PoolEdge::Loose });
-    CHECK(tops(map, 1, 1) == Tops { { "CurveCorner5Top", 0 }, { "CurveCorner1Top", 2 } });
+    CHECK(tops(&map, 1, 1) == Tops { { "CurveCorner5Top", 0 }, { "CurveCorner1Top", 2 } });
 }
 
 TEST_CASE("pools: an inside corner meeting a sweep at its second side, or at both, is turned a turn on")
@@ -239,17 +245,20 @@ TEST_CASE("pools: an inside corner meeting a sweep at its second side, or at bot
                 map.squares.push_back({ .col = col, .row = row, .kind = PoolKind::Water, .surface = 4, .depth = 2, .edge = PoolEdge::Loose });
         return map;
     };
-    CHECK(tops(loose(3), 2, 3) == Tops { { "CurveCorner9Top", 0 } });
-    CHECK(tops(loose(3), 2, 2) == Tops { { "CurveCorner4Top", 1 } });
+    const auto pool_map = loose(3);
+    CHECK(tops(&pool_map, 2, 3) == Tops { { "CurveCorner9Top", 0 } });
+    const auto pool_map_2 = loose(3);
+    CHECK(tops(&pool_map_2, 2, 2) == Tops { { "CurveCorner4Top", 1 } });
     // A row longer under it, the next row's square is an edge: only the next column's square sweeps.
-    CHECK(tops(loose(4), 2, 2) == Tops { { "CurveCorner2Top", 1 } });
+    const auto pool_map_3 = loose(4);
+    CHECK(tops(&pool_map_3, 2, 2) == Tops { { "CurveCorner2Top", 1 } });
 }
 
 TEST_CASE("pools: laid curved, the ends of strips and lone squares are rounded")
 {
     PoolMap strip { { { .col = 0, .row = 0, .kind = PoolKind::Water, .surface = 4, .depth = 2, .edge = PoolEdge::Tight }, { .col = 0, .row = 1, .kind = PoolKind::Water, .surface = 4, .depth = 2 } } };
-    CHECK(tops(strip, 0, 0) == Tops { { "CurveEndTop", 1 } });
-    CHECK(tops(strip, 0, 1) == Tops { { "EndTop", 3 } });
+    CHECK(tops(&strip, 0, 0) == Tops { { "CurveEndTop", 1 } });
+    CHECK(tops(&strip, 0, 1) == Tops { { "EndTop", 3 } });
 }
 
 TEST_CASE("pools: a square is a stack from its floor to its surface, railed where the pool ends")
@@ -328,7 +337,7 @@ TEST_CASE("pools: a high diving board laid on a water square paves it, walls the
     CHECK(std::ranges::contains(pieces, std::string_view("DBBase"), &PoolPiece::symbol));
     CHECK(!std::ranges::contains(pieces, std::string_view("Base"), &PoolPiece::symbol));
     // The water in front, in the pool's corner, is walled at the tower too.
-    CHECK(std::ranges::any_of(walls_at(map, 3, 3), [](const PoolWallPiece& w) { return w.shape == PoolWall::End; }));
+    CHECK(std::ranges::any_of(walls_at(&map, 3, 3), [](const PoolWallPiece& w) { return w.shape == PoolWall::End; }));
     CHECK(pool_water(&map).size() == 8);
 }
 
@@ -884,9 +893,9 @@ namespace
 {
 
     /// Whether the point (`x`, `z`) of the square at (`col`, `row`) of `map`, in tiles from its middle, is open water.
-    bool open_at(const PoolMap& map, i32 col, i32 row, f32 x, f32 z)
+    bool open_at(const PoolMap* map, i32 col, i32 row, f32 x, f32 z)
     {
-        return pool_water_at(&map, &(*map.at(col, row)), x, z);
+        return pool_water_at(map, &(*map->at(col, row)), x, z);
     }
 
 } // namespace
@@ -894,38 +903,39 @@ namespace
 TEST_CASE("pools: a wall's coping takes the quarter tile along its side, square round an outer corner")
 {
     const PoolMap map = ringed(6, 6);
-    CHECK(open_at(map, 3, 3, 0.45f, -0.45f));
+    CHECK(open_at(&map, 3, 3, 0.45f, -0.45f));
     // (3, 1) is walled at the row before.
-    CHECK_FALSE(open_at(map, 3, 1, 0, -0.3f));
-    CHECK(open_at(map, 3, 1, 0, -0.2f));
+    CHECK_FALSE(open_at(&map, 3, 1, 0, -0.3f));
+    CHECK(open_at(&map, 3, 1, 0, -0.2f));
     // (1, 1) at the row before and the column before, its water square up to the corner of the copings.
-    CHECK(open_at(map, 1, 1, -0.2f, -0.2f));
-    CHECK_FALSE(open_at(map, 1, 1, -0.3f, 0.4f));
+    CHECK(open_at(&map, 1, 1, -0.2f, -0.2f));
+    CHECK_FALSE(open_at(&map, 1, 1, -0.3f, 0.4f));
 }
 
 TEST_CASE("pools: a corner cut across runs from where one coping meets the open side to where the other does")
 {
     const PoolMap map = edged(ringed(6, 6), PoolEdge::Diagonal);
-    CHECK_FALSE(open_at(map, 1, 1, -0.2f, -0.2f));
-    CHECK(open_at(map, 1, 1, 0.3f, 0.3f));
-    CHECK_FALSE(open_at(map, 1, 1, 0.45f, -0.22f));
-    CHECK(open_at(map, 1, 1, 0.45f, -0.15f));
+    CHECK_FALSE(open_at(&map, 1, 1, -0.2f, -0.2f));
+    CHECK(open_at(&map, 1, 1, 0.3f, 0.3f));
+    CHECK_FALSE(open_at(&map, 1, 1, 0.45f, -0.22f));
+    CHECK(open_at(&map, 1, 1, 0.45f, -0.15f));
     // The edges beside it are only walled.
-    CHECK(open_at(map, 2, 1, -0.45f, -0.2f));
+    CHECK(open_at(&map, 2, 1, -0.45f, -0.2f));
 }
 
 TEST_CASE("pools: a tight curve rounds as wide as the water reaches past it; a lone square in a circle")
 {
     const PoolMap map = edged(ringed(6, 6), PoolEdge::Tight);
-    CHECK_FALSE(open_at(map, 1, 1, -0.2f, -0.2f));
-    CHECK(open_at(map, 1, 1, 0, 0));
-    CHECK(open_at(map, 1, 1, -0.2f, 0.4f));
+    CHECK_FALSE(open_at(&map, 1, 1, -0.2f, -0.2f));
+    CHECK(open_at(&map, 1, 1, 0, 0));
+    CHECK(open_at(&map, 1, 1, -0.2f, 0.4f));
     const PoolMap lone = edged(ringed(1, 1), PoolEdge::Tight);
-    CHECK(open_at(lone, 1, 1, 0, 0));
-    CHECK(open_at(lone, 1, 1, 0.2f, 0));
-    CHECK_FALSE(open_at(lone, 1, 1, 0.2f, 0.2f));
+    CHECK(open_at(&lone, 1, 1, 0, 0));
+    CHECK(open_at(&lone, 1, 1, 0.2f, 0));
+    CHECK_FALSE(open_at(&lone, 1, 1, 0.2f, 0.2f));
     // Straight, its corners stay square.
-    CHECK(open_at(ringed(1, 1), 1, 1, 0.2f, 0.2f));
+    const auto pool_map = ringed(1, 1);
+    CHECK(open_at(&pool_map, 1, 1, 0.2f, 0.2f));
 }
 
 TEST_CASE("pools: a corner where water goes round the inside takes a quarter tile round it")
@@ -933,24 +943,24 @@ TEST_CASE("pools: a corner where water goes round the inside takes a quarter til
     // An L: the square at the next column and next row of (1, 1) is paved.
     PoolMap map = ringed(3, 3);
     std::ranges::find_if(map.squares, [](const PoolSquare& s) { return s.col == 2 && s.row == 2; })->kind = PoolKind::Tile;
-    CHECK_FALSE(open_at(map, 1, 1, 0.45f, 0.45f));
-    CHECK(open_at(map, 1, 1, 0.3f, 0.3f));
+    CHECK_FALSE(open_at(&map, 1, 1, 0.45f, 0.45f));
+    CHECK(open_at(&map, 1, 1, 0.3f, 0.3f));
 }
 
 TEST_CASE("pools: a loose curve's water lies inside a circle through its corner square and the squares either side")
 {
     const PoolMap map = edged(ringed(6, 6), PoolEdge::Loose);
     // The corner square is paved but for its open corner.
-    CHECK_FALSE(open_at(map, 1, 1, 0, 0));
-    CHECK(open_at(map, 1, 1, 0.45f, 0.45f));
+    CHECK_FALSE(open_at(&map, 1, 1, 0, 0));
+    CHECK(open_at(&map, 1, 1, 0.45f, 0.45f));
     // The square beside it at the next column curves on towards the straight edge.
-    CHECK_FALSE(open_at(map, 2, 1, -0.3f, 0));
-    CHECK(open_at(map, 2, 1, 0.3f, 0));
-    CHECK(open_at(map, 3, 1, 0, -0.2f));
-    CHECK(open_at(map, 3, 3, 0, 0));
+    CHECK_FALSE(open_at(&map, 2, 1, -0.3f, 0));
+    CHECK(open_at(&map, 2, 1, 0.3f, 0));
+    CHECK(open_at(&map, 3, 1, 0, -0.2f));
+    CHECK(open_at(&map, 3, 3, 0, 0));
     // Without the squares either side to sweep into, a loose corner rounds as a tight one.
     const PoolMap lone = edged(ringed(1, 1), PoolEdge::Loose);
-    CHECK(open_at(lone, 1, 1, 0, 0));
+    CHECK(open_at(&lone, 1, 1, 0, 0));
 }
 
 TEST_CASE("pools: a square joined by a slide's end leaves its railing open on that side, at its own level only")

@@ -30,9 +30,9 @@ namespace
             desktop.update({ });
         }
 
-        void press(const Widget& w)
+        void press(const Widget* w)
         {
-            const Rect r = w.rect();
+            const Rect r = w->rect();
             const Point p { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 };
             desktop.update({ p, true });
             desktop.update({ p, false });
@@ -176,7 +176,7 @@ TEST_CASE("a toggle the picked piece cannot have is hidden in its place, and a c
     f.panel->show(v);
     f.desktop.update({ });
     CHECK_FALSE(f.panel->toggle_button(0).visible);
-    f.press(f.panel->toggle_button(1));
+    f.press(&f.panel->toggle_button(1));
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Toggle, 1 });
 }
 
@@ -184,9 +184,9 @@ TEST_CASE("picking an offered value is heard; a value not offered is not")
 {
     Fixture f;
     f.panel->show(straight());
-    f.press(f.panel->curve_button(4));
-    f.press(f.panel->curve_button(0));
-    f.press(f.panel->slope_button(4));
+    f.press(&f.panel->curve_button(4));
+    f.press(&f.panel->curve_button(0));
+    f.press(&f.panel->slope_button(4));
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Curve, 4 });
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Slope, 4 });
     CHECK_FALSE(f.panel->take_event());
@@ -196,8 +196,8 @@ TEST_CASE("picking the picked value again builds the piece")
 {
     Fixture f;
     f.panel->show(straight());
-    f.press(f.panel->curve_button(3));
-    f.press(f.panel->bank_button(3));
+    f.press(&f.panel->curve_button(3));
+    f.press(&f.panel->bank_button(3));
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Build, 0 });
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Build, 0 });
 }
@@ -218,7 +218,7 @@ TEST_CASE("named pieces are picked by a press on their row, and built by a secon
     f.press_row(0);
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Build, 0 });
     // With a named piece picked, the picked curve is no longer the piece to build.
-    f.press(f.panel->curve_button(3));
+    f.press(&f.panel->curve_button(3));
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Curve, 3 });
 }
 
@@ -258,11 +258,11 @@ TEST_CASE("demolish is heard only while there is a piece to take down")
     Fixture f;
     ConstructionView v = straight();
     f.panel->show(v);
-    f.press(f.panel->demolish_button());
+    f.press(&f.panel->demolish_button());
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Demolish, 0 });
     v.can_demolish = false;
     f.panel->show(v);
-    f.press(f.panel->demolish_button());
+    f.press(&f.panel->demolish_button());
     CHECK_FALSE(f.panel->take_event());
 }
 
@@ -271,11 +271,11 @@ TEST_CASE("finishing the track is heard only while it has an open end")
     Fixture f;
     ConstructionView v = straight();
     f.panel->show(v);
-    f.press(f.panel->complete_button());
+    f.press(&f.panel->complete_button());
     CHECK_FALSE(f.panel->take_event());
     v.can_complete = true;
     f.panel->show(v);
-    f.press(f.panel->complete_button());
+    f.press(&f.panel->complete_button());
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Complete, 0 });
 }
 
@@ -291,7 +291,7 @@ TEST_CASE("named pieces with a picture stand as picture buttons, out of the list
     CHECK(f.panel->special_button(1).icon == "BrakesIcon");
     CHECK_FALSE(f.panel->special_button(2).visible);
     CHECK(f.panel->list().items == std::vector<std::u16string> { u"Loop" });
-    f.press(f.panel->special_button(1));
+    f.press(&f.panel->special_button(1));
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Named, 2 });
     f.press_row(0);
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Named, 1 });
@@ -300,7 +300,7 @@ TEST_CASE("named pieces with a picture stand as picture buttons, out of the list
     CHECK(f.panel->special_button(1).on);
     CHECK(f.panel->special_button(1).icon_colour == kWhite);
     CHECK(f.panel->special_button(0).icon_colour != kWhite); // The others fade
-    f.press(f.panel->special_button(1));
+    f.press(&f.panel->special_button(1));
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Build, 0 });
 }
 
@@ -318,7 +318,7 @@ TEST_CASE("a setting shows only for a piece that has it, a step of its size is h
     CHECK_FALSE(f.panel->param_spinner(PieceParam::CarTurn).visible);
     CHECK(speed.value() == 400);
     CHECK(speed.rect().x1 - f.panel->rect().x0 == doctest::Approx(cp::kParamsRight));
-    f.press(speed); // Not on an arrow: nothing moves
+    f.press(&speed); // Not on an arrow: nothing moves
     CHECK_FALSE(f.panel->take_event());
     const Rect up = speed.up_arrow();
     const Point p { (up.x0 + up.x1) / 2, (up.y0 + up.y1) / 2 };
@@ -350,7 +350,7 @@ TEST_CASE("the cars' facing takes the next toggle slot and is heard")
     CHECK(f.panel->facing_button().visible);
     CHECK(f.panel->facing_button().icon == style.facing + "3");
     CHECK(f.panel->facing_button().rect().x0 == f.panel->toggle_button(0).rect().x0); // The chain's column, the other row
-    f.press(f.panel->facing_button());
+    f.press(&f.panel->facing_button());
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Facing, 0 });
 }
 
@@ -378,13 +378,13 @@ TEST_CASE("the heights button turns over, unless the view menu shows every ride'
     ConstructionView v = straight();
     f.panel->show(v);
     CHECK(f.panel->heights_button().icon == style.heights);
-    f.press(f.panel->heights_button());
+    f.press(&f.panel->heights_button());
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Heights, 0 });
     v.heights_locked = true;
     f.panel->show(v);
     CHECK(f.panel->heights_button().icon == style.heights_on);
     CHECK(f.panel->heights_button().tooltip == u"Locked");
-    f.press(f.panel->heights_button());
+    f.press(&f.panel->heights_button());
     CHECK_FALSE(f.panel->take_event());
 }
 
@@ -415,6 +415,6 @@ TEST_CASE("the split button shows the picture of its state, right of the new str
     CHECK(f.panel->split_button().icon == style.split.at(2));
     CHECK(f.panel->split_button().rect().x0 > f.panel->new_segment_button().rect().x1);
     CHECK(f.panel->split_button().rect().x1 < f.panel->list().rect().x0);
-    f.press(f.panel->split_button());
+    f.press(&f.panel->split_button());
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Split, 0 });
 }

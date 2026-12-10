@@ -32,7 +32,7 @@ namespace
         return c;
     }
 
-    AudioEngine make_engine(const EngineConfig& c = offline())
+    AudioEngine make_engine(EngineConfig c = offline())
     {
         auto e = AudioEngine::create(c);
         REQUIRE(e.has_value());
@@ -50,14 +50,14 @@ namespace
     // kF, kF + 1) rather than frame 0.
     constexpr usize kF = 8;
 
-    std::vector<f32> render_frames(AudioEngine& e, usize frames)
+    std::vector<f32> render_frames(AudioEngine* e, usize frames)
     {
-        std::vector<f32> out(frames * e.channels(), -7.0f);
-        CHECK(e.render(out) == frames);
+        std::vector<f32> out(frames * e->channels(), -7.0f);
+        CHECK(e->render(out) == frames);
         return out;
     }
 
-    usize count_nonzero_frames(const std::vector<f32>& stereo)
+    usize count_nonzero_frames(std::vector<f32> stereo)
     {
         usize n = 0;
         for (usize i = 0; i + 1 < stereo.size(); i += 2)
@@ -231,7 +231,7 @@ TEST_CASE("play rejects bad input without starting a voice")
 TEST_CASE("an idle engine renders silence")
 {
     AudioEngine e = make_engine();
-    for (f32 v : render_frames(e, 64))
+    for (f32 v : render_frames(&e, 64))
         CHECK(v == 0.0f);
 }
 
@@ -242,7 +242,7 @@ TEST_CASE("volume scales the sound")
     const auto h = e.play(&sound_buffer, PlayParams { 0.5f, 0.0f, 1.0f });
     REQUIRE(h.has_value());
     CHECK(e.is_playing(*h));
-    const auto out = render_frames(e, 128);
+    const auto out = render_frames(&e, 128);
     CHECK(out[kF] == doctest::Approx(0.25f));
     CHECK(out[kF + 1] == doctest::Approx(0.25f));
     CHECK(out[2 * 100] == doctest::Approx(0.25f));
@@ -256,7 +256,7 @@ TEST_CASE("pan is a balance: the far channel is attenuated, the near one is not"
     {
         const auto sound_buffer = constant_mono(16384, 256);
         REQUIRE(e.play(&sound_buffer, PlayParams { 1.0f, -1.0f, 1.0f }).has_value());
-        const auto out = render_frames(e, 16);
+        const auto out = render_frames(&e, 16);
         CHECK(out[kF] == doctest::Approx(0.5f));
         CHECK(out[kF + 1] == doctest::Approx(0.0f));
     }
@@ -264,7 +264,7 @@ TEST_CASE("pan is a balance: the far channel is attenuated, the near one is not"
     {
         const auto sound_buffer_2 = constant_mono(16384, 256);
         REQUIRE(e.play(&sound_buffer_2, PlayParams { 1.0f, 1.0f, 1.0f }).has_value());
-        const auto out = render_frames(e, 16);
+        const auto out = render_frames(&e, 16);
         CHECK(out[kF] == doctest::Approx(0.0f));
         CHECK(out[kF + 1] == doctest::Approx(0.5f));
     }
@@ -272,7 +272,7 @@ TEST_CASE("pan is a balance: the far channel is attenuated, the near one is not"
     {
         const auto sound_buffer_3 = constant_mono(16384, 256);
         REQUIRE(e.play(&sound_buffer_3, PlayParams { 1.0f, 0.0f, 1.0f }).has_value());
-        const auto out = render_frames(e, 16);
+        const auto out = render_frames(&e, 16);
         CHECK(out[kF] == doctest::Approx(0.5f));
         CHECK(out[kF + 1] == doctest::Approx(0.5f));
     }
@@ -280,7 +280,7 @@ TEST_CASE("pan is a balance: the far channel is attenuated, the near one is not"
     {
         const auto sound_buffer_4 = constant_mono(16384, 256);
         REQUIRE(e.play(&sound_buffer_4, PlayParams { 1.0f, 0.5f, 1.0f }).has_value());
-        const auto out = render_frames(e, 16);
+        const auto out = render_frames(&e, 16);
         CHECK(out[kF] == doctest::Approx(0.25f));
         CHECK(out[kF + 1] == doctest::Approx(0.5f));
     }
@@ -298,7 +298,7 @@ TEST_CASE("a placed sound is heard from the listener: on its side, and fading to
     {
         const auto sound_buffer = constant_mono(16384, 1024);
         REQUIRE(e.play(&sound_buffer, at({ 1.0f, 0.0f, 0.0f })).has_value());
-        const auto out = render_frames(e, 512);
+        const auto out = render_frames(&e, 512);
         CHECK(out[kLate + 1] > 0.0f);
         CHECK(out[kLate] < out[kLate + 1]);
     }
@@ -306,7 +306,7 @@ TEST_CASE("a placed sound is heard from the listener: on its side, and fading to
     {
         const auto sound_buffer_2 = constant_mono(16384, 1024);
         REQUIRE(e.play(&sound_buffer_2, at({ -1.0f, 0.0f, 0.0f })).has_value());
-        const auto out = render_frames(e, 512);
+        const auto out = render_frames(&e, 512);
         CHECK(out[kLate] > out[kLate + 1]);
     }
     SUBCASE("halfway out is half as loud as near, and past the far end silent")
@@ -314,18 +314,18 @@ TEST_CASE("a placed sound is heard from the listener: on its side, and fading to
         const auto sound_buffer_3 = constant_mono(16384, 1024);
         const auto near = e.play(&sound_buffer_3, at({ 0.0f, 0.0f, -1.0f }));
         REQUIRE(near.has_value());
-        const f32 loud = render_frames(e, 512)[kLate];
+        const f32 loud = render_frames(&e, 512)[kLate];
         e.stop(*near);
         const auto sound_buffer_4 = constant_mono(16384, 1024);
         REQUIRE(e.play(&sound_buffer_4, at({ 0.0f, 0.0f, -6.0f })).has_value());
-        CHECK(render_frames(e, 512)[kLate] == doctest::Approx(loud / 2).epsilon(0.05));
+        CHECK(render_frames(&e, 512)[kLate] == doctest::Approx(loud / 2).epsilon(0.05));
         e.stop_all();
         const auto sound_buffer_5 = constant_mono(16384, 1024);
         const auto far = e.play(&sound_buffer_5, at({ 0.0f, 0.0f, -11.0f }));
         REQUIRE(far.has_value());
-        CHECK(render_frames(e, 512)[kLate] == doctest::Approx(0.0f));
+        CHECK(render_frames(&e, 512)[kLate] == doctest::Approx(0.0f));
         CHECK(e.set_voice_place(*far, { 0.0f, 0.0f, -1.0f }));
-        CHECK(render_frames(e, 512)[kLate] > 0.1f);
+        CHECK(render_frames(&e, 512)[kLate] > 0.1f);
     }
     SUBCASE("an unplaced voice cannot be moved")
     {
@@ -350,7 +350,7 @@ TEST_CASE("muffled, placed sounds lose their highs as through water, and unplace
     // How loud the left channel is over frames 400..511, once filters and smoothing settle.
     const auto loudness = [&](const PlayParams& params) {
         REQUIRE(e.play(&tone, params).has_value());
-        const auto out = render_frames(e, 512);
+        const auto out = render_frames(&e, 512);
         e.stop_all();
         f32 sum = 0;
         for (usize f = 400; f < 512; ++f)
@@ -374,10 +374,10 @@ TEST_CASE("a voice fades evenly to a level over the time asked, and at once for 
     const auto h = e.play(&sound_buffer);
     REQUIRE(h.has_value());
     CHECK(e.fade_voice(*h, 0.0f, 0.0f));
-    CHECK(render_frames(e, 16)[kF] == doctest::Approx(0.0f));
+    CHECK(render_frames(&e, 16)[kF] == doctest::Approx(0.0f));
     // Up to full over 1000 frames: about halfway at frame 500 of the fade.
     CHECK(e.fade_voice(*h, 1.0f, 1000.0f / kRate));
-    const auto out = render_frames(e, 1200);
+    const auto out = render_frames(&e, 1200);
     CHECK(out[2 * 500] == doctest::Approx(0.25f).epsilon(0.05));
     CHECK(out[2 * 1100] == doctest::Approx(0.5f));
     CHECK_FALSE(e.fade_voice(*h, 2.0f, 1.0f));
@@ -394,14 +394,14 @@ TEST_CASE("concurrent voices are summed and master volume scales the sum")
 
     SUBCASE("sum")
     {
-        const auto out = render_frames(e, 8);
+        const auto out = render_frames(&e, 8);
         CHECK(out[kF] == doctest::Approx(0.75f));
     }
     SUBCASE("master volume")
     {
         CHECK(e.set_master_volume(0.5f));
         CHECK(e.master_volume() == 0.5f);
-        const auto out = render_frames(e, 8);
+        const auto out = render_frames(&e, 8);
         CHECK(out[kF] == doctest::Approx(0.375f));
         CHECK_FALSE(e.set_master_volume(-1.0f));
         CHECK(e.master_volume() == 0.5f);
@@ -423,7 +423,7 @@ TEST_CASE("the voice cap is hard and finished voices make room")
     CHECK(e.active_voices() == 2);
 
     // Let the short sound run out.
-    render_frames(e, 512);
+    render_frames(&e, 512);
     CHECK_FALSE(e.is_playing(*a));
     CHECK(e.is_playing(*b));
     CHECK(e.active_voices() == 1);
@@ -442,7 +442,7 @@ TEST_CASE("a looping voice plays again from its start until stopped")
     const auto sound_buffer = constant_mono(16384, 100);
     const auto v = e.play(&sound_buffer, { .loop = true });
     REQUIRE(v.has_value());
-    const auto out = render_frames(e, 512);
+    const auto out = render_frames(&e, 512);
     CHECK(e.is_playing(*v));
     CHECK(out[2 * 400] == doctest::Approx(0.5f)); // Well past the sound's own 100 frames
     CHECK(e.stop(*v));
@@ -463,12 +463,12 @@ TEST_CASE("stop silences a voice and invalidates its handle")
     CHECK(e.active_voices() == 1);
     CHECK_FALSE(e.set_voice_pan(*a, 0.0f));
 
-    const auto out = render_frames(e, 8);
+    const auto out = render_frames(&e, 8);
     CHECK(out[kF] == doctest::Approx(0.25f));
 
     e.stop_all();
     CHECK(e.active_voices() == 0);
-    for (f32 v : render_frames(e, 8))
+    for (f32 v : render_frames(&e, 8))
         CHECK(v == 0.0f);
     CHECK_FALSE(e.stop(VoiceHandle { }));
 }
@@ -484,7 +484,7 @@ TEST_CASE("per-voice volume and pan change while playing")
     CHECK_FALSE(e.set_voice_volume(*h, -2.0f));
     CHECK_FALSE(e.set_voice_pan(*h, 2.0f));
     CHECK_FALSE(e.set_voice_pitch(*h, 0.0f));
-    const auto out = render_frames(e, 8);
+    const auto out = render_frames(&e, 8);
     CHECK(out[kF] == doctest::Approx(0.0f));
     CHECK(out[kF + 1] == doctest::Approx(0.25f));
 }
@@ -500,7 +500,7 @@ TEST_CASE("stereo sources keep their channels and float buffers play")
     }
     const auto sound_buffer = make_float(s, 2, kRate);
     REQUIRE(e.play(&sound_buffer).has_value());
-    const auto out = render_frames(e, 16);
+    const auto out = render_frames(&e, 16);
     CHECK(out[kF] == doctest::Approx(0.5f));
     CHECK(out[kF + 1] == doctest::Approx(-0.25f));
 }
@@ -511,7 +511,7 @@ TEST_CASE("a source at another rate plays for the right time")
     // 1000 frames at half the mixing rate last 2000 mixed frames.
     const auto sound_buffer = constant_mono(16384, 1000, kRate / 2);
     REQUIRE(e.play(&sound_buffer).has_value());
-    const auto out = render_frames(e, 4000);
+    const auto out = render_frames(&e, 4000);
     const usize n = count_nonzero_frames(out);
     CHECK(n >= 1990);
     CHECK(n <= 2010);
@@ -524,7 +524,7 @@ TEST_CASE("pitch changes the playing time")
     p.pitch = 2.0f;
     const auto sound_buffer = constant_mono(16384, 2000);
     REQUIRE(e.play(&sound_buffer, p).has_value());
-    const auto out = render_frames(e, 4000);
+    const auto out = render_frames(&e, 4000);
     const usize n = count_nonzero_frames(out);
     CHECK(n >= 990);
     CHECK(n <= 1010);
@@ -586,29 +586,29 @@ TEST_CASE("a sound item read from an overlay plays through the mixer")
     // 64 mono 16-bit samples of the value 0x2000 (0.25) after the name "Tone:snd".
     std::vector<std::byte> strings = bytes_of_string(std::string("Tone:snd\0", 9));
     for (i32 i = 0; i < 64; ++i)
-        append_u16(strings, 0x2000);
+        append_u16(&strings, 0x2000);
 
     std::vector<std::byte> info;
-    append_u16(info, 1); // PCM
-    append_u16(info, 1); // mono
-    append_u32(info, kRate);
-    append_u32(info, kRate * 2);
-    append_u16(info, 2);
-    append_u16(info, 16);
+    append_u16(&info, 1); // PCM
+    append_u16(&info, 1); // mono
+    append_u32(&info, kRate);
+    append_u32(&info, kRate * 2);
+    append_u16(&info, 2);
+    append_u16(&info, 16);
     for (i32 i = 0; i < 2 + 9 + 1; ++i)
-        append_u32(info, 0);
-    append_u32(info, 9);   // data address
-    append_u32(info, 128); // data size
-    append_u32(info, 0);
-    append_u32(info, 0);
+        append_u32(&info, 0);
+    append_u32(&info, 9);   // data address
+    append_u32(&info, 128); // data size
+    append_u32(&info, 0);
+    append_u32(&info, 0);
     REQUIRE(info.size() == rct3::ovl::kSoundDescriptorSize);
 
     std::vector<std::byte> row;
-    append_u32(row, 0);
-    append_u32(row, static_cast<u32>(strings.size()));
-    append_u16(row, 1);
-    append_u16(row, 0xFFFF);
-    append_u32(row, 0);
+    append_u32(&row, 0);
+    append_u32(&row, static_cast<u32>(strings.size()));
+    append_u16(&row, 1);
+    append_u16(&row, 0xFFFF);
+    append_u32(&row, 0);
 
     auto overlay = rct3::ovl::Overlay::from_bytes(build_file(5, { { strings }, { info }, { row } }, { }), std::nullopt);
     REQUIRE(overlay.has_value());
@@ -621,7 +621,7 @@ TEST_CASE("a sound item read from an overlay plays through the mixer")
 
     AudioEngine e = make_engine();
     REQUIRE(e.play(&*buffer).has_value());
-    const auto out = render_frames(e, 16);
+    const auto out = render_frames(&e, 16);
     CHECK(out[kF] == doctest::Approx(0.25f));
     CHECK(out[kF + 1] == doctest::Approx(0.25f));
 }
@@ -638,20 +638,20 @@ TEST_CASE("a stream plays what it is fed, is silent when dry and ends when told"
     const std::vector<f32> half(2 * 600, 0.5f);
     CHECK(e.feed(*h, half) == 512); // As much as fits
     CHECK(e.stream_space(*h) == 0);
-    auto out = render_frames(e, 256);
+    auto out = render_frames(&e, 256);
     CHECK(out[2 * 100] == doctest::Approx(0.25f));
     CHECK(e.stream_space(*h) >= 256);
 
-    out = render_frames(e, 1024); // Runs dry
+    out = render_frames(&e, 1024); // Runs dry
     CHECK(out[2 * 1000] == 0.0f);
     CHECK(e.is_playing(*h));
     CHECK(e.feed(*h, std::span(half).first(2 * 64)) == 64);
-    out = render_frames(e, 1024); // The mixer reads a little ahead, so they come out a little later
+    out = render_frames(&e, 1024); // The mixer reads a little ahead, so they come out a little later
     CHECK(count_nonzero_frames(out) == 64);
 
     CHECK(e.end_stream(*h));
     CHECK(e.feed(*h, half) == 0);
-    render_frames(e, 1024);
+    render_frames(&e, 1024);
     CHECK_FALSE(e.is_playing(*h));
 
     const auto sound_buffer = constant_mono(16384, 64);

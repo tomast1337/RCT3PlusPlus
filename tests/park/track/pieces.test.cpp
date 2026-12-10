@@ -76,7 +76,7 @@ namespace
         return o;
     }
 
-    bool has(const std::vector<LaidPiece>& fit, usize index, bool reversed)
+    bool has(std::vector<LaidPiece> fit, usize index, bool reversed)
     {
         return std::ranges::contains(fit, LaidPiece { index, reversed });
     }
@@ -404,7 +404,7 @@ TEST_CASE("a ride's file names the track overlay its pieces come from")
     pool.add("../../Icons/Icons");
     pool.add("plain words");
     pool.add("Ride:trr");
-    const ovl::Overlay ride = test::make_record_overlay(5, pool, "Ride:trr", std::vector<std::byte>(16));
+    const ovl::Overlay ride = test::make_record_overlay(5, &pool, "Ride:trr", std::vector<std::byte>(16));
     CHECK(named_overlays(&ride, "rides/Ride/Ride") == std::vector<std::string> { "rides/Pieces/Pieces", "Icons/Icons" });
 }
 

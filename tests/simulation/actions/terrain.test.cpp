@@ -119,9 +119,9 @@ namespace
         }
     };
 
-    bool told(const Park& p, std::string_view key)
+    bool told(const Park* p, std::string_view key)
     {
-        return std::ranges::contains(p.state.messages.list, key, &simulation::park::ParkMessage::text_key);
+        return std::ranges::contains(p->state.messages.list, key, &simulation::park::ParkMessage::text_key);
     }
 } // namespace
 
@@ -159,7 +159,7 @@ TEST_CASE("the ground is shaped where the park owns it, paid by how far its corn
         ask(&queue, &p.sim, ShapeGround { .cuts = { { .tile = { 0, 0 }, .corners = { 1, 1, 1, 1 } } } });
         apply_due(&queue, &p.world);
         CHECK(p.grid.at(0, 0).corners == std::array { 0.0f, 0.0f, 0.0f, 0.0f });
-        CHECK(told(p, simulation::park::kCannotPayKey));
+        CHECK(told(&p, simulation::park::kCannotPayKey));
     }
 }
 
@@ -230,7 +230,7 @@ TEST_CASE("water is poured where the ground holds it, and taken away")
         ask(&queue, &p.sim, PourWater { .tile = { 0, 2 }, .level = 1 });
         apply_due(&queue, &p.world);
         CHECK(p.water.bodies.empty());
-        CHECK(told(p, kWaterRefused));
+        CHECK(told(&p, kWaterRefused));
     }
 }
 

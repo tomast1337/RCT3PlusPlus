@@ -28,11 +28,11 @@ namespace
     }
 
     /// An animal standing about at `at` in enclosure 0.
-    entt::entity animal(SimWorld& world, glm::vec3 at)
+    entt::entity animal(SimWorld* world, glm::vec3 at)
     {
         const Animal animal_2 { .species = "Zebra", .name = "Zed", .adult = true, .male = true };
-        const entt::entity e = add_animal(&world, &animal_2, at);
-        Animal& a = world.registry.get<Animal>(e);
+        const entt::entity e = add_animal(world, &animal_2, at);
+        Animal& a = world->registry.get<Animal>(e);
         a.job = AnimalJob::Idle;
         a.enclosure = 0;
         a.health = { 0.5f };
@@ -40,13 +40,13 @@ namespace
     }
 
     /// Runs the animals and toys for `seconds`.
-    void run(SimWorld& world, const AnimalGround& ground, f32 seconds)
+    void run(SimWorld* world, const AnimalGround* ground, f32 seconds)
     {
         simulation::park::ParkMessages messages;
         for (f32 t = 0; t < seconds; t += 0.25f)
         {
-            step_toys(&world, &ground, { 0.25f });
-            (void)step_animals(&world, &ground, { 0.25f }, &messages);
+            step_toys(world, ground, { 0.25f });
+            (void)step_animals(world, ground, { 0.25f }, &messages);
         }
     }
 } // namespace
@@ -54,8 +54,8 @@ namespace
 TEST_CASE("a toy suits animals by diet and strength, and an ice block for one diet is food")
 {
     SimWorld world;
-    const entt::entity grazer = animal(world, { 5, 0, 5 });
-    const entt::entity cat = animal(world, { 6, 0, 6 });
+    const entt::entity grazer = animal(&world, { 5, 0, 5 });
+    const entt::entity cat = animal(&world, { 6, 0, 6 });
     world.registry.emplace<Hunter>(cat);
     world.registry.emplace<Danger>(cat, Danger { .by_age = { 3, 3, 1, 1 } });
     const Toy ball { };
@@ -78,17 +78,17 @@ TEST_CASE("an animal called by a toy goes to it, hits it about for its health, a
 {
     SimWorld world;
     const AnimalGround ground = pen();
-    const entt::entity zebra = animal(world, { 5, 0, 5 });
+    const entt::entity zebra = animal(&world, { 5, 0, 5 });
     const Toy toy_2 { .wear = { 0.25f }, .enclosure = 0 };
     const entt::entity ball = add_toy(&world, &toy_2, { 8, 0, 5 });
-    run(world, ground, 0.25f);
+    run(&world, &ground, 0.25f);
     CHECK(world.registry.get<Animal>(zebra).job == AnimalJob::PlayingWithToy);
     CHECK(world.registry.get<Toy>(ball).player == zebra);
-    run(world, ground, 10);
+    run(&world, &ground, 10);
     CHECK(world.registry.get<Toy>(ball).condition.value < 1.0f);
     CHECK(world.registry.get<Animal>(zebra).health.value > 0.5f);
     // Called again and again as it stops, it wears the ball through in four hits.
-    run(world, ground, 600);
+    run(&world, &ground, 600);
     CHECK_FALSE(world.registry.valid(ball));
     CHECK(world.registry.get<Animal>(zebra).job != AnimalJob::PlayingWithToy);
 }
@@ -97,12 +97,12 @@ TEST_CASE("a toy outside every enclosure, or one no animal there suits, calls no
 {
     SimWorld world;
     const AnimalGround ground = pen();
-    const entt::entity zebra = animal(world, { 5, 0, 5 });
+    const entt::entity zebra = animal(&world, { 5, 0, 5 });
     const Toy toy_2 { .fit = { .meat_eaters = true }, .wear = { 0.25f }, .enclosure = 0 };
     const entt::entity meat = add_toy(&world, &toy_2, { 6, 0, 5 });
     const Toy toy_3 { .wear = { 0.25f } };
     const entt::entity lost = add_toy(&world, &toy_3, { 30, 0, 30 });
-    run(world, ground, 30);
+    run(&world, &ground, 30);
     CHECK(world.registry.get<Toy>(meat).player == entt::null);
     CHECK(world.registry.get<Toy>(lost).player == entt::null);
     CHECK(world.registry.get<Toy>(meat).condition.value == doctest::Approx(1.0f));
@@ -113,11 +113,11 @@ TEST_CASE("an ice block is bitten where it lies, which takes some of the animal'
 {
     SimWorld world;
     const AnimalGround ground = pen();
-    const entt::entity zebra = animal(world, { 5, 0, 5 });
+    const entt::entity zebra = animal(&world, { 5, 0, 5 });
     world.registry.get<Animal>(zebra).hunger = { 0.4f };
     const Toy toy { .fit = { .plant_eaters = true }, .wear = { 0.1f }, .enclosure = 0 };
     const entt::entity mango = add_toy(&world, &toy, { 6, 0, 5 });
-    run(world, ground, 10);
+    run(&world, &ground, 10);
     CHECK(world.registry.get<Animal>(zebra).hunger.value < 0.4f);
     CHECK(world.registry.get<Toy>(mango).condition.value < 1.0f);
     CHECK(world.registry.get<Pose>(mango).position == glm::vec3 { 6, 0, 5 });
@@ -127,10 +127,10 @@ TEST_CASE("taken away, a toy sends the animal playing with it back to standing a
 {
     SimWorld world;
     const AnimalGround ground = pen();
-    const entt::entity zebra = animal(world, { 5, 0, 5 });
+    const entt::entity zebra = animal(&world, { 5, 0, 5 });
     const Toy toy_2 { .wear = { 0.25f }, .enclosure = 0 };
     const entt::entity ball = add_toy(&world, &toy_2, { 8, 0, 5 });
-    run(world, ground, 0.25f);
+    run(&world, &ground, 0.25f);
     REQUIRE(world.registry.get<Animal>(zebra).job == AnimalJob::PlayingWithToy);
     remove_toy(&world, ball);
     CHECK_FALSE(world.registry.valid(ball));

@@ -17,7 +17,7 @@ TEST_CASE("a shelter refers to the scenery item it is placed as, and its keeper'
     pool.add("DenHouse:sid");
     pool.add("Shed:sid");
     std::vector<std::byte> bytes(0x14, std::byte { 0 });
-    const auto overlay = make_record_overlay(5, pool, "Den:asd", bytes, { { 0, "DenHouse:sid" }, { 0x10, "Shed:sid" } });
+    const auto overlay = make_record_overlay(5, &pool, "Den:asd", bytes, { { 0, "DenHouse:sid" }, { 0x10, "Shed:sid" } });
     const auto items = read_shelters(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "Den");
@@ -35,9 +35,9 @@ TEST_CASE("an animal toy has a name, icon, shape and price")
     pool.add("HoopDesc:txt");
     std::vector<std::byte> bytes(0x5C, std::byte { 0 });
     std::vector<std::byte> price;
-    put(price, { 4200 });
+    put(&price, { 4200 });
     std::copy(price.begin(), price.end(), bytes.begin() + 0x1C);
-    const auto overlay = make_record_overlay(5, pool, "hoop:wai", bytes, { { 0x14, "hoop:shs" }, { 0x38, "HoopIcon:gsi" }, { 0x3C, "HoopName:txt" }, { 0x54, "HoopDesc:txt" } });
+    const auto overlay = make_record_overlay(5, &pool, "hoop:wai", bytes, { { 0x14, "hoop:shs" }, { 0x38, "HoopIcon:gsi" }, { 0x3C, "HoopName:txt" }, { 0x54, "HoopDesc:txt" } });
     const auto items = read_animal_toys(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].toy.has_value());
@@ -55,12 +55,12 @@ TEST_CASE("an animal toy wears by its share per use and names the animals it is 
     pool.add("lump:wai");
     std::vector<std::byte> bytes(0x5C, std::byte { 0 });
     std::vector<std::byte> fields;
-    put(fields, { std::bit_cast<u32>(0.25f) });
+    put(&fields, { std::bit_cast<u32>(0.25f) });
     std::copy(fields.begin(), fields.end(), bytes.begin() + 0x24);
     fields.clear();
-    put(fields, { 6 });
+    put(&fields, { 6 });
     std::copy(fields.begin(), fields.end(), bytes.begin() + 0x50);
-    const auto overlay = make_record_overlay(5, pool, "lump:wai", bytes);
+    const auto overlay = make_record_overlay(5, &pool, "lump:wai", bytes);
     const auto items = read_animal_toys(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].toy.has_value());
@@ -75,7 +75,7 @@ TEST_CASE("an animal toy cut short is listed without its fields")
     Pool pool;
     pool.add("bit:wai");
     std::vector<std::byte> bytes(0x20, std::byte { 0 });
-    const auto overlay = make_record_overlay(5, pool, "bit:wai", bytes);
+    const auto overlay = make_record_overlay(5, &pool, "bit:wai", bytes);
     const auto items = read_animal_toys(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK_FALSE(items[0].toy.has_value());

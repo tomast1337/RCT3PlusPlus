@@ -19,7 +19,7 @@ namespace
     const std::string kNames("S:ppg\0P:prt\0H:phd\0T:tex\0M:mms\0B:sal\0K:ssk\0", 42);
     constexpr u32 kBase = 48; // names padded
 
-    u32 name_at(const std::string& needle)
+    u32 name_at(std::string needle)
     {
         const auto at = kNames.find(needle);
         REQUIRE(at != std::string::npos);
@@ -34,7 +34,7 @@ namespace
     constexpr u32 kHead = 116;   // 192 bytes
     constexpr u32 kEnd = 308;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
@@ -55,38 +55,38 @@ namespace
         return bytes_of_string(text);
     }
 
-    std::vector<std::byte> symbol_row(const std::string& name, u32 at)
+    std::vector<std::byte> symbol_row(std::string name, u32 at)
     {
         std::vector<std::byte> out;
-        words(out, { name_at(name), kBase + at });
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        words(&out, { name_at(name), kBase + at });
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
-    std::vector<std::byte> reference_row(u32 at, const std::string& name)
+    std::vector<std::byte> reference_row(u32 at, std::string name)
     {
         std::vector<std::byte> out;
-        words(out, { kBase + at, name_at(name), 0, 0 });
+        words(&out, { kBase + at, name_at(name), 0, 0 });
         return out;
     }
 
     std::vector<std::byte> structure(u8 level_two_fixed = 1)
     {
         std::vector<std::byte> out;
-        words(out, { 1, 0, 0 });
+        words(&out, { 1, 0, 0 });
         out.insert(out.end(), { std::byte { 2 }, std::byte { 1 }, std::byte { 1 }, std::byte { 1 } });
-        words(out, { 0, kBase + kChances, std::bit_cast<u32>(100.0f) });
+        words(&out, { 0, kBase + kChances, std::bit_cast<u32>(100.0f) });
         // Levels: one fixed and one optional piece; nothing, with a pointer that must not be followed; one fixed.
-        words(out, { 0x0101, kBase + kList, 0, 12345, level_two_fixed, kBase + kList });
-        words(out, { 0 }); // head reference
+        words(&out, { 0x0101, kBase + kList, 0, 12345, level_two_fixed, kBase + kList });
+        words(&out, { 0 }); // head reference
         for (i32 i = 0; i < 6; ++i)
-            words(out, { 0 });
-        words(out, { 0 }); // swimwear head
+            words(&out, { 0 });
+        words(&out, { 0 }); // swimwear head
         REQUIRE(out.size() == kChances);
-        words(out, { std::bit_cast<u32>(0.25f), 0, 0 });
-        words(out, { 1, 0, 0, 0, 2 });
+        words(&out, { std::bit_cast<u32>(0.25f), 0, 0 });
+        words(&out, { 1, 0, 0, 0, 2 });
         REQUIRE(out.size() == kHead);
         out.resize(kEnd, std::byte { 0 });
         return out;
@@ -97,7 +97,7 @@ namespace
         return concat({ reference_row(kList, "P:prt"), reference_row(kList + 4, "P:prt"), reference_row(kSet + 52, "H:phd"), reference_row(kPiece + 8, "T:tex"), reference_row(kPiece + 12, "M:mms"), reference_row(kHead + 136, "T:tex"), reference_row(kHead + 140, "B:sal"), reference_row(kHead + 144, "K:ssk"), reference_row(kHead + 144 + 6 * 4, "K:ssk") });
     }
 
-    Overlay make(const std::vector<std::byte>& block)
+    Overlay make(std::vector<std::byte> block)
     {
         const auto symbols = concat({ symbol_row("S:ppg", kSet), symbol_row("P:prt", kPiece), symbol_row("H:phd", kHead) });
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbols, { }, references() } }, { }), std::nullopt);

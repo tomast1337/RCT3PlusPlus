@@ -28,15 +28,15 @@ namespace
         };
     }
 
-    void run(SimWorld& world, const BirdGround& ground, f32 seconds)
+    void run(SimWorld* world, const BirdGround* ground, f32 seconds)
     {
         for (f32 t = 0; t < seconds; t += kStep.value)
-            step_wild_birds(&world, &ground, kStep);
+            step_wild_birds(world, ground, kStep);
     }
 
-    bool all_in(SimWorld& world, BirdJob job)
+    bool all_in(SimWorld* world, BirdJob job)
     {
-        const auto view = world.registry.view<const WildBird>();
+        const auto view = world->registry.view<const WildBird>();
         return std::ranges::all_of(view, [&](entt::entity e) { return view.get<const WildBird>(e).job == job; });
     }
 } // namespace
@@ -47,12 +47,12 @@ TEST_CASE("a flock of ducks comes down on the pond and stays on it")
     const BirdGround ground = pond_park();
     world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 3 }), .automatic = false });
     REQUIRE(add_ducks(&world, &ground, 12) == 12);
-    run(world, ground, 60);
+    run(&world, &ground, 60);
     CHECK(world.registry.view<WildBird>().size() == 12);
-    CHECK(all_in(world, BirdJob::Resting));
+    CHECK(all_in(&world, BirdJob::Resting));
     for (i32 i = 0; i < 40; ++i)
     {
-        run(world, ground, 1);
+        run(&world, &ground, 1);
         // Whenever it is down, a duck is over the pond; in the air on the way off it need not be.
         for (const auto [e, bird, pose] : world.registry.view<const WildBird, const Pose>().each())
             if (bird.job == BirdJob::Resting)
@@ -66,7 +66,7 @@ TEST_CASE("ducks on the water keep together")
     const BirdGround ground = pond_park();
     world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 4 }), .automatic = false });
     add_ducks(&world, &ground, 10);
-    run(world, ground, 60);
+    run(&world, &ground, 60);
     glm::vec2 sum { 0.0f };
     for (const auto [e, pose] : world.registry.view<const Pose>().each())
         sum += glm::vec2 { pose.position.x, pose.position.z };
@@ -81,15 +81,15 @@ TEST_CASE("a guest walking up makes the flock take off")
     const BirdGround ground = pond_park();
     world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 5 }), .automatic = false });
     add_ducks(&world, &ground, 8);
-    run(world, ground, 40);
-    REQUIRE(all_in(world, BirdJob::Resting));
+    run(&world, &ground, 40);
+    REQUIRE(all_in(&world, BirdJob::Resting));
     glm::vec2 where { 0.0f };
     for (const auto [e, pose] : world.registry.view<const Pose>().each())
         where = { pose.position.x, pose.position.z };
     const entt::entity guest = world.registry.create();
     world.registry.emplace<Visitor>(guest);
     world.registry.emplace<Pose>(guest, Pose { .position = { where.x + 2, 0, where.y } });
-    run(world, ground, 3);
+    run(&world, &ground, 3);
     CHECK(std::ranges::none_of(world.registry.view<const WildBird>(), [&](entt::entity e) { return world.registry.get<const WildBird>(e).job == BirdJob::Resting; }));
 }
 
@@ -101,8 +101,9 @@ TEST_CASE("a flock that is done leaves the park")
     world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 6 }), .automatic = false });
     const auto bird_ground = pond_park();
     add_ducks(&world, &bird_ground, 6);
-    run(world, pond_park(), 30);
-    run(world, ground, 400);
+    const auto bird_ground_2 = pond_park();
+    run(&world, &bird_ground_2, 30);
+    run(&world, &ground, 400);
     CHECK(world.registry.view<WildBird>().empty());
 }
 
@@ -121,7 +122,7 @@ TEST_CASE("a gull comes down at litter and then goes")
     world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 7 }), .automatic = false });
     add_gulls(&world, &ground, 3);
     CHECK(world.registry.view<WildBird>().size() == 3);
-    run(world, ground, 300);
+    run(&world, &ground, 300);
     CHECK(world.registry.view<WildBird>().empty());
     add_gulls(&world, &ground, 2);
     CHECK(remove_wild_birds(&world) == 2);

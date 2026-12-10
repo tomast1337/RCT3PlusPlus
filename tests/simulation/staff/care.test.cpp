@@ -14,10 +14,10 @@ using namespace rct3::simulation::staff;
 namespace
 {
     /// `hours` of work at `load`, a minute at a time.
-    void live(Staff& s, f32 load, f32 hours)
+    void live(Staff* s, f32 load, f32 hours)
     {
         for (i32 minute = 0; minute < static_cast<i32>(hours * 60); ++minute)
-            care_for(&s, (minute % 10) < static_cast<i32>(load * 10), 60);
+            care_for(s, (minute % 10) < static_cast<i32>(load * 10), 60);
     }
 } // namespace
 
@@ -27,8 +27,8 @@ TEST_CASE("training and pay make staff content")
     set_wage_level(&untrained, 0);
     Staff trained { .role = StaffRole::Handyman, .training = kMostTraining };
     set_wage_level(&trained, kMostWageLevel);
-    live(untrained, 0.5f, 10);
-    live(trained, 0.5f, 10);
+    live(&untrained, 0.5f, 10);
+    live(&trained, 0.5f, 10);
     CHECK(trained.happiness.value > untrained.happiness.value + 0.3f);
     CHECK(trained.wage.value > untrained.wage.value);
 }
@@ -67,9 +67,9 @@ TEST_CASE("overwork and idleness both make staff unhappy, and unhappy staff grow
     Staff steady { .training = 1 };
     Staff overworked { .training = 1 };
     Staff idle { .training = 1 };
-    live(steady, 0.5f, 10);
-    live(overworked, 1.0f, 10);
-    live(idle, 0.0f, 10);
+    live(&steady, 0.5f, 10);
+    live(&overworked, 1.0f, 10);
+    live(&idle, 0.0f, 10);
     CHECK(overworked.happiness.value < steady.happiness.value);
     CHECK(idle.happiness.value < steady.happiness.value);
     CHECK(idle.laziness.value > steady.laziness.value);

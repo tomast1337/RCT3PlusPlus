@@ -22,7 +22,7 @@ namespace
     }
 
     /// The names of the lines, in order.
-    std::vector<std::u16string> names(const std::vector<RosterLine>& lines)
+    std::vector<std::u16string> names(std::vector<RosterLine> lines)
     {
         std::vector<std::u16string> out;
         for (const RosterLine& l : lines)

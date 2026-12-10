@@ -35,7 +35,7 @@ namespace
         return body;
     }
 
-    void check_near(const glm::vec3& a, const glm::vec3& b)
+    void check_near(glm::vec3 a, glm::vec3 b)
     {
         CHECK(a.x == doctest::Approx(b.x).epsilon(1e-4));
         CHECK(a.y == doctest::Approx(b.y).epsilon(1e-4));

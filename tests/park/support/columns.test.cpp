@@ -100,7 +100,7 @@ namespace
         return f;
     }
 
-    std::vector<std::pair<std::string, i32>> stack(const std::vector<save::model::PlacedObject>& pieces, i32 col, i32 row)
+    std::vector<std::pair<std::string, i32>> stack(std::vector<save::model::PlacedObject> pieces, i32 col, i32 row)
     {
         std::vector<std::pair<std::string, i32>> out;
         for (const save::model::PlacedObject& o : pieces)
@@ -112,10 +112,10 @@ namespace
         return out;
     }
 
-    const save::model::PlacedObject* find(const BuiltSupports& built, std::string_view symbol)
+    const save::model::PlacedObject* find(const BuiltSupports* built, std::string_view symbol)
     {
-        const auto found = std::ranges::find(built.pieces, symbol, &save::model::PlacedObject::symbol);
-        return found != built.pieces.end() ? &*found : nullptr;
+        const auto found = std::ranges::find(built->pieces, symbol, &save::model::PlacedObject::symbol);
+        return found != built->pieces.end() ? &*found : nullptr;
     }
 
 } // namespace
@@ -243,7 +243,7 @@ TEST_CASE("a point near the middle of its third gets a column right under it, ca
     const auto terrain_grid = flat_grid(8, 0);
     const BuiltSupports built = support_columns(park.objects, &park.models, { }, &terrain_grid, &support_sets, 0);
 
-    const save::model::PlacedObject* lid = find(built, "Lid");
+    const save::model::PlacedObject* lid = find(&built, "Lid");
     REQUIRE(lid != nullptr);
     // Thirds run along the model's -X, which unturned is the park's +x: the column stands a third of a tile
     // past the tile's middle.
@@ -251,12 +251,12 @@ TEST_CASE("a point near the middle of its third gets a column right under it, ca
     CHECK(at.x == doctest::Approx(5 * 4 + 2 + 4.0f / 3));
     CHECK(at.z == doctest::Approx(22));
     CHECK(at.y == doctest::Approx(15.5f));
-    const save::model::PlacedObject* head = find(built, "Head");
+    const save::model::PlacedObject* head = find(&built, "Head");
     REQUIRE(head != nullptr);
     CHECK(built.fitted.at(head->id)[1].y == doctest::Approx(0.5f)); // From 15 to 15.5
     CHECK(built.fitted.size() == built.pieces.size());
     CHECK(std::ranges::count(built.pieces, std::string("DeepFoot"), &save::model::PlacedObject::symbol) == 1);
-    CHECK(find(built, "ShortBeam") == nullptr);
+    CHECK(find(&built, "ShortBeam") == nullptr);
 }
 
 TEST_CASE("a point away from its column is joined to it by the shortest beam that spans the gap")
@@ -275,9 +275,9 @@ TEST_CASE("a point away from its column is joined to it by the shortest beam tha
     const auto terrain_grid = flat_grid(8, 0);
     const BuiltSupports built = support_columns(park.objects, &park.models, { }, &terrain_grid, &support_sets, 0);
 
-    const save::model::PlacedObject* beam = find(built, "LongBeam");
+    const save::model::PlacedObject* beam = find(&built, "LongBeam");
     REQUIRE(beam != nullptr);
-    CHECK(find(built, "ShortBeam") == nullptr); // 1 long, short of the third of a tile between the two
+    CHECK(find(&built, "ShortBeam") == nullptr); // 1 long, short of the third of a tile between the two
     const glm::mat4& m = built.fitted.at(beam->id);
     CHECK(glm::vec3(m[3]).x == doctest::Approx(22));
     CHECK(glm::vec3(m[3]).z == doctest::Approx(22 - 4.0f / 6)); // Halfway to the first third along z

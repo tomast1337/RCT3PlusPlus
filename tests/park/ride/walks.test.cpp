@@ -10,7 +10,7 @@ using namespace rct3::park::ride;
 
 namespace
 {
-    bool near(const glm::vec3& a, const glm::vec3& b)
+    bool near(glm::vec3 a, glm::vec3 b)
     {
         return glm::distance(a, b) < 1e-4f;
     }

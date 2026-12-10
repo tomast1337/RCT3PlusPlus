@@ -21,15 +21,15 @@ namespace units = rct3::units;
 
 namespace
 {
-    bool found(const entt::registry& r, Finding finding, entt::entity at)
+    bool found(const entt::registry* r, Finding finding, entt::entity at)
     {
-        const auto* findings = r.ctx().find<Findings>();
+        const auto* findings = r->ctx().find<Findings>();
         return findings != nullptr && std::ranges::contains(findings->found, Findings::Found { finding, at });
     }
 
-    usize times_found(const entt::registry& r, Finding finding)
+    usize times_found(const entt::registry* r, Finding finding)
     {
-        const auto* findings = r.ctx().find<Findings>();
+        const auto* findings = r->ctx().find<Findings>();
         return findings == nullptr ? 0 : static_cast<usize>(std::ranges::count(findings->found, finding, &Findings::Found::finding));
     }
 } // namespace
@@ -68,7 +68,7 @@ TEST_CASE("an inspector keeps to their tasks and comes back to an attraction onl
     CHECK(park.run_until([&] { return !r.all_of<Needs>(inspector); }, 180));
     CHECK_FALSE(park.run_until([&] { return r.all_of<Needs>(inspector); }, kTuning.inspector.again.value * 0.8f));
     CHECK(park.run_until([&] { return visiting(ride); }, kTuning.inspector.again.value));
-    CHECK_FALSE(found(r, Finding::TooCheap, stall)); // Never went to the stall
+    CHECK_FALSE(found(&r, Finding::TooCheap, stall)); // Never went to the stall
 }
 
 TEST_CASE("an inspector never visits a kind of attraction the player switched off")
@@ -106,8 +106,8 @@ TEST_CASE("an inspector judges a stall's prices against what guests pay, then st
         const auto inspector = park.staff(StaffRole::Inspector, { 0, 0 });
         r.get<Staff>(inspector).tasks = kRefreshmentsTask;
         CHECK(park.run_until([&] { return r.get<Errand>(inspector).kind == ErrandKind::Buying; }, 60));
-        CHECK(found(r, Finding::TooDear, stall) == c.dear);
-        CHECK(found(r, Finding::TooCheap, stall) == c.cheap);
+        CHECK(found(&r, Finding::TooDear, stall) == c.dear);
+        CHECK(found(&r, Finding::TooCheap, stall) == c.cheap);
         CHECK(r.get<Attraction>(stall).customers == 0);
         CHECK(park.run_until([&] { return !r.all_of<Needs>(inspector); }, 60));
     }
@@ -123,9 +123,9 @@ TEST_CASE("an inspector who queued for ages at a ride says so")
     cycle.phase = RidePhase::Running; // Busy with others till then
     const auto inspector = park.staff(StaffRole::Inspector, { 0, 0 });
     CHECK(park.run_until([&] { return r.get<Errand>(inspector).kind == ErrandKind::Queueing; }, 60));
-    CHECK_FALSE(found(r, Finding::LongQueue, ride));
+    CHECK_FALSE(found(&r, Finding::LongQueue, ride));
     CHECK(park.run_until([&] { return r.get<Errand>(inspector).kind == ErrandKind::Riding; }, kLongQueue.value + 60));
-    CHECK(found(r, Finding::LongQueue, ride));
+    CHECK(found(&r, Finding::LongQueue, ride));
 }
 
 TEST_CASE("an inspector judges a souvenir stall's prices against what its items are worth")
@@ -138,7 +138,7 @@ TEST_CASE("an inspector judges a souvenir stall's prices against what its items 
     const auto inspector = park.staff(StaffRole::Inspector, { 0, 0 });
     r.get<Staff>(inspector).tasks = kSouvenirsTask;
     CHECK(park.run_until([&] { return r.get<Errand>(inspector).kind == ErrandKind::Buying; }, 60));
-    CHECK(found(r, Finding::TooDear, stall));
+    CHECK(found(&r, Finding::TooDear, stall));
     CHECK(r.get<Attraction>(stall).customers == 0);
 }
 
@@ -152,8 +152,8 @@ TEST_CASE("an inspector tells of a ride or stall unlike its scenery without goin
     r.get<Attraction>(odd).off_theme = true;
     const auto inspector = park.staff(StaffRole::Inspector, { 0, 0 });
     r.get<Staff>(inspector).tasks = kVistasTask;
-    CHECK(park.run_until([&] { return found(r, Finding::OffTheme, odd); }, 60));
-    CHECK_FALSE(found(r, Finding::OffTheme, fits));
+    CHECK(park.run_until([&] { return found(&r, Finding::OffTheme, odd); }, 60));
+    CHECK_FALSE(found(&r, Finding::OffTheme, fits));
     CHECK_FALSE(r.all_of<Needs>(inspector));
 }
 
@@ -173,8 +173,8 @@ TEST_CASE("an inspector goes after a worker, watches them and tells if they are 
         const auto watching = [&] { return r.all_of<staff::Rounds>(inspector) ? r.get<staff::Rounds>(inspector).watching : entt::null; };
         CHECK(park.run_until([&] { return watching() == worker; }, 60));
         CHECK(park.run_until([&] { return watching() == entt::null; }, kTuning.inspector.chase.value + kTuning.inspector.watch.value));
-        CHECK(found(r, Finding::Lazy, worker) == !good);
-        CHECK(found(r, Finding::Unhappy, worker) == !good);
+        CHECK(found(&r, Finding::Lazy, worker) == !good);
+        CHECK(found(&r, Finding::Unhappy, worker) == !good);
     }
 }
 
@@ -201,7 +201,7 @@ TEST_CASE("an inspector swims free in a pool and tells how dirty it is")
             return !r.all_of<Needs>(inspector);
         },
         kTuning.pools.stay.value + 2 * kTuning.pools.changing.value + 120));
-    CHECK(found(r, Finding::FilthyPool, room));
+    CHECK(found(&r, Finding::FilthyPool, room));
     CHECK(r.get<Attraction>(room).income.value == 0);
 }
 
@@ -215,9 +215,9 @@ TEST_CASE("an inspector looking at the food and drink says what many of the gues
     park.guest({ 6, 0 }, { .thirst = 0.9f });
     const auto inspector = park.staff(StaffRole::Inspector, { 0, 0 });
     r.get<Staff>(inspector).tasks = kRefreshmentsTask;
-    CHECK(park.run_until([&] { return times_found(r, Finding::Hungry) > 0; }, 30));
-    CHECK(found(r, Finding::Hungry, entt::null));
-    CHECK(times_found(r, Finding::Thirsty) == 0);
+    CHECK(park.run_until([&] { return times_found(&r, Finding::Hungry) > 0; }, 30));
+    CHECK(found(&r, Finding::Hungry, entt::null));
+    CHECK(times_found(&r, Finding::Thirsty) == 0);
 }
 
 TEST_CASE("an inspector tells of a broken ride with no mechanic near, and of an attraction off the paths")
@@ -238,8 +238,8 @@ TEST_CASE("an inspector tells of a broken ride with no mechanic near, and of an 
         const auto inspector = park.staff(StaffRole::Inspector, { 0, 0 });
         r.get<Staff>(inspector).tasks = kFlatRidesTask | kRefreshmentsTask;
         park.run_seconds(3 * kTuning.inspector.gap.value);
-        CHECK(found(r, Finding::NoMechanic, ride) == !mechanic);
-        CHECK(found(r, Finding::NoPath, stall));
+        CHECK(found(&r, Finding::NoMechanic, ride) == !mechanic);
+        CHECK(found(&r, Finding::NoPath, stall));
     }
 }
 
@@ -252,8 +252,8 @@ TEST_CASE("an inspector tells the same of the same attraction only once in a whi
     const auto inspector = park.staff(StaffRole::Inspector, { 0, 0 });
     r.get<Staff>(inspector).tasks = kRefreshmentsTask;
     park.run_seconds(kTuning.inspector.again.value * 2.5f);
-    CHECK(times_found(r, Finding::TooDear) == 1);
+    CHECK(times_found(&r, Finding::TooDear) == 1);
     park.run_seconds(kTuning.inspector.quiet.value);
-    CHECK(times_found(r, Finding::TooDear) == 2);
-    CHECK(found(r, Finding::TooDear, stall));
+    CHECK(times_found(&r, Finding::TooDear) == 2);
+    CHECK(found(&r, Finding::TooDear, stall));
 }

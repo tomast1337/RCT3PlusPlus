@@ -196,19 +196,19 @@ TEST_CASE("the general page's cheats box, ticked as cheats are allowed, turns th
 
 namespace
 {
-    std::vector<KeyBox*> key_boxes(const Fixture& f)
+    std::vector<KeyBox*> key_boxes(const Fixture* f)
     {
         std::vector<KeyBox*> boxes;
         for (usize i = 0; i < kCommandCount; ++i)
-            boxes.push_back(&f.dialog->key_box(static_cast<Command>(i)));
+            boxes.push_back(&f->dialog->key_box(static_cast<Command>(i)));
         return boxes;
     }
 
-    void press(Fixture& f, KeyPress key)
+    void press(Fixture* f, KeyPress key)
     {
         KeyboardState keys;
         keys.presses.push_back(std::move(key));
-        f.desktop.update({ }, &keys);
+        f->desktop.update({ }, &keys);
     }
 } // namespace
 
@@ -216,15 +216,15 @@ TEST_CASE("the keys page sets each command's keys")
 {
     Fixture f;
     f.dialog->show_page(OptionsPage::Keys);
-    const auto boxes = key_boxes(f);
+    const auto boxes = key_boxes(&f);
     REQUIRE(boxes.size() == kCommandCount);
     KeyBox& developer = *boxes[static_cast<usize>(Command::DeveloperWindows)];
     CHECK(developer.combos == std::vector { KeyCombo { Key::F12 } });
 
     f.desktop.set_keyboard_focus(&developer);
-    press(f, { Key::Enter });
+    press(&f, { Key::Enter });
     CHECK(f.dialog->waiting_for_keys());
-    press(f, { Key::Escape, true }); // Only Escape alone stops waiting
+    press(&f, { Key::Escape, true }); // Only Escape alone stops waiting
     CHECK_FALSE(f.dialog->waiting_for_keys());
     auto keys = f.dialog->take_keys();
     REQUIRE(keys);
@@ -234,8 +234,8 @@ TEST_CASE("the keys page sets each command's keys")
     // Keys another command had are taken from it, and its box shows that.
     KeyBox& cancel = *boxes[static_cast<usize>(Command::Cancel)];
     f.desktop.set_keyboard_focus(&developer);
-    press(f, { Key::Enter });
-    press(f, { Key::Enter });
+    press(&f, { Key::Enter });
+    press(&f, { Key::Enter });
     CHECK(developer.combos == std::vector { KeyCombo { Key::Enter } });
     CHECK(boxes[static_cast<usize>(Command::DefaultButton)]->combos.empty());
     CHECK(cancel.combos == std::vector { KeyCombo { Key::Escape } });
@@ -248,13 +248,13 @@ TEST_CASE("the usual keys button puts every command back")
     choices.keys.bind(Command::Copy, { Key::F3 });
     Fixture f(choices);
     f.dialog->show_page(OptionsPage::Keys);
-    CHECK(key_boxes(f)[static_cast<usize>(Command::Copy)]->combos == std::vector { KeyCombo { Key::F3 } });
+    CHECK(key_boxes(&f)[static_cast<usize>(Command::Copy)]->combos == std::vector { KeyCombo { Key::F3 } });
     auto usual = dynamic_cast<Button*>(rct3::core::as_pointer(f.dialog->find("content/GameOptionsDialog_KeyBindingsHelp/usual_keys")));
     REQUIRE(usual != nullptr);
     usual->click();
     f.desktop.update({ });
     CHECK(f.dialog->take_keys() == KeyMap { });
-    CHECK(key_boxes(f)[static_cast<usize>(Command::Copy)]->combos.size() == 2);
+    CHECK(key_boxes(&f)[static_cast<usize>(Command::Copy)]->combos.size() == 2);
 }
 
 TEST_CASE("the keys page lists the game's commands in groups, any key binding them")
@@ -271,8 +271,8 @@ TEST_CASE("the keys page lists the game's commands in groups, any key binding th
 
     // Plain letters and Escape bind; the key leaves the command that had it.
     f.desktop.set_keyboard_focus(rct3::core::as_pointer(reset));
-    press(f, { Key::Enter });
-    press(f, { Key::Letter, false, false, U'p' });
+    press(&f, { Key::Enter });
+    press(&f, { Key::Letter, false, false, U'p' });
     CHECK(reset->combos == std::vector { KeyCombo { Key::Letter, U'p' } });
     CHECK(pause->combos.empty());
     const auto keys = f.dialog->take_keys();
@@ -281,8 +281,8 @@ TEST_CASE("the keys page lists the game's commands in groups, any key binding th
     CHECK_FALSE(keys->play_key(PlayCommand::TogglePause));
 
     f.desktop.set_keyboard_focus(rct3::core::as_pointer(pause));
-    press(f, { Key::Enter });
-    press(f, { Key::Escape });
+    press(&f, { Key::Enter });
+    press(&f, { Key::Escape });
     CHECK(pause->combos == std::vector { KeyCombo { Key::Escape } });
     CHECK_FALSE(f.dialog->take_keys()->play_key(PlayCommand::ExitGame));
 }

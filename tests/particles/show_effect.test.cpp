@@ -48,16 +48,16 @@ namespace
         {
             return put(&x, 4);
         }
-        Bytes& name(const std::string& s)
+        Bytes& name(std::string s)
         {
             put_u16(static_cast<u16>(s.size()));
             return put(s.data(), s.size());
         }
         /// A variable-size field: its length, then its bytes.
-        Bytes& field(const Bytes& b)
+        Bytes& field(const Bytes* b)
         {
-            put_u32(static_cast<u32>(b.v.size()));
-            v.insert(v.end(), b.v.begin(), b.v.end());
+            put_u32(static_cast<u32>(b->v.size()));
+            v.insert(v.end(), b->v.begin(), b->v.end());
             return *this;
         }
     };
@@ -69,16 +69,16 @@ namespace
         std::vector<Attr> children { };
     };
 
-    void write_attr(Bytes& b, const Attr& a)
+    void write_attr(Bytes* b, Attr a)
     {
-        b.name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
+        b->name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
         for (const Attr& c : a.children)
             write_attr(b, c);
     }
 
     using Classes = std::vector<std::pair<std::string, std::vector<Attr>>>;
 
-    Bytes class_table(const Classes& classes)
+    Bytes class_table(Classes classes)
     {
         Bytes b;
         b.put_u32(static_cast<u32>(classes.size()));
@@ -86,12 +86,12 @@ namespace
         {
             b.name(name).put_u32(static_cast<u32>(attrs.size()));
             for (const Attr& a : attrs)
-                write_attr(b, a);
+                write_attr(&b, a);
         }
         return b;
     }
 
-    Bytes text(const std::string& s)
+    Bytes text(std::string s)
     {
         Bytes b;
         return b.put(s.data(), s.size());
@@ -109,14 +109,14 @@ namespace
     };
 
     /// A timeline's fields over `longest` seconds, using the first `used` of `points`.
-    Bytes timeline(const std::vector<TimelinePoint>& points, u32 used, f32 longest)
+    Bytes timeline(std::vector<TimelinePoint> points, u32 used, f32 longest)
     {
         Bytes stored;
         stored.put_u32(static_cast<u32>(points.size()));
         for (const TimelinePoint& p : points)
             stored.put_u64(p.element).put_f32(p.seconds);
         Bytes b;
-        b.field(stored).put_f32(longest).put_u32(used);
+        b.field(&stored).put_f32(longest).put_u32(used);
         return b;
     }
 
@@ -141,7 +141,8 @@ namespace
         Bytes lit;
         lit.put_u32(3).put_u8(0).put_u8(1).put_u8(1);
         b.put_u32(8);
-        b.put_u32(0).put_u64(1).put_u64(3).put_f32(8).put_u64(2).put_u64(6).field(text("Sweep")).put_u32(4).put_f32(150).put_u32(1);
+        const auto bytes_2 = text("Sweep");
+        b.put_u32(0).put_u64(1).put_u64(3).put_f32(8).put_u64(2).put_u64(6).field(&bytes_2).put_u32(4).put_f32(150).put_u32(1);
         Bytes elevation = timeline({ { 4, 6 }, { 5, 2 }, { 4, 0 } }, 2, 8);
         b.put_u32(1).put_u64(2);
         b.v.insert(b.v.end(), elevation.v.begin(), elevation.v.end());
@@ -150,8 +151,8 @@ namespace
         b.v.insert(b.v.end(), colour.v.begin(), colour.v.end());
         b.put_u32(2).put_u64(4).put_f32(0.25f);
         b.put_u32(2).put_u64(5).put_f32(1.0f);
-        b.put_u32(4).put_u64(6).field(letters);
-        b.put_u32(5).put_u64(7).field(drag).put_f32(1.5f).put_u32(2).field(lit);
+        b.put_u32(4).put_u64(6).field(&letters);
+        b.put_u32(5).put_u64(7).field(&drag).put_f32(1.5f).put_u32(2).field(&lit);
         b.put_u32(3).put_u64(8).put_u32((0x80u << 24) | (0xffu << 16) | (0x40u << 8));
         return b.v;
     }
@@ -166,7 +167,8 @@ namespace
                 kNumber,
             });
         b.put_u32(4);
-        b.put_u32(0).put_u64(1).put_f32(10).field(text("Spout")).put_u64(2);
+        const auto bytes_3 = text("Spout");
+        b.put_u32(0).put_u64(1).put_f32(10).field(&bytes_3).put_u64(2);
         Bytes pressure = timeline({ { 3, 0 }, { 4, 10 } }, 2, 10);
         b.put_u32(1).put_u64(2);
         b.v.insert(b.v.end(), pressure.v.begin(), pressure.v.end());
@@ -186,13 +188,16 @@ namespace
                 { "LaserBaseDesc", { { "Duration", "float32", 4 }, { "Name", "string", 0 } } },
             });
         Bytes one;
-        one.put_u32(1).field(text("Lasers\\Sweep.las")).put_u64(2).put_u64(40).put_f32(3);
+        const auto bytes_4 = text("Lasers\\Sweep.las");
+        one.put_u32(1).field(&bytes_4).put_u64(2).put_u64(40).put_f32(3);
         Bytes shots;
-        shots.put_u32(1).field(one);
+        shots.put_u32(1).field(&one);
         b.put_u32(3);
-        b.put_u32(0).put_u64(1).field(text("Beams")).field(shots);
+        const auto bytes_5 = text("Beams");
+        b.put_u32(0).put_u64(1).field(&bytes_5).field(&shots);
         b.put_u32(1).put_u64(2).put_u64(3);
-        b.put_u32(2).put_u64(3).put_f32(8).field(text("Sweep"));
+        const auto bytes_6 = text("Sweep");
+        b.put_u32(2).put_u64(3).put_f32(8).field(&bytes_6);
         return b.v;
     }
 
@@ -214,11 +219,14 @@ namespace
             });
         const auto entry = [](u64 item, f32 seconds) {
             Bytes one;
-            one.put_u32(0).field(text("Fireworks\\Peony.frw")).put_u64(0).put_u64(item).put_f32(seconds);
+            const auto bytes_7 = text("Fireworks\\Peony.frw");
+            one.put_u32(0).field(&bytes_7).put_u64(0).put_u64(item).put_f32(seconds);
             return one;
         };
         Bytes shots;
-        shots.put_u32(2).field(entry(40, 1)).field(entry(41, 3));
+        const auto bytes_9 = entry(41, 3);
+        const auto bytes_8 = entry(40, 1);
+        shots.put_u32(2).field(&bytes_8).field(&bytes_9);
         const auto aimed = [](f32 angle, f32 elevation) {
             Bytes one;
             one.put_f32(angle).put_f32(elevation);
@@ -230,18 +238,25 @@ namespace
             return one;
         };
         b.put_u32(6);
-        b.put_u32(0).put_u64(1).field(text("Aimed")).field(shots).put_u64(5);
-        b.put_u32(1).put_u64(40).field(aimed(0.5f, 0.2f));
-        b.put_u32(1).put_u64(41).field(aimed(0, 0));
+        const auto bytes_10 = text("Aimed");
+        b.put_u32(0).put_u64(1).field(&bytes_10).field(&shots).put_u64(5);
+        const auto bytes_11 = aimed(0.5f, 0.2f);
+        b.put_u32(1).put_u64(40).field(&bytes_11);
+        const auto bytes_12 = aimed(0, 0);
+        b.put_u32(1).put_u64(41).field(&bytes_12);
         Bytes keys = timeline({ { 7, 6 }, { 6, 2 }, { 6, 99 } }, 2, 10);
         b.put_u32(2).put_u64(5);
         b.v.insert(b.v.end(), keys.v.begin(), keys.v.end());
         Bytes early;
-        early.put_u32(2).field(slot_of(1, 0.5f, 40)).field(slot_of(9, 9, 41));
-        b.put_u32(3).put_u64(6).put_u32(1).field(early);
+        const auto bytes_14 = slot_of(9, 9, 41);
+        const auto bytes_13 = slot_of(1, 0.5f, 40);
+        early.put_u32(2).field(&bytes_13).field(&bytes_14);
+        b.put_u32(3).put_u64(6).put_u32(1).field(&early);
         Bytes late;
-        late.put_u32(2).field(slot_of(3, 1.5f, 40)).field(slot_of(-1, 0.25f, 99));
-        b.put_u32(3).put_u64(7).put_u32(2).field(late);
+        const auto bytes_16 = slot_of(-1, 0.25f, 99);
+        const auto bytes_15 = slot_of(3, 1.5f, 40);
+        late.put_u32(2).field(&bytes_15).field(&bytes_16);
+        b.put_u32(3).put_u64(7).put_u32(2).field(&late);
         return b.v;
     }
 

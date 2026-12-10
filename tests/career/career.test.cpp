@@ -17,10 +17,10 @@ namespace
         return out;
     }
 
-    usize open_count(const Career& c)
+    usize open_count(const Career* c)
     {
         usize n = 0;
-        for (const auto& s : c.scenarios)
+        for (const auto& s : c->scenarios)
             n += is_open(s.status) ? 1 : 0;
         return n;
     }
@@ -28,9 +28,12 @@ namespace
 
 TEST_CASE("a new career opens six scenarios of the original game, three of an expansion")
 {
-    CHECK(open_count(new_career("A", 0, ids(18))) == 6);
-    CHECK(open_count(new_career("B", 1, ids(9))) == 3);
-    CHECK(open_count(new_career("C", 2, ids(4))) == 2); // Never the last two
+    const auto career_2 = new_career("A", 0, ids(18));
+    CHECK(open_count(&career_2) == 6);
+    const auto career_3 = new_career("B", 1, ids(9));
+    CHECK(open_count(&career_3) == 3);
+    const auto career_4 = new_career("C", 2, ids(4));
+    CHECK(open_count(&career_4) == 2); // Never the last two
     CHECK(new_career("D", 0, ids(3)).scenarios[2].id == "S2");
 }
 
@@ -38,21 +41,21 @@ TEST_CASE("each completed scenario opens one more, short of the last two")
 {
     Career c = new_career("A", 1, ids(9));
     complete(&c, 0, ScenarioStatus::Apprentice, 1);
-    CHECK(open_count(c) == 4);
+    CHECK(open_count(&c) == 4);
     complete(&c, 1, ScenarioStatus::Tycoon, 1);
     for (usize i = 2; i < 6; ++i)
         complete(&c, i, ScenarioStatus::Apprentice, 1);
-    CHECK(open_count(c) == 7);
+    CHECK(open_count(&c) == 7);
     complete(&c, 6, ScenarioStatus::Apprentice, 1);
-    CHECK(open_count(c) == 7); // The second to last waits for entrepreneur on all seven
+    CHECK(open_count(&c) == 7); // The second to last waits for entrepreneur on all seven
 
     for (usize i = 0; i < 7; ++i)
         complete(&c, i, ScenarioStatus::Entrepreneur, 1);
-    CHECK(open_count(c) == 8);
+    CHECK(open_count(&c) == 8);
     CHECK(c.scenarios[8].status == ScenarioStatus::Locked);
     for (usize i = 0; i < 8; ++i)
         complete(&c, i, ScenarioStatus::Tycoon, 1);
-    CHECK(open_count(c) == 9);
+    CHECK(open_count(&c) == 9);
 }
 
 TEST_CASE("completing never lowers a level, and dates each level first reached")

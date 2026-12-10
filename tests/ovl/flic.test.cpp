@@ -16,32 +16,32 @@ using rct3::ovl::read_flics;
 namespace
 {
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
     }
 
-    void text(std::vector<std::byte>& out, const std::string& s)
+    void text(std::vector<std::byte>* out, std::string s)
     {
         append_u16(out, static_cast<u16>(s.size()));
         for (char c : s)
-            out.push_back(static_cast<std::byte>(c));
+            out->push_back(static_cast<std::byte>(c));
     }
 
     // A v1 file with one loader declared in its header, whose rows `rows` are in the loader table, an item
     // block at address 0 and `chunks` after the relocation table.
-    std::vector<std::byte> make_file(u32 revision, const std::vector<std::byte>& item, const std::vector<std::byte>& rows, const std::vector<std::byte>& chunks, const std::string& tag = "flic")
+    std::vector<std::byte> make_file(u32 revision, std::vector<std::byte> item, std::vector<std::byte> rows, std::vector<std::byte> chunks, std::string tag = "flic")
     {
         auto file = build_file(1, { { item }, { }, { { }, rows } }, { }, chunks);
         // Header: magic, flags and padding, version, two empty reference lists, then the loader count.
         constexpr usize kLoaderCount = 20;
         file[kLoaderCount] = std::byte { 1 };
         std::vector<std::byte> declaration;
-        text(declaration, "FGDK");
-        text(declaration, "Flic");
-        append_u32(declaration, revision);
-        text(declaration, tag);
+        text(&declaration, "FGDK");
+        text(&declaration, "Flic");
+        append_u32(&declaration, revision);
+        text(&declaration, tag);
         file.insert(file.begin() + kLoaderCount + 4, declaration.begin(), declaration.end());
         return file;
     }
@@ -49,14 +49,14 @@ namespace
     std::vector<std::byte> row(u32 data, u32 chunk_count = 1)
     {
         std::vector<std::byte> out;
-        words(out, { 0, data, chunk_count, 0, 0 });
+        words(&out, { 0, data, chunk_count, 0, 0 });
         return out;
     }
 
-    std::vector<std::byte> chunk(const std::vector<std::byte>& payload)
+    std::vector<std::byte> chunk(std::vector<std::byte> payload)
     {
         std::vector<std::byte> out;
-        append_u32(out, static_cast<u32>(payload.size()));
+        append_u32(&out, static_cast<u32>(payload.size()));
         out.insert(out.end(), payload.begin(), payload.end());
         return out;
     }
@@ -64,11 +64,11 @@ namespace
     std::vector<std::byte> item(u32 frames, f32 rate)
     {
         std::vector<std::byte> out;
-        words(out, { 0, frames, std::bit_cast<u32>(rate) });
+        words(&out, { 0, frames, std::bit_cast<u32>(rate) });
         return out;
     }
 
-    Overlay load(const std::vector<std::byte>& file)
+    Overlay load(std::vector<std::byte> file)
     {
         auto overlay = Overlay::from_bytes(file, std::nullopt);
         REQUIRE(overlay.has_value());
@@ -79,7 +79,7 @@ namespace
     std::vector<std::byte> image_chunk(u32 format = 19, u32 row_bytes = 64)
     {
         std::vector<std::byte> out;
-        words(out, { format, 16, 8, 1, 16, 8, row_bytes, 2 });
+        words(&out, { format, 16, 8, 1, 16, 8, row_bytes, 2 });
         out.resize(out.size() + 8 * 16, std::byte { 0x11 });
         out.resize(out.size() + 16, std::byte { 0 }); // padding
         return out;
@@ -90,7 +90,7 @@ namespace
 TEST_CASE("revision 3 flics expose their frame numbers")
 {
     std::vector<std::byte> payload;
-    words(payload, { 7, 8, 9 });
+    words(&payload, { 7, 8, 9 });
     const auto overlay = load(make_file(3, item(3, 30.0f), row(0), chunk(payload)));
     const auto items = read_flics(&overlay, &overlay.common());
 
@@ -144,7 +144,7 @@ TEST_CASE("flic edge cases")
     SUBCASE("a frame list whose size does not match the count gives no frames")
     {
         std::vector<std::byte> payload;
-        words(payload, { 1, 2 });
+        words(&payload, { 1, 2 });
         const auto overlay = load(make_file(3, item(3, 1.0f), row(0), chunk(payload)));
         const auto items = read_flics(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
@@ -164,7 +164,7 @@ TEST_CASE("flic edge cases")
     SUBCASE("an item that leaves its block is unreadable")
     {
         std::vector<std::byte> payload;
-        words(payload, { 0 });
+        words(&payload, { 0 });
         const auto overlay = load(make_file(3, item(1, 1.0f), row(8), chunk(payload)));
         const auto items = read_flics(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
@@ -174,7 +174,7 @@ TEST_CASE("flic edge cases")
     SUBCASE("rows of other handlers are ignored")
     {
         std::vector<std::byte> payload;
-        words(payload, { 0 });
+        words(&payload, { 0 });
         const auto overlay = load(make_file(3, item(1, 1.0f), row(0), chunk(payload), "ftx"));
         CHECK(read_flics(&overlay, &overlay.common()).empty());
     }

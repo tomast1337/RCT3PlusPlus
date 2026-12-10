@@ -49,12 +49,12 @@ namespace
             v.insert(v.end(), b, b + n);
             return *this;
         }
-        Bytes& cat(const Bytes& o)
+        Bytes& cat(const Bytes* o)
         {
-            v.insert(v.end(), o.v.begin(), o.v.end());
+            v.insert(v.end(), o->v.begin(), o->v.end());
             return *this;
         }
-        Bytes& name(const std::string& s)
+        Bytes& name(std::string s)
         {
             put_u16(static_cast<u16>(s.size()));
             for (const char c : s)
@@ -62,18 +62,18 @@ namespace
             return *this;
         }
         // A length-prefixed variable attribute payload.
-        Bytes& blob(const Bytes& payload)
+        Bytes& blob(const Bytes* payload)
         {
-            put_u32(static_cast<u32>(payload.v.size()));
+            put_u32(static_cast<u32>(payload->v.size()));
             return cat(payload);
         }
-        Bytes& marked_text(const std::u16string& s)
+        Bytes& marked_text(std::u16string s)
         {
             Bytes p;
             p.put_u32(0xEFEFEFEFu);
             for (const auto c : s)
                 p.put_u16(c);
-            return blob(p);
+            return blob(&p);
         }
     };
 
@@ -84,25 +84,25 @@ namespace
         std::vector<Attr> children;
     };
 
-    void write_attr(Bytes& b, const Attr& a)
+    void write_attr(Bytes* b, Attr a)
     {
-        b.name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
+        b->name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
         for (const auto& c : a.children)
             write_attr(b, c);
     }
 
     // One class "Thing" holding `attrs`, and the given objects (ids 100, 101, ...) each with the given payload.
-    std::vector<std::byte> make_file(const std::vector<Attr>& attrs, const std::vector<Bytes>& payloads)
+    std::vector<std::byte> make_file(std::vector<Attr> attrs, std::vector<Bytes> payloads)
     {
         Bytes b;
         b.put_u32(1).name("Thing").put_u32(static_cast<u32>(attrs.size()));
         for (const auto& a : attrs)
-            write_attr(b, a);
+            write_attr(&b, a);
         b.put_u32(static_cast<u32>(payloads.size()));
         u64 id = 100;
         for (const auto& p : payloads)
         {
-            b.put_u32(0).put_u64(id++).cat(p);
+            b.put_u32(0).put_u64(id++).cat(&p);
         }
         return b.v;
     }
@@ -115,10 +115,10 @@ namespace
     };
 
     // Builds a one-object file and decodes the object.
-    std::unique_ptr<Decoded> decode_one(const std::vector<Attr>& attrs, const Bytes& payload)
+    std::unique_ptr<Decoded> decode_one(std::vector<Attr> attrs, const Bytes* payload)
     {
         auto d = std::make_unique<Decoded>();
-        d->bytes = make_file(attrs, { payload });
+        d->bytes = make_file(attrs, { *payload });
         auto file = read_save(d->bytes);
         REQUIRE(file);
         d->file = std::move(*file);
@@ -137,7 +137,7 @@ TEST_CASE("fixed scalars decode with the right sign and width")
     };
     Bytes p;
     p.put_u8(7).put_u8(0xFE).put_u8(0xFE).put_u16(0xFFFE).put_u32(0xFFFFFFFEu).put_u32(0xFFFFFFFEu).put_f32(2.5f);
-    const auto d = decode_one(attrs, p);
+    const auto d = decode_one(attrs, &p);
     const auto& o = d->object;
     CHECK(o.class_name == "Thing");
     CHECK(o.id == 100);
@@ -157,7 +157,7 @@ TEST_CASE("fixed scalars decode with the right sign and width")
 
 TEST_CASE("type names match case-insensitively")
 {
-    const auto d = decode_one({ { "x", "INT32", 4, { } } }, Bytes().put_u32(9));
+    const auto d = decode_one({ { "x", "INT32", 4, { } } }, &Bytes().put_u32(9));
     CHECK(d->object.find("x")->kind() == ValueKind::Integer);
     CHECK(d->object.find("x")->as_integer() == 9);
 }
@@ -173,7 +173,7 @@ TEST_CASE("vectors, orientation, matrix and references")
     for (i32 i = 0; i < 16; ++i)
         p.put_f32(static_cast<f32>(i));
     p.put_u64(101).put_u64(0);
-    const auto d = decode_one(attrs, p);
+    const auto d = decode_one(attrs, &p);
     const auto& o = d->object;
     REQUIRE(o.find("pos")->floats().size() == 3);
     CHECK(o.find("pos")->kind() == ValueKind::Vector3);
@@ -190,7 +190,7 @@ TEST_CASE("vectors, orientation, matrix and references")
 
 TEST_CASE("a scalar with the wrong declared size stays raw and counts as opaque")
 {
-    const auto d = decode_one({ { "v", "vector3", 8, { } } }, Bytes().put_u32(1).put_u32(2));
+    const auto d = decode_one({ { "v", "vector3", 8, { } } }, &Bytes().put_u32(1).put_u32(2));
     CHECK(d->object.find("v")->kind() == ValueKind::Raw);
     CHECK(d->object.find("v")->raw().size() == 8);
     CHECK(d->object.stats.opaque == 1);
@@ -202,13 +202,13 @@ TEST_CASE("strings")
     const std::vector<Attr> attrs = { { "s", "string", 0, { } } };
     SUBCASE("marked UTF-16")
     {
-        const auto d = decode_one(attrs, Bytes().marked_text(u"Café €"));
+        const auto d = decode_one(attrs, &Bytes().marked_text(u"Café €"));
         CHECK(d->object.find("s")->kind() == ValueKind::String);
         CHECK(d->object.find("s")->text() == "Caf\xC3\xA9 \xE2\x82\xAC");
     }
     SUBCASE("surrogate pair and a lone surrogate")
     {
-        const auto d = decode_one(attrs, Bytes().marked_text(std::u16string { 0xD83D, 0xDE00, 0xD800, u'x' }));
+        const auto d = decode_one(attrs, &Bytes().marked_text(std::u16string { 0xD83D, 0xDE00, 0xD800, u'x' }));
         CHECK(
             d->object.find("s")->text()
             == "\xF0\x9F\x98\x80\xEF\xBF\xBD"
@@ -216,13 +216,13 @@ TEST_CASE("strings")
     }
     SUBCASE("marker only is the empty string")
     {
-        const auto d = decode_one(attrs, Bytes().marked_text(u""));
+        const auto d = decode_one(attrs, &Bytes().marked_text(u""));
         CHECK(d->object.find("s")->kind() == ValueKind::String);
         CHECK(d->object.find("s")->text().empty());
     }
     SUBCASE("zero length is the empty string")
     {
-        const auto d = decode_one(attrs, Bytes().put_u32(0));
+        const auto d = decode_one(attrs, &Bytes().put_u32(0));
         CHECK(d->object.find("s")->kind() == ValueKind::String);
         CHECK(d->object.find("s")->text().empty());
     }
@@ -230,14 +230,14 @@ TEST_CASE("strings")
     {
         Bytes inner;
         inner.put_u8('o').put_u8('l').put_u8('d').put_u8(0xE9);
-        const auto d = decode_one(attrs, Bytes().blob(inner));
+        const auto d = decode_one(attrs, &Bytes().blob(&inner));
         CHECK(d->object.find("s")->text() == "old\xC3\xA9");
     }
     SUBCASE("odd number of text bytes after the marker degrades to raw")
     {
         Bytes inner;
         inner.put_u32(0xEFEFEFEFu).put_u8('a').put_u8(0).put_u8('b');
-        const auto d = decode_one(attrs, Bytes().blob(inner));
+        const auto d = decode_one(attrs, &Bytes().blob(&inner));
         CHECK(d->object.find("s")->kind() == ValueKind::Raw);
         CHECK(d->object.stats.fallbacks == 1);
     }
@@ -251,14 +251,14 @@ TEST_CASE("symbol text")
         Bytes inner;
         for (const char c : std::string("alpha:beta"))
             inner.put_u8(static_cast<u8>(c));
-        const auto d = decode_one(attrs, Bytes().blob(inner));
+        const auto d = decode_one(attrs, &Bytes().blob(&inner));
         CHECK(d->object.find("sym")->text() == "alpha:beta");
     }
     SUBCASE("control bytes degrade to raw")
     {
         Bytes inner;
         inner.put_u8('a').put_u8(1);
-        const auto d = decode_one(attrs, Bytes().blob(inner));
+        const auto d = decode_one(attrs, &Bytes().blob(&inner));
         CHECK(d->object.find("sym")->kind() == ValueKind::Raw);
         CHECK(d->object.stats.fallbacks == 1);
     }
@@ -277,7 +277,7 @@ TEST_CASE("list of scalars and list of structs")
     pairs.put_u32(2).put_u8(1).put_f32(0.5f).put_u8(2).put_f32(1.5f);
     Bytes empty;
     empty.put_u32(0);
-    const auto d = decode_one(attrs, Bytes().blob(nums).blob(pairs).blob(empty));
+    const auto d = decode_one(attrs, &Bytes().blob(&nums).blob(&pairs).blob(&empty));
     const auto& o = d->object;
     REQUIRE(o.find("nums")->items().size() == 3);
     CHECK(o.find("nums")->items()[0].as_integer() == 10);
@@ -303,10 +303,10 @@ TEST_CASE("nested variable fields carry their own length prefix")
     row0.put_u32(2).put_u32(1).put_u32(2);
     row1.put_u32(0);
     Bytes grid;
-    grid.put_u32(2).blob(row0).blob(row1);
+    grid.put_u32(2).blob(&row0).blob(&row1);
     Bytes rec;
     rec.marked_text(u"hi").put_u8(9);
-    const auto d = decode_one(attrs, Bytes().blob(grid).blob(rec));
+    const auto d = decode_one(attrs, &Bytes().blob(&grid).blob(&rec));
     const auto& o = d->object;
     REQUIRE(o.find("grid")->items().size() == 2);
     CHECK(o.find("grid")->items()[0].items().size() == 2);
@@ -321,7 +321,7 @@ TEST_CASE("nested variable fields carry their own length prefix")
 TEST_CASE("fixed-size struct is decoded from its children")
 {
     const std::vector<Attr> attrs = { { "pt", "struct", 5, { { "x", "float32", 4, { } }, { "on", "bool", 1, { } } } } };
-    const auto d = decode_one(attrs, Bytes().put_f32(1.0f).put_u8(1));
+    const auto d = decode_one(attrs, &Bytes().put_f32(1.0f).put_u8(1));
     CHECK(d->object.find("pt")->field("x")->as_float() == 1.0f);
     CHECK(d->object.find("pt")->field("on")->as_bool());
     CHECK(d->object.stats.fallbacks == 0);
@@ -330,7 +330,7 @@ TEST_CASE("fixed-size struct is decoded from its children")
 TEST_CASE("fixed-size struct whose children do not add up stays raw")
 {
     const std::vector<Attr> attrs = { { "pt", "struct", 6, { { "x", "float32", 4, { } } } } };
-    const auto d = decode_one(attrs, Bytes().put_f32(1.0f).put_u8(1).put_u8(2));
+    const auto d = decode_one(attrs, &Bytes().put_f32(1.0f).put_u8(1).put_u8(2));
     CHECK(d->object.find("pt")->kind() == ValueKind::Raw);
     CHECK(d->object.stats.fallbacks == 1);
 }
@@ -343,7 +343,7 @@ TEST_CASE("curve and path blobs")
     Bytes route;
     route.put_u16(2).put_u16(5).put_u16(6).put_u16(0xFFFF);
     route.put_f32(1).put_f32(2).put_f32(3).put_f32(4).put_f32(5).put_f32(6);
-    const auto d = decode_one(attrs, Bytes().blob(curve).blob(route));
+    const auto d = decode_one(attrs, &Bytes().blob(&curve).blob(&route));
     const auto& o = d->object;
     CHECK(o.find("curve")->field("first")->as_integer() == -1);
     CHECK(o.find("curve")->field("capacity")->as_integer() == 8);
@@ -363,7 +363,7 @@ TEST_CASE("curve and path with inconsistent lengths degrade to raw")
     curve.put_u32(0).put_u32(8).put_u32(5).put_f32(1.0f); // claims five values, holds one
     Bytes route;
     route.put_u16(9).put_u16(0).put_u16(0).put_u16(0xFFFF); // claims nine points, holds none
-    const auto d = decode_one(attrs, Bytes().blob(curve).blob(route));
+    const auto d = decode_one(attrs, &Bytes().blob(&curve).blob(&route));
     CHECK(d->object.find("curve")->kind() == ValueKind::Raw);
     CHECK(d->object.find("route")->kind() == ValueKind::Raw);
     CHECK(d->object.stats.fallbacks == 2);
@@ -373,7 +373,7 @@ TEST_CASE("unknown variable types are kept as raw bytes")
 {
     Bytes inner;
     inner.put_u8(1).put_u8(2).put_u8(3);
-    const auto d = decode_one({ { "blob", "mystery", 0, { } }, { "after", "int32", 4, { } } }, Bytes().blob(inner).put_u32(77));
+    const auto d = decode_one({ { "blob", "mystery", 0, { } }, { "after", "int32", 4, { } } }, &Bytes().blob(&inner).put_u32(77));
     REQUIRE(d->object.find("blob")->kind() == ValueKind::Raw);
     CHECK(d->object.find("blob")->raw().size() == 3);
     CHECK(d->object.find("after")->as_integer() == 77);
@@ -388,7 +388,7 @@ TEST_CASE("hostile counts and leftovers degrade the container, not the object")
     {
         Bytes inner;
         inner.put_u32(0xFFFFFFFFu).put_u32(1);
-        const auto d = decode_one(attrs, Bytes().blob(inner).put_u8(5));
+        const auto d = decode_one(attrs, &Bytes().blob(&inner).put_u8(5));
         CHECK(d->object.find("items")->kind() == ValueKind::Raw);
         CHECK(d->object.find("tail")->as_integer() == 5);
         CHECK(d->object.stats.fallbacks == 1);
@@ -397,7 +397,7 @@ TEST_CASE("hostile counts and leftovers degrade the container, not the object")
     {
         Bytes inner;
         inner.put_u32(1).put_u32(1).put_u8(0);
-        const auto d = decode_one(attrs, Bytes().blob(inner).put_u8(5));
+        const auto d = decode_one(attrs, &Bytes().blob(&inner).put_u8(5));
         CHECK(d->object.find("items")->kind() == ValueKind::Raw);
         CHECK(d->object.stats.fallbacks == 1);
     }
@@ -405,7 +405,7 @@ TEST_CASE("hostile counts and leftovers degrade the container, not the object")
     {
         Bytes inner;
         inner.put_u8(1).put_u8(0);
-        const auto d = decode_one(attrs, Bytes().blob(inner).put_u8(5));
+        const auto d = decode_one(attrs, &Bytes().blob(&inner).put_u8(5));
         CHECK(d->object.find("items")->kind() == ValueKind::Raw);
     }
     SUBCASE("elements with no layout cannot carry a count")
@@ -413,14 +413,14 @@ TEST_CASE("hostile counts and leftovers degrade the container, not the object")
         const std::vector<Attr> none = { { "items", "list", 0, { } } };
         Bytes inner;
         inner.put_u32(0x7FFFFFFFu);
-        const auto d = decode_one(none, Bytes().blob(inner));
+        const auto d = decode_one(none, &Bytes().blob(&inner));
         CHECK(d->object.find("items")->kind() == ValueKind::Raw);
         CHECK(d->object.stats.fallbacks == 1);
     }
     SUBCASE("elements with no layout and a zero count are an empty list")
     {
         const std::vector<Attr> none = { { "items", "list", 0, { } } };
-        const auto d = decode_one(none, Bytes().blob(Bytes().put_u32(0)));
+        const auto d = decode_one(none, &Bytes().blob(&Bytes().put_u32(0)));
         CHECK(d->object.find("items")->kind() == ValueKind::List);
         CHECK(d->object.stats.fallbacks == 0);
     }
@@ -429,7 +429,7 @@ TEST_CASE("hostile counts and leftovers degrade the container, not the object")
         const std::vector<Attr> var = { { "names", "list", 0, { { "s", "string", 0, { } } } } };
         Bytes inner;
         inner.put_u32(1).put_u32(0x1000);
-        const auto d = decode_one(var, Bytes().blob(inner));
+        const auto d = decode_one(var, &Bytes().blob(&inner));
         CHECK(d->object.find("names")->kind() == ValueKind::Raw);
         CHECK(d->object.stats.fallbacks == 1);
     }
@@ -457,10 +457,10 @@ TEST_CASE("nesting beyond the decoder depth limit degrades instead of recursing"
     for (usize i = 0; i < kLevels; ++i)
     {
         Bytes outer;
-        outer.blob(inner);
+        outer.blob(&inner);
         inner = std::move(outer);
     }
-    payload.cat(inner);
+    payload.cat(&inner);
     Object o;
     o.class_index = 0;
     o.id = 1;
@@ -518,7 +518,7 @@ TEST_CASE("every truncation and every single byte flip decodes without crashing"
     Bytes curve;
     curve.put_u32(0).put_u32(1).put_u32(1).put_f32(1.0f);
     Bytes p;
-    p.cat(label).blob(items).blob(curve).put_f32(1).put_f32(2).put_f32(3);
+    p.cat(&label).blob(&items).blob(&curve).put_f32(1).put_f32(2).put_f32(3);
     const auto original = make_file(attrs, { p });
 
     const auto exercise = [](const std::vector<std::byte>& data) {
@@ -577,15 +577,15 @@ TEST_CASE("every decoded attribute encodes back to its bytes")
         p.put_f32(static_cast<f32>(i));
     p.put_u64(101);
     p.marked_text(u"hé \U0001F600");
-    p.blob(Bytes().put_u8('A').put_u8('b'));
-    p.blob(Bytes().put_u32(2).put_u8(1).put_f32(0.5f).put_u8(2).put_f32(1.5f));
-    p.blob(Bytes().marked_text(u"hi").put_u8(9));
+    p.blob(&Bytes().put_u8('A').put_u8('b'));
+    p.blob(&Bytes().put_u32(2).put_u8(1).put_f32(0.5f).put_u8(2).put_f32(1.5f));
+    p.blob(&Bytes().marked_text(u"hi").put_u8(9));
     p.put_f32(1.0f).put_u8(1);
-    p.blob(Bytes().put_u32(0xFFFFFFFFu).put_u32(8).put_u32(2).put_f32(1.0f).put_f32(2.0f));
-    p.blob(Bytes().put_u16(1).put_u16(5).put_u16(6).put_u16(0xFFFF).put_f32(1).put_f32(2).put_f32(3));
-    p.blob(Bytes().put_u32(77));
+    p.blob(&Bytes().put_u32(0xFFFFFFFFu).put_u32(8).put_u32(2).put_f32(1.0f).put_f32(2.0f));
+    p.blob(&Bytes().put_u16(1).put_u16(5).put_u16(6).put_u16(0xFFFF).put_f32(1).put_f32(2).put_f32(3));
+    p.blob(&Bytes().put_u32(77));
     p.put_u32(1).put_u32(2);
-    const auto d = decode_one(attrs, p);
+    const auto d = decode_one(attrs, &p);
     REQUIRE(d->object.stats.fallbacks == 0);
     const auto encoded = encode_object(&d->file.classes[0], &d->object.fields);
     REQUIRE(encoded);
@@ -639,8 +639,8 @@ TEST_CASE("values built in code read back as the same tree")
 TEST_CASE("an 8-bit string is written back marked, as UTF-16")
 {
     Bytes p;
-    p.blob(Bytes().put_u8('o').put_u8('k'));
-    const auto d = decode_one({ { "s", "string", 0, { } } }, p);
+    p.blob(&Bytes().put_u8('o').put_u8('k'));
+    const auto d = decode_one({ { "s", "string", 0, { } } }, &p);
     const auto encoded = encode_object(&d->file.classes[0], &d->object.fields);
     REQUIRE(encoded);
     CHECK(*encoded == Bytes().marked_text(u"ok").v);

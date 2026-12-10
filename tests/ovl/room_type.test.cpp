@@ -18,7 +18,7 @@ namespace
     const std::string kNames(kNameData, sizeof kNameData);
     const u32 kBase = (static_cast<u32>(sizeof kNameData) + 3) & ~3u;
 
-    u32 name_at(const std::string& needle)
+    u32 name_at(std::string needle)
     {
         const auto at = kNames.find(needle);
         REQUIRE(at != std::string::npos);
@@ -32,22 +32,22 @@ namespace
         return bytes_of_string(text);
     }
 
-    std::vector<std::byte> symbol(const std::string& full)
+    std::vector<std::byte> symbol(std::string full)
     {
         std::vector<std::byte> out;
-        append_u32(out, name_at(full));
-        append_u32(out, kBase);
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        append_u32(&out, name_at(full));
+        append_u32(&out, kBase);
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
-    std::vector<std::byte> reference(u32 location, const std::string& name)
+    std::vector<std::byte> reference(u32 location, std::string name)
     {
         std::vector<std::byte> out;
         for (auto v : { location, name_at(name), u32 { 0 }, u32 { 0 } })
-            append_u32(out, v);
+            append_u32(&out, v);
         return out;
     }
 
@@ -58,11 +58,11 @@ namespace
             w.at(at / 4) = v;
         std::vector<std::byte> out;
         for (auto v : w)
-            append_u32(out, v);
+            append_u32(&out, v);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& data, const std::string& symbol_name, const std::vector<std::byte>& refs = { })
+    Overlay make(std::vector<std::byte> data, std::string symbol_name, std::vector<std::byte> refs = { })
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { data }, { symbol(symbol_name), { }, refs } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());

@@ -32,13 +32,13 @@ namespace
 
     /// Drives `c` in tenths of a second, its lift's car going back down between, till `until` holds or `most`
     /// seconds pass; the seconds it took.
-    f32 drive_until(Coaster& c, std::vector<Carriage>& cars, auto until, f32 most = 120, f32 room = kOpen)
+    f32 drive_until(Coaster* c, std::vector<Carriage>* cars, auto until, f32 most = 120, f32 room = kOpen)
     {
         f32 t = 0;
         for (; t < most && !until(); t += 0.1f)
         {
-            lower_carriages(&c, cars, 0.1f);
-            drive(&c, 0.1f, room, cars);
+            lower_carriages(c, *cars, 0.1f);
+            drive(c, 0.1f, room, *cars);
         }
         return t;
     }
@@ -55,14 +55,14 @@ TEST_CASE("a train boards a lift's car, is carried up, let go at the top, and th
     CHECK(c.lifted->phase == LiftPhase::Boarding);
     CHECK(cars[0].state == CarriageState::Taken);
     // It rolls to a stop short of the far end of the car's track and stands a moment before the car sets off.
-    drive_until(c, cars, [&] { return c.lifted->phase != LiftPhase::Boarding; });
+    drive_until(&c, &cars, [&] { return c.lifted->phase != LiftPhase::Boarding; });
     CHECK(c.lifted->phase == LiftPhase::Engaging);
     CHECK(c.lifted->aboard.value == doctest::Approx(19.5f));
     CHECK(c.at == doctest::Approx(10));
-    const f32 standing = drive_until(c, cars, [&] { return c.lifted->phase != LiftPhase::Engaging; });
+    const f32 standing = drive_until(&c, &cars, [&] { return c.lifted->phase != LiftPhase::Engaging; });
     CHECK(standing == doctest::Approx(2).epsilon(0.1));
     // Carried up, no faster than the car climbs.
-    drive_until(c, cars, [&] { return c.lifted->phase != LiftPhase::Rising; });
+    drive_until(&c, &cars, [&] { return c.lifted->phase != LiftPhase::Rising; });
     // With the block ahead clear, it is let go as soon as it is up.
     if (c.lifted->phase == LiftPhase::AtTop)
         drive(&c, 0.1f, kOpen, cars);
@@ -70,16 +70,16 @@ TEST_CASE("a train boards a lift's car, is carried up, let go at the top, and th
     CHECK(cars[0].at.value == doctest::Approx(40));
     CHECK(c.at == doctest::Approx(40));
     // Let go after a moment more, it rolls off and down; with its last car off, the car goes back down.
-    drive_until(c, cars, [&] { return !c.lifted; });
+    drive_until(&c, &cars, [&] { return !c.lifted; });
     CHECK(cars[0].state == CarriageState::Lowering);
     CHECK(c.at > 40);
     // Its cars hang straight down from the tipped car's track till the last is off: it falls freely the 10.5 m
     // from where it stood to there, not held back by the tower's rails behind its front.
     CHECK(c.speed > 14);
-    drive_until(c, cars, [&] { return cars[0].state == CarriageState::Waiting; });
+    drive_until(&c, &cars, [&] { return cars[0].state == CarriageState::Waiting; });
     CHECK(cars[0].at.value == doctest::Approx(14));
     // And it comes round home.
-    drive_until(c, cars, [&] { return !c.running; });
+    drive_until(&c, &cars, [&] { return !c.running; });
     CHECK(c.at == doctest::Approx(10));
 }
 
@@ -88,13 +88,13 @@ TEST_CASE("a lift's car holds a train at the top while the block ahead is taken"
     Coaster c = tower_lift();
     std::vector<Carriage> cars = carriages_of(&c);
     c.running = true;
-    drive_until(c, cars, [&] { return c.lifted && c.lifted->phase == LiftPhase::Rising; });
+    drive_until(&c, &cars, [&] { return c.lifted && c.lifted->phase == LiftPhase::Rising; });
     REQUIRE(c.lifted);
-    drive_until(c, cars, [&] { return c.lifted->phase == LiftPhase::AtTop; }, 30, 0);
-    drive_until(c, cars, [] { return false; }, 10, 0);
+    drive_until(&c, &cars, [&] { return c.lifted->phase == LiftPhase::AtTop; }, 30, 0);
+    drive_until(&c, &cars, [] { return false; }, 10, 0);
     CHECK(c.lifted->phase == LiftPhase::AtTop);
     CHECK(c.at == doctest::Approx(40));
-    drive_until(c, cars, [&] { return c.lifted->phase == LiftPhase::Leaving; });
+    drive_until(&c, &cars, [&] { return c.lifted->phase == LiftPhase::Leaving; });
     CHECK(c.lifted->phase == LiftPhase::Leaving);
 }
 
@@ -164,9 +164,9 @@ TEST_CASE("a rotating tower's cap slows a fast train to a crawl up to where it h
     c.speed = 8;
     drive(&c, 0.1f, kOpen, cars);
     CHECK(c.speed < 8);
-    drive_until(c, cars, [&] { return c.at > 30; });
+    drive_until(&c, &cars, [&] { return c.at > 30; });
     CHECK(c.speed == doctest::Approx(2.5f));
-    drive_until(c, cars, [&] { return c.speed == 0; }, 10);
+    drive_until(&c, &cars, [&] { return c.speed == 0; }, 10);
     CHECK(c.at == doctest::Approx(36));
 }
 
@@ -178,10 +178,10 @@ TEST_CASE("a rotating tower's cap holds a train standing for its time and the bl
     c.at = 30;
     c.travelled = 20;
     c.speed = 2.5f;
-    drive_until(c, cars, [&] { return c.speed == 0; }, 10);
+    drive_until(&c, &cars, [&] { return c.speed == 0; }, 10);
     REQUIRE(c.at == doctest::Approx(36));
     // Held past its time while the block beyond the chain's end is taken.
-    drive_until(c, cars, [] { return false; }, 5, 2);
+    drive_until(&c, &cars, [] { return false; }, 5, 2);
     CHECK(c.speed == 0);
     CHECK(c.at == doctest::Approx(36));
     // Clear, it is let go standing and the chain pulls it on at the lift's speed.
@@ -200,7 +200,7 @@ TEST_CASE("a rotating tower's cap holds a train no shorter than its set time")
     c.travelled = 25;
     c.speed = 2.5f;
     // A metre at the crawl, then its 3 s.
-    const f32 took = drive_until(c, cars, [&] { return c.at > 36.1f; }, 10);
+    const f32 took = drive_until(&c, &cars, [&] { return c.at > 36.1f; }, 10);
     CHECK(took >= 3.4f);
     CHECK(took < 3.7f);
 }

@@ -17,11 +17,11 @@ namespace
 {
     /// A ride whose 20 m of track along +x from the ride's entrance stops short of joining up: its train of two
     /// cars, for two riders, sets off at 5 m/s and is off the end in about three seconds.
-    entt::entity unfinished(Sandbox& park)
+    entt::entity unfinished(Sandbox* park)
     {
-        const auto ride = park.flat_ride("Looper", { 4, 0 }, 100, { .capacity = 2, .cycle_seconds = 1000 });
-        auto& r = park.world().registry;
-        const glm::vec3 from = park.world().paths.centre(*r.get<Attraction>(ride).entrance);
+        const auto ride = park->flat_ride("Looper", { 4, 0 }, 100, { .capacity = 2, .cycle_seconds = 1000 });
+        auto& r = park->world().registry;
+        const glm::vec3 from = park->world().paths.centre(*r.get<Attraction>(ride).entrance);
         Coaster train;
         train.distance = { 0, 20 };
         train.height = { 0, 0 };
@@ -36,9 +36,9 @@ namespace
         return ride;
     }
 
-    bool thought(const entt::registry& r, entt::entity guest, ThoughtKind kind)
+    bool thought(const entt::registry* r, entt::entity guest, ThoughtKind kind)
     {
-        const auto* thoughts = r.try_get<Thoughts>(guest);
+        const auto* thoughts = r->try_get<Thoughts>(guest);
         return thoughts != nullptr && std::ranges::any_of(thoughts->recent, [&](const Thought& t) { return t.kind == kind; });
     }
 } // namespace
@@ -47,7 +47,7 @@ TEST_CASE("a train off the end of its track crashes: the ride closes and its rid
 {
     Sandbox park;
     park.path({ 0, 0 }, { 4, 0 });
-    const auto ride = unfinished(park);
+    const auto ride = unfinished(&park);
     auto& r = park.world().registry;
     const auto g = park.guest({ 4, 0 }, { .cash = { 1000 } });
     r.get<Errand>(g) = { ErrandKind::Heading, ride, 0 };
@@ -62,14 +62,14 @@ TEST_CASE("a train off the end of its track crashes: the ride closes and its rid
     CHECK(r.get<Trains>(ride).trains[0].crashed);
     CHECK(r.get<Trains>(ride).riders[0].empty());
     CHECK_FALSE(r.get<Attraction>(ride).open);
-    CHECK(thought(r, g, ThoughtKind::BeenInjured));
+    CHECK(thought(&r, g, ThoughtKind::BeenInjured));
 }
 
 TEST_CASE("riders thrown from a crashed train fly on the way it went, land knocked over, then walk back to the paths")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 4, 0 });
-    const auto ride = unfinished(park);
+    const auto ride = unfinished(&park);
     auto& r = park.world().registry;
     const auto g = park.guest({ 4, 0 }, { .cash = { 1000 } });
     r.get<Errand>(g) = { ErrandKind::Heading, ride, 0 };
@@ -98,12 +98,12 @@ TEST_CASE("a guest near a crash thinks it a disaster, and one beside a wreck blo
 {
     Sandbox park;
     park.path({ 0, 0 }, { 4, 0 });
-    const auto ride = unfinished(park);
+    const auto ride = unfinished(&park);
     auto& r = park.world().registry;
     r.get<Attraction>(ride).testing = true;
     const auto near = park.guest({ 3, 0 }, { .nausea = 0.7f }); // Too queasy to queue for a ride, so on foot
     CHECK(park.run_until([&] { return r.all_of<Wrecks>(ride); }, 30));
-    CHECK(thought(r, near, ThoughtKind::Disaster));
+    CHECK(thought(&r, near, ThoughtKind::Disaster));
     CHECK_FALSE(r.get<Attraction>(ride).testing);
     // Right by a wreck till it blows up.
     Wreck& wreck = r.get<Wrecks>(ride).trains[0][0];
@@ -117,7 +117,7 @@ TEST_CASE("a guest near a crash thinks it a disaster, and one beside a wreck blo
     REQUIRE(r.all_of<Dropped>(near));
     CHECK(r.get<Dropped>(near).thrown);
     CHECK(r.get<Dropped>(near).fall.value < 0); // Thrown up
-    CHECK(thought(r, near, ThoughtKind::BeenInjured));
+    CHECK(thought(&r, near, ThoughtKind::BeenInjured));
     CHECK(park.run_until([&] { return r.all_of<Gesture>(near); }, 20));
     CHECK(r.get<Gesture>(near).kind == GestureKind::Down);
 }
@@ -126,7 +126,7 @@ TEST_CASE("a crashed train is back in the station once its wrecks are gone and t
 {
     Sandbox park;
     park.path({ 0, 0 }, { 4, 0 });
-    const auto ride = unfinished(park);
+    const auto ride = unfinished(&park);
     auto& r = park.world().registry;
     r.get<Attraction>(ride).testing = true;
     CHECK(park.run_until([&] { return r.all_of<Wrecks>(ride); }, 30));
@@ -145,7 +145,7 @@ TEST_CASE("a ghost train's crash flies its wrecks but hurts no one, closes nothi
 {
     Sandbox park;
     park.path({ 0, 0 }, { 4, 0 });
-    const auto ride = unfinished(park);
+    const auto ride = unfinished(&park);
     auto& r = park.world().registry;
     r.get<Attraction>(ride).testing = true;
     r.get<Trains>(ride).trains[0].ghost = true;
@@ -161,7 +161,7 @@ TEST_CASE("a ghost train's crash flies its wrecks but hurts no one, closes nothi
     CHECK(wrecks.injured == 0);
     CHECK_FALSE(wrecks.since.has_value());
     CHECK(r.get<Attraction>(ride).testing);
-    CHECK_FALSE(thought(r, near, ThoughtKind::Disaster));
+    CHECK_FALSE(thought(&r, near, ThoughtKind::Disaster));
     // Right by a wreck as it blows up, and still standing.
     Wreck& wreck = r.get<Wrecks>(ride).trains[0][0];
     for (i32 i = 0; i < 200 && wreck.state == WreckState::Flying; ++i)
@@ -171,7 +171,7 @@ TEST_CASE("a ghost train's crash flies its wrecks but hurts no one, closes nothi
         park.run(1);
     }
     CHECK(wreck.state == WreckState::Burning);
-    CHECK_FALSE(thought(r, near, ThoughtKind::BeenInjured));
+    CHECK_FALSE(thought(&r, near, ThoughtKind::BeenInjured));
     // Once its wrecks are gone, it sets off from the station again.
     CHECK(park.run_until([&] { return wrecks.trains[0].empty(); }, 30));
     park.run(1);

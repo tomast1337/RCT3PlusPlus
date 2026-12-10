@@ -47,9 +47,9 @@ namespace
         return o;
     }
 
-    glm::vec3 place(const glm::mat4& m, glm::vec3 p)
+    glm::vec3 place(const glm::mat4* m, glm::vec3 p)
     {
-        return glm::vec3(m * glm::vec4(p, 1.0f));
+        return glm::vec3(*m * glm::vec4(p, 1.0f));
     }
 } // namespace
 
@@ -68,12 +68,12 @@ TEST_CASE("a tile item stands on the middle of its tile, on the ground")
     const save::model::TerrainGrid g = slope();
     const auto placed_object = at(1, 0, 0);
     const glm::mat4 m = object_transform(&placed_object, Positioning::Tile, &g);
-    const glm::vec3 p = place(m, { 0, 0, 0 });
+    const glm::vec3 p = place(&m, { 0, 0, 0 });
     CHECK(p.x == doctest::Approx(6));
     CHECK(p.z == doctest::Approx(2));
     CHECK(p.y == doctest::Approx(1.5f)); // Ground height there, not the stored 3
     // Unturned, the model's +X points along -X; up stays up.
-    const glm::vec3 q = place(m, { 1, 1, 0 });
+    const glm::vec3 q = place(&m, { 1, 1, 0 });
     CHECK(q.x == doctest::Approx(5));
     CHECK(q.y == doctest::Approx(2.5f));
 }
@@ -89,7 +89,8 @@ TEST_CASE("a larger item covers the tiles from its own onwards, its model round 
     const auto placed_object_3 = at(1, 0, 2);
     CHECK(footprint_middle(&placed_object_3, { 3, 2 }) == glm::vec2(2.5f, 1));
     const auto placed_object_4 = at(1, 0, 1);
-    const glm::vec3 p = place(object_transform(&placed_object_4, Positioning::Tile, &g, { 3, 2 }), { });
+    const auto mat4 = object_transform(&placed_object_4, Positioning::Tile, &g, { 3, 2 });
+    const glm::vec3 p = place(&mat4, { });
     CHECK(p.x == doctest::Approx(8));
     CHECK(p.z == doctest::Approx(6));
 }
@@ -99,10 +100,12 @@ TEST_CASE("an item raised above the ground or pinned keeps its stored height")
     const save::model::TerrainGrid g = slope();
     save::model::PlacedObject raised = at(0, 0, 0);
     raised.height_offset = 2;
-    CHECK(place(object_transform(&raised, Positioning::Tile, &g), { }).y == doctest::Approx(3));
+    const auto mat4 = object_transform(&raised, Positioning::Tile, &g);
+    CHECK(place(&mat4, { }).y == doctest::Approx(3));
     save::model::PlacedObject pinned = at(0, 0, 0);
     pinned.force_absolute_height = true;
-    CHECK(place(object_transform(&pinned, Positioning::Tile, &g), { }).y == doctest::Approx(3));
+    const auto mat4_2 = object_transform(&pinned, Positioning::Tile, &g);
+    CHECK(place(&mat4_2, { }).y == doctest::Approx(3));
 }
 
 TEST_CASE("turns keep a model's shape")
@@ -113,7 +116,7 @@ TEST_CASE("turns keep a model's shape")
         const auto placed_object = at(0, 1, turns);
         const glm::mat4 m = object_transform(&placed_object, Positioning::Tile, &g);
         CHECK(glm::determinant(glm::mat3(m)) == doctest::Approx(1));
-        const glm::vec3 x = place(m, { 1, 0, 0 }) - place(m, { 0, 0, 0 });
+        const glm::vec3 x = place(&m, { 1, 0, 0 }) - place(&m, { 0, 0, 0 });
         CHECK(glm::vec2(x.x, x.z) == turned_x(ModelTurn { turns }));
     }
 }
@@ -122,11 +125,13 @@ TEST_CASE("an edge item goes to the edge its turn faces")
 {
     const save::model::TerrainGrid g = slope();
     const auto placed_object = at(0, 1, 0);
-    const glm::vec3 west = place(object_transform(&placed_object, Positioning::Edge, &g), { });
+    const auto mat4 = object_transform(&placed_object, Positioning::Edge, &g);
+    const glm::vec3 west = place(&mat4, { });
     CHECK(west.x == doctest::Approx(0));
     CHECK(west.z == doctest::Approx(6));
     const auto placed_object_2 = at(0, 1, 1);
-    const glm::vec3 south = place(object_transform(&placed_object_2, Positioning::Edge, &g), { });
+    const auto mat4_2 = object_transform(&placed_object_2, Positioning::Edge, &g);
+    const glm::vec3 south = place(&mat4_2, { });
     CHECK(south.x == doctest::Approx(2));
     CHECK(south.z == doctest::Approx(8));
 }
@@ -135,7 +140,8 @@ TEST_CASE("a corner item's origin goes to the edge its turn faces, as an edge it
 {
     const save::model::TerrainGrid g = slope();
     const auto placed_object = at(0, 1, 0);
-    const glm::vec3 west = place(object_transform(&placed_object, Positioning::Corner, &g), { });
+    const auto mat4 = object_transform(&placed_object, Positioning::Corner, &g);
+    const glm::vec3 west = place(&mat4, { });
     CHECK(west.x == doctest::Approx(0));
     CHECK(west.z == doctest::Approx(6));
 }
@@ -182,7 +188,8 @@ TEST_CASE("a quarter-tile item goes to its quarter")
     const save::model::TerrainGrid g = slope();
     save::model::PlacedObject o = at(0, 0, 0);
     o.quadrant = 3;
-    const glm::vec3 p = place(object_transform(&o, Positioning::Quarter, &g), { });
+    const auto mat4 = object_transform(&o, Positioning::Quarter, &g);
+    const glm::vec3 p = place(&mat4, { });
     CHECK(p.x == doctest::Approx(3));
     CHECK(p.z == doctest::Approx(3));
 }
@@ -191,11 +198,13 @@ TEST_CASE("a half-tile item goes to the half it faces")
 {
     const save::model::TerrainGrid g = slope();
     const auto placed_object = at(0, 0, 0);
-    const glm::vec3 west = place(object_transform(&placed_object, Positioning::Half, &g), { });
+    const auto mat4 = object_transform(&placed_object, Positioning::Half, &g);
+    const glm::vec3 west = place(&mat4, { });
     CHECK(west.x == doctest::Approx(1));
     CHECK(west.z == doctest::Approx(2));
     const auto placed_object_2 = at(0, 0, 2);
-    const glm::vec3 east = place(object_transform(&placed_object_2, Positioning::Half, &g), { });
+    const auto mat4_2 = object_transform(&placed_object_2, Positioning::Half, &g);
+    const glm::vec3 east = place(&mat4_2, { });
     CHECK(east.x == doctest::Approx(3));
     CHECK(east.z == doctest::Approx(2));
 }
@@ -230,5 +239,6 @@ TEST_CASE("an item that does not stand at the ground's height keeps its stored h
     const save::model::TerrainGrid g = slope();
     const save::model::PlacedObject wall = at(1, 0, 0);
     CHECK(on_ground(&wall));
-    CHECK(place(object_transform(&wall, Positioning::Tile, &g, { 1, 1 }, false), { }).y == doctest::Approx(3));
+    const auto mat4 = object_transform(&wall, Positioning::Tile, &g, { 1, 1 }, false);
+    CHECK(place(&mat4, { }).y == doctest::Approx(3));
 }

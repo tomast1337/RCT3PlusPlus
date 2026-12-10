@@ -25,9 +25,9 @@ namespace
         return g;
     }
 
-    f32 point(const save::model::TerrainGrid& g, i32 c, i32 r)
+    f32 point(const save::model::TerrainGrid* g, i32 c, i32 r)
     {
-        return g.at(c, r).corners[0]; // The tile's own first corner is the point (c, r)
+        return g->at(c, r).corners[0]; // The tile's own first corner is the point (c, r)
     }
 
     const auto anywhere = [](save::model::Tile) { return true; };
@@ -75,15 +75,15 @@ TEST_CASE("a hill raises the corner points round its middle, shared by the tiles
     const GroundBefore before = ground_before(&g, anywhere);
     const f32 moved = shape_ground(&g, &before, GroundShape::Hill, { 5, 5 }, 3, { 1, 0 }, 4, 1);
     CHECK(moved > 0);
-    CHECK(near(point(g, 5, 5), 6, 0.5f * shape_roughness(GroundShape::Hill) * 4));
-    CHECK(g.at(4, 4).corners[3] == point(g, 5, 5)); // The same point, as the tile up and left holds it
-    CHECK(point(g, 6, 5) > 2);
-    CHECK(point(g, 6, 5) < 6);
-    CHECK(point(g, 9, 5) == doctest::Approx(2)); // Past the reach
+    CHECK(near(point(&g, 5, 5), 6, 0.5f * shape_roughness(GroundShape::Hill) * 4));
+    CHECK(g.at(4, 4).corners[3] == point(&g, 5, 5)); // The same point, as the tile up and left holds it
+    CHECK(point(&g, 6, 5) > 2);
+    CHECK(point(&g, 6, 5) < 6);
+    CHECK(point(&g, 9, 5) == doctest::Approx(2)); // Past the reach
 
     // A smaller stroke from the same start replaces the bigger one, as the pointer moving back does.
     shape_ground(&g, &before, GroundShape::Hill, { 5, 5 }, 3, { 1, 0 }, 1, 1);
-    CHECK(near(point(g, 5, 5), 3, 0.5f * shape_roughness(GroundShape::Hill)));
+    CHECK(near(point(&g, 5, 5), 3, 0.5f * shape_roughness(GroundShape::Hill)));
 }
 
 TEST_CASE("a negative amount turns the shape over: a mountain digs a pit, a crater builds a mound")
@@ -91,11 +91,11 @@ TEST_CASE("a negative amount turns the shape over: a mountain digs a pit, a crat
     save::model::TerrainGrid g = flat(10);
     const GroundBefore before = ground_before(&g, anywhere);
     const f32 dug = shape_ground(&g, &before, GroundShape::Mountain, { 5, 5 }, 3, { 1, 0 }, -2, 1);
-    CHECK(near(point(g, 5, 5), 0, 0.5f * shape_roughness(GroundShape::Mountain) * 2));
+    CHECK(near(point(&g, 5, 5), 0, 0.5f * shape_roughness(GroundShape::Mountain) * 2));
     CHECK(dug == doctest::Approx(shape_ground(&g, &before, GroundShape::Mountain, { 5, 5 }, 3, { 1, 0 }, 2, 1))); // Paid alike
 
     shape_ground(&g, &before, GroundShape::Crater, { 5, 5 }, 3, { 1, 0 }, -2, 1);
-    CHECK(near(point(g, 5, 5), 4, 0.5f * shape_roughness(GroundShape::Crater) * 2));
+    CHECK(near(point(&g, 5, 5), 4, 0.5f * shape_roughness(GroundShape::Crater) * 2));
 }
 
 TEST_CASE("corner points touching refused land stay")
@@ -103,9 +103,9 @@ TEST_CASE("corner points touching refused land stay")
     save::model::TerrainGrid g = flat(10);
     const GroundBefore before = ground_before(&g, [](save::model::Tile t) { return t.col < 3 || t.col > 4; });
     shape_ground(&g, &before, GroundShape::Canyon, { 5, 5 }, 4, { 1, 0 }, 3, 1);
-    CHECK(point(g, 4, 5) == doctest::Approx(2)); // Touches a refused tile
-    CHECK(point(g, 5, 5) == doctest::Approx(2)); // Its other side too, so no cliff opens along it
-    CHECK(point(g, 7, 5) < 2);                   // Free, along the canyon inside the reach
+    CHECK(point(&g, 4, 5) == doctest::Approx(2)); // Touches a refused tile
+    CHECK(point(&g, 5, 5) == doctest::Approx(2)); // Its other side too, so no cliff opens along it
+    CHECK(point(&g, 7, 5) < 2);                   // Free, along the canyon inside the reach
 }
 
 TEST_CASE("a cliff under a brush rides with the ground and keeps its height")
@@ -130,8 +130,8 @@ TEST_CASE("no shape is quite smooth: each corner point is a little off it, the s
     const GroundBefore before = ground_before(&g, anywhere);
     shape_ground(&g, &before, GroundShape::Mountain, { 6, 6 }, 4, { 1, 0 }, 10, 1);
     // Two points the same distance out differ, within the shape's roughness.
-    const f32 east = point(g, 7, 6);
-    const f32 west = point(g, 5, 6);
+    const f32 east = point(&g, 7, 6);
+    const f32 west = point(&g, 5, 6);
     CHECK(east != west);
     CHECK(std::abs(east - west) <= shape_roughness(GroundShape::Mountain) * 10);
     // The tiles round a point still agree on it.
@@ -140,11 +140,11 @@ TEST_CASE("no shape is quite smooth: each corner point is a little off it, the s
     // The same stroke again, further: every point keeps its draw, so the ground grows without flickering.
     save::model::TerrainGrid twice = flat(12);
     shape_ground(&twice, &before, GroundShape::Mountain, { 6, 6 }, 4, { 1, 0 }, 20, 1);
-    CHECK(point(twice, 7, 6) - 2 == doctest::Approx(2 * (east - 2)));
+    CHECK(point(&twice, 7, 6) - 2 == doctest::Approx(2 * (east - 2)));
     // Another stroke draws afresh.
     save::model::TerrainGrid other = flat(12);
     shape_ground(&other, &before, GroundShape::Mountain, { 6, 6 }, 4, { 1, 0 }, 10, 2);
-    CHECK(point(other, 7, 6) != east);
+    CHECK(point(&other, 7, 6) != east);
     // A hill is all but smooth.
     CHECK(shape_roughness(GroundShape::Hill) < shape_roughness(GroundShape::Mountain));
 }

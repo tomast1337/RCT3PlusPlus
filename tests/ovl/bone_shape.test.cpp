@@ -37,18 +37,18 @@ namespace
     constexpr u32 kIndices = 508;  // 3 * 2
     constexpr u32 kEnd = 514;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
     }
 
-    void real(std::vector<std::byte>& out, f32 v)
+    void real(std::vector<std::byte>* out, f32 v)
     {
         append_u32(out, std::bit_cast<u32>(v));
     }
 
-    void matrix(std::vector<std::byte>& out, f32 x, f32 y, f32 z)
+    void matrix(std::vector<std::byte>* out, f32 x, f32 y, f32 z)
     {
         for (usize r = 0; r < 4; ++r)
         {
@@ -56,10 +56,10 @@ namespace
                 real(out, r == c ? 1.0f : 0.0f);
         }
         // Translation lives in the last row.
-        const auto at = out.size() - 16;
+        const auto at = out->size() - 16;
         std::vector<std::byte> row;
-        real(row, x), real(row, y), real(row, z), real(row, 1.0f);
-        std::copy(row.begin(), row.end(), out.begin() + static_cast<std::ptrdiff_t>(at));
+        real(&row, x), real(&row, y), real(&row, z), real(&row, 1.0f);
+        std::copy(row.begin(), row.end(), out->begin() + static_cast<std::ptrdiff_t>(at));
     }
 
     std::vector<std::byte> names()
@@ -72,18 +72,18 @@ namespace
     std::vector<std::byte> symbol_row()
     {
         std::vector<std::byte> out;
-        words(out, { kNameShape, kBase + kHeader });
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        words(&out, { kNameShape, kBase + kHeader });
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
     std::vector<std::byte> reference_rows(u32 second_name = kNameStyle)
     {
         std::vector<std::byte> out;
-        words(out, { kBase + kMesh + 4, kNameTexture, 0, 0 });
-        words(out, { kBase + kMesh + 8, second_name, 0, 0 });
+        words(&out, { kBase + kMesh + 4, kNameTexture, 0, 0 });
+        words(&out, { kBase + kMesh + 8, second_name, 0, 0 });
         return out;
     }
 
@@ -95,40 +95,40 @@ namespace
         u32 indices = kBase + kIndices;
     };
 
-    std::vector<std::byte> structure(const Options& o = { })
+    std::vector<std::byte> structure(Options o = { })
     {
         std::vector<std::byte> out;
-        words(out, { kBase + kMesh }); // mesh array
-        words(out, { 0xFFFFFFFF, 0, 0, 1, 12, 3, 3, 3, kBase + kVertices, o.indices });
+        words(&out, { kBase + kMesh }); // mesh array
+        words(&out, { 0xFFFFFFFF, 0, 0, 1, 12, 3, 3, 3, kBase + kVertices, o.indices });
         for (f32 f : { -1.0f, -2.0f, -3.0f, 1.0f, 2.0f, 3.0f })
-            real(out, f); // bounds
-        words(out, { 3, 3, 1, o.mesh_count, kBase + kMeshArray, o.bone_count, kBase + kBones, kBase + kLocals, kBase + kWorlds });
-        words(out, { kNameRoot, 0xFFFFFFFF, kNameArm, o.arm_parent });
-        matrix(out, 0, 1, 0); // locals
-        matrix(out, 1, 0, 0);
-        matrix(out, 0, 1, 0); // worlds
-        matrix(out, 1, 1, 0);
+            real(&out, f); // bounds
+        words(&out, { 3, 3, 1, o.mesh_count, kBase + kMeshArray, o.bone_count, kBase + kBones, kBase + kLocals, kBase + kWorlds });
+        words(&out, { kNameRoot, 0xFFFFFFFF, kNameArm, o.arm_parent });
+        matrix(&out, 0, 1, 0); // locals
+        matrix(&out, 1, 0, 0);
+        matrix(&out, 0, 1, 0); // worlds
+        matrix(&out, 1, 1, 0);
         for (u8 v = 0; v < 3; ++v)
         {
             for (usize k = 0; k < 3; ++k)
-                real(out, static_cast<f32>(v + k)); // position
+                real(&out, static_cast<f32>(v + k)); // position
             for (f32 f : { 0.0f, 1.0f, 0.0f })
-                real(out, f); // normal
+                real(&out, f); // normal
             for (u8 b : { v, u8 { 1 }, u8 { 0 }, u8 { 0 } })
                 out.push_back(std::byte { b });
             for (u8 w : { 200, 55, 0, 0 })
                 out.push_back(std::byte { w });
             for (i32 k = 0; k < 4; ++k)
                 out.push_back(std::byte { 255 }); // colour
-            real(out, 0.25f * v);
-            real(out, 0.5f);
+            real(&out, 0.25f * v);
+            real(&out, 0.5f);
         }
-        append_u16(out, 2), append_u16(out, 1), append_u16(out, 0);
+        append_u16(&out, 2), append_u16(&out, 1), append_u16(&out, 0);
         REQUIRE(out.size() == kEnd);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block, const std::vector<std::byte>& refs = reference_rows())
+    Overlay make(std::vector<std::byte> block, std::vector<std::byte> refs = reference_rows())
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row(), { }, refs } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
@@ -262,10 +262,10 @@ TEST_CASE("bone shape edge cases")
     SUBCASE("a header shorter than 60 bytes is unreadable")
     {
         std::vector<std::byte> row;
-        words(row, { kNameShape, kBase + kEnd - 8 });
-        append_u16(row, 1);
-        append_u16(row, 0);
-        append_u32(row, 0);
+        words(&row, { kNameShape, kBase + kEnd - 8 });
+        append_u16(&row, 1);
+        append_u16(&row, 0);
+        append_u32(&row, 0);
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { structure() }, { row } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
         const auto items = read_bone_shapes(&*overlay, &overlay->common());

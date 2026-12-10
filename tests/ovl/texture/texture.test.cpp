@@ -27,7 +27,7 @@ namespace
     constexpr u32 kNode = 60;  // 12 bytes
     constexpr u32 kEnd = 72;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
@@ -43,17 +43,17 @@ namespace
     std::vector<std::byte> symbol_row()
     {
         std::vector<std::byte> out;
-        words(out, { 0, kBase + kHeader });
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        words(&out, { 0, kBase + kHeader });
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
     std::vector<std::byte> reference_row()
     {
         std::vector<std::byte> out;
-        words(out, { kBase + kHeader + 0x2c, kNameStyle, 0, 0 });
+        words(&out, { kBase + kHeader + 0x2c, kNameStyle, 0, 0 });
         return out;
     }
 
@@ -61,18 +61,18 @@ namespace
     {
         std::vector<std::byte> out;
         for (i32 i = 0; i < 16; ++i)
-            append_u16(out, static_cast<u16>(table_value));
-        words(out, { 1, 8, 16, 0 });                      // parameters and the style field
-        append_u16(out, 1);                               // first
-        append_u16(out, 2);                               // count
-        words(out, { cell });                             // node cell pointer
-        words(out, { node_address });                     // the cell
-        words(out, { 0, 12, std::bit_cast<u32>(30.0f) }); // the node
+            append_u16(&out, static_cast<u16>(table_value));
+        words(&out, { 1, 8, 16, 0 });                      // parameters and the style field
+        append_u16(&out, 1);                               // first
+        append_u16(&out, 2);                               // count
+        words(&out, { cell });                             // node cell pointer
+        words(&out, { node_address });                     // the cell
+        words(&out, { 0, 12, std::bit_cast<u32>(30.0f) }); // the node
         REQUIRE(out.size() == kEnd);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block)
+    Overlay make(std::vector<std::byte> block)
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row(), { }, reference_row() } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());

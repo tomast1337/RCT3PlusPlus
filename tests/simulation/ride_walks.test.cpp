@@ -17,7 +17,7 @@ using namespace rct3::simulation;
 
 namespace
 {
-    bool near(const glm::vec3& a, const glm::vec3& b)
+    bool near(glm::vec3 a, glm::vec3 b)
     {
         return glm::distance(a, b) < 0.01f;
     }

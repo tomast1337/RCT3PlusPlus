@@ -32,17 +32,17 @@ namespace
     {
         // One symbol row whose name points at the common file's string (address 0).
         std::vector<std::byte> row;
-        append_u32(row, 0);
-        append_u32(row, 0x1234);
-        append_u16(row, 1);
-        append_u16(row, 0xFFFF);
-        append_u32(row, 7);
+        append_u32(&row, 0);
+        append_u32(&row, 0x1234);
+        append_u16(&row, 1);
+        append_u16(&row, 0xFFFF);
+        append_u32(&row, 7);
         return build_file(5, { { }, { }, { row } }, { });
     }
 
-    void write(const fs::path& path, const std::vector<std::byte>& bytes)
+    void write(const fs::path* path, std::vector<std::byte> bytes)
     {
-        std::ofstream out(path, std::ios::binary);
+        std::ofstream out(*path, std::ios::binary);
         out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
     }
 
@@ -109,8 +109,10 @@ TEST_CASE("bad bytes surface the parser error")
 TEST_CASE("load finds the pair from either file or the stem")
 {
     TempDir dir;
-    write(dir.path / "demo.common.ovl", common_bytes());
-    write(dir.path / "demo.unique.ovl", unique_bytes());
+    const auto path_2 = dir.path / "demo.common.ovl";
+    write(&path_2, common_bytes());
+    const auto path_3 = dir.path / "demo.unique.ovl";
+    write(&path_3, unique_bytes());
 
     for (const auto& name : { "demo.common.ovl", "demo.unique.ovl", "demo" })
     {
@@ -126,8 +128,10 @@ TEST_CASE("load finds the pair from either file or the stem")
 TEST_CASE("load tolerates a missing unique file but not a missing common file")
 {
     TempDir dir;
-    write(dir.path / "solo.common.ovl", common_bytes());
-    write(dir.path / "orphan.unique.ovl", unique_bytes());
+    const auto path_5 = dir.path / "solo.common.ovl";
+    write(&path_5, common_bytes());
+    const auto path_6 = dir.path / "orphan.unique.ovl";
+    write(&path_6, unique_bytes());
 
     const auto path_2 = dir.path / "solo.common.ovl";
     auto solo = Overlay::load(&path_2);
@@ -158,9 +162,12 @@ TEST_CASE("a file's header tells which kinds of items it holds")
             b.put_u32(static_cast<u32>(i)), b.put_u32(1); // Symbol count by loader
         return b.bytes;
     };
-    write(dir.path / "Ride.common.ovl", header({ "ftx", "trr" }));
-    write(dir.path / "Bend_data.common.ovl", header({ "tks" }));
-    write(dir.path / "Broken.common.ovl", { std::byte { 'N' }, std::byte { 'O' } });
+    const auto path_2 = dir.path / "Ride.common.ovl";
+    write(&path_2, header({ "ftx", "trr" }));
+    const auto path_3 = dir.path / "Bend_data.common.ovl";
+    write(&path_3, header({ "tks" }));
+    const auto path_4 = dir.path / "Broken.common.ovl";
+    write(&path_4, { std::byte { 'N' }, std::byte { 'O' } });
     const auto path_5 = dir.path / "Ride.common.ovl";
     CHECK(rct3::ovl::lists_loader(&path_5, "trr"));
     const auto path_6 = dir.path / "Bend_data.common.ovl";

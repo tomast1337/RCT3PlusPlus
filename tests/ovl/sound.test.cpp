@@ -17,7 +17,7 @@ using rct3::ovl::read_sounds;
 namespace
 {
 
-    void append_f32(std::vector<std::byte>& out, f32 v)
+    void append_f32(std::vector<std::byte>* out, f32 v)
     {
         u32 bits = 0;
         std::memcpy(&bits, &v, sizeof bits);
@@ -29,32 +29,32 @@ namespace
     std::vector<std::byte> descriptor(u32 rate, u32 data_address, u32 data_size, u32 flag = 0)
     {
         std::vector<std::byte> out;
-        append_u16(out, 1);
-        append_u16(out, 1);
-        append_u32(out, rate);
-        append_u32(out, rate * 2);
-        append_u16(out, 2);
-        append_u16(out, 16);
-        append_u32(out, 0);
-        append_u32(out, 0);
+        append_u16(&out, 1);
+        append_u16(&out, 1);
+        append_u32(&out, rate);
+        append_u32(&out, rate * 2);
+        append_u16(&out, 2);
+        append_u16(&out, 16);
+        append_u32(&out, 0);
+        append_u32(&out, 0);
         for (i32 i = 0; i < 9; ++i)
-            append_f32(out, 0.5f * static_cast<f32>(i + 1));
-        append_u32(out, flag);
-        append_u32(out, data_address);
-        append_u32(out, data_size);
-        append_u32(out, 0);
-        append_u32(out, 0);
+            append_f32(&out, 0.5f * static_cast<f32>(i + 1));
+        append_u32(&out, flag);
+        append_u32(&out, data_address);
+        append_u32(&out, data_size);
+        append_u32(&out, 0);
+        append_u32(&out, 0);
         return out;
     }
 
     std::vector<std::byte> row(u32 name, u32 data)
     {
         std::vector<std::byte> out;
-        append_u32(out, name);
-        append_u32(out, data);
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        append_u32(&out, name);
+        append_u32(&out, data);
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 

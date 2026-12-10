@@ -24,22 +24,22 @@ namespace
 {
     /// A path along row 0 from column 0 to 5; a changing room at (5, 1) opening on the paved square below it,
     /// and three by two squares of water below that.
-    rct3::park::pools::PoolMap pool_by_path(Sandbox& park, bool open = true)
+    rct3::park::pools::PoolMap pool_by_path(Sandbox* park, bool open = true)
     {
-        park.path({ 0, 0 }, { 5, 0 });
+        park->path({ 0, 0 }, { 5, 0 });
         rct3::park::pools::PoolMap pools;
         pools.squares.push_back({ .col = 5, .row = 2, .kind = rct3::park::pools::PoolKind::Tile });
         for (i32 row = 3; row < 5; ++row)
             for (i32 col = 4; col < 7; ++col)
                 pools.squares.push_back({ .col = col, .row = row });
         pools.rooms.push_back({ .col = 5, .row = 1, .side = rct3::park::Side { 0 }, .ticket = 200, .open = open });
-        import_pools(&park.world(), &pools);
+        import_pools(&park->world(), &pools);
         return pools;
     }
 
-    entt::entity room_of(entt::registry& r)
+    entt::entity room_of(entt::registry* r)
     {
-        const auto rooms = r.view<const PoolDoor>();
+        const auto rooms = r->view<const PoolDoor>();
         return rooms.empty() ? entt::null : rooms.front();
     }
 } // namespace
@@ -47,9 +47,9 @@ namespace
 TEST_CASE("a changing room opens on the path tile before its door, at its complex's ticket price")
 {
     Sandbox park;
-    pool_by_path(park);
+    pool_by_path(&park);
     auto& r = park.world().registry;
-    const entt::entity room = room_of(r);
+    const entt::entity room = room_of(&r);
     REQUIRE(room != entt::null);
     const Attraction& a = r.get<Attraction>(room);
     CHECK(a.kind == AttractionKind::Pool);
@@ -72,7 +72,7 @@ TEST_CASE("a changing room from a saved park carries on with its guests, takings
     pools.rooms.push_back({ .col = 5, .row = 1, .side = rct3::park::Side { 0 }, .open = true, .saved = { .guests = 30, .takings = { 6000 }, .inspect_every = 0, .since_inspection = units::Seconds { 90 }, .fluid_left = { 0.5f } } });
     import_pools(&park.world(), &pools);
     auto& r = park.world().registry;
-    const entt::entity room = room_of(r);
+    const entt::entity room = room_of(&r);
     REQUIRE(room != entt::null);
     CHECK(r.get<Attraction>(room).customers == 30);
     CHECK(r.get<Attraction>(room).income.value == 6000);
@@ -89,7 +89,7 @@ TEST_CASE("a changing room from a saved park carries on with its guests, takings
         fresh_park.path({ 0, 0 }, { 5, 0 });
         pools.rooms[0].saved.since_inspection.reset();
         import_pools(&fresh_park.world(), &pools);
-        CHECK_FALSE(fresh_park.world().registry.get<Upkeep>(room_of(fresh_park.world().registry)).since_inspection.has_value());
+        CHECK_FALSE(fresh_park.world().registry.get<Upkeep>(room_of(&fresh_park.world().registry)).since_inspection.has_value());
     }
     SUBCASE("taken in again, it keeps what it has done since")
     {
@@ -104,7 +104,7 @@ TEST_CASE("a changing room from a saved park carries on with its guests, takings
         pools.rooms[0].saved.broken = true;
         import_pools(&broken_park.world(), &pools);
         auto& b = broken_park.world().registry;
-        const entt::entity shut = room_of(b);
+        const entt::entity shut = room_of(&b);
         CHECK_FALSE(b.get<Attraction>(shut).open);
         CHECK(b.get<Upkeep>(shut).broken);
         import_pools(&broken_park.world(), &pools);
@@ -115,9 +115,9 @@ TEST_CASE("a changing room from a saved park carries on with its guests, takings
 TEST_CASE("a guest wishing to swim pays at the changing room, swims for their stay and comes out at the door")
 {
     Sandbox park;
-    pool_by_path(park);
+    pool_by_path(&park);
     auto& r = park.world().registry;
-    const entt::entity room = room_of(r);
+    const entt::entity room = room_of(&r);
     const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 1000 } });
     REQUIRE(park.run_until([&] { return r.get<Attraction>(room).customers == 1; }, 60));
     CHECK(r.get<Wallet>(guest).cash.value == 800);
@@ -141,9 +141,9 @@ TEST_CASE("a guest wishing to swim pays at the changing room, swims for their st
 TEST_CASE("a pool takes so many swimmers for its water and no more")
 {
     Sandbox park;
-    pool_by_path(park);
+    pool_by_path(&park);
     auto& r = park.world().registry;
-    const entt::entity room = room_of(r);
+    const entt::entity room = room_of(&r);
     const auto room_for = static_cast<usize>(kTuning.pools.crowd * static_cast<f32>(r.get<SwimPool>(r.get<PoolDoor>(room).pool).water.size()));
     std::vector<entt::entity> keen;
     for (usize i = 0; i < room_for + 4; ++i)
@@ -156,12 +156,12 @@ TEST_CASE("a pool takes so many swimmers for its water and no more")
 TEST_CASE("nobody swims on a cold day, and those wishing to think it too cold")
 {
     Sandbox park;
-    pool_by_path(park);
+    pool_by_path(&park);
     auto& r = park.world().registry;
     r.ctx().emplace<Weather>(Weather { .temperature = units::Degrees { 0 } });
     const auto guest = park.guest({ 0, 0 }, { .swim = 1.0f });
     park.run_seconds(60);
-    CHECK(r.get<Attraction>(room_of(r)).customers == 0);
+    CHECK(r.get<Attraction>(room_of(&r)).customers == 0);
     REQUIRE(r.all_of<Thoughts>(guest));
     CHECK(std::ranges::contains(r.get<Thoughts>(guest).recent, ThoughtKind::TooColdForPools, &Thought::kind));
 }
@@ -169,7 +169,7 @@ TEST_CASE("nobody swims on a cold day, and those wishing to think it too cold")
 TEST_CASE("on a cool day only those wishing hard for a swim go, the others thinking it too cold")
 {
     Sandbox park;
-    pool_by_path(park);
+    pool_by_path(&park);
     auto& r = park.world().registry;
     r.ctx().emplace<Weather>(Weather { .temperature = { kTuning.pools.cool.value - 3 } });
     const auto keen = park.guest({ 0, 0 }, { .swim = 0.9f });
@@ -183,7 +183,7 @@ TEST_CASE("on a cool day only those wishing hard for a swim go, the others think
 TEST_CASE("on a hot day guests go for a swim wishing less for one")
 {
     Sandbox park;
-    pool_by_path(park);
+    pool_by_path(&park);
     auto& r = park.world().registry;
     const f32 mild_wish = kTuning.needs.want.value - 0.1f;
     SUBCASE("hot: they go")
@@ -204,11 +204,11 @@ TEST_CASE("on a hot day guests go for a swim wishing less for one")
 TEST_CASE("a guest wishing to swim where no pool is open thinks so")
 {
     Sandbox park;
-    pool_by_path(park, false);
+    pool_by_path(&park, false);
     auto& r = park.world().registry;
     const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f });
     park.run_seconds(30);
-    CHECK(r.get<Attraction>(room_of(r)).customers == 0);
+    CHECK(r.get<Attraction>(room_of(&r)).customers == 0);
     REQUIRE(r.all_of<Thoughts>(guest));
     CHECK(std::ranges::contains(r.get<Thoughts>(guest).recent, ThoughtKind::NoPools, &Thought::kind));
 }
@@ -216,12 +216,12 @@ TEST_CASE("a guest wishing to swim where no pool is open thinks so")
 TEST_CASE("in a park with free rides a guest swims without paying, whatever the ticket")
 {
     Sandbox park;
-    rct3::park::pools::PoolMap pools = pool_by_path(park);
+    rct3::park::pools::PoolMap pools = pool_by_path(&park);
     pools.rooms[0].ticket = 5000;
     import_pools(&park.world(), &pools);
     auto& r = park.world().registry;
     r.ctx().emplace<Draw>(Draw { .free_rides = true });
-    const entt::entity room = room_of(r);
+    const entt::entity room = room_of(&r);
     const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 100 } });
     REQUIRE(park.run_until([&] { return r.get<Attraction>(room).customers == 1; }, 60));
     CHECK(r.get<Wallet>(guest).cash.value == 100);
@@ -232,11 +232,11 @@ TEST_CASE("in a park with free rides a guest swims without paying, whatever the 
 TEST_CASE("a guest will not pay more for a pool than it is worth to them")
 {
     Sandbox park;
-    rct3::park::pools::PoolMap pools = pool_by_path(park);
+    rct3::park::pools::PoolMap pools = pool_by_path(&park);
     pools.rooms[0].ticket = 5000;
     import_pools(&park.world(), &pools);
     auto& r = park.world().registry;
-    const entt::entity room = room_of(r);
+    const entt::entity room = room_of(&r);
     const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 10000 } });
     park.run_seconds(30);
     CHECK(r.get<Attraction>(room).customers == 0);
@@ -262,15 +262,15 @@ TEST_CASE("the wish to swim grows the faster the more a guest likes pools")
 TEST_CASE("a changing room taken away sends its swimmers out at its door")
 {
     Sandbox park;
-    rct3::park::pools::PoolMap pools = pool_by_path(park);
+    rct3::park::pools::PoolMap pools = pool_by_path(&park);
     auto& r = park.world().registry;
     const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f });
     REQUIRE(park.run_until([&] { return r.get<Errand>(guest).kind == ErrandKind::Swimming; }, 60));
-    const NodeId door = *r.get<Attraction>(room_of(r)).entrance;
+    const NodeId door = *r.get<Attraction>(room_of(&r)).entrance;
     park.run_seconds(40);
     pools.rooms.clear();
     import_pools(&park.world(), &pools);
-    CHECK(room_of(r) == entt::null);
+    CHECK(room_of(&r) == entt::null);
     CHECK(r.view<const SwimPool>().empty());
     CHECK(r.get<Errand>(guest).kind != ErrandKind::Swimming);
     CHECK_FALSE(r.all_of<Swimmer>(guest));
@@ -280,15 +280,15 @@ TEST_CASE("a changing room taken away sends its swimmers out at its door")
 TEST_CASE("pools taken in again keep their rooms and swimmers")
 {
     Sandbox park;
-    rct3::park::pools::PoolMap pools = pool_by_path(park);
+    rct3::park::pools::PoolMap pools = pool_by_path(&park);
     auto& r = park.world().registry;
-    const entt::entity room = room_of(r);
+    const entt::entity room = room_of(&r);
     const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f });
     REQUIRE(park.run_until([&] { return r.get<Errand>(guest).kind == ErrandKind::Swimming; }, 60));
     pools.rooms[0].ticket = 300;
     pools.squares.push_back({ .col = 7, .row = 3 });
     import_pools(&park.world(), &pools);
-    CHECK(room_of(r) == room);
+    CHECK(room_of(&r) == room);
     CHECK(r.get<Attraction>(room).price.value == 300);
     CHECK(r.get<SwimPool>(r.get<PoolDoor>(room).pool).water.size() == 7);
     CHECK(r.get<Errand>(guest).kind == ErrandKind::Swimming);
@@ -306,7 +306,7 @@ TEST_CASE("swimmers walk the plain paved squares, not those a spa pool or diving
     pools.rooms.push_back({ .col = 5, .row = 1, .side = rct3::park::Side { 0 }, .ticket = 200, .open = true });
     import_pools(&park.world(), &pools);
     const auto& r = park.world().registry;
-    const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(park.world().registry)).pool);
+    const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(&park.world().registry)).pool);
     CHECK(pool.water.size() == 1);
     CHECK(pool.paved.size() == 1);
     CHECK(pool.spa.size() == 1);
@@ -325,7 +325,7 @@ TEST_CASE("swimmers sit in the spa pools and stand at the extras now and then")
     pools.rooms.push_back({ .col = 5, .row = 1, .side = rct3::park::Side { 0 }, .ticket = 200, .open = true });
     import_pools(&park.world(), &pools);
     auto& r = park.world().registry;
-    const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(r)).pool);
+    const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(&r)).pool);
     REQUIRE(pool.extras.size() == 1);
     std::vector<entt::entity> guests;
     for (i32 i = 0; i < 8; ++i)
@@ -364,7 +364,7 @@ TEST_CASE("swimmers lie on loungers and stand under showers, as many as they tak
         pools.rooms.push_back({ .col = 5, .row = 1, .side = rct3::park::Side { 0 }, .ticket = 200, .open = true });
         import_pools(&park.world(), &pools);
         auto& r = park.world().registry;
-        const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(r)).pool);
+        const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(&r)).pool);
         REQUIRE(pool.extras.size() == 1);
         const PoolSpot& spot = pool.extras.front();
         CHECK(spot.use == (lounger ? PoolUse::Lounge : PoolUse::Shower));
@@ -407,7 +407,7 @@ TEST_CASE("extras a park placed as scenery are used as those laid with the pool"
     const std::array scenery { rct3::park::pools::PoolExtra { .symbol = "Loungers", .col = 6, .row = 2, .fit = { .lounger = true } }, rct3::park::pools::PoolExtra { .symbol = "Far", .col = 9, .row = 9, .fit = { .lounger = true } } };
     import_pools(&park.world(), &pools, scenery);
     auto& r = park.world().registry;
-    const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(r)).pool);
+    const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(&r)).pool);
     REQUIRE(pool.extras.size() == 1); // Not the one off the pool
     CHECK(pool.extras.front().use == PoolUse::Lounge);
 }
@@ -415,9 +415,9 @@ TEST_CASE("extras a park placed as scenery are used as those laid with the pool"
 TEST_CASE("swimmers dirty the water, and the room's fluid cleans it while the room is open")
 {
     Sandbox park;
-    pool_by_path(park);
+    pool_by_path(&park);
     auto& r = park.world().registry;
-    const entt::entity room = room_of(r);
+    const entt::entity room = room_of(&r);
     auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room).pool);
     r.get<PoolTank>(room).left = { 0 }; // Nothing to clean with yet
     for (i32 k = 0; k < 6; ++k)
@@ -438,9 +438,9 @@ TEST_CASE("swimmers coming out think of the water as it is")
 {
     const auto thought_after = [](f32 dirt, PoolFluid fluid) {
         Sandbox park;
-        pool_by_path(park);
+        pool_by_path(&park);
         auto& r = park.world().registry;
-        const entt::entity room = room_of(r);
+        const entt::entity room = room_of(&r);
         r.get<PoolTank>(room) = { .fluid = fluid, .left = { 1 } };
         auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room).pool);
         const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 1000 } });
@@ -474,9 +474,9 @@ TEST_CASE("swimmers coming out think of the water as it is")
 TEST_CASE("a mechanic fills a changing room's tank running low, and the park pays for the fluid")
 {
     Sandbox park;
-    pool_by_path(park);
+    pool_by_path(&park);
     auto& r = park.world().registry;
-    const entt::entity room = room_of(r);
+    const entt::entity room = room_of(&r);
     r.get<PoolTank>(room) = { .fluid = PoolFluid::Strong, .left = { 0.1f } };
     park.staff(StaffRole::Mechanic, { 0, 0 });
     REQUIRE(park.run_until([&] { return r.get<PoolTank>(room).left.value == 1; }, 300));
@@ -489,25 +489,25 @@ TEST_CASE("a mechanic fills a changing room's tank running low, and the park pay
 TEST_CASE("a pool taken in again keeps its dirt")
 {
     Sandbox park;
-    rct3::park::pools::PoolMap pools = pool_by_path(park);
+    rct3::park::pools::PoolMap pools = pool_by_path(&park);
     auto& r = park.world().registry;
-    r.get<SwimPool>(r.get<PoolDoor>(room_of(r)).pool).dirt = { 0.5f };
+    r.get<SwimPool>(r.get<PoolDoor>(room_of(&r)).pool).dirt = { 0.5f };
     import_pools(&park.world(), &pools);
-    CHECK(r.get<SwimPool>(r.get<PoolDoor>(room_of(r)).pool).dirt.value == doctest::Approx(0.5f));
+    CHECK(r.get<SwimPool>(r.get<PoolDoor>(room_of(&r)).pool).dirt.value == doctest::Approx(0.5f));
 }
 
 TEST_CASE("a pool from a saved park starts with the dirt its rooms were saved with, the more water the less it shows")
 {
     Sandbox park;
-    rct3::park::pools::PoolMap pools = pool_by_path(park);
+    rct3::park::pools::PoolMap pools = pool_by_path(&park);
     auto& r = park.world().registry;
-    const usize water = r.get<SwimPool>(r.get<PoolDoor>(room_of(r)).pool).water.size();
+    const usize water = r.get<SwimPool>(r.get<PoolDoor>(room_of(&r)).pool).water.size();
     REQUIRE(water > 0);
     Sandbox loaded;
     pools.rooms.front().dirt = 0.5f * static_cast<f32>(water) * kTuning.pools.saved_dirt;
     import_pools(&loaded.world(), &pools);
     auto& lr = loaded.world().registry;
-    CHECK(lr.get<SwimPool>(lr.get<PoolDoor>(room_of(lr)).pool).dirt.value == doctest::Approx(0.5f));
+    CHECK(lr.get<SwimPool>(lr.get<PoolDoor>(room_of(&lr)).pool).dirt.value == doctest::Approx(0.5f));
 }
 
 TEST_CASE("a pool's dirt shows in six steps")
@@ -523,9 +523,9 @@ TEST_CASE("a pool's dirt shows in six steps")
 TEST_CASE("guests a park saved swimming go on swimming in their pool for the time they had left")
 {
     Sandbox park;
-    pool_by_path(park);
+    pool_by_path(&park);
     auto& r = park.world().registry;
-    const entt::entity room = room_of(r);
+    const entt::entity room = room_of(&r);
     const glm::vec3 water = r.get<SwimPool>(r.get<PoolDoor>(room).pool).water.front();
     const std::array guests { park.guest({ 0, 0 }, { }), park.guest({ 0, 0 }, { }) };
     save::model::PeopleModel people;
@@ -548,9 +548,9 @@ TEST_CASE("guests a park saved swimming go on swimming in their pool for the tim
 TEST_CASE("a guest wears their swimwear from changing into it at the room till changing back, their clothes everywhere else")
 {
     Sandbox park;
-    pool_by_path(park);
+    pool_by_path(&park);
     auto& r = park.world().registry;
-    const entt::entity room = room_of(r);
+    const entt::entity room = room_of(&r);
     const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 1000 } });
     bool dressed_outside = false;
     REQUIRE(park.run_until(
@@ -581,9 +581,9 @@ TEST_CASE("a guest wears their swimwear from changing into it at the room till c
 TEST_CASE("a guest let go over a pool swims there in their swimwear; picked out, they keep it on till they land")
 {
     Sandbox park;
-    pool_by_path(park);
+    pool_by_path(&park);
     auto& r = park.world().registry;
-    const entt::entity room = room_of(r);
+    const entt::entity room = room_of(&r);
     const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room).pool);
     const auto guest = park.guest({ 0, 0 });
     park.run(5);
@@ -621,9 +621,9 @@ TEST_CASE("a guest let go over a pool swims there in their swimwear; picked out,
 TEST_CASE("swimmers changing cannot be picked up, and staff let go over a pool walk off it")
 {
     Sandbox park;
-    pool_by_path(park);
+    pool_by_path(&park);
     auto& r = park.world().registry;
-    const entt::entity room = room_of(r);
+    const entt::entity room = room_of(&r);
     const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 1000 } });
     REQUIRE(park.run_until([&] { return r.all_of<Swimmer>(guest); }, 60));
     CHECK_FALSE(pick_up(&park.world(), guest));
@@ -653,7 +653,7 @@ TEST_CASE("swimmers climb a high diving board, walk out, dive off its end into t
     pools.rooms.push_back({ .col = 5, .row = 1, .side = rct3::park::Side { 0 }, .ticket = 200, .open = true });
     import_pools(&park.world(), &pools);
     auto& r = park.world().registry;
-    const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(r)).pool);
+    const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(&r)).pool);
     REQUIRE(pool.boards.size() == 1);
     const PoolBoard& board = pool.boards.front();
     CHECK(board.high);
@@ -704,7 +704,7 @@ TEST_CASE("swimmers climb a high diving board, walk out, dive off its end into t
     import_pools(&park.world(), &pools);
     park.run_seconds(0.1f);
     const Swimmer& down = r.get<Swimmer>(climber);
-    CHECK((down.dive != DiveStep::Climb || r.get<SwimPool>(r.get<PoolDoor>(room_of(r)).pool).boards[static_cast<usize>(*down.board)].high));
+    CHECK((down.dive != DiveStep::Climb || r.get<SwimPool>(r.get<PoolDoor>(room_of(&r)).pool).boards[static_cast<usize>(*down.board)].high));
 }
 
 TEST_CASE("swimmers spend a good part of their time out on the paving round the water, mostly walking it")
@@ -759,7 +759,7 @@ TEST_CASE("a high diving board whose end is past the water is a danger, and the 
     pools.rooms.push_back({ .col = 5, .row = 1, .side = rct3::park::Side { 0 }, .ticket = 200, .open = true });
     import_pools(&park.world(), &pools);
     auto& r = park.world().registry;
-    REQUIRE(r.get<SwimPool>(r.get<PoolDoor>(room_of(r)).pool).boards.size() == 1);
+    REQUIRE(r.get<SwimPool>(r.get<PoolDoor>(room_of(&r)).pool).boards.size() == 1);
     park.staff(StaffRole::Inspector, { 0, 0 });
     for (i32 i = 0; i < 12; ++i)
         park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 1000 } });
@@ -767,7 +767,7 @@ TEST_CASE("a high diving board whose end is past the water is a danger, and the 
     CHECK(r.ctx().get<PoolDangers>().landings >= 1);
     const auto* findings = r.ctx().find<Findings>();
     REQUIRE(findings != nullptr);
-    CHECK(std::ranges::contains(findings->found, Findings::Found { Finding::DangerousDivingBoard, room_of(r) }));
+    CHECK(std::ranges::contains(findings->found, Findings::Found { Finding::DangerousDivingBoard, room_of(&r) }));
 }
 
 TEST_CASE("swimmers waiting for a high diving board stand in a line behind its ladder, not on one spot, and only on the paving")
@@ -828,7 +828,7 @@ TEST_CASE("a small diving board on the pool's wall is walked out on and dived of
     pools.rooms.push_back({ .col = 5, .row = 1, .side = rct3::park::Side { 0 }, .ticket = 200, .open = true });
     import_pools(&park.world(), &pools);
     auto& r = park.world().registry;
-    const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(r)).pool);
+    const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(&r)).pool);
     REQUIRE(pool.boards.size() == 1);
     REQUIRE(pool.ladders.size() == 1);
     CHECK_FALSE(pool.boards.front().high);
@@ -874,7 +874,7 @@ TEST_CASE("swimmers walk up a ramp to a raised square and down it again, the ram
     pools.rooms.push_back({ .col = 5, .row = 1, .side = rct3::park::Side { 0 }, .ticket = 200, .open = true });
     import_pools(&park.world(), &pools);
     auto& r = park.world().registry;
-    const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(r)).pool);
+    const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(&r)).pool);
     CHECK(pool.extras.empty()); // A ramp is no spot to stand at
     const f32 tile = park.world().paths.tile_size;
     const f32 raised_col = park.world().paths.origin.x + 6 * tile;
@@ -908,7 +908,7 @@ TEST_CASE("swimmers walk up a ramp to a raised square and down it again, the ram
 TEST_CASE("swimmers cross the water's edge only diving in or climbing out, in the motion's time, never in a jump")
 {
     Sandbox park;
-    pool_by_path(park);
+    pool_by_path(&park);
     auto& r = park.world().registry;
     std::vector<entt::entity> guests;
     for (i32 i = 0; i < 8; ++i)
@@ -957,9 +957,9 @@ namespace
 {
     /// The paved square by the room at (5, 2) with water below it, beside it to the east a square three up with no way
     /// to it, and to the west a pool path climbing to a path a unit up.
-    rct3::park::pools::PoolMap levels_by_path(Sandbox& park)
+    rct3::park::pools::PoolMap levels_by_path(Sandbox* park)
     {
-        park.path({ 0, 0 }, { 5, 0 });
+        park->path({ 0, 0 }, { 5, 0 });
         rct3::park::pools::PoolMap pools;
         pools.squares.push_back({ .col = 5, .row = 2, .kind = rct3::park::pools::PoolKind::Tile });
         pools.squares.push_back({ .col = 6, .row = 2, .kind = rct3::park::pools::PoolKind::Tile, .surface = 3 });
@@ -972,9 +972,9 @@ namespace
     }
 
     /// The middle of the square at (`col`, `row`), `height` units up.
-    glm::vec3 square_middle(Sandbox& park, i32 col, i32 row, f32 height)
+    glm::vec3 square_middle(Sandbox* park, i32 col, i32 row, f32 height)
     {
-        const auto& paths = park.world().paths;
+        const auto& paths = park->world().paths;
         return { paths.origin.x + (static_cast<f32>(col) + 0.5f) * paths.tile_size, height * paths.level_height, paths.origin.y + (static_cast<f32>(row) + 0.5f) * paths.tile_size };
     }
 } // namespace
@@ -982,12 +982,12 @@ namespace
 TEST_CASE("pool squares join where they meet at the same height, a slope at its foot and its top, and not across a step")
 {
     Sandbox park;
-    const auto pool_map = levels_by_path(park);
+    const auto pool_map = levels_by_path(&park);
     import_pools(&park.world(), &pool_map);
     auto& r = park.world().registry;
-    const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(r)).pool);
+    const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(&r)).pool);
     const auto& paths = park.world().paths;
-    const auto walk = [&](i32 col, i32 row, f32 height) { return pool_walk_at(&pool, square_middle(park, col, row, height), paths.tile_size, paths.level_height); };
+    const auto walk = [&](i32 col, i32 row, f32 height) { return pool_walk_at(&pool, square_middle(&park, col, row, height), paths.tile_size, paths.level_height); };
     const auto deck = walk(5, 2, 0);
     REQUIRE(deck);
     const auto ways = pool_ways(&pool, *deck);
@@ -1009,16 +1009,16 @@ TEST_CASE("a ramp or a spiral staircase joins a raised square to the paving belo
     {
         CAPTURE(ramp);
         Sandbox park;
-        rct3::park::pools::PoolMap pools = levels_by_path(park);
+        rct3::park::pools::PoolMap pools = levels_by_path(&park);
         if (ramp)
             pools.extras.push_back({ .symbol = "Ramp", .col = 5, .row = 2, .side = rct3::park::Side { 1 }, .fit = rct3::park::pools::pool_extra_fit("Side CentralSolid WholeTile HeightStep 3") });
         else
             pools.squares.back() = { .col = 6, .row = 3, .kind = rct3::park::pools::PoolKind::Stairs, .board = 3 }; // For the water's last square, below the one three up
         import_pools(&park.world(), &pools);
         auto& r = park.world().registry;
-        const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(r)).pool);
+        const auto& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(&r)).pool);
         const auto& paths = park.world().paths;
-        const auto walk = [&](i32 col, i32 row, f32 height) { return *pool_walk_at(&pool, square_middle(park, col, row, height), paths.tile_size, paths.level_height); };
+        const auto walk = [&](i32 col, i32 row, f32 height) { return *pool_walk_at(&pool, square_middle(&park, col, row, height), paths.tile_size, paths.level_height); };
         const auto ways = pool_ways(&pool, walk(5, 2, 0));
         REQUIRE(ways[walk(6, 2, 3)]);
         // The way there climbs only on the ramp's or staircase's square.
@@ -1029,7 +1029,7 @@ TEST_CASE("a ramp or a spiral staircase joins a raised square to the paving belo
 TEST_CASE("swimmers never go where no way over the pool leads, and keep to the paving's height")
 {
     Sandbox park;
-    const auto pool_map = levels_by_path(park);
+    const auto pool_map = levels_by_path(&park);
     import_pools(&park.world(), &pool_map);
     auto& r = park.world().registry;
     const auto& paths = park.world().paths;

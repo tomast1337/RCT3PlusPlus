@@ -27,17 +27,18 @@ namespace
         return glm::mat3(glm::rotate(glm::mat4(1.0f), angle, glm::vec3(0, 0, 1))) * glm::vec3(0, -1, 0);
     }
 
-    void run(Swing& swing, const SwingingPart& part, glm::vec3 acceleration, f32 seconds)
+    void run(Swing* swing, const SwingingPart* part, glm::vec3 acceleration, f32 seconds)
     {
         for (f32 t = 0; t < seconds; t += 0.05f)
-            swing_on(&swing, &part, &kLevel, acceleration, 0.05f);
+            swing_on(swing, part, &kLevel, acceleration, 0.05f);
     }
 } // namespace
 
 TEST_CASE("a swinging part at rest on a standing car hangs straight down")
 {
     Swing swing;
-    run(swing, sideways(), glm::vec3(0.0f), 10);
+    const auto swinging_part = sideways();
+    run(&swing, &swinging_part, glm::vec3(0.0f), 10);
     CHECK(swing.angle.value == doctest::Approx(0));
     CHECK(swing.rate.value == doctest::Approx(0));
 }
@@ -51,7 +52,7 @@ TEST_CASE("in a steady turn a swinging part swings out of it, as far as the turn
         SwingingPart part = sideways();
         part.pull = { pull };
         Swing swing;
-        run(swing, part, { 5, 0, 0 }, 20);
+        run(&swing, &part, { 5, 0, 0 }, 20);
         const f32 expected = std::atan(pull * 5 / units::kGravity.value);
         CHECK(std::abs(swing.angle.value) == doctest::Approx(expected).epsilon(1e-3));
         CHECK(hang(swing.angle.value).x < 0); // Out, away from the turn's middle
@@ -65,7 +66,7 @@ TEST_CASE("a swinging part's damping makes it settle, and faster the more it has
         SwingingPart part = sideways();
         part.damping = { damping };
         Swing swing { .angle = { 0.6f } };
-        run(swing, part, glm::vec3(0.0f), 3);
+        run(&swing, &part, glm::vec3(0.0f), 3);
         // How far it would swing out from here: its angle, and its turning as an angle at its swing's pace.
         const f32 pace = std::sqrt(part.arm.value * units::kGravity.value);
         return std::hypot(swing.angle.value, swing.rate.value / pace);
@@ -80,7 +81,7 @@ TEST_CASE("a swinging part's centring draws it back to rest even against a turn'
     SwingingPart part = sideways();
     part.centring = { 4 };
     Swing swing;
-    run(swing, part, { 5, 0, 0 }, 20);
+    run(&swing, &part, { 5, 0, 0 }, 20);
     CHECK(std::abs(swing.angle.value) < 0.9f * std::atan(5 / units::kGravity.value));
 }
 
@@ -114,7 +115,7 @@ TEST_CASE("a part swinging forward and back swings back as its car speeds up, an
     SwingingPart part = sideways();
     part.line = { 1, 0, 0 };
     Swing swing;
-    run(swing, part, { 0, 0, 3 }, 20);
+    run(&swing, &part, { 0, 0, 3 }, 20);
     const glm::vec3 hung = glm::mat3(glm::rotate(glm::mat4(1.0f), swing.angle.value, glm::vec3(1, 0, 0))) * glm::vec3(0, -1, 0);
     CHECK(hung.z < 0); // Behind its pivot
     CHECK(std::abs(swing.angle.value) == doctest::Approx(std::atan(3 / units::kGravity.value)).epsilon(1e-3));

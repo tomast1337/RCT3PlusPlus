@@ -39,10 +39,10 @@ namespace
         return p;
     }
 
-    usize vertices_of(const TerrainMesh& m, GroundPaint paint)
+    usize vertices_of(const TerrainMesh* m, GroundPaint paint)
     {
         usize n = 0;
-        for (const GroundBatch& b : m.batches)
+        for (const GroundBatch& b : m->batches)
             n += b.paint == paint ? b.count : 0;
         return n;
     }
@@ -117,7 +117,7 @@ TEST_CASE("a straight run along x shows edges along z, and its ends split into q
     const TerrainMesh m = ground_path_mesh(&ground_path_map_2, &g);
     // The middle tile is one quad; each end has two quarters closed and two edged.
     CHECK(m.vertices.size() == 6 + 2 * 4 * 6);
-    CHECK(vertices_of(m, GroundPaint::PathA) + vertices_of(m, GroundPaint::PathB) == m.vertices.size());
+    CHECK(vertices_of(&m, GroundPaint::PathA) + vertices_of(&m, GroundPaint::PathB) == m.vertices.size());
 }
 
 TEST_CASE("the path follows the ground's slope")
@@ -400,5 +400,5 @@ TEST_CASE("paving joins only itself and its links, never a path beside it, fence
     const auto ground_path_map_2 = ground_path_map(std::array { ground_tile(1, 3), ground_tile(2, 3), ground_tile(3, 3) }, &g);
     const TerrainMesh alone = ground_path_mesh(&ground_path_map_2, &g);
     const TerrainMesh beside = ground_path_mesh(&map, &g);
-    CHECK(vertices_of(beside, GroundPaint::PathA) + vertices_of(beside, GroundPaint::PathB) > vertices_of(alone, GroundPaint::PathA) + vertices_of(alone, GroundPaint::PathB));
+    CHECK(vertices_of(&beside, GroundPaint::PathA) + vertices_of(&beside, GroundPaint::PathB) > vertices_of(&alone, GroundPaint::PathA) + vertices_of(&alone, GroundPaint::PathB));
 }

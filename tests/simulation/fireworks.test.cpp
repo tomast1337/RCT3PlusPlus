@@ -17,10 +17,10 @@ using namespace rct3::simulation;
 namespace
 {
     /// Fires `shots` from display 0 every tick until `g` stops to watch, for at most `seconds`; whether they did.
-    bool watch_shots(Sandbox& park, entt::entity g, const std::vector<ShowShot>& shots, f32 seconds = 60)
+    bool watch_shots(Sandbox* park, entt::entity g, std::vector<ShowShot> shots, f32 seconds = 60)
     {
-        auto& r = park.world().registry;
-        return park.run_until(
+        auto& r = park->world().registry;
+        return park->run_until(
             [&] {
                 r.ctx().insert_or_assign(FireworkShow { .playing = { 0 }, .shots = shots });
                 return r.all_of<FireworkWatcher>(g);
@@ -29,12 +29,12 @@ namespace
     }
 
     /// Keeps display 0 playing, firing nothing, for `ticks`.
-    void quiet(Sandbox& park, u32 ticks)
+    void quiet(Sandbox* park, u32 ticks)
     {
         for (u32 i = 0; i < ticks; ++i)
         {
-            park.world().registry.ctx().insert_or_assign(FireworkShow { .playing = { 0 } });
-            park.run(1);
+            park->world().registry.ctx().insert_or_assign(FireworkShow { .playing = { 0 } });
+            park->run(1);
         }
     }
 } // namespace
@@ -47,13 +47,13 @@ TEST_CASE("a shot near a guest now and then stops them to watch its display, fac
     auto& r = park.world().registry;
     park.run(1);
     const glm::vec3 launcher { 30, 0, 60 };
-    REQUIRE(watch_shots(park, g, { { .at = launcher } }));
+    REQUIRE(watch_shots(&park, g, { { .at = launcher } }));
     CHECK(r.all_of<Linger>(g));
     CHECK(r.get<FireworkWatcher>(g).display == 0);
     const glm::vec3 at = r.get<Pose>(g).position;
     const f32 heading = r.get<Pose>(g).heading.value;
     CHECK(std::sin(heading) * (launcher.z - at.z) - std::cos(heading) * (launcher.x - at.x) == doctest::Approx(0).epsilon(1e-3));
-    quiet(park, 50);
+    quiet(&park, 50);
     CHECK(r.all_of<FireworkWatcher>(g)); // Watching while the display goes on
 }
 
@@ -63,7 +63,7 @@ TEST_CASE("guests far from every shot walk on")
     park.path({ 0, 0 }, { 6, 0 });
     const entt::entity g = park.guest({ 3, 0 });
     park.run(1);
-    CHECK_FALSE(watch_shots(park, g, { { .at = { kShotReach.value * 2, 0, 0 } } }));
+    CHECK_FALSE(watch_shots(&park, g, { { .at = { kShotReach.value * 2, 0, 0 } } }));
 }
 
 TEST_CASE("a party stops together for a shot")
@@ -94,7 +94,7 @@ TEST_CASE("watchers think of what they saw most of as their display ends, and th
     const entt::entity g = park.guest({ 3, 0 });
     auto& r = park.world().registry;
     park.run(1);
-    REQUIRE(watch_shots(park, g, { { .at = { 30, 0, 60 }, .sight = ShowSight::WaterJet } }));
+    REQUIRE(watch_shots(&park, g, { { .at = { 30, 0, 60 }, .sight = ShowSight::WaterJet } }));
     // Two jets to each firework from here on, one beyond their reach not counted.
     r.ctx().insert_or_assign(FireworkShow { .playing = { 0 }, .shots = { { .at = { 30, 0, 60 }, .sight = ShowSight::WaterJet }, { .at = { 30, 0, 50 }, .sight = ShowSight::WaterJet }, { .at = { 30, 0, 40 } }, { .at = { kShotReach.value * 3, 0, 0 }, .sight = ShowSight::Laser } } });
     park.run(1);
@@ -135,7 +135,7 @@ TEST_CASE("a display cut short leaves its watchers standing a few seconds, then 
     const entt::entity g = park.guest({ 3, 0 });
     auto& r = park.world().registry;
     park.run(1);
-    REQUIRE(watch_shots(park, g, { { .at = { 30, 0, 60 } } }));
+    REQUIRE(watch_shots(&park, g, { { .at = { 30, 0, 60 } } }));
     r.ctx().erase<FireworkShow>();
     park.run(ticks(kLetDownLeast.value) - 1);
     CHECK(r.all_of<FireworkWatcher, Linger>(g));

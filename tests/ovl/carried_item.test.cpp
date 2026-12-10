@@ -23,7 +23,7 @@ namespace
     const std::string kNames(kNameData, sizeof kNameData);
     const u32 kBase = (static_cast<u32>(sizeof kNameData) + 3) & ~3u;
 
-    u32 name_at(const std::string& needle)
+    u32 name_at(std::string needle)
     {
         const auto at = kNames.find(needle);
         REQUIRE(at != std::string::npos);
@@ -37,22 +37,22 @@ namespace
         return bytes_of_string(text);
     }
 
-    std::vector<std::byte> symbol(const std::string& full, u32 data)
+    std::vector<std::byte> symbol(std::string full, u32 data)
     {
         std::vector<std::byte> out;
-        append_u32(out, name_at(full));
-        append_u32(out, kBase + data);
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        append_u32(&out, name_at(full));
+        append_u32(&out, kBase + data);
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
-    std::vector<std::byte> reference(u32 location, const std::string& name)
+    std::vector<std::byte> reference(u32 location, std::string name)
     {
         std::vector<std::byte> out;
         for (auto v : { location, name_at(name), u32 { 0 }, u32 { 0 } })
-            append_u32(out, v);
+            append_u32(&out, v);
         return out;
     }
 
@@ -83,7 +83,7 @@ namespace
         {
             std::vector<std::byte> out;
             for (auto v : w)
-                append_u32(out, v);
+                append_u32(&out, v);
             return out;
         }
     };
@@ -137,7 +137,7 @@ namespace
         return concat({ reference(kBase + kSnack + 0x0c, "SnackName:txt"), reference(kBase + kSnack + 0x10, "SnackPlural:txt"), reference(kBase + kSnack + 0x14, "SnackIcon:gsi"), reference(kBase + kSnack + 0x18, "SnackShape:shs"), reference(kBase + kSnack + 0x24, "Wrapper:cid"), reference(kBase + kSnack + 0x74, "Tex:ftx"), reference(kBase + kSlots, "Sauce:ced"), reference(kBase + kSlots + 4, "Dip:ced"), reference(kBase + kExtras + 4, "SauceName:txt"), reference(kBase + kExtras + 8, "SauceIcon:gsi") });
     }
 
-    Overlay make(const std::vector<std::byte>& data, const std::vector<std::byte>& symbols, const std::vector<std::byte>& refs = references())
+    Overlay make(std::vector<std::byte> data, std::vector<std::byte> symbols, std::vector<std::byte> refs = references())
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { data }, { symbols, { }, refs } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());

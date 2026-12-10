@@ -38,9 +38,9 @@ namespace
             desktop.update({ at, down }, &keyboard_state, { .elapsed = units::Seconds { seconds } });
         }
 
-        void click(const Widget& w)
+        void click(const Widget* w)
         {
-            const Point p { (w.rect().x0 + w.rect().x1) / 2, (w.rect().y0 + w.rect().y1) / 2 };
+            const Point p { (w->rect().x0 + w->rect().x1) / 2, (w->rect().y0 + w->rect().y1) / 2 };
             frame(0, p, true);
             frame(0, p, false);
         }
@@ -62,7 +62,7 @@ TEST_CASE("the ride camera panel hides once the pointer is still, and comes back
     CHECK(f.panel->shown() == 1);
 
     // Pinned, it stays.
-    f.click(f.panel->pin());
+    f.click(&f.panel->pin());
     CHECK(f.panel->pinned());
     for (i32 i = 0; i < 10; ++i)
         f.frame(1);
@@ -77,7 +77,7 @@ TEST_CASE("the ride camera panel's buttons ask for steps, greyed out where there
     CHECK(f.panel->button(RideCameraAction::NextCamera).enabled);
     CHECK_FALSE(f.panel->button(RideCameraAction::NextTrain).enabled);
     CHECK(f.panel->button(RideCameraAction::NextTrain).tooltip == u"Nur ein Zug");
-    f.click(f.panel->button(RideCameraAction::NextCamera));
+    f.click(&f.panel->button(RideCameraAction::NextCamera));
     CHECK(f.panel->take_action() == RideCameraAction::NextCamera);
     CHECK_FALSE(f.panel->take_action());
     CHECK_FALSE(f.panel->button(RideCameraAction::ChangeType).enabled);
@@ -85,8 +85,8 @@ TEST_CASE("the ride camera panel's buttons ask for steps, greyed out where there
     CHECK(f.panel->button(RideCameraAction::NextTrain).tooltip == u"Nächster Zug");
     CHECK(f.panel->button(RideCameraAction::ChangeType).tooltip == u"Zur Heck-Kamera");
     CHECK(f.panel->button(RideCameraAction::ChangeType).icon == "RideCamGUI_Rear");
-    f.click(f.panel->button(RideCameraAction::ChangeType));
+    f.click(&f.panel->button(RideCameraAction::ChangeType));
     CHECK(f.panel->take_action() == RideCameraAction::ChangeType);
-    f.click(f.panel->button(RideCameraAction::Leave));
+    f.click(&f.panel->button(RideCameraAction::Leave));
     CHECK(f.panel->take_action() == RideCameraAction::Leave);
 }

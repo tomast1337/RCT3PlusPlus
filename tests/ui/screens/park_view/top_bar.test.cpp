@@ -31,9 +31,9 @@ namespace
             desktop.update({ });
         }
 
-        void click(const Widget& w)
+        void click(const Widget* w)
         {
-            const Point p { (w.rect().x0 + w.rect().x1) / 2, (w.rect().y0 + w.rect().y1) / 2 };
+            const Point p { (w->rect().x0 + w->rect().x1) / 2, (w->rect().y0 + w->rect().y1) / 2 };
             desktop.update({ p, true });
             desktop.update({ p, false });
         }
@@ -77,7 +77,7 @@ TEST_CASE("the speed buttons ask for a speed, and the bar shows the one it is gi
 {
     Fixture f;
     CHECK_FALSE(f.bar->take_speed());
-    f.click(f.bar->speed_button(3));
+    f.click(&f.bar->speed_button(3));
     CHECK(f.bar->take_speed() == simulation::GameSpeed { simulation::Speed::Fastest, false });
     CHECK_FALSE(f.bar->take_speed());
     CHECK(f.bar->speed_button(3).icon == "Top_SuperFastForward"); // not shown until given
@@ -89,7 +89,7 @@ TEST_CASE("the speed buttons ask for a speed, and the bar shows the one it is gi
     CHECK(f.bar->speed_button(1).icon == "Top_Play");
 
     // Pause keeps the speed it pauses.
-    f.click(f.bar->speed_button(0));
+    f.click(&f.bar->speed_button(0));
     CHECK(f.bar->take_speed() == simulation::GameSpeed { simulation::Speed::Fastest, true });
     v.speed.paused = true;
     f.bar->show(&v);
@@ -217,7 +217,7 @@ TEST_CASE("the day mode button opens the modes below it, and picking one asks fo
     f.desktop.update({ });
     CHECK_FALSE(f.bar->day_mode_choice(1).visible);
 
-    f.click(f.bar->day_mode_button());
+    f.click(&f.bar->day_mode_button());
     f.desktop.update({ });
     const Rect button = f.bar->day_mode_button().rect();
     const Rect day = f.bar->day_mode_choice(1).rect();
@@ -229,7 +229,7 @@ TEST_CASE("the day mode button opens the modes below it, and picking one asks fo
     CHECK(night.x0 >= both.x1 - 1);
     CHECK_FALSE(f.bar->take_day_mode());
 
-    f.click(f.bar->day_mode_choice(2));
+    f.click(&f.bar->day_mode_choice(2));
     CHECK(f.bar->take_day_mode() == simulation::DayMode::AlwaysNight);
     CHECK_FALSE(f.bar->take_day_mode());
     CHECK_FALSE(f.bar->day_mode_choice(2).visible);
@@ -238,17 +238,17 @@ TEST_CASE("the day mode button opens the modes below it, and picking one asks fo
 TEST_CASE("a double click on the money asks for the finances")
 {
     Fixture f;
-    f.click(f.bar->money());
+    f.click(&f.bar->money());
     CHECK_FALSE(f.bar->take_finances());
-    f.click(f.bar->money());
+    f.click(&f.bar->money());
     CHECK(f.bar->take_finances());
     CHECK_FALSE(f.bar->take_finances());
 
     // Two clicks far apart are two single clicks.
     f.desktop.update({ }, UpdateContext { .elapsed = units::Seconds { 1 } });
-    f.click(f.bar->money());
+    f.click(&f.bar->money());
     f.desktop.update({ }, UpdateContext { .elapsed = units::Seconds { 1 } });
-    f.click(f.bar->money());
+    f.click(&f.bar->money());
     CHECK_FALSE(f.bar->take_finances());
 }
 
@@ -257,11 +257,11 @@ TEST_CASE("the bar's last button turns the people's highlights on and off, off a
     Fixture f;
     CHECK_FALSE(f.bar->highlights());
     CHECK(f.bar->highlight_button().icon == "Guest_Group_Disabled");
-    f.click(f.bar->highlight_button());
+    f.click(&f.bar->highlight_button());
     f.desktop.update({ });
     CHECK(f.bar->highlights());
     CHECK(f.bar->highlight_button().icon == "Guest_Group");
-    f.click(f.bar->highlight_button());
+    f.click(&f.bar->highlight_button());
     f.desktop.update({ });
     CHECK_FALSE(f.bar->highlights());
 }
@@ -278,13 +278,13 @@ TEST_CASE("the escaped animals button may be pressed only while animals are loos
     f.bar->show(&park_bar_values);
     CHECK_FALSE(button.enabled);
     CHECK(button.tooltip == u"Ruhig");
-    f.click(button);
+    f.click(&button);
     CHECK_FALSE(button.take_click());
     const ParkBarValues park_bar_values_2 { .animals_loose = true };
     f.bar->show(&park_bar_values_2);
     CHECK(button.enabled);
     CHECK(button.tooltip == u"Los");
-    f.click(button);
+    f.click(&button);
     CHECK(button.take_click());
 }
 

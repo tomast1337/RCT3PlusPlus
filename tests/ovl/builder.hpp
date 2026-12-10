@@ -36,7 +36,7 @@ namespace rct3::test
         {
             raw(&v, 4);
         }
-        void str(const std::string& s)
+        void str(std::string s)
         {
             put_u16(static_cast<u16>(s.size()));
             raw(s.data(), s.size());
@@ -54,7 +54,7 @@ namespace rct3::test
         return out;
     }
 
-    inline std::vector<std::byte> bytes_of_string(const std::string& text)
+    inline std::vector<std::byte> bytes_of_string(std::string text)
     {
         std::vector<std::byte> out;
         for (char c : text)
@@ -62,16 +62,16 @@ namespace rct3::test
         return out;
     }
 
-    inline void append_u32(std::vector<std::byte>& out, u32 v)
+    inline void append_u32(std::vector<std::byte>* out, u32 v)
     {
         const auto* p = reinterpret_cast<const std::byte*>(&v);
-        out.insert(out.end(), p, p + 4);
+        out->insert(out->end(), p, p + 4);
     }
 
-    inline void append_u16(std::vector<std::byte>& out, u16 v)
+    inline void append_u16(std::vector<std::byte>* out, u16 v)
     {
         const auto* p = reinterpret_cast<const std::byte*>(&v);
-        out.insert(out.end(), p, p + 2);
+        out->insert(out->end(), p, p + 2);
     }
 
     /// A complete file of the given version with no external references and no loaders: definitions,
@@ -82,7 +82,7 @@ namespace rct3::test
 
     /// `streams` gives each data stream's relocation pairs. v4 always has one table (empty when not given),
     /// v5 has as many streams as there are tables, v1 has none.
-    inline std::vector<std::byte> build_file(u32 version, const BlockBytes& blocks, const std::vector<u32>& relocations, const std::vector<std::byte>& tail = { }, const StreamTables& streams = { })
+    inline std::vector<std::byte> build_file(u32 version, BlockBytes blocks, std::vector<u32> relocations, std::vector<std::byte> tail = { }, StreamTables streams = { })
     {
         Builder b;
         b.raw("FGRK", 4);

@@ -27,24 +27,24 @@ namespace
     std::vector<std::byte> wide_row(u32 name, u32 data, u16 is_pointer, u32 hash)
     {
         std::vector<std::byte> row;
-        append_u32(row, name);
-        append_u32(row, data);
-        append_u16(row, is_pointer);
-        append_u16(row, 0xFFFF);
-        append_u32(row, hash);
+        append_u32(&row, name);
+        append_u32(&row, data);
+        append_u16(&row, is_pointer);
+        append_u16(&row, 0xFFFF);
+        append_u32(&row, hash);
         return row;
     }
 
     std::vector<std::byte> narrow_row(u32 name, u32 data, u32 is_pointer)
     {
         std::vector<std::byte> row;
-        append_u32(row, name);
-        append_u32(row, data);
-        append_u32(row, is_pointer);
+        append_u32(&row, name);
+        append_u32(&row, data);
+        append_u32(&row, is_pointer);
         return row;
     }
 
-    std::vector<std::byte> concat(std::vector<std::byte> a, const std::vector<std::byte>& b)
+    std::vector<std::byte> concat(std::vector<std::byte> a, std::vector<std::byte> b)
     {
         a.insert(a.end(), b.begin(), b.end());
         return a;

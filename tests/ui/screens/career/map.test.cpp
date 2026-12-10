@@ -54,9 +54,9 @@ namespace
             const KeyboardState keyboard_state;
             desktop.update({ }, &keyboard_state, { units::Seconds { seconds }, nullptr });
         }
-        void hover(const Widget& w)
+        void hover(const Widget* w)
         {
-            const Rect r = w.rect();
+            const Rect r = w->rect();
             desktop.update({ { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 } });
         }
         void answer(bool yes)
@@ -143,12 +143,12 @@ TEST_CASE("the bottom strip names the picked scenario, the one under the pointer
     Fixture f;
     CHECK(f.map->help_title() == u"No. 2");
     CHECK(f.map->help_text() == u"Title B");
-    f.hover(f.map->scenario_button(4));
+    f.hover(&f.map->scenario_button(4));
     CHECK(f.map->help_title() == u"No. 5");
     CHECK(f.map->help_text() == u"Finish 1 more");
-    f.hover(f.map->scenario_button(6));
+    f.hover(&f.map->scenario_button(6));
     CHECK(f.map->help_text() == u"Tycoon everywhere");
-    f.hover(f.map->new_button());
+    f.hover(&f.map->new_button());
     CHECK(f.map->help_title() == u"Begin");
 }
 

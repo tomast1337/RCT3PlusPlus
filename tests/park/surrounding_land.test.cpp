@@ -30,9 +30,9 @@ namespace
         return g;
     }
 
-    save::model::TerrainCell& cell(save::model::TerrainGrid& g, i32 col, i32 row)
+    save::model::TerrainCell& cell(save::model::TerrainGrid* g, i32 col, i32 row)
     {
-        return g.cells[static_cast<usize>(row * g.width + col)];
+        return g->cells[static_cast<usize>(row * g->width + col)];
     }
 } // namespace
 
@@ -63,8 +63,8 @@ TEST_CASE("a hill at the edge rolls on and settles at the edge's mean height")
 {
     save::model::TerrainGrid g = flat(4, 4, 0);
     // Raise the corner at the middle of the first row's edge.
-    cell(g, 1, 0).corners[1] = 40;
-    cell(g, 2, 0).corners[0] = 40;
+    cell(&g, 1, 0).corners[1] = 40;
+    cell(&g, 2, 0).corners[0] = 40;
     const f32 level = edge_level(&g);
     CHECK(level == doctest::Approx(40.0f / 16));
     const TerrainMesh m = surrounding_land(&g);
@@ -80,7 +80,7 @@ TEST_CASE("a hill at the edge rolls on and settles at the edge's mean height")
 TEST_CASE("the edge shows the park's mix of surfaces")
 {
     save::model::TerrainGrid g = flat(4, 4, 0);
-    cell(g, 1, 0).surface = 7;
+    cell(&g, 1, 0).surface = 7;
     const TerrainMesh m = surrounding_land(&g);
     REQUIRE(m.batches.size() == 2);
     CHECK(m.batches[0].index == 1);
@@ -96,7 +96,7 @@ TEST_CASE("a stretch of paint at the edge goes on out to the horizon beside it, 
 {
     save::model::TerrainGrid g = flat(16, 16, 0);
     for (i32 col = 4; col < 12; ++col)
-        cell(g, col, 0).surface = 7;
+        cell(&g, col, 0).surface = 7;
     const TerrainMesh m = surrounding_land(&g);
     REQUIRE(m.batches.size() == 2);
     const usize points = m.vertices.size() / 2;
@@ -114,7 +114,7 @@ TEST_CASE("a stretch of paint at the edge goes on out to the horizon beside it, 
 TEST_CASE("the land at the edge is lit as the park's ground there")
 {
     save::model::TerrainGrid g = flat(3, 3, 0);
-    cell(g, 0, 0).corners = { 0, 4, 0, 4 }; // A slope rising along X
+    cell(&g, 0, 0).corners = { 0, 4, 0, 4 }; // A slope rising along X
     const TerrainMesh m = surrounding_land(&g);
     REQUIRE_FALSE(m.vertices.empty());
     const glm::vec3 lit = glm::normalize(m.vertices[0].normal);
@@ -156,7 +156,7 @@ TEST_CASE("land added to the ground follows it")
 TEST_CASE("the land's height is found between its points")
 {
     save::model::TerrainGrid g = flat(4, 4, 2);
-    cell(g, 0, 0).corners = { 6, 6, 6, 6 }; // The corner tile stands higher
+    cell(&g, 0, 0).corners = { 6, 6, 6, 6 }; // The corner tile stands higher
     const LandRings rings = land_rings(&g);
     REQUIRE(rings.points == 16);
     CHECK(rings.heights.size() == rings.points * rings.distances.size());

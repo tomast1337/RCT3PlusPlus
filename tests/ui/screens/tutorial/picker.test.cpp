@@ -39,14 +39,14 @@ namespace
         {
             desktop.update({ });
         }
-        void hover(const Widget& w)
+        void hover(const Widget* w)
         {
-            const Rect r = w.rect();
+            const Rect r = w->rect();
             desktop.update({ { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 } });
         }
-        void press(FrontButton& b)
+        void press(FrontButton* b)
         {
-            b.click();
+            b->click();
             tick();
         }
     };
@@ -72,10 +72,10 @@ TEST_CASE("the first tutorial is picked; a click picks another and start takes i
 {
     Fixture f;
     CHECK(f.menu->picked() == 0);
-    f.press(f.menu->button(2));
+    f.press(&f.menu->button(2));
     CHECK(f.menu->picked() == 2);
     CHECK_FALSE(f.menu->take_start());
-    f.press(f.menu->start_button());
+    f.press(&f.menu->start_button());
     CHECK(f.menu->take_start() == 2);
     CHECK_FALSE(f.menu->take_start());
 }
@@ -84,12 +84,12 @@ TEST_CASE("a tutorial whose park is missing cannot be picked or started")
 {
     Fixture f;
     f.menu->set_available(1, false);
-    f.press(f.menu->button(1));
+    f.press(&f.menu->button(1));
     CHECK(f.menu->picked() == 0);
     f.menu->set_available(0, false);
     f.tick();
     CHECK_FALSE(f.menu->start_button().enabled);
-    f.press(f.menu->start_button());
+    f.press(&f.menu->start_button());
     CHECK_FALSE(f.menu->take_start());
 }
 
@@ -97,11 +97,11 @@ TEST_CASE("the bottom strip names what the pointer is over")
 {
     Fixture f;
     CHECK_FALSE(f.menu->help());
-    f.hover(f.menu->button(1));
+    f.hover(&f.menu->button(1));
     REQUIRE(f.menu->help());
     CHECK((*f.menu->help())[0] == u"Building");
     CHECK((*f.menu->help())[1].empty());
-    f.hover(f.menu->start_button());
+    f.hover(&f.menu->start_button());
     REQUIRE(f.menu->help());
     CHECK((*f.menu->help())[0] == u"Go");
     CHECK((*f.menu->help())[1] == u"Begin it");

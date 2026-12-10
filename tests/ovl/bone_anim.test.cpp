@@ -28,18 +28,18 @@ namespace
     constexpr u32 kRotations = 84; // 3 keyframes * 16
     constexpr u32 kEnd = 132;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
     }
 
-    void real(std::vector<std::byte>& out, f32 v)
+    void real(std::vector<std::byte>* out, f32 v)
     {
         append_u32(out, std::bit_cast<u32>(v));
     }
 
-    void key(std::vector<std::byte>& out, f32 time, f32 x, f32 y, f32 z)
+    void key(std::vector<std::byte>* out, f32 time, f32 x, f32 y, f32 z)
     {
         for (f32 f : { time, x, y, z })
             real(out, f);
@@ -55,30 +55,30 @@ namespace
     std::vector<std::byte> symbol_row()
     {
         std::vector<std::byte> out;
-        words(out, { 0, kBase + kHeader });
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        words(&out, { 0, kBase + kHeader });
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
     std::vector<std::byte> structure(u32 bone_count = 2, u32 rotation_count = 3)
     {
         std::vector<std::byte> out;
-        words(out, { bone_count, kBase + kBones });
-        real(out, 2.0f);
-        words(out, { kNameArm, 2, kBase + kPositions, rotation_count, kBase + kRotations }); // bone 0
-        words(out, { kNameLeg, 0, 0, 0, 0 });                                                // bone 1: still
-        key(out, 0.0f, 1.0f, 2.0f, 3.0f);
-        key(out, 2.0f, 4.0f, 5.0f, 6.0f);
-        key(out, 0.0f, 0.1f, 0.2f, 0.3f);
-        key(out, 1.0f, 0.4f, 0.5f, 0.6f);
-        key(out, 2.0f, 0.7f, 0.8f, 0.9f);
+        words(&out, { bone_count, kBase + kBones });
+        real(&out, 2.0f);
+        words(&out, { kNameArm, 2, kBase + kPositions, rotation_count, kBase + kRotations }); // bone 0
+        words(&out, { kNameLeg, 0, 0, 0, 0 });                                                // bone 1: still
+        key(&out, 0.0f, 1.0f, 2.0f, 3.0f);
+        key(&out, 2.0f, 4.0f, 5.0f, 6.0f);
+        key(&out, 0.0f, 0.1f, 0.2f, 0.3f);
+        key(&out, 1.0f, 0.4f, 0.5f, 0.6f);
+        key(&out, 2.0f, 0.7f, 0.8f, 0.9f);
         REQUIRE(out.size() == kEnd);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block)
+    Overlay make(std::vector<std::byte> block)
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row() } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());

@@ -16,20 +16,20 @@ using namespace rct3::ovl;
 namespace
 {
 
-    void put(std::vector<std::byte>& out, const void* p, usize n)
+    void put(std::vector<std::byte>* out, const void* p, usize n)
     {
         const auto* b = static_cast<const std::byte*>(p);
-        out.insert(out.end(), b, b + n);
+        out->insert(out->end(), b, b + n);
     }
-    void put_f(std::vector<std::byte>& out, f32 v)
+    void put_f(std::vector<std::byte>* out, f32 v)
     {
         put(out, &v, 4);
     }
-    void put_u32(std::vector<std::byte>& out, u32 v)
+    void put_u32(std::vector<std::byte>* out, u32 v)
     {
         put(out, &v, 4);
     }
-    void put_u16(std::vector<std::byte>& out, u16 v)
+    void put_u16(std::vector<std::byte>* out, u16 v)
     {
         put(out, &v, 2);
     }
@@ -41,7 +41,7 @@ namespace
     };
 
     // Three vertices of a static shape vertex: position, normal, colour, u, v.
-    void shape_vertex(std::vector<std::byte>& out, std::array<f32, 3> p, std::array<f32, 3> n, f32 u, f32 v)
+    void shape_vertex(std::vector<std::byte>* out, std::array<f32, 3> p, std::array<f32, 3> n, f32 u, f32 v)
     {
         for (f32 f : p)
             put_f(out, f);
@@ -69,18 +69,18 @@ namespace
         u32 base = 0;
         for (const auto& f : faces)
         {
-            shape_vertex(d.vertices, f.a, f.n, 0.0f, 0.0f);
-            shape_vertex(d.vertices, f.b, f.n, 1.0f, 0.0f);
-            shape_vertex(d.vertices, f.c, f.n, 1.0f, 0.25f);
-            shape_vertex(d.vertices, f.e, f.n, 0.0f, 0.25f);
+            shape_vertex(&d.vertices, f.a, f.n, 0.0f, 0.0f);
+            shape_vertex(&d.vertices, f.b, f.n, 1.0f, 0.0f);
+            shape_vertex(&d.vertices, f.c, f.n, 1.0f, 0.25f);
+            shape_vertex(&d.vertices, f.e, f.n, 0.0f, 0.25f);
             for (u32 i : { 0u, 1u, 2u, 0u, 2u, 3u })
-                put_u32(d.indices, base + i);
+                put_u32(&d.indices, base + i);
             base += 4;
         }
         return d;
     }
 
-    ShapeMesh make_part(const ShapeData& d, std::string_view texture, u32 vertices, u32 indices)
+    ShapeMesh make_part(const ShapeData* d, std::string_view texture, u32 vertices, u32 indices)
     {
         ShapeMesh m;
         m.texture = texture;
@@ -90,12 +90,12 @@ namespace
         m.sides = 3;
         m.vertex_count = vertices;
         m.index_count = indices;
-        m.vertices = d.vertices;
-        m.indices = d.indices;
+        m.vertices = d->vertices;
+        m.indices = d->indices;
         return m;
     }
 
-    std::vector<std::string> lines_with(const std::string& text, std::string_view prefix)
+    std::vector<std::string> lines_with(std::string text, std::string_view prefix)
     {
         std::vector<std::string> out;
         std::istringstream in(text);
@@ -114,17 +114,17 @@ TEST_CASE("a static shape becomes one mesh with a part per source mesh")
     const ShapeData cube_data = cube();
     const ShapeData tri = [] {
         ShapeData d;
-        shape_vertex(d.vertices, { 0, 0, 0 }, { 0, 0, 1 }, 0, 0);
-        shape_vertex(d.vertices, { 1, 0, 0 }, { 0, 0, 1 }, 1, 0);
-        shape_vertex(d.vertices, { 0, 1, 0 }, { 0, 0, 1 }, 0, 1);
+        shape_vertex(&d.vertices, { 0, 0, 0 }, { 0, 0, 1 }, 0, 0);
+        shape_vertex(&d.vertices, { 1, 0, 0 }, { 0, 0, 1 }, 1, 0);
+        shape_vertex(&d.vertices, { 0, 1, 0 }, { 0, 0, 1 }, 0, 1);
         for (u32 i : { 0u, 1u, 2u })
-            put_u32(d.indices, i);
+            put_u32(&d.indices, i);
         return d;
     }();
 
     StaticShape shape;
-    shape.meshes.push_back(make_part(cube_data, "Brick", 24, 36));
-    shape.meshes.push_back(make_part(tri, "", 3, 3));
+    shape.meshes.push_back(make_part(&cube_data, "Brick", 24, 36));
+    shape.meshes.push_back(make_part(&tri, "", 3, 3));
 
     const Mesh mesh = mesh_from_static_shape(&shape);
     REQUIRE(mesh.positions.size() == 27);
@@ -153,7 +153,7 @@ TEST_CASE("cube geometry is consistent")
 {
     StaticShape shape;
     const ShapeData d = cube();
-    shape.meshes.push_back(make_part(d, "T", 24, 36));
+    shape.meshes.push_back(make_part(&d, "T", 24, 36));
     const Mesh mesh = mesh_from_static_shape(&shape);
     REQUIRE(mesh.indices.size() == 36);
     for (usize t = 0; t < 12; ++t)
@@ -173,15 +173,15 @@ TEST_CASE("cube geometry is consistent")
 TEST_CASE("malformed parts are made well formed")
 {
     ShapeData d;
-    shape_vertex(d.vertices, { 0, 0, 0 }, { 0, 1, 0 }, 0, 0);
-    shape_vertex(d.vertices, { 1, 0, 0 }, { 0, 1, 0 }, 0, 0);
-    shape_vertex(d.vertices, { 0, 0, 1 }, { 0, 1, 0 }, 0, 0);
+    shape_vertex(&d.vertices, { 0, 0, 0 }, { 0, 1, 0 }, 0, 0);
+    shape_vertex(&d.vertices, { 1, 0, 0 }, { 0, 1, 0 }, 0, 0);
+    shape_vertex(&d.vertices, { 0, 0, 1 }, { 0, 1, 0 }, 0, 0);
     // One good triangle, one with an index past the vertices, and two stray indices.
     for (u32 i : { 0u, 1u, 2u, 0u, 1u, 9u, 2u, 1u })
-        put_u32(d.indices, i);
+        put_u32(&d.indices, i);
 
     StaticShape shape;
-    shape.meshes.push_back(make_part(d, "T", 3, 8));
+    shape.meshes.push_back(make_part(&d, "T", 3, 8));
     const Mesh mesh = mesh_from_static_shape(&shape);
     CHECK(mesh.indices.size() == 3);
     CHECK(mesh.parts[0].index_count == 3);
@@ -204,21 +204,21 @@ TEST_CASE("bone shapes export their stored rest pose")
     for (const auto& p : pos)
     {
         for (f32 f : p)
-            put_f(vertices, f);
+            put_f(&vertices, f);
         for (f32 f : { 0.0f, 0.0f, 1.0f })
-            put_f(vertices, f); // normal
+            put_f(&vertices, f); // normal
         for (u8 b : { 0, 0, 0, 0 })
             vertices.push_back(static_cast<std::byte>(b)); // bones
         for (u8 b : { 255, 0, 0, 0 })
             vertices.push_back(static_cast<std::byte>(b)); // weights
         for (u8 b : { 255, 255, 255, 255 })
             vertices.push_back(static_cast<std::byte>(b)); // colour
-        put_f(vertices, p[0] / 4.0f);
-        put_f(vertices, 0.5f);
+        put_f(&vertices, p[0] / 4.0f);
+        put_f(&vertices, 0.5f);
     }
     std::vector<std::byte> indices;
     for (u16 i : { 0, 1, 2 })
-        put_u16(indices, i);
+        put_u16(&indices, i);
 
     BoneShape shape;
     BoneMesh m;
@@ -242,12 +242,12 @@ TEST_CASE("obj output converts handedness and texture origin")
 {
     StaticShape shape;
     ShapeData d;
-    shape_vertex(d.vertices, { 1, 2, 3 }, { 0, 0, 1 }, 0.25f, 0.25f);
-    shape_vertex(d.vertices, { 4, 5, 6 }, { 0, 0, 1 }, 0.5f, 0.25f);
-    shape_vertex(d.vertices, { 7, 8, 9 }, { 0, 0, 1 }, 0.5f, 1.0f);
+    shape_vertex(&d.vertices, { 1, 2, 3 }, { 0, 0, 1 }, 0.25f, 0.25f);
+    shape_vertex(&d.vertices, { 4, 5, 6 }, { 0, 0, 1 }, 0.5f, 0.25f);
+    shape_vertex(&d.vertices, { 7, 8, 9 }, { 0, 0, 1 }, 0.5f, 1.0f);
     for (u32 i : { 0u, 1u, 2u })
-        put_u32(d.indices, i);
-    shape.meshes.push_back(make_part(d, "Wall paper", 3, 3));
+        put_u32(&d.indices, i);
+    shape.meshes.push_back(make_part(&d, "Wall paper", 3, 3));
     const Mesh mesh = mesh_from_static_shape(&shape);
 
     const std::string obj = write_obj(&mesh, "shape.mtl");

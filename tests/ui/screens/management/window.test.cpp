@@ -44,10 +44,10 @@ namespace
         return page;
     }
 
-    std::vector<usize> shown_ids(const ManagementWindow& w)
+    std::vector<usize> shown_ids(const ManagementWindow* w)
     {
         std::vector<usize> out;
-        for (const TableRow& r : w.table()->rows)
+        for (const TableRow& r : w->table()->rows)
             out.push_back(r.id);
         return out;
     }
@@ -85,14 +85,14 @@ TEST_CASE("the page's own sort holds until the player picks a column, which then
     page.sort = 1;
     f.window->show_page(&page);
     f.desktop.layout({ 0, 0, 1024, 768 });
-    CHECK(shown_ids(*f.window) == std::vector<usize> { 30, 10, 20 });
+    CHECK(shown_ids(f.window) == std::vector<usize> { 30, 10, 20 });
 
     // Press the name heading: by name, lowest first.
     const Rect& r = f.window->table()->rect();
     f.click({ r.x0 + 10, r.y0 + 5 });
-    CHECK(shown_ids(*f.window) == std::vector<usize> { 10, 30, 20 });
+    CHECK(shown_ids(f.window) == std::vector<usize> { 10, 30, 20 });
     f.window->show_page(&page);
-    CHECK(shown_ids(*f.window) == std::vector<usize> { 10, 30, 20 });
+    CHECK(shown_ids(f.window) == std::vector<usize> { 10, 30, 20 });
 }
 
 TEST_CASE("the selection follows its row into a new page")

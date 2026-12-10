@@ -15,17 +15,17 @@ namespace fs = std::filesystem;
 
 namespace
 {
-    std::vector<f32> read_all(WmaStream& s)
+    std::vector<f32> read_all(WmaStream* s)
     {
         std::vector<f32> all;
-        std::vector<f32> chunk(1000 * s.channels());
+        std::vector<f32> chunk(1000 * s->channels());
         for (;;)
         {
-            const auto n = s.read(chunk);
+            const auto n = s->read(chunk);
             REQUIRE(n);
             if (*n == 0)
                 return all;
-            all.insert(all.end(), chunk.begin(), chunk.begin() + static_cast<std::ptrdiff_t>(*n * s.channels()));
+            all.insert(all.end(), chunk.begin(), chunk.begin() + static_cast<std::ptrdiff_t>(*n * s->channels()));
         }
     }
 } // namespace
@@ -38,7 +38,7 @@ TEST_CASE("a WMA file decodes to its sound")
     REQUIRE(s);
     CHECK(s->sample_rate() == 22050);
     CHECK(s->channels() == 2);
-    const auto all = read_all(*s);
+    const auto all = read_all(&*s);
     const usize frames = all.size() / 2;
     CHECK(frames >= 22050 / 5); // The encoder leaves out the last part frame
     CHECK(frames <= 22050 * 3 / 10);
@@ -60,7 +60,7 @@ TEST_CASE("a WMA file decodes to its sound")
     CHECK(peak < 0.2f);
 
     REQUIRE(s->rewind());
-    CHECK(read_all(*s) == all);
+    CHECK(read_all(&*s) == all);
 }
 
 TEST_CASE("a cut short WMA file plays what it has")
@@ -69,7 +69,7 @@ TEST_CASE("a cut short WMA file plays what it has")
     const fs::path& path = file.path;
     auto s = WmaStream::open(&path);
     REQUIRE(s);
-    const auto all = read_all(*s);
+    const auto all = read_all(&*s);
     CHECK_FALSE(all.empty());
     CHECK(all.size() / 2 < 22050 / 4);
 }

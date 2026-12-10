@@ -34,10 +34,10 @@ namespace
         return { k, shift, control };
     }
 
-    void type(EditBox& box, std::u16string_view text)
+    void type(EditBox* box, std::u16string_view text)
     {
         for (char16_t c : text)
-            box.on_key({ Key::Character, false, false, c });
+            box->on_key({ Key::Character, false, false, c });
     }
 } // namespace
 
@@ -45,10 +45,10 @@ TEST_CASE("typing goes in at the caret")
 {
     EditBox box("box", u"park");
     CHECK(box.caret() == 4);
-    type(box, u"s");
+    type(&box, u"s");
     CHECK(box.text == u"parks");
     box.set_caret(0);
-    type(box, u"my ");
+    type(&box, u"my ");
     CHECK(box.text == u"my parks");
     CHECK(box.caret() == 3);
     CHECK(box.take_change());
@@ -79,7 +79,7 @@ TEST_CASE("shift selects, and typing or deleting replaces the selection")
     CHECK(box.has_selection());
     CHECK(box.anchor() == 8);
     CHECK(box.caret() == 5);
-    type(box, u"two");
+    type(&box, u"two");
     CHECK(box.text == u"ride two");
 
     box.on_key({ Key::Shortcut, false, true, U'a' });
@@ -134,17 +134,17 @@ TEST_CASE("typing is limited by length, allowed characters and case")
 {
     EditBox box("box");
     box.max_length = 3;
-    type(box, u"abcd");
+    type(&box, u"abcd");
     CHECK(box.text == u"abc");
 
     EditBox digits("digits");
     digits.allowed = u"0123456789";
-    type(digits, u"1a2 3");
+    type(&digits, u"1a2 3");
     CHECK(digits.text == u"123");
 
     EditBox upper("upper");
     upper.upper_case = true;
-    type(upper, u"aZ1");
+    type(&upper, u"aZ1");
     CHECK(upper.text == u"AZ1");
 
     EditBox controls("controls");

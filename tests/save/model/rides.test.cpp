@@ -51,21 +51,21 @@ namespace
         {
             return put(&x, 4);
         }
-        Bytes& cat(const Bytes& o)
+        Bytes& cat(const Bytes* o)
         {
-            v.insert(v.end(), o.v.begin(), o.v.end());
+            v.insert(v.end(), o->v.begin(), o->v.end());
             return *this;
         }
-        Bytes& name(const std::string& s)
+        Bytes& name(std::string s)
         {
             put_u16(static_cast<u16>(s.size()));
             for (const char c : s)
                 put_u8(static_cast<u8>(c));
             return *this;
         }
-        Bytes& blob(const Bytes& payload)
+        Bytes& blob(const Bytes* payload)
         {
-            put_u32(static_cast<u32>(payload.v.size()));
+            put_u32(static_cast<u32>(payload->v.size()));
             return cat(payload);
         }
     };
@@ -132,36 +132,36 @@ namespace
         return structure(n, { attr_i32("COL0"), attr_i32("COL1"), attr_i32("COL2") });
     }
 
-    void write_attr(Bytes& b, const Attr& a)
+    void write_attr(Bytes* b, Attr a)
     {
-        b.name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
+        b->name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
         for (const auto& c : a.children)
             write_attr(b, c);
     }
 
     // Default bytes for an attribute nobody set: zeros, empty lists, empty strings.
-    void write_default(Bytes& b, const Attr& a)
+    void write_default(Bytes* b, Attr a)
     {
         if (a.size > 0)
         {
             for (u32 i = 0; i < a.size; ++i)
-                b.put_u8(0);
+                b->put_u8(0);
         }
         else if (a.type == "string")
         {
             Bytes p;
             p.put_u32(0xEFEFEFEFu);
-            b.blob(p);
+            b->blob(&p);
         }
         else if (a.type == "list" || a.type == "array")
         {
             Bytes p;
             p.put_u32(0);
-            b.blob(p);
+            b->blob(&p);
         }
         else
         {
-            b.put_u32(0);
+            b->put_u32(0);
         }
     }
 
@@ -171,59 +171,59 @@ namespace
         std::string cls;
         u64 id;
         std::map<std::string, Bytes> set;
-        Obj& i(const std::string& n, i32 x)
+        Obj& i(std::string n, i32 x)
         {
             set[n] = Bytes().put_u32(static_cast<u32>(x));
             return *this;
         }
-        Obj& u(const std::string& n, u32 x)
+        Obj& u(std::string n, u32 x)
         {
             set[n] = Bytes().put_u32(x);
             return *this;
         }
-        Obj& f(const std::string& n, f32 x)
+        Obj& f(std::string n, f32 x)
         {
             set[n] = Bytes().put_f32(x);
             return *this;
         }
-        Obj& b(const std::string& n, bool x)
+        Obj& b(std::string n, bool x)
         {
             set[n] = Bytes().put_u8(x ? 1 : 0);
             return *this;
         }
-        Obj& r(const std::string& n, u64 x)
+        Obj& r(std::string n, u64 x)
         {
             set[n] = Bytes().put_u64(x);
             return *this;
         }
-        Obj& s(const std::string& n, const std::u16string& x)
+        Obj& s(std::string n, std::u16string x)
         {
             Bytes p;
             p.put_u32(0xEFEFEFEFu);
             for (const auto c : x)
                 p.put_u16(c);
-            set[n] = Bytes().blob(p);
+            set[n] = Bytes().blob(&p);
             return *this;
         }
-        Obj& refs(const std::string& n, const std::vector<u64>& ids)
+        Obj& refs(std::string n, std::vector<u64> ids)
         {
             Bytes p;
             p.put_u32(static_cast<u32>(ids.size()));
             for (const auto x : ids)
                 p.put_u64(x);
-            set[n] = Bytes().blob(p);
+            set[n] = Bytes().blob(&p);
             return *this;
         }
-        Obj& ints(const std::string& n, const std::vector<i32>& xs)
+        Obj& ints(std::string n, std::vector<i32> xs)
         {
             Bytes p;
             p.put_u32(static_cast<u32>(xs.size()));
             for (const auto x : xs)
                 p.put_u32(static_cast<u32>(x));
-            set[n] = Bytes().blob(p);
+            set[n] = Bytes().blob(&p);
             return *this;
         }
-        Obj& raw(const std::string& n, Bytes x)
+        Obj& raw(std::string n, Bytes x)
         {
             set[n] = std::move(x);
             return *this;
@@ -243,18 +243,18 @@ namespace
         RideModel model;
     };
 
-    std::unique_ptr<World> build(const Schema& schema, const std::vector<Obj>& objects)
+    std::unique_ptr<World> build(const Schema* schema, std::vector<Obj> objects)
     {
         auto w = std::make_unique<World>();
         Bytes b;
         std::vector<std::string> order;
-        b.put_u32(static_cast<u32>(schema.classes.size()));
-        for (const auto& [name, attrs] : schema.classes)
+        b.put_u32(static_cast<u32>(schema->classes.size()));
+        for (const auto& [name, attrs] : schema->classes)
         {
             order.push_back(name);
             b.name(name).put_u32(static_cast<u32>(attrs.size()));
             for (const auto& a : attrs)
-                write_attr(b, a);
+                write_attr(&b, a);
         }
         b.put_u32(static_cast<u32>(objects.size()));
         for (const auto& o : objects)
@@ -266,13 +266,13 @@ namespace
                     ci = k;
             }
             b.put_u32(ci).put_u64(o.id);
-            for (const auto& a : schema.classes.at(o.cls))
+            for (const auto& a : schema->classes.at(o.cls))
             {
                 const auto it = o.set.find(a.name);
                 if (it != o.set.end())
-                    b.cat(it->second);
+                    b.cat(&it->second);
                 else
-                    write_default(b, a);
+                    write_default(&b, a);
             }
         }
         w->bytes = std::move(b.v);
@@ -372,7 +372,8 @@ namespace
 
 TEST_CASE("an open three piece track loads in travel order")
 {
-    const auto w = build(ride_schema(), basic_track(kStale, kStale));
+    const auto schema = ride_schema();
+    const auto w = build(&schema, basic_track(kStale, kStale));
     REQUIRE(w->model.rides.size() == 1);
     const auto& r = w->model.rides[0];
     CHECK(r.kind == RideKind::Tracked);
@@ -408,7 +409,8 @@ TEST_CASE("an open three piece track loads in travel order")
 TEST_CASE("a closed circuit is derived from the chain, not the stored flag")
 {
     auto objs = basic_track(kC, kA); // last links to first, first links back
-    const auto w = build(ride_schema(), objs);
+    const auto schema = ride_schema();
+    const auto w = build(&schema, objs);
     const auto& t = *w->model.rides[0].track;
     CHECK(t.circuit); // IsCircuit is stored false in the fixture
     CHECK(t.segments[0].closed);
@@ -417,7 +419,8 @@ TEST_CASE("a closed circuit is derived from the chain, not the stored flag")
 
 TEST_CASE("only one end linking back is not a circuit")
 {
-    const auto w = build(ride_schema(), basic_track(kStale, kA));
+    const auto schema = ride_schema();
+    const auto w = build(&schema, basic_track(kStale, kA));
     const auto& t = *w->model.rides[0].track;
     CHECK_FALSE(t.circuit);
     CHECK(w->model.diagnostics.open_ends_with_live_link == 1);
@@ -432,7 +435,8 @@ TEST_CASE("a cycle in the next chain terminates and marks the track truncated")
         if (o.cls == "TrackSegment")
             o.r("LastPiece", 777);
     }
-    const auto w = build(ride_schema(), objs);
+    const auto schema = ride_schema();
+    const auto w = build(&schema, objs);
     const auto& t = *w->model.rides[0].track;
     CHECK(t.pieces.size() == 3);
     CHECK(t.truncated);
@@ -450,7 +454,8 @@ TEST_CASE("a self linking piece does not loop forever")
         if (o.cls == "TrackSegment")
             o.r("LastPiece", 777);
     }
-    const auto w = build(ride_schema(), objs);
+    const auto schema = ride_schema();
+    const auto w = build(&schema, objs);
     const auto& t = *w->model.rides[0].track;
     CHECK(t.pieces.size() == 1);
     CHECK(t.truncated);
@@ -461,7 +466,8 @@ TEST_CASE("pieces no track reaches are counted as orphans")
     auto objs = basic_track(kStale, kStale);
     objs.push_back(piece(40, u"Lost:tks", kStale, kStale, 1, 0));
     objs.back().r("Segment", kStale);
-    const auto w = build(ride_schema(), objs);
+    const auto schema = ride_schema();
+    const auto w = build(&schema, objs);
     CHECK(w->model.orphan_pieces == 1);
     CHECK(w->model.rides[0].track->pieces.size() == 3);
 }
@@ -472,7 +478,7 @@ TEST_CASE("missing attributes take defaults")
     s.classes["TrackedRideInstance"] = { str("Name") };
     Obj r { "TrackedRideInstance", 5, { } };
     r.s("Name", u"Bare");
-    const auto w = build(s, { r });
+    const auto w = build(&s, { r });
     REQUIRE(w->model.rides.size() == 1);
     const auto& ride = w->model.rides[0];
     CHECK(ride.base.name == "Bare");
@@ -501,9 +507,12 @@ TEST_CASE("uninitialised fill is masked or defaulted")
         return b;
     };
     Bytes testing;
-    testing.cat(results(std::bit_cast<f32>(0xCCCCCCCCu), 0x6EF300u)).cat(results(12.5f, 0x6EF301u));
+    const auto bytes_3 = results(12.5f, 0x6EF301u);
+    const auto bytes_2 = results(std::bit_cast<f32>(0xCCCCCCCCu), 0x6EF300u);
+    testing.cat(&bytes_2).cat(&bytes_3);
     r.raw("TrackedRideStats", testing);
-    const auto w = build(ride_schema(), { r });
+    const auto schema = ride_schema();
+    const auto w = build(&schema, { r });
     const auto& ride = w->model.rides[0];
     CHECK_FALSE(ride.assessment.valid);
     CHECK(ride.assessment.excitement == 0);
@@ -522,7 +531,8 @@ TEST_CASE("stale references load as none")
     objs[0].r("Track", kStale);
     objs[0].refs("Trains", { kStale, 0 });
     objs[0].refs("BlockSections", { kStale, kStale });
-    const auto w = build(ride_schema(), objs);
+    const auto schema = ride_schema();
+    const auto w = build(&schema, objs);
     const auto& r = w->model.rides[0];
     CHECK(r.track_id == 0);
     CHECK_FALSE(r.track.has_value());
@@ -555,7 +565,8 @@ TEST_CASE("trains and cars keep their stored indices and unknown states")
     objs.push_back(car(62, 50, 2, 3, 2));
     objs.push_back(car(63, 51, 0, 1, 0));
     objs.back().i("CrashState", 3);
-    const auto w = build(ride_schema(), objs);
+    const auto schema = ride_schema();
+    const auto w = build(&schema, objs);
     const auto& r = w->model.rides[0];
     REQUIRE(r.trains.size() == 2);
     CHECK(static_cast<i32>(r.trains[0].state) == 69); // An unnamed number survives
@@ -590,7 +601,8 @@ TEST_CASE("index and count mismatches are reported, not fatal")
     objs.push_back(t0);
     objs.push_back(c0);
     objs.push_back(c1);
-    const auto w = build(ride_schema(), objs);
+    const auto schema = ride_schema();
+    const auto w = build(&schema, objs);
     const auto& d = w->model.diagnostics;
     CHECK(d.train_index_mismatch == 1);
     CHECK(d.train_back_link_mismatch == 1);
@@ -609,7 +621,8 @@ TEST_CASE("an object listed many times is attached once")
     c0.r("RideTrainInstance", 50);
     objs.push_back(t0);
     objs.push_back(c0);
-    const auto w = build(ride_schema(), objs);
+    const auto schema = ride_schema();
+    const auto w = build(&schema, objs);
     CHECK(w->model.rides[0].trains.size() == 1);
     CHECK(w->model.rides[0].trains[0].cars.size() == 1);
     CHECK(w->model.diagnostics.duplicate_refs == 199 + 99);
@@ -620,10 +633,11 @@ TEST_CASE("hostile list counts leave the lists empty")
     Obj r { "TrackedRideInstance", 5, { } };
     Bytes huge;
     huge.put_u32(0x7FFFFFFFu).put_u64(1); // claims two billion entries in eight bytes of data
-    r.raw("Trains", Bytes().blob(huge));
-    r.raw("RideSeats", Bytes().blob(huge));
-    r.raw("m_downTimeCounters", Bytes().blob(huge));
-    const auto w = build(ride_schema(), { r });
+    r.raw("Trains", Bytes().blob(&huge));
+    r.raw("RideSeats", Bytes().blob(&huge));
+    r.raw("m_downTimeCounters", Bytes().blob(&huge));
+    const auto schema = ride_schema();
+    const auto w = build(&schema, { r });
     REQUIRE(w->model.rides.size() == 1);
     CHECK(w->model.rides[0].trains.empty());
     CHECK(w->model.rides[0].seats.empty());
@@ -639,9 +653,11 @@ TEST_CASE("stations resolve through the holder object and count queue tiles")
         return b;
     };
     Bytes list;
-    list.put_u32(2).cat(station(80, 71)).cat(station(kStale, 72));
+    const auto bytes_2 = station(kStale, 72);
+    const auto bytes = station(80, 71);
+    list.put_u32(2).cat(&bytes).cat(&bytes_2);
     Obj holder { "RideStations", 70, { } };
-    holder.raw("RideStations", Bytes().blob(list));
+    holder.raw("RideStations", Bytes().blob(&list));
     Obj entrance { "TrackedRideInstance", 80, { } }; // any live object works as the placement target
     Obj q1 { "QueueLine", 71, { } };
     q1.i("QueueSize", 2).r("RideInstance", kRide).i("StationIndex", 0);
@@ -660,7 +676,8 @@ TEST_CASE("stations resolve through the holder object and count queue tiles")
     objs.push_back(q1);
     objs.push_back(q2);
     objs.push_back(t3);
-    const auto w = build(ride_schema(), objs);
+    const auto schema = ride_schema();
+    const auto w = build(&schema, objs);
     const auto& r = w->model.rides[0];
     REQUIRE(r.stations.size() == 2);
     CHECK(r.stations[0].entrance == 80);
@@ -690,7 +707,8 @@ TEST_CASE("station platforms attach to their pieces")
     at.put_u32(11).put_u32(7).put_u32(0).put_u32(1).put_u32(0);
     pl.raw("SceneryItemDataField", at);
     objs.push_back(pl);
-    const auto w = build(ride_schema(), objs);
+    const auto schema = ride_schema();
+    const auto w = build(&schema, objs);
     const auto& t = *w->model.rides[0].track;
     REQUIRE(t.pieces[1].platform.has_value());
     CHECK(t.pieces[1].platform->flags == 5);
@@ -705,7 +723,8 @@ TEST_CASE("downtime windows give a percentage")
     r.ints("m_downTimeCounters", { 0, 20, 20, 20, 7, 0, 0, 99 });
     r.f("m_reliability", 62.5f);
     r.i("m_breakdownType", 3).i("FixedSpeed", 0); // FixedSpeed is a float field here; integer bytes read as tiny
-    const auto w = build(ride_schema(), { r });
+    const auto schema = ride_schema();
+    const auto w = build(&schema, { r });
     const auto& b = w->model.rides[0].breakdown;
     CHECK(b.downtime_windows[7] == 20); // clamped
     CHECK(b.downtime_percent() == doctest::Approx((20 + 20 + 20 + 7 + 20) * 100.0 / 160.0));
@@ -718,7 +737,8 @@ TEST_CASE("a ride's time since its inspection is the longer of its seconds and i
     const auto since = [](f32 seconds, i32 minutes) {
         Obj r { "TrackedRideInstance", 5, { } };
         r.f("TimeSinceLastInspection", seconds).i("m_minutesSinceLastInspection", minutes);
-        return build(ride_schema(), { r })->model.rides[0].base.time_since_inspection;
+        const auto schema = ride_schema();
+        return build(&schema, { r })->model.rides[0].base.time_since_inspection;
     };
     CHECK(since(130.5f, 2)->value == doctest::Approx(130.5f)); // The two agree to the minute
     CHECK(since(0, 27)->value == doctest::Approx(27 * 60));    // Seconds set back, the minutes not
@@ -738,7 +758,8 @@ TEST_CASE("stalls load items and extras with prices in hundredths")
     Obj e1 { "ShopExtraInstance", 303, { } };
     e1.i("Setting", 2).r("CIDEntry", 310);
     Obj placement { "TrackedRideInstance", 310, { } }; // any live object
-    const auto w = build(ride_schema(), { stall, i1, i2, e1, placement });
+    const auto schema = ride_schema();
+    const auto w = build(&schema, { stall, i1, i2, e1, placement });
     REQUIRE(w->model.stalls.size() == 1);
     const auto& s = w->model.stalls[0];
     CHECK(s.base.name == "Shop");
@@ -773,7 +794,7 @@ TEST_CASE("a custom stall keeps the kind it sells as; an unset one has none and 
     kind.s("SYMBOLNAME", u"KiteStall").s("OVERLAYFILENAME", u"Style\\Themed\\Sky\\style");
     Obj unset { "StallInstance", 420, { } };
     unset.s("StallSymbolName", u"PlainFront:sta").i("State", 0).r("ApparentStallAIDEntry", kStale);
-    const auto w = build(schema, { set, item, kind, unset });
+    const auto w = build(&schema, { set, item, kind, unset });
     REQUIRE(w->model.stalls.size() == 2);
     const Stall& a = w->model.stalls[0];
     CHECK(a.sells_as == "KiteStall:sta");
@@ -791,7 +812,7 @@ TEST_CASE("a save without any rides loads an empty model")
 {
     Schema s;
     s.classes["Other"] = { attr_i32("x") };
-    const auto w = build(s, { Obj { "Other", 1, { } } });
+    const auto w = build(&s, { Obj { "Other", 1, { } } });
     CHECK(w->model.rides.empty());
     CHECK(w->model.stalls.empty());
 }
@@ -814,10 +835,10 @@ TEST_CASE("placement records give where an attraction's parts stand, fence entri
     ride.r("Scenery", 30).r("Fence", 40).r("OverrideFence", kStale).s("RideMusicSelection", u"Tea Party.wma");
     Bytes list;
     list.put_u32(1).put_u64(31).put_u64(kStale);
-    ride.raw("RideStations", Bytes().blob(list));
+    ride.raw("RideStations", Bytes().blob(&list));
     Obj fence { "SIDDatabaseEntry", 40, { } };
     fence.s("SYMBOLNAME", u"Picket:sid").s("OVERLAYFILENAME", u"Fences\\Picket");
-    const auto w = build(s, { ride, placement(30, 50, 12, 9, 3, 1), placement(31, 51, 17, 10, -2, 6), Obj { "SceneryItem", 50, { } }, Obj { "SceneryItem", 51, { } }, fence });
+    const auto w = build(&s, { ride, placement(30, 50, 12, 9, 3, 1), placement(31, 51, 17, 10, -2, 6), Obj { "SceneryItem", 50, { } }, Obj { "SceneryItem", 51, { } }, fence });
 
     REQUIRE(w->model.rides.size() == 1);
     const Ride& r = w->model.rides[0];
@@ -855,7 +876,7 @@ TEST_CASE("a show ride's show loads its known tricks and the order they are put 
     spin.s("Name", u"PonyShowSpin").f("Duration", -3).b("IsHidden", true);
     Obj empty { "ShowController", 11, { } };
     empty.r("Ride", 4);
-    const auto w = build(s, { show, idle, hop, spin, empty });
+    const auto w = build(&s, { show, idle, hop, spin, empty });
     const auto shows = load_shows(&w->file, &*w->index);
     REQUIRE(shows);
     REQUIRE(shows->size() == 1); // One that knows no tricks is left out

@@ -23,7 +23,7 @@ namespace
     const std::string kNames(kNameData, sizeof kNameData);            // includes the final terminator
     const u32 kBase = (static_cast<u32>(sizeof kNameData) + 3) & ~3u; // padded for the builder
 
-    u32 name_at(const std::string& needle)
+    u32 name_at(std::string needle)
     {
         const auto at = kNames.find(needle);
         REQUIRE(at != std::string::npos);
@@ -71,19 +71,19 @@ namespace
     std::vector<std::byte> symbol_row()
     {
         std::vector<std::byte> out;
-        append_u32(out, 0);
-        append_u32(out, kBase + kItem);
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        append_u32(&out, 0);
+        append_u32(&out, kBase + kItem);
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
-    std::vector<std::byte> reference_row(u32 location, const std::string& name)
+    std::vector<std::byte> reference_row(u32 location, std::string name)
     {
         std::vector<std::byte> out;
         for (auto v : { location, name_at(name), u32 { 0 }, u32 { 0 } })
-            append_u32(out, v);
+            append_u32(&out, v);
         return out;
     }
 
@@ -182,12 +182,12 @@ namespace
 
         std::vector<std::byte> out;
         for (auto v : w.w)
-            append_u32(out, v);
+            append_u32(&out, v);
         REQUIRE(out.size() == kEnd);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block, const std::vector<std::byte>& refs = all_references(), const std::vector<u32>& relocations = { })
+    Overlay make(std::vector<std::byte> block, std::vector<std::byte> refs = all_references(), std::vector<u32> relocations = { })
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row(), { }, refs } }, relocations), std::nullopt);
         REQUIRE(overlay.has_value());
@@ -321,10 +321,10 @@ TEST_CASE("scenery items in the compact form")
     w.set(0x48, name_at("Path"));
     std::vector<std::byte> block;
     for (auto v : w.w)
-        append_u32(block, v);
+        append_u32(&block, v);
     for (auto v : { u32 { 1 }, u32 { 0 }, u32 { 2 }, u32 { 0 }, u32 { 0 } })
-        append_u32(block, v);
-    append_u32(block, 0); // the visual slot
+        append_u32(&block, v);
+    append_u32(&block, 0); // the visual slot
 
     const auto refs = concat({ reference_row(kBase + 164 + 20, "V0:svd"), reference_row(kBase + 0x5c, "NameT:txt"), reference_row(kBase + 0x40, "Icon:gsi") });
     const auto overlay = make(block, refs);
@@ -411,7 +411,7 @@ TEST_CASE("scenery item edge cases")
             block[kSquares + 20 + 12 + i] = static_cast<std::byte>((at >> (8 * i)) & 0xFF);
         block[kSquares + 20 + 16] = std::byte { 2 };
         std::vector<std::byte> unique;
-        append_u32(unique, 6);
+        append_u32(&unique, 6);
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row(), { }, refs } }, { }), build_file(5, { { unique } }, { }));
         REQUIRE(overlay.has_value());
         const auto items = read_scenery_items(&*overlay, &overlay->common());

@@ -14,9 +14,9 @@ using namespace rct3::simulation;
 
 namespace
 {
-    usize vomit(Sandbox& park)
+    usize vomit(Sandbox* park)
     {
-        auto& r = park.world().registry;
+        auto& r = park->world().registry;
         return static_cast<usize>(std::ranges::count_if(r.view<Litter>(), [&](entt::entity e) { return r.get<Litter>(e).vomit; }));
     }
 } // namespace
@@ -65,7 +65,7 @@ TEST_CASE("guests sick from a ride are sick by its exit, the mess upsets others 
     }
     r.get<CycleRide>(ride).phase = RidePhase::Stopping; // Done the moment it steps
     park.run(1);
-    CHECK(vomit(park) > 0);
+    CHECK(vomit(&park) > 0);
     CHECK(std::ranges::all_of(r.view<Litter>(), [&](entt::entity e) { return r.get<Litter>(e).node == *park.world().paths.find({ 3, 0, 0 }); }));
     // A guest standing in it feels queasier.
     const auto passer = park.guest({ 3, 0 });
@@ -75,7 +75,7 @@ TEST_CASE("guests sick from a ride are sick by its exit, the mess upsets others 
     park.run(1);
     CHECK(r.get<Mood>(passer).nausea.value > before);
     park.staff(StaffRole::Handyman, { 0, 0 });
-    CHECK(park.run_until([&] { return vomit(park) == 0; }, 300));
+    CHECK(park.run_until([&] { return vomit(&park) == 0; }, 300));
 }
 
 TEST_CASE("a sick guest sits down on a bench and settles before riding again")

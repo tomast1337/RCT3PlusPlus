@@ -34,9 +34,9 @@ namespace
             desktop.update({ });
         }
 
-        void press(const Widget& w)
+        void press(const Widget* w)
         {
-            const Rect r = w.rect();
+            const Rect r = w->rect();
             const Point p { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 };
             desktop.update({ p, true });
             desktop.update({ p, false });
@@ -86,7 +86,7 @@ TEST_CASE("all buttons fit on a narrow screen")
 TEST_CASE("a press of a button without a menu is reported once, and the leave button follows the career")
 {
     Fixture f(1000, 800);
-    f.press(f.row->button(ParkTool::Map));
+    f.press(&f.row->button(ParkTool::Map));
     CHECK(f.row->take_pressed() == ParkTool::Map);
     CHECK_FALSE(f.row->take_pressed());
     CHECK_FALSE(f.row->open_menu());
@@ -102,7 +102,7 @@ TEST_CASE("a tool's menu opens in a row above its button, one at a time, and clo
 {
     Fixture f(1000, 800);
     CHECK_FALSE(f.row->item(ToolItem::Coasters).visible);
-    f.press(f.row->button(ParkTool::Rides));
+    f.press(&f.row->button(ParkTool::Rides));
     CHECK(f.row->open_menu() == ParkTool::Rides);
     CHECK_FALSE(f.row->take_pressed()); // Opening a menu is not a press for the owner
     const Rect button = f.row->button(ParkTool::Rides).rect();
@@ -113,11 +113,11 @@ TEST_CASE("a tool's menu opens in a row above its button, one at a time, and clo
     CHECK(last.x0 - first.x0 == tool_row::kItemStep * 11);
     CHECK((first.x0 + last.x1) / 2 == doctest::Approx((button.x0 + button.x1) / 2).epsilon(0.02));
 
-    f.press(f.row->button(ParkTool::View));
+    f.press(&f.row->button(ParkTool::View));
     CHECK(f.row->open_menu() == ParkTool::View);
     CHECK_FALSE(f.row->item(ToolItem::Coasters).visible);
     CHECK(f.row->item(ToolItem::Grid).visible);
-    f.press(f.row->button(ParkTool::View));
+    f.press(&f.row->button(ParkTool::View));
     CHECK_FALSE(f.row->open_menu());
     CHECK_FALSE(f.row->item(ToolItem::Grid).visible);
 }
@@ -125,13 +125,13 @@ TEST_CASE("a tool's menu opens in a row above its button, one at a time, and clo
 TEST_CASE("a menu stays on the screen, and one too wide for it goes on in another row above")
 {
     Fixture f(1000, 800);
-    f.press(f.row->button(ParkTool::Delete));
+    f.press(&f.row->button(ParkTool::Delete));
     CHECK(f.row->item(ToolItem::DeleteOne).rect().x0 >= tool_row::kMargin);
-    f.press(f.row->button(ParkTool::View));
+    f.press(&f.row->button(ParkTool::View));
     CHECK(f.row->item(ToolItem::Grid).rect().x1 <= 1000 - tool_row::kMargin);
 
     Fixture narrow(320, 600);
-    narrow.press(narrow.row->button(ParkTool::Rides));
+    narrow.press(&narrow.row->button(ParkTool::Rides));
     const Rect first = narrow.row->item(tool_menu(ParkTool::Rides).front().item).rect();
     const Rect last = narrow.row->item(ToolItem::Coasters).rect();
     CHECK(last.y1 < first.y0);
@@ -142,10 +142,10 @@ TEST_CASE("a menu stays on the screen, and one too wide for it goes on in anothe
 TEST_CASE("picking an item reports it and leaves the menu open; switches turn over and change their icon")
 {
     Fixture f(1000, 800);
-    f.press(f.row->button(ParkTool::View));
+    f.press(&f.row->button(ParkTool::View));
     CHECK(f.row->switched_on(ToolItem::People));
     const std::string shown = f.row->item(ToolItem::People).icon;
-    f.press(f.row->item(ToolItem::People));
+    f.press(&f.row->item(ToolItem::People));
     CHECK(f.row->take_item() == ToolItem::People);
     CHECK_FALSE(f.row->take_item());
     CHECK(f.row->open_menu() == ParkTool::View);
@@ -156,7 +156,7 @@ TEST_CASE("picking an item reports it and leaves the menu open; switches turn ov
 
     // An item that cannot be used yet is not reported.
     f.row->set_available(ToolItem::Grid, false);
-    f.press(f.row->item(ToolItem::Grid));
+    f.press(&f.row->item(ToolItem::Grid));
     CHECK_FALSE(f.row->take_item());
 }
 
@@ -190,20 +190,20 @@ TEST_CASE("each tool holds its button and its menu's items, named by their icons
 TEST_CASE("an item with a smaller menu opens it a step above itself instead of being picked, and closes it again")
 {
     Fixture f(1000, 800);
-    f.press(f.row->button(ParkTool::Scenery));
+    f.press(&f.row->button(ParkTool::Scenery));
     const Button& grab = f.row->item(ToolItem::StructureGrab);
     CHECK_FALSE(grab.visible);
-    f.press(f.row->item(ToolItem::SavedStructures));
+    f.press(&f.row->item(ToolItem::SavedStructures));
     CHECK_FALSE(f.row->take_item());
     CHECK(grab.visible);
     CHECK(f.row->item(ToolItem::StructureList).visible);
     CHECK(grab.rect().y1 == doctest::Approx(f.row->item(ToolItem::SavedStructures).rect().y1 - tool_row::kItemStep));
-    f.press(grab);
+    f.press(&grab);
     CHECK(f.row->take_item() == ToolItem::StructureGrab);
     CHECK(rct3::core::as_pointer(f.desktop.root().find("tools/Scenery/SavedSelection_Grab")) == &grab);
-    f.press(f.row->item(ToolItem::SavedStructures));
+    f.press(&f.row->item(ToolItem::SavedStructures));
     CHECK_FALSE(grab.visible);
-    f.press(f.row->item(ToolItem::SavedStructures));
-    f.press(f.row->button(ParkTool::Scenery));
+    f.press(&f.row->item(ToolItem::SavedStructures));
+    f.press(&f.row->button(ParkTool::Scenery));
     CHECK_FALSE(grab.visible); // Closing the menu closes the smaller one too
 }

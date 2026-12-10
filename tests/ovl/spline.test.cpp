@@ -22,18 +22,18 @@ namespace
     constexpr u32 kNodes = 32; // 3 * 36
     constexpr u32 kLengths = 140;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
     }
 
-    void real(std::vector<std::byte>& out, f32 v)
+    void real(std::vector<std::byte>* out, f32 v)
     {
         append_u32(out, std::bit_cast<u32>(v));
     }
 
-    void node(std::vector<std::byte>& out, f32 x, f32 y, f32 z, f32 in, f32 out_t)
+    void node(std::vector<std::byte>* out, f32 x, f32 y, f32 z, f32 in, f32 out_t)
     {
         for (f32 f : { x, y, z, in, 0.0f, 0.0f, out_t, 0.0f, 0.0f })
             real(out, f);
@@ -49,33 +49,33 @@ namespace
     std::vector<std::byte> symbol_row()
     {
         std::vector<std::byte> out;
-        words(out, { 0, kBase + kHeader });
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        words(&out, { 0, kBase + kHeader });
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
     std::vector<std::byte> structure(u32 count = 3, u32 closed = 0)
     {
         std::vector<std::byte> out;
-        words(out, { count, kBase + kNodes, closed });
-        real(out, 5.0f);
-        real(out, 0.2f);
-        words(out, { kBase + kLengths, 0 });
-        real(out, 3.0f);
-        node(out, 0, 1, 0, 0, 1);
-        node(out, 2, 2, 0, -1, 1);
-        node(out, 5, 3, 0, -1, 0);
+        words(&out, { count, kBase + kNodes, closed });
+        real(&out, 5.0f);
+        real(&out, 0.2f);
+        words(&out, { kBase + kLengths, 0 });
+        real(&out, 3.0f);
+        node(&out, 0, 1, 0, 0, 1);
+        node(&out, 2, 2, 0, -1, 1);
+        node(&out, 5, 3, 0, -1, 0);
         REQUIRE(out.size() == kLengths);
-        real(out, 2.0f);
-        real(out, 3.0f);
+        real(&out, 2.0f);
+        real(&out, 3.0f);
         if (closed)
-            real(out, 4.0f);
+            real(&out, 4.0f);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block)
+    Overlay make(std::vector<std::byte> block)
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row() } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());

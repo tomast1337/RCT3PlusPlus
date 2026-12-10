@@ -28,10 +28,10 @@ namespace
         }
     };
 
-    const prof::ScopeStats* find(const std::vector<prof::ScopeStats>& all, const std::string& name)
+    const prof::ScopeStats* find(const std::vector<prof::ScopeStats>* all, const std::string* name)
     {
-        const auto it = std::ranges::find(all, name, &prof::ScopeStats::name);
-        return it == all.end() ? nullptr : &*it;
+        const auto it = std::ranges::find(*all, *name, &prof::ScopeStats::name);
+        return it == all->end() ? nullptr : &*it;
     }
 
 } // namespace
@@ -44,8 +44,10 @@ TEST_CASE("profiler: nested lambda sections build slash separated paths")
 
     const auto all = prof::stats();
     REQUIRE(all.size() == 2);
-    CHECK(find(all, "[Test] Render") != nullptr);
-    const auto* entities = find(all, "[Test] Render/Entities");
+    const auto text = std::string("[Test] Render");
+    CHECK(find(&all, &text) != nullptr);
+    const auto text_2 = std::string("[Test] Render/Entities");
+    const auto* entities = find(&all, &text_2);
     REQUIRE(entities != nullptr);
     CHECK(entities->last >= 0.0);
 }
@@ -57,9 +59,12 @@ TEST_CASE("profiler: scope ends when the body throws")
     // The stack unwound, so the next section is a root again.
     prof::section("After", [] { });
     const auto all = prof::stats();
-    CHECK(find(all, "[Test] Load") != nullptr);
-    CHECK(find(all, "[Test] After") != nullptr);
-    CHECK(find(all, "[Test] Load/After") == nullptr);
+    const auto text = std::string("[Test] Load");
+    CHECK(find(&all, &text) != nullptr);
+    const auto text_2 = std::string("[Test] After");
+    CHECK(find(&all, &text_2) != nullptr);
+    const auto text_3 = std::string("[Test] Load/After");
+    CHECK(find(&all, &text_3) == nullptr);
 }
 
 TEST_CASE("profiler: unregistered thread and disabled profiler record nothing")
@@ -85,7 +90,8 @@ TEST_CASE("profiler: record, history and percentiles")
         prof::capture_frame();
     }
     const auto all = prof::stats();
-    const auto* frame = find(all, "[Test] Frame");
+    const auto text = std::string("[Test] Frame");
+    const auto* frame = find(&all, &text);
     REQUIRE(frame != nullptr);
     CHECK(frame->samples == 100);
     CHECK(frame->last == 100.0);
@@ -106,7 +112,8 @@ TEST_CASE("profiler: history is a ring of the latest samples")
         prof::capture_frame();
     }
     const auto all = prof::stats();
-    const auto* ring = find(all, "[Test] Ring");
+    const auto text = std::string("[Test] Ring");
+    const auto* ring = find(&all, &text);
     REQUIRE(ring != nullptr);
     REQUIRE(ring->history.size() == prof::kHistoryLength);
     CHECK(ring->history.front() == 10.0);
@@ -121,12 +128,14 @@ TEST_CASE("profiler: period maximum rolls after one second")
     prof::update(0.6); // rolls: previous = 9, current = 0
     prof::record("Spike", 2.0);
     const auto all = prof::stats();
-    const auto* spike = find(all, "[Test] Spike");
+    const auto text = std::string("[Test] Spike");
+    const auto* spike = find(&all, &text);
     REQUIRE(spike != nullptr);
     CHECK(spike->period_max == 9.0);
     prof::update(1.0); // rolls again: previous = 2
     const auto again = prof::stats();
-    CHECK(find(again, "[Test] Spike")->period_max == 2.0);
+    const auto text_2 = std::string("[Test] Spike");
+    CHECK(find(&again, &text_2)->period_max == 2.0);
 }
 
 TEST_CASE("profiler: tsv snapshot has a header and one row per scope")

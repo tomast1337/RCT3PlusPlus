@@ -19,11 +19,11 @@ using namespace rct3::save::model;
 namespace
 {
     /// The alpha of pixel `i`, and its grey level.
-    u8 alpha(const std::vector<u8>& rgba, usize i)
+    u8 alpha(std::vector<u8> rgba, usize i)
     {
         return rgba.at(i * 4 + 3);
     }
-    u8 level(const std::vector<u8>& rgba, usize i)
+    u8 level(std::vector<u8> rgba, usize i)
     {
         return rgba.at(i * 4);
     }

@@ -37,13 +37,13 @@ namespace
     constexpr u32 kIndices1 = 440;    // 6 * 4
     constexpr u32 kEnd = 464;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
     }
 
-    void real(std::vector<std::byte>& out, f32 v)
+    void real(std::vector<std::byte>* out, f32 v)
     {
         append_u32(out, std::bit_cast<u32>(v));
     }
@@ -58,52 +58,52 @@ namespace
     std::vector<std::byte> symbol_row()
     {
         std::vector<std::byte> out;
-        words(out, { kNameShape, kBase + kHeader });
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        words(&out, { kNameShape, kBase + kHeader });
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
     std::vector<std::byte> reference_rows(u32 second_name = kNameStyle)
     {
         std::vector<std::byte> out;
-        words(out, { kBase + kMesh0 + 4, kNameTexture, 0, 0 });
-        words(out, { kBase + kMesh0 + 8, second_name, 0, 0 });
+        words(&out, { kBase + kMesh0 + 4, kNameTexture, 0, 0 });
+        words(&out, { kBase + kMesh0 + 8, second_name, 0, 0 });
         return out;
     }
 
     std::vector<std::byte> structure(u32 mesh_count = 2, u32 indices1 = kBase + kIndices1)
     {
         std::vector<std::byte> out;
-        words(out, { kBase + kMesh0, kBase + kMesh1 });                                          // mesh array
-        words(out, { 0xFFFFFFFF, 0, 0, 1, 12, 3, 3, 3, kBase + kVertices0, kBase + kIndices0 }); // mesh 0
-        words(out, { 4, 0, 0, 0, 0, 1, 3, 6, kBase + kVertices1, indices1 });                    // mesh 1
+        words(&out, { kBase + kMesh0, kBase + kMesh1 });                                          // mesh array
+        words(&out, { 0xFFFFFFFF, 0, 0, 1, 12, 3, 3, 3, kBase + kVertices0, kBase + kIndices0 }); // mesh 0
+        words(&out, { 4, 0, 0, 0, 0, 1, 3, 6, kBase + kVertices1, indices1 });                    // mesh 1
         for (f32 f : { -1.0f, -2.0f, -3.0f, 1.0f, 2.0f, 3.0f })
-            real(out, f); // bounds
-        words(out, { 6, 9, 1, mesh_count, kBase + kMeshArray, 1, kBase + kMatrix, kBase + kEffectNames });
-        words(out, { kNameHook }); // effect name pointer
+            real(&out, f); // bounds
+        words(&out, { 6, 9, 1, mesh_count, kBase + kMeshArray, 1, kBase + kMatrix, kBase + kEffectNames });
+        words(&out, { kNameHook }); // effect name pointer
         for (usize i = 0; i < 16; ++i)
-            real(out, i % 5 == 0 ? 1.0f : 0.0f); // identity matrix
+            real(&out, i % 5 == 0 ? 1.0f : 0.0f); // identity matrix
         const auto vertices = [&out](usize first) {
             for (usize v = first; v < first + 3; ++v)
             {
                 for (usize k = 0; k < 6; ++k)
-                    real(out, static_cast<f32>(v * 10 + k));
-                words(out, { 0xFF030201u }); // colour bytes 01 02 03 FF
-                real(out, static_cast<f32>(v * 10 + 7));
-                real(out, static_cast<f32>(v * 10 + 8));
+                    real(&out, static_cast<f32>(v * 10 + k));
+                words(&out, { 0xFF030201u }); // colour bytes 01 02 03 FF
+                real(&out, static_cast<f32>(v * 10 + 7));
+                real(&out, static_cast<f32>(v * 10 + 8));
             }
         };
         vertices(0);
-        words(out, { 0, 1, 2 });
+        words(&out, { 0, 1, 2 });
         vertices(3);
-        words(out, { 2, 1, 0, 0, 1, 2 });
+        words(&out, { 2, 1, 0, 0, 1, 2 });
         REQUIRE(out.size() == kEnd);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block, const std::vector<std::byte>& refs = reference_rows())
+    Overlay make(std::vector<std::byte> block, std::vector<std::byte> refs = reference_rows())
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row(), { }, refs } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
@@ -207,10 +207,10 @@ TEST_CASE("static shape edge cases")
             build_file(
                 5, { { names() }, { block }, { [] {
                          std::vector<std::byte> out;
-                         words(out, { kNameShape, kBase + kEnd - 8 });
-                         append_u16(out, 1);
-                         append_u16(out, 0);
-                         append_u32(out, 0);
+                         words(&out, { kNameShape, kBase + kEnd - 8 });
+                         append_u16(&out, 1);
+                         append_u16(&out, 0);
+                         append_u32(&out, 0);
                          return out;
                      }() } },
                 { }),

@@ -57,30 +57,30 @@ namespace
             v.insert(v.end(), b, b + n);
             return *this;
         }
-        Bytes& cat(const Bytes& o)
+        Bytes& cat(const Bytes* o)
         {
-            v.insert(v.end(), o.v.begin(), o.v.end());
+            v.insert(v.end(), o->v.begin(), o->v.end());
             return *this;
         }
-        Bytes& name(const std::string& s)
+        Bytes& name(std::string s)
         {
             put_u16(static_cast<u16>(s.size()));
             for (const char c : s)
                 put_u8(static_cast<u8>(c));
             return *this;
         }
-        Bytes& blob(const Bytes& payload)
+        Bytes& blob(const Bytes* payload)
         {
-            put_u32(static_cast<u32>(payload.v.size()));
+            put_u32(static_cast<u32>(payload->v.size()));
             return cat(payload);
         }
-        Bytes& text(const std::u16string& s)
+        Bytes& text(std::u16string s)
         {
             Bytes p;
             p.put_u32(0xEFEFEFEFu);
             for (const auto c : s)
                 p.put_u16(c);
-            return blob(p);
+            return blob(&p);
         }
         [[nodiscard]] std::span<const std::byte> span() const
         {
@@ -89,16 +89,16 @@ namespace
     };
 
     // A terrain cell in the 24-byte layout. Invented values.
-    Bytes& cell24(Bytes& b, f32 h0, f32 h1, f32 h2, f32 h3, u8 surface, u8 cliff, u8 flags)
+    Bytes& cell24(Bytes* b, f32 h0, f32 h1, f32 h2, f32 h3, u8 surface, u8 cliff, u8 flags)
     {
-        b.put_f32(h0).put_f32(h1).put_f32(h2).put_f32(h3).put_u8(surface).put_u8(cliff).put_u8(0).put_u8(0).put_u8(flags).put_u8(0xFF).put_u8(0).put_u8(0);
-        return b;
+        b->put_f32(h0).put_f32(h1).put_f32(h2).put_f32(h3).put_u8(surface).put_u8(cliff).put_u8(0).put_u8(0).put_u8(flags).put_u8(0xFF).put_u8(0).put_u8(0);
+        return *b;
     }
 
-    Bytes& cell20(Bytes& b, f32 h0, f32 h1, f32 h2, f32 h3, u8 surface, u8 cliff, u8 flag_nibble)
+    Bytes& cell20(Bytes* b, f32 h0, f32 h1, f32 h2, f32 h3, u8 surface, u8 cliff, u8 flag_nibble)
     {
-        b.put_f32(h0).put_f32(h1).put_f32(h2).put_f32(h3).put_u8(surface).put_u8(cliff).put_u8(0).put_u8(flag_nibble);
-        return b;
+        b->put_f32(h0).put_f32(h1).put_f32(h2).put_f32(h3).put_u8(surface).put_u8(cliff).put_u8(0).put_u8(flag_nibble);
+        return *b;
     }
 
     Bytes terrain_header(i32 w, i32 h, f32 ox = -8, f32 oz = -12, f32 tx = 4, f32 tz = 4)
@@ -119,15 +119,15 @@ namespace
                 const auto v = [&](i32 dx, i32 dz) { return static_cast<f32>(col + dx + 10 * (row + dz)); };
                 const u8 flags = static_cast<u8>(col == 0 ? 0x02 : col == 1 ? 0x05 : 0x40);
                 if (legacy)
-                    cell20(b, v(0, 0), v(1, 0), v(0, 1), v(1, 1), static_cast<u8>(col), 1, flags & 0x0f);
+                    cell20(&b, v(0, 0), v(1, 0), v(0, 1), v(1, 1), static_cast<u8>(col), 1, flags & 0x0f);
                 else
-                    cell24(b, v(0, 0), v(1, 0), v(0, 1), v(1, 1), static_cast<u8>(col), 1, flags);
+                    cell24(&b, v(0, 0), v(1, 0), v(0, 1), v(1, 1), static_cast<u8>(col), 1, flags);
             }
         }
         return b;
     }
 
-    Bytes make_water(i32 w, i32 h, const std::vector<std::pair<f32, std::vector<WaterTri>>>& bodies)
+    Bytes make_water(i32 w, i32 h, std::vector<std::pair<f32, std::vector<WaterTri>>> bodies)
     {
         Bytes b;
         b.put_u8(static_cast<u8>(w)).put_u8(static_cast<u8>(h)).put_u32(static_cast<u32>(bodies.size()));
@@ -162,14 +162,14 @@ namespace
         Bytes payload;
     };
 
-    void write_attr(Bytes& b, const Attr& a)
+    void write_attr(Bytes* b, Attr a)
     {
-        b.name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
+        b->name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
         for (const auto& c : a.children)
             write_attr(b, c);
     }
 
-    std::vector<std::byte> make_save(const std::vector<Cls>& classes, const std::vector<Obj>& objects)
+    std::vector<std::byte> make_save(std::vector<Cls> classes, std::vector<Obj> objects)
     {
         Bytes b;
         b.put_u32(static_cast<u32>(classes.size()));
@@ -177,11 +177,11 @@ namespace
         {
             b.name(c.name).put_u32(static_cast<u32>(c.attrs.size()));
             for (const auto& a : c.attrs)
-                write_attr(b, a);
+                write_attr(&b, a);
         }
         b.put_u32(static_cast<u32>(objects.size()));
         for (const auto& o : objects)
-            b.put_u32(o.cls).put_u64(o.id).cat(o.payload);
+            b.put_u32(o.cls).put_u64(o.id).cat(&o.payload);
         return b.v;
     }
 
@@ -281,14 +281,14 @@ namespace
         };
     }
 
-    Obj terrain_obj(u64 id, const Bytes& blob, const Bytes& skirt = Bytes().put_u32(0), const Bytes& blocking = Bytes().put_i32(-1))
+    Obj terrain_obj(u64 id, const Bytes* blob, Bytes skirt = Bytes().put_u32(0), Bytes blocking = Bytes().put_i32(-1))
     {
         Bytes p;
-        p.blob(blob).blob(skirt).blob(blocking);
+        p.blob(blob).blob(&skirt).blob(&blocking);
         return { kTerrain, id, p };
     }
 
-    Obj water_obj(u64 id, const Bytes& blob)
+    Obj water_obj(u64 id, const Bytes* blob)
     {
         Bytes p;
         p.blob(blob);
@@ -320,16 +320,16 @@ namespace
         list.put_u32(behaviours);
         for (u32 i = 0; i < behaviours; ++i)
             list.put_u64(900 + i);
-        p.blob(list);
+        p.blob(&list);
         Bytes motions;
         motions.put_u32(motion ? 1 : 0);
         if (motion)
             motions.put_u8(1).put_i32(0).put_f32(*motion).put_u8(0);
-        p.blob(motions);
+        p.blob(&motions);
         return { kScenery, id, p };
     }
 
-    Obj entry_obj(u64 id, const std::u16string& symbol, const std::u16string& overlay = u"Scenery/Trees")
+    Obj entry_obj(u64 id, std::u16string symbol, std::u16string overlay = u"Scenery/Trees")
     {
         Bytes p;
         p.text(symbol);
@@ -344,7 +344,7 @@ namespace
         std::expected<WorldModel, Error> world = std::unexpected(Error::Truncated);
     };
 
-    std::unique_ptr<Loaded> load(const std::vector<Cls>& classes, const std::vector<Obj>& objects)
+    std::unique_ptr<Loaded> load(std::vector<Cls> classes, std::vector<Obj> objects)
     {
         auto l = std::make_unique<Loaded>();
         l->bytes = make_save(classes, objects);
@@ -483,10 +483,10 @@ TEST_CASE("terrain: wrong sizes and hostile headers are errors")
     {
         const f32 nan = std::numeric_limits<f32>::quiet_NaN();
         Bytes a = terrain_header(1, 1, 0, 0, 0.0f, 4.0f);
-        cell24(a, 0, 0, 0, 0, 0, 0, 0);
+        cell24(&a, 0, 0, 0, 0, 0, 0, 0);
         CHECK(decode_terrain(a.span()).error() == Error::BadHeader);
         Bytes b = terrain_header(1, 1, nan, 0, 4.0f, 4.0f);
-        cell24(b, 0, 0, 0, 0, 0, 0, 0);
+        cell24(&b, 0, 0, 0, 0, 0, 0, 0);
         CHECK(decode_terrain(b.span()).error() == Error::BadHeader);
     }
     SUBCASE("full-size map decodes")
@@ -523,7 +523,7 @@ TEST_CASE("terrain: height queries follow the triangle split")
 TEST_CASE("terrain: the two interpolations differ on a warped tile")
 {
     Bytes b = terrain_header(1, 1, 0, 0, 1, 1);
-    cell24(b, 0, 0, 0, 4, 0, 0, 0);
+    cell24(&b, 0, 0, 0, 4, 0, 0, 0);
     const auto g = decode_terrain(b.span());
     REQUIRE(g);
     // Centre of the tile: bilinear averages all four corners, the triangle split lies on the 1-2 diagonal.
@@ -664,11 +664,13 @@ TEST_CASE("load_world: a complete synthetic save")
     Bytes queue_line;
     queue_line.put_u64(210).put_i32(5).put_u64(0).put_i32(2);
 
+    const auto bytes_2 = make_water(3, 2, { { 2.5f, { { 0, 0, 0, 0b011 }, { 1, 0, 0, 0b011 } } } });
+    const auto bytes = make_terrain_3x2();
     const auto l = load(
         schema(),
         {
-            terrain_obj(1, make_terrain_3x2(), skirt),
-            water_obj(2, make_water(3, 2, { { 2.5f, { { 0, 0, 0, 0b011 }, { 1, 0, 0, 0b011 } } } })),
+            terrain_obj(1, &bytes, skirt),
+            water_obj(2, &bytes_2),
             { kSurface, 60, surface },
             { kPathPlain, 200, path_obj(kPathPlain, 200, 1, 0, 0).payload },
             path_obj(kPathFlying, 201, 2, 1, 1, 400, -1, 4, 1),
@@ -777,7 +779,8 @@ TEST_CASE("load_world: surface style names resolve")
     surface.text(u"Style_A");
     Bytes p;
     p.put_u8(0).put_u8(0).put_u8(0).put_u8(0).put_u64(60).put_u8(0);
-    const auto l = load(schema(), { terrain_obj(1, make_terrain_3x2()), { kSurface, 60, surface }, { kPathPlain, 9, p } });
+    const auto bytes = make_terrain_3x2();
+    const auto l = load(schema(), { terrain_obj(1, &bytes), { kSurface, 60, surface }, { kPathPlain, 9, p } });
     REQUIRE(l->world);
     REQUIRE(l->world->paths.size() == 1);
     CHECK(l->world->paths[0].surface_ref == 60);
@@ -793,7 +796,8 @@ TEST_CASE("load_world: a queue's ground surface names its style through the queu
     ground.put_i32(20).put_i32(1).put_i32(5).put_u64(61);
     Bytes p;
     p.put_u8(0).put_u8(0).put_u8(0).put_u8(0).put_u64(60).put_u8(0);
-    const auto l = load(schema(), { terrain_obj(1, make_terrain_3x2()), { kSurface, 61, style }, { kGroundSurface, 60, ground }, { kPathPlain, 9, p } });
+    const auto bytes = make_terrain_3x2();
+    const auto l = load(schema(), { terrain_obj(1, &bytes), { kSurface, 61, style }, { kGroundSurface, 60, ground }, { kPathPlain, 9, p } });
     REQUIRE(l->world);
     REQUIRE(l->world->paths.size() == 1);
     CHECK(l->world->paths[0].surface_name == "Queue_A");
@@ -803,7 +807,8 @@ TEST_CASE("load_world: a queue's ground surface names its style through the queu
 
 TEST_CASE("load_world: older scenery layout without a height adjust")
 {
-    const auto l = load(schema(false), { terrain_obj(1, make_terrain_3x2()), entry_obj(70, u"Bench"), scenery_obj(300, 0, 0, 3, 70, 300, false) });
+    const auto bytes = make_terrain_3x2();
+    const auto l = load(schema(false), { terrain_obj(1, &bytes), entry_obj(70, u"Bench"), scenery_obj(300, 0, 0, 3, 70, 300, false) });
     REQUIRE(l->world);
     REQUIRE(l->world->objects.size() == 1);
     CHECK_FALSE(l->world->objects[0].height_adjust.has_value());
@@ -813,10 +818,11 @@ TEST_CASE("load_world: older scenery layout without a height adjust")
 
 TEST_CASE("load_world: litter bins and signs keep the object they belong to")
 {
+    const auto bytes = make_terrain_3x2();
     const auto l = load(
         schema(),
         {
-            terrain_obj(1, make_terrain_3x2()),
+            terrain_obj(1, &bytes),
             scenery_obj(300, 0, 0, 3, 0, 300),
             scenery_obj(301, 1, 0, 3, 0, 301),
             { kBin, 400, Bytes().put_u64(300).put_f32(2.0f).put_f32(0.5f).put_f32(-1.0f) },
@@ -839,10 +845,11 @@ TEST_CASE("load_world: litter bins and signs keep the object they belong to")
 
 TEST_CASE("load_world: flower beds keep their object and the water they hold")
 {
+    const auto bytes = make_terrain_3x2();
     const auto l = load(
         schema(),
         {
-            terrain_obj(1, make_terrain_3x2()),
+            terrain_obj(1, &bytes),
             scenery_obj(300, 0, 0, 3, 0, 300),
             scenery_obj(301, 1, 0, 3, 0, 301),
             { kFlowerBed, 400, Bytes().put_u64(300).put_f32(50.0f).put_f32(12.5f) },
@@ -874,7 +881,8 @@ TEST_CASE("load_world: a saved design's scenery is read as placed objects")
 
 TEST_CASE("load_world: dangling references resolve to nothing, not errors")
 {
-    const auto l = load(schema(), { terrain_obj(1, make_terrain_3x2(), Bytes().put_u32(1).put_u64(999).put_f32(0).put_f32(0).put_f32(0)), scenery_obj(300, 0, 0, 3, 12345, 54321) });
+    const auto bytes = make_terrain_3x2();
+    const auto l = load(schema(), { terrain_obj(1, &bytes, Bytes().put_u32(1).put_u64(999).put_f32(0).put_f32(0).put_f32(0)), scenery_obj(300, 0, 0, 3, 12345, 54321) });
     REQUIRE(l->world);
     CHECK(l->world->objects[0].symbol.empty());
     CHECK(l->world->objects[0].definition_ref == 12345);
@@ -895,7 +903,7 @@ TEST_CASE("load_world: malformed blobs leave their part empty and are reported")
 {
     auto bad = make_terrain_3x2();
     bad.v.resize(bad.v.size() - 5);
-    const auto l = load(schema(), { terrain_obj(1, bad, Bytes().put_u32(50)), water_obj(2, Bytes().put_u8(1)) });
+    const auto l = load(schema(), { terrain_obj(1, &bad, Bytes().put_u32(50)), water_obj(2, &Bytes().put_u8(1)) });
     REQUIRE(l->world);
     CHECK(l->world->terrain.empty());
     CHECK(l->world->water.bodies.empty());
@@ -908,12 +916,14 @@ TEST_CASE("load_world: malformed blobs leave their part empty and are reported")
 
 TEST_CASE("load_world: consistency findings")
 {
+    const auto bytes = make_terrain_3x2();
+    // Layer written for a different map size, an out-of-range tile, a bad triangle and a wrong mask.
+    const auto bytes_2 = make_water(4, 2, { { 0.5f, { { 0, 0, 0, 0b001 }, { 7, 7, 0, 1 }, { 0, 0, 2, 1 }, { 1, 0, 0, 0b111 } } } });
     const auto l = load(
         schema(),
         {
-            terrain_obj(1, make_terrain_3x2()),
-            // Layer written for a different map size, an out-of-range tile, a bad triangle and a wrong mask.
-            water_obj(2, make_water(4, 2, { { 0.5f, { { 0, 0, 0, 0b001 }, { 7, 7, 0, 1 }, { 0, 0, 2, 1 }, { 1, 0, 0, 0b111 } } } })),
+            terrain_obj(1, &bytes),
+            water_obj(2, &bytes_2),
             path_obj(kPathFlying, 201, 2, 1, 1, 400),   // scenery on another tile
             path_obj(kPathFlying, 202, 0, 0, 1, 12345), // scenery link not found
             path_obj(kPathFlying, 203, 9, 9, 1),        // outside the map
@@ -944,8 +954,8 @@ TEST_CASE("load_world: consistency findings")
 TEST_CASE("load_world: non-finite heights are reported")
 {
     Bytes b = terrain_header(1, 1, 0, 0, 1, 1);
-    cell24(b, std::numeric_limits<f32>::quiet_NaN(), 0, 0, 0, 0, 0, 0);
-    const auto l = load(schema(), { terrain_obj(1, b) });
+    cell24(&b, std::numeric_limits<f32>::quiet_NaN(), 0, 0, 0, 0, 0, 0);
+    const auto l = load(schema(), { terrain_obj(1, &b) });
     REQUIRE(l->world);
     CHECK(l->world->issue_count(WorldIssueKind::NonFiniteHeight) == 1);
 }
@@ -957,7 +967,8 @@ TEST_CASE("load_world: an attribute of the wrong type is ignored, not fatal")
     classes[kWeather] = { "Weather", { { "Type", "string", 0, { } } } };
     Bytes p;
     p.text(u"x");
-    const auto l = load(classes, { terrain_obj(1, make_terrain_3x2()), { kWeather, 3, p } });
+    const auto bytes = make_terrain_3x2();
+    const auto l = load(classes, { terrain_obj(1, &bytes), { kWeather, 3, p } });
     REQUIRE(l->world);
     REQUIRE(l->world->weather.has_value());
     CHECK(l->world->weather->raw_type == 0);
@@ -976,7 +987,8 @@ TEST_CASE("enum names")
 TEST_CASE("load_world: the pool squares that hold water, at their surface and depth")
 {
     const auto pool = [](u64 id, i32 col, i32 row, i32 type, bool prototype) { return Obj { kPool, id, Bytes().put_i32(col).put_i32(2).put_u8(prototype ? 1 : 0).put_i32(row).put_i32(type).put_i32(-5) }; };
-    const auto l = load(schema(), { terrain_obj(1, make_terrain_3x2()), pool(500, 1, 0, 0, false), pool(501, 2, 1, 0, false), pool(502, 0, 0, 1, false), pool(503, 0, 1, 0, true) });
+    const auto bytes = make_terrain_3x2();
+    const auto l = load(schema(), { terrain_obj(1, &bytes), pool(500, 1, 0, 0, false), pool(501, 2, 1, 0, false), pool(502, 0, 0, 1, false), pool(503, 0, 1, 0, true) });
     REQUIRE(l->world);
     REQUIRE(l->world->pool_water.size() == 2);
     CHECK(l->world->pool_water[0].col == 1);
@@ -989,7 +1001,8 @@ TEST_CASE("load_world: the pool squares that hold water, at their surface and de
 TEST_CASE("load_world: changing rooms, with how each has run")
 {
     const auto room = [](u64 id, f32 fluid_left, i32 flags, i32 every, f32 since, i32 guests, i32 takings) { return Obj { kChangingRoom, id, Bytes().put_f32(fluid_left).put_i32(1).put_i32(flags).put_i32(every).put_u64(500).put_u8(0).put_u64(90).put_i32(2).put_f32(since).put_i32(guests).put_i32(takings) }; };
-    const auto l = load(schema(), { terrain_obj(1, make_terrain_3x2()), room(700, 0.75f, 2, 0, 120.5f, 40, 4000), room(701, 1, 2 | 4, 2, -1, 0, 0) });
+    const auto bytes = make_terrain_3x2();
+    const auto l = load(schema(), { terrain_obj(1, &bytes), room(700, 0.75f, 2, 0, 120.5f, 40, 4000), room(701, 1, 2 | 4, 2, -1, 0, 0) });
     REQUIRE(l->world);
     REQUIRE(l->world->changing_rooms.size() == 2);
     const auto& used = l->world->changing_rooms[0];
@@ -1013,7 +1026,8 @@ TEST_CASE("load_world: waterfalls, from their lip down to where they land")
 {
     Bytes p;
     p.put_f32(1).put_f32(0).put_f32(0).put_f32(-10).put_f32(20).put_f32(4).put_f32(12).put_f32(5).put_f32(4).put_f32(-4).put_f32(20.03f).put_f32(8).put_f32(-4).put_f32(20.03f).put_f32(0);
-    const auto l = load(schema(), { terrain_obj(1, make_terrain_3x2()), Obj { kWaterfall, 600, p } });
+    const auto bytes = make_terrain_3x2();
+    const auto l = load(schema(), { terrain_obj(1, &bytes), Obj { kWaterfall, 600, p } });
     REQUIRE(l->world);
     REQUIRE(l->world->waterfalls.size() == 1);
     const auto& w = l->world->waterfalls[0];
@@ -1037,11 +1051,12 @@ TEST_CASE("load_world: enclosures, each tile naming its own, its fence's wear an
     for (const auto [wear, region] : kWearAndRegion)
         tiles.put_i32(wear).put_i32(region);
     Bytes p;
-    p.put_i32(3).blob(regions).put_i32(2).blob(tiles);
+    p.put_i32(3).blob(&regions).put_i32(2).blob(&tiles);
     Bytes wood, wire;
     wood.text(u"Wood");
     wire.text(u"Electric");
-    const auto l = load(schema(), { terrain_obj(1, make_terrain_3x2()), { kSurface, 60, wood }, { kSurface, 61, wire }, Obj { kEnclosures, 700, p } });
+    const auto bytes = make_terrain_3x2();
+    const auto l = load(schema(), { terrain_obj(1, &bytes), { kSurface, 60, wood }, { kSurface, 61, wire }, Obj { kEnclosures, 700, p } });
     REQUIRE(l->world);
     const EnclosureMap& e = l->world->enclosures;
     CHECK(e.cols == 3);
@@ -1060,8 +1075,9 @@ TEST_CASE("load_world: an enclosure grid that does not fit its size is left empt
     Bytes tiles;
     tiles.put_u32(1).put_i32(0).put_i32(0);
     Bytes p;
-    p.put_i32(3).blob(Bytes().put_u32(0)).put_i32(2).blob(tiles);
-    const auto l = load(schema(), { terrain_obj(1, make_terrain_3x2()), Obj { kEnclosures, 700, p } });
+    p.put_i32(3).blob(&Bytes().put_u32(0)).put_i32(2).blob(&tiles);
+    const auto bytes = make_terrain_3x2();
+    const auto l = load(schema(), { terrain_obj(1, &bytes), Obj { kEnclosures, 700, p } });
     REQUIRE(l->world);
     CHECK(l->world->enclosures.tiles.empty());
     CHECK(l->world->enclosures.cols == 0);

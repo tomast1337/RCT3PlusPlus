@@ -27,9 +27,9 @@ namespace
         return g;
     }
 
-    u32 count(const TerrainMesh& m, GroundPaint paint, u8 index)
+    u32 count(const TerrainMesh* m, GroundPaint paint, u8 index)
     {
-        for (const GroundBatch& b : m.batches)
+        for (const GroundBatch& b : m->batches)
         {
             if (b.paint == paint && b.index == index)
                 return b.count;
@@ -43,7 +43,7 @@ TEST_CASE("each tile is two triangles, batched by its surface")
     const save::model::TerrainGrid g = flat(3, 2);
     const save::model::WaterLayer water_layer;
     const TerrainMesh m = terrain_mesh(&g, &water_layer);
-    CHECK(count(m, GroundPaint::Surface, 0) == 6 * 6);
+    CHECK(count(&m, GroundPaint::Surface, 0) == 6 * 6);
     CHECK(m.indices.size() == 6 * 6);
     for (const GroundVertex& v : m.vertices)
         CHECK(v.colour.a == doctest::Approx(1));
@@ -63,8 +63,8 @@ TEST_CASE("surfaces fade into each other across the tiles next to them")
     const save::model::WaterLayer water_layer;
     const TerrainMesh m = terrain_mesh(&g, &water_layer);
     // Both tiles touch both surfaces, so each is drawn twice.
-    CHECK(count(m, GroundPaint::Surface, 0) == 2 * 6);
-    CHECK(count(m, GroundPaint::Surface, 7) == 2 * 6);
+    CHECK(count(&m, GroundPaint::Surface, 0) == 2 * 6);
+    CHECK(count(&m, GroundPaint::Surface, 7) == 2 * 6);
     REQUIRE(m.batches.at(0).index == 0); // Lowest first
 
     // The second layer covers half of the first on the shared edge and nothing on the far edges.
@@ -94,7 +94,7 @@ TEST_CASE("a tile raised above its neighbours gets walls painted with its cliff 
     const save::model::WaterLayer water_layer;
     const TerrainMesh m = terrain_mesh(&g, &water_layer);
     // Four sides, two triangles each.
-    CHECK(count(m, GroundPaint::Cliff, 3) == 4 * 6);
+    CHECK(count(&m, GroundPaint::Cliff, 3) == 4 * 6);
     CHECK(m.high.y == doctest::Approx(2));
 }
 
@@ -128,7 +128,7 @@ TEST_CASE("an area builds only its own tiles, and areas side by side add up to t
     CHECK(left.water.size() == 3);
     CHECK(right.water.size() == 3);
     for (const GroundBatch& b : whole.batches)
-        CHECK(count(left, b.paint, b.index) + count(right, b.paint, b.index) == b.count);
+        CHECK(count(&left, b.paint, b.index) + count(&right, b.paint, b.index) == b.count);
     CHECK(left.high.x == doctest::Approx(0)); // Two tiles of 4 from -8
     CHECK(terrain_mesh(&g, &water, { }, TileRect { 4, 0, 8, 3 }).indices.empty());
 }

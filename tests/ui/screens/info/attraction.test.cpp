@@ -42,7 +42,7 @@ namespace
         return s;
     }
 
-    bool has(const std::vector<AttractionTabInfo>& tabs, AttractionTab tab)
+    bool has(std::vector<AttractionTabInfo> tabs, AttractionTab tab)
     {
         return std::ranges::any_of(tabs, [&](const AttractionTabInfo& t) { return t.tab == tab; });
     }
@@ -51,10 +51,10 @@ namespace
 namespace
 {
     /// The state words the view page shows under the name.
-    std::u16string status_words(const InfoPage& page)
+    std::u16string status_words(const InfoPage* page)
     {
-        const auto found = std::ranges::find(page.controls, std::string("status"), &InfoControl::name);
-        return found == page.controls.end() ? std::u16string { } : found->label;
+        const auto found = std::ranges::find(page->controls, std::string("status"), &InfoControl::name);
+        return found == page->controls.end() ? std::u16string { } : found->label;
     }
 } // namespace
 
@@ -117,7 +117,8 @@ TEST_CASE("why a ride was not opened shows in place of its state")
     f.refusal = "RideHasNoStation";
     const InfoUnits info_units;
     CHECK(attraction_page(AttractionTab::State, &f, &s, &info_units).note == u"No station");
-    CHECK(status_words(attraction_page(AttractionTab::View, &f, &s, &info_units)) == u"No station");
+    const auto info_page = attraction_page(AttractionTab::View, &f, &s, &info_units);
+    CHECK(status_words(&info_page) == u"No station");
     f.refusal = { };
     CHECK(attraction_page(AttractionTab::State, &f, &s, &info_units).note == u"Closed");
 }
@@ -134,26 +135,31 @@ TEST_CASE("pages are written from the attraction's state")
 
     const InfoPage view = attraction_page(AttractionTab::View, &f, &s, &units);
     CHECK(view.title == u"Ride");
-    CHECK(status_words(view) == u"Open");
+    CHECK(status_words(&view) == u"Open");
     // Running, how many are on it follows.
     StringTable counted = s;
     counted.add("PeopleOnRide0", u"# aboard");
     counted.add("PeopleOnRide1", u"# alone");
     AttractionFacts running = f;
     running.flow = RideFlow { .riding = 3 };
-    CHECK(status_words(attraction_page(AttractionTab::View, &running, &counted, &units)) == u"Open, 3 aboard");
+    const auto info_page = attraction_page(AttractionTab::View, &running, &counted, &units);
+    CHECK(status_words(&info_page) == u"Open, 3 aboard");
     running.flow->riding = 1;
-    CHECK(status_words(attraction_page(AttractionTab::View, &running, &counted, &units)) == u"Open, 1 alone");
+    const auto info_page_2 = attraction_page(AttractionTab::View, &running, &counted, &units);
+    CHECK(status_words(&info_page_2) == u"Open, 1 alone");
     // With no one on it, how many queue; with neither, its state alone.
     counted.add("PeopleQueueing0", u"# waiting");
     running.flow = RideFlow { .queued = 4 };
-    CHECK(status_words(attraction_page(AttractionTab::View, &running, &counted, &units)) == u"Open, 4 waiting");
+    const auto info_page_3 = attraction_page(AttractionTab::View, &running, &counted, &units);
+    CHECK(status_words(&info_page_3) == u"Open, 4 waiting");
     running.flow->queued = 0;
-    CHECK(status_words(attraction_page(AttractionTab::View, &running, &counted, &units)) == u"Open");
+    const auto info_page_4 = attraction_page(AttractionTab::View, &running, &counted, &units);
+    CHECK(status_words(&info_page_4) == u"Open");
     // Only while it is open.
     ride.base.state = save::model::AttractionState::Closed;
     running.flow->riding = 2;
-    CHECK(status_words(attraction_page(AttractionTab::View, &running, &counted, &units)) == u"Closed");
+    const auto info_page_5 = attraction_page(AttractionTab::View, &running, &counted, &units);
+    CHECK(status_words(&info_page_5) == u"Closed");
     ride.base.state = save::model::AttractionState::Open;
 
     const InfoPage money = attraction_page(AttractionTab::Finances, &f, &s, &units);

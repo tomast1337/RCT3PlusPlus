@@ -24,7 +24,7 @@ namespace
         return o;
     }
 
-    std::vector<save::model::Tile> tiles(const std::vector<save::model::PlacedObject>& items)
+    std::vector<save::model::Tile> tiles(std::vector<save::model::PlacedObject> items)
     {
         std::vector<save::model::Tile> out;
         for (const save::model::PlacedObject& o : items)

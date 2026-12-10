@@ -17,15 +17,15 @@ namespace
         return { { 0, -size, size, 0 }, { 0, 0, 1, 1 }, 9, advance };
     }
 
-    bool inside(const Rect& inner, const Rect& outer)
+    bool inside(Rect inner, Rect outer)
     {
         return inner.x0 >= outer.x0 && inner.y0 >= outer.y0 && inner.x1 <= outer.x1 && inner.y1 <= outer.y1;
     }
 
-    usize quads_with(const DrawList& list, TextureId texture)
+    usize quads_with(const DrawList* list, TextureId texture)
     {
         usize n = 0;
-        for (const Batch& b : list.batches())
+        for (const Batch& b : list->batches())
         {
             if (b.kind == BatchKind::Quads && b.texture == texture)
                 n += b.index_count / 6;
@@ -33,10 +33,10 @@ namespace
         return n;
     }
 
-    usize shapes(const DrawList& list)
+    usize shapes(const DrawList* list)
     {
         usize n = 0;
-        for (const Batch& b : list.batches())
+        for (const Batch& b : list->batches())
         {
             if (b.kind == BatchKind::Shapes)
                 n += b.index_count / 6;
@@ -139,11 +139,11 @@ TEST_CASE("the screen draws the logo, its text, the bar and a marker per stage")
         DrawList list;
         const Content content { u"aa", stages, u"a", u"aa", 0.5f };
         draw(&list, screen, &look, &content);
-        CHECK(quads_with(list, 5) == 1);
+        CHECK(quads_with(&list, 5) == 1);
         // Heading 2 ("50%" has no glyph here); stages 1 + 2 + 3; detail 1, warning 2.
-        CHECK(quads_with(list, 9) == 11);
+        CHECK(quads_with(&list, 9) == 11);
         // The track and its fill, and the markers: one each, two for the one under way.
-        CHECK(shapes(list) == 2 + 4);
+        CHECK(shapes(&list) == 2 + 4);
     }
     SUBCASE("before the fonts, only the backdrop and the logo")
     {
@@ -151,9 +151,9 @@ TEST_CASE("the screen draws the logo, its text, the bar and a marker per stage")
         DrawList list;
         const Content content_2;
         draw(&list, screen, &look, &content_2);
-        CHECK(quads_with(list, 5) == 1);
-        CHECK(quads_with(list, 9) == 0);
-        CHECK(shapes(list) == 0);
+        CHECK(quads_with(&list, 5) == 1);
+        CHECK(quads_with(&list, 9) == 0);
+        CHECK(shapes(&list) == 0);
     }
     SUBCASE("nothing done yet: an empty track")
     {
@@ -161,6 +161,6 @@ TEST_CASE("the screen draws the logo, its text, the bar and a marker per stage")
         DrawList list;
         const Content content_3 { u"aa", { }, { }, { }, 0.0f };
         draw(&list, screen, &look, &content_3);
-        CHECK(shapes(list) == 1);
+        CHECK(shapes(&list) == 1);
     }
 }

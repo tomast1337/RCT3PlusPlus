@@ -60,9 +60,9 @@ TEST_CASE("a stall is offered in its shop list")
     pool.add("FizzName:txt");
     pool.add("FizzIcon:gsi");
     std::vector<std::byte> bytes;
-    put(bytes, { 8, 0, 0, 0 });
+    put(&bytes, { 8, 0, 0, 0 });
     bytes.resize(0x30, std::byte { 0 });
-    const auto overlay = make_record_overlay(1, pool, "Fizz:sta", bytes, { { 4, "FizzName:txt" }, { 0xC, "FizzIcon:gsi" } });
+    const auto overlay = make_record_overlay(1, &pool, "Fizz:sta", bytes, { { 4, "FizzName:txt" }, { 0xC, "FizzIcon:gsi" } });
     std::vector<BuildItem> items;
     add_build_items(&overlay, "Style/Made/Style", &items);
     REQUIRE(items.size() == 1);
@@ -157,12 +157,12 @@ TEST_CASE("a species gives an animal item for each animal, under the species")
     pool.add("BigWombat:txt");
     const u32 at = pool.base();
     std::vector<std::byte> bytes;
-    put(bytes, { 0, 0, 0, 0, 0, 0, at + 0x40, 0, 0, 0, 0, 0, shelter, 0, bits(2.0f) });
+    put(&bytes, { 0, 0, 0, 0, 0, 0, at + 0x40, 0, 0, 0, 0, 0, shelter, 0, bits(2.0f) });
     bytes.resize(0x40 + 0x34, std::byte { 0 });
     std::vector<std::byte> price;
-    put(price, { 900, bits(0.5f) });
+    put(&price, { 900, bits(0.5f) });
     std::copy(price.begin(), price.end(), bytes.begin() + 0x40 + 0x14);
-    const auto overlay = make_record_overlay(5, pool, "wombat:was", bytes, { { 8, "WombatName:txt" }, { 0x10, "WombatIcon:gsi" }, { 0x40 + 0x1C, "BigWombat:txt" } });
+    const auto overlay = make_record_overlay(5, &pool, "wombat:was", bytes, { { 8, "WombatName:txt" }, { 0x10, "WombatIcon:gsi" }, { 0x40 + 0x1C, "BigWombat:txt" } });
     std::vector<BuildItem> items;
     add_build_items(&overlay, "Wild/Animals", &items);
     REQUIRE(items.size() == 1);

@@ -41,30 +41,30 @@ namespace
         {
             return put(&x, 8);
         }
-        Bytes& cat(const Bytes& o)
+        Bytes& cat(const Bytes* o)
         {
-            v.insert(v.end(), o.v.begin(), o.v.end());
+            v.insert(v.end(), o->v.begin(), o->v.end());
             return *this;
         }
-        Bytes& name(const std::string& s)
+        Bytes& name(std::string s)
         {
             put_u16(static_cast<u16>(s.size()));
             for (const char c : s)
                 put_u8(static_cast<u8>(c));
             return *this;
         }
-        Bytes& blob(const Bytes& payload)
+        Bytes& blob(const Bytes* payload)
         {
-            put_u32(static_cast<u32>(payload.v.size()));
+            put_u32(static_cast<u32>(payload->v.size()));
             return cat(payload);
         }
-        Bytes& text(const std::u16string& s)
+        Bytes& text(std::u16string s)
         {
             Bytes p;
             p.put_u32(0xEFEFEFEFu); // Marks UTF-16 text
             for (const char16_t c : s)
                 p.put_u16(c);
-            return blob(p);
+            return blob(&p);
         }
     };
 
@@ -75,9 +75,9 @@ namespace
         std::vector<Attr> children { };
     };
 
-    void write_attr(Bytes& b, const Attr& a)
+    void write_attr(Bytes* b, Attr a)
     {
-        b.name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
+        b->name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
         for (const auto& c : a.children)
             write_attr(b, c);
     }
@@ -94,40 +94,43 @@ namespace
         std::vector<std::u16string> packs;
     };
 
-    Bytes summary_payload(const Summary& s)
+    Bytes summary_payload(const Summary* s)
     {
         Bytes preview;
-        preview.put_u32(s.pixels);
-        for (u32 i = 0; i < s.pixels; ++i)
+        preview.put_u32(s->pixels);
+        for (u32 i = 0; i < s->pixels; ++i)
             preview.put_u8(static_cast<u8>(i)).put_u8(20).put_u8(30); // B, G, R
         Bytes packs;
-        packs.put_u32(static_cast<u32>(s.packs.size()));
-        for (const auto& p : s.packs)
+        packs.put_u32(static_cast<u32>(s->packs.size()));
+        for (const auto& p : s->packs)
             packs.text(p).put_u32(1);
         Bytes b;
-        b.text(s.name).put_u32(s.day).put_u32(s.month).put_u32(s.year).put_u32(s.minutes).put_u32(s.guests).put_u32(s.kind).blob(preview).blob(packs);
+        b.text(s->name).put_u32(s->day).put_u32(s->month).put_u32(s->year).put_u32(s->minutes).put_u32(s->guests).put_u32(s->kind).blob(&preview).blob(&packs);
         return b;
     }
 
     /// A save with the summaries given (ids 10, 11, ...) and, when `current` is set, the object naming the
     /// save's own.
-    std::vector<std::byte> make_save(const std::vector<Summary>& summaries, std::optional<u64> current)
+    std::vector<std::byte> make_save(std::vector<Summary> summaries, std::optional<u64> current)
     {
         Bytes b;
         b.put_u32(3);
         b.name("Other").put_u32(1);
-        write_attr(b, { "Number", "int32", 4 });
+        write_attr(&b, { "Number", "int32", 4 });
         b.name("GUI2_DatDesc").put_u32(static_cast<u32>(kSummaryAttrs.size()));
         for (const auto& a : kSummaryAttrs)
-            write_attr(b, a);
+            write_attr(&b, a);
         b.name("GUI2_CurrentDatDesc").put_u32(1);
-        write_attr(b, { "CurrDatDesc", "reference", 8 });
+        write_attr(&b, { "CurrDatDesc", "reference", 8 });
 
         b.put_u32(static_cast<u32>(summaries.size() + 1 + (current ? 1 : 0)));
         b.put_u32(0).put_u64(1).put_u32(7);
         u64 id = 10;
         for (const auto& s : summaries)
-            b.put_u32(1).put_u64(id++).cat(summary_payload(s));
+        {
+            const Bytes payload = summary_payload(&s);
+            b.put_u32(1).put_u64(id++).cat(&payload);
+        }
         if (current)
             b.put_u32(2).put_u64(99).put_u64(*current);
         return b.v;

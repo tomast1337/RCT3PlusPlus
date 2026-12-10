@@ -38,9 +38,9 @@ namespace
             desktop.layout({ 0, 0, 800, 600 });
         }
 
-        void press(const Widget& w)
+        void press(const Widget* w)
         {
-            const Rect r = w.rect();
+            const Rect r = w->rect();
             const Point p { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 };
             desktop.update({ p, true });
             desktop.update({ p, false });
@@ -64,7 +64,7 @@ TEST_CASE("picking a row marks it and gives its item once")
     REQUIRE(f.picker->rows().size() == 2);
     const BuildPickerRow& two = *f.picker->rows()[1];
     CHECK(two.rect().x0 == f.picker->rows()[0]->rect().x0 + build_picker::kTile);
-    f.press(two);
+    f.press(&two);
     CHECK(f.picker->take_picked() == 9u);
     CHECK_FALSE(f.picker->take_picked().has_value());
     CHECK(two.picked);
@@ -79,9 +79,9 @@ TEST_CASE("a row is named by its key and picking it again gives its item again")
     Fixture f({ one });
     const auto bench = f.picker->find("content/list/view/content/Bench");
     REQUIRE(bench.has_value());
-    f.press(*bench);
+    f.press(&*bench);
     CHECK(f.picker->take_picked() == 7u);
-    f.press(*bench);
+    f.press(&*bench);
     CHECK(f.picker->take_picked() == 7u);
 }
 
@@ -104,7 +104,7 @@ TEST_CASE("a heading opens to show its rows and is not picked")
     BuildPickerRow& after = *f.picker->rows()[2];
     CHECK_FALSE(piece.visible);
     CHECK(after.rect().x0 == heading.rect().x0 + build_picker::kTile);
-    f.press(heading);
+    f.press(&heading);
     CHECK_FALSE(f.picker->take_picked().has_value());
     CHECK(heading.open);
     CHECK(piece.visible);
@@ -129,7 +129,7 @@ TEST_CASE("a locked row is not picked")
     PickerRow locked = row(u"Later", 4);
     locked.locked = true;
     Fixture f({ locked });
-    f.press(*f.picker->rows()[0]);
+    f.press(f.picker->rows()[0]);
     CHECK_FALSE(f.picker->take_picked().has_value());
     CHECK_FALSE(f.picker->rows()[0]->picked);
 }
@@ -203,7 +203,7 @@ TEST_CASE("theme filters show while on and hide their theme's items while off")
     CHECK(moon_filter.name() == "Moon");
     CHECK(moon_filter.on);
     CHECK(moon_filter.tooltip.starts_with(u"Lunar\n"));
-    f.press(moon_filter);
+    f.press(&moon_filter);
     CHECK_FALSE(moon_filter.on);
     CHECK(f.picker->styles_off.contains("Moon"));
     CHECK_FALSE(f.picker->rows()[0]->visible);
@@ -221,7 +221,7 @@ TEST_CASE("a pack filter that is on keeps only that pack's items")
     CHECK(pack.name() == "pack1");
     CHECK_FALSE(pack.on);
     CHECK(f.picker->rows()[1]->visible);
-    f.press(pack);
+    f.press(&pack);
     CHECK(f.picker->packs_only.contains(2u));
     CHECK(f.picker->rows()[0]->visible);
     CHECK_FALSE(f.picker->rows()[1]->visible);
@@ -261,7 +261,7 @@ TEST_CASE("object filters come first and hide their kind's items while off")
     CHECK(steel_filter.name() == "Coaster_Steel");
     CHECK(f.picker->filters()[2]->name() == "Moon");
     CHECK(f.picker->filters()[2]->placement.offsets.x0 == 2 * build_picker::kFilter + build_picker::kGroupGap);
-    f.press(steel_filter);
+    f.press(&steel_filter);
     CHECK_FALSE(steel_filter.on);
     CHECK(steel_filter.icon == "ObjectFilter_Grey_Coaster_Steel");
     CHECK_FALSE(f.picker->rows()[0]->visible);

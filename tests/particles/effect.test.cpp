@@ -46,16 +46,16 @@ namespace
         {
             return put(&x, 4);
         }
-        Bytes& name(const std::string& s)
+        Bytes& name(std::string s)
         {
             put_u16(static_cast<u16>(s.size()));
             return put(s.data(), s.size());
         }
         /// A variable-size field: its length, then its bytes.
-        Bytes& field(const Bytes& b)
+        Bytes& field(const Bytes* b)
         {
-            put_u32(static_cast<u32>(b.v.size()));
-            v.insert(v.end(), b.v.begin(), b.v.end());
+            put_u32(static_cast<u32>(b->v.size()));
+            v.insert(v.end(), b->v.begin(), b->v.end());
             return *this;
         }
     };
@@ -67,19 +67,19 @@ namespace
         std::vector<Attr> children { };
     };
 
-    void write_attr(Bytes& b, const Attr& a)
+    void write_attr(Bytes* b, Attr a)
     {
-        b.name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
+        b->name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
         for (const Attr& c : a.children)
             write_attr(b, c);
     }
 
-    Attr refs(const std::string& n)
+    Attr refs(std::string n)
     {
         return { n, "array", 0, { { n + "Element", "reference", 8 } } };
     }
 
-    Bytes ref_list(const std::vector<u64>& ids)
+    Bytes ref_list(std::vector<u64> ids)
     {
         Bytes b;
         b.put_u32(static_cast<u32>(ids.size()));
@@ -88,7 +88,7 @@ namespace
         return b;
     }
 
-    Bytes float_list(const std::vector<f32>& values)
+    Bytes float_list(std::vector<f32> values)
     {
         Bytes b;
         b.put_u32(static_cast<u32>(values.size()));
@@ -120,24 +120,28 @@ namespace
         {
             b.name(name).put_u32(static_cast<u32>(attrs.size()));
             for (const Attr& a : attrs)
-                write_attr(b, a);
+                write_attr(&b, a);
         }
         Bytes sound;
         sound.put("Crackle", 7);
         Bytes skin;
         skin.put("Glow", 4);
         Bytes curve;
-        curve.field(float_list({ 0.0f, 0.5f })).field(float_list({ 0.0f, 1.0f })).put_u8(0);
+        const auto bytes_3 = float_list({ 0.0f, 1.0f });
+        const auto bytes_2 = float_list({ 0.0f, 0.5f });
+        curve.field(&bytes_2).field(&bytes_3).put_u8(0);
         b.put_u32(5);
-        b.put_u32(kEffect).put_u64(1).put_f32(2.5f).field(ref_list({ 2, 3 })).field(sound);
+        const auto bytes_4 = ref_list({ 2, 3 });
+        b.put_u32(kEffect).put_u64(1).put_f32(2.5f).field(&bytes_4).field(&sound);
         b.put_u32(kEmitter).put_u64(2).put_u32(10).put_u64(4).put_f32(0.0f);
         b.put_u32(kEmitter).put_u64(3).put_u32(20).put_u64(second_emits).put_f32(0.5f);
-        b.put_u32(kParticle).put_u64(4).field(curve).put_f32(0.75f).field(ref_list({ 5 })).field(skin);
+        const auto bytes_5 = ref_list({ 5 });
+        b.put_u32(kParticle).put_u64(4).field(&curve).put_f32(0.75f).field(&bytes_5).field(&skin);
         b.put_u32(kEmitter).put_u64(5).put_u32(1).put_u64(4).put_f32(0.25f);
         return b.v;
     }
 
-    Bytes text(const std::string& s)
+    Bytes text(std::string s)
     {
         Bytes b;
         return b.put(s.data(), s.size());
@@ -159,7 +163,7 @@ namespace
         {
             b.name(name).put_u32(static_cast<u32>(attrs.size()));
             for (const Attr& a : attrs)
-                write_attr(b, a);
+                write_attr(&b, a);
         }
         Bytes launchers;
         launchers.put_u32(2);
@@ -168,8 +172,9 @@ namespace
         // The lane is a whole number in a float-typed field.
         const auto put_shot = [](Bytes& shots, const std::string& effect, u32 from, u32 tube, f32 seconds, i32 lane) {
             Bytes one;
-            one.field(text(effect)).put_u32(from).put_u32(tube).put_f32(seconds).put_f32(std::bit_cast<f32>(lane));
-            shots.field(one); // An element with a string in it is variable in size: it carries its length
+            const auto bytes_6 = text(effect);
+            one.field(&bytes_6).put_u32(from).put_u32(tube).put_f32(seconds).put_f32(std::bit_cast<f32>(lane));
+            shots.field(&one); // An element with a string in it is variable in size: it carries its length
         };
         Bytes shots;
         shots.put_u32(3);
@@ -177,8 +182,10 @@ namespace
         put_shot(shots, "Fireworks\\Comet.frw", 1, 0, 0.5f, 0);
         put_shot(shots, "Willow", last_launcher, 7, 2.0f, 3);
         b.put_u32(2);
-        b.put_u32(0).put_u64(1).field(text("Night Sky")).put_u32(0x0f0).field(launchers).field(shots);
-        b.put_u32(1).put_u64(2).field(text("Mortar"));
+        const auto bytes_7 = text("Night Sky");
+        b.put_u32(0).put_u64(1).field(&bytes_7).put_u32(0x0f0).field(&launchers).field(&shots);
+        const auto bytes_8 = text("Mortar");
+        b.put_u32(1).put_u64(2).field(&bytes_8);
         return b.v;
     }
 
@@ -198,12 +205,13 @@ namespace
         {
             b.name(name).put_u32(static_cast<u32>(attrs.size()));
             for (const Attr& a : attrs)
-                write_attr(b, a);
+                write_attr(&b, a);
         }
         const auto put_shot = [](Bytes& shots, const std::string& effect, u64 launcher, u32 tube, f32 seconds) {
             Bytes one;
-            one.field(text(effect)).put_u64(launcher).put_u32(tube).put_f32(seconds);
-            shots.field(one);
+            const auto bytes_9 = text(effect);
+            one.field(&bytes_9).put_u64(launcher).put_u32(tube).put_f32(seconds);
+            shots.field(&one);
         };
         Bytes shots;
         shots.put_u32(3);
@@ -214,8 +222,12 @@ namespace
         none.put_u32(0);
         b.put_u32(3);
         // The park's own names a show controller the park no longer has.
-        b.put_u32(0).put_u64(1).field(text("Evening Show")).field(text("Tune.wma")).put_u32(0b1100).put_u32(21 * 60).field(shots).put_u64(7).put_u8(1).put_u8(1).put_u8(1).put_f32(1.5f);
-        b.put_u32(0).put_u64(2).field(text("Whale Show")).field(text("")).put_u32(0xffff).put_u32(22 * 60).field(none).put_u64(9).put_u8(0).put_u8(0).put_u8(0).put_f32(0);
+        const auto bytes_11 = text("Tune.wma");
+        const auto bytes_10 = text("Evening Show");
+        b.put_u32(0).put_u64(1).field(&bytes_10).field(&bytes_11).put_u32(0b1100).put_u32(21 * 60).field(&shots).put_u64(7).put_u8(1).put_u8(1).put_u8(1).put_f32(1.5f);
+        const auto bytes_13 = text("");
+        const auto bytes_12 = text("Whale Show");
+        b.put_u32(0).put_u64(2).field(&bytes_12).field(&bytes_13).put_u32(0xffff).put_u32(22 * 60).field(&none).put_u64(9).put_u8(0).put_u8(0).put_u8(0).put_f32(0);
         b.put_u32(1).put_u64(9).put_u64(2);
         return b.v;
     }
@@ -240,12 +252,13 @@ namespace
         {
             b.name(name).put_u32(static_cast<u32>(attrs.size()));
             for (const Attr& a : attrs)
-                write_attr(b, a);
+                write_attr(&b, a);
         }
         const auto put_shot = [](Bytes& shots, u32 kind, const std::string& effect, u64 source, u64 launcher, f32 seconds) {
             Bytes one;
-            one.put_u32(kind).field(text(effect)).put_u64(source).put_u64(launcher).put_f32(seconds);
-            shots.field(one);
+            const auto bytes_14 = text(effect);
+            one.put_u32(kind).field(&bytes_14).put_u64(source).put_u64(launcher).put_f32(seconds);
+            shots.field(&one);
         };
         Bytes shots;
         shots.put_u32(3);
@@ -258,10 +271,11 @@ namespace
         points.put_u64(6).put_f32(6.0f);
         points.put_u64(5).put_f32(-1.0f); // Past the blender's count: not one of its points
         b.put_u32(6);
-        b.put_u32(0).put_u64(1).field(text("Fountains")).put_u32(0xffff).put_u32(20 * 60).field(shots);
+        const auto bytes_15 = text("Fountains");
+        b.put_u32(0).put_u64(1).field(&bytes_15).put_u32(0xffff).put_u32(20 * 60).field(&shots);
         b.put_u32(1).put_u64(2).put_u64(3);
         b.put_u32(2).put_u64(3).put_f32(10.0f).put_u64(4).put_u64(0);
-        b.put_u32(3).put_u64(4).put_f32(10.0f).put_u32(2).field(points);
+        b.put_u32(3).put_u64(4).put_f32(10.0f).put_u32(2).field(&points);
         b.put_u32(4).put_u64(5).put_f32(12.0f);
         b.put_u32(4).put_u64(6).put_f32(16.0f);
         return b.v;

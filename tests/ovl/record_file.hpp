@@ -59,44 +59,44 @@ namespace rct3::test
 
     /// Builds an overlay of the given file version with one pointer symbol `symbol` ("Name:tag") that
     /// points at the start of `record`. `pool` must hold the symbol and every reference name already.
-    inline rct3::ovl::Overlay make_record_overlay(u32 version, Pool& pool, const std::string& symbol, const std::vector<std::byte>& record, const std::vector<FieldReference>& references = { })
+    inline rct3::ovl::Overlay make_record_overlay(u32 version, Pool* pool, std::string symbol, std::vector<std::byte> record, std::vector<FieldReference> references = { })
     {
-        const u32 base = pool.base();
-        const u32 symbol_name = pool.add(symbol);
+        const u32 base = pool->base();
+        const u32 symbol_name = pool->add(symbol);
         const bool wide = version != 1;
 
         std::vector<std::byte> symbols;
-        append_u32(symbols, symbol_name);
-        append_u32(symbols, base);
+        append_u32(&symbols, symbol_name);
+        append_u32(&symbols, base);
         if (wide)
         {
-            append_u16(symbols, 1);
-            append_u16(symbols, 0xFFFF);
-            append_u32(symbols, 0);
+            append_u16(&symbols, 1);
+            append_u16(&symbols, 0xFFFF);
+            append_u32(&symbols, 0);
         }
         else
         {
-            append_u32(symbols, 1);
+            append_u32(&symbols, 1);
         }
 
         std::vector<std::byte> refs;
         for (const auto& r : references)
         {
-            append_u32(refs, base + r.offset);
-            append_u32(refs, pool.add(r.name));
-            append_u32(refs, 0);
+            append_u32(&refs, base + r.offset);
+            append_u32(&refs, pool->add(r.name));
+            append_u32(&refs, 0);
             if (wide)
-                append_u32(refs, 0);
+                append_u32(&refs, 0);
         }
 
-        REQUIRE(pool.base() == base); // a name was missing from the pool, so the record moved
-        auto overlay = rct3::ovl::Overlay::from_bytes(build_file(version, { { pool.bytes() }, { record }, { symbols, { }, refs } }, { }), std::nullopt);
+        REQUIRE(pool->base() == base); // a name was missing from the pool, so the record moved
+        auto overlay = rct3::ovl::Overlay::from_bytes(build_file(version, { { pool->bytes() }, { record }, { symbols, { }, refs } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
         return std::move(*overlay);
     }
 
     /// Appends 32-bit words, a float as its bit pattern.
-    inline void put(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    inline void put(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);

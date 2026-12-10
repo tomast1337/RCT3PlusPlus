@@ -19,7 +19,7 @@ namespace
     const std::string kNames(kNameData, sizeof kNameData);
     const u32 kBase = (static_cast<u32>(sizeof kNameData) + 3) & ~3u;
 
-    u32 name_at(const std::string& needle)
+    u32 name_at(std::string needle)
     {
         const auto at = kNames.find(needle);
         REQUIRE(at != std::string::npos);
@@ -33,13 +33,13 @@ namespace
         // The costume, then its five section slots: head, body, legs and two left empty.
         std::vector<std::byte> data;
         for (const u32 v : { 0u, 0u, 0u, count, kBase + 0x18, name_at("Grizzly"), name_at("BearHead"), name_at("BearBody"), name_at("BearLegs"), 0u, 0u })
-            append_u32(data, v);
+            append_u32(&data, v);
         std::vector<std::byte> symbol;
-        append_u32(symbol, name_at("Bear:ent"));
-        append_u32(symbol, kBase);
-        append_u16(symbol, 1);
-        append_u16(symbol, 0xFFFF);
-        append_u32(symbol, 0);
+        append_u32(&symbol, name_at("Bear:ent"));
+        append_u32(&symbol, kBase);
+        append_u16(&symbol, 1);
+        append_u16(&symbol, 0xFFFF);
+        append_u32(&symbol, 0);
         auto overlay = Overlay::from_bytes(build_file(5, { { bytes_of_string(text) }, { data }, { symbol, { }, { } } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
         return std::move(*overlay);

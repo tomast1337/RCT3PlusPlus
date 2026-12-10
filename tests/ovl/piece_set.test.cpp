@@ -20,7 +20,7 @@ namespace
     const std::string kNames(kNameData, sizeof kNameData);
     const u32 kBase = (static_cast<u32>(sizeof kNameData) + 3) & ~3u;
 
-    u32 name_at(const std::string& needle)
+    u32 name_at(std::string needle)
     {
         const auto at = kNames.find(needle);
         REQUIRE(at != std::string::npos);
@@ -34,22 +34,22 @@ namespace
         return bytes_of_string(text);
     }
 
-    std::vector<std::byte> symbol(const std::string& full)
+    std::vector<std::byte> symbol(std::string full)
     {
         std::vector<std::byte> out;
-        append_u32(out, name_at(full));
-        append_u32(out, kBase); // every structure starts at the first byte of the block
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        append_u32(&out, name_at(full));
+        append_u32(&out, kBase); // every structure starts at the first byte of the block
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
-    std::vector<std::byte> reference(u32 location, const std::string& name)
+    std::vector<std::byte> reference(u32 location, std::string name)
     {
         std::vector<std::byte> out;
         for (auto v : { location, name_at(name), u32 { 0 }, u32 { 0 } })
-            append_u32(out, v);
+            append_u32(&out, v);
         return out;
     }
 
@@ -80,22 +80,22 @@ namespace
         {
             std::vector<std::byte> out;
             for (auto v : w)
-                append_u32(out, v);
+                append_u32(&out, v);
             return out;
         }
     };
 
     // A scenery item structure of the base size with the given number of visual references. Item `at`
     // starts at byte offset `at` of the block. A second reference is stored right after the structure.
-    void put_item(Words& w, usize at, u32 flags, u32 visuals, u32 version = 0)
+    void put_item(Words* w, usize at, u32 flags, u32 visuals, u32 version = 0)
     {
-        w.set(at + 4, flags);
-        w.set(at + 8, version << 16);
-        w.set(at + 0x50, visuals);
-        w.set(at + 0x54, kBase + static_cast<u32>(at) + 0xd4);
+        w->set(at + 4, flags);
+        w->set(at + 8, version << 16);
+        w->set(at + 0x50, visuals);
+        w->set(at + 0x54, kBase + static_cast<u32>(at) + 0xd4);
     }
 
-    Overlay make(const std::vector<std::byte>& data, const std::string& symbol_name, const std::vector<std::byte>& refs)
+    Overlay make(std::vector<std::byte> data, std::string symbol_name, std::vector<std::byte> refs)
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { data }, { symbol(symbol_name), { }, refs } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
@@ -118,8 +118,8 @@ TEST_CASE("path types in the base layout")
     w.set(0x148, 1);
     w.set(0x14c, kBase + kRow);
     w.set(kRow + 4, 0xFFFFFFFFu);
-    put_item(w, kFirst, 0x10c0, 2);
-    put_item(w, kSecond, 0x20, 1);
+    put_item(&w, kFirst, 0x10c0, 2);
+    put_item(&w, kSecond, 0x20, 1);
     const auto refs = concat({ reference(kBase + 8, "Label:txt"), reference(kBase + 0xc, "Icon:gsi"), reference(kBase + kRow, "Cat:rcg"), reference(kBase + kFirst + 0xd4, "V0:svd"), reference(kBase + kFirst + 0xd8, "V1:svd"), reference(kBase + kFirst + 0x78, "ItemName:txt") });
 
     const auto overlay = make(w.bytes(), "Road:ptd", refs);
@@ -155,7 +155,7 @@ TEST_CASE("path types in the longer layout have no research table")
     w.set(4, name_at("Own"));
     w.set(0x10, name_at("PieceA"));
     w.set(0x258, name_at("PieceB"));
-    put_item(w, kHeader, 0x40, 1, 1);
+    put_item(&w, kHeader, 0x40, 1, 1);
     const auto overlay = make(w.bytes(), "Road:ptd", { });
     const auto types = rct3::ovl::read_path_types(&overlay, &overlay.common());
     REQUIRE(types.size() == 1);
@@ -177,7 +177,7 @@ TEST_CASE("queue types")
     w.set(0, name_at("Own"));
     w.set(0x10, name_at("PieceA"));
     w.set(0x28, name_at("PieceB"));
-    put_item(w, kItems, 0xc0, 1);
+    put_item(&w, kItems, 0xc0, 1);
     const auto refs = concat({ reference(kBase + 4, "Label:txt"), reference(kBase + 8, "Icon:gsi"), reference(kBase + 0xc, "Ground:ftx") });
     const auto overlay = make(w.bytes(), "Lane:qtd", refs);
     const auto types = rct3::ovl::read_queue_types(&overlay, &overlay.common());
@@ -204,7 +204,7 @@ TEST_CASE("pool types")
     w.set(0x170 + 3 * 4, 2000);
     w.set(0x170 + 5 * 4, static_cast<u32>(-2000));
     w.real(0x1b8, 0.5f);
-    put_item(w, kItems, 0x40, 1, 1);
+    put_item(&w, kItems, 0x40, 1, 1);
     const auto refs = concat({ reference(kBase + 0x1c8, "Spl1:spl"), reference(kBase + 0x1cc, "Spl2:spl"), reference(kBase + 4, "Label:txt") });
     const auto overlay = make(w.bytes(), "Bath:pty", refs);
     const auto pools = rct3::ovl::read_pool_types(&overlay, &overlay.common());
@@ -236,7 +236,7 @@ TEST_CASE("enclosure types")
     w.set(0x30, 2000);
     w.set(0x34, static_cast<u32>(-1700));
     w.real(0x50, 3.0f);
-    put_item(w, kItems, 0x2040, 1, 2);
+    put_item(&w, kItems, 0x2040, 1, 2);
     const auto refs = concat({ reference(kBase + 0x40, "Spl1:spl"), reference(kBase + 0x4c, "Spl2:spl") });
     const auto overlay = make(w.bytes(), "Pen:enc", refs);
     const auto types = rct3::ovl::read_enclosure_types(&overlay, &overlay.common());
@@ -268,7 +268,7 @@ TEST_CASE("piece set edge cases")
     SUBCASE("trailing bytes that do not make a whole item make the type unreadable")
     {
         Words w(0x34 + 216 + 8);
-        put_item(w, 0x34, 0xc0, 1);
+        put_item(&w, 0x34, 0xc0, 1);
         const auto overlay = make(w.bytes(), "Lane:qtd", { });
         const auto types = rct3::ovl::read_queue_types(&overlay, &overlay.common());
         CHECK_FALSE(types[0].queue.has_value());
@@ -286,7 +286,7 @@ TEST_CASE("piece set edge cases")
     SUBCASE("an item with an unknown version makes the type unreadable")
     {
         Words w(0x34 + 216);
-        put_item(w, 0x34, 0xc0, 1, 7);
+        put_item(&w, 0x34, 0xc0, 1, 7);
         const auto overlay = make(w.bytes(), "Lane:qtd", { });
         const auto types = rct3::ovl::read_queue_types(&overlay, &overlay.common());
         CHECK_FALSE(types[0].queue.has_value());

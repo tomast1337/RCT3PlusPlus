@@ -46,30 +46,30 @@ namespace
         {
             return put(&x, 8);
         }
-        Bytes& cat(const Bytes& o)
+        Bytes& cat(const Bytes* o)
         {
-            v.insert(v.end(), o.v.begin(), o.v.end());
+            v.insert(v.end(), o->v.begin(), o->v.end());
             return *this;
         }
-        Bytes& name(const std::string& s)
+        Bytes& name(std::string s)
         {
             put_u16(static_cast<u16>(s.size()));
             for (const char c : s)
                 put_u8(static_cast<u8>(c));
             return *this;
         }
-        Bytes& blob(const Bytes& payload)
+        Bytes& blob(const Bytes* payload)
         {
-            put_u32(static_cast<u32>(payload.v.size()));
+            put_u32(static_cast<u32>(payload->v.size()));
             return cat(payload);
         }
-        Bytes& text(const std::u16string& s)
+        Bytes& text(std::u16string s)
         {
             Bytes p;
             p.put_u32(0xEFEFEFEFu);
             for (const auto c : s)
                 p.put_u16(c);
-            return blob(p);
+            return blob(&p);
         }
     };
 
@@ -80,9 +80,9 @@ namespace
         std::vector<Attr> children;
     };
 
-    void write_attr(Bytes& b, const Attr& a)
+    void write_attr(Bytes* b, Attr a)
     {
-        b.name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
+        b->name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
         for (const auto& c : a.children)
             write_attr(b, c);
     }
@@ -99,20 +99,20 @@ namespace
     };
 
     /// An invented structure of `cols` x `rows` tiles with the pieces given, and two scenery entries (ids 20, 21).
-    std::vector<std::byte> structure_file(i32 cols, i32 rows, const std::vector<bool>& selected, const std::vector<Piece>& pieces)
+    std::vector<std::byte> structure_file(i32 cols, i32 rows, std::vector<bool> selected, std::vector<Piece> pieces)
     {
         const std::vector<Attr> piece_fields = { i32a("Col"), i32a("Corner"), i32a("Dir"), i32a("FlexiPick0"), i32a("FlexiPick1"), i32a("FlexiPick2"), i32a("Height"), i32a("Row"), { "SID", "reference", 8, { } } };
         Bytes b;
         b.put_u32(2);
         b.name("SavedSelection").put_u32(5);
-        write_attr(b, i32a("Cols"));
-        write_attr(b, { "Name", "string", 0, { } });
-        write_attr(b, i32a("Rows"));
-        write_attr(b, { "Scenery", "array", 0, piece_fields });
-        write_attr(b, { "Selected", "array", 0, { { "Selected", "bool", 1, { } } } });
+        write_attr(&b, i32a("Cols"));
+        write_attr(&b, { "Name", "string", 0, { } });
+        write_attr(&b, i32a("Rows"));
+        write_attr(&b, { "Scenery", "array", 0, piece_fields });
+        write_attr(&b, { "Selected", "array", 0, { { "Selected", "bool", 1, { } } } });
         b.name("SIDDatabaseEntry").put_u32(2);
-        write_attr(b, { "OVERLAYFILENAME", "string", 0, { } });
-        write_attr(b, { "SYMBOLNAME", "string", 0, { } });
+        write_attr(&b, { "OVERLAYFILENAME", "string", 0, { } });
+        write_attr(&b, { "SYMBOLNAME", "string", 0, { } });
 
         b.put_u32(3);
         Bytes s;
@@ -121,13 +121,13 @@ namespace
         list.put_u32(static_cast<u32>(pieces.size()));
         for (const Piece& p : pieces)
             list.put_i32(p.col).put_i32(p.corner).put_i32(p.dir).put_i32(4).put_i32(5).put_i32(6).put_i32(p.height).put_i32(p.row).put_u64(p.sid);
-        s.blob(list);
+        s.blob(&list);
         Bytes marks;
         marks.put_u32(static_cast<u32>(selected.size()));
         for (const bool m : selected)
             marks.put_u8(m ? 1 : 0);
-        s.blob(marks);
-        b.put_u32(0).put_u64(10).cat(s);
+        s.blob(&marks);
+        b.put_u32(0).put_u64(10).cat(&s);
         b.put_u32(1).put_u64(20).text(u"Style/Themed/Castle/style").text(u"wall_a");
         b.put_u32(1).put_u64(21).text(u"Style/Themed/Castle/style").text(u"");
         return b.v;

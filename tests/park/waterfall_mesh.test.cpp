@@ -58,18 +58,18 @@ TEST_CASE("waterfall_point: a fall whose direction is missing runs toward where 
 namespace
 {
 
-    usize part(const WaterfallMesh& mesh, FallPart p)
+    usize part(const WaterfallMesh* mesh, FallPart p)
     {
-        return mesh.parts[static_cast<usize>(p)].count;
+        return mesh->parts[static_cast<usize>(p)].count;
     }
 
     /// The mist batch's puffs and droplets, by the sign of their normal's last value.
-    std::pair<i32, i32> puffs_and_droplets(const WaterfallMesh& mesh)
+    std::pair<i32, i32> puffs_and_droplets(const WaterfallMesh* mesh)
     {
-        const FallBatch mist = mesh.parts[static_cast<usize>(FallPart::Mist)];
+        const FallBatch mist = mesh->parts[static_cast<usize>(FallPart::Mist)];
         std::pair<i32, i32> counted { };
         for (u32 i = mist.first; i < mist.first + mist.count; i += 6)
-            ++(mesh.vertices[mesh.indices[i]].normal.z > 0 ? counted.first : counted.second);
+            ++(mesh->vertices[mesh->indices[i]].normal.z > 0 ? counted.first : counted.second);
         return counted;
     }
 
@@ -96,9 +96,9 @@ TEST_CASE("waterfall_mesh: foam and sheet at every level, mist from Medium, more
     {
         CAPTURE(static_cast<i32>(detail));
         waterfall_mesh(falls, lakes, detail, &mesh);
-        CHECK(part(mesh, FallPart::Foam) == 2 * 6);
-        CHECK(part(mesh, FallPart::Sheet) == 2 * 13 * 6); // Twelve rows down and one behind the edge each
-        mist[static_cast<usize>(detail)] = puffs_and_droplets(mesh);
+        CHECK(part(&mesh, FallPart::Foam) == 2 * 6);
+        CHECK(part(&mesh, FallPart::Sheet) == 2 * 13 * 6); // Twelve rows down and one behind the edge each
+        mist[static_cast<usize>(detail)] = puffs_and_droplets(&mesh);
     }
     CHECK(mist[0] == std::pair { 0, 0 });
     CHECK(mist[1].first > 0);
@@ -126,10 +126,10 @@ TEST_CASE("waterfall_mesh: no mist under a ten unit drop, at any level")
     low.bottom.y = 12.0f; // An 8 unit drop
     WaterfallMesh mesh;
     waterfall_mesh(std::span(&low, 1), { }, WaterfallDetail::High, &mesh);
-    CHECK(part(mesh, FallPart::Mist) == 0);
+    CHECK(part(&mesh, FallPart::Mist) == 0);
     waterfall_mesh(std::span(&low, 1), { }, WaterfallDetail::Ultra, &mesh);
-    CHECK(puffs_and_droplets(mesh).first == 0);
-    CHECK(puffs_and_droplets(mesh).second > 0); // Droplets splash up off any fall
+    CHECK(puffs_and_droplets(&mesh).first == 0);
+    CHECK(puffs_and_droplets(&mesh).second > 0); // Droplets splash up off any fall
 }
 
 TEST_CASE("waterfall_mesh: a second fall over the same edge keeps only what the first leaves")
@@ -151,10 +151,10 @@ TEST_CASE("waterfall_mesh: a second fall over the same edge keeps only what the 
     };
     const std::vector<save::model::Waterfall> same { first, first };
     waterfall_mesh(same, { }, WaterfallDetail::Low, &mesh);
-    CHECK(part(mesh, FallPart::Sheet) == 13 * 6);
+    CHECK(part(&mesh, FallPart::Sheet) == 13 * 6);
     const std::vector<save::model::Waterfall> both { first, wider };
     waterfall_mesh(both, { }, WaterfallDetail::Low, &mesh);
-    CHECK(part(mesh, FallPart::Sheet) == 2 * 13 * 6);
+    CHECK(part(&mesh, FallPart::Sheet) == 2 * 13 * 6);
     CHECK(sheet_ends().first == doctest::Approx(-4.0f));
     CHECK(sheet_ends().second == doctest::Approx(10.0f));
     // The second's piece starts where the first ends: no stretch of edge is poured over twice.

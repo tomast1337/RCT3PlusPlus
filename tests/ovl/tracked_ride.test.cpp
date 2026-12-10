@@ -20,10 +20,10 @@ TEST_CASE("version 1 tracked rides start with the attraction fields")
     pool.add("CoasterIcon:gsi");
     pool.add("CoasterSpline:spl");
     std::vector<std::byte> bytes;
-    put(bytes, { 3, 0, 0, 0, 10000, static_cast<u32>(-7500), 0, 0, 2500, 0 });
+    put(&bytes, { 3, 0, 0, 0, 10000, static_cast<u32>(-7500), 0, 0, 2500, 0 });
     bytes.resize(0x28 + 0xC, std::byte { 0 });
     bytes[0x30] = std::byte { 0x3 }; // Flags: not for children, among others
-    const auto overlay = make_record_overlay(1, pool, "Coaster:trr", bytes, { { 4, "CoasterName:txt" }, { 8, "CoasterDescription:txt" }, { 0xC, "CoasterIcon:gsi" }, { 0x24, "CoasterSpline:spl" } });
+    const auto overlay = make_record_overlay(1, &pool, "Coaster:trr", bytes, { { 4, "CoasterName:txt" }, { 8, "CoasterDescription:txt" }, { 0xC, "CoasterIcon:gsi" }, { 0x24, "CoasterSpline:spl" } });
     const auto items = read_tracked_rides(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].ride.has_value());
@@ -48,11 +48,11 @@ TEST_CASE("version 5 tracked rides give the pieces they list, track sections and
     pool.add("Path:spl");
     constexpr u32 list = 0x140; // within the record, past its fixed part
     std::vector<std::byte> bytes;
-    put(bytes, { 0xFFFFFFFF, pool.base() + list });
+    put(&bytes, { 0xFFFFFFFF, pool.base() + list });
     bytes.resize(0x130, std::byte { 0 });
-    put(bytes, { 2u });
+    put(&bytes, { 2u });
     bytes.resize(list + 8, std::byte { 0 });
-    const auto overlay = make_record_overlay(5, pool, "Coaster:trr", bytes, { { 0xD8, "Lift:tks" }, { 0x114, "Path:spl" }, { 0x120, "Path:spl" }, { list, "Straight:tks" }, { list + 4, "Lift:tks" } });
+    const auto overlay = make_record_overlay(5, &pool, "Coaster:trr", bytes, { { 0xD8, "Lift:tks" }, { 0x114, "Path:spl" }, { 0x120, "Path:spl" }, { list, "Straight:tks" }, { list + 4, "Lift:tks" } });
     const auto items = read_tracked_rides(&overlay, &overlay.common());
     REQUIRE(items[0].ride.has_value());
     const auto& r = *items[0].ride;
@@ -76,12 +76,12 @@ TEST_CASE("later tracked rides point to their attraction fields")
         const u32 skip = version == 4 ? 0x3C : 0x44; // from the pointed-at block to the fields
         const u32 block = 0x140;                     // within the record, past its fixed part
         std::vector<std::byte> bytes(block + skip, std::byte { 0 });
-        put(bytes, { version == 4 ? 512u + 3 : 768u + 3, 0, 0, 0 });
+        put(&bytes, { version == 4 ? 512u + 3 : 768u + 3, 0, 0, 0 });
         bytes.resize(block + skip + 0x3C, std::byte { 0 });
         const u32 at = pool.base();
         auto word = [&](usize offset, u32 value) {
             std::vector<std::byte> w;
-            put(w, { value });
+            put(&w, { value });
             std::copy(w.begin(), w.end(), bytes.begin() + static_cast<std::ptrdiff_t>(offset));
         };
         word(0x12C, at + block);
@@ -89,7 +89,7 @@ TEST_CASE("later tracked rides point to their attraction fields")
         // The guests lead the block: their own count, or -1 for the default further in.
         word(block, version == 4 ? 0xFFFFFFFF : 48);
         word(block + 0x1C, 64);
-        const auto overlay = make_record_overlay(version, pool, "Coaster:trr", bytes, { { block + skip + 4, "CoasterName:txt" }, { block + skip + 0xC, "CoasterIcon:gsi" } });
+        const auto overlay = make_record_overlay(version, &pool, "Coaster:trr", bytes, { { block + skip + 4, "CoasterName:txt" }, { block + skip + 0xC, "CoasterIcon:gsi" } });
         const auto items = read_tracked_rides(&overlay, &overlay.common());
         REQUIRE(items[0].ride.has_value());
         const auto& i = items[0].ride->info;
@@ -112,7 +112,7 @@ TEST_CASE("tracked rides give their operating defaults, 0x50 bytes further in in
         std::vector<std::byte> bytes(base + 0x130, std::byte { 0 });
         auto word = [&](usize offset, u32 value) {
             std::vector<std::byte> w;
-            put(w, { value });
+            put(&w, { value });
             std::copy(w.begin(), w.end(), bytes.begin() + static_cast<std::ptrdiff_t>(base + offset));
         };
         auto real = [&](usize offset, f32 value) { word(offset, std::bit_cast<u32>(value)); };
@@ -132,7 +132,7 @@ TEST_CASE("tracked rides give their operating defaults, 0x50 bytes further in in
         real(0x10C, 25);
         real(0x28, 3);
         real(0x2C, -6);
-        const auto overlay = make_record_overlay(version, pool, "Ride:trr", bytes, { });
+        const auto overlay = make_record_overlay(version, &pool, "Ride:trr", bytes, { });
         const auto items = read_tracked_rides(&overlay, &overlay.common());
         REQUIRE(items[0].ride.has_value());
         REQUIRE(items[0].ride->operating.has_value());
@@ -169,7 +169,7 @@ TEST_CASE("later tracked rides give their track rules and piece patterns")
     std::vector<std::byte> bytes(entries + 32, std::byte { 0 });
     auto word = [&](usize offset, u32 value) {
         std::vector<std::byte> w;
-        put(w, { value });
+        put(&w, { value });
         std::copy(w.begin(), w.end(), bytes.begin() + static_cast<std::ptrdiff_t>(offset));
     };
     word(0x12C, at + doors);
@@ -190,7 +190,7 @@ TEST_CASE("later tracked rides give their track rules and piece patterns")
     word(entries + 8, 0x401);  // ... becomes End, laid backwards
     word(entries + 16, 0x100); // a piece of no group comes before it, and stays
     word(entries + 24, 2);
-    const auto overlay = make_record_overlay(5, pool, "Ride:trr", bytes, { { entries + 12, "End:tks" } });
+    const auto overlay = make_record_overlay(5, &pool, "Ride:trr", bytes, { { entries + 12, "End:tks" } });
     const auto items = read_tracked_rides(&overlay, &overlay.common());
     REQUIRE(items[0].ride.has_value());
     const auto& r = items[0].ride->rules;

@@ -25,10 +25,10 @@ namespace
     }
 
     // Updates until everything has arrived.
-    void settle(Desktop& desktop)
+    void settle(Desktop* desktop)
     {
         for (i32 i = 0; i < 300; ++i)
-            desktop.update({ }, { units::Seconds { 1.0f / 30 }, nullptr });
+            desktop->update({ }, { units::Seconds { 1.0f / 30 }, nullptr });
     }
 
     struct Fixture
@@ -131,7 +131,7 @@ TEST_CASE("names show beside the buttons once they arrive, and go with the menu"
     Fixture f;
     f.desktop.update({ }, { units::Seconds { 1.0f / 30 }, nullptr });
     CHECK(f.screen->label(0).empty());
-    settle(f.desktop);
+    settle(&f.desktop);
     CHECK(f.screen->label(0) == u"Ride");
     CHECK(f.screen->label(2) == u"Settings");
     CHECK(f.screen->label_alpha(0) == doctest::Approx(1));
@@ -143,7 +143,7 @@ TEST_CASE("names show beside the buttons once they arrive, and go with the menu"
     f.screen->open(FrontMenu::Tools);
     CHECK(f.screen->label(0).empty());
     CHECK(f.screen->label_alpha(0) == 0);
-    settle(f.desktop);
+    settle(&f.desktop);
     // The main menu has moved out of the way and is no longer shown.
     CHECK(f.screen->button(FrontMenu::Main, 0)->rect().x1 < 0);
 }
@@ -151,7 +151,7 @@ TEST_CASE("names show beside the buttons once they arrive, and go with the menu"
 TEST_CASE("the help lines show what the pointer is on")
 {
     Fixture f;
-    settle(f.desktop);
+    settle(&f.desktop);
     const Rect r = f.screen->button(FrontMenu::Main, 0)->rect();
     const Point centre { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 };
     f.desktop.update({ centre, false, true }, { units::Seconds { 1.0f / 30 }, nullptr });

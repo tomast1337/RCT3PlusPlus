@@ -12,7 +12,7 @@ using namespace rct3::park::ground;
 
 namespace
 {
-    i32 at(const std::vector<std::byte>& t, u32 x, u32 y, u32 c)
+    i32 at(std::vector<std::byte> t, u32 x, u32 y, u32 c)
     {
         return std::to_integer<i32>(t[((static_cast<usize>(y % kVariationSize) * kVariationSize + x % kVariationSize) * 4) + c]);
     }

@@ -19,7 +19,7 @@ namespace
     const std::string kNames("V:svd\0Lod0\0Lod1\0Sh:shs\0Bo:bsh\0An:ban\0Bb:ftx\0", 44);
     const u32 kBase = 48; // names padded to a multiple of 4
 
-    u32 name_at(const std::string& needle)
+    u32 name_at(std::string needle)
     {
         const auto at = kNames.find(needle);
         REQUIRE(at != std::string::npos);
@@ -35,13 +35,13 @@ namespace
     constexpr u32 kAnimSlots = 188; // 2 reference fields
     constexpr u32 kEnd = 196;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
     }
 
-    void real(std::vector<std::byte>& out, f32 v)
+    void real(std::vector<std::byte>* out, f32 v)
     {
         append_u32(out, std::bit_cast<u32>(v));
     }
@@ -56,17 +56,17 @@ namespace
     std::vector<std::byte> symbol_row()
     {
         std::vector<std::byte> out;
-        words(out, { 0, kBase + kHeader });
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        words(&out, { 0, kBase + kHeader });
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
-    std::vector<std::byte> reference_row(u32 location, const std::string& name)
+    std::vector<std::byte> reference_row(u32 location, std::string name)
     {
         std::vector<std::byte> out;
-        words(out, { location, name_at(name), 0, 0 });
+        words(&out, { location, name_at(name), 0, 0 });
         return out;
     }
 
@@ -83,7 +83,7 @@ namespace
         return concat({ reference_row(kBase + kLod0 + 8, "Sh:shs"), reference_row(kBase + kLod1 + 16, "Bo:bsh"), reference_row(kBase + kAnimSlots, "An:ban"), reference_row(kBase + kAnimSlots + 4, "An:ban") });
     }
 
-    void lod(std::vector<std::byte>& out, u32 type, u32 name, f32 distance, u32 animations, u32 animation_array)
+    void lod(std::vector<std::byte>* out, u32 type, u32 name, f32 distance, u32 animations, u32 animation_array)
     {
         words(out, { type, name, 0, 0, 0, 0, 0, 0 });
         for (f32 f : { 2.0f, 3.0f, 0.1f, 0.9f, 0.2f, 0.8f, distance })
@@ -94,18 +94,18 @@ namespace
     std::vector<std::byte> structure(u32 lod_count = 2, u32 animation_array = kBase + kAnimArray)
     {
         std::vector<std::byte> out;
-        words(out, { 5 });
+        words(&out, { 5 });
         for (f32 f : { 0.5f, 0.75f, 1.0f, 0.25f })
-            real(out, f);
-        words(out, { lod_count, kBase + kLodArray, kBase + kLod0, kBase + kLod1 });
-        lod(out, 0, name_at("Lod0"), 50.0f, 0, 0);
-        lod(out, 3, name_at("Lod1"), 300.0f, 2, animation_array);
-        words(out, { kBase + kAnimSlots, kBase + kAnimSlots + 4, 0, 0 });
+            real(&out, f);
+        words(&out, { lod_count, kBase + kLodArray, kBase + kLod0, kBase + kLod1 });
+        lod(&out, 0, name_at("Lod0"), 50.0f, 0, 0);
+        lod(&out, 3, name_at("Lod1"), 300.0f, 2, animation_array);
+        words(&out, { kBase + kAnimSlots, kBase + kAnimSlots + 4, 0, 0 });
         REQUIRE(out.size() == kEnd);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block, const std::vector<std::byte>& refs = all_references())
+    Overlay make(std::vector<std::byte> block, std::vector<std::byte> refs = all_references())
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row(), { }, refs } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());

@@ -39,7 +39,7 @@ namespace
     }
 
     /// Lays `count` ground queue tiles from `from` heading `heading`.
-    std::vector<save::model::PathTile> lay_queue(const save::model::TerrainGrid& g, save::model::Tile from, Side heading, i32 count)
+    std::vector<save::model::PathTile> lay_queue(const save::model::TerrainGrid* g, save::model::Tile from, Side heading, i32 count)
     {
         FootpathBuilder b;
         b.queue = true;
@@ -47,7 +47,7 @@ namespace
         start_at(&b, from);
         std::vector<save::model::PathTile> paths;
         for (i32 i = 0; i < count; ++i)
-            (void)lay_path(&b, &paths, *next_piece(&b, &g), "QueueSet", static_cast<u64>(10 + i), 0);
+            (void)lay_path(&b, &paths, *next_piece(&b, g), "QueueSet", static_cast<u64>(10 + i), 0);
         return paths;
     }
 } // namespace
@@ -94,7 +94,7 @@ TEST_CASE("a queue laid away from an entrance joins the station's line")
     const save::model::TerrainGrid g = owned_grid(8, 4);
     save::model::RideModel rides = ride_at(0, 1);
     // Heading +col from the tile beside the entrance.
-    std::vector<save::model::PathTile> paths = lay_queue(g, { 1, 1 }, Side::kNextCol, 3);
+    std::vector<save::model::PathTile> paths = lay_queue(&g, { 1, 1 }, Side::kNextCol, 3);
     CHECK(tiles_behind(paths, &g, 2) == std::vector<usize> { 1, 0 });
     const auto entrance = entrance_beside(&rides, { 1, 1 }, 0);
     REQUIRE(entrance);
@@ -119,7 +119,7 @@ TEST_CASE("a queue laid towards an entrance is turned round to lead to it")
     const save::model::TerrainGrid g = owned_grid(8, 4);
     save::model::RideModel rides = ride_at(5, 1, ModelTurn { 2 });
     rides.rides[0].stations[0].queue_line = 7;
-    std::vector<save::model::PathTile> paths = lay_queue(g, { 2, 1 }, Side::kNextCol, 3); // Ends on (4, 1), beside the entrance
+    std::vector<save::model::PathTile> paths = lay_queue(&g, { 2, 1 }, Side::kNextCol, 3); // Ends on (4, 1), beside the entrance
     const auto entrance = entrance_beside(&rides, { 4, 1 }, 0);
     REQUIRE(entrance);
     CHECK(join_entrance(&rides, &paths, &g, 2, *entrance, 99) == 7);
@@ -138,7 +138,7 @@ TEST_CASE("a queue laid towards an entrance is turned round to lead to it")
 TEST_CASE("a queue's open end turns to a path beside it")
 {
     const save::model::TerrainGrid g = owned_grid(8, 8);
-    std::vector<save::model::PathTile> paths = lay_queue(g, { 1, 1 }, Side::kNextCol, 3); // (1..3, 1), open towards (4, 1)
+    std::vector<save::model::PathTile> paths = lay_queue(&g, { 1, 1 }, Side::kNextCol, 3); // (1..3, 1), open towards (4, 1)
     paths.push_back(ground_path({ 3, 2 }, "Tarmac", 50));
     paths.push_back(ground_path({ 2, 0 }, "Tarmac", 51));
     CHECK_FALSE(turn_to_path(&paths, &g, 1)); // Its start meets the next queue tile
@@ -147,7 +147,7 @@ TEST_CASE("a queue's open end turns to a path beside it")
     CHECK_FALSE(turn_to_path(&paths, &g, 2)); // Now it meets the path
 
     // Nor does it turn while something meets its open end already.
-    std::vector<save::model::PathTile> met = lay_queue(g, { 1, 1 }, Side::kNextCol, 3);
+    std::vector<save::model::PathTile> met = lay_queue(&g, { 1, 1 }, Side::kNextCol, 3);
     met.push_back(ground_path({ 4, 1 }, "Tarmac", 50));
     met.push_back(ground_path({ 3, 2 }, "Tarmac", 51));
     CHECK_FALSE(turn_to_path(&met, &g, 2));
@@ -157,10 +157,10 @@ TEST_CASE("a queue laid on towards a line's open end joins it, turned round to l
 {
     const save::model::TerrainGrid g = owned_grid(8, 4);
     save::model::RideModel rides = ride_at(5, 1, ModelTurn { 2 });
-    std::vector<save::model::PathTile> paths = lay_queue(g, { 2, 1 }, Side::kNextCol, 3); // (2..4, 1), the entrance beyond
+    std::vector<save::model::PathTile> paths = lay_queue(&g, { 2, 1 }, Side::kNextCol, 3); // (2..4, 1), the entrance beyond
     const u64 line = join_entrance(&rides, &paths, &g, 2, *entrance_beside(&rides, { 4, 1 }, 0), 99);
     // A second stroke from (0, 1) up to the line's open end at (2, 1).
-    for (save::model::PathTile p : lay_queue(g, { 0, 1 }, Side::kNextCol, 2))
+    for (save::model::PathTile p : lay_queue(&g, { 0, 1 }, Side::kNextCol, 2))
     {
         p.id += 100;
         paths.push_back(p);
@@ -235,7 +235,7 @@ TEST_CASE("a queue laid before its ride joins the line when the entrance is put 
     for (const bool towards : { false, true })
     {
         CAPTURE(towards);
-        std::vector<save::model::PathTile> paths = towards ? lay_queue(g, { 3, 1 }, Side::kColBefore, 3) : lay_queue(g, { 1, 1 }, Side::kNextCol, 3);
+        std::vector<save::model::PathTile> paths = towards ? lay_queue(&g, { 3, 1 }, Side::kColBefore, 3) : lay_queue(&g, { 1, 1 }, Side::kNextCol, 3);
         save::model::RideModel rides = ride_at(0, 1);
         rides.rides[0].fence_symbol = "Picket";
         CHECK(join_queue_behind(&rides, &paths, &g, save::model::RideIndex { 0 }, 0, 99) == 99);
@@ -251,11 +251,11 @@ TEST_CASE("a queue laid before its ride joins the line when the entrance is put 
     }
 
     // A queue touching only the entrance's side, or behind it out of reach above, stays as it is.
-    std::vector<save::model::PathTile> side = lay_queue(g, { 0, 2 }, Side::kNextCol, 3);
+    std::vector<save::model::PathTile> side = lay_queue(&g, { 0, 2 }, Side::kNextCol, 3);
     save::model::RideModel rides = ride_at(0, 1);
     CHECK_FALSE(join_queue_behind(&rides, &side, &g, save::model::RideIndex { 0 }, 0, 99));
     rides.rides[0].stations[0].entrance_spot->height = kEntranceReach + 1;
-    std::vector<save::model::PathTile> low = lay_queue(g, { 1, 1 }, Side::kNextCol, 2);
+    std::vector<save::model::PathTile> low = lay_queue(&g, { 1, 1 }, Side::kNextCol, 2);
     CHECK_FALSE(join_queue_behind(&rides, &low, &g, save::model::RideIndex { 0 }, 0, 99));
     CHECK(rides.rides[0].stations[0].queue_line == 0);
 }

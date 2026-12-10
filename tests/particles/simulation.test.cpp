@@ -33,10 +33,10 @@ namespace
     }
 
     /// `seconds` of time in frames of a tenth, as the park would call it.
-    void run_for(EffectRun& run, f32 seconds)
+    void run_for(EffectRun* run, f32 seconds)
     {
         for (i32 i = 0; i < static_cast<i32>(seconds * 10 + 0.5f); ++i)
-            run.advance(0.1f);
+            run->advance(0.1f);
     }
 
 } // namespace
@@ -97,7 +97,7 @@ TEST_CASE("particles fall with gravity, head along the run's up and slow with dr
     e.particles[0].gravity = 1;
     EffectRun run(&e, seeded(), false, 8);
     run.place({ 10, 0, 0 }, glm::mat3(glm::vec3(0, 1, 0), glm::vec3(-1, 0, 0), glm::vec3(0, 0, 1))); // Up is -x
-    run_for(run, 1);
+    run_for(&run, 1);
     REQUIRE(run.particles().count() == 1);
     const glm::vec3 v = run.particles().velocity[0];
     CHECK(v.x == doctest::Approx(-2));
@@ -107,7 +107,7 @@ TEST_CASE("particles fall with gravity, head along the run's up and slow with dr
     e.particles[0].gravity = 0;
     e.particles[0].drag = 1;
     EffectRun slowed(&e, seeded(), false, 8);
-    run_for(slowed, 1);
+    run_for(&slowed, 1);
     CHECK(glm::length(slowed.particles().velocity[0]) == doctest::Approx(2 * 0.3679).epsilon(0.02));
 }
 
@@ -123,8 +123,8 @@ TEST_CASE("a scaled run is the same effect smaller, in the same time")
     EffectRun small(&e, seeded(), false, 16, 1, 0.25f);
     whole.place({ 3, 1, 0 });
     small.place({ 3, 1, 0 });
-    run_for(whole, 1);
-    run_for(small, 1);
+    run_for(&whole, 1);
+    run_for(&small, 1);
     REQUIRE(whole.particles().count() == 10);
     REQUIRE(small.particles().count() == 10);
     for (usize i = 0; i < 10; ++i)
@@ -146,7 +146,7 @@ TEST_CASE("a particle's own emitters send theirs from where it is")
     e.particles[0].emitters = { 1 };
     e.particles.push_back(Particle { .lifetime = 0.5f });
     EffectRun run(&e, seeded(), false, 16);
-    run_for(run, 1.1f);
+    run_for(&run, 1.1f);
     REQUIRE(run.particles().count() == 4);
     CHECK(std::ranges::count(run.particles().kind, 1u) == 3);
     for (const glm::vec3 p : run.particles().position)
@@ -218,14 +218,14 @@ TEST_CASE("a shell rises from its tube and is heard launching there and bursting
     e.particles.push_back(Particle { .lifetime = 0.5f, .sound = "bang" });
     EffectRun run(&e, seeded(), false, 8);
     run.place({ 5, 2, 0 });
-    run_for(run, 0.5f);
+    run_for(&run, 0.5f);
     REQUIRE(run.sounds().size() == 1);
     CHECK_FALSE(run.sounds()[0].particle);
     CHECK(run.sounds()[0].position == glm::vec3(5, 2, 0));
     REQUIRE(run.particles().count() == 1);
     CHECK(run.particles().position[0].y == doctest::Approx(2 + 15).epsilon(0.05));
     run.forget_sounds();
-    run_for(run, 0.7f);
+    run_for(&run, 0.7f);
     REQUIRE(run.sounds().size() == 1);
     CHECK(run.sounds()[0].particle == 1u);
     CHECK(run.sounds()[0].position.y == doctest::Approx(2 + 30).epsilon(0.05));
@@ -247,15 +247,15 @@ TEST_CASE("a burst's sparks glow brightest as it bursts, fading with them to not
     EffectRun run(&e, seeded(), false, 1024);
     run.place({ 0, 40, 0 });
 
-    run_for(run, 0.1f);
+    run_for(&run, 0.1f);
     const Glow burst = glow(&e, &run.particles(), sprites);
     CHECK(burst.colour.r == doctest::Approx(600 * 0.95f).epsilon(0.1));
     CHECK(burst.colour.g == 0);
     CHECK(burst.position.y == doctest::Approx(40).epsilon(0.1));
-    run_for(run, 1);
+    run_for(&run, 1);
     const Glow later = glow(&e, &run.particles(), sprites);
     CHECK(later.colour.r < burst.colour.r * 0.6f);
     CHECK(later.colour.r > 0);
-    run_for(run, 1.5f);
+    run_for(&run, 1.5f);
     CHECK(glow(&e, &run.particles(), sprites).colour == glm::vec3(0));
 }

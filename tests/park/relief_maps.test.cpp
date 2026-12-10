@@ -29,9 +29,9 @@ namespace
         return picture;
     }
 
-    i32 texel(const RgbaImage& map, u32 x, u32 y, i32 channel)
+    i32 texel(const RgbaImage* map, u32 x, u32 y, i32 channel)
     {
-        return map.pixels[(y * map.width + x) * 4 + static_cast<u32>(channel)];
+        return map->pixels[(y * map->width + x) * 4 + static_cast<u32>(channel)];
     }
 } // namespace
 
@@ -56,21 +56,21 @@ TEST_CASE("a dark line is a hollow, closed to the sky; half strength makes it sh
         groove.pixels[(y * kSide + 8) * 4] = groove.pixels[(y * kSide + 8) * 4 + 1] = groove.pixels[(y * kSide + 8) * 4 + 2] = 40;
     const RgbaImage deep = relief_map(&groove);
     const RgbaImage shallow = relief_map(&groove, 0.5f);
-    CHECK(texel(deep, 8, 4, 2) < texel(deep, 2, 4, 2));
-    CHECK(texel(deep, 8, 4, 3) < 255 - 40);
-    CHECK(texel(deep, 2, 4, 3) == 255);
-    CHECK(texel(shallow, 8, 4, 2) > texel(deep, 8, 4, 2));
-    CHECK(texel(shallow, 8, 4, 3) > texel(deep, 8, 4, 3));
+    CHECK(texel(&deep, 8, 4, 2) < texel(&deep, 2, 4, 2));
+    CHECK(texel(&deep, 8, 4, 3) < 255 - 40);
+    CHECK(texel(&deep, 2, 4, 3) == 255);
+    CHECK(texel(&shallow, 8, 4, 2) > texel(&deep, 8, 4, 2));
+    CHECK(texel(&shallow, 8, 4, 3) > texel(&deep, 8, 4, 3));
 }
 
 TEST_CASE("a bright line is a ridge: high on top, its sides leaning away from it")
 {
     const auto rgba_image = ridge(90, 60);
     const RgbaImage map = relief_map(&rgba_image);
-    CHECK(texel(map, 8, 4, 2) > texel(map, 3, 4, 2));
-    CHECK(texel(map, 7, 4, 0) < 128 - 20); // Left of the ridge, leaning to -x
-    CHECK(texel(map, 9, 4, 0) > 128 + 20);
-    CHECK(texel(map, 7, 4, 1) == 128); // No slope along y
+    CHECK(texel(&map, 8, 4, 2) > texel(&map, 3, 4, 2));
+    CHECK(texel(&map, 7, 4, 0) < 128 - 20); // Left of the ridge, leaning to -x
+    CHECK(texel(&map, 9, 4, 0) > 128 + 20);
+    CHECK(texel(&map, 7, 4, 1) == 128); // No slope along y
 }
 
 TEST_CASE("faint detail is stretched to the same relief as strong detail")
@@ -80,7 +80,7 @@ TEST_CASE("faint detail is stretched to the same relief as strong detail")
     const auto rgba_image_2 = ridge(60, 120);
     const RgbaImage strong = relief_map(&rgba_image_2);
     for (u32 x = 0; x < kSide; ++x)
-        CHECK(std::abs(texel(faint, x, 0, 0) - texel(strong, x, 0, 0)) <= 2);
+        CHECK(std::abs(texel(&faint, x, 0, 0) - texel(&strong, x, 0, 0)) <= 2);
 }
 
 TEST_CASE("relief maps are added beside each picture once")

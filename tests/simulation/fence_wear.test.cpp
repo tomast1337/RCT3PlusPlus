@@ -47,25 +47,25 @@ namespace
     }
 
     /// `count` animals of `species` out of their crates in the pen.
-    void let_in(SimWorld& world, std::string species, i32 count)
+    void let_in(SimWorld* world, std::string species, i32 count)
     {
         const Animal animal { .species = species, .enclosure = 0 };
         for (i32 i = 0; i < count; ++i)
-            open_crate(&world, add_animal(&world, &animal, { 2, 0, 2 }));
+            open_crate(world, add_animal(world, &animal, { 2, 0, 2 }));
     }
 
-    usize worn(const save::model::EnclosureMap& map)
+    usize worn(const save::model::EnclosureMap* map)
     {
-        return static_cast<usize>(std::ranges::count_if(map.wear, [](FenceWear w) { return w != FenceWear::Sound; }));
+        return static_cast<usize>(std::ranges::count_if(map->wear, [](FenceWear w) { return w != FenceWear::Sound; }));
     }
 
     const AnimalGround kFlat { .height = [](glm::vec2) { return 0.0f; } };
 
-    void run(SimWorld& world, save::model::EnclosureMap& map, f32 seconds)
+    void run(SimWorld* world, save::model::EnclosureMap* map, f32 seconds)
     {
         rct3::simulation::park::ParkMessages messages;
         for (f32 t = 0; t < seconds; t += 0.25f)
-            step_fence_wear(&world, &map, &kFlat, strength, { 0.25f }, &messages);
+            step_fence_wear(world, map, &kFlat, strength, { 0.25f }, &messages);
     }
 } // namespace
 
@@ -73,14 +73,14 @@ TEST_CASE("fence wear: animals too strong for their fence wear it down far faste
 {
     SimWorld weak_world;
     save::model::EnclosureMap weak = pen("Wood");
-    let_in(weak_world, "Lion", 2);
-    run(weak_world, weak, 600);
+    let_in(&weak_world, "Lion", 2);
+    run(&weak_world, &weak, 600);
     SimWorld strong_world;
     save::model::EnclosureMap strong = pen("Electric");
-    let_in(strong_world, "Lion", 2);
-    run(strong_world, strong, 600);
-    CHECK(worn(weak) >= 4);
-    CHECK(worn(strong) < worn(weak));
+    let_in(&strong_world, "Lion", 2);
+    run(&strong_world, &strong, 600);
+    CHECK(worn(&weak) >= 4);
+    CHECK(worn(&strong) < worn(&weak));
 }
 
 TEST_CASE("fence wear: an enclosure with no animals out of their crates does not wear")
@@ -89,8 +89,8 @@ TEST_CASE("fence wear: an enclosure with no animals out of their crates does not
     save::model::EnclosureMap map = pen("Wood");
     const Animal animal { .species = "Lion", .enclosure = 0 };
     add_animal(&world, &animal, { 2, 0, 2 }); // Never let out
-    run(world, map, 3600);
-    CHECK(worn(map) == 0);
+    run(&world, &map, 3600);
+    CHECK(worn(&map) == 0);
 }
 
 TEST_CASE("fence wear: knocks damage straight panels, then break them; corners never wear")

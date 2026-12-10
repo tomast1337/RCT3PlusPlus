@@ -10,11 +10,11 @@ using namespace rct3::park::track;
 
 namespace
 {
-    u8 alpha(const std::vector<u8>& rgba, u32 size, u32 x, u32 y)
+    u8 alpha(std::vector<u8> rgba, u32 size, u32 x, u32 y)
     {
         return rgba.at((usize { y } * size + x) * 4 + 3);
     }
-    u8 level(const std::vector<u8>& rgba, u32 size, u32 x, u32 y)
+    u8 level(std::vector<u8> rgba, u32 size, u32 x, u32 y)
     {
         return rgba.at((usize { y } * size + x) * 4);
     }

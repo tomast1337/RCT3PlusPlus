@@ -42,9 +42,9 @@ namespace
             return out.at(static_cast<usize>(row * map.cols + col));
         }
 
-        void stand(path::SolidTiles& in, i32 col, f32 low, f32 high)
+        void stand(path::SolidTiles* in, i32 col, f32 low, f32 high)
         {
-            in.tiles[1u << 16 | static_cast<u32>(col)].push_back({ .low = low, .high = high });
+            in->tiles[1u << 16 | static_cast<u32>(col)].push_back({ .low = low, .high = high });
         }
     };
 
@@ -87,12 +87,12 @@ TEST_CASE("animal walk: steep, unowned, flooded or queued tiles are not")
 TEST_CASE("animal walk: what stands on a tile blocks it; low safari track does not")
 {
     Pen pen(4);
-    pen.stand(pen.solids, 1, 3, 4); // Raised track of another ride, under the headroom
+    pen.stand(&pen.solids, 1, 3, 4); // Raised track of another ride, under the headroom
     CHECK_FALSE(pen.walkable(1, 1));
-    pen.stand(pen.solids, 2, 10, 11); // Far overhead
+    pen.stand(&pen.solids, 2, 10, 11); // Far overhead
     CHECK(pen.walkable(2, 1));
-    pen.stand(pen.safari, 3, 0, 1.5f);
+    pen.stand(&pen.safari, 3, 0, 1.5f);
     CHECK(pen.walkable(3, 1));
-    pen.stand(pen.safari, 0, 3, 4);
+    pen.stand(&pen.safari, 0, 3, 4);
     CHECK_FALSE(pen.walkable(0, 1));
 }

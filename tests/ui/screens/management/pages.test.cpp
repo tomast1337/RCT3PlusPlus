@@ -30,10 +30,10 @@ namespace
     }
 
     /// The value of the line labelled `label`, or nothing.
-    std::optional<std::u16string> value_of(const ManagementPage& page, std::u16string_view label)
+    std::optional<std::u16string> value_of(const ManagementPage* page, std::u16string_view label)
     {
-        const auto it = std::ranges::find(page.lines, label, &InfoLine::label);
-        return it != page.lines.end() ? std::optional(it->value) : std::nullopt;
+        const auto it = std::ranges::find(page->lines, label, &InfoLine::label);
+        return it != page->lines.end() ? std::optional(it->value) : std::nullopt;
     }
 
     StringTable test_strings()
@@ -100,9 +100,9 @@ TEST_CASE("without the park every value is a dash")
     const StringTable s = test_strings();
     const ManagementFacts management_facts;
     const ManagementPage page = management_page(ManagementTopic::ParkOperations, 0, &management_facts, &s, &kUnits);
-    CHECK(value_of(page, u"Park name:") == u"-");
+    CHECK(value_of(&page, u"Park name:") == u"-");
     const ManagementPage cash = management_page(ManagementTopic::Finances, 0, &management_facts, &s, &kUnits);
-    CHECK(value_of(cash, u"Cash:") == u"-");
+    CHECK(value_of(&cash, u"Cash:") == u"-");
     CHECK(cash.columns.empty());
 }
 
@@ -114,9 +114,11 @@ TEST_CASE("the park window says whether a cheat was ever used in the park")
     s.add("No", u"No");
     simulation::park::ParkState state;
     const ManagementFacts management_facts { .state = &state };
-    CHECK(value_of(management_page(ManagementTopic::ParkOperations, 0, &management_facts, &s, &kUnits), u"Cheats used:") == u"No");
+    const auto management_page_2 = management_page(ManagementTopic::ParkOperations, 0, &management_facts, &s, &kUnits);
+    CHECK(value_of(&management_page_2, u"Cheats used:") == u"No");
     state.cheats_used = true;
-    CHECK(value_of(management_page(ManagementTopic::ParkOperations, 0, &management_facts, &s, &kUnits), u"Cheats used:") == u"Yes");
+    const auto management_page_3 = management_page(ManagementTopic::ParkOperations, 0, &management_facts, &s, &kUnits);
+    CHECK(value_of(&management_page_3, u"Cheats used:") == u"Yes");
 }
 
 TEST_CASE("the rating breakdown lists each part with its sign, leaving out penalties that take nothing, then the score")
@@ -132,14 +134,14 @@ TEST_CASE("the rating breakdown lists each part with its sign, leaving out penal
     state.rating = 0.5f;
     const ManagementFacts management_facts { .state = &state };
     const ManagementPage before = management_page(ManagementTopic::ParkOperations, kRatingTab, &management_facts, &s, &kUnits);
-    CHECK(value_of(before, u"Park rating:") == u"500");
+    CHECK(value_of(&before, u"Park rating:") == u"500");
     CHECK(before.note == u"Not yet");
 
     state.rating_parts = simulation::park::RatingParts { .happiness = 400, .lost_guests = -20, .total = 380 };
     const ManagementPage page = management_page(ManagementTopic::ParkOperations, kRatingTab, &management_facts, &s, &kUnits);
-    CHECK(value_of(page, u"Happy:") == u"+400");
-    CHECK(value_of(page, u"Lost:") == u"-20");
-    CHECK_FALSE(value_of(page, u"Litter:"));
+    CHECK(value_of(&page, u"Happy:") == u"+400");
+    CHECK(value_of(&page, u"Lost:") == u"-20");
+    CHECK_FALSE(value_of(&page, u"Litter:"));
     CHECK(page.lines.back().value == u"380");
     CHECK(page.lines.back().label == u"Score:");
 }
@@ -158,8 +160,8 @@ TEST_CASE("the finances show the running cash and the ledger a month a column, t
     state.date.month = 0;
     const ManagementFacts management_facts { .park = &park, .state = &state };
     const ManagementPage page = management_page(ManagementTopic::Finances, 0, &management_facts, &s, &kUnits);
-    CHECK(value_of(page, u"Cash:") == money(42000));
-    CHECK(value_of(page, u"Loan:") == money(20000));
+    CHECK(value_of(&page, u"Cash:") == money(42000));
+    CHECK(value_of(&page, u"Loan:") == money(20000));
     REQUIRE(page.columns.size() == 3);
     CHECK(page.columns[1].heading == u"Spring");
     CHECK(page.columns[2].heading == u"Autumn");
@@ -409,8 +411,8 @@ TEST_CASE("the guest statistics average over the guests in the park")
     people.guests = { guest("Ann", 0.2f), guest("Bob", 0.6f), guest("Cy", 1.0f, false) };
     const ManagementFacts management_facts { .people = &people };
     const ManagementPage page = management_page(ManagementTopic::Guests, 2, &management_facts, &s, &kUnits);
-    CHECK(value_of(page, u"Number of guests:") == u"2");
-    CHECK(value_of(page, u"Average happiness:") == u"40 %");
+    CHECK(value_of(&page, u"Number of guests:") == u"2");
+    CHECK(value_of(&page, u"Average happiness:") == u"40 %");
 }
 
 TEST_CASE("each guest's row has the face of how happy they are")
@@ -477,7 +479,7 @@ TEST_CASE("an objective's condition says how long it must hold")
     park.objectives.conditions = { c };
     const ManagementFacts management_facts { .park = &park };
     const ManagementPage page = management_page(ManagementTopic::Objectives, 1, &management_facts, &s, &kUnits);
-    CHECK(value_of(page, u"Guests in park: 800") == u"-");
+    CHECK(value_of(&page, u"Guests in park: 800") == u"-");
     CHECK(std::ranges::find(page.lines, u"Held for 5 months.", &InfoLine::label)->plain);
     CHECK(management_page(ManagementTopic::Objectives, 0, &management_facts, &s, &kUnits).lines.size() == 2);
 }
@@ -498,9 +500,9 @@ TEST_CASE("an objective's condition shows where the park stands on it and how lo
     const std::array goals { simulation::GoalReading { .now = 900, .met = true } };
     const ManagementFacts management_facts { .park = &park, .state = &state, .goals = goals };
     const ManagementPage page = management_page(ManagementTopic::Objectives, 0, &management_facts, &s, &kUnits);
-    CHECK(value_of(page, u"Guests in park: 800") == u"Met now");
-    CHECK(value_of(page, u"Now") == u"900");
-    CHECK(value_of(page, u"Held so far") == u"1.5");
+    CHECK(value_of(&page, u"Guests in park: 800") == u"Met now");
+    CHECK(value_of(&page, u"Now") == u"900");
+    CHECK(value_of(&page, u"Held so far") == u"1.5");
 }
 
 TEST_CASE("an animals-of-species goal names its species and whether only bred animals count")
@@ -515,15 +517,15 @@ TEST_CASE("an animals-of-species goal names its species and whether only bred an
     const auto name = [](std::string_view species) { return species == "beast" ? std::string_view("MadeUpBeast") : std::string_view { }; };
     const ManagementFacts management_facts { .park = &park, .species_name = name };
     ManagementPage page = management_page(ManagementTopic::Objectives, 0, &management_facts, &s, &kUnits);
-    CHECK(value_of(page, u"Animals (Made-up beast): 6").has_value());
-    CHECK(value_of(page, u"Bred only").has_value());
+    CHECK(value_of(&page, u"Animals (Made-up beast): 6").has_value());
+    CHECK(value_of(&page, u"Bred only").has_value());
     CHECK(std::ranges::find(page.lines, u"Bred only", &InfoLine::label)->plain);
-    CHECK_FALSE(value_of(page, u"Any will do").has_value());
+    CHECK_FALSE(value_of(&page, u"Any will do").has_value());
     park.objectives.conditions[0].animals->bought_count = true;
     park.objectives.conditions[0].animals->species = "unknown";
     page = management_page(ManagementTopic::Objectives, 0, &management_facts, &s, &kUnits);
-    CHECK(value_of(page, u"Animals: 6").has_value());
-    CHECK(value_of(page, u"Any will do").has_value());
+    CHECK(value_of(&page, u"Animals: 6").has_value());
+    CHECK(value_of(&page, u"Any will do").has_value());
 }
 
 TEST_CASE("an objective's condition the simulation cannot judge says so")
@@ -533,7 +535,7 @@ TEST_CASE("an objective's condition the simulation cannot judge says so")
     park.objectives.conditions = { { .kind = save::model::ConditionKind::Other } };
     const ManagementFacts management_facts { .park = &park };
     const ManagementPage page = management_page(ManagementTopic::Objectives, 0, &management_facts, &s, &kUnits);
-    CHECK(value_of(page, u"-") == u"Not simulated yet");
+    CHECK(value_of(&page, u"-") == u"Not simulated yet");
 }
 
 TEST_CASE("the research window sets the budget and a priority an area")
@@ -547,7 +549,7 @@ TEST_CASE("the research window sets the budget and a priority an area")
     std::vector<simulation::ResearchItem> left { { .id = 7, .area = simulation::ResearchArea::GentleRides, .cost = units::Money { 16000 } } };
     const ManagementFacts management_facts { .research = &research, .research_left = left, .research_name = [](u64) { return std::string_view("Carousel_Name"); } };
     ManagementPage page = management_page(ManagementTopic::Research, 0, &management_facts, &s, &kUnits);
-    CHECK(value_of(page, u"Researching:") == u"Carousel");
+    CHECK(value_of(&page, u"Researching:") == u"Carousel");
     REQUIRE(page.lines.size() == 2);
     CHECK(page.lines[1].label == u"About 3 months left"); // 120.00 left at 50.00 a month
     CHECK(page.lines[1].value == u"25 %");
@@ -566,7 +568,7 @@ TEST_CASE("the research window sets the budget and a priority an area")
     left.clear();
     const ManagementFacts management_facts_2 { .research = &research, .research_left = left };
     page = management_page(ManagementTopic::Research, 0, &management_facts_2, &s, &kUnits);
-    CHECK(value_of(page, u"Researching:") == u"Nothing left");
+    CHECK(value_of(&page, u"Researching:") == u"Nothing left");
     CHECK(page.lines.size() == 1);
 }
 
@@ -643,12 +645,12 @@ TEST_CASE("the challenges window shows the one running: its time left, its goals
     const std::vector<simulation::GoalReading> goals { { .now = 7, .met = true } };
     const ManagementFacts management_facts { .park = &park, .goals = goals };
     const ManagementPage page = management_page(ManagementTopic::Challenges, 0, &management_facts, &s, &kUnits);
-    CHECK(value_of(page, u"Current:") == u"Snacks"); // Its key found whatever its case
-    CHECK(value_of(page, u"Limit:") == u"30 days");
-    CHECK(value_of(page, u"Left:") == u"3 days");
+    CHECK(value_of(&page, u"Current:") == u"Snacks"); // Its key found whatever its case
+    CHECK(value_of(&page, u"Limit:") == u"30 days");
+    CHECK(value_of(&page, u"Left:") == u"3 days");
     // The goal reads as on the objectives window, without its line on when it is checked: the time limit says.
-    CHECK(value_of(page, u"Items bought: 25") == u"Met now");
-    CHECK(value_of(page, u"Now") == u"7");
+    CHECK(value_of(&page, u"Items bought: 25") == u"Met now");
+    CHECK(value_of(&page, u"Now") == u"7");
     CHECK(std::ranges::none_of(page.lines, [](const info::InfoLine& l) { return l.label == u"At any time."; }));
     CHECK(page.note == u"Snacks\nSell 25 snacks.\n\nPrizes:\n- Cash (" + money(1000) + u")\n- Huge publicity");
     CHECK(challenge_prizes_text(&park.objectives.challenges[0], PrizesTold::Won, &s, &kUnits).starts_with(u"Rewards:\n- Cash"));
@@ -694,6 +696,6 @@ TEST_CASE("the finances show what the park and the company are worth now")
     const units::Money worth = simulation::park::park_value(3, &rides);
     const ManagementFacts management_facts { .park = &park, .state = &state, .rides = &rides };
     const ManagementPage page = management_page(ManagementTopic::Finances, 0, &management_facts, &s, &kUnits);
-    CHECK(value_of(page, u"Park value:") == money(worth.value));
-    CHECK(value_of(page, u"Company value:") == money(42000 - 20000 + worth.value));
+    CHECK(value_of(&page, u"Park value:") == money(worth.value));
+    CHECK(value_of(&page, u"Company value:") == money(42000 - 20000 + worth.value));
 }

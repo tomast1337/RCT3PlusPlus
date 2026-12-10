@@ -21,24 +21,24 @@ namespace
     {
         std::vector<std::byte> out;
         for (char16_t c : text)
-            append_u16(out, static_cast<u16>(c));
+            append_u16(&out, static_cast<u16>(c));
         if (terminate)
-            append_u16(out, 0);
+            append_u16(&out, 0);
         return out;
     }
 
     std::vector<std::byte> row(u32 name, u32 data, u16 is_pointer)
     {
         std::vector<std::byte> out;
-        append_u32(out, name);
-        append_u32(out, data);
-        append_u16(out, is_pointer);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        append_u32(&out, name);
+        append_u32(&out, data);
+        append_u16(&out, is_pointer);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
-    std::vector<std::byte> concat(std::vector<std::byte> a, const std::vector<std::byte>& b)
+    std::vector<std::byte> concat(std::vector<std::byte> a, std::vector<std::byte> b)
     {
         a.insert(a.end(), b.begin(), b.end());
         return a;

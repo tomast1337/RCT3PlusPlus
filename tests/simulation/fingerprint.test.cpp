@@ -19,21 +19,21 @@ namespace
 {
     /// A small park with something to do: a loop of paths, a food stall, a drink stand, a ride, a bin, a
     /// handyman and `parties` parties of three guests, the first in each holding a park map.
-    void lay_park(Sandbox& park, i32 parties)
+    void lay_park(Sandbox* park, i32 parties)
     {
-        park.path({ 0, 0 }, { 9, 0 }).path({ 0, 1 }, { 0, 9 }).path({ 1, 9 }, { 9, 9 }).path({ 9, 1 }, { 9, 8 });
-        park.shop("Food", Product::Food, { 9, 0 }, 150);
-        park.shop("Drinks", Product::Drink, { 0, 9 }, 100);
-        park.flat_ride("Ride", { 9, 9 }, 200);
-        park.item(PathItemKind::Bin, { 4, 0 });
-        park.staff(StaffRole::Handyman, { 0, 5 });
-        park.litter({ 5, 9 }, 3);
+        park->path({ 0, 0 }, { 9, 0 }).path({ 0, 1 }, { 0, 9 }).path({ 1, 9 }, { 9, 9 }).path({ 9, 1 }, { 9, 8 });
+        park->shop("Food", Product::Food, { 9, 0 }, 150);
+        park->shop("Drinks", Product::Drink, { 0, 9 }, 100);
+        park->flat_ride("Ride", { 9, 9 }, 200);
+        park->item(PathItemKind::Bin, { 4, 0 });
+        park->staff(StaffRole::Handyman, { 0, 5 });
+        park->litter({ 5, 9 }, 3);
         for (i32 i = 0; i < parties; ++i)
         {
-            const entt::entity leader = park.guest({ i % 10, 0 }, { .thirst = 0.6f, .hunger = 0.5f });
-            park.world().registry.emplace<ParkMap>(leader);
-            const auto vector_2 = std::vector<entt::entity> { leader, park.guest({ i % 10, 0 }), park.guest({ i % 10, 0 }) };
-            park.party(&vector_2);
+            const entt::entity leader = park->guest({ i % 10, 0 }, { .thirst = 0.6f, .hunger = 0.5f });
+            park->world().registry.emplace<ParkMap>(leader);
+            const auto vector_2 = std::vector<entt::entity> { leader, park->guest({ i % 10, 0 }), park->guest({ i % 10, 0 }) };
+            park->party(&vector_2);
         }
     }
 
@@ -41,7 +41,7 @@ namespace
     u64 run_park(random::Seed seed, u32 ticks)
     {
         Sandbox park(seed);
-        lay_park(park, 4);
+        lay_park(&park, 4);
         park.run(ticks);
         return fingerprint(&park.world());
     }
@@ -66,7 +66,7 @@ TEST_CASE("a park goes the same way however many threads step it and however oft
     constexpr u32 kEvery = 240;
     const auto run = [](u32 helpers, bool reload) {
         Sandbox park(random::Seed { 1 }, helpers);
-        lay_park(park, 80);
+        lay_park(&park, 80);
         std::string lines;
         for (u32 leg = 1; leg <= kTicks / kEvery; ++leg)
         {

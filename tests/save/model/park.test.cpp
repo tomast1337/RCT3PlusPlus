@@ -59,21 +59,21 @@ namespace
         {
             return put(&x, 4);
         }
-        Bytes& cat(const Bytes& o)
+        Bytes& cat(const Bytes* o)
         {
-            v.insert(v.end(), o.v.begin(), o.v.end());
+            v.insert(v.end(), o->v.begin(), o->v.end());
             return *this;
         }
-        Bytes& name(const std::string& s)
+        Bytes& name(std::string s)
         {
             put_u16(static_cast<u16>(s.size()));
             for (const char c : s)
                 put_u8(static_cast<u8>(c));
             return *this;
         }
-        Bytes& blob(const Bytes& payload)
+        Bytes& blob(const Bytes* payload)
         {
-            put_u32(static_cast<u32>(payload.v.size()));
+            put_u32(static_cast<u32>(payload->v.size()));
             return cat(payload);
         }
     };
@@ -85,9 +85,9 @@ namespace
         std::vector<Attr> children;
     };
 
-    void write_attr(Bytes& b, const Attr& a)
+    void write_attr(Bytes* b, Attr a)
     {
-        b.name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
+        b->name(a.name).name(a.type).put_u32(a.size).put_u32(static_cast<u32>(a.children.size()));
         for (const auto& c : a.children)
             write_attr(b, c);
     }
@@ -98,48 +98,48 @@ namespace
         Bytes data; ///< Exactly the bytes the object stores for this attribute (with length prefix if variable)
     };
 
-    Field fint(const std::string& n, i32 v)
+    Field fint(std::string n, i32 v)
     {
         return { { n, "int32", 4, { } }, Bytes().put_u32(static_cast<u32>(v)) };
     }
-    Field ffloat(const std::string& n, f32 v)
+    Field ffloat(std::string n, f32 v)
     {
         return { { n, "float32", 4, { } }, Bytes().put_f32(v) };
     }
-    Field fbool(const std::string& n, bool v)
+    Field fbool(std::string n, bool v)
     {
         return { { n, "bool", 1, { } }, Bytes().put_u8(v ? 1 : 0) };
     }
-    Field fref(const std::string& n, u64 id)
+    Field fref(std::string n, u64 id)
     {
         return { { n, "reference", 8, { } }, Bytes().put_u64(id) };
     }
-    Field fstr(const std::string& n, const std::string& text)
+    Field fstr(std::string n, std::string text)
     {
         Bytes p;
         p.put_u32(0xEFEFEFEFu);
         for (const char c : text)
             p.put_u16(static_cast<u16>(static_cast<u8>(c)));
-        return { { n, "string", 0, { } }, Bytes().blob(p) };
+        return { { n, "string", 0, { } }, Bytes().blob(&p) };
     }
-    Field fgraph(const std::string& n, const std::vector<f32>& values, u32 capacity = 64)
+    Field fgraph(std::string n, std::vector<f32> values, u32 capacity = 64)
     {
         Bytes p;
         p.put_u32(0xFFFFFFFFu).put_u32(capacity).put_u32(static_cast<u32>(values.size()));
         for (const f32 f : values)
             p.put_f32(f);
-        return { { n, "graphedValue", 0, { } }, Bytes().blob(p) };
+        return { { n, "graphedValue", 0, { } }, Bytes().blob(&p) };
     }
-    Field fintlist(const std::string& n, const std::vector<i32>& values)
+    Field fintlist(std::string n, std::vector<i32> values)
     {
         Bytes p;
         p.put_u32(static_cast<u32>(values.size()));
         for (const auto x : values)
             p.put_u32(static_cast<u32>(x));
-        return { { n, "list", 0, { { "n", "int32", 4, { } } } }, Bytes().blob(p) };
+        return { { n, "list", 0, { { "n", "int32", 4, { } } } }, Bytes().blob(&p) };
     }
     /// A list of struct elements, each with the given int32 members.
-    Field fledger(const std::string& n, const std::vector<std::string>& members, const std::vector<std::vector<i32>>& rows)
+    Field fledger(std::string n, std::vector<std::string> members, std::vector<std::vector<i32>> rows)
     {
         Attr a { n, "list", 0, { } };
         for (const auto& m : members)
@@ -151,15 +151,15 @@ namespace
             for (const auto x : r)
                 p.put_u32(static_cast<u32>(x));
         }
-        return { a, Bytes().blob(p) };
+        return { a, Bytes().blob(&p) };
     }
-    Field frefs(const std::string& n, const std::vector<u64>& ids)
+    Field frefs(std::string n, std::vector<u64> ids)
     {
         Bytes p;
         p.put_u32(static_cast<u32>(ids.size()));
         for (const auto id : ids)
             p.put_u64(id);
-        return { { n, "list", 0, { { "r", "reference", 8, { } } } }, Bytes().blob(p) };
+        return { { n, "list", 0, { { "r", "reference", 8, { } } } }, Bytes().blob(&p) };
     }
 
     struct Obj
@@ -169,7 +169,7 @@ namespace
         std::vector<Field> fields;
     };
 
-    std::vector<std::byte> build(const std::vector<Obj>& objects)
+    std::vector<std::byte> build(std::vector<Obj> objects)
     {
         Bytes b;
         b.put_u32(static_cast<u32>(objects.size())); // one class per object, in order
@@ -177,7 +177,7 @@ namespace
         {
             b.name(o.cls).put_u32(static_cast<u32>(o.fields.size()));
             for (const auto& f : o.fields)
-                write_attr(b, f.attr);
+                write_attr(&b, f.attr);
         }
         b.put_u32(static_cast<u32>(objects.size()));
         u32 idx = 0;
@@ -185,7 +185,7 @@ namespace
         {
             b.put_u32(idx++).put_u64(o.id);
             for (const auto& f : o.fields)
-                b.cat(f.data);
+                b.cat(&f.data);
         }
         return b.v;
     }
@@ -197,7 +197,7 @@ namespace
         ParkModel model;
     };
 
-    std::unique_ptr<Loaded> load(const std::vector<Obj>& objects)
+    std::unique_ptr<Loaded> load(std::vector<Obj> objects)
     {
         auto l = std::make_unique<Loaded>();
         l->bytes = build(objects);
@@ -225,7 +225,7 @@ namespace
             std::error_code ec;
             fs::remove_all(path, ec);
         }
-        void touch(const std::string& rel) const
+        void touch(std::string rel) const
         {
             const auto p = path / rel;
             fs::create_directories(p.parent_path());
@@ -396,7 +396,7 @@ TEST_CASE("park: hostile counts and sizes")
     {
         Bytes p;
         p.put_u32(0xFFFFFFFFu).put_u32(1).put_u32(2);
-        Field f { { "MonthlyExpendature", "list", 0, { { "ShopSales", "int32", 4, { } } } }, Bytes().blob(p) };
+        Field f { { "MonthlyExpendature", "list", 0, { { "ShopSales", "int32", 4, { } } } }, Bytes().blob(&p) };
         const auto l = load({ { "Money", 1, { f, fint("Cash", 7) } } });
         CHECK(l->model.finance.cash == 7);
         CHECK(l->model.finance.ledger.empty());
@@ -420,7 +420,7 @@ TEST_CASE("park: hostile counts and sizes")
     {
         Bytes p;
         p.put_u32(16).put_u32(2).put_f32(5.0f).put_f32(6.0f);
-        Field f { { "ParkRating", "graphedValue", 0, { } }, Bytes().blob(p) };
+        Field f { { "ParkRating", "graphedValue", 0, { } }, Bytes().blob(&p) };
         const auto l = load({ { "Park", 1, { f } } });
         CHECK(l->model.park.park_rating.capacity == 16);
         REQUIRE(l->model.park.park_rating.samples.size() == 2);
@@ -430,7 +430,7 @@ TEST_CASE("park: hostile counts and sizes")
     {
         Bytes p;
         p.put_u32(16).put_u32(1000).put_f32(5.0f);
-        Field f { { "ParkRating", "graphedValue", 0, { } }, Bytes().blob(p) };
+        Field f { { "ParkRating", "graphedValue", 0, { } }, Bytes().blob(&p) };
         const auto l = load({ { "Park", 1, { f } } });
         CHECK(l->model.park.park_rating.empty());
     }
@@ -504,9 +504,9 @@ TEST_CASE("park: awards, objectives, research")
         inner.put_u32(static_cast<u32>(c.size()));
         for (const auto x : c)
             inner.put_u32(static_cast<u32>(x));
-        award_cats.blob(inner);
+        award_cats.blob(&inner);
     }
-    Field awards_array { { "AwardsArray", "list", 0, { { "AwardTypes", "array", 0, { { "AwardType", "int32", 4, { } } } } } }, Bytes().blob(award_cats) };
+    Field awards_array { { "AwardsArray", "list", 0, { { "AwardTypes", "array", 0, { { "AwardType", "int32", 4, { } } } } } }, Bytes().blob(&award_cats) };
     const auto l = load(
         {
             { "Awards", 1, { awards_array, fint("AwardsAvailable", -1), fint("MonthsBeforeAwardsStart", 2), fintlist("SettingArray", { 100, -100, 0 }), fint("NumDangerousPoolEvents", 4) } },

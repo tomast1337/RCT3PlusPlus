@@ -18,7 +18,7 @@ namespace
     const std::string kNames("B:sal\0W:san\0Root\0Arm\0Hand\0Wave\0", 31);
     constexpr u32 kBase = 32; // names padded
 
-    u32 name_at(const std::string& needle)
+    u32 name_at(std::string needle)
     {
         const auto at = kNames.find(needle);
         REQUIRE(at != std::string::npos);
@@ -32,7 +32,7 @@ namespace
     constexpr u32 kMotions = 68;
     constexpr u32 kEnd = 72;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
@@ -48,17 +48,17 @@ namespace
     std::vector<std::byte> symbol_row()
     {
         std::vector<std::byte> out;
-        words(out, { name_at("B:sal"), kBase });
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        words(&out, { name_at("B:sal"), kBase });
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
     std::vector<std::byte> reference_row()
     {
         std::vector<std::byte> out;
-        words(out, { kBase + kMotions, name_at("W:san"), 0, 0 });
+        words(&out, { kBase + kMotions, name_at("W:san"), 0, 0 });
         return out;
     }
 
@@ -66,15 +66,15 @@ namespace
     std::vector<std::byte> structure(u32 bones = 3)
     {
         std::vector<std::byte> out;
-        words(out, { bones, kBase + kBones, kBase + kParents, 0, 0, 0, 0, 1, kBase + kMotionNames, kBase + kMotions });
-        words(out, { name_at("Root"), name_at("Arm"), name_at("Hand") });
-        words(out, { static_cast<u32>(-1), 0, 2 });
-        words(out, { name_at("Wave"), 0 });
+        words(&out, { bones, kBase + kBones, kBase + kParents, 0, 0, 0, 0, 1, kBase + kMotionNames, kBase + kMotions });
+        words(&out, { name_at("Root"), name_at("Arm"), name_at("Hand") });
+        words(&out, { static_cast<u32>(-1), 0, 2 });
+        words(&out, { name_at("Wave"), 0 });
         REQUIRE(out.size() == kEnd);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block)
+    Overlay make(std::vector<std::byte> block)
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row(), { }, reference_row() } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());

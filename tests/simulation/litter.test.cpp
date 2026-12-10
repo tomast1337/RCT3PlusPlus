@@ -18,9 +18,9 @@ namespace units = rct3::units;
 
 namespace
 {
-    usize litter(Sandbox& park)
+    usize litter(Sandbox* park)
     {
-        return park.world().registry.view<Litter>().size();
+        return park->world().registry.view<Litter>().size();
     }
 } // namespace
 
@@ -42,7 +42,7 @@ TEST_CASE("a guest drinks up a bite at a time, then holds their cup a while befo
     CHECK(r.get<Carried>(g).held);
     CHECK(park.run_until([&] { return !r.get<Carried>(g).held; }, kTuning.litter.carry.value + 5));
     CHECK(r.get<Carried>(g).pocketed == 1);
-    CHECK(litter(park) == 0);
+    CHECK(litter(&park) == 0);
 }
 
 TEST_CASE("an empty in hand goes in a pocket when buying more, and on the path once both are full")
@@ -57,7 +57,7 @@ TEST_CASE("an empty in hand goes in a pocket when buying more, and on the path o
         r.emplace<Carried>(g, Carried { .kind = 0, .food = true, .pocketed = pocketed });
         CHECK(park.run_until([&] { return r.get<Carried>(g).bites > 0; }, 5));
         CHECK(r.get<Carried>(g).pocketed == (pocketed == 0 ? 1 : Carried::kPockets));
-        CHECK(litter(park) == (pocketed == 0 ? 0 : 1));
+        CHECK(litter(&park) == (pocketed == 0 ? 0 : 1));
     }
 }
 
@@ -72,7 +72,7 @@ TEST_CASE("guests with empties and no bin drop them now and then, far less often
         for (i32 i = 0; i < guards; ++i)
             park.staff(StaffRole::Guard, { i % 5, 0 });
         park.run_seconds(kTuning.litter.dropping.value > 0 ? static_cast<f32>(1 / kTuning.litter.dropping.value) : 0);
-        return litter(park);
+        return litter(&park);
     };
     const usize unguarded = dropped(0);
     CHECK(unguarded > 10);
@@ -93,7 +93,7 @@ TEST_CASE("a guest puts every empty they have in a bin on their tile, while it h
         CHECK(r.get<Bin>(bin).contents == std::min(room, 3.0f));
         CHECK(r.all_of<Carried>(g) == (room < 3));
         CHECK(r.all_of<Gesture>(g) == (room > 0));
-        CHECK(litter(park) == 0); // A full bin is passed by
+        CHECK(litter(&park) == 0); // A full bin is passed by
     }
 }
 
@@ -106,7 +106,7 @@ TEST_CASE("a handyman sweeps up the litter and empties the bins on their way")
     auto& r = park.world().registry;
     r.get<Bin>(bin).contents = 30;
     park.staff(StaffRole::Handyman, { 0, 0 });
-    CHECK(park.run_until([&] { return litter(park) == 0 && r.get<Bin>(bin).contents == 0; }, 300));
+    CHECK(park.run_until([&] { return litter(&park) == 0 && r.get<Bin>(bin).contents == 0; }, 300));
 }
 
 TEST_CASE("an angry guest breaks what stands by them unless a guard is near, and a handyman mends it")
@@ -171,7 +171,7 @@ TEST_CASE("a handyman told to leave broken things does, and still sweeps; replac
     park.litter({ 0, 0 }, 2);
     const auto handyman = park.staff(StaffRole::Handyman, { 0, 0 });
     r.get<Staff>(handyman).tasks |= kLeaveBrokenTask;
-    CHECK(park.run_until([&] { return litter(park) == 0; }, 60));
+    CHECK(park.run_until([&] { return litter(&park) == 0; }, 60));
     park.run_seconds(60);
     CHECK(std::ranges::all_of(benches, [&](entt::entity b) { return r.get<PathItem>(b).broken; }));
     CHECK(r.get<Staff>(handyman).mended == 0);

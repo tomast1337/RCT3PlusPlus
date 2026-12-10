@@ -25,7 +25,7 @@ namespace
     constexpr u32 kCoordinates = 16;
     constexpr u32 kEnd = 48;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
@@ -41,31 +41,31 @@ namespace
     std::vector<std::byte> symbol_row()
     {
         std::vector<std::byte> out;
-        words(out, { 0, kBase + kItem });
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        words(&out, { 0, kBase + kItem });
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
     std::vector<std::byte> reference_row(u32 name = kNameTexture)
     {
         std::vector<std::byte> out;
-        words(out, { kBase + kItem + 4, name, 0, 0 });
+        words(&out, { kBase + kItem + 4, name, 0, 0 });
         return out;
     }
 
     std::vector<std::byte> structure(u32 kind, u32 coordinates = kBase + kCoordinates)
     {
         std::vector<std::byte> out;
-        words(out, { kind, 0, coordinates, 0 });
-        words(out, { 10, 20, 30, 40 });
-        words(out, { static_cast<u32>(-5), 60, 70, 80 });
+        words(&out, { kind, 0, coordinates, 0 });
+        words(&out, { 10, 20, 30, 40 });
+        words(&out, { static_cast<u32>(-5), 60, 70, 80 });
         REQUIRE(out.size() == kEnd);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block, bool with_reference = true)
+    Overlay make(std::vector<std::byte> block, bool with_reference = true)
     {
         std::vector<std::byte> refs;
         if (with_reference)

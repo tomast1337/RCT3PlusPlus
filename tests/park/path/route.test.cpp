@@ -27,15 +27,15 @@ namespace
         return g;
     }
 
-    save::model::TerrainCell& cell(save::model::TerrainGrid& g, i32 col, i32 row)
+    save::model::TerrainCell& cell(save::model::TerrainGrid* g, i32 col, i32 row)
     {
-        return g.cells[static_cast<usize>(row * g.width + col)];
+        return g->cells[static_cast<usize>(row * g->width + col)];
     }
 
     /// A ridge across every row at column `col`, `height` high on its flat top.
-    void ridge(save::model::TerrainGrid& g, i32 col, f32 height)
+    void ridge(save::model::TerrainGrid* g, i32 col, f32 height)
     {
-        for (i32 row = 0; row < g.height; ++row)
+        for (i32 row = 0; row < g->height; ++row)
             cell(g, col, row).corners = { height, height, height, height };
     }
 
@@ -47,7 +47,7 @@ namespace
         return b;
     }
 
-    bool joined(const std::vector<RouteStep>& route)
+    bool joined(std::vector<RouteStep> route)
     {
         for (usize i = 1; i < route.size(); ++i)
         {
@@ -60,7 +60,7 @@ namespace
     }
 
     /// No two pieces of `route` on one tile come within kPathHeadroom of each other.
-    bool keeps_room(const std::vector<RouteStep>& route)
+    bool keeps_room(std::vector<RouteStep> route)
     {
         for (usize i = 0; i < route.size(); ++i)
         {
@@ -99,7 +99,7 @@ TEST_CASE("a route goes round land the park does not own")
 {
     save::model::TerrainGrid g = owned_grid(8, 6);
     for (i32 row = 0; row < 5; ++row)
-        cell(g, 4, row).flags = 0;
+        cell(&g, 4, row).flags = 0;
     const auto footpath_builder = started_at({ 1, 0 });
     const auto route = find_route(&footpath_builder, { 7, 0 }, &g, { }, Money { 1000 });
     REQUIRE(route);
@@ -110,8 +110,8 @@ TEST_CASE("a route goes round land the park does not own")
 TEST_CASE("across a ridge a route climbs over it, or cuts through when cutting is on")
 {
     save::model::TerrainGrid g = owned_grid(12, 3);
-    ridge(g, 5, 2);
-    ridge(g, 6, 2);
+    ridge(&g, 5, 2);
+    ridge(&g, 6, 2);
 
     const auto footpath_builder = started_at({ 1, 1 });
     const auto over = find_route(&footpath_builder, { 10, 1 }, &g, { }, Money { 1000 });
@@ -134,7 +134,7 @@ TEST_CASE("under a mountain a route tunnels rather than climb over or cut a tren
 {
     save::model::TerrainGrid g = owned_grid(14, 3);
     for (i32 col = 4; col <= 9; ++col)
-        ridge(g, col, 12);
+        ridge(&g, col, 12);
     for (const bool cut : { false, true })
     {
         const auto footpath_builder = started_at({ 1, 1 }, cut);
@@ -244,7 +244,7 @@ TEST_CASE("across a dip a route bridges it level rather than ramp down into it")
 {
     save::model::TerrainGrid g = owned_grid(12, 3);
     for (i32 col = 4; col <= 7; ++col)
-        ridge(g, col, -3);
+        ridge(&g, col, -3);
     const auto footpath_builder = started_at({ 1, 1 });
     const auto route = find_route(&footpath_builder, { 10, 1 }, &g, { }, Money { 1000 });
     REQUIRE(route);

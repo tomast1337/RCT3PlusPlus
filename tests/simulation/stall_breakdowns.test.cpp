@@ -16,15 +16,15 @@ using namespace rct3::simulation;
 
 namespace
 {
-    usize times_found(const entt::registry& r, Finding finding, entt::entity at)
+    usize times_found(const entt::registry* r, Finding finding, entt::entity at)
     {
-        const auto* findings = r.ctx().find<Findings>();
+        const auto* findings = r->ctx().find<Findings>();
         return findings == nullptr ? 0 : static_cast<usize>(std::ranges::count(findings->found, Findings::Found { finding, at }));
     }
 
-    std::optional<NodeId> node_at(Sandbox& park, glm::ivec2 tile)
+    std::optional<NodeId> node_at(Sandbox* park, glm::ivec2 tile)
     {
-        const auto& nodes = park.world().paths.nodes();
+        const auto& nodes = park->world().paths.nodes();
         for (u32 n = 0; n < nodes.size(); ++n)
             if (nodes[n].tile.col == tile.x && nodes[n].tile.row == tile.y)
                 return NodeId { n };
@@ -101,12 +101,12 @@ TEST_CASE("with an inspector, a broken ride no mechanic can reach is told, again
         if (inspector)
             r.get<Staff>(park.staff(StaffRole::Inspector, { 0, 0 })).tasks = 0;
         park.run_seconds(10);
-        CHECK(times_found(r, Finding::NoMechanicCanReach, ride) == (inspector ? 1 : 0));
-        CHECK(times_found(r, Finding::BadZones, ride) == 0);
+        CHECK(times_found(&r, Finding::NoMechanicCanReach, ride) == (inspector ? 1 : 0));
+        CHECK(times_found(&r, Finding::BadZones, ride) == 0);
         if (!inspector)
             continue;
         park.run_seconds(kTuning.inspector.quiet.value);
-        CHECK(times_found(r, Finding::NoMechanicCanReach, ride) == 2);
+        CHECK(times_found(&r, Finding::NoMechanicCanReach, ride) == 2);
     }
 }
 
@@ -123,8 +123,8 @@ TEST_CASE("a mechanic keeps to their patrol, and when every patrol leaves a brok
     park.run_seconds(120);
     CHECK(r.get<Upkeep>(ride).broken);
     CHECK(r.get<Staff>(mechanic).ride == entt::null);
-    CHECK(times_found(r, Finding::BadZones, ride) == 1);
-    CHECK(times_found(r, Finding::NoMechanicCanReach, ride) == 0);
+    CHECK(times_found(&r, Finding::BadZones, ride) == 1);
+    CHECK(times_found(&r, Finding::NoMechanicCanReach, ride) == 0);
     // A mechanic with no patrol goes.
     park.staff(StaffRole::Mechanic, { 0, 0 });
     CHECK(park.run_until([&] { return !r.get<Upkeep>(ride).broken; }, 120));
@@ -146,7 +146,7 @@ TEST_CASE("an inspector tells of many attractions broken down at once")
         }
         r.get<Staff>(park.staff(StaffRole::Inspector, { 0, 0 })).tasks = kFlatRidesTask;
         park.run_seconds(2 * kTuning.inspector.gap.value);
-        CHECK(times_found(r, Finding::Breakdowns, entt::null) == (broken == 2 ? 1 : 0));
+        CHECK(times_found(&r, Finding::Breakdowns, entt::null) == (broken == 2 ? 1 : 0));
     }
 }
 
@@ -159,7 +159,7 @@ TEST_CASE("an inspector tells of a worker they have no way to")
     const auto worker = park.staff(StaffRole::Handyman, { 8, 0 });
     r.get<Staff>(park.staff(StaffRole::Inspector, { 0, 0 })).tasks = kStaffTask;
     park.run_seconds(2 * kTuning.inspector.gap.value);
-    CHECK(times_found(r, Finding::NoPathToStaff, worker) == 1);
+    CHECK(times_found(&r, Finding::NoPathToStaff, worker) == 1);
 }
 
 TEST_CASE("a worker whose path is taken up stands lost a while, then walks to the nearest path")
@@ -168,7 +168,7 @@ TEST_CASE("a worker whose path is taken up stands lost a while, then walks to th
     park.path({ 0, 0 }, { 4, 0 });
     auto& r = park.world().registry;
     const auto worker = park.staff(StaffRole::Handyman, { 4, 0 });
-    const NodeId gone = *node_at(park, { 4, 0 });
+    const NodeId gone = *node_at(&park, { 4, 0 });
     park.world().paths.remove(gone);
     auto& stride = r.get<Stride>(worker);
     stride.from = stride.to = gone;

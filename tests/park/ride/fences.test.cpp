@@ -54,7 +54,7 @@ namespace
 
     using Edge = std::tuple<i32, i32, i32>; // Column, row and turn of a piece
 
-    std::set<Edge> edges(const std::vector<save::model::PlacedObject>& pieces)
+    std::set<Edge> edges(std::vector<save::model::PlacedObject> pieces)
     {
         std::set<Edge> out;
         for (const save::model::PlacedObject& p : pieces)
@@ -62,7 +62,7 @@ namespace
         return out;
     }
 
-    std::array<i32, 2> beyond(const Edge& e)
+    std::array<i32, 2> beyond(Edge e)
     {
         const glm::vec2 x = object::turned_x(ModelTurn::from(std::get<2>(e)));
         return { std::get<0>(e) + static_cast<i32>(std::lround(x.x)), std::get<1>(e) + static_cast<i32>(std::lround(x.y)) };

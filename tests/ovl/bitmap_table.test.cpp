@@ -20,16 +20,16 @@ using rct3::ovl::read_bitmap_tables;
 namespace
 {
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
     }
 
-    std::vector<std::byte> chunk(const std::vector<std::byte>& body)
+    std::vector<std::byte> chunk(std::vector<std::byte> body)
     {
         std::vector<std::byte> out;
-        append_u32(out, static_cast<u32>(body.size()));
+        append_u32(&out, static_cast<u32>(body.size()));
         out.insert(out.end(), body.begin(), body.end());
         return out;
     }
@@ -38,20 +38,20 @@ namespace
     std::vector<std::byte> descriptions(std::initializer_list<std::array<u32, 4>> bitmaps, u32 reserved = 0)
     {
         std::vector<std::byte> out;
-        words(out, { reserved, 0 });
+        words(&out, { reserved, 0 });
         for (const auto& b : bitmaps)
-            words(out, { b[0], b[1], b[2], b[3] });
+            words(&out, { b[0], b[1], b[2], b[3] });
         return out;
     }
 
     // A version 1 file with one loader of tag "btbl" and one loader row of that type. The header from
     // build_file has no loaders, so the loader list is spliced in after its zero count.
-    std::vector<std::byte> make_file(u32 count, const std::vector<std::byte>& chunk0, const std::vector<std::byte>& chunk1, u32 extra_count = 2)
+    std::vector<std::byte> make_file(u32 count, std::vector<std::byte> chunk0, std::vector<std::byte> chunk1, u32 extra_count = 2)
     {
         std::vector<std::byte> row;
-        words(row, { 0, 20, extra_count, 0, 0 }); // type, data address, chunk count, symbol, resolve
+        words(&row, { 0, 20, extra_count, 0, 0 }); // type, data address, chunk count, symbol, resolve
         std::vector<std::byte> data;
-        words(data, { 0, count });
+        words(&data, { 0, count });
 
         std::vector<std::byte> tail = chunk(chunk0);
         const auto second = chunk(chunk1);

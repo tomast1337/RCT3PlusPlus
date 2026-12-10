@@ -44,7 +44,7 @@ namespace
         return d;
     }
 
-    usize find(const std::vector<std::byte>& bytes, std::string_view tag)
+    usize find(std::vector<std::byte> bytes, std::string_view tag)
     {
         for (usize i = 0; i + tag.size() <= bytes.size(); ++i)
         {

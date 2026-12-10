@@ -25,22 +25,22 @@ namespace
     /// three by two squares of water below that; and a slide for one rider at a time, from 2 m over the paved
     /// square down into the near row of water (or `onto_path`), its riders flying on clear of the far wall, its
     /// station first.
-    entt::entity slide_by_pool(Sandbox& park, bool onto_path = false)
+    entt::entity slide_by_pool(Sandbox* park, bool onto_path = false)
     {
-        park.path({ 0, 0 }, { 5, 0 });
+        park->path({ 0, 0 }, { 5, 0 });
         rct3::park::pools::PoolMap pools;
         pools.squares.push_back({ .col = 5, .row = 2, .kind = rct3::park::pools::PoolKind::Tile });
         for (i32 row = 3; row < 5; ++row)
             for (i32 col = 4; col < 7; ++col)
                 pools.squares.push_back({ .col = col, .row = row });
         pools.rooms.push_back({ .col = 5, .row = 1, .side = rct3::park::Side { 0 }, .ticket = 200, .open = true });
-        import_pools(&park.world(), &pools);
-        auto& r = park.world().registry;
+        import_pools(&park->world(), &pools);
+        auto& r = park->world().registry;
         const SwimPool& pool = r.get<SwimPool>(r.get<PoolDoor>(r.view<const PoolDoor>().front()).pool);
         const glm::vec3 top = pool.paved.front() + glm::vec3(0, 2, 0);
         // Or down to the path, away from the complex.
-        const glm::vec3 bottom = onto_path ? top + glm::vec3(0, -1.5f, -2 * park.world().paths.tile_size) : *std::ranges::min_element(pool.water, { }, &glm::vec3::z) + glm::vec3(0, 0.5f, 0);
-        const auto ride = park.flat_ride("Slide", { 4, 0 }, 100, { .capacity = 1 });
+        const glm::vec3 bottom = onto_path ? top + glm::vec3(0, -1.5f, -2 * park->world().paths.tile_size) : *std::ranges::min_element(pool.water, { }, &glm::vec3::z) + glm::vec3(0, 0.5f, 0);
+        const auto ride = park->flat_ride("Slide", { 4, 0 }, 100, { .capacity = 1 });
         Coaster train;
         train.points = { top, top + glm::normalize(bottom - top) * 2.0f, bottom };
         train.distance = { 0, 2, glm::distance(top, bottom) };
@@ -56,9 +56,9 @@ namespace
         return ride;
     }
 
-    bool thought(const entt::registry& r, entt::entity guest, ThoughtKind kind)
+    bool thought(const entt::registry* r, entt::entity guest, ThoughtKind kind)
     {
-        const auto* thoughts = r.try_get<Thoughts>(guest);
+        const auto* thoughts = r->try_get<Thoughts>(guest);
         return thoughts != nullptr && std::ranges::any_of(thoughts->recent, [&](const Thought& t) { return t.kind == kind; });
     }
 } // namespace
@@ -66,7 +66,7 @@ namespace
 TEST_CASE("a swimmer goes up a slide ending in their pool, rides it free in their swimwear and splashes down to swim on")
 {
     Sandbox park;
-    const auto slide = slide_by_pool(park);
+    const auto slide = slide_by_pool(&park);
     auto& r = park.world().registry;
     const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 1000 } });
     REQUIRE(park.run_until([&] { return r.get<Errand>(guest).kind == ErrandKind::Swimming && in_swimwear(&r, guest); }, 120));
@@ -100,7 +100,7 @@ TEST_CASE("a swimmer goes up a slide ending in their pool, rides it free in thei
     // station.
     CHECK_FALSE(r.all_of<Wrecks>(slide));
     CHECK(r.ctx().find<PoolDangers>() == nullptr);
-    CHECK_FALSE(thought(r, guest, ThoughtKind::BeenInjured));
+    CHECK_FALSE(thought(&r, guest, ThoughtKind::BeenInjured));
     CHECK(r.get<Attraction>(slide).open);
     const Coaster& train = r.get<Trains>(slide).trains.front();
     CHECK_FALSE(train.crashed);
@@ -110,7 +110,7 @@ TEST_CASE("a swimmer goes up a slide ending in their pool, rides it free in thei
 TEST_CASE("a fast slide's car and rider thrown at a small pool's far wall stop at it and come down in the water")
 {
     Sandbox park;
-    const auto slide = slide_by_pool(park);
+    const auto slide = slide_by_pool(&park);
     auto& r = park.world().registry;
     r.get<Trains>(slide).trains.front().fixed_speed = 20; // Far past the far wall, two squares on
     const SwimPool& pool = r.get<SwimPool>(r.get<PoolDoor>(r.view<const PoolDoor>().front()).pool);
@@ -134,7 +134,7 @@ TEST_CASE("a fast slide's car and rider thrown at a small pool's far wall stop a
 TEST_CASE("a swimmer in a slide's queue swims on when the slide breaks down")
 {
     Sandbox park;
-    const auto slide = slide_by_pool(park);
+    const auto slide = slide_by_pool(&park);
     auto& r = park.world().registry;
     const auto guest = park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 1000 } });
     REQUIRE(park.run_until([&] { return r.get<Errand>(guest).kind == ErrandKind::Swimming && in_swimwear(&r, guest); }, 120));
@@ -219,7 +219,7 @@ TEST_CASE("a pool slide's train the park held out of sight, waiting or gone into
 TEST_CASE("a mechanic mends a broken pool slide from its complex's changing room door, never going in")
 {
     Sandbox park;
-    const auto slide = slide_by_pool(park);
+    const auto slide = slide_by_pool(&park);
     auto& r = park.world().registry;
     auto& attraction = r.get<Attraction>(slide);
     attraction.entrance = r.get<CycleRide>(slide).exit = std::nullopt; // A pool slide's platform has no doors of its own
@@ -242,7 +242,7 @@ TEST_CASE("a mechanic mends a broken pool slide from its complex's changing room
 TEST_CASE("swimmers queueing for a pool slide stand apart in a line, never two on one spot")
 {
     Sandbox park;
-    const auto slide = slide_by_pool(park);
+    const auto slide = slide_by_pool(&park);
     auto& r = park.world().registry;
     r.get<Attraction>(slide).entrance = r.get<CycleRide>(slide).exit = std::nullopt; // Only swimmers queue, from the pool
     for (i32 i = 0; i < 20; ++i)
@@ -273,7 +273,7 @@ TEST_CASE("swimmers queueing for a pool slide stand apart in a line, never two o
 TEST_CASE("a slide that throws its rider onto the path is a danger: it is shut, and the inspector says so")
 {
     Sandbox park;
-    const auto slide = slide_by_pool(park, true);
+    const auto slide = slide_by_pool(&park, true);
     auto& r = park.world().registry;
     park.staff(StaffRole::Inspector, { 0, 0 });
     park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 1000 } });

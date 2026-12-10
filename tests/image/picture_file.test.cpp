@@ -15,10 +15,10 @@ namespace fs = std::filesystem;
 
 namespace
 {
-    template<usize N> std::vector<std::byte> bytes(const std::array<u8, N>& values)
+    template<usize N> std::vector<std::byte> bytes(const std::array<u8, N>* values)
     {
         std::vector<std::byte> out;
-        for (const u8 v : values)
+        for (const u8 v : *values)
             out.push_back(static_cast<std::byte>(v));
         return out;
     }
@@ -70,7 +70,7 @@ namespace
 
 TEST_CASE("png pictures keep their colours and alpha")
 {
-    const auto image = image::decode_picture(bytes(kPng));
+    const auto image = image::decode_picture(bytes(&kPng));
     REQUIRE(image);
     CHECK(image->width == 2);
     CHECK(image->height == 2);
@@ -80,7 +80,7 @@ TEST_CASE("png pictures keep their colours and alpha")
 
 TEST_CASE("jpeg pictures decode near their colour")
 {
-    const auto image = image::decode_picture(bytes(kJpeg));
+    const auto image = image::decode_picture(bytes(&kJpeg));
     REQUIRE(image);
     CHECK(image->width == 8);
     CHECK(image->height == 8);
@@ -107,7 +107,7 @@ TEST_CASE("other data and huge pictures are errors")
     CHECK_FALSE(image::decode_picture({ }));
     const std::vector<std::byte> junk(64, std::byte { 7 });
     CHECK_FALSE(image::decode_picture(junk));
-    auto cut = bytes(kPng);
+    auto cut = bytes(&kPng);
     cut.resize(40);
     CHECK_FALSE(image::decode_picture(cut));
     CHECK_FALSE(image::decode_picture(bmp(5000, 1, 0, 0, 0)));

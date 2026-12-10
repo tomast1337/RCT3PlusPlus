@@ -64,18 +64,18 @@ namespace
         return p;
     }
 
-    PartyFacts party(const Park& p, std::optional<i32> kind = std::nullopt)
+    PartyFacts party(const Park* p, std::optional<i32> kind = std::nullopt)
     {
         PartyFacts f { .kind = kind };
-        for (const save::model::Guest& g : p.people.guests)
-            f.members.push_back({ .guest = &g, .people = &p.people, .rides = &p.rides });
+        for (const save::model::Guest& g : p->people.guests)
+            f.members.push_back({ .guest = &g, .people = &p->people, .rides = &p->rides });
         return f;
     }
 
-    std::u16string value(const InfoPage& page, std::string_view name)
+    std::u16string value(const InfoPage* page, std::string_view name)
     {
-        const auto line = std::ranges::find(page.lines, name, &InfoLine::name);
-        return line != page.lines.end() ? line->value : u"(none)";
+        const auto line = std::ranges::find(page->lines, name, &InfoLine::name);
+        return line != page->lines.end() ? line->value : u"(none)";
     }
 } // namespace
 
@@ -84,10 +84,10 @@ TEST_CASE("party_page: the kind names the party, the leader heads it")
     const Park p = sample_park();
     const InfoUnits info_units;
     const auto string_table = table();
-    const auto party_facts = party(p, 6);
+    const auto party_facts = party(&p, 6);
     CHECK(party_page(PartyTab::Stats, &party_facts, &string_table, &info_units).title == u"Family");
     const auto string_table_2 = table();
-    const auto party_facts_2 = party(p);
+    const auto party_facts_2 = party(&p);
     const InfoPage unknown = party_page(PartyTab::Stats, &party_facts_2, &string_table_2, &info_units);
     CHECK(unknown.title == u"Party");
     CHECK(unknown.heading == u"Ada");
@@ -98,10 +98,10 @@ TEST_CASE("party_page: stats average the moods and take the most pressing need")
     const InfoUnits info_units;
     const auto string_table = table();
     const Park p = sample_park();
-    const auto party_facts = party(p);
+    const auto party_facts = party(&p);
     const InfoPage page = party_page(PartyTab::Stats, &party_facts, &string_table, &info_units);
-    CHECK(value(page, "Guest_Happiness") == u"60 %");
-    CHECK(value(page, "Guest_Hunger") == u"70 %");
+    CHECK(value(&page, "Guest_Happiness") == u"60 %");
+    CHECK(value(&page, "Guest_Hunger") == u"70 %");
 }
 
 TEST_CASE("party_page: cash adds up the members' money, row by row as one guest's")
@@ -109,25 +109,25 @@ TEST_CASE("party_page: cash adds up the members' money, row by row as one guest'
     const Park p = sample_park();
     const InfoUnits units { .currency = { .before = { }, .after = { }, .decimal = u"." } };
     const auto string_table = table();
-    const auto party_facts = party(p);
+    const auto party_facts = party(&p);
     const InfoPage page = party_page(PartyTab::Cash, &party_facts, &string_table, &units);
-    CHECK(value(page, "Guest_CashInPocket") == u"7.50");
-    CHECK(value(page, "Guest_CashSpent") == u"15.00");
-    CHECK(value(page, "Guest_SpentOnRides") == u"7.00");
-    CHECK(value(page, "Guest_SpentOnFood") == u"3.00");
-    CHECK(value(page, "Guest_SpentOnDrink") == u"0.00");
-    CHECK(value(page, "Guest_PaidToEnterPark") == u"5.00");
-    CHECK(value(page, "Guest_CashWithdrawn") == u"10.00");
+    CHECK(value(&page, "Guest_CashInPocket") == u"7.50");
+    CHECK(value(&page, "Guest_CashSpent") == u"15.00");
+    CHECK(value(&page, "Guest_SpentOnRides") == u"7.00");
+    CHECK(value(&page, "Guest_SpentOnFood") == u"3.00");
+    CHECK(value(&page, "Guest_SpentOnDrink") == u"0.00");
+    CHECK(value(&page, "Guest_PaidToEnterPark") == u"5.00");
+    CHECK(value(&page, "Guest_CashWithdrawn") == u"10.00");
     // The same rows, in the same order and halves, as the guest window's Cash tab.
     const auto string_table_2 = table();
-    const InfoPage one = person_page(PersonTab::Cash, &party(p).members.front(), &string_table_2, &units);
+    const InfoPage one = person_page(PersonTab::Cash, &party(&p).members.front(), &string_table_2, &units);
     REQUIRE(one.lines.size() == page.lines.size());
     for (usize i = 0; i < one.lines.size(); ++i)
     {
         CHECK(one.lines[i].name == page.lines[i].name);
         CHECK(one.lines[i].half == page.lines[i].half);
     }
-    CHECK(value(one, "Guest_CashInPocket") == u"5.00");
+    CHECK(value(&one, "Guest_CashInPocket") == u"5.00");
     CHECK(page.heading.empty());
 }
 
@@ -136,9 +136,9 @@ TEST_CASE("party_page: rides list each ride any member went on once, after the l
     const InfoUnits info_units;
     const auto string_table = table();
     const Park p = sample_park();
-    const auto party_facts = party(p);
+    const auto party_facts = party(&p);
     const InfoPage page = party_page(PartyTab::Rides, &party_facts, &string_table, &info_units);
-    CHECK(value(page, "Guest_FavouriteRide") == u"Zoom");
+    CHECK(value(&page, "Guest_FavouriteRide") == u"Zoom");
     std::vector<std::u16string> names;
     for (const InfoLine& line : page.lines)
         if (line.value.empty())
@@ -151,7 +151,7 @@ TEST_CASE("party_page: members are buttons by their place, the leader's coloured
     const InfoUnits info_units;
     const auto string_table = table();
     const Park p = sample_park();
-    const auto party_facts = party(p);
+    const auto party_facts = party(&p);
     const InfoPage page = party_page(PartyTab::Members, &party_facts, &string_table, &info_units);
     REQUIRE(page.controls.size() == 2);
     CHECK(page.controls[0].text == u"Ada");

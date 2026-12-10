@@ -24,10 +24,10 @@ namespace
         return Font::from(&f, pages);
     }
 
-    std::vector<std::u16string_view> texts(const std::vector<TextLine>& lines)
+    std::vector<std::u16string_view> texts(const std::vector<TextLine>* lines)
     {
         std::vector<std::u16string_view> out;
-        for (const TextLine& l : lines)
+        for (const TextLine& l : *lines)
             out.push_back(l.text);
         return out;
     }
@@ -44,14 +44,19 @@ TEST_CASE("lines break at feeds, spaces and after hyphens")
 {
     const Font f = test_font();
     using V = std::vector<std::u16string_view>;
-    CHECK(texts(break_lines(&f, u"ab\ncd", 0)) == V { u"ab", u"cd" });
-    CHECK(texts(break_lines(&f, u"ab cd ef", 0)) == V { u"ab cd ef" });
+    const auto vector_2 = break_lines(&f, u"ab\ncd", 0);
+    CHECK(texts(&vector_2) == V { u"ab", u"cd" });
+    const auto vector_3 = break_lines(&f, u"ab cd ef", 0);
+    CHECK(texts(&vector_3) == V { u"ab cd ef" });
     // 55 fits "ab cd" (45) but not "ab cd ef" (70).
-    CHECK(texts(break_lines(&f, u"ab cd ef", 55)) == V { u"ab cd", u"ef" });
-    CHECK(texts(break_lines(&f, u"abc-def", 45)) == V { u"abc-", u"def" });
+    const auto vector_4 = break_lines(&f, u"ab cd ef", 55);
+    CHECK(texts(&vector_4) == V { u"ab cd", u"ef" });
+    const auto vector_5 = break_lines(&f, u"abc-def", 45);
+    CHECK(texts(&vector_5) == V { u"abc-", u"def" });
     SUBCASE("a word wider than the box is cut")
     {
-        CHECK(texts(break_lines(&f, u"abcdef", 30)) == V { u"abc", u"def" });
+        const auto vector_6 = break_lines(&f, u"abcdef", 30);
+        CHECK(texts(&vector_6) == V { u"abc", u"def" });
     }
     SUBCASE("widths leave out the space at the break")
     {
@@ -62,7 +67,8 @@ TEST_CASE("lines break at feeds, spaces and after hyphens")
     }
     SUBCASE("empty text is one empty line")
     {
-        CHECK(texts(break_lines(&f, u"", 10)) == V { u"" });
+        const auto vector_7 = break_lines(&f, u"", 10);
+        CHECK(texts(&vector_7) == V { u"" });
     }
 }
 
@@ -119,11 +125,15 @@ TEST_CASE("chinese text breaks between characters, keeping punctuation with its 
 {
     const Font f = wide_font();
     using V = std::vector<std::u16string_view>;
-    CHECK(texts(break_lines(&f, u"一二三一二三", 30)) == V { u"一二三", u"一二三" });
+    const auto vector_2 = break_lines(&f, u"一二三一二三", 30);
+    CHECK(texts(&vector_2) == V { u"一二三", u"一二三" });
     // The full stop may not start a line, so the character before it goes down with it.
-    CHECK(texts(break_lines(&f, u"一二三。一二", 30)) == V { u"一二", u"三。一", u"二" });
+    const auto vector_3 = break_lines(&f, u"一二三。一二", 30);
+    CHECK(texts(&vector_3) == V { u"一二", u"三。一", u"二" });
     // An opening bracket may not end a line.
-    CHECK(texts(break_lines(&f, u"一二「三」", 30)) == V { u"一二", u"「三」" });
+    const auto vector_4 = break_lines(&f, u"一二「三」", 30);
+    CHECK(texts(&vector_4) == V { u"一二", u"「三」" });
     // Latin words between them still break at spaces only.
-    CHECK(texts(break_lines(&f, u"ab ab一", 30)) == V { u"ab", u"ab一" });
+    const auto vector_5 = break_lines(&f, u"ab ab一", 30);
+    CHECK(texts(&vector_5) == V { u"ab", u"ab一" });
 }

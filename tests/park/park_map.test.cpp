@@ -49,9 +49,9 @@ namespace
     }
 
     /// The pixel in the middle of tile (col, row).
-    MapRgba middle_of(const MapPicture& p, const save::model::TerrainGrid& g, i32 scale, i32 col, i32 row)
+    MapRgba middle_of(const MapPicture* p, const save::model::TerrainGrid* g, i32 scale, i32 col, i32 row)
     {
-        return p.at(col * scale + scale / 2, (g.height - 1 - row) * scale + scale / 2);
+        return p->at(col * scale + scale / 2, (g->height - 1 - row) * scale + scale / 2);
     }
 
     bool near(MapRgba a, MapRgba b, i32 by = 3)
@@ -151,18 +151,18 @@ TEST_CASE("paths, attractions and water show only with their layers")
     REQUIRE(all.width == 48);
     REQUIRE(all.height == 48);
 
-    const MapRgba land = middle_of(none, g, scale, 0, 0);
+    const MapRgba land = middle_of(&none, &g, scale, 0, 0);
     CHECK(land.a == 255);
     for (const auto& [col, row] : { std::pair { 1, 1 }, std::pair { 4, 4 }, std::pair { 4, 1 }, std::pair { 2, 2 } })
     {
-        CHECK(near(middle_of(none, g, scale, col, row), land));
-        CHECK(!near(middle_of(all, g, scale, col, row), land, 20));
+        CHECK(near(middle_of(&none, &g, scale, col, row), land));
+        CHECK(!near(middle_of(&all, &g, scale, col, row), land, 20));
     }
-    CHECK(near(middle_of(all, g, scale, 1, 1), map_layer_colour(MapLayer::Paths)));
-    CHECK(near(middle_of(all, g, scale, 4, 4), map_layer_colour(MapLayer::Food)));
-    CHECK(near(middle_of(all, g, scale, 4, 1), map_layer_colour(MapLayer::Rides)));
+    CHECK(near(middle_of(&all, &g, scale, 1, 1), map_layer_colour(MapLayer::Paths)));
+    CHECK(near(middle_of(&all, &g, scale, 4, 4), map_layer_colour(MapLayer::Food)));
+    CHECK(near(middle_of(&all, &g, scale, 4, 1), map_layer_colour(MapLayer::Rides)));
     // Water is blue, wherever the ground is.
-    const MapRgba water = middle_of(all, g, scale, 2, 2);
+    const MapRgba water = middle_of(&all, &g, scale, 2, 2);
     CHECK(water.b > water.r + 40);
 }
 
@@ -177,8 +177,8 @@ TEST_CASE("land outside the park is shaded and its edge drawn")
     const MapFeatures f;
     const MapGround ground = map_ground(&g, &f, 8);
     const MapPicture shaded = compose_map(&ground, &g, &f, only({ MapLayer::Relief, MapLayer::ParkLand }));
-    const MapRgba inside = middle_of(shaded, g, 8, 1, 3);
-    const MapRgba outside = middle_of(shaded, g, 8, 4, 3);
+    const MapRgba inside = middle_of(&shaded, &g, 8, 1, 3);
+    const MapRgba outside = middle_of(&shaded, &g, 8, 4, 3);
     CHECK(outside.r + outside.g + outside.b < inside.r + inside.g + inside.b - 30);
     // On the edge between columns 2 and 3: a light line.
     const MapRgba edge = shaded.at(24, 3 * 8 + 4);

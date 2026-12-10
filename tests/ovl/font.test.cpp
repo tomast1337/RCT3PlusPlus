@@ -29,13 +29,13 @@ namespace
     constexpr u32 kCodes = 220;  // 3 * 2, padded to 8
     constexpr u32 kEnd = 228;
 
-    void words(std::vector<std::byte>& out, std::initializer_list<u32> values)
+    void words(std::vector<std::byte>* out, std::initializer_list<u32> values)
     {
         for (auto v : values)
             append_u32(out, v);
     }
 
-    void real(std::vector<std::byte>& out, f32 v)
+    void real(std::vector<std::byte>* out, f32 v)
     {
         append_u32(out, std::bit_cast<u32>(v));
     }
@@ -50,17 +50,17 @@ namespace
     std::vector<std::byte> symbol_row()
     {
         std::vector<std::byte> out;
-        words(out, { 0, kBase + kItem });
-        append_u16(out, 1);
-        append_u16(out, 0xFFFF);
-        append_u32(out, 0);
+        words(&out, { 0, kBase + kItem });
+        append_u16(&out, 1);
+        append_u16(&out, 0xFFFF);
+        append_u32(&out, 0);
         return out;
     }
 
     std::vector<std::byte> reference_row(u32 location = kBase + kItem + 20)
     {
         std::vector<std::byte> out;
-        words(out, { location, kNameTexture, 0, 0 });
+        words(&out, { location, kNameTexture, 0, 0 });
         return out;
     }
 
@@ -69,33 +69,33 @@ namespace
     {
         std::vector<std::byte> out;
         for (f32 f : { 0.25f, 0.75f, 0.125f })
-            real(out, f);
-        words(out, { first_char, first_char + glyph_count, 0, 0x10001, 1, 0, 700 });
+            real(&out, f);
+        words(&out, { first_char, first_char + glyph_count, 0, 0x10001, 1, 0, 700 });
         std::string face("Face");
         face.resize(64, '\xCC');
         face[4] = '\0';
         const auto raw = bytes_of_string(face);
         out.insert(out.end(), raw.begin(), raw.end());
-        words(out, { glyph_address, code_address });
+        words(&out, { glyph_address, code_address });
         for (u32 g = 0; g < 3; ++g)
         {
-            real(out, 0.5f + 0.25f * g); // advance
-            real(out, 0.0625f);          // lead
-            words(out, { 0xDEADBEEF });  // leftover bytes
+            real(&out, 0.5f + 0.25f * g); // advance
+            real(&out, 0.0625f);          // lead
+            words(&out, { 0xDEADBEEF });  // leftover bytes
             for (f32 f : { 0.1f * g, 0.2f, 0.1f * g + 0.05f, 0.3f })
-                real(out, f);
-            real(out, 1.0f);
-            real(out, -2.0f);
+                real(&out, f);
+            real(&out, 1.0f);
+            real(&out, -2.0f);
         }
-        append_u16(out, 65);
-        append_u16(out, 66);
-        append_u16(out, 0x263A);
-        append_u16(out, 0);
+        append_u16(&out, 65);
+        append_u16(&out, 66);
+        append_u16(&out, 0x263A);
+        append_u16(&out, 0);
         REQUIRE(out.size() == kEnd);
         return out;
     }
 
-    Overlay make(const std::vector<std::byte>& block, const std::vector<std::byte>& refs = reference_row())
+    Overlay make(std::vector<std::byte> block, std::vector<std::byte> refs = reference_row())
     {
         auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row(), { }, refs } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());

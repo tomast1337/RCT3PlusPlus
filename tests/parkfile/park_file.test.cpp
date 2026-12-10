@@ -48,15 +48,15 @@ namespace
         return out;
     }
 
-    void chunk(std::vector<std::byte>& out, const char* tag, u32 version, std::vector<std::byte> payload)
+    void chunk(std::vector<std::byte>* out, const char* tag, u32 version, std::vector<std::byte> payload)
     {
         const u64 length = payload.size();
-        const usize at = out.size();
-        out.resize(at + 16);
-        std::memcpy(out.data() + at, tag, 4);
-        std::memcpy(out.data() + at + 4, &version, 4);
-        std::memcpy(out.data() + at + 8, &length, 8);
-        out.insert(out.end(), payload.begin(), payload.end());
+        const usize at = out->size();
+        out->resize(at + 16);
+        std::memcpy(out->data() + at, tag, 4);
+        std::memcpy(out->data() + at + 4, &version, 4);
+        std::memcpy(out->data() + at + 8, &length, 8);
+        out->insert(out->end(), payload.begin(), payload.end());
     }
 } // namespace
 
@@ -130,11 +130,11 @@ TEST_CASE("chunks of a newer build are skipped, but other versions of known ones
     const u32 chunks = 1 + std::to_integer<u32>(bytes[12]) + (std::to_integer<u32>(bytes[13]) << 8);
     bytes[12] = std::byte { static_cast<u8>(chunks) };
     bytes[13] = std::byte { static_cast<u8>(chunks >> 8) };
-    chunk(bytes, "ZZZZ", 9, std::vector<std::byte>(5, std::byte { 7 }));
+    chunk(&bytes, "ZZZZ", 9, std::vector<std::byte>(5, std::byte { 7 }));
     CHECK(parkfile::read_park_file(bytes));
 
     auto newer = header(1, 1);
-    chunk(newer, "WRLD", 9, std::vector<std::byte>(16, std::byte { 0 }));
+    chunk(&newer, "WRLD", 9, std::vector<std::byte>(16, std::byte { 0 }));
     const auto refused = parkfile::read_park_file(newer);
     REQUIRE_FALSE(refused);
     CHECK(refused.error().contains("version 9"));
@@ -166,13 +166,13 @@ TEST_CASE("broken files are refused, not trusted")
     SUBCASE("a component of an entity that is not in the park")
     {
         auto bytes = header(1, 2);
-        chunk(bytes, "ENTS", 2, std::vector<std::byte>(8, std::byte { 0 }));
+        chunk(&bytes, "ENTS", 2, std::vector<std::byte>(8, std::byte { 0 }));
         std::vector<std::byte> wallet(8 + 4 + 4 + 8 * 9 + 1, std::byte { 0 });
         const u64 layout = parkfile::detail::layout_hash<simulation::Wallet>();
         std::memcpy(wallet.data(), &layout, 8);
         wallet[8] = std::byte { 1 };  // one record
         wallet[12] = std::byte { 5 }; // for entity 5
-        chunk(bytes, "WALT", 1, wallet);
+        chunk(&bytes, "WALT", 1, wallet);
         const auto read = parkfile::read_park_file(bytes);
         REQUIRE_FALSE(read);
         CHECK(read.error().contains("entity 5"));
@@ -180,7 +180,7 @@ TEST_CASE("broken files are refused, not trusted")
     SUBCASE("a count larger than the file")
     {
         auto bytes = header(1, 1);
-        chunk(bytes, "ENTS", 2, { std::byte { 0xFF }, std::byte { 0xFF }, std::byte { 0xFF }, std::byte { 0x7F }, std::byte { 0 }, std::byte { 0 }, std::byte { 0 }, std::byte { 0 } });
+        chunk(&bytes, "ENTS", 2, { std::byte { 0xFF }, std::byte { 0xFF }, std::byte { 0xFF }, std::byte { 0x7F }, std::byte { 0 }, std::byte { 0 }, std::byte { 0 }, std::byte { 0 } });
         CHECK_FALSE(parkfile::read_park_file(bytes));
     }
     SUBCASE("not a park file")

@@ -23,10 +23,10 @@ namespace
     }
 
     // The bounds of the shape quads in `list`, in pixels.
-    Rect bounds(const DrawList& list)
+    Rect bounds(const DrawList* list)
     {
         Rect r { 1e9f, 1e9f, -1e9f, -1e9f };
-        for (const ShapeVertex& v : list.shape_vertices())
+        for (const ShapeVertex& v : list->shape_vertices())
             r = { std::min(r.x0, v.x), std::min(r.y0, v.y), std::max(r.x1, v.x), std::max(r.y1, v.y) };
         return r;
     }
@@ -78,7 +78,7 @@ TEST_CASE("a coded frame's layer can be cut to a part of the frame")
     frame.layers = { l };
     DrawList list;
     draw_frame(&list, &frame, { 0, 0, 100, 40 });
-    const Rect b = bounds(list);
+    const Rect b = bounds(&list);
     CHECK(b.x1 == doctest::Approx(50));
     CHECK(b.x0 == doctest::Approx(0));
     CHECK(!list.clip());

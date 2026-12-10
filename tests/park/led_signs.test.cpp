@@ -32,7 +32,7 @@ namespace
 
     /// `count` ground queue tiles of line `line` laid from `from` heading `heading`: the line flows back
     /// towards the first, as a queue does until it reaches an entrance.
-    std::vector<save::model::PathTile> lay_line(const save::model::TerrainGrid& g, save::model::Tile from, u8 heading, i32 count, u64 line)
+    std::vector<save::model::PathTile> lay_line(const save::model::TerrainGrid* g, save::model::Tile from, u8 heading, i32 count, u64 line)
     {
         FootpathBuilder b;
         b.queue = true;
@@ -40,7 +40,7 @@ namespace
         start_at(&b, from);
         std::vector<save::model::PathTile> paths;
         for (i32 i = 0; i < count; ++i)
-            (void)lay_path(&b, &paths, *next_piece(&b, &g), "QueueSet", line * 100 + static_cast<u64>(i), 0);
+            (void)lay_path(&b, &paths, *next_piece(&b, g), "QueueSet", line * 100 + static_cast<u64>(i), 0);
         for (save::model::PathTile& p : paths)
             p.queue->queue_line_ref = line;
         return paths;
@@ -50,7 +50,7 @@ namespace
 TEST_CASE("a line's sign stands on the tile no other leads into, facing the way guests come in")
 {
     const save::model::TerrainGrid g = owned_grid(8, 8);
-    std::vector<save::model::PathTile> paths = lay_line(g, { 2, 1 }, 0, 3, 7);
+    std::vector<save::model::PathTile> paths = lay_line(&g, { 2, 1 }, 0, 3, 7);
     const save::model::PathTile last = paths.back();
     const auto spots = queue_sign_spots(paths, &g);
     REQUIRE(spots.size() == 1);

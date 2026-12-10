@@ -66,9 +66,9 @@ TEST_CASE("the window frame leaves its middle empty for the window's background"
 
 namespace
 {
-    Color pixel(const rct3::ovl::texture::RgbaImage& image, u32 x, u32 y)
+    Color pixel(const rct3::ovl::texture::RgbaImage* image, u32 x, u32 y)
     {
-        const u8* p = &image.pixels[(usize { y } * image.width + x) * 4];
+        const u8* p = &image->pixels[(usize { y } * image->width + x) * 4];
         return { p[0], p[1], p[2], p[3] };
     }
 } // namespace
@@ -94,10 +94,10 @@ TEST_CASE("a layer cut along its diagonal keeps the half below it, however its b
         const PainterTextures painter_textures;
         paint_draw_list(&list, &painter_textures, &picture);
         // Well below the line from the top-left to the bottom-right, and well above it.
-        CHECK(pixel(picture, w / 8, h - h / 8 - 1).r == 255);
-        CHECK(pixel(picture, w - w / 8 - 1, h / 8).r == 0);
-        CHECK(pixel(picture, w / 2 - w / 8, h / 2 + h / 8).r == 255);
-        CHECK(pixel(picture, w / 2 + w / 8, h / 2 - h / 8).r == 0);
+        CHECK(pixel(&picture, w / 8, h - h / 8 - 1).r == 255);
+        CHECK(pixel(&picture, w - w / 8 - 1, h / 8).r == 0);
+        CHECK(pixel(&picture, w / 2 - w / 8, h / 2 + h / 8).r == 255);
+        CHECK(pixel(&picture, w / 2 + w / 8, h / 2 - h / 8).r == 0);
     }
 }
 
@@ -114,7 +114,7 @@ TEST_CASE("an arrow button's arrow points its way, with no seam down its middle"
         paint_draw_list(&list, &painter_textures, &picture);
         return picture;
     };
-    const auto white = [](const auto& picture, u32 x, u32 y) { return pixel(picture, x, y).r == 255; };
+    const auto white = [](const auto& picture, u32 x, u32 y) { return pixel(&picture, x, y).r == 255; };
     const auto up = drawn(game_frames::Arrow::Up);
     CHECK(white(up, 30, 30));
     CHECK(white(up, 30, 37)); // On the line the halves meet along
@@ -145,9 +145,9 @@ TEST_CASE("the front backdrop stays round on a wide screen and its strip reaches
     auto picture = blank_picture(400, static_cast<u32>(screen.y1), hex("#000000"));
     const PainterTextures painter_textures;
     paint_draw_list(&list, &painter_textures, &picture);
-    const Color right = pixel(picture, 399, 150);
-    CHECK(right.b > 100);                // The strip's blue, at the far right
-    CHECK(pixel(picture, 2, 2).b > 100); // Blue in the top-left corner
+    const Color right = pixel(&picture, 399, 150);
+    CHECK(right.b > 100);                 // The strip's blue, at the far right
+    CHECK(pixel(&picture, 2, 2).b > 100); // Blue in the top-left corner
 }
 
 TEST_CASE("each piece of the front backdrop is the whole backdrop cut to that piece")

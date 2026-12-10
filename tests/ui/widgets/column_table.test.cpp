@@ -17,7 +17,7 @@ namespace
         return { { std::move(name), u"" }, { std::nullopt, number }, id };
     }
 
-    std::vector<usize> ids(const std::vector<TableRow>& rows)
+    std::vector<usize> ids(std::vector<TableRow> rows)
     {
         std::vector<usize> out;
         for (const TableRow& r : rows)

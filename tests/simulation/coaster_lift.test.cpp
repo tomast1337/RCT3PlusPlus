@@ -2,6 +2,7 @@
 #include "core/types.hpp"
 #include "simulation/coaster.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <doctest/doctest.h>
 #include <limits>
@@ -154,7 +155,7 @@ namespace
     }
 } // namespace
 
-TEST_CASE("a rotating tower's cap slows a fast train to a crawl up to where it holds it")
+TEST_CASE("a rotating tower's cap slows a fast train to its chain's speed up to where it holds it")
 {
     Coaster c = tower_cap();
     std::vector<Carriage> cars;
@@ -164,6 +165,22 @@ TEST_CASE("a rotating tower's cap slows a fast train to a crawl up to where it h
     c.speed = 8;
     drive(&c, 0.1f, kOpen, cars);
     CHECK(c.speed < 8);
+    drive_until(&c, &cars, [&] { return c.at > 30; });
+    CHECK(c.speed == doctest::Approx(3));
+    drive_until(&c, &cars, [&] { return c.speed == 0; }, 10);
+    CHECK(c.at == doctest::Approx(36));
+}
+
+TEST_CASE("a rotating tower's cap with no chain under the train eases it up at a crawl")
+{
+    Coaster c = tower_cap();
+    std::ranges::fill(c.kinds, Stretch::Plain);
+    c.kinds[0] = Stretch::Station;
+    std::vector<Carriage> cars;
+    c.running = true;
+    c.at = 20;
+    c.travelled = 10;
+    c.speed = 8;
     drive_until(&c, &cars, [&] { return c.at > 30; });
     CHECK(c.speed == doctest::Approx(2.5f));
     drive_until(&c, &cars, [&] { return c.speed == 0; }, 10);
@@ -198,9 +215,9 @@ TEST_CASE("a rotating tower's cap holds a train no shorter than its set time")
     c.running = true;
     c.at = 35;
     c.travelled = 25;
-    c.speed = 2.5f;
-    // A metre at the crawl, then its 3 s.
+    c.speed = 3;
+    // A metre at the chain's speed, then its 3 s.
     const f32 took = drive_until(&c, &cars, [&] { return c.at > 36.1f; }, 10);
-    CHECK(took >= 3.4f);
-    CHECK(took < 3.7f);
+    CHECK(took >= 3.3f);
+    CHECK(took < 3.6f);
 }

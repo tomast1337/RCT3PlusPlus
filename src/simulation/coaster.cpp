@@ -45,7 +45,7 @@ namespace rct3::simulation
         constexpr units::Acceleration kWadeDrag { 40 };    ///< The water slows a faster car by, down to that. Measured likewise: 13 m/s down to 3 in 2 m
         constexpr units::Acceleration kJetPull { 15 };     ///< Booster jets push a car over them by. Chosen by eye
         constexpr f32 kBlockBrakeEnd = 2;                  ///< Chosen by eye: a block brake run's last piece grips a car this many times harder, so a fast train is down to the run's speed by its end
-        constexpr units::Pace kCapCrawl { 2.5f };          ///< A train is eased up a rotating tower's cap at, slowed to it if faster. Chosen: a slow, steady climb
+        constexpr units::Pace kCapCrawl { 2.5f };          ///< A train off any chain is eased up a rotating tower's cap at, slowed to it if faster. Chosen: a slow, steady climb
         constexpr units::Seconds kLiftPause { 2 };         ///< A lift's car stands before it sets off, and before it lets its train go
         constexpr units::Distance kBoardShort { 0.5f };    ///< Short of the far end of a lift car's track, a train boarding it stops. Chosen by eye
         constexpr units::Distance kLiftEase { 2 };         ///< Within this of either end of its climb, a lift's car goes the slower the nearer it is to that end
@@ -855,9 +855,10 @@ namespace rct3::simulation
             }
 
             // 6. How far it moves this step, no further than the room ahead.
-            // Up a rotating tower's cap it is eased to where the cap holds it, slowed to the crawl if faster, and held
-            // there standing, not under way, till its time is up and the block ahead is clear; let go standing, it is
-            // the cap's chain that takes it on.
+            // Up a rotating tower's cap it is eased to where the cap holds it, slowed if faster, and held there
+            // standing, not under way, till its time is up and the block ahead is clear; let go standing, it is the
+            // cap's chain that takes it on. On the way up the chain outpulls the cap's brake, so it climbs at the
+            // chain's speed; off any chain it crawls.
             for (usize k = 0; k < c->caps.size(); ++k)
             {
                 const TowerCap& cap = c->caps[k];
@@ -874,7 +875,7 @@ namespace rct3::simulation
                     break;
                 if (c->at < cap.stop - kArrived)
                 {
-                    c->speed = std::max(c->speed - c->brake_pull * dt, kCapCrawl.value);
+                    c->speed = std::max(c->speed - c->brake_pull * dt, chained ? std::max(c->lift_speed, kCapCrawl.value) : kCapCrawl.value);
                     room = std::min(room, cap.stop - c->at);
                     break;
                 }

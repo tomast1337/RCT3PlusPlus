@@ -55,11 +55,17 @@ namespace rct3::simulation
             case NameCheat::Hurry:
                 on.hurry = kHurry;
                 return 0;
+            // A guest is set on edge one way at a time: the later cheat takes over from the other.
             case NameCheat::Nervous:
                 on.nervous = kSpell;
+                on.photos = { };
                 return 0;
             case NameCheat::Photos:
                 on.photos = kSpell;
+                on.nervous = { };
+                return 0;
+            case NameCheat::Stare:
+                on.staring = kSpell;
                 return 0;
             case NameCheat::Money:
             case NameCheat::GuestCamera:
@@ -92,6 +98,7 @@ namespace rct3::simulation
             case NameCheat::Hurry:
             case NameCheat::Nervous:
             case NameCheat::Photos:
+            case NameCheat::Stare:
             case NameCheat::Nothing:
                 return { };
         }

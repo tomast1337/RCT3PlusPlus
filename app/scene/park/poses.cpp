@@ -2,6 +2,7 @@
 #include "scene/park/poses.hpp"
 
 #include "core/types.hpp"
+#include "park/camera.hpp"
 #include "park/object/models.hpp"
 #include "park/person/motions.hpp"
 #include "park/ride/cars.hpp"
@@ -12,6 +13,7 @@
 #include "simulation/components.hpp"
 #include "simulation/crowds.hpp"
 #include "simulation/guests.hpp"
+#include "simulation/name_cheats.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
@@ -281,7 +283,7 @@ namespace rct3::scene::park
                 if (gesture == nullptr)
                     return;
                 // By the names the people's meshes give these motions, in GestureKind's order.
-                constexpr std::array<std::string_view, 16> kGestureMotions { "jumpjoy", "laugh", "nodhead", "shakehead", "dizzy", "vomit", "knockdownloop", "handticket", "applause", "lookwatch", "disapproval", "cry", "horror", "lookmap", "turnlook", "photo" };
+                constexpr std::array<std::string_view, 17> kGestureMotions { "jumpjoy", "laugh", "nodhead", "shakehead", "dizzy", "vomit", "knockdownloop", "handticket", "applause", "lookwatch", "disapproval", "cry", "horror", "lookmap", "turnlook", "photo", "idlestandard" };
                 pose.motion = rct3::park::person::motion_number(kGestureMotions[std::to_underlying(gesture->kind)]).value_or(rct3::park::person::motion::kIdle);
                 pose.time = simulation::kTuning.gestures.shown.value - gesture->left.value + scene->sim_time;
                 // Rubbish into a bin: a quick step over to it, facing it, and back.
@@ -295,6 +297,13 @@ namespace rct3::scene::park
                     const glm::vec2 way = glm::length(to) > 0 ? glm::normalize(to) : glm::vec2 { 0.0f };
                     const f32 turn = glm::length(to) > 0 ? std::remainder(std::atan2(to.x, to.y) - at.heading.value, glm::two_pi<f32>()) : 0.0f;
                     pose.world = glm::rotate(glm::translate(glm::mat4(1.0f), at.position + glm::vec3(way.x, 0.0f, way.y) * reach), at.heading.value + turn * part, glm::vec3(0.0f, 1.0f, 0.0f));
+                }
+                // Staring at the player: turned to face the view, standing still the while.
+                if (gesture->kind == simulation::GestureKind::Stare)
+                {
+                    const glm::vec3 eye = rct3::park::eye(&scene->camera, scene->seat);
+                    pose.world = glm::rotate(glm::translate(glm::mat4(1.0f), at.position), std::atan2(eye.x - at.position.x, eye.z - at.position.z), glm::vec3(0.0f, 1.0f, 0.0f));
+                    pose.time = simulation::kSpell.value - gesture->left.value + scene->sim_time;
                 }
                 // Clapping: hands up, clapping a while, hands down for the last of it.
                 constexpr units::Seconds kClapEnds { 0.33f }; ///< The applause motions take to raise and lower the hands

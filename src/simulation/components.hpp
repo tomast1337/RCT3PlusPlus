@@ -121,6 +121,7 @@ namespace rct3::simulation
         Photographer = 88,  ///< Took a photo of the player's guest at a view
         Photographee = 89,  ///< The player's guest, photographed at one
         Watched = 127,      ///< Sure someone is watching them, set on edge by a cheat
+        Bothered = 129,     ///< Fed up with being stared at by the player, set staring by a cheat
         Hungry = 4,
         Thirsty = 5,
         Toilet = 12,
@@ -427,6 +428,7 @@ namespace rct3::simulation
         LookMap,     ///< Looking at their park map, having picked a ride to go to
         LookRound,   ///< Turning to look behind them, set on edge by a cheat
         Photo,       ///< Taking a photo where they stand
+        Stare,       ///< Standing still, staring at the player, set by a cheat
     };
 
     struct Gesture

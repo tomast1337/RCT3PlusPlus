@@ -1202,7 +1202,8 @@ type PersonOnPaths = {
         | "horror"
         | "lookmap"
         | "turnlook"
-        | "photo";
+        | "photo"
+        | "idlestandard";
     /** Looking at something as they walk on past it. */
     glancing?: true;
     /** Stopped at a path item. */

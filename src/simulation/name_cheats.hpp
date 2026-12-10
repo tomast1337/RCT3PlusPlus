@@ -37,6 +37,7 @@ namespace rct3::simulation
         Hurry,          ///< Guests go about at a run for a while
         Nervous,        ///< Guests keep looking round behind them for a while
         Photos,         ///< Guests keep stopping to take photos for a while
+        Stare,          ///< Guests on foot stand and stare at the player for a while
         Nothing,        ///< A name the game knows that changes nothing there either
         NotYet,         ///< A cheat whose system rct3++ does not have yet: the player is told so
     };
@@ -60,12 +61,12 @@ namespace rct3::simulation
         NameCheatKey { "CheatPeepName_Ati", NameCheat::Hurry },
         NameCheatKey { "CheatPeepName_Hitchcock", NameCheat::Nervous },
         NameCheatKey { "CheatPeepName_Photostory", NameCheat::Photos },
+        NameCheatKey { "CheatPeepName_Mouse", NameCheat::Stare },
         NameCheatKey { "CheatPeepName_AllGroupsIndividuals", NameCheat::Nothing },
         NameCheatKey { "CheatPeepName_CoasterHeights", NameCheat::NotYet }, ///< Lifts the track height limit; rct3++ has none yet
         NameCheatKey { "CheatPeepName_Fawkes", NameCheat::NotYet },         ///< Unlocks the firework display designer
         NameCheatKey { "CheatPeepName_Moss", NameCheat::NotYet },           ///< A buggy the player drives
         NameCheatKey { "CheatPeepName_Lean", NameCheat::NotYet },           ///< Opens the flying camera editor
-        NameCheatKey { "CheatPeepName_Mouse", NameCheat::NotYet },          ///< Guests stop to stare at the pointer a while
         NameCheatKey { "CheatPeepName_FunnyDarts", NameCheat::NotYet },     ///< Safari darts drawn as a dinosaur
     };
 
@@ -86,8 +87,9 @@ namespace rct3::simulation
     inline constexpr f32 kBlastPush = 2;             ///< Chosen by eye: and throws them well clear
     inline constexpr f32 kHurryPace = 2;             ///< Chosen by eye: guests in a hurry go about twice as fast
     inline constexpr units::Seconds kHurry { 30 };   ///< Chosen by eye: long enough to watch the crowd rush about
-    inline constexpr units::Seconds kSpell { 30 };   ///< Chosen by eye: how long guests stay nervous, or keep taking photos
-    inline constexpr units::Seconds kSpellGap { 8 }; ///< Chosen by eye: a guest's average wait between looks round or photos
+    inline constexpr units::Seconds kSpell { 20 };   ///< As the game: how long guests stay nervous, keep taking photos, or stare
+    inline constexpr units::Seconds kSpellGap { 5 }; ///< As the game: a guest's average wait between looks round or photos
+    inline constexpr units::Seconds kFidget { 15 };  ///< As the game: a staring guest's average wait before they fidget
 
     /// The cheats on in the park, kept with the simulated park and lost with it (not saved).
     struct NameCheats
@@ -99,6 +101,7 @@ namespace rct3::simulation
         units::Seconds hurry { };   ///< Left of guests' hurry
         units::Seconds nervous { }; ///< Left of guests looking round behind them
         units::Seconds photos { };  ///< Left of guests taking photos
+        units::Seconds staring { }; ///< Left of guests staring at the player
     };
 
     /// The message telling the player `cheat` is on, for those with nothing to see at once; empty for the rest.

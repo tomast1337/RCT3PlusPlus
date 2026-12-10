@@ -16,6 +16,7 @@
 #include <doctest/doctest.h>
 #include <format>
 #include <glm/geometric.hpp>
+#include <vector>
 
 using namespace rct3::simulation;
 
@@ -179,6 +180,64 @@ TEST_CASE("name cheats: guests now and then stop to take a photo, for a while")
     CHECK((thoughts == nullptr || !std::ranges::contains(thoughts->recent, ThoughtKind::Watched, &Thought::kind)));
 }
 
+TEST_CASE("name cheats: a guest is set on edge one way at a time, the later cheat taking over")
+{
+    SimWorld world;
+    set_off(&world, NameCheat::Nervous);
+    set_off(&world, NameCheat::Photos);
+    CHECK(world.cheats.nervous.value == 0);
+    CHECK(world.cheats.photos.value == kSpell.value);
+    set_off(&world, NameCheat::Nervous);
+    CHECK(world.cheats.photos.value == 0);
+}
+
+TEST_CASE("name cheats: guests on foot stand staring at the player for a while, now and then fed up with it")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 30, 0 });
+    std::vector<entt::entity> guests;
+    for (i32 i = 0; i < 6; ++i)
+        guests.push_back(park.guest({ i * 4, 0 }));
+    auto& r = park.world().registry;
+    park.run_seconds(2);
+    const auto staring = [&](entt::entity g) { return r.all_of<Gesture>(g) && r.get<Gesture>(g).kind == GestureKind::Stare; };
+    set_off(&park.world(), NameCheat::Stare);
+    park.run(1);
+    std::vector<glm::vec3> stood;
+    for (const auto g : guests)
+    {
+        REQUIRE(staring(g));
+        stood.push_back(r.get<Pose>(g).position);
+    }
+    // They stand where they are, and fidget now and then, fed up, staring again after.
+    std::vector<bool> fidgeted(guests.size());
+    bool stared_again = false;
+    while (park.world().cheats.staring.value > 1)
+    {
+        park.run(1);
+        for (usize i = 0; i < guests.size(); ++i)
+        {
+            const auto* gesture = r.try_get<Gesture>(guests[i]);
+            stared_again = stared_again || (fidgeted[i] && staring(guests[i]));
+            fidgeted[i] = fidgeted[i] || (gesture != nullptr && (gesture->kind == GestureKind::LookWatch || gesture->kind == GestureKind::Grumble));
+        }
+    }
+    CHECK(stared_again);
+    for (usize i = 0; i < guests.size(); ++i)
+    {
+        CHECK(glm::distance(r.get<Pose>(guests[i]).position, stood[i]) < 0.01f);
+        const auto* thoughts = r.try_get<Thoughts>(guests[i]);
+        CHECK(fidgeted[i] == (thoughts != nullptr && std::ranges::contains(thoughts->recent, ThoughtKind::Bothered, &Thought::kind)));
+    }
+    // Once it ends they walk on.
+    park.run_seconds(2 + kTuning.gestures.shown.value);
+    CHECK(park.world().cheats.staring.value == 0);
+    const glm::vec3 then = r.get<Pose>(guests[0]).position;
+    CHECK_FALSE(staring(guests[0]));
+    park.run_seconds(5);
+    CHECK(glm::distance(r.get<Pose>(guests[0]).position, then) > 0.5f);
+}
+
 TEST_CASE("name cheats: the table has each of the game's cheat names once, and every kind of cheat is in it")
 {
     CHECK(kNameCheatKeys.size() == 19);
@@ -206,6 +265,7 @@ TEST_CASE("name cheats: a name the game knows but rct3++ has no system for says 
         const NameCheats& on = park.world().cheats;
         CHECK_FALSE((on.unbreakable || on.ride_all_flat || on.ride_all_tracked || on.big_blasts));
         CHECK(on.hurry.value == 0);
+        CHECK(on.staring.value == 0);
         CHECK(on.nervous.value == 0);
         CHECK(on.photos.value == 0);
         CHECK_FALSE(park.world().registry.all_of<Gesture>(g));

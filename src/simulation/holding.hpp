@@ -53,6 +53,6 @@ namespace rct3::simulation
 
     /// One tick of those let go of or thrown: they fall to the ground, or slide down it, then walk straight to
     /// the path they go on from; landed in a pool complex, they swim there. Times the phase on `phase`.
-    void step_let_go(SimWorld* world, std::optional<profiling::Scope>& phase);
+    void step_let_go(SimWorld* world, std::optional<profiling::Scope>* phase);
 
 } // namespace rct3::simulation

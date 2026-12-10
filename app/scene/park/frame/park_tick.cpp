@@ -106,7 +106,7 @@ namespace rct3::scene::park::frame
                     scene->research_items = simulation::research_items(&scene->park_model.content, catalogue, scene->footpaths.styles);
                 }
                 const usize had = scene->research.invented.size();
-                simulation::step_research(&scene->research, scene->park.time - scene->research_time.value_or(scene->park.time), &*scene->research_items, &scene->park, &scene->park_model.finance, scene->ledger_month, &scene->sim.gameplay);
+                simulation::step_research(&scene->research, scene->park.time - scene->research_time.value_or(scene->park.time), &*scene->research_items, &scene->park, &scene->park_model.finance, &scene->ledger_month, &scene->sim.gameplay);
                 // Each new invention can be built from now on, and the player is told.
                 for (usize i = had; i < scene->research.invented.size(); ++i)
                 {
@@ -269,7 +269,7 @@ namespace rct3::scene::park::frame
                 {
                     const auto slot = static_cast<usize>(kind);
                     if (slot < scene->park_model.awards.prize_money.size())
-                        simulation::park::book(&scene->park, &scene->park_model.finance, scene->ledger_month, units::Money { -scene->park_model.awards.prize_money[slot] }, simulation::park::LedgerLine::PrizeMoney, simulation::park::Charge::Always);
+                        simulation::park::book(&scene->park, &scene->park_model.finance, &scene->ledger_month, units::Money { -scene->park_model.awards.prize_money[slot] }, simulation::park::LedgerLine::PrizeMoney, simulation::park::Charge::Always);
                     simulation::park::post(&scene->park.messages, { .text_key = std::string(simulation::award_message(kind)), .award = kind });
                 }
             }
@@ -297,7 +297,7 @@ namespace rct3::scene::park::frame
                 }
                 // The ledger moved on to this month, so that the period before it is last month's.
                 save::model::Finance& money = scene->park_model.finance;
-                (void)simulation::park::ledger_month(&money, scene->ledger_month, &scene->park.date);
+                (void)simulation::park::ledger_month(&money, &scene->ledger_month, &scene->park.date);
                 const save::model::LedgerPeriod last_month = money.ledger.size() > 1 ? money.ledger[1] : save::model::LedgerPeriod { };
                 // The rides and stalls of each theme, counted only while a challenge running asks for them.
                 save::model::ObjectiveSet& goals = scene->park_model.objectives;
@@ -376,7 +376,7 @@ namespace rct3::scene::park::frame
                     {
                         if (prize == 0)
                             continue;
-                        simulation::give_prize(&scene->park, &scene->park_model.finance, scene->ledger_month, &scene->grid, &scene->research, prize);
+                        simulation::give_prize(&scene->park, &scene->park_model.finance, &scene->ledger_month, &scene->grid, &scene->research, prize);
                         scene->prizes.emplace_back(simulation::prize_message(prize));
                         scene->map.stale = true; // Land put on sale shows on the map
                         // A level won, every guest out on the paths jumps for joy.
@@ -407,7 +407,7 @@ namespace rct3::scene::park::frame
                 if (const auto met = simulation::step_challenges(&goals, &figures, static_cast<f32>(days_passed) * simulation::kChallengeDay, &scene->park.messages))
                 {
                     const save::model::Challenge& c = goals.challenges[*met];
-                    simulation::give_challenge_prizes(&scene->park, &scene->park_model.finance, scene->ledger_month, &scene->research, &goals, &c);
+                    simulation::give_challenge_prizes(&scene->park, &scene->park_model.finance, &scene->ledger_month, &scene->research, &goals, &c);
                     const std::u16string_view done = assets->strings->get_ignoring_case(c.completion_key);
                     const auto units = info_units(assets, options);
                     scene->challenge_notes.push_back(std::u16string(done.empty() ? assets->strings->get("Challenge_DefaultCompletionText") : done) + u"\n\n" + ui::screens::management::challenge_prizes_text(&c, ui::screens::management::PrizesTold::Won, &*assets->strings, &units));
@@ -637,7 +637,7 @@ namespace rct3::scene::park::frame
         {
             if (const auto* payroll = scene->sim.registry.ctx().find<simulation::Payroll>())
             {
-                simulation::park::book(&scene->park, &scene->park_model.finance, scene->ledger_month, units::Money { payroll->paid.value - scene->wages_seen }, simulation::park::LedgerLine::StaffWages, simulation::park::Charge::Always);
+                simulation::park::book(&scene->park, &scene->park_model.finance, &scene->ledger_month, units::Money { payroll->paid.value - scene->wages_seen }, simulation::park::LedgerLine::StaffWages, simulation::park::Charge::Always);
                 scene->wages_seen = payroll->paid.value;
             }
             // So are pools' cleaning fluids and stalls' stock, and what guests pay for rides, shops and entry
@@ -647,11 +647,11 @@ namespace rct3::scene::park::frame
             const auto* receipts = scene->sim.registry.ctx().find<simulation::Receipts>();
             for (usize line = 0; line < simulation::park::kLedgerLines; ++line)
                 if (const i64 cost = (supplies ? supplies->paid[line].value - scene->supplies_seen.paid[line].value : 0) - (receipts ? receipts->paid[line].value - scene->receipts_seen.paid[line].value : 0); cost != 0)
-                    simulation::park::book(&scene->park, &scene->park_model.finance, scene->ledger_month, units::Money { cost }, static_cast<simulation::park::LedgerLine>(line), simulation::park::Charge::Always);
+                    simulation::park::book(&scene->park, &scene->park_model.finance, &scene->ledger_month, units::Money { cost }, static_cast<simulation::park::LedgerLine>(line), simulation::park::Charge::Always);
             // Adopters' fees, each on its species' spending too.
             if (auto* adopted = scene->sim.registry.ctx().find<simulation::AdoptionIncome>())
                 for (const auto& paid : std::exchange(adopted->paid, { }))
-                    simulation::park::book(&scene->park, &scene->park_model.finance, scene->ledger_month, units::Money { -paid.fee.value }, simulation::park::LedgerLine::AnimalAdoptions, simulation::park::Charge::Always, paid.species);
+                    simulation::park::book(&scene->park, &scene->park_model.finance, &scene->ledger_month, units::Money { -paid.fee.value }, simulation::park::LedgerLine::AnimalAdoptions, simulation::park::Charge::Always, paid.species);
             if (supplies)
                 scene->supplies_seen = *supplies;
             if (receipts)
@@ -661,8 +661,8 @@ namespace rct3::scene::park::frame
                 auto& charges = scene->sim.registry.ctx().emplace<simulation::Charges>();
                 charges.loan = scene->park.loan;
                 charges.rate = scene->park_model.finance.interest_rate_percent;
-                simulation::park::book(&scene->park, &scene->park_model.finance, scene->ledger_month, std::exchange(charges.interest, { }), simulation::park::LedgerLine::LoanInterest, simulation::park::Charge::Always);
-                simulation::park::book(&scene->park, &scene->park_model.finance, scene->ledger_month, std::exchange(charges.running, { }), simulation::park::LedgerLine::RideRunningCosts, simulation::park::Charge::Always);
+                simulation::park::book(&scene->park, &scene->park_model.finance, &scene->ledger_month, std::exchange(charges.interest, { }), simulation::park::LedgerLine::LoanInterest, simulation::park::Charge::Always);
+                simulation::park::book(&scene->park, &scene->park_model.finance, &scene->ledger_month, std::exchange(charges.running, { }), simulation::park::LedgerLine::RideRunningCosts, simulation::park::Charge::Always);
             }
         }
 
@@ -843,7 +843,7 @@ namespace rct3::scene::park::frame
         simulation::advance(&scene->day_clock, game_seconds);
         const f32 before = scene->park.time;
         const i32 weeks = simulation::park::pass_time(&scene->park, game_seconds);
-        simulation::park::step_campaigns(&scene->park, &scene->park_model.finance, scene->ledger_month, &scene->park_model.campaigns, before);
+        simulation::park::step_campaigns(&scene->park, &scene->park_model.finance, &scene->ledger_month, &scene->park_model.campaigns, before);
         simulation::advance_weather(&scene->park, scene->park.time - before, &scene->sim.gameplay, options->flag(config::game::GameOption::DisableWeather));
         advance_research(scene, assets);
         // Each new week rates the park again; weeks run through in one frame are rated once.

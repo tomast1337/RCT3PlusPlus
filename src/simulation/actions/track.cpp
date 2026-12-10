@@ -129,7 +129,7 @@ namespace rct3::simulation::actions
                 return false;
             save::model::PlacedObject* old = over != track.pieces.end() ? object_of(world, over->scenery) : nullptr;
             const units::Money cost = piece_price(world, index, &shape, &laid->object);
-            if (!park::book(&world->park, &world->model.finance, world->ledger_month, cost, park::LedgerLine::RideConstruction, how->charge))
+            if (!park::book(&world->park, &world->model.finance, &world->ledger_month, cost, park::LedgerLine::RideConstruction, how->charge))
                 return false;
             add_running_cost(world, index, cost);
             save::model::PlacedObject object = laid->object;
@@ -221,7 +221,7 @@ namespace rct3::simulation::actions
                     const units::Money back = piece_price(world, index, &*old_shape, old);
                     add_running_cost(world, index, -back);
                     const units::Money refund = rct3::park::demolish_refund(back, (ride.base.flags & save::model::AttractionCommon::kNeverOpened) == 0);
-                    (void)park::book(&world->park, &world->model.finance, world->ledger_month, -refund, park::LedgerLine::RideConstruction, park::Charge::IfAffordable);
+                    (void)park::book(&world->park, &world->model.finance, &world->ledger_month, -refund, park::LedgerLine::RideConstruction, park::Charge::IfAffordable);
                     record->back += refund;
                 }
                 hide_platform(world, &*over);
@@ -631,7 +631,7 @@ namespace rct3::simulation::actions
                 const units::Money cost = piece_price(world, index, &*shape, object);
                 add_running_cost(world, index, -cost);
                 record.back = rct3::park::demolish_refund(cost, (ride.base.flags & save::model::AttractionCommon::kNeverOpened) == 0);
-                (void)park::book(&world->park, &world->model.finance, world->ledger_month, -record.back, park::LedgerLine::RideConstruction, park::Charge::IfAffordable);
+                (void)park::book(&world->park, &world->model.finance, &world->ledger_month, -record.back, park::LedgerLine::RideConstruction, park::Charge::IfAffordable);
                 record.at = rct3::park::track::start_of(object, &*shape, last.reversed, &world->grid).position;
             }
             // Its tunnel closes; the ground it cut stays cut.

@@ -63,12 +63,12 @@ namespace rct3::ovl::animal
 
     } // namespace
 
-    std::vector<AnimalSpeciesItem> read_animal_species(const Overlay& overlay, const Part& part)
+    std::vector<AnimalSpeciesItem> read_animal_species(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceIndex refs(&part, &space);
+        const AddressSpace space = overlay->space();
+        const ReferenceIndex refs(part, &space);
         std::vector<AnimalSpeciesItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;

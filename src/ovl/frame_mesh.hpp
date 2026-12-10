@@ -77,7 +77,7 @@ namespace rct3::ovl
     };
 
     /// Frame meshes of one part of an overlay: pointer symbols tagged "mms". Names are views into the overlay.
-    [[nodiscard]] std::vector<FrameMeshItem> read_frame_meshes(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<FrameMeshItem> read_frame_meshes(const Overlay* overlay, const Part* part);
 
     /// The points and normals of key `key` of `animation`. Empty when the key is out of range.
     struct FrameKey

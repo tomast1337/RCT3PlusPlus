@@ -113,7 +113,7 @@ namespace
 TEST_CASE("model animations expose bone names and samples")
 {
     const auto overlay = load(make_file(item(), chunk_of(kNames)));
-    const auto items = read_model_anims(overlay, overlay.common());
+    const auto items = read_model_anims(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "A");
     REQUIRE(items[0].anim.has_value());
@@ -138,7 +138,7 @@ TEST_CASE("model animation edge cases")
     SUBCASE("fewer names than the lists need makes the item unreadable")
     {
         const auto overlay = load(make_file(item(), chunk_of(std::string("hip\0leg\0", 8))));
-        const auto items = read_model_anims(overlay, overlay.common());
+        const auto items = read_model_anims(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].anim.has_value());
     }
@@ -146,7 +146,7 @@ TEST_CASE("model animation edge cases")
     SUBCASE("a frame count that overflows the block is refused")
     {
         const auto overlay = load(make_file(item(1, 0, 0x7FFFFFFF), chunk_of(kNames)));
-        const auto items = read_model_anims(overlay, overlay.common());
+        const auto items = read_model_anims(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].anim.has_value());
     }
@@ -154,7 +154,7 @@ TEST_CASE("model animation edge cases")
     SUBCASE("samples that leave the block make the item unreadable")
     {
         const auto overlay = load(make_file(item(1, 0, 3), chunk_of(kNames)));
-        const auto items = read_model_anims(overlay, overlay.common());
+        const auto items = read_model_anims(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].anim.has_value());
     }
@@ -162,7 +162,7 @@ TEST_CASE("model animation edge cases")
     SUBCASE("a non-empty plain list is not supported")
     {
         const auto overlay = load(make_file(item(1, 1), chunk_of(kNames)));
-        const auto items = read_model_anims(overlay, overlay.common());
+        const auto items = read_model_anims(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].anim.has_value());
     }

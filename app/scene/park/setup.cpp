@@ -1858,7 +1858,7 @@ namespace rct3::scene::park
                     {
                         if (!part)
                             continue;
-                        for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(*overlay, *part))
+                        for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(&*overlay, &*part))
                             if (auto image = item.texture && item.name == "EnvMapChrome" ? pixels.first_frame(&*item.texture) : std::nullopt)
                                 chrome.insert_or_assign(std::string(rct3::park::object::kChromePicture), std::move(*image));
                     }

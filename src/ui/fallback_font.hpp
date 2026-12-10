@@ -35,10 +35,10 @@ namespace rct3::ui
     };
 
     /// How far a capital H reaches above the baseline in `font`; its ascent when it has no H.
-    [[nodiscard]] inline f32 cap_height(const font::Font& font)
+    [[nodiscard]] inline f32 cap_height(const font::Font* font)
     {
-        auto h = font.find(u'H');
-        return h && h->box.y0 < 0 ? -h->box.y0 : font.ascent();
+        auto h = font->find(u'H');
+        return h && h->box.y0 < 0 ? -h->box.y0 : font->ascent();
     }
 
     /// How a pixel font is sized. Its glyphs sit on a grid of `grid` pixels per em, so they are drawn exactly

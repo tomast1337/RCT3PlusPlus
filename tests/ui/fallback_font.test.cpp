@@ -94,9 +94,11 @@ TEST_CASE("width and line breaks count borrowed glyphs")
 
 TEST_CASE("the fallback is sized by capital height")
 {
-    CHECK(cap_height(primary()) == 10);
+    const Font with_capitals = primary();
+    CHECK(cap_height(&with_capitals) == 10);
     // No 'H': the ascent stands in.
-    CHECK(cap_height(fallback()) == 28);
+    const Font without_capitals = fallback();
+    CHECK(cap_height(&without_capitals) == 28);
     // Capitals 10 tall from a font whose capitals are 0.625 em: an em of 16.
     CHECK(fallback_em_pixels(10, 0.625f) == 16);
     CHECK(fallback_em_pixels(9, 0.625f) == 14);

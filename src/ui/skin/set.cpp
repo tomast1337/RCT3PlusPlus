@@ -23,7 +23,7 @@ namespace rct3::ui::skin
         {
             if (!part)
                 continue;
-            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(*overlay, *part))
+            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(&*overlay, &*part))
             {
                 if (item.texture)
                     textures.emplace(item.name, *item.texture);

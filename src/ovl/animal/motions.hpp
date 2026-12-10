@@ -64,6 +64,6 @@ namespace rct3::ovl::animal
 
     /// Motion sets of one part of an overlay: pointer symbols tagged "wad". The record holds the slot count at
     /// 0x08, then a pointer to that many animation references and one to that many lengths in seconds.
-    [[nodiscard]] std::vector<AnimalMotionsItem> read_animal_motions(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<AnimalMotionsItem> read_animal_motions(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl::animal

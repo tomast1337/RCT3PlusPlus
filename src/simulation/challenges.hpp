@@ -58,6 +58,6 @@ namespace rct3::simulation
     /// Gives challenge `c`'s prizes: cash booked as prize money in `finance`'s ledger (`kept` as for park::book),
     /// a research boost added to `research`'s, and publicity, which draws more parties until
     /// `set.publicity_until`.
-    void give_challenge_prizes(park::ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, Research* research, save::model::ObjectiveSet* set, const save::model::Challenge* c);
+    void give_challenge_prizes(park::ParkState* park, save::model::Finance* finance, std::optional<i64>* kept, Research* research, save::model::ObjectiveSet* set, const save::model::Challenge* c);
 
 } // namespace rct3::simulation

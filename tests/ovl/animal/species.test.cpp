@@ -39,7 +39,7 @@ TEST_CASE("an animal species points to its animals and names its shelter")
     }
     put(&bytes, { 0, 0, 70, 12, 0, 0, 3, 2, 5 });
     const auto overlay = make_record_overlay(5, &pool, "wombat:was", bytes, { { 8, "WombatName:txt" }, { 0xC, "WombatDesc:txt" }, { 0x10, "WombatIcon:gsi" }, { 0x40, "BigWombat:mdl" }, { 0x40 + 0x04, "wombat:wad" }, { 0x40 + 0x1C, "BigWombat:txt" }, { 0x40 + 0x30, "WombatAdult:gsi" }, { 0x74 + 0x1C, "SmallWombat:txt" }, { 0x74 + 0x30, "WombatYoung:gsi" } });
-    const auto items = read_animal_species(overlay, overlay.common());
+    const auto items = read_animal_species(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "wombat");
     REQUIRE(items[0].species.has_value());
@@ -79,7 +79,7 @@ TEST_CASE("an animal pointer outside the data leaves that animal out")
     put(&bytes, { 0, 0, 0, 0, 0, 0, 1u << 30 });
     bytes.resize(0x3C, std::byte { 0 });
     const auto overlay = make_record_overlay(5, &pool, "lost:was", bytes);
-    const auto items = read_animal_species(overlay, overlay.common());
+    const auto items = read_animal_species(&overlay, &overlay.common());
     REQUIRE(items[0].species.has_value());
     CHECK_FALSE(items[0].species->variants[0].has_value());
     CHECK(items[0].species->shelter.empty());
@@ -98,7 +98,7 @@ TEST_CASE("an animal species gives the space, appetite, appeal and sociability i
     put(&bytes, { 7, 11, 16 });
     put(&bytes, { 0, 0, 95, 40 });
     const auto overlay = make_record_overlay(5, &pool, "wombat:was", bytes);
-    const auto items = read_animal_species(overlay, overlay.common());
+    const auto items = read_animal_species(&overlay, &overlay.common());
     REQUIRE(items[0].species.has_value());
     CHECK(items[0].species->care.appetite == 7);
     CHECK(items[0].species->care.appeal == 11);
@@ -120,7 +120,7 @@ TEST_CASE("an animal species names the species it preys on, from its statistics 
     put(&bytes, { 2, at + 0x4C, 95, 120 });
     put(&bytes, { gnu, hare });
     const auto overlay = make_record_overlay(5, &pool, "jackal:was", bytes);
-    const auto items = read_animal_species(overlay, overlay.common());
+    const auto items = read_animal_species(&overlay, &overlay.common());
     REQUIRE(items[0].species.has_value());
     REQUIRE(items[0].species->prey.size() == 2);
     CHECK(items[0].species->prey[0] == "gnu");
@@ -137,7 +137,7 @@ TEST_CASE("a prey count over the list's bytes leaves the prey out")
     bytes.resize(0x3C, std::byte { 0 });
     put(&bytes, { 40, at + 0x4C, 95, 120 });
     const auto overlay = make_record_overlay(5, &pool, "jackal:was", bytes);
-    const auto items = read_animal_species(overlay, overlay.common());
+    const auto items = read_animal_species(&overlay, &overlay.common());
     REQUIRE(items[0].species.has_value());
     CHECK(items[0].species->prey.empty());
 }
@@ -158,7 +158,7 @@ TEST_CASE("an animal's sounds name the motion each goes with, its pitch and volu
     put(&bytes, { 0, 21, bits(0.5f), bits(0.8f), bits(1.2f), bits(0.3f), bits(0.6f), bits(4), bits(40), 0, 0 });
     put(&bytes, { 0, 15, 0, bits(1), bits(1), bits(1), bits(1), bits(-1), bits(-1), 0, 0 });
     const auto overlay = make_record_overlay(5, &pool, "wombat:was", bytes, { { 0x98, "Grunt:snd" }, { 0x98 + 0x2C, "Snore:snd" } });
-    const auto items = read_animal_species(overlay, overlay.common());
+    const auto items = read_animal_species(&overlay, &overlay.common());
     REQUIRE(items[0].species.has_value());
     REQUIRE(items[0].species->variants[0].has_value());
     const auto& sounds = items[0].species->variants[0]->sounds;
@@ -191,7 +191,7 @@ TEST_CASE("an animal says how dangerous it is to people, from its block past the
     put(&bytes, { 3, 0, 0 });
     bytes.resize(0x98 + 0x34, std::byte { 0 });
     const auto overlay = make_record_overlay(5, &pool, "wombat:was", bytes, { });
-    const auto items = read_animal_species(overlay, overlay.common());
+    const auto items = read_animal_species(&overlay, &overlay.common());
     REQUIRE(items[0].species.has_value());
     REQUIRE(items[0].species->variants[0].has_value());
     REQUIRE(items[0].species->variants[2].has_value());

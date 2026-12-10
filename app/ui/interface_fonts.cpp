@@ -40,7 +40,7 @@ namespace rct3::ui
         // The fallback rendered at the size that matches `font`, merged in.
         std::expected<font::Font, std::string> with_fallback(render::Device* device, InterfaceFonts* fonts, const font::Font* font, const std::string* prefix)
         {
-            const f32 em = fallback_em_pixels(cap_height(*font), fonts->fallback->cap_per_em, kUnifontGrid);
+            const f32 em = fallback_em_pixels(cap_height(font), fonts->fallback->cap_per_em, kUnifontGrid);
             auto baked = bake_truetype(&*fonts->fallback, em, kFallbackRanges, { .hard_edges = true });
             if (!baked)
                 return std::unexpected(baked.error());

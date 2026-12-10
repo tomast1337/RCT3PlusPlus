@@ -923,7 +923,7 @@ namespace rct3::scene
             if (a.size() != 1 || !a[0].is_number_integer())
                 throw std::invalid_argument("park.givePrize takes a prize number");
             park::ParkScene& scene = park_of(park_);
-            simulation::give_prize(&scene.park, &scene.park_model.finance, scene.ledger_month, &scene.grid, &scene.research, a[0].get<i32>());
+            simulation::give_prize(&scene.park, &scene.park_model.finance, &scene.ledger_month, &scene.grid, &scene.research, a[0].get<i32>());
             scene.prizes.emplace_back(simulation::prize_message(a[0].get<i32>()));
             scene.map.stale = true;
             return Json(nullptr);

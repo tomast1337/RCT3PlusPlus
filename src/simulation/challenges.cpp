@@ -144,7 +144,7 @@ namespace rct3::simulation
         }
     }
 
-    void give_challenge_prizes(park::ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, Research* research, ObjectiveSet* set, const Challenge* c)
+    void give_challenge_prizes(park::ParkState* park, save::model::Finance* finance, std::optional<i64>* kept, Research* research, ObjectiveSet* set, const Challenge* c)
     {
         if (c->prize_cash > 0)
             park::book(park, finance, kept, units::Money { -c->prize_cash }, park::LedgerLine::PrizeMoney, park::Charge::Always);

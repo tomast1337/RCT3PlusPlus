@@ -95,7 +95,7 @@ namespace rct3::simulation::park
         return order->kind != CampaignKind::AttractionVouchers || order->attraction.has_value();
     }
 
-    bool start_campaign(ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, std::vector<save::model::Campaign>* campaigns, const CampaignOrder* order)
+    bool start_campaign(ParkState* park, save::model::Finance* finance, std::optional<i64>* kept, std::vector<save::model::Campaign>* campaigns, const CampaignOrder* order)
     {
         if (!may_start_campaign(*campaigns, order))
             return false;
@@ -116,7 +116,7 @@ namespace rct3::simulation::park
         return true;
     }
 
-    void step_campaigns(ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, std::vector<save::model::Campaign>* campaigns, f32 before)
+    void step_campaigns(ParkState* park, save::model::Finance* finance, std::optional<i64>* kept, std::vector<save::model::Campaign>* campaigns, f32 before)
     {
         for (const save::model::Campaign& c : *campaigns)
             if (const i32 weeks = weeks_begun(&c, park->time) - weeks_begun(&c, before); weeks > 0)

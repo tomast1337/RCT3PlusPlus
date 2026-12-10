@@ -80,13 +80,13 @@ namespace rct3::ovl::texture
 
     } // namespace
 
-    std::vector<TextureItem> read_textures(const Overlay& overlay, const Part& part)
+    std::vector<TextureItem> read_textures(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceNames refs(&part, &space);
+        const AddressSpace space = overlay->space();
+        const ReferenceNames refs(part, &space);
 
         std::vector<TextureItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;

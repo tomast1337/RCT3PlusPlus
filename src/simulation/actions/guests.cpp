@@ -61,7 +61,7 @@ namespace rct3::simulation::actions
         if (action.cheat != Nothing && action.cheat != NotYet)
             world->park.cheats_used = true;
         if (action.cheat == Money)
-            park::book(&world->park, &world->model.finance, world->ledger_month, units::Money { -kCheatMoney.value }, park::LedgerLine::Other, park::Charge::Always);
+            park::book(&world->park, &world->model.finance, &world->ledger_month, units::Money { -kCheatMoney.value }, park::LedgerLine::Other, park::Charge::Always);
         if (action.cheat == Money || action.cheat == GuestCamera)
             return;
         (void)set_off(&world->sim, action.cheat);
@@ -100,7 +100,7 @@ namespace rct3::simulation::actions
     void apply(World* world, ReplaceBrokenItems)
     {
         // Refused there, with the player told, when the park cannot pay.
-        if (park::book(&world->park, &world->model.finance, world->ledger_month, broken_items(world).cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
+        if (park::book(&world->park, &world->model.finance, &world->ledger_month, broken_items(world).cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
             replace_broken(&world->sim);
     }
 

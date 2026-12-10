@@ -177,7 +177,7 @@ namespace rct3::park
             {
                 if (!part)
                     continue;
-                for (auto& item : read(opened->overlay, *part))
+                for (auto& item : read(&opened->overlay, &*part))
                 {
                     if (strings::equals_ignoring_case(item.name, name) && item.*member)
                         return { opened, std::move(*(item.*member)) };

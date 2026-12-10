@@ -42,6 +42,6 @@ namespace rct3::ovl
     };
 
     /// Simple skins of one part of an overlay: pointer symbols tagged "ssk".
-    [[nodiscard]] std::vector<SimpleSkinItem> read_simple_skins(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<SimpleSkinItem> read_simple_skins(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

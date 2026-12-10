@@ -107,17 +107,17 @@ TEST_CASE("prizes pay out, their cash booked as prize money")
     save::model::TerrainGrid land { .width = 2, .height = 1, .cells = { { .flags = std::to_underlying(save::model::TileFlag::HeldBack) }, { } } };
     std::optional<i64> kept;
     simulation::Research research;
-    simulation::give_prize(&park, &finance, kept, &land, &research, 1);
-    simulation::give_prize(&park, &finance, kept, &land, &research, 2);
+    simulation::give_prize(&park, &finance, &kept, &land, &research, 1);
+    simulation::give_prize(&park, &finance, &kept, &land, &research, 2);
     CHECK(park.cash > units::Money { 0 });
     CHECK(finance.ledger[0].prize_money == -park.cash->value); // Income, below nought
-    simulation::give_prize(&park, &finance, kept, &land, &research, 4);
+    simulation::give_prize(&park, &finance, &kept, &land, &research, 4);
     CHECK(park.rating == 1.0f);
-    simulation::give_prize(&park, &finance, kept, &land, &research, 5);
-    simulation::give_prize(&park, &finance, kept, &land, &research, 6);
+    simulation::give_prize(&park, &finance, &kept, &land, &research, 5);
+    simulation::give_prize(&park, &finance, &kept, &land, &research, 6);
     CHECK(finance.interest_rate_percent == 4);
     CHECK(finance.max_loan == 2000);
-    simulation::give_prize(&park, &finance, kept, &land, &research, 7);
+    simulation::give_prize(&park, &finance, &kept, &land, &research, 7);
     CHECK(land.cells[0].has(save::model::TileFlag::ForSale));
     CHECK_FALSE(land.cells[1].has(save::model::TileFlag::ForSale));
     CHECK(simulation::prize_message(12) == "Prize_TycoonAward");
@@ -131,7 +131,7 @@ TEST_CASE("a park whose money never runs out gets nothing from a cash prize")
     save::model::TerrainGrid land;
     std::optional<i64> kept;
     simulation::Research research;
-    simulation::give_prize(&park, &finance, kept, &land, &research, 1);
+    simulation::give_prize(&park, &finance, &kept, &land, &research, 1);
     CHECK_FALSE(park.cash);
     CHECK(finance.ledger.empty()); // Nothing booked
 }
@@ -146,9 +146,9 @@ TEST_CASE("the research prize is free progress at the next part of the budget pa
     simulation::Research research { .budget = { 30000 }, .current = 1 };
     std::vector<simulation::ResearchItem> items { { .id = 1, .cost = units::Money { 100000 } } };
     random::RandomState dice = random::seeded(random::Seed { 1 });
-    simulation::give_prize(&park, &finance, kept, &land, &research, 9);
+    simulation::give_prize(&park, &finance, &kept, &land, &research, 9);
     CHECK(research.boost == simulation::kTuning.prizes.research_boost);
-    simulation::step_research(&research, save::model::GameClock::kUnitsPerMonth / 30, &items, &park, &finance, kept, &dice);
+    simulation::step_research(&research, save::model::GameClock::kUnitsPerMonth / 30, &items, &park, &finance, &kept, &dice);
     CHECK(research.boost == units::Money { 0 });
     CHECK(research.spent == units::Money { 1000 + simulation::kTuning.prizes.research_boost.value });
     CHECK(park.cash == units::Money { 100000 - 1000 }); // The boost itself costs nothing
@@ -280,7 +280,7 @@ TEST_CASE("the rating prize lifts the rating at once and each week's score while
     save::model::TerrainGrid land;
     std::optional<i64> kept;
     simulation::Research research;
-    simulation::give_prize(&park, &finance, kept, &land, &research, 4);
+    simulation::give_prize(&park, &finance, &kept, &land, &research, 4);
     CHECK(park.rating > 0.5f);
     const f32 bonus = park.rating_bonus;
     REQUIRE(bonus > 0);

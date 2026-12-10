@@ -172,7 +172,7 @@ namespace rct3::simulation::actions
     void apply(World* world, const ShapeGround* action)
     {
         const units::Money cost = shape_cost(world, action->cuts);
-        if (!park::book(&world->park, &world->model.finance, world->ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
+        if (!park::book(&world->park, &world->model.finance, &world->ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
             return;
         if (action->stroke == 0 || world->stroke.id != action->stroke)
             world->stroke = GroundStroke { .id = action->stroke, .grid = world->grid, .water = world->water, .waterfalls = world->waterfalls };
@@ -230,7 +230,7 @@ namespace rct3::simulation::actions
         if (bought.short_of_cash)
             park::cannot_pay(&world->park);
         // buy_land took no more than the cash could pay for.
-        park::book(&world->park, &world->model.finance, world->ledger_month, bought.spent, park::LedgerLine::LandPurchase, park::Charge::IfAffordable);
+        park::book(&world->park, &world->model.finance, &world->ledger_month, bought.spent, park::LedgerLine::LandPurchase, park::Charge::IfAffordable);
         GroundChanged changed { .by = GroundChanged::By::Bought, .cost = bought.spent };
         bool any = false;
         for (const save::model::Tile t : action->tiles)

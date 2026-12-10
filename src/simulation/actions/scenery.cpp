@@ -192,7 +192,7 @@ namespace rct3::simulation::actions
                 continue;
             // As a click each: the run stops where the money does, the park told it cannot pay.
             const units::Money price = price_of(world, &o);
-            if (!park::book(&world->park, &world->model.finance, world->ledger_month, price, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
+            if (!park::book(&world->park, &world->model.finance, &world->ledger_month, price, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
                 break;
             put_down(world, o, ++id);
             put.objects.push_back(id);
@@ -230,7 +230,7 @@ namespace rct3::simulation::actions
         units::Money cost { };
         for (const save::model::PlacedObject& o : action->pieces)
             cost += price_of(world, &o);
-        if (!park::book(&world->park, &world->model.finance, world->ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
+        if (!park::book(&world->park, &world->model.finance, &world->ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
             return;
         PutScenery& put = world->changed.put_scenery.emplace_back(PutScenery { .by = PutScenery::By::Structure, .objects = { }, .cost = cost });
         u64 id = last_object_id(world->objects, &world->rides);
@@ -284,7 +284,7 @@ namespace rct3::simulation::actions
     void apply(World* world, const RemoveScenery* action)
     {
         const units::Money cost = removal(world, action->objects).cost;
-        if (!park::book(&world->park, &world->model.finance, world->ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
+        if (!park::book(&world->park, &world->model.finance, &world->ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
             return;
         TakenScenery& taken = world->changed.taken_scenery.emplace_back(TakenScenery { .by = TakenScenery::By::Deleted, .objects = { }, .paid = cost });
         for (const u64 id : action->objects)
@@ -320,7 +320,7 @@ namespace rct3::simulation::actions
                 take_away(world, &*o);
                 taken.objects.push_back(id);
             }
-        park::book(&world->park, &world->model.finance, world->ledger_month, taken.paid, park::LedgerLine::Landscaping, park::Charge::IfAffordable);
+        park::book(&world->park, &world->model.finance, &world->ledger_month, taken.paid, park::LedgerLine::Landscaping, park::Charge::IfAffordable);
     }
 
 } // namespace rct3::simulation::actions

@@ -110,7 +110,7 @@ namespace
 TEST_CASE("a section lists its pieces at each level, fixed first, then optional")
 {
     const auto overlay = make(structure());
-    const auto items = rct3::ovl::read_body_sections(overlay, overlay.common());
+    const auto items = rct3::ovl::read_body_sections(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "S");
     REQUIRE(items[0].section.has_value());
@@ -131,13 +131,13 @@ TEST_CASE("a section lists its pieces at each level, fixed first, then optional"
 TEST_CASE("a level whose list leaves the file makes the section unreadable")
 {
     const auto overlay = make(structure(200));
-    CHECK_FALSE(rct3::ovl::read_body_sections(overlay, overlay.common())[0].section.has_value());
+    CHECK_FALSE(rct3::ovl::read_body_sections(&overlay, &overlay.common())[0].section.has_value());
 }
 
 TEST_CASE("a piece names its mesh, its picture and the colour that picks its cell")
 {
     const auto overlay = make(structure());
-    const auto items = rct3::ovl::read_body_pieces(overlay, overlay.common());
+    const auto items = rct3::ovl::read_body_pieces(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].piece.has_value());
     CHECK(items[0].piece->texture == "T");
@@ -148,7 +148,7 @@ TEST_CASE("a piece names its mesh, its picture and the colour that picks its cel
 TEST_CASE("a head names its picture, its bones and a skin for each face at each level")
 {
     const auto overlay = make(structure());
-    const auto items = rct3::ovl::read_head_rigs(overlay, overlay.common());
+    const auto items = rct3::ovl::read_head_rigs(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     REQUIRE(items[0].head.has_value());
     const auto& h = *items[0].head;

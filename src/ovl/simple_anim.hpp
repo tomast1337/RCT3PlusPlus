@@ -40,6 +40,6 @@ namespace rct3::ovl
     };
 
     /// Simple animations of one part of an overlay: pointer symbols tagged "san".
-    [[nodiscard]] std::vector<SimpleAnimItem> read_simple_anims(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<SimpleAnimItem> read_simple_anims(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

@@ -65,11 +65,11 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<SimpleAnimItem> read_simple_anims(const Overlay& overlay, const Part& part)
+    std::vector<SimpleAnimItem> read_simple_anims(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
+        const AddressSpace space = overlay->space();
         std::vector<SimpleAnimItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;

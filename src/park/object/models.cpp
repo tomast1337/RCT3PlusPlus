@@ -941,7 +941,7 @@ namespace rct3::park::object
         return model->car_part ? 1 : model->arm_joints.size();
     }
 
-    CarPartRest car_part_rest(const std::optional<ovl::PartMoves>& moves, const glm::mat4* car_pivot, glm::vec3 part_pivot)
+    CarPartRest car_part_rest(std::optional<const ovl::PartMoves&> moves, const glm::mat4* car_pivot, glm::vec3 part_pivot)
     {
         const glm::mat4 rest { 1.0f };
         const bool swings = moves && (moves->motion == ovl::PartMotion::SwingsForward || moves->motion == ovl::PartMotion::SwingsSideways);
@@ -1073,7 +1073,7 @@ namespace rct3::park::object
         const glm::mat4 car_pivot = bone_of(car->visual, "pivot").value_or(rest);
         const glm::vec3 pivot { car_pivot[3] };
         const glm::vec3 part_pivot { bone_of(car->part, "pivot").value_or(rest)[3] };
-        const std::optional<ovl::PartMoves>& moves = car->moves[0];
+        std::optional<const ovl::PartMoves&> moves = car->moves[0];
         const bool spins = moves && moves->motion == ovl::PartMotion::Spins && !car->part.empty();
         // A car spinning by a part with no shape of its own spins whole, about its own pivot. A second part that
         // spins with a shape of its own, as a sky rider's seat does on its arm, is not drawn apart, so it is left still.

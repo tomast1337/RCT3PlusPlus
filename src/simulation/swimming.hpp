@@ -286,6 +286,6 @@ namespace rct3::simulation
     /// One tick of the pools: changing rooms use up their cleaning fluid, swimmers change, swim and dive, and
     /// riders float round lazy rivers and climb and slide down the slides climbed on foot. Times each phase on
     /// `phase`.
-    void step_pools(SimWorld* world, std::optional<profiling::Scope>& phase);
+    void step_pools(SimWorld* world, std::optional<profiling::Scope>* phase);
 
 } // namespace rct3::simulation

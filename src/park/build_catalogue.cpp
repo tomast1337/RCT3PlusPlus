@@ -200,7 +200,7 @@ namespace rct3::park
                 item.fit = e.toy->fit;
                 items->push_back(std::move(item));
             }
-            for (const auto& e : ovl::animal::read_animal_species(*overlay, *part))
+            for (const auto& e : ovl::animal::read_animal_species(overlay, part))
             {
                 if (!e.species)
                     continue;

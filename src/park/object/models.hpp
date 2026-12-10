@@ -175,7 +175,7 @@ namespace rct3::park::object
 
     /// How a part moving as `moves` says rests on its car: `car_pivot` is the car shape's bone named "pivot", and
     /// `part_pivot` the point of the part's own bone of that name, which the two line up by.
-    [[nodiscard]] CarPartRest car_part_rest(const std::optional<ovl::PartMoves>& moves, const glm::mat4* car_pivot, glm::vec3 part_pivot);
+    [[nodiscard]] CarPartRest car_part_rest(std::optional<const ovl::PartMoves&> moves, const glm::mat4* car_pivot, glm::vec3 part_pivot);
 
     /// How a car with these points sits on its track, its lengths taken along the line from its rear to its front.
     [[nodiscard]] CarFit fit_car(const CarPoints* points);

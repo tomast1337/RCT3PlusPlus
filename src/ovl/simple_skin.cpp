@@ -84,11 +84,11 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<SimpleSkinItem> read_simple_skins(const Overlay& overlay, const Part& part)
+    std::vector<SimpleSkinItem> read_simple_skins(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
+        const AddressSpace space = overlay->space();
         std::vector<SimpleSkinItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;

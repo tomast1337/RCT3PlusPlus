@@ -31,6 +31,6 @@ namespace rct3::ovl
     };
 
     /// Skeletons of one part of an overlay: pointer symbols tagged "sal".
-    [[nodiscard]] std::vector<SkeletonItem> read_skeletons(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<SkeletonItem> read_skeletons(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

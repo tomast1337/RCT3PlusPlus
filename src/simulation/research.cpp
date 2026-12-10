@@ -122,7 +122,7 @@ namespace rct3::simulation
         return items;
     }
 
-    void step_research(Research* research, f32 units, std::vector<ResearchItem>* items, park::ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, random::RandomState* dice)
+    void step_research(Research* research, f32 units, std::vector<ResearchItem>* items, park::ParkState* park, save::model::Finance* finance, std::optional<i64>* kept, random::RandomState* dice)
     {
         constexpr f32 kMonth = save::model::GameClock::kUnitsPerMonth;
         if (research->budget <= units::Money { } || !(units > 0))

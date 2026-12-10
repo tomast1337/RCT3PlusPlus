@@ -44,11 +44,11 @@ namespace rct3::park
     /// The eye stays at least this high over the ground round it, so the near plane never cuts into a hill.
     inline constexpr f32 kEyeAboveGround = 1.5f;
 
-    [[nodiscard]] glm::vec3 eye(const ParkCamera* camera, const Seat& seat = std::nullopt);
+    [[nodiscard]] glm::vec3 eye(const ParkCamera* camera, std::optional<const glm::mat4&> seat = std::nullopt);
     /// The way the eye looks, of length 1: from the rider's seat while riding, at the target otherwise.
-    [[nodiscard]] glm::vec3 eye_forward(const ParkCamera* camera, const Seat& seat = std::nullopt);
+    [[nodiscard]] glm::vec3 eye_forward(const ParkCamera* camera, std::optional<const glm::mat4&> seat = std::nullopt);
     /// The eye's up, of length 1: the seat's while riding, so it banks with the car; straight up otherwise.
-    [[nodiscard]] glm::vec3 eye_up(const Seat& seat = std::nullopt);
+    [[nodiscard]] glm::vec3 eye_up(std::optional<const glm::mat4&> seat = std::nullopt);
 
     /// What riding along keeps from frame to frame; started afresh in each car.
     struct RideView
@@ -95,12 +95,12 @@ namespace rct3::park
     [[nodiscard]] std::optional<f32> upright_height(Ray ray, glm::vec3 at, f32 steepest = 0);
     /// World to clip space for a view `aspect` times as wide as it is tall.
     /// Riding, the view takes in `across` radians across the screen.
-    [[nodiscard]] glm::mat4 view_projection(const ParkCamera* camera, f32 aspect, const Seat& seat = std::nullopt, f32 across = kRideWideView);
+    [[nodiscard]] glm::mat4 view_projection(const ParkCamera* camera, f32 aspect, std::optional<const glm::mat4&> seat = std::nullopt, f32 across = kRideWideView);
     /// Whether the box from `low` to `high` may be seen through `transform`: not when all its corners lie
     /// beyond the same side of the view, or behind it.
     [[nodiscard]] bool box_in_view(const glm::mat4* transform, glm::vec3 low, glm::vec3 high);
     /// The part of view_projection after the camera's turn and place: from the eye's space, looking along +z.
-    [[nodiscard]] glm::mat4 projection(f32 aspect, const Seat& seat = std::nullopt, f32 across = kRideWideView);
+    [[nodiscard]] glm::mat4 projection(f32 aspect, std::optional<const glm::mat4&> seat = std::nullopt, f32 across = kRideWideView);
 
     /// Looking at the middle of the map from the south-west, far enough to see much of it.
     [[nodiscard]] ParkCamera overview(const save::model::TerrainGrid* grid);

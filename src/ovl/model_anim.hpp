@@ -39,6 +39,6 @@ namespace rct3::ovl
     /// Model animations of one part of an overlay: loader rows of the "modelanim" loader. The item header
     /// has two more name lists (a plain list and a list of pairs) that are empty in every file seen. An item
     /// where either is not empty is reported as unreadable.
-    [[nodiscard]] std::vector<ModelAnimItem> read_model_anims(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<ModelAnimItem> read_model_anims(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

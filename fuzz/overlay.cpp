@@ -135,22 +135,22 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         for (const auto index : item.mesh->indices)
             sink += index;
     }
-    for (const auto& item : rct3::ovl::read_model_anims(*overlay, part))
+    for (const auto& item : rct3::ovl::read_model_anims(&*overlay, &part))
     {
         if (item.anim)
             sink += item.anim->positions.size() + item.anim->rotations.size() + item.anim->position_bones.size();
     }
-    for (const auto& item : rct3::ovl::animal::read_animal_models(*overlay, part))
+    for (const auto& item : rct3::ovl::animal::read_animal_models(&*overlay, &part))
     {
         if (item.model)
             sink += item.model->bones.size() + item.model->levels.size();
     }
-    for (const auto& item : rct3::ovl::animal::read_animal_motions(*overlay, part))
+    for (const auto& item : rct3::ovl::animal::read_animal_motions(&*overlay, &part))
     {
         if (item.motions)
             sink += item.motions->animations.size();
     }
-    for (const auto& item : rct3::ovl::read_simple_skins(*overlay, part))
+    for (const auto& item : rct3::ovl::read_simple_skins(&*overlay, &part))
     {
         if (!item.skin)
             continue;
@@ -158,7 +158,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         for (const auto index : item.skin->indices)
             sink += index;
     }
-    for (const auto& item : rct3::ovl::read_simple_anims(*overlay, part))
+    for (const auto& item : rct3::ovl::read_simple_anims(&*overlay, &part))
     {
         if (item.anim)
             sink += item.anim->times.size() + item.anim->samples.size();
@@ -203,7 +203,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         if (item.skin)
             sink += item.skin->coordinates.size();
     }
-    for (const auto& item : rct3::ovl::texture::read_textures(*overlay, part))
+    for (const auto& item : rct3::ovl::texture::read_textures(&*overlay, &part))
     {
         if (item.texture)
             sink += item.texture->count + (item.texture->node ? item.texture->node->second : 0);

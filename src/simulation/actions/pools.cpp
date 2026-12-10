@@ -61,7 +61,7 @@ namespace rct3::simulation::actions
         /// that under every square dug to its floor.
         void lay(World* world, rct3::park::pools::PoolMap map, units::Money cost, PoolsChanged done)
         {
-            park::book(&world->park, &world->model.finance, world->ledger_month, cost, park::LedgerLine::RideConstruction, park::Charge::IfAffordable);
+            park::book(&world->park, &world->model.finance, &world->ledger_month, cost, park::LedgerLine::RideConstruction, park::Charge::IfAffordable);
             for (const rct3::park::pools::PoolSquare& s : world->pools.squares)
                 if (const auto now = map.at(s.col, s.row, s.surface); s.ground && (!now || now->surface != s.surface) && world->grid.contains(s.col, s.row))
                     world->grid.at(s.col, s.row).corners = *s.ground;
@@ -170,7 +170,7 @@ namespace rct3::simulation::actions
             world->changed.pools.push_back({ .by = PoolsChanged::By::Room, .from = action->at, .to = action->at });
             return;
         }
-        park::book(&world->park, &world->model.finance, world->ledger_month, item.price, park::LedgerLine::RideConstruction, park::Charge::IfAffordable);
+        park::book(&world->park, &world->model.finance, &world->ledger_month, item.price, park::LedgerLine::RideConstruction, park::Charge::IfAffordable);
         const save::model::PlacedObject placed_object { .symbol = item.symbol, .overlay = item.overlay };
         const auto model = world->models.find(rct3::park::object::model_key(&placed_object));
         world->pools.extras.push_back(

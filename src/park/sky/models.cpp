@@ -124,7 +124,7 @@ namespace rct3::park::sky
                         sky.mountains[m] = mesh_of(&item.shape->meshes[m], key(panels[m]));
                 }
             }
-            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(*overlay, *part))
+            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(&*overlay, &*part))
             {
                 if (!item.texture)
                     continue;

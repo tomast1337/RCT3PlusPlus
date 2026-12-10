@@ -101,6 +101,6 @@ namespace rct3::ovl::animal
     /// 0x4C) and its sounds: a count (i32 at 0x50) and a pointer (0x54) to that many entries of 0x2C bytes: the sound reference, the motion slot (i32), a delay,
     /// lowest and highest pitch, lowest and highest volume, and the near and far distances (f32 each, -1 for 10 and 100).
     /// Views in the result point into the overlay's bytes.
-    [[nodiscard]] std::vector<AnimalSpeciesItem> read_animal_species(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<AnimalSpeciesItem> read_animal_species(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl::animal

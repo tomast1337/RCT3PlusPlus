@@ -18,7 +18,7 @@ namespace rct3::park
         constexpr f32 kOverviewShare = 0.5f; ///< Of the map's longer side, as the distance
     } // namespace
 
-    glm::vec3 eye(const ParkCamera* camera, const Seat& seat)
+    glm::vec3 eye(const ParkCamera* camera, std::optional<const glm::mat4&> seat)
     {
         if (seat)
             return glm::vec3((*seat)[3]);
@@ -26,12 +26,12 @@ namespace rct3::park
         return camera->target - forward * camera->distance;
     }
 
-    glm::vec3 eye_forward(const ParkCamera* camera, const Seat& seat)
+    glm::vec3 eye_forward(const ParkCamera* camera, std::optional<const glm::mat4&> seat)
     {
         return glm::normalize(seat ? glm::vec3((*seat)[2]) : camera->target - eye(camera));
     }
 
-    glm::vec3 eye_up(const Seat& seat)
+    glm::vec3 eye_up(std::optional<const glm::mat4&> seat)
     {
         return seat ? glm::normalize(glm::vec3((*seat)[1])) : glm::vec3(0, 1, 0);
     }
@@ -146,7 +146,7 @@ namespace rct3::park
         return { std::remainder(turn.x, glm::two_pi<f32>()), std::clamp(turn.y, -kRideLookMostPitch, kRideLookMostPitch) };
     }
 
-    glm::mat4 view_projection(const ParkCamera* camera, f32 aspect, const Seat& seat, f32 across)
+    glm::mat4 view_projection(const ParkCamera* camera, f32 aspect, std::optional<const glm::mat4&> seat, f32 across)
     {
         const glm::vec3 from = eye(camera, seat);
         return projection(aspect, seat, across) * glm::lookAt(from, from + eye_forward(camera, seat), eye_up(seat));
@@ -167,7 +167,7 @@ namespace rct3::park
         return std::ranges::none_of(beyond, [](i32 n) { return n == 8; });
     }
 
-    glm::mat4 projection(f32 aspect, const Seat& seat, f32 across)
+    glm::mat4 projection(f32 aspect, std::optional<const glm::mat4&> seat, f32 across)
     {
         aspect = aspect > 0 ? aspect : 1.0f;
         return glm::perspective(seat ? 2 * std::atan(std::tan(across / 2) / aspect) : kFieldOfView, aspect, seat ? kRideNear : kNear, kFar);

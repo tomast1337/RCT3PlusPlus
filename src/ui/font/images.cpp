@@ -23,7 +23,7 @@ namespace rct3::ui::font
         {
             if (!part)
                 continue;
-            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(*overlay, *part))
+            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(&*overlay, &*part))
             {
                 if (item.texture)
                     textures.emplace(std::string(item.name), *item.texture);

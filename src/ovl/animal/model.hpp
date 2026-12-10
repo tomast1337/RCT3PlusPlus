@@ -51,6 +51,6 @@ namespace rct3::ovl::animal
 
     /// Animal models of one part of an overlay: loader rows of the "mdl" loader. Views and spans in the result
     /// point into the overlay's bytes.
-    [[nodiscard]] std::vector<AnimalModelItem> read_animal_models(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<AnimalModelItem> read_animal_models(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl::animal

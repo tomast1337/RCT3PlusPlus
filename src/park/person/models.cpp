@@ -125,7 +125,7 @@ namespace rct3::park::person
         }
 
         /// Reads every item of one type in `file`, keyed by lower-case name, once.
-        template<typename Value, typename Item, typename Member> const ByName<Value>& items(Open* file, std::optional<ByName<Value>>& cache, std::vector<Item> (*read)(const ovl::Overlay&, const ovl::Part&), Member member)
+        template<typename Value, typename Item, typename Member> const ByName<Value>& items(Open* file, std::optional<ByName<Value>>& cache, std::vector<Item> (*read)(const ovl::Overlay*, const ovl::Part*), Member member)
         {
             if (!cache)
             {
@@ -134,7 +134,7 @@ namespace rct3::park::person
                 {
                     if (!part)
                         continue;
-                    for (auto& item : read(file->overlay, *part))
+                    for (auto& item : read(&file->overlay, &*part))
                     {
                         if (auto& value = item.*member)
                             cache->try_emplace(lower(item.name), std::move(*value));

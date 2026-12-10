@@ -168,13 +168,13 @@ namespace rct3::simulation
         return true;
     }
 
-    void step_let_go(SimWorld* world, std::optional<profiling::Scope>& phase)
+    void step_let_go(SimWorld* world, std::optional<profiling::Scope>* phase)
     {
         entt::registry& r = world->registry;
         const PathNetwork& paths = world->paths;
         constexpr f32 dt = kTickSeconds;
 
-        phase.emplace("Let go");
+        phase->emplace("Let go");
         // Those the player let go of fall to the ground, then walk straight to the path they go on from. Those
         // a crash threw fly on as they fall, unslowed, and lie where they land till they get up.
         const auto* surroundings = r.ctx().find<WreckSurroundings>();

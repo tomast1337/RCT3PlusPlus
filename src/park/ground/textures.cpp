@@ -70,7 +70,7 @@ namespace rct3::park::ground
         {
             if (!part)
                 continue;
-            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(*overlay, *part))
+            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(&*overlay, &*part))
             {
                 for (const GroundPaint paint : { GroundPaint::PathA, GroundPaint::PathB })
                 {
@@ -97,7 +97,7 @@ namespace rct3::park::ground
         {
             if (!part)
                 continue;
-            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(*overlay, *part))
+            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(&*overlay, &*part))
             {
                 if (!item.texture || item.name != name)
                     continue;
@@ -274,7 +274,7 @@ namespace rct3::park::ground
         {
             if (!part)
                 continue;
-            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(*overlay, *part))
+            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(&*overlay, &*part))
             {
                 if (item.texture)
                     textures.emplace(item.name, *item.texture);

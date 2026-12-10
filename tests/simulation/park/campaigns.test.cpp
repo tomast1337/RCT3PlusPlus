@@ -27,7 +27,7 @@ TEST_CASE("a campaign pays its first week as it starts and each further week as 
     std::vector<save::model::Campaign> campaigns;
     const units::Money week = campaign_week_cost(CampaignKind::Advertising);
     const CampaignOrder campaign_order { .kind = CampaignKind::Advertising, .weeks = 3 };
-    REQUIRE(start_campaign(&park, &money, kept, &campaigns, &campaign_order));
+    REQUIRE(start_campaign(&park, &money, &kept, &campaigns, &campaign_order));
     REQUIRE(campaigns.size() == 1);
     CHECK(money.ledger.front().marketing == week.value);
     CHECK(campaign_weeks_left(&campaigns[0], park.time) == 3);
@@ -35,11 +35,11 @@ TEST_CASE("a campaign pays its first week as it starts and each further week as 
     // Within the first week nothing more; two weeks begun in one step pay for both.
     f32 before = park.time;
     park.time += kWeek / 2;
-    step_campaigns(&park, &money, kept, &campaigns, before);
+    step_campaigns(&park, &money, &kept, &campaigns, before);
     CHECK(money.ledger.front().marketing == week.value);
     before = park.time;
     park.time += kWeek * 1.6f;
-    step_campaigns(&park, &money, kept, &campaigns, before);
+    step_campaigns(&park, &money, &kept, &campaigns, before);
     CHECK(money.ledger.front().marketing == week.value * 3);
     CHECK(park.cash == units::Money { 1'000'000 - week.value * 3 });
     CHECK(campaign_weeks_left(&campaigns[0], park.time) == 1);
@@ -47,7 +47,7 @@ TEST_CASE("a campaign pays its first week as it starts and each further week as 
     // Past its end it is gone, no week more paid, and the player told.
     before = park.time;
     park.time += kWeek;
-    step_campaigns(&park, &money, kept, &campaigns, before);
+    step_campaigns(&park, &money, &kept, &campaigns, before);
     CHECK(campaigns.empty());
     CHECK(money.ledger.front().marketing == week.value * 3);
     REQUIRE_FALSE(park.messages.list.empty());
@@ -63,11 +63,11 @@ TEST_CASE("weeks are paid even when the park cannot pay")
     std::optional<i64> kept;
     std::vector<save::model::Campaign> campaigns;
     const CampaignOrder campaign_order { .kind = CampaignKind::ParkVouchers, .weeks = 2 };
-    REQUIRE(start_campaign(&park, &money, kept, &campaigns, &campaign_order));
+    REQUIRE(start_campaign(&park, &money, &kept, &campaigns, &campaign_order));
     park.cash = units::Money { 0 };
     const f32 before = park.time;
     park.time += kWeek;
-    step_campaigns(&park, &money, kept, &campaigns, before);
+    step_campaigns(&park, &money, &kept, &campaigns, before);
     CHECK(park.cash == units::Money { -campaign_week_cost(CampaignKind::ParkVouchers).value });
 }
 
@@ -81,7 +81,7 @@ TEST_CASE("a campaign the park cannot pay for, or may not start, is refused")
     SUBCASE("too little cash for all its weeks")
     {
         const CampaignOrder campaign_order { .kind = CampaignKind::Advertising, .weeks = 3 };
-        CHECK_FALSE(start_campaign(&park, &money, kept, &campaigns, &campaign_order));
+        CHECK_FALSE(start_campaign(&park, &money, &kept, &campaigns, &campaign_order));
         CHECK(campaigns.empty());
         CHECK(money.ledger.empty());
         CHECK(std::ranges::contains(park.messages.list, kCannotPayKey, &ParkMessage::text_key));
@@ -89,7 +89,7 @@ TEST_CASE("a campaign the park cannot pay for, or may not start, is refused")
     SUBCASE("one of each kind at a time")
     {
         const CampaignOrder park_vouchers { .kind = CampaignKind::ParkVouchers, .weeks = 1 };
-        REQUIRE(start_campaign(&park, &money, kept, &campaigns, &park_vouchers));
+        REQUIRE(start_campaign(&park, &money, &kept, &campaigns, &park_vouchers));
         CHECK_FALSE(may_start_campaign(campaigns, &park_vouchers));
         const CampaignOrder advertising { .kind = CampaignKind::Advertising, .weeks = 1 };
         CHECK(may_start_campaign(campaigns, &advertising));

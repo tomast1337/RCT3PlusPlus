@@ -65,11 +65,11 @@ namespace rct3::simulation::park
     /// Starts `order` at the park's time, paying its first week on the ledger's marketing line. Refused, with
     /// false, when it may not start (may_start_campaign), or when the park cannot pay all its weeks: then the
     /// player is told (cannot_pay).
-    bool start_campaign(ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, std::vector<save::model::Campaign>* campaigns, const CampaignOrder* order);
+    bool start_campaign(ParkState* park, save::model::Finance* finance, std::optional<i64>* kept, std::vector<save::model::Campaign>* campaigns, const CampaignOrder* order);
 
     /// Moves `campaigns` on from calendar time `before` to the park's: each week begun since is paid on the
     /// marketing line whether the park can pay or not, and each campaign past its end is dropped, the player
     /// told.
-    void step_campaigns(ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, std::vector<save::model::Campaign>* campaigns, f32 before);
+    void step_campaigns(ParkState* park, save::model::Finance* finance, std::optional<i64>* kept, std::vector<save::model::Campaign>* campaigns, f32 before);
 
 } // namespace rct3::simulation::park

@@ -164,7 +164,7 @@ namespace rct3::park::water
         {
             if (!part)
                 continue;
-            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(*overlay, *part))
+            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(&*overlay, &*part))
             {
                 if (item.texture && strings::equals_ignoring_case(item.name, name))
                 {

@@ -100,7 +100,7 @@ namespace
 TEST_CASE("frame meshes expose corners, triangles and their motions")
 {
     const auto overlay = make(structure());
-    const auto items = read_frame_meshes(overlay, overlay.common());
+    const auto items = read_frame_meshes(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "M");
     REQUIRE(items[0].mesh.has_value());
@@ -124,7 +124,7 @@ TEST_CASE("frame meshes expose corners, triangles and their motions")
 TEST_CASE("a key's points are steps from the motion's offset, its normals bytes onto -1..1")
 {
     const auto overlay = make(structure());
-    const auto items = read_frame_meshes(overlay, overlay.common());
+    const auto items = read_frame_meshes(&overlay, &overlay.common());
     const auto& mesh = *items[0].mesh;
     const auto key = decode_key(&mesh, &mesh.animations[0], 0);
     REQUIRE(key.points.size() == 2);
@@ -143,18 +143,18 @@ TEST_CASE("frame mesh edge cases")
     SUBCASE("sockets are read and marked")
     {
         const auto overlay = make(structure(1));
-        CHECK(read_frame_meshes(overlay, overlay.common())[0].mesh->tracks == 1);
+        CHECK(read_frame_meshes(&overlay, &overlay.common())[0].mesh->tracks == 1);
     }
 
     SUBCASE("keys that leave the block make the mesh unreadable")
     {
         const auto overlay = make(structure(0, 3));
-        CHECK_FALSE(read_frame_meshes(overlay, overlay.common())[0].mesh.has_value());
+        CHECK_FALSE(read_frame_meshes(&overlay, &overlay.common())[0].mesh.has_value());
     }
 
     SUBCASE("a key count that cannot fit is refused")
     {
         const auto overlay = make(structure(0, 0x7FFFFFFF));
-        CHECK_FALSE(read_frame_meshes(overlay, overlay.common())[0].mesh.has_value());
+        CHECK_FALSE(read_frame_meshes(&overlay, &overlay.common())[0].mesh.has_value());
     }
 }

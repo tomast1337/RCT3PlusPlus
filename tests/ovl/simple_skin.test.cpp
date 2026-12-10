@@ -79,7 +79,7 @@ namespace
 TEST_CASE("simple skins expose parts, vertices and indices")
 {
     const auto overlay = make(structure());
-    const auto items = read_simple_skins(overlay, overlay.common());
+    const auto items = read_simple_skins(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "A");
     REQUIRE(items[0].skin.has_value());
@@ -102,19 +102,19 @@ TEST_CASE("simple skin edge cases")
     SUBCASE("a vertex count that cannot fit is refused")
     {
         const auto overlay = make(structure(2, 1, 0x7FFFFFFF));
-        CHECK_FALSE(read_simple_skins(overlay, overlay.common())[0].skin.has_value());
+        CHECK_FALSE(read_simple_skins(&overlay, &overlay.common())[0].skin.has_value());
     }
 
     SUBCASE("vertices that leave the block make the skin unreadable")
     {
         const auto overlay = make(structure(2, 1, 4));
-        CHECK_FALSE(read_simple_skins(overlay, overlay.common())[0].skin.has_value());
+        CHECK_FALSE(read_simple_skins(&overlay, &overlay.common())[0].skin.has_value());
     }
 
     SUBCASE("a skin without geometry reads")
     {
         const auto overlay = make(structure(0, 0, 0));
-        const auto items = read_simple_skins(overlay, overlay.common());
+        const auto items = read_simple_skins(&overlay, &overlay.common());
         REQUIRE(items[0].skin.has_value());
         CHECK(items[0].skin->vertices.empty());
         CHECK(items[0].skin->indices.empty());

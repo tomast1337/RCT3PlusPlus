@@ -462,14 +462,14 @@ namespace rct3::simulation
         return false;
     }
 
-    void step_pools(SimWorld* world, std::optional<profiling::Scope>& phase)
+    void step_pools(SimWorld* world, std::optional<profiling::Scope>* phase)
     {
         entt::registry& r = world->registry;
         const PathNetwork& paths = world->paths;
         constexpr f32 dt = kTickSeconds;
         const f32 now = static_cast<f32>(world->tick) * kTickSeconds;
 
-        phase.emplace("Pools");
+        phase->emplace("Pools");
         // 1. Changing rooms use up their cleaning fluid while open, cleaning their pool, and call for a mechanic to
         // fill the tank when it runs low.
         for (const entt::entity e : sorted(r.view<PoolDoor, PoolTank>()))
@@ -487,7 +487,7 @@ namespace rct3::simulation
                 pool->dirt.value = std::max(pool->dirt.value - kTuning.pools.cleaning[std::to_underlying(tank.fluid)].value * dt, 0.0f);
         }
 
-        phase.emplace("Swimming");
+        phase->emplace("Swimming");
         // 2. What the swimmers hold between them: places on the extras, diving boards, ladders and the lines at
         // the boards.
         // The places taken on each pool's extras, a bit for each.
@@ -1150,11 +1150,11 @@ namespace rct3::simulation
         }
 
         // 4. Those floating on lazy rivers.
-        phase.emplace("Rivers");
+        phase->emplace("Rivers");
         float_on_rivers(world, dt);
 
         // 5. Those climbing slides on foot.
-        phase.emplace("Climbs");
+        phase->emplace("Climbs");
         climb_slides(world, dt);
     }
 

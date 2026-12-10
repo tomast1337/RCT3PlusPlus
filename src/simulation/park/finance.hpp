@@ -28,7 +28,7 @@ namespace rct3::simulation::park
     /// starts a new period in front of the older ones, dropping the oldest past save::model::kKeptMonths. `kept` is the month,
     /// counted from the calendar's start, that the newest period stands for: none at first, when the newest is taken
     /// as this month's (as a park file leaves it).
-    [[nodiscard]] save::model::LedgerPeriod& ledger_month(save::model::Finance* finance, std::optional<i64>& kept, const save::model::CalendarDate* date);
+    [[nodiscard]] save::model::LedgerPeriod& ledger_month(save::model::Finance* finance, std::optional<i64>* kept, const save::model::CalendarDate* date);
 
     /// The message telling the player the park cannot pay for something: the game's own text.
     inline constexpr std::string_view kCannotPayKey = "PlaceObject_NotEnoughMoney";
@@ -51,7 +51,7 @@ namespace rct3::simulation::park
     /// the park cannot afford is refused when `charge` is IfAffordable: the money and ledger stay as they were,
     /// the player is told (see cannot_pay) and false comes back. An animal line also books it on `species`'
     /// share of the line, when one is named.
-    bool book(ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, units::Money cost, LedgerLine line, Charge charge, std::string_view species = { });
+    bool book(ParkState* park, save::model::Finance* finance, std::optional<i64>* kept, units::Money cost, LedgerLine line, Charge charge, std::string_view species = { });
 
     /// How much the loan moves at a time: 1,000.00. Chosen by eye: a few presses buy a ride.
     inline constexpr units::Money kLoanStep { 100'000 };

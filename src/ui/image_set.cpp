@@ -19,7 +19,7 @@ namespace rct3::ui
         {
             if (!part)
                 continue;
-            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(*overlay, *part))
+            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(&*overlay, &*part))
             {
                 if (!item.texture)
                     continue;

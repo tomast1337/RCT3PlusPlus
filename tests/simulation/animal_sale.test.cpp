@@ -29,7 +29,7 @@ TEST_CASE("a sold animal's money comes in on the purchase/sale line and its spec
     save::model::Finance money;
     std::optional<i64> kept;
 
-    CHECK(sell_animal(&r, bird, units::Money { 8'000 }, &state, &money, kept) == units::Money { 8'000 });
+    CHECK(sell_animal(&r, bird, units::Money { 8'000 }, &state, &money, &kept) == units::Money { 8'000 });
     CHECK_FALSE(r.valid(bird));
     CHECK(state.cash == units::Money { 9'000 });
     REQUIRE(money.ledger.size() == 1);
@@ -47,7 +47,7 @@ TEST_CASE("a sold animal's money comes in on the purchase/sale line and its spec
     {
         const entt::entity crated = r.create();
         r.emplace<Animal>(crated, Animal { .species = "MadeUpBird" });
-        CHECK_FALSE(sell_animal(&r, crated, units::Money { 8'000 }, &state, &money, kept));
+        CHECK_FALSE(sell_animal(&r, crated, units::Money { 8'000 }, &state, &money, &kept));
         CHECK(r.valid(crated));
         CHECK(state.cash == units::Money { 9'000 });
     }

@@ -337,7 +337,7 @@ namespace rct3::simulation
         return { };
     }
 
-    void give_prize(park::ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, save::model::TerrainGrid* land, Research* research, i32 id)
+    void give_prize(park::ParkState* park, save::model::Finance* finance, std::optional<i64>* kept, save::model::TerrainGrid* land, Research* research, i32 id)
     {
         const tuning::Prizes& p = kTuning.prizes;
         switch (id)

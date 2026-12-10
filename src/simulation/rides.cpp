@@ -231,14 +231,14 @@ namespace rct3::simulation
         return true;
     }
 
-    void step_rides(SimWorld* world, Weather weather, bool night, std::optional<profiling::Scope>& phase)
+    void step_rides(SimWorld* world, Weather weather, bool night, std::optional<profiling::Scope>* phase)
     {
         entt::registry& r = world->registry;
         const PathNetwork& paths = world->paths;
         constexpr f32 dt = kTickSeconds;
         const f32 now = static_cast<f32>(world->tick) * kTickSeconds;
 
-        phase.emplace("Rides");
+        phase->emplace("Rides");
         // Rides, in entity order: queues shuffle forward, riders get off, the next ones board.
         for (const entt::entity e : sorted(r.view<CycleRide>()))
         {

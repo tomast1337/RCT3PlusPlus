@@ -17,14 +17,14 @@
 namespace rct3::simulation::park
 {
 
-    save::model::LedgerPeriod& ledger_month(save::model::Finance* finance, std::optional<i64>& kept, const save::model::CalendarDate* date)
+    save::model::LedgerPeriod& ledger_month(save::model::Finance* finance, std::optional<i64>* kept, const save::model::CalendarDate* date)
     {
         constexpr auto kMonthsPerYear = static_cast<i64>(save::model::GameClock::kUnitsPerYear / save::model::GameClock::kUnitsPerMonth);
         const i64 month = date->year * kMonthsPerYear + date->month;
         auto& ledger = finance->ledger;
         if (ledger.empty())
             ledger.emplace_back();
-        for (i64 n = std::min<i64>(month - kept.value_or(month), save::model::kKeptMonths); n > 0; --n)
+        for (i64 n = std::min<i64>(month - kept->value_or(month), save::model::kKeptMonths); n > 0; --n)
         {
             // The counters only some parks have stay shown in the months that follow.
             const save::model::LedgerPeriod& before = ledger.front();
@@ -52,7 +52,7 @@ namespace rct3::simulation::park
             if (ledger.size() > save::model::kKeptMonths)
                 ledger.pop_back();
         }
-        kept = std::max(kept.value_or(month), month);
+        *kept = std::max(kept->value_or(month), month);
         return ledger.front();
     }
 
@@ -62,7 +62,7 @@ namespace rct3::simulation::park
             post(&park->messages, { .text_key = std::string(kCannotPayKey) });
     }
 
-    bool book(ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, units::Money cost, LedgerLine line, Charge charge, std::string_view species)
+    bool book(ParkState* park, save::model::Finance* finance, std::optional<i64>* kept, units::Money cost, LedgerLine line, Charge charge, std::string_view species)
     {
         if (!park->cash)
             return true;

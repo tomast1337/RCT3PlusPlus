@@ -98,8 +98,8 @@ namespace rct3::ovl
     };
 
     /// Items of one part of an overlay tagged "ppg", "prt" and "phd" in turn.
-    [[nodiscard]] std::vector<BodySectionItem> read_body_sections(const Overlay& overlay, const Part& part);
-    [[nodiscard]] std::vector<BodyPieceItem> read_body_pieces(const Overlay& overlay, const Part& part);
-    [[nodiscard]] std::vector<HeadRigItem> read_head_rigs(const Overlay& overlay, const Part& part);
+    [[nodiscard]] std::vector<BodySectionItem> read_body_sections(const Overlay* overlay, const Part* part);
+    [[nodiscard]] std::vector<BodyPieceItem> read_body_pieces(const Overlay* overlay, const Part* part);
+    [[nodiscard]] std::vector<HeadRigItem> read_head_rigs(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl

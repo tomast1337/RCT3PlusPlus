@@ -320,7 +320,7 @@ namespace
         REQUIRE(o);
         const auto d = decode_object(&w->file, &*o);
         REQUIRE(d);
-        return builder(*d, *w->index);
+        return builder(&*d, w->index.get());
     }
 
     Obj blank(std::string cls, u64 id)
@@ -906,8 +906,8 @@ TEST_CASE("part groups name the sets people are dressed from")
     Obj g("PPGDatabaseEntry", 7);
     g.str("SymbolName", u"XY01_BODY").put_u8("PartGroup", 1).put_u8("PeopleSex", 1).put_u8("PeopleType", 2);
     const auto w = make_world({ g, blank("Ride", 1) });
-    CHECK_FALSE(build(&*w, 1, [](const auto& d, const auto&) { return make_part_group(&d); }).has_value());
-    const auto group = build(&*w, 7, [](const auto& d, const auto&) { return make_part_group(&d); });
+    CHECK_FALSE(build(&*w, 1, [](const auto* d, const auto*) { return make_part_group(d); }).has_value());
+    const auto group = build(&*w, 7, [](const auto* d, const auto*) { return make_part_group(d); });
     REQUIRE(group);
     CHECK(group->id == 7);
     CHECK(group->symbol == "XY01_BODY");

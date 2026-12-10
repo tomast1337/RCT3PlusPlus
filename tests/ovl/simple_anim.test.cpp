@@ -80,7 +80,7 @@ namespace
 TEST_CASE("simple animations expose key times and samples")
 {
     const auto overlay = make(structure());
-    const auto items = read_simple_anims(overlay, overlay.common());
+    const auto items = read_simple_anims(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "A");
     REQUIRE(items[0].anim.has_value());
@@ -102,19 +102,19 @@ TEST_CASE("simple animation edge cases")
     SUBCASE("a key count that cannot fit is refused")
     {
         const auto overlay = make(structure(0x7FFFFFFF));
-        CHECK_FALSE(read_simple_anims(overlay, overlay.common())[0].anim.has_value());
+        CHECK_FALSE(read_simple_anims(&overlay, &overlay.common())[0].anim.has_value());
     }
 
     SUBCASE("samples that leave the block make the animation unreadable")
     {
         const auto overlay = make(structure(3, 3));
-        CHECK_FALSE(read_simple_anims(overlay, overlay.common())[0].anim.has_value());
+        CHECK_FALSE(read_simple_anims(&overlay, &overlay.common())[0].anim.has_value());
     }
 
     SUBCASE("an animation without keys reads")
     {
         const auto overlay = make(structure(0));
-        const auto items = read_simple_anims(overlay, overlay.common());
+        const auto items = read_simple_anims(&overlay, &overlay.common());
         REQUIRE(items[0].anim.has_value());
         CHECK(items[0].anim->times.empty());
         CHECK(items[0].anim->samples.empty());

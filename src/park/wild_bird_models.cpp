@@ -54,7 +54,7 @@ namespace rct3::park
         {
             if (!part)
                 continue;
-            for (ovl::FrameMeshItem& item : ovl::read_frame_meshes(*overlay, *part))
+            for (ovl::FrameMeshItem& item : ovl::read_frame_meshes(&*overlay, &*part))
             {
                 if (item.mesh && !found && lower(item.name) == lower(mesh_name))
                 {
@@ -77,7 +77,7 @@ namespace rct3::park
         {
             if (!part)
                 continue;
-            for (const auto& item : ovl::texture::read_textures(*overlay, *part))
+            for (const auto& item : ovl::texture::read_textures(&*overlay, &*part))
             {
                 if (item.texture && lower(item.name) == lower(picture) && model.picture.pixels.empty())
                 {

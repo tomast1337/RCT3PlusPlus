@@ -822,16 +822,16 @@ namespace rct3::save::model
 
     // ---- builders ----
 
-    std::optional<Guest> make_guest(const DecodedObject& o, const ObjectIndex& index)
+    std::optional<Guest> make_guest(const DecodedObject* o, const ObjectIndex* index)
     {
-        if (o.class_name != cls::guest)
+        if (o->class_name != cls::guest)
             return std::nullopt;
-        const auto get = [&](std::string_view n) { return o.find(n); };
+        const auto get = [&](std::string_view n) { return o->find(n); };
         const auto cash = get(at::cash);
         const auto need = get(at::consumption);
         const Mood now = mood(get(at::current_health));
         return Guest {
-            .person = build_person(&o, &index, PersonType::Adult),
+            .person = build_person(o, index, PersonType::Adult),
             .cash = {
                 .bank = read_i32(sub(cash, at::atm_cash)),
                 .current = read_i32(sub(cash, at::current_cash)),
@@ -856,9 +856,9 @@ namespace rct3::save::model
                 .max = read_f32(get(at::intensity_max)),
             },
             .nausea_tolerance = static_cast<NauseaTolerance>(read_u8(get(at::nausea_tolerance), 1)),
-            .favourite_ride = ref(get(at::favourite_ride), &index),
+            .favourite_ride = ref(get(at::favourite_ride), index),
             .favourite_ride_rating = read_f32(get(at::favourite_rating)),
-            .group = ref(get(at::guest_group), &index),
+            .group = ref(get(at::guest_group), index),
             .counters = {
                 .rides = read_i32(get(at::rides_done)),
                 .drinks = read_i32(get(at::drinks_bought)),
@@ -877,7 +877,7 @@ namespace rct3::save::model
             .enjoyed_last_ride = flag(get(at::enjoyed_last_ride)),
             .last_ride_was_favourite = flag(get(at::last_ride_favourite)),
             .got_gift = flag(get(at::got_gift)),
-            .passport_stamps = stamps(get(at::stamps), &index),
+            .passport_stamps = stamps(get(at::stamps), index),
             .needs_cash = flag(get(at::needs_cash)),
             .wants_leave_park = flag(get(at::want_leave)),
             .leaving_due_to_closed_park = flag(get(at::leaving_closed)),
@@ -889,19 +889,19 @@ namespace rct3::save::model
         };
     }
 
-    std::optional<Staff> make_staff(const DecodedObject& o, const ObjectIndex& index)
+    std::optional<Staff> make_staff(const DecodedObject* o, const ObjectIndex* index)
     {
-        const auto* c = staff_class(o.class_name);
+        const auto* c = staff_class(o->class_name);
         if (!c)
             return std::nullopt;
-        const auto get = [&](std::string_view n) { return o.find(n); };
+        const auto get = [&](std::string_view n) { return o->find(n); };
         std::vector<i32> runs;
         if (const auto v = get(at::patrol_runs); v && v->kind() == ValueKind::List)
             // At most one more than a box of 255 x 255 tiles can need, so a longer list still reads as too long.
             for (usize i = 0; i < v->items().size() && i <= 255 * 255; ++i)
                 runs.push_back(read_i32(v->items()[i]));
         Staff s {
-            .person = build_person(&o, &index, c->type),
+            .person = build_person(o, index, c->type),
             .kind = c->kind,
             .type_id = read_i32(get(at::staff_type_id)),
             .wage_level = read_i32(get(at::wage_level), 1),
@@ -935,14 +935,14 @@ namespace rct3::save::model
             case StaffKind::Mechanic:
             {
                 s.work = MechanicWork {
-                    .info = ref(get(at::mechanic_info), &index),
+                    .info = ref(get(at::mechanic_info), index),
                     .objects_fixed = read_i32(get(at::objects_fixed)),
                     .objects_inspected = read_i32(get(at::objects_inspected)),
                     .state_timer = read_f32(get(at::state_timer)),
                 };
                 if (const auto jobs = get(at::mechanic_jobs); jobs && jobs->kind() == ValueKind::List)
                     for (usize j = 0; j < jobs->items().size() && j < kMaxVisited; ++j)
-                        std::get<MechanicWork>(s.work).jobs.push_back({ .attraction = ref(sub(jobs->items()[j], at::job_attraction), &index), .tasks = read_i32(sub(jobs->items()[j], at::job_tasks)) });
+                        std::get<MechanicWork>(s.work).jobs.push_back({ .attraction = ref(sub(jobs->items()[j], at::job_attraction), index), .tasks = read_i32(sub(jobs->items()[j], at::job_tasks)) });
                 break;
             }
             case StaffKind::Entertainer:
@@ -961,17 +961,17 @@ namespace rct3::save::model
             case StaffKind::Vendor:
             {
                 s.work = VendorWork {
-                    .attraction_instance = ref(get(at::attraction_instance), &index),
-                    .customer = ref(get(at::customer), &index),
-                    .scenery_item = ref(get(at::scenery_item), &index),
-                    .shop_item = ref(get(at::shop_item), &index),
+                    .attraction_instance = ref(get(at::attraction_instance), index),
+                    .customer = ref(get(at::customer), index),
+                    .scenery_item = ref(get(at::scenery_item), index),
+                    .shop_item = ref(get(at::shop_item), index),
                 };
                 break;
             }
             case StaffKind::AnimalKeeper:
             {
                 s.work = KeeperWork {
-                    .shelters_to_fill = ref_list(get(at::shelters_to_fill), &index, kMaxVisited),
+                    .shelters_to_fill = ref_list(get(at::shelters_to_fill), index, kMaxVisited),
                     .enclosure_id = read_i32(get(at::enclosure_id)),
                     .dung_cleared = read_i32(get(at::dung_cleared)),
                     .troughs_filled = read_i32(get(at::troughs_filled)),
@@ -981,7 +981,7 @@ namespace rct3::save::model
             case StaffKind::LifeGuard:
             {
                 s.work = LifeGuardWork {
-                    .chair = ref(get(at::life_guard_chair), &index),
+                    .chair = ref(get(at::life_guard_chair), index),
                     .chair_been_set = flag(get(at::chair_been_set)),
                 };
                 break;
@@ -993,17 +993,17 @@ namespace rct3::save::model
         return s;
     }
 
-    std::optional<Animal> make_animal(const DecodedObject& o, const ObjectIndex& index)
+    std::optional<Animal> make_animal(const DecodedObject* o, const ObjectIndex* index)
     {
         std::optional<AnimalKind> kind;
         for (const auto& [n, k] : kAnimalClasses)
-            if (n == o.class_name)
+            if (n == o->class_name)
                 kind = k;
         if (!kind)
             return std::nullopt;
-        const auto get = [&](std::string_view n) { return o.find(n); };
+        const auto get = [&](std::string_view n) { return o->find(n); };
         Animal a {
-            .id = o.id,
+            .id = o->id,
             .kind = *kind,
             .position = matrix_position(get(at::world_matrix)),
             .anim_type = read_i32(get(at::anim_type)),
@@ -1019,8 +1019,8 @@ namespace rct3::save::model
         };
         if (*kind == AnimalKind::Fish)
         {
-            a.left = ref(get(at::left_fish), &index);
-            a.right = ref(get(at::right_fish), &index);
+            a.left = ref(get(at::left_fish), index);
+            a.right = ref(get(at::right_fish), index);
             a.fish_type = read_i32(get(at::fish_type));
             a.swim_radius = read_f32(get(at::swim_radius));
             a.swim_speed_per_step = read_f32(get(at::swim_speed_step));
@@ -1029,24 +1029,24 @@ namespace rct3::save::model
         }
         else
         {
-            a.left = ref(get(at::left_duck), &index);
-            a.right = ref(get(at::right_duck), &index);
-            a.flight_route = ref(get(at::flight_route), &index);
+            a.left = ref(get(at::left_duck), index);
+            a.right = ref(get(at::right_duck), index);
+            a.flight_route = ref(get(at::flight_route), index);
         }
         if (*kind == AnimalKind::Seagull)
         {
-            a.victim = ref(get(at::victim), &index);
+            a.victim = ref(get(at::victim), index);
             a.litter_pecked = read_i32(get(at::litter_pecked));
             a.guests_attacked = read_i32(get(at::guests_attacked));
         }
         return a;
     }
 
-    std::optional<ZooAnimal> make_zoo_animal(const DecodedObject& o, const ObjectIndex& index)
+    std::optional<ZooAnimal> make_zoo_animal(const DecodedObject* o, const ObjectIndex* index)
     {
-        if (o.class_name != cls::wild_animal)
+        if (o->class_name != cls::wild_animal)
             return std::nullopt;
-        const auto get = [&](std::string_view n) { return o.find(n); };
+        const auto get = [&](std::string_view n) { return o->find(n); };
         std::vector<ZooAdopter> adopters;
         if (const std::optional<const Value&> list = get(at::wa_adopters); list && list->kind() == ValueKind::List)
         {
@@ -1054,11 +1054,11 @@ namespace rct3::save::model
             for (usize i = 0; i < items.size() && i < kMaxAdopters; ++i)
             {
                 std::optional<const Value&> a = items[i];
-                adopters.push_back({ .guest = ref(sub(a, at::adopter_guest), &index), .name = str(sub(a, at::adopter_name)), .fee = read_i32(sub(a, at::adopter_fee)) });
+                adopters.push_back({ .guest = ref(sub(a, at::adopter_guest), index), .name = str(sub(a, at::adopter_name)), .fee = read_i32(sub(a, at::adopter_fee)) });
             }
         }
         return ZooAnimal {
-            .id = o.id,
+            .id = o->id,
             .name_template = str(get(at::wa_name)),
             .first_names = str(get(at::wa_first_names)),
             .generation_suffix = read_i32(get(at::wa_suffix)),
@@ -1084,35 +1084,35 @@ namespace rct3::save::model
             .species_social = read_i32(get(at::wa_species_social)),
             .species_water_req = read_i32(get(at::wa_water)),
             .type = read_i32(get(at::wa_type)),
-            .entry = ref(get(at::wa_entry), &index),
-            .family_membership = ref(get(at::wa_family), &index),
-            .visual = ref(get(at::wa_visual), &index),
+            .entry = ref(get(at::wa_entry), index),
+            .family_membership = ref(get(at::wa_family), index),
+            .visual = ref(get(at::wa_visual), index),
             .pregnancy_timer = core::none_if_negative(read_f32(get(at::wa_pregnancy), -1)),
             .babies_in_womb = read_i32(get(at::wa_babies)),
             .dont_breed_timer = read_f32(get(at::wa_rest)),
             .flags = static_cast<u32>(read_i32(get(at::wa_flags))),
-            .mate = ref(get(at::wa_father_member), &index),
+            .mate = ref(get(at::wa_father_member), index),
             .enclosure_health_score = read_f32(get(at::wa_enclosure_score)),
-            .thoughts = thoughts(get(at::wa_thoughts), &index),
+            .thoughts = thoughts(get(at::wa_thoughts), index),
         };
     }
 
-    std::optional<GuestGroup> make_guest_group(const DecodedObject& o, const ObjectIndex& index)
+    std::optional<GuestGroup> make_guest_group(const DecodedObject* o, const ObjectIndex* index)
     {
-        if (o.class_name != cls::group)
+        if (o->class_name != cls::group)
             return std::nullopt;
-        const auto get = [&](std::string_view n) { return o.find(n); };
+        const auto get = [&](std::string_view n) { return o->find(n); };
         GuestGroup g {
-            .id = o.id,
+            .id = o->id,
             .group_type = read_i32(get(at::g_type)),
             .num_members = read_i32(get(at::g_num_members)),
-            .leader = ref(get(at::g_leader), &index),
-            .avatar = ref(get(at::g_avatar), &index),
-            .members = ref_list(get(at::g_members), &index, kMaxGroupMembers),
+            .leader = ref(get(at::g_leader), index),
+            .avatar = ref(get(at::g_avatar), index),
+            .members = ref_list(get(at::g_members), index, kMaxGroupMembers),
             .flock_state = read_i32(get(at::g_flock_state)),
             .flock_sub_state = read_i32(get(at::g_flock_sub)),
-            .flock_focus = ref(get(at::g_flock_focus), &index),
-            .flock_target = ref(get(at::g_flock_target), &index),
+            .flock_focus = ref(get(at::g_flock_focus), index),
+            .flock_target = ref(get(at::g_flock_target), index),
             .flock_index = read_i32(get(at::g_flock_index)),
             .flock_progress = read_f32(get(at::g_flock_progress)),
             .flock_decay = read_f32(get(at::g_flock_decay)),
@@ -1130,9 +1130,9 @@ namespace rct3::save::model
             .set_piece_type = read_i32(get(at::g_sp_type)),
             .set_piece_state = read_i32(get(at::g_sp_state)),
             .set_piece_focus = vec3(get(at::g_sp_focus)),
-            .set_piece_path = ref(get(at::g_sp_path), &index),
-            .set_piece_actor0 = ref(get(at::g_sp_actor0), &index),
-            .set_piece_actor1 = ref(get(at::g_sp_actor1), &index),
+            .set_piece_path = ref(get(at::g_sp_path), index),
+            .set_piece_actor0 = ref(get(at::g_sp_actor0), index),
+            .set_piece_actor1 = ref(get(at::g_sp_actor1), index),
         };
         if (const auto pos = get(at::g_sp_pos); pos && pos->kind() == ValueKind::List)
         {
@@ -1141,96 +1141,96 @@ namespace rct3::save::model
                 g.set_piece_positions.push_back(vec3(items[i]));
         }
         g.set_piece_take_photo = flag(get(at::g_sp_photo));
-        g.hold_hands_route = ref(get(at::g_hold_hands), &index);
+        g.hold_hands_route = ref(get(at::g_hold_hands), index);
         return g;
     }
 
-    std::optional<ItemHolder> make_item_holder(const DecodedObject& o, const ObjectIndex& index)
+    std::optional<ItemHolder> make_item_holder(const DecodedObject* o, const ObjectIndex* index)
     {
-        if (o.class_name != cls::holder)
+        if (o->class_name != cls::holder)
             return std::nullopt;
-        const auto get = [&](std::string_view n) { return o.find(n); };
+        const auto get = [&](std::string_view n) { return o->find(n); };
         ItemHolder h {
-            .id = o.id,
-            .owner = ref(get(at::h_owner), &index),
+            .id = o->id,
+            .owner = ref(get(at::h_owner), index),
             .consuming_slot = core::none_if_negative(read_i32(get(at::h_consuming), -1)),
-            .head = ref(get(at::h_head), &index),
-            .left_hand = ref(get(at::h_lhand), &index),
-            .right_hand = ref(get(at::h_rhand), &index),
-            .left_pocket = ref(get(at::h_lpocket), &index),
-            .right_pocket = ref(get(at::h_rpocket), &index),
-            .umbrella = ref(get(at::h_umbrella), &index),
-            .sunglasses = ref(get(at::h_sunglasses), &index),
-            .swimsuit = ref(get(at::h_swimsuit), &index),
-            .slotless = ref_list(get(at::h_slotless), &index, kMaxVisited),
+            .head = ref(get(at::h_head), index),
+            .left_hand = ref(get(at::h_lhand), index),
+            .right_hand = ref(get(at::h_rhand), index),
+            .left_pocket = ref(get(at::h_lpocket), index),
+            .right_pocket = ref(get(at::h_rpocket), index),
+            .umbrella = ref(get(at::h_umbrella), index),
+            .sunglasses = ref(get(at::h_sunglasses), index),
+            .swimsuit = ref(get(at::h_swimsuit), index),
+            .slotless = ref_list(get(at::h_slotless), index, kMaxVisited),
         };
         if (const auto b = bits32(get(at::h_hidden)); b && *b != kFillBits)
             h.hidden_parts = *b;
         return h;
     }
 
-    std::optional<CarriedItem> make_carried_item(const DecodedObject& o, const ObjectIndex& index)
+    std::optional<CarriedItem> make_carried_item(const DecodedObject* o, const ObjectIndex* index)
     {
-        if (o.class_name != cls::carried)
+        if (o->class_name != cls::carried)
             return std::nullopt;
-        const auto get = [&](std::string_view n) { return o.find(n); };
+        const auto get = [&](std::string_view n) { return o->find(n); };
         return CarriedItem {
-            .id = o.id,
-            .definition = ref(get(at::i_definition), &index),
+            .id = o->id,
+            .definition = ref(get(at::i_definition), index),
             .name = str(get(at::i_name)),
             .food = read_f32(get(at::i_food)),
             .drink = read_f32(get(at::i_drink)),
             .nausea = read_f32(get(at::i_nausea)),
             .bad = flag(get(at::i_bad)),
-            .becomes = ref(get(at::i_becomes), &index),
-            .voucher_target = ref(get(at::i_voucher), &index),
+            .becomes = ref(get(at::i_becomes), index),
+            .voucher_target = ref(get(at::i_voucher), index),
             .colours = { read_u8(get(at::i_colour0)), read_u8(get(at::i_colour1)), read_u8(get(at::i_colour2)) },
             .inventory_choice = core::none_if_negative(read_i32(get(at::i_inventory), -1)),
         };
     }
 
-    std::optional<ShopItem> make_shop_item(const DecodedObject& o, const ObjectIndex& index)
+    std::optional<ShopItem> make_shop_item(const DecodedObject* o, const ObjectIndex* index)
     {
-        if (o.class_name != cls::shop_item)
+        if (o->class_name != cls::shop_item)
             return std::nullopt;
-        const auto get = [&](std::string_view n) { return o.find(n); };
+        const auto get = [&](std::string_view n) { return o->find(n); };
         return ShopItem {
-            .id = o.id,
-            .definition = ref(get(at::i_definition), &index),
+            .id = o->id,
+            .definition = ref(get(at::i_definition), index),
             .name = str(get(at::i_name)),
             .price = read_i32(get(at::i_price)),
             .total_sold = read_i32(get(at::i_total_sold)),
             .extras = read_i32(get(at::i_extras)),
             .colours = { read_u8(get(at::i_colour0)), read_u8(get(at::i_colour1)), read_u8(get(at::i_colour2)) },
-            .sale_item = ref(get(at::i_sale_item), &index),
-            .stall = ref(get(at::i_stall), &index),
+            .sale_item = ref(get(at::i_sale_item), index),
+            .stall = ref(get(at::i_stall), index),
         };
     }
 
-    std::optional<ShopExtra> make_shop_extra(const DecodedObject& o, const ObjectIndex& index)
+    std::optional<ShopExtra> make_shop_extra(const DecodedObject* o, const ObjectIndex* index)
     {
-        if (o.class_name != cls::shop_extra)
+        if (o->class_name != cls::shop_extra)
             return std::nullopt;
         return ShopExtra {
-            .id = o.id,
-            .definition = ref(o.find(at::i_definition), &index),
-            .setting = read_i32(o.find(at::i_setting)),
+            .id = o->id,
+            .definition = ref(o->find(at::i_definition), index),
+            .setting = read_i32(o->find(at::i_setting)),
         };
     }
 
-    std::optional<Litter> make_litter(const DecodedObject& o, const ObjectIndex& index)
+    std::optional<Litter> make_litter(const DecodedObject* o, const ObjectIndex* index)
     {
-        if (o.class_name != cls::litter)
+        if (o->class_name != cls::litter)
             return std::nullopt;
         return Litter {
-            .id = o.id,
-            .position = vec3(o.find(at::l_position)),
-            .orientation = vec3(o.find(at::l_orientation)),
-            .type = read_u8(o.find(at::l_type)),
-            .state = static_cast<LitterState>(read_u8(o.find(at::l_state))),
-            .create_time = read_f32(o.find(at::l_create)),
-            .path_tile = ref(o.find(at::l_tile), &index),
-            .flags = bits32(o.find(at::l_flags)),
+            .id = o->id,
+            .position = vec3(o->find(at::l_position)),
+            .orientation = vec3(o->find(at::l_orientation)),
+            .type = read_u8(o->find(at::l_type)),
+            .state = static_cast<LitterState>(read_u8(o->find(at::l_state))),
+            .create_time = read_f32(o->find(at::l_create)),
+            .path_tile = ref(o->find(at::l_tile), index),
+            .flags = bits32(o->find(at::l_flags)),
         };
     }
 
@@ -1319,19 +1319,19 @@ namespace rct3::save::model
             switch (slot[obj.class_index])
             {
                 case Slot::Guest:
-                    if (auto g = make_guest(d, *index))
+                    if (auto g = make_guest(&d, index))
                         m.guests.push_back(std::move(*g));
                     break;
                 case Slot::Staff:
-                    if (auto s = make_staff(d, *index))
+                    if (auto s = make_staff(&d, index))
                         m.staff.push_back(std::move(*s));
                     break;
                 case Slot::Animal:
-                    if (auto a = make_animal(d, *index))
+                    if (auto a = make_animal(&d, index))
                         m.animals.push_back(*a);
                     break;
                 case Slot::Zoo:
-                    if (auto z = make_zoo_animal(d, *index))
+                    if (auto z = make_zoo_animal(&d, index))
                     {
                         // Its species and its place are kept in objects of their own.
                         if (const auto entry = resolve(z->entry, index))
@@ -1366,15 +1366,15 @@ namespace rct3::save::model
                     }
                     break;
                 case Slot::Group:
-                    if (auto g = make_guest_group(d, *index))
+                    if (auto g = make_guest_group(&d, index))
                         m.groups.push_back(std::move(*g));
                     break;
                 case Slot::Holder:
-                    if (auto h = make_item_holder(d, *index))
+                    if (auto h = make_item_holder(&d, index))
                         m.holders.push_back(std::move(*h));
                     break;
                 case Slot::Carried:
-                    if (auto c = make_carried_item(d, *index))
+                    if (auto c = make_carried_item(&d, index))
                     {
                         if (const auto entry = resolve(c->definition, index))
                             if (const auto e = decode_object(file, &*entry))
@@ -1383,15 +1383,15 @@ namespace rct3::save::model
                     }
                     break;
                 case Slot::ShopItem:
-                    if (auto s = make_shop_item(d, *index))
+                    if (auto s = make_shop_item(&d, index))
                         m.shop_items.push_back(std::move(*s));
                     break;
                 case Slot::ShopExtra:
-                    if (auto s = make_shop_extra(d, *index))
+                    if (auto s = make_shop_extra(&d, index))
                         m.shop_extras.push_back(*s);
                     break;
                 case Slot::Litter:
-                    if (auto l = make_litter(d, *index))
+                    if (auto l = make_litter(&d, index))
                         m.litter.push_back(*l);
                     break;
                 case Slot::PartGroup:

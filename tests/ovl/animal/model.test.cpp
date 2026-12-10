@@ -148,7 +148,7 @@ namespace
 TEST_CASE("animal models expose bones, levels and meshes with their materials")
 {
     const auto overlay = load(header(), chunks(data_chunk()));
-    const auto items = read_animal_models(overlay, overlay.common());
+    const auto items = read_animal_models(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "A");
     REQUIRE(items[0].model.has_value());
@@ -180,7 +180,7 @@ TEST_CASE("animal models expose bones, levels and meshes with their materials")
 TEST_CASE("animal model edge cases")
 {
     const auto unreadable = [](const Overlay& overlay) {
-        const auto items = read_animal_models(overlay, overlay.common());
+        const auto items = read_animal_models(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         return !items[0].model.has_value();
     };

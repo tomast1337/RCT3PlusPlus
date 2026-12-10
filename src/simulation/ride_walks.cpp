@@ -13,13 +13,13 @@
 namespace rct3::simulation
 {
 
-    void step_ride_walks(SimWorld* world, std::optional<profiling::Scope>& phase)
+    void step_ride_walks(SimWorld* world, std::optional<profiling::Scope>* phase)
     {
         entt::registry& r = world->registry;
         const PathNetwork& paths = world->paths;
         constexpr f32 dt = kTickSeconds;
 
-        phase.emplace("Ride walks");
+        phase->emplace("Ride walks");
         // Riders on their feet walk on to their seats, stopping at the ticket spot first, or off to the paths.
         for (const entt::entity g : sorted(r.view<RideWalk>()))
         {

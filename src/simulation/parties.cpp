@@ -90,13 +90,13 @@ namespace rct3::simulation
         return weights;
     }
 
-    void step_parties(SimWorld* world, std::optional<profiling::Scope>& phase)
+    void step_parties(SimWorld* world, std::optional<profiling::Scope>* phase)
     {
         entt::registry& r = world->registry;
         const PathNetwork& paths = world->paths;
         const f32 now = static_cast<f32>(world->tick) * kTickSeconds;
 
-        phase.emplace("Parties");
+        phase->emplace("Parties");
         // 5. Parties: while some are busy (in a ride's queue or on it, at a stall's counter, sitting on a bench, at a
         // passport post), the others walk to a tile near there and wait; once all are back they stand together a
         // moment, then go on behind the leader.

@@ -58,7 +58,7 @@ namespace rct3::particles
         {
             if (!part)
                 continue;
-            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(*overlay, *part))
+            for (const ovl::texture::TextureItem& item : ovl::texture::read_textures(&*overlay, &*part))
                 if (item.texture && wanted.contains(item.name) && !library.atlases_.contains(std::string(item.name)))
                     if (auto image = pixels.first_frame(&*item.texture))
                         library.atlases_.emplace(std::string(item.name), std::move(*image));

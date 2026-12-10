@@ -695,16 +695,16 @@ namespace rct3::save::model
 
     // ----- builders: nullopt only when the object is of another class -----
 
-    [[nodiscard]] std::optional<Guest> make_guest(const DecodedObject& o, const ObjectIndex& index);
-    [[nodiscard]] std::optional<Staff> make_staff(const DecodedObject& o, const ObjectIndex& index);
-    [[nodiscard]] std::optional<Animal> make_animal(const DecodedObject& o, const ObjectIndex& index);
-    [[nodiscard]] std::optional<ZooAnimal> make_zoo_animal(const DecodedObject& o, const ObjectIndex& index);
-    [[nodiscard]] std::optional<GuestGroup> make_guest_group(const DecodedObject& o, const ObjectIndex& index);
-    [[nodiscard]] std::optional<ItemHolder> make_item_holder(const DecodedObject& o, const ObjectIndex& index);
-    [[nodiscard]] std::optional<CarriedItem> make_carried_item(const DecodedObject& o, const ObjectIndex& index);
-    [[nodiscard]] std::optional<ShopItem> make_shop_item(const DecodedObject& o, const ObjectIndex& index);
-    [[nodiscard]] std::optional<ShopExtra> make_shop_extra(const DecodedObject& o, const ObjectIndex& index);
-    [[nodiscard]] std::optional<Litter> make_litter(const DecodedObject& o, const ObjectIndex& index);
+    [[nodiscard]] std::optional<Guest> make_guest(const DecodedObject* o, const ObjectIndex* index);
+    [[nodiscard]] std::optional<Staff> make_staff(const DecodedObject* o, const ObjectIndex* index);
+    [[nodiscard]] std::optional<Animal> make_animal(const DecodedObject* o, const ObjectIndex* index);
+    [[nodiscard]] std::optional<ZooAnimal> make_zoo_animal(const DecodedObject* o, const ObjectIndex* index);
+    [[nodiscard]] std::optional<GuestGroup> make_guest_group(const DecodedObject* o, const ObjectIndex* index);
+    [[nodiscard]] std::optional<ItemHolder> make_item_holder(const DecodedObject* o, const ObjectIndex* index);
+    [[nodiscard]] std::optional<CarriedItem> make_carried_item(const DecodedObject* o, const ObjectIndex* index);
+    [[nodiscard]] std::optional<ShopItem> make_shop_item(const DecodedObject* o, const ObjectIndex* index);
+    [[nodiscard]] std::optional<ShopExtra> make_shop_extra(const DecodedObject* o, const ObjectIndex* index);
+    [[nodiscard]] std::optional<Litter> make_litter(const DecodedObject* o, const ObjectIndex* index);
     [[nodiscard]] std::optional<AnimalHouseCare> make_animal_house_care(const DecodedObject* o, const ObjectIndex* index);
     [[nodiscard]] std::optional<PartGroup> make_part_group(const DecodedObject* o);
 

@@ -58,12 +58,12 @@ namespace rct3::ovl
 
     } // namespace
 
-    std::vector<SkeletonItem> read_skeletons(const Overlay& overlay, const Part& part)
+    std::vector<SkeletonItem> read_skeletons(const Overlay* overlay, const Part* part)
     {
-        const AddressSpace space = overlay.space();
-        const ReferenceIndex refs(&part, &space);
+        const AddressSpace space = overlay->space();
+        const ReferenceIndex refs(part, &space);
         std::vector<SkeletonItem> items;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;

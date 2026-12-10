@@ -284,13 +284,13 @@ namespace rct3::ovl::animal
 
     } // namespace
 
-    std::vector<AnimalModelItem> read_animal_models(const Overlay& overlay, const Part& part)
+    std::vector<AnimalModelItem> read_animal_models(const Overlay* overlay, const Part* part)
     {
-        const auto& loaders = part.file.header.loaders;
-        const AddressSpace space = overlay.space();
+        const auto& loaders = part->file.header.loaders;
+        const AddressSpace space = overlay->space();
 
         std::unordered_map<u32, std::string_view> names;
-        for (const auto& symbol : part.symbols)
+        for (const auto& symbol : part->symbols)
         {
             if (!symbol.is_pointer)
                 continue;
@@ -300,15 +300,15 @@ namespace rct3::ovl::animal
         }
 
         std::vector<AnimalModelItem> items;
-        for (usize row = 0; row < part.loaders.entries.size(); ++row)
+        for (usize row = 0; row < part->loaders.entries.size(); ++row)
         {
-            const LoaderEntry& entry = part.loaders.entries[row];
+            const LoaderEntry& entry = part->loaders.entries[row];
             if (entry.loader_type >= loaders.size() || loaders[entry.loader_type].tag != kTag)
                 continue;
             AnimalModelItem item;
             if (const auto it = names.find(entry.data); it != names.end())
                 item.name = it->second;
-            item.model = read_one(&space, &part, row);
+            item.model = read_one(&space, part, row);
             items.push_back(std::move(item));
         }
         return items;

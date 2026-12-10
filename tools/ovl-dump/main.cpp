@@ -402,7 +402,7 @@ namespace
         }
         if (opt->san)
         {
-            const auto anims = rct3::ovl::read_simple_anims(*overlay, *part);
+            const auto anims = rct3::ovl::read_simple_anims(overlay, part);
             const auto bad = std::ranges::count_if(anims, [](const auto& item) { return !item.anim; });
             out.info("simple anims   {:d} ({:d} unreadable)", anims.size(), bad);
             for (const auto& item : anims)
@@ -417,7 +417,7 @@ namespace
         }
         if (opt->modelanim)
         {
-            const auto anims = rct3::ovl::read_model_anims(*overlay, *part);
+            const auto anims = rct3::ovl::read_model_anims(overlay, part);
             const auto bad = std::ranges::count_if(anims, [](const auto& item) { return !item.anim; });
             out.info("model anims    {:d} ({:d} unreadable)", anims.size(), bad);
             for (const auto& item : anims)
@@ -432,7 +432,7 @@ namespace
         }
         if (opt->mdl)
         {
-            const auto models = rct3::ovl::animal::read_animal_models(*overlay, *part);
+            const auto models = rct3::ovl::animal::read_animal_models(overlay, part);
             const auto bad = std::ranges::count_if(models, [](const auto& item) { return !item.model; });
             out.info("animal models  {:d} ({:d} unreadable)", models.size(), bad);
             for (const auto& item : models)
@@ -459,7 +459,7 @@ namespace
         }
         if (opt->was)
         {
-            for (const auto& item : rct3::ovl::animal::read_animal_species(*overlay, *part))
+            for (const auto& item : rct3::ovl::animal::read_animal_species(overlay, part))
             {
                 if (!item.species)
                 {
@@ -477,7 +477,7 @@ namespace
         }
         if (opt->wad)
         {
-            for (const auto& item : rct3::ovl::animal::read_animal_motions(*overlay, *part))
+            for (const auto& item : rct3::ovl::animal::read_animal_motions(overlay, part))
             {
                 if (!item.motions)
                 {
@@ -494,7 +494,7 @@ namespace
         }
         if (opt->ssk)
         {
-            const auto skins = rct3::ovl::read_simple_skins(*overlay, *part);
+            const auto skins = rct3::ovl::read_simple_skins(overlay, part);
             const auto bad = std::ranges::count_if(skins, [](const auto& item) { return !item.skin; });
             out.info("simple skins   {:d} ({:d} unreadable)", skins.size(), bad);
             for (const auto& item : skins)
@@ -723,7 +723,7 @@ namespace
         }
         if (opt->tex)
         {
-            const auto textures = rct3::ovl::texture::read_textures(*overlay, *part);
+            const auto textures = rct3::ovl::texture::read_textures(overlay, part);
             const auto bad = std::ranges::count_if(textures, [](const auto& item) { return !item.texture; });
             out.info("textures       {:d} ({:d} unreadable)", textures.size(), bad);
             for (const auto& item : textures)
@@ -874,7 +874,7 @@ namespace
         // 2. Frame meshes and costumes.
         if (opt->mms)
         {
-            for (const auto& entry : rct3::ovl::read_frame_meshes(*overlay, *part))
+            for (const auto& entry : rct3::ovl::read_frame_meshes(overlay, part))
             {
                 std::string motions;
                 for (const auto& a : entry.mesh ? entry.mesh->animations : std::vector<rct3::ovl::FrameAnimation> { })

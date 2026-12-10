@@ -100,7 +100,7 @@ namespace rct3::simulation::actions
     void apply(World* world, const StartCampaign* action)
     {
         // Refused there, with the player told, when the park cannot pay all its weeks.
-        (void)park::start_campaign(&world->park, &world->model.finance, world->ledger_month, &world->model.campaigns, &action->order);
+        (void)park::start_campaign(&world->park, &world->model.finance, &world->ledger_month, &world->model.campaigns, &action->order);
     }
 
 } // namespace rct3::simulation::actions

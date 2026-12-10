@@ -247,7 +247,7 @@ namespace rct3::simulation
     /// One tick of the rides, in entity order: queues shuffle forward, riders get off, the next ones board, and
     /// trains and boats run. `weather` and `night` are the tick's, as the riders feel them. Times the phase on
     /// `phase`.
-    void step_rides(SimWorld* world, Weather weather, bool night, std::optional<profiling::Scope>& phase);
+    void step_rides(SimWorld* world, Weather weather, bool night, std::optional<profiling::Scope>* phase);
 
     /// Where guests come into `ride`'s station `station` (0 the first).
     [[nodiscard]] std::optional<NodeId> entrance_of(const entt::registry* r, entt::entity ride, usize station);

@@ -109,7 +109,7 @@ namespace rct3::simulation
     /// boost waiting; a park that cannot pay it skips it, and one whose money never runs out researches for
     /// free. An item whose cost is covered leaves `items` and joins Research::invented, and the next is drawn
     /// from the areas that still have any, by their priorities. With nothing left to invent, nothing is paid.
-    void step_research(Research* research, f32 units, std::vector<ResearchItem>* items, park::ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, random::RandomState* dice);
+    void step_research(Research* research, f32 units, std::vector<ResearchItem>* items, park::ParkState* park, save::model::Finance* finance, std::optional<i64>* kept, random::RandomState* dice);
 
     /// What `item` costs to invent: its cost, more when research is `focused` on it.
     [[nodiscard]] units::Money research_cost(const ResearchItem* item, bool focused);

@@ -116,7 +116,7 @@ namespace rct3::simulation
     /// Gives the park prize `id`'s reward, cash booked as prize money in `finance`'s ledger (`kept` as for
     /// park::book). The construction rights prize puts the land held back from the park on sale; the research prize
     /// adds to `research`'s boost, counted with the next part of the budget paid.
-    void give_prize(park::ParkState* park, save::model::Finance* finance, std::optional<i64>& kept, save::model::TerrainGrid* land, Research* research, i32 id);
+    void give_prize(park::ParkState* park, save::model::Finance* finance, std::optional<i64>* kept, save::model::TerrainGrid* land, Research* research, i32 id);
 
     /// Text keys of prize `id`'s name and of the message telling the player they have it.
     [[nodiscard]] std::string_view prize_name(i32 id);

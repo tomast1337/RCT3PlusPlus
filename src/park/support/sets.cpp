@@ -25,10 +25,10 @@ namespace rct3::park::support
             return k == kAlongX || k == kAlongZ;
         }
 
-        void keep_first(std::optional<SupportPiece>& slot, SupportPiece piece)
+        void keep_first(std::optional<SupportPiece>* slot, SupportPiece piece)
         {
-            if (!slot)
-                slot = std::move(piece);
+            if (!*slot)
+                *slot = std::move(piece);
         }
 
     } // namespace
@@ -57,16 +57,16 @@ namespace rct3::park::support
         switch (type)
         {
             case kSupportTopType:
-                keep_first(s.top, std::move(piece));
+                keep_first(&s.top, std::move(piece));
                 return;
             case kSupportFootType:
-                keep_first(s.foot, std::move(piece));
+                keep_first(&s.foot, std::move(piece));
                 return;
             case kSupportDeepFootType:
-                keep_first(s.deep_foot, std::move(piece));
+                keep_first(&s.deep_foot, std::move(piece));
                 return;
             case kSupportCapType:
-                keep_first(s.cap, std::move(piece));
+                keep_first(&s.cap, std::move(piece));
                 return;
             case kSupportBeamType:
                 s.beams.push_back(std::move(piece));

@@ -28,7 +28,7 @@ namespace
 
         void pass(f32 units)
         {
-            step_research(&research, units, &items, &park, &money, kept, &dice);
+            step_research(&research, units, &items, &park, &money, &kept, &dice);
         }
     };
 } // namespace

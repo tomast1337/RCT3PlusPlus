@@ -98,7 +98,7 @@ TEST_CASE("a challenge taken on counts the sales it asks for, and once met gives
     save::model::Finance finance;
     std::optional<i64> kept;
     simulation::Research research;
-    simulation::give_challenge_prizes(&park, &finance, kept, &research, &set, &set.challenges[0]);
+    simulation::give_challenge_prizes(&park, &finance, &kept, &research, &set, &set.challenges[0]);
     CHECK(park.cash == units::Money { 50000 });
     CHECK(research.boost == units::Money { 20000 });
     CHECK(set.publicity_until == doctest::Approx(1000 + 2 * simulation::kTuning.prizes.publicity.value));

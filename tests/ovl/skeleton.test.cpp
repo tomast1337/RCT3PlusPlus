@@ -86,7 +86,7 @@ namespace
 TEST_CASE("a skeleton lists its bones, what each hangs from and its motions")
 {
     const auto overlay = make(structure());
-    const auto items = read_skeletons(overlay, overlay.common());
+    const auto items = read_skeletons(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "B");
     REQUIRE(items[0].skeleton.has_value());
@@ -102,12 +102,12 @@ TEST_CASE("skeleton edge cases")
     SUBCASE("a bone count that cannot fit is refused")
     {
         const auto overlay = make(structure(100000));
-        CHECK_FALSE(read_skeletons(overlay, overlay.common())[0].skeleton.has_value());
+        CHECK_FALSE(read_skeletons(&overlay, &overlay.common())[0].skeleton.has_value());
     }
 
     SUBCASE("bone lists that leave the block make the skeleton unreadable")
     {
         const auto overlay = make(structure(9));
-        CHECK_FALSE(read_skeletons(overlay, overlay.common())[0].skeleton.has_value());
+        CHECK_FALSE(read_skeletons(&overlay, &overlay.common())[0].skeleton.has_value());
     }
 }

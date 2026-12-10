@@ -199,7 +199,7 @@ namespace rct3::simulation::actions
     void apply(World* world, const PlaceAttraction* action)
     {
         Placing p = *placing(world, action); // Checked
-        if (!park::book(&world->park, &world->model.finance, world->ledger_month, p.cost, park::LedgerLine::RideConstruction, park::Charge::IfAffordable))
+        if (!park::book(&world->park, &world->model.finance, &world->ledger_month, p.cost, park::LedgerLine::RideConstruction, park::Charge::IfAffordable))
             return;
         // Set on the ground, it stands on it levelled, the scenery standing there seated again.
         if (p.levels)
@@ -383,7 +383,7 @@ namespace rct3::simulation::actions
             pull_down(&world->sim, gone.simulated);
         base.state = save::model::AttractionState::Closed;
         base.demolished = true;
-        (void)park::book(&world->park, &world->model.finance, world->ledger_month, -back, park::LedgerLine::RideConstruction, park::Charge::IfAffordable);
+        (void)park::book(&world->park, &world->model.finance, &world->ledger_month, -back, park::LedgerLine::RideConstruction, park::Charge::IfAffordable);
         world->changed.demolished.push_back(std::move(gone));
     }
 

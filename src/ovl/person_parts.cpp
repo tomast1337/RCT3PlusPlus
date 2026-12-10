@@ -65,9 +65,9 @@ namespace rct3::ovl
             return level;
         }
 
-        std::optional<BodySection> read_section(const AddressSpace& space, const ReferenceIndex& refs, u32 address)
+        std::optional<BodySection> read_section(const AddressSpace* space, const ReferenceIndex* refs, u32 address)
         {
-            const auto record = ItemRecord::open(&space, &refs, address, kSectionSize);
+            const auto record = ItemRecord::open(space, refs, address, kSectionSize);
             if (!record)
                 return std::nullopt;
             BodySection section;
@@ -76,7 +76,7 @@ namespace rct3::ovl
             section.kind = byte_at(&*record, kKind);
             if (const u32 chances = byte_at(&*record, kOptionalCount); chances != 0)
             {
-                const auto raw = space.bytes_at(record->read_u32(kChances), usize { chances } * 4);
+                const auto raw = space->bytes_at(record->read_u32(kChances), usize { chances } * 4);
                 if (!raw)
                     return std::nullopt;
                 for (u32 i = 0; i < chances; ++i)
@@ -89,8 +89,8 @@ namespace rct3::ovl
             }
             for (usize i = 0; i < kSectionLevels; ++i)
             {
-                auto level = read_level(&space, &refs, &*record, kLevels + i * kLevelSize);
-                auto swim = read_level(&space, &refs, &*record, kSwimLevels + i * kLevelSize);
+                auto level = read_level(space, refs, &*record, kLevels + i * kLevelSize);
+                auto swim = read_level(space, refs, &*record, kSwimLevels + i * kLevelSize);
                 if (!level || !swim)
                     return std::nullopt;
                 section.levels[i] = std::move(*level);
@@ -101,17 +101,17 @@ namespace rct3::ovl
             return section;
         }
 
-        std::optional<BodyPiece> read_piece(const AddressSpace& space, const ReferenceIndex& refs, u32 address)
+        std::optional<BodyPiece> read_piece(const AddressSpace* space, const ReferenceIndex* refs, u32 address)
         {
-            const auto record = ItemRecord::open(&space, &refs, address, kPieceSize);
+            const auto record = ItemRecord::open(space, refs, address, kPieceSize);
             if (!record)
                 return std::nullopt;
             return BodyPiece { .texture = record->ref(8, kTextureTag), .mesh = record->ref(12, kMeshTag), .channel = record->read_u32(16) };
         }
 
-        std::optional<HeadRig> read_head(const AddressSpace& space, const ReferenceIndex& refs, u32 address)
+        std::optional<HeadRig> read_head(const AddressSpace* space, const ReferenceIndex* refs, u32 address)
         {
-            const auto record = ItemRecord::open(&space, &refs, address, kHeadSize);
+            const auto record = ItemRecord::open(space, refs, address, kHeadSize);
             if (!record)
                 return std::nullopt;
             HeadRig head;
@@ -133,26 +133,26 @@ namespace rct3::ovl
                     continue;
                 const SymbolName parts = split_symbol_name(symbol.name);
                 if (parts.tag == tag)
-                    items.push_back({ parts.name, read(space, refs, symbol.data) });
+                    items.push_back({ parts.name, read(&space, &refs, symbol.data) });
             }
             return items;
         }
 
     } // namespace
 
-    std::vector<BodySectionItem> read_body_sections(const Overlay& overlay, const Part& part)
+    std::vector<BodySectionItem> read_body_sections(const Overlay* overlay, const Part* part)
     {
-        return read_all<BodySectionItem>(&overlay, &part, kSectionTag, read_section);
+        return read_all<BodySectionItem>(overlay, part, kSectionTag, read_section);
     }
 
-    std::vector<BodyPieceItem> read_body_pieces(const Overlay& overlay, const Part& part)
+    std::vector<BodyPieceItem> read_body_pieces(const Overlay* overlay, const Part* part)
     {
-        return read_all<BodyPieceItem>(&overlay, &part, kPieceTag, read_piece);
+        return read_all<BodyPieceItem>(overlay, part, kPieceTag, read_piece);
     }
 
-    std::vector<HeadRigItem> read_head_rigs(const Overlay& overlay, const Part& part)
+    std::vector<HeadRigItem> read_head_rigs(const Overlay* overlay, const Part* part)
     {
-        return read_all<HeadRigItem>(&overlay, &part, kHeadTag, read_head);
+        return read_all<HeadRigItem>(overlay, part, kHeadTag, read_head);
     }
 
 } // namespace rct3::ovl

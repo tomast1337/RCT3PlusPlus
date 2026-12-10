@@ -84,6 +84,6 @@ namespace rct3::simulation
 
     /// One tick of the parties: while some members are busy the others wait near them, and once all are back
     /// they stand together a moment and go on behind the leader. Times the phase on `phase`.
-    void step_parties(SimWorld* world, std::optional<profiling::Scope>& phase);
+    void step_parties(SimWorld* world, std::optional<profiling::Scope>* phase);
 
 } // namespace rct3::simulation

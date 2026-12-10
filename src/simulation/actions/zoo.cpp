@@ -256,7 +256,7 @@ namespace rct3::simulation::actions
     {
         using ovl::animal::AnimalAge;
         const rct3::park::BuildItem& item = *animal_item(world, action);
-        if (!park::book(&world->park, &world->model.finance, world->ledger_month, item.price, park::LedgerLine::AnimalPurchaseSale, park::Charge::IfAffordable, item.symbol))
+        if (!park::book(&world->park, &world->model.finance, &world->ledger_month, item.price, park::LedgerLine::AnimalPurchaseSale, park::Charge::IfAffordable, item.symbol))
             return;
         const glm::vec3 at = tile_point(&world->grid, action->at);
         const std::optional<i32> enclosure = world->enclosures.at(action->at.col, action->at.row);
@@ -310,7 +310,7 @@ namespace rct3::simulation::actions
     void apply(World* world, const Enclose* action)
     {
         Enclosed e = enclosed(world, action);
-        if (!park::book(&world->park, &world->model.finance, world->ledger_month, e.cost, park::LedgerLine::RideConstruction, park::Charge::IfAffordable))
+        if (!park::book(&world->park, &world->model.finance, &world->ledger_month, e.cost, park::LedgerLine::RideConstruction, park::Charge::IfAffordable))
             return;
         world->enclosures = std::move(e.map);
         world->changed.zoo.push_back({ .by = ZooChanged::By::Enclosed, .at = tile_point(&world->grid, action->to), .cost = e.cost });
@@ -329,7 +329,7 @@ namespace rct3::simulation::actions
     void apply(World* world, SellAnimal action)
     {
         const units::Money price = *buy_price(world, animal_of(world, action.animal));
-        if (sell_animal(&world->sim.registry, action.animal, price, &world->park, &world->model.finance, world->ledger_month))
+        if (sell_animal(&world->sim.registry, action.animal, price, &world->park, &world->model.finance, &world->ledger_month))
             world->changed.zoo.push_back({ .by = ZooChanged::By::Sold, .who = action.animal });
     }
 
@@ -487,7 +487,7 @@ namespace rct3::simulation::actions
     void apply(World* world, const PlaceToy* action)
     {
         const rct3::park::BuildItem& item = *toy_item(world, action);
-        if (!park::book(&world->park, &world->model.finance, world->ledger_month, item.price, park::LedgerLine::OtherAnimalSpending, park::Charge::IfAffordable))
+        if (!park::book(&world->park, &world->model.finance, &world->ledger_month, item.price, park::LedgerLine::OtherAnimalSpending, park::Charge::IfAffordable))
             return;
         const glm::vec3 at = tile_point(&world->grid, action->at);
         const Toy toy { .symbol = item.symbol, .overlay = item.overlay, .fit = item.fit, .wear = { item.wear }, .enclosure = world->enclosures.at(action->at.col, action->at.row) };

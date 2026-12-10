@@ -16,12 +16,12 @@
 namespace rct3::simulation
 {
 
-    void step_stalls(SimWorld* world, std::optional<profiling::Scope>& phase)
+    void step_stalls(SimWorld* world, std::optional<profiling::Scope>* phase)
     {
         entt::registry& r = world->registry;
         constexpr f32 dt = kTickSeconds;
 
-        phase.emplace("Stalls");
+        phase->emplace("Stalls");
         // Stalls and cash machines wear with time while open, the slower the more guards (by their training) the
         // park has for its guests, and break down, closing until a mechanic mends them.
         f32 guards = 0;

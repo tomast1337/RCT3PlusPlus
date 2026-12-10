@@ -84,7 +84,7 @@ namespace
 TEST_CASE("textures expose parameters, style and node")
 {
     const auto overlay = make(structure());
-    const auto items = read_textures(overlay, overlay.common());
+    const auto items = read_textures(&overlay, &overlay.common());
     REQUIRE(items.size() == 1);
     CHECK(items[0].name == "T");
     REQUIRE(items[0].texture.has_value());
@@ -110,7 +110,7 @@ TEST_CASE("texture edge cases")
     SUBCASE("no node pointer means no node")
     {
         const auto overlay = make(structure(7, 0));
-        const auto items = read_textures(overlay, overlay.common());
+        const auto items = read_textures(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         REQUIRE(items[0].texture.has_value());
         CHECK_FALSE(items[0].texture->node.has_value());
@@ -119,7 +119,7 @@ TEST_CASE("texture edge cases")
     SUBCASE("a node that leaves its block makes the texture unreadable")
     {
         const auto overlay = make(structure(7, kBase + kCell, kBase + kEnd - 4));
-        const auto items = read_textures(overlay, overlay.common());
+        const auto items = read_textures(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].texture.has_value());
     }
@@ -127,7 +127,7 @@ TEST_CASE("texture edge cases")
     SUBCASE("a different table value is another record layout and is refused")
     {
         const auto overlay = make(structure(6));
-        const auto items = read_textures(overlay, overlay.common());
+        const auto items = read_textures(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].texture.has_value());
     }
@@ -137,7 +137,7 @@ TEST_CASE("texture edge cases")
         auto block = structure();
         block.resize(40);
         const auto overlay = make(block);
-        const auto items = read_textures(overlay, overlay.common());
+        const auto items = read_textures(&overlay, &overlay.common());
         REQUIRE(items.size() == 1);
         CHECK_FALSE(items[0].texture.has_value());
     }

@@ -130,7 +130,7 @@ namespace rct3::simulation::actions
             const bool there = rct3::park::same_piece_at(world->paths, *piece, &b).has_value();
             const units::Money cost = there ? units::Money { } : rct3::park::piece_price(*piece, &world->grid, style.piece_cost);
             // Paid before the ground is cut; walking over the same piece costs nothing.
-            if (!there && !park::book(&world->park, &world->model.finance, world->ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
+            if (!there && !park::book(&world->park, &world->model.finance, &world->ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
                 break;
             const u64 id = new_object_id(world);
             if (!there && piece->cut)
@@ -206,7 +206,7 @@ namespace rct3::simulation::actions
         const rct3::park::path::SolidTiles solids = rct3::park::path::solid_tiles(world->objects, &world->models, &world->grid);
         const rct3::park::path::DragPlan plan = rct3::park::path::plan_drag(action->area, &world->grid, world->paths, solids);
         const units::Money cost { static_cast<i64>(plan.lay.size()) * style.piece_cost.value };
-        if (!park::book(&world->park, &world->model.finance, world->ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
+        if (!park::book(&world->park, &world->model.finance, &world->ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
             return;
         LaidPaths laid { .by = LaidPaths::By::Stroke, .trail = { }, .pieces = { }, .changed = { }, .railed = { } };
         u64 id = new_object_id(world);
@@ -236,7 +236,7 @@ namespace rct3::simulation::actions
     {
         const Removal r = removal(world, action->paths);
         // The money back first, so what the items cost is paid whenever the sum can be.
-        park::book(&world->park, &world->model.finance, world->ledger_month, -r.back, park::LedgerLine::Landscaping, park::Charge::IfAffordable);
+        park::book(&world->park, &world->model.finance, &world->ledger_month, -r.back, park::LedgerLine::Landscaping, park::Charge::IfAffordable);
         TakenPaths taken { .paths = { }, .items_paid = { } };
         if (!r.items.empty())
         {

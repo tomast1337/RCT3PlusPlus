@@ -250,7 +250,7 @@ namespace rct3::simulation::actions
                 staff::warn(&care);
                 break;
             case Train:
-                if (!park::book(&world->park, &world->model.finance, world->ledger_month, staff::training_cost(&care), park::LedgerLine::StaffTraining, park::Charge::IfAffordable))
+                if (!park::book(&world->park, &world->model.finance, &world->ledger_month, staff::training_cost(&care), park::LedgerLine::StaffTraining, park::Charge::IfAffordable))
                     return;
                 staff::train(&care);
                 break;

@@ -642,22 +642,22 @@ namespace rct3::simulation
         step_guests(world, workers, weather, night, &phase);
 
         // Stalls and cash machines wear and break down (simulation/stalls.cpp).
-        step_stalls(world, phase);
+        step_stalls(world, &phase);
 
         // Pools, swimmers, lazy rivers and slides climbed on foot (simulation/swimming.cpp).
-        step_pools(world, phase);
+        step_pools(world, &phase);
 
         // Riders on their feet walk to their seats or off to the paths (simulation/ride_walks.cpp).
-        step_ride_walks(world, phase);
+        step_ride_walks(world, &phase);
 
         // Those the player let go of, or a crash threw, fall and walk back to the paths (simulation/holding.cpp).
-        step_let_go(world, phase);
+        step_let_go(world, &phase);
 
         // Queues, riders and trains of the rides (simulation/rides.cpp).
-        step_rides(world, weather, night, phase);
+        step_rides(world, weather, night, &phase);
 
         // Parties wait for and gather their members (simulation/parties.cpp).
-        step_parties(world, phase);
+        step_parties(world, &phase);
 
         // Guests near a firework display stop to watch it (simulation/fireworks.cpp).
         watch_fireworks(world);

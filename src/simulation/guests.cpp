@@ -336,18 +336,35 @@ namespace rct3::simulation
                 r.remove<Gesture>(g);
 
         // 4. Set on edge by a cheat, guests on foot now and then stop to look round behind them, sure they are
-        // watched; or, in the other, to take a photo.
+        // watched; or, in the other, to take a photo. Under the third they stand and stare at the player till it
+        // ends, now and then looking at their watch or shaking their head, fed up with it.
         // shortcut: anyone takes photos, as guests carry no cameras yet; only those with one once they do.
-        world->cheats.nervous.value = std::max(world->cheats.nervous.value - kTickSeconds, 0.0f);
-        world->cheats.photos.value = std::max(world->cheats.photos.value - kTickSeconds, 0.0f);
-        if (world->cheats.nervous.value > 0 || world->cheats.photos.value > 0)
+        // shortcut: a staring guest does not react to being clicked, upgrade when clicking a guest can do more
+        // than open their window.
+        NameCheats& spells = world->cheats;
+        for (units::Seconds* left : { &spells.nervous, &spells.photos, &spells.staring })
+            left->value = std::max(left->value - kTickSeconds, 0.0f);
+        if (spells.nervous.value > 0 || spells.photos.value > 0 || spells.staring.value > 0)
         {
-            const auto on_foot = r.view<const Visitor, const Stride, Dice>(entt::exclude<Left, Gesture, Linger, Watching, Held>) | std::ranges::to<std::vector<entt::entity>>();
+            const auto on_foot = r.view<const Visitor, const Stride, Dice>(entt::exclude<Left, Linger, Watching, Held>) | std::ranges::to<std::vector<entt::entity>>();
             for (const entt::entity g : on_foot)
             {
-                if (!random::chance(&r.get<Dice>(g).state, dt / kSpellGap.value))
+                random::RandomState* dice = &r.get<Dice>(g).state;
+                Gesture* gesture = r.try_get<Gesture>(g);
+                if (spells.staring.value > 0)
+                {
+                    if (gesture == nullptr)
+                        r.emplace<Gesture>(g, GestureKind::Stare, spells.staring);
+                    else if (gesture->kind == GestureKind::Stare && random::chance(dice, dt / kFidget.value))
+                    {
+                        *gesture = { .kind = random::chance(dice, 0.5) ? GestureKind::LookWatch : GestureKind::Grumble, .left = kTuning.gestures.shown };
+                        think(&r, g, ThoughtKind::Bothered, entt::null, now);
+                    }
                     continue;
-                const bool nervous = world->cheats.nervous.value > 0 && (world->cheats.photos.value <= 0 || random::chance(&r.get<Dice>(g).state, 0.5));
+                }
+                if (gesture != nullptr || !random::chance(dice, dt / kSpellGap.value))
+                    continue;
+                const bool nervous = spells.nervous.value > 0;
                 r.emplace<Gesture>(g, nervous ? GestureKind::LookRound : GestureKind::Photo, kTuning.gestures.shown.value);
                 if (nervous)
                     think(&r, g, ThoughtKind::Watched, entt::null, now);

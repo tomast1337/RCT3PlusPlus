@@ -2,7 +2,7 @@
 //
 // Guests renamed with the game's cheat names, each name read from the language files by its key: the park gets
 // its money, the guests on the paths jump for joy, laugh or retch, then for a while look round nervously or
-// take photos, and the rules' cheats say they are on;
+// take photos, then stand staring at the player, and the rules' cheats say they are on;
 // a name the game knows that changes nothing leaves the groups be.
 //
 //   ./nob script scripts/tests/name_cheats.ts -- --no-audio
@@ -66,8 +66,27 @@ for (const [key, gesture] of [
     expect(most >= 2, `guests showing ${gesture}`);
     await frames(3);
     await screenshot(gesture);
-    await park.advance(35);
+    await park.advance(25);
 }
+
+// For a while every guest on foot stands still, staring at the player.
+people.rename(guest(), name("CheatPeepName_Mouse"));
+await park.advance(1);
+await frames(3);
+const staring = people
+    .list()
+    .filter((p): p is WalkedPerson => !p.staff && p.state !== undefined && p.gesture === "idlestandard");
+log("CheatPeepName_Mouse", staring.length);
+expect(staring.length >= 5, "guests staring");
+camera.look(staring[0], { col: staring[0].col + 2, row: staring[0].row + 2, up: staring[0].up + 4 });
+await frames(5);
+await screenshot("stare");
+await park.advance(25);
+await frames(3);
+expect(
+    !people.list().some((p) => !p.staff && p.state !== undefined && p.gesture === "idlestandard"),
+    "no one staring once it wears off",
+);
 
 // The rules' cheats say they are on.
 for (const [key, said] of [
@@ -93,14 +112,17 @@ await frames(3);
 expect(grouped() === before_groups, "the groups kept");
 
 // A cheat rct3++ has no system for yet says so, and the guest keeps the name.
-const lean = guest();
-people.rename(lean, name("CheatPeepName_Lean"));
-await frames(3);
-expect(
-    park.messages().some((m) => m.key === "Rct3pp_Cheat_NotYet"),
-    "the not-yet message",
-);
-expect(people.list().find((p) => p.index === lean)?.name === name("CheatPeepName_Lean"), "the name kept");
+for (const key of ["CheatPeepName_Lean", "CheatPeepName_Fawkes", "CheatPeepName_Moss", "CheatPeepName_FunnyDarts"]) {
+    const told = park.messages().filter((m) => m.key === "Rct3pp_Cheat_NotYet").length;
+    const someone = guest();
+    people.rename(someone, name(key));
+    await frames(3);
+    expect(
+        park.messages().filter((m) => m.key === "Rct3pp_Cheat_NotYet").length > told,
+        `the not-yet message for ${key}`,
+    );
+    expect(people.list().find((p) => p.index === someone)?.name === name(key), `the name ${key} kept`);
+}
 
 // A name that is no cheat's does nothing.
 const cash = park.cash();

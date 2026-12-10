@@ -116,10 +116,10 @@ namespace
     }
 
     /// How many rides are down with each kind of breakdown, as "kind:count ...".
-    std::string breakdown_kinds(const entt::registry& r)
+    std::string breakdown_kinds(const entt::registry* r)
     {
         std::map<i32, usize> kinds;
-        for (const auto [_, upkeep] : r.view<const rct3::simulation::Upkeep>().each())
+        for (const auto [_, upkeep] : r->view<const rct3::simulation::Upkeep>().each())
             if (upkeep.broken)
                 ++kinds[std::to_underlying(upkeep.kind)];
         std::string out;
@@ -678,7 +678,7 @@ int main(int argc, char** argv)
     // 13. What came over, all told.
     {
         const auto broken_rides = std::ranges::count_if(world.registry.view<const simulation::Upkeep>(), [&](entt::entity e) { return world.registry.get<simulation::Upkeep>(e).broken; });
-        out.info("breakdowns going on, by kind:{}", breakdown_kinds(world.registry));
+        out.info("breakdowns going on, by kind:{}", breakdown_kinds(&world.registry));
         out.info("litter {:d}  path items {:d}  rides broken down {:d}  staff on the paths {:d} of {:d}", litter, items, broken_rides, static_cast<usize>(std::ranges::count_if(staff, [](entt::entity e) { return e != entt::null; })), staff.size());
         for (const auto& stall : rides->stalls)
             for (const auto& item : stall.items)
@@ -1019,7 +1019,7 @@ int main(int argc, char** argv)
 
     // 24. Breakdowns, downtime and, with --patrol, how the patrols went.
     {
-        out.info("breakdowns going on, by kind:{}", breakdown_kinds(r));
+        out.info("breakdowns going on, by kind:{}", breakdown_kinds(&r));
         f32 total = 0;
         f32 worst = 0;
         usize counted = 0;

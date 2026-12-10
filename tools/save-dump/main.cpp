@@ -67,14 +67,14 @@ namespace
     using rct3::save::ValueKind;
 
     // Each value takes one line, after its indent and its name in a struct.
-    void print_value(const Value& v, usize indent, std::optional<std::string_view> name)
+    void print_value(const Value* v, usize indent, std::optional<std::string_view> name)
     {
         const std::string head = std::format("{}{}", std::string(indent, ' '), name ? std::format("{} = ", *name) : "");
-        switch (v.kind())
+        switch (v->kind())
         {
             case ValueKind::Raw:
             {
-                const auto raw = v.raw();
+                const auto raw = v->raw();
                 std::string line = std::format("{}raw[{}]", head, raw.size());
                 for (usize i = 0; i < raw.size() && i < 16; ++i)
                     line += std::format(" {:02x}", static_cast<u32>(raw[i]));
@@ -84,30 +84,30 @@ namespace
                 return;
             }
             case ValueKind::Bool:
-                out.info("{}{}", head, v.as_bool() ? "true" : "false");
+                out.info("{}{}", head, v->as_bool() ? "true" : "false");
                 return;
             case ValueKind::Integer:
-                out.info("{}{}", head, v.as_integer());
+                out.info("{}{}", head, v->as_integer());
                 return;
             case ValueKind::Float:
-                out.info("{}{:g}", head, static_cast<f64>(v.as_float()));
+                out.info("{}{:g}", head, static_cast<f64>(v->as_float()));
                 return;
             case ValueKind::String:
-                out.info("{}\"{}\"", head, v.text());
+                out.info("{}\"{}\"", head, v->text());
                 return;
             case ValueKind::Reference:
-                if (v.as_reference() == 0)
+                if (v->as_reference() == 0)
                     out.info("{}null", head);
                 else
-                    out.info("{}ref {}", head, v.as_reference());
+                    out.info("{}ref {}", head, v->as_reference());
                 return;
             case ValueKind::Vector3:
             case ValueKind::Orientation:
             case ValueKind::Matrix44:
             case ValueKind::FloatArray:
             {
-                std::string line = std::format("{}{}[", head, rct3::save::to_string(v.kind()));
-                const auto f = v.floats();
+                std::string line = std::format("{}{}[", head, rct3::save::to_string(v->kind()));
+                const auto f = v->floats();
                 for (usize i = 0; i < f.size() && i < 24; ++i)
                     line += std::format("{}{:g}", i ? " " : "", static_cast<f64>(f[i]));
                 if (f.size() > 24)
@@ -117,24 +117,24 @@ namespace
             }
             case ValueKind::List:
             {
-                out.info("{}list[{}]", head, v.items().size());
+                out.info("{}list[{}]", head, v->items().size());
                 usize shown = 0;
-                for (const auto& item : v.items())
+                for (const auto& item : v->items())
                 {
                     if (++shown > 8)
                     {
                         out.info("{}...", std::string(indent + 2, ' '));
                         break;
                     }
-                    print_value(item, indent + 2, std::nullopt);
+                    print_value(&item, indent + 2, std::nullopt);
                 }
                 return;
             }
             case ValueKind::Struct:
             {
                 out.info("{}{{", head);
-                for (usize i = 0; i < v.items().size(); ++i)
-                    print_value(v.items()[i], indent + 2, v.names()[i]);
+                for (usize i = 0; i < v->items().size(); ++i)
+                    print_value(&v->items()[i], indent + 2, v->names()[i]);
                 out.info("{}}}", std::string(indent, ' '));
                 return;
             }
@@ -148,18 +148,18 @@ namespace
         usize resolved = 0;
     };
 
-    void count_refs(const Value& v, const rct3::save::ObjectIndex& index, RefCount& rc)
+    void count_refs(const Value* v, const rct3::save::ObjectIndex* index, RefCount* rc)
     {
-        if (v.kind() == ValueKind::Reference)
+        if (v->kind() == ValueKind::Reference)
         {
-            ++rc.total;
-            if (v.as_reference() == 0)
-                ++rc.null;
-            else if (index.find(v.as_reference()))
-                ++rc.resolved;
+            ++rc->total;
+            if (v->as_reference() == 0)
+                ++rc->null;
+            else if (index->find(v->as_reference()))
+                ++rc->resolved;
         }
-        for (const auto& item : v.items())
-            count_refs(item, index, rc);
+        for (const auto& item : v->items())
+            count_refs(&item, index, rc);
     }
 
     // The sweeps over many files are picked by a flag anywhere on the command line.
@@ -176,12 +176,12 @@ namespace
     }
 
     // Prints the world model summary of one save. Returns false when loading fails or issues were found.
-    bool world_report(const rct3::save::SaveFile& file, const char* path, const char* png_path)
+    bool world_report(const rct3::save::SaveFile* file, const char* path, const char* png_path)
     {
         using namespace rct3::save;
         using namespace rct3::save::model;
-        const ObjectIndex index(&file);
-        const auto world = load_world(&file, &index);
+        const ObjectIndex index(file);
+        const auto world = load_world(file, &index);
         if (!world)
         {
             out.info("world {}: load failed: {}", path, to_string(world.error()));
@@ -1015,7 +1015,7 @@ int main(int argc, char** argv)
 
     // 3. --world and --world-png print the world model instead.
     if (world || world_png)
-        return world_report(*file, path, world_png) ? 0 : 1;
+        return world_report(&*file, path, world_png) ? 0 : 1;
 
     // 4. The container: size, header, sections and checksum.
     out.info("size           {:d}", raw.size());
@@ -1082,7 +1082,7 @@ int main(int argc, char** argv)
                 return;
             }
             out.info("object {} class {} ({} values, {} opaque, {} fallbacks)", decoded->id, decoded->class_name, decoded->stats.values, decoded->stats.opaque, decoded->stats.fallbacks);
-            print_value(decoded->fields, 2, std::nullopt);
+            print_value(&decoded->fields, 2, std::nullopt);
         };
         if (value_class)
         {
@@ -1122,7 +1122,7 @@ int main(int argc, char** argv)
             total.fallbacks += decoded->stats.fallbacks;
             if (decoded->stats.fallbacks)
                 out.info("fallbacks in {} id {}: {}", decoded->class_name, decoded->id, decoded->stats.fallbacks);
-            count_refs(decoded->fields, index, refs);
+            count_refs(&decoded->fields, &index, &refs);
         }
         out.info("check          objects {:d} failed {:d} values {:d} opaque {:d} fallbacks {:d}", file->objects.size(), failed, total.values, total.opaque, total.fallbacks);
         out.info("references     total {:d} null {:d} resolved {:d} unresolved {:d}", refs.total, refs.null, refs.resolved, refs.total - refs.null - refs.resolved);

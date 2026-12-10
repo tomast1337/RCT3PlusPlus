@@ -51,7 +51,7 @@ namespace
     constexpr std::string_view kTouched[] = { "src/ovl/costume.cpp", "src/park/turns.hpp", "src/park/pools/pools.hpp", "src/park/pools/pools.cpp" };
     constexpr std::string_view kOwnDirs[] = { "src/", "app/", "tools/", "tests/" };
 
-    std::string read_file(const fs::path& path)
+    std::string read_file(fs::path path)
     {
         std::ifstream in(path, std::ios::binary);
         return { std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
@@ -98,7 +98,7 @@ namespace
     // Runs `cmd` through the shell and returns wall s, CPU s, peak MiB, compiler runs and load before and after. The
     // peak is the cgroup's anonymous memory, sampled: memory.peak would count the page cache the build's output fills.
     // Exits on failure.
-    Json run(const std::string& cmd, const std::optional<fs::path>& cgroup, const fs::path& out_dir)
+    Json run(std::string cmd, const std::optional<fs::path>& cgroup, fs::path out_dir)
     {
         const f64 load_before = load_average();
         const i64 cpu_before = cgroup_stat(cgroup, "cpu.stat", "usage_usec");
@@ -141,7 +141,7 @@ namespace
     }
 
     // Standard output of `cmd`, through a file next to the results.
-    std::string capture(const std::string& cmd, const fs::path& out_dir)
+    std::string capture(std::string cmd, fs::path out_dir)
     {
         const fs::path path = out_dir / "capture.txt";
         if (std::system(std::format("{} > '{}'", cmd, path.string()).c_str()) != 0)
@@ -152,21 +152,21 @@ namespace
         return read_file(path);
     }
 
-    void save(const Json& results, const fs::path& out_dir)
+    void save(const Json* results, fs::path out_dir)
     {
-        std::ofstream(out_dir / "results.json") << results.dump(1) << "\n";
+        std::ofstream(out_dir / "results.json") << results->dump(1) << "\n";
     }
 
-    std::vector<std::pair<std::string, i32>> most_common(const std::map<std::string, i32>& counts)
+    std::vector<std::pair<std::string, i32>> most_common(std::map<std::string, i32> counts)
     {
         std::vector<std::pair<std::string, i32>> sorted(counts.begin(), counts.end());
         std::ranges::stable_sort(sorted, [](const auto& a, const auto& b) { return a.second > b.second; });
         return sorted;
     }
 
-    std::string cell(const Json& v)
+    std::string cell(const Json* v)
     {
-        return v.is_null() || v == 0 ? std::string("-") : v.dump();
+        return v->is_null() || *v == 0 ? std::string("-") : v->dump();
     }
 } // namespace
 
@@ -247,7 +247,7 @@ int main(int argc, char** argv)
             Json row = { { "target", target } };
             row.update(r);
             results["clean"].push_back(row);
-            save(results, out_dir);
+            save(&results, out_dir);
         }
 
     // 5. One-file rebuilds, from both targets up to date.
@@ -270,7 +270,7 @@ int main(int argc, char** argv)
             }
         }
     }
-    save(results, out_dir);
+    save(&results, out_dir);
     if (!steps.contains("report"))
         return 0;
 
@@ -373,7 +373,7 @@ int main(int argc, char** argv)
             best[target] = i;
     }
     std::string md = std::format("Build times at {}, {}, `-j {}`, debug.\n\n| step | wall s | CPU s | peak MiB | TUs | load before/after |\n|---|---|---|---|---|---|\n", results["commit"].get<std::string>(), results["date"].get<std::string>(), jobs);
-    const auto row = [&](std::string_view step, const Json& r) { md += std::format("| {} | {} | {} | {} | {} | {} / {} |\n", step, r["wall"].dump(), r["cpu"].is_null() ? "-" : r["cpu"].dump(), cell(r["peak_mib"]), r["tus"].dump(), r["load"][0].dump(), r["load"][1].dump()); };
+    const auto row = [&](std::string_view step, const Json& r) { md += std::format("| {} | {} | {} | {} | {} | {} / {} |\n", step, r["wall"].dump(), r["cpu"].is_null() ? "-" : r["cpu"].dump(), cell(&r["peak_mib"]), r["tus"].dump(), r["load"][0].dump(), r["load"][1].dump()); };
     for (usize i = 0; i < results["clean"].size(); ++i)
     {
         const Json& c = results["clean"][i];
@@ -397,7 +397,7 @@ int main(int argc, char** argv)
         for (const auto& [name, v] : results["ci"].items())
             md += std::format("| {} | {} | {} | {} | {} |\n", name, v["median"].dump(), v["min"].dump(), v["max"].dump(), v["runs"].dump());
     }
-    save(results, out_dir);
+    save(&results, out_dir);
     std::ofstream(out_dir / "results.md") << md;
     std::print("{}", md);
     return 0;

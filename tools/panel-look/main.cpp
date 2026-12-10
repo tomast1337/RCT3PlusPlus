@@ -71,11 +71,11 @@ namespace
         std::string_view name { };
         f32 width { };
         f32 height { };
-        std::function<void(ui::DrawContext&, PanelLook, ui::Rect view)> draw { };
+        std::function<void(ui::DrawContext*, PanelLook, ui::Rect view)> draw { };
     };
 
     // The round panel in a corner, with a page of lines so the strip shows. Its style picks the look.
-    void draw_info_panel(ui::DrawContext& context, PanelLook look, ui::Rect view)
+    void draw_info_panel(ui::DrawContext* context, PanelLook look, ui::Rect view)
     {
         const ui::Palette palette;
         ui::screens::info::InfoPanelStyle style = ui::game_skins::info_panel_style(&palette);
@@ -86,40 +86,40 @@ namespace
         panel.set_body_size(ui::screens::info::info_panel::kPageWidth, 60);
         desktop.layout(view);
         // The frame alone: tabs, the close button and the page are pictures and text either way.
-        panel.draw(context);
+        panel.draw(*context);
     }
 
     // The other panels take their look from the skins: the coded look gives the library their frames.
-    void draw_skin_at(ui::DrawContext& context, std::string_view skin, std::initializer_list<ui::Rect> rects)
+    void draw_skin_at(ui::DrawContext* context, std::string_view skin, std::initializer_list<ui::Rect> rects)
     {
         for (const ui::Rect& r : rects)
-            ui::skin::draw_skin(&context.list, context.skins.find(skin), r);
+            ui::skin::draw_skin(&context->list, context->skins.find(skin), r);
     }
 
-    void draw_lozenges(ui::DrawContext& context, PanelLook, ui::Rect)
+    void draw_lozenges(ui::DrawContext* context, PanelLook, ui::Rect)
     {
         // A text button, a tab, a small square button and a tooltip of two lines.
         draw_skin_at(context, ui::game_skins::kTextButton, { { 8, 8, 128, 34 }, { 140, 8, 200, 32 }, { 212, 8, 242, 38 }, { 8, 48, 248, 96 } });
     }
 
-    void draw_menus(ui::DrawContext& context, PanelLook, ui::Rect)
+    void draw_menus(ui::DrawContext* context, PanelLook, ui::Rect)
     {
         draw_skin_at(context, ui::game_skins::kMenuBackground, { { 8, 8, 168, 138 }, { 180, 8, 290, 70 } });
     }
 
-    void draw_selected_rows(ui::DrawContext& context, PanelLook, ui::Rect)
+    void draw_selected_rows(ui::DrawContext* context, PanelLook, ui::Rect)
     {
         // As tall as a list's row, and a menu bar's title.
         draw_skin_at(context, ui::game_skins::kSelectedRow, { { 8, 8, 168, 26 }, { 8, 34, 68, 52 }, { 80, 34, 190, 58 } });
     }
 
-    void draw_button_faces(ui::DrawContext& context, PanelLook, ui::Rect)
+    void draw_button_faces(ui::DrawContext* context, PanelLook, ui::Rect)
     {
         // At the size of the picture, of the tool row's items, swollen under the pointer, and small.
         draw_skin_at(context, ui::game_skins::kMenuButtonSmall, { { 8, 8, 40, 41 }, { 50, 8, 82, 40 }, { 92, 8, 128, 44 }, { 138, 8, 162, 32 } });
     }
 
-    void draw_controls(ui::DrawContext& context, PanelLook, ui::Rect)
+    void draw_controls(ui::DrawContext* context, PanelLook, ui::Rect)
     {
         // Each at its picture's size; the boxes, rails and riders also stretched as their widgets stretch them.
         using namespace ui::game_skins;
@@ -151,14 +151,14 @@ namespace
 
     // Each at its picture's size in a row: the slider's thumb, a list heading's boxes, the colour picker's
     // rings and back.
-    void draw_small_parts(ui::DrawContext& context, PanelLook, ui::Rect)
+    void draw_small_parts(ui::DrawContext* context, PanelLook, ui::Rect)
     {
         f32 x = 8;
         f32 y = 8;
         f32 row = 0;
         for (const std::string_view name : { ui::game_skins::kSliderThumb.data(), ui::game_skins::kOpenHeading.data(), ui::game_skins::kClosedHeading.data(), "FlexiColourHighlightBlue", "FlexiColourHighlightWhite", "FlexiColourSurround" })
         {
-            const auto skin = context.skins.find(name);
+            const auto skin = context->skins.find(name);
             if (!skin)
             {
                 out.error("small-parts: no skin {}", name);
@@ -171,7 +171,7 @@ namespace
                 y += row + 8;
                 row = 0;
             }
-            ui::skin::draw_skin(&context.list, skin, { x, y, x + w, y + h });
+            ui::skin::draw_skin(&context->list, skin, { x, y, x + w, y + h });
             x += w + 8;
             row = std::max(row, h);
         }
@@ -179,7 +179,7 @@ namespace
 
     // The window's title button in its three states, with the close icon on it as windows draw it: its
     // pictures carry an arrow under the icon, which the coded disc leaves out.
-    void draw_title_buttons(ui::DrawContext& context, PanelLook, ui::Rect)
+    void draw_title_buttons(ui::DrawContext* context, PanelLook, ui::Rect)
     {
         f32 x = 8;
         for (const std::string_view name : { "GUI2Dialog_TitleButtonUp", "GUI2Dialog_TitleButtonUpOver", "GUI2Dialog_TitleButtonPressed" })
@@ -190,7 +190,7 @@ namespace
         }
     }
 
-    void draw_park_bar(ui::DrawContext& context, PanelLook, ui::Rect)
+    void draw_park_bar(ui::DrawContext* context, PanelLook, ui::Rect)
     {
         // A short bar: the left part, the divider with its notch, the right part.
         constexpr f32 kTop = 8;
@@ -200,12 +200,12 @@ namespace
         draw_skin_at(context, "Top_WindowFrame_Right", { { 128 + ui::screens::park_view::park_bar::kDividerWidth, kTop, 260, kBottom } });
     }
 
-    void draw_menu_circles(ui::DrawContext& context, PanelLook, ui::Rect)
+    void draw_menu_circles(ui::DrawContext* context, PanelLook, ui::Rect)
     {
         draw_skin_at(context, ui::game_skins::kMenuCircle, { { 8, 8, 86, 88 }, { 100, 8, 160, 68 }, { 170, 8, 210, 48 } });
     }
 
-    void draw_tutorial_disc(ui::DrawContext& context, PanelLook, ui::Rect)
+    void draw_tutorial_disc(ui::DrawContext* context, PanelLook, ui::Rect)
     {
         // The four quarters at half their size, put together into the disc.
         constexpr f32 kW = 162;
@@ -217,48 +217,50 @@ namespace
         draw_skin_at(context, q[3], { { 8 + kW, 8 + kH, 8 + 2 * kW, 8 + 2 * kH } });
     }
 
-    void draw_message_drawer(ui::DrawContext& context, PanelLook, ui::Rect)
+    void draw_message_drawer(ui::DrawContext* context, PanelLook, ui::Rect)
     {
         // Pulled down far enough to show the back repeated three times.
-        const ui::Palette palette_2;
-        const auto message_drawer_style_2 = ui::game_skins::message_drawer_style(&palette_2);
-        ui::screens::park_view::draw_drawer_frame(&context, &message_drawer_style_2, { 8, 8, 8 + ui::screens::park_view::message_drawer::kWidth, 155 });
+        const ui::Palette palette;
+        const auto style = ui::game_skins::message_drawer_style(&palette);
+        ui::screens::park_view::draw_drawer_frame(context, &style, { 8, 8, 8 + ui::screens::park_view::message_drawer::kWidth, 155 });
     }
 
-    void draw_window(ui::DrawContext& context, const ui::widgets::WindowStyle& style, ui::Rect view)
+    void draw_window(ui::DrawContext* context, const ui::widgets::WindowStyle* style, ui::Rect view)
     {
         ui::Desktop desktop;
-        auto& window = desktop.root().add<ui::widgets::Window>("window", style, view.width() - 16, view.height() - 16);
+        auto& window = desktop.root().add<ui::widgets::Window>("window", *style, view.width() - 16, view.height() - 16);
         window.placement = ui::top_left(8, 8, view.width() - 16, view.height() - 16);
         desktop.layout(view);
         // The frame and backgrounds alone: the title button and content are pictures and text either way.
-        window.draw(context);
+        window.draw(*context);
     }
 
-    void draw_mini_window(ui::DrawContext& context, PanelLook, ui::Rect view)
+    void draw_mini_window(ui::DrawContext* context, PanelLook, ui::Rect view)
     {
-        const ui::Palette palette_3;
-        draw_window(context, ui::game_skins::mini_window_style(&palette_3), view);
+        const ui::Palette palette;
+        const auto style = ui::game_skins::mini_window_style(&palette);
+        draw_window(context, &style, view);
     }
 
-    void draw_main_window(ui::DrawContext& context, PanelLook, ui::Rect view)
+    void draw_main_window(ui::DrawContext* context, PanelLook, ui::Rect view)
     {
-        const ui::Palette palette_4;
-        draw_window(context, ui::game_skins::window_style(&palette_4), view);
+        const ui::Palette palette;
+        const auto style = ui::game_skins::window_style(&palette);
+        draw_window(context, &style, view);
     }
 
     // The window's body alone, without its frame, so its fine lines are not lost in the frame's score.
-    void draw_window_background(ui::DrawContext& context, PanelLook, ui::Rect view)
+    void draw_window_background(ui::DrawContext* context, PanelLook, ui::Rect view)
     {
-        const ui::Palette palette_5;
-        ui::widgets::WindowStyle style = ui::game_skins::window_style(&palette_5);
+        const ui::Palette palette;
+        ui::widgets::WindowStyle style = ui::game_skins::window_style(&palette);
         style.frame.clear();
         style.frame_unfocused.clear();
-        draw_window(context, style, view);
+        draw_window(context, &style, view);
     }
 
     // The front screen's backdrop at its design size, from the three pictures it is drawn with.
-    void draw_front_backdrop(ui::DrawContext& context, PanelLook, ui::Rect)
+    void draw_front_backdrop(ui::DrawContext* context, PanelLook, ui::Rect)
     {
         namespace fs = ui::screens::front::front_screen;
         draw_skin_at(context, fs::kBandTopSkin, { fs::kBandTop });
@@ -268,7 +270,7 @@ namespace
 
     // A label's band as the menu draws it: the half disc behind the button, then the pointed end stretched to
     // a few shapes, and at its own size.
-    void draw_label_band(ui::DrawContext& context, PanelLook, ui::Rect)
+    void draw_label_band(ui::DrawContext* context, PanelLook, ui::Rect)
     {
         namespace fs = ui::screens::front::front_screen;
         draw_skin_at(context, fs::kPatchSkin, { { 8, 8, 103, 105 } });
@@ -317,17 +319,17 @@ namespace
         return p[0] == kBackground.r && p[1] == kBackground.g && p[2] == kBackground.b;
     }
 
-    Comparison compare(const ovl::texture::RgbaImage& a, const ovl::texture::RgbaImage& b)
+    Comparison compare(const ovl::texture::RgbaImage* a, const ovl::texture::RgbaImage* b)
     {
-        Comparison result { .score = { }, .diff = ui::blank_picture(a.width, a.height, ui::hex("#000000")) };
+        Comparison result { .score = { }, .diff = ui::blank_picture(a->width, a->height, ui::hex("#000000")) };
         Score& score = result.score;
         ovl::texture::RgbaImage& diff = result.diff;
         f64 total = 0;
         usize far = 0;
-        for (usize i = 0; i < a.pixels.size(); i += 4)
+        for (usize i = 0; i < a->pixels.size(); i += 4)
         {
-            const u8* pa = &a.pixels[i];
-            const u8* pb = &b.pixels[i];
+            const u8* pa = &a->pixels[i];
+            const u8* pb = &b->pixels[i];
             if (is_background(pa) && is_background(pb))
                 continue;
             i32 sum = 0;
@@ -353,30 +355,30 @@ namespace
         return result;
     }
 
-    ovl::texture::RgbaImage render(const PanelCase& panel, PanelLook look, const Assets& assets, f32 scale)
+    ovl::texture::RgbaImage render(const PanelCase* panel, PanelLook look, const Assets* assets, f32 scale)
     {
         // The coded look draws this panel's skins in code, whatever the game's look has them on.
-        ui::skin::SkinLibrary skins = assets.skins;
+        ui::skin::SkinLibrary skins = assets->skins;
         if (look == PanelLook::Coded)
         {
             for (ui::game_skins::CodedSkin& coded : ui::game_skins::coded_skins(&ui::kGamePalette))
             {
-                if (coded.panel == panel.name)
+                if (coded.panel == panel->name)
                     skins.set_coded(coded.skin, std::move(coded.frame));
             }
         }
         ui::DrawList list;
         list.set_scale(scale);
-        ui::DrawContext context { list, skins, assets.fonts };
-        panel.draw(context, look, { 0, 0, panel.width, panel.height });
-        auto picture = ui::blank_picture(static_cast<u32>(std::lround(panel.width * scale)), static_cast<u32>(std::lround(panel.height * scale)), kBackground);
-        ui::paint_draw_list(&list, &assets.textures, &picture);
+        ui::DrawContext context { list, skins, assets->fonts };
+        panel->draw(&context, look, { 0, 0, panel->width, panel->height });
+        auto picture = ui::blank_picture(static_cast<u32>(std::lround(panel->width * scale)), static_cast<u32>(std::lround(panel->height * scale)), kBackground);
+        ui::paint_draw_list(&list, &assets->textures, &picture);
         return picture;
     }
 
-    std::expected<Assets, std::string> load_assets(const config::game::GameInstall& install)
+    std::expected<Assets, std::string> load_assets(const config::game::GameInstall* install)
     {
-        const auto path = install.find(ui::game_skins::kMainOverlay);
+        const auto path = install->find(ui::game_skins::kMainOverlay);
         if (!path)
             return std::unexpected(std::format("{} not found", ui::game_skins::kMainOverlay));
         auto set = ui::skin::load_skin_set(&*path, ui::game_skins::kWholeTextures);
@@ -483,7 +485,7 @@ int main(int argc, char** argv)
         out.error("{}", config::game::describe(&install.error()));
         return 2;
     }
-    const auto assets = load_assets(*install);
+    const auto assets = load_assets(&*install);
     if (!assets)
     {
         out.error("skins: {}", assets.error());
@@ -503,9 +505,9 @@ int main(int argc, char** argv)
     {
         if (!wanted.empty() && !std::ranges::contains(wanted, panel.name))
             continue;
-        const ovl::texture::RgbaImage texture = render(panel, PanelLook::Texture, *assets, scale);
-        const ovl::texture::RgbaImage coded = render(panel, PanelLook::Coded, *assets, scale);
-        const Comparison comparison = compare(texture, coded);
+        const ovl::texture::RgbaImage texture = render(&panel, PanelLook::Texture, &*assets, scale);
+        const ovl::texture::RgbaImage coded = render(&panel, PanelLook::Coded, &*assets, scale);
+        const Comparison comparison = compare(&texture, &coded);
         const Score& score = comparison.score;
         for (const auto& [suffix, picture] : { std::pair { "texture", &texture }, { "coded", &coded }, { "diff", &comparison.diff } })
         {

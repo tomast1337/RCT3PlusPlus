@@ -473,6 +473,30 @@ namespace rct3::ui::screens::info
                 if (!f->single_car)
                     number(AttractionControl::Cars, "AttractionVehicleDialogLabelNumCars", cars, f->trains ? f->trains->fewest_cars : cars, f->trains ? f->trains->most_cars : cars);
                 number(AttractionControl::Trains, f->single_car ? "AttractionVehicleDialogLabelNumberOfCars" : "AttractionVehicleDialogLabelNumTrains", trains, f->trains ? 1 : trains, f->trains ? f->trains->most_trains : trains);
+            }
+            // The colours: the attraction's pots, or a tracked ride's row of the track's, its tunnel lights', the car
+            // button and its cars', as the game lays them out.
+            const usize first_colour = page->controls.size();
+            paints(page, f, strings);
+            if (ride.kind != save::model::RideKind::Tracked)
+                return;
+            if (page->controls.size() > first_colour)
+                page->controls.back().help = text(strings, "AttractionVehicleDialogHelpPaintTrack");
+            const auto pots = [&](AttractionControl id, std::string_view help, std::vector<usize> colours) {
+                InfoControl c;
+                c.id = control_id(id);
+                c.name = help;
+                c.kind = InfoControlKind::Paint;
+                c.help = text(strings, help);
+                c.paints = std::move(colours);
+                page->controls.push_back(std::move(c));
+            };
+            // shortcut: the colour is kept, but no lights are drawn in tunnels yet; light them with this colour when
+            // tunnels get lights.
+            if (ride.track)
+                pots(AttractionControl::TunnelLights, "AttractionVehicleDialogHelpLightTunnels", { static_cast<usize>(ride.track->tunnel_light) });
+            if (!ride.trains.empty())
+            {
                 InfoControl kind;
                 kind.id = control_id(AttractionControl::CarKind);
                 kind.name = "Ride_Coaster";
@@ -481,13 +505,13 @@ namespace rct3::ui::screens::info
                 kind.help = text(strings, "AttractionVehicleDialogChangeCarType");
                 kind.enabled = f->other_cars;
                 page->controls.push_back(std::move(kind));
+                pots(AttractionControl::CarColours, "AttractionVehicleDialogHelpPaintCars", { ride.car_colours.begin(), ride.car_colours.end() });
             }
-            paints(page, f, strings);
-            if (page->controls.size() > 1 && page->controls.back().kind == InfoControlKind::Paint && page->controls[page->controls.size() - 2].kind == InfoControlKind::Button)
+            // One row of buttons, each told apart by its help.
+            for (usize i = first_colour; i < page->controls.size(); ++i)
             {
-                // The pots go beside the car button, as one row of buttons.
-                page->controls.back().beside = true;
-                page->controls.back().label.clear();
+                page->controls[i].beside = i > first_colour;
+                page->controls[i].label.clear();
             }
         }
 

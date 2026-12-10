@@ -20,12 +20,21 @@ namespace rct3::simulation::actions
         i32 colour = 0;
     };
 
-    /// Paints colour slot `slot` of every object of the ride or stall saved under `attraction`.
+    /// The part of an attraction a paint goes on.
+    enum class AttractionPart : u8
+    {
+        Objects,      ///< Every placed object of the ride or stall: its building or track, entrance and exit
+        Cars,         ///< A tracked ride's cars
+        TunnelLights, ///< The lights in a tracked ride's tunnels, of one colour, `slot` 0
+    };
+
+    /// Paints colour slot `slot` of `part` of the ride or stall saved under `attraction`.
     struct PaintAttraction
     {
         save::model::ObjectId attraction = 0;
         usize slot = 0;
         i32 colour = 0;
+        AttractionPart part = AttractionPart::Objects;
     };
 
     /// Gives a ride the fence item `symbol` (none when empty) in `colours`, which stand round it and rail its queues.

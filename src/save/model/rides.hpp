@@ -349,6 +349,7 @@ namespace rct3::save::model
         u8 facing = 0;
         bool prototype = false;
         RideColours colours { };
+        u8 tunnel_light = 0; ///< The colour slot index of the lights in its tunnels; 0 in files without one
         std::vector<TrackSegment> segments { };
         std::vector<TrackPiece> pieces { }; ///< All pieces in travel order
         /// True when the whole chain closes on itself (last piece links to the first and back) or when every

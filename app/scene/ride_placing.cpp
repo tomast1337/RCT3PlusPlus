@@ -880,6 +880,23 @@ namespace rct3::scene
         for (const u64 id : changed.painted_objects)
             if (const auto o = std::ranges::find(scene->objects, id, &save::model::PlacedObject::id); o != scene->objects.end())
                 park::change_object(device, scene, save::model::PlacedObjectIndex { static_cast<usize>(o - scene->objects.begin()) }, [](save::model::PlacedObject&) { });
+        // Repainted cars are drawn again where they stand; their trains run on.
+        if (!changed.painted_cars.empty())
+        {
+            for (usize i = 0; i < scene->cars.size(); ++i)
+                if (const save::model::Ride& ride = scene->rides.rides[scene->car_spots[i].ride.value]; std::ranges::contains(changed.painted_cars, ride.base.id))
+                    scene->cars[i].colours = { ride.car_colours[0], ride.car_colours[1], ride.car_colours[2] };
+            scene->car_meshes = rct3::park::moving_meshes(scene->cars, &scene->models, &scene->grid);
+            rct3::park::move_meshes(&scene->car_meshes, scene->car_mesh_places);
+            add_textures(device, scene, scene->car_meshes.mesh.batches);
+            for (park::ParkScene::BonedCar& boned : scene->boned_cars)
+                if (const auto model = scene->models.find(rct3::park::object::model_ref(&scene->cars[boned.car])); model != scene->models.end())
+                {
+                    boned.mesh = rct3::park::boned_meshes(&scene->cars[boned.car], &model->second, &scene->grid).meshes;
+                    add_textures(device, scene, boned.mesh.mesh.batches);
+                }
+            changed.painted_cars.clear();
+        }
         // New doors are placed again, and the fence round them, painted as it is.
         for (const save::model::ObjectId id : changed.redoored_rides)
             if (const auto ride = simulation::actions::ride_of(&scene->rides, id))

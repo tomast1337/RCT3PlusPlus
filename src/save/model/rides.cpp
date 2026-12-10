@@ -217,6 +217,7 @@ namespace rct3::save::model
             constexpr std::string_view kTrackRide = "TrackedRideInstance";
             constexpr std::string_view kPrototype = "Prototype";
             constexpr std::string_view kTrackColours = "TrackFlexiColours";
+            constexpr std::string_view kTunnelLight = "TunnelLightColour";
             constexpr std::string_view kNextSegment = "NextSegment";
             constexpr std::string_view kFirstPiece = "FirstPiece";
             constexpr std::string_view kLastPiece = "LastPiece";
@@ -1002,6 +1003,7 @@ namespace rct3::save::model
                     .facing = static_cast<u8>(f[id::kDirection].integer()),
                     .prototype = f[id::kPrototype].boolean(),
                     .colours = colours_of(f[id::kTrackColours]),
+                    .tunnel_light = static_cast<u8>(f[id::kTunnelLight].integer()),
                 };
 
                 const ObjectId last_segment = f[id::kLastSegment].ref();

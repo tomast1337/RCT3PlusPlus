@@ -870,6 +870,11 @@ namespace rct3::scene::park
             if (const save::model::AttractionCommon* common = ride != nullptr ? &ride->base : stall != nullptr ? &stall->base : nullptr)
                 simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PaintAttraction { .attraction = common->id, .slot = painted->second[change->pot], .colour = change->value });
         }
+        else if ((change->id == ui::screens::info::control_id(CarColours) || change->id == ui::screens::info::control_id(TunnelLights)) && ride != nullptr)
+        {
+            using enum simulation::actions::AttractionPart;
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PaintAttraction { .attraction = ride->base.id, .slot = change->pot, .colour = change->value, .part = change->id == ui::screens::info::control_id(CarColours) ? Cars : TunnelLights });
+        }
         else if (change->id == ui::screens::info::control_id(Name))
         {
             if (const save::model::AttractionCommon* common = ride != nullptr ? &ride->base : stall != nullptr ? &stall->base : nullptr)

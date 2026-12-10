@@ -263,8 +263,35 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
     CHECK(trains->label == u"Trains");
     CHECK(trains->value == 3);
     CHECK_FALSE(trains->enabled);
-    CHECK(vehicles.controls.back().id == control_id(AttractionControl::CarKind));
-    CHECK_FALSE(vehicles.controls.back().enabled);
+    const auto car_kind = std::ranges::find(vehicles.controls, control_id(AttractionControl::CarKind), &InfoControl::id);
+    REQUIRE(car_kind != vehicles.controls.end());
+    CHECK_FALSE(car_kind->enabled);
+    // Its cars' pots beside the car button, one a slot.
+    REQUIRE(car_kind + 1 != vehicles.controls.end());
+    CHECK(car_kind[1].id == control_id(AttractionControl::CarColours));
+    CHECK(car_kind[1].paints.size() == 3);
+    CHECK(car_kind[1].beside);
+    // With its track, the track's pots first, then its tunnel lights' one, the car button and the cars', in one row.
+    {
+        StringTable painted = s;
+        painted.add("AttractionVehicleDialogHelpPaintTrack", u"Track");
+        save::model::Ride tracked = ride;
+        tracked.track.emplace();
+        tracked.track->tunnel_light = 6;
+        tracked.car_colours = { 1, 2, 3 };
+        AttractionFacts with_track { &tracked.base, &tracked, nullptr };
+        with_track.colours = { 4, 5, 6 };
+        const InfoPage page = attraction_page(AttractionTab::Vehicles, &with_track, &painted, &info_units);
+        const auto first = std::ranges::find(page.controls, control_id(AttractionControl::Colours), &InfoControl::id);
+        REQUIRE(std::distance(first, page.controls.end()) == 4);
+        CHECK(first->help == u"Track");
+        CHECK_FALSE(first->beside);
+        CHECK(first[1].id == control_id(AttractionControl::TunnelLights));
+        CHECK(first[1].paints == std::vector<usize> { 6 });
+        CHECK(first[2].id == control_id(AttractionControl::CarKind));
+        CHECK(first[3].paints == std::vector<usize> { 1, 2, 3 });
+        CHECK(std::ranges::all_of(first + 1, page.controls.end(), &InfoControl::beside));
+    }
     CHECK(std::ranges::contains(vehicles.controls, control_id(AttractionControl::Cars), &InfoControl::id));
     // A kind of single cars has no cars to a train: its trains are counted as cars.
     {

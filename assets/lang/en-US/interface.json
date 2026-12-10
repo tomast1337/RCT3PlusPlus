@@ -248,6 +248,7 @@
     "CandyFlossStallDescription": "A stall selling candy floss.",
     "CandyFlossStallName": "Cotton Candy",
     "CannotEditTrackedRideWhileOpen": "%RIDENAME% cannot be changed while it is open.",
+    "CannotMakeChangeWhileAttractionOpen": "%NAME% cannot be changed while it is open.",
     "CannotOpenExitBeforeEntrance": "The exit of %RIDENAME% comes before its entrance. Put the exit after the entrance, or close the track into a loop.",
     "CannotOpenOrTestInsufficientPieces": "%RIDENAME% is not long enough. Edit the track and add more pieces.",
     "CannotOpenOrTestNoReverseCableLiftHill": "%RIDENAME% needs a reverse cable lift before it can open or be tested.",

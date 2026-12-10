@@ -2,6 +2,7 @@
 #include "ui/screens/info/attraction.hpp"
 
 #include "core/types.hpp"
+#include "simulation/import_park.hpp"
 #include "simulation/park/finance.hpp"
 #include "simulation/tuning.hpp"
 #include "strings/ascii.hpp"
@@ -557,7 +558,7 @@ namespace rct3::ui::screens::info
             page->controls.push_back(std::move(del));
         }
 
-        void mode(InfoPage* page, const save::model::Ride* ride, bool low_friction, const StringTable* strings, const InfoUnits* units)
+        void mode(InfoPage* page, const save::model::Ride* ride, const AttractionFacts* f, const StringTable* strings, const InfoUnits* units)
         {
             const auto m = static_cast<usize>(ride->mode);
             if (ride->kind != save::model::RideKind::Tracked)
@@ -585,11 +586,19 @@ namespace rct3::ui::screens::info
             list.id = control_id(AttractionControl::Mode);
             list.name = "RideOpModeDialog_Mode";
             list.kind = InfoControlKind::Choice;
-            // shortcut: the modes a ride's track allows are not read, so the list holds its own mode only and is
-            // greyed; offer the others once the track kinds' modes are read.
-            if (m < kModeNames.size())
-                list.items.push_back(text(strings, kModeNames[m]));
-            list.enabled = false;
+            // The modes its kind allows, changed only while it is not open, as in the game. A mode the park does not
+            // run yet says so.
+            const std::vector<save::model::OperatingMode> offers = mode_offers(f->modes, ride->mode);
+            for (const save::model::OperatingMode offer : offers)
+            {
+                const std::u16string name = text(strings, kModeNames[static_cast<usize>(offer)]);
+                list.items.push_back(simulation::runs_mode(offer) ? name : filled(text(strings, "Rct3pp_ModeNotRun"), u"%MODE%", name));
+            }
+            const auto picked = std::ranges::find(offers, ride->mode);
+            list.value = picked == offers.end() ? -1 : static_cast<i32>(picked - offers.begin());
+            list.enabled = offers.size() > 1 && ride->base.state != save::model::AttractionState::Open;
+            if (offers.size() > 1 && !list.enabled)
+                list.help = filled(text(strings, "CannotMakeChangeWhileAttractionOpen"), u"%NAME%", attraction_name(&ride->base, strings));
             page->controls.push_back(std::move(list));
             const auto left_tick = [&](AttractionControl id, std::string_view key, bool on, std::string_view help = { }) {
                 InfoControl c = tick(id, key, text(strings, key), on);
@@ -640,7 +649,7 @@ namespace rct3::ui::screens::info
             page->controls.push_back(std::move(wait));
             wait_controls(page, AttractionControl::MinWaitOn, AttractionControl::MinWait, "RideOpModeDialog_MinWaitTime", strings, o.min_wait);
             wait_controls(page, AttractionControl::MaxWaitOn, AttractionControl::MaxWait, "RideOpModeDialog_MaxWaitTime", strings, o.max_wait);
-            for (const auto& [id, key, on, help] : { std::tuple { AttractionControl::LeaveOnArrival, "RideOpModeDialog_LeaveIfAnotherArrives", o.leave_if_other_train_enters_station, "RideOpModeDialog_LeaveIfAnotherArrives_Tooltip" }, std::tuple { AttractionControl::LowFriction, "RideOpModeDialog_LowFriction", low_friction, "RideOpModeDialog_LowFriction_TT" } })
+            for (const auto& [id, key, on, help] : { std::tuple { AttractionControl::LeaveOnArrival, "RideOpModeDialog_LeaveIfAnotherArrives", o.leave_if_other_train_enters_station, "RideOpModeDialog_LeaveIfAnotherArrives_Tooltip" }, std::tuple { AttractionControl::LowFriction, "RideOpModeDialog_LowFriction", f->low_friction, "RideOpModeDialog_LowFriction_TT" } })
             {
                 InfoControl c = tick(id, key, text(strings, key), on);
                 c.help = text(strings, help);
@@ -1005,6 +1014,15 @@ namespace rct3::ui::screens::info
         return offers;
     }
 
+    std::vector<save::model::OperatingMode> mode_offers(u32 modes, save::model::OperatingMode now)
+    {
+        std::vector<save::model::OperatingMode> offers;
+        for (u32 m = 0; m < kModeNames.size(); ++m)
+            if ((modes >> m & 1) != 0 || m == static_cast<u32>(now))
+                offers.push_back(static_cast<save::model::OperatingMode>(m));
+        return offers;
+    }
+
     std::optional<f32> graph_marker(const save::model::Ride* ride, std::optional<usize> lap_to_go)
     {
         // The last lap's graph ends where the lap does, and keeps only the end of a long one.
@@ -1137,7 +1155,7 @@ namespace rct3::ui::screens::info
                 if (f->show)
                     show(&page, f->show, section, strings);
                 else if (f->ride)
-                    mode(&page, f->ride, f->low_friction, strings, units);
+                    mode(&page, f->ride, f, strings, units);
                 break;
             case AttractionTab::Graphs:
                 if (f->ride)

@@ -196,6 +196,8 @@ namespace rct3::ui::screens::info
         bool other_cars = false;
         /// Of a tracked ride, whether its track is greased.
         bool low_friction = false;
+        /// Of a tracked ride, the operating modes its kind lets the player pick, as park::track::TrackRules::modes.
+        u32 modes = 0;
         /// Which of the graph's series show, a bit each: speed, altitude, vertical and lateral forces.
         u8 graph_series = kSpeedOnly;
         /// Of a running ride, how many graph samples its first train is from the end of its lap.
@@ -289,6 +291,10 @@ namespace rct3::ui::screens::info
     /// The tricks the player may put in `show`, by place in its tricks: not the first, which the performers do
     /// between shows, nor hidden ones, nor ones not yet offered or researched.
     [[nodiscard]] std::vector<u32> show_offers(const save::model::RideShow* show);
+
+    /// The operating modes the mode page lists for a ride of a kind that allows `modes` (a bit each), lowest first:
+    /// those, and the ride's own mode `now` among them when its kind does not allow it.
+    [[nodiscard]] std::vector<save::model::OperatingMode> mode_offers(u32 modes, save::model::OperatingMode now);
 
     /// The id of `control` on a page, and of the control for item `item` in a family.
     [[nodiscard]] constexpr i32 control_id(AttractionControl control, usize item = 0)

@@ -288,6 +288,7 @@ namespace rct3::scene::park
                 const rct3::park::track::TrackRules no_rules;
                 const rct3::park::track::TrackRules& kind_rules = ref.index < scene->track_rules.size() ? scene->track_rules[ref.index] : no_rules;
                 f.pool_ride = kind_rules.pool_ride;
+                f.modes = kind_rules.modes;
                 f.rated_without_lap = rct3::park::track::rated_without_lap(&kind_rules, f.ride->mode);
                 // Its trains can change while it is not open, as in the game, and while none of them has riders
                 // aboard (the SetTrains action).
@@ -960,6 +961,14 @@ namespace rct3::scene::park
             set_ride(simulation::actions::RideSetting::MaxWait, change->value);
         else if (change->id == ui::screens::info::control_id(WaitFor))
             set_ride(simulation::actions::RideSetting::WaitForLoad, change->value);
+        else if (change->id == ui::screens::info::control_id(Mode))
+        {
+            // The page lists other rows for the new mode, such as its launch speed.
+            const std::vector<save::model::OperatingMode> offers = ui::screens::info::mode_offers(ref.index < scene->track_rules.size() ? scene->track_rules[ref.index].modes : 0, ride->mode);
+            if (change->value >= 0 && std::cmp_less(change->value, offers.size()))
+                set_ride(simulation::actions::RideSetting::Mode, static_cast<i32>(offers[static_cast<usize>(change->value)]));
+            scene->info_after_actions = true;
+        }
         else if ((change->id == ui::screens::info::control_id(Trains) || change->id == ui::screens::info::control_id(Cars)) && scene->train_limits.contains(ref.ride()) && ride->base.state != save::model::AttractionState::Open && assets->install)
         {
             const bool trains = change->id == ui::screens::info::control_id(Trains);

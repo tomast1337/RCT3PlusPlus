@@ -1041,6 +1041,12 @@ namespace rct3::simulation
         return ride->options.launch_speed.value;
     }
 
+    bool runs_mode(save::model::OperatingMode mode)
+    {
+        using enum save::model::OperatingMode;
+        return mode != Shuttle && mode != UpAndDown && mode != MiniGolf;
+    }
+
     std::optional<Coaster> coaster_of(const rct3::park::track::TrackCourse* course, const save::model::Ride* ride)
     {
         if (!std::ranges::contains(course->kinds, rct3::park::track::CourseKind::Station))

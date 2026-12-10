@@ -76,7 +76,10 @@ namespace rct3::park::track
         const auto& slots = ride->track_sections;
         rules.builds_back = !slots[0].empty() && !slots[1].empty() && slots[2].empty() && slots[3].empty();
         if (ride->operating)
+        {
             rules.height_rate = units::Money { ride->operating->height_cost };
+            rules.modes = ride->operating->allowed_modes;
+        }
         if (ride->operating && ride->operating->station_speed > 0)
             rules.station_speed = units::Pace { ride->operating->station_speed };
         if (ride->operating)

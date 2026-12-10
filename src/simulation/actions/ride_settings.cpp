@@ -18,6 +18,19 @@ namespace rct3::simulation::actions
         const bool wait = action->setting == RideSetting::MinWait || action->setting == RideSetting::MaxWait;
         if (!action->value && !wait)
             return std::unexpected(Refusal::NothingToDo);
+        if (action->setting == RideSetting::Mode)
+        {
+            // Its trains run in the new mode once it is tested or opened again, so not while it is open, as in the game.
+            const auto found = ride_of(&world->rides, action->ride);
+            const save::model::Ride& ride = *found;
+            if (ride.kind != save::model::RideKind::Tracked || *action->value < 0 || *action->value > static_cast<i32>(save::model::OperatingMode::LazyRiver))
+                return std::unexpected(Refusal::Missing);
+            // Only a mode its kind allows, where its kind's are known.
+            const auto index = static_cast<usize>(&ride - world->rides.rides.data());
+            const u32 modes = index < world->track_rules.size() ? world->track_rules[index].modes : 0;
+            if (ride.base.state == save::model::AttractionState::Open || (modes != 0 && (modes >> *action->value & 1) == 0))
+                return std::unexpected(Refusal::Forbidden);
+        }
         return Checked { };
     }
 
@@ -81,6 +94,9 @@ namespace rct3::simulation::actions
                 break;
             case RideSetting::LeaveOnArrival:
                 ride.options.leave_if_other_train_enters_station = value != 0;
+                break;
+            case RideSetting::Mode:
+                ride.mode = static_cast<save::model::OperatingMode>(value);
                 break;
         }
         // The running ride leaves as its settings now say.

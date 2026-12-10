@@ -74,6 +74,9 @@ namespace rct3::park::track
         std::optional<u32> min_pieces;
         bool circuit_only = false;
         std::optional<u32> most_trains; ///< Most trains it may run at once; none when its file sets no limit
+        /// The operating modes the player may pick for it, bit (1 << mode) each, numbered as the save's; none when
+        /// its file gives none.
+        u32 modes = 0;
         /// Entrances and exits it needs: 0 one per station, 1 any number, 2 exactly one (placing another
         /// moves it), 3 at least one, 4 none.
         u32 entrances = 3;

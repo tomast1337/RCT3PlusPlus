@@ -24,6 +24,7 @@ namespace rct3::simulation::actions
         BlockSections,  ///< Nought or one
         SyncStations,   ///< Nought or one
         LeaveOnArrival, ///< Nought or one: a train leaves when another comes into the station
+        Mode,           ///< A tracked ride's operating mode, numbered as the save's; only while it is not open
     };
 
     /// Sets one of a ride's settings.

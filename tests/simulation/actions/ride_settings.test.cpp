@@ -137,6 +137,26 @@ TEST_CASE("a ride's waits turn off and on again")
     CHECK_FALSE(p.rides.rides.front().options.min_wait);
 }
 
+TEST_CASE("a tracked ride's operating mode changes to one its kind allows, and only while it is not open")
+{
+    using enum save::model::OperatingMode;
+    Park p;
+    save::model::Ride& ride = p.rides.rides.front();
+    ride.kind = save::model::RideKind::Tracked;
+    p.track_rules.push_back({ .modes = 1u << std::to_underlying(ContinuousCircuit) | 1u << std::to_underlying(PoweredLaunch) });
+    const Action launch { ChangeRide { .ride = kRideId, .setting = RideSetting::Mode, .value = std::to_underlying(PoweredLaunch) } };
+    REQUIRE(simulation::actions::apply(&p.world, &launch));
+    CHECK(ride.mode == PoweredLaunch);
+    const Action shuttle { ChangeRide { .ride = kRideId, .setting = RideSetting::Mode, .value = std::to_underlying(Shuttle) } };
+    CHECK(simulation::actions::apply(&p.world, &shuttle).error() == Refusal::Forbidden);
+    const Action no_mode { ChangeRide { .ride = kRideId, .setting = RideSetting::Mode, .value = 16 } };
+    CHECK(simulation::actions::apply(&p.world, &no_mode).error() == Refusal::Missing);
+    ride.base.state = save::model::AttractionState::Open;
+    const Action circuit { ChangeRide { .ride = kRideId, .setting = RideSetting::Mode, .value = std::to_underlying(ContinuousCircuit) } };
+    CHECK(simulation::actions::apply(&p.world, &circuit).error() == Refusal::Forbidden);
+    CHECK(ride.mode == PoweredLaunch);
+}
+
 TEST_CASE("a ride setting or name refused changes nothing")
 {
     Park p;

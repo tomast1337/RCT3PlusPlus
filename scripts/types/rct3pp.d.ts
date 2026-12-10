@@ -811,6 +811,8 @@ declare namespace build {
               cost: Money;
               clashes: boolean;
               unowned: boolean;
+              /** The ghost stands higher over the ground than the ride's kind lets its track stand. */
+              tooHigh: boolean;
               refusal:
                   | ""
                   | "PlaceObject_NotOwned"

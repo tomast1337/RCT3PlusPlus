@@ -52,6 +52,9 @@ namespace rct3::simulation
             case NameCheat::BigBlasts:
                 on.big_blasts = true;
                 return 0;
+            case NameCheat::AnyHeight:
+                on.any_height = true;
+                return 0;
             case NameCheat::Hurry:
                 on.hurry = kHurry;
                 return 0;
@@ -88,6 +91,8 @@ namespace rct3::simulation
                 return "Rct3pp_Cheat_RideAllTracked";
             case NameCheat::BigBlasts:
                 return "Rct3pp_Cheat_BigBlasts";
+            case NameCheat::AnyHeight:
+                return "Rct3pp_Cheat_AnyHeight";
             case NameCheat::NotYet:
                 return "Rct3pp_Cheat_NotYet";
             case NameCheat::Money:

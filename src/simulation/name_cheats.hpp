@@ -34,6 +34,7 @@ namespace rct3::simulation
         RideAllFlat,    ///< Guests try any ride off track, however wild or tame for them
         RideAllTracked, ///< And any ride on track
         BigBlasts,      ///< Crashed trains blow up far wider and harder
+        AnyHeight,      ///< Track may stand at any height over the ground
         Hurry,          ///< Guests go about at a run for a while
         Nervous,        ///< Guests keep looking round behind them for a while
         Photos,         ///< Guests keep stopping to take photos for a while
@@ -63,11 +64,11 @@ namespace rct3::simulation
         NameCheatKey { "CheatPeepName_Photostory", NameCheat::Photos },
         NameCheatKey { "CheatPeepName_Mouse", NameCheat::Stare },
         NameCheatKey { "CheatPeepName_AllGroupsIndividuals", NameCheat::Nothing },
-        NameCheatKey { "CheatPeepName_CoasterHeights", NameCheat::NotYet }, ///< Lifts the track height limit; rct3++ has none yet
-        NameCheatKey { "CheatPeepName_Fawkes", NameCheat::NotYet },         ///< Unlocks the firework display designer
-        NameCheatKey { "CheatPeepName_Moss", NameCheat::NotYet },           ///< A buggy the player drives
-        NameCheatKey { "CheatPeepName_Lean", NameCheat::NotYet },           ///< Opens the flying camera editor
-        NameCheatKey { "CheatPeepName_FunnyDarts", NameCheat::NotYet },     ///< Safari darts drawn as a dinosaur
+        NameCheatKey { "CheatPeepName_CoasterHeights", NameCheat::AnyHeight },
+        NameCheatKey { "CheatPeepName_Fawkes", NameCheat::NotYet },     ///< Unlocks the firework display designer
+        NameCheatKey { "CheatPeepName_Moss", NameCheat::NotYet },       ///< A buggy the player drives
+        NameCheatKey { "CheatPeepName_Lean", NameCheat::NotYet },       ///< Opens the flying camera editor
+        NameCheatKey { "CheatPeepName_FunnyDarts", NameCheat::NotYet }, ///< Safari darts drawn as a dinosaur
     };
 
     /// Whether the player may use cheats, as their options say.
@@ -98,6 +99,7 @@ namespace rct3::simulation
         bool ride_all_flat = false;
         bool ride_all_tracked = false;
         bool big_blasts = false;
+        bool any_height = false;
         units::Seconds hurry { };   ///< Left of guests' hurry
         units::Seconds nervous { }; ///< Left of guests looking round behind them
         units::Seconds photos { };  ///< Left of guests taking photos

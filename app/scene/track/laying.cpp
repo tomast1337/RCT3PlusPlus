@@ -343,6 +343,13 @@ namespace rct3::scene::track
             return rct3::park::ground::cuts_refused(cuts, &scene->grid, &holds, scene->footpaths.water.bodies);
         }
 
+        /// Whether piece `o` (its model loaded) stands higher over the ground than its ride's kind lets track stand,
+        /// unless a cheat lifts the limit.
+        bool too_high(const park::ParkScene* scene, const rct3::park::track::TrackRules* rules, const save::model::PlacedObject* o)
+        {
+            return rules->most_height && !scene->sim.cheats.any_height && rct3::park::track::over_height_limit(o, *rules->most_height, &scene->models, &scene->grid);
+        }
+
     } // namespace
 
     bool clashes(const park::ParkScene* scene, const rct3::park::path::SolidTiles* taken, const save::model::PlacedObject* o)
@@ -363,6 +370,7 @@ namespace rct3::scene::track
         b->clashes = false;
         b->unowned = false;
         b->in_ground = false;
+        b->too_high = false;
         b->ghost_doors = 0;
         b->ghost_platform.clear();
         const save::model::Ride& ride = scene->rides.rides.at(b->ride->value);
@@ -519,7 +527,8 @@ namespace rct3::scene::track
         // shortcut: the ground a ghost would cut is cut only once it is built, upgrade to show the cut under the
         // ghost if pieces into hills are hard to see.
         b->in_ground = whole && !refused && cut_refused(scene, std::span(shown).first(pieces));
-        b->clashes = !whole || refused.has_value() || b->in_ground;
+        b->too_high = std::ranges::any_of(std::span(shown).first(pieces), [&](const save::model::PlacedObject& p) { return too_high(scene, &rules, &p); });
+        b->clashes = !whole || refused.has_value() || b->in_ground || b->too_high;
         b->unowned = refused && refused->unowned;
         b->refusal = rct3::park::DesignRefusal::None;
         b->pool_openings.clear();
@@ -544,7 +553,7 @@ namespace rct3::scene::track
                     std::ranges::copy(rct3::park::piece_pool_openings(&laid[i], &piece->record), std::back_inserter(openings));
             }
             using enum rct3::park::DesignRefusal;
-            b->refusal = b->unowned ? NotOwned : whole && rct3::park::stands_too_high(lowest, grounds) ? TooHigh : !whole || refused ? Intersects : b->in_ground || (buried && !b->cut_ground) ? IntoGround : !rct3::park::meets_pools(&scene->pools, openings) ? OffPoolEdge : None;
+            b->refusal = b->unowned ? NotOwned : whole && (b->too_high || rct3::park::stands_too_high(lowest, grounds)) ? TooHigh : !whole || refused ? Intersects : b->in_ground || (buried && !b->cut_ground) ? IntoGround : !rct3::park::meets_pools(&scene->pools, openings) ? OffPoolEdge : None;
             b->in_ground = b->refusal == IntoGround;
             b->clashes = b->refusal != None;
         }
@@ -791,7 +800,7 @@ namespace rct3::scene::track
             b->completing = rct3::park::track::start_completion(c->pieces, &*b->tip, *last, &start_tip, start, &scene->grid, [scene, b, assets, c, rules, taken = taken_room(scene, b)](save::model::PlacedObject o) {
                 o.overlay = b->overlay;
                 const bool listed = std::ranges::any_of(c->pieces, [&](const rct3::park::track::PieceShape& p) { return p.record.item == o.symbol && rct3::park::track::lists_piece(&rules, p.record.name); });
-                return listed && !off_water(scene, b, assets, o) && !clashes(scene, &taken, &o);
+                return listed && !off_water(scene, b, assets, o) && !clashes(scene, &taken, &o) && !too_high(scene, &rules, &o);
             });
             return;
         }

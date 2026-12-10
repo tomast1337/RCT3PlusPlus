@@ -44,6 +44,13 @@ namespace rct3::park::track
     /// file's price.
     [[nodiscard]] units::Money raised_cost(units::Money ground_cost, units::Money height_rate, const save::model::PlacedObject* piece, const object::ObjectModels* models, const save::model::TerrainGrid* grid);
 
+    /// Whether track piece `piece` (its model loaded) stands too high for a ride whose track may stand at most
+    /// `most_height` units over the ground: some solid square's floor more than that over the highest corner of its
+    /// tile's ground. A piece that stands only on water floats there, never too high.
+    /// shortcut: over a lake the lake's floor counts, not its surface, upgrade if pieces over deep water are refused
+    /// where they should not be.
+    [[nodiscard]] bool over_height_limit(const save::model::PlacedObject* piece, u32 most_height, const object::ObjectModels* models, const save::model::TerrainGrid* grid);
+
     /// The cuts the solid squares of `items` (their models loaded) make in the ground, a tile at a time: the
     /// tiles they pass into, and when `smooth` the tiles round those sloped down to meet them.
     [[nodiscard]] ground::GroundCuts ground_cuts(std::span<const save::model::PlacedObject> items, const object::ObjectModels* models, const save::model::TerrainGrid* grid, bool smooth);

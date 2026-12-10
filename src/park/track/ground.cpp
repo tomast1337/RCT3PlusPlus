@@ -38,6 +38,18 @@ namespace rct3::park::track
         return ground_cost + units::Money { std::llround(height * static_cast<f32>(height_rate.value) / kHeightPerRate) };
     }
 
+    bool over_height_limit(const save::model::PlacedObject* piece, u32 most_height, const object::ObjectModels* models, const save::model::TerrainGrid* grid)
+    {
+        const auto model = models->find(object::model_ref(piece));
+        if (model == models->end() || model->second.water_only)
+            return false;
+        return std::ranges::any_of(path::solid_tiles(std::span(piece, 1), models, grid).tiles, [&](const auto& tile_spans) {
+            const auto& [key, spans] = tile_spans;
+            const save::model::Tile tile { static_cast<i32>(key & 0xFFFF), static_cast<i32>(key >> 16) };
+            return grid->contains(tile) && std::ranges::any_of(spans, [&](const path::SolidSpan& s) { return s.low - grid->at(tile).max_height() > static_cast<f32>(most_height); });
+        });
+    }
+
     ground::GroundCuts ground_cuts(std::span<const save::model::PlacedObject> items, const object::ObjectModels* models, const save::model::TerrainGrid* grid, bool smooth)
     {
         constexpr f32 kSlack = 0.05f; // Standing on the ground is not in it

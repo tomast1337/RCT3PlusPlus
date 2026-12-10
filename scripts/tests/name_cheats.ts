@@ -94,6 +94,7 @@ for (const [key, said] of [
     ["CheatPeepName_RideAllRides", "Rct3pp_Cheat_RideAllFlat"],
     ["CheatPeepName_RideAllCoasters", "Rct3pp_Cheat_RideAllTracked"],
     ["CheatPeepName_BigExplosion", "Rct3pp_Cheat_BigBlasts"],
+    ["CheatPeepName_CoasterHeights", "Rct3pp_Cheat_AnyHeight"],
 ] as const) {
     people.rename(guest(), name(key));
     await frames(3);

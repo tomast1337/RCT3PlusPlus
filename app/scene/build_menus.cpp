@@ -102,7 +102,7 @@ namespace rct3::scene
         }
     } // namespace
 
-    bool open_build_list(BuildMenus* menus, ui::Widget* root, ui::screens::park_view::ToolItem item, const ui::Widget* button, const ui::Widget* bar, const ui::StringTable* strings, const ui::Palette* palette, const ui::Currency* currency, std::optional<usize> marked)
+    bool open_build_list(const BuildMenus* menus, ui::Widget* root, ui::screens::park_view::ToolItem item, const ui::Widget* button, const ui::Widget* bar, const ui::StringTable* strings, const ui::Palette* palette, const ui::Currency* currency, std::optional<usize> marked)
     {
         const auto list = ui::screens::build::build_list(item);
         if (!list || !menus->items.valid())
@@ -146,7 +146,7 @@ namespace rct3::scene
         return root->find(kListName).has_value();
     }
 
-    std::optional<rct3::park::BuildItem> update_build_menus(BuildMenus* menus, ui::Widget* root, std::optional<units::Money> cash)
+    std::optional<rct3::park::BuildItem> update_build_menus(BuildMenus* menus, const ui::Widget* root, std::optional<units::Money> cash)
     {
         if (menus->asked)
         {

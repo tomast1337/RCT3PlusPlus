@@ -371,7 +371,7 @@ namespace rct3::render::vulkan
         if (config_.vsync && present_mode == VK_PRESENT_MODE_MAILBOX_KHR)
         {
             int count = 0; // c-api
-            GLFWmonitor** monitors = glfwGetMonitors(&count);
+            GLFWmonitor* const* monitors = glfwGetMonitors(&count);
             i32 fastest = 60;
             for (i32 i = 0; i < count; ++i)
                 if (const GLFWvidmode* mode = glfwGetVideoMode(monitors[i]))

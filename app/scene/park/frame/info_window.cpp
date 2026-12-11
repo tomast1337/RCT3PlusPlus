@@ -56,7 +56,7 @@
 namespace rct3::scene::park::frame
 {
 
-    void follow_info_window(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, ui::screens::info::InfoPanel* info)
+    void follow_info_window(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, ui::screens::info::InfoPanel* info)
     {
         const ui::Desktop& desktop = *scene->desktop;
         mark_train(scene, info);
@@ -342,7 +342,7 @@ namespace rct3::scene::park::frame
         }
     }
 
-    void info_window_picks(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::info::InfoPanel* info)
+    void info_window_picks(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::info::InfoPanel* info)
     {
         const auto paint = info->take_paint();
         if (paint && scene->shown_person)
@@ -415,7 +415,7 @@ namespace rct3::scene::park::frame
             // Put in the state picked, then shown again for the state tab's new look.
             const ui::screens::info::AttractionFacts f = facts(scene, *scene->shown);
             const std::vector<ui::screens::info::StateChoice> states = state_choices(scene, *scene->shown);
-            if (save::model::AttractionCommon* common = attraction_common(scene, *scene->shown); common != nullptr && choice->choice < states.size())
+            if (const save::model::AttractionCommon* common = attraction_common(scene, *scene->shown); common != nullptr && choice->choice < states.size())
             {
                 const save::model::AttractionState state = states[choice->choice].state;
                 scene->refusal.clear();
@@ -434,7 +434,7 @@ namespace rct3::scene::park::frame
         }
     }
 
-    void open_requested(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info)
+    void open_requested(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info)
     {
         if (const auto asked = std::exchange(scene->rename_requested, std::nullopt))
         {

@@ -239,7 +239,7 @@ namespace rct3::scene::park::frame
         }
 
         /// What the simulation changed into what the scene shows and the save keeps.
-        void show_simulated_state(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options)
+        void show_simulated_state(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options)
         {
             // What is broken looks it, and looks whole again once mended.
             rct3::park::object::Broken broken = scene->broken_panels;

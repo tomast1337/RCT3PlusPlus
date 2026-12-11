@@ -77,7 +77,7 @@ namespace rct3::scene::park::frame
 
     } // namespace
 
-    glm::vec3 refresh_view_and_objects(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, units::Seconds elapsed)
+    glm::vec3 refresh_view_and_objects(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, units::Seconds elapsed)
     {
         // A slide built up to a pool, or taken away, opens or closes its railing there.
         if (!scene->pools.squares.empty() && pool_openings(scene) != scene->pool_openings)
@@ -198,7 +198,7 @@ namespace rct3::scene::park::frame
         scene->light.surface_detail = scene->surface_detail;
     }
 
-    void refresh_enclosures(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets)
+    void refresh_enclosures(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets)
     {
         // The enclosures' gates swing apart from the fixed fence, by their motions ...Close and ...Open, each held at
         // its end. Those over a step in the ground stand still in their taller look.
@@ -259,7 +259,7 @@ namespace rct3::scene::park::frame
         }
     }
 
-    void update_overlays(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, units::Seconds elapsed)
+    void update_overlays(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, units::Seconds elapsed)
     {
         ui::Desktop& desktop = *scene->desktop;
         update_view_lines(device, scene);

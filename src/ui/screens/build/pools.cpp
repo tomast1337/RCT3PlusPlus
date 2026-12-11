@@ -120,7 +120,7 @@ namespace rct3::ui::screens::build
     void PoolPanel::open(std::optional<PoolPage> page)
     {
         page_ = page;
-        for (widgets::Button* b : choices_)
+        for (const widgets::Button* b : choices_)
             (void)body_->remove(b);
         choices_.clear();
         editor_page_->visible = page_ == PoolPage::Editor;

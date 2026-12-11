@@ -1177,7 +1177,7 @@ namespace rct3::scene
         }
     } // namespace
 
-    bool ride_placing_click([[maybe_unused]] render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets)
+    bool ride_placing_click([[maybe_unused]] const render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets)
     {
         // With the scatter brush on, a click puts down only what the brush scattered while it was held.
         if (scene->placing.item && scene->placing.step == RidePlacing::Step::Scenery && scene->placing.scatter != rct3::park::Scatter::Off)

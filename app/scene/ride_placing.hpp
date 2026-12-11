@@ -214,7 +214,7 @@ namespace rct3::scene
     void update_ride_placing(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets, ui::Point at, ui::Point size, ToolInput input, std::span<const ui::PlayCommand> commands);
 
     /// A click on the park while placing: places what the ghost shows. False when not placing.
-    bool ride_placing_click(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets);
+    bool ride_placing_click(const render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets);
 
     /// The arrow a stall being placed shows on the side it serves from (see park/build_arrows.hpp); empty while
     /// no stall's ghost shows.

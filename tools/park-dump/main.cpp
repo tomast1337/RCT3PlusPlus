@@ -81,6 +81,7 @@ namespace
     }
 } // namespace
 
+// NOLINTNEXTLINE(misc-const-correctness): the standard fixes main's signature
 int main(int argc, char** argv)
 {
     const logging::Config config { .memory_capacity = 0, .plain = true };

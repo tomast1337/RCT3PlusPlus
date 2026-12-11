@@ -165,7 +165,7 @@ namespace rct3::scene::park::frame
         }
     }
 
-    void use_park_tools(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const ParkInput* input, ui::PointerState pointer, bool over, units::Seconds elapsed)
+    void use_park_tools(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, const ParkInput* input, ui::PointerState pointer, bool over, units::Seconds elapsed)
     {
         ui::Desktop& desktop = *scene->desktop;
         const ui::Rect view = desktop.root().rect();
@@ -223,7 +223,7 @@ namespace rct3::scene::park::frame
         update_structure_tools(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input, input->commands);
     }
 
-    void click_park(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, ui::screens::info::InfoPanel* info)
+    void click_park(const render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, ui::screens::info::InfoPanel* info)
     {
         ui::Desktop& desktop = *scene->desktop;
         const ui::Rect view = desktop.root().rect();

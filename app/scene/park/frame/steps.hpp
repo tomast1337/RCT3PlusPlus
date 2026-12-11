@@ -74,7 +74,7 @@ namespace rct3::scene::park::frame
     [[nodiscard]] InterfacePointer update_interface(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, const ui::KeyboardState* keys, f32 scale, units::Seconds elapsed);
 
     /// While riding along: the pointer looks round from the seat, or aims and fires the DartCam.
-    void ride_along_input(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, f32 scale, bool over_interface, units::Seconds elapsed);
+    void ride_along_input(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, f32 scale, bool over_interface, units::Seconds elapsed);
 
     /// Moves the darts fired on, and puts the loose animals they strike to sleep.
     void fly_darts(ParkScene* scene, units::Seconds elapsed);
@@ -83,7 +83,7 @@ namespace rct3::scene::park::frame
     void move_view(ParkScene* scene, const ParkInput* input, bool over, const config::game::GameOptions* options, units::Seconds elapsed);
 
     /// The game's commands bound to keys: pausing and the ride camera's.
-    void play_commands(ParkScene* scene, ui::InterfaceAssets* assets, const ParkInput* input);
+    void play_commands(ParkScene* scene, const ui::InterfaceAssets* assets, const ParkInput* input);
 
     // The pointer over the park.
 
@@ -92,10 +92,10 @@ namespace rct3::scene::park::frame
 
     /// The tools out follow the pointer: a person held, path strokes, placing, the land, pool and enclosure
     /// tools, the area delete tool and the structure tools.
-    void use_park_tools(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const ParkInput* input, ui::PointerState pointer, bool over, units::Seconds elapsed);
+    void use_park_tools(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, const ParkInput* input, ui::PointerState pointer, bool over, units::Seconds elapsed);
 
     /// Left and right clicks on the park: they open windows, place, delete and draw waves.
-    void click_park(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, ui::screens::info::InfoPanel* info);
+    void click_park(const render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, ui::screens::info::InfoPanel* info);
 
     /// The track building panel follows the pointer and the keys.
     void update_track_tool(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, units::Seconds elapsed);
@@ -103,16 +103,16 @@ namespace rct3::scene::park::frame
     // The window of a ride, a stall, a person, an animal or a piece of scenery.
 
     /// The window follows what it shows, and the park's pointer closes its colours and paints a patrol area.
-    void follow_info_window(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, ui::screens::info::InfoPanel* info);
+    void follow_info_window(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, ui::PointerState pointer, bool over, ui::screens::info::InfoPanel* info);
 
     /// What the window's tabs and controls asked.
     void info_window_actions(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::info::InfoPanel* info, units::Seconds elapsed);
 
     /// The colours, tabs, sections and states picked in the window, and its closing.
-    void info_window_picks(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::info::InfoPanel* info);
+    void info_window_picks(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::info::InfoPanel* info);
 
     /// Opens the windows and the track building other parts of the scene asked for.
-    void open_requested(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info);
+    void open_requested(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info);
 
     // The simulation.
 
@@ -127,13 +127,13 @@ namespace rct3::scene::park::frame
     };
 
     /// One tick of the park: its calendar, research, ratings, goals and, while it runs, its simulation.
-    [[nodiscard]] TickNews run_park_tick(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const simulation::AnimalGround* animal_ground, const simulation::BirdGround* birds);
+    [[nodiscard]] TickNews run_park_tick(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, const simulation::AnimalGround* animal_ground, const simulation::BirdGround* birds);
 
     // The world shown.
 
     /// Pools' railings and the round view follow what changed, and the objects in view are built for the eye.
     /// Returns the eye.
-    [[nodiscard]] glm::vec3 refresh_view_and_objects(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, units::Seconds elapsed);
+    [[nodiscard]] glm::vec3 refresh_view_and_objects(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, units::Seconds elapsed);
 
     /// The scene's clocks, fireworks, particles, water and lens move on, and the graphics options are taken in.
     void advance_park_effects(render::Device* device, ParkScene* scene, const config::game::GameOptions* options, glm::vec3 viewer, units::Seconds elapsed);
@@ -145,21 +145,21 @@ namespace rct3::scene::park::frame
     void show_time_of_day(ParkScene* scene, glm::vec3 viewer);
 
     /// The enclosures' fences, gates and walkable tiles built again once stale.
-    void refresh_enclosures(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets);
+    void refresh_enclosures(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets);
 
     /// What is drawn over the park: the view lines, height and highlight labels, money floating up, and the map.
-    void update_overlays(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, units::Seconds elapsed);
+    void update_overlays(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, units::Seconds elapsed);
 
     // The screens over the park.
 
     /// What the player asked of the bar at the top: pausing, the speed, the options and the save.
-    void follow_park_bar(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::park_view::ParkBar* bar);
+    void follow_park_bar(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::park_view::ParkBar* bar);
 
     /// The bar shows the park's cash, guests, rating, date and weather.
     void show_park_bar(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::park_view::ParkBar* bar);
 
     /// The messages' drawer: new messages shown, and the one clicked looked at.
-    void follow_message_drawer(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info);
+    void follow_message_drawer(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info);
 
     /// The row of tools at the bottom and the panels it opens.
     void follow_tool_row(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info);
@@ -169,10 +169,10 @@ namespace rct3::scene::park::frame
     void share_bottom_panels(ParkScene* scene, std::optional<ui::screens::info::InfoPanel&> info);
 
     /// The staff, finance, research and park windows: what they show and what the player asked in them.
-    void follow_management_windows(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info);
+    void follow_management_windows(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info);
 
     /// The questions put to the player, answered.
-    void answer_questions(ParkScene* scene, ui::InterfaceAssets* assets);
+    void answer_questions(ParkScene* scene, const ui::InterfaceAssets* assets);
 
     /// Prizes won and challenges offered, told in a box each.
     void show_prize_boxes(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options);

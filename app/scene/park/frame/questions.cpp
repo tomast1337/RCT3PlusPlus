@@ -53,7 +53,7 @@ namespace rct3::scene::park::frame
 
     } // namespace
 
-    void answer_questions(ParkScene* scene, ui::InterfaceAssets* assets)
+    void answer_questions(ParkScene* scene, const ui::InterfaceAssets* assets)
     {
         ui::Desktop& desktop = *scene->desktop;
         if (auto guide = desktop.root().find_as<ui::screens::tutorial::TutorialGuide>(kGuideName); guide && guide->take_quit())

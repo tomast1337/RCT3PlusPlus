@@ -143,7 +143,7 @@ namespace rct3::scene::park::frame
         };
     }
 
-    void follow_management_windows(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info)
+    void follow_management_windows(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info)
     {
         ui::Desktop& desktop = *scene->desktop;
         // What the staff window shows of each worker that the save does not hold: their clothes and patrol.

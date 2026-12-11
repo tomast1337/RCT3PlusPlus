@@ -260,7 +260,7 @@ namespace rct3::ui::screens::dialogs
 
     void FileDialog::set_files(std::vector<std::u16string> files, std::vector<bool> kept)
     {
-        for (Row* row : rows_)
+        for (const Row* row : rows_)
             list_->content().remove(row);
         rows_.clear();
         files_ = std::move(files);

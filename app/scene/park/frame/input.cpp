@@ -154,7 +154,7 @@ namespace rct3::scene::park::frame
         return { .pointer = pointer, .over_interface = over_interface };
     }
 
-    void ride_along_input(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, f32 scale, bool over_interface, units::Seconds elapsed)
+    void ride_along_input(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, const ParkInput* input, f32 scale, bool over_interface, units::Seconds elapsed)
     {
         ui::Desktop& desktop = *scene->desktop;
         if (auto panel = scene->riding_along() ? desktop.root().find_as<ui::screens::park_view::RideCameraPanel>(kRideCameraName) : std::nullopt)
@@ -245,7 +245,7 @@ namespace rct3::scene::park::frame
         scene->zooming = input->zoom_in_key == input->zoom_out_key ? 0 : (input->zoom_in_key ? 1 : -1);
     }
 
-    void play_commands(ParkScene* scene, ui::InterfaceAssets* assets, const ParkInput* input)
+    void play_commands(ParkScene* scene, const ui::InterfaceAssets* assets, const ParkInput* input)
     {
         for (const ui::PlayCommand c : input->commands)
         {

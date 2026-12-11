@@ -28,6 +28,6 @@ namespace rct3::scene::park
 
     /// Closes the options window if it is open and saves the options, and frees the save window's pictures;
     /// before the park goes.
-    void close_park_windows(render::Device* device, ParkScene* park, FrontEndScene* front);
+    void close_park_windows(render::Device* device, ParkScene* park, const FrontEndScene* front);
 
 } // namespace rct3::scene::park

@@ -250,7 +250,7 @@ namespace rct3::scene::park
         return park->options != nullptr && park->options->waiting_for_keys();
     }
 
-    void close_park_windows(render::Device* device, ParkScene* park, FrontEndScene* front)
+    void close_park_windows(render::Device* device, ParkScene* park, const FrontEndScene* front)
     {
         destroy_save_browser(device, &park->saves);
         destroy_save_browser(device, &park->structures.browser);

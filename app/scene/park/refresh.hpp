@@ -82,7 +82,7 @@ namespace rct3::scene::park
     void refresh_objects(render::Device* device, ParkScene* scene, glm::vec3 eye, units::Seconds elapsed);
 
     /// Waits for the meshes being built beside the frame, dropping them.
-    void finish_builds(ParkScene* scene);
+    void finish_builds(const ParkScene* scene);
 
     f32 scale_for(const render::Device* device, const ParkScene* scene);
 

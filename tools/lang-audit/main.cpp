@@ -117,6 +117,7 @@ namespace
 
 } // namespace
 
+// NOLINTNEXTLINE(misc-const-correctness): the standard fixes main's signature
 int main(int argc, char** argv)
 {
     // 1. Read the arguments.

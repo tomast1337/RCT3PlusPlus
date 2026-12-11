@@ -41,7 +41,7 @@ namespace rct3::ui::screens::build
 
     void LandPanel::show(std::vector<LandTab> tabs, LandPick chosen, i32 size, i32 largest)
     {
-        for (widgets::Button* b : tabs_)
+        for (const widgets::Button* b : tabs_)
             (void)remove(b);
         tabs_.clear();
         data_ = std::move(tabs);
@@ -71,7 +71,7 @@ namespace rct3::ui::screens::build
     void LandPanel::open(std::optional<usize> page)
     {
         page_ = page;
-        for (widgets::Button* b : tools_)
+        for (const widgets::Button* b : tools_)
             (void)body_->remove(b);
         tools_.clear();
         if (number_)

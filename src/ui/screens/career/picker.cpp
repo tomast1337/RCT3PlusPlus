@@ -191,7 +191,7 @@ namespace rct3::ui::screens::career
 
     void CareerDialog::set_careers(std::vector<CareerRow> careers)
     {
-        for (Row* row : rows_)
+        for (const Row* row : rows_)
             list_->content().remove(row);
         rows_.clear();
         for (usize i = 0; i < careers.size(); ++i)

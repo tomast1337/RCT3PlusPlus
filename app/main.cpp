@@ -485,7 +485,7 @@ namespace
     rct3::render::ScreenView dock_developer_windows()
     {
         const ImGuiID space = ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
-        ImGuiDockNode* node = ImGui::DockBuilderGetNode(space);
+        const ImGuiDockNode* node = ImGui::DockBuilderGetNode(space);
         // Once a run, and only when imgui.ini kept no split of its own; windows the user floats later stay so.
         static bool checked = false;
         if (!std::exchange(checked, true) && node != nullptr && node->IsLeafNode())

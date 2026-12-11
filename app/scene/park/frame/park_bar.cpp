@@ -37,7 +37,7 @@ namespace rct3::scene::park::frame
 
     } // namespace
 
-    void follow_park_bar(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::park_view::ParkBar* bar)
+    void follow_park_bar(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::park_view::ParkBar* bar)
     {
         ui::Desktop& desktop = *scene->desktop;
         if (const auto asked = bar->take_speed())

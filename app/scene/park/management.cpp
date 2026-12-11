@@ -119,7 +119,7 @@ namespace rct3::scene::park
         return find_roster(desktop).has_value();
     }
 
-    ManagementAsks update_management_windows(ui::Desktop* desktop, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::screens::info::InfoUnits* units)
+    ManagementAsks update_management_windows(const ui::Desktop* desktop, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::screens::info::InfoUnits* units)
     {
         ManagementAsks asks;
         for (usize t = 0; t < ui::screens::management::kManagementTopicCount; ++t)

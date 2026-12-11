@@ -1683,7 +1683,7 @@ namespace rct3::scene::park
     }
 
     /// Waits for the meshes being built beside the frame, dropping them.
-    void finish_builds(ParkScene* scene)
+    void finish_builds(const ParkScene* scene)
     {
         if (scene->object_build.valid())
             scene->object_build.wait();

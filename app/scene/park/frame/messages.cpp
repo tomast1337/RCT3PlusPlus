@@ -60,7 +60,7 @@ namespace rct3::scene::park::frame
         return std::nullopt;
     }
 
-    void follow_message_drawer(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info)
+    void follow_message_drawer(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, std::optional<ui::screens::info::InfoPanel&> info)
     {
         ui::Desktop& desktop = *scene->desktop;
         if (auto messages = desktop.root().find_as<ui::screens::park_view::MessageDrawer>(kMessagesName))

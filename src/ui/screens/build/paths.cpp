@@ -144,7 +144,7 @@ namespace rct3::ui::screens::build
 
     void FootpathPanel::fill_styles()
     {
-        for (widgets::Button* b : styles_)
+        for (const widgets::Button* b : styles_)
             (void)body_->remove(b);
         styles_.clear();
         const bool queue = page_ == FootpathPage::Queues;

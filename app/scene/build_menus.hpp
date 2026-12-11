@@ -86,7 +86,7 @@ namespace rct3::scene
     /// Opens the list of `item` above `bar`, the tool bar, in the middle of its shown buttons, in place of any
     /// list open before, titled with the help of `button`, the menu button that asked for it, with the item
     /// numbered `marked` among the items marked (BuildPicker::show_item). False for an item that has no list.
-    bool open_build_list(BuildMenus* menus, ui::Widget* root, ui::screens::park_view::ToolItem item, const ui::Widget* button, const ui::Widget* bar, const ui::StringTable* strings, const ui::Palette* palette, const ui::Currency* currency, std::optional<usize> marked = std::nullopt);
+    bool open_build_list(const BuildMenus* menus, ui::Widget* root, ui::screens::park_view::ToolItem item, const ui::Widget* button, const ui::Widget* bar, const ui::StringTable* strings, const ui::Palette* palette, const ui::Currency* currency, std::optional<usize> marked = std::nullopt);
 
     /// Closes the open list, if one is.
     void close_build_list(ui::Widget* root);
@@ -95,6 +95,6 @@ namespace rct3::scene
 
     /// Each frame: keeps what the open list changed and shades its items dearer than `cash`; returns the item
     /// picked in it, if one was.
-    [[nodiscard]] std::optional<rct3::park::BuildItem> update_build_menus(BuildMenus* menus, ui::Widget* root, std::optional<units::Money> cash);
+    [[nodiscard]] std::optional<rct3::park::BuildItem> update_build_menus(BuildMenus* menus, const ui::Widget* root, std::optional<units::Money> cash);
 
 } // namespace rct3::scene

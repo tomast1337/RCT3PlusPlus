@@ -21,7 +21,7 @@ namespace rct3::scene
     {
 
         // The window in logical units, after choosing the scale.
-        ui::Rect begin(render::Device* device, ui::DrawList* list, std::optional<f32> chosen)
+        ui::Rect begin(const render::Device* device, ui::DrawList* list, std::optional<f32> chosen)
         {
             const render::Extent extent = device->extent();
             list->clear();

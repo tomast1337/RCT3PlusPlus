@@ -108,7 +108,7 @@ namespace rct3::render::opengl
         if (config_.vsync && wayland)
         {
             int count = 0; // c-api
-            GLFWmonitor** monitors = glfwGetMonitors(&count);
+            GLFWmonitor* const* monitors = glfwGetMonitors(&count);
             i32 fastest = 60;
             for (i32 i = 0; i < count; ++i)
                 if (const GLFWvidmode* mode = glfwGetVideoMode(monitors[i]))

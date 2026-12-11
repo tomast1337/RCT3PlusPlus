@@ -262,7 +262,7 @@ namespace rct3::render::null
     {
         assert(state_ == State::InPass);
         ImGui::Render();
-        ImDrawData* data = ImGui::GetDrawData();
+        const ImDrawData* data = ImGui::GetDrawData();
         if (data->Textures == nullptr)
             return;
         for (ImTextureData* tex : *data->Textures)

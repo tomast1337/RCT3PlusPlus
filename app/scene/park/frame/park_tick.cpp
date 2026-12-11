@@ -727,7 +727,7 @@ namespace rct3::scene::park::frame
         }
 
         /// Breakdowns and repairs told to the player, and shown on the attractions.
-        void tell_breakdowns(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options)
+        void tell_breakdowns(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options)
         {
             constexpr f32 game_seconds = simulation::kTickSeconds;
             for (const auto [e, upkeep, attraction] : scene->sim.registry.view<const simulation::Upkeep, const simulation::Attraction>().each())
@@ -837,7 +837,7 @@ namespace rct3::scene::park::frame
         return { intake, income };
     }
 
-    TickNews run_park_tick(ParkScene* scene, ui::InterfaceAssets* assets, const config::game::GameOptions* options, const simulation::AnimalGround* animal_ground, const simulation::BirdGround* birds)
+    TickNews run_park_tick(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, const simulation::AnimalGround* animal_ground, const simulation::BirdGround* birds)
     {
         constexpr f32 game_seconds = simulation::kTickSeconds;
         simulation::advance(&scene->day_clock, game_seconds);

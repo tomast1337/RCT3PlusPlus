@@ -331,7 +331,7 @@ namespace rct3::ui
         {
             focus_ = nullptr;
             focus_shown_ = false;
-            Widget* pressed_top = pointer.present ? top_level(&*root_, core::as_pointer(deepest(pointer.position))) : nullptr;
+            const Widget* pressed_top = pointer.present ? top_level(&*root_, core::as_pointer(deepest(pointer.position))) : nullptr;
             bool closed = false;
             for (const auto& top : root_->children())
             {
@@ -348,7 +348,7 @@ namespace rct3::ui
         {
             held_ = under;
             pressed_now_ = under;
-            if (Widget* window = top_level(&*root_, under); window && !window->stays_behind)
+            if (const Widget* window = top_level(&*root_, under); window && !window->stays_behind)
                 root_->raise(window);
             for (Widget* w = under; w && !focus_; w = w->parent())
             {
@@ -411,7 +411,7 @@ namespace rct3::ui
             // Tab nobody used moves the focus within its window.
             if (!used && key.key == Key::Tab && !key.control)
             {
-                Widget* scope = focus_ != nullptr ? top_level(&*root_, focus_) : top;
+                const Widget* scope = focus_ != nullptr ? top_level(&*root_, focus_) : top;
                 if (scope != nullptr)
                 {
                     if (auto next = next_focus(scope, core::maybe(focus_), key.shift))

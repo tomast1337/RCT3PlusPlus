@@ -59,6 +59,6 @@ namespace rct3::scene::park
 
     /// Writes the open windows' pages again where the player picked a tab or where it is time to, and returns
     /// what the player asked.
-    [[nodiscard]] ManagementAsks update_management_windows(ui::Desktop* desktop, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::screens::info::InfoUnits* units);
+    [[nodiscard]] ManagementAsks update_management_windows(const ui::Desktop* desktop, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::screens::info::InfoUnits* units);
 
 } // namespace rct3::scene::park

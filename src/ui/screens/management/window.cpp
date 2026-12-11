@@ -447,7 +447,7 @@ namespace rct3::ui::screens::management
 
     void ManagementWindow::span_graph()
     {
-        for (widgets::Label* word : marks_)
+        for (const widgets::Label* word : marks_)
             (void)lines_->remove(word);
         marks_.clear();
         if (plot_ == nullptr)
@@ -484,7 +484,7 @@ namespace rct3::ui::screens::management
 
     void ManagementWindow::close_choices()
     {
-        for (widgets::Button* b : choices_)
+        for (const widgets::Button* b : choices_)
             (void)lines_->remove(b);
         choices_.clear();
         choosing_.reset();

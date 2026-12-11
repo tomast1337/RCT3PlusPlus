@@ -1,3 +1,8 @@
-Checks: '-*,clang-analyzer-*,-clang-analyzer-security.FloatLoopCounter,bugprone-dangling-handle,bugprone-undefined-memory-manipulation,bugprone-use-after-move,performance-move-const-arg'
-WarningsAsErrors: 'clang-analyzer-*,bugprone-dangling-handle,bugprone-undefined-memory-manipulation,bugprone-use-after-move,performance-move-const-arg'
+Checks: '-*,clang-analyzer-*,-clang-analyzer-security.FloatLoopCounter,bugprone-dangling-handle,bugprone-undefined-memory-manipulation,bugprone-use-after-move,performance-move-const-arg,readability-non-const-parameter,misc-const-correctness'
+WarningsAsErrors: 'clang-analyzer-*,bugprone-dangling-handle,bugprone-undefined-memory-manipulation,bugprone-use-after-move,performance-move-const-arg,readability-non-const-parameter,misc-const-correctness'
 HeaderFilterRegex: '(^|.*/)(src|tests|app)/'
+CheckOptions:
+  # Pointers only: a borrowed argument the function only reads is `const T*`. miniaudio's callbacks take their source as given.
+  misc-const-correctness.AnalyzeValues: false
+  misc-const-correctness.AnalyzeReferences: false
+  misc-const-correctness.AllowedTypes: 'ma_data_source'

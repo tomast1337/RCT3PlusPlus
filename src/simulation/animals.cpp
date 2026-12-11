@@ -898,7 +898,7 @@ namespace rct3::simulation
         {
             pose.was = pose.position;
             pose.was_heading = pose.heading;
-            AnimalHouse* house = r.valid(duty.house) ? r.try_get<AnimalHouse>(duty.house) : nullptr;
+            const AnimalHouse* house = r.valid(duty.house) ? r.try_get<AnimalHouse>(duty.house) : nullptr;
             if (house == nullptr)
                 continue;
             Staff* staff = r.try_get<Staff>(e);

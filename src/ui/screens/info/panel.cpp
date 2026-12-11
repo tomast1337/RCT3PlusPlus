@@ -71,7 +71,7 @@ namespace rct3::ui::screens::info
         close_palette();
         paints_.clear();
         paint_colours_.clear();
-        for (widgets::Button* b : tabs_)
+        for (const widgets::Button* b : tabs_)
             (void)remove(b);
         tabs_.clear();
         slots_.clear();
@@ -135,7 +135,7 @@ namespace rct3::ui::screens::info
 
     void InfoPanel::close_choices()
     {
-        for (widgets::Button* b : choices_)
+        for (const widgets::Button* b : choices_)
             (void)remove(b);
         choices_.clear();
         choosing_.reset();

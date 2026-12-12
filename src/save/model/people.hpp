@@ -686,6 +686,9 @@ namespace rct3::save::model
     {
         PeopleRef house { }; ///< The house as placed, among the park's placed objects
         u8 feeding = 1;      ///< 0 infrequent, 1 normal, 2 often
+        f32 since_fed = 0;   ///< Calendar units since its keeper last filled it
+        /// The share of its food trough's food still uneaten; none where the park names no food in it.
+        std::optional<f32> food { };
     };
 
     struct PeopleModel

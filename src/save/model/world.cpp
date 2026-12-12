@@ -151,6 +151,14 @@ namespace rct3::save::model
             constexpr std::string_view kWaterfallTop = "HiWaterPos";
             constexpr std::string_view kWaterfallBottom = "LoWaterPos";
             constexpr std::string_view kWaterfallFlow = "Dir";
+            // The ground a waterfall's spillway was cut from: the tiles it changed, with their corners as they were.
+            constexpr std::string_view kWaterfallFlags = "Flags";
+            constexpr i64 kWaterfallCarved = 1; ///< Flags bit: the spillway was cut, so the ground goes back when the fall goes
+            constexpr std::string_view kWaterfallCarvedCount = "NumFlattenedTiles";
+            constexpr std::string_view kWaterfallCarvedTiles = "FlattenTilesArray";
+            constexpr std::string_view kCarvedCol = "FlattenTileCol";
+            constexpr std::string_view kCarvedRow = "FlattenTileRow";
+            constexpr std::array<std::string_view, 4> kCarvedCorners { "HeightArrayItem0", "HeightArrayItem1", "HeightArrayItem2", "HeightArrayItem3" };
             // Animal enclosures: a grid of tiles, each naming its enclosure, and the enclosures.
             constexpr std::string_view kEnclosureClass = "EnclosureManager";
             constexpr std::string_view kEnclosureCols = "Cols";
@@ -1168,15 +1176,28 @@ namespace rct3::save::model
                                 });
                         break;
                     case Kind::Waterfall:
-                        m.waterfalls.push_back(
-                            {
+                    {
+                        Waterfall& fall = m.waterfalls.emplace_back(
+                            Waterfall {
                                 .lip_left = point_of(o.find(names::kWaterfallLipLeft)),
                                 .lip_right = point_of(o.find(names::kWaterfallLipRight)),
                                 .top = point_of(o.find(names::kWaterfallTop)),
                                 .bottom = point_of(o.find(names::kWaterfallBottom)),
                                 .flow = point_of(o.find(names::kWaterfallFlow)),
                             });
+                        // The list has spare slots past the count, holding leftovers.
+                        const auto tiles = o.find(names::kWaterfallCarvedTiles);
+                        if ((get_int(o.find(names::kWaterfallFlags)).value_or(0) & names::kWaterfallCarved) == 0 || !tiles || tiles->kind() != ValueKind::List)
+                            break;
+                        const usize count = static_cast<usize>(std::clamp<i64>(get_int(o.find(names::kWaterfallCarvedCount)).value_or(0), 0, static_cast<i64>(tiles->items().size())));
+                        for (const Value& t : tiles->items().first(count))
+                        {
+                            CarvedTile& carved = fall.carved.emplace_back(CarvedTile { .tile = { int_or(t.field(names::kCarvedCol)), int_or(t.field(names::kCarvedRow)) } });
+                            for (usize i = 0; i < carved.corners.size(); ++i)
+                                carved.corners[i] = float_or(t.field(names::kCarvedCorners[i]));
+                        }
                         break;
+                    }
                     case Kind::Enclosures:
                     {
                         EnclosureMap& e = m.enclosures;

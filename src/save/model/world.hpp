@@ -436,7 +436,7 @@ namespace rct3::save::model
         WorldPoint3 top { };       ///< A point of the upper lake behind the edge; its height is that lake's level
         WorldPoint3 bottom { };    ///< Where the water lands; its height is the lower lake's level
         WorldPoint3 flow { };      ///< Unit direction the water runs across the ground, from `top` to `bottom`
-        /// Of one the player made: the ground its spillway was cut from, as it was, put back when it goes.
+        /// The ground its spillway was cut from, as it was, put back when it goes. Empty when nothing was cut.
         std::vector<CarvedTile> carved { };
     };
 

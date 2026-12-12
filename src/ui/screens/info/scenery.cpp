@@ -118,6 +118,8 @@ namespace rct3::ui::screens::info
             tabs.push_back({ SceneryTab::Sign, slot++, "Obj_Scenery", kSignOptions, false, { } });
         if (facts->passport)
             tabs.push_back({ SceneryTab::Passport, slot++, "Guest_Passport", kPassportSetup, false, { } });
+        if (facts->advert)
+            tabs.push_back({ SceneryTab::Advert, slot++, "Obj_Scenery_Adverts", "Rct3pp_AdvertHelp", false, { } });
         if (facts->house)
         {
             tabs.push_back({ SceneryTab::HouseDetails, slot++, "AnimalShelterViewIcon", "AnimalShelterViewTT", false, { } });
@@ -175,6 +177,12 @@ namespace rct3::ui::screens::info
             InfoControl& gift = page.controls.emplace_back(InfoControl { .id = kPassportGiftControl, .name = std::string(kChooseGift), .kind = InfoControlKind::Choice, .label = std::u16string(strings->get(kChooseGift)), .value = passport.gift, .enabled = !passport.gifts.empty() });
             for (const std::string_view g : passport.gifts)
                 gift.items.push_back(std::u16string(strings->get(g)));
+        }
+        else if (tab == SceneryTab::Advert && facts->advert)
+        {
+            // shortcut: the advert is named, not picked; offer the game's choice of adverts and pictures once
+            // billboards draw them.
+            page.lines.push_back({ .label = std::u16string(strings->get("Rct3pp_AdvertShown")), .value = facts->advert->empty() ? std::u16string(strings->get("Rct3pp_AdvertNone")) : strings::to_utf16(*facts->advert), .name = "Rct3pp_AdvertShown" });
         }
         else if (tab == SceneryTab::HouseDetails && facts->house)
         {

@@ -314,6 +314,10 @@ namespace rct3::save::model
         f32 break_time = 0;
         u32 behaviour_count = 0;
         units::Seconds motion_time { }; ///< Into the motion its model plays, so like objects do not move in step
+        /// On a billboard: the advert it shows, as WorldModel::adverts names it; none while it shows its own picture.
+        std::optional<i32> advert { };
+        /// On a billboard: calendar units since it last earned the park money for its advert.
+        f32 advert_time = 0;
 
         [[nodiscard]] bool free_standing() const noexcept
         {
@@ -575,6 +579,20 @@ namespace rct3::save::model
         u64 first_object = 0; ///< Id of the first object affected, 0 when not tied to one
     };
 
+    /// A billboard's advert from here up is a picture of the player's own, the rest brands' adverts.
+    inline constexpr i32 kOwnAdvert = 65536;
+
+    /// The adverts the park's billboards may show, by PlacedObject::advert.
+    struct AdvertList
+    {
+        std::vector<std::string> brands { };   ///< Brands' names, by their advert's number
+        std::vector<std::string> pictures { }; ///< Each own picture's file, from kOwnAdvert; empty for one with none
+    };
+
+    /// The name of advert `advert` of `list`: the brand's, or the file name of the picture without its folders.
+    /// Empty when the list has no such advert.
+    [[nodiscard]] std::string advert_name(const AdvertList* list, i32 advert);
+
     struct WorldModel
     {
         TerrainGrid terrain { };
@@ -595,6 +613,7 @@ namespace rct3::save::model
         std::vector<ChangingRoomState> changing_rooms { };
         std::vector<Waterfall> waterfalls { };
         EnclosureMap enclosures { };
+        AdvertList adverts { };
         std::optional<Weather> weather { };
         std::optional<i32> sky_background { }; ///< Background (sky box) index
         std::optional<WorldTime> time { };

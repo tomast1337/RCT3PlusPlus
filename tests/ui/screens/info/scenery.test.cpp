@@ -364,3 +364,23 @@ TEST_CASE("an animal house's window names the species living in it and its keepe
     f.house->keepers.clear();
     CHECK(scenery_page(SceneryTab::HouseKeepers, &f, &s).note == u"Nobody");
 }
+
+TEST_CASE("a billboard's tab names the advert it shows, or that it shows its own picture")
+{
+    StringTable s = table();
+    s.add("Rct3pp_AdvertShown", u"Showing:");
+    s.add("Rct3pp_AdvertNone", u"Its own");
+    SceneryFacts f;
+    f.advert = "Made_Up_Cola";
+    const auto tabs = scenery_tabs(&f);
+    REQUIRE(tabs.size() == 2);
+    CHECK(tabs[1].tab == SceneryTab::Advert);
+    InfoPage page = scenery_page(SceneryTab::Advert, &f, &s);
+    REQUIRE(page.lines.size() == 1);
+    CHECK(page.lines[0].label == u"Showing:");
+    CHECK(page.lines[0].value == u"Made_Up_Cola");
+    f.advert = std::string { };
+    CHECK(scenery_page(SceneryTab::Advert, &f, &s).lines[0].value == u"Its own");
+    const SceneryFacts plain;
+    CHECK(scenery_tabs(&plain).size() == 1); // Not a billboard: no tab
+}

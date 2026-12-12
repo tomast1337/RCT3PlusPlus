@@ -38,6 +38,8 @@ namespace
         o.base_height = 3;
         o.height_adjust = 0.5f;
         o.colours = { 1, 2, 3 };
+        o.advert = save::model::kOwnAdvert + 2; // A billboard, with its picture and its clock to its next pay
+        o.advert_time = 37.5f;
         park.rides.stalls.emplace_back();
         park.progress.cash = units::Money { 123456 };
         park.progress.date.year = 2;
@@ -71,6 +73,8 @@ TEST_CASE("a saved park reads back as written")
     CHECK(read->objects.at(0).base_height == 3);
     CHECK(read->objects.at(0).height_adjust == 0.5f);
     CHECK(read->objects.at(0).colours == std::array<i32, 3> { 1, 2, 3 });
+    CHECK(read->objects.at(0).advert == save::model::kOwnAdvert + 2);
+    CHECK(read->objects.at(0).advert_time == 37.5f);
     CHECK(read->rides.stalls.size() == 1);
     CHECK(read->progress.cash == units::Money { 123456 });
     CHECK(read->progress.date.year == 2);

@@ -169,6 +169,15 @@ namespace rct3::save::model
             constexpr std::string_view kEnclosureRegions = "Regions";
             constexpr std::string_view kEnclosureValid = "Valid";
             constexpr std::string_view kEnclosureEntry = "Entry";
+            // Billboards: which advert each shows, and the park's list of adverts.
+            constexpr std::string_view kSceneryAdvert = "MADINDEX";
+            constexpr std::string_view kSceneryAdvertTime = "ADSPEND";
+            constexpr std::string_view kAdvertClass = "MADatabaseSave";
+            constexpr std::string_view kAdvertBrands = "Brands";
+            constexpr std::string_view kAdvertBrandName = "Name";
+            constexpr std::string_view kAdvertPictures = "UserContent2";
+            constexpr std::string_view kAdvertPictureFiles = "FNs";
+            constexpr std::string_view kAdvertPictureFile = "FileName";
             constexpr std::string_view kCameraPos = "Pos";
             constexpr std::string_view kCameraOr = "Or";
         } // namespace names
@@ -315,6 +324,17 @@ namespace rct3::save::model
                 break;
         }
         return "?";
+    }
+
+    std::string advert_name(const AdvertList* list, i32 advert)
+    {
+        if (advert >= 0 && advert < kOwnAdvert)
+            return static_cast<usize>(advert) < list->brands.size() ? list->brands[static_cast<usize>(advert)] : std::string { };
+        const usize own = static_cast<usize>(advert - kOwnAdvert);
+        if (advert < kOwnAdvert || own >= list->pictures.size())
+            return { };
+        const std::string& file = list->pictures[own];
+        return file.substr(file.find_last_of("/\\") + 1); // Saved with the player's machine's folders
     }
 
     usize WorldModel::issue_count(WorldIssueKind k) const noexcept
@@ -550,6 +570,7 @@ namespace rct3::save::model
             ChangingRoom,
             Waterfall,
             Enclosures,
+            Adverts,
         };
 
         // Typed reads over a decoded value. Missing attributes and attributes kept raw give empty results.
@@ -824,6 +845,8 @@ namespace rct3::save::model
                 .hidden = get_bool(o->find(names::kSceneryHidden)).value_or(false),
                 .break_flags = int_or(o->find(names::kSceneryBreakFlags)),
                 .break_time = float_or(o->find(names::kSceneryBreakTime)),
+                .advert = core::none_if_negative(int_or(o->find(names::kSceneryAdvert), -1)),
+                .advert_time = float_or(o->find(names::kSceneryAdvertTime)),
             };
             if (std::optional<const Value&> d = o->find(names::kSceneryData); d && d->kind() == ValueKind::Struct)
             {
@@ -958,6 +981,8 @@ namespace rct3::save::model
                 kinds[i] = Kind::Waterfall;
             else if (name == names::kEnclosureClass)
                 kinds[i] = Kind::Enclosures;
+            else if (name == names::kAdvertClass)
+                kinds[i] = Kind::Adverts;
             else if (std::ranges::find(names::kPathClasses, name) != std::end(names::kPathClasses))
             {
                 kinds[i] = Kind::Path;
@@ -1223,6 +1248,22 @@ namespace rct3::save::model
                             const i32 wear = int_or(t.field(names::kEnclosureTileWear));
                             e.wear.push_back(e.tiles.back() && wear >= 0 && wear <= std::to_underlying(FenceWear::Broken) ? static_cast<FenceWear>(wear) : FenceWear::Sound);
                         }
+                        break;
+                    }
+                    case Kind::Adverts:
+                    {
+                        // A list item is the one-field struct, or that field's value alone.
+                        const auto text = [](const Value& v, std::string_view field) { return v.kind() == ValueKind::Struct ? string_or(v.field(field)) : string_or(v); };
+                        if (const auto brands = o.find(names::kAdvertBrands); brands && brands->kind() == ValueKind::List)
+                            for (const Value& b : brands->items())
+                                m.adverts.brands.push_back(text(b, names::kAdvertBrandName));
+                        // Each picture's files, of which only the first is shown.
+                        if (const auto pictures = o.find(names::kAdvertPictures); pictures && pictures->kind() == ValueKind::List)
+                            for (const Value& p : pictures->items())
+                            {
+                                const auto files = p.kind() == ValueKind::Struct ? p.field(names::kAdvertPictureFiles) : std::optional<const Value&>(p);
+                                m.adverts.pictures.push_back(files && files->kind() == ValueKind::List && !files->items().empty() ? text(files->items().front(), names::kAdvertPictureFile) : std::string { });
+                            }
                         break;
                     }
                 }

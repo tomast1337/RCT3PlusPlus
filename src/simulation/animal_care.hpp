@@ -41,6 +41,7 @@ namespace rct3::simulation
         i32 appetite = 10;              ///< 1 to 20: the more, the sooner it is hungry again
         i32 sociability = 10;           ///< 0 to 20: the more, the more of its kind it wants about it
         i32 appeal = 10;                ///< 0 to 20: the more, the more guests who see it take to it
+        bool nature_kept = false;       ///< Appetite, sociability and appeal came with it from its park, not drawn
         f32 rarity = 0;                 ///< Of its kind, from 0, common, to 1, endangered
         units::Share habitat { 1 };     ///< Its enclosure, for it: the room and the plants
         units::Share most_health { 1 }; ///< As far as its habitat and company let its health mend

@@ -17,9 +17,9 @@
 //   "RIDE" v1  save::model::RideModel
 //   "PARK" v1  SavedProgress: the money, the calendar and the weather, with the ledger and the weekly graphs
 //   "VIEW" v1  park::ParkCamera
-//   "PEOP" v9  SavedPeople: the people's looks and pages, where the guests and staff stand and how they are,
+//   "PEOP" v10 SavedPeople: the people's looks and pages, where the guests and staff stand and how they are,
 //              the staff's jobs in hand, their passports, and the park's passport gift, with each one's entity and
-//              dice. Saves made before it lack it, and v7 and v8 are skipped; their people start again from the
+//              dice. Saves made before it lack it, and v7 to v9 are skipped; their people start again from the
 //              original park.
 //   "QSGN" v1  std::vector<save::model::ObjectId>: the rides whose queues have no signs, by id. Only when there are any.
 //   "SHOW" v1  std::vector<save::model::RideShow>: the show rides' shows. Only when there are any; without it, the
@@ -34,9 +34,9 @@
 //              Saves made before it lack it; their waterfalls are read again from the original park.
 //   "DAYM" v1  simulation::DayMode: which part of the day the park keeps. Saves made before it lack it; they keep
 //              the original park's mode.
-//   "ANML" v9  SavedAnimals: the enclosures with their fences' wear, animal houses, animals and their dung, with
+//   "ANML" v10 SavedAnimals: the enclosures with their fences' wear, animal houses, animals and their dung, with
 //              their care, and each animal's entity, dice, family, age, pregnancy, the prey it is after, guests'
-//              thoughts about it and its adoption; the bodies of killed animals; the toys. Saves made before it lack it, and v2 to v8 are skipped; their
+//              thoughts about it and its adoption; the bodies of killed animals; the toys. Saves made before it lack it, and v2 to v9 are skipped; their
 //              enclosures are read again from the original park.
 //   "POOL" v11 park::pools::PoolMap: the swimming pools the player laid, their extras and changing rooms with how
 //              each has run; their pieces are built again on loading. Only when there are any. v10 and before are

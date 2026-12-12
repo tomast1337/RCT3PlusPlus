@@ -3,6 +3,7 @@
 
 #include "core/types.hpp"
 #include "save/model/park.hpp"
+#include "simulation/animal_care.hpp"
 #include "simulation/animal_looks.hpp"
 #include "simulation/components.hpp"
 #include "simulation/day_clock.hpp"
@@ -1214,6 +1215,42 @@ TEST_CASE("animals: a park's saved young come in at their age, growing up when t
     for (const auto [e, a] : world.registry.view<const Animal>().each())
         if (a.name == "Zia")
             CHECK(a.adult);
+}
+
+TEST_CASE("animals: a park's saved animals come in with their care: neglect, the counts of failed trips, their nature")
+{
+    SimWorld world;
+    const AnimalGround ground = two_pens();
+    // Past the park's warning, its troughs found empty twice, taken three times and out of reach once.
+    save::model::ZooAnimal sick { .first_names = "Sid", .is_adult = true, .species_hunger = 15, .species_peep_enjoyment = 4, .species_social = 18, .species = "zebu", .low_health_time = 360 * 1.5f, .colon_fullness = 0.5f, .troughs_found_empty = 2, .troughs_found_taken = 3, .house_out_of_reach = 1, .births_away_from_house = 2 };
+    sick.world = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 3, 1 };
+    // A park that gave no nature.
+    save::model::ZooAnimal well { .first_names = "Wes", .is_adult = true, .species = "zebu" };
+    well.world = sick.world;
+    const std::array saved { sick, well };
+    import_animals(&world, saved, ground.enclosure, [](const save::model::ZooAnimal& z) { return z.first_names; }, 0);
+    for (const auto [e, a, care] : world.registry.view<const Animal, const AnimalCare>().each())
+        if (a.name == "Sid")
+        {
+            CHECK(care.neglected.value == doctest::Approx(1.5f * kAnimalMonth.value));
+            CHECK(care.warned == (care.neglected >= kAnimalCareRates.warning));
+            CHECK(care.turned_away == 3);
+            CHECK(care.out_of_reach == 1);
+            CHECK(a.empty_troughs == 2);
+            CHECK(a.missed_house == 2);
+            CHECK(a.dung_in.value == doctest::Approx(kAnimalRates.dung.value / 2));
+            CHECK(care.nature_kept);
+            CHECK(care.appetite == 15);
+            CHECK(care.sociability == 18);
+            CHECK(care.appeal == 4);
+        }
+        else
+        {
+            CHECK(care.neglected.value == 0);
+            CHECK_FALSE(care.warned);
+            CHECK_FALSE(care.nature_kept);
+            CHECK(a.dung_in.value == doctest::Approx(kAnimalRates.dung.value));
+        }
 }
 
 TEST_CASE("animals: a park's saved animals come in with their rest after a birth, which were bred, and their families")

@@ -326,6 +326,22 @@ namespace rct3::simulation
             // born in the park, as no shipped park has either; settle both with a park saved just after a birth.
             animal.rest = months(std::max(0.0f, z.dont_breed_timer));
             animal.origin = (z.flags & 1) != 0 ? AnimalOrigin::Bred : AnimalOrigin::Bought;
+            // A fuller colon leaves its dung sooner.
+            animal.dung_in = units::Seconds { kRates.dung.value * (1 - std::clamp(z.colon_fullness, 0.0f, 1.0f)) };
+            animal.empty_troughs = std::max(0, z.troughs_found_empty);
+            animal.missed_house = static_cast<u8>(std::clamp<i32>(z.births_away_from_house, 0, kRates.missed_houses));
+            // Its nature, on the park's scale of 0 to 20; a park that gave none leaves it to be drawn for its species.
+            AnimalCare care { .turned_away = std::max(0, z.troughs_found_taken), .out_of_reach = std::max(0, z.house_out_of_reach) };
+            care.neglected = months(std::max(0.0f, z.low_health_time));
+            care.warned = care.neglected >= kAnimalCareRates.warning;
+            if (z.species_hunger > 0)
+            {
+                care.appetite = std::clamp(z.species_hunger, 1, 20);
+                care.sociability = std::clamp(z.species_social, 0, 20);
+                care.appeal = std::clamp(z.species_peep_enjoyment, 0, 20);
+                care.nature_kept = true;
+            }
+            r.emplace_or_replace<AnimalCare>(e, std::move(care));
             if ((z.adoption_fee != Adoption { }.fee.value && z.adoption_fee > 0) || !z.adopters.empty())
             {
                 Adoption adoption { .fee = { z.adoption_fee > 0 ? z.adoption_fee : Adoption { }.fee.value }, .due = kAnimalMonth };

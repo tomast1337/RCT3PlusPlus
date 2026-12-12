@@ -575,9 +575,14 @@ namespace rct3::scene
             const save::model::Finance& m = park_->park_model.finance;
             const save::model::Park& g = park_->park_model.park;
             Json ledger = Json::array();
+            Json billboards = Json::array();
             for (const save::model::LedgerPeriod& period : m.ledger)
+            {
                 ledger.push_back(period.raw_sum());
-            return { { "cashLessLoan", m.cash_less_loan.samples }, { "companyValue", m.company_value.samples }, { "parkValue", m.park_value.samples }, { "income", m.income.samples }, { "expenditure", m.expenditure.samples }, { "weeklyProfit", m.weekly_profit.samples }, { "rating", g.park_rating.samples }, { "guests", g.guests_in_park.samples }, { "intake", g.guest_intake.samples }, { "ledger", std::move(ledger) }, { "ledgerMonth", park_->ledger_month ? Json(*park_->ledger_month) : Json(nullptr) } };
+                billboards.push_back(period.billboards.value_or(0));
+            }
+            return { { "cashLessLoan", m.cash_less_loan.samples }, { "companyValue", m.company_value.samples }, { "parkValue", m.park_value.samples }, { "income", m.income.samples },  { "expenditure", m.expenditure.samples }, { "weeklyProfit", m.weekly_profit.samples },
+                     { "rating", g.park_rating.samples },          { "guests", g.guests_in_park.samples },      { "intake", g.guest_intake.samples },  { "ledger", std::move(ledger) }, { "billboards", std::move(billboards) },  { "ledgerMonth", park_->ledger_month ? Json(*park_->ledger_month) : Json(nullptr) } };
         });
         engine_.define("park.loan", [this](const Json&) -> Json {
             if (park_ == nullptr)
@@ -1203,7 +1208,7 @@ namespace rct3::scene
             for (const save::model::PlacedObject& o : park_->objects)
             {
                 if (!o.hidden)
-                    objects.push_back({ { "symbol", o.symbol }, { "overlay", o.overlay }, { "col", o.col }, { "row", o.row }, { "height", o.base_height ? Json(*o.base_height) : Json(nullptr) }, { "turn", o.rotation } });
+                    objects.push_back({ { "object", o.id }, { "symbol", o.symbol }, { "overlay", o.overlay }, { "col", o.col }, { "row", o.row }, { "height", o.base_height ? Json(*o.base_height) : Json(nullptr) }, { "turn", o.rotation } });
             }
             return objects;
         });

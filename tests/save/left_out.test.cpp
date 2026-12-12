@@ -122,6 +122,10 @@ TEST_CASE("a skipped field covers its nested parts, not fields that only start w
     CHECK_FALSE(skip_reason("TestQueueLine", "Length"));
     CHECK(skip_reason("AIDDatabaseEntry", "ATTRTYPE"));
     CHECK_FALSE(skip_reason("AIDDatabaseEntry", "ATTRTYPEX"));
+    // The zoo's: a whole class of animal activity, and a field read only in part.
+    CHECK(skip_reason("WAS_Sleep", "SecondsActive"));
+    CHECK(skip_reason("Money", "MonthlyExpendature.WildSpeciesExpenditure.Feeding"));
+    CHECK_FALSE(skip_reason("WildAnimal", "Greed"));
     CHECK_FALSE(skip_reason("AIDDatabaseEntry", "InventibleAnims"));
     CHECK(skip_reason("RideParticleManager", "RideCarEntries.Entry"));
 }

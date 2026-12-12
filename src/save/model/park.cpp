@@ -244,6 +244,7 @@ namespace rct3::save::model
             constexpr std::string_view kChallengeOfferDaysFrom = "StartTimerDefaultInDays1";
             constexpr std::string_view kChallengeOfferDaysTo = "StartTimerDefaultInDays2";
             constexpr std::string_view kChallengePostponedFor = "PostponedTimer";
+            constexpr std::string_view kChallengeLinkedCoasters = "LinkedCoasterConditions";
             // Campaign attributes; the attraction is the target of the voucher item the campaign hands out.
             constexpr std::string_view kCampaignKind = "CampType";
             constexpr std::string_view kCampaignMedium = "PubType";
@@ -788,6 +789,7 @@ namespace rct3::save::model
                     .offer_in = float_of(o->find(kChallengeOfferIn), 0.0f),
                     .offer_days = { i32_of(o->find(kChallengeOfferDaysFrom), 0), i32_of(o->find(kChallengeOfferDaysTo), 0) },
                     .postponed_for = float_of(o->find(kChallengePostponedFor), 0.0f),
+                    .linked_coasters = i32_of(o->find(kChallengeLinkedCoasters), 1) != 0,
                 });
         }
 

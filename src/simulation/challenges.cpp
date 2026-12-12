@@ -103,7 +103,11 @@ namespace rct3::simulation
                 }
                 case ChallengeState::Running:
                 {
-                    const bool met = std::ranges::none_of(set->conditions, [&](const Condition& g) { return g.challenge == c.challenge_id && !read_goal(&g, figures).met; });
+                    const auto mine = [&](const Condition& g) { return g.challenge == c.challenge_id; };
+                    const auto linked = [&](const Condition& g) { return c.linked_coasters && g.kind == save::model::ConditionKind::Coaster && g.coaster; };
+                    // Linked coaster goals ask for one ride that reaches every one of them.
+                    const bool one_ride = std::ranges::none_of(set->conditions, [&](const Condition& g) { return mine(g) && linked(g); }) || std::ranges::any_of(figures->rides, [&](const GoalRide& r) { return std::ranges::all_of(set->conditions, [&](const Condition& g) { return !mine(g) || !linked(g) || ride_reaches(*g.coaster, &r); }); });
+                    const bool met = one_ride && std::ranges::none_of(set->conditions, [&](const Condition& g) { return mine(g) && !linked(g) && !read_goal(&g, figures).met; });
                     if (met)
                     {
                         c.state = ChallengeState::Done;

@@ -621,7 +621,7 @@ TEST_CASE("park: a challenge keeps the wait before it is offered, and its postpo
 {
     const auto l = load(
         {
-            { "Challenge", 1, { fstr("Name", "Made_Up_Title"), fint("ChallengeId", 1), fint("State", 0), fint("StartCondition", 2), ffloat("StartTimerCurrentInSeconds", 321.5f), fint("StartTimerDefaultInDays1", 15), fint("StartTimerDefaultInDays2", 45), ffloat("PostponedTimer", 200), fint("NumTimesPostponed", 1) } },
+            { "Challenge", 1, { fstr("Name", "Made_Up_Title"), fint("ChallengeId", 1), fint("State", 0), fint("StartCondition", 2), ffloat("StartTimerCurrentInSeconds", 321.5f), fint("StartTimerDefaultInDays1", 15), fint("StartTimerDefaultInDays2", 45), ffloat("PostponedTimer", 200), fint("NumTimesPostponed", 1), fint("LinkedCoasterConditions", 0) } },
             { "Challenge", 2, { fint("ChallengeId", 2) } },
         });
     const auto& list = l->model.objectives.challenges;
@@ -632,6 +632,8 @@ TEST_CASE("park: a challenge keeps the wait before it is offered, and its postpo
     CHECK(list[0].offer_days == std::array { 15, 45 });
     CHECK(list[0].postponed_for == 200.0f);
     CHECK(list[0].times_postponed == 1);
+    CHECK_FALSE(list[0].linked_coasters);
+    CHECK(list[1].linked_coasters); // Missing, its coaster goals are linked
     // Missing, the challenge may be offered at once.
     CHECK(list[1].start_condition == 0);
     CHECK(list[1].offer_in == 0.0f);

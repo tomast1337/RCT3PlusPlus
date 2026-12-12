@@ -285,6 +285,10 @@ namespace rct3::save::model
             constexpr std::string_view kEntryAvailable = "IsAvailable";
             constexpr std::string_view kEntryHidden = "IsHidden";
             constexpr std::string_view kEntryInvented = "IsInvented";
+            constexpr std::string_view kEntryTricks = "InventibleAnims";
+            constexpr std::string_view kTrickClass = "InventibleAnimation";
+            constexpr std::string_view kTrickName = "Name";
+            constexpr std::string_view kTrickSeconds = "Duration";
             constexpr std::string_view kEntryUnlocked = "ISUNLOCKED";
             constexpr std::string_view kEntryStyleName = "SystemName"; ///< Path and queue styles' entries
 
@@ -1339,8 +1343,25 @@ namespace rct3::save::model
                     load_simple_research_object(&*decoded, index, &m.research);
                     break;
                 case Role::DatabaseEntry:
+                {
                     load_entry_object(&*decoded, &m.content);
+                    // An attraction entry lists the show tricks of its kind, with how far the park has researched them.
+                    const auto listed = decoded->find(names::kEntryTricks);
+                    for (const Value& item : listed && listed->kind() == ValueKind::List ? listed->items() : std::span<const Value> { })
+                    {
+                        const auto target = item.kind() == ValueKind::Reference ? index->find(item.as_reference()) : std::nullopt;
+                        if (!target)
+                            continue;
+                        const auto trick = decode_object(file, &*target);
+                        if (!trick || trick->class_name != names::kTrickClass)
+                            continue;
+                        std::string name = string_of(trick->find(names::kTrickName));
+                        if (name.empty() || std::ranges::contains(m.content.tricks, name, &ShowTrick::name))
+                            continue;
+                        m.content.tricks.push_back({ .name = std::move(name), .seconds = std::max(float_of(trick->find(names::kTrickSeconds), 0.0f), 0.0f), .hidden = bool_of(trick->find(names::kEntryHidden), false), .available = bool_of(trick->find(names::kEntryAvailable), false), .invented = bool_of(trick->find(names::kEntryInvented), false) });
+                    }
                     break;
+                }
                 case Role::None:
                 case Role::Console:
                 case Role::Particle:

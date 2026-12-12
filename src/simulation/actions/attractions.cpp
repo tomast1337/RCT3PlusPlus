@@ -260,13 +260,23 @@ namespace rct3::simulation::actions
         // It waits for a load as every flat ride in the saved parks checked does, with no setting to change it.
         ride.options.min_wait = 10;
         ride.options.max_wait = 120;
-        // A show ride puts on the first two of the tricks its kind knows after its idle, until its window changes them.
+        // A show ride puts on the first two of the tricks its kind knows after its idle that the park has researched,
+        // until its window changes them.
         const rct3::park::object::ObjectModel& model = world->models.find(rct3::park::object::model_ref(&p.object))->second; // Checked
         if (auto tricks = rct3::park::ride::show_tricks(item.symbol, world->show_tricks, model.animation_names, model.animation_seconds); !tricks.empty())
         {
+            // Each trick as far as the park has researched it; one it does not list stays offered.
+            for (save::model::ShowTrick& t : tricks)
+                if (const auto known = std::ranges::find_if(world->model.content.tricks, [&](const save::model::ShowTrick& k) { return strings::equals_ignoring_case(k.name, t.name); }); known != world->model.content.tricks.end())
+                {
+                    t.hidden = known->hidden;
+                    t.available = known->available;
+                    t.invented = known->invented;
+                }
             save::model::RideShow& show = world->shows.emplace_back(save::model::RideShow { .ride = ride.base.id, .tricks = std::move(tricks), .order = { } });
-            for (u32 t = 1; t < show.tricks.size() && t <= 2; ++t)
-                show.order.push_back(t);
+            for (u32 t = 1; t < show.tricks.size() && show.order.size() < 2; ++t)
+                if (show.tricks[t].available && show.tricks[t].invented && !show.tricks[t].hidden)
+                    show.order.push_back(t);
         }
         // Its theme's fence, in the fence's own colours where its model is read.
         ride.fence_symbol = item.fence;

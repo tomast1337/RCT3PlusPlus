@@ -17,6 +17,7 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "save/model/rides.hpp"
 #include "save/save_file.hpp"
 #include "save/value.hpp"
 
@@ -615,6 +616,8 @@ namespace rct3::save::model
     {
         std::vector<AssetRequirement> entries { }; ///< Entries that name an overlay, and path and queue styles
         usize entries_without_overlay = 0;         ///< Database entries that carry only a symbol or a type name
+        /// The show tricks the attraction entries list, each once by name, as far as the park has researched them.
+        std::vector<ShowTrick> tricks { };
         [[nodiscard]] usize invented_count() const noexcept;
     };
 

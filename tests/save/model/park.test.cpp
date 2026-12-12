@@ -352,6 +352,26 @@ TEST_CASE("park: dangling references mean none, live ones are kept")
     CHECK_FALSE(l->model.research.previous_item.has_value());
 }
 
+TEST_CASE("park: the show tricks the attraction entries list, each once, as far as the park has researched them")
+{
+    const auto l = load(
+        {
+            { "AIDDatabaseEntry", 1, { fstr("OVERLAYFILENAME", "a/show"), fstr("SYMBOLNAME", "MadeUpShow"), frefs("InventibleAnims", { 10, 11, 404 }) } },
+            { "AIDDatabaseEntry", 2, { fstr("OVERLAYFILENAME", "a/show2"), fstr("SYMBOLNAME", "MadeUpShow2"), frefs("InventibleAnims", { 11 }) } },
+            { "InventibleAnimation", 10, { fstr("Name", "MadeUpShowAnimIdle"), ffloat("Duration", 10), fbool("IsAvailable", true), fbool("IsInvented", true) } },
+            { "InventibleAnimation", 11, { fstr("Name", "MadeUpShowAnimTrick1"), ffloat("Duration", 30), fbool("IsAvailable", true), fbool("IsInvented", false) } },
+        });
+    const auto& tricks = l->model.content.tricks;
+    REQUIRE(tricks.size() == 2);
+    CHECK(tricks[0].name == "MadeUpShowAnimIdle");
+    CHECK(tricks[0].invented);
+    CHECK(tricks[1].name == "MadeUpShowAnimTrick1");
+    CHECK(tricks[1].seconds == 30.0f);
+    CHECK(tricks[1].available);
+    CHECK_FALSE(tricks[1].invented);
+    CHECK_FALSE(tricks[1].hidden);
+}
+
 TEST_CASE("park: ring order")
 {
     CHECK(ring_order(0, 0).empty());

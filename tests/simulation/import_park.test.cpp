@@ -520,6 +520,7 @@ TEST_CASE("guests the park had queueing stand in its line in the order it listed
         g.in_park = true;
         g.person.id = people.guests.size();
         g.person.state = save::model::PersonState::Queueing;
+        g.queued = units::Seconds { col == 4 ? 0.0f : static_cast<f32>(col * 10) };
         const glm::vec3 at = world.paths.centre(*world.paths.find({ col, 0, 0 }));
         g.person.position = { at.x, at.y, at.z };
     }
@@ -532,6 +533,11 @@ TEST_CASE("guests the park had queueing stand in its line in the order it listed
     CHECK(cycle.queue == std::vector { guests[2], guests[0], guests[1] });
     for (usize k = 0; k < cycle.queue.size(); ++k)
         CHECK(r.get<simulation::Stride>(cycle.queue[k]).along.value == doctest::Approx(static_cast<f32>(k)));
+    // Each keeps the wait the park gave them; the one in the middle had only just joined.
+    CHECK(simulation::keep_saved_errands(&world, &people, guests) == 2);
+    CHECK(r.get<simulation::Errand>(guests[0]).queued.value == 30.0f);
+    CHECK(r.get<simulation::Errand>(guests[1]).queued.value == 50.0f);
+    CHECK(r.get<simulation::Errand>(guests[2]).queued.value == 0.0f);
 }
 
 TEST_CASE("guests the park had on a ride are put back on it, as many as it seats")

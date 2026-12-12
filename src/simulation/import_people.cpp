@@ -6,10 +6,12 @@
 #include "simulation/enjoyment.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/parties.hpp"
+#include "simulation/rides.hpp"
 #include "simulation/souvenirs.hpp"
 #include "simulation/tuning.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <unordered_map>
 
 namespace rct3::simulation
@@ -53,7 +55,7 @@ namespace rct3::simulation
             const glm::vec3 at { p.position.x, p.position.y, p.position.z };
             r.emplace<Pose>(e, at, units::Radians { -p.heading.value }, at, units::Radians { -p.heading.value }); // The original turns the other way
             r.emplace<Needs>(e, need(g.needs.food), need(g.needs.drink), std::clamp(g.needs.toilet, 0.0f, 1.0f));
-            r.emplace<Mood>(e, g.mood_now.happiness, g.mood_now.energy, g.mood_now.nausea, kTuning.sickness.tolerance_per_saved_level.value * static_cast<f32>(std::to_underlying(g.nausea_tolerance) + 1));
+            r.emplace<Mood>(e, g.mood_now.happiness, g.mood_now.energy, g.mood_now.nausea, kTuning.sickness.tolerance_per_saved_level.value * static_cast<f32>(std::to_underlying(g.nausea_tolerance) + 1), g.wetness);
             const save::model::Cash& c = g.cash;
             if (g.favourite_ride)
                 r.emplace<Favourite>(e, Favourite { .ride = entt::null, .saved = g.favourite_ride.id, .score = g.favourite_ride_rating });
@@ -105,6 +107,33 @@ namespace rct3::simulation
             ++made;
         }
         return made;
+    }
+
+    usize keep_saved_errands(SimWorld* world, const save::model::PeopleModel* people, std::span<const entt::entity> guests)
+    {
+        entt::registry& r = world->registry;
+        usize waited = 0;
+        for (usize i = 0; i < people->guests.size() && i < guests.size(); ++i)
+        {
+            auto* errand = guests[i] == entt::null ? nullptr : r.try_get<Errand>(guests[i]);
+            if (errand == nullptr)
+                continue;
+            const save::model::Guest& g = people->guests[i];
+            if (errand->kind == ErrandKind::Queueing)
+            {
+                errand->queued = g.queued;
+                waited += g.queued.value > 0 ? 1 : 0;
+            }
+            else if (const auto* cycle = errand->kind == ErrandKind::Riding && g.get_off_at ? r.try_get<CycleRide>(errand->target) : nullptr; cycle != nullptr)
+            {
+                // The first station is the ride's own; the others its stops, each knowing its saved place.
+                if (*g.get_off_at == 0)
+                    errand->off = 0;
+                else if (const auto stop = std::ranges::find(cycle->stops, std::optional<usize>(*g.get_off_at), &Stop::saved); stop != cycle->stops.end())
+                    errand->off = static_cast<u8>(stop - cycle->stops.begin() + 1);
+            }
+        }
+        return waited;
     }
 
 } // namespace rct3::simulation

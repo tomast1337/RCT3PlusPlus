@@ -643,7 +643,7 @@ TEST_CASE("a running ride shows its riders an hour, the wait its queue now has a
     s.add("AttractionVehicleDialogLabelCapacity", u"Seats");
     save::model::Ride ride;
     ride.kind = save::model::RideKind::Tracked;
-    ride.stations.emplace_back().queue_time = { 600 }; // What the save kept, no longer shown
+    ride.stations.emplace_back().queue_time = { 600 }; // What the save kept, shown till the ride's rate is measured
     AttractionFacts f { &ride.base, &ride, nullptr };
     f.flow = RideFlow { .seats = 24, .queued = 60, .per_hour = 720 };
     const auto value = [](const InfoPage& page, std::u16string_view label) { return std::ranges::find(page.lines, std::u16string(label), &InfoLine::label)->value; };
@@ -658,11 +658,13 @@ TEST_CASE("a running ride shows its riders an hour, the wait its queue now has a
     s.add("AttractionVehicleDialogLabelPassengersPerCar", u"%NUMBER% a car");
     CHECK(value(attraction_page(AttractionTab::Vehicles, &f, &s, &info_units), u"Seats") == u"2 a car");
 
-    f.flow->per_hour = 0; // Not yet measured
+    f.flow->per_hour = 0; // Not yet measured: the wait the park was saved with, and none without one
+    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == u"10:00");
+    ride.stations.front().queue_time = { };
     CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == kMissingValue);
     // Its goes not yet measured, what it takes tells the wait instead.
-    f.takings = Takings { .customers_per_hour = 360 };
-    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == u"10:00");
+    f.takings = Takings { .customers_per_hour = 720 };
+    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == u"5:00");
     f.takings.reset();
     f.flow->queued = 0;
     CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == u"0:00");

@@ -1426,6 +1426,29 @@ TEST_CASE("a water piece pushes a boat on up to its flow, and on the level holds
     CHECK(flowing.speed == doctest::Approx(8));
 }
 
+TEST_CASE("of a piece's pushes that overlap only the last it lists pushes a car, and its water holds back by the last one too")
+{
+    // The third piece lists two pushes for the same speeds, 1000 N and then 900 N.
+    Coaster c = level(2);
+    c.at = 45;
+    c.mass = { 500 };
+    c.rolling = 0;
+    c.piece_starts = { 0, 10, 40, 70 };
+    c.pushes = { { }, { }, { { .from = 40, .to = 70, .least = -100, .most = 4, .force = 1000 }, { .from = 40, .to = 70, .least = -100, .most = 4, .force = 900 } }, { } };
+    drive(&c, 0.1f);
+    CHECK(c.speed == doctest::Approx(2 + 0.1f * 900 / 500));
+    // Over level water, faster than the flow, it is held back by the last one alone.
+    Coaster fast = c;
+    fast.at = 45;
+    fast.speed = 8;
+    fast.water = { false, false, true, false };
+    fast.level = { true, true, true, true };
+    fast.pushes[2][0].hold = 1000;
+    fast.pushes[2][1].hold = 900;
+    drive(&fast, 0.1f);
+    CHECK(fast.speed == doctest::Approx(8 - 0.1f * 900 / 500));
+}
+
 TEST_CASE("a piece pushing towards a pace either way carries a car over it at that pace, coming fast or slow")
 {
     // As a transfer track's pieces push: hard down to 4 m/s from faster, gently up to it from slower.

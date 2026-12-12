@@ -665,21 +665,28 @@ namespace rct3::simulation
                         pushed -= std::copysign(c->flow->hold, c->speed) / c->mass.value;
                     if (flowing && c->flow->alone)
                         continue;
+                    // Of a piece's pushes over the car only one acts, the last it lists: for how fast the car goes, and
+                    // for its water, at a standstill. Two that overlap do not add up.
+                    const Push* push = nullptr;
+                    const Push* water = nullptr;
                     for (const Push& p : c->pushes[at])
-                    {
-                        if (x < p.from || x > p.to)
-                            continue;
-                        if (c->speed >= p.least && c->speed <= p.most)
+                        if (x >= p.from && x <= p.to)
                         {
-                            piece_pushed += p.force / c->mass.value;
-                            if (p.force > 0)
-                                rise_to = std::max(rise_to, p.most);
-                            else
-                                fall_to = std::min(fall_to, p.least);
+                            if (c->speed >= p.least && c->speed <= p.most)
+                                push = &p;
+                            if (p.least <= 0 && p.most >= 0)
+                                water = &p;
                         }
-                        if (p.hold > 0 && !flowing && std::abs(c->speed) > c->water_pace * p.most)
-                            pushed -= std::copysign(c->water_hold * p.hold, c->speed) / c->mass.value;
+                    if (push != nullptr)
+                    {
+                        piece_pushed += push->force / c->mass.value;
+                        if (push->force > 0)
+                            rise_to = std::max(rise_to, push->most);
+                        else
+                            fall_to = std::min(fall_to, push->least);
                     }
+                    if (water != nullptr && water->hold > 0 && !flowing && std::abs(c->speed) > c->water_pace * water->most)
+                        pushed -= std::copysign(c->water_hold * water->hold, c->speed) / c->mass.value;
                 }
                 pushed += piece_pushed;
                 const f32 downhill = -kGravity.value * slope + pushed;

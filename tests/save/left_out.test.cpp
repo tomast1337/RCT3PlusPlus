@@ -165,3 +165,15 @@ TEST_CASE("fields left on purpose are listed as rebuilt or not needed")
     CHECK(skip_reason("GUI2_DatDesc", "Anything")->kind == SkipKind::NotNeeded);
     CHECK_FALSE(skip_reason("GUI2_DatDesc", "Anything")->why.empty());
 }
+
+TEST_CASE("a person's fields are left alike for guests and staff, staff ones only for staff")
+{
+    CHECK(skip_reason("Guest", "Flags")->kind == SkipKind::NotNeeded);
+    CHECK(skip_reason("Mechanic", "Flags")->kind == SkipKind::NotNeeded);
+    CHECK(skip_reason("Handyman", "PoolWaypointList")->kind == SkipKind::Rebuilt);
+    CHECK(skip_reason("Vendor", "QueueingTime")->kind == SkipKind::NotNeeded);
+    CHECK_FALSE(skip_reason("Guest", "QueueingTime")); // Guests' waits are kept
+    CHECK_FALSE(skip_reason("TestLitter", "Flags"));
+    CHECK(skip_reason("GuestDemographics", "Pop_AdultMale"));
+    CHECK_FALSE(skip_reason("GuestDemographics", "Pop"));
+}

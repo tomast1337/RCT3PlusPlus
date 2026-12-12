@@ -604,6 +604,7 @@ int main(int argc, char** argv)
         return found != facility_kinds.end() ? std::optional(found->second) : std::nullopt;
     });
     const usize galleries = simulation::import_galleries(&world, &*rides, &world_model->enclosures);
+    const usize thoughts = simulation::keep_saved_thoughts(&world, &*people, guests, state.time);
     simulation::import_scenery(&world, world_model->objects, [&](const save::model::PlacedObject& o) {
         const auto found = scenery.find(o.id);
         return found != scenery.end() ? found->second : 0.0f;
@@ -693,7 +694,7 @@ int main(int argc, char** argv)
         for (const auto& stall : rides->stalls)
             for (const auto& item : stall.items)
                 out.info("stall {} [{}] sells {} ({})", stall.base.name, stall.base.symbol, item.name, item.kind_symbol);
-        out.info("paths {:d}  shops {:d}  rides {:d} ({:d} untested)  guests walking {:d}  queued in the park's order {:d} ({:d} waited a while)  seated {:d}  swimming {:d}  parties {:d}", world.paths.nodes().size(), shops, ride_count, untested, walking, queued, waited, seated, swimmers, parties);
+        out.info("paths {:d}  shops {:d}  rides {:d} ({:d} untested)  guests walking {:d}  queued in the park's order {:d} ({:d} waited a while)  seated {:d}  swimming {:d}  parties {:d}  thoughts kept {:d}", world.paths.nodes().size(), shops, ride_count, untested, walking, queued, waited, seated, swimmers, parties, thoughts);
     }
 
     // 14. Groups of path tiles joined to each other, to spot paths the import failed to join.

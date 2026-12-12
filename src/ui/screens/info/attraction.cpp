@@ -356,10 +356,11 @@ namespace rct3::ui::screens::info
                 for (const save::model::Station& s : f->ride->stations)
                     longest = std::max(longest, s.queue_time.value);
                 // Running, the wait the queue now has at the rate it takes riders, by its goes or else by what it takes
-                // (a flat ride's goes are slow to be measured); unknown until either is.
+                // (a flat ride's goes are slow to be measured); till either is, the wait the park was saved with, if
+                // any, else unknown.
                 const f32 taking = rate.value_or(0);
-                const bool unknown = f->flow && taking <= 0 && f->flow->queued > 0;
-                if (f->flow)
+                const bool unknown = f->flow && taking <= 0 && f->flow->queued > 0 && longest <= 0;
+                if (f->flow && (taking > 0 || f->flow->queued == 0))
                     longest = taking > 0 ? static_cast<f32>(f->flow->queued) * units::kHour.value / taking : 0;
                 add_half(page, strings, "AttractionCustomersDialogLabel_QueueTime", unknown ? missing() : duration(longest));
                 // The guests who like it best of all rides, as a saved park counts them.

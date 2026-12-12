@@ -665,8 +665,12 @@ TEST_CASE("animals: a park's keepers each keep a house of their own in the enclo
     const entt::entity b = keeper_at({ 1, 0, 1 }); // Nearer the first house too, which a has
     const entt::entity c = keeper_at({ 1, 0, 1 }); // Given an enclosure with no house
     const std::array houses { AnimalHouse { .object = 1, .enclosure = std::optional { 0 }, .troughs = { 1, 0, 2 } }, AnimalHouse { .object = 2, .enclosure = std::optional { 0 }, .troughs = { 3, 0, 3 } }, AnimalHouse { .object = 3, .enclosure = std::optional { 1 }, .troughs = { 11, 0, 2 } } };
-    const std::array keepers { KeeperPost { a, 0 }, KeeperPost { b, 0 }, KeeperPost { c, 5 } };
+    const std::array keepers { KeeperPost { a, 0, KeeperJob::Clearing }, KeeperPost { b, 0 }, KeeperPost { c, 5 } };
     import_animal_houses(&world, houses, keepers);
+    // The keeper saved with the dung shovel in hand still holds it; one with none fetches a tool when work calls.
+    REQUIRE(r.all_of<KeeperTool>(a));
+    CHECK(r.get<KeeperTool>(a).holding == KeeperJob::Clearing);
+    CHECK_FALSE(r.all_of<KeeperTool>(b));
     CHECK(r.view<const AnimalHouse>().size() == 3);
     REQUIRE(r.all_of<KeeperDuty>(a));
     REQUIRE(r.all_of<KeeperDuty>(b));

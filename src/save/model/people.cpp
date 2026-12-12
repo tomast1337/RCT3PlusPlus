@@ -8,6 +8,7 @@
 #include <bit>
 #include <cmath>
 #include <unordered_set>
+#include <utility>
 
 namespace rct3::save::model
 {
@@ -211,6 +212,12 @@ namespace rct3::save::model
             constexpr std::string_view enclosure_id = "EnclosureID";
             constexpr std::string_view dung_cleared = "DungCleared";
             constexpr std::string_view troughs_filled = "TroughsFilled";
+            constexpr std::string_view keeper_holding = "Holding";
+            constexpr std::string_view current_task = "CurrentTask";
+            constexpr std::string_view task_gap = "TaskGapTime";
+            constexpr std::string_view evaluations = "EvaluationHandler";
+            constexpr std::string_view evaluated_attraction = "Attraction";
+            constexpr std::string_view evaluated_flags = "EvaluatedRecentlyFlags";
             constexpr std::string_view life_guard_chair = "LifeGuardChair";
             constexpr std::string_view chair_been_set = "ChairBeenSet";
             // animals
@@ -997,6 +1004,7 @@ namespace rct3::save::model
                     .enclosure_id = read_i32(get(at::enclosure_id)),
                     .dung_cleared = read_i32(get(at::dung_cleared)),
                     .troughs_filled = read_i32(get(at::troughs_filled)),
+                    .holding = static_cast<KeeperTool>(std::clamp<i32>(read_i32(get(at::keeper_holding)), 0, std::to_underlying(KeeperTool::Container))),
                 };
                 break;
             }
@@ -1008,8 +1016,20 @@ namespace rct3::save::model
                 };
                 break;
             }
-            case StaffKind::SecurityGuard:
             case StaffKind::ParkInspector:
+            {
+                // One bit for each thing they report, in the order the game numbers its reports; the second is the
+                // attraction itself looked at.
+                constexpr i32 kLookedAt = 1 << 1;
+                InspectorWork work { .task = read_i32(get(at::current_task)), .task_gap = units::Seconds { std::fmax(read_f32(get(at::task_gap)), 0.0f) } };
+                if (const auto records = get(at::evaluations); records && records->kind() == ValueKind::List)
+                    for (usize j = 0; j < records->items().size() && j < kMaxVisited; ++j)
+                        if (const PeopleRef attraction = ref(sub(records->items()[j], at::evaluated_attraction), index); (read_i32(sub(records->items()[j], at::evaluated_flags)) & kLookedAt) != 0)
+                            work.evaluated.push_back(attraction);
+                s.work = std::move(work);
+                break;
+            }
+            case StaffKind::SecurityGuard:
                 break;
         }
         return s;

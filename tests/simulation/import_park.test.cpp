@@ -11,6 +11,7 @@
 #include "simulation/import_people.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/staff/patrol.hpp"
+#include "simulation/staff/work.hpp"
 #include "simulation/stalls.hpp"
 #include "simulation/systems.hpp"
 #include "simulation/tuning.hpp"
@@ -1036,6 +1037,29 @@ TEST_CASE("a saved lifeguard sits where the park left them, off the paths, unles
     CHECK_FALSE(world.registry.all_of<simulation::Stride>(staff[0]));
     CHECK(world.registry.get<simulation::Pose>(staff[0]).position == glm::vec3 { 30, 1, 40 });
     CHECK(staff[1] == entt::null);
+}
+
+TEST_CASE("a saved inspector goes on with the next task of their rounds, not back yet to the attractions they looked at lately")
+{
+    simulation::SimWorld world;
+    (void)world.paths.add({ 2, 1, 0 });
+    auto& r = world.registry;
+    const entt::entity looked = r.create();
+    r.emplace<simulation::Attraction>(looked, simulation::Attraction { .saved = 40 });
+    const entt::entity other = r.create();
+    r.emplace<simulation::Attraction>(other, simulation::Attraction { .saved = 41 });
+    save::model::PeopleModel people;
+    people.staff.resize(1);
+    people.staff[0].kind = save::model::StaffKind::ParkInspector;
+    // At their third task, looked lately at attraction 40 and at one since taken away.
+    people.staff[0].work = save::model::InspectorWork { .task = 3, .task_gap = units::Seconds { 2 }, .evaluated = { { .id = 40 }, { .id = 99 } } };
+    const auto staff = simulation::import_staff(&world, &people);
+    REQUIRE(staff[0] != entt::null);
+    const auto& rounds = r.get<simulation::staff::Rounds>(staff[0]);
+    CHECK(rounds.task == 3); // The fourth task's bit
+    CHECK(rounds.gap.value == 2);
+    REQUIRE(rounds.seen.size() == 1);
+    CHECK(rounds.seen[0].what == looked);
 }
 
 TEST_CASE("a lifeguard come with a placed chair sits in it, unpaid")

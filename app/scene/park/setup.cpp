@@ -1346,11 +1346,15 @@ namespace rct3::scene::park
                                 }
                             houses.push_back(house);
                         }
-                        // Each keeper keeps the enclosure the park gave them.
+                        // Each keeper keeps the enclosure the park gave them, and the tool in their hands.
                         std::vector<simulation::KeeperPost> keepers;
                         for (usize i = 0; kept == nullptr && i < scene->people.staff.size() && i < staff.size(); ++i)
                             if (const auto* work = std::get_if<save::model::KeeperWork>(&scene->people.staff[i].work); work != nullptr && staff[i] != entt::null)
-                                keepers.emplace_back(staff[i], work->enclosure_id);
+                            {
+                                using enum save::model::KeeperTool;
+                                const auto holding = work->holding == Shovel ? std::optional(simulation::KeeperJob::Clearing) : work->holding == Container ? std::optional(simulation::KeeperJob::Filling) : std::nullopt;
+                                keepers.push_back({ .keeper = staff[i], .enclosure = work->enclosure_id, .holding = holding });
+                            }
                         simulation::import_animal_houses(&scene->sim, houses, keepers);
                         // Each house's kind is its symbol, and its keepers fetch their tools from its hut.
                         for (const auto [e, house] : scene->sim.registry.view<const simulation::AnimalHouse>().each())

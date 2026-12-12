@@ -232,10 +232,10 @@ namespace
             payload.blob(&p);
             return *this;
         }
-        /// A mechanic's job list: each an attraction and the tasks to do there.
-        Obj& jobs(std::string n, std::vector<std::pair<u64, i32>> js)
+        /// A list of attractions with a number each: a mechanic's jobs and their tasks, an inspector's looks and their flags.
+        Obj& jobs(std::string n, std::vector<std::pair<u64, i32>> js, std::string number = "Tasks")
         {
-            attrs.push_back({ n, "list", 0, { { "Attraction", "reference", 8, { } }, { "Tasks", "int32", 4, { } } } });
+            attrs.push_back({ n, "list", 0, { { "Attraction", "reference", 8, { } }, { number, "int32", 4, { } } } });
             Bytes p;
             p.put_u32(static_cast<u32>(js.size()));
             for (const auto& [attraction, tasks] : js)
@@ -527,11 +527,13 @@ TEST_CASE("staff roles carry their own data")
     Obj m("Mechanic", 3);
     m.put_i32("ObjectsFixed", 4).put_f32("StateTimer", 1.5f).ref("ObjectMechanicInfo", 1).jobs("Jobs", { { 2, 2 }, { 1, 1 } });
     Obj k("AnimalKeeper", 4);
-    k.put_i32("PersonType", 9).refs("SheltersToFill", { 1, 1, 777 }).put_i32("EnclosureID", 3);
+    k.put_i32("PersonType", 9).refs("SheltersToFill", { 1, 1, 777 }).put_i32("EnclosureID", 3).put_i32("Holding", 1);
     Obj l("LifeGuard", 5);
     l.ref("LifeGuardChair", 1).boolean("ChairBeenSet", true);
     Obj i("ParkInspector", 6);
-    i.put_i32("PersonType", 3).put_i32("StaffTypeId", -1);
+    i.put_i32("PersonType", 3).put_i32("StaffTypeId", -1).put_i32("CurrentTask", 3).put_f32("TaskGapTime", 1.5f);
+    // Looked at lately is the second flag; the first alone is a report held back.
+    i.jobs("EvaluationHandler", { { 2, 2 }, { 3, 1 }, { 1, 3 } }, "EvaluatedRecentlyFlags");
     Obj e("Entertainer", 7);
     e.put_u8("SubType", 5).put_i32("ShowPieceIndex", 2).boolean("Bad", true);
     Obj s("SecurityGuard", 8);
@@ -586,6 +588,7 @@ TEST_CASE("staff roles carry their own data")
     REQUIRE(kw->shelters_to_fill.size() == 3);
     CHECK(kw->shelters_to_fill[2].is_none());
     CHECK(kw->enclosure_id == 3);
+    CHECK(kw->holding == KeeperTool::Shovel);
 
     const auto ls = build(&*w, 5, make_staff);
     REQUIRE(ls);
@@ -596,7 +599,13 @@ TEST_CASE("staff roles carry their own data")
     REQUIRE(is);
     CHECK(is->kind == StaffKind::ParkInspector);
     CHECK(is->person.type == PersonType::Special);
-    CHECK(std::holds_alternative<std::monostate>(is->work));
+    const auto* iw = std::get_if<InspectorWork>(&is->work);
+    REQUIRE(iw != nullptr);
+    CHECK(iw->task == 3);
+    CHECK(iw->task_gap.value == 1.5f);
+    REQUIRE(iw->evaluated.size() == 2);
+    CHECK(iw->evaluated[0].id == 2);
+    CHECK(iw->evaluated[1].id == 1);
 
     const auto es = build(&*w, 7, make_staff);
     REQUIRE(es);

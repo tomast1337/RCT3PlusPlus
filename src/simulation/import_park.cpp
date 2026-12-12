@@ -2051,6 +2051,19 @@ namespace rct3::simulation
                 if (!jobs.rides.empty())
                     r.emplace<staff::Jobs>(e, std::move(jobs));
             }
+            // The inspector goes on with their rounds: the next task after the one in hand, and not back yet to the
+            // attractions they looked at lately.
+            if (const auto* rounds = std::get_if<save::model::InspectorWork>(&saved.work))
+            {
+                staff::Rounds kept { .task = static_cast<u8>(std::clamp(rounds->task, 0, 8) % 8), .gap = rounds->task_gap };
+                for (const save::model::PeopleRef& seen : rounds->evaluated)
+                    for (const auto [a, attraction] : r.view<const Attraction>().each())
+                        if (seen && attraction.saved == seen.id && !std::ranges::contains(kept.seen, a, &staff::Rounds::Seen::what))
+                            // shortcut: seen as the park loads, since the save keeps only a short countdown; keep that
+                            // countdown if loaded inspectors come back too soon.
+                            kept.seen.push_back({ .what = a });
+                r.emplace<staff::Rounds>(e, std::move(kept));
+            }
             if (const auto tiles = save::model::patrol_tiles(&saved.patrol); !tiles)
                 logging::logger("simulation").warning("{} {}: patrol area left out, {}", save::model::to_string(saved.kind), p.name, save::model::to_string(tiles.error()));
             else if (!tiles->empty())
@@ -2068,7 +2081,7 @@ namespace rct3::simulation
                 r.emplace<Needs>(e);
                 r.emplace<Mood>(e);
                 r.emplace<Wallet>(e);
-                r.emplace<staff::Rounds>(e, staff::Rounds { .seen = { { *door, { } } } });
+                r.get_or_emplace<staff::Rounds>(e).seen.push_back({ .what = *door });
                 r.get<Errand>(e) = { .kind = ErrandKind::Swimming, .target = *door };
                 const units::Seconds left = saved.time_in_pool ? units::Seconds { std::max(saved.time_in_pool->value, 0.0f) } : kTuning.pools.stay;
                 r.emplace<Swimmer>(e, Swimmer { .changed = true, .left = left, .goal = position, .in_water = std::ranges::any_of(pool.water, within) });

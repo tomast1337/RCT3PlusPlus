@@ -243,6 +243,14 @@ int main(int argc, char** argv)
                 if (!left_out_summary)
                     out.info("{}\t{:d}\t{:d}\t{}", c.name, c.objects, c.untouched, joined);
             }
+            for (const save::LeftOnPurpose& p : left.on_purpose)
+            {
+                std::string joined;
+                for (const std::string& f : p.fields)
+                    joined += std::format("{}{}", joined.empty() ? "" : ",", f);
+                if (!left_out_summary)
+                    out.info("{}\t{}\t{}", p.kind == save::SkipKind::Rebuilt ? "rebuilt on load:" : "not needed:", p.name, joined);
+            }
             out.info("{}classes: {}; fields: {}", left_out_summary ? std::format("{}\t", std::filesystem::path(p).filename().string()) : "", counts(left.totals.classes), counts(left.totals.fields));
             for (const auto& [sum, add] : { std::pair { &all.classes, left.totals.classes }, std::pair { &all.fields, left.totals.fields } })
             {

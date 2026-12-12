@@ -18,7 +18,7 @@ namespace
     // An invented save: a queue of two fields with a list of two-field elements, litter of one field, a class
     // with no objects, and a colour cache, which a load leaves on purpose. Only the type tags and the cache's
     // class and field names are the format's own.
-    std::vector<std::byte> small_save()
+    std::vector<std::byte> small_save(u32 spot_count = 1)
     {
         const std::vector<Class> classes {
             { .name = "TestQueueLine", .attributes = { { .name = "Length", .type = "uint32", .size = 4 }, { .name = "Spots", .type = "list", .size = 0, .children = { { .name = "Place", .type = "uint32", .size = 4 }, { .name = "Wait", .type = "float32", .size = 4 } } } } },
@@ -34,9 +34,12 @@ namespace
         std::vector<std::byte> queue;
         u32_bytes(queue, 3); // Length
         std::vector<std::byte> spots;
-        u32_bytes(spots, 1); // One spot
-        u32_bytes(spots, 5);
-        u32_bytes(spots, 0);
+        u32_bytes(spots, spot_count);
+        for (u32 i = 0; i < spot_count; ++i)
+        {
+            u32_bytes(spots, 5);
+            u32_bytes(spots, 0);
+        }
         u32_bytes(queue, static_cast<u32>(spots.size()));
         queue.insert(queue.end(), spots.begin(), spots.end());
         std::vector<std::byte> litter;
@@ -129,4 +132,36 @@ TEST_CASE("classes are told as what a player calls them")
     CHECK(left_out_group("Handyman") == "Rct3pp_LeftOutStaff");
     CHECK(left_out_group("TrackedRidePersonThing") == "Rct3pp_LeftOutRides");
     CHECK(left_out_group("Weather") == "Rct3pp_LeftOutOther");
+}
+
+TEST_CASE("the parts of a list empty in every object are not told")
+{
+    const std::vector<std::byte> bytes = small_save(0);
+    const FieldReads reads(bytes);
+    const auto file = read_save(bytes);
+    REQUIRE(file);
+    const auto queue = decode_object(&*file, &file->objects.at(0));
+    REQUIRE(queue);
+    CHECK(queue->find("Length"));
+    CHECK(queue->find("Spots"));
+
+    const std::vector<LeftOutClass> left = left_out(&*file, &reads).classes;
+    REQUIRE(left.size() == 1);
+    CHECK(left[0].name == "TestLitter");
+}
+
+TEST_CASE("fields left on purpose are listed as rebuilt or not needed")
+{
+    const std::vector<std::byte> bytes = small_save();
+    const FieldReads reads(bytes);
+    const auto file = read_save(bytes);
+    REQUIRE(file);
+    const std::vector<LeftOnPurpose> on_purpose = left_out(&*file, &reads).on_purpose;
+    REQUIRE(on_purpose.size() == 1);
+    CHECK(on_purpose[0].name == "FlexiColourGroupCache");
+    CHECK(on_purpose[0].kind == SkipKind::Rebuilt);
+    CHECK(on_purpose[0].fields == std::vector<std::string> { "FlexiCache" });
+
+    CHECK(skip_reason("GUI2_DatDesc", "Anything")->kind == SkipKind::NotNeeded);
+    CHECK_FALSE(skip_reason("GUI2_DatDesc", "Anything")->why.empty());
 }

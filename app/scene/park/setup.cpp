@@ -2048,15 +2048,22 @@ namespace rct3::scene::park
         }
         if (reads)
         {
-            const std::vector<save::LeftOutClass> left = save::left_out(&*file, &*reads).classes;
-            for (const save::LeftOutClass& c : left)
+            const save::LeftOut left = save::left_out(&*file, &*reads);
+            for (const save::LeftOutClass& c : left.classes)
             {
                 std::string fields;
                 for (const std::string& f : c.fields)
                     fields += std::format("{}{}", fields.empty() ? "" : ", ", f);
                 log.info("not carried over from {} ({} objects{}): {}", c.name, c.objects, c.untouched ? ", none of it read" : "", fields);
             }
-            scene.left_out = save::left_out_groups(&left);
+            for (const save::LeftOnPurpose& p : left.on_purpose)
+            {
+                std::string fields;
+                for (const std::string& f : p.fields)
+                    fields += std::format("{}{}", fields.empty() ? "" : ", ", f);
+                log.info("{} from {}: {}", p.kind == save::SkipKind::Rebuilt ? "rebuilt on load" : "not needed", p.name, fields);
+            }
+            scene.left_out = save::left_out_groups(&left.classes);
         }
         return scene;
     }

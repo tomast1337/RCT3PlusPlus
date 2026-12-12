@@ -614,6 +614,38 @@ TEST_CASE("a flat ride goes on through its cycle from where the park kept it")
     CHECK(stopping.in_phase.value == doctest::Approx(2));
 }
 
+TEST_CASE("a coaster's train the park kept loading goes on loading, and its lap under way is not measured whole")
+{
+    const auto import = [](save::model::TrainState state, f32 distance) {
+        simulation::SimWorld world;
+        world.paths.add({ 0, 0, 0 });
+        save::model::RideModel rides;
+        save::model::Ride& ride = rides.rides.emplace_back();
+        ride.kind = save::model::RideKind::Tracked;
+        ride.seats.resize(4);
+        save::model::Train& train = ride.trains.emplace_back();
+        train.state = state;
+        train.state_time = { 25 };
+        train.station = 0;
+        train.distance = { distance };
+        ride.stations.emplace_back().entrance_spot = save::model::PlacementSpot { .col = 1, .row = 0, .direction = 2 };
+        simulation::Coaster circuit;
+        circuit.distance = { 0, 10, 40, 70, 100 };
+        circuit.height = { 0, 0, 0, 0, 0 };
+        circuit.kinds = { simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Plain, simulation::Stretch::Plain, simulation::Stretch::Plain };
+        const std::array<std::optional<simulation::Coaster>, 1> coasters { circuit };
+        const auto added = simulation::import_rides(&world, &rides, { }, coasters);
+        REQUIRE(world.registry.valid(added[0]));
+        return std::pair { world.registry.get<simulation::CycleRide>(added[0]).loading.value, world.registry.get<simulation::Trains>(added[0]).leg_counts };
+    };
+    const auto [loading, counts] = import(save::model::TrainState::Waiting, 0);
+    CHECK(loading == doctest::Approx(25));
+    CHECK(counts); // Standing at the start, its next lap is whole
+    const auto [running_loading, running_counts] = import(save::model::TrainState::Running, 40);
+    CHECK(running_loading == 0);
+    CHECK_FALSE(running_counts);
+}
+
 TEST_CASE("riders the park had on a coaster go back into the train they sat in")
 {
     simulation::SimWorld world;

@@ -1256,6 +1256,9 @@ namespace rct3::simulation
         }
         if (out.trains.empty())
             out.trains.push_back(*coaster);
+        // The first train's run under way began before the park was kept, so it is not measured whole: it neither
+        // takes the place of the ride's kept graphs nor tests it.
+        out.leg_counts = !out.trains.front().running;
         out.carriages = carriages_of(coaster);
         for (Coaster& train : out.trains)
             train.was_at = train.at;
@@ -1764,6 +1767,15 @@ namespace rct3::simulation
                 cycle.entrance_placed = ride.stations.front().entrance_spot.has_value();
                 cycle.exit_placed = ride.stations.front().exit_spot.has_value();
             }
+            // A train the park kept loading at a station has loaded there as long as it says, towards its waits.
+            for (const save::model::Train& train : ride.trains)
+                if (stopping && train.state == save::model::TrainState::Waiting && train.station)
+                {
+                    if (*train.station == 0)
+                        cycle.loading = train.state_time;
+                    else if (const auto stop = std::ranges::find(cycle.stops, std::optional<usize>(*train.station), &Stop::saved); stop != cycle.stops.end())
+                        stop->loading = train.state_time;
+                }
             r.emplace<CycleRide>(e, std::move(cycle));
             if (stopping)
                 r.emplace<Trains>(e, trains_of(&*stopping, &ride));

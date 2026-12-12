@@ -188,7 +188,7 @@ namespace rct3::save
             Skip { "TrackedRideInstance", "RideSeats.TrainCarNo", "read whenever the list holds any; left only where every such list is empty", SkipKind::NotNeeded },
             Skip { "TrackedRideInstance", "RideSeats.TrainCarSeatNo", "read whenever the list holds any; left only where every such list is empty", SkipKind::NotNeeded },
             Skip { "TrackedRideInstance", "RideSeats.TrainNo", "read whenever the list holds any; left only where every such list is empty", SkipKind::NotNeeded },
-            Skip { "TrackedRideInstance", "TrackedRideStats", "the lap under way's running sums and test state; the next whole lap is measured afresh, the last lap's results and graphs being read", SkipKind::NotNeeded },
+            Skip { "TrackedRideInstance", "TrackedRideStats", "the lap under way's running sums and test state; that lap began before the park was kept, so it is left unmeasured and the next whole one measured, the last lap's results and graphs being read", SkipKind::NotNeeded },
             Skip { "RideTrainInstance", "ChainSpeedLimited", "its chain, launch, lift and block waits, worked out again each step from where it stands on its track", SkipKind::Rebuilt },
             Skip { "RideTrainInstance", "ChainState", "its chain, launch, lift and block waits, worked out again each step from where it stands on its track", SkipKind::Rebuilt },
             Skip { "RideTrainInstance", "ChainStateTimer", "its chain, launch, lift and block waits, worked out again each step from where it stands on its track", SkipKind::Rebuilt },

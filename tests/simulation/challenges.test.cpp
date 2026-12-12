@@ -104,6 +104,34 @@ TEST_CASE("a challenge taken on counts the sales it asks for, and once met gives
     CHECK(set.publicity_until == doctest::Approx(1000 + 2 * simulation::kTuning.prizes.publicity.value));
 }
 
+TEST_CASE("a challenge's linked coaster goals ask for one ride reaching them all; unlinked, each its own ride")
+{
+    save::model::Ride fast, steep;
+    fast.stats.last_lap = save::model::TestResults { .max_speed = 30, .highest_drop = { 10 }, .valid = true };
+    steep.stats.last_lap = save::model::TestResults { .max_speed = 15, .highest_drop = { 40 }, .valid = true };
+    const std::array rides { simulation::GoalRide { simulation::RideGroup::Coaster, &fast }, simulation::GoalRide { simulation::RideGroup::Coaster, &steep } };
+    const simulation::ParkFigures figures { .rides = rides };
+    const auto met = [&](bool linked, const save::model::Ride* both) {
+        save::model::ObjectiveSet set;
+        set.objectives = { { .difficulty = 0 } };
+        set.challenges = { { .challenge_id = 0, .state = ChallengeState::Running, .time_limit = 10, .time_remaining = 10 * kDay, .linked_coasters = linked } };
+        save::model::Condition speed { .kind = ConditionKind::Coaster, .challenge = 0 };
+        speed.coaster = save::model::CoasterTarget { .value = 20, .flags = 7, .rides = 1 };
+        save::model::Condition drop { .kind = ConditionKind::Coaster, .challenge = 0 };
+        drop.coaster = save::model::CoasterTarget { .value = 30, .flags = 11, .rides = 1 };
+        set.conditions = { speed, drop };
+        simulation::park::ParkMessages messages;
+        const std::array one { simulation::GoalRide { simulation::RideGroup::Coaster, both } };
+        const simulation::ParkFigures with_one { .rides = one };
+        return simulation::step_challenges(&set, both != nullptr ? &with_one : &figures, 1, &messages).has_value();
+    };
+    CHECK_FALSE(met(true, nullptr)); // Each goal is reached, but by a different ride
+    CHECK(met(false, nullptr));
+    save::model::Ride fast_and_steep;
+    fast_and_steep.stats.last_lap = save::model::TestResults { .max_speed = 30, .highest_drop = { 40 }, .valid = true };
+    CHECK(met(true, &fast_and_steep));
+}
+
 TEST_CASE("a challenge not met in time fails, with a week's warning first")
 {
     save::model::ObjectiveSet set = sample();

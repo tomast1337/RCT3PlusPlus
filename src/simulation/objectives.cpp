@@ -103,6 +103,15 @@ namespace rct3::simulation
         }
     } // namespace
 
+    bool ride_reaches(save::model::CoasterTarget target, const GoalRide* ride)
+    {
+        const RideGroup group = (target.flags & save::model::CoasterTarget::kPoolSlides) != 0 ? RideGroup::PoolSlide : RideGroup::Coaster;
+        if (ride->group != group || ride->ride == nullptr)
+            return false;
+        const std::optional<f32> v = ride_figure(ride->ride, target.flags & save::model::CoasterTarget::kFigure);
+        return v && ((target.flags & save::model::CoasterTarget::kAtMost) != 0 ? *v <= target.value : *v >= target.value);
+    }
+
     bool judged(save::model::ConditionKind kind) noexcept
     {
         using enum save::model::ConditionKind;

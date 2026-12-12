@@ -49,6 +49,9 @@ namespace rct3::simulation
         const save::model::Ride* ride = nullptr;
     };
 
+    /// Whether `ride` is of the group a coaster goal names and reaches its figure.
+    [[nodiscard]] bool ride_reaches(save::model::CoasterTarget target, const GoalRide* ride);
+
     /// An animal, as the goals on a species' animals count it.
     struct GoalAnimal
     {

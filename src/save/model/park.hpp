@@ -513,6 +513,8 @@ namespace rct3::save::model
         std::array<i32, 2> offer_days { };
         /// Game seconds still to wait before a postponed offer comes again.
         f32 postponed_for = 0.0f;
+        /// Its coaster goals are met by one ride reaching every one of them, rather than each on its own.
+        bool linked_coasters = true;
     };
 
     struct ObjectiveSet

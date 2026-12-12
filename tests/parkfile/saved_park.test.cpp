@@ -552,6 +552,34 @@ TEST_CASE("a save keeps the guests and staff, and loading puts them back")
     CHECK(parkfile::place_staff(&loaded, &people) == std::vector<entt::entity> { entt::null });
 }
 
+TEST_CASE("a save keeps the keeper's tool in hand and the inspector's rounds")
+{
+    using namespace save::model;
+    simulation::SimWorld world;
+    PeopleModel model;
+    model.staff.resize(2);
+    model.staff[0].work = KeeperWork { .enclosure_id = 2, .holding = KeeperTool::Container };
+    model.staff[1].work = InspectorWork { .task = 5, .task_gap = units::Seconds { 2.5f }, .evaluated = { { .id = 40 }, { .id = 41 } } };
+    parkfile::SavedPark park = small_park();
+    const std::unordered_map<entt::entity, i32> looks;
+    park.people = parkfile::keep_people(&world, model, &looks);
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
+    REQUIRE_MESSAGE(read, (read ? "" : read.error()));
+    REQUIRE(read->people);
+    const auto& staff = read->people->model.staff;
+    REQUIRE(staff.size() == 2);
+    const auto* keeper = std::get_if<KeeperWork>(&staff[0].work);
+    REQUIRE(keeper != nullptr);
+    CHECK(keeper->enclosure_id == 2);
+    CHECK(keeper->holding == KeeperTool::Container);
+    const auto* rounds = std::get_if<InspectorWork>(&staff[1].work);
+    REQUIRE(rounds != nullptr);
+    CHECK(rounds->task == 5);
+    CHECK(rounds->task_gap.value == 2.5f);
+    REQUIRE(rounds->evaluated.size() == 2);
+    CHECK(rounds->evaluated[1].id == 41);
+}
+
 TEST_CASE("a save keeps its swimmers in the pool of their changing room")
 {
     using namespace simulation;

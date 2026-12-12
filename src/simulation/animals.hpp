@@ -345,11 +345,12 @@ namespace rct3::simulation
     /// Posted as a young one grows up; its subject's name is the animal's.
     inline constexpr std::string_view kAnimalGrownUp = "WildAnimalMessage_GrownToAdult";
 
-    /// A keeper, and the enclosure the park gave them.
+    /// A keeper, the enclosure the park gave them and the tool in their hands, if any.
     struct KeeperPost
     {
         entt::entity keeper = entt::null;
         i32 enclosure { };
+        std::optional<KeeperJob> holding { }; ///< Filling for the trough container, Clearing for the dung shovel
     };
 
     /// Sends the nearest keeper in `house`'s enclosure who is free (standing about or strolling) and fills troughs to

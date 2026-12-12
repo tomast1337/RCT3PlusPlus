@@ -437,18 +437,36 @@ namespace rct3::save::model
         PeopleRef shop_item { };
     };
 
+    /// What a keeper holds, numbered as saved.
+    enum class KeeperTool : u8
+    {
+        None,
+        Shovel,    ///< For dung
+        Container, ///< For filling troughs
+    };
+
     struct KeeperWork
     {
         std::vector<PeopleRef> shelters_to_fill { };
         i32 enclosure_id = 0;
         i32 dung_cleared = 0;
         i32 troughs_filled = 0;
+        KeeperTool holding = KeeperTool::None;
     };
 
     struct LifeGuardWork
     {
         PeopleRef chair { };
         bool chair_been_set = false;
+    };
+
+    /// The park inspector's rounds: the task they are at, numbered 1 to 8 in the order of the task flags' bits, the
+    /// wait before they look for the next, and the attractions they looked at lately, not to be looked at again yet.
+    struct InspectorWork
+    {
+        i32 task = 0;
+        units::Seconds task_gap { };
+        std::vector<PeopleRef> evaluated { };
     };
 
     struct Staff
@@ -471,7 +489,7 @@ namespace rct3::save::model
         PatrolArea patrol { };
         i32 task_flags = 0;
         std::optional<units::Seconds> time_in_pool { }; ///< Still to swim, while in a pool (an inspector looking one over)
-        std::variant<std::monostate, HandymanWork, MechanicWork, EntertainerWork, VendorWork, KeeperWork, LifeGuardWork> work { };
+        std::variant<std::monostate, HandymanWork, MechanicWork, EntertainerWork, VendorWork, KeeperWork, LifeGuardWork, InspectorWork> work { };
     };
 
     // ----- animals -----

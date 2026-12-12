@@ -258,7 +258,7 @@ namespace rct3::simulation
             r.emplace<AnimalHouse>(homes.back(), house);
         }
         std::vector<bool> kept(houses.size(), false);
-        for (const auto& [keeper, enclosure] : keepers)
+        for (const auto& [keeper, enclosure, holding] : keepers)
         {
             if (!r.valid(keeper) || !r.all_of<Pose>(keeper))
                 continue;
@@ -273,6 +273,8 @@ namespace rct3::simulation
             kept[*best] = true;
             r.emplace_or_replace<KeeperDuty>(keeper, KeeperDuty { .house = homes[*best] });
             r.emplace_or_replace<Dice>(keeper, dice_for(world, keeper));
+            if (holding)
+                r.emplace_or_replace<KeeperTool>(keeper, KeeperTool { .holding = *holding, .fetching = *holding });
         }
     }
 

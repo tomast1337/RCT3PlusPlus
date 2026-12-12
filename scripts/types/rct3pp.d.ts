@@ -330,7 +330,8 @@ declare namespace park {
      *  each research area in the research window's order, as research() gives them. */
     function setResearch(hundredths: Money, priorities?: number[]): void;
     /** The weekly graphs' samples, newest first (money in hundredths), each ledger period's sum newest first, and
-     *  the month, counted from the calendar's start, that the newest period is for (null before anything is booked). */
+     *  the month, counted from the calendar's start, that the newest period is for (null before anything is booked);
+     *  `billboards` is each period's billboards line alone (income below nought). */
     function history(): {
         cashLessLoan: Money[];
         companyValue: Money[];
@@ -342,6 +343,7 @@ declare namespace park {
         guests: number[];
         intake: number[];
         ledger: Money[];
+        billboards: Money[];
         ledgerMonth: number | null;
     };
     /** Guests in the park now. */
@@ -685,8 +687,10 @@ declare namespace map {
     /** The tiles with support columns standing on them, and how many pieces each has. */
     function supports(): { col: Tiles; row: Tiles; pieces: number }[];
     /** The placed objects that are shown: scenery, rides' parts, supports, fences and the rest, with the whole-unit
-     * height stored for each (null when unset), and the quarter turns of its model. */
+     * height stored for each (null when unset), and the quarter turns of its model; `object` opens its window
+     * through park.showObject. */
     function objects(): {
+        object: PlacedObjectId;
         symbol: string;
         overlay: string;
         col: Tiles;

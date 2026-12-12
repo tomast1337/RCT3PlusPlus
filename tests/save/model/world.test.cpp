@@ -274,7 +274,7 @@ namespace
             { "ParkBenchBehaviour", { refa("\"SceneryItem\"") } },
             { "PoolSegment", { i32a("Col"), i32a("Depth"), { "Prototype", "bool", 1, { } }, i32a("Row"), i32a("SegmentType"), i32a("SurfaceHeight") } },
             { "SceneryItemPlacementSingle", { colours("FlexiColourField"), refa("Owner"), refa("SIDDatabaseEntry"), refa("SceneryItem"), { "SceneryItemDataField", "struct", 20, { i32a("CORNER"), i32a("DIRECTION"), i32a("HEIGHT"), i32a("POSX"), i32a("POSZ") } } } },
-            { "WaterfallBody", { { "Dir", "vector3", 12, { } }, { "HiWaterPos", "vector3", 12, { } }, { "LoWaterPos", "vector3", 12, { } }, { "StartPosLeft", "vector3", 12, { } }, { "StartPosRight", "vector3", 12, { } } } },
+            { "WaterfallBody", { { "Dir", "vector3", 12, { } }, { "FlattenTilesArray", "list", 0, { i32a("FlattenTileCol"), i32a("FlattenTileRow"), f32a("HeightArrayItem0"), f32a("HeightArrayItem1"), f32a("HeightArrayItem2"), f32a("HeightArrayItem3") } }, i32a("Flags"), { "HiWaterPos", "vector3", 12, { } }, { "LoWaterPos", "vector3", 12, { } }, i32a("NumFlattenedTiles"), { "StartPosLeft", "vector3", 12, { } }, { "StartPosRight", "vector3", 12, { } } } },
             { "EnclosureManager", { i32a("Cols"), { "Regions", "list", 0, { refa("Entry"), { "Valid", "bool", 1, { } } } }, i32a("Rows"), { "Tiles", "list", 0, { i32a("BrokenState"), i32a("Region") } } } },
             { "WaterableBehaviour", { refa("\"SceneryItem\""), f32a("Capacity"), f32a("CurrentWater") } },
             { "ChangingRoomInstance", { f32a("CleaningFluidLeft"), i32a("CleaningFluidSelected"), i32a("Flags"), i32a("InspectionInterval"), refa("PoolSegment"), { "Prototype", "bool", 1, { } }, refa("Scenery"), i32a("State"), f32a("TimeSinceLastInspection"), i32a("TotalGuests"), i32a("TotalProfit") } },
@@ -1022,14 +1022,21 @@ TEST_CASE("load_world: changing rooms, with how each has run")
     CHECK_FALSE(l->world->changing_rooms[1].since_inspection.has_value());
 }
 
-TEST_CASE("load_world: waterfalls, from their lip down to where they land")
+TEST_CASE("load_world: waterfalls, from their lip down to where they land, with the ground their spillway was cut from")
 {
-    Bytes p;
-    p.put_f32(1).put_f32(0).put_f32(0).put_f32(-10).put_f32(20).put_f32(4).put_f32(12).put_f32(5).put_f32(4).put_f32(-4).put_f32(20.03f).put_f32(8).put_f32(-4).put_f32(20.03f).put_f32(0);
+    // Three slots in the cut ground's list, the last a leftover past the count.
+    const auto fall = [](i32 flags) {
+        Bytes carved;
+        carved.put_u32(3).put_i32(2).put_i32(1).put_f32(6).put_f32(7).put_f32(8).put_f32(9).put_i32(3).put_i32(1).put_f32(7).put_f32(5).put_f32(9).put_f32(5).put_i32(0).put_i32(0).put_f32(1).put_f32(1).put_f32(1).put_f32(1);
+        Bytes p;
+        p.put_f32(1).put_f32(0).put_f32(0).blob(&carved).put_i32(flags).put_f32(-10).put_f32(20).put_f32(4).put_f32(12).put_f32(5).put_f32(4).put_i32(2).put_f32(-4).put_f32(20.03f).put_f32(8).put_f32(-4).put_f32(20.03f).put_f32(0);
+        return p;
+    };
     const auto bytes = make_terrain_3x2();
-    const auto l = load(schema(), { terrain_obj(1, &bytes), Obj { kWaterfall, 600, p } });
+    // The second fall's flags say its ground was never cut: its list holds nothing that counts.
+    const auto l = load(schema(), { terrain_obj(1, &bytes), Obj { kWaterfall, 600, fall(1) }, Obj { kWaterfall, 601, fall(0) } });
     REQUIRE(l->world);
-    REQUIRE(l->world->waterfalls.size() == 1);
+    REQUIRE(l->world->waterfalls.size() == 2);
     const auto& w = l->world->waterfalls[0];
     CHECK(w.flow.x == 1);
     CHECK(w.top.y == 20);
@@ -1037,6 +1044,12 @@ TEST_CASE("load_world: waterfalls, from their lip down to where they land")
     CHECK(w.bottom.x == 12);
     CHECK(w.lip_left.z == 8);
     CHECK(w.lip_right.z == 0);
+    REQUIRE(w.carved.size() == 2);
+    CHECK(w.carved[0].tile == Tile { 2, 1 });
+    CHECK(w.carved[0].corners == std::array { 6.0f, 7.0f, 8.0f, 9.0f });
+    CHECK(w.carved[1].tile == Tile { 3, 1 });
+    CHECK(w.carved[1].corners[2] == 9);
+    CHECK(l->world->waterfalls[1].carved.empty());
 }
 
 TEST_CASE("load_world: enclosures, each tile naming its own, its fence's wear and each its fence")

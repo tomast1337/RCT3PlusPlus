@@ -200,3 +200,39 @@ expect(
     "the lake and its falls gone on a yes",
 );
 await screenshot("lake_removed");
+
+// A fall the scenario came with cut its spillway too, and the park keeps the ground as it was: deleting it puts
+// that ground back.
+if (!ui.find("tools/Land/Land_Waterfall")) await ui.click("tools/Land/Land");
+await ui.click("tools/Land/Land_Waterfall");
+const left = map.waterfalls();
+const old = left[0];
+const near = (): string => {
+    const out: number[] = [];
+    for (
+        let r = Math.floor(Math.min(old.row, old.landRow)) - 4;
+        r <= Math.floor(Math.max(old.row, old.landRow)) + 4;
+        ++r
+    )
+        for (
+            let c = Math.floor(Math.min(old.col, old.landCol)) - 4;
+            c <= Math.floor(Math.max(old.col, old.landCol)) + 4;
+            ++c
+        )
+            out.push(...(map.tile(c, r)?.corners ?? []));
+    return JSON.stringify(out);
+};
+camera.look(
+    { col: (old.col + old.landCol) / 2, row: (old.row + old.landRow) / 2 },
+    { col: old.landCol - 2, row: old.landRow - 10, up: 120 },
+);
+await frames(2);
+const carved = near();
+const water = map.screen((old.col + old.landCol) / 2, (old.row + old.landRow) / 2);
+if (!water) throw new Error("the scenario's fall is not in sight");
+await pointer.click(water.x, water.y, "right");
+await frames(2);
+log("scenario falls", left.length, "->", map.waterfalls().length, "ground put back", near() !== carved);
+expect(map.waterfalls().length === left.length - 1, "the scenario's fall deleted");
+expect(near() !== carved, "the ground its spillway was cut from put back");
+await screenshot("scenario_fall_deleted");

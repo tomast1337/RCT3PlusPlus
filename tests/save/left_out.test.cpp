@@ -177,3 +177,14 @@ TEST_CASE("a person's fields are left alike for guests and staff, staff ones onl
     CHECK(skip_reason("GuestDemographics", "Pop_AdultMale"));
     CHECK_FALSE(skip_reason("GuestDemographics", "Pop"));
 }
+
+TEST_CASE("scenery, effects and pools: fields made again on loading told apart from those not needed")
+{
+    CHECK(skip_reason("WaterfallBody", "DepthFactor")->kind == SkipKind::Rebuilt);
+    CHECK(skip_reason("WaterfallBody", "ScanLineTilesArray.ScanLineTileCol")->kind == SkipKind::NotNeeded);
+    CHECK_FALSE(skip_reason("WaterfallBody", "FlattenTilesArray")); // Read: the ground its spillway was cut from
+    CHECK(skip_reason("PoolTypeDatabaseEntry", "SystemName")->kind == SkipKind::NotNeeded);
+    CHECK(skip_reason("ChangingRoomInstance", "ThoughtsAbout")->kind == SkipKind::Rebuilt);
+    CHECK_FALSE(skip_reason("ChangingRoomInstance", "Popularity")); // A gap: rooms hold no opinion yet
+    CHECK_FALSE(skip_reason("SceneryItem", "ADSPEND"));             // A gap: no billboard adverts yet
+}

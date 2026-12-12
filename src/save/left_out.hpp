@@ -44,18 +44,41 @@ namespace rct3::save
         LeftOutCount fields { };
     };
 
+    /// Why a field is left on purpose.
+    enum class SkipKind : u8
+    {
+        Rebuilt,   ///< What it holds is made again on loading, from other fields or the game's own files
+        NotNeeded, ///< Scratch the original itself starts afresh after loading, or the same in every save seen
+    };
+
+    struct SkipReason
+    {
+        SkipKind kind = SkipKind::Rebuilt;
+        std::string_view why { };
+    };
+
+    /// The fields of a class with objects that a load left on purpose, of one kind.
+    struct LeftOnPurpose
+    {
+        std::string_view name { };
+        SkipKind kind = SkipKind::Rebuilt;
+        std::vector<std::string> fields { }; ///< Nested ones as "Outer.Inner", in schema order
+    };
+
     struct LeftOut
     {
         /// The classes with objects some of whose fields were neither looked up nor left on purpose, in class
-        /// table order. Classes with no objects or no fields leave nothing behind.
+        /// table order. Classes with no objects or no fields leave nothing behind, nor do the parts of a list
+        /// that is empty in every object of its class.
         std::vector<LeftOutClass> classes { };
-        LeftOutTotals totals { }; ///< Over every class with objects and fields
+        std::vector<LeftOnPurpose> on_purpose { }; ///< In class table order, those rebuilt before those not needed
+        LeftOutTotals totals { };                  ///< Over every class with objects and fields
     };
 
     [[nodiscard]] LeftOut left_out(const SaveFile* file, const FieldReads* reads);
 
     /// Why `field` of `class_name` ("Outer.Inner" when nested) needs no reading, if it is left on purpose.
-    [[nodiscard]] std::optional<std::string_view> skip_reason(std::string_view class_name, std::string_view field) noexcept;
+    [[nodiscard]] std::optional<SkipReason> skip_reason(std::string_view class_name, std::string_view field) noexcept;
 
     /// What the player would call what a class holds, as a text key of ours: queues, litter, staff jobs and so
     /// on, and other park details for the rest.

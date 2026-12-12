@@ -157,11 +157,12 @@ TEST_CASE("a saved park reads back as written")
     CHECK(beds->flower_beds.front().water == 7.5f);
 }
 
-TEST_CASE("a saved park keeps its money and park history, the ledger's month and the week so far")
+TEST_CASE("a saved park keeps its money and park history, the ledger's month and all-time animal lines, and the week so far")
 {
     parkfile::SavedPark park = small_park();
     park.progress.ledger = { { .ride_tickets = -4200, .staff_wages = 900 }, { .shop_stock = 150 } };
     park.progress.ledger_month = 17;
+    park.progress.cumulative = save::model::LedgerPeriod { .animal_spending = save::model::AnimalSpending { .purchase_sale = 5'000 }, .species_spending = { { .species = "MadeUpBird", .spending = { .food = -300 } } } };
     park.progress.company_value = { .samples = { 5.0f, 4.0f, 3.0f }, .capacity = 64 };
     park.progress.weekly_profit = { .samples = { -12.5f }, .capacity = 64 };
     park.progress.guest_intake = { .samples = { 0.0f, 31.0f }, .capacity = 64 };
@@ -176,6 +177,12 @@ TEST_CASE("a saved park keeps its money and park history, the ledger's month and
     CHECK(p.ledger[0].staff_wages == 900);
     CHECK(p.ledger[1].shop_stock == 150);
     CHECK(p.ledger_month == 17);
+    REQUIRE(p.cumulative);
+    REQUIRE(p.cumulative->animal_spending);
+    CHECK(p.cumulative->animal_spending->purchase_sale == 5'000);
+    REQUIRE(p.cumulative->species_spending.size() == 1);
+    CHECK(p.cumulative->species_spending[0].species == "MadeUpBird");
+    CHECK(p.cumulative->species_spending[0].spending.food == -300);
     CHECK(p.company_value.samples == std::vector { 5.0f, 4.0f, 3.0f });
     CHECK(p.company_value.capacity == 64);
     CHECK(p.weekly_profit.samples == std::vector { -12.5f });

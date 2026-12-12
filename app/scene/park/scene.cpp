@@ -289,7 +289,8 @@ namespace rct3::scene::park
                            .ledger = scene->park_model.finance.ledger,
                            .max_loan = scene->park_model.finance.max_loan,
                            .interest_rate_percent = scene->park_model.finance.interest_rate_percent,
-                           .ledger_month = scene->ledger_month };
+                           .ledger_month = scene->ledger_month,
+                           .cumulative = scene->park_model.finance.cumulative };
         {
             parkfile::SavedProgress& p = saved.progress;
             const save::model::Finance& m = scene->park_model.finance;

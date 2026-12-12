@@ -716,7 +716,7 @@ namespace rct3::parkfile
                 + (park->simulation ? 1 : 0) + (park->world.empty() ? 0 : 1) + (park->displays ? 1 : 0));
         each_chunk(*park, [&](std::string_view tag, const auto& value) { put_chunk(&w, tag, 1, value); });
         if (park->people)
-            put_chunk(&w, "PEOP", 9, *park->people);
+            put_chunk(&w, "PEOP", 10, *park->people);
         if (!park->no_queue_signs.empty())
             put_chunk(&w, "QSGN", 1, park->no_queue_signs);
         if (shows)
@@ -734,7 +734,7 @@ namespace rct3::parkfile
         if (park->day_mode)
             put_chunk(&w, "DAYM", 1, *park->day_mode);
         if (park->animals)
-            put_chunk(&w, "ANML", 9, *park->animals);
+            put_chunk(&w, "ANML", 10, *park->animals);
         if (park->pools)
             put_chunk(&w, "POOL", 11, *park->pools);
         if (park->litter)
@@ -769,10 +769,10 @@ namespace rct3::parkfile
             std::expected<void, std::string> result;
             if (tag == "PEOP")
             {
-                if (park.people || version < 7 || version > 9) // 2 adds the swimmers, 3 those outside the park, 4 passports, 5 the gift, 6 maps and umbrellas, 7 jobs, 8 entities and dice, 9 guests' waits, wetness and stations to get off at
+                if (park.people || version < 7 || version > 10) // 2 adds the swimmers, 3 those outside the park, 4 passports, 5 the gift, 6 maps and umbrellas, 7 jobs, 8 entities and dice, 9 guests' waits, wetness and stations to get off at, 10 the zoo animals' care counters
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
                 // A park saved before is opened as one saved before people were kept.
-                if (version < 9)
+                if (version < 10)
                     return { };
                 return get_chunk(tag, &body, park.people.emplace());
             }
@@ -839,10 +839,10 @@ namespace rct3::parkfile
             }
             if (tag == "ANML")
             {
-                if (park.animals || version < 2 || version > 9) // 2 adds each dung's size, 3 the wear of each tile's fence, 4 the care of each animal and house, 5 their entities and dice, 6 the animals' families, ages and pregnancies, 7 the births under way, where each animal came from and the animals at play, 8 the predators' prey and the bodies they left, 9 the toys and the animals' guest thoughts and adopters
+                if (park.animals || version < 2 || version > 10) // 2 adds each dung's size, 3 the wear of each tile's fence, 4 the care of each animal and house, 5 their entities and dice, 6 the animals' families, ages and pregnancies, 7 the births under way, where each animal came from and the animals at play, 8 the predators' prey and the bodies they left, 9 the toys and the animals' guest thoughts and adopters, 10 whether each animal's nature came from its park
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
                 // A park saved before is opened as one saved before the animals were kept.
-                if (version < 9)
+                if (version < 10)
                     return { };
                 return get_chunk(tag, &body, park.animals.emplace());
             }

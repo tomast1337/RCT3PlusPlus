@@ -646,6 +646,8 @@ TEST_CASE("a save keeps the enclosures with their fences' wear, animal houses wi
     const simulation::Animal yak_record { .species = "yak", .name = "Yak", .enclosure = std::optional { 0 } };
     const entt::entity yak = add_animal(&world, &yak_record, { 3, 0, 1 });
     r.get<Animal>(yak).hunger = { 0.25f };
+    r.get<Animal>(yak).empty_troughs = 2;
+    r.emplace<AnimalCare>(yak, AnimalCare { .house = "YakHouse", .space = 4, .appetite = 15, .nature_kept = true, .neglected = { 90 }, .warned = true, .out_of_reach = 1 });
     const entt::entity dung = r.create();
     r.emplace<Dung>(dung, Dung { 0 });
     r.emplace<Pose>(dung, Pose { .position = { 2, 0, 3 } });
@@ -678,6 +680,13 @@ TEST_CASE("a save keeps the enclosures with their fences' wear, animal houses wi
     REQUIRE(std::ranges::distance(animals) == 1);
     CHECK(animals.get<const Animal>(animals.front()).name == "Yak");
     CHECK(animals.get<const Animal>(animals.front()).hunger.value == 0.25f);
+    CHECK(animals.get<const Animal>(animals.front()).empty_troughs == 2);
+    const AnimalCare& care = l.get<AnimalCare>(animals.front());
+    CHECK(care.appetite == 15);
+    CHECK(care.nature_kept);
+    CHECK(care.neglected.value == 90);
+    CHECK(care.warned);
+    CHECK(care.out_of_reach == 1);
     CHECK(animals.get<const Pose>(animals.front()).position == glm::vec3 { 3, 0, 1 });
     CHECK(l.view<const Dung>().size() == 1);
     // The keeper goes on clearing the same dung.

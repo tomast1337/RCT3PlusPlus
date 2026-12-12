@@ -554,6 +554,13 @@ namespace rct3::save::model
         /// father of its young; none where the file names none.
         PeopleRef mother { }, father { }, mate { };
         f32 enclosure_health_score = 0;
+        // Its care, as the park counts it.
+        f32 low_health_time = 0;        ///< Calendar units so far in very poor health
+        f32 colon_fullness = 0;         ///< 0..1: how near it is to leaving dung
+        i32 troughs_found_empty = 0;    ///< Times in a row it found its house's food trough empty
+        i32 troughs_found_taken = 0;    ///< Times in a row it found every trough of its house taken
+        i32 house_out_of_reach = 0;     ///< Times in a row it found no way to its house
+        i32 births_away_from_house = 0; ///< Tries in a row, while due, that found no house to give birth at
         /// Guests' latest thoughts about it, in a ring: `other` is the guest, `about` the animal itself.
         std::array<Thought, kThoughtSlots> thoughts { };
     };

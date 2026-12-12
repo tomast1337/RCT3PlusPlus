@@ -275,6 +275,12 @@ namespace rct3::save::model
             constexpr std::string_view fm_father = "Father";
             constexpr std::string_view wa_enclosure_score = "EnclosureHealthScore";
             constexpr std::string_view wa_thoughts = "ThoughtsAbout";
+            constexpr std::string_view wa_low_health = "LowHealthTimer";
+            constexpr std::string_view wa_colon = "ColonFullness";
+            constexpr std::string_view wa_troughs_empty = "FoodTroughsEmptyCounter";
+            constexpr std::string_view wa_troughs_taken = "AllFoodTroughsOccupiedCounter";
+            constexpr std::string_view wa_house_unreached = "FailedToReachShelterCounter";
+            constexpr std::string_view wa_birth_away = "FailedToGiveBirthAtShelterCounter";
             // groups
             constexpr std::string_view g_type = "GuestGroupType";
             constexpr std::string_view g_num_members = "NumMembers";
@@ -1104,6 +1110,12 @@ namespace rct3::save::model
             .flags = static_cast<u32>(read_i32(get(at::wa_flags))),
             .mate = ref(get(at::wa_father_member), index),
             .enclosure_health_score = read_f32(get(at::wa_enclosure_score)),
+            .low_health_time = read_f32(get(at::wa_low_health)),
+            .colon_fullness = read_f32(get(at::wa_colon)),
+            .troughs_found_empty = read_i32(get(at::wa_troughs_empty)),
+            .troughs_found_taken = read_i32(get(at::wa_troughs_taken)),
+            .house_out_of_reach = read_i32(get(at::wa_house_unreached)),
+            .births_away_from_house = read_i32(get(at::wa_birth_away)),
             .thoughts = thoughts(get(at::wa_thoughts), index),
         };
     }

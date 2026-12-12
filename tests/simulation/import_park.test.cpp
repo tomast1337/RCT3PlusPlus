@@ -549,6 +549,7 @@ TEST_CASE("guests the park had on a ride are put back on it, as many as it seats
     save::model::Ride& ride = rides.rides.emplace_back();
     ride.kind = save::model::RideKind::Flat;
     ride.base.id = 42;
+    ride.ride_state = 3; // Running
     ride.stations.emplace_back().entrance_spot = save::model::PlacementSpot { .col = 4, .row = 0, .direction = 2 };
     const std::array<std::optional<simulation::RideTiming>, 1> timings { simulation::RideTiming { .seats = 2, .run = 40 } };
     const auto added = simulation::import_rides(&world, &rides, timings);
@@ -571,12 +572,136 @@ TEST_CASE("guests the park had on a ride are put back on it, as many as it seats
     auto& r = world.registry;
     const auto& cycle = r.get<simulation::CycleRide>(added[0]);
     CHECK(cycle.riders == std::vector { guests[0], guests[1] });
-    CHECK(cycle.phase == simulation::RidePhase::Running);
+    CHECK(cycle.phase == simulation::RidePhase::Running); // As the park kept it
     CHECK(r.get<simulation::Errand>(guests[0]).kind == simulation::ErrandKind::Riding);
     // No room for the third: they walk off from the ride; the one on the path walks on.
     CHECK(r.all_of<simulation::Stride>(guests[2]));
     CHECK(r.get<simulation::Errand>(guests[2]).kind != simulation::ErrandKind::Riding);
     CHECK(r.get<simulation::Errand>(guests[3]).kind != simulation::ErrandKind::Riding);
+}
+
+TEST_CASE("a flat ride goes on through its cycle from where the park kept it")
+{
+    const auto phase_of = [](i32 state, f32 seconds) {
+        simulation::SimWorld world;
+        world.paths.add({ 0, 0, 0 });
+        save::model::RideModel rides;
+        save::model::Ride& ride = rides.rides.emplace_back();
+        ride.kind = save::model::RideKind::Flat;
+        ride.ride_state = state;
+        ride.state_time = { seconds };
+        ride.stations.emplace_back().entrance_spot = save::model::PlacementSpot { .col = 1, .row = 0, .direction = 2 };
+        const std::array<std::optional<simulation::RideTiming>, 1> timings { simulation::RideTiming { .seats = 2, .start = 5, .run = 20, .stop = 4, .loops = 3 } };
+        const auto added = simulation::import_rides(&world, &rides, timings);
+        REQUIRE(world.registry.valid(added[0]));
+        return world.registry.get<simulation::CycleRide>(added[0]);
+    };
+    const simulation::CycleRide loading = phase_of(0, 7);
+    CHECK(loading.phase == simulation::RidePhase::Loading);
+    CHECK(loading.loading.value == doctest::Approx(7));
+    const simulation::CycleRide starting = phase_of(2, 3);
+    CHECK(starting.phase == simulation::RidePhase::Starting);
+    CHECK(starting.in_phase.value == doctest::Approx(3));
+    CHECK(phase_of(1, 0).in_phase.value == doctest::Approx(5)); // Started: about to run
+    const simulation::CycleRide running = phase_of(3, 45);
+    CHECK(running.phase == simulation::RidePhase::Running);
+    CHECK(running.loop == 2);
+    CHECK(running.in_phase.value == doctest::Approx(5));
+    CHECK(phase_of(3, 500).in_phase.value == doctest::Approx(20)); // Past its last loop, at its end
+    const simulation::CycleRide stopping = phase_of(4, 2);
+    CHECK(stopping.phase == simulation::RidePhase::Stopping);
+    CHECK(stopping.in_phase.value == doctest::Approx(2));
+}
+
+TEST_CASE("riders the park had on a coaster go back into the train they sat in")
+{
+    simulation::SimWorld world;
+    for (i32 c = 0; c <= 3; ++c)
+        world.paths.add({ c, 0, 0 });
+    save::model::RideModel rides;
+    save::model::Ride& ride = rides.rides.emplace_back();
+    ride.kind = save::model::RideKind::Tracked;
+    ride.base.id = 7;
+    ride.seats = { { .car = 0, .seat = 0, .train = 0 }, { .car = 0, .seat = 1, .train = 0 }, { .car = 0, .seat = 0, .train = 1 }, { .car = 0, .seat = 1, .train = 1 } };
+    ride.trains.emplace_back().distance = { 40 }; // Out on the track
+    ride.trains.emplace_back();                   // In the station
+    ride.riders = { { .guest = 1, .seat = 2 } };
+    ride.stations.emplace_back().entrance_spot = save::model::PlacementSpot { .col = 4, .row = 0, .direction = 2 };
+    simulation::Coaster circuit;
+    circuit.distance = { 0, 10, 40, 70, 100 };
+    circuit.height = { 0, 0, 0, 0, 0 };
+    circuit.kinds = { simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Plain, simulation::Stretch::Plain, simulation::Stretch::Plain };
+    const std::array<std::optional<simulation::Coaster>, 1> coasters { circuit };
+    const auto added = simulation::import_rides(&world, &rides, { }, coasters);
+    REQUIRE(world.registry.valid(added[0]));
+
+    save::model::PeopleModel people;
+    for (i32 k = 0; k < 2; ++k)
+    {
+        save::model::Guest& g = people.guests.emplace_back();
+        g.in_park = true;
+        g.person.id = static_cast<save::model::PeopleObjectId>(k + 1);
+        g.person.state = save::model::PersonState::OnRide;
+        g.person.state_target.id = 7;
+    }
+    const auto guests = simulation::import_guests(&world, &people);
+    simulation::start_guests(&world);
+    CHECK(simulation::board_saved_riders(&world, &people, guests, &rides, added) == 2);
+    const auto& fleet = world.registry.get<simulation::Trains>(added[0]);
+    // The first sat in the train in the station; the second's seat is not known, so they ride the running one.
+    CHECK(fleet.riders[1] == std::vector { guests[0] });
+    CHECK(fleet.riders[0] == std::vector { guests[1] });
+}
+
+TEST_CASE("a coaster the park kept crashed has its cars flying on, burning or gone where it left them")
+{
+    save::model::RideModel rides;
+    save::model::Ride& ride = rides.rides.emplace_back();
+    ride.kind = save::model::RideKind::Tracked;
+    ride.base.id = 7;
+    ride.base.state = save::model::AttractionState::Testing;
+    ride.base.time_since_crash = units::Seconds { 3 };
+    ride.seats.resize(4);
+    save::model::Train& kept = ride.trains.emplace_back();
+    kept.distance = { 40 };
+    kept.cars.resize(3);
+    kept.cars[0].crash = save::model::CarCrash::Flying;
+    kept.cars[0].wreck = save::model::Car::Wreck { .position = { 30, 12, 6 }, .velocity = { 4, 1, 0 }, .spin = { 0, 2, 0 }, .left = { 5 }, .landings = 1 };
+    kept.cars[1].crash = save::model::CarCrash::Burning;
+    kept.cars[1].wreck = save::model::Car::Wreck { .position = { 26, 0, 7 }, .left = { 2 } };
+    kept.cars[2].crash = save::model::CarCrash::Gone;
+    ride.stations.emplace_back();
+    simulation::Coaster circuit;
+    circuit.distance = { 0, 10, 40, 70, 100 };
+    circuit.height = { 0, 0, 15, 0, 0 };
+    circuit.points = { { 0, 0, 0 }, { 10, 0, 0 }, { 40, 15, 0 }, { 70, 0, 0 }, { 30, 0, 20 } };
+    circuit.kinds = { simulation::Stretch::Station, simulation::Stretch::Chain, simulation::Stretch::Plain, simulation::Stretch::Plain, simulation::Stretch::Plain };
+    circuit.cars = 3;
+    const std::array<std::optional<simulation::Coaster>, 1> coasters { circuit };
+    for (const bool tumbling : { true, false })
+    {
+        simulation::SimWorld world;
+        world.tumbling = tumbling;
+        const auto added = simulation::import_rides(&world, &rides, { }, coasters);
+        REQUIRE(world.registry.valid(added[0]));
+        CHECK(world.registry.get<simulation::Trains>(added[0]).trains[0].crashed);
+        const auto& wrecks = world.registry.get<simulation::Wrecks>(added[0]);
+        CHECK(wrecks.since->value == doctest::Approx(3));
+        REQUIRE(wrecks.trains.size() == 1);
+        REQUIRE(wrecks.trains[0].size() == 3);
+        const simulation::Wreck& flying = wrecks.trains[0][0];
+        CHECK(flying.state == simulation::WreckState::Flying);
+        CHECK(flying.at.x == doctest::Approx(30));
+        CHECK(flying.at.y == doctest::Approx(12));
+        CHECK(flying.velocity.x == doctest::Approx(4));
+        CHECK(flying.landings == 1);
+        CHECK(flying.flying.value == doctest::Approx(simulation::kWreckFlightMost.value - 5));
+        if (flying.body)
+            CHECK(physics::middle(&*flying.body).x == doctest::Approx(30));
+        CHECK(wrecks.trains[0][1].state == simulation::WreckState::Burning);
+        CHECK(wrecks.trains[0][1].burnt.value == doctest::Approx(simulation::kWreckBurns.value - 2));
+        CHECK(wrecks.trains[0][2].state == simulation::WreckState::Gone);
+    }
 }
 
 TEST_CASE("a guest saved off the paths or on a queue no ride owns walks from the nearest path")

@@ -40,6 +40,9 @@ namespace rct3::simulation
         Vanished,
     };
 
+    inline constexpr units::Seconds kWreckFlightMost { 7 }; ///< A wreck on the simple arc flies at most this before it blows up in the air
+    inline constexpr units::Seconds kWreckBurns { 6 };      ///< A wreck burns where it lies this long before it is gone
+
     struct Wreck
     {
         glm::vec3 at { };

@@ -391,6 +391,37 @@ TEST_CASE("a save keeps each ride's music, fence, and the styles of its entrance
     CHECK(door(back.stations[0].exit)->overlay == "Style/Themed/Castle/Castle");
 }
 
+TEST_CASE("a save keeps where a flat ride is in its cycle, who sits in which seat, and its cars thrown off the track")
+{
+    parkfile::SavedPark park = small_park();
+    save::model::Ride& ride = park.rides.rides.emplace_back();
+    ride.ride_state = 3;
+    ride.state_time = { 12.5f };
+    ride.riders = { { .guest = 77, .seat = 5 } };
+    save::model::Car& car = ride.trains.emplace_back().cars.emplace_back();
+    car.crash = save::model::CarCrash::Flying;
+    car.wreck = save::model::Car::Wreck { .position = { 1, 2, 3 }, .velocity = { 4, 5, 6 }, .spin = { 0, 1, 0 }, .left = { 2.5f }, .landings = 1 };
+
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
+    REQUIRE_MESSAGE(read, (read ? "" : read.error()));
+    const save::model::Ride& back = read->rides.rides.at(0);
+    CHECK(back.ride_state == 3);
+    CHECK(back.state_time.value == 12.5f);
+    REQUIRE(back.riders.size() == 1);
+    CHECK(back.riders[0].guest == 77);
+    CHECK(back.riders[0].seat == 5);
+    const save::model::Car& kept = back.trains.at(0).cars.at(0);
+    CHECK(kept.crash == save::model::CarCrash::Flying);
+    REQUIRE(kept.wreck);
+    CHECK(kept.wreck->position == car.wreck->position);
+    CHECK(kept.wreck->velocity == car.wreck->velocity);
+    CHECK(kept.wreck->spin == car.wreck->spin);
+    CHECK(kept.wreck->left.value == 2.5f);
+    CHECK(kept.wreck->landings == 1);
+    // And again, the same.
+    CHECK(parkfile::write_saved_park(&*read) == parkfile::write_saved_park(&park));
+}
+
 TEST_CASE("a save keeps the guests and staff, and loading puts them back")
 {
     using namespace simulation;

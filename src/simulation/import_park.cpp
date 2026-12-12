@@ -1656,6 +1656,33 @@ namespace rct3::simulation
             if (ride.assessment.valid)
                 cycle.cover.value = std::clamp(ride.assessment.under_cover.value, 0.0f, 1.0f);
             cycle.splash = splashes(ride.base.symbol);
+            // A flat ride goes on through its cycle from where the park kept it: its time in a running state counts
+            // over every loop run so far.
+            if (ride.kind == save::model::RideKind::Flat)
+            {
+                const f32 t = ride.state_time.value;
+                switch (ride.ride_state)
+                {
+                    case 1:
+                    case 2:
+                        cycle.phase = RidePhase::Starting;
+                        cycle.in_phase = { ride.ride_state == 1 ? cycle.start.value : std::min(t, cycle.start.value) };
+                        break;
+                    case 3:
+                        cycle.phase = RidePhase::Running;
+                        cycle.loop = cycle.run.value > 0 ? std::min(static_cast<u32>(t / cycle.run.value), std::max(cycle.loops, 1u) - 1) : 0;
+                        cycle.in_phase = { std::min(t - static_cast<f32>(cycle.loop) * cycle.run.value, cycle.run.value) };
+                        break;
+                    case 4:
+                    case 5:
+                        cycle.phase = RidePhase::Stopping;
+                        cycle.in_phase = { std::min(t, cycle.stop.value) };
+                        break;
+                    default:
+                        cycle.loading = { t };
+                        break;
+                }
+            }
             if (i < guests.size() && guests[i])
                 cycle.room = *guests[i];
             std::optional<Coaster> stopping = coaster != nullptr ? std::optional(*coaster) : std::nullopt;
@@ -1742,6 +1769,60 @@ namespace rct3::simulation
                 r.emplace<Trains>(e, trains_of(&*stopping, &ride));
             if (ride.base.time_since_crash)
                 r.emplace<Wrecks>(e, Wrecks { .since = ride.base.time_since_crash });
+            // A train the park kept crashed is off its track, its cars flying on, burning or gone as the park had each.
+            // A pool slide's go out of sight instead (trains_of).
+            if (stopping && !stopping->splash_out)
+            {
+                auto& fleet = r.get<Trains>(e);
+                for (usize t = 0; t < ride.trains.size() && t < fleet.trains.size(); ++t)
+                {
+                    const std::vector<save::model::Car>& cars = ride.trains[t].cars;
+                    if (std::ranges::none_of(cars, [](const save::model::Car& c) { return c.crash != save::model::CarCrash::None; }))
+                        continue;
+                    if (!r.all_of<Dice>(e))
+                        r.emplace<Dice>(e, dice_for(world, e));
+                    fleet.trains[t].crashed = true;
+                    auto& wrecks = r.get_or_emplace<Wrecks>(e);
+                    wrecks.trains.resize(fleet.trains.size());
+                    std::vector<Wreck>& thrown = wrecks.trains[t] = thrown_cars(&fleet.trains[t], &r.get<Dice>(e).state, world->tumbling);
+                    for (usize k = 0; k < thrown.size() && k < cars.size(); ++k)
+                    {
+                        Wreck& w = thrown[k];
+                        if (cars[k].crash == save::model::CarCrash::Gone)
+                            w.state = WreckState::Gone;
+                        if (!cars[k].wreck)
+                            continue;
+                        const save::model::Car::Wreck& kept = *cars[k].wreck;
+                        const glm::vec3 at { kept.position[0], kept.position[1], kept.position[2] };
+                        const glm::vec3 offset = at - w.at;
+                        w.at = at;
+                        w.velocity = { kept.velocity[0], kept.velocity[1], kept.velocity[2] };
+                        w.spin = { kept.spin[0], kept.spin[1], kept.spin[2] };
+                        w.landings = kept.landings;
+                        // The time it has left, to blow up in the air or burn out, as the park counted it down.
+                        w.flying = { std::max(kWreckFlightMost.value - kept.left.value, 0.0f) };
+                        w.burnt = { std::max(kWreckBurns.value - kept.left.value, 0.0f) };
+                        // shortcut: it keeps the turn it had on the track; upgrade if parks kept mid-crash turn up.
+                        if (w.body)
+                        {
+                            for (physics::Point& point : w.body->points)
+                            {
+                                point.at += offset;
+                                point.was += offset;
+                            }
+                            w.body->before.at += offset;
+                            w.body->grace = { };
+                            physics::set_moving(&*w.body, w.velocity, w.spin);
+                        }
+                        if (cars[k].crash == save::model::CarCrash::Burning)
+                        {
+                            w.state = WreckState::Burning;
+                            w.velocity = { };
+                            w.spin = { };
+                        }
+                    }
+                }
+            }
             r.emplace<Upkeep>(e, upkeep_of(&ride));
             if (r.get<Upkeep>(e).broken)
                 r.get<Attraction>(e).open = false;
@@ -2055,9 +2136,17 @@ namespace rct3::simulation
                     return door;
             return std::nullopt;
         };
+        // The train each tracked ride's riders sat in, by their seat.
+        std::unordered_map<save::model::ObjectId, usize> train_of;
         for (usize i = 0; i < saved->rides.size() && i < rides.size(); ++i)
+        {
+            const save::model::Ride& ride = saved->rides[i];
             if (rides[i] != entt::null && (r.get<Attraction>(rides[i]).entrance || slide_room(rides[i]) || r.all_of<River>(rides[i])))
-                ride_of.emplace(saved->rides[i].base.id, rides[i]);
+                ride_of.emplace(ride.base.id, rides[i]);
+            for (const save::model::Ride::Rider& rider : ride.riders)
+                if (rider.seat >= 0 && std::cmp_less(rider.seat, ride.seats.size()) && ride.seats[static_cast<usize>(rider.seat)].train >= 0)
+                    train_of.emplace(rider.guest, static_cast<usize>(ride.seats[static_cast<usize>(rider.seat)].train));
+        }
         usize seated = 0;
         for (usize i = 0; i < people->guests.size() && i < guests.size(); ++i)
         {
@@ -2106,7 +2195,10 @@ namespace rct3::simulation
             std::vector<entt::entity>* riders = nullptr;
             if (auto* fleet = r.try_get<Trains>(ride->second))
             {
-                // A running train with room first, as most riders the park kept are out on the track.
+                // The train they sat in; one whose seat the park did not keep, a running train with room first, as
+                // most riders the park kept are out on the track.
+                if (const auto sat = train_of.find(p.id); sat != train_of.end() && sat->second < fleet->trains.size() && fleet->riders[sat->second].size() < cycle.capacity)
+                    riders = &fleet->riders[sat->second];
                 for (i32 pass = 0; pass < 2 && riders == nullptr; ++pass)
                     for (usize t = 0; t < fleet->trains.size() && riders == nullptr; ++t)
                         if (fleet->riders[t].size() < cycle.capacity && (pass == 1 || fleet->trains[t].running))
@@ -2116,12 +2208,7 @@ namespace rct3::simulation
                         }
             }
             else if (cycle.riders.size() < cycle.capacity)
-            {
-                riders = &cycle.riders;
-                // Saved riding, so it is under way; from the start of its run, as the save does not say how far.
-                if (cycle.phase == RidePhase::Loading)
-                    cycle.phase = RidePhase::Running;
-            }
+                riders = &cycle.riders; // Where the ride is in its cycle came with it (import_rides)
             if (riders == nullptr)
                 continue;
             riders->push_back(e);

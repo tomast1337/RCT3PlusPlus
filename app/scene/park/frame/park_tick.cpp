@@ -694,6 +694,18 @@ namespace rct3::scene::park::frame
                     continue;
                 save::model::Ride& ride = scene->rides.rides[i];
                 ride.base.time_since_crash = wrecks->since;
+                // Each car's crash, kept with the ride so a save carries it.
+                for (usize t = 0; t < ride.trains.size(); ++t)
+                    for (usize k = 0; k < ride.trains[t].cars.size(); ++k)
+                    {
+                        save::model::Car& car = ride.trains[t].cars[k];
+                        const simulation::Wreck* wreck = t < wrecks->trains.size() && k < wrecks->trains[t].size() ? &wrecks->trains[t][k] : nullptr;
+                        using enum simulation::WreckState;
+                        car.crash = wreck == nullptr ? save::model::CarCrash::None : wreck->state == Flying ? save::model::CarCrash::Flying : wreck->state == Burning ? save::model::CarCrash::Burning : save::model::CarCrash::Gone;
+                        car.wreck.reset();
+                        if (wreck != nullptr && wreck->state != Gone)
+                            car.wreck = save::model::Car::Wreck { .position = { wreck->at.x, wreck->at.y, wreck->at.z }, .velocity = { wreck->velocity.x, wreck->velocity.y, wreck->velocity.z }, .spin = { wreck->spin.x, wreck->spin.y, wreck->spin.z }, .left = { std::max(wreck->state == Flying ? simulation::kWreckFlightMost.value - wreck->flying.value : simulation::kWreckBurns.value - wreck->burnt.value, 0.0f) }, .landings = wreck->landings };
+                    }
                 // Each wreck goes up in flames and smoke as it blows up, and throws up water as it comes down in it.
                 for (usize t = 0; t < wrecks->trains.size(); ++t)
                     for (usize k = 0; k < wrecks->trains[t].size(); ++k)

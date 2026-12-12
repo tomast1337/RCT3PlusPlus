@@ -15,12 +15,10 @@ namespace rct3::simulation
     namespace
     {
         using units::kGravity;
-        constexpr units::Seconds kStep { 0.05f };   ///< A step of a flight, short enough not to pass through a wall
-        constexpr f32 kKept = 0.4f;                 ///< Of its speed down, how much a bounce sends it back up with
-        constexpr f32 kSkid = 0.6f;                 ///< Of its speed across, how much it keeps through a bounce
-        constexpr i32 kLandings = 2;                ///< It blows up the time it comes down this often
-        constexpr units::Seconds kFlightMost { 7 }; ///< It flies at most before it blows up in the air
-        constexpr units::Seconds kBurnsFor { 6 };   ///< It burns where it lies before it is gone
+        constexpr units::Seconds kStep { 0.05f }; ///< A step of a flight, short enough not to pass through a wall
+        constexpr f32 kKept = 0.4f;               ///< Of its speed down, how much a bounce sends it back up with
+        constexpr f32 kSkid = 0.6f;               ///< Of its speed across, how much it keeps through a bounce
+        constexpr i32 kLandings = 2;              ///< It blows up the time it comes down this often
 
         // As a body:
         /// It comes into the ground this fast or faster to be heard landing. Chosen by ear: as fast as a drop of half
@@ -71,7 +69,7 @@ namespace rct3::simulation
             if (w->state == WreckState::Burning)
             {
                 w->burnt.value += dt;
-                if (w->burnt >= kBurnsFor)
+                if (w->burnt >= kWreckBurns)
                 {
                     w->state = WreckState::Gone;
                     event = WreckEvent::Vanished;
@@ -84,7 +82,7 @@ namespace rct3::simulation
                 w->turned = glm::normalize(math::angle_axis(turn * dt, w->spin / turn) * w->turned);
             w->flying.value += dt;
             const f32 ground = around->ground ? around->ground({ w->at.x, w->at.z }) : 0.0f;
-            bool blown = w->flying >= kFlightMost || (around->struck && around->struck(w->at));
+            bool blown = w->flying >= kWreckFlightMost || (around->struck && around->struck(w->at));
             if (w->at.y <= ground && w->velocity.y < 0)
             {
                 w->at.y = ground;

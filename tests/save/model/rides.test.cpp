@@ -7,6 +7,7 @@
 #include "save/save_file.hpp"
 #include "save/value.hpp"
 
+#include <array>
 #include <bit>
 #include <cstdint>
 #include <cstring>
@@ -336,8 +337,9 @@ namespace
             ref("TrackedRideInstance"), ref_list("Cars"), attr_i32("WhichTrain"), attr_i32("State"), attr_f32("StateTime"), attr_f32("Distance"), attr_f32("Speed"), attr_i32("Station"), str("RideTrainSymbolName"), ref("FrontTrackPiece"), attr_f32("Mass"),
         };
         s.classes["RideCarInstance"] = {
-            ref("RideTrainInstance"), attr_i32("WhichCar"), attr_i32("NCars"), attr_i32("WhichRideTrainCar"), attr_i32("State"), attr_i32("NumPeepsInCar"), attr_i32("CrashState"), structure("Stats", { attr_f32("Distance"), attr_f32("Speed"), vec3("Pos"), flag("PosValid"), ref("TrackPiece") }),
+            ref("RideTrainInstance"), attr_i32("WhichCar"), attr_i32("NCars"), attr_i32("WhichRideTrainCar"), attr_i32("State"), attr_i32("NumPeepsInCar"), attr_i32("CrashState"), structure("Stats", { attr_f32("Distance"), attr_f32("Speed"), vec3("Pos"), flag("PosValid"), ref("TrackPiece") }), vec3("Pos"), vec3("Vel"), vec3("AngVel"), attr_f32("ExplodeDuration"), attr_i32("BounceCount"),
         };
+        s.classes["TrackedRidePersonInfo"] = { ref("Attraction"), ref("Person"), attr_i32("SeatIndex") };
         s.classes["StallInstance"] = { ref("AIDDatabaseEntry"), str("Name"), attr_i32("State"), attr_i32("TotalProfit"), str("StallSymbolName"), ref("Scenery"), attr_i32("Direction"), ref_list("ShopItems"), ref_list("ShopExtras") };
         s.classes["ShopItemInstance"] = { ref("CIDEntry"), attr_i32("Price"), attr_i32("TotalSold"), str("Name"), ref("Stall"), ref("SaleItem"), attr_i32("FlexiColour0"), attr_i32("Extras") };
         s.classes["ShopExtraInstance"] = { ref("CIDEntry"), attr_i32("Setting") };
@@ -586,6 +588,66 @@ TEST_CASE("trains and cars keep their stored indices and unknown states")
     CHECK(d.car_count_mismatch == 0);
     CHECK(d.train_back_link_mismatch == 0);
     CHECK(d.car_back_link_mismatch == 0);
+}
+
+TEST_CASE("a car thrown off its track keeps where it flies, how fast, its landings and its time left; one gone or on its track none")
+{
+    auto objs = basic_track(kStale, kStale);
+    objs[0].refs("Trains", { 50 });
+    Obj t0 { "RideTrainInstance", 50, { } };
+    t0.r("TrackedRideInstance", kRide).refs("Cars", { 60, 61, 62 }).i("WhichTrain", 0);
+    objs.push_back(t0);
+    const auto car = [](u64 id, i32 which, i32 crash) {
+        Obj c { "RideCarInstance", id, { } };
+        c.r("RideTrainInstance", 50).i("WhichCar", which).i("NCars", 3).i("CrashState", crash);
+        c.raw("Pos", Bytes().put_f32(4.5f).put_f32(-1.25f).put_f32(30)).raw("Vel", Bytes().put_f32(0.5f).put_f32(2).put_f32(-3));
+        c.raw("AngVel", Bytes().put_f32(0).put_f32(1.5f).put_f32(0)).f("ExplodeDuration", 6.25f).i("BounceCount", 1);
+        return c;
+    };
+    objs.push_back(car(60, 0, 1));
+    objs.push_back(car(61, 1, 2));
+    objs.push_back(car(62, 2, 3));
+    const auto schema = ride_schema();
+    const auto w = build(&schema, objs);
+    const auto& cars = w->model.rides[0].trains.at(0).cars;
+    REQUIRE(cars.size() == 3);
+    REQUIRE(cars[0].wreck);
+    CHECK(cars[0].wreck->position == std::array { 4.5f, -1.25f, 30.0f });
+    CHECK(cars[0].wreck->velocity == std::array { 0.5f, 2.0f, -3.0f });
+    CHECK(cars[0].wreck->spin == std::array { 0.0f, 1.5f, 0.0f });
+    CHECK(cars[0].wreck->left.value == doctest::Approx(6.25f));
+    CHECK(cars[0].wreck->landings == 1);
+    CHECK(cars[1].wreck); // Burning where it lies
+    CHECK_FALSE(cars[2].wreck);
+}
+
+TEST_CASE("a tracked ride's riders are listed by the seat each sits in; those of other rides are not")
+{
+    auto objs = basic_track(kStale, kStale);
+    const auto rider = [](u64 id, u64 ride, u64 guest, i32 seat) {
+        Obj p { "TrackedRidePersonInfo", id, { } };
+        p.r("Attraction", ride).r("Person", guest).i("SeatIndex", seat);
+        return p;
+    };
+    objs.push_back(rider(70, kRide, kA, 3)); // Any live object stands in for the guest
+    objs.push_back(rider(71, 77, kB, 1));
+    const auto schema = ride_schema();
+    const auto w = build(&schema, objs);
+    const auto& riders = w->model.rides[0].riders;
+    REQUIRE(riders.size() == 1);
+    CHECK(riders[0].guest == kA);
+    CHECK(riders[0].seat == 3);
+}
+
+TEST_CASE("a flat ride keeps where it is in its cycle and how long it has been there")
+{
+    Schema s;
+    s.classes["AnimatedRideInstance"] = { attr_i32("RideState"), attr_f32("RideStateTime") };
+    Obj ride { "AnimatedRideInstance", 5, { } };
+    ride.i("RideState", 3).f("RideStateTime", 12.5f);
+    const auto w = build(&s, { ride });
+    CHECK(w->model.rides.at(0).ride_state == 3);
+    CHECK(w->model.rides.at(0).state_time.value == doctest::Approx(12.5f));
 }
 
 TEST_CASE("index and count mismatches are reported, not fatal")

@@ -45,6 +45,7 @@ namespace rct3::save::model
             constexpr std::string_view kStationHolder = "RideStations";
             constexpr std::string_view kShopItem = "ShopItemInstance";
             constexpr std::string_view kShopExtra = "ShopExtraInstance";
+            constexpr std::string_view kRiderSeat = "TrackedRidePersonInfo";
 
             // Attraction base
             constexpr std::string_view kKindAsset = "AIDDatabaseEntry";
@@ -182,9 +183,13 @@ namespace rct3::save::model
             constexpr std::string_view kThrillLift = "ThrillLiftTrains";
             constexpr std::string_view kReverseCableLift = "ReverseCableLiftTrains";
             constexpr std::string_view kRideState = "RideState";
+            constexpr std::string_view kRideStateTime = "RideStateTime";
             constexpr std::string_view kPeopleOnRide = "PeopleOnRide";
             constexpr std::string_view kLoops = "NumLoops";
             constexpr std::string_view kTotalWithdrawn = "TotalWithdrawn";
+            constexpr std::string_view kRiderRide = "Attraction";
+            constexpr std::string_view kRider = "Person";
+            constexpr std::string_view kRiderSeatIndex = "SeatIndex";
 
             // Shows
             constexpr std::string_view kShow = "ShowController";
@@ -279,6 +284,11 @@ namespace rct3::save::model
             constexpr std::string_view kCarSlot = "WhichRideTrainCar";
             constexpr std::string_view kPeeps = "NumPeepsInCar";
             constexpr std::string_view kCrash = "CrashState";
+            constexpr std::string_view kWreckPos = "Pos";
+            constexpr std::string_view kWreckVelocity = "Vel";
+            constexpr std::string_view kWreckSpin = "AngVel";
+            constexpr std::string_view kWreckLeft = "ExplodeDuration";
+            constexpr std::string_view kWreckLandings = "BounceCount";
             constexpr std::string_view kCarStats = "Stats";
             constexpr std::string_view kStatPos = "Pos";
             constexpr std::string_view kStatPosValid = "PosValid";
@@ -439,6 +449,7 @@ namespace rct3::save::model
             StationHolder,
             ShopItem,
             ShopExtra,
+            RiderSeat,
         };
 
         [[nodiscard]] Role role_of(std::string_view name)
@@ -449,8 +460,8 @@ namespace rct3::save::model
                 Role role;
             };
             static constexpr Entry kTable[] = {
-                { id::kTrackedRide, Role::TrackedRide }, { id::kFlatRide, Role::FlatRide },           { id::kSpecial, Role::Special },   { id::kStall, Role::Stall },         { id::kGallery, Role::Gallery }, { id::kTrack, Role::Track }, { id::kSegment, Role::Segment }, { id::kPiece, Role::Piece }, { id::kPlatform, Role::Platform }, { id::kTrain, Role::Train }, { id::kCar, Role::Car }, { id::kQueueLine, Role::QueueLine }, { id::kFakeQueueLine, Role::QueueLine },
-                { id::kQueueTile, Role::QueueTile },     { id::kStationHolder, Role::StationHolder }, { id::kShopItem, Role::ShopItem }, { id::kShopExtra, Role::ShopExtra },
+                { id::kTrackedRide, Role::TrackedRide }, { id::kFlatRide, Role::FlatRide },           { id::kSpecial, Role::Special },   { id::kStall, Role::Stall },         { id::kGallery, Role::Gallery },     { id::kTrack, Role::Track }, { id::kSegment, Role::Segment }, { id::kPiece, Role::Piece }, { id::kPlatform, Role::Platform }, { id::kTrain, Role::Train }, { id::kCar, Role::Car }, { id::kQueueLine, Role::QueueLine }, { id::kFakeQueueLine, Role::QueueLine },
+                { id::kQueueTile, Role::QueueTile },     { id::kStationHolder, Role::StationHolder }, { id::kShopItem, Role::ShopItem }, { id::kShopExtra, Role::ShopExtra }, { id::kRiderSeat, Role::RiderSeat },
             };
             for (const auto& e : kTable)
             {
@@ -501,6 +512,21 @@ namespace rct3::save::model
                         load_stall(&o);
                     if (failure_)
                         return std::unexpected(*failure_);
+                }
+                // Who sits where on the tracked rides, each by the attraction and the seat they name.
+                std::unordered_map<ObjectId, usize> ride_at;
+                for (usize i = 0; i < model_.rides.size(); ++i)
+                    ride_at.emplace(model_.rides[i].base.id, i);
+                for (const auto& o : file_.objects)
+                {
+                    if (roles_[o.class_index] != Role::RiderSeat)
+                        continue;
+                    const auto d = decode(&o);
+                    if (!d)
+                        return std::unexpected(*failure_);
+                    const View f(d->fields);
+                    if (const auto at = ride_at.find(f[id::kRiderRide].ref()); at != ride_at.end())
+                        model_.rides[at->second].riders.push_back({ .guest = live(f[id::kRider]), .seat = f[id::kRiderSeatIndex].read_i32(-1) });
                 }
                 model_.orphan_pieces = pieces_.size() > reached_.size() ? pieces_.size() - reached_.size() : 0;
                 return std::move(model_);
@@ -981,6 +1007,7 @@ namespace rct3::save::model
                 else if (role == Role::FlatRide)
                 {
                     ride.ride_state = f[id::kRideState].read_i32();
+                    ride.state_time = units::Seconds { std::max(f[id::kRideStateTime].number(), 0.0f) };
                     ride.people_on_ride = f[id::kPeopleOnRide].read_i32();
                     ride.loop_count = f[id::kLoops].read_i32();
                 }
@@ -1200,11 +1227,18 @@ namespace rct3::save::model
                                 car.position[i] = (std::isfinite(pos[i]) && std::fabs(pos[i]) <= kFloatLimit) ? pos[i] : 0.0f;
                             }
                         }
-                        if (const auto turn = st[id::kStatOrient].floats(); turn.size() == 3)
-                        {
-                            for (usize i = 0; i < 3; ++i)
-                                car.orientation[i] = (std::isfinite(turn[i]) && std::fabs(turn[i]) <= kFloatLimit) ? turn[i] : 0.0f;
-                        }
+                        const auto vec3 = [](View v) {
+                            std::array<f32, 3> out { };
+                            if (const auto f = v.floats(); f.size() == 3)
+                                for (usize i = 0; i < 3; ++i)
+                                    out[i] = (std::isfinite(f[i]) && std::fabs(f[i]) <= kFloatLimit) ? f[i] : 0.0f;
+                            return out;
+                        };
+                        car.orientation = vec3(st[id::kStatOrient]);
+                        // Read on every car, though only a thrown one keeps it.
+                        const Car::Wreck wreck { .position = vec3(cf[id::kWreckPos]), .velocity = vec3(cf[id::kWreckVelocity]), .spin = vec3(cf[id::kWreckSpin]), .left = { std::max(cf[id::kWreckLeft].number(), 0.0f) }, .landings = cf[id::kWreckLandings].read_i32() };
+                        if (car.crash == CarCrash::Flying || car.crash == CarCrash::Burning)
+                            car.wreck = wreck;
                         if (cf[id::kCarTrain].ref() != t.id)
                             ++model_.diagnostics.car_back_link_mismatch;
                         if (car.index != cat)

@@ -420,6 +420,17 @@ namespace rct3::save::model
         std::array<f32, 3> orientation { };
         ObjectId front_piece = 0;
         ObjectId rear_piece = 0;
+        /// Of a car thrown off its track (crash Flying or Burning), how it flies or lies.
+        struct Wreck
+        {
+            std::array<f32, 3> position { }; ///< World position in metres
+            std::array<f32, 3> velocity { }; ///< Metres a second
+            std::array<f32, 3> spin { };     ///< Its tumble: the axis, as long as the radians a second
+            /// Seconds left: flying, till it blows up in the air; burning, till it is gone
+            units::Seconds left { };
+            i32 landings = 0; ///< Times it has come down on the ground
+        };
+        std::optional<Wreck> wreck { };
     };
 
     struct Train
@@ -493,8 +504,19 @@ namespace rct3::save::model
         std::vector<i32> sorted_trains { };       ///< Train indices in spatial order (older files)
         std::vector<ObjectId> cable_lift_trains { }, thrill_lift_trains { }, reverse_cable_lift_trains { };
 
+        /// A guest riding it as the save has them: by their seat, an index into `seats` of a tracked ride.
+        struct Rider
+        {
+            ObjectId guest = 0;
+            i32 seat = 0;
+        };
+        std::vector<Rider> riders { };
+
         // Flat rides
-        i32 ride_state = 0; ///< 0 idle; 2 and 3 seen
+        /// Where it is in its cycle: 0 loading, 2 starting, 1 started (about to run), 3 running, 4 stopping, 5 turning
+        /// back to let riders off a ride that loads by steps.
+        i32 ride_state = 0;
+        units::Seconds state_time { }; ///< Into that
         i32 people_on_ride = 0;
         i32 loop_count = 0;
 

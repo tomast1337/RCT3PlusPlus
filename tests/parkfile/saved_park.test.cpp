@@ -105,11 +105,23 @@ TEST_CASE("a saved park reads back as written")
     hidden.goals.emplace();
     hidden.goals->objectives.objectives = { { .difficulty = 1, .prize_id = 5, .success = true } };
     hidden.goals->objectives.conditions = { { .kind = save::model::ConditionKind::ParkGuests, .completed = true, .value = 250 } };
+    // A challenge put off once, waiting to be offered again, and one still counting down to its first offer.
+    hidden.goals->objectives.challenges = { { .challenge_id = 1, .state = save::model::ChallengeState::Postponed, .times_postponed = 1, .start_condition = 2, .offer_in = 0, .offer_days = { 20, 30 }, .postponed_for = 123.5f }, { .challenge_id = 2, .start_condition = 0, .offer_in = 266.5f, .offer_days = { 20, 30 }, .postponed_for = 360, .linked_coasters = false } };
     const auto goals = parkfile::read_saved_park(parkfile::write_saved_park(&hidden));
     REQUIRE(goals);
     REQUIRE(goals->goals);
     CHECK(goals->goals->objectives.objectives.at(0).success);
     CHECK(goals->goals->objectives.conditions.at(0).value == 250);
+    const auto& challenges = goals->goals->objectives.challenges;
+    REQUIRE(challenges.size() == 2);
+    CHECK(challenges[0].state == save::model::ChallengeState::Postponed);
+    CHECK(challenges[0].times_postponed == 1);
+    CHECK(challenges[0].start_condition == 2);
+    CHECK(challenges[0].postponed_for == 123.5f);
+    CHECK(challenges[1].state == save::model::ChallengeState::Waiting);
+    CHECK(challenges[1].offer_in == 266.5f);
+    CHECK(challenges[1].offer_days == std::array { 20, 30 });
+    CHECK_FALSE(challenges[1].linked_coasters);
     CHECK(goals->broken_items.empty());
     CHECK_FALSE(goals->research); // None kept: research starts again from the original park
 

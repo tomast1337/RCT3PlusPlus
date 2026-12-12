@@ -84,18 +84,30 @@ expect(after === before, `the history as saved, not ${after}`);
 await until(() => ui.find("tools/Paths/Obj_Paths") !== undefined, 1200, "the saved park's tools");
 await frames(30);
 
-// A coaster's lap run here replaces the graphs it was saved with.
+// A coaster's lap run here replaces the graphs it was saved with: a whole one, not the lap it was saved part way
+// round.
 const coaster = must(
     rides.list().find((r) => !r.flat && !r.demolished && r.open === true && r.graphSamples > 0),
     "an open coaster with graphs",
 ).index;
 const saved = rides.list()[coaster].graphSamples;
 await ui.click("bar/Top_SuperFastForward");
-await until(() => rides.list()[coaster].graphSamples !== saved, 3600, "a lap's graphs");
-// The first lap was joined part way round; the next is whole.
-const part = rides.list()[coaster].graphSamples;
-await until(() => rides.list()[coaster].graphSamples !== part, 3600, "a whole lap's graphs");
-log("lap graphs:", rides.list()[coaster].name, saved, "then", part, "then", rides.list()[coaster].graphSamples);
+// Each lap's end starts the samples afresh; the lap time then is that of the lap just run.
+const lap = () => rides.list()[coaster].lapTime ?? 0;
+const laps: number[] = [];
+let samples = rides.list()[coaster].lapSamples ?? 0;
+await until(
+    () => {
+        const now = rides.list()[coaster].lapSamples ?? 0;
+        if (now < samples) laps.push(lap());
+        samples = now;
+        return laps.length >= 3;
+    },
+    7200,
+    "three laps' ends",
+);
+log("lap graphs:", rides.list()[coaster].name, saved, "then", rides.list()[coaster].graphSamples, "laps", laps);
+expect(laps[1] > 0 && Math.abs(laps[2] - laps[1]) < laps[1] / 4, `whole laps alike, not ${laps}`);
 await ui.click("bar/Top_Play");
 
 // The first ride with a graph tab and a test to show on it.

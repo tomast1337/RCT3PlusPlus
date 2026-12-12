@@ -32,6 +32,9 @@ namespace rct3::ovl
         f32 flow_force = 0;
         f32 flow_hold = 0;
         bool flow_alone = false; ///< The ride's flow stands in for its pieces' own pushes
+        /// At 0x8C: the share of gravity's pull down a slope its cars feel; 1 on every coaster, less on rides whose cars
+        /// mostly drive themselves.
+        f32 gravity = 1;
         f32 launch_speed = 0;
         f32 lift_speed = 0;                 ///< Lift chain speed
         f32 brake_speed = 0;                ///< Speed brakes slow trains to

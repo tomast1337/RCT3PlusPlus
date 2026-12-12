@@ -689,7 +689,7 @@ namespace rct3::simulation
                         pushed -= std::copysign(c->water_hold * water->hold, c->speed) / c->mass.value;
                 }
                 pushed += piece_pushed;
-                const f32 downhill = -kGravity.value * slope + pushed;
+                const f32 downhill = -kGravity.value * c->gravity * slope + pushed;
                 // Launched off the platform, the launch outpulls its grip however small the step.
                 const bool held = std::abs(downhill) <= c->resting * grip && !launching;
                 const f32 losses = c->rolling * grip + (c->mass.value > 0 ? c->drag / c->mass.value : 0) * c->speed * c->speed;

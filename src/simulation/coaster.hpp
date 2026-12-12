@@ -214,6 +214,9 @@ namespace rct3::simulation
         /// flow's push it is held back with, as the ride's file gives them.
         f32 water_pace = 1;
         f32 water_hold = 1;
+        /// The share of gravity's pull down a slope its cars feel, as the ride's file gives it: all of it on coasters,
+        /// less on rides whose cars mostly drive themselves. What presses them onto the rails is whole.
+        f32 gravity = 1;
         f32 lift_speed = 2;
         f32 station_speed = 2;
         /// Stopped at a station, how long its cars take to open up: every car's doors, then every car's restraints,

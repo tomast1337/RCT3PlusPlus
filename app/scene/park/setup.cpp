@@ -960,6 +960,7 @@ namespace rct3::scene::park
         {
             train->water_pace = rules->water_pace;
             train->water_hold = rules->water_hold;
+            train->gravity = rules->gravity;
             if (rules->flow)
                 train->flow = simulation::Coaster::Flow { .speed = rules->flow->speed.value, .force = rules->flow->force, .hold = rules->flow->hold, .alone = rules->flow->alone };
         }

@@ -46,6 +46,7 @@ namespace rct3::ovl
             d.block_brake_force = r->real(0x78);
             if (const f32 fixed = r->real(0x7C); fixed > 0)
                 d.fixed_speed = fixed;
+            d.gravity = r->real(0x8C);
             d.lift_min = r->real(0xF0);
             d.lift_max = r->real(0xF4);
             d.cost = r->read_i32(0xFC);

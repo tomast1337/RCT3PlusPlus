@@ -1388,6 +1388,22 @@ TEST_CASE("a stopped train stays put on a slope its grip on the rails outholds, 
     CHECK(steep.speed < 0);
 }
 
+TEST_CASE("a ride's cars feel its share of gravity down a slope, and roll as much as their whole weight presses them on")
+{
+    // From 70 m the track falls 3 m over the next 30.
+    Coaster whole = level(5);
+    whole.height = { 0, 0, 0, 0, -3 };
+    whole.at = 85;
+    whole.rolling = 0.04f;
+    Coaster tenth = whole;
+    tenth.gravity = 0.1f;
+    drive(&whole, 0.1f);
+    drive(&tenth, 0.1f);
+    const f32 rolled = 0.04f * 9.81f * 0.1f;
+    CHECK(whole.speed - 5 + rolled == doctest::Approx(10 * (tenth.speed - 5 + rolled)).epsilon(0.01));
+    CHECK(tenth.speed > 5 - rolled);
+}
+
 TEST_CASE("a water piece pushes a boat on up to its flow, and on the level holds back a faster one")
 {
     // Pieces from 0, 10, 40 and 70 m; the third one's water flows at 4 m/s.

@@ -87,6 +87,7 @@ namespace rct3::park::track
         {
             rules.water_pace = ride->operating->water_pace;
             rules.water_hold = ride->operating->water_hold;
+            rules.gravity = ride->operating->gravity;
             if (const auto& d = *ride->operating; d.flow_speed > 0)
                 rules.flow = TrackRules::Flow { .speed = { d.flow_speed }, .force = d.flow_force, .hold = d.flow_hold, .alone = d.flow_alone };
         }

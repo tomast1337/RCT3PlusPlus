@@ -1966,6 +1966,8 @@ namespace rct3::scene::park
                 if (!p.ledger.empty())
                     scene.park_model.finance.ledger.assign(p.ledger.begin(), p.ledger.begin() + static_cast<std::ptrdiff_t>(std::min(p.ledger.size(), save::model::kKeptMonths)));
                 scene.ledger_month = p.ledger_month;
+                if (p.cumulative)
+                    scene.park_model.finance.cumulative = p.cumulative;
                 save::model::Finance& m = scene.park_model.finance;
                 m.cash_less_loan = p.cash_less_loan;
                 m.company_value = p.company_value;

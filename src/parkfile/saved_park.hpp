@@ -15,7 +15,8 @@
 //   "BINS" v1  std::vector<save::model::BinState>
 //   "SIGN" v1  std::vector<save::model::SignState>
 //   "RIDE" v1  save::model::RideModel
-//   "PARK" v1  SavedProgress: the money, the calendar and the weather, with the ledger and the weekly graphs
+//   "PARK" v1  SavedProgress: the money, the calendar and the weather, with the ledger, its all-time totals and the
+//              weekly graphs
 //   "VIEW" v1  park::ParkCamera
 //   "PEOP" v10 SavedPeople: the people's looks and pages, where the guests and staff stand and how they are,
 //              the staff's jobs in hand, their passports, and the park's passport gift, with each one's entity and
@@ -126,6 +127,8 @@ namespace rct3::parkfile
         i32 max_loan = 0;
         f32 interest_rate_percent = 0;   ///< Goal prizes may have lowered it
         std::optional<i64> ledger_month; ///< The month the newest ledger period is for (simulation::park::ledger_month)
+        /// The all-time totals the closed months add up to, as far as the park counts them: its animal lines.
+        std::optional<save::model::LedgerPeriod> cumulative;
         /// The weekly graphs (simulation/park/graphs.hpp), the money's then the park's, as the models keep them.
         save::model::Series cash_less_loan, company_value, expenditure, income, park_value, share_price, weekly_profit;
         save::model::Series park_rating, guests_in_park, adults_in_park, teenagers_in_park, children_in_park, guest_intake, publicity_level;

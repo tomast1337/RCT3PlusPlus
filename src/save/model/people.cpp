@@ -355,6 +355,11 @@ namespace rct3::save::model
             // animal house
             constexpr std::string_view house_placed = "Shelter";
             constexpr std::string_view feeding = "FeedingInterval";
+            constexpr std::string_view since_fed = "TimeSinceFeeding";
+            constexpr std::string_view food_trough = "FoodTrough";
+            constexpr std::string_view trough_foods = "Foods";
+            constexpr std::string_view food_left = "Eats";
+            constexpr std::string_view food_whole = "EatsTotal";
             // part group
             constexpr std::string_view pg_symbol = "SymbolName";
             constexpr std::string_view entry_symbol = "SYMBOLNAME";
@@ -1261,7 +1266,7 @@ namespace rct3::save::model
     {
         if (o->class_name != cls::animal_house)
             return std::nullopt;
-        return AnimalHouseCare { .house = ref(o->find(at::house_placed), index), .feeding = read_u8(o->find(at::feeding), 1) };
+        return AnimalHouseCare { .house = ref(o->find(at::house_placed), index), .feeding = read_u8(o->find(at::feeding), 1), .since_fed = std::max(0.0f, read_f32(o->find(at::since_fed))) };
     }
 
     std::optional<PartGroup> make_part_group(const DecodedObject* o)
@@ -1426,7 +1431,24 @@ namespace rct3::save::model
                     break;
                 case Slot::AnimalHouse:
                     if (auto h = make_animal_house_care(&d, index))
+                    {
+                        // What is left in its food trough, from the food items the trough holds.
+                        if (const auto trough = resolve(ref(d.find(at::food_trough), index), index))
+                            if (const auto t = decode_object(file, &*trough); t && t->find(at::trough_foods) && t->find(at::trough_foods)->kind() == ValueKind::List)
+                            {
+                                f32 left = 0, whole = 0;
+                                for (const Value& item : t->find(at::trough_foods)->items())
+                                    if (const auto food = resolve(ref(item, index), index))
+                                        if (const auto f = decode_object(file, &*food))
+                                        {
+                                            left += static_cast<f32>(std::max(0, read_i32(f->find(at::food_left))));
+                                            whole += static_cast<f32>(std::max(0, read_i32(f->find(at::food_whole))));
+                                        }
+                                if (whole > 0)
+                                    h->food = std::min(left / whole, 1.0f);
+                            }
                         m.animal_houses.push_back(*h);
+                    }
                     break;
                 case Slot::None:
                     break;

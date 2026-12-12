@@ -747,13 +747,23 @@ TEST_CASE("a zoo animal finds its parents and its young's father through its fam
 TEST_CASE("an animal house's care names the placed house and how often it is fed")
 {
     Obj h("AnimalShelter", 1);
-    h.ref("Shelter", 2).put_i32("FeedingInterval", 2);
-    const auto w = make_world({ h, blank("SceneryItem", 2) });
+    h.ref("Shelter", 2).put_i32("FeedingInterval", 2).put_f32("TimeSinceFeeding", 90).ref("FoodTrough", 3);
+    // Two food items in its trough, one eaten down to a third.
+    Obj trough("FoodTrough", 3);
+    trough.refs("Foods", { 4, 5 });
+    Obj half("TroughFood", 4);
+    half.put_i32("Eats", 1).put_i32("EatsTotal", 3);
+    Obj whole("TroughFood", 5);
+    whole.put_i32("Eats", 3).put_i32("EatsTotal", 3);
+    const auto w = make_world({ h, blank("SceneryItem", 2), trough, half, whole });
     const auto model = load_people(&w->file, &*w->index);
     REQUIRE(model);
     REQUIRE(model->animal_houses.size() == 1);
     CHECK(model->animal_houses[0].house.id == 2);
     CHECK(model->animal_houses[0].feeding == 2);
+    CHECK(model->animal_houses[0].since_fed == 90.0f);
+    REQUIRE(model->animal_houses[0].food);
+    CHECK(*model->animal_houses[0].food == doctest::Approx(4.0f / 6));
 }
 
 TEST_CASE("guest groups, holders, items and litter")

@@ -1720,6 +1720,7 @@ namespace rct3::scene::park
             scene.own_objects = scene.objects.size();
             scene.bins = std::move(world->bins);
             scene.signs = std::move(world->signs);
+            scene.adverts = std::move(world->adverts); // The park's own; one saved since holds no other
             if (saved)
             {
                 scene.rides = std::move(saved->rides);

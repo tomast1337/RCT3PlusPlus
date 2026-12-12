@@ -1095,3 +1095,44 @@ TEST_CASE("load_world: an enclosure grid that does not fit its size is left empt
     CHECK(l->world->enclosures.tiles.empty());
     CHECK(l->world->enclosures.cols == 0);
 }
+
+TEST_CASE("load_world: billboards keep the advert they show and how long since it paid, and the park its adverts")
+{
+    auto classes = schema();
+    classes[kScenery].attrs.push_back(i32a("MADINDEX"));
+    classes[kScenery].attrs.push_back(f32a("ADSPEND"));
+    const Attr file { "FileName", "string", 0, { } };
+    classes.push_back({ "MADatabaseSave", { { "Brands", "array", 0, { { "Name", "string", 0, { } } } }, { "UserContent2", "array", 0, { { "FNs", "array", 0, { file } } } } } });
+    const auto kAdverts = static_cast<u32>(classes.size() - 1);
+    const auto board = [](u64 id, i32 advert, f32 since) {
+        Obj o = scenery_obj(id, 0, 0, 3, 0, id);
+        o.payload.put_i32(advert).put_f32(since);
+        return o;
+    };
+    Bytes brands;
+    brands.put_u32(2).text(u"Made_Up_Cola").text(u"Made_Up_Shoes");
+    Bytes none, one, pictures;
+    none.put_u32(0);
+    one.put_u32(1).text(u"Pictures\\Trips\\our_coaster.png");
+    pictures.put_u32(2).blob(&none).blob(&one);
+    Bytes p;
+    p.blob(&brands).blob(&pictures);
+    const auto bytes = make_terrain_3x2();
+    const auto l = load(classes, { terrain_obj(1, &bytes), board(300, 1, 12.5f), board(301, kOwnAdvert + 1, 59.0f), board(302, -1, 0.0f), Obj { kAdverts, 800, p } });
+    REQUIRE(l->world);
+    REQUIRE(l->world->objects.size() == 3);
+    CHECK(l->world->objects[0].advert == 1);
+    CHECK(l->world->objects[0].advert_time == 12.5f);
+    CHECK(l->world->objects[1].advert == kOwnAdvert + 1);
+    CHECK(l->world->objects[1].advert_time == 59.0f);
+    CHECK_FALSE(l->world->objects[2].advert);
+    const AdvertList& list = l->world->adverts;
+    CHECK(list.brands == std::vector<std::string> { "Made_Up_Cola", "Made_Up_Shoes" });
+    CHECK(list.pictures == std::vector<std::string> { "", "Pictures\\Trips\\our_coaster.png" });
+    CHECK(advert_name(&list, 1) == "Made_Up_Shoes");
+    CHECK(advert_name(&list, kOwnAdvert + 1) == "our_coaster.png");
+    CHECK(advert_name(&list, kOwnAdvert).empty()); // A picture with no file
+    CHECK(advert_name(&list, 2).empty());
+    CHECK(advert_name(&list, kOwnAdvert + 2).empty());
+    CHECK(advert_name(&list, -1).empty());
+}

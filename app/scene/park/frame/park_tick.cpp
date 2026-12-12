@@ -41,6 +41,7 @@
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
 #include "simulation/opinion.hpp"
+#include "simulation/park/billboards.hpp"
 #include "simulation/park/campaigns.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/rides.hpp"
@@ -955,6 +956,30 @@ namespace rct3::scene::park::frame
                 care.rarity = item->rarity;
             }
             scene->animals_cared = true;
+        }
+        // Billboards earn the park money for their adverts. Placing one adds an object, so the list is found again;
+        // one pulled down stays among them, hidden.
+        if (items_loaded(&scene->build))
+        {
+            if (scene->billboards_among != scene->objects.size())
+            {
+                std::set<std::string_view, strings::LessIgnoringCase> kinds;
+                for (const rct3::park::BuildItem& item : loaded_items(&scene->build))
+                    if (item.list == rct3::park::BuildList::Billboards)
+                        kinds.insert(item.symbol);
+                scene->billboards.clear();
+                for (usize i = 0; i < scene->objects.size(); ++i)
+                    if (kinds.contains(scene->objects[i].symbol))
+                        scene->billboards.push_back(i);
+                scene->billboards_among = scene->objects.size();
+            }
+            std::vector<save::model::PlacedObject*> boards;
+            for (const usize i : scene->billboards)
+                if (!scene->objects[i].hidden)
+                    boards.push_back(&scene->objects[i]);
+            const i64 month = simulation::park::ledger_month(&scene->park_model.finance, &scene->ledger_month, &scene->park.date).billboards.value_or(0);
+            if (const units::Money earned = simulation::park::run_billboards(boards, scene->park.time - before, month); earned != units::Money { })
+                simulation::park::book(&scene->park, &scene->park_model.finance, &scene->ledger_month, earned, simulation::park::LedgerLine::Billboards, simulation::park::Charge::Always);
         }
         tell_findings(scene, assets);
         book_tick_money(scene);

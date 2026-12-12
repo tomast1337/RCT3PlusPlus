@@ -913,6 +913,10 @@ namespace rct3::scene::park
         u32 vandalism_warnings_seen = 0; ///< Warnings already posted as messages
         bool chairs_changed = true;      ///< The placed objects changed since lifeguards were last seated in their chairs
         bool themes_judged = false;      ///< The attractions' fit with their scenery judged once since the park opened
+        save::model::AdvertList adverts; ///< The adverts the billboards may show
+        /// The billboards among `objects`, by place, as found when there were `billboards_among` objects.
+        std::vector<usize> billboards;
+        usize billboards_among = 0;
         /// The animals given their species' care once since the park opened.
         bool animals_cared = false;
         /// Each enclosure's ground as its animals' habitat, by enclosure, and the simulation step it is looked over

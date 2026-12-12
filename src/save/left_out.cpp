@@ -80,6 +80,69 @@ namespace rct3::save
             Skip { "RideCarInstance", "SceneryCollisionCount", "what a thrown car struck; the only cars seen thrown were off pool slides, which go out of sight" },
         };
 
+        // ----- people: guests, staff, their groups and what they leave about -----
+
+        constexpr std::array<std::string_view, 8> kStaffClasses { "Handyman", "Mechanic", "ParkInspector", "Vendor", "SecurityGuard", "Entertainer", "LifeGuard", "AnimalKeeper" };
+
+        enum class Whose : u8
+        {
+            Everyone,
+            Staff,
+        };
+
+        /// Fields every person has, guests and staff alike, left from everyone or from staff only.
+        struct PersonSkip
+        {
+            Whose whose = Whose::Everyone;
+            std::string_view field;
+            std::string_view reason;
+            SkipKind kind = SkipKind::Rebuilt;
+        };
+
+        constexpr std::array kPersonSkips {
+            PersonSkip { Whose::Everyone, "Flags", "the original sets them afresh as a park loads", SkipKind::NotNeeded },
+            PersonSkip { Whose::Everyone, "StateToConsole", "a switch false in every save seen", SkipKind::NotNeeded },
+            PersonSkip { Whose::Everyone, "CanIgnorePath", "false in every save seen", SkipKind::NotNeeded },
+            PersonSkip { Whose::Everyone, "InWater", "whether a swimmer is in the water, taken again from where they stand against the pool's water" },
+            PersonSkip { Whose::Everyone, "WaterHeight", "the water level under a swimmer, taken again from the pool; left unset on everyone else" },
+            PersonSkip { Whose::Everyone, "PoolWaypointList", "the way a swimmer swims on, chosen again as their swim resumes" },
+            PersonSkip { Whose::Everyone, "SwimWanderDir", "where a swimmer drifts, chosen again as their swim resumes" },
+            PersonSkip { Whose::Everyone, "SwimWantsDir", "where a swimmer heads, chosen again as their swim resumes" },
+            PersonSkip { Whose::Everyone, "SwimStuck", "whether a swimmer's way is blocked, found again as they swim" },
+            PersonSkip { Whose::Everyone, "RideQueueOffset", "where across a queue's width they stand, chosen again as the queue is laid out" },
+            PersonSkip { Whose::Everyone, "RideSeating", "how they sit or stand on the ride, which the ride's own data gives" },
+            PersonSkip { Whose::Everyone, "TargetOnRideReaction", "the move a rider makes next on the ride, chosen again as the ride runs" },
+            PersonSkip { Whose::Everyone, "WayPoints", "the points of the way they walk to where they head, found again on the paths" },
+            PersonSkip { Whose::Everyone, "TemporaryAlternateWalkingAnimTimer", "time left on a passing walking style, picked again as they walk" },
+            PersonSkip { Whose::Everyone, "ParticleSource", "a particle effect on the person, a splash or the like, started again by what they do" },
+            PersonSkip { Whose::Staff, "NumRidesDone", "0 for every staff member seen: staff do not ride", SkipKind::NotNeeded },
+            PersonSkip { Whose::Staff, "QueueingTime", "0 for every staff member seen: staff do not queue", SkipKind::NotNeeded },
+            PersonSkip { Whose::Staff, "PerceivedQueueingTime", "0 for every staff member seen: staff do not queue", SkipKind::NotNeeded },
+            PersonSkip { Whose::Staff, "QueueingForceGetOn", "the same for every staff member seen: staff do not queue", SkipKind::NotNeeded },
+            PersonSkip { Whose::Staff, "OnRideTime", "0 for every staff member seen: staff do not ride", SkipKind::NotNeeded },
+            PersonSkip { Whose::Staff, "StationToGetOffAt", "the same for every staff member seen: staff do not ride", SkipKind::NotNeeded },
+            PersonSkip { Whose::Staff, "AttractionEntryIndex", "the same for every staff member seen: staff do not queue", SkipKind::NotNeeded },
+            PersonSkip { Whose::Staff, "VomitStarted", "false for every staff member seen: staff do not ride", SkipKind::NotNeeded },
+        };
+
+        constexpr std::array kPeopleSkips {
+            Skip { "Guest", "PerceivedQueueingTime", "the wait as felt, shorter than the real one only where a queue entertains; the real wait is kept", SkipKind::NotNeeded },
+            Skip { "Guest", "AngryFace", "0 in every save seen", SkipKind::NotNeeded },
+            Skip { "Guest", "StatsTimer", "0 in every save seen", SkipKind::NotNeeded },
+            Skip { "Guest", "LastThoughtAboutKillingAnimalTime", "never, in every save seen", SkipKind::NotNeeded },
+            Skip { "Guest", "VomitStarted", "set once a bout of sickness has left its mess, which loads as litter of its own", SkipKind::NotNeeded },
+            Skip { "Guest", "FlockSpeedFactorSmoother", "eases their pace into their group's, which settles again within moments" },
+            Skip { "GuestGroup", "UsingPatchedIntensities", "true in every save that has it", SkipKind::NotNeeded },
+            Skip { "GuestDemographics", "Pop_", "the same mix of ages and sexes in every save seen", SkipKind::NotNeeded },
+            Skip { "GuestDemographics", "Prob_", "the same chances in every save seen", SkipKind::NotNeeded },
+            Skip { "ParkInspector", "IncState", "true in every save seen", SkipKind::NotNeeded },
+            Skip { "Mechanic", "Jobs.BestEntrance", "which of the ride's entrances they make for, chosen again as they set out" },
+            Skip { "Mechanic", "Jobs.RealAttraction", "the same ride as the job's Attraction in every save seen", SkipKind::NotNeeded },
+            Skip { "LitterBinBehaviour", "State", "whether a handyman is on the way to empty it, claimed again as handymen choose their work" },
+            Skip { "ParkBenchBehaviour", "SeatInfo", "who sits on which seat, taken again from the guests saved sitting" },
+            Skip { "Litter", "Velocity", "zero in every save seen", SkipKind::NotNeeded },
+        };
+
         /// Fields of one class sorted out, nested ones named "Outer.Inner".
         struct Sorted
         {
@@ -202,6 +265,14 @@ namespace rct3::save
         for (const Skip& s : kSkips)
             if (s.class_name == class_name && names(s.field))
                 return SkipReason { .kind = s.kind, .why = s.reason };
+        for (const Skip& s : kPeopleSkips)
+            if (s.class_name == class_name && (names(s.field) || (s.field.ends_with('_') && field.starts_with(s.field))))
+                return SkipReason { .kind = s.kind, .why = s.reason };
+        const bool staff = std::ranges::contains(kStaffClasses, class_name);
+        if (staff || class_name == "Guest")
+            for (const PersonSkip& s : kPersonSkips)
+                if ((staff || s.whose == Whose::Everyone) && names(s.field))
+                    return SkipReason { .kind = s.kind, .why = s.reason };
         return std::nullopt;
     }
 

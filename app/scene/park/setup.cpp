@@ -1271,6 +1271,9 @@ namespace rct3::scene::park
                         return file ? rct3::park::special_attraction_kind(&*file, std::string_view(ride.base.symbol).substr(0, ride.base.symbol.find(':'))) : std::nullopt;
                     });
                     simulation::import_galleries(&scene->sim, &scene->rides, &scene->enclosures);
+                    // Once every attraction is in, the thoughts about them.
+                    if (kept == nullptr)
+                        simulation::keep_saved_thoughts(&scene->sim, &scene->people, guests, scene->park.time);
                     simulation::import_sights(&scene->sim, scene->objects, [&](const save::model::PlacedObject& o) -> std::optional<simulation::PathItemKind> {
                         const auto model = scene->models.find(rct3::park::object::model_ref(&o));
                         return model == scene->models.end() ? std::nullopt : simulation::sight_of(model->second.category, model->second.feature);

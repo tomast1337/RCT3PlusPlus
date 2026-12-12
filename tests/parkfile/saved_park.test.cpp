@@ -445,6 +445,29 @@ TEST_CASE("a save keeps where a flat ride is in its cycle, who sits in which sea
     CHECK(parkfile::write_saved_park(&*read) == parkfile::write_saved_park(&park));
 }
 
+TEST_CASE("a save keeps what guests thought of each ride and stall, and each station's last queue wait")
+{
+    parkfile::SavedPark park = small_park();
+    save::model::Ride& ride = park.rides.rides.emplace_back();
+    ride.thoughts = { { .guest = 4, .thought = 42, .time = 8306.5f, .variant = 70583 }, { .guest = 5, .thought = 17, .time = 8321.25f, .variant = 9 } };
+    ride.stations.emplace_back().queue_time = { 6.25f };
+    park.rides.stalls.emplace_back().thoughts = { { .guest = 6, .thought = 30, .time = 12, .variant = 3 } };
+
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
+    REQUIRE_MESSAGE(read, (read ? "" : read.error()));
+    const save::model::Ride& back = read->rides.rides.at(0);
+    REQUIRE(back.thoughts.size() == 2);
+    CHECK(back.thoughts[1].guest == 5);
+    CHECK(back.thoughts[1].thought == 17);
+    CHECK(back.thoughts[1].time == 8321.25f);
+    CHECK(back.thoughts[1].variant == 9);
+    CHECK(back.stations.at(0).queue_time.value == 6.25f);
+    REQUIRE(read->rides.stalls.back().thoughts.size() == 1);
+    CHECK(read->rides.stalls.back().thoughts[0].thought == 30);
+    // And again, the same.
+    CHECK(parkfile::write_saved_park(&*read) == parkfile::write_saved_park(&park));
+}
+
 TEST_CASE("a save keeps the guests and staff, and loading puts them back")
 {
     using namespace simulation;

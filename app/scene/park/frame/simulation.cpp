@@ -351,6 +351,24 @@ namespace rct3::scene::park::frame
                     // A thought about a path item is about the placed object it stands as.
                     const auto* item = about == nullptr && scene->sim.registry.valid(t.about) ? scene->sim.registry.try_get<simulation::PathItem>(t.about) : nullptr;
                     slots[0] = { .about = { about != nullptr ? about->saved : item != nullptr ? item->object : 0 }, .id = std::to_underlying(t.kind), .time = std::optional { newest ? *newest + 1 : 0.0f }, .variant = static_cast<i32>(t.variant) };
+                    // A guest's thought about a ride or stall joins that attraction's own list, which its window
+                    // shows: the newest kept, as many as a saved park keeps. Thoughts about one's party (rct3++'s
+                    // own kinds, numbered past the game's) say nothing of the ride.
+                    std::vector<save::model::ThoughtEntry>* list = nullptr;
+                    if (about != nullptr && about->saved != 0 && !p.staff && std::to_underlying(t.kind) < std::to_underlying(simulation::ThoughtKind::WaitingForFriends))
+                    {
+                        if (const auto ride = std::ranges::find(scene->rides.rides, about->saved, [](const save::model::Ride& r) { return r.base.id; }); ride != scene->rides.rides.end())
+                            list = &ride->thoughts;
+                        else if (const auto stall = std::ranges::find(scene->rides.stalls, about->saved, [](const save::model::Stall& s) { return s.base.id; }); stall != scene->rides.stalls.end())
+                            list = &stall->thoughts;
+                    }
+                    if (list != nullptr)
+                    {
+                        const f32 latest = list->empty() ? 0.0f : std::ranges::max(*list, { }, &save::model::ThoughtEntry::time).time;
+                        list->push_back({ .guest = person.id, .thought = std::to_underlying(t.kind), .time = latest + 1, .variant = t.variant });
+                        if (list->size() > save::model::kThoughtsKept)
+                            list->erase(std::ranges::min_element(*list, { }, &save::model::ThoughtEntry::time));
+                    }
                     // shortcut: the message names what they thought about but cannot take the view to the
                     // person; add it once messages open people.
                     if (std::string key = ui::thought_text_key(&*assets->strings, slots[0].id, slots[0].variant); person.thoughts_to_console && !key.empty())

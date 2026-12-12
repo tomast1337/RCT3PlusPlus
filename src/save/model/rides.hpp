@@ -265,6 +265,9 @@ namespace rct3::save::model
         i64 variant = 0;
     };
 
+    /// Thoughts an attraction keeps about itself, the newest: as many slots as a saved park's list has.
+    inline constexpr usize kThoughtsKept = 20;
+
     // ---------------------------------------------------------------------------------------------------------
     // Stations and queues
 

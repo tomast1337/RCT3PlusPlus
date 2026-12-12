@@ -23,4 +23,9 @@ namespace rct3::simulation
     /// how many parties were made.
     usize import_parties(SimWorld* world, const save::model::PeopleModel* people, std::span<const entt::entity> guests);
 
+    /// Gives each guest start_guests put in a queue the time the saved park says they have waited in it, and each
+    /// one boarded (board_saved_riders) the station the save says they get off at, `guests` being import_guests's
+    /// answer. Returns how many queuers had waited a while.
+    usize keep_saved_errands(SimWorld* world, const save::model::PeopleModel* people, std::span<const entt::entity> guests);
+
 } // namespace rct3::simulation

@@ -345,6 +345,7 @@ TEST_CASE("a minimal guest decodes into typed fields")
     g.thoughts("RecentThoughts", { { 11, 0, 5, 12.5f, 777 }, { } });
     g.refs("AttractionsVisited", { 11, 99999 });
     g.put_u8("SkinPalette", 3).put_u8("UpperClothingPalette", 255).put_i32("HeadOptionals", 6).ref("HeadPartGroup", 11);
+    g.put_f32("QueueingTime", 42.5f).put_f32("Wetness", 1.5f).put_i32("StationToGetOffAt", 2).boolean("ThoughtsToConsole", true).boolean("DoAvatarStyleHighlight", false);
     const auto w = make_world({ g, blank("GuestGroup", 12), blank("GuestHolders", 13), blank("Ride", 11) });
 
     const auto guest = build(&*w, 10, make_guest);
@@ -396,6 +397,11 @@ TEST_CASE("a minimal guest decodes into typed fields")
     CHECK(p.appearance.palettes[1] == 255);
     CHECK(p.appearance.optionals[0] == 6);
     CHECK(p.appearance.head.id == 11);
+    CHECK(guest->queued.value == 42.5f);
+    CHECK(guest->wetness == 1.0f); // Held to soaked
+    CHECK(guest->get_off_at == std::optional<u8> { 2 });
+    CHECK(p.thoughts_to_console);
+    CHECK_FALSE(p.highlight);
 }
 
 TEST_CASE("missing attributes take defaults")
@@ -419,6 +425,8 @@ TEST_CASE("missing attributes take defaults")
     CHECK_FALSE(guest->price_modifier.has_value());
     CHECK(guest->group.is_none());
     CHECK(guest->cash.bank == 0);
+    CHECK_FALSE(guest->get_off_at);
+    CHECK(guest->wetness == 0.0f);
 }
 
 TEST_CASE("uninitialised fill becomes the default or none")

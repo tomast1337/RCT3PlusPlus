@@ -98,6 +98,8 @@ namespace rct3::save::model
             constexpr std::string_view rendering = "Rendering";
             constexpr std::string_view time_to_next_think = "TimeToNextThink";
             constexpr std::string_view thinks_to_big = "ThinksToNextBigThink";
+            constexpr std::string_view thoughts_to_console = "ThoughtsToConsole";
+            constexpr std::string_view highlight = "DoAvatarStyleHighlight";
             // guest
             constexpr std::string_view cash = "CashInfo";
             constexpr std::string_view atm_cash = "ATMCash";
@@ -159,6 +161,9 @@ namespace rct3::save::model
             constexpr std::string_view fireworks_seen = "FireworkCount";
             constexpr std::string_view lasers_seen = "LaserCount";
             constexpr std::string_view water_jets_seen = "WaterJetCount";
+            constexpr std::string_view queueing_time = "QueueingTime";
+            constexpr std::string_view wetness = "Wetness";
+            constexpr std::string_view get_off_at = "StationToGetOffAt";
             // staff
             constexpr std::string_view staff_type_id = "StaffTypeId";
             constexpr std::string_view wage_level = "WageLevel";
@@ -575,6 +580,8 @@ namespace rct3::save::model
                 .holder = ref(get(at::holders), index),
                 .time_to_next_think = units::Seconds { read_f32(get(at::time_to_next_think)) },
                 .thinks_to_big_think = read_i32(get(at::thinks_to_big)),
+                .thoughts_to_console = flag(get(at::thoughts_to_console)),
+                .highlight = flag(get(at::highlight)),
             };
             if (std::optional<const Value&> world = get(at::world_matrix))
             {
@@ -886,6 +893,10 @@ namespace rct3::save::model
             .time_in_pool = opt_f32(get(at::time_in_pool)).transform([](f32 s) { return units::Seconds { s }; }),
             .price_modifier = opt_f32(get(at::price_modifier)),
             .shots_seen = { read_i32(get(at::fireworks_seen)), read_i32(get(at::lasers_seen)), read_i32(get(at::water_jets_seen)) },
+            // fmax and fmin drop a NaN for the bound.
+            .queued = units::Seconds { std::fmax(read_f32(get(at::queueing_time)), 0.0f) },
+            .wetness = std::fmin(std::fmax(read_f32(get(at::wetness)), 0.0f), 1.0f),
+            .get_off_at = core::none_if_negative(read_i32(get(at::get_off_at), -1)).and_then([](i32 s) { return s <= 255 ? std::optional(static_cast<u8>(s)) : std::nullopt; }),
         };
     }
 

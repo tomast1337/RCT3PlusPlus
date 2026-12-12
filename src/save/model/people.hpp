@@ -251,7 +251,7 @@ namespace rct3::save::model
         PeopleRef holder { }; ///< The person's item holder object (MyHolders)
         units::Seconds time_to_next_think { };
         i32 thinks_to_big_think = 0;
-        // The player's switches on their window, kept in rct3++'s own saves.
+        // The player's switches on their window.
         bool thoughts_to_console = false; ///< Their new thoughts are posted as messages
         bool highlight = false;           ///< Their name and what they are doing float above them, while the park shows highlights
         [[nodiscard]] std::optional<GuestState> guest_state() const noexcept;
@@ -348,6 +348,11 @@ namespace rct3::save::model
         std::optional<f32> price_modifier { };          ///< Willingness-to-pay multiplier
         /// While watching a display: the fireworks, lasers and water jets they have seen go off near them
         std::array<i32, 3> shots_seen { };
+        /// In the queue they are in, or were last in, so far. The original also keeps a felt wait, shortened by
+        /// queue entertainment; this is the real one.
+        units::Seconds queued { };
+        f32 wetness = 0;                  ///< 0 dry .. 1 soaked; newer saves only
+        std::optional<u8> get_off_at { }; ///< On a ride, the station they leave it at, by its place among the ride's stations
     };
 
     // ----- staff -----

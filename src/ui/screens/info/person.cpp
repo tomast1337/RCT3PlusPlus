@@ -297,6 +297,19 @@ namespace rct3::ui::screens::info
 
         std::string_view activity_key(const StaffActivity* a)
         {
+            if (a->keeper)
+                switch (*a->keeper)
+                {
+                    case simulation::KeeperJob::Filling:
+                        return "AnimalKeeper_State_RefilTroughs";
+                    case simulation::KeeperJob::Clearing:
+                        return "AnimalKeeper_State_ClearDung";
+                    case simulation::KeeperJob::Swapping:
+                        return "AnimalKeeper_State_Swapping";
+                    case simulation::KeeperJob::Idle:
+                    case simulation::KeeperJob::Strolling:
+                        return "AnimalKeeper_State_ClearDung_Patrol";
+                }
             using enum simulation::StaffJob;
             switch (a->job)
             {

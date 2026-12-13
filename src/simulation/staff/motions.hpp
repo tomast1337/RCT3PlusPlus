@@ -30,7 +30,8 @@ namespace rct3::simulation::staff
     /// play for StaffJob::None.
     [[nodiscard]] WorkLook work_look(StaffJob job, Breakdown breakdown);
 
-    /// The motion of a keeper at `job`, walking or standing: the troughs' container to fill them, else the shovel.
-    [[nodiscard]] std::string_view keeper_motion(KeeperJob job, bool walking);
+    /// The motion of a keeper at `job`, walking or standing: the troughs' container to fill them, the shovel to clear
+    /// dung, and otherwise the tool they are `holding`.
+    [[nodiscard]] std::string_view keeper_motion(KeeperJob job, KeeperJob holding, bool walking);
 
 } // namespace rct3::simulation::staff

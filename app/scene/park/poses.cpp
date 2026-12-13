@@ -243,10 +243,11 @@ namespace rct3::scene::park
             if (r.all_of<simulation::KeeperDuty>(shown.guest))
             {
                 const auto job = r.get<simulation::KeeperDuty>(shown.guest).job;
+                const auto* tool = r.try_get<simulation::KeeperTool>(shown.guest);
                 const simulation::Pose& now = r.get<simulation::Pose>(shown.guest);
                 const bool walking = now.was != now.position;
                 pose.world = glm::rotate(glm::translate(glm::mat4(1.0f), at.position), at.heading.value, glm::vec3(0.0f, 1.0f, 0.0f));
-                pose.motion = rct3::park::person::motion_number(simulation::staff::keeper_motion(job, walking)).value_or(walking ? rct3::park::person::motion::kWalk : rct3::park::person::motion::kIdle);
+                pose.motion = rct3::park::person::motion_number(simulation::staff::keeper_motion(job, tool != nullptr ? tool->holding : simulation::KeeperJob::Filling, walking)).value_or(walking ? rct3::park::person::motion::kWalk : rct3::park::person::motion::kIdle);
                 pose.time = walking && shown.paces[0] > 0 ? at.walked.value / shown.paces[0] : shown.saved_time + clock * shown.speed;
                 return pose;
             }

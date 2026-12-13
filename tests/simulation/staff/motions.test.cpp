@@ -22,9 +22,10 @@ TEST_CASE("every motion a worker plays at work is a known one")
                 CHECK_MESSAGE((name.empty() || park::person::motion_number(name).has_value()), name);
             CHECK((job == static_cast<i32>(StaffJob::None)) == look.loop.empty());
         }
-    for (const KeeperJob job : { KeeperJob::Idle, KeeperJob::Strolling, KeeperJob::Filling, KeeperJob::Clearing })
-        for (const bool walking : { false, true })
-            CHECK(park::person::motion_number(simulation::staff::keeper_motion(job, walking)).has_value());
+    for (const KeeperJob job : { KeeperJob::Idle, KeeperJob::Strolling, KeeperJob::Swapping, KeeperJob::Filling, KeeperJob::Clearing })
+        for (const KeeperJob holding : { KeeperJob::Filling, KeeperJob::Clearing })
+            for (const bool walking : { false, true })
+                CHECK(park::person::motion_number(simulation::staff::keeper_motion(job, holding, walking)).has_value());
 }
 
 TEST_CASE("a handyman sweeps with a broom and waters with a can, and empties a bin with the bag they wear")
@@ -54,10 +55,14 @@ TEST_CASE("a resting worker sits down, sits, and gets up; a guard on watch swing
     CHECK(simulation::staff::work_look(StaffJob::Watch, Breakdown::None) == simulation::staff::WorkLook { .start = "swingtruncheon", .loop = "talkradio" });
 }
 
-TEST_CASE("a keeper carries the container to the troughs and the shovel otherwise")
+TEST_CASE("a keeper carries the container to the troughs, the shovel to the dung, and between jobs the tool they hold")
 {
-    CHECK(simulation::staff::keeper_motion(KeeperJob::Filling, true) == "walkwithcontainer");
-    CHECK(simulation::staff::keeper_motion(KeeperJob::Filling, false) == "containerloop");
-    CHECK(simulation::staff::keeper_motion(KeeperJob::Clearing, false) == "shovelloop");
-    CHECK(simulation::staff::keeper_motion(KeeperJob::Strolling, true) == "walkwithshovel");
+    CHECK(simulation::staff::keeper_motion(KeeperJob::Filling, KeeperJob::Filling, true) == "walkwithcontainer");
+    CHECK(simulation::staff::keeper_motion(KeeperJob::Filling, KeeperJob::Filling, false) == "containerloop");
+    CHECK(simulation::staff::keeper_motion(KeeperJob::Clearing, KeeperJob::Clearing, false) == "shovelloop");
+    CHECK(simulation::staff::keeper_motion(KeeperJob::Strolling, KeeperJob::Clearing, true) == "walkwithshovel");
+    // Between jobs and on the way to the hut they carry the tool they hold, not the one they go for.
+    CHECK(simulation::staff::keeper_motion(KeeperJob::Strolling, KeeperJob::Filling, true) == "walkwithcontainer");
+    CHECK(simulation::staff::keeper_motion(KeeperJob::Idle, KeeperJob::Filling, false) == "standwithcontainer");
+    CHECK(simulation::staff::keeper_motion(KeeperJob::Swapping, KeeperJob::Clearing, true) == "walkwithshovel");
 }

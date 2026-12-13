@@ -147,6 +147,7 @@ namespace rct3::scene::park
                     .job = staff.job,
                     .ride_broken = staff.ride != entt::null && r.valid(staff.ride) && r.all_of<simulation::Upkeep>(staff.ride) ? std::optional(r.get<simulation::Upkeep>(staff.ride).broken) : std::nullopt,
                     .showing = show != nullptr && !show->moves.empty(),
+                    .keeper = r.all_of<simulation::KeeperDuty>(e) ? std::optional(r.get<simulation::KeeperDuty>(e).job) : std::nullopt,
                 };
             }
             const auto& r = scene->sim.registry;

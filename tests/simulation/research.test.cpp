@@ -367,3 +367,26 @@ TEST_CASE("the preview shows the cheapest few of each area, leaving out the item
         ids.push_back(i.id);
     CHECK(ids == std::vector<u64> { 5, 2, 4, 1 });
 }
+
+TEST_CASE("an animal show's tricks the park offers but has not researched join research, and once invented the shows that know them offer them")
+{
+    save::model::RequiredContent content;
+    content.tricks = {
+        { .name = "LionTrickJump", .available = true, .invented = true },
+        { .name = "LionTrickRoll", .available = true },                 // To research
+        { .name = "LionTrickHoop", .available = false },                // Not in this park
+        { .name = "LionTrickRoar", .hidden = true, .available = true }, // Kept out of the lists
+    };
+    const std::vector<ResearchItem> items = research_items(&content, { }, { });
+    REQUIRE(items.size() == 1);
+    CHECK(items[0].id == kTrickResearchIds + 1);
+    CHECK(items[0].area == ResearchArea::ShowElements);
+    CHECK(items[0].cost == kTuning.research.other_cost);
+
+    std::vector<save::model::RideShow> shows { { .ride = 9, .tricks = { { .name = "LionIdle", .available = true, .invented = true }, { .name = "liontrickroll", .available = true } }, .order = { } } };
+    mark_invented(&content, shows, items[0].id);
+    CHECK(content.tricks[1].invented);
+    CHECK(shows[0].tricks[1].invented);
+    CHECK(research_items(&content, { }, { }).empty());
+    mark_invented(&content, shows, kTrickResearchIds + 40); // No such trick: nothing changes, nothing breaks
+}

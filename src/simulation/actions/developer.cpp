@@ -75,8 +75,7 @@ namespace rct3::simulation::actions
                 const usize had = world->research.invented.size();
                 invent_everything(&world->research, &*world->research_items, world->park.time);
                 for (usize i = had; i < world->research.invented.size(); ++i)
-                    if (const auto entry = std::ranges::find(world->model.content.entries, world->research.invented[i], &save::model::AssetRequirement::id); entry != world->model.content.entries.end())
-                        entry->invented = true;
+                    mark_invented(&world->model.content, world->shows, world->research.invented[i]);
                 world->changed.invented = true;
                 return world->research.invented.size() - had;
             }

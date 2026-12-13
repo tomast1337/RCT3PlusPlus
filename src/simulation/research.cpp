@@ -45,6 +45,25 @@ namespace rct3::simulation
         };
     }
 
+    void mark_invented(save::model::RequiredContent* content, std::span<save::model::RideShow> shows, u64 id)
+    {
+        if (id < kTrickResearchIds)
+        {
+            if (const auto entry = std::ranges::find(content->entries, id, &save::model::AssetRequirement::id); entry != content->entries.end())
+                entry->invented = true;
+            return;
+        }
+        const u64 place = id - kTrickResearchIds;
+        if (place >= content->tricks.size())
+            return;
+        save::model::ShowTrick& trick = content->tricks[place];
+        trick.invented = true;
+        for (save::model::RideShow& show : shows)
+            for (save::model::ShowTrick& t : show.tricks)
+                if (strings::equals_ignoring_case(t.name, trick.name))
+                    t.invented = true;
+    }
+
     std::vector<ResearchItem> research_items(const save::model::RequiredContent* content, std::span<const rct3::park::BuildItem> catalogue, std::span<const rct3::park::path::PathStyle> paths)
     {
         using rct3::park::BuildKind;
@@ -119,6 +138,9 @@ namespace rct3::simulation
             const units::Money cost = item->kind == BuildKind::TrackedRide ? t.tracked_ride_cost : item->kind == BuildKind::FlatRide ? t.flat_ride_cost : item->kind == BuildKind::Shop ? t.shop_cost : t.other_cost;
             items.push_back({ .id = e.id, .area = area, .cost = cost });
         }
+        for (usize i = 0; i < content->tricks.size(); ++i)
+            if (const save::model::ShowTrick& trick = content->tricks[i]; trick.available && !trick.invented && !trick.hidden)
+                items.push_back({ .id = kTrickResearchIds + i, .area = ResearchArea::ShowElements, .cost = t.other_cost });
         return items;
     }
 

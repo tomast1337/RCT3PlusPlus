@@ -2002,8 +2002,8 @@ namespace rct3::scene::park
             scene.park.publicity = simulation::park::own_publicity(&scene.park_model.park.publicity_level, scene.park_model.campaigns);
             // Research goes on from where the save left it, with what it has invented since the original park.
             scene.research = saved && saved->research ? *saved->research : simulation::start_research(&scene.park_model.research);
-            for (save::model::AssetRequirement& e : scene.park_model.content.entries)
-                e.invented = e.invented || std::ranges::contains(scene.research.invented, e.id);
+            for (const u64 id : scene.research.invented)
+                simulation::mark_invented(&scene.park_model.content, scene.shows, id);
             if (model && !scene.research.invented.empty())
                 scene.build.offer = rct3::park::BuildOffer(&scene.park_model.content);
         }

@@ -508,7 +508,7 @@ namespace rct3::simulation::tuning
         units::Money tracked_ride_cost { 24000 };
         units::Money flat_ride_cost { 16000 };
         units::Money shop_cost { 10000 };
-        units::Money other_cost { 6000 }; ///< Also each path and queue style
+        units::Money other_cost { 6000 }; ///< Also each path and queue style, and each show trick
         /// A scenery item costs its price times this, up to the cap. Chosen by eye: at the usual 200.00 a month an
         /// item of the usual price, about 15.00, takes under a third of a month, and the dearest (ride events, at
         /// hundreds) are held to under half a month, less than a stall.

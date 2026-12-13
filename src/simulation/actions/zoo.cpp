@@ -13,6 +13,7 @@
 #include "simulation/animal_release.hpp"
 #include "simulation/animal_sale.hpp"
 #include "simulation/components.hpp"
+#include "simulation/fence_wear.hpp"
 #include "simulation/game_speed.hpp"
 #include "simulation/holding.hpp"
 #include "simulation/park/finance.hpp"
@@ -537,6 +538,38 @@ namespace rct3::simulation::actions
     {
         world->sim.registry.get_or_emplace<Adoption>(action.animal, Adoption { .due = kAnimalMonth }).fee = action.fee;
         world->changed.zoo.push_back({ .by = ZooChanged::By::Fee, .who = action.animal });
+    }
+
+    Outcome check(const World* world, SetFenceInspection action)
+    {
+        const auto& fences = world->enclosures.fences;
+        if (action.enclosure < 0 || static_cast<usize>(action.enclosure) >= fences.size() || fences[static_cast<usize>(action.enclosure)].empty())
+            return std::unexpected(Refusal::Missing);
+        if (action.every >= kInspectionSeconds.size())
+            return std::unexpected(Refusal::Forbidden);
+        const auto* upkeep = world->sim.registry.ctx().find<FenceUpkeep>();
+        const usize now = upkeep != nullptr && static_cast<usize>(action.enclosure) < upkeep->care.size() ? upkeep->care[static_cast<usize>(action.enclosure)].inspect_every : FenceCare { }.inspect_every;
+        if (now == action.every)
+            return std::unexpected(Refusal::NothingToDo);
+        return Checked { };
+    }
+
+    void apply(World* world, SetFenceInspection action)
+    {
+        fence_care(&world->sim, action.enclosure)->inspect_every = action.every;
+    }
+
+    Outcome check(const World* world, CallFenceMechanic action)
+    {
+        const auto& fences = world->enclosures.fences;
+        if (action.enclosure < 0 || static_cast<usize>(action.enclosure) >= fences.size() || fences[static_cast<usize>(action.enclosure)].empty())
+            return std::unexpected(Refusal::Missing);
+        return Checked { };
+    }
+
+    void apply(World* world, CallFenceMechanic action)
+    {
+        fence_care(&world->sim, action.enclosure)->called = true;
     }
 
 } // namespace rct3::simulation::actions

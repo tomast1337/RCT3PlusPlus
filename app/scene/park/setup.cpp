@@ -70,6 +70,7 @@
 #include "simulation/actions/ids.hpp"
 #include "simulation/animal_care.hpp"
 #include "simulation/components.hpp"
+#include "simulation/fence_wear.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/import_people.hpp"
 #include "simulation/park/campaigns.hpp"
@@ -1371,6 +1372,15 @@ namespace rct3::scene::park
                         }
                         simulation::import_animals(&scene->sim, scene->people.zoo_animals, enclosure_at, [&](const save::model::ZooAnimal& z) { return ui::saved_animal_name(strings, &z); }, *park_model ? (*park_model)->clock.time : 0.0f, scene->people.guests, guests);
                         simulation::import_dung(&scene->sim, scene->people.litter, enclosure_at);
+                        // Each fence's upkeep as the park left it.
+                        for (const save::model::FenceUpkeepState& f : world->fence_upkeep)
+                            if (f.region >= 0 && static_cast<usize>(f.region) < scene->enclosures.fences.size())
+                                *simulation::fence_care(&scene->sim, f.region) = {
+                                    .reliability = units::Share { f.reliability },
+                                    .inspect_every = f.inspection_interval >= 0 && static_cast<usize>(f.inspection_interval) < simulation::kInspectionSeconds.size() ? static_cast<usize>(f.inspection_interval) : simulation::kRoomInspection,
+                                    .since_inspection = units::Seconds { f.since_inspection },
+                                    .since_breakdown = f.since_breakdown.transform([](f32 s) { return units::Seconds { s }; }),
+                                };
                     }
                     if (!scene->sim.registry.view<const simulation::Animal>().empty())
                     {

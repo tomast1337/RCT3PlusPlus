@@ -516,7 +516,13 @@ namespace rct3::parkfile
             if (const auto kept = std::ranges::find(saved->gates, u64 { gate.node.value }, &SavedDice::owner); kept != saved->gates.end())
                 r.emplace_or_replace<Dice>(e, kept->dice);
         if (saved->fences)
-            r.ctx().insert_or_assign(FenceUpkeep { .dice = *saved->fences });
+        {
+            // The fences' care, read from the park already, stays.
+            if (auto* upkeep = r.ctx().find<FenceUpkeep>())
+                upkeep->dice = *saved->fences;
+            else
+                r.ctx().emplace<FenceUpkeep>(FenceUpkeep { .dice = *saved->fences });
+        }
     }
 
     std::vector<SavedLitter> keep_litter(const simulation::SimWorld* world)

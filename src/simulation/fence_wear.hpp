@@ -6,12 +6,17 @@
 // breaks panels already damaged, leaving a gap. Only straight panels wear (park::panelled). Free mechanics mend
 // them, broken ones first, from a path near the fence. The player is told when an enclosure's fence breaks, reminded
 // while it stays broken, and told once it is mended.
+//
+// Each enclosure's fence is also looked over as a ride is: at the interval the player picks, or at once when they call
+// a mechanic to it. Its reliability falls as the time since its last look grows and with each knock, and a mechanic
+// at the fence for any reason brings it back.
 #pragma once
 
 #include "core/function_ref.hpp"
 #include "core/types.hpp"
 #include "random/generator.hpp"
 #include "save/model/world.hpp"
+#include "simulation/components.hpp"
 #include "simulation/park/messages.hpp"
 #include "units/units.hpp"
 
@@ -36,7 +41,9 @@ namespace rct3::simulation
         /// Between knocks from one animal whose species needs a fence one step stronger than its enclosure's, on average;
         /// one two steps too strong knocks twice as often.
         units::Seconds pushing { 300 };
-        units::Seconds reminder { 300 }; ///< Between reminders while a fence stays broken
+        units::Seconds reminder { 300 };     ///< Between reminders while a fence stays broken
+        units::Seconds unreliable { 14400 }; ///< For a fence left unlooked at to lose all its reliability
+        units::Share knock_toll { 0.1f };    ///< Of its reliability, lost to each knock
     };
 
     inline constexpr FenceWearRates kFenceWearRates { };
@@ -44,6 +51,16 @@ namespace rct3::simulation
     /// How strong something is by its symbol: for a species, the least strength of fence that holds it; for a kind of
     /// fence, its own.
     using Strengths = std::function_ref<f32(std::string_view symbol)>;
+
+    /// The care of one enclosure's fence.
+    struct FenceCare
+    {
+        units::Share reliability { 1 };
+        usize inspect_every = kRoomInspection; ///< Of kInspectionSeconds
+        units::Seconds since_inspection { };
+        std::optional<units::Seconds> since_breakdown { }; ///< None while it has never broken
+        bool called = false;                               ///< The player called a mechanic to it
+    };
 
     /// The park's fences as they wear, kept in the registry's context.
     struct FenceUpkeep
@@ -54,12 +71,20 @@ namespace rct3::simulation
         /// By enclosure, whether its fence was broken when last looked at; none before the first look, so a park
         /// loaded with a broken fence is not told of it as new.
         std::optional<std::vector<bool>> gapped { };
+        std::vector<FenceCare> care { }; ///< By enclosure
     };
+
+    /// The care of the fence of enclosure `which` in `world`, made as new if it had none.
+    FenceCare* fence_care(SimWorld* world, i32 which);
 
     /// Wears the fences of `map` by `dt`, the animals of `world` pushing on them, sends its mechanics to mend them and
     /// tells `messages` of fences broken and mended, pointing out where over `ground`. Returns whether the fence of any
     /// tile changed.
     bool step_fence_wear(SimWorld* world, save::model::EnclosureMap* map, const AnimalGround* ground, Strengths strength, units::Seconds dt, park::ParkMessages* messages);
+
+    /// How whole the fence of enclosure `which` is, from 0, every straight panel broken, to 1, every one sound; a
+    /// damaged panel counts half.
+    [[nodiscard]] units::Share fence_condition(const save::model::EnclosureMap* map, i32 which);
 
     /// A tile of enclosure `which` whose fence is broken: where its animals could get out. None while it is whole.
     [[nodiscard]] std::optional<save::model::Tile> fence_gap(const save::model::EnclosureMap* map, i32 which);

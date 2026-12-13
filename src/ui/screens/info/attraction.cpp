@@ -771,6 +771,40 @@ namespace rct3::ui::screens::info
             page->controls.push_back(std::move(mechanic));
         }
 
+        /// A viewing gallery's page for the fence of the enclosure it looks into, laid out as a ride's maintenance
+        /// page: how reliable and how whole the fence is, how often it is looked over and since when, and a call for a
+        /// mechanic.
+        void fence_maintenance(InfoPage* page, const AttractionFacts::Fence* fence, const StringTable* strings)
+        {
+            const simulation::FenceCare& care = fence->care;
+            add(page, strings, "EnclosureMaintenanceDialogLabel_Stability", percent(care.reliability.value * kPercent));
+            page->lines.back().bar = care.reliability.value;
+            add(page, strings, "EnclosureMaintenanceDialogLabel_Condition", percent(fence->condition.value * kPercent));
+            page->lines.back().bar = fence->condition.value;
+            page->width = kMaintenancePageWidth;
+            page->controls_after = 2;
+            const auto minutes = [](units::Seconds s) { return ascii(std::to_string(std::lround(s.value / kSecondsPerMinute))); };
+            add(page, strings, "EnclosureMaintenanceDialogLabel_TimeSinceLastInspection", minutes(care.since_inspection));
+            add(page, strings, "EnclosureMaintenanceDialogLabel_TimeSinceLastBreakdown", care.since_breakdown ? minutes(*care.since_breakdown) : text(strings, "RideInspectionIntervalNever"));
+            InfoControl c;
+            c.id = control_id(AttractionControl::Inspection);
+            c.name = "RideMaintenanceDialogLabel_Inspection";
+            c.kind = InfoControlKind::Choice;
+            c.label = text(strings, "RideMaintenanceDialogLabel_Inspection");
+            for (const std::string_view key : kInspectionIntervals)
+                c.items.push_back(text(strings, key));
+            c.value = care.inspect_every < kInspectionIntervals.size() ? static_cast<i32>(care.inspect_every) : -1;
+            page->controls.push_back(std::move(c));
+            InfoControl mechanic;
+            mechanic.id = control_id(AttractionControl::Mechanic);
+            mechanic.name = "Staff_JobIsMechanicIcon";
+            mechanic.kind = InfoControlKind::Button;
+            mechanic.icon = "Staff_JobIsMechanicIcon";
+            mechanic.help = text(strings, "TT_RideMaintenanceDialog_MechanicButton");
+            mechanic.beside = true;
+            page->controls.push_back(std::move(mechanic));
+        }
+
         /// A carried item's or an extra's name as its symbol gives it, as `MedBurger` for `MedBurger:cid`.
         // shortcut: not the name its own overlay's text gives, upgrade once carried items' overlays are read.
         std::u16string symbol_name(std::string_view symbol)
@@ -906,6 +940,8 @@ namespace rct3::ui::screens::info
             tabs.insert(tabs.end(), kTrackTabs.begin(), kTrackTabs.end());
         if (kind == AttractionKind::Stall)
             tabs.insert(tabs.end(), kStallTabs.begin(), kStallTabs.end());
+        if (kind == AttractionKind::Gallery)
+            tabs.push_back(kRideTabs.back()); // Maintenance, of the fence
         std::ranges::sort(tabs, { }, &AttractionTabInfo::slot);
         return tabs;
     }
@@ -928,8 +964,9 @@ namespace rct3::ui::screens::info
             case save::model::RideKind::Tracked:
                 return AttractionKind::Tracked;
             case save::model::RideKind::Special:
-            case save::model::RideKind::Gallery:
                 return AttractionKind::Facility;
+            case save::model::RideKind::Gallery:
+                return AttractionKind::Gallery;
             case save::model::RideKind::Flat:
                 break;
         }
@@ -1206,7 +1243,9 @@ namespace rct3::ui::screens::info
                 }
                 break;
             case AttractionTab::Maintenance:
-                if (f->ride)
+                if (f->fence)
+                    fence_maintenance(&page, &*f->fence, strings);
+                else if (f->ride)
                     maintenance(&page, f->ride, strings);
                 break;
             case AttractionTab::Items:

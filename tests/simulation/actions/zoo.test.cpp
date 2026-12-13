@@ -7,6 +7,7 @@
 #include "simulation/animal_looks.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
+#include "simulation/fence_wear.hpp"
 #include "simulation/park/finance.hpp"
 #include "simulation/toys.hpp"
 
@@ -367,4 +368,22 @@ TEST_CASE("an animal's adoption fee is set to one of the fees on offer, and the 
     CHECK(p.sim.registry.get<simulation::Adoption>(z).fee == units::Money { 225 });
     CHECK(p.world.changed.zoo.back().by == ZooChanged::By::Fee);
     CHECK(check(&p.world, SetAdoptionFee { .animal = z, .fee = { 225 } }).error() == Refusal::NothingToDo);
+}
+
+TEST_CASE("an enclosure's fence is set to be looked over at another interval, and has a mechanic called to it")
+{
+    Park p;
+    const Action enclose { Enclose { .fence = "Wire", .from = { 1, 0 }, .to = { 2, 1 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &enclose));
+    const i32 pen = *p.enclosures.at(1, 0);
+    CHECK(check(&p.world, SetFenceInspection { .enclosure = pen, .every = simulation::kRoomInspection }).error() == Refusal::NothingToDo);
+    CHECK(check(&p.world, SetFenceInspection { .enclosure = pen, .every = simulation::kInspectionSeconds.size() }).error() == Refusal::Forbidden);
+    CHECK(check(&p.world, SetFenceInspection { .enclosure = pen + 1, .every = 0 }).error() == Refusal::Missing);
+    const Action hourly { SetFenceInspection { .enclosure = pen, .every = 4 } };
+    REQUIRE(simulation::actions::apply(&p.world, &hourly));
+    CHECK(simulation::fence_care(&p.sim, pen)->inspect_every == 4);
+    const Action call { CallFenceMechanic { .enclosure = pen } };
+    REQUIRE(simulation::actions::apply(&p.world, &call));
+    CHECK(simulation::fence_care(&p.sim, pen)->called);
+    CHECK(check(&p.world, CallFenceMechanic { .enclosure = -1 }).error() == Refusal::Missing);
 }

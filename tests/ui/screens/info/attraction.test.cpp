@@ -69,6 +69,14 @@ TEST_CASE("each kind of attraction has its own tabs, in the order of their place
     CHECK_FALSE(has(flat, AttractionTab::Construction));
     const auto facility = attraction_tabs(AttractionKind::Facility, save::model::AttractionState::Closed);
     CHECK(facility.size() == 5);
+    // A viewing gallery has the maintenance tab besides, for its enclosure's fence.
+    const auto gallery = attraction_tabs(AttractionKind::Gallery, save::model::AttractionState::Closed);
+    CHECK(gallery.size() == 6);
+    CHECK(has(gallery, AttractionTab::Maintenance));
+    CHECK(std::ranges::is_sorted(gallery, { }, &AttractionTabInfo::slot));
+    save::model::Ride viewing;
+    viewing.kind = save::model::RideKind::Gallery;
+    CHECK(attraction_kind(&viewing) == AttractionKind::Gallery);
     const auto stall = attraction_tabs(AttractionKind::Stall, save::model::AttractionState::Closed);
     CHECK(has(stall, AttractionTab::Items));
     CHECK_FALSE(has(stall, AttractionTab::Tests));
@@ -787,4 +795,35 @@ TEST_CASE("in a park with free rides a ride's and a gallery's finances say so in
     CHECK(free_line(save::model::RideKind::Flat));
     CHECK(free_line(save::model::RideKind::Gallery));
     CHECK_FALSE(free_line(save::model::RideKind::Special));
+}
+
+TEST_CASE("a viewing gallery's maintenance page tells of its enclosure's fence and calls a mechanic to it")
+{
+    StringTable s = table();
+    s.add("EnclosureMaintenanceDialogLabel_Stability", u"Reliable");
+    s.add("EnclosureMaintenanceDialogLabel_Condition", u"Whole");
+    s.add("EnclosureMaintenanceDialogLabel_TimeSinceLastInspection", u"Since a look");
+    s.add("EnclosureMaintenanceDialogLabel_TimeSinceLastBreakdown", u"Since a break");
+    s.add("RideInspectionIntervalNever", u"Not yet");
+    save::model::Ride ride;
+    ride.kind = save::model::RideKind::Gallery;
+    ride.breakdown.reliability = 10; // The gallery's own, which the page does not show
+    AttractionFacts f { .common = &ride.base, .ride = &ride };
+    f.fence = AttractionFacts::Fence { .care = { .reliability = units::Share { 0.75f }, .inspect_every = 4, .since_inspection = units::Seconds { 600 } }, .condition = units::Share { 0.5f } };
+    const InfoUnits info_units;
+    const InfoPage care = attraction_page(AttractionTab::Maintenance, &f, &s, &info_units);
+    REQUIRE(care.lines.size() == 4);
+    CHECK(care.lines[0].label == u"Reliable");
+    CHECK(care.lines[0].bar == doctest::Approx(0.75f));
+    CHECK(care.lines[1].label == u"Whole");
+    CHECK(care.lines[1].bar == doctest::Approx(0.5f));
+    CHECK(care.lines[2].value == u"10");      // Minutes
+    CHECK(care.lines[3].value == u"Not yet"); // Never broken
+    REQUIRE(care.controls.size() == 2);
+    CHECK(care.controls[0].id == control_id(AttractionControl::Inspection));
+    CHECK(care.controls[0].value == 4);
+    CHECK(care.controls[1].id == control_id(AttractionControl::Mechanic));
+
+    f.fence->care.since_breakdown = units::Seconds { 1800 };
+    CHECK(attraction_page(AttractionTab::Maintenance, &f, &s, &info_units).lines[3].value == u"30");
 }

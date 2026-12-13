@@ -16,6 +16,8 @@
 #include "simulation/animal_care.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/crowds.hpp"
+#include "simulation/fence_wear.hpp"
+#include "simulation/galleries.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/parties.hpp"
@@ -236,6 +238,17 @@ namespace rct3::scene::park
             return f;
         }
 
+        /// The enclosure the viewing gallery `ref` looks into, while the park runs; none for any other attraction.
+        std::optional<i32> gallery_enclosure(const ParkScene* scene, rct3::park::AttractionRef ref)
+        {
+            if (ref.kind != rct3::park::AttractionRef::Kind::Ride || ref.index >= scene->rides.rides.size())
+                return std::nullopt;
+            for (const auto [e, attraction, gallery] : scene->sim.registry.view<const simulation::Attraction, const simulation::Gallery>().each())
+                if (attraction.saved == scene->rides.rides[ref.index].base.id)
+                    return gallery.enclosure;
+            return std::nullopt;
+        }
+
     } // namespace
 
     ui::screens::info::AttractionFacts facts(const ParkScene* scene, rct3::park::AttractionRef ref)
@@ -279,6 +292,15 @@ namespace rct3::scene::park
                 f.graph_series = series->second;
             const auto show = std::ranges::find(scene->shows, f.ride->base.id, &save::model::RideShow::ride);
             f.show = show == scene->shows.end() ? nullptr : &*show;
+            // A viewing gallery looks after the fence of the enclosure it looks into.
+            if (const std::optional<i32> enclosure = gallery_enclosure(scene, ref))
+            {
+                const auto* upkeep = scene->sim.registry.ctx().find<simulation::FenceUpkeep>();
+                f.fence = ui::screens::info::AttractionFacts::Fence {
+                    .care = upkeep != nullptr && static_cast<usize>(*enclosure) < upkeep->care.size() ? upkeep->care[static_cast<usize>(*enclosure)] : simulation::FenceCare { },
+                    .condition = simulation::fence_condition(&scene->enclosures, *enclosure),
+                };
+            }
             // A flat ride's doors go round the ground it stands on.
             if (f.ride->kind == save::model::RideKind::Flat)
                 f.station = f.ride->base.spot.has_value();
@@ -955,6 +977,10 @@ namespace rct3::scene::park
             return;
         else if (change->id == ui::screens::info::control_id(Price))
             set_ride(simulation::actions::RideSetting::TicketPrice, change->value);
+        else if (const auto fence = gallery_enclosure(scene, ref); fence && change->id == ui::screens::info::control_id(Inspection))
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetFenceInspection { .enclosure = *fence, .every = static_cast<usize>(std::max(change->value, 0)) });
+        else if (fence && change->id == ui::screens::info::control_id(Mechanic))
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::CallFenceMechanic { .enclosure = *fence });
         else if (change->id == ui::screens::info::control_id(Inspection))
             set_ride(simulation::actions::RideSetting::InspectEvery, change->value);
         else if (change->id == ui::screens::info::control_id(Mechanic))

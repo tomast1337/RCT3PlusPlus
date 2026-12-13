@@ -130,6 +130,19 @@ namespace rct3::simulation::actions
         units::Money fee { };
     };
 
+    /// Sets how often mechanics look over the fence of enclosure `enclosure`: `every` of kInspectionSeconds.
+    struct SetFenceInspection
+    {
+        i32 enclosure = 0;
+        usize every = kRoomInspection;
+    };
+
+    /// Calls a mechanic to the fence of enclosure `enclosure`, to look it over at once.
+    struct CallFenceMechanic
+    {
+        i32 enclosure = 0;
+    };
+
     /// The tiles an Enclose with `fence` may not change, row by row: taking tiles in, land the park does not own
     /// outright, paths, and what keeps enclosures out (rides, shops, entrances, buildings' floors and roofs);
     /// taking them out, what keeps enclosures out, animal houses and the animals.
@@ -169,5 +182,9 @@ namespace rct3::simulation::actions
     void apply(World* world, RemoveToy action);
     [[nodiscard]] Outcome check(const World* world, SetAdoptionFee action);
     void apply(World* world, SetAdoptionFee action);
+    [[nodiscard]] Outcome check(const World* world, SetFenceInspection action);
+    void apply(World* world, SetFenceInspection action);
+    [[nodiscard]] Outcome check(const World* world, CallFenceMechanic action);
+    void apply(World* world, CallFenceMechanic action);
 
 } // namespace rct3::simulation::actions

@@ -38,7 +38,9 @@ namespace rct3::park
         TurningRight20,
         TurningRight45,
         TurningRight90,
-        HittingToy, ///< Playing with a toy (simulation/toys.hpp)
+        HittingToy,      ///< Playing with a toy (simulation/toys.hpp)
+        ShowingOffFirst, ///< At a viewing gallery (simulation/show_off.hpp), in its first idle motion
+        ShowingOffSecond,
     };
 
     inline constexpr f32 kAnimalBlendSeconds = 0.25f; ///< A change of motion fades over

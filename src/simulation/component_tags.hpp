@@ -24,6 +24,7 @@
 #include "simulation/parties.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
+#include "simulation/show_off.hpp"
 #include "simulation/souvenirs.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/staff/work.hpp"
@@ -143,6 +144,7 @@ namespace rct3::simulation
         Tagged<staff::Jobs> { &("JOBS") },
         Tagged<staff::FenceMending> { &("FMND") },
         Tagged<Toy> { &("TOYS") },
+        Tagged<ShowingOff> { &("SHOF") },
         Tagged<AnimalThoughts> { &("ATHT") },
         Tagged<Adoption> { &("ADPT") },
         Tagged<AnimalWatch> { &("AWCH") },

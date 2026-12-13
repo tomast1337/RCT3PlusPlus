@@ -8,7 +8,9 @@
 #include "park/item_category.hpp"
 #include "scene/park/scene.hpp"
 #include "scene/park/setup.hpp"
+#include "simulation/animal_care.hpp"
 #include "simulation/animals.hpp"
+#include "simulation/show_off.hpp"
 #include "simulation/systems.hpp"
 #include "simulation/toys.hpp"
 
@@ -96,6 +98,8 @@ namespace rct3::scene
                 for (const auto [t, toy] : r->view<const simulation::Toy>().each())
                     if (toy.player == e)
                         return simulation::edible(&toy) ? Eating : HittingToy;
+            if (const auto* showing = r->try_get<simulation::ShowingOff>(e); showing != nullptr && showing->there)
+                return showing->second_motion ? ShowingOffSecond : ShowingOffFirst;
             return Standing;
         }
     } // namespace
@@ -185,12 +189,15 @@ namespace rct3::scene
             {
                 // shortcut: the helicopter hangs still and draws no rope; animate its rotor and draw the rope once
                 // model animations play on moving meshes.
-                const f32 lift = animal.flying.value / simulation::kAnimalRates.delivery.value * kDropHeight.value;
+                // A confiscated animal's crate rises the way a new one's comes down.
+                const auto* care = r.try_get<const simulation::AnimalCare>(e);
+                const bool leaving = care != nullptr && care->lifted.has_value();
+                const f32 lift = (leaving ? care->lifted->value : animal.flying.value) / simulation::kAnimalRates.delivery.value * kDropHeight.value;
                 const glm::mat4 lifted = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, lift, 0.0f)) * world;
                 crated.push_back(e);
                 crate_places.push_back(lifted);
                 faded.push_back(waiting ? std::clamp(1 - animal.busy.value / simulation::kAnimalRates.crate_fade.value, 0.0f, 1.0f) : 1.0f);
-                if (animal.flying.value > 0 && helicopters)
+                if ((animal.flying.value > 0 || leaving) && helicopters)
                 {
                     flown.push_back(e);
                     helicopter_places.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, kRopeLength.value, 0.0f)) * lifted);

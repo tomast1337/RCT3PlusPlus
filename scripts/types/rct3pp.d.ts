@@ -1378,7 +1378,8 @@ declare namespace animals {
      *  pregnant and whether due (on the way to a house or giving birth), the mother's id of one born in the park (-1 for none), its generation (2 for a "Jr"),
      *  whether it was born in the park or bought (a rescued or captured one is bought), the id of the animal it
      *  plays with (-1 for none), and what it is doing: a darted one is "tranquilised" while it falls asleep, then
-     *  "awaiting_pickup" in its crate. */
+     *  "awaiting_pickup" in its crate. A confiscated one is "lifted" in its crate by the helicopter, and one
+     *  "showing_off" stands at a viewing gallery showing off to the guests. */
     function list(): {
         id: number;
         species: string;
@@ -1389,6 +1390,8 @@ declare namespace animals {
         rescued: boolean;
         crated: boolean;
         flying: boolean;
+        lifted: boolean;
+        showing_off: boolean;
         held: boolean;
         escaped: boolean;
         health: number;
@@ -1494,8 +1497,8 @@ declare namespace animals {
     }[];
     /** The care of the animal `id` (as animals.list() gives it): the kind of house it eats at (empty for any), the
      *  tiles of enclosure it wants, its appetite (1 to 20) and sociability (0 to 20), its habitat and the health it
-     *  mends to (0 to 1), whether a crowd of other animals annoys it, and whether the park was warned it will be
-     *  confiscated; undefined for no such animal. */
+     *  mends to (0 to 1), whether a crowd of other animals annoys it, whether the park was warned it will be
+     *  confiscated, and the tiles of water it counts as room (0 to 20); undefined for no such animal. */
     function care(id: number):
         | {
               house: string;
@@ -1506,6 +1509,7 @@ declare namespace animals {
               mostHealth: number;
               annoyed: boolean;
               warned: boolean;
+              waterUse: number;
           }
         | undefined;
     /** The animal house whose window is open, by its number in houses(), and its open page; undefined when none is. */

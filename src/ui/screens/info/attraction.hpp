@@ -16,6 +16,7 @@
 #include "save/model/design.hpp"
 #include "save/model/people.hpp"
 #include "save/model/rides.hpp"
+#include "simulation/fence_wear.hpp"
 #include "ui/money_text.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/string_table.hpp"
@@ -40,6 +41,7 @@ namespace rct3::ui::screens::info
         Flat,
         Facility, ///< Toilets, cash machines and the like
         Stall,
+        Gallery, ///< A viewing gallery, which looks after the fence of the enclosure it looks into
     };
 
     enum class AttractionTab : u8
@@ -219,6 +221,13 @@ namespace rct3::ui::screens::info
         std::span<const park::CarriedKind> carried_extras { };
         /// The park charges for entry only, so its rides let guests on free.
         bool free_rides = false;
+        /// Of a viewing gallery onto an enclosure, the care of the enclosure's fence and how whole it is.
+        struct Fence
+        {
+            simulation::FenceCare care { };
+            units::Share condition { 1 };
+        };
+        std::optional<Fence> fence { };
     };
 
     struct GuestsSuited

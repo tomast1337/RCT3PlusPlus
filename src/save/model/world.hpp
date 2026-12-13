@@ -474,6 +474,16 @@ namespace rct3::save::model
         }
     };
 
+    /// The upkeep of one enclosure's fence, kept as a ride's is.
+    struct FenceUpkeepState
+    {
+        i32 region = 0;                         ///< The enclosure's place in EnclosureMap::fences
+        i32 inspection_interval = 0;            ///< As a ride's: its place in the list of intervals
+        f32 reliability = 1;                    ///< 0 to 1
+        f32 since_inspection = 0;               ///< Seconds
+        std::optional<f32> since_breakdown { }; ///< Seconds; none while it has never broken
+    };
+
     /// What a sign placed in the park says.
     struct SignState
     {
@@ -613,6 +623,7 @@ namespace rct3::save::model
         std::vector<ChangingRoomState> changing_rooms { };
         std::vector<Waterfall> waterfalls { };
         EnclosureMap enclosures { };
+        std::vector<FenceUpkeepState> fence_upkeep { };
         AdvertList adverts { };
         std::optional<Weather> weather { };
         std::optional<i32> sky_background { }; ///< Background (sky box) index

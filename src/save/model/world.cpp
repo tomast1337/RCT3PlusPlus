@@ -169,6 +169,12 @@ namespace rct3::save::model
             constexpr std::string_view kEnclosureRegions = "Regions";
             constexpr std::string_view kEnclosureValid = "Valid";
             constexpr std::string_view kEnclosureEntry = "Entry";
+            constexpr std::string_view kFenceUpkeepClass = "RegionFI";
+            constexpr std::string_view kFenceRegion = "RegionID";
+            constexpr std::string_view kFenceInterval = "InspectionInterval";
+            constexpr std::string_view kFenceReliability = "LastReliabilityEvaluation";
+            constexpr std::string_view kFenceSinceInspection = "TimeSinceLastInspection";
+            constexpr std::string_view kFenceSinceBreakdown = "SecondsSinceLastBreakdown";
             // Billboards: which advert each shows, and the park's list of adverts.
             constexpr std::string_view kSceneryAdvert = "MADINDEX";
             constexpr std::string_view kSceneryAdvertTime = "ADSPEND";
@@ -570,6 +576,7 @@ namespace rct3::save::model
             ChangingRoom,
             Waterfall,
             Enclosures,
+            FenceUpkeep,
             Adverts,
         };
 
@@ -981,6 +988,8 @@ namespace rct3::save::model
                 kinds[i] = Kind::Waterfall;
             else if (name == names::kEnclosureClass)
                 kinds[i] = Kind::Enclosures;
+            else if (name == names::kFenceUpkeepClass)
+                kinds[i] = Kind::FenceUpkeep;
             else if (name == names::kAdvertClass)
                 kinds[i] = Kind::Adverts;
             else if (std::ranges::find(names::kPathClasses, name) != std::end(names::kPathClasses))
@@ -1248,6 +1257,19 @@ namespace rct3::save::model
                             const i32 wear = int_or(t.field(names::kEnclosureTileWear));
                             e.wear.push_back(e.tiles.back() && wear >= 0 && wear <= std::to_underlying(FenceWear::Broken) ? static_cast<FenceWear>(wear) : FenceWear::Sound);
                         }
+                        break;
+                    }
+                    case Kind::FenceUpkeep:
+                    {
+                        const auto since_breakdown = get_float(o.find(names::kFenceSinceBreakdown));
+                        m.fence_upkeep.push_back(
+                            {
+                                .region = int_or(o.find(names::kFenceRegion), -1),
+                                .inspection_interval = int_or(o.find(names::kFenceInterval)),
+                                .reliability = std::clamp(get_float(o.find(names::kFenceReliability)).value_or(1), 0.0f, 1.0f),
+                                .since_inspection = std::max(get_float(o.find(names::kFenceSinceInspection)).value_or(0), 0.0f),
+                                .since_breakdown = since_breakdown >= 0.0f ? since_breakdown : std::nullopt, // Below nought: never broken
+                            });
                         break;
                     }
                     case Kind::Adverts:

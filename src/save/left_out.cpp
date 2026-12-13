@@ -527,8 +527,7 @@ namespace rct3::save
             Skip { "RegionFI", "TimeSinceLastBreakdown", "no enclosure's fence is broken or waiting for a mechanic in any save seen; what is left is from fences mended before", SkipKind::NotNeeded },
             Skip { "RegionFI", "TimeSinceLastBreakdownHandle", "no enclosure's fence is broken or waiting for a mechanic in any save seen; what is left is from fences mended before", SkipKind::NotNeeded },
             Skip { "RegionFI", "TimeSinceLastBreakdownRemind", "no enclosure's fence is broken or waiting for a mechanic in any save seen; what is left is from fences mended before", SkipKind::NotNeeded },
-            Skip { "RegionFI", "SecondsSinceLastBreakdown", "no enclosure's fence is broken or waiting for a mechanic in any save seen; what is left is from fences mended before", SkipKind::NotNeeded },
-            Skip { "RegionFI", "RegionID", "its enclosure's number, its place in the enclosure list that points at it" },
+            Skip { "RegionFI", "LastConditionEvaluation", "the fence's condition, worked out again from the wear of each fence tile" },
         };
 
         // ----- people: guests, staff, their groups and what they leave about -----

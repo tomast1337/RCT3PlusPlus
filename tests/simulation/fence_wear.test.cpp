@@ -199,6 +199,62 @@ TEST_CASE("fence wear: a mechanic told not to fix, or kept to a patrol away from
     CHECK(p.map.wear_at(3, 2) == FenceWear::Broken);
 }
 
+TEST_CASE("fence wear: a fence is looked over when called for or when its interval comes round, which makes it reliable again")
+{
+    MendingPark p;
+    auto& r = p.park.world().registry;
+    p.map.wear = std::vector<FenceWear>(100); // Sound all round
+    const auto mechanic = p.park.staff(StaffRole::Mechanic, { 9, 0 });
+    CHECK_FALSE(p.run_until([&] { return r.all_of<staff::FenceMending>(mechanic); }, 5)); // Nothing due
+    FenceCare* care = fence_care(&p.park.world(), 0);
+    CHECK(care->reliability.value < 1); // Worn by the time unlooked at
+    care->called = true;
+    CHECK(p.run_until([&] { return r.all_of<staff::FenceMending>(mechanic); }, 2));
+    CHECK(r.get<staff::FenceMending>(mechanic).wear == FenceWear::Sound);
+    CHECK(p.run_until([&] { return !r.all_of<staff::FenceMending>(mechanic); }, 120));
+    care = fence_care(&p.park.world(), 0);
+    CHECK(r.get<Staff>(mechanic).inspected == 1);
+    CHECK_FALSE(care->called);
+    CHECK(care->since_inspection.value < 2);
+    CHECK(care->reliability.value > 0.99f);
+
+    // Every ten minutes, the shortest interval: due once ten minutes have gone by since the last look.
+    care->inspect_every = 0;
+    care->since_inspection = units::Seconds { 599 };
+    CHECK(p.run_until([&] { return r.all_of<staff::FenceMending>(mechanic); }, 3));
+    // Never: not even long after.
+    CHECK(p.run_until([&] { return !r.all_of<staff::FenceMending>(mechanic); }, 120));
+    care = fence_care(&p.park.world(), 0);
+    care->inspect_every = kInspectionSeconds.size() - 1;
+    care->since_inspection = units::Seconds { 100'000 };
+    CHECK_FALSE(p.run_until([&] { return r.all_of<staff::FenceMending>(mechanic); }, 5));
+}
+
+TEST_CASE("fence wear: a knock costs a fence reliability, and one that breaks it starts the time since its breakdown")
+{
+    SimWorld world;
+    save::model::EnclosureMap map = pen("Wood");
+    let_in(&world, "Lion", 2);
+    CHECK_FALSE(fence_care(&world, 0)->since_breakdown);
+    run(&world, &map, 600);
+    REQUIRE(fence_gap(&map, 0));
+    const FenceCare* care = fence_care(&world, 0);
+    CHECK(care->reliability.value < 0.5f);
+    REQUIRE(care->since_breakdown);
+    CHECK(care->since_breakdown->value < 600);
+}
+
+TEST_CASE("fence wear: a fence's condition counts its straight panels, a dented one as half")
+{
+    save::model::EnclosureMap map = pen("Wood");
+    CHECK(fence_condition(&map, 0).value == doctest::Approx(1.0f));
+    map.wear = std::vector<FenceWear>(36);
+    map.wear[2 + 6] = FenceWear::Broken; // Two of the eight panelled tiles
+    map.wear[3 + 6] = FenceWear::Damaged;
+    map.wear[2 + 12] = FenceWear::Broken; // Inside: no panels, so it does not count
+    CHECK(fence_condition(&map, 0).value == doctest::Approx(6.5f / 8.0f));
+}
+
 TEST_CASE("fence wear: a fence far from every path is mended from the nearest")
 {
     MendingPark p;

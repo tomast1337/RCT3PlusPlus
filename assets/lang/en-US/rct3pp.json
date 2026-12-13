@@ -206,12 +206,16 @@
             "WaitingForFriends": "I'm waiting for my friends to come off %NAME%",
             "RodeTogether": "I'm glad we rode %NAME% together"
         },
+        "CheatPeepName": {
+            "Breeding": "Rabbit"
+        },
         "Cheat": {
             "Unbreakable": "Cheat on: rides no longer break down",
             "RideAllFlat": "Cheat on: guests try any ride, however wild or tame",
             "RideAllTracked": "Cheat on: guests try any coaster, however wild or tame",
             "BigBlasts": "Cheat on: crashed trains blow up far bigger",
             "AnyHeight": "Cheat on: track may be built at any height",
+            "Breeding": "Cheat on: animals breed whenever a pair can",
             "NotYet": "This cheat is not in rct3++ yet"
         },
         "Racer": {

@@ -14,6 +14,9 @@
 // built again round the paths; the park entrance, which paths run through; and what belongs on or along a path
 // (benches, bins, signs, lamps and the like, litter, where guests walk in), by their category or by being
 // positioned on a path.
+//
+// An animal enclosure keeps paths off its tiles: none may run on its ground, and a raised one passes over it only
+// high enough to clear its fences and its animals (add_enclosures).
 #pragma once
 
 #include "core/types.hpp"
@@ -85,6 +88,14 @@ namespace rct3::park::path
     /// Adds to `solids` the deck of each of `paths`, as thin as a sheet at its tile's lowest edge, for what passes
     /// under paths rather than along them, as boats do.
     void add_path_decks(SolidTiles* solids, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid);
+
+    /// Room an enclosure keeps over the highest corner of each of its tiles, in world units: high enough for the
+    /// tallest fence and animal, so a raised path over an enclosure passes well clear of them.
+    inline constexpr f32 kEnclosureHeadroom = 8;
+
+    /// Adds to `solids` the tiles of the enclosures of `enclosures`, each filled from its lowest corner to
+    /// kEnclosureHeadroom over its highest, so paths keep off them.
+    void add_enclosures(SolidTiles* solids, const save::model::EnclosureMap* enclosures, const save::model::TerrainGrid* grid);
 
     /// Whether something in `solids` fills `spot` between `low` and `high` and the headroom over it. What
     /// stands only along the tile's edges never does.

@@ -103,7 +103,8 @@ namespace rct3::simulation::actions
         rct3::park::FootpathBuilder b = action->trail;
         b.heading = action->steps.front().heading;
         b.slope = action->steps.front().slope;
-        const rct3::park::path::SolidTiles solids = rct3::park::path::solid_tiles(world->objects, &world->models, &world->grid);
+        rct3::park::path::SolidTiles solids = rct3::park::path::solid_tiles(world->objects, &world->models, &world->grid);
+        rct3::park::path::add_enclosures(&solids, &world->enclosures, &world->grid);
         if (rct3::park::lay_problem(&b, &world->grid, world->paths, solids) != rct3::park::LayProblem::None)
             return std::unexpected(Refusal::Forbidden);
         const units::Money cost = rct3::park::path::route_price(action->steps, &action->trail, &world->grid, world->paths, style->piece_cost);
@@ -116,7 +117,8 @@ namespace rct3::simulation::actions
     {
         const auto named = style_named(world, action->style, action->trail.queue);
         const rct3::park::path::PathStyle& style = *named; // Checked
-        const rct3::park::path::SolidTiles solids = rct3::park::path::solid_tiles(world->objects, &world->models, &world->grid);
+        rct3::park::path::SolidTiles solids = rct3::park::path::solid_tiles(world->objects, &world->models, &world->grid);
+        rct3::park::path::add_enclosures(&solids, &world->enclosures, &world->grid);
         LaidPaths laid { .by = action->steps.size() > 1 ? LaidPaths::By::Route : LaidPaths::By::Click, .trail = action->trail, .pieces = { }, .changed = { }, .railed = { } };
         rct3::park::FootpathBuilder& b = laid.trail;
         std::vector<save::model::Tile> around;
@@ -189,7 +191,8 @@ namespace rct3::simulation::actions
         const auto style = style_named(world, action->style, false);
         if (!style)
             return std::unexpected(Refusal::Missing);
-        const rct3::park::path::SolidTiles solids = rct3::park::path::solid_tiles(world->objects, &world->models, &world->grid);
+        rct3::park::path::SolidTiles solids = rct3::park::path::solid_tiles(world->objects, &world->models, &world->grid);
+        rct3::park::path::add_enclosures(&solids, &world->enclosures, &world->grid);
         const rct3::park::path::DragPlan plan = rct3::park::path::plan_drag(action->area, &world->grid, world->paths, solids);
         if (plan.lay.empty())
             return std::unexpected(Refusal::NothingToDo);
@@ -203,7 +206,8 @@ namespace rct3::simulation::actions
     {
         const auto named = style_named(world, action->style, false);
         const rct3::park::path::PathStyle& style = *named; // Checked
-        const rct3::park::path::SolidTiles solids = rct3::park::path::solid_tiles(world->objects, &world->models, &world->grid);
+        rct3::park::path::SolidTiles solids = rct3::park::path::solid_tiles(world->objects, &world->models, &world->grid);
+        rct3::park::path::add_enclosures(&solids, &world->enclosures, &world->grid);
         const rct3::park::path::DragPlan plan = rct3::park::path::plan_drag(action->area, &world->grid, world->paths, solids);
         const units::Money cost { static_cast<i64>(plan.lay.size()) * style.piece_cost.value };
         if (!park::book(&world->park, &world->model.finance, &world->ledger_month, cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))

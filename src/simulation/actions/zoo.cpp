@@ -60,6 +60,15 @@ namespace rct3::simulation::actions
             return item != world->build_items.end() ? &*item : nullptr;
         }
 
+        /// Whether the fence of `enclosure` is weaker than an animal of `species` needs.
+        bool fence_too_weak(const World* world, i32 enclosure, std::string_view species)
+        {
+            const auto& fences = world->enclosures.fences;
+            const std::string_view fence = static_cast<usize>(enclosure) < fences.size() ? std::string_view(fences[static_cast<usize>(enclosure)]) : std::string_view { };
+            const auto needs = std::ranges::find_if(world->build_items, [&](const rct3::park::BuildItem& i) { return i.kind == rct3::park::BuildKind::Animal && i.symbol == species; });
+            return needs != world->build_items.end() && std::ranges::any_of(world->build_items, [&](const rct3::park::BuildItem& f) { return f.kind == rct3::park::BuildKind::EnclosureFence && f.symbol == fence && f.strength < needs->strength; });
+        }
+
         /// What one of `animal`'s kind (species, age and sex) costs to buy; none when the build lists lack it.
         std::optional<units::Money> buy_price(const World* world, const Animal* animal)
         {
@@ -279,9 +288,7 @@ namespace rct3::simulation::actions
         world->sim.registry.emplace<Danger>(added, Danger { .by_age = item.danger });
         if (enclosure)
         {
-            const auto& fences = world->enclosures.fences;
-            const std::string_view fence = static_cast<usize>(*enclosure) < fences.size() ? std::string_view(fences[static_cast<usize>(*enclosure)]) : std::string_view { };
-            if (std::ranges::any_of(world->build_items, [&](const rct3::park::BuildItem& f) { return f.kind == rct3::park::BuildKind::EnclosureFence && f.symbol == fence && f.strength < item.strength; }))
+            if (fence_too_weak(world, *enclosure, item.symbol))
                 park::post(&world->park.messages, { .text_key = std::string(kFenceTooWeak), .subject_name = animal.name });
             const auto houses = world->sim.registry.view<const AnimalHouse>();
             const bool housed = item.needs.empty() || std::ranges::any_of(houses, [&](entt::entity h) {
@@ -467,9 +474,13 @@ namespace rct3::simulation::actions
         const save::model::TerrainGrid& g = world->grid;
         const save::model::Tile t { static_cast<i32>(std::floor((action.at.x - g.origin_x) / g.tile_size_x)), static_cast<i32>(std::floor((action.at.z - g.origin_z) / g.tile_size_z)) };
         // An animal's crate goes into the enclosure of the tile it is set down on, if any.
-        const bool down = r.all_of<Animal>(action.who) ? set_down_animal(&world->sim, action.who, action.at, world->enclosures.at(t.col, t.row), world->model.objectives) : let_go(&world->sim, action.who, action.at);
-        if (down)
-            world->changed.zoo.push_back({ .by = ZooChanged::By::SetDown, .who = action.who, .at = action.at });
+        const std::optional<i32> enclosure = world->enclosures.at(t.col, t.row);
+        const bool down = r.all_of<Animal>(action.who) ? set_down_animal(&world->sim, action.who, action.at, enclosure, world->model.objectives) : let_go(&world->sim, action.who, action.at);
+        if (!down)
+            return;
+        if (const Animal* animal = r.try_get<Animal>(action.who); animal != nullptr && enclosure && fence_too_weak(world, *enclosure, animal->species))
+            park::post(&world->park.messages, { .text_key = std::string(kFenceTooWeak), .subject_name = animal->name });
+        world->changed.zoo.push_back({ .by = ZooChanged::By::SetDown, .who = action.who, .at = action.at });
     }
 
     Outcome check(const World* world, const PlaceToy* action)

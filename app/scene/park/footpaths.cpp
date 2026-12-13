@@ -782,6 +782,7 @@ namespace rct3::scene::park
         if (f.solids_of != scene->objects.size())
         {
             f.solids = rct3::park::path::solid_tiles(scene->objects, &scene->models, &scene->grid);
+            rct3::park::path::add_enclosures(&f.solids, &scene->enclosures, &scene->grid);
             f.solids_of = scene->objects.size();
         }
         const rct3::park::LayProblem problem = rct3::park::lay_problem(&f.builder, &scene->grid, f.paths, f.solids);

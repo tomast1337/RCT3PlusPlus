@@ -42,6 +42,17 @@ namespace rct3::park::path
         }
     }
 
+    void add_enclosures(SolidTiles* solids, const save::model::EnclosureMap* enclosures, const save::model::TerrainGrid* grid)
+    {
+        for (i32 row = 0; row < enclosures->rows; ++row)
+            for (i32 col = 0; col < enclosures->cols; ++col)
+                if (enclosures->at(col, row) && grid->contains(col, row))
+                {
+                    const auto& corners = grid->at(col, row).corners;
+                    solids->tiles[key_of(col, row)].push_back({ .low = std::ranges::min(corners), .high = std::ranges::max(corners) + kEnclosureHeadroom });
+                }
+    }
+
     SolidTiles solid_tiles(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid)
     {
         SolidTiles out;

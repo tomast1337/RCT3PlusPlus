@@ -193,6 +193,10 @@ TEST_CASE("laying a piece is refused off the park's land, in a style it lacks, o
     Park p;
     const LayPath lay_path { .trail = Park::trail_at(4), .style = "Gravel", .steps = p.straight_on(4, 1) };
     CHECK(check(&p.world, &lay_path).error() == Refusal::Forbidden);
+    p.enclosures = { .cols = 5, .rows = 1, .tiles = { std::nullopt, 0, std::nullopt, std::nullopt, std::nullopt }, .fences = { "Wire" }, .wear = { } };
+    const LayPath in_enclosure { .trail = Park::trail_at(1), .style = "Gravel", .steps = p.straight_on(1, 1) };
+    CHECK(check(&p.world, &in_enclosure).error() == Refusal::Forbidden);
+    p.enclosures = { };
     const LayPath marble_path { .trail = Park::trail_at(0), .style = "Marble", .steps = p.straight_on(0, 1) };
     CHECK(check(&p.world, &marble_path).error() == Refusal::Missing);
     p.state.cash = units::Money { 500 };

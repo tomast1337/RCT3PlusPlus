@@ -226,3 +226,22 @@ TEST_CASE("fences, enclosure fences included, never stand in anything's way")
     CHECK_FALSE(blocks_paths(std::to_underlying(ItemCategory::EnclosureView)));
     CHECK(blocks_paths(std::to_underlying(ItemCategory::Stall)));
 }
+
+TEST_CASE("an enclosure keeps paths off its ground and raised ones low over it")
+{
+    save::model::TerrainGrid g = owned_grid(5, 3);
+    g.cells[static_cast<usize>(1 * 5 + 2)].corners = { 0, 1, 1, 0 }; // A slope, its highest corner at 1
+    save::model::EnclosureMap pen { .cols = 5, .rows = 3, .tiles = std::vector<std::optional<i32>>(15), .fences = { "Wood" }, .wear = { } };
+    pen.tiles[static_cast<usize>(1 * 5 + 2)] = 0;
+    SolidTiles solids;
+    add_enclosures(&solids, &pen, &g);
+    CHECK(blocked(&solids, { 2, 1 }, 0, 1));                                   // On its ground
+    CHECK(blocked(&solids, { 2, 1 }, kEnclosureHeadroom, kEnclosureHeadroom)); // Raised, but not past its fences
+    CHECK_FALSE(blocked(&solids, { 2, 1 }, kEnclosureHeadroom + 1, kEnclosureHeadroom + 1));
+    CHECK_FALSE(blocked(&solids, { 1, 1 }, 0, 0)); // Outside it
+
+    FootpathBuilder b;
+    start_at(&b, { 2, 1 });
+    CHECK(lay_problem(&b, &g, { }, solids) == LayProblem::Blocked);
+    CHECK(plan_drag(std::vector<save::model::Tile> { { 1, 1 }, { 2, 1 }, { 3, 1 } }, &g, { }, solids).refused == 1);
+}

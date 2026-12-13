@@ -9,8 +9,9 @@
 // The player may also focus research on one item of their choosing: it is worked on at once, at a higher cost,
 // and what it took the place of is taken up again once it is invented, from where it was left.
 //
-// Besides attractions, research invents the scenery that is put up for its looks (park::researchable) and the
-// path and queue styles other than the plain ones.
+// Besides attractions, research invents the scenery that is put up for its looks (park::researchable), the
+// path and queue styles other than the plain ones, and the tricks animal shows may put on. A trick invented says
+// nothing: the show rides that know it simply offer it from then on.
 //
 // A park with no budget does no research: what it may build is what its file says, which in a sandbox is
 // everything.
@@ -95,13 +96,20 @@ namespace rct3::simulation
         std::vector<SetAside> set_aside { };
     };
 
+    /// The research ids of the park's show tricks: this plus the trick's place in RequiredContent::tricks, clear of
+    /// every entry's id.
+    inline constexpr u64 kTrickResearchIds = u64 { 1 } << 62;
+
+    /// Marks the item `id` invented in `content`; a show trick in each of `shows` that knows it too.
+    void mark_invented(save::model::RequiredContent* content, std::span<save::model::RideShow> shows, u64 id);
+
     /// Research as a park file leaves it.
     [[nodiscard]] Research start_research(const save::model::ResearchState* saved);
 
     /// What is left to invent, among what the park makes available and has not invented: each attraction it does
     /// not hide that `catalogue` knows, with the area of the list it is built from and what its kind costs; each
-    /// researchable scenery item `catalogue` knows, costing by its price; and each style of `paths` that names
-    /// no research category.
+    /// researchable scenery item `catalogue` knows, costing by its price; each style of `paths` that names no
+    /// research category; and each show trick the park offers but has not researched.
     [[nodiscard]] std::vector<ResearchItem> research_items(const save::model::RequiredContent* content, std::span<const rct3::park::BuildItem> catalogue, std::span<const rct3::park::path::PathStyle> paths);
 
     /// Moves research on by `units` of the calendar, a month at most. Once a part of the budget is due, it is

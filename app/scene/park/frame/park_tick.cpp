@@ -111,10 +111,10 @@ namespace rct3::scene::park::frame
                 // Each new invention can be built from now on, and the player is told.
                 for (usize i = had; i < scene->research.invented.size(); ++i)
                 {
+                    simulation::mark_invented(&scene->park_model.content, scene->shows, scene->research.invented[i]);
                     const auto entry = std::ranges::find(scene->park_model.content.entries, scene->research.invented[i], &save::model::AssetRequirement::id);
                     if (entry == scene->park_model.content.entries.end())
                         continue;
-                    entry->invented = true;
                     using save::model::AssetKind;
                     const auto item = content_item(&scene->park_model, &scene->build, entry->id);
                     const std::string_view key = entry->kind == AssetKind::Scenery ? simulation::kInventedSceneryKey : entry->kind == AssetKind::PathType ? simulation::kInventedPathKey : entry->kind == AssetKind::QueueType ? simulation::kInventedQueueKey : simulation::kInventedKey;

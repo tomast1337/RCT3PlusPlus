@@ -37,6 +37,7 @@
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
 #include "simulation/parties.hpp"
+#include "simulation/research.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/stalls.hpp"
@@ -88,6 +89,8 @@ namespace rct3::scene::park::frame
     {
         if (const auto item = content_item(park_model, build, id))
             return loaded_items(build)[*item].name_text;
+        if (id >= simulation::kTrickResearchIds && id - simulation::kTrickResearchIds < park_model->content.tricks.size())
+            return park_model->content.tricks[id - simulation::kTrickResearchIds].name; // A string key, as the show window shows it
         const auto entry = std::ranges::find(park_model->content.entries, id, &save::model::AssetRequirement::id);
         if (entry == park_model->content.entries.end() || (entry->kind != save::model::AssetKind::PathType && entry->kind != save::model::AssetKind::QueueType))
             return { };

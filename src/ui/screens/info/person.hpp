@@ -14,6 +14,7 @@
 #include "save/model/people.hpp"
 #include "save/model/rides.hpp"
 #include "save/model/world.hpp"
+#include "simulation/animals.hpp"
 #include "simulation/components.hpp"
 #include "simulation/staff/care.hpp"
 #include "ui/screens/info/attraction.hpp"
@@ -62,8 +63,9 @@ namespace rct3::ui::screens::info
     struct StaffActivity
     {
         simulation::StaffJob job = simulation::StaffJob::None;
-        std::optional<bool> ride_broken { }; ///< Of a mechanic bound for a ride or at it: whether it has broken down
-        bool showing = false;                ///< An entertainer in the middle of a show
+        std::optional<bool> ride_broken { };             ///< Of a mechanic bound for a ride or at it: whether it has broken down
+        bool showing = false;                            ///< An entertainer in the middle of a show
+        std::optional<simulation::KeeperJob> keeper { }; ///< Of a keeper: what they are about in their enclosure
     };
 
     /// The person a page is written about, the guest or the member of staff they are, and the park's people and

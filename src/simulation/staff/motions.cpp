@@ -50,9 +50,10 @@ namespace rct3::simulation::staff
         return { .start = "fixvehicle2in", .loop = "fixvehicle2loop", .finish = "fixvehicle2out" };
     }
 
-    std::string_view keeper_motion(KeeperJob job, bool walking)
+    std::string_view keeper_motion(KeeperJob job, KeeperJob holding, bool walking)
     {
-        const bool container = job == KeeperJob::Filling;
+        // At work they carry the tool for it; between jobs, and on the way to swap it, the one they hold.
+        const bool container = job == KeeperJob::Filling || (job != KeeperJob::Clearing && holding == KeeperJob::Filling);
         if (walking)
             return container ? "walkwithcontainer" : "walkwithshovel";
         switch (job)
@@ -62,7 +63,7 @@ namespace rct3::simulation::staff
             case KeeperJob::Clearing:
                 return "shovelloop";
             default:
-                return "standwithshovel";
+                return container ? "standwithcontainer" : "standwithshovel";
         }
     }
 

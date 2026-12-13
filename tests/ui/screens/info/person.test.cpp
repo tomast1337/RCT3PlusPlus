@@ -161,6 +161,12 @@ TEST_CASE("what a worker the simulation walks is doing comes from the job in han
     CHECK(doing({ .ride_broken = true }) == u"Off to a broken ride");
     CHECK(doing({ .ride_broken = false }) == u"Off to check a ride");
     CHECK(doing({ .showing = true }) == u"Performing");
+    s.add("AnimalKeeper_State_Swapping", u"Changing tools");
+    s.add("AnimalKeeper_State_RefilTroughs", u"Filling troughs");
+    s.add("AnimalKeeper_State_ClearDung_Patrol", u"Looking about");
+    CHECK(doing({ .keeper = simulation::KeeperJob::Swapping }) == u"Changing tools");
+    CHECK(doing({ .keeper = simulation::KeeperJob::Filling }) == u"Filling troughs");
+    CHECK(doing({ .keeper = simulation::KeeperJob::Strolling }) == u"Looking about");
 }
 
 TEST_CASE("a person's name box is short, not the page's width")

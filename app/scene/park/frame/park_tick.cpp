@@ -10,6 +10,7 @@
 #include "save/model/rides.hpp"
 #include "save/model/world.hpp"
 #include "scene/enclosure_tools.hpp"
+#include "scene/land_tools.hpp"
 #include "scene/park/animal_sale.hpp"
 #include "scene/park/attraction_state.hpp"
 #include "scene/park/camera_controls.hpp"
@@ -447,7 +448,7 @@ namespace rct3::scene::park::frame
         }
 
         /// Each enclosure's tiles and plants, looked over every few seconds as plants come and go.
-        void look_over_enclosures(ParkScene* scene)
+        void look_over_enclosures(ParkScene* scene, const ui::InterfaceAssets* assets)
         {
             if (scene->sim.tick >= scene->sites_due)
             {
@@ -466,10 +467,15 @@ namespace rct3::scene::park::frame
                     if (model != scene->models.end() && model->second.category <= std::to_underlying(rct3::park::ItemCategory::Flowers))
                         ++scene->enclosure_sites[static_cast<usize>(*in)].plants;
                 }
-                // Its water and how level its ground lies, for those looking in through its galleries.
-                if (!scene->sim.registry.view<const simulation::Gallery>().empty())
+                // Its water, how level its ground lies and how well its land suits animals, for the animals living
+                // in it and those looking in through its galleries.
+                if (!scene->enclosure_sites.empty())
                 {
                     constexpr f32 kLevel = 0.5f; ///< Chosen by eye: corners this close in height read as flat ground
+                    read_ground_surfaces(&scene->land, assets);
+                    std::array<f32, 256> suits { }; // By land surface
+                    for (const rct3::park::ground::GroundSurface& surface : scene->land.surfaces)
+                        suits[surface.index] = surface.habitat;
                     const simulation::WaterTiles water = simulation::water_tiles(&scene->grid, scene->footpaths.water.bodies);
                     for (i32 row = 0; row < scene->grid.height; ++row)
                         for (i32 col = 0; col < scene->grid.width; ++col)
@@ -478,10 +484,15 @@ namespace rct3::scene::park::frame
                             if (!in || static_cast<usize>(*in) >= scene->enclosure_sites.size())
                                 continue;
                             simulation::EnclosureSite& site = scene->enclosure_sites[static_cast<usize>(*in)];
-                            const auto [low, high] = std::ranges::minmax(scene->grid.at(col, row).corners);
+                            const save::model::TerrainCell& cell = scene->grid.at(col, row);
+                            const auto [low, high] = std::ranges::minmax(cell.corners);
                             site.level += high - low < kLevel ? 1 : 0;
                             site.water += water.at(col, row) ? 1 : 0;
+                            site.ground += suits[cell.surface];
                         }
+                }
+                if (!scene->sim.registry.view<const simulation::Gallery>().empty())
+                {
                     simulation::rate_galleries(&scene->sim, scene->enclosure_sites);
                     // The window shows a gallery's excitement as a ride's, out of ten.
                     for (const auto [e, a, gallery] : scene->sim.registry.view<const simulation::Attraction, const simulation::Gallery>().each())
@@ -873,7 +884,7 @@ namespace rct3::scene::park::frame
         if (!scene->simulate)
             return { };
         set_guest_draw(scene);
-        look_over_enclosures(scene);
+        look_over_enclosures(scene, assets);
         TickNews news;
         // How strong a species or a fence is, from the build lists once they are read.
         const auto strength = [scene](std::string_view symbol) {

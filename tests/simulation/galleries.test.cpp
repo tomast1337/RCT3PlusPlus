@@ -2,10 +2,12 @@
 #include "simulation/galleries.hpp"
 
 #include "core/types.hpp"
+#include "simulation/animal_care.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
 #include "simulation/sim_world.hpp"
 
+#include <algorithm>
 #include <array>
 #include <doctest/doctest.h>
 
@@ -87,4 +89,55 @@ TEST_CASE("a gallery takes the rating of the enclosure it looks into from the an
     CHECK(r.get<Gallery>(fine).animals_health.value == doctest::Approx(0.95f));
     CHECK(r.get<Gallery>(poor).animals_health.value == doctest::Approx(0.2f));
     CHECK(r.get<Gallery>(lost).excitement.value == 0);
+}
+
+TEST_CASE("an inspector looking in through a gallery tells of too much dung half the time, else what is most wrong for an animal")
+{
+    SimWorld world;
+    auto& r = world.registry;
+    const entt::entity inspector = r.create();
+    r.emplace<Staff>(inspector, Staff { .role = StaffRole::Inspector });
+    r.emplace<Dice>(inspector, Dice { random::seeded(random::Seed { 7 }) });
+    const entt::entity gallery = r.create();
+    r.emplace<Gallery>(gallery, Gallery { .enclosure = 0 });
+    const auto found = [&](Finding finding, entt::entity about) {
+        const auto* findings = r.ctx().find<Findings>();
+        return findings != nullptr && std::ranges::contains(findings->found, Findings::Found { finding, about });
+    };
+    const auto animal = [&](AnimalCare care, f32 loneliness) {
+        const entt::entity e = r.create();
+        r.emplace<Animal>(e, Animal { .enclosure = 0, .job = AnimalJob::Idle, .loneliness = { loneliness } });
+        r.emplace<AnimalCare>(e, care);
+        return e;
+    };
+
+    // One animal, lonely and in too small an enclosure: the room is what is told.
+    const entt::entity cramped = animal({ .annoyed = true, .cramped = true, .crowded = true }, 1);
+    inspect_enclosure(&r, inspector, gallery, 0);
+    CHECK(found(Finding::EnclosureTooSmall, cramped));
+    CHECK_FALSE(found(Finding::AnimalLonely, cramped));
+    r.destroy(cramped);
+    const entt::entity crowded = animal({ .crowded = true }, 1);
+    inspect_enclosure(&r, inspector, gallery, 0);
+    CHECK(found(Finding::EnclosureOvercrowded, crowded));
+    r.destroy(crowded);
+    const entt::entity lonely = animal({ .annoyed = true }, 1);
+    inspect_enclosure(&r, inspector, gallery, 0);
+    CHECK(found(Finding::AnimalLonely, lonely));
+    r.destroy(lonely);
+    const entt::entity annoyed = animal({ .annoyed = true }, 0);
+    inspect_enclosure(&r, inspector, gallery, 0);
+    CHECK(found(Finding::AnimalAntiSocial, annoyed));
+    r.destroy(annoyed);
+
+    // Dung past what one animal puts up with: told on some looks, the animal's trouble on the others.
+    const entt::entity fine = animal({ }, 0);
+    const entt::entity unwell = animal({ .cramped = true }, 0);
+    for (i32 i = 0; i <= 2 * kAnimalRates.dung_limit; ++i)
+        r.emplace<Dung>(r.create(), Dung { .enclosure = 0 });
+    for (i32 look = 0; look < 20; ++look)
+        inspect_enclosure(&r, inspector, gallery, static_cast<f32>(look));
+    CHECK(found(Finding::TooMuchDung, gallery));
+    CHECK(found(Finding::EnclosureTooSmall, unwell));
+    CHECK_FALSE(std::ranges::any_of(r.ctx().get<Findings>().found, [&](const Findings::Found& f) { return f.about == fine; }));
 }

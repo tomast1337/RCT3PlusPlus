@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/types.hpp"
 #include "park/pools/pools.hpp"
+#include "simulation/animal_care.hpp"
+#include "simulation/animals.hpp"
 #include "simulation/components.hpp"
+#include "simulation/galleries.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/rides.hpp"
@@ -203,6 +206,26 @@ TEST_CASE("an inspector swims free in a pool and tells how dirty it is")
         kTuning.pools.stay.value + 2 * kTuning.pools.changing.value + 120));
     CHECK(found(&r, Finding::FilthyPool, room));
     CHECK(r.get<Attraction>(room).income.value == 0);
+}
+
+TEST_CASE("an inspector on the galleries task looks in through a viewing gallery free and tells what is wrong in it")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 6, 0 });
+    auto& r = park.world().registry;
+    const entt::entity gallery = park.flat_ride("Gallery", { 6, 0 }, 300);
+    r.remove<CycleRide>(gallery);
+    r.get<Attraction>(gallery).kind = AttractionKind::Gallery;
+    r.emplace<Gallery>(gallery, Gallery { .enclosure = 0, .windows = 3, .window = { 0, 1 } });
+    const entt::entity animal = r.create();
+    r.emplace<Animal>(animal, Animal { .enclosure = 0, .job = AnimalJob::Idle });
+    r.emplace<AnimalCare>(animal, AnimalCare { .cramped = true });
+    const auto inspector = park.staff(StaffRole::Inspector, { 0, 0 });
+    r.get<Staff>(inspector).tasks = kGalleriesTask;
+    CHECK(park.run_until([&] { return found(&r, Finding::EnclosureTooSmall, animal); }, 120));
+    CHECK(r.get<Errand>(inspector).target == gallery);
+    CHECK(r.get<Attraction>(gallery).income.value == 0);
+    CHECK(r.get<Gallery>(gallery).watched == 0);
 }
 
 TEST_CASE("an inspector looking at the food and drink says what many of the guests want")

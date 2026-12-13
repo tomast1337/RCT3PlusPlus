@@ -58,6 +58,7 @@ namespace rct3::ovl::animal
         i32 appetite = 0;    ///< How much an animal eats, from 1 to 20 at most; each animal's own lies near it
         i32 sociability = 0; ///< How much it wants others of its kind about, from 0 to 20 at most; likewise
         i32 appeal = 0;      ///< How much guests take to it, from 0 to 20 at most; likewise
+        i32 water = 0;       ///< Tiles under water it makes use of, from 0 to 20 at most; likewise
     };
 
     /// How a species breeds, from its statistics block.

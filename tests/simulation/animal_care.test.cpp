@@ -104,7 +104,7 @@ TEST_CASE("animal care: an animal with only the wrong kind of house starves, and
     CHECK_FALSE(found(&world, Finding::AnimalNeedsHouse, fed));
 }
 
-TEST_CASE("animal care: crowding an enclosure lowers its animals' habitat, and the inspector calls it overcrowded")
+TEST_CASE("animal care: crowding an enclosure lowers its animals' habitat, and marks it overcrowded for the inspector")
 {
     SimWorld world;
     const AnimalGround ground = pen();
@@ -120,9 +120,11 @@ TEST_CASE("animal care: crowding an enclosure lowers its animals' habitat, and t
     const AnimalCare& care = world.registry.get<AnimalCare>(first);
     CHECK(care.habitat.value < alone - 0.2f);
     CHECK(care.most_health.value < 1);
-    // Told once for the enclosure, about whichever of its animals.
-    const auto& told = world.registry.ctx().get<Findings>().found;
-    CHECK(std::ranges::count(told, Finding::EnclosureOvercrowded, &Findings::Found::finding) == 1);
+    CHECK(care.crowded);
+    CHECK_FALSE(care.cramped);
+    // The inspector tells of it only looking in through a gallery.
+    const auto* told = world.registry.ctx().find<Findings>();
+    CHECK((told == nullptr || !std::ranges::contains(told->found, Finding::EnclosureOvercrowded, &Findings::Found::finding)));
 }
 
 TEST_CASE("animal care: an enclosure smaller than one animal of its species wants is too small")
@@ -131,8 +133,33 @@ TEST_CASE("animal care: an enclosure smaller than one animal of its species want
     const AnimalGround ground = pen();
     inspect(&world);
     const entt::entity e = animal(&world, "zebu", "", 150, 8, { 2, 0, 2 });
+    const entt::entity small = animal(&world, "hare", "", 50, 8, { 3, 0, 2 });
     run(&world, &ground, kRoomy, 1);
-    CHECK(found(&world, Finding::EnclosureTooSmall, e));
+    CHECK(world.registry.get<AnimalCare>(e).cramped);
+    CHECK_FALSE(world.registry.get<AnimalCare>(small).cramped);
+}
+
+TEST_CASE("animal care: water is room only as far as an animal uses it, and hard ground makes a poorer habitat")
+{
+    const auto habitat_in = [](EnclosureSite site, i32 water_use) {
+        SimWorld world;
+        const AnimalGround ground = pen();
+        const entt::entity e = animal(&world, "zebu", "", 100, 8, { 2, 0, 2 });
+        world.registry.get<AnimalCare>(e).water_use = water_use;
+        const std::array<EnclosureSite, 1> sites { site };
+        run(&world, &ground, sites, 1);
+        return world.registry.get<AnimalCare>(e).habitat.value;
+    };
+    // 100 tiles, 20 planted: half of them lake.
+    const f32 land = habitat_in({ .tiles = 100, .plants = 20 }, 0);
+    const f32 swimmer = habitat_in({ .tiles = 100, .plants = 20, .water = 50 }, 20);
+    const f32 walker = habitat_in({ .tiles = 100, .plants = 20, .water = 50 }, 0);
+    CHECK(land == doctest::Approx(1));
+    CHECK(swimmer == doctest::Approx(0.8f * 0.7f + 0.2f));
+    CHECK(walker == doctest::Approx(0.8f * 0.5f + 0.2f));
+    // Concrete over half the ground (-1 a tile) halves the whole; natural ground (0 or more) takes nothing.
+    CHECK(habitat_in({ .tiles = 100, .plants = 20, .ground = -50 }, 0) == doctest::Approx(0.5f));
+    CHECK(habitat_in({ .tiles = 100, .plants = 20, .ground = 30 }, 0) == doctest::Approx(1));
 }
 
 TEST_CASE("animal care: a social animal alone loses health it does not mend, where one with company keeps well")
@@ -147,7 +174,6 @@ TEST_CASE("animal care: a social animal alone loses health it does not mend, whe
     run(&world, &ground, kRoomy, kAnimalRates.lonely.value * 2);
     CHECK(r.get<Animal>(lone).loneliness.value >= 1);
     CHECK(r.get<Animal>(lone).health.value < 0.8f);
-    CHECK(found(&world, Finding::AnimalLonely, lone));
 
     SimWorld herd_world;
     (void)house_of(&herd_world, "");
@@ -169,10 +195,9 @@ TEST_CASE("animal care: an animal that wants little company is annoyed by a crow
         (void)animal(&world, "zebu", "", 10, 16, { 4, 0, static_cast<f32>(i) + 1 });
     run(&world, &ground, kRoomy, 1);
     CHECK(world.registry.get<AnimalCare>(loner).annoyed);
-    CHECK(found(&world, Finding::AnimalAntiSocial, loner));
 }
 
-TEST_CASE("animal care: a neglected animal brings a warning, then is confiscated; one that mends in time is not")
+TEST_CASE("animal care: a neglected animal brings a warning, then is crated and lifted away; one that mends in time is not")
 {
     SimWorld world;
     const AnimalGround ground = pen();
@@ -190,7 +215,17 @@ TEST_CASE("animal care: a neglected animal brings a warning, then is confiscated
     run(&world, &ground, kRoomy, kAnimalCareRates.confiscation.value - kAnimalCareRates.warning.value, &messages);
     CHECK(posted(kAboutToBeConfiscated) == 1);
     CHECK(posted(kConfiscated) == 1);
+    // Its crate rises under the helicopter, shut, and is gone once up.
+    REQUIRE(r.valid(e));
+    CHECK(r.get<Animal>(e).job == AnimalJob::Crated);
+    REQUIRE(r.get<AnimalCare>(e).lifted.has_value());
+    run(&world, &ground, kRoomy, kAnimalRates.delivery.value / 2, &messages);
+    REQUIRE(r.valid(e));
+    CHECK(r.get<Animal>(e).job == AnimalJob::Crated);
+    CHECK(r.get<AnimalCare>(e).lifted->value > 0);
+    run(&world, &ground, kRoomy, kAnimalRates.delivery.value / 2 + 1, &messages);
     CHECK_FALSE(r.valid(e));
+    CHECK(posted(kConfiscated) == 1);
 
     // Fed again by a keeper after the warning, it mends and stays.
     SimWorld kept;

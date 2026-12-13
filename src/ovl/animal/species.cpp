@@ -23,10 +23,11 @@ namespace rct3::ovl::animal
         constexpr usize kFenceStrength = 0x38;
 
         // The species' nature and statistics blocks, as far as read.
-        constexpr usize kNatureSize = 0x0C;
+        constexpr usize kNatureSize = 0x10;
         constexpr usize kAppetite = 0x00;
         constexpr usize kAppeal = 0x04;
         constexpr usize kSociability = 0x08;
+        constexpr usize kWater = 0x0C;
         constexpr usize kStatisticsSize = 0x10;
         constexpr usize kPreyCount = 0x00;
         constexpr usize kPreyList = 0x04;
@@ -91,6 +92,7 @@ namespace rct3::ovl::animal
                         s.care.appetite = nature->read_i32(kAppetite);
                         s.care.sociability = nature->read_i32(kSociability);
                         s.care.appeal = nature->read_i32(kAppeal);
+                        s.care.water = nature->read_i32(kWater);
                     }
                 if (const u32 at = record->read_u32(kStatistics); at != 0)
                     if (const auto stats = ItemRecord::open(&space, &refs, at, kStatisticsSize))

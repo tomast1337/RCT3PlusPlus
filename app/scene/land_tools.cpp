@@ -538,6 +538,28 @@ namespace rct3::scene
         objects_changed(scene);
     }
 
+    void read_ground_surfaces(LandTools* l, const ui::InterfaceAssets* assets)
+    {
+        if (std::exchange(l->surfaces_read, true) || !assets->install)
+            return;
+        for (const std::string_view name : rct3::park::ground::kGroundFiles)
+        {
+            const auto found = assets->install->find(name);
+            if (!found)
+                continue;
+            for (const auto& [paint, into] : { std::pair { rct3::park::GroundPaint::Surface, &l->surfaces }, std::pair { rct3::park::GroundPaint::Cliff, &l->cliffs } })
+            {
+                auto more = rct3::park::ground::ground_surfaces(&*found, paint);
+                if (!more)
+                {
+                    logging::logger("park").warning("{}: {}", name, more.error());
+                    break;
+                }
+                into->insert(into->end(), std::make_move_iterator(more->begin()), std::make_move_iterator(more->end()));
+            }
+        }
+    }
+
     namespace
     {
         /// A press with the buying tool: buys what is on sale under the brush, once for each tile the pointer moves to.
@@ -553,28 +575,6 @@ namespace rct3::scene
             l.tile = tile;
             const auto tiles = rct3::park::ground::brush_tiles(tile, rct3::park::ground::brush_across(l.brush, scene->grid.tile_size_x), scene->grid.width, scene->grid.height);
             simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::BuyLand { .tiles = { tiles.begin(), tiles.end() }, .what = l.buying });
-        }
-
-        void read_surfaces(LandTools* l, const ui::InterfaceAssets* assets)
-        {
-            if (std::exchange(l->surfaces_read, true) || !assets->install)
-                return;
-            for (const std::string_view name : rct3::park::ground::kGroundFiles)
-            {
-                const auto found = assets->install->find(name);
-                if (!found)
-                    continue;
-                for (const auto& [paint, into] : { std::pair { rct3::park::GroundPaint::Surface, &l->surfaces }, std::pair { rct3::park::GroundPaint::Cliff, &l->cliffs } })
-                {
-                    auto more = rct3::park::ground::ground_surfaces(&*found, paint);
-                    if (!more)
-                    {
-                        logging::logger("park").warning("{}: {}", name, more.error());
-                        break;
-                    }
-                    into->insert(into->end(), std::make_move_iterator(more->begin()), std::make_move_iterator(more->end()));
-                }
-            }
         }
 
         std::optional<ui::screens::build::LandPanel&> panel_of(const park::ParkScene* scene)
@@ -645,7 +645,7 @@ namespace rct3::scene
             return;
         scene->land.tool = tool;
         if (tool == LandTools::Tool::Paint)
-            read_surfaces(&scene->land, assets);
+            read_ground_surfaces(&scene->land, assets);
         if (tool != LandTools::Tool::Water && tool != LandTools::Tool::Waterfall)
             open_panel(scene, assets);
     }

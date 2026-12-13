@@ -314,7 +314,7 @@ namespace rct3::park::ground
             for (const ovl::TerrainTypeEntry& entry : ovl::read_terrain_types(&*overlay, &*part))
             {
                 if (entry.terrain && ground_paint(entry.name) == paint && entry.terrain->index <= std::numeric_limits<u8>::max())
-                    out.push_back({ static_cast<u8>(entry.terrain->index), std::string(entry.terrain->label_name), std::string(entry.terrain->help_name) });
+                    out.push_back({ static_cast<u8>(entry.terrain->index), std::string(entry.terrain->label_name), std::string(entry.terrain->help_name), entry.terrain->parameters[4] });
             }
         }
         return out;

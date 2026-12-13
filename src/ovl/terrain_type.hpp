@@ -30,7 +30,9 @@ namespace rct3::ovl
         std::string_view label_name;
         /// Two packed colours, 0xAARRGGBB or 0xAABBGGRR, which of the two is not confirmed. Usually equal.
         std::array<u32, 2> colours { };
-        /// Five floats at the end of the structure, -1 to 4 seen. Unconfirmed.
+        /// Five floats at the end of the structure, -1 to 4 seen. The last says how well the land suits zoo
+        /// animals: 0 or more for natural ground, below 0 for hard ground such as concrete and bare rock. The
+        /// others are unconfirmed.
         std::array<f32, 5> parameters { };
     };
 

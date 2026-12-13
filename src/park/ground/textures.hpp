@@ -52,6 +52,9 @@ namespace rct3::park::ground
         u8 index = 0; ///< As the terrain cells store it
         std::string icon;
         std::string help; ///< Strings key
+        /// How well it suits zoo animals: 0 or more for natural ground, below 0 (to -1) for hard ground, which
+        /// makes an enclosure laid over it a poorer habitat.
+        f32 habitat = 0;
     };
 
     /// The land surfaces, or with `paint` the cliff faces, of the overlay at `path`, in file order.

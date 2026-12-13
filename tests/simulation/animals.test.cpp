@@ -745,7 +745,7 @@ namespace
     }
 } // namespace
 
-TEST_CASE("animals: a grown predator runs down its prey in its enclosure, hungry or not, and its body sinks away")
+TEST_CASE("animals: a grown predator runs down its prey in its enclosure, hungry or not, its adoptions end, and its body sinks away")
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
@@ -755,6 +755,7 @@ TEST_CASE("animals: a grown predator runs down its prey in its enclosure, hungry
     r.emplace<Visitor>(guest);
     r.emplace<Pose>(guest, Pose { .position = { 6, 0, 2 } });
     r.emplace<Dice>(guest, dice_for(&world, guest));
+    r.emplace<Adoption>(zebra, Adoption { .adopters = { Adopter { .guest = guest, .name = "Fond", .signed_at = { 100 } } }, .due = kAnimalMonth });
     ParkMessages messages;
     step_animals(&world, &ground, { 0.25f }, &messages);
     REQUIRE(r.valid(zebra));
@@ -770,6 +771,9 @@ TEST_CASE("animals: a grown predator runs down its prey in its enclosure, hungry
     const entt::entity body = r.view<const Carcass>().front();
     CHECK(r.get<Carcass>(body).species == "Zebra");
     CHECK(r.get<Carcass>(body).sunk.value < 0.05f);
+    // Its adopter pays nothing more for it.
+    step_adoptions(&world, kAnimalMonth);
+    CHECK_FALSE(r.ctx().contains<AdoptionIncome>());
     // It sinks slowly, about halfway by half its time, and is gone after it.
     run(&world, &ground, kAnimalRates.carcass.value / 2, &messages);
     REQUIRE(r.valid(body));

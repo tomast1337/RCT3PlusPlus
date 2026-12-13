@@ -23,9 +23,10 @@
 // The player may lift an animal into its crate, carry it and set the crate down elsewhere: in any enclosure, which
 // it then lives in once out, or outside every one, where it escapes.
 //
-// A meat-eater hunts the species its species' data names as its prey. Hungry, it runs after the nearest of them in its
-// enclosure, which runs from it, and kills it once caught, which feeds it. The park posts a message, guests near enough
-// to see it are upset, and the body lies where it fell a while before it is cleared.
+// A meat-eater hunts the species its species' data names as its prey. Grown, hungry or not, it runs after the nearest
+// of them in reach in its enclosure, which runs from it, and kills it once caught, which feeds it. The park posts a
+// message, guests near enough to see it are upset, the dead animal's adoptions end with it, and its body lies where it
+// fell, sinking slowly away.
 //
 // Now and then an adult male, content enough, looks for a mate: an adult female of his kind in his enclosure, as
 // content, not carrying young and rested since her last birth. With room left in the enclosure for the young they

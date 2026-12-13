@@ -42,6 +42,7 @@ namespace rct3::simulation
         care.appetite = near(species.appetite, 1);
         care.sociability = near(species.sociability, 0);
         care.appeal = near(species.appeal, 0);
+        care.water_use = near(species.water, 0);
         return care;
     }
 
@@ -195,10 +196,19 @@ namespace rct3::simulation
         for (const auto& [at, kind] : kinds)
             wanted[at.first] += static_cast<f32>(kind.first) * (1 + kCare.more_room.value * static_cast<f32>(kind.second - 1));
 
-        std::vector<i32> told; // Enclosures told of
         std::vector<entt::entity> taken;
         for (const auto [e, animal, care] : animals.each())
         {
+            // Confiscated: its crate rises under the helicopter and stays shut, and is gone once up.
+            if (care.lifted)
+            {
+                animal.flying = { };
+                animal.busy = kAnimalRates.delivery;
+                *care.lifted += dt;
+                if (*care.lifted >= kAnimalRates.delivery)
+                    taken.push_back(e);
+                continue;
+            }
             if (animal.job == AnimalJob::Crated)
                 continue;
             if (settled(animal))
@@ -206,25 +216,20 @@ namespace rct3::simulation
                 const i32 in = *animal.enclosure;
                 const EnclosureSite site = static_cast<usize>(in) < sites.size() ? sites[static_cast<usize>(in)] : EnclosureSite { };
                 const f32 want = wanted[in];
-                const f32 room = want > 0 ? std::min(1.0f, static_cast<f32>(site.tiles) / want) : 1.0f;
+                // Its water is room only as far as it makes use of it; hard ground takes from the whole.
+                const i32 usable = site.tiles - site.water + std::min(site.water, care.water_use);
+                const f32 room = want > 0 ? std::min(1.0f, static_cast<f32>(usable) / want) : 1.0f;
                 const f32 planted = site.tiles > 0 ? std::min(1.0f, static_cast<f32>(site.plants) / (static_cast<f32>(site.tiles) * kCare.plants_per_tile)) : 0.0f;
-                care.habitat = { (1 - kCare.planting.value) * room + kCare.planting.value * planted };
+                const f32 land = site.tiles > 0 ? std::clamp(1 + site.ground / static_cast<f32>(site.tiles), 0.0f, 1.0f) : 1.0f;
+                care.habitat = { ((1 - kCare.planting.value) * room + kCare.planting.value * planted) * land };
                 const i32 others = heads[in] - kinds[{ in, animal.species }].second;
                 care.annoyed = wanted_company(&r, e) <= 1 && others > kCare.crowd;
-                const bool small = site.tiles < care.space;
-                if (inspector != entt::null && site.tiles > 0 && (small || static_cast<f32>(site.tiles) < want) && !std::ranges::contains(told, in))
-                {
-                    told.push_back(in);
-                    tell(&r, inspector, small ? Finding::EnclosureTooSmall : Finding::EnclosureOvercrowded, e, now);
-                }
+                care.cramped = site.tiles > 0 && site.tiles < care.space;
+                care.crowded = site.tiles > 0 && static_cast<f32>(usable) < want;
             }
             care.most_health = { std::max(0.0f, 1 - kCare.habitat_weight.value * (1 - care.habitat.value) - kCare.lonely_weight.value * animal.loneliness.value - (care.annoyed ? kCare.annoyed_weight.value : 0)) };
             if (inspector != entt::null)
             {
-                if (animal.loneliness.value >= kCare.lonely_told.value)
-                    tell(&r, inspector, Finding::AnimalLonely, e, now);
-                if (care.annoyed)
-                    tell(&r, inspector, Finding::AnimalAntiSocial, e, now);
                 const auto houses = r.view<const AnimalHouse>();
                 if (settled(animal) && animal.hunger.value >= kAnimalRates.wants.value && std::ranges::none_of(houses, [&](entt::entity h) { return houses.get<const AnimalHouse>(h).enclosure == animal.enclosure && eats_at(&r, e, h); }))
                     tell(&r, inspector, Finding::AnimalNeedsHouse, e, now);
@@ -245,22 +250,21 @@ namespace rct3::simulation
             }
             if (care.neglected >= kCare.confiscation)
             {
-                // shortcut: the animal goes at once; the game's helicopter lifting its crate away comes with the
-                // helicopter that lowers new ones.
                 park::post(messages, { .text_key = std::string(kConfiscated), .subject_name = animal.name });
-                taken.push_back(e);
+                animal.job = AnimalJob::Crated;
+                animal.flying = { };
+                animal.busy = kAnimalRates.delivery;
+                care.lifted = units::Seconds { };
+                for (auto [k, duty] : r.view<KeeperDuty>().each())
+                    if (duty.target == e)
+                    {
+                        duty.job = KeeperJob::Idle;
+                        duty.target = entt::null;
+                    }
             }
         }
         for (const entt::entity e : taken)
-        {
-            for (auto [k, duty] : r.view<KeeperDuty>().each())
-                if (duty.target == e)
-                {
-                    duty.job = KeeperJob::Idle;
-                    duty.target = entt::null;
-                }
             r.destroy(e);
-        }
     }
 
 } // namespace rct3::simulation

@@ -7,7 +7,7 @@
 // An enclosure rates by its room, its plants, its water and how level its ground is, by how many animals live in it
 // and by how well they are; one with no animals in it has nothing to see. A gallery is as exciting as the enclosure
 // it looks into. Guests pick a gallery as they pick a ride, pay its ticket at the window, watch a while and come away
-// thinking of what they saw.
+// thinking of what they saw. The park's inspector looks in through them to judge the enclosure and its animals.
 
 #include "core/types.hpp"
 #include "math/glm.hpp"
@@ -85,5 +85,11 @@ namespace rct3::simulation
     // shortcut: the thought comes as they start watching, not as they leave; move it once guests step through a
     // gallery's walkway to its windows.
     void watch_animals(entt::registry* r, entt::entity guest, entt::entity gallery, f32 now);
+
+    /// The park's inspector `inspector` of `r` looks in through `gallery`: in an enclosure with more dung than its
+    /// animals put up with, half the time they tell of the dung; otherwise of one of the animals in it, picked at
+    /// random, what is most wrong for it: an enclosure too small for it, too crowded, too few of its kind about it,
+    /// or a crowd of others annoying it. `now` is the game time.
+    void inspect_enclosure(entt::registry* r, entt::entity inspector, entt::entity gallery, f32 now);
 
 } // namespace rct3::simulation

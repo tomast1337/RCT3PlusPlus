@@ -6,11 +6,12 @@
 // Each species eats only at its own kind of animal house. An animal with no house of its kind in its enclosure,
 // one that finds every trough of its house taken, and one that cannot climb the ground on the way to it go hungry,
 // and the park's inspector tells of each. The enclosure is the animal's habitat: its room against the room each
-// animal in it wants by its species, and the plants on its ground. An animal wants others of its kind about it, the
+// animal in it wants by its species, and the plants on its ground; water counts as room only as far as an animal
+// makes use of it, and hard ground such as concrete or bare rock makes a poorer habitat. An animal wants others of its kind about it, the
 // more the more sociable it is, and grows lonely with fewer; one that wants at most one of them is annoyed by a crowd
 // of other animals. Poor habitat, loneliness and annoyance each keep its health from mending all the way. Animals of
 // a species differ a little in appetite and sociability. An animal left in very poor health for a while brings a
-// warning that it will be confiscated, and is taken away if it stays so.
+// warning that it will be confiscated, and if it stays so a helicopter comes and lifts it away in a crate.
 //
 // A keeper fetches the tool for the job from their house's hut as they change from filling troughs to clearing dung
 // or back; one who cannot reach the hut works on with the tool in hand, and the inspector tells. Trained keepers
@@ -36,20 +37,24 @@ namespace rct3::simulation
     /// An animal's care, beside its Animal.
     struct AnimalCare
     {
-        std::string house { };          ///< The symbol of the house its species eats at, in any case; empty for any house
-        i32 space = 0;                  ///< Tiles of enclosure it wants; 0 while its species is not known, which never lacks room
-        i32 appetite = 10;              ///< 1 to 20: the more, the sooner it is hungry again
-        i32 sociability = 10;           ///< 0 to 20: the more, the more of its kind it wants about it
-        i32 appeal = 10;                ///< 0 to 20: the more, the more guests who see it take to it
-        bool nature_kept = false;       ///< Appetite, sociability and appeal came with it from its park, not drawn
-        f32 rarity = 0;                 ///< Of its kind, from 0, common, to 1, endangered
-        units::Share habitat { 1 };     ///< Its enclosure, for it: the room and the plants
-        units::Share most_health { 1 }; ///< As far as its habitat and company let its health mend
-        bool annoyed = false;           ///< By a crowd of other animals
-        units::Seconds neglected { };   ///< So far in very poor health
-        bool warned = false;            ///< That it will be confiscated
-        i32 turned_away = 0;            ///< Times in a row it found every trough of its house taken
-        i32 out_of_reach = 0;           ///< Times in a row it found no way up to its house
+        std::string house { };                    ///< The symbol of the house its species eats at, in any case; empty for any house
+        i32 space = 0;                            ///< Tiles of enclosure it wants; 0 while its species is not known, which never lacks room
+        i32 appetite = 10;                        ///< 1 to 20: the more, the sooner it is hungry again
+        i32 sociability = 10;                     ///< 0 to 20: the more, the more of its kind it wants about it
+        i32 appeal = 10;                          ///< 0 to 20: the more, the more guests who see it take to it
+        i32 water_use = 10;                       ///< 0 to 20: tiles of its enclosure under water that count as room for it
+        bool nature_kept = false;                 ///< Appetite, sociability and appeal came with it from its park, not drawn
+        f32 rarity = 0;                           ///< Of its kind, from 0, common, to 1, endangered
+        units::Share habitat { 1 };               ///< Its enclosure, for it: the room, the plants and the land
+        units::Share most_health { 1 };           ///< As far as its habitat and company let its health mend
+        bool annoyed = false;                     ///< By a crowd of other animals
+        bool cramped = false;                     ///< Its enclosure is smaller than one animal of its species wants
+        bool crowded = false;                     ///< Its enclosure is smaller than its animals want between them
+        units::Seconds neglected { };             ///< So far in very poor health
+        bool warned = false;                      ///< That it will be confiscated
+        std::optional<units::Seconds> lifted { }; ///< Confiscated: so far its crate has risen under the helicopter, which takes it as long as a delivery
+        i32 turned_away = 0;                      ///< Times in a row it found every trough of its house taken
+        i32 out_of_reach = 0;                     ///< Times in a row it found no way up to its house
     };
 
     /// An animal house's care, beside its AnimalHouse.
@@ -73,6 +78,9 @@ namespace rct3::simulation
         i32 plants = 0; ///< Trees, shrubs and flowers standing on it
         i32 water = 0;  ///< Tiles under water
         i32 level = 0;  ///< Tiles whose ground is close to flat
+        /// How well its land suits animals, summed over its tiles: 0 or more a tile for natural ground, below 0 (to -1)
+        /// for hard ground (rct3::park::ground::GroundSurface::habitat).
+        f32 ground = 0;
     };
 
     /// Values for animal care. Chosen by eye: each one picked to read well in play, none from a source.
@@ -147,7 +155,8 @@ namespace rct3::simulation
 
     /// Weighs each animal's habitat in `sites` (by enclosure) and company, and so how far its health mends; warns of
     /// and takes away animals neglected too long, posting to `messages`; and leaves what the park's inspector finds
-    /// among the Findings.
+    /// from afar among the Findings. What is wrong with an enclosure and its animals' company the inspector finds
+    /// looking in through a viewing gallery (galleries.hpp).
     void step_animal_care(SimWorld* world, std::span<const EnclosureSite> sites, units::Seconds dt, park::ParkMessages* messages);
 
 } // namespace rct3::simulation

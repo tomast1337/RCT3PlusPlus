@@ -130,7 +130,7 @@ namespace rct3::scene
         std::vector<glm::vec3> marked;                           ///< Where the marks on the ground were made, to make them again only on a change
         rct3::park::ground::GroundHolds holds;                   ///< Gathered as a stroke starts
         std::unordered_set<u32> refused;                         ///< Tiles the stroke may not move, as GroundHolds keys them
-        std::vector<rct3::park::ground::GroundSurface> surfaces; ///< Read once, the first time the paint tool opens
+        std::vector<rct3::park::ground::GroundSurface> surfaces; ///< Read once, as the paint tool opens or the enclosures are first weighed
         bool surfaces_read = false;
         usize surface = 0;                                          ///< Chosen, of `surfaces`
         std::vector<rct3::park::ground::GroundSurface> cliffs;      ///< The cliff faces, read with the surfaces
@@ -165,6 +165,9 @@ namespace rct3::scene
     /// Takes out the tool that buys `what` of the land on sale, opening the panel on it.
     void buy_land_tool(park::ParkScene* scene, rct3::park::LandBuy what, const ui::InterfaceAssets* assets);
     void stop_land_tools(park::ParkScene* scene);
+
+    /// Reads the land surfaces and cliff faces of the game's terrain files into `l`, once.
+    void read_ground_surfaces(LandTools* l, const ui::InterfaceAssets* assets);
 
     /// The fence round the park's land built again, and the staff kept to that land, after it changed.
     void land_owned_changed(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets);

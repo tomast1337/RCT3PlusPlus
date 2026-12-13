@@ -407,6 +407,8 @@ namespace rct3::simulation::guests
                         ++attraction.customers;
                         watch_animals(&r, g, arrived[i], now);
                     }
+                    else
+                        inspect_enclosure(&r, g, arrived[i], now);
                     const units::Seconds turn = kGalleryRates.watch;
                     r.get<Errand>(g) = { .kind = ErrandKind::Buying, .target = arrived[i], .rest = ticks(turn.value), .turn = turn };
                     auto& stride = r.get<Stride>(g);

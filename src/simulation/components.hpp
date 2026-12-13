@@ -525,7 +525,7 @@ namespace rct3::simulation
     inline constexpr i32 kVistasTask = 1 << 4; ///< Rides and stalls that do not fit the scenery round them
     inline constexpr i32 kStaffTask = 1 << 5;  ///< Watching a worker at work
     inline constexpr i32 kPoolsTask = 1 << 6;
-    /// Viewing galleries, which parks here do not have yet: the task is passed over.
+    /// Viewing galleries, looked in through to judge the enclosures and their animals
     inline constexpr i32 kGalleriesTask = 1 << 7;
 
     /// What a worker's `busy` time goes on.

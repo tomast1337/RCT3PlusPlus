@@ -438,25 +438,6 @@ TEST_CASE("animals: the inspector tells of an animal that keeps finding its food
     CHECK(std::ranges::contains(found_after(&world, &ground, 120), Findings::Found { Finding::TroughsEmpty, e }));
 }
 
-TEST_CASE("animals: an inspector watching the galleries tells of an enclosure deep in dung")
-{
-    SimWorld world;
-    const AnimalGround ground = two_pens();
-    (void)animal_at_home(&world, &ground);
-    auto& r = world.registry;
-    r.get<Staff>(r.view<KeeperDuty>().front()).tasks = 0;
-    for (i32 i = 0; i <= kAnimalRates.dung_limit; ++i)
-    {
-        const entt::entity d = r.create();
-        r.emplace<Dung>(d, Dung { .enclosure = 0 });
-        r.emplace<Pose>(d, Pose { .position = { 1, 0, 1 } });
-    }
-    const entt::entity house = r.view<AnimalHouse>().front();
-    CHECK(!std::ranges::contains(found_after(&world, &ground, 1), Findings::Found { Finding::TooMuchDung, house }));
-    r.get<Staff>(*std::ranges::find_if(r.view<const Staff>(), [&](entt::entity s) { return r.get<const Staff>(s).role == StaffRole::Inspector; })).tasks = kGalleriesTask;
-    CHECK(std::ranges::contains(found_after(&world, &ground, 1), Findings::Found { Finding::TooMuchDung, house }));
-}
-
 TEST_CASE("animals: with empty troughs and no keeper to fill them, a starving animal sickens")
 {
     SimWorld world;

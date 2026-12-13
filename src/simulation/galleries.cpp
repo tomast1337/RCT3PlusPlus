@@ -99,4 +99,42 @@ namespace rct3::simulation
         g.pleased += !seen.empty() && g.animals_health.value >= k.unwell.value && g.excitement.value >= k.boring.value ? 1 : 0;
     }
 
+    void inspect_enclosure(entt::registry* r, entt::entity inspector, entt::entity gallery, f32 now)
+    {
+        const std::optional<i32> in = r->get<const Gallery>(gallery).enclosure;
+        if (!in)
+            return;
+        std::vector<entt::entity> seen;
+        i32 dung = 0;
+        for (const auto [e, animal] : r->view<const Animal>().each())
+            if (animal.enclosure == in)
+            {
+                dung -= kAnimalRates.dung_limit;
+                if (animal.job != AnimalJob::Crated && animal.job != AnimalJob::AwaitingPickup && !animal.escaped && !r->all_of<Held>(e))
+                    seen.push_back(e);
+            }
+        for (const auto [d, heap] : r->view<const Dung>().each())
+            dung += heap.enclosure == in ? 1 : 0;
+        random::RandomState& dice = r->get<Dice>(inspector).state;
+        if (dung > 0 && random::chance(&dice, 0.5))
+        {
+            tell(r, inspector, Finding::TooMuchDung, gallery, now);
+            return;
+        }
+        if (seen.empty())
+            return;
+        const entt::entity e = seen[random::below(&dice, seen.size())];
+        const auto* care = r->try_get<const AnimalCare>(e);
+        if (care == nullptr)
+            return;
+        if (care->cramped)
+            tell(r, inspector, Finding::EnclosureTooSmall, e, now);
+        else if (care->crowded)
+            tell(r, inspector, Finding::EnclosureOvercrowded, e, now);
+        else if (r->get<const Animal>(e).loneliness.value >= kAnimalCareRates.lonely_told.value)
+            tell(r, inspector, Finding::AnimalLonely, e, now);
+        else if (care->annoyed)
+            tell(r, inspector, Finding::AnimalAntiSocial, e, now);
+    }
+
 } // namespace rct3::simulation

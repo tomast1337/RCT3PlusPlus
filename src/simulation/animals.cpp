@@ -341,6 +341,7 @@ namespace rct3::simulation
                 care.appetite = std::clamp(z.species_hunger, 1, 20);
                 care.sociability = std::clamp(z.species_social, 0, 20);
                 care.appeal = std::clamp(z.species_peep_enjoyment, 0, 20);
+                care.water_use = std::clamp(z.species_water_req, 0, 20);
                 care.nature_kept = true;
             }
             r.emplace_or_replace<AnimalCare>(e, std::move(care));
@@ -1021,14 +1022,10 @@ namespace rct3::simulation
         }
 
         // 9. What the inspector finds: a house due a filling that no keeper of its enclosure is set to fill, or whose
-        // keepers' patrols all leave it out; and an enclosure with more dung than its animals put up with, told once
-        // at its first house. shortcut: the game's inspector finds the dung at an enclosure's viewing gallery, which
-        // parks here do not have yet; it is told of from afar while their task is on.
+        // keepers' patrols all leave it out. Too much dung they find at a viewing gallery (galleries.hpp).
         if (inspector == entt::null)
             return changed;
-        std::vector<i32> dung_told;
         for (const auto [h, house] : houses.each())
-        {
             if (due(house) && !being_filled(h))
             {
                 bool any = false;
@@ -1044,12 +1041,6 @@ namespace rct3::simulation
                 else if (!reach)
                     tell(&r, inspector, Finding::KeeperBadZones, h, now);
             }
-            if ((r.get<const Staff>(inspector).tasks & kGalleriesTask) != 0 && dung_over(house.enclosure) > 0 && !std::ranges::contains(dung_told, *house.enclosure))
-            {
-                dung_told.push_back(*house.enclosure);
-                tell(&r, inspector, Finding::TooMuchDung, h, now);
-            }
-        }
         return changed;
     }
 

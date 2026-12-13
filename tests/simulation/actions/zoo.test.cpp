@@ -278,6 +278,30 @@ TEST_CASE("an animal picked up goes into its crate, carried unseen, and set down
     CHECK(p.sim.registry.get<simulation::Pose>(z).position == glm::vec3 { 14, 4, 6 });
 }
 
+TEST_CASE("an animal moved into an enclosure whose fence is too weak for it has the park warn")
+{
+    Park p;
+    p.items[0].strength = 2; // The zebra needs more than the wire holds
+    const entt::entity z = p.zebra();
+    const Action enclose { Enclose { .fence = "Wire", .from = { 3, 0 }, .to = { 4, 2 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &enclose));
+    const auto warned = [&] { return std::ranges::count(p.state.messages.list, "Thought_PI_FenceUnsuitable1", &simulation::park::ParkMessage::text_key); };
+    const Action pick_up { PickUp { .who = z } };
+    const Action set_down_outside { SetDown { .who = z, .at = { 6, 4, 6 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &pick_up));
+    REQUIRE(simulation::actions::apply(&p.world, &set_down_outside));
+    CHECK(warned() == 0); // Outside every enclosure
+    const Action set_down_inside { SetDown { .who = z, .at = { 14, 4, 6 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &pick_up));
+    REQUIRE(simulation::actions::apply(&p.world, &set_down_inside));
+    CHECK(warned() == 1);
+
+    p.items[1].strength = 2; // A fence as strong as it needs says nothing
+    REQUIRE(simulation::actions::apply(&p.world, &pick_up));
+    REQUIRE(simulation::actions::apply(&p.world, &set_down_inside));
+    CHECK(warned() == 1);
+}
+
 TEST_CASE("an animal house's keeper is called, and its feeding times set, by its placed object")
 {
     Park p;

@@ -56,6 +56,10 @@ namespace rct3::park
                     return AnimalMotion::InteractionB;
                 case HittingToy:
                     return has(AnimalMotion::HitObject) ? AnimalMotion::HitObject : AnimalMotion::InteractionA;
+                case ShowingOffFirst:
+                    return AnimalMotion::Idle1;
+                case ShowingOffSecond:
+                    return AnimalMotion::Idle2;
                 case TurningLeft20:
                 case TurningLeft45:
                 case TurningLeft90:

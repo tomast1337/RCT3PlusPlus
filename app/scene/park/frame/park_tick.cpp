@@ -46,6 +46,7 @@
 #include "simulation/park/campaigns.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/rides.hpp"
+#include "simulation/show_off.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/stalls.hpp"
 #include "simulation/swimming.hpp"
@@ -899,6 +900,7 @@ namespace rct3::scene::park::frame
             simulation::step(&scene->sim);
             news.born = simulation::step_animals(&scene->sim, animal_ground, { simulation::kTickSeconds }, &scene->park.messages);
             simulation::step_toys(&scene->sim, animal_ground, { simulation::kTickSeconds });
+            simulation::step_show_off(&scene->sim, animal_ground, { simulation::kTickSeconds });
             simulation::step_adoptions(&scene->sim, { simulation::kTickSeconds });
             simulation::step_animal_care(&scene->sim, scene->enclosure_sites, { simulation::kTickSeconds }, &scene->park.messages);
             news.fences_worn = simulation::step_fence_wear(&scene->sim, &scene->enclosures, animal_ground, strength, { simulation::kTickSeconds }, &scene->park.messages);

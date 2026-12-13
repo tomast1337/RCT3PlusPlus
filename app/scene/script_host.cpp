@@ -41,6 +41,7 @@
 #include "simulation/parties.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
+#include "simulation/show_off.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/swimming.hpp"
 #include "simulation/systems.hpp"
@@ -1738,6 +1739,8 @@ namespace rct3::scene
                 const glm::vec3 at = park::held_at(&park, e).value_or(pose.position); // Held, where it is drawn
                 const Json tile { { "col", g.tile_size_x > 0 ? (at.x - g.origin_x) / g.tile_size_x : 0 }, { "row", g.tile_size_z > 0 ? (at.z - g.origin_z) / g.tile_size_z : 0 } };
                 const auto* hunter = park.sim.registry.try_get<simulation::Hunter>(e);
+                const auto* care_of = park.sim.registry.try_get<simulation::AnimalCare>(e);
+                const auto* showing = park.sim.registry.try_get<simulation::ShowingOff>(e);
                 // The motion it is drawn in, by slot; empty in its crate or before it is drawn.
                 constexpr std::array<std::string_view, 31> kMotions { "Walk", "WalkSick", "Run", "Leap", "Stand", "StandSick", "Idle1", "Idle2", "EatIn", "EatLoop", "EatOut", "DrinkIn", "DrinkLoop", "DrinkOut", "SleepIn", "SleepLoop", "SleepOut", "Scratch", "InteractionA", "InteractionB", "HitObject", "ClickReaction", "", "", "", "TurnLeft20", "TurnLeft45", "TurnLeft90", "TurnRight20", "TurnRight45", "TurnRight90" };
                 const auto drawn = std::ranges::find(park.drawn_animals.placed_animals, e);
@@ -1752,6 +1755,8 @@ namespace rct3::scene
                       { "rescued", animal.rescued },
                       { "crated", animal.job == simulation::AnimalJob::Crated },
                       { "flying", animal.flying.value > 0 },
+                      { "lifted", care_of != nullptr && care_of->lifted.has_value() },
+                      { "showing_off", showing != nullptr && showing->there },
                       { "held", park.sim.registry.all_of<simulation::Held>(e) },
                       { "escaped", animal.escaped },
                       { "health", animal.health.value },
@@ -1911,7 +1916,7 @@ namespace rct3::scene
             const auto* care = r.valid(e) ? r.try_get<simulation::AnimalCare>(e) : nullptr;
             if (care == nullptr)
                 return nullptr;
-            return Json { { "house", care->house }, { "space", care->space }, { "appetite", care->appetite }, { "sociability", care->sociability }, { "habitat", care->habitat.value }, { "mostHealth", care->most_health.value }, { "annoyed", care->annoyed }, { "warned", care->warned } };
+            return Json { { "house", care->house }, { "space", care->space }, { "appetite", care->appetite }, { "sociability", care->sociability }, { "habitat", care->habitat.value }, { "mostHealth", care->most_health.value }, { "annoyed", care->annoyed }, { "warned", care->warned }, { "waterUse", care->water_use } };
         });
         engine_.define("animals.shownHouse", [this](const Json&) -> Json {
             const park::ParkScene& park = park_of(park_);

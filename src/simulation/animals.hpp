@@ -273,6 +273,7 @@ namespace rct3::simulation
         units::Distance sunk { 1 };                            ///< As far as it sinks by the time it is gone
         units::Distance seen { 20 };                           ///< Guests this near a kill see it
         units::Seconds courting { 60 };                        ///< On average between a willing male's tries to breed
+        units::Seconds cheat_courting { 12 };                  ///< And with the breeding cheat on: five times as often, as the original's cheat
         units::Seconds growing_up { 24 * kAnimalMonth.value }; ///< A young one's age when it grows up, give or take a tenth
         units::Distance following { 2 };                       ///< Farthest a young one strolls from its mother
         units::Seconds birth_tries { 3 };                      ///< Between a due mother's tries to set off for a house

@@ -802,8 +802,10 @@ namespace rct3::simulation
         }
 
         // 6. Growing up, and breeding. Now and then an adult male out of his crate tries for a mate in his enclosure.
+        // With the breeding cheat on he tries far more often, and neither contentment, rest nor room holds a pair back.
         usize changed = 0; // Animals grown up or born, this step
         {
+            const bool always = world->cheats.constant_breeding;
             const auto content = [](const Animal& a) { return std::min(a.health.value, 1 - std::max({ a.hunger.value, a.thirst.value, a.loneliness.value })); };
             for (auto [e, animal, dice] : r.view<Animal, Dice>().each())
             {
@@ -817,12 +819,12 @@ namespace rct3::simulation
                 }
                 if (animal.due)
                     animal.due->value = std::max(0.0f, animal.due->value - dt.value);
-                if (!animal.adult || !animal.male || animal.job == AnimalJob::Crated || !animal.enclosure || animal.rest.value > 0 || !ground->breeding || !random::chance(&dice.state, dt.value / kRates.courting.value))
+                if (!animal.adult || !animal.male || animal.job == AnimalJob::Crated || !animal.enclosure || (animal.rest.value > 0 && !always) || !ground->breeding || !random::chance(&dice.state, dt.value / (always ? kRates.cheat_courting : kRates.courting).value))
                     continue;
                 const std::optional<AnimalBreeding> facts = ground->breeding(animal.species);
-                if (!facts || content(animal) < facts->contentment.value)
+                if (!facts || (content(animal) < facts->contentment.value && !always))
                     continue;
-                if (ground->tiles)
+                if (ground->tiles && !always)
                 {
                     i32 left = ground->tiles(*animal.enclosure);
                     for (const auto [o, other] : r.view<const Animal>().each())
@@ -831,7 +833,7 @@ namespace rct3::simulation
                     if (left < facts->room)
                         continue;
                 }
-                const auto willing = [&](const Animal& her) { return her.adult && !her.male && her.species == animal.species && her.enclosure == animal.enclosure && her.job != AnimalJob::Crated && !her.due && her.rest.value <= 0 && content(her) >= facts->contentment.value; };
+                const auto willing = [&](const Animal& her) { return her.adult && !her.male && her.species == animal.species && her.enclosure == animal.enclosure && her.job != AnimalJob::Crated && !her.due && ((her.rest.value <= 0 && content(her) >= facts->contentment.value) || always); };
                 const auto females = r.view<Animal>();
                 const auto count = std::ranges::count_if(females, [&](entt::entity f) { return willing(females.get<Animal>(f)); });
                 if (count == 0)

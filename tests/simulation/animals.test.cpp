@@ -8,6 +8,7 @@
 #include "simulation/components.hpp"
 #include "simulation/day_clock.hpp"
 #include "simulation/guests.hpp"
+#include "simulation/name_cheats.hpp"
 #include "simulation/park/state.hpp"
 #include "simulation/staff/patrol.hpp"
 
@@ -973,6 +974,26 @@ TEST_CASE("animals: a female carrying young or resting from a birth does not bre
     CHECK(world.registry.get<Animal>(carrying).litter == 0);
     CHECK_FALSE(world.registry.get<Animal>(resting).due.has_value());
     CHECK(world.registry.get<Animal>(resting).rest.value == doctest::Approx(3800));
+}
+
+TEST_CASE("animals: with the breeding cheat on, a sick, crowded or resting pair breeds at once, but one carrying young does not")
+{
+    SimWorld world;
+    AnimalGround ground = breeding_pens();
+    ground.tiles = [](i32) { return 4; }; // Full already
+    world.registry.get<Animal>(adult(&world, true)).rest = units::Seconds { 5000 };
+    const entt::entity resting = adult(&world, false);
+    world.registry.get<Animal>(resting).rest = units::Seconds { 5000 };
+    const entt::entity carrying = adult(&world, false);
+    world.registry.get<Animal>(carrying).due = units::Seconds { 5000 };
+    ParkMessages messages;
+    // Off, nothing comes of it in a good while.
+    run_cared_for(&world, &ground, 300, &messages, 0.1f);
+    CHECK_FALSE(world.registry.get<Animal>(resting).due.has_value());
+    set_off(&world, NameCheat::Breeding);
+    run_cared_for(&world, &ground, 120, &messages, 0.1f);
+    CHECK(world.registry.get<Animal>(resting).due.has_value());
+    CHECK(world.registry.get<Animal>(carrying).litter == 0);
 }
 
 namespace

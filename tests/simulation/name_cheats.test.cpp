@@ -241,10 +241,11 @@ TEST_CASE("name cheats: guests on foot stand staring at the player for a while, 
 
 TEST_CASE("name cheats: the table has each of the game's cheat names once, and every kind of cheat is in it")
 {
-    CHECK(kNameCheatKeys.size() == 19);
+    // The game's nineteen, and one whose name the game keeps in no language file, under a key of rct3++'s.
+    CHECK(kNameCheatKeys.size() == 20);
     for (const auto& a : kNameCheatKeys)
     {
-        CHECK(a.key.starts_with("CheatPeepName_"));
+        CHECK((a.key.starts_with("CheatPeepName_") || a.key.starts_with("Rct3pp_CheatPeepName_")));
         CHECK(std::ranges::count(kNameCheatKeys, a.key, &NameCheatKey::key) == 1);
     }
     for (u8 c = 0; c <= static_cast<u8>(NameCheat::NotYet); ++c)
@@ -265,7 +266,7 @@ TEST_CASE("name cheats: a name the game knows but rct3++ has no system for says 
         const auto g = park.guest({ 0, 0 });
         CHECK(set_off(&park.world(), cheat) == 0);
         const NameCheats& on = park.world().cheats;
-        CHECK_FALSE((on.unbreakable || on.ride_all_flat || on.ride_all_tracked || on.big_blasts || on.any_height));
+        CHECK_FALSE((on.unbreakable || on.ride_all_flat || on.ride_all_tracked || on.big_blasts || on.any_height || on.constant_breeding));
         CHECK(on.hurry.value == 0);
         CHECK(on.staring.value == 0);
         CHECK(on.nervous.value == 0);

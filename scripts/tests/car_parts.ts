@@ -187,8 +187,11 @@ async function shoot(car: MapPoint, name: string, rise = 2): Promise<void> {
     let squarings = 0; // Times a train stood in the station with a tub still turned
     let openedEarly = 0; // Times its doors opened before its tubs faced ahead
     let strip = -1; // Frames of a tub squaring up, shot while the first train with one well turned stands
-    const paces: number[] = []; // How fast a tub turned on to facing ahead, rad/s, in its last step before
-    const was: (number[] | undefined)[] = [];
+    // How fast tubs turned while squaring up, rad/s, once eased down to their pace: by train, a tub's fastest
+    // since, or undefined before it got there.
+    const paced: ((number | undefined)[] | undefined)[] = [];
+    const paces: number[] = [];
+    const keep = (t: number) => paces.push(...(paced[t] ?? []).filter((p): p is number => p !== undefined));
     await watchTest(ride, 150, async (cars, trains) => {
         for (const [t, train] of trains.entries()) {
             const car = cars[t * Math.max(train.spins.length, 1)];
@@ -201,39 +204,43 @@ async function shoot(car: MapPoint, name: string, rise = 2): Promise<void> {
             }
             const off = Math.max(0, ...train.spins.map(Math.abs));
             const standing = train.station !== null && train.speed === 0;
-            const before = was[t];
-            if (standing && off <= 0.02 && before !== undefined)
-                for (const [k, spin] of train.spins.entries())
-                    if (Math.abs(before[k]) > 0.02)
-                        paces.push(Math.abs(Math.atan2(Math.sin(spin - before[k]), Math.cos(spin - before[k]))) * 20);
-            was[t] = undefined;
-            if (!standing || off <= 0.02) continue;
-            if (before === undefined) ++squarings;
+            if (!standing) {
+                keep(t);
+                paced[t] = undefined;
+                continue;
+            }
+            if (paced[t] === undefined && off > 0.02) ++squarings;
+            const pace = (paced[t] ??= []);
+            for (const [k, rate] of train.spinRates.entries()) {
+                const fastest = pace[k];
+                if (fastest !== undefined) pace[k] = Math.max(fastest, Math.abs(rate));
+                else if (rate !== 0 && Math.abs(rate) <= 1.0001) pace[k] = Math.abs(rate);
+            }
+            if (off <= 0.02) continue;
             if (train.doors !== "shut") ++openedEarly;
             if (strip < 0 && off > 1 && car !== undefined) strip = 0;
             if (strip >= 0 && strip < 6 && car !== undefined) {
                 await shoot(car, `car_parts_squaring_${strip}`);
                 ++strip;
-                await park.advance(0.5); // Half a second on: no pace from it
-                continue;
+                await park.advance(0.5);
             }
-            was[t] = [...train.spins];
         }
     });
+    paced.forEach((_, t) => keep(t));
     log("Dizzymouse: spun up to", furthest.toFixed(3), "rad");
     expect(furthest > 0.5, `Dizzymouse tubs spun, only ${furthest.toFixed(3)} rad`);
     log(
         "Dizzymouse: stood with a tub turned",
         squarings,
-        "times; tubs came to face ahead at",
-        paces.map((p) => p.toFixed(2)).join(" "),
-        "rad/s",
+        "times; tubs squared up at",
+        Math.max(0, ...paces).toFixed(3),
+        "rad/s at the most once at their pace",
     );
     expect(squarings > 0, "a Dizzymouse train stood in the station with a tub still turned");
     expect(openedEarly === 0, `Dizzymouse doors open before the tubs faced ahead ${openedEarly} times`);
     expect(
-        paces.length > 0 && paces.every((p) => p < 1.1),
-        `Dizzymouse tubs squaring up slowly, not at ${paces.map((p) => p.toFixed(2))} rad/s`,
+        paces.length > 0 && paces.every((p) => p <= 1.0001),
+        `Dizzymouse tubs squaring up slowly, not at ${Math.max(0, ...paces).toFixed(3)} rad/s`,
     );
     // Closed, its trains come in and stand, and their tubs square up to their one way to stop: facing ahead.
     rides.setState(ride, "closed");
@@ -258,25 +265,18 @@ async function shoot(car: MapPoint, name: string, rise = 2): Promise<void> {
     const ride = await lay("King Rapids");
     let fastest = 0; // The fastest a raft spun on its own
     let spinning = 0; // Seconds a raft spun at 2.5 rad/s or more
-    const was: number[][] = [];
     let shotRaft = false;
     await watchTest(ride, 120, async (cars, trains) => {
-        for (const [t, train] of trains.entries()) {
-            for (const [k, spin] of train.spins.entries()) {
-                const before = was[t]?.[k];
-                if (before === undefined) continue;
-                // How fast it turns on its car: its own spin less its car's turning, which is slow beside it.
-                const rate = Math.abs(Math.atan2(Math.sin(spin - before), Math.cos(spin - before))) * 20;
-                fastest = Math.max(fastest, rate);
-                if (rate >= 2.5) spinning += 1 / 20 / train.spins.length;
-                const car = cars[t * train.spins.length + k];
-                if (!shotRaft && rate >= 2.5 && car !== undefined) {
+        for (const [t, train] of trains.entries())
+            for (const [k, rate] of train.spinRates.entries()) {
+                fastest = Math.max(fastest, Math.abs(rate));
+                if (Math.abs(rate) >= 2.5) spinning += 1 / 20 / train.spinRates.length;
+                const car = cars[t * train.spinRates.length + k];
+                if (!shotRaft && Math.abs(rate) >= 2.5 && car !== undefined) {
                     shotRaft = true;
                     await shoot(car, "car_parts_whirlpool", 6);
                 }
             }
-            was[t] = [...train.spins];
-        }
     });
     log(
         "King Rapids: rafts spun up to",

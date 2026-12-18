@@ -3,6 +3,7 @@
 
 #include "core/types.hpp"
 
+#include <cmath>
 #include <utility>
 
 namespace rct3::ovl
@@ -79,6 +80,8 @@ namespace rct3::ovl
                 s.platform_run = record->text(0xE0);
                 for (usize i = 0; i < s.scale.size(); ++i)
                     s.scale[i] = record->real(0xBC + i * 4);
+                if (const f32 turn = record->real(0xC8); turn != 0)
+                    s.spin_push = SpinPush { .turn = turn, .fastest = std::abs(record->real(0xCC)) };
                 if (layout != OvlLayout::NoStream)
                 {
                     s.start_join = record->text(0x50);

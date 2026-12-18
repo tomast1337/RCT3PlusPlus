@@ -428,7 +428,9 @@ namespace rct3::simulation
                     const SpinGround ground = station && speed == 0 ? SpinGround::Station : pulling_in ? SpinGround::Stopping : chain_at(c, d) ? SpinGround::Chain : SpinGround::Track;
                     // The car's heading turns about its up as fast as its way bends at its speed.
                     const units::TurnRate turning { speed * glm::dot(glm::cross(way, bend), axes[1]) };
-                    const SpinCar spin_car { .axes = axes, .acceleration = acceleration, .turning = turning, .ground = ground };
+                    const auto piece = std::ranges::upper_bound(c->piece_starts, wrap(c, d)) - c->piece_starts.begin() - 1;
+                    const auto push = piece >= 0 && static_cast<usize>(piece) < c->spin_pushes.size() ? c->spin_pushes[static_cast<usize>(piece)] : std::nullopt;
+                    const SpinCar spin_car { .axes = axes, .acceleration = acceleration, .turning = turning, .ground = ground, .push = push };
                     spin_on(&c->spins[k], &*c->spinning, &spin_car, dt);
                 }
             }

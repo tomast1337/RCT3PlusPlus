@@ -225,3 +225,26 @@ TEST_CASE("squaring up a spinning part turns no faster than a slow pace once eas
     CHECK(spin.angle.value == doctest::Approx(0));
     CHECK(seconds == doctest::Approx(3.3f).epsilon(0.05));
 }
+
+TEST_CASE("a piece that spins a part, as a whirlpool, turns it on up to the piece's fastest, either way")
+{
+    for (const f32 way : { 1.0f, -1.0f })
+    {
+        CAPTURE(way);
+        SpinningPart part = tub();
+        part.damping = { };
+        Spin spin;
+        const SpinCar whirlpool { .push = SpinPush { .turn = { 3 * way }, .fastest = { 3 } } };
+        run(&spin, &part, &whirlpool, 0.5f);
+        CHECK(spin.rate.value * way == doctest::Approx(1.5f).epsilon(0.05));
+        run(&spin, &part, &whirlpool, 5);
+        CHECK(std::abs(spin.rate.value) >= 3);
+        CHECK(std::abs(spin.rate.value) <= 3 + 3 * 0.05f + 1e-4f);
+        // Pulling in to a station it is not turned on.
+        Spin stopping;
+        SpinCar station = whirlpool;
+        station.ground = SpinGround::Stopping;
+        run(&stopping, &part, &station, 1);
+        CHECK(stopping.rate.value == 0);
+    }
+}

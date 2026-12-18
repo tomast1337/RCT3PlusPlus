@@ -83,7 +83,10 @@ namespace rct3::simulation
         const glm::mat3 to_car = glm::transpose(car->axes);
         const glm::vec3 felt = to_car * (glm::vec3(0, -units::kGravity.value * part->gravity.value, 0) - part->pull.value * car->acceleration);
         const glm::vec3 lever = glm::mat3(math::rotation(angle, glm::vec3(0, 1, 0))) * glm::vec3(part->lever.x, 0, part->lever.z);
-        const f32 turned = stopping ? 0.0f : lever.z * felt.x - lever.x * felt.z;
+        f32 turned = stopping ? 0.0f : lever.z * felt.x - lever.x * felt.z;
+        // A piece of track that spins it, as a whirlpool, turns it on till it spins as fast as the piece's fastest.
+        if (const auto& push = car->push; push && !stopping && (push->turn.value >= 0 ? rate < push->fastest.value : rate > -push->fastest.value))
+            turned += push->turn.value;
         // Its bearing's friction under its weight holds it back, stopping it dead rather than turning it back; and its
         // spring draws it back to face ahead.
         const f32 weight = std::max(units::kGravity.value * car->axes[1].y, 0.0f);

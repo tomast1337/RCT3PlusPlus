@@ -51,6 +51,14 @@ namespace rct3::ovl
         f32 to = -1;   ///< Metres along the piece the car must be short of, below 0 for its end
     };
 
+    /// A turn the piece gives a spinning car on it, while the car spins slower than `fastest` the way it turns it:
+    /// a rapids ride's whirlpool spinning its rafts round.
+    struct SpinPush
+    {
+        f32 turn = 0;    ///< Radians a second each second, a raft turned the way it turns about its up (+Y)
+        f32 fastest = 0; ///< Radians a second
+    };
+
     struct TrackSection
     {
         std::string_view name; ///< Name string stored in the item, the same as the symbol name in all files
@@ -78,6 +86,8 @@ namespace rct3::ovl
         /// the water running down the piece, on slides and water rides. Empty on dry pieces.
         std::array<std::string_view, 2> water_splines;
         std::array<f32, 3> scale { }; ///< 1, 1, 1 in nearly all items
+        /// From bytes 200 and 204, both 0 but on a whirlpool. Nothing where the turn is 0.
+        std::optional<SpinPush> spin_push { };
         /// Names the run part of its station platform's name in place of the start, middle or end its place in
         /// the station gives it. Empty in nearly all items.
         std::string_view platform_run;

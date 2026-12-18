@@ -13,11 +13,12 @@ namespace rct3::simulation
 
     namespace
     {
-        constexpr f32 kHeldFaster = 10;                         ///< Chosen by eye: a part held still dies down this many times faster than its own damping
-        constexpr units::TurnRate kStill { 0.2f };              ///< Chosen by eye: a part slowing to a stop stops once it spins slower than this
-        constexpr units::TurnRate kSquarePace { 0.8f };         ///< Chosen by eye: a part squaring up turns on to its stop at this, slow enough to look deliberate
-        constexpr units::TurnAcceleration kSquareEase { 1.5f }; ///< Chosen by eye: and is eased to that pace by this
-        constexpr f32 kSettleFaster = 4;                        ///< Chosen by eye: a part settling at a station dies down this many times faster than its own damping
+        constexpr f32 kHeldFaster = 20;                      ///< As in the original game: a part held still dies down this many times faster than its own damping
+        constexpr units::TurnRate kStill { 0.1f };           ///< As in the original game: a part slowing to a stop stops once it spins slower than this
+        constexpr units::TurnRate kSquarePace { 1 };         ///< As in the original game: a part squaring up turns on to its stop at this, slow enough to look deliberate
+        constexpr units::TurnAcceleration kSquareEase { 2 }; ///< As in the original game: and is eased to that pace by this
+        constexpr f32 kSettleFaster = 5;                     ///< As in the original game: a part settling at a station dies down this many times faster than its own damping
+        constexpr f32 kStoppingFaster = 2;                   ///< As in the original game: pulling in to a station, a part dies down this many times faster than its own damping
     } // namespace
 
     void spin_on(Spin* spin, const SpinningPart* part, const SpinCar* car, f32 seconds)
@@ -76,16 +77,17 @@ namespace rct3::simulation
 
         // Free: its spin dies down, and its weight is turned by what it feels at the end of its lever, across the
         // car's up: gravity, less the share of the car's acceleration it feels. Seen in the car's own space, where
-        // up is +Y.
-        rate *= math::exp(-part->damping.value * dt);
+        // up is +Y. Pulling in to a station it only dies down, faster.
+        const bool stopping = car->ground == SpinGround::Stopping;
+        rate *= math::exp(-(stopping ? kStoppingFaster : 1.0f) * part->damping.value * dt);
         const glm::mat3 to_car = glm::transpose(car->axes);
         const glm::vec3 felt = to_car * (glm::vec3(0, -units::kGravity.value * part->gravity.value, 0) - part->pull.value * car->acceleration);
         const glm::vec3 lever = glm::mat3(math::rotation(angle, glm::vec3(0, 1, 0))) * glm::vec3(part->lever.x, 0, part->lever.z);
-        const f32 turned = lever.z * felt.x - lever.x * felt.z;
+        const f32 turned = stopping ? 0.0f : lever.z * felt.x - lever.x * felt.z;
         // Its bearing's friction under its weight holds it back, stopping it dead rather than turning it back; and its
         // spring draws it back to face ahead.
         const f32 weight = std::max(units::kGravity.value * car->axes[1].y, 0.0f);
-        const f32 held = part->friction * weight * glm::length(lever) * dt;
+        const f32 held = stopping ? 0.0f : part->friction * weight * glm::length(lever) * dt;
         const f32 before = rate;
         rate += (turned - part->spring * angle) * dt;
         if (before != 0)

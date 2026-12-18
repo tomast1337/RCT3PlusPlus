@@ -909,13 +909,15 @@ namespace rct3::scene::park
                 .line = glm::normalize(glm::mat3(part->pivot) * part->axis),
                 .up = glm::normalize(glm::mat3(part->pivot) * part->up),
                 .arm = { model->swing_arm > 0 ? model->swing_arm : 1.0f },
+                .load = m.weight.value > 0 ? (m.weight.value + part->hung.value) / m.weight.value : 1.0f,
                 .damping = m.damping,
                 .centring = m.centring,
                 .pull = m.pull,
-                .spring = model->mass > 0 ? m.spring / model->mass : 0.0f,
+                .spring = m.weight.value > 0 ? m.spring / m.weight.value : 0.0f,
                 .friction = m.friction,
                 .fastest = m.fastest,
                 .furthest = m.furthest,
+                .held_at_stops = part->held_at_stops,
             };
         }
         // A part that spins, or a car spinning whole, spins as its car file has it, its spring over its own weight.

@@ -86,6 +86,9 @@ namespace rct3::ovl
         /// Its spinning part is held from spinning on a lift chain: the word at byte 60 is not 0 in earlier cars, bit
         /// 0x10 of the word at byte 272 is set in later ones.
         bool spin_held_on_chains = false;
+        /// Its swinging part only hangs on a lift chain, on brakes and at a station, unswung by the car's motion: bit
+        /// 0x20 of the word at byte 272, in later cars.
+        bool swing_held_at_stops = false;
         /// "svd" items of the wheels: front right, front left, rear right, rear left; empty where it has none.
         std::array<std::string_view, 4> wheels;
         /// By wheel, whether its piece is drawn turned half round about the car's up, as where one side's wheel

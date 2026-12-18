@@ -1112,6 +1112,8 @@ namespace rct3::park::object
                 if (part_rest.moving)
                 {
                     model.car_part = part_rest.moving;
+                    model.car_part->hung = car->moves[1].transform([](const ovl::PartMoves& m) { return m.weight; }).value_or(units::Mass { });
+                    model.car_part->held_at_stops = car->swing_held_at_stops;
                     parts_before.resize(model.levels.size());
                     for (usize i = 0; i < model.levels.size(); ++i)
                         for (usize k = parts_before[i]; k < model.levels[i].parts.size(); ++k)

@@ -98,6 +98,8 @@ namespace rct3::park::object
         glm::mat4 pivot { 1.0f };   ///< Car model space: the car's bone named "pivot", which the part's own lines up with
         glm::vec3 axis { 1, 0, 0 }; ///< Pivot space: the line it turns about, for a part that turns about one
         glm::vec3 up { 0, 1, 0 };   ///< Pivot space: the part's own up
+        units::Mass hung { };       ///< Of the further moving parts hung on it
+        bool held_at_stops = false; ///< ovl::RideCar::swing_held_at_stops
     };
 
     /// How a car's part spins on it, or the whole car spins (ovl::RideCar::moves and the spin fields beside them).

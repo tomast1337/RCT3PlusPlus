@@ -152,3 +152,23 @@ TEST_CASE("ride cars expose how their spinning part comes to rest, and the weigh
     REQUIRE(cars[0].car->moves[0].has_value());
     CHECK(cars[0].car->moves[0]->gravity.value == 1);
 }
+
+TEST_CASE("ride cars say whether their swinging part only hangs at stops, in later cars alone")
+{
+    const auto held = [](u32 kind) {
+        Pool pool;
+        pool.add("Test:ric");
+        std::vector<std::byte> bytes;
+        put(&bytes, { 0, 0, kind, 0, 0, 0, 3, bits(300) });
+        bytes.resize(0x110);
+        put(&bytes, { 0x20 });
+        bytes.resize(336);
+        const auto overlay = make_record_overlay(5, &pool, "Test:ric", bytes);
+        const auto items = read_ride_cars(&overlay, &overlay.common());
+        REQUIRE(items.size() == 1);
+        REQUIRE(items[0].car.has_value());
+        return items[0].car->swing_held_at_stops;
+    };
+    CHECK(held(0x212));    // Byte 9 is 2
+    CHECK_FALSE(held(11)); // An earlier car keeps something else there
+}

@@ -60,8 +60,7 @@ namespace rct3::simulation
         constexpr units::Distance kSink { 1 };          ///< A car afloat sinks in its last second, out of sight. Chosen by eye
         constexpr units::Seconds kSettle { 0.5f };      ///< A car come down nose first takes to lie level afloat. Chosen by eye
 
-        constexpr f32 kRollBackHold = 1.5f;                                 ///< A launch stretch slows a train rolling back this much harder than evenly to its launch speed's worth over the room left. Approximation: a reverse coaster coming home, watched in the original game
-        constexpr units::Acceleration kRollBackMost { 4 * kGravity.value }; ///< The hardest it does so, as that rule alone grows without end at the last. Chosen: about the most a rider takes, enough to bring a train down to the station's speed in time
+        constexpr f32 kRollBackHold = 1.5f; ///< A launch stretch slows a train rolling back this much harder than evenly to its launch speed's worth over the room left. Approximation: a reverse coaster coming home, watched in the original game
 
         usize point_at(const Coaster* c, f32 d)
         {
@@ -716,12 +715,16 @@ namespace rct3::simulation
                     c->speed = std::copysign(c->station_speed, c->start - c->at);
                 else if (backing_in)
                 {
-                    // Braked to the station's speed, or carried up to it by the tyres; over the last few metres slowed
-                    // with the room left, to rest with its front where it set off.
+                    // Braked to the station's speed, or carried up to it by the tyres; over the last few metres set to
+                    // a speed falling with the room left, slowed to it at once or sped up to it by the tyres, to rest
+                    // with its front where it set off.
                     if (c->travelled > kStationRamp.value)
-                        c->speed = -c->speed > c->station_speed ? std::min(c->speed + kStationBrake.value * dt, -c->station_speed) : std::max(c->speed - kStationTyres.value * dt, -c->station_speed);
+                        c->speed = -c->speed > c->station_speed ? std::min(c->speed + c->home_brake * dt, -c->station_speed) : std::max(c->speed - kStationTyres.value * dt, -c->station_speed);
                     else
-                        c->speed = -std::max(std::min(-c->speed, c->station_speed * std::clamp(c->travelled / kStationRamp.value, kStationLeast, 1.0f)), kStationCreep.value);
+                    {
+                        const f32 eased = std::max(c->station_speed * std::clamp(c->travelled / kStationRamp.value, kStationLeast, 1.0f), kStationCreep.value);
+                        c->speed = -std::min(-c->speed > eased ? eased : -c->speed + kStationTyres.value * dt, eased);
+                    }
                 }
                 else if (c->splash_out && c->travelled < c->train_length)
                 {
@@ -888,15 +891,12 @@ namespace rct3::simulation
                 }
                 // Rolled back onto its launch stretch, it is not launched again: faster than the station's speed, it is
                 // slowed the harder the faster and the nearer it is to where it set off, gently at first and hard just
-                // before the station. Held to a cap, raised only as far as it takes to be down to the station's speed
-                // where the station's last metres begin, so a short stretch does not hand it over too fast. Slower, it
-                // rolls on.
-                else if (c->launch_speed && assisted && c->speed < -c->station_speed && !c->fixed_speed)
+                // before the station, till its tail is on the platform and the station takes it. Slower, it rolls on.
+                else if (c->launch_speed && assisted && c->speed < -c->station_speed && !c->fixed_speed && c->travelled >= c->train_length)
                 {
                     const f32 full = *c->launch_speed;
                     const f32 hold = kRollBackHold * std::max(full * full - c->speed * c->speed, 0.0f) / (2 * std::max(c->travelled, kLaunchLeast.value));
-                    const f32 needed = (c->speed * c->speed - c->station_speed * c->station_speed) / (2 * std::max(c->travelled - kStationRamp.value, kLaunchLeast.value));
-                    c->speed = std::min(c->speed + std::min(hold, std::max(kRollBackMost.value, needed)) * dt, -c->station_speed);
+                    c->speed = std::min(c->speed + hold * dt, -c->station_speed);
                 }
                 const f32 way = target < 0 ? -1.0f : 1.0f;
                 if (target != 0 && !c->fixed_speed && c->speed * way < std::abs(target))

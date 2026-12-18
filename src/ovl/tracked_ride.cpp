@@ -38,6 +38,7 @@ namespace rct3::ovl
             d.mode = r->read_u32(0x48);
             d.allowed_modes = r->read_u32(0x4C);
             d.station_speed = r->real(0x54);
+            d.launch_station_force = r->real(0x60);
             d.launch_speed = r->real(0x5C);
             d.lift_speed = r->real(0x64);
             d.brake_speed = r->real(0x6C);

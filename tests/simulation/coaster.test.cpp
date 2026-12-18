@@ -736,9 +736,57 @@ TEST_CASE("a train rolling back over its launch stretch is slowed harder the nea
     CHECK(c.speed == 0);
     CHECK(first > 0);
     CHECK(hardest > 2 * first);
-    CHECK(hardest <= 4 * 9.81f + 0.5f);
+    // At the hardest, as its tail comes onto the platform: half as hard again as going from the station's speed to the
+    // launch speed over its own length.
+    CHECK(hardest <= 1.5f * (25 * 25 - 8 * 8) / (2 * c.train_length) + 0.5f);
     CHECK(coming_in <= 8.01f);
-    CHECK(jolt < 2.1f); // No more than the hardest the launch stretch slows it, over a step
+    CHECK(jolt <= hardest * 0.05f + 0.01f); // No more than the hardest the launch stretch slows it, over a step
+}
+
+TEST_CASE("a train rolling back into the station is braked by it to the station's speed, then eased in over the last metres")
+{
+    // Fallen back from the spike with nothing on the way to slow it, it comes onto the platform fast.
+    Coaster c = spike_after_launch(25);
+    c.kinds[1] = Stretch::Plain;
+    c.home_brake = 20;
+    c.rolling = 0;                                // Slowed by the station alone
+    f32 braked = 0;                               // The hardest it was slowed on the platform, short of the last metres
+    std::vector<std::pair<f32, f32>> last_metres; // Room left as a step began, and speed after it
+    for (i32 i = 0; i < 20000 && c.running; ++i)
+    {
+        const f32 last = c.speed;
+        const f32 left = c.at - 8;
+        drive(&c, 0.01f);
+        if (c.speed >= 0 || last >= 0 || left + 8 - c.train_length >= 8)
+            continue;
+        if (left > 4 + 0.2f)
+            braked = std::max(braked, (c.speed - last) / 0.01f);
+        else if (left < 4 - 0.2f)
+            last_metres.emplace_back(left, -c.speed);
+    }
+    CHECK_FALSE(c.running);
+    CHECK(c.at == 8);
+    CHECK(braked == doctest::Approx(20).epsilon(0.05));
+    REQUIRE_FALSE(last_metres.empty());
+    // A quarter of the station's speed for each metre left, a fifth of it at the least.
+    for (const auto& [left, speed] : last_metres)
+        CHECK(speed == doctest::Approx(8 * std::clamp(left / 4, 0.2f, 1.0f)).epsilon(0.05));
+}
+
+TEST_CASE("a train backing in slower than the station's last metres allow is sped up to them by the tyres")
+{
+    Coaster c = spike_after_launch(25);
+    c.launched = true;
+    c.travelled = 3;
+    c.at = 11;
+    c.speed = -0.5f;
+    c.rolling = 0;
+    drive(&c, 0.1f);
+    CHECK(-c.speed == doctest::Approx(0.9f).epsilon(0.02)); // 4 m/s² for a tenth of a second
+    for (i32 i = 0; i < 100 && c.running; ++i)
+        drive(&c, 0.1f);
+    CHECK_FALSE(c.running);
+    CHECK(c.at == 8);
 }
 
 TEST_CASE("a train rolling back over its launch stretch slower than the station's speed rolls on unslowed")

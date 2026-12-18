@@ -418,7 +418,12 @@ namespace rct3::simulation
                 const glm::mat3 axes(x, glm::cross(way, x), way);
                 const glm::vec3 acceleration = bend * speed * speed + way * along;
                 if (c->swinging)
-                    swing_on(&c->swings[k], &*c->swinging, &axes, acceleration, dt);
+                {
+                    const Stretch under = c->kinds[point_at(c, wrap(c, d))];
+                    const bool stop = chain_at(c, d) || under == Stretch::Station || under == Stretch::Brake || under == Stretch::BlockBrake;
+                    const SwingCar swing_car { .axes = axes, .acceleration = acceleration, .speed = { std::abs(speed) }, .ground = stop ? SwingGround::Stop : SwingGround::Track };
+                    swing_on(&c->swings[k], &*c->swinging, &swing_car, dt);
+                }
                 if (c->spinning)
                 {
                     // On a station with its train's front there too, the train is pulling in, or stopped; with its

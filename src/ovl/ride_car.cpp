@@ -80,6 +80,7 @@ namespace rct3::ovl
                 car.spin_stops = later >= 2 ? std::max(record->read_u32(0x104), 1u) : 1;
                 car.spin_settles = record->read_u32(0x3C) != 0;
                 car.spin_held_on_chains = later >= 2 ? (record->read_u32(0x110) & 0x10) != 0 : car.spin_settles;
+                car.swing_held_at_stops = later >= 2 && (record->read_u32(0x110) & 0x20) != 0;
                 // Each moving part's block: the second's fields lie at the first's plus this.
                 constexpr std::array<usize, 2> kPartBlocks { 0, 0xC4 };
                 for (usize i = 0; i < car.moves.size(); ++i)

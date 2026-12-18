@@ -154,6 +154,11 @@ namespace rct3::simulation
         f32 ride_coupons = 0;
         std::optional<u64> coupon_ride { }; ///< The attraction's saved id (Attraction::saved)
         bool free_rides = false;            ///< The park charges for entry only: its rides, pools and galleries let everyone in free
+        /// The park's own settings for guests coming in, 0..1, each none for the tuning's: their happiness, and how
+        /// full of food and of drink they are (1 neither hungry nor thirsty). Guests come in a little over each.
+        std::optional<f32> start_happiness { };
+        std::optional<f32> start_food { };
+        std::optional<f32> start_drink { };
     };
 
     /// What a ride, pool or viewing gallery charges a guest: its ticket price, or nothing in a park with free rides.

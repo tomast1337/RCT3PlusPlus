@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/types.hpp"
+#include "random/generator.hpp"
 #include "simulation/components.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/sandbox.hpp"
 #include "simulation/systems.hpp"
+#include "simulation/tuning.hpp"
 
 #include <algorithm>
+#include <array>
 #include <doctest/doctest.h>
 #include <utility>
 
@@ -138,4 +141,59 @@ TEST_CASE("nobody comes in while the park is closed")
     r.emplace<ParkGate>(r.create(), ParkGate { .node = park.world().paths.find({ 0, 0, 0 }).value(), .closed = true });
     park.run_seconds(600);
     CHECK(r.view<const Visitor>().empty());
+}
+
+TEST_CASE("guests come in a little over the park's own happiness, hunger and thirst settings, else as the tuning has them")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 1, 0 });
+    auto& r = park.world().registry;
+    auto dice = rct3::random::seeded(rct3::random::Seed { 7 });
+    const std::array<Newcomer, 1> one { { { .age = AgeGroup::Adult } } };
+    const auto come = [&] { return admit_guests(&park.world(), &dice, park.world().paths.find({ 0, 0, 0 }).value(), one, &kTuning.parties.middle).front(); };
+
+    const entt::entity plain = come();
+    CHECK(r.get<Mood>(plain).happiness.value == kTuning.arrivals.mood.value);
+    CHECK(r.get<Needs>(plain).hunger.value == 0);
+    CHECK(r.get<Needs>(plain).thirst.value == 0);
+
+    // A glum, hungry, thirsty park: every setting 0.25, so arrivals lie 0.1 to 0.3 over it for happiness and
+    // 0.15 to 0.45 over it for how full of food and drink they are.
+    r.ctx().emplace<Draw>(Draw { .start_happiness = 0.25f, .start_food = 0.25f, .start_drink = 0.25f });
+    f32 least = 1;
+    f32 most = 0;
+    for (i32 i = 0; i < 500; ++i)
+    {
+        const entt::entity g = come();
+        const f32 happiness = r.get<Mood>(g).happiness.value;
+        least = std::min(least, happiness);
+        most = std::max(most, happiness);
+        CHECK(happiness >= 0.35f - 1e-6f);
+        CHECK(happiness <= 0.55f + 1e-6f);
+        const Needs& needs = r.get<Needs>(g);
+        CHECK(needs.hunger.value >= 0.3f - 1e-6f); // Full 0.4 to 0.7
+        CHECK(needs.hunger.value <= 0.6f + 1e-6f);
+        CHECK(needs.thirst.value >= 0.3f - 1e-6f);
+        CHECK(needs.thirst.value <= 0.6f + 1e-6f);
+    }
+    CHECK(least < 0.4f); // Spread over the whole range, not one value
+    CHECK(most > 0.5f);
+
+    // A cheerful, well-fed park: every setting 0.8, so arrivals come in at 0.9 or more and nobody over 1.
+    r.ctx().get<Draw>() = Draw { .start_happiness = 0.8f, .start_food = 0.8f, .start_drink = 0.8f };
+    i32 capped = 0;
+    for (i32 i = 0; i < 500; ++i)
+    {
+        const entt::entity g = come();
+        const f32 happiness = r.get<Mood>(g).happiness.value;
+        CHECK(happiness >= 0.9f - 1e-6f);
+        CHECK(happiness <= 1);
+        capped += happiness == 1 ? 1 : 0;
+        const Needs& needs = r.get<Needs>(g);
+        CHECK(needs.hunger.value >= 0);
+        CHECK(needs.hunger.value <= 0.05f + 1e-6f); // Full 0.95 and up, never past 1
+        CHECK(needs.thirst.value >= 0);
+        CHECK(needs.thirst.value <= 0.05f + 1e-6f);
+    }
+    CHECK(capped > 200); // 0.8 and 0.2 or more over it is full: about half of arrivals
 }

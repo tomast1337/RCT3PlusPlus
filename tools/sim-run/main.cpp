@@ -676,6 +676,14 @@ int main(int argc, char** argv)
         const i64 fee = has_finance ? park_model->finance.entrance_fee : 0;
         world.registry.ctx().insert_or_assign(simulation::Charges { .loan = state.loan, .rate = has_finance ? park_model->finance.interest_rate_percent : 0 });
         const auto& draw = world.registry.ctx().insert_or_assign(simulation::Draw { .entrance_fee = { fee }, .pool_squares = static_cast<u32>(world_model->pool_water.size()), .rating = state.rating, .guest_cash = { has_finance ? park_model->finance.average_guest_cash : 0 }, .guest_bank = { has_finance ? park_model->finance.average_guest_bank_funds : 0 }, .free_rides = has_finance && park_model->finance.free_rides() });
+        if (park_model && park_model->has_park)
+        {
+            // How the park's guests come in: its own settings.
+            auto& settings = world.registry.ctx().get<simulation::Draw>();
+            settings.start_happiness = park_model->park.initial_happiness;
+            settings.start_food = park_model->park.initial_hunger;
+            settings.start_drink = park_model->park.initial_thirst;
+        }
         if (weather == "rain" || weather == "storm")
             sky = simulation::Weather { .rain = true, .storm = weather == "storm", .temperature = { 15 } };
         else if (weather == "hot" || weather == "cold")

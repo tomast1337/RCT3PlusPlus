@@ -693,11 +693,23 @@ namespace rct3::simulation
             for (; level + 1 < kTuning.arrivals.stomachs.size() && stomach >= kTuning.arrivals.stomachs[level].value; ++level)
                 stomach -= kTuning.arrivals.stomachs[level].value;
             r.emplace<Mood>(guest, Mood { .happiness = kTuning.arrivals.mood, .energy = { 1 }, .tolerance = { kTuning.sickness.tolerance_per_saved_level.value * static_cast<f32>(level + 1) } });
+            const auto* draw = r.ctx().find<Draw>();
+            // Where the park sets how guests come in, each comes in a little over its setting.
+            if (draw != nullptr)
+            {
+                const auto over = [&](f32 setting, units::Share least, units::Share most) { return std::min(setting + static_cast<f32>(random::between(dice, least.value, most.value)), 1.0f); };
+                const auto& lift = kTuning.arrivals;
+                if (draw->start_happiness)
+                    r.get<Mood>(guest).happiness.value = over(*draw->start_happiness, lift.mood_over_least, lift.mood_over_most);
+                if (draw->start_food)
+                    r.get<Needs>(guest).hunger.value = 1 - over(*draw->start_food, lift.fullness_over_least, lift.fullness_over_most);
+                if (draw->start_drink)
+                    r.get<Needs>(guest).thirst.value = 1 - over(*draw->start_drink, lift.fullness_over_least, lift.fullness_over_most);
+            }
             const auto spread = [&] { return static_cast<f32>(random::between(dice, -1.0, 1.0)) * kTuning.parties.taste_spread.value; };
             const f32 least = std::clamp(band->least.value + spread(), 0.0f, 1.0f);
             r.emplace<Taste>(guest, least, std::clamp(band->most.value + spread(), least, 1.0f), liking);
             // Around the park's averages, each on its own.
-            const auto* draw = r.ctx().find<Draw>();
             const auto around = [&](units::Money average, units::Money fallback) { return units::Money { std::llround(static_cast<f64>(average.value > 0 ? average.value : fallback.value) * (1 + random::between(dice, -1.0, 1.0) * kTuning.arrivals.cash_spread.value)) }; };
             const units::Money cash = around(draw != nullptr ? draw->guest_cash : units::Money { }, kTuning.arrivals.cash);
             // Generosity a little either side of 1 for most; some well over, a few far over, as in the original game.

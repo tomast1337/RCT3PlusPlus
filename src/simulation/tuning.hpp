@@ -279,7 +279,15 @@ namespace rct3::simulation::tuning
         units::Share intensity_worth { 0.3f };  ///< Of that for each of intensity
         units::Share too_intense { 0.9f };      ///< Intensity past which a ride is worth half to most
         units::Factor fair_fee { 1.5 };         ///< On what the rides are worth over their prices
-        units::Share mood { 0.7f };             ///< Happiness guests come in with
+        units::Share mood { 0.7f };             ///< Happiness guests come in with, where the park sets none
+        // Measured in play: in the original's own saves, guests just come in (405 of them, on nine parks whose starting
+        // happiness settings are 0.25, 0.35, 0.5 and 0.8) have the park's setting plus an even 0.1 to 0.3, up to 1.
+        // Their food and drink lie 0.15 to 0.45 over the park's hunger and thirst settings, as full as that, up to
+        // 1; fewer guests show it (three parks with settings under 1).
+        units::Share mood_over_least { 0.1f };
+        units::Share mood_over_most { 0.3f };
+        units::Share fullness_over_least { 0.15f };
+        units::Share fullness_over_most { 0.45f };
         /// Fitted to saves: how many guests have each of the four saved stomach tolerances, weakest first, among
         /// 14,500 guests of nine parks; the same at every age.
         std::array<units::Chance, 4> stomachs { { { 0.117 }, { 0.251 }, { 0.375 }, { 0.258 } } };

@@ -8,6 +8,7 @@
 //   - Flight of the Phoenix: its cars swing out in the curves and hang straight again at the station;
 //   - Dizzymouse: its tubs spin in the turns, and square up, slowly, once their train stands in the station, before
 //     its doors open;
+//   - King Rapids: its whirlpool spins its rafts round;
 //   - Splash Down and Water Python: dinghies and bobsleighs sit upright at the station and swing in the turns;
 //   - Toxic Toboggan: the ends of the links between its sleds meet the sleds where they couple on.
 //
@@ -249,6 +250,42 @@ async function shoot(car: MapPoint, name: string, rise = 2): Promise<void> {
     expect(off < 0.02, `Dizzymouse tubs squared up at the station, not ${off.toFixed(3)} rad off`);
     const car = tracked(rides.list()[ride], "the ride").cars[0];
     await shoot(car, "car_parts_squared_up");
+}
+
+// Spun by the track: King Rapids's whirlpool spins its rafts round, faster than its bends and drops do, up to the
+// whirlpool's own pace.
+{
+    const ride = await lay("King Rapids");
+    let fastest = 0; // The fastest a raft spun on its own
+    let spinning = 0; // Seconds a raft spun at 2.5 rad/s or more
+    const was: number[][] = [];
+    let shotRaft = false;
+    await watchTest(ride, 120, async (cars, trains) => {
+        for (const [t, train] of trains.entries()) {
+            for (const [k, spin] of train.spins.entries()) {
+                const before = was[t]?.[k];
+                if (before === undefined) continue;
+                // How fast it turns on its car: its own spin less its car's turning, which is slow beside it.
+                const rate = Math.abs(Math.atan2(Math.sin(spin - before), Math.cos(spin - before))) * 20;
+                fastest = Math.max(fastest, rate);
+                if (rate >= 2.5) spinning += 1 / 20 / train.spins.length;
+                const car = cars[t * train.spins.length + k];
+                if (!shotRaft && rate >= 2.5 && car !== undefined) {
+                    shotRaft = true;
+                    await shoot(car, "car_parts_whirlpool", 6);
+                }
+            }
+            was[t] = [...train.spins];
+        }
+    });
+    log(
+        "King Rapids: rafts spun up to",
+        fastest.toFixed(3),
+        "rad/s, at 2.5 rad/s or more for",
+        spinning.toFixed(2),
+        "s",
+    );
+    expect(spinning > 0.5, `King Rapids rafts spun round in the whirlpool, only ${spinning.toFixed(2)} s fast`);
 }
 
 // Swinging in the car's own frame, whichever way its pivot bones are turned: upright at the station, swung in the turns,

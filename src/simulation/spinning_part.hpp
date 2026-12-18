@@ -70,6 +70,13 @@ namespace rct3::simulation
         Squaring squaring = Squaring::Free;
     };
 
+    /// A turn a piece of track gives a spinning part on it, while it spins slower than `fastest` the way it turns it.
+    struct SpinPush
+    {
+        units::TurnAcceleration turn { }; ///< About the car's up
+        units::TurnRate fastest { };
+    };
+
     /// What moves a spinning part's car: its axes in the world (columns: the car's +X, up and ahead), how hard it
     /// speeds up (world, m/s²), how fast it turns round its own up, and what it is on.
     struct SpinCar
@@ -78,6 +85,7 @@ namespace rct3::simulation
         glm::vec3 acceleration { };
         units::TurnRate turning { };
         SpinGround ground = SpinGround::Track;
+        std::optional<SpinPush> push { }; ///< From the piece of track it is on
     };
 
     /// Steps `spin` of `part` on by `seconds`, its car moving as `car` has it.

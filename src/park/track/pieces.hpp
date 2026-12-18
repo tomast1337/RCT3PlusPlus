@@ -187,6 +187,13 @@ namespace rct3::park::track
         f32 hold = 0;
     };
 
+    /// As ovl::SpinPush: a whirlpool spinning a rapids ride's rafts round.
+    struct PieceSpin
+    {
+        f32 turn = 0;    ///< Radians a second each second, about a car's up
+        f32 fastest = 0; ///< Radians a second
+    };
+
     struct PieceRecord
     {
         std::string name; ///< Of the section
@@ -210,6 +217,7 @@ namespace rct3::park::track
         std::vector<PieceOpening> pool_sides { }; ///< Where it joins a pool beside: a slide's end, or its track out over the water
         std::optional<f32> drop_off { };          ///< As ovl::TrackSection::drop_off
         std::vector<PiecePush> pushes { };        ///< As ovl::TrackSection::pushes
+        std::optional<PieceSpin> spin { };        ///< As ovl::TrackSection::spin_push
         bool water = false;                       ///< Water runs along it: it has water edges, or runs through water
         /// Of a lift tower's pieces, whose line is its car's way up the tower: the middle line of its second pair of
         /// rails, where the train's track joins it (at the foot from level some way before the tower, at the top

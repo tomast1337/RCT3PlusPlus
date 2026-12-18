@@ -206,6 +206,7 @@ namespace rct3::park::track
                 const f32 span = course.length() - start;
                 const bool level = std::abs(path.back().y - path.front().y) < 0.01f;
                 course.level.push_back(level);
+                course.spins.push_back(shape->record.spin);
                 for (PiecePush p : shape->record.pushes)
                 {
                     if (!level)

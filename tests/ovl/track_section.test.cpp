@@ -28,6 +28,8 @@ namespace
         w[0xBC / 4] = bits(1.0f);
         w[0xC0 / 4] = bits(2.0f);
         w[0xC4 / 4] = bits(3.0f);
+        w[0xC8 / 4] = bits(2.5f);
+        w[0xCC / 4] = bits(4.0f);
         std::vector<std::byte> out;
         for (auto v : w)
             append_u32(&out, v);
@@ -72,6 +74,9 @@ TEST_CASE("track sections are read in every file version")
         CHECK(s.water_splines[0] == "CurveL_WaterSpline");
         CHECK(s.water_splines[1] == "CurveR_WaterSpline");
         CHECK(s.scale[1] == 2.0f);
+        REQUIRE(s.spin_push.has_value());
+        CHECK(s.spin_push->turn == 2.5f);
+        CHECK(s.spin_push->fastest == 4.0f);
         CHECK(s.references.size() == 8);
         CHECK(s.references[0].offset == 4);
         CHECK(s.references[0].tag == "sid");
@@ -102,6 +107,7 @@ TEST_CASE("references of the wrong type are not used")
     REQUIRE(items[0].section.has_value());
     CHECK(items[0].section->scenery_item.empty());
     CHECK(items[0].section->references.size() == 1);
+    CHECK_FALSE(items[0].section->spin_push.has_value()); // No turn, no push
 }
 
 TEST_CASE("later track sections give their join names, widths, group, tags and side")

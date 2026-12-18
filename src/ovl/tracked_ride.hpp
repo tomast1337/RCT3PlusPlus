@@ -22,6 +22,9 @@ namespace rct3::ovl
         u32 mode = 0;          ///< Operating mode, numbered as the save's ride operating mode
         u32 allowed_modes = 0; ///< Bit (1 << mode) for each mode the player may pick
         f32 station_speed = 0; ///< Trains are sent off a platform at, and brought in to stop at
+        /// In the powered launch mode, Newtons each car is held back with as its train comes in to stop faster than the
+        /// station's speed: at 0x60, 75000 on reverse coasters.
+        f32 launch_station_force = 0;
         /// Over water pieces that push the cars on: the share of the speed a piece pushes up to that a car may go
         /// before the water holds it back, and the share of the push it is held back with. 1 and 1 in files without them.
         f32 water_pace = 1;

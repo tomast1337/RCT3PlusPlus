@@ -219,6 +219,9 @@ namespace rct3::simulation
         f32 gravity = 1;
         f32 lift_speed = 2;
         f32 station_speed = 2;
+        /// How hard the station slows a launched train rolling back into it while faster than the station's speed, in
+        /// m/s²: the ride file's hold on each car over the train's mass, where it is read; chosen by eye elsewhere.
+        f32 home_brake = 3;
         /// Stopped at a station, how long its cars take to open up: every car's doors, then every car's restraints,
         /// each waiting on the slowest car; nothing for cars without them.
         units::Seconds opening { };

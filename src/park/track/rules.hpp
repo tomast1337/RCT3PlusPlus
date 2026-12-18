@@ -104,6 +104,8 @@ namespace rct3::park::track
         std::optional<LiftCar> lift_car { };
         /// Its stations send trains off at, and bring them in to stop at; nothing when its file gives none.
         std::optional<units::Pace> station_speed { };
+        /// As ovl::RideOperatingDefaults::launch_station_force
+        f32 launch_station_force = 0;
         f32 water_pace = 1; ///< As ovl::RideOperatingDefaults::water_pace
         f32 water_hold = 1; ///< As ovl::RideOperatingDefaults::water_hold
         f32 gravity = 1;    ///< As ovl::RideOperatingDefaults::gravity

@@ -427,6 +427,13 @@ namespace rct3::scene::park::frame
             const i64 fee = scene->park_model.has_finance ? scene->park_model.finance.entrance_fee : 0;
             simulation::Draw draw { .entrance_fee = { fee }, .pool_squares = static_cast<u32>(scene->footpaths.pools.size()), .rating = scene->park.rating, .guest_cash = { scene->park_model.has_finance ? scene->park_model.finance.average_guest_cash : 0 }, .guest_bank = { scene->park_model.has_finance ? scene->park_model.finance.average_guest_bank_funds : 0 } };
             draw.free_rides = scene->park_model.has_finance && scene->park_model.finance.free_rides();
+            // How the park's guests come in: its own settings.
+            if (scene->park_model.has_park)
+            {
+                draw.start_happiness = scene->park_model.park.initial_happiness;
+                draw.start_food = scene->park_model.park.initial_hunger;
+                draw.start_drink = scene->park_model.park.initial_thirst;
+            }
             // Running campaigns draw parties of their own, some with coupons, and so does a challenge's publicity as
             // a plain advertising campaign would.
             if (scene->park.time < scene->park_model.objectives.publicity_until)

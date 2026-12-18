@@ -5,8 +5,9 @@
 // such as a rapids ride's raft. Free on its bearing it keeps its heading while the car turns under it; what turns it
 // is its weight, off its pivot towards its back: thrown out of a turn by the car's turning, and pulled downhill on a
 // slope or bank. Its spin dies down, a spring may draw it back to face ahead, and it may be held to a furthest angle
-// and a fastest turn. Some are held still on a lift chain. At a station it squares up, turning slowly to the nearest
-// of the ways it may stop at, or, as a raft does, slows to a stop wherever it faces.
+// and a fastest turn. Some are held still on a lift chain. Pulling in to a station nothing turns it and its spin dies
+// down twice as fast; stopped there it squares up, turning slowly to the nearest of the ways it may stop at, or, as a
+// raft does, slows to a stop wherever it faces.
 
 #include "core/types.hpp"
 #include "math/glm.hpp"
@@ -47,7 +48,8 @@ namespace rct3::simulation
     {
         Track,
         Chain,
-        Station,
+        Stopping, ///< Pulling in to the station it stops at
+        Station,  ///< Stopped at a station
     };
 
     /// Where a spinning part is in coming to rest at a station.

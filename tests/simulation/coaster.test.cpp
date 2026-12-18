@@ -1617,3 +1617,31 @@ TEST_CASE("a train's spinning parts turn in a curve without changing how it runs
     CHECK(spinning.at == plain.at);
     CHECK(spinning.speed == plain.speed);
 }
+
+TEST_CASE("a train's spinning parts are turned by nothing while it pulls in to a station, and spin freely once it leaves")
+{
+    // Round the circle, its first half a station: a train always pulling in to it, as its front stays on it, till its
+    // front comes off its end.
+    Coaster c = circling(10, 9);
+    c.trough.reset();
+    for (usize k = 0; k < 32; ++k)
+        c.kinds[k] = Stretch::Station;
+    const f32 station_end = c.distance[32];
+    c.spinning = SpinningPart { .lever = { 0, 0, -1 }, .damping = { 0.3f }, .pull = { 0.3f } };
+    c.at = station_end + 1; // Its front just gone on, so its car spins as it comes round
+    f32 grew = 0;           // The most its spin grew in a step off the station
+    for (i32 i = 0; i < 400; ++i)
+    {
+        const f32 before = c.spins.empty() ? 0.0f : std::abs(c.spins[0].rate.value);
+        drive(&c, 0.05f);
+        REQUIRE(c.spins.size() == 1);
+        const f32 after = std::abs(c.spins[0].rate.value);
+        const f32 front = std::fmod(c.at, c.length());
+        const f32 car = front - c.train_length / 2;
+        if (car > 1 && front < station_end - 1)
+            CHECK(after <= before);
+        else if (car > station_end + 1)
+            grew = std::max(grew, after - before);
+    }
+    CHECK(grew > 0);
+}

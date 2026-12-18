@@ -6,7 +6,8 @@
 //   - Green Meanies: its tubs stay upright while their bases climb straight up and loop, and the view riding
 //     one stays level with it;
 //   - Flight of the Phoenix: its cars swing out in the curves and hang straight again at the station;
-//   - Dizzymouse: its tubs spin in the turns and square up before the station;
+//   - Dizzymouse: its tubs spin in the turns, and square up, slowly, once their train stands in the station, before
+//     its doors open;
 //   - Splash Down and Water Python: dinghies and bobsleighs sit upright at the station and swing in the turns;
 //   - Toxic Toboggan: the ends of the links between its sleds meet the sleds where they couple on.
 //
@@ -176,11 +177,17 @@ async function shoot(car: MapPoint, name: string, rise = 2): Promise<void> {
     );
 }
 
-// Spinning: tubs turn on their bases in the turns, and square up before the station.
+// Spinning: tubs turn on their bases in the turns, and once their train stands in the station they square up, slowly,
+// before its riders may get off: its doors stay shut till every tub faces ahead.
 {
     const ride = await lay("Dizzymouse");
     let furthest = 0;
     let shot = false;
+    let squarings = 0; // Times a train stood in the station with a tub still turned
+    let openedEarly = 0; // Times its doors opened before its tubs faced ahead
+    let strip = -1; // Frames of a tub squaring up, shot while the first train with one well turned stands
+    const paces: number[] = []; // How fast a tub turned on to facing ahead, rad/s, in its last step before
+    const was: (number[] | undefined)[] = [];
     await watchTest(ride, 150, async (cars, trains) => {
         for (const [t, train] of trains.entries()) {
             const car = cars[t * Math.max(train.spins.length, 1)];
@@ -191,10 +198,42 @@ async function shoot(car: MapPoint, name: string, rise = 2): Promise<void> {
                     await shoot(car, "car_parts_spun_round");
                 }
             }
+            const off = Math.max(0, ...train.spins.map(Math.abs));
+            const standing = train.station !== null && train.speed === 0;
+            const before = was[t];
+            if (standing && off <= 0.02 && before !== undefined)
+                for (const [k, spin] of train.spins.entries())
+                    if (Math.abs(before[k]) > 0.02)
+                        paces.push(Math.abs(Math.atan2(Math.sin(spin - before[k]), Math.cos(spin - before[k]))) * 20);
+            was[t] = undefined;
+            if (!standing || off <= 0.02) continue;
+            if (before === undefined) ++squarings;
+            if (train.doors !== "shut") ++openedEarly;
+            if (strip < 0 && off > 1 && car !== undefined) strip = 0;
+            if (strip >= 0 && strip < 6 && car !== undefined) {
+                await shoot(car, `car_parts_squaring_${strip}`);
+                ++strip;
+                await park.advance(0.5); // Half a second on: no pace from it
+                continue;
+            }
+            was[t] = [...train.spins];
         }
     });
     log("Dizzymouse: spun up to", furthest.toFixed(3), "rad");
     expect(furthest > 0.5, `Dizzymouse tubs spun, only ${furthest.toFixed(3)} rad`);
+    log(
+        "Dizzymouse: stood with a tub turned",
+        squarings,
+        "times; tubs came to face ahead at",
+        paces.map((p) => p.toFixed(2)).join(" "),
+        "rad/s",
+    );
+    expect(squarings > 0, "a Dizzymouse train stood in the station with a tub still turned");
+    expect(openedEarly === 0, `Dizzymouse doors open before the tubs faced ahead ${openedEarly} times`);
+    expect(
+        paces.length > 0 && paces.every((p) => p < 1.1),
+        `Dizzymouse tubs squaring up slowly, not at ${paces.map((p) => p.toFixed(2))} rad/s`,
+    );
     // Closed, its trains come in and stand, and their tubs square up to their one way to stop: facing ahead.
     rides.setState(ride, "closed");
     await park.advanceUntil(

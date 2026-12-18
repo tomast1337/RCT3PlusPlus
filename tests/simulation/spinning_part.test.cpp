@@ -191,3 +191,37 @@ TEST_CASE("a sprung spinning part is drawn back to face ahead, and held within i
     run(&back, &part, &still_car, 10);
     CHECK(std::abs(back.angle.value) < 0.02f);
 }
+
+TEST_CASE("pulling in to a station nothing turns a spinning part, and its spin dies down twice as fast")
+{
+    Spin spin { .rate = { 2 } };
+    SpinCar spin_car = turning();
+    spin_car.turning = { };
+    spin_car.ground = SpinGround::Stopping;
+    const auto spinning_part = tub();
+    run(&spin, &spinning_part, &spin_car, 1);
+    CHECK(spin.rate.value == doctest::Approx(2 * std::exp(-0.6f)).epsilon(0.02));
+    CHECK(spin.squaring == Squaring::Free);
+    // A still one stays still, however hard its car is thrown.
+    Spin still;
+    run(&still, &spinning_part, &spin_car, 1);
+    CHECK(still.rate.value == 0);
+}
+
+TEST_CASE("squaring up a spinning part turns no faster than a slow pace once eased to it, and stops within a turn")
+{
+    SpinningPart part = tub();
+    Spin spin { .angle = { 3 }, .rate = { 0.05f } };
+    const SpinCar station_car { .ground = SpinGround::Station };
+    f32 seconds = 0;
+    for (; spin.squaring != Squaring::Squared && seconds < 20; seconds += 0.05f)
+    {
+        spin_on(&spin, &part, &station_car, 0.05f);
+        CHECK(std::abs(spin.rate.value) <= 1 + 1e-4f);
+    }
+    // All but still at 3 rad, it goes the shorter way back to facing ahead: 3 rad, most of it at its pace after half a
+    // second easing up to it.
+    CHECK(spin.squaring == Squaring::Squared);
+    CHECK(spin.angle.value == doctest::Approx(0));
+    CHECK(seconds == doctest::Approx(3.3f).epsilon(0.05));
+}

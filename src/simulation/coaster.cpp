@@ -421,8 +421,11 @@ namespace rct3::simulation
                     swing_on(&c->swings[k], &*c->swinging, &axes, acceleration, dt);
                 if (c->spinning)
                 {
+                    // On a station with its train's front there too, the train is pulling in, or stopped; with its
+                    // front gone on, it is leaving, and its cars spin freely again.
                     const bool station = c->kinds[point_at(c, wrap(c, d))] == Stretch::Station;
-                    const SpinGround ground = station ? SpinGround::Station : chain_at(c, d) ? SpinGround::Chain : SpinGround::Track;
+                    const bool pulling_in = station && c->kinds[point_at(c, wrap(c, c->at))] == Stretch::Station;
+                    const SpinGround ground = station && speed == 0 ? SpinGround::Station : pulling_in ? SpinGround::Stopping : chain_at(c, d) ? SpinGround::Chain : SpinGround::Track;
                     // The car's heading turns about its up as fast as its way bends at its speed.
                     const units::TurnRate turning { speed * glm::dot(glm::cross(way, bend), axes[1]) };
                     const SpinCar spin_car { .axes = axes, .acceleration = acceleration, .turning = turning, .ground = ground };

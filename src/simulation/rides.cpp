@@ -842,14 +842,15 @@ namespace rct3::simulation
                         unload(fleet->riders[t], 0, glm::vec3(0.0f), &train);
                     }
 
-                    // 9. Stopped at a station, or held up in one behind the train ahead with riders to let off there, its
-                    // cars open up: every car's doors, then every car's restraints, the train waiting on its slowest car
-                    // each time. Its riders get off once they are open, every car at once. Held short, it shuts up again
+                    // 9. Stopped at a station, its spinning parts squared up, or held up in one behind the train ahead
+                    // with riders to let off there, its cars open up: every car's doors, then every car's restraints,
+                    // the train waiting on its slowest car each time. Its riders get off once they are open, every car at once. Held short, it shuts up again
                     // and moves up to load at the station's end; there it loads open, and shuts up before it goes.
                     {
                         const auto held = at_station ? std::nullopt : held_in_station(&train);
                         const auto off_here = [&](entt::entity g) { return r.valid(g) && (r.get<Errand>(g).off == *held || r.get<Errand>(g).station == *held); };
-                        if (train.doors == Doors::Shut && (at_station || (held && was_moving && std::ranges::any_of(fleet->riders[t], off_here))))
+                        const bool squared = std::ranges::all_of(train.spins, [](const Spin& spin) { return spin.squaring == Squaring::Squared; });
+                        if (train.doors == Doors::Shut && ((at_station && squared) || (held && was_moving && std::ranges::any_of(fleet->riders[t], off_here))))
                         {
                             train.doors = Doors::Opening;
                             train.doors_for = { };

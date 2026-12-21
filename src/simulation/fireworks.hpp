@@ -48,7 +48,8 @@ namespace rct3::simulation
         std::vector<ShowShot> shots { };
     };
 
-    /// Guests no farther than this from a shot, across the ground, may stop for it, and watchers count it.
+    /// Guests no farther than this from a shot, in a straight line, so up as well as across, may stop for it, and
+    /// watchers count it.
     inline constexpr units::Distance kShotReach { 70 };
     /// The chance a shot stops a guest within reach, shared out among their party: a party of four is as likely to
     /// stop for it as one guest alone.

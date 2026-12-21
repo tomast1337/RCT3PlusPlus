@@ -1236,6 +1236,8 @@ type PersonOnPaths = {
     in_water?: boolean;
     /** A swimmer crossing the water's edge, how. */
     pool_edge?: "dive in" | "climb out" | "ladder out" | "ladder in";
+    /** A swimmer splashing someone in the water, or splashed by someone. */
+    splash?: "splashing" | "splashed";
     /** A swimmer on a pool's sun lounger, under its shower or at another of its extras. */
     pool_extra?: "lounger" | "shower" | "other";
     /** Stopped round someone: an entertainer's show, a VIP for an autograph, or walking after the VIP. */

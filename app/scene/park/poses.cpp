@@ -106,6 +106,9 @@ namespace rct3::scene::park
         const i32 kFloatSitMotion = rct3::park::person::motion_number("inflatablesitloop").value_or(rct3::park::person::motion::kIdle);
         const i32 kFloatPaddleMotion = rct3::park::person::motion_number("inflatablepaddleloop").value_or(rct3::park::person::motion::kIdle);
         const i32 kTreadInMotion = rct3::park::person::motion_number("swimtreadwaterin").value_or(rct3::park::person::motion::kIdle);
+        /// Splashing someone in the water, and shielding their face from it.
+        const i32 kSplashMotion = rct3::park::person::motion_number("swimtreadwatersplash").value_or(rct3::park::person::motion::kIdle);
+        const i32 kSplashedMotion = rct3::park::person::motion_number("swimtreadwatersplashreaction").value_or(rct3::park::person::motion::kIdle);
         /// Diving in off the pool's edge or a small board, and climbing out over its wall or by a ladder.
         const i32 kDiveMotion = rct3::park::person::motion_number("swimdive").value_or(rct3::park::person::motion::kIdle);
         const i32 kClimbOutMotion = rct3::park::person::motion_number("swimout").value_or(rct3::park::person::motion::kIdle);
@@ -462,6 +465,18 @@ namespace rct3::scene::park
                     pose.motion = swimmer->edge == DiveIn ? kDiveMotion : swimmer->edge == ClimbOut ? kClimbOutMotion : kOutByLadderMotion;
                     const f32 into = swimmer->edging.value + scene->sim_time;
                     pose.time = std::clamp(swimmer->edge == LadderIn ? length(pose.motion) - into : into, 0.0f, length(pose.motion));
+                    return pose;
+                }
+                // Splashing someone; or splashed, stopping to tread water and then shielding their face.
+                if (swimmer->splashing.value > 0 || swimmer->splashed.value > 0)
+                {
+                    const auto& k = simulation::kTuning.pools;
+                    const bool splashing = swimmer->splashing.value > 0;
+                    const f32 into = (splashing ? k.splashing.value - swimmer->splashing.value : k.splashed.value - swimmer->splashed.value) + scene->sim_time;
+                    const std::array clips { rct3::park::person::Clip { kTreadInMotion, std::max(k.splashed.value - length(kSplashedMotion), 0.0f) }, rct3::park::person::Clip { kSplashedMotion, length(kSplashedMotion) } };
+                    const rct3::park::person::Clip step = splashing ? rct3::park::person::Clip { kSplashMotion, std::min(into, length(kSplashMotion)) } : rct3::park::person::clip_at(clips, std::min(into, k.splashed.value));
+                    pose.motion = step.motion;
+                    pose.time = step.seconds;
                     return pose;
                 }
                 // Lying down on a lounger, or sitting down in a spa pool as on a bench: down, staying a while, and up

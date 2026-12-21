@@ -667,6 +667,8 @@ namespace rct3::scene::park
             f32 pitch = 0.35f;                                              ///< And up
             f32 splashed = 0;                                               ///< park_clock at its last splash
             bool fed = false;                                               ///< Aimed this frame; one that is not stops
+            entt::entity sprayed = entt::null;                              ///< Of a cannon, the guest it sprays
+            glm::vec3 was { };                                              ///< And where they were last frame
             std::optional<particles::JetPattern> pattern;                   ///< Of a fountain show's shot, what it shoots
             f32 shot_at = 0;                                                ///< And park_clock when it was shot
             usize tube = 0;                                                 ///< Its launcher's firing point

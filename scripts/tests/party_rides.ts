@@ -53,14 +53,26 @@ await frames(10);
 await screenshot("party_rides_riding_together");
 
 // Side by side in a queue: two of a party next to each other in the line.
-const pair = () => byParty("queueing").map((ps) => [ps[0], ps[1]])[0];
+// For the picture, of the pairs standing level a little apart, the one farthest down a line from any ride's way
+// out: out in the open rather than in a station.
+const rideExits = rides.list().flatMap((r) => (r.exitAt ? [r.exitAt] : []));
+const fromExits = (p: Guest) => Math.min(...rideExits.map((e) => Math.hypot(p.col - e.col, p.row - e.row)));
+const gap = ([a, b]: Guest[]) => Math.hypot(a.col - b.col, a.row - b.row);
+const pair = () => {
+    const pairs = byParty("queueing")
+        .map((ps) => [ps[0], ps[1]])
+        .filter((ab) => gap(ab) < 1);
+    const level = pairs.filter((ab) => gap(ab) > 0.15 && gap(ab) < 0.5);
+    return (level.length > 0 ? level : pairs).sort(([a], [b]) => fromExits(b) - fromExits(a))[0];
+};
 await park.advanceUntil(() => pair() !== undefined, 600, "two of a party side by side in a queue");
 const [a, b] = must(pair(), "a pair queueing");
 const apart = Math.hypot(a.col - b.col, a.row - b.row);
 log("queueing pair", a.party, "apart", apart.toFixed(2), "tiles");
 expect(apart < 1, "two of a party queue within a tile of each other");
 const q = middle([a, b]);
-camera.look({ ...q, up: q.up + 0.8 }, { col: q.col + 3, row: q.row + 5, up: q.up + 12 });
+// Close and low over the pair, under any roof over the station beyond.
+camera.look({ ...q, up: q.up + 0.9 }, { col: q.col + 0.6, row: q.row + 0.9, up: q.up + 5 });
 await frames(10);
 await screenshot("party_rides_queue_pair");
 
@@ -73,10 +85,38 @@ const onExit = (p: Guest) => exits.some((e) => Math.floor(p.col) === e.col && Ma
 const byExit = (p: Guest) => exits.some((e) => Math.hypot(p.col - (e.col + 0.5), p.row - (e.row + 0.5)) < 2);
 const ring = () => {
     const off = byParty("waiting").filter((ps) => ps.every((p) => byExit(p) && !onExit(p)));
-    return off.find((ps) => ps.length >= 3) ?? off[0];
+    return off.find((ps) => ps.length >= 3 && ps.length <= 6) ?? off.find((ps) => ps.length >= 3) ?? off[0];
 };
 await park.advanceUntil(() => ring() !== undefined, 600, "a party waiting beside a ride's exit, off it");
-const waiters = must(ring(), "a party waiting");
+// For the picture, a party of three to six standing in place (all near the ring's middle, none in another's spot),
+// the fewest strangers about it, the bigger the better.
+const formed = () => {
+    const everyone = people.list().filter((p) => p.state !== undefined) as Guest[];
+    return byParty("waiting")
+        .filter((ps) => {
+            const m = middle(ps);
+            return (
+                ps.length >= 3 &&
+                ps.length <= 6 &&
+                ps.every((p) => byExit(p) && !onExit(p) && Math.hypot(p.col - m.col, p.row - m.row) < 0.45) &&
+                ps.every((p, i) => ps.every((q, j) => j <= i || Math.hypot(p.col - q.col, p.row - q.row) > 0.08))
+            );
+        })
+        .map((ps) => {
+            const m = middle(ps);
+            const strangers = everyone.filter(
+                (p) => p.party !== ps[0].party && Math.hypot(p.col - m.col, p.row - m.row) < 1,
+            ).length;
+            return { ps, strangers };
+        })
+        .sort((x, y) => x.strangers - y.strangers || y.ps.length - x.ps.length)[0];
+};
+const clearRing = () => {
+    const best = formed();
+    return best !== undefined && best.ps.length >= 4 && best.strangers === 0;
+};
+for (let tries = 0; tries < 90 && !clearRing(); ++tries) await park.advance(2);
+const waiters = must(formed()?.ps ?? ring(), "a party waiting");
 // Riders just off step out over the exit's tile on their way to the others, so a few are on one at any time.
 const waiting = people.list().filter((p) => p.state === "waiting") as Guest[];
 const onExits = waiting.filter((p) => onExit(p as Guest)).length;
@@ -93,7 +133,8 @@ const thinking = people.list().filter((p) => !p.staff && p.thoughts.includes(kWa
 log("guests thinking they wait for their friends", thinking);
 expect(thinking > 0, "a waiting guest thinks so");
 const w = middle(waiters);
-camera.look({ ...w, up: w.up + 0.8 }, { col: w.col + 1.6, row: w.row + 2.4, up: w.up + 3 });
+// From above at a slant, so the ring reads as a ring.
+camera.look({ ...w, up: w.up + 0.5 }, { col: w.col + 0.35, row: w.row + 0.5, up: w.up + 3.2 });
 await frames(10);
 await screenshot("party_rides_waiting_ring");
 quit(0);

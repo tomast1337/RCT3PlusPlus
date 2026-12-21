@@ -1116,7 +1116,8 @@ TEST_CASE("a party waits on a tile away from the queue, the bigger party in a wi
         const auto g = waiting[i];
         REQUIRE(r.get<Errand>(g).kind == ErrandKind::Waiting);
         const glm::vec3 at = r.get<Pose>(g).position;
-        CHECK(glm::distance(glm::vec2(at.x, at.z), glm::vec2(middle.x, middle.z)) > 1.0f); // Eight make a wide ring
+        // Eight make a wide ring, as wide as saved parties of eight stand.
+        CHECK(glm::distance(glm::vec2(at.x, at.z), glm::vec2(middle.x, middle.z)) == doctest::Approx(1.2f).epsilon(0.02));
         const f32 facing = std::atan2(middle.x - at.x, middle.z - at.z) - r.get<Pose>(g).heading.value;
         CHECK(std::cos(facing) > 0.99f);
         for (usize k = i + 1; k < waiting.size(); ++k)

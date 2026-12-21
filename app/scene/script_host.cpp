@@ -1696,6 +1696,9 @@ namespace rct3::scene
                         constexpr std::array<std::string_view, 5> kEdges { "none", "dive in", "climb out", "ladder out", "ladder in" };
                         if (swimmer->edge != simulation::PoolEdge::None)
                             person["pool_edge"] = kEdges[std::to_underlying(swimmer->edge)];
+                        // Splashing someone in the water, or splashed by someone.
+                        if (swimmer->splashing.value > 0 || swimmer->splashed.value > 0)
+                            person["splash"] = swimmer->splashing.value > 0 ? "splashing" : "splashed";
                     }
                     // In a pool, on a sun lounger or under a shower.
                     if (const auto* swimmer = r.try_get<simulation::Swimmer>(p.guest); swimmer != nullptr && swimmer->place >= 0)

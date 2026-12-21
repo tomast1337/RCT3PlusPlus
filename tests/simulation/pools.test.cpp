@@ -540,8 +540,9 @@ TEST_CASE("guests a park saved swimming go on swimming in their pool for the tim
     CHECK(r.get<Swimmer>(guests[0]).left.value == 30);
     CHECK(r.get<Pose>(guests[0]).position == water);
     CHECK(r.get<Errand>(guests[0]).kind == ErrandKind::Swimming);
-    // Their time up, they change and come out at the door.
-    REQUIRE(park.run_until([&] { return r.get<Errand>(guests[0]).kind != ErrandKind::Swimming; }, 30 + kTuning.pools.changing.value + 30));
+    // Their time up, they change and come out at the door, once at where they were going then (across the pool and
+    // out over its far wall, it may be).
+    REQUIRE(park.run_until([&] { return r.get<Errand>(guests[0]).kind != ErrandKind::Swimming; }, 30 + kTuning.pools.changing.value + 60));
     CHECK(park.world().paths.nearest(r.get<Pose>(guests[0]).position) == r.get<Attraction>(room).entrance);
 }
 

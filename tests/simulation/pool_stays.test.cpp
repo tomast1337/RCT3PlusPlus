@@ -110,3 +110,41 @@ TEST_CASE("swimmers at a pool with a shower go under it early in their swim, nea
     REQUIRE(swum.size() >= 6);
     CHECK(showered.size() * 10 >= swum.size() * 8);
 }
+
+TEST_CASE("a swimmer treading water now and then splashes someone near them, who stops a moment")
+{
+    Sandbox park;
+    pool_with(&park, { });
+    auto& r = park.world().registry;
+    std::vector<entt::entity> guests;
+    for (i32 i = 0; i < 40; ++i)
+        guests.push_back(park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 1000 } }));
+    bool seen = false, stood = true;
+    std::map<entt::entity, glm::vec3> splashed_at;
+    for (i32 t = 0; t < static_cast<i32>(2 * kTuning.pools.stay.value / 0.1f); ++t)
+    {
+        park.run_seconds(0.1f);
+        for (const entt::entity g : guests)
+            if (const auto* swimmer = r.try_get<Swimmer>(g); swimmer != nullptr && swimmer->splashing.value > 0)
+            {
+                // Someone near them in the water splashed by them, stopped where they are.
+                for (const entt::entity o : guests)
+                    if (const auto* other = r.try_get<Swimmer>(o); o != g && other != nullptr && other->splashed.value > 0 && glm::distance(r.get<Pose>(o).position, r.get<Pose>(g).position) <= kTuning.pools.splash_reach.value)
+                        seen = seen || other->in_water;
+            }
+        for (const entt::entity g : guests)
+        {
+            const auto* swimmer = r.try_get<Swimmer>(g);
+            if (swimmer == nullptr || swimmer->splashed.value <= 0)
+            {
+                splashed_at.erase(g);
+                continue;
+            }
+            const glm::vec3 at = r.get<Pose>(g).position;
+            stood = stood && (!splashed_at.contains(g) || glm::distance(splashed_at[g], at) < 1e-4f);
+            splashed_at.emplace(g, at);
+        }
+    }
+    CHECK(seen);
+    CHECK(stood);
+}

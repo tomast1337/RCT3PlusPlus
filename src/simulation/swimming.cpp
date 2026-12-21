@@ -659,7 +659,14 @@ namespace rct3::simulation
                 continue;
             }
             // 5. Over the water's edge: still where they stand while its motion carries them over, then where it leaves
-            // them. Seen from the sim they go the way straight, in its time.
+            // them. Seen from the sim they go the way straight, in its time. Splashed by someone, they stop a moment.
+            swimmer.splashing.value = std::max(swimmer.splashing.value - dt, 0.0f);
+            if (swimmer.splashed.value > 0)
+            {
+                swimmer.splashed.value -= dt;
+                swimmer.left.value -= dt;
+                continue;
+            }
             if (swimmer.edge != PoolEdge::None)
             {
                 const auto& k = kTuning.pools;
@@ -1029,6 +1036,29 @@ namespace rct3::simulation
             swimmer.use = PoolUse::Stand;
             swimmer.waited = { };
             swimmer.idle = kTuning.pools.rest;
+            // Now and then, treading water, they turn to someone else in the water near them and splash them, and
+            // tread water a second after.
+            if (swimmer.in_water && !swimmer.to_spa && random::chance(&dice, kTuning.pools.splash.value))
+            {
+                entt::entity nearest = entt::null;
+                f32 best = kTuning.pools.splash_reach.value;
+                for (const auto [o, other, there, about] : r.view<const Swimmer, const Pose, const Errand>().each())
+                    if (const f32 d = glm::distance(there.position, pose.position); o != g && about.kind == ErrandKind::Swimming && r.valid(about.target) && r.all_of<PoolDoor>(about.target) && r.get<PoolDoor>(about.target).pool == door->pool && other.in_water && !other.to_spa && other.edge == PoolEdge::None && other.dive == DiveStep::None && other.splashed.value <= 0 && d <= best)
+                    {
+                        nearest = o;
+                        best = d;
+                    }
+                if (nearest != entt::null)
+                {
+                    constexpr units::Seconds kAfterSplash { 1 }; ///< Treading water after splashing someone, before going on
+                    const glm::vec3 to = r.get<Pose>(nearest).position - pose.position;
+                    pose.heading.value = math::atan2(to.x, to.z);
+                    swimmer.splashing = kTuning.pools.splashing;
+                    swimmer.idle.value = kTuning.pools.splashing.value + kAfterSplash.value;
+                    r.get<Swimmer>(nearest).splashed = kTuning.pools.splashed;
+                    continue;
+                }
+            }
             // Only to what a way leads to from where they are.
             const auto here = pool_walk_at(pool, pose.position, paths.tile_size, paths.level_height);
             const auto before = here ? pool_ways(pool, *here) : std::vector<std::optional<usize>> { };

@@ -194,6 +194,8 @@ namespace rct3::simulation
         glm::vec3 edge_to { 0.0f };     ///< Where the motion leaves them
         units::Seconds edging { };      ///< Into it so far
         bool showered = false;          ///< Under one of the pool's showers this visit
+        units::Seconds splashing { };   ///< Left of splashing someone, treading water where they are
+        units::Seconds splashed { };    ///< Left of being splashed by someone, stopped where they are
     };
 
     /// A swimmer's way to their goal over the squares of their pool joined to the one they are on; not kept in saves,

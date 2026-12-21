@@ -693,22 +693,28 @@ namespace rct3::simulation::tuning
         units::Seconds lounging { 100 };    ///< On a lounger, as long as the game's swimmers lie on one
         units::Seconds shortest_spa { 30 }; ///< In a spa pool, from this long to `longest_spa`, as the game's swimmers sit in one
         units::Seconds longest_spa { 60 };
-        units::Chance first_shower { 0.5 };                       ///< Of going under a shower next, for a swimmer who has not been under one yet, at a pool with one, as the game's swimmers do
-        units::Distance deck { 0.2f };                            ///< The paving's top over the pool's surface, where saved guests walk it
-        units::Distance lanes { 1.5f };                           ///< Chosen by eye: from a square's middle to the lanes beside it; swimmers keep to one of the three lanes each way across a square, so a crowd spreads
-        units::Distance queue_gap { 0.85f };                      ///< From one swimmer in a slide's line to the one ahead, as a saved park's stand
-        f32 slide_deck = 2;                                       ///< Chosen by eye: most levels a slide's station track stands over the paving or steps beside its platform
-        units::Distance lounger_reach { 1.44f };                  ///< From a set of loungers' middle to where one lying on the last is placed, the way they face, as a saved park's are
-        f32 lounger_side = 0.55f;                                 ///< And sideways from there, as a saved park's are
-        units::Distance lounger_gap { 1.75f };                    ///< Between the loungers of a set, the way those on them face, measured by eye on the model
-        units::Distance shower_reach { 0.75f };                   ///< From a shower's pole to those under it, as a saved park's are
-        units::Seconds dive_in { 2.0f };                          ///< Diving in off the water's edge, as long as the swimwear's dive motion lasts
-        units::Seconds climb_out { 3.4f };                        ///< Climbing out over the wall, as its motion lasts
-        units::Seconds ladder { 3.0f };                           ///< Up or down a ladder, as its motion lasts
-        units::Distance dive_reach { 0.94f };                     ///< Out over the water a dive off the edge takes them, as its motion carries the body
-        f32 out_reach = 0.43f;                                    ///< On over the wall climbing out takes them, as its motion carries the body
-        f32 ladder_reach = 0.39f;                                 ///< And up a ladder
-        units::Seconds showering { 6.33f };                       ///< Under a shower: once through the shower's own animation
+        units::Chance first_shower { 0.5 };      ///< Of going under a shower next, for a swimmer who has not been under one yet, at a pool with one, as the game's swimmers do
+        units::Distance deck { 0.2f };           ///< The paving's top over the pool's surface, where saved guests walk it
+        units::Distance lanes { 1.5f };          ///< Chosen by eye: from a square's middle to the lanes beside it; swimmers keep to one of the three lanes each way across a square, so a crowd spreads
+        units::Distance queue_gap { 0.85f };     ///< From one swimmer in a slide's line to the one ahead, as a saved park's stand
+        f32 slide_deck = 2;                      ///< Chosen by eye: most levels a slide's station track stands over the paving or steps beside its platform
+        units::Distance lounger_reach { 1.44f }; ///< From a set of loungers' middle to where one lying on the last is placed, the way they face, as a saved park's are
+        f32 lounger_side = 0.55f;                ///< And sideways from there, as a saved park's are
+        units::Distance lounger_gap { 1.75f };   ///< Between the loungers of a set, the way those on them face, measured by eye on the model
+        units::Distance shower_reach { 0.75f };  ///< From a shower's pole to those under it, as a saved park's are
+        units::Seconds dive_in { 2.0f };         ///< Diving in off the water's edge, as long as the swimwear's dive motion lasts
+        units::Seconds climb_out { 3.4f };       ///< Climbing out over the wall, as its motion lasts
+        units::Seconds ladder { 3.0f };          ///< Up or down a ladder, as its motion lasts
+        units::Distance dive_reach { 0.94f };    ///< Out over the water a dive off the edge takes them, as its motion carries the body
+        f32 out_reach = 0.43f;                   ///< On over the wall climbing out takes them, as its motion carries the body
+        f32 ladder_reach = 0.39f;                ///< And up a ladder
+        units::Seconds showering { 6.33f };      ///< Under a shower: once through the shower's own animation
+        // Splashing: a swimmer treading water turns to someone else in the water near them and splashes them, who
+        // stops a moment to shield their face, about as often as the game's swimmers do.
+        units::Chance splash { 1.0 / 90 };                        ///< Of splashing someone next, of those in the water picking what to do
+        units::Distance splash_reach { 2.0f };                    ///< The farthest the one splashed may be
+        units::Seconds splashing { 1.67f };                       ///< As long as the splash motion lasts
+        units::Seconds splashed { 2.17f };                        ///< The one splashed: stopping to tread water, then shielding their face, as those motions last
         units::Seconds patience { 20 };                           ///< Chosen by eye: waiting for a place at an extra before going elsewhere
         f32 spa_water = 0.0f;                                     ///< A spa pool's water over the paving round it, in height units
         units::Tiles long_ramp { 0.75f };                         ///< A ramp climbing two or more: from its side to its foot, as its model runs

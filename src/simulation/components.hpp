@@ -404,7 +404,7 @@ namespace rct3::simulation
         units::Seconds left { };          ///< Watching: till they walk on. Sitting: till they may get up, then getting up
         entt::entity bench = entt::null;  ///< The bench they sit on, the water cannon they fire, or the view they take in
         u8 seat = 0;                      ///< Which of its seats, counting as its model numbers them
-        units::Seconds sat { };           ///< Since they sat down
+        units::Seconds sat { };           ///< Since they sat down, or firing a water cannon, since they turned it on whom they spray
         bool rising = false;              ///< Getting up, for what `left` holds
         entt::entity target = entt::null; ///< Firing a water cannon: who they spray, none while they aim about
         bool camera = false;              ///< At a view, taking the photo of the rest of their party

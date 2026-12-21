@@ -1711,7 +1711,13 @@ namespace rct3::scene
                     }
                     // Stopped at a path item: on a bench, at a view, firing a water cannon.
                     if (const auto* linger = r.try_get<simulation::Linger>(p.guest))
+                    {
                         person["lingering"] = kPathItemKinds.at(std::to_underlying(linger->at));
+                        // Firing a water cannon, who they spray, by their place in the list.
+                        if (linger->at == simulation::PathItemKind::WaterCannon && r.valid(linger->target))
+                            if (const auto sprayed = std::ranges::find(park.shown_people, linger->target, &park::ShownPerson::guest); sprayed != park.shown_people.end())
+                                person["spraying"] = sprayed - park.shown_people.begin();
+                    }
                     // Stopped round someone: an entertainer's show, or a VIP for an autograph; or walking after the VIP.
                     if (const auto* watching = r.try_get<simulation::Watching>(p.guest))
                         person["watching"] = !watching->autograph ? "show" : watching->chasing ? "chasing" : "autograph";

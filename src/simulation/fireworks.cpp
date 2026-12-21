@@ -67,7 +67,7 @@ namespace rct3::simulation
             for (const ShowShot& shot : show->shots)
                 for (const entt::entity g : near)
                 {
-                    if (!free_to_watch(g) || glm::length(across(walkers.get<Pose>(g).position, shot.at)) > kShotReach.value)
+                    if (!free_to_watch(g) || glm::distance(walkers.get<Pose>(g).position, shot.at) > kShotReach.value)
                         continue;
                     const auto* member = r.try_get<Member>(g);
                     const auto* party = member != nullptr ? r.try_get<Party>(member->party) : nullptr;
@@ -88,7 +88,7 @@ namespace rct3::simulation
         if (show != nullptr)
             for (const ShowShot& shot : show->shots)
                 for (auto [g, watcher, pose] : watchers.each())
-                    if (watcher.stage == entt::null && glm::length(across(pose.position, shot.at)) <= kShotReach.value)
+                    if (watcher.stage == entt::null && glm::distance(pose.position, shot.at) <= kShotReach.value)
                     {
                         u16& seen = watcher.seen[std::to_underlying(shot.sight)];
                         seen = static_cast<u16>(std::min<u32>(seen + 1u, 0xffffu));

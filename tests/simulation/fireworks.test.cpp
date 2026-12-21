@@ -64,6 +64,9 @@ TEST_CASE("guests far from every shot walk on")
     const entt::entity g = park.guest({ 3, 0 });
     park.run(1);
     CHECK_FALSE(watch_shots(&park, g, { { .at = { kShotReach.value * 2, 0, 0 } } }));
+    // Reach is in a straight line: a shot high overhead is out of it too.
+    const glm::vec3 at = park.world().registry.get<Pose>(g).position;
+    CHECK_FALSE(watch_shots(&park, g, { { .at = at + glm::vec3 { 0, kShotReach.value * 1.1f, 0 } } }));
 }
 
 TEST_CASE("a party stops together for a shot")

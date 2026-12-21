@@ -545,15 +545,35 @@ namespace rct3::simulation
                 const auto crowding = [&](const glm::vec3& p) { return std::find_if(line.begin(), at, [&](entt::entity o) { return glm::distance(p, r.get<Pose>(o).position) < kTuning.pools.queue_gap.value; }); };
                 if (crowding(pose.position) != at)
                 {
-                    // Away from them all; from the very spot one stands on, back from the way they face; caught between
-                    // two, to the side.
+                    // Away from them all, the nearer pushing the harder, so two farther off never push them into a
+                    // nearer one; from the very spot one stands on, back from the way they face; caught between two, to
+                    // the side. A step that would bring them nearer anyone in the line than the nearest is now (and
+                    // within half a gap) is not taken: to one side or the other instead, else they stay.
                     const glm::vec2 back = -glm::vec2 { math::sin(pose.heading.value), math::cos(pose.heading.value) };
                     glm::vec2 away { 0.0f };
+                    f32 hardest = 0;
                     for (auto o = line.begin(); o != at; ++o)
                         if (const glm::vec3 off = pose.position - r.get<Pose>(*o).position; glm::length(off) < kTuning.pools.queue_gap.value)
-                            away += glm::length(glm::vec2 { off.x, off.z }) > 1e-3f ? glm::normalize(glm::vec2 { off.x, off.z }) : back;
-                    away = glm::length(away) > 0.5f ? glm::normalize(away) : glm::vec2 { -back.y, back.x };
-                    pose.position += glm::vec3 { away.x, 0, away.y } * pace;
+                        {
+                            const f32 push = 1 - glm::length(off) / kTuning.pools.queue_gap.value;
+                            away += (glm::length(glm::vec2 { off.x, off.z }) > 1e-3f ? glm::normalize(glm::vec2 { off.x, off.z }) : back) * push;
+                            hardest = std::max(hardest, push);
+                        }
+                    away = glm::length(away) > 0.5f * hardest ? glm::normalize(away) : glm::vec2 { -back.y, back.x };
+                    const auto nearest = [&](const glm::vec3& p) {
+                        f32 least = std::numeric_limits<f32>::max();
+                        for (const entt::entity o : line)
+                            if (o != g)
+                                least = std::min(least, glm::distance(p, r.get<Pose>(o).position));
+                        return least;
+                    };
+                    const f32 now = nearest(pose.position);
+                    for (const glm::vec2 way : { away, glm::vec2 { -away.y, away.x }, glm::vec2 { away.y, -away.x } })
+                        if (const glm::vec3 next = pose.position + glm::vec3 { way.x, 0, way.y } * pace; nearest(next) > std::min(now, kTuning.pools.queue_gap.value / 2))
+                        {
+                            pose.position = next;
+                            break;
+                        }
                     continue;
                 }
                 const f32 step = std::min(pace, way_left(*route) - static_cast<f32>(at - line.begin()) * kTuning.pools.queue_gap.value);

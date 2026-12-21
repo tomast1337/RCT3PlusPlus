@@ -439,7 +439,8 @@ namespace rct3::scene::park
                         const glm::vec3 muzzle(rig.rest_world[static_cast<usize>(nozzle)][3]);
                         const glm::vec3 ahead = glm::normalize(glm::vec3(muzzle.x - pivot.x, 0, muzzle.z - pivot.z));
                         constexpr units::Pace kSpeed { 11 };      ///< Chosen by eye: the water leaves at
-                        constexpr units::TurnRate kTurn { 2.5f }; ///< Chosen by eye: the gun turns
+                        constexpr units::TurnRate kTurn { 2.5f }; ///< Chosen by eye: the gun turns at least
+                        constexpr f32 kCatchUp = 3.3f;            ///< Chosen by eye: and at most this much of the way left, a second
                         constexpr f32 kHighest = 0.8f;            ///< Chosen by eye: most the gun tips up, and down
                         constexpr f32 kLowest = -0.35f;
                         constexpr f32 kSweep = 0.6f;                   ///< Of its swing, how far it sweeps about while idle
@@ -453,9 +454,17 @@ namespace rct3::scene::park
                         {
                             // A rider where they sit in their car, everyone else where they stand.
                             const auto seat = seat_place(scene, firing->target);
-                            const glm::vec3 at = seat ? glm::vec3((*seat)[3]) : simulation::between_steps(&r.get<simulation::Pose>(firing->target), scene->sim_time / simulation::kTickSeconds).position;
+                            const glm::vec3 now = seat ? glm::vec3((*seat)[3]) : simulation::between_steps(&r.get<simulation::Pose>(firing->target), scene->sim_time / simulation::kTickSeconds).position;
+                            // Aimed where they will be when the water gets there, by how they moved since last frame.
+                            const f32 frame = scene->park_clock - scene->jets_clock;
+                            const glm::vec3 going = jet->sprayed == firing->target && frame > 0 ? (now - jet->was) / frame : glm::vec3(0);
+                            jet->sprayed = firing->target;
+                            jet->was = now;
+                            const auto aimed = [&](glm::vec3 at) { return glm::vec3(glm::inverse(boned.placed) * glm::vec4(at + glm::vec3(0, 1, 0), 1)) - muzzle; };
+                            const glm::vec3 there = aimed(now);
+                            const glm::vec3 at = now + going * std::hypot(there.x, there.z) / (kSpeed.value * std::cos(jet->pitch));
                             ground = at.y;
-                            const glm::vec3 local = glm::vec3(glm::inverse(boned.placed) * glm::vec4(at + glm::vec3(0, 1, 0), 1)) - muzzle;
+                            const glm::vec3 local = aimed(at);
                             const f32 across = std::hypot(local.x, local.z);
                             // One out of its swing, as they walk round it, is let be until the firer picks another.
                             if (const auto turn = simulation::cannon_turn(std::atan2(ahead.x, ahead.z), { local.x, local.z }, swing); turn && across > 0.5f)
@@ -471,8 +480,13 @@ namespace rct3::scene::park
                         // Let go, the gun stays as it was left.
                         if (const f32 seconds = scene->park_clock - scene->jets_clock; firing)
                         {
-                            jet->yaw += std::clamp(std::remainder(yaw - jet->yaw, 2 * std::numbers::pi_v<f32>), -kTurn.value * seconds, kTurn.value * seconds);
-                            jet->pitch += std::clamp(std::clamp(pitch, kLowest, kHighest) - jet->pitch, -kTurn.value * seconds, kTurn.value * seconds);
+                            // Far off it swings round quickly, and close it keeps up with whom it follows.
+                            const auto toward = [&](f32 left) {
+                                const f32 most = std::max(kTurn.value, kCatchUp * std::abs(left)) * seconds;
+                                return std::clamp(left, -most, most);
+                            };
+                            jet->yaw += toward(std::remainder(yaw - jet->yaw, 2 * std::numbers::pi_v<f32>));
+                            jet->pitch += toward(std::clamp(pitch, kLowest, kHighest) - jet->pitch);
                         }
                         const glm::mat4 turn = glm::translate(glm::mat4(1.0f), pivot) * glm::rotate(glm::mat4(1.0f), jet->yaw, glm::vec3(0, 1, 0)) * glm::rotate(glm::mat4(1.0f), jet->pitch, glm::cross(ahead, glm::vec3(0, 1, 0))) * glm::translate(glm::mat4(1.0f), -pivot);
                         for (usize b = 0; b < moves.size(); ++b)

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // A water cannon spraying riders as their cars go by: places cannons on paths beside the tracks of rides with
-// trains, waits for a guest at one to swing it on to someone riding out on the track, keeps a screenshot from overhead,
-// and checks in the developer windows' editor that the rider is drenched. Give it a busy park the game saved with
-// coasters or other rides with trains:
+// trains, waits for a guest at one to swing it on to someone riding out on the track, keeps a few screenshots from
+// overhead, and checks in the developer windows' editor that the rider is drenched. Give it a busy park the game saved
+// with coasters or other rides with trains. Whether a cannon swings on to a rider soon depends on the seed; with some
+// none does in the time it waits, so try another:
 //
-//   ./nob script scripts/tests/cannon_riders.ts -- --no-intro --no-audio --seed 1 --park PARK
+//   ./nob script scripts/tests/cannon_riders.ts -- --no-intro --no-audio --seed 3 --park PARK
 
 export {};
 
@@ -76,15 +77,19 @@ await park.advanceUntil(() => spraying() !== undefined, 7200, "a water cannon sp
 const { firer, rider } = must(spraying(), "a water cannon spraying a rider");
 log("firer", JSON.stringify(firer));
 log("rider", JSON.stringify(rider));
-// From overhead, over any roofs, the cannon and the rider's car both in sight, a few frames on while the cannon
-// swings towards them (it turns at most a quarter turn or so in that time, so it may not be on them yet).
+// From overhead, over any roofs, the cannon and the rider's car both in sight. The water takes a moment to get
+// there, so after the cannon has been on them a while, a few shots a few frames apart while it follows them, its jet
+// landing where their car is.
 await look_down((firer.col + rider.col) / 2, (firer.row + rider.row) / 2, rider.up + 18);
-for (let f = 0; f < 12; ++f) {
+let shots = 0;
+for (let f = 0; f < 60 && shots < 4; ++f) {
     const now = people.list()[firer.index];
     if (now.state === undefined || now.spraying !== rider.index) break;
+    if (f >= 30 && f % 8 === 6) await screenshot(`cannon_rider_${++shots}`);
     await frames(1);
 }
-await screenshot("cannon_rider");
+log("shots while on the rider", shots);
+if (shots === 0) await screenshot("cannon_rider_1");
 // Drenched at once, the moment it is on them.
 keys.press("F12");
 await until(() => editor.shown(), 60, "the editor among the developer windows");

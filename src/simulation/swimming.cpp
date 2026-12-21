@@ -1001,6 +1001,7 @@ namespace rct3::simulation
                     used |= 1u << free;
                     swimmer.place.emplace(free);
                     swimmer.use = spot.use;
+                    swimmer.showered = swimmer.showered || spot.use == PoolUse::Shower;
                     swimmer.waited = { };
                     swimmer.idle = spot.use == PoolUse::Lounge ? kTuning.pools.lounging : kTuning.pools.showering;
                     const glm::vec3 ahead { math::sin(spot.heading.value), 0, math::cos(spot.heading.value) };
@@ -1035,6 +1036,23 @@ namespace rct3::simulation
                 const auto w = here ? pool_walk_at(pool, p, paths.tile_size, paths.level_height) : std::nullopt;
                 return w && before[*w].has_value();
             };
+            // Not under a shower yet this visit, they often go to one of the pool's first.
+            if (!swimmer.showered)
+            {
+                std::vector<i32> showers;
+                for (usize i = 0; i < pool->extras.size(); ++i)
+                    if (pool->extras[i].use == PoolUse::Shower && reach(pool->extras[i].at))
+                        showers.push_back(static_cast<i32>(i));
+                if (!showers.empty() && random::chance(&dice, kTuning.pools.first_shower.value))
+                {
+                    const i32 shower = showers[random::below(&dice, showers.size())];
+                    swimmer.spot.emplace(shower);
+                    swimmer.showered = true;
+                    swimmer.goal = pool->extras[static_cast<usize>(shower)].at;
+                    swimmer.to_spa = false;
+                    continue;
+                }
+            }
             // 18. Now and then over to one of the complex's open slides, those ending in its water or running back up
             // through it to their station, where the rider gets on: along its station, at the end nearest the paving
             // or steps beside the platform, so they step from there straight on to it.

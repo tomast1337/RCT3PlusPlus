@@ -142,7 +142,10 @@ TEST_CASE("a VIP who saw what they came for and kept their patience meets the go
     auto& r = park.world().registry;
     const auto vip = the_vip(&r);
     REQUIRE(vip);
-    r.ctx().emplace<FireworkShow>(); // A display going up
+    r.ctx().emplace<FireworkShow>(); // A display going up elsewhere does not count
+    advance_vips(&park.world(), &set, 0.25f * kMonth, kTuning.vips.look.value, &messages, &vip_surroundings);
+    CHECK_FALSE(r.get<Vip>(*vip).fireworks);
+    r.emplace<FireworkWatcher>(*vip); // Stopped to watch it
     i32 asked_theme = -1;
     const VipSurroundings around { .themed = [&](glm::vec3, i32 theme, i32) {
         asked_theme = theme;
@@ -152,6 +155,7 @@ TEST_CASE("a VIP who saw what they came for and kept their patience meets the go
     CHECK(asked_theme == 4);
     CHECK(vip_opinion(&r.get<Vip>(*vip), &(*set.conditions[0].vip), 0) == doctest::Approx(1));
     r.ctx().erase<FireworkShow>(); // Over, so they may walk out
+    r.remove<FireworkWatcher>(*vip);
     advance_vips(&park.world(), &set, 1.1f * kMonth, kTuning.vips.look.value, &messages, &around);
     CHECK(r.get<Vip>(*vip).leaving);
     REQUIRE(park.run_until([&] { return r.all_of<Left>(*vip); }, 300));

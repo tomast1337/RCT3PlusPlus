@@ -345,8 +345,8 @@ namespace rct3::simulation
                     }
                 }
             }
-            // 7. A display that goes up while they are in the park counts, wherever they are.
-            if (r.ctx().contains<FireworkShow>())
+            // 7. A display counts once they have stopped to watch it; one going up elsewhere in the park does not.
+            if (const auto* watcher = r.try_get<FireworkWatcher>(guest); watcher != nullptr && watcher->stage == entt::null)
                 vip.fireworks = true;
             if ((goal.wishes & T::kThemedArea) != 0 && around->themed && r.all_of<Pose>(guest) && around->themed(r.get<Pose>(guest).position, goal.theme, tune.reach) >= goal.scenery_needed)
                 vip.themed = true;

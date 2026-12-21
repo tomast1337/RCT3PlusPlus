@@ -18,6 +18,27 @@ park.setTemperature(28);
 park.setTime(0.5);
 // Free look, so the camera can come down close to the water.
 options.set("camera_mode", 1);
+// Climbing out, a swimmer starts in the water and ends on the paving: lower while climbing than once out. One
+// climbing out from where they already stand on the paving shows on all fours there, away from the water.
+const climbs = new Map<number, number>(); // Of those seen climbing out, by index: the lowest they were
+let dryClimbs = 0;
+const watchClimbs = () => {
+    for (const p of people.list() as WalkedPerson[]) {
+        if (p.state !== "swimming") continue;
+        if (p.pool_edge === "climb out") climbs.set(p.index, Math.min(climbs.get(p.index) ?? p.up, p.up));
+        else if (climbs.has(p.index) && p.in_water === false) {
+            if ((climbs.get(p.index) ?? p.up) >= p.up) {
+                if (dryClimbs++ < 10) log("climbed out from the paving", JSON.stringify(p));
+            }
+            climbs.delete(p.index);
+        }
+    }
+};
+// From the start: a park loaded with people standing at a pool's edge.
+for (let i = 0; i < 20; ++i) {
+    await frames(30);
+    watchClimbs();
+}
 const shots: string[] = [];
 const shoot = async (name: string, at: MapPoint, from: MapPoint) => {
     camera.look(at, from);
@@ -146,6 +167,7 @@ if (water.length > 0)
     for (let frame = 0; frame < 60 * 60 * 4 && left.size > 0; frame += 30) {
         await frames(30);
         if (frame % 3600 === 0) log("swimmers", swimmers().length, "people", people.list().length);
+        watchClimbs();
         for (const [name, test] of [...left]) {
             const i = people.list().findIndex((p) => p.state !== undefined && test(p as WalkedPerson));
             if (i < 0) continue;
@@ -168,3 +190,4 @@ if (water.length > 0)
 log("not seen", [...left.keys()].join(" "));
 report("water_tour.txt", `${shots.join("\n")}\nnot seen: ${[...left.keys()].join(" ")}\n`);
 expect(shots.length > 0, "some water in the park to picture");
+expect(dryClimbs === 0, `every climb out from the water (${dryClimbs} from the paving)`);

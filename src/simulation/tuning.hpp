@@ -100,7 +100,8 @@ namespace rct3::simulation::tuning
         units::Seconds shortest_huddle { 8 };
         units::Seconds longest_huddle { 20 };
         units::Distance huddle_radius { 0.7f };  ///< Of the ring a party stands in
-        units::Distance ring_gap { 0.9f };       ///< Between neighbours standing in a ring, so a big party's ring is wider
+        units::Distance ring_radius { 0.4f };    ///< Fitted to saved parties standing in a ring (Fun Valley, Adventure Isles): the ring's size before its members
+        units::Distance ring_widening { 0.1f };  ///< Fitted the same way: how much wider each member makes the ring
         units::Seconds regroup { 3 };            ///< A party stands together once all are back, before going on
         units::Distance corner_cut { 0.8f };     ///< Chosen by eye: how far towards the inside of a turn a walker going somewhere takes the tile they turn on
         units::TurnRate turn_rate { 6.0f };      ///< Chosen by eye: fastest a walker turns to face where they go

@@ -259,7 +259,7 @@ namespace rct3::simulation::guests
         glm::vec2 ring_lane(usize place, usize of, units::Radians turn = { })
         {
             const f32 n = static_cast<f32>(std::max<usize>(of, 1));
-            const f32 radius = std::clamp(kTuning.walking.ring_gap.value * n / (2 * glm::pi<f32>()), kTuning.walking.huddle_radius.value, kLaneReach);
+            const f32 radius = std::min(kTuning.walking.ring_radius.value + kTuning.walking.ring_widening.value * n, kLaneReach);
             const f32 angle = 2 * glm::pi<f32>() * static_cast<f32>(place) / n + turn.value;
             return radius * glm::vec2(math::sin(angle), math::cos(angle));
         }

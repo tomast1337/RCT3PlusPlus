@@ -260,7 +260,7 @@ namespace rct3::simulation
                                 const glm::vec3 from = r.get<Pose>(g).position;
                                 const f32 reach = kTuning.surroundings.cannon_reach.value;
                                 // Only those in front of it: it turns so far, and never back on its firer. Riders are
-                                // where the middle of their train is, or their boat once it is out; those on other rides
+                                // where the middle of their car is, or their boat once it is out; those on other rides
                                 // are out of its reach. Swimmers riding a slide or a river move with it, so they are where
                                 // they stand.
                                 const auto* cannon = r.valid(linger->bench) ? r.try_get<PathItem>(linger->bench) : nullptr;
@@ -270,15 +270,22 @@ namespace rct3::simulation
                                         return r.get<Pose>(t).position;
                                     if (!r.valid(errand->target))
                                         return std::nullopt;
+                                    const auto* ride = r.try_get<CycleRide>(errand->target);
+                                    // Seated front to back, the ride's seats shared out evenly over each train's cars.
                                     if (const auto* fleet = r.try_get<Trains>(errand->target))
                                         for (usize k = 0; k < fleet->trains.size() && k < fleet->riders.size(); ++k)
                                             if (const Coaster& train = fleet->trains[k]; train.points.size() >= 2 && train.points.size() == train.distance.size() && std::ranges::contains(fleet->riders[k], t))
-                                                return track_point(&train, train.at - train.train_length / 2);
+                                            {
+                                                const usize cars = static_cast<usize>(std::max(train.cars, 1));
+                                                const usize per_car = std::max<usize>((ride != nullptr ? ride->capacity : 0) / cars, 1);
+                                                const usize seat = static_cast<usize>(std::ranges::find(fleet->riders[k], t) - fleet->riders[k].begin());
+                                                const f32 car = static_cast<f32>(std::min(seat / per_car, cars - 1));
+                                                return track_point(&train, train.at - (car + 0.5f) * train.train_length / static_cast<f32>(cars));
+                                            }
                                     // shortcut: a boat's riders are taken to fill its boats in turn, as many to each as
                                     // its seats share out; upgrade when each boat keeps its own riders. Boats are on the
                                     // firer's level.
                                     const auto* boats = r.try_get<Boats>(errand->target);
-                                    const auto* ride = r.try_get<CycleRide>(errand->target);
                                     if (boats == nullptr || ride == nullptr || boats->boats.empty())
                                         return std::nullopt;
                                     const auto seat = std::ranges::find(ride->riders, t);
@@ -306,10 +313,13 @@ namespace rct3::simulation
                                     std::ranges::sort(near);
                                     linger->target = near.empty() ? entt::null : near[random::below(&dice.state, near.size())];
                                 }
+                                // A rider goes by in a moment, so one hit drenches them, though seated they neither
+                                // flinch nor think of it then.
                                 if (r.valid(linger->target))
                                 {
                                     Mood& soaked = r.get<Mood>(linger->target);
-                                    soaked.wet.value = clamp01(soaked.wet.value + kTuning.surroundings.soaking.value * dt);
+                                    const auto* errand = r.try_get<Errand>(linger->target);
+                                    soaked.wet.value = errand != nullptr && errand->kind == ErrandKind::Riding ? 1.0f : clamp01(soaked.wet.value + kTuning.surroundings.soaking.value * dt);
                                 }
                             }
                             if (linger->left.value <= 0)

@@ -416,6 +416,34 @@ TEST_CASE("a water cannon's firer sprays riders where their train or boat passes
         }
 }
 
+TEST_CASE("a water cannon's firer sprays a rider where their own car is, and one hit drenches them")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 1, 0 });
+    const auto cannon = park.item(PathItemKind::WaterCannon, { 0, 0 });
+    const auto firer = park.guest({ 0, 0 });
+    const auto front = park.guest({ 1, 0 });
+    const auto rider = park.guest({ 1, 0 });
+    auto& r = park.world().registry;
+    const glm::vec3 from = r.get<Pose>(firer).position;
+    const glm::vec3 way = glm::normalize(r.get<Pose>(rider).position - from);
+    r.get<PathItem>(cannon).heading = std::atan2(way.x, way.z);
+    // Two cars of one seat each going straight away from the cannon: the back one within its reach, the front one past it.
+    const f32 reach = kTuning.surroundings.cannon_reach.value;
+    Coaster train { .distance = { 0, 4 * reach }, .height = { from.y, from.y }, .points = { from, from + way * 4.0f * reach }, .train_length = reach, .cars = 2 };
+    train.at = 1.5f * reach;
+    const entt::entity ride = r.create();
+    r.emplace<Trains>(ride, Trains { .trains = { train }, .riders = { { front, rider } } });
+    for (const entt::entity t : { front, rider })
+        r.get<Errand>(t) = { .kind = ErrandKind::Riding, .target = ride };
+    r.emplace_or_replace<Linger>(firer, Linger { .at = PathItemKind::WaterCannon, .left = units::Seconds { 20 }, .bench = cannon });
+    park.run(2);
+    REQUIRE(r.all_of<Linger>(firer));
+    CHECK(r.get<Linger>(firer).target == rider);
+    CHECK(r.get<Mood>(rider).wet.value == doctest::Approx(1));
+    CHECK(r.get<Mood>(front).wet.value == 0);
+}
+
 TEST_CASE("a water cannon's firer sprays no one behind it, but aims about in front")
 {
     Sandbox park;

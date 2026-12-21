@@ -693,6 +693,7 @@ namespace rct3::simulation::tuning
         units::Seconds lounging { 100 };    ///< On a lounger, as long as the game's swimmers lie on one
         units::Seconds shortest_spa { 30 }; ///< In a spa pool, from this long to `longest_spa`, as the game's swimmers sit in one
         units::Seconds longest_spa { 60 };
+        units::Chance first_shower { 0.5 };                       ///< Of going under a shower next, for a swimmer who has not been under one yet, at a pool with one, as the game's swimmers do
         units::Distance deck { 0.2f };                            ///< The paving's top over the pool's surface, where saved guests walk it
         units::Distance lanes { 1.5f };                           ///< Chosen by eye: from a square's middle to the lanes beside it; swimmers keep to one of the three lanes each way across a square, so a crowd spreads
         units::Distance queue_gap { 0.85f };                      ///< From one swimmer in a slide's line to the one ahead, as a saved park's stand

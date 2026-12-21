@@ -84,3 +84,29 @@ TEST_CASE("swimmers sit in a spa pool half a minute to a minute, and lie on a lo
         CHECK(stay == doctest::Approx(kTuning.pools.lounging.value).epsilon(0.01));
     CHECK(longest_sit >= kTuning.pools.shortest_spa.value);
 }
+
+TEST_CASE("swimmers at a pool with a shower go under it early in their swim, nearly all of them")
+{
+    Sandbox park;
+    const SwimPool* pool = pool_with(&park, { .shower = true });
+    REQUIRE(pool->extras.front().use == PoolUse::Shower);
+    auto& r = park.world().registry;
+    std::vector<entt::entity> guests;
+    for (i32 i = 0; i < 12; ++i)
+        guests.push_back(park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 1000 } }));
+    // Who has been under it a minute into their swim.
+    std::set<entt::entity> showered, swum;
+    for (i32 t = 0; t < static_cast<i32>(2 * kTuning.pools.stay.value); ++t)
+    {
+        park.run_seconds(1);
+        for (const entt::entity g : guests)
+            if (const auto* swimmer = r.try_get<Swimmer>(g); swimmer != nullptr && swimmer->changed && swimmer->changing.value <= 0 && swimmer->left.value < kTuning.pools.stay.value - 60)
+            {
+                swum.insert(g);
+                if (swimmer->showered)
+                    showered.insert(g);
+            }
+    }
+    REQUIRE(swum.size() >= 6);
+    CHECK(showered.size() * 10 >= swum.size() * 8);
+}

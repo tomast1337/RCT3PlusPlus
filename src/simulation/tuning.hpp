@@ -680,18 +680,19 @@ namespace rct3::simulation::tuning
         units::Seconds stay { 300 };        ///< In the pool, out of their clothes: the longest saved swimmers have left
         units::Seconds changing { 20 };     ///< In the changing room, each way
         units::Pace swim { 0.7f };          ///< Across the water
-        units::Seconds shortest_rest { 3 }; ///< Floating or standing between swims
-        units::Seconds longest_rest { 15 };
-        units::Chance poolside { 0.2 }; ///< Of going to the paved squares next rather than the water
+        units::Seconds rest { 3 };          ///< Treading water or standing where they got to before going on, as the game's swimmers do
+        units::Chance poolside { 0.2 };     ///< Of going to the paved squares next rather than the water
         // Fitted to saves: a third to a half of the swimmers in saved parks not queueing or at an extra are out on the
         // paving, mostly walking it.
-        units::Chance stay_out { 0.85 };                          ///< Of those out on the paved squares, of going on to another rather than back in
-        units::Seconds deck_rest { 3 };                           ///< Most standing between walks on the paved squares; saved swimmers out on them seldom stand
-        units::Chance extra { 0.3 };                              ///< Of going to a spa pool or an extra next, of those that go on from the water
-        units::Chance slide { 0.25 };                             ///< Chosen by eye: of going up one of the pool's slides next, when it has any
-        u8 lounger_places = 2;                                    ///< Swimmers a set of sun loungers takes at once, as the saved parks' do
-        u8 shower_places = 3;                                     ///< And a shower
-        units::Seconds lounging { 45 };                           ///< Chosen by eye: on a lounger
+        units::Chance stay_out { 0.85 };    ///< Of those out on the paved squares, of going on to another rather than back in
+        units::Seconds deck_rest { 3 };     ///< Most standing between walks on the paved squares; saved swimmers out on them seldom stand
+        units::Chance extra { 0.3 };        ///< Of going to a spa pool or an extra next, of those that go on from the water
+        units::Chance slide { 0.25 };       ///< Chosen by eye: of going up one of the pool's slides next, when it has any
+        u8 lounger_places = 2;              ///< Swimmers a set of sun loungers takes at once, as the saved parks' do
+        u8 shower_places = 3;               ///< And a shower
+        units::Seconds lounging { 100 };    ///< On a lounger, as long as the game's swimmers lie on one
+        units::Seconds shortest_spa { 30 }; ///< In a spa pool, from this long to `longest_spa`, as the game's swimmers sit in one
+        units::Seconds longest_spa { 60 };
         units::Distance deck { 0.2f };                            ///< The paving's top over the pool's surface, where saved guests walk it
         units::Distance lanes { 1.5f };                           ///< Chosen by eye: from a square's middle to the lanes beside it; swimmers keep to one of the three lanes each way across a square, so a crowd spreads
         units::Distance queue_gap { 0.85f };                      ///< From one swimmer in a slide's line to the one ahead, as a saved park's stand
@@ -706,7 +707,7 @@ namespace rct3::simulation::tuning
         units::Distance dive_reach { 0.94f };                     ///< Out over the water a dive off the edge takes them, as its motion carries the body
         f32 out_reach = 0.43f;                                    ///< On over the wall climbing out takes them, as its motion carries the body
         f32 ladder_reach = 0.39f;                                 ///< And up a ladder
-        units::Seconds showering { 6 };                           ///< Chosen by eye: under a shower
+        units::Seconds showering { 6.33f };                       ///< Under a shower: once through the shower's own animation
         units::Seconds patience { 20 };                           ///< Chosen by eye: waiting for a place at an extra before going elsewhere
         f32 spa_water = 0.0f;                                     ///< A spa pool's water over the paving round it, in height units
         units::Tiles long_ramp { 0.75f };                         ///< A ramp climbing two or more: from its side to its foot, as its model runs

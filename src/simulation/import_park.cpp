@@ -2310,7 +2310,7 @@ namespace rct3::simulation
                     continue;
                 r.get<Errand>(e) = { .kind = ErrandKind::Swimming, .target = door };
                 const units::Seconds left = saved.time_in_pool ? units::Seconds { std::max(saved.time_in_pool->value, 0.0f) } : kTuning.pools.stay;
-                r.emplace_or_replace<Swimmer>(e, Swimmer { .changed = true, .left = left, .goal = at, .in_water = std::ranges::any_of(pool->water, within) || std::ranges::any_of(pool->spa, within), .to_spa = state == save::model::PersonState::Jacuzzi });
+                r.emplace_or_replace<Swimmer>(e, Swimmer { .changed = true, .left = left, .goal = at, .in_water = std::ranges::any_of(pool->water, within) || std::ranges::any_of(pool->spa, within), .to_spa = state == save::model::PersonState::Jacuzzi, .idle = state == save::model::PersonState::Jacuzzi ? kTuning.pools.shortest_spa : units::Seconds { } });
                 auto& pose = r.get<Pose>(e);
                 pose.position = pose.was = at;
                 ++resumed;

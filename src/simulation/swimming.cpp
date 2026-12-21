@@ -103,7 +103,7 @@ namespace rct3::simulation
                     next(DiveStep::None);
                     swimmer->board.reset();
                     swimmer->goal = pose->position;
-                    swimmer->idle = kTuning.pools.shortest_rest;
+                    swimmer->idle = kTuning.pools.rest;
                     break;
             }
         }
@@ -1027,7 +1027,7 @@ namespace rct3::simulation
             swimmer.place.reset();
             swimmer.use = PoolUse::Stand;
             swimmer.waited = { };
-            swimmer.idle.value = static_cast<f32>(random::between(&dice, f64 { kTuning.pools.shortest_rest.value }, f64 { kTuning.pools.longest_rest.value }));
+            swimmer.idle = kTuning.pools.rest;
             // Only to what a way leads to from where they are.
             const auto here = pool_walk_at(pool, pose.position, paths.tile_size, paths.level_height);
             const auto before = here ? pool_ways(pool, *here) : std::vector<std::optional<usize>> { };
@@ -1149,6 +1149,8 @@ namespace rct3::simulation
                 continue;
             usize pick = spots[random::below(&dice, spots.size())];
             swimmer.to_spa = extra && pick < pool->spa.size();
+            if (swimmer.to_spa)
+                swimmer.idle.value = static_cast<f32>(random::between(&dice, f64 { kTuning.pools.shortest_spa.value }, f64 { kTuning.pools.longest_spa.value }));
             if (extra)
             {
                 swimmer.goal = spot_at(pick);

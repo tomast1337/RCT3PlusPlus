@@ -464,6 +464,17 @@ namespace rct3::simulation
             }
             return out;
         }
+
+        /// Whether a person a save left at `at` in a pool complex is in its water: over its open water, nearer the
+        /// water's surface than the paving's height. One standing on the coping or the paving over a water square is
+        /// out of it, or the sim would play them climbing out of the water from there.
+        bool saved_in_water(const SwimPool* pool, glm::vec3 at, f32 tile)
+        {
+            for (usize i = 0; i < pool->water.size(); ++i)
+                if (const glm::vec3& w = pool->water[i]; std::abs(at.x - w.x) <= tile / 2 && std::abs(at.z - w.z) <= tile / 2 && open_water(pool, i, at, tile) && at.y < w.y + kTuning.pools.deck.value / 2)
+                    return true;
+            return false;
+        }
     } // namespace
 
     std::vector<std::optional<u32>> ride_guests(const save::model::RideModel* rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find)
@@ -2090,15 +2101,13 @@ namespace rct3::simulation
             if (const auto door = walks && role == StaffRole::Inspector && p.state == save::model::PersonState::Swimming ? pool_door_at(world, position) : std::nullopt)
             {
                 const SwimPool& pool = r.get<SwimPool>(r.get<PoolDoor>(*door).pool);
-                const f32 half = world->paths.tile_size / 2;
-                const auto within = [&](const glm::vec3& w) { return std::abs(position.x - w.x) <= half && std::abs(position.z - w.z) <= half; };
                 r.emplace<Needs>(e);
                 r.emplace<Mood>(e);
                 r.emplace<Wallet>(e);
                 r.get_or_emplace<staff::Rounds>(e).seen.push_back({ .what = *door });
                 r.get<Errand>(e) = { .kind = ErrandKind::Swimming, .target = *door };
                 const units::Seconds left = saved.time_in_pool ? units::Seconds { std::max(saved.time_in_pool->value, 0.0f) } : kTuning.pools.stay;
-                r.emplace<Swimmer>(e, Swimmer { .changed = true, .left = left, .goal = position, .in_water = std::ranges::any_of(pool.water, within) });
+                r.emplace<Swimmer>(e, Swimmer { .changed = true, .left = left, .goal = position, .in_water = saved_in_water(&pool, position, world->paths.tile_size) });
                 auto& pose = r.get<Pose>(e);
                 pose.position = pose.was = position;
             }
@@ -2310,7 +2319,7 @@ namespace rct3::simulation
                     continue;
                 r.get<Errand>(e) = { .kind = ErrandKind::Swimming, .target = door };
                 const units::Seconds left = saved.time_in_pool ? units::Seconds { std::max(saved.time_in_pool->value, 0.0f) } : kTuning.pools.stay;
-                r.emplace_or_replace<Swimmer>(e, Swimmer { .changed = true, .left = left, .goal = at, .in_water = std::ranges::any_of(pool->water, within) || std::ranges::any_of(pool->spa, within), .to_spa = state == save::model::PersonState::Jacuzzi, .idle = state == save::model::PersonState::Jacuzzi ? kTuning.pools.shortest_spa : units::Seconds { } });
+                r.emplace_or_replace<Swimmer>(e, Swimmer { .changed = true, .left = left, .goal = at, .in_water = saved_in_water(pool, at, world->paths.tile_size) || std::ranges::any_of(pool->spa, within), .to_spa = state == save::model::PersonState::Jacuzzi, .idle = state == save::model::PersonState::Jacuzzi ? kTuning.pools.shortest_spa : units::Seconds { } });
                 auto& pose = r.get<Pose>(e);
                 pose.position = pose.was = at;
                 ++resumed;

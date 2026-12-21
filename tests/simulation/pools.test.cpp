@@ -15,6 +15,7 @@
 #include <doctest/doctest.h>
 #include <limits>
 #include <map>
+#include <optional>
 #include <set>
 
 using namespace rct3;
@@ -544,6 +545,37 @@ TEST_CASE("guests a park saved swimming go on swimming in their pool for the tim
     // out over its far wall, it may be).
     REQUIRE(park.run_until([&] { return r.get<Errand>(guests[0]).kind != ErrandKind::Swimming; }, 30 + kTuning.pools.changing.value + 60));
     CHECK(park.world().paths.nearest(r.get<Pose>(guests[0]).position) == r.get<Attraction>(room).entrance);
+}
+
+TEST_CASE("a guest a park saved on the coping over a water square stands there out of the water, not climbing out of it")
+{
+    Sandbox park;
+    pool_by_path(&park);
+    auto& r = park.world().registry;
+    const SwimPool& pool = r.get<SwimPool>(r.get<PoolDoor>(room_of(&r)).pool);
+    const f32 tile = park.world().paths.tile_size;
+    // On a water square by the pool's wall, at its edge: on the coping, at the paving's height.
+    std::optional<glm::vec3> coping;
+    for (usize i = 0; i < pool.water.size() && !coping; ++i)
+        for (const glm::vec2 side : { glm::vec2 { 1, 0 }, glm::vec2 { -1, 0 }, glm::vec2 { 0, 1 }, glm::vec2 { 0, -1 } })
+            if (const glm::vec3 at = pool.water[i] + glm::vec3 { side.x, 0, side.y } * (tile / 2 - 0.05f) + glm::vec3 { 0, kTuning.pools.deck.value, 0 }; !coping && !open_water(&pool, i, at, tile))
+                coping = at;
+    REQUIRE(coping);
+    const std::array guests { park.guest({ 0, 0 }, { }) };
+    save::model::PeopleModel people;
+    people.guests.resize(1);
+    people.guests[0].person = { .position = { coping->x, coping->y, coping->z }, .state = save::model::PersonState::Swimming };
+    people.guests[0].time_in_pool = units::Seconds { 30 };
+    REQUIRE(resume_saved_swimmers(&park.world(), &people, guests) == 1);
+    CHECK_FALSE(r.get<Swimmer>(guests[0]).in_water);
+    bool climbed = false;
+    park.run_until(
+        [&] {
+            climbed = climbed || r.get<Swimmer>(guests[0]).edge == PoolEdge::ClimbOut;
+            return climbed;
+        },
+        10);
+    CHECK_FALSE(climbed);
 }
 
 TEST_CASE("a guest wears their swimwear from changing into it at the room till changing back, their clothes everywhere else")

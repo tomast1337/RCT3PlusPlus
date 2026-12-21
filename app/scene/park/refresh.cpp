@@ -451,7 +451,9 @@ namespace rct3::scene::park
                         f32 ground = boned.placed[3].y;
                         if (firing && r.valid(firing->target) && r.all_of<simulation::Pose>(firing->target))
                         {
-                            const glm::vec3 at = simulation::between_steps(&r.get<simulation::Pose>(firing->target), scene->sim_time / simulation::kTickSeconds).position;
+                            // A rider where they sit in their car, everyone else where they stand.
+                            const auto seat = seat_place(scene, firing->target);
+                            const glm::vec3 at = seat ? glm::vec3((*seat)[3]) : simulation::between_steps(&r.get<simulation::Pose>(firing->target), scene->sim_time / simulation::kTickSeconds).position;
                             ground = at.y;
                             const glm::vec3 local = glm::vec3(glm::inverse(boned.placed) * glm::vec4(at + glm::vec3(0, 1, 0), 1)) - muzzle;
                             const f32 across = std::hypot(local.x, local.z);

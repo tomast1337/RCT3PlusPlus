@@ -1228,6 +1228,8 @@ type PersonOnPaths = {
     glancing?: true;
     /** Stopped at a path item. */
     lingering?: PathItemKind;
+    /** Firing a water cannon: the person they spray, while they have someone in reach. */
+    spraying?: PersonIndex;
     /** In a pool complex, or held or falling out of one. */
     swimwear?: true;
     /** A swimmer: in the pool's water, not on the paving and coping round it. */

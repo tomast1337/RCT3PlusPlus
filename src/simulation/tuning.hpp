@@ -805,7 +805,8 @@ namespace rct3::simulation::tuning
         units::Seconds firing { 30 };           ///< Chosen by eye: a guest fires one for
         units::Distance cannon_reach { 14 };    ///< Chosen by eye: how far off a cannon's firer picks someone to spray
         units::Radians cannon_swing { 1.75f };  ///< Chosen by eye: a cannon turns to either side of where it points at rest, a little past square to reach along its path
-        units::Chance retarget { 0.25 };        ///< Chosen by eye: a second, of the firer swinging on to someone else
+        units::Seconds cannon_hold { 1 };       ///< Chosen by eye: the firer keeps on whom they spray at least, while they stay in reach
+        units::Chance retarget { 0.25 };        ///< Chosen by eye: a second after that, of the firer swinging on to someone else
         units::Share soaking { 0.3f };          ///< Chosen by eye: wetness a second for someone the cannon sprays
         units::Share view_cheer { 0.05f };      ///< Chosen by eye: happiness from a fine view
         i32 earshot = 2;                        ///< Chosen by eye: tiles from a loudspeaker within which guests hear it

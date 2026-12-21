@@ -253,8 +253,8 @@ namespace rct3::simulation
                         {
                             if (linger->at != PathItemKind::PassportPost)
                                 mood.happiness.value = clamp01(mood.happiness.value + kTuning.facilities.sight_cheer.value * dt);
-                            // Firing a water cannon: now and then they swing it on to another guest in reach, who
-                            // gets soaked while it is on them.
+                            // Firing a water cannon: they keep it on one guest a while, then now and then swing it on to
+                            // another in reach, who gets soaked while it is on them.
                             if (linger->at == PathItemKind::WaterCannon && r.all_of<Pose>(g))
                             {
                                 const glm::vec3 from = r.get<Pose>(g).position;
@@ -304,8 +304,10 @@ namespace rct3::simulation
                                     const glm::vec3 to = *spot - from;
                                     return glm::length(to) <= reach && cannon_turn(cannon->heading, { to.x, to.z }, kTuning.surroundings.cannon_swing.value).has_value();
                                 };
-                                if (!in_reach(linger->target) || random::chance(&dice.state, kTuning.surroundings.retarget.value * dt))
+                                linger->sat.value += dt;
+                                if (!in_reach(linger->target) || (linger->sat.value >= kTuning.surroundings.cannon_hold.value && random::chance(&dice.state, kTuning.surroundings.retarget.value * dt)))
                                 {
+                                    linger->sat = { };
                                     std::vector<entt::entity> near;
                                     for (const entt::entity t : r.view<const Pose, const Visitor>())
                                         if (in_reach(t))

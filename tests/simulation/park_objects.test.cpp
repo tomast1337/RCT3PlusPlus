@@ -444,6 +444,37 @@ TEST_CASE("a water cannon's firer sprays a rider where their own car is, and one
     CHECK(r.get<Mood>(front).wet.value == 0);
 }
 
+TEST_CASE("a water cannon's firer keeps on whom they spray a while before swinging on to another")
+{
+    bool swung = false;
+    for (u64 seed = 1; seed <= 20; ++seed)
+    {
+        Sandbox park(rct3::random::Seed { seed });
+        park.path({ 0, 0 }, { 1, 0 });
+        const auto cannon = park.item(PathItemKind::WaterCannon, { 0, 0 });
+        const auto firer = park.guest({ 0, 0 });
+        const auto one = park.guest({ 1, 0 });
+        park.guest({ 1, 0 });
+        auto& r = park.world().registry;
+        const glm::vec3 way = r.get<Pose>(one).position - r.get<Pose>(firer).position;
+        r.get<PathItem>(cannon).heading = std::atan2(way.x, way.z);
+        r.emplace_or_replace<Linger>(firer, Linger { .at = PathItemKind::WaterCannon, .left = units::Seconds { 30 }, .bench = cannon });
+        park.run(1);
+        const entt::entity first = r.get<Linger>(firer).target;
+        REQUIRE(first != entt::entity { entt::null });
+        // Neither walks off: both stand in reach the whole time.
+        const auto held = static_cast<u32>((kTuning.surroundings.cannon_hold.value - 0.1f) / kTickSeconds);
+        for (u32 t = 0; t < held; ++t)
+        {
+            park.run(1);
+            CHECK(r.get<Linger>(firer).target == first);
+        }
+        park.run_seconds(10);
+        swung = swung || (r.all_of<Linger>(firer) && r.get<Linger>(firer).target != first);
+    }
+    CHECK(swung);
+}
+
 TEST_CASE("a water cannon's firer sprays no one behind it, but aims about in front")
 {
     Sandbox park;

@@ -587,11 +587,12 @@ namespace rct3::simulation::actions
         for (const rct3::park::BuildItem& i : world->build_items)
             if (i.kind == rct3::park::BuildKind::Animal && (i.age == AnimalAge::AdultMale || i.age == AnimalAge::AdultFemale))
                 kinds.push_back(&i);
-        // 2. Where they may turn up: the park's own land outside every enclosure.
+        // 2. Where they may turn up: the park's own open land, where an enclosure could go, outside every enclosure.
+        const std::vector<bool> kept = enclosure_kept_tiles(world, { });
         std::vector<save::model::Tile> loose_on;
         for (i32 row = 0; row < world->grid.height; ++row)
             for (i32 col = 0; col < world->grid.width; ++col)
-                if (rct3::park::owned_outright(&world->grid.at(col, row)) && !world->enclosures.at(col, row))
+                if (!kept[static_cast<usize>(row * world->grid.width + col)] && !world->enclosures.at(col, row))
                     loose_on.push_back({ .col = col, .row = row });
         // 3. Each goal of the challenge on escaped animals not yet started lets its count of them out, once.
         for (save::model::Condition& g : world->model.objectives.conditions)

@@ -388,14 +388,16 @@ TEST_CASE("an enclosure's fence is set to be looked over at another interval, an
     CHECK(check(&p.world, CallFenceMechanic { .enclosure = -1 }).error() == Refusal::Missing);
 }
 
-TEST_CASE("taking on a challenge to catch escaped animals lets its animals loose outside the enclosures, once")
+TEST_CASE("taking on a challenge to catch escaped animals lets its animals loose on open land outside the enclosures, once")
 {
     Park p;
-    // The first three columns are one enclosure; the last is not the park's.
+    // The first three columns are one enclosure, the next is path; the last is not the park's.
     p.enclosures = { .cols = 6, .rows = 3, .tiles = std::vector<std::optional<i32>>(18), .fences = { "Wire" } };
     for (usize i = 0; i < p.enclosures.tiles.size(); ++i)
         if (i % 6 < 3)
             p.enclosures.tiles[i] = 0;
+    for (u8 row = 0; row < 3; ++row)
+        p.paths.push_back({ .col = 3, .row = row });
     p.model.objectives.conditions = {
         { .kind = save::model::ConditionKind::EscapedAnimals, .value = 3, .animals = save::model::AnimalTarget { }, .challenge = 7 },
         { .kind = save::model::ConditionKind::EscapedAnimals, .value = 5, .animals = save::model::AnimalTarget { }, .challenge = 8 },
@@ -414,7 +416,7 @@ TEST_CASE("taking on a challenge to catch escaped animals lets its animals loose
         CHECK(a.job == simulation::AnimalJob::Idle);
         CHECK(p.sim.registry.all_of<simulation::AnimalCare>(e));
         const f32 x = animals.get<const simulation::Pose>(e).position.x;
-        CHECK(x > 12); // Past the enclosure's three columns of 4
+        CHECK(x > 16); // Past the enclosure's three columns of 4 and the path
         CHECK(x < 20); // Short of the column the park does not own
     }
     CHECK(p.model.objectives.conditions[0].animals->started);

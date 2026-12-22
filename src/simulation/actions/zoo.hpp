@@ -7,6 +7,7 @@
 // its troughs with it (scenery.hpp's PlaceScenery).
 #pragma once
 
+#include "core/function_ref.hpp"
 #include "ovl/animal/species.hpp"
 #include "save/model/world.hpp"
 #include "simulation/actions/world.hpp"
@@ -186,5 +187,11 @@ namespace rct3::simulation::actions
     void apply(World* world, SetFenceInspection action);
     [[nodiscard]] Outcome check(const World* world, CallFenceMechanic action);
     void apply(World* world, CallFenceMechanic action);
+
+    /// Taking on a challenge to catch escaped animals lets its animals loose: as many as its goal counts, each a
+    /// grown animal of a species picked at random from those listed, out on the park's own land outside every
+    /// enclosure, named one of `names` gives for its kind at random (its symbol when none). A goal lets them out
+    /// once, so a park saved and loaded again does not let out more.
+    void let_loose(World* world, i32 challenge, std::function_ref<std::vector<std::string>(const rct3::park::BuildItem* kind)> names);
 
 } // namespace rct3::simulation::actions

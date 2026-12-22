@@ -295,6 +295,13 @@ namespace rct3::save::model
             constexpr std::string_view kStatOrient = "Orient";
             constexpr std::string_view kStatPiece = "TrackPiece";
             constexpr std::string_view kFrontWheel = "FrontWheelDistance";
+            constexpr std::string_view kOffTrackPosition = "OffTrackPosition";
+            constexpr std::string_view kOffTrackOrient = "OffTrackOrient";
+            constexpr std::string_view kOffTrackMarks = "OffTrackWayPoint";
+            constexpr std::string_view kMarksNext = "word1";
+            constexpr std::string_view kMarksPoints = "points";
+            constexpr std::string_view kOffTrackOnMark = "OffTrackWayPointTime";
+            constexpr std::string_view kOffTrackBackOn = "OffTrackDestinationBackOnTrack";
             constexpr std::string_view kRearWheel = "RearWheelDistance";
 
             // Stalls
@@ -1174,6 +1181,24 @@ namespace rct3::save::model
                         .symbol = tf[id::kTrainSymbol].text(),
                         .overlay_path = tf[id::kTrainOverlay].text(),
                     };
+                    // Out on the water, its sailing; in any other state those fields hold leftovers.
+                    if (t.state == TrainState::Roaming || t.state == TrainState::Returning)
+                    {
+                        const auto vec3 = [](View v) {
+                            std::array<f32, 3> out { };
+                            if (const auto f = v.floats(); f.size() == 3)
+                                for (usize i = 0; i < 3; ++i)
+                                    out[i] = (std::isfinite(f[i]) && std::fabs(f[i]) <= kFloatLimit) ? f[i] : 0.0f;
+                            return out;
+                        };
+                        Train::OffTrack off { .position = vec3(tf[id::kOffTrackPosition]), .turn = vec3(tf[id::kOffTrackOrient]), .on_mark = { std::max(tf[id::kOffTrackOnMark].number(), 0.0f) }, .back_on = vec3(tf[id::kOffTrackBackOn]) };
+                        // The marks it has passed stay listed before the next; none next (65535) when it has none.
+                        const View marks = tf[id::kOffTrackMarks];
+                        const auto points = marks[id::kMarksPoints].items();
+                        for (usize k = static_cast<usize>(marks[id::kMarksNext].read_i32(0xffff)); k < points.size(); ++k)
+                            off.marks.push_back(vec3(View(points[k])));
+                        t.off_track = std::move(off);
+                    }
                     if (t.ride != ride->base.id)
                         ++model_.diagnostics.train_back_link_mismatch;
                     if (t.index != at)

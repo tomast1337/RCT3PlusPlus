@@ -289,3 +289,49 @@ TEST_CASE("a boat ride given boats again has them all back at its dock, as many 
     CHECK(boats.handling.turn_most == 3);
     CHECK(r.ctx().get<simulation::WaterTiles>().at(2, 0));
 }
+
+TEST_CASE("a boat ride loaded with boats out on the water sails them on from where the park kept them, under way till they are back")
+{
+    simulation::SimWorld world;
+    auto& r = world.registry;
+    const entt::entity ride = r.create();
+    r.emplace<simulation::CycleRide>(ride, simulation::CycleRide { .capacity = 12, .run = { 75 } });
+    save::model::RideModel rides;
+    using save::model::TrainState;
+    // One roaming 30 s out, heading -x (turned a quarter round from +z), one making for the dock, one at the dock.
+    const save::model::Train roaming { .state = TrainState::Roaming, .state_time = { 30 }, .speed = { 1.5f }, .off_track = save::model::Train::OffTrack { .position = { 18, 5, 14 }, .turn = { 0, -glm::half_pi<f32>(), 0 }, .marks = { { 14, 5, 14 }, { 10, 5, 14 } }, .on_mark = { 2 } } };
+    const save::model::Train returning { .state = TrainState::Returning, .state_time = { 3 }, .speed = { 1 }, .off_track = save::model::Train::OffTrack { .position = { 10, 5, 18 }, .marks = { { 6, 5, 18 } }, .back_on = { 4, 5, 2 } } };
+    rides.rides.push_back({ .mode = save::model::OperatingMode::Boat, .trains = { roaming, returning, save::model::Train { .state = TrainState::Waiting } } });
+    const park::track::TrackCourse course { .points = { { 4, 5, 2 }, { 8, 5, 2 } }, .distance = { 0, 4 }, .kinds = { park::track::CourseKind::Station, park::track::CourseKind::Station } };
+    const save::model::TerrainGrid grid { .width = 6, .height = 6, .tile_size_x = 4, .tile_size_z = 4 };
+    save::model::WaterBody body { .level = 5 };
+    for (u8 row = 0; row < 6; ++row)
+        for (u8 col = 0; col < 6; ++col)
+            body.tris.insert(body.tris.end(), { { col, row, 0, 0b111 }, { col, row, 1, 0b111 } });
+    const std::optional<park::track::TrackCourse> courses[] { course };
+    simulation::import_boats(&world, &rides, std::span(&ride, 1), courses, &grid, std::span(&body, 1));
+    const auto& boats = r.get<simulation::Boats>(ride);
+    REQUIRE(boats.boats.size() == 3);
+    const auto& out = boats.boats[0];
+    CHECK(out.state == simulation::Sailing::Out);
+    CHECK(out.at == glm::vec2 { 18, 14 });
+    CHECK(out.heading.x == doctest::Approx(-1));
+    CHECK(out.heading.y == doctest::Approx(0).epsilon(1e-5));
+    CHECK(out.marks == std::vector<glm::vec2> { { 14, 14 }, { 10, 14 } });
+    CHECK(out.out.value == doctest::Approx(30));
+    CHECK(out.speed.value == doctest::Approx(1.5f));
+    CHECK(out.calls == std::vector<glm::vec2> { boats.dock.enter }); // Home to its dock once its time out is up
+    const auto& home = boats.boats[1];
+    CHECK(home.state == simulation::Sailing::Home);
+    CHECK(home.calls == std::vector<glm::vec2> { boats.dock.enter });
+    CHECK(boats.boats[2].state == simulation::Sailing::Docked);
+    // Under way, the boats at the dock counted as gone.
+    const auto& cycle = r.get<simulation::CycleRide>(ride);
+    CHECK(cycle.phase == simulation::RidePhase::Running);
+    CHECK(cycle.in_phase.value == doctest::Approx(30));
+    CHECK(boats.launched == 3);
+
+    // Given boats again, as when its trains change, they are all back at the dock.
+    simulation::import_boats(&world, &rides, std::span(&ride, 1), courses, &grid, std::span(&body, 1));
+    CHECK(std::ranges::all_of(r.get<simulation::Boats>(ride).boats, [&](const simulation::Boat& b) { return b.state == simulation::Sailing::Docked; }));
+}

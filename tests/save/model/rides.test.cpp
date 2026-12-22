@@ -954,3 +954,39 @@ TEST_CASE("a show ride's show loads its known tricks and the order they are put 
     CHECK(got.tricks[2].seconds == 0); // Never negative
     CHECK(got.order == std::vector<u32> { 2, 1, 2 });
 }
+
+TEST_CASE("a boat out on open water keeps where it is, its turn, the marks it has still to pass and where it comes back on; one at its dock none")
+{
+    auto objs = basic_track(kStale, kStale);
+    objs[0].refs("Trains", { 50, 51 });
+    const auto boat = [](u64 id, i32 which, i32 state) {
+        Obj t { "RideTrainInstance", id, { } };
+        t.r("TrackedRideInstance", kRide).i("WhichTrain", which).i("State", state).f("OffTrackWayPointTime", 1.5f);
+        t.raw("OffTrackPosition", Bytes().put_f32(-26).put_f32(-2).put_f32(-78.5f)).raw("OffTrackOrient", Bytes().put_f32(0).put_f32(3.1f).put_f32(0));
+        t.raw("OffTrackDestinationBackOnTrack", Bytes().put_f32(-30).put_f32(-2).put_f32(-69));
+        // Three marks, the first passed already.
+        Bytes marks;
+        marks.put_u16(3).put_u16(1).put_u16(2).put_u16(0xffff);
+        for (const f32 z : { -38.0f, -42.0f, -46.0f })
+            marks.put_f32(-30).put_f32(-2).put_f32(z);
+        t.raw("OffTrackWayPoint", Bytes().blob(&marks));
+        return t;
+    };
+    objs.push_back(boat(50, 0, 47));
+    objs.push_back(boat(51, 1, 22));
+    auto schema = ride_schema();
+    for (const Attr& a : { vec3("OffTrackPosition"), Attr { "OffTrackOrient", "orientation", 12, { } }, Attr { "OffTrackWayPoint", "waypointlist", 0, { } }, attr_f32("OffTrackWayPointTime"), vec3("OffTrackDestinationBackOnTrack") })
+        schema.classes["RideTrainInstance"].push_back(a);
+    const auto w = build(&schema, objs);
+    const auto& trains = w->model.rides[0].trains;
+    REQUIRE(trains.size() == 2);
+    REQUIRE(trains[0].off_track);
+    const auto& off = *trains[0].off_track;
+    CHECK(off.position == std::array { -26.0f, -2.0f, -78.5f });
+    CHECK(off.turn == std::array { 0.0f, 3.1f, 0.0f });
+    REQUIRE(off.marks.size() == 2);
+    CHECK(off.marks[0] == std::array { -30.0f, -2.0f, -42.0f });
+    CHECK(off.on_mark.value == doctest::Approx(1.5f));
+    CHECK(off.back_on == std::array { -30.0f, -2.0f, -69.0f });
+    CHECK_FALSE(trains[1].off_track); // Arriving at its dock: the fields are leftovers
+}

@@ -189,3 +189,38 @@ TEST_CASE("a guest let go on open ground runs from the animal that frightened th
     // Frightened no more, they go back to the paths.
     CHECK(park.run_until([&] { return !r.all_of<Dropped>(guest); }, 120));
 }
+
+TEST_CASE("a guest let go beside an escaped lion outruns it as it walks their way")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 8, 0 });
+    const auto guest = park.guest({ 0, 0 });
+    auto& r = park.world().registry;
+    park.run(2);
+    REQUIRE(pick_up(&park.world(), guest));
+    const glm::vec3 ground = park.world().paths.centre(*park.world().paths.nearest({ 0, 0, 0 })) + glm::vec3 { 0, 0, 12 };
+    r.get<Pose>(guest).position = ground;
+    REQUIRE(let_go(&park.world(), guest, ground));
+    // Two tiles off, strolling straight at the guest and on past them.
+    const Animal lion { .species = "Lion", .adult = true, .male = true, .escaped = true };
+    const entt::entity animal = add_animal(&park.world(), &lion, ground - glm::vec3 { 0, 0, 8 });
+    r.get<Animal>(animal).job = AnimalJob::Strolling; // Out of its crate
+    r.get<Animal>(animal).goal = ground + glm::vec3 { 0, 0, 40 };
+    r.emplace<Danger>(animal, Danger { .by_age = { 3, 3, 3, 3 } });
+    const AnimalGround open { .height = [](glm::vec2) { return 0.0f; }, .enclosure = [](glm::vec2) { return std::optional<i32> { }; } };
+    park::ParkMessages messages;
+    const auto apart = [&] {
+        const glm::vec3 a = r.get<Pose>(guest).position;
+        const glm::vec3 b = r.get<Pose>(animal).position;
+        return glm::distance(glm::vec2 { a.x, a.z }, glm::vec2 { b.x, b.z });
+    };
+    const f32 near = apart();
+    // Running at more than twice their walk, they gain on its walk by over a tile within four seconds.
+    for (i32 tick = 0; tick < 16; ++tick)
+    {
+        step_animals(&park.world(), &open, { kTickSeconds }, &messages);
+        park.run(1);
+    }
+    CHECK(r.get<Animal>(animal).job == AnimalJob::Strolling);
+    CHECK(apart() > near + 4);
+}

@@ -375,6 +375,10 @@ namespace rct3::save::model
         Waiting = 1,   ///< Standing still at its station, for minutes at a time (112 trains, 24 saves)
         Running = 13,  ///< Moving round its track away from the stations (294 trains, 25 saves)
         Arriving = 22, ///< Slowing to a stop on a station platform (140 trains, 18 saves)
+        /// A boat out on open water off its dock's end, sailing from mark to mark (2 boats, 2 saves)
+        Roaming = 46,
+        /// A boat out on open water making for a dock, its marks leading there (4 boats, 3 saves)
+        Returning = 47,
         /// Held out of sight with its cars on no piece (69 trains, 5 saves), a pool slide's in every save checked:
         /// the boats or riders the slide has waiting, and those gone off its end, till the station is clear
         Parked = 68,
@@ -460,6 +464,17 @@ namespace rct3::save::model
         std::string symbol { }; ///< Train design asset symbol
         std::string overlay_path { };
         std::vector<Car> cars { }; ///< Front to back
+        /// Of a boat out on open water (Roaming or Returning), where it is and the way it sails.
+        struct OffTrack
+        {
+            std::array<f32, 3> position { }; ///< World position in metres
+            /// Its turn from the way its model faces (+z): the axis, as long as the angle in radians
+            std::array<f32, 3> turn { };
+            std::vector<std::array<f32, 3>> marks { }; ///< The marks it still sails for, nearest first
+            units::Seconds on_mark { };                ///< Spent making for the nearest
+            std::array<f32, 3> back_on { };            ///< Where it comes back onto a station's track
+        };
+        std::optional<OffTrack> off_track { };
     };
 
     // ---------------------------------------------------------------------------------------------------------

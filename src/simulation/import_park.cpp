@@ -1882,9 +1882,50 @@ namespace rct3::simulation
             boats.boats.resize(ride.trains.size());
             for (Boat& boat : boats.boats)
                 boat.at = boats.dock.enter;
-            // A ride given boats again keeps how its boats handle.
+            // A ride given boats again keeps how its boats handle, all back at the dock.
             if (const auto* had = r.try_get<Boats>(added[i]))
                 boats.handling = had->handling;
+            // Loaded, those the park kept out on the water sail on from where it kept them, the way they were going,
+            // for the marks they had still to pass. The ride is then under way: its boats at the dock have had their
+            // turn, and its riders get off once those out are back.
+            else if (auto* cycle = r.try_get<CycleRide>(added[i]))
+            {
+                f32 longest = 0;
+                for (usize t = 0; t < ride.trains.size(); ++t)
+                {
+                    const auto& off = ride.trains[t].off_track;
+                    if (!off)
+                        continue;
+                    Boat& boat = boats.boats[t];
+                    const bool roaming = ride.trains[t].state == save::model::TrainState::Roaming && boats.roams;
+                    boat.at = { off->position[0], off->position[2] };
+                    const glm::vec3 turn { off->turn[0], off->turn[1], off->turn[2] };
+                    const f32 angle = glm::length(turn);
+                    const glm::vec3 way = angle > 1e-6f ? glm::vec3(glm::rotate(glm::mat4(1.0f), angle, turn / angle) * glm::vec4(0, 0, 1, 0)) : glm::vec3(0, 0, 1);
+                    boat.heading = glm::length(glm::vec2(way.x, way.z)) > 0 ? glm::normalize(glm::vec2(way.x, way.z)) : glm::vec2 { 0, 1 };
+                    boat.speed = ride.trains[t].speed;
+                    boat.state = roaming ? Sailing::Out : Sailing::Home;
+                    for (const auto& mark : off->marks)
+                        boat.marks.emplace_back(mark[0], mark[2]);
+                    boat.on_mark = off->on_mark;
+                    boat.out = roaming ? ride.trains[t].state_time : units::Seconds { };
+                    // Home in the end, to its own dock; one making for a dock goes on from the one its way back ends at.
+                    std::vector<glm::vec2> calls = boats.roams ? std::vector<glm::vec2> { } : boats.calls;
+                    calls.push_back(boats.dock.enter);
+                    const glm::vec2 back_on { off->back_on[0], off->back_on[2] };
+                    const auto nearest = std::ranges::min_element(calls, { }, [&](glm::vec2 c) { return glm::distance(c, back_on); });
+                    boat.calls.assign(roaming ? calls.end() - 1 : nearest, calls.end());
+                    boat.was = boat.at;
+                    boat.was_heading = boat.heading;
+                    longest = std::max(longest, boat.out.value);
+                }
+                if (std::ranges::any_of(boats.boats, [](const Boat& b) { return b.state != Sailing::Docked; }))
+                {
+                    cycle->phase = RidePhase::Running;
+                    cycle->in_phase = { std::min(longest, cycle->run.value) };
+                    boats.launched = boats.boats.size();
+                }
+            }
             r.emplace_or_replace<Boats>(added[i], std::move(boats));
         }
         if (any)

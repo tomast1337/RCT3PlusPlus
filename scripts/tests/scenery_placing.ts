@@ -4,6 +4,7 @@
 // - a wall goes on the edge of its tile nearest the pointer, whichever way the player turned it, its price over
 //   its ghost;
 // - one pointed at where a wall already stands is refused, and with Shift it climbs onto the wall's top;
+// - with Ctrl held the next item goes at the height of the one placed last, or of the one Ctrl went down over;
 // - trees planted in a park with none grow woods beyond the map's edge too.
 //
 //   ./nob script scripts/tests/scenery_placing.ts -- --no-audio
@@ -92,6 +93,40 @@ for (let i = 0; i < 3; ++i) {
     expect(tree.placing.problem === "none", `tree ${i} placeable, not ${tree.placing.problem}`);
     await pointer.click(tree.x, tree.y);
 }
+// With Ctrl held the next one goes at the height of the one placed last: here one raised with Shift.
+const lifting = await hover(col + 0.5, row - 8.5);
+pointer.shift(true);
+await frames(2);
+pointer.move(lifting.x, lifting.y - 0.05);
+await frames(3);
+const lifted = build.placing()!.site!.height;
+expect(lifted > lifting.placing.site!.height, "a tree raised with Shift");
+await pointer.click(lifting.x, lifting.y - 0.05);
+pointer.shift(false);
+await frames(2);
+pointer.control(true);
+const held = await hover(col + 2.5, row - 2.5);
+log("with Ctrl", held.placing.site?.height, "after one placed at", lifted);
+expect(
+    held.placing.site?.height === lifted,
+    `with Ctrl at the raised tree's height ${lifted}, not ${held.placing.site?.height}`,
+);
+await screenshot("ctrl_held");
+pointer.control(false);
+await frames(2);
+// Ctrl going down over a tree on the ground takes that tree's height instead.
+const on_tree = await hover(col + 0.5, row - 2.5);
+pointer.move(on_tree.x, on_tree.y - 0.03);
+await frames(3);
+pointer.control(true);
+await frames(2);
+expect(build.placing()?.held === 0, `the ground tree's height held, not ${build.placing()?.held}`);
+const taken = await hover(col + 2.5, row - 2.5);
+expect(
+    taken.placing.site?.height === on_tree.placing.site?.height,
+    `with Ctrl at the ground tree's height ${on_tree.placing.site?.height}, not ${taken.placing.site?.height}`,
+);
+pointer.control(false);
 build.stop();
 camera.look(edge, { col: size.width / 2, row: 30, up: 40 });
 await frames(10);

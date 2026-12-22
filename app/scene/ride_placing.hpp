@@ -16,7 +16,8 @@
 // there deletes what is under the pointer, as the delete menu's tool does, and leaves the tool out): centred
 // on the tile pointed at, in the quarter of it pointed at for quarter-tile items, on the ground or on top of
 // the thing pointed at, which is how roofs go onto walls. While Shift is held the item stays on its tile and
-// rises and sinks with the pointer. Its price floats over its ghost. An item may not take room another solid item or a path fills,
+// rises and sinks with the pointer; while Ctrl is held it goes at the height of the item placed last, or of the
+// item the pointer was on when Ctrl went down. Its price floats over its ghost. An item may not take room another solid item or a path fills,
 // nor stand on land the park does not own; in a sandbox it may stand anywhere on the map and through rides, track
 // and paths, though not through other scenery (park/scenery_fit.hpp). A drag from where the button went down
 // places a run of the item, along its edge for a wall and over the area for others; and while the panel's scatter
@@ -106,6 +107,10 @@ namespace rct3::scene
             i32 height = 0;
         };
         std::optional<Lift> lift;
+        /// The height scenery goes at while Ctrl is held: that of the item placed last, or of the one the pointer was
+        /// on when Ctrl went down.
+        std::optional<i32> held_height;
+        bool control = false; ///< Ctrl was down last frame
         rct3::park::ride::SiteProblem problem = rct3::park::ride::SiteProblem::None;
         bool affordable = true;
         rct3::park::ride::Flatten flatten = rct3::park::ride::Flatten::Off; ///< How a ride's ground is levelled, as the panel's tabs set it

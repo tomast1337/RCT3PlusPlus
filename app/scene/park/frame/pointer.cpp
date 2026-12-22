@@ -175,7 +175,7 @@ namespace rct3::scene::park::frame
         const bool going = !scene->footpaths.brush.empty() || scene->footpaths.slope_press.has_value();
         footpath_drag(scene, pointer.position, { view.width(), view.height() }, { .down = pointer.down && !input->middle && (going || !over), .over_interface = over, .shift = input->shift, .control = input->control, .cancel = input->right });
         // The tools below work with the left button alone.
-        const ToolInput tool_input { .down = pointer.down && !input->right && !input->middle, .over_interface = over, .shift = input->shift };
+        const ToolInput tool_input { .down = pointer.down && !input->right && !input->middle, .over_interface = over, .shift = input->shift, .control = input->control };
         update_ride_looks(device, scene, assets);
         update_ride_placing(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input, input->commands);
         update_land_tools(device, scene, assets, pointer.position, { view.width(), view.height() }, tool_input, elapsed);

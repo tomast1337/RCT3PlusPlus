@@ -96,6 +96,7 @@ for (const [key, said] of [
     ["CheatPeepName_BigExplosion", "Rct3pp_Cheat_BigBlasts"],
     ["CheatPeepName_CoasterHeights", "Rct3pp_Cheat_AnyHeight"],
     ["Rct3pp_CheatPeepName_Breeding", "Rct3pp_Cheat_Breeding"],
+    ["CheatPeepName_FunnyDarts", "Rct3pp_Cheat_DinosaurDarts"],
 ] as const) {
     people.rename(guest(), name(key));
     await frames(3);
@@ -114,7 +115,7 @@ await frames(3);
 expect(grouped() === before_groups, "the groups kept");
 
 // A cheat rct3++ has no system for yet says so, and the guest keeps the name.
-for (const key of ["CheatPeepName_Lean", "CheatPeepName_Fawkes", "CheatPeepName_FunnyDarts"]) {
+for (const key of ["CheatPeepName_Lean", "CheatPeepName_Fawkes"]) {
     const told = park.messages().filter((m) => m.key === "Rct3pp_Cheat_NotYet").length;
     const someone = guest();
     people.rename(someone, name(key));

@@ -252,6 +252,16 @@ TEST_CASE("name cheats: the table has each of the game's cheat names once, and e
         CHECK(std::ranges::contains(kNameCheatKeys, static_cast<NameCheat>(c), &NameCheatKey::cheat));
 }
 
+TEST_CASE("name cheats: the dinosaur darts' name stays on in the park, and says so")
+{
+    Sandbox park;
+    CHECK_FALSE(park.world().cheats.dinosaur_darts);
+    CHECK(named_cheat("Name CheatPeepName_FunnyDarts", Cheats::Allowed, [](std::string_view key) { return std::format("Name {}", key); })->cheat == NameCheat::DinosaurDarts);
+    CHECK(set_off(&park.world(), NameCheat::DinosaurDarts) == 0);
+    CHECK(park.world().cheats.dinosaur_darts);
+    CHECK(set_off_message(NameCheat::DinosaurDarts) == "Rct3pp_Cheat_DinosaurDarts");
+}
+
 TEST_CASE("name cheats: a name the game knows but rct3++ has no system for says so and changes nothing")
 {
     CHECK(set_off_message(NameCheat::NotYet) == "Rct3pp_Cheat_NotYet");
@@ -266,7 +276,7 @@ TEST_CASE("name cheats: a name the game knows but rct3++ has no system for says 
         const auto g = park.guest({ 0, 0 });
         CHECK(set_off(&park.world(), cheat) == 0);
         const NameCheats& on = park.world().cheats;
-        CHECK_FALSE((on.unbreakable || on.ride_all_flat || on.ride_all_tracked || on.big_blasts || on.any_height || on.constant_breeding));
+        CHECK_FALSE((on.unbreakable || on.ride_all_flat || on.ride_all_tracked || on.big_blasts || on.any_height || on.constant_breeding || on.dinosaur_darts));
         CHECK(on.hurry.value == 0);
         CHECK(on.staring.value == 0);
         CHECK(on.nervous.value == 0);

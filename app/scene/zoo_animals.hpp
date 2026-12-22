@@ -67,8 +67,8 @@ namespace rct3::scene
     /// The helicopter that lowers a bought animal's crate, as an object to load the model of.
     [[nodiscard]] save::model::PlacedObject animal_helicopter();
 
-    /// A tranquiliser dart, as an object to load the model of.
-    [[nodiscard]] save::model::PlacedObject animal_dart();
+    /// A tranquiliser dart, as an object to load the model of: a dinosaur while its name cheat is on.
+    [[nodiscard]] save::model::PlacedObject animal_dart(bool dinosaur);
 
     /// Reads the models of animals that came since and uploads their pictures, and the crate's; the crate's
     /// model must be loaded.

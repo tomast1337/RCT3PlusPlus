@@ -85,6 +85,15 @@ rides.show(coaster.index);
 await until(() => ui.find("info") !== undefined, 120, "the coaster's window");
 await every_tab("coaster");
 
+// Vehicles: beside the track's pots, the button that paints all of the track in their colours.
+await ui.click("info/Attraction_Vehicles");
+await frames(10);
+const paint_all = "info/body/AttractionVehicleDialogHelpPaintAll";
+expect(ui.find(paint_all) !== undefined, "the paint all button beside the track's pots");
+await ui.click(paint_all);
+await frames(10);
+await screenshot("coaster_vehicles_painted_all");
+
 // Finances: the projections an hour while it runs, and the total it took (the scenario starts at none).
 const run = rides.list()[coaster.index];
 const customers = must(run.customers, "the coaster's customers");

@@ -321,6 +321,8 @@ namespace rct3::scene::park
                 const bool aboard = fleet && std::ranges::any_of(fleet->riders, [](const auto& riders) { return !riders.empty(); });
                 const auto limits = scene->train_limits.find(ref.ride());
                 f.single_car = limits != scene->train_limits.end() && limits->second.most_cars == 1;
+                const auto offered = scene->train_choices.find(ref.ride());
+                f.carless = f.ride->trains.empty() && offered != scene->train_choices.end() && offered->second.empty();
                 if (limits != scene->train_limits.end() && f.ride->base.state != save::model::AttractionState::Open && !aboard)
                 {
                     const auto choices = scene->train_choices.find(ref.ride());
@@ -894,6 +896,13 @@ namespace rct3::scene::park
                 return;
             if (const save::model::AttractionCommon* common = ride != nullptr ? &ride->base : stall != nullptr ? &stall->base : nullptr)
                 simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PaintAttraction { .attraction = common->id, .slot = painted->second[change->pot], .colour = change->value });
+        }
+        else if (change->id == ui::screens::info::control_id(PaintAll) && ride != nullptr)
+        {
+            // Each of the pots' colours again, on every piece.
+            if (const auto painted = painted_object(scene, ref))
+                for (const usize slot : painted->second)
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PaintAttraction { .attraction = ride->base.id, .slot = slot, .colour = scene->objects[painted->first.value].colours.at(slot) });
         }
         else if ((change->id == ui::screens::info::control_id(CarColours) || change->id == ui::screens::info::control_id(TunnelLights)) && ride != nullptr)
         {

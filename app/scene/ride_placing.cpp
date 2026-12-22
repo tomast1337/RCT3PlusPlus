@@ -607,6 +607,7 @@ namespace rct3::scene
         {
             const bool was_held = std::exchange(p.held, input.down);
             const bool pressed = input.down && !was_held;
+            const bool control_pressed = !std::exchange(p.control, input.control) && input.control;
             // A run or a scatter stroke is taken back as one.
             if (pressed)
                 p.stroke_from = p.placed_scenery.size();
@@ -626,7 +627,10 @@ namespace rct3::scene
                 const std::vector<save::model::PlacedObject> run = std::move(p.drag->fitting);
                 p.drag.reset();
                 if (run.size() >= 2)
+                {
+                    p.held_height = run.front().base_height;
                     simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = run, .flatten = p.flatten });
+                }
                 end_stroke();
                 p.ghost_mesh = { };
                 return;
@@ -643,6 +647,12 @@ namespace rct3::scene
                 if (scene->pick_boxes_of != scene->objects.size())
                     place_objects(scene);
                 auto object = rct3::park::object::pick_object(*ray, scene->pick_boxes, &scene->grid, [&](usize i) { return scene->show_scenery && !scene->objects[i].hidden; });
+                // Ctrl going down over an item takes its height for the items placed while Ctrl is held.
+                if (object && control_pressed)
+                {
+                    const save::model::PlacedObject& under = scene->objects[object->index];
+                    p.held_height = under.base_height.value_or(rct3::park::ride::ride_site({ under.col, under.row }, { 1, 1 }, { }, &scene->grid).height);
+                }
                 if (object)
                 {
                     // Only a top pointed at takes the item; past a side, as of a tree's crown, it goes on the ground.
@@ -710,6 +720,8 @@ namespace rct3::scene
                 // Rounded up, less a hair, so an item lands on a top that is a whole unit high.
                 if (top)
                     p.site->height = std::max(p.site->height, static_cast<i32>(std::ceil(*top - 0.005f)));
+                if (input.control && p.held_height)
+                    p.site->height = std::max(p.ground, *p.held_height);
                 p.quadrant = (inside.x >= 0.5f ? 1 : 0) + (inside.y >= 0.5f ? 2 : 0);
                 p.lift = input.shift ? std::optional(RidePlacing::Lift { *hit, p.site->height }) : std::nullopt;
             }
@@ -1141,6 +1153,7 @@ namespace rct3::scene
             // The tool stays out for the next one, as in the game; a prop moved is set down once (show_changed_scenery).
             if (p.step == RidePlacing::Step::Scenery)
             {
+                p.held_height = o->base_height;
                 // An animal house brings its keeper's hut, whose model is read first.
                 if (!p.moving && p.item->kind == rct3::park::BuildKind::Shelter && !p.item->scenery.empty())
                 {

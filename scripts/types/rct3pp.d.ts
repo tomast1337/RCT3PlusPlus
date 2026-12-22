@@ -903,6 +903,8 @@ declare namespace build {
               run: number;
               /** The scatter brush of the placing panel: 0 off, 1 close together, 2 far apart. */
               scatter: 0 | 1 | 2;
+              /** The height scenery goes at while Ctrl is held; null until an item is placed or Ctrl goes down over one. */
+              held: number | null;
               ghost: boolean;
               arrow: boolean;
               site?: { col: Tiles; row: Tiles; turns: number; height: number };

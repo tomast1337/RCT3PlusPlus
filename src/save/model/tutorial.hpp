@@ -59,6 +59,8 @@ namespace rct3::save::model
         i32 y0 = 0;
         i32 x1 = 0;
         i32 y1 = 0;
+
+        bool operator==(const TutorialTrackTiles&) const = default;
     };
 
     struct TutorialStep

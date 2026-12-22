@@ -468,7 +468,15 @@ namespace rct3::scene
                 for (const save::model::TutorialAllowed& a : *list)
                     usable.push_back(key_of(a.target));
             const ui::Desktop& desktop = *scene.desktop;
-            return Json { { "index", guide->step() }, { "count", guide->steps() }, { "continue", guide->continue_button().visible }, { "waits", std::move(waits) }, { "usable", std::move(usable) }, { "flashing", step.flashing.empty() ? Json(nullptr) : key_of(step.flashing) }, { "limited", desktop.limit.has_value() }, { "parkView", desktop.limit && desktop.limit->park_view } };
+            return Json { { "index", guide->step() },
+                          { "count", guide->steps() },
+                          { "continue", guide->continue_button().visible },
+                          { "waits", std::move(waits) },
+                          { "usable", std::move(usable) },
+                          { "flashing", step.flashing.empty() ? Json(nullptr) : key_of(step.flashing) },
+                          { "limited", desktop.limit.has_value() },
+                          { "parkView", desktop.limit && desktop.limit->park_view },
+                          { "trackTiles", step.track_tiles ? Json { { "col0", step.track_tiles->x0 }, { "row0", step.track_tiles->y0 }, { "col1", step.track_tiles->x1 }, { "row1", step.track_tiles->y1 } } : Json(nullptr) } };
         });
         engine_.define("tutorial.close", [this](const Json&) {
             if (auto guide = park_of(park_).desktop->root().find(park::kGuideName))

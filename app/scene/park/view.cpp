@@ -130,7 +130,7 @@ namespace rct3::scene::park
 
     void draw_view_lines(render::Device* device, const ParkScene* scene, glm::mat4 transform, const render::SceneLight* light)
     {
-        for (const ViewLines* lines : { &scene->grid_lines, &scene->contour_lines, &scene->animal_tiles, &scene->land_marks, &scene->delete_marks, &scene->enclosure_marks, &scene->pool_marks, &scene->height_ticks })
+        for (const ViewLines* lines : { &scene->grid_lines, &scene->contour_lines, &scene->animal_tiles, &scene->land_marks, &scene->delete_marks, &scene->enclosure_marks, &scene->pool_marks, &scene->height_ticks, &scene->tutorial_tiles })
         {
             if (lines->count == 0)
                 continue;
@@ -156,6 +156,8 @@ namespace rct3::scene::park
         drop(device, &scene->land_marks);
         drop(device, &scene->pool_marks);
         drop(device, &scene->height_ticks);
+        drop(device, &scene->tutorial_tiles);
+        scene->tutorial_tiles_drawn.reset();
     }
 
     glm::vec3 tile_point(const save::model::TerrainGrid* grid, save::model::Tile tile)

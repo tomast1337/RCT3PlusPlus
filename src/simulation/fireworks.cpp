@@ -50,6 +50,12 @@ namespace rct3::simulation
             const ErrandKind kind = walkers.get<const Errand>(g).kind;
             return kind == ErrandKind::Wandering || kind == ErrandKind::Heading || kind == ErrandKind::Following || kind == ErrandKind::Waiting;
         };
+        // A display's shot catches only a guest strolling with nowhere in mind or walking with their party, as in the
+        // game; one on the way somewhere or waiting for their party walks on. The party it catches stops with them.
+        const auto free_for_shot = [&](entt::entity g) {
+            const ErrandKind kind = walkers.contains(g) ? walkers.get<const Errand>(g).kind : ErrandKind::Riding;
+            return kind == ErrandKind::Wandering || kind == ErrandKind::Following;
+        };
         const auto across = [](glm::vec3 from, glm::vec3 to) { return glm::vec2 { to.x - from.x, to.z - from.z }; };
         const auto stop = [&](entt::entity g, FireworkWatcher watcher, glm::vec3 towards) {
             r.emplace<Linger>(g, Linger { .at = PathItemKind::Sight, .left = kWatchAtMost });
@@ -67,7 +73,7 @@ namespace rct3::simulation
             for (const ShowShot& shot : show->shots)
                 for (const entt::entity g : near)
                 {
-                    if (!free_to_watch(g) || glm::distance(walkers.get<Pose>(g).position, shot.at) > kShotReach.value)
+                    if (!free_for_shot(g) || glm::distance(walkers.get<Pose>(g).position, shot.at) > kShotReach.value)
                         continue;
                     const auto* member = r.try_get<Member>(g);
                     const auto* party = member != nullptr ? r.try_get<Party>(member->party) : nullptr;

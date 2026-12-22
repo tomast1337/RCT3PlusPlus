@@ -22,6 +22,7 @@
 #include "scene/park/holding.hpp"
 #include "scene/park/info_panel.hpp"
 #include "scene/park/map_view.hpp"
+#include "scene/park/mixmaster.hpp"
 #include "scene/park/patrol.hpp"
 #include "scene/park/people.hpp"
 #include "scene/park/questions.hpp"
@@ -291,6 +292,7 @@ namespace rct3::scene::park::frame
             const ui::Currency currency = ui::currency(&*assets->strings, options->choice(config::game::GameOption::Currency));
             money->floats = money_floats(scene, { view.width(), view.height() }, &currency, elapsed);
         }
+        update_mixmaster(scene, assets);
         if (const auto picked = update_park_map(device, &scene->map, &desktop, &scene->grid, &scene->camera, aspect(device), [&] { return map_people(scene->shown_people, &scene->sim); }, elapsed))
         {
             scene->camera.target = { picked->x, scene->camera.target.y, picked->y };

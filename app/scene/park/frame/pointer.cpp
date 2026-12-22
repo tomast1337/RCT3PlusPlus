@@ -18,6 +18,7 @@
 #include "scene/park/holding.hpp"
 #include "scene/park/info_panel.hpp"
 #include "scene/park/management.hpp"
+#include "scene/park/mixmaster.hpp"
 #include "scene/park/patrol.hpp"
 #include "scene/park/people.hpp"
 #include "scene/park/questions.hpp"
@@ -87,7 +88,7 @@ namespace rct3::scene::park::frame
                 place_objects(scene);
             const auto object = rct3::park::object::pick_object(ray, scene->pick_boxes, &scene->grid, [&](usize i) {
                 const save::model::PlacedObject& o = scene->objects[i];
-                return scene->show_scenery && !o.hidden && (scene->attractions.contains(o.id) || o.fixture || clickable_prop(scene, &o) || park_entrance(&scene->models, &o));
+                return scene->show_scenery && !o.hidden && (scene->attractions.contains(o.id) || o.fixture || clickable_prop(scene, &o) || park_entrance(&scene->models, &o) || launcher_to_tie(scene, i));
             });
             std::vector<glm::mat4> placements;
             if (scene->show_people)
@@ -302,6 +303,8 @@ namespace rct3::scene::park::frame
                     open_person(scene, info, *picked.person, assets, options);
                 else if (picked.attraction)
                     open_info(scene, info, *picked.attraction, assets, options);
+                else if (picked.prop && tie_to_launcher(scene, picked.prop->value))
+                    ;
                 else if (picked.prop)
                 {
                     // An entrance opens the park's window, and its own panel too on the park's land.

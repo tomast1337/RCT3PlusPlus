@@ -13,6 +13,7 @@
 #include "scene/park/info_panel.hpp"
 #include "scene/park/management.hpp"
 #include "scene/park/map_view.hpp"
+#include "scene/park/mixmaster.hpp"
 #include "scene/park/patrol.hpp"
 #include "scene/park/people.hpp"
 #include "scene/park/questions.hpp"
@@ -218,6 +219,8 @@ namespace rct3::scene::park::frame
                 {
                     const ui::Currency currency = ui::currency(&*assets->strings, options->choice(config::game::GameOption::Currency));
                     open_build_list(&scene->build, &desktop.root(), *item, &tools->item(*item), &*tools, &*assets->strings, &assets->palette, &currency);
+                    if (*item == ui::screens::park_view::ToolItem::Fireworks)
+                        open_mixmaster(scene, assets);
                 }
             }
             // A ride's window names it after its kind, looked up by the kind's symbol; some kinds' files give their

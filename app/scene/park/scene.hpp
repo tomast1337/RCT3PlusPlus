@@ -59,6 +59,7 @@
 #include "scene/park/holding.hpp"
 #include "scene/park/lens.hpp"
 #include "scene/park/map_view.hpp"
+#include "scene/park/mixmaster.hpp"
 #include "scene/park/occlusion.hpp"
 #include "scene/park/particles.hpp"
 #include "scene/park/rain.hpp"
@@ -520,6 +521,7 @@ namespace rct3::scene::park
         render::Extent small_world_size;
         ParkParticles particles;                                ///< The effects scenery and rides show
         ParkFireworks fireworks;                                ///< The park's firework displays
+        ParkMixMaster mixmaster;                                ///< The windows the displays are made in
         ParkRain rain;                                          ///< Rain falling round the camera
         rct3::park::WeatherLook weather_look;                   ///< How the weather shows now
         random::RandomState weather_dice = random::seeded({ }); ///< Looks only: when lightning strikes

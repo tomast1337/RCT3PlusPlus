@@ -3,7 +3,8 @@
 // The MixMaster: the scenery menu's fireworks item opens the Displays window beside the launchers' list. A display
 // is added, given music and opened in the sequencer; clicks on its lanes put a firework, a laser and a water jet on
 // the timeline from the effect palette, a bar dragged moves its shot, and a shot picked is tied to a launcher by a
-// click on one in the park. Play runs the display from the marker, as the park would, and Stop ends it. Give it a park
+// click on one in the park. Play runs the display from the marker, as the park would, and Stop ends it; saved and
+// loaded, the display is still there. Give it a park
 // with firework launchers placed:
 //
 //   ./nob script scripts/tests/mixmaster.ts -- --no-intro --no-audio --seed 1 --park PARK
@@ -111,4 +112,28 @@ await screenshot("mixmaster_playing");
 await ui.click("mixmaster_sequencer/content/TT_GUI2_FireworkDisplayDialog_Stop");
 await frames(2);
 expect(!made().playing, "Stop ends it");
+
+// Saved and loaded, the display made is still there, with its music, shots and launchers.
+const kept = { name: made().name, music: made().music, shots: made().shots, launchers: made().launchers };
+// The sequencer, moved down over the toolbar, closed first.
+await ui.click("mixmaster_sequencer/close");
+await frames(2);
+await files_menu("File_SaveGame");
+await until(() => ui.find("park_files") !== undefined, 120, "the save window");
+await ui.click("park_files/content/open");
+await until(() => ui.find("park_files") === undefined, 120, "the save window to close");
+await files_menu("File_LoadGame");
+await until(() => ui.find("load_question") !== undefined, 120, "the question before loading");
+await ui.click("load_question/content/answer1");
+const first = "park_files/content/list/view/content/row0";
+await until(() => ui.find(first) !== undefined, 120, "the save in the load window");
+await ui.click(first);
+await ui.click("park_files/content/open");
+await until(() => ui.find("park_files") === undefined && park.loaded(), 1200, "the saved park");
+await park.ready();
+await frames(10);
+const back = park.displays()[before];
+log("after loading", JSON.stringify(back));
+expect(back !== undefined && back.name === kept.name && back.music === kept.music, "the display kept, with its music");
+expect(back.shots === kept.shots && back.launchers === kept.launchers, "its shots and launchers kept");
 quit();

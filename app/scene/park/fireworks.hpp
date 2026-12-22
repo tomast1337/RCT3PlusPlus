@@ -88,11 +88,11 @@ namespace rct3::scene::park
         render::PipelineHandle beams;
     };
 
-    /// The displays the park `file` schedules; none when it holds none or they cannot be read. Each stands in its day
-    /// as `saved` has it, a park the player saved, else as the file does, and one saved playing goes on from there.
-    void load_park_fireworks(render::Device* device, ParkScene* scene, const save::SaveFile* file, std::optional<std::span<const particles::DisplayState>> saved);
-    /// Where each display stands in its day, to save.
-    std::vector<particles::DisplayState> park_display_states(const ParkFireworks* fireworks);
+    /// The displays `saved` keeps, a park the player saved, else those the park `file` schedules (none when it holds
+    /// none or they cannot be read). Each stands in its day as it was kept, and one saved playing goes on from there.
+    void load_park_fireworks(render::Device* device, ParkScene* scene, const save::SaveFile* file, std::optional<std::span<const particles::Display>> saved);
+    /// The displays, each with where it stands in its day, to save.
+    std::vector<particles::Display> park_displays_to_save(const ParkFireworks* fireworks);
     void destroy_park_fireworks(render::Device* device, ParkFireworks* fireworks);
     /// Starts display `display` at once, beside any others playing, or again if it plays; false when there is no such
     /// display; `from` later, as a show a saved park was playing, its shots before then are taken as gone off.

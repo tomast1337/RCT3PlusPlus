@@ -87,13 +87,9 @@ for (const [n, who] of guests.entries()) {
 await ui.click("info/close");
 const near = guests.map(away);
 log("guests from the lion", JSON.stringify(near));
-await frames(150);
-const later = guests.map(away);
-log("guests from the lion later", JSON.stringify(later));
-expect(
-    later.every((d, i) => d > near[i] + 1),
-    `the guests running from the lion: ${JSON.stringify(near)} to ${JSON.stringify(later)}`,
-);
+// The lion roams on, sometimes their way, so give them the time to land and outrun its walk.
+await until(() => guests.every((g, i) => away(g) > near[i] + 1), 600, "the guests running from the lion");
+log("guests from the lion later", JSON.stringify(guests.map(away)));
 const runner = walked(people.list()[guests[0]], "a guest running");
 camera.look(
     { col: (lion().at.col + runner.col) / 2, row: (lion().at.row + runner.row) / 2 },

@@ -184,6 +184,42 @@ TEST_CASE("placing scenery adds each item under a new id, paid for apiece at its
     }
 }
 
+TEST_CASE("placing scenery with levelling on levels the ground under it first, paid for with it")
+{
+    Park p;
+    rct3::park::object::ObjectModel rock;
+    rock.category = std::to_underlying(rct3::park::ItemCategory::SmallScenery);
+    rock.price = 1'000;
+    rock.levels = { { 100, { }, { } } };
+    const save::model::PlacedObject on_slope { .symbol = "rock", .col = 2, .row = 0, .base_height = 1 };
+    p.models.emplace(rct3::park::object::model_key(&on_slope), rock);
+    p.grid.cells[2].corners = { 0, 0, 2, 2 };
+    const auto& corners = p.grid.cells[2].corners;
+
+    SUBCASE("levelled to its height, the ground's cost beside its price")
+    {
+        const Action action { PlaceScenery { .objects = { on_slope }, .flatten = rct3::park::ride::Flatten::Sharp } };
+        REQUIRE(simulation::actions::apply(&p.world, &action));
+        CHECK(std::ranges::all_of(corners, [](f32 h) { return h == 1; }));
+        REQUIRE(p.changed.ground.size() == 1);
+        CHECK(p.changed.ground[0].cost > units::Money { });
+        CHECK(p.state.cash == units::Money { 99'000 } - p.changed.ground[0].cost);
+    }
+    SUBCASE("with levelling off, or under a tree, the ground stays")
+    {
+        save::model::PlacedObject tree = item("tree", 2, 0);
+        tree.base_height = 1;
+        for (const PlaceScenery& place : { PlaceScenery { .objects = { on_slope } }, PlaceScenery { .objects = { tree }, .flatten = rct3::park::ride::Flatten::Sharp } })
+        {
+            const Action action { place };
+            REQUIRE(simulation::actions::apply(&p.world, &action));
+            CHECK(corners == std::array<f32, 4> { 0, 0, 2, 2 });
+            CHECK(p.changed.ground.empty());
+            p.objects.pop_back();
+        }
+    }
+}
+
 TEST_CASE("scenery needs room where it goes")
 {
     Park p;

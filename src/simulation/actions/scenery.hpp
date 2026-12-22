@@ -8,6 +8,7 @@
 // of it free.
 #pragma once
 
+#include "park/ride/placement.hpp"
 #include "save/model/world.hpp"
 #include "simulation/actions/world.hpp"
 
@@ -22,10 +23,12 @@ namespace rct3::simulation::actions
 
     /// Sets `objects` down, one clicked or a run dragged, in turn as so many clicks would: each that has room is
     /// paid for on its own, and the run stops where the money does. Refused when none has room or the park cannot
-    /// pay for the first.
+    /// pay for the first. With `flatten` on, the ground under each standing on it is first levelled to its height, as
+    /// under a ride (park/ride/placement.hpp), and paid for with it; where that ground may not move it stays as it is.
     struct PlaceScenery
     {
         std::vector<save::model::PlacedObject> objects { };
+        rct3::park::ride::Flatten flatten = rct3::park::ride::Flatten::Off;
     };
 
     /// Builds a saved structure's `pieces` together, paid for all at once, on land the park owns.

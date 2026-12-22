@@ -7,7 +7,8 @@
 // - its window's copy tab takes out the tree tool, in the same colours;
 // - pulling it down pays what its item says that costs, and the park saved and loaded again keeps the moved tree where it went;
 // - a drag places a run of trees, a tile apart, and the scatter brush sprinkles them round the pointer, each paid for;
-// - the undo key takes a whole stroke back, refunded.
+// - the undo key takes a whole stroke back, refunded;
+// - a wall placed with a levelling tab lit levels the ground under it, paid for besides its price.
 //
 //   RCT3PP_DATA=<an empty folder> ./nob script scripts/tests/scenery_tools.ts -- --no-audio --no-simulate
 
@@ -231,6 +232,69 @@ await frames(3);
 expect(trees().length === count_before, `the scattered trees taken back, ${trees().length} left of ${count_before}`);
 expect(park.cash() === before_scatter, `the stroke refunded: ${before_scatter} then ${park.cash()}`);
 await screenshot("undone");
+build.stop();
+await frames(2);
+
+// 9. A wall's panel has the levelling tabs a tree's has not; with one lit, the ground under the wall is levelled to
+// its height as it goes down, paid for besides its price.
+expect(ui.find("placing/TerrainFlattener_SharpOff") === undefined, "no levelling tabs for a tree");
+// A tile raised on clear land a few tiles on, by the height brush's own amount, off the whole units an item stands at.
+const hill = { col: col + 1, row: row + 5 };
+const on_hill = (c: number, r: number) => !taken.has(`${c},${r}`) && map.tile(c, r)?.owned;
+camera.look({ col: hill.col + 0.5, row: hill.row + 0.5 }, { col: hill.col + 0.5, row: hill.row + 8.5, up: 12 });
+await frames(10);
+if (!ui.find("tools/Land/Land_Brush_Height")) await ui.click("tools/Land/Land");
+await ui.click("tools/Land/Land_Brush_Height");
+const [hx, hy] = on_view(hill.col + 0.5, hill.row + 0.5);
+await pointer.drag([hx, hy], [hx, hy - 0.05], 20);
+await ui.click("tools/Land/Land_Brush_Height"); // Put away, which ends the stroke
+await frames(2);
+const standing = new Set(map.objects().map((o) => `${o.col},${o.row}`));
+let sloped: { col: number; row: number } | undefined;
+for (let r = hill.row - 3; r <= hill.row + 3 && !sloped; ++r)
+    for (let c = hill.col - 3; c <= hill.col + 3 && !sloped; ++c) {
+        const corners = map.tile(c, r)?.corners ?? [0, 0, 0, 0];
+        if (on_hill(c, r) && !standing.has(`${c},${r}`) && corners.some((h) => h !== Math.round(h)))
+            sloped = { col: c, row: r };
+    }
+expect(sloped !== undefined, "a tile off the whole units by the raised ground");
+camera.look(
+    { col: sloped!.col + 0.5, row: sloped!.row + 0.5 },
+    { col: sloped!.col + 0.5, row: sloped!.row + 8.5, up: 12 },
+);
+await frames(10);
+expect(build.pick("Style/Vanilla/Style", "STD4BrickWall3h"), "a wall in the scenery lists");
+await until(() => ui.find("placing/TerrainFlattener_SharpOff") !== undefined, 120, "the wall's levelling tabs");
+// The scatter brush, left on from the trees, is off for a wall, which has no scatter tab.
+await frames(2);
+expect(ui.find("placing/Land_Brush_Height_Mode_Spray") === undefined, "no scatter tab for a wall");
+expect(build.placing()!.scatter === 0, `the scatter brush off for a wall, not ${build.placing()!.scatter}`);
+await ui.click("placing/TerrainFlattener_SharpOff");
+await until(() => ui.find("placing/TerrainFlattener_SharpOn") !== undefined, 60, "sharp levelling lit");
+// Aimed at the raised tile's top, not the ground's level under it.
+const top = map.screen(sloped!.col + 0.1, sloped!.row + 0.5, map.tile(sloped!.col, sloped!.row)!.corners[0]);
+expect(top !== undefined, "the raised tile in sight");
+pointer.move(top!.x, top!.y);
+await frames(3);
+const on_slope = { ...top!, placing: build.placing()! };
+expect(
+    on_slope.placing.site?.col === sloped!.col && on_slope.placing.site?.row === sloped!.row,
+    `the wall on the raised tile, not ${JSON.stringify(on_slope.placing.site)}`,
+);
+log("levelling", on_slope.placing.flatten, on_slope.placing.levelling, on_slope.placing.problem);
+expect(on_slope.placing.flatten === "sharp", `sharp levelling, not ${on_slope.placing.flatten}`);
+expect(on_slope.placing.levelling > 0, `levelling the slope priced, not ${on_slope.placing.levelling}`);
+await screenshot("levelling_ghost");
+const before_level = park.cash()!;
+await pointer.click(on_slope.x, on_slope.y);
+await frames(3);
+const levelled = map.tile(sloped!.col, sloped!.row)!.corners;
+expect(Math.max(...levelled) === Math.min(...levelled), `the wall's tile levelled, not ${levelled}`);
+expect(
+    park.cash() === before_level - on_slope.placing.price - on_slope.placing.levelling,
+    `the wall and the levelling paid for: ${before_level} then ${park.cash()}`,
+);
+await screenshot("levelled");
 build.stop();
 await frames(2);
 quit(0);

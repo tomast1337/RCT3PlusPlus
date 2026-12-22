@@ -9,7 +9,11 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <cstddef>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
 
 namespace rct3::particles
 {
@@ -369,6 +373,30 @@ namespace rct3::particles
             ++last;
         run->next_shot = last;
         return std::span(display->shots).subspan(first, last - first);
+    }
+
+    usize add_shot(Display* display, Shot shot)
+    {
+        const auto at = std::ranges::upper_bound(display->shots, shot.seconds, { }, &Shot::seconds);
+        return static_cast<usize>(display->shots.insert(at, std::move(shot)) - display->shots.begin());
+    }
+
+    usize move_shot(Display* display, usize index, f32 seconds, i32 lane)
+    {
+        Shot shot = std::move(display->shots[index]);
+        display->shots.erase(display->shots.begin() + static_cast<std::ptrdiff_t>(index));
+        shot.seconds = std::max(seconds, 0.0f);
+        shot.lane = std::max(lane, 0);
+        return add_shot(display, std::move(shot));
+    }
+
+    usize launcher_for(Display* display, u64 placed, std::string_view item)
+    {
+        const auto known = std::ranges::find(display->launchers, std::optional(placed), &Launcher::placed);
+        if (known != display->launchers.end())
+            return static_cast<usize>(known - display->launchers.begin());
+        display->launchers.push_back({ .item = std::string(item), .placed = placed });
+        return display->launchers.size() - 1;
     }
 
 } // namespace rct3::particles

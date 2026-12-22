@@ -35,6 +35,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace rct3::save
@@ -194,5 +195,19 @@ namespace rct3::particles
 
     /// Moves `run` on by `seconds`; the shots due by then that had not gone off, earliest first.
     [[nodiscard]] std::span<const Shot> advance_display(DisplayRun* run, const Display* display, f32 seconds);
+
+    // Editing a display, as the MixMaster does: its shots stay earliest first, so a display being edited plays as one
+    // read from a file does.
+
+    /// Puts `shot` among `display`'s shots in time order, after those going off at the same moment; its place.
+    usize add_shot(Display* display, Shot shot);
+
+    /// Moves shot `index` of `display` to `seconds`, not before the start, on `lane`, not above the first; its new
+    /// place, as the shots stay in time order.
+    usize move_shot(Display* display, usize index, f32 seconds, i32 lane);
+
+    /// The launcher of `display` that is the item placed in the park as object `placed`, added when it has none
+    /// yet; its place in the display's launchers.
+    usize launcher_for(Display* display, u64 placed, std::string_view item);
 
 } // namespace rct3::particles

@@ -41,6 +41,7 @@ namespace rct3::simulation
         Stare,          ///< Guests on foot stand and stare at the player for a while
         Racer,          ///< A little car drops in for the player to drive about the park
         Breeding,       ///< Animals breed whenever a pair can, however content, rested or crowded
+        DinosaurDarts,  ///< Tranquiliser darts fly as a dinosaur
         Nothing,        ///< A name the game knows that changes nothing there either
         NotYet,         ///< A cheat whose system rct3++ does not have yet: the player is told so
     };
@@ -67,10 +68,10 @@ namespace rct3::simulation
         NameCheatKey { "CheatPeepName_Mouse", NameCheat::Stare },
         NameCheatKey { "CheatPeepName_AllGroupsIndividuals", NameCheat::Nothing },
         NameCheatKey { "CheatPeepName_CoasterHeights", NameCheat::AnyHeight },
-        NameCheatKey { "CheatPeepName_Fawkes", NameCheat::NotYet },            ///< Unlocks the firework display designer
-        NameCheatKey { "CheatPeepName_Moss", NameCheat::Racer },               ///< A little car the player drives
-        NameCheatKey { "CheatPeepName_Lean", NameCheat::NotYet },              ///< Opens the flying camera editor
-        NameCheatKey { "CheatPeepName_FunnyDarts", NameCheat::NotYet },        ///< Safari darts drawn as a dinosaur
+        NameCheatKey { "CheatPeepName_Fawkes", NameCheat::NotYet }, ///< Unlocks the firework display designer
+        NameCheatKey { "CheatPeepName_Moss", NameCheat::Racer },    ///< A little car the player drives
+        NameCheatKey { "CheatPeepName_Lean", NameCheat::NotYet },   ///< Opens the flying camera editor
+        NameCheatKey { "CheatPeepName_FunnyDarts", NameCheat::DinosaurDarts },
         NameCheatKey { "Rct3pp_CheatPeepName_Breeding", NameCheat::Breeding }, ///< The game keeps this name in no language file
     };
 
@@ -104,6 +105,7 @@ namespace rct3::simulation
         bool big_blasts = false;
         bool any_height = false;
         bool constant_breeding = false;
+        bool dinosaur_darts = false;
         units::Seconds hurry { };   ///< Left of guests' hurry
         units::Seconds nervous { }; ///< Left of guests looking round behind them
         units::Seconds photos { };  ///< Left of guests taking photos

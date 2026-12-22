@@ -241,7 +241,7 @@ namespace rct3::scene
         if (!animals)
             return;
         // A crate comes down from a helicopter, and darts may be fired at what gets out.
-        for (const save::model::PlacedObject& o : { animal_crate(), animal_helicopter(), animal_dart() })
+        for (const save::model::PlacedObject& o : { animal_crate(), animal_helicopter(), animal_dart(false), animal_dart(true) })
             (void)load_object_model(scene, &scene->placing.models, assets, &o);
         animals_changed(device, scene);
     }

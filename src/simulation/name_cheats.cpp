@@ -58,6 +58,9 @@ namespace rct3::simulation
             case NameCheat::Breeding:
                 on.constant_breeding = true;
                 return 0;
+            case NameCheat::DinosaurDarts:
+                on.dinosaur_darts = true;
+                return 0;
             case NameCheat::Hurry:
                 on.hurry = kHurry;
                 return 0;
@@ -99,6 +102,8 @@ namespace rct3::simulation
                 return "Rct3pp_Cheat_AnyHeight";
             case NameCheat::Breeding:
                 return "Rct3pp_Cheat_Breeding";
+            case NameCheat::DinosaurDarts:
+                return "Rct3pp_Cheat_DinosaurDarts";
             case NameCheat::NotYet:
                 return "Rct3pp_Cheat_NotYet";
             case NameCheat::Money:

@@ -131,18 +131,18 @@ namespace rct3::scene
         return helicopter;
     }
 
-    save::model::PlacedObject animal_dart()
+    save::model::PlacedObject animal_dart(bool dinosaur)
     {
         save::model::PlacedObject dart;
-        dart.symbol = "Darts";
-        dart.overlay = "WildAnimals/Darts/Darts";
+        dart.symbol = dinosaur ? "SafariTrex" : "Darts";
+        dart.overlay = dinosaur ? "Style/Themed/Prehistoric/Scenery/TyrranosaurusRex/SafariTrex" : "WildAnimals/Darts/Darts";
         return dart;
     }
 
     void animals_changed(render::Device* device, park::ParkScene* scene)
     {
         DrawnAnimals& drawn = scene->drawn_animals;
-        for (save::model::PlacedObject shape : { animal_crate(), animal_helicopter(), animal_dart() })
+        for (save::model::PlacedObject shape : { animal_crate(), animal_helicopter(), animal_dart(false), animal_dart(true) })
             if (scene->models.contains(rct3::park::object::model_key(&shape)))
                 park::add_textures(device, scene, rct3::park::moving_meshes(std::span(&shape, 1), &scene->models, &scene->grid).mesh.batches);
         if (drawn.library)
@@ -174,7 +174,7 @@ namespace rct3::scene
         const save::model::PlacedObject crate = animal_crate();
         const save::model::PlacedObject helicopter = animal_helicopter();
         const bool helicopters = scene->models.contains(rct3::park::object::model_key(&helicopter));
-        const save::model::PlacedObject dart = animal_dart();
+        const save::model::PlacedObject dart = animal_dart(scene->sim.cheats.dinosaur_darts);
         const usize darts = scene->models.contains(rct3::park::object::model_key(&dart)) ? scene->darts.size() : 0;
         for (const auto [e, animal, pose] : r.view<const simulation::Animal, const simulation::Pose>().each())
         {

@@ -338,7 +338,7 @@ namespace rct3::scene::park
         saved.queues = parkfile::keep_queues(&scene->sim);
         saved.runs = parkfile::keep_runs(&scene->sim);
         saved.campaigns = scene->park_model.campaigns;
-        saved.displays = park_display_states(&scene->fireworks);
+        saved.displays = park_displays_to_save(&scene->fireworks);
         saved.litter = parkfile::keep_litter(&scene->sim);
         saved.no_queue_signs.assign(scene->led_signs.hidden.begin(), scene->led_signs.hidden.end());
         saved.shows = scene->shows;

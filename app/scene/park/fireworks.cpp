@@ -126,7 +126,7 @@ namespace rct3::scene::park
 
     } // namespace
 
-    void load_park_fireworks(render::Device* device, ParkScene* scene, const save::SaveFile* file, std::optional<std::span<const particles::DisplayState>> saved)
+    void load_park_fireworks(render::Device* device, ParkScene* scene, const save::SaveFile* file, std::optional<std::span<const particles::Display>> saved)
     {
         ParkFireworks& fireworks = scene->fireworks;
         destroy_park_fireworks(device, &fireworks);
@@ -138,18 +138,20 @@ namespace rct3::scene::park
             fireworks.beams = *made;
         else
             logging::logger("fireworks").warning("laser beams: {}", made.error());
-        auto displays = particles::read_park_displays(file);
-        if (!displays)
+        if (saved)
+            fireworks.displays.assign(saved->begin(), saved->end());
+        else if (auto displays = particles::read_park_displays(file))
+            fireworks.displays = std::move(*displays);
+        else
         {
             logging::logger("fireworks").warning("the park's firework displays: {}", particles::to_string(displays.error()));
             return;
         }
-        fireworks.displays = std::move(*displays);
         fireworks.played_today.assign(fireworks.displays.size(), 0);
         fireworks.posted_message.assign(fireworks.displays.size(), 0);
         for (usize i = 0; i < fireworks.displays.size(); ++i)
         {
-            const particles::DisplayState state = saved ? (i < saved->size() ? (*saved)[i] : particles::DisplayState { }) : fireworks.displays[i].state;
+            const particles::DisplayState state = fireworks.displays[i].state;
             fireworks.played_today[i] = state.played_today ? 1 : 0;
             fireworks.posted_message[i] = state.posted_message ? 1 : 0;
             if (state.playing_at)
@@ -157,15 +159,15 @@ namespace rct3::scene::park
         }
     }
 
-    std::vector<particles::DisplayState> park_display_states(const ParkFireworks* fireworks)
+    std::vector<particles::Display> park_displays_to_save(const ParkFireworks* fireworks)
     {
-        std::vector<particles::DisplayState> states;
-        for (usize i = 0; i < fireworks->displays.size(); ++i)
+        std::vector<particles::Display> displays = fireworks->displays;
+        for (usize i = 0; i < displays.size(); ++i)
         {
             const auto p = std::ranges::find(fireworks->playing, i, &ParkFireworks::Playing::display);
-            states.push_back({ .played_today = fireworks->played_today[i] != 0, .posted_message = fireworks->posted_message[i] != 0, .playing_at = p != fireworks->playing.end() ? std::optional(p->run.seconds) : std::nullopt });
+            displays[i].state = { .played_today = fireworks->played_today[i] != 0, .posted_message = fireworks->posted_message[i] != 0, .playing_at = p != fireworks->playing.end() ? std::optional(p->run.seconds) : std::nullopt };
         }
-        return states;
+        return displays;
     }
 
     void destroy_park_fireworks(render::Device* device, ParkFireworks* fireworks)

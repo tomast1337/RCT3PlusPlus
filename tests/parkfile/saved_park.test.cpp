@@ -254,23 +254,41 @@ TEST_CASE("a saved park keeps its running campaigns")
     CHECK_FALSE(running->campaigns[1].attraction.has_value());
 }
 
-TEST_CASE("a saved park keeps where its firework displays stand in their day")
+TEST_CASE("a saved park keeps its firework displays, with those the player made, and where each stands in its day")
 {
     parkfile::SavedPark park = small_park();
     const auto older = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE(older);
     CHECK_FALSE(older->displays.has_value()); // Stand as the original park has them
-    park.displays = std::vector<particles::DisplayState> { { .played_today = true, .playing_at = 12.5f }, { .played_today = true, .posted_message = true }, { } };
+    // A display the player made: a launcher placed in the park, a firework and a laser on the timeline.
+    particles::Display made { .name = "Night Sky", .music_file = "tune.wav", .months = 0b111, .start_minutes = 21 * 60 };
+    made.launchers.push_back({ .item = "Launcher", .placed = 42 });
+    made.shots.push_back({ .kind = particles::ShotKind::Firework, .effect = "Peony", .seconds = 2.5f, .lane = 1 });
+    made.shots.push_back({ .kind = particles::ShotKind::Laser, .effect = "Fan", .seconds = 4.0f, .lane = 2, .laser = particles::Laser { .name = "Fan", .seconds = 3.0f, .beams = 5 } });
+    made.state = { .played_today = true, .playing_at = 12.5f };
+    park.displays = std::vector<particles::Display> { made, { .state = { .played_today = true, .posted_message = true } }, { } };
     const auto kept = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE(kept);
     REQUIRE(kept->displays.has_value());
     REQUIRE(kept->displays->size() == 3);
-    CHECK((*kept->displays)[0].played_today);
-    CHECK((*kept->displays)[0].playing_at == std::optional(12.5f));
-    CHECK((*kept->displays)[1].played_today);
-    CHECK((*kept->displays)[1].posted_message);
-    CHECK_FALSE((*kept->displays)[1].playing_at.has_value());
-    CHECK_FALSE((*kept->displays)[2].played_today);
+    const particles::Display& back = (*kept->displays)[0];
+    CHECK(back.name == "Night Sky");
+    CHECK(back.music_file == "tune.wav");
+    CHECK(back.months == 0b111u);
+    CHECK(back.start_minutes == 21 * 60);
+    REQUIRE(back.launchers.size() == 1);
+    CHECK(back.launchers[0].placed == std::optional<u64>(42));
+    REQUIRE(back.shots.size() == 2);
+    CHECK(back.shots[0].effect == "Peony");
+    CHECK(back.shots[0].seconds == 2.5f);
+    CHECK(back.shots[1].lane == 2);
+    REQUIRE(back.shots[1].laser.has_value());
+    CHECK(back.shots[1].laser->beams == 5);
+    CHECK(back.state.played_today);
+    CHECK(back.state.playing_at == std::optional(12.5f));
+    CHECK((*kept->displays)[1].state.posted_message);
+    CHECK_FALSE((*kept->displays)[1].state.playing_at.has_value());
+    CHECK_FALSE((*kept->displays)[2].state.played_today);
 }
 
 TEST_CASE("a cut or changed saved park is refused")

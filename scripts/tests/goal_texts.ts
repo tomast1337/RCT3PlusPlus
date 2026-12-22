@@ -2,7 +2,7 @@
 //
 // Career scenarios' objectives windows: each goal reads as what is asked with its target, then what counts towards
 // it (which coasters, which species, what a VIP wants and puts up with) and when it is checked. Screenshots: the
-// window in each park, as goal_<park>.
+// window in each park, as goal_<park>. A goal not met yet that the game words its progress for shows that line too.
 //
 //   ./nob script scripts/tests/goal_texts.ts -- --no-intro --no-audio --seed 1
 
@@ -60,6 +60,16 @@ for (const name of kParks) {
         expect(
             shown.some((t) => /\(.+\)/.test(t)),
             `${name}: the VIP named`,
+        );
+    // A goal not yet met that the game words its progress for shows the game's own line for it.
+    if (
+        goals.some(
+            (g) => !g.completed && (g.kind === "NumAnimalsOfSpeciesCondition" || g.kind === "MinAnimalHealthCondition"),
+        )
+    )
+        expect(
+            shown.some((t) => t.startsWith("Current: ")),
+            `${name}: the game's progress line`,
         );
     await screenshot(`goal_${name.slice(name.indexOf("/") + 1)}`);
 }

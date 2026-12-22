@@ -449,7 +449,9 @@ namespace rct3::ui::screens::info
             // A tracked ride's seats in a car, from its first car's; a flat ride's how many it takes each go.
             const auto per_car = std::ranges::count_if(ride.seats, [](const auto& s) { return s.train == 0 && s.car == 0; });
             std::u16string capacity = missing();
-            if (ride.kind == save::model::RideKind::Tracked && per_car > 0)
+            if (ride.kind == save::model::RideKind::Tracked && f->carless)
+                capacity = text(strings, "Cash_Unlimited");
+            else if (ride.kind == save::model::RideKind::Tracked && per_car > 0)
                 capacity = with_number(text(strings, "AttractionVehicleDialogLabelPassengersPerCar"), per_car);
             else if (f->flow)
                 capacity = with_number(text(strings, "AttractionVehicleDialogLabelPassengersPerRide"), static_cast<i64>(f->flow->seats));
@@ -482,7 +484,17 @@ namespace rct3::ui::screens::info
             if (ride.kind != save::model::RideKind::Tracked)
                 return;
             if (page->controls.size() > first_colour)
+            {
                 page->controls.back().help = text(strings, "AttractionVehicleDialogHelpPaintTrack");
+                // Beside the track's pots, a button to bring every piece back to the colours they show.
+                InfoControl all;
+                all.id = control_id(AttractionControl::PaintAll);
+                all.name = "AttractionVehicleDialogHelpPaintAll";
+                all.kind = InfoControlKind::Button;
+                all.icon = "Attraction_Colour";
+                all.help = text(strings, all.name);
+                page->controls.push_back(std::move(all));
+            }
             const auto pots = [&](AttractionControl id, std::string_view help, std::vector<usize> colours) {
                 InfoControl c;
                 c.id = control_id(id);

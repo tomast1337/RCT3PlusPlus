@@ -279,10 +279,12 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
     CHECK(car_kind[1].id == control_id(AttractionControl::CarColours));
     CHECK(car_kind[1].paints.size() == 3);
     CHECK(car_kind[1].beside);
-    // With its track, the track's pots first, then its tunnel lights' one, the car button and the cars', in one row.
+    // With its track, the track's pots first, the button that paints all of it in them, then its tunnel lights' one,
+    // the car button and the cars', in one row.
     {
         StringTable painted = s;
         painted.add("AttractionVehicleDialogHelpPaintTrack", u"Track");
+        painted.add("AttractionVehicleDialogHelpPaintAll", u"All of it");
         save::model::Ride tracked = ride;
         tracked.track.emplace();
         tracked.track->tunnel_light = 6;
@@ -291,13 +293,16 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
         with_track.colours = { 4, 5, 6 };
         const InfoPage page = attraction_page(AttractionTab::Vehicles, &with_track, &painted, &info_units);
         const auto first = std::ranges::find(page.controls, control_id(AttractionControl::Colours), &InfoControl::id);
-        REQUIRE(std::distance(first, page.controls.end()) == 4);
+        REQUIRE(std::distance(first, page.controls.end()) == 5);
         CHECK(first->help == u"Track");
         CHECK_FALSE(first->beside);
-        CHECK(first[1].id == control_id(AttractionControl::TunnelLights));
-        CHECK(first[1].paints == std::vector<usize> { 6 });
-        CHECK(first[2].id == control_id(AttractionControl::CarKind));
-        CHECK(first[3].paints == std::vector<usize> { 1, 2, 3 });
+        CHECK(first[1].id == control_id(AttractionControl::PaintAll));
+        CHECK(first[1].kind == InfoControlKind::Button);
+        CHECK(first[1].help == u"All of it");
+        CHECK(first[2].id == control_id(AttractionControl::TunnelLights));
+        CHECK(first[2].paints == std::vector<usize> { 6 });
+        CHECK(first[3].id == control_id(AttractionControl::CarKind));
+        CHECK(first[4].paints == std::vector<usize> { 1, 2, 3 });
         CHECK(std::ranges::all_of(first + 1, page.controls.end(), &InfoControl::beside));
     }
     CHECK(std::ranges::contains(vehicles.controls, control_id(AttractionControl::Cars), &InfoControl::id));
@@ -665,6 +670,16 @@ TEST_CASE("a running ride shows its riders an hour, the wait its queue now has a
     ride.seats = { { .car = 0, .seat = 0 }, { .car = 0, .seat = 1 }, { .car = 1, .seat = 0 } };
     s.add("AttractionVehicleDialogLabelPassengersPerCar", u"%NUMBER% a car");
     CHECK(value(attraction_page(AttractionTab::Vehicles, &f, &s, &info_units), u"Seats") == u"2 a car");
+    // A kind that runs no cars, which guests walk, takes any number.
+    {
+        s.add("Cash_Unlimited", u"no end");
+        save::model::Ride walk = ride;
+        walk.seats.clear();
+        AttractionFacts walked { &walk.base, &walk, nullptr };
+        walked.flow = f.flow;
+        walked.carless = true;
+        CHECK(value(attraction_page(AttractionTab::Vehicles, &walked, &s, &info_units), u"Seats") == u"no end");
+    }
 
     f.flow->per_hour = 0; // Not yet measured: the wait the park was saved with, and none without one
     CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == u"10:00");

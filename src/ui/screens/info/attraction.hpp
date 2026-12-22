@@ -189,6 +189,8 @@ namespace rct3::ui::screens::info
         std::optional<TrainLimits> trains { };
         /// Of a tracked ride, whether its kind of train is a single car, so it is set by how many cars it runs.
         bool single_car = false;
+        /// Of a tracked ride, whether its kind runs no cars at all (guests walk it), so it takes any number.
+        bool carless = false;
         /// String key: why it was last not opened, tested or edited. Shown on its view and state pages.
         std::string_view refusal { };
         /// Of a ride, the tunes it may play, and which it plays: 0 for none, k for music[k - 1].
@@ -286,6 +288,7 @@ namespace rct3::ui::screens::info
         NoFence,        ///< Takes a ride's fence away
         CarColours,     ///< A tracked ride's cars' pots
         TunnelLights,   ///< The pot of the lights in a tracked ride's tunnels
+        PaintAll,       ///< Paints all of a tracked ride's track in the colours its pots show
         /// Families of a stall's controls, one for each of its items, offers or extras: the first's id, the next's
         /// one more, and so on, up to kMostListed.
         ItemPrice = 64,   ///< An item's price

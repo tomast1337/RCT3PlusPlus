@@ -2,7 +2,9 @@
 #include "simulation/actions/scenery.hpp"
 
 #include "park/edge_walls.hpp"
+#include "park/ground/holds.hpp"
 #include "park/item_category.hpp"
+#include "park/object/placement.hpp"
 #include "park/path/clearance.hpp"
 #include "park/path/furniture.hpp"
 #include "park/scenery_fit.hpp"
@@ -165,6 +167,21 @@ namespace rct3::simulation::actions
             return !world->park.cash || cost <= units::Money { } || *world->park.cash >= cost;
         }
 
+        /// The ground levelled under `o` as `flatten` asks, when it stands on the ground, its item levels it
+        /// (park/item_category.hpp) and that ground may move.
+        std::optional<rct3::park::ground::GroundCuts> levelling(const World* world, const save::model::PlacedObject* o, rct3::park::ride::Flatten flatten)
+        {
+            if (flatten == rct3::park::ride::Flatten::Off || !rct3::park::object::on_ground(o) || !o->base_height || !rct3::park::levels_ground(model_of(world, o).category))
+                return std::nullopt;
+            const std::array squares = model_of(world, o).squares;
+            const rct3::park::ride::RideSite site { .col = o->col, .row = o->row, .turn = rct3::park::ModelTurn::from(o->rotation), .height = *o->base_height, .span = o->rotation % 2 == 0 ? squares : std::array { squares[1], squares[0] } };
+            rct3::park::ground::GroundCuts cuts = rct3::park::ride::levelled_ground(&site, flatten, &world->grid);
+            const rct3::park::ground::GroundHolds holds = rct3::park::ground::ground_holds(world->objects, &world->models, world->paths, &world->grid);
+            if (!rct3::park::ground::allow_cuts(&cuts, &world->grid, &holds, world->water.bodies) || cuts.footprint.empty())
+                return std::nullopt;
+            return cuts;
+        }
+
     } // namespace
 
     Outcome check(const World* world, const PlaceScenery* action)
@@ -175,7 +192,8 @@ namespace rct3::simulation::actions
         const auto first = std::ranges::find_if(action->objects, [&](const save::model::PlacedObject& o) { return fits(world, &o, world->objects, &room); });
         if (first == action->objects.end())
             return std::unexpected(Refusal::Forbidden);
-        const units::Money cost = price_of(world, &*first);
+        const auto levelled = levelling(world, &*first, action->flatten);
+        const units::Money cost = price_of(world, &*first) + (levelled ? rct3::park::ground::cuts_cost(&*levelled, &world->grid) : units::Money { });
         if (!affordable(world, cost))
             return std::unexpected(Refusal::CannotAfford);
         return Checked { .cost = cost };
@@ -192,8 +210,22 @@ namespace rct3::simulation::actions
                 continue;
             // As a click each: the run stops where the money does, the park told it cannot pay.
             const units::Money price = price_of(world, &o);
-            if (!park::book(&world->park, &world->model.finance, &world->ledger_month, price, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
+            const auto levelled = levelling(world, &o, action->flatten);
+            const units::Money levelling_cost = levelled ? rct3::park::ground::cuts_cost(&*levelled, &world->grid) : units::Money { };
+            if (!park::book(&world->park, &world->model.finance, &world->ledger_month, price + levelling_cost, park::LedgerLine::Landscaping, park::Charge::IfAffordable))
                 break;
+            if (levelled)
+            {
+                // The items already standing on that ground are seated on it again.
+                rct3::park::ground::make_cuts(&world->grid, &*levelled);
+                const rct3::park::ground::GroundHolds holds = rct3::park::ground::ground_holds(world->objects, &world->models, world->paths, &world->grid);
+                const std::array squares = model_of(world, &o).squares;
+                const std::array span = o.rotation % 2 == 0 ? squares : std::array { squares[1], squares[0] };
+                const save::model::Tile first_tile { o.col - 1, o.row - 1 };
+                const save::model::Tile last_tile { o.col + span[0], o.row + span[1] };
+                const bool seated = rct3::park::ground::seat_followers(world->objects, &holds, &world->models, &world->grid, first_tile, last_tile);
+                world->changed.ground.push_back(GroundChanged { .by = GroundChanged::By::Shaped, .first = first_tile, .last = last_tile, .cost = levelling_cost, .water = false, .seated = seated });
+            }
             put_down(world, o, ++id);
             put.objects.push_back(id);
             put.cost += price;

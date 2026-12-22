@@ -102,7 +102,7 @@ namespace rct3::scene
         constexpr i32 kColourSlot = 2;
         constexpr i32 kSmoothSlot = 3;
         constexpr i32 kSharpSlot = 4;
-        constexpr i32 kScatterSlot = 3;     ///< Scenery has no levelling tabs, so its scatter tab takes the first of their places
+        constexpr i32 kScatterSlot = 5;     ///< After the levelling tabs, which scenery that is scattered may have too
         constexpr usize kUndoDepth = 32;    ///< How many placings back the undo key reaches
         constexpr f32 kScatterReach = 2.5f; ///< How far round the pointer, in tiles, a scatter brush puts items. Chosen by eye
         /// The scatter tab's help, by brush: what it does now and what a press makes it do.
@@ -459,13 +459,14 @@ namespace rct3::scene
                     ghost_textures(device, scene, &p.preview_moving.mesh);
                 }
             };
-            // The panel's tabs: turning, painting scenery and, under a ride or stall that stands on dry ground,
-            // levelling it smoothly or sharply.
-            const bool levelled = !scenery && !p.item->water_only;
+            // The panel's tabs: turning, painting scenery and, under a ride or stall that stands on dry ground or
+            // scenery that levels its ground, levelling it smoothly or sharply.
             const auto placing_tabs = [&] {
                 std::vector<ui::screens::info::InfoTab> tabs;
                 // Walls and other items that turn to the pointer have nothing to turn.
-                const auto positioning = static_cast<rct3::park::object::Positioning>(scene->models.at(rct3::park::object::model_key(&alone)).positioning);
+                const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&alone));
+                const auto positioning = static_cast<rct3::park::object::Positioning>(model.positioning);
+                const bool levelled = scenery ? p.item->kind == rct3::park::BuildKind::Scenery && !p.moving && rct3::park::levels_ground(model.category) && !rct3::park::path::on_paths(positioning) : !p.item->water_only;
                 if (!scenery || !rct3::park::object::snapped_turn(positioning, { }))
                 {
                     ui::screens::info::InfoTab& turn = tabs.emplace_back();
@@ -513,18 +514,18 @@ namespace rct3::scene
                 if (const auto pressed = panel->take_action())
                 {
                     const auto tabs = placing_tabs();
-                    const usize smooth = tabs.size() - (levelled ? 2 : 0);
-                    if (scenery && *pressed < tabs.size() && tabs[*pressed].slot == kScatterSlot)
+                    const i32 slot = *pressed < tabs.size() ? tabs[*pressed].slot : -1;
+                    if (slot == kTurnSlot)
+                        p.turn = p.turn.turned(1);
+                    else if (slot == kScatterSlot && scenery)
                     {
                         // Off, close together, far apart, and off again.
                         p.scatter = static_cast<rct3::park::Scatter>((std::to_underlying(p.scatter) + 1) % kScatterHelp.size());
                         panel->show(placing_tabs(), placing_tabs().size());
                     }
-                    else if (*pressed < smooth)
-                        p.turn = p.turn.turned(1);
-                    else
+                    else if (slot == kSmoothSlot || slot == kSharpSlot)
                     {
-                        const rct3::park::ride::Flatten picked = *pressed == smooth ? rct3::park::ride::Flatten::Smooth : rct3::park::ride::Flatten::Sharp;
+                        const rct3::park::ride::Flatten picked = slot == kSmoothSlot ? rct3::park::ride::Flatten::Smooth : rct3::park::ride::Flatten::Sharp;
                         p.flatten = p.flatten == picked ? rct3::park::ride::Flatten::Off : picked;
                         panel->show(placing_tabs(), placing_tabs().size());
                     }
@@ -625,7 +626,7 @@ namespace rct3::scene
                 const std::vector<save::model::PlacedObject> run = std::move(p.drag->fitting);
                 p.drag.reset();
                 if (run.size() >= 2)
-                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = run });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = run, .flatten = p.flatten });
                 end_stroke();
                 p.ghost_mesh = { };
                 return;
@@ -662,6 +663,9 @@ namespace rct3::scene
             const auto model = load_object_model(scene, &p.models, assets, &probe) ? scene->models.find(rct3::park::object::model_ref(&probe)) : scene->models.end();
             const auto positioning = model != scene->models.end() ? static_cast<rct3::park::object::Positioning>(model->second.positioning) : rct3::park::object::Positioning::Tile;
             p.absolute = false;
+            // An item with no scatter tab is not scattered, though the brush was left on for one before it.
+            if (positioning != rct3::park::object::Positioning::Tile && positioning != rct3::park::object::Positioning::Quarter)
+                p.scatter = rct3::park::Scatter::Off;
             if (rct3::park::path::on_paths(positioning))
             {
                 p.lift.reset();
@@ -733,7 +737,17 @@ namespace rct3::scene
                     p.problem = problem();
                 }
             }
-            p.affordable = !scene->park.cash || *scene->park.cash >= p.item->price;
+            // Set on the ground with a levelling tab lit, the ground under it is levelled to it first, as the action
+            // does (simulation/actions/scenery.hpp), for what that costs besides.
+            p.levelling = { };
+            if (const save::model::PlacedObject o = *ghost_object(&p); p.flatten != rct3::park::ride::Flatten::Off && !p.moving && model != scene->models.end() && rct3::park::levels_ground(model->second.category) && rct3::park::object::on_ground(&o))
+            {
+                p.levelling = rct3::park::ride::levelled_ground(&*p.site, p.flatten, &scene->grid);
+                if (!rct3::park::ground::allow_cuts(&p.levelling, &scene->grid, &p.holds, scene->footpaths.water.bodies))
+                    p.levelling = { };
+            }
+            p.levelling_cost = rct3::park::ground::cuts_cost(&p.levelling, &scene->grid);
+            p.affordable = !scene->park.cash || *scene->park.cash >= p.item->price + p.levelling_cost;
             const bool runs = p.item->kind == rct3::park::BuildKind::Scenery && !p.moving && !p.absolute && !input.shift && !input.over_interface;
             const auto fits = [&](const save::model::PlacedObject& o) { return rct3::park::scenery_problem(std::span(&o, 1), &scene->models, &p.scenery_room, scene->footpaths.paths, &scene->grid, fit_rules(&scene->game)) == rct3::park::ride::SiteProblem::None; };
             // While the button is held the scatter brush puts an item a frame at a random spot round the pointer, in
@@ -758,7 +772,7 @@ namespace rct3::scene
                     o.base_height = ground.height;
                     o.height_offset = 0;
                     if (fits(o))
-                        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = { o } });
+                        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = { o }, .flatten = p.flatten });
                 }
                 p.ghost_mesh = { };
                 return;
@@ -1134,7 +1148,7 @@ namespace rct3::scene
                     (void)load_object_model(scene, &p.models, assets, &hut);
                 }
                 if (!p.moving)
-                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = { *o } });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = { *o }, .flatten = p.flatten });
                 else if (p.moving->value < scene->objects.size() && !scene->objects[p.moving->value].hidden)
                     simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::MoveScenery { .object = scene->objects[p.moving->value].id, .to = *o });
                 else // Pulled down meanwhile

@@ -17,8 +17,9 @@ namespace rct3::park
         Tree = 0,
         Shrub = 2,
         Flowers = 3,
-        Fence = 4, ///< Fences and queue railings, along a tile's edges
-        Wall = 5,  ///< Building walls, arches and drapes
+        PathLamp = 6, ///< Lamps and railings along a path's side
+        Fence = 4,    ///< Fences and queue railings, along a tile's edges
+        Wall = 5,     ///< Building walls, arches and drapes
         SmallScenery = 7,
         MediumScenery = 8,
         Animatronic = 10,
@@ -47,6 +48,25 @@ namespace rct3::park
         EnclosureFence = 45, ///< A piece of an animal enclosure's fence
         EnclosureView = 46,  ///< A viewing window set in one
     };
+
+    /// Whether the ground under an item of `category` may be levelled as it is placed: not under trees, track, or
+    /// what stands by a path.
+    [[nodiscard]] constexpr bool levels_ground(u32 category) noexcept
+    {
+        switch (static_cast<ItemCategory>(category))
+        {
+            case ItemCategory::Tree:
+            case ItemCategory::PathLamp:
+            case ItemCategory::TrackPiece:
+            case ItemCategory::LitterBin:
+            case ItemCategory::Bench:
+            case ItemCategory::Sign:
+            case ItemCategory::PathFeature:
+                return false;
+            default:
+                return true;
+        }
+    }
 
     /// What a path feature (ItemCategory::PathFeature) is for, by the setting its item's data names.
     enum class PathFeature : u8

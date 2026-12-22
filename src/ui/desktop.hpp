@@ -31,7 +31,7 @@
 // a window's own frame, so it can still be dragged. Keys reach only usable widgets. A press already held goes
 // on as before, and the wheel is never limited, so the camera stays free. While limited, what is shut is drawn
 // darker where it draws, the park never, what is usable over a light that rings round buttons, and a flashing
-// widget pulses with a light that grows and shrinks.
+// widget pulses in size, shrinking about its middle and growing back.
 #pragma once
 
 #include "core/maybe.hpp"
@@ -137,7 +137,6 @@ namespace rct3::ui
         std::optional<Limit> limit;
         Color limit_shade = hex("#00000066");  ///< What a limit shuts takes it where it draws
         Color usable_light = hex("#ffffff66"); ///< Under what a limit leaves usable
-        Color flash_light = hex("#ffffffa0");  ///< Round a flashing widget, at its brightest
 
         /// The widget a new press went to at the last update; nothing when there was none or it was shut out.
         [[nodiscard]] std::optional<Widget&> pressed_now() const;

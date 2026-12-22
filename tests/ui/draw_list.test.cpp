@@ -247,3 +247,25 @@ TEST_CASE("a polygon is a fan of triangles in its colour, cut to the clip")
     outside.polygon(square, kBlue);
     CHECK(outside.vertices().empty());
 }
+
+TEST_CASE("squeezing shrinks what was drawn since the mark about the middle of a rectangle, in pixels")
+{
+    DrawList list;
+    list.set_scale(2);
+    list.fill({ 0, 0, 5, 5 }, kRed);
+    const DrawList::Mark from = list.mark();
+    list.fill({ 10, 10, 30, 20 }, kBlue);
+    const Shape box { .rect = { 10, 10, 30, 20 }, .top = kBlue, .bottom = kBlue };
+    list.shape(&box);
+    const f32 shape_x = list.shape_vertices()[0].x;
+    const auto local = list.shape_vertices()[0].local;
+    list.squeeze_since(from, { 10, 10, 30, 20 }, 0.5f);
+    // Its middle is (40, 30) in pixels; the first fill is left as it was.
+    CHECK(list.vertices()[0].x == 0);
+    CHECK(list.vertices()[4].x == 30);
+    CHECK(list.vertices()[4].y == 25);
+    CHECK(list.vertices()[6].x == 50);
+    CHECK(list.vertices()[6].y == 35);
+    CHECK(list.shape_vertices()[0].x == doctest::Approx(40 + (shape_x - 40) * 0.5f));
+    CHECK(list.shape_vertices()[0].local == local); // Measured as before, so it comes out smaller
+}

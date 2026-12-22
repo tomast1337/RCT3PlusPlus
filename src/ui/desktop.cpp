@@ -139,26 +139,31 @@ namespace rct3::ui
                 w->remove(c);
         }
 
-        void draw_tree(const Widget* w, DrawContext* context)
+        // `squeeze`: how big a flashing widget is drawn, a share of its size about its middle.
+        void draw_tree(const Widget* w, DrawContext* context, f32 squeeze = 1)
         {
             if (!w->visible)
                 return;
+            const DrawList::Mark from = context->list.mark();
             w->draw(*context);
-            if (w->children().empty())
-                return;
-            const bool visible = !w->clip_children || context->list.push_clip(w->rect());
-            if (visible)
+            if (!w->children().empty())
             {
-                for (const auto& c : w->children())
-                    draw_tree(&*c, context);
+                const bool visible = !w->clip_children || context->list.push_clip(w->rect());
+                if (visible)
+                {
+                    for (const auto& c : w->children())
+                        draw_tree(&*c, context, squeeze);
+                }
+                if (w->clip_children)
+                    context->list.pop_clip();
             }
-            if (w->clip_children)
-                context->list.pop_clip();
+            if (w->guidance.flashing)
+                context->list.squeeze_since(from, w->rect(), squeeze);
         }
 
-        // A flash's pulses a second, and how far its light reaches out from the widget at the full pulse.
+        // A flash's pulses a second, and the smallest share of its size a flashing widget shrinks to.
         constexpr f32 kFlashRate = 1.5f;
-        constexpr f32 kFlashReach = 10;
+        constexpr f32 kFlashSmallest = 2.0f / 3;
         // Round a widget's light: round buttons (about square and small) are ringed by a light this much wider.
         constexpr f32 kRing = 3;
         constexpr f32 kRoundMost = 72;
@@ -189,6 +194,7 @@ namespace rct3::ui
         {
             Color shade;
             Color light;
+            f32 squeeze = 1; ///< See draw_tree
         };
 
         // Draws `w` under a limit: what is usable as usual over a light, what is shut under the shade, whole
@@ -197,20 +203,23 @@ namespace rct3::ui
         {
             if (!w->visible)
                 return;
+            const DrawList::Mark from = context->list.mark();
             if (usable_here(w))
             {
                 // Not under a top-level widget: some cover the whole desktop and draw only parts of it.
                 const bool top_level = w->parent() == nullptr || w->parent()->parent() == nullptr;
                 if (w->guidance.usable && !top_level)
                     glow(&context->list, w->rect(), kRing, look.light);
-                draw_tree(w, context);
+                // The light pulses with what it is under; the widget's own drawing squeezes itself.
+                if (w->guidance.flashing)
+                    context->list.squeeze_since(from, w->rect(), look.squeeze);
+                draw_tree(w, context, look.squeeze);
                 return;
             }
             if (!holds_usable(w))
             {
                 // Shaded where it draws only, so a panel spanning the desktop does not darken what lies under it.
-                const DrawList::Mark from = context->list.mark();
-                draw_tree(w, context);
+                draw_tree(w, context, look.squeeze);
                 context->list.recolour_since(from, look.shade);
                 return;
             }
@@ -223,16 +232,8 @@ namespace rct3::ui
             }
             if (w->clip_children)
                 context->list.pop_clip();
-        }
-
-        void draw_flashing(const Widget* w, DrawList* list, f32 pulse, Color colour)
-        {
-            if (!w->visible)
-                return;
             if (w->guidance.flashing)
-                glow(list, w->rect(), kRing + kFlashReach * pulse, Color { colour.r, colour.g, colour.b, static_cast<u8>(colour.a * (1 - pulse)) });
-            for (const auto& c : w->children())
-                draw_flashing(&*c, list, pulse, colour);
+                context->list.squeeze_since(from, w->rect(), look.squeeze);
         }
 
     } // namespace
@@ -508,16 +509,16 @@ namespace rct3::ui
         {
             // The park stays bright: shut or not, it is the scene the guide talks about.
             root_->draw(*context);
+            // A flashing widget pulses in size, from whole down to its smallest and back.
+            const f32 pulse = 0.5f + 0.5f * std::cos(2 * std::numbers::pi_v<f32> * kFlashRate * clock_.value);
+            const LimitLook look { .shade = limit_shade, .light = usable_light, .squeeze = kFlashSmallest + (1 - kFlashSmallest) * pulse };
             const auto& tops = root_->children();
             for (usize i = 0; i < tops.size(); ++i)
             {
                 if (shaded && i == *shaded)
                     context->list.fill(view_, modal_shade);
-                draw_limited(&(*tops[i]), context, { .shade = limit_shade, .light = usable_light });
+                draw_limited(&(*tops[i]), context, look);
             }
-            // From nothing out to the full reach and back, fading as it grows.
-            const f32 pulse = 0.5f - 0.5f * std::cos(2 * std::numbers::pi_v<f32> * kFlashRate * clock_.value);
-            draw_flashing(&*root_, &context->list, pulse, flash_light);
         }
         else if (!shaded)
         {

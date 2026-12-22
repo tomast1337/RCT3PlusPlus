@@ -69,6 +69,31 @@ TEST_CASE("guests far from every shot walk on")
     CHECK_FALSE(watch_shots(&park, g, { { .at = at + glm::vec3 { 0, kShotReach.value * 1.1f, 0 } } }));
 }
 
+TEST_CASE("only a guest strolling or walking with their party stops for a shot")
+{
+    // Whether a guest kept at `kind` stops for shots fired every tick for a minute.
+    const auto stops = [](ErrandKind kind) {
+        Sandbox park;
+        park.path({ 0, 0 }, { 6, 0 });
+        const entt::entity g = park.guest({ 3, 0 });
+        auto& r = park.world().registry;
+        park.run(1);
+        for (u32 i = 0; i < ticks(60); ++i)
+        {
+            r.get<Errand>(g).kind = kind;
+            r.ctx().insert_or_assign(FireworkShow { .playing = { 0 }, .shots = { { .at = { 30, 0, 60 } } } });
+            park.run(1);
+            if (r.all_of<FireworkWatcher>(g))
+                return true;
+        }
+        return false;
+    };
+    CHECK(stops(ErrandKind::Wandering));
+    CHECK(stops(ErrandKind::Following));
+    CHECK_FALSE(stops(ErrandKind::Heading));
+    CHECK_FALSE(stops(ErrandKind::Waiting));
+}
+
 TEST_CASE("a party stops together for a shot")
 {
     Sandbox park;

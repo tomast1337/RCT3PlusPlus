@@ -2,6 +2,8 @@
 #include "save/model/rides.hpp"
 
 #include "simulation/components.hpp"
+#include "simulation/guests.hpp"
+#include "simulation/path_network.hpp"
 #include "simulation/ratings.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/sim_world.hpp"
@@ -65,4 +67,24 @@ TEST_CASE("a lap run while a ride is tested, or before it was rated, becomes its
     take_lap(&world, e, &ride);
     CHECK(ride.stats.last_lap->max_speed == 60);
     CHECK(ride.assessment.excitement == doctest::Approx(6));
+}
+
+TEST_CASE("a rider off at a station no path reaches comes out where the first station lets riders out")
+{
+    PathNetwork paths;
+    const NodeId out = paths.add({ 0, 0, 0 });
+    entt::registry r;
+    const auto e = r.create();
+    r.emplace<Attraction>(e, Attraction { .kind = AttractionKind::Ride, .entrance = out });
+    r.emplace<CycleRide>(e, CycleRide { .exit = out, .stops = { Stop { } } });
+    const auto guest = r.create();
+    r.emplace<Errand>(guest, Errand { .kind = ErrandKind::Riding, .target = e, .off = 1 });
+    r.emplace<Stride>(guest);
+    r.emplace<Pose>(guest);
+    r.emplace<Dice>(guest);
+    r.emplace<Mood>(guest);
+    CHECK(exit_of(&r, e, 1) == out);
+    let_out(&r, &paths, guest, e, std::nullopt);
+    CHECK(r.get<Stride>(guest).from == out);
+    CHECK(r.get<Errand>(guest).kind == ErrandKind::Wandering);
 }

@@ -1182,8 +1182,10 @@ namespace rct3::simulation
     std::optional<NodeId> exit_of(const entt::registry* r, entt::entity ride, usize station)
     {
         const CycleRide& cycle = r->get<CycleRide>(ride);
+        // A station no path reaches yet lets its riders out where the first station does.
         if (station > 0 && station <= cycle.stops.size())
-            return cycle.stops[station - 1].exit.or_else([&] { return cycle.stops[station - 1].entrance; });
+            if (const auto out = cycle.stops[station - 1].exit.or_else([&] { return cycle.stops[station - 1].entrance; }))
+                return out;
         return cycle.exit.or_else([&] { return r->get<Attraction>(ride).entrance; });
     }
 

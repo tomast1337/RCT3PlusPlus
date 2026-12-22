@@ -252,7 +252,8 @@ namespace rct3::simulation
     /// Where guests come into `ride`'s station `station` (0 the first).
     [[nodiscard]] std::optional<NodeId> entrance_of(const entt::registry* r, entt::entity ride, usize station);
 
-    /// Where riders come off `ride` on to the paths at its station `station` (0 the first).
+    /// Where riders come off `ride` on to the paths at its station `station` (0 the first); the first station's way
+    /// out for one no path reaches yet.
     [[nodiscard]] std::optional<NodeId> exit_of(const entt::registry* r, entt::entity ride, usize station = 0);
 
     /// A rider off `ride` and on the paths at the exit of the station they get off at: on to what they do

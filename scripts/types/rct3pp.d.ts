@@ -212,7 +212,7 @@ interface TutorialWait {
 declare namespace tutorial {
     /** The step shown, or undefined outside a tutorial. `usable` and `flashing` are widget paths, null for those
      *  our interface lacks; `limited` whether the rest of the interface is shut, `parkView` whether the park takes
-     *  presses then. */
+     *  presses then; `trackTiles` the tiles, inclusive, that glow for the first piece of track, null for none. */
     function step():
         | {
               index: number;
@@ -223,6 +223,7 @@ declare namespace tutorial {
               flashing: string | null;
               limited: boolean;
               parkView: boolean;
+              trackTiles: { col0: number; row0: number; col1: number; row1: number } | null;
           }
         | undefined;
     /** Takes the guide away, leaving the park open and nothing limited, for scripts that only want a tutorial's park. */

@@ -48,6 +48,7 @@
 #include "save/model/park.hpp"
 #include "save/model/people.hpp"
 #include "save/model/rides.hpp"
+#include "save/model/tutorial.hpp"
 #include "scene/build_menus.hpp"
 #include "scene/land_tools.hpp"
 #include "scene/led_signs.hpp"
@@ -990,6 +991,8 @@ namespace rct3::scene::park
         ViewLines pool_marks;                                                            ///< The squares the pool tool marks
         ViewLines height_ticks;                                                          ///< Down from each end of the track being built to the ground
         ViewLines land_marks;                                                            ///< What the land tool out would work on
+        ViewLines tutorial_tiles;                                                        ///< Where the tutorial step shown asks for the first piece of track
+        std::optional<save::model::TutorialTrackTiles> tutorial_tiles_drawn;             ///< What tutorial_tiles holds
         rct3::park::ParkCamera view_camera;                                              ///< Of the info panel's round view, turning slowly round the attraction
         render::TextureHandle view_target;                                               ///< The round view is drawn into
         u32 view_pixels = 0;                                                             ///< Across the view's target

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/types.hpp"
 #include "park/object/pick.hpp"
+#include "park/tile_shaping.hpp"
 #include "physics/ground.hpp"
 #include "physics/racer.hpp"
 #include "physics/world.hpp"
 #include "profiling/profiler.hpp"
 #include "save/model/rides.hpp"
+#include "save/model/tutorial.hpp"
 #include "save/model/world.hpp"
 #include "scene/enclosure_tools.hpp"
 #include "scene/park/animal_sale.hpp"
@@ -37,6 +39,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -140,6 +143,7 @@ namespace rct3::scene::park::frame
         pointer.position = { pointer.position.x / scale, pointer.position.y / scale };
         scene->current_fonts = &ui::fonts_for(device, assets, desktop.root().rect().width());
         const bool over_interface = profiling::section("Interface", [&] { return desktop.update(pointer, keys, { elapsed, scene->current_fonts }); });
+        std::optional<save::model::TutorialTrackTiles> tutorial_tiles;
         if (auto guide = desktop.root().find_as<ui::screens::tutorial::TutorialGuide>(kGuideName))
         {
             // What the player built: objects, and each ride's track pieces.
@@ -153,9 +157,41 @@ namespace rct3::scene::park::frame
                 scene->tutorial_camera = true;
                 scene->camera.pitch = glm::quarter_pi<f32>();
             }
+            if (guide->step() < guide->steps())
+                tutorial_tiles = guide->script().steps[guide->step()].track_tiles;
         }
         else
             desktop.limit.reset();
+        // The tiles a step asks the first piece of track on glow while it shows.
+        if (tutorial_tiles != scene->tutorial_tiles_drawn)
+        {
+            constexpr glm::vec4 kEdgeColour { 1.0f, 0.95f, 0.55f, 0.95f };
+            constexpr glm::vec4 kFillColour { 1.0f, 0.95f, 0.6f, 0.55f };
+            constexpr f32 kLift = 0.05f; // World units over the ground, so the ground does not hide it
+            rct3::park::TerrainMesh mesh;
+            if (const auto& t = tutorial_tiles)
+            {
+                rct3::park::tile_marks(&mesh, &scene->grid, t->x0, t->y0, t->x1, t->y1, rct3::park::TilePart::Whole, kEdgeColour);
+                for (i32 row = t->y0; row <= t->y1; ++row)
+                    for (i32 col = t->x0; col <= t->x1; ++col)
+                    {
+                        if (!scene->grid.contains(col, row))
+                            continue;
+                        const auto first = static_cast<u32>(mesh.vertices.size());
+                        for (const glm::vec2 corner : { glm::vec2 { 0, 0 }, glm::vec2 { 1, 0 }, glm::vec2 { 1, 1 }, glm::vec2 { 0, 1 } })
+                        {
+                            const f32 x = scene->grid.origin_x + (static_cast<f32>(col) + corner.x) * scene->grid.tile_size_x;
+                            const f32 z = scene->grid.origin_z + (static_cast<f32>(row) + corner.y) * scene->grid.tile_size_z;
+                            mesh.vertices.push_back({ .position = { x, scene->grid.height_at(x, z).value_or(0.0f) + kLift, z }, .colour = kFillColour, .normal = { 0, 1, 0 } });
+                        }
+                        // Both faces, so it shows from any side.
+                        for (const u32 i : { 0u, 1u, 2u, 0u, 2u, 3u, 0u, 2u, 1u, 0u, 3u, 2u })
+                            mesh.indices.push_back(first + i);
+                    }
+            }
+            set_view_lines(device, &scene->tutorial_tiles, &mesh);
+            scene->tutorial_tiles_drawn = tutorial_tiles;
+        }
         return { .pointer = pointer, .over_interface = over_interface };
     }
 

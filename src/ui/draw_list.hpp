@@ -169,6 +169,9 @@ namespace rct3::ui
         /// Moves the colour of all drawn since `from` toward `shade`'s, by its alpha, each part keeping its own
         /// cover: it darkens only the pixels drawn, along a picture's own transparency, and each once.
         void recolour_since(Mark from, Color shade);
+        /// Grows or shrinks all drawn since `from` by `factor` about the middle of `around`, as a control pulsing
+        /// in size. What was cut to a clip stays cut where it was.
+        void squeeze_since(Mark from, Rect around, f32 factor);
 
         /// Narrows drawing to `rect` within the current clip until the matching pop_clip. Returns false when
         /// nothing would be visible, so the caller may skip what it was about to draw (it still has to pop).

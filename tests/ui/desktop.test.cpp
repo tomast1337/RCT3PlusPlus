@@ -9,6 +9,7 @@
 #include <doctest/doctest.h>
 #include <format>
 #include <initializer_list>
+#include <utility>
 #include <vector>
 
 using namespace rct3::ui;
@@ -680,5 +681,54 @@ TEST_CASE("under a limit, what is shut is darkened where it draws, once, and wha
         REQUIRE(parts.vertices().size() == 4 + 8); // The window as before, then the panel and its part
         for (const Vertex& v : parts.vertices())
             CHECK(v.x <= 160); // Never out to the view's far side
+    }
+}
+
+TEST_CASE("under a limit, a flashing widget pulses in size about its middle, its light with it")
+{
+    class Painted : public Widget
+    {
+    public:
+        using Widget::Widget;
+        void draw(DrawContext& context) const override
+        {
+            context.list.fill(rect(), Color { 200, 100, 50, 255 });
+        }
+    };
+    Desktop desktop;
+    Widget& window = desktop.root().add<Widget>("window");
+    window.placement = top_left(0, 0, 100, 100);
+    Widget& button = window.add<Painted>("button");
+    button.placement = top_left(20, 20, 40, 20);
+    button.guidance = { .usable = true, .flashing = true };
+    desktop.layout(kView);
+    desktop.limit = Desktop::Limit { };
+    const SkinLibrary skins;
+    const FontSet fonts;
+    const auto drawn = [&] {
+        DrawList list;
+        DrawContext context { list, skins, fonts };
+        desktop.draw(&context);
+        REQUIRE(list.vertices().size() == 4);
+        REQUIRE_FALSE(list.shape_vertices().empty());
+        return std::pair { list.vertices()[0], list.shape_vertices()[0] };
+    };
+    // Whole at first, then at its smallest a third of a pulse later: two thirds of its size about (40, 30).
+    const auto [whole, whole_light] = drawn();
+    CHECK(whole.x == 20);
+    CHECK(whole.y == 20);
+    desktop.update(at(150, 90), { .elapsed = rct3::units::Seconds { 1.0f / 3 } });
+    const auto [small, small_light] = drawn();
+    CHECK(small.x == doctest::Approx(40 - 20 * 2.0f / 3));
+    CHECK(small.y == doctest::Approx(30 - 10 * 2.0f / 3));
+    CHECK(small_light.x == doctest::Approx(40 + (whole_light.x - 40) * 2.0f / 3));
+
+    SUBCASE("without a limit nothing flashes")
+    {
+        desktop.limit.reset();
+        DrawList list;
+        DrawContext context { list, skins, fonts };
+        desktop.draw(&context);
+        CHECK(list.vertices()[0].x == 20);
     }
 }

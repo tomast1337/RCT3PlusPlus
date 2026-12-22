@@ -75,6 +75,21 @@ namespace rct3::ui
         }
     }
 
+    void DrawList::squeeze_since(Mark from, Rect around, f32 factor)
+    {
+        const f32 mx = (around.x0 + around.x1) / 2 * scale_;
+        const f32 my = (around.y0 + around.y1) / 2 * scale_;
+        // A shape keeps its own measures: drawn on a smaller quad, it comes out smaller, corners and all.
+        const auto squeeze = [&](f32& x, f32& y) {
+            x = mx + (x - mx) * factor;
+            y = my + (y - my) * factor;
+        };
+        for (Vertex& v : std::span(vertices_).subspan(from.vertices))
+            squeeze(v.x, v.y);
+        for (ShapeVertex& v : std::span(shape_vertices_).subspan(from.shape_vertices))
+            squeeze(v.x, v.y);
+    }
+
     void DrawList::clear()
     {
         vertices_.clear();

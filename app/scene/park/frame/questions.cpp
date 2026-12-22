@@ -24,8 +24,10 @@
 #include "scene/track/building.hpp"
 #include "scene/track/trains.hpp"
 #include "scene/zoo_animals.hpp"
+#include "simulation/actions/zoo.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/challenges.hpp"
+#include "ui/animal_names.hpp"
 #include "ui/game_style.hpp"
 #include "ui/screens/tutorial/guide.hpp"
 #include "ui/string_format.hpp"
@@ -147,6 +149,11 @@ namespace rct3::scene::park::frame
             if (const auto answer = box->take_answer(); answer && offered && *answer < answers.size())
             {
                 simulation::answer_challenge(&goals, *offered, answers[*answer]);
+                if (answers[*answer] == simulation::ChallengeAnswer::Accept)
+                {
+                    simulation::actions::World world = action_world(scene);
+                    simulation::actions::let_loose(&world, goals.challenges[*offered].challenge_id, [&](const rct3::park::BuildItem* kind) { return ui::animal_name_choices(&*assets->strings, kind->symbol, kind->age); });
+                }
                 // Taken on, some challenges give a hint.
                 if (const std::u16string_view hint = assets->strings->get_ignoring_case(goals.challenges[*offered].acceptance_key); answers[*answer] == simulation::ChallengeAnswer::Accept && !hint.empty())
                     scene->challenge_notes.emplace_back(hint);

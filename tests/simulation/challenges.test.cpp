@@ -153,7 +153,7 @@ TEST_CASE("a challenge not met in time fails, with a week's warning first")
 TEST_CASE("a challenge with a goal the simulation cannot judge is never offered")
 {
     save::model::ObjectiveSet set = sample();
-    set.conditions[0].kind = ConditionKind::EscapedAnimals;
+    set.conditions[0].kind = ConditionKind::Other;
     simulation::park::ParkMessages messages;
     const simulation::ParkFigures park_figures;
     (void)simulation::step_challenges(&set, &park_figures, 10 * kDay, &messages);

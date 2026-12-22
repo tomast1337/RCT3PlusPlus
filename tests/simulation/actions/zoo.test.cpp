@@ -387,3 +387,38 @@ TEST_CASE("an enclosure's fence is set to be looked over at another interval, an
     CHECK(simulation::fence_care(&p.sim, pen)->called);
     CHECK(check(&p.world, CallFenceMechanic { .enclosure = -1 }).error() == Refusal::Missing);
 }
+
+TEST_CASE("taking on a challenge to catch escaped animals lets its animals loose outside the enclosures, once")
+{
+    Park p;
+    // The first three columns are one enclosure; the last is not the park's.
+    p.enclosures = { .cols = 6, .rows = 3, .tiles = std::vector<std::optional<i32>>(18), .fences = { "Wire" } };
+    for (usize i = 0; i < p.enclosures.tiles.size(); ++i)
+        if (i % 6 < 3)
+            p.enclosures.tiles[i] = 0;
+    p.model.objectives.conditions = {
+        { .kind = save::model::ConditionKind::EscapedAnimals, .value = 3, .animals = save::model::AnimalTarget { }, .challenge = 7 },
+        { .kind = save::model::ConditionKind::EscapedAnimals, .value = 5, .animals = save::model::AnimalTarget { }, .challenge = 8 },
+    };
+    const auto names = [](const rct3::park::BuildItem* kind) { return std::vector<std::string> { kind->symbol + " the Bold" }; };
+    let_loose(&p.world, 7, names);
+    const auto animals = p.sim.registry.view<const simulation::Animal, const simulation::Pose>();
+    CHECK(std::ranges::distance(animals) == 3);
+    for (const entt::entity e : animals)
+    {
+        const simulation::Animal& a = animals.get<const simulation::Animal>(e);
+        CHECK(a.species == "Zebra");
+        CHECK(a.name == "Zebra the Bold");
+        CHECK(a.adult);
+        CHECK(a.escaped);
+        CHECK(a.job == simulation::AnimalJob::Idle);
+        CHECK(p.sim.registry.all_of<simulation::AnimalCare>(e));
+        const f32 x = animals.get<const simulation::Pose>(e).position.x;
+        CHECK(x > 12); // Past the enclosure's three columns of 4
+        CHECK(x < 20); // Short of the column the park does not own
+    }
+    CHECK(p.model.objectives.conditions[0].animals->started);
+    CHECK_FALSE(p.model.objectives.conditions[1].animals->started);
+    let_loose(&p.world, 7, names);
+    CHECK(std::ranges::distance(animals) == 3);
+}

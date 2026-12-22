@@ -61,6 +61,18 @@ namespace rct3::simulation::actions
             return item != world->build_items.end() ? &*item : nullptr;
         }
 
+        /// Adds `animal`, of the kind `item` lists, at `at`, with the care, hunting and danger of its kind.
+        entt::entity add_animal_of(World* world, const rct3::park::BuildItem* item, const Animal* animal, glm::vec3 at)
+        {
+            const entt::entity added = add_animal(&world->sim, animal, at);
+            AnimalCare& care = world->sim.registry.emplace<AnimalCare>(added, care_for(item->care, item->needs, &world->sim.gameplay));
+            care.rarity = item->rarity;
+            if (!item->prey.empty())
+                world->sim.registry.emplace<Hunter>(added, Hunter { .prey = item->prey });
+            world->sim.registry.emplace<Danger>(added, Danger { .by_age = item->danger });
+            return added;
+        }
+
         /// Whether the fence of `enclosure` is weaker than an animal of `species` needs.
         bool fence_too_weak(const World* world, i32 enclosure, std::string_view species)
         {
@@ -281,12 +293,7 @@ namespace rct3::simulation::actions
             .rescued = action->rescued,
             .flying = world->park.speed.speed == Speed::Fastest ? units::Seconds { } : kAnimalRates.delivery,
         };
-        const entt::entity added = add_animal(&world->sim, &animal, at);
-        AnimalCare& care = world->sim.registry.emplace<AnimalCare>(added, care_for(item.care, item.needs, &world->sim.gameplay));
-        care.rarity = item.rarity;
-        if (!item.prey.empty())
-            world->sim.registry.emplace<Hunter>(added, Hunter { .prey = item.prey });
-        world->sim.registry.emplace<Danger>(added, Danger { .by_age = item.danger });
+        const entt::entity added = add_animal_of(world, &item, &animal, at);
         if (enclosure)
         {
             if (fence_too_weak(world, *enclosure, item.symbol))
@@ -570,6 +577,45 @@ namespace rct3::simulation::actions
     void apply(World* world, CallFenceMechanic action)
     {
         fence_care(&world->sim, action.enclosure)->called = true;
+    }
+
+    void let_loose(World* world, i32 challenge, std::function_ref<std::vector<std::string>(const rct3::park::BuildItem* kind)> names)
+    {
+        using ovl::animal::AnimalAge;
+        // 1. The kinds that may come: grown animals of every species listed.
+        std::vector<const rct3::park::BuildItem*> kinds;
+        for (const rct3::park::BuildItem& i : world->build_items)
+            if (i.kind == rct3::park::BuildKind::Animal && (i.age == AnimalAge::AdultMale || i.age == AnimalAge::AdultFemale))
+                kinds.push_back(&i);
+        // 2. Where they may turn up: the park's own land outside every enclosure.
+        std::vector<save::model::Tile> loose_on;
+        for (i32 row = 0; row < world->grid.height; ++row)
+            for (i32 col = 0; col < world->grid.width; ++col)
+                if (rct3::park::owned_outright(&world->grid.at(col, row)) && !world->enclosures.at(col, row))
+                    loose_on.push_back({ .col = col, .row = row });
+        // 3. Each goal of the challenge on escaped animals not yet started lets its count of them out, once.
+        for (save::model::Condition& g : world->model.objectives.conditions)
+        {
+            if (g.kind != save::model::ConditionKind::EscapedAnimals || g.challenge != challenge || !g.animals || g.animals->started)
+                continue;
+            g.animals->started = true;
+            for (i64 n = 0; n < g.value.value_or(0) && !kinds.empty() && !loose_on.empty(); ++n)
+            {
+                const rct3::park::BuildItem& kind = *kinds[random::below(&world->sim.gameplay, kinds.size())];
+                const save::model::Tile at = loose_on[random::below(&world->sim.gameplay, loose_on.size())];
+                const std::vector<std::string> named = names(&kind);
+                const Animal animal {
+                    .species = kind.symbol,
+                    .overlay = kind.overlay,
+                    .name = named.empty() ? kind.symbol : named[random::below(&world->sim.gameplay, named.size())],
+                    .adult = true,
+                    .male = kind.age == AnimalAge::AdultMale,
+                    .escaped = true,
+                };
+                // Out at once, with no crate to open.
+                world->sim.registry.get<Animal>(add_animal_of(world, &kind, &animal, tile_point(&world->grid, at))).job = AnimalJob::Idle;
+            }
+        }
     }
 
 } // namespace rct3::simulation::actions

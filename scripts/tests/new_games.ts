@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The front screen's ways into a game, clicked as a player would: the tutorial list of each game shows every
-// tutorial with its picture, a new sandbox opens on the blank landscape with the day's mode to choose, and the
-// coaster designer opens its park of coasters. Leaving each goes back to the front screen. Custom scenarios
+// tutorial with its picture, a new sandbox opens on the blank landscape with the day's mode to choose, the
+// coaster designer opens its park of coasters, and the building designer opens the same park as a sandbox where
+// every ride is offered. Leaving each goes back to the front screen. Custom scenarios
 // and careers have their own scripts (custom_scenario, career_scenario).
 //
 //   ./nob script scripts/tests/new_games.ts -- --no-audio
@@ -93,4 +94,20 @@ await click_front("front/FrontScreen_ToolMenu/FrontScreen_Icon_CoasterEditor");
 await park.ready();
 await until(() => ui.find("tools/Files") !== undefined, 300, "the tool row");
 await screenshot("coaster_designer");
+await leave();
+
+// 4. The building designer: the designers' park again, but a sandbox where more than coasters is offered.
+await click_front("front/FrontScreen_MainMenu/FrontScreen_Icon_Designers");
+await frames(180);
+await click_front("front/FrontScreen_ToolMenu/FrontScreen_Icon_BuildingDesigner");
+await park.ready();
+await until(
+    () => ui.find("tools/Files") !== undefined && build.flatRides() !== undefined,
+    1200,
+    "the tool row and build lists",
+);
+await until(() => ui.find("bar/day_mode") !== undefined, 60, "a day mode button in the building designer");
+const flat = build.flatRides()!.find((r) => build.offers(r.symbol) !== undefined);
+expect(flat !== undefined && build.offers(flat.symbol) === true, `a flat ride offered (${flat?.symbol})`);
+await screenshot("building_designer");
 await leave();

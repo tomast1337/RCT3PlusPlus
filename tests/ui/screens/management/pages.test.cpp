@@ -505,6 +505,25 @@ TEST_CASE("an objective's condition shows where the park stands on it and how lo
     CHECK(value_of(&page, u"Held so far") == u"1.5");
 }
 
+TEST_CASE("a goal the game words its progress for says it in the game's line, before when it is checked")
+{
+    StringTable s = test_strings();
+    s.add("ObjectiveCondition_DungTarget", u"Dung down to");
+    s.add("DungTargetCondition_Current", u"Left: # piles");
+    s.add("ObjectiveCondition_MinAnimalHealth", u"Health");
+    s.add("MinAnimalHealthCondition_Current", u"Health now #%");
+    save::model::ParkModel park;
+    park.objectives.conditions = { { .kind = save::model::ConditionKind::Dung, .value = 5 }, { .kind = save::model::ConditionKind::AnimalHealth, .value = 70 } };
+    const std::array goals { simulation::GoalReading { .now = 12, .met = false }, simulation::GoalReading { .now = 64, .met = false } };
+    const ManagementFacts management_facts { .park = &park, .goals = goals };
+    const ManagementPage page = management_page(ManagementTopic::Objectives, 0, &management_facts, &s, &kUnits);
+    const auto at = [&](std::u16string_view label) { return std::ranges::find(page.lines, label, &InfoLine::label) - page.lines.begin(); };
+    CHECK(at(u"Left: 12 piles") + 1 == at(u"At any time."));
+    CHECK(std::ranges::find(page.lines, u"Left: 12 piles", &InfoLine::label)->plain);
+    CHECK(at(u"Health now 64%") < std::ssize(page.lines));
+    CHECK_FALSE(value_of(&page, u"Now").has_value());
+}
+
 TEST_CASE("an animals-of-species goal names its species and whether only bred animals count")
 {
     StringTable s = test_strings();

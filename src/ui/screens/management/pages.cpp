@@ -921,12 +921,70 @@ namespace rct3::ui::screens::management
                 met = text(strings, reading->met ? kGoalMet : kGoalNotMet);
             const std::string key(simulation::condition_name(c->kind));
             page->lines.push_back({ .label = goal.asked, .value = std::move(met), .name = key });
-            for (const std::u16string& detail : goal.details)
-                page->lines.push_back({ .label = detail, .plain = true });
-            // Where the park stands on it now, and how long a goal that must hold has held so far.
+            // Where the park stands on it now: the game's own line for the goals it has one for, put before when
+            // the goal is checked as the game does; ours after for the rest.
+            std::u16string current;
+            if (!c->completed && reading && reading->now)
+            {
+                using enum save::model::ConditionKind;
+                std::string_view current_key;
+                switch (c->kind)
+                {
+                    case ThemedAttractions:
+                        current_key = "ThemedAttractionsCondition_Current";
+                        break;
+                    case SceneryItems:
+                        current_key = "NumSceneryItemsOfClassificationCondition_Current";
+                        break;
+                    case ItemsBought:
+                        current_key = "NumItemsBoughtCondition_Current";
+                        break;
+                    case AnimalsOfSpecies:
+                        current_key = "NumAnimalsOfSpeciesCondition_Current";
+                        break;
+                    case AnimalSalesProfit:
+                        current_key = "AnimalSalesProfitCondition_Current";
+                        break;
+                    case Dung:
+                        current_key = "DungTargetCondition_Current";
+                        break;
+                    case EscapedAnimals:
+                        current_key = "EscapedAnimalsCondition_Current";
+                        break;
+                    case ViewingGalleries:
+                        current_key = "ViewingGalleriesCondition_Current";
+                        break;
+                    case AnimalHealth:
+                        current_key = "MinAnimalHealthCondition_Current";
+                        break;
+                    case AnimalsReleased:
+                        current_key = "ReleaseAnimalsCondition_Current";
+                        break;
+                    case GalleryVisitors:
+                        current_key = "EnclosureVisitorsCondition_Current";
+                        break;
+                    default:
+                        break;
+                }
+                current = current_key.empty() ? std::u16string { } : text(strings, current_key);
+                // The health line carries its own percent sign.
+                if (const auto at = current.find(u'#'); at != std::u16string::npos)
+                    current.replace(at, 1, c->kind == AnimalHealth ? whole(*reading->now) : goal_figure(c, *reading->now, units));
+            }
+            // A scenario goal's last line says when it is checked; a challenge's goals have none.
+            const usize checked_at = c->challenge || goal.details.empty() ? goal.details.size() : goal.details.size() - 1;
+            for (usize i = 0; i < goal.details.size(); ++i)
+            {
+                if (i == checked_at && !current.empty())
+                    page->lines.push_back({ .label = current, .plain = true });
+                page->lines.push_back({ .label = goal.details[i], .plain = true });
+            }
+            if (checked_at == goal.details.size() && !current.empty())
+                page->lines.push_back({ .label = current, .plain = true });
+            // How long a goal that must hold has held so far.
             if (c->completed || !reading)
                 return;
-            if (reading->now)
+            if (reading->now && current.empty())
                 page->lines.push_back({ text(strings, kGoalNow), goal_figure(c, *reading->now, units) });
             if (c->months_to_hold > 0 && f->state != nullptr && reading->met)
                 page->lines.push_back({ text(strings, kGoalHeld), ascii(std::format("{:.1f}", simulation::months_held(&*c, f->state->time))) });

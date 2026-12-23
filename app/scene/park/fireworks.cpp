@@ -49,6 +49,16 @@ namespace rct3::scene::park
             return static_cast<usize>(o - objects->begin());
         }
 
+        /// How far a beam from launcher object `launcher` along `ray` reaches, at most `length`: to the first ground or
+        /// scenery in its way. A box the tube stands inside is met at once and does not stop it.
+        f32 beam_reach(const ParkScene* scene, usize launcher, rct3::park::Ray ray, f32 length)
+        {
+            f32 reach = rct3::park::object::ground_hit(ray, &scene->grid, length).value_or(length);
+            if (const auto hit = rct3::park::object::pick_object(ray, scene->pick_boxes, &scene->grid, [&](usize i) { return i != launcher && i < scene->objects.size() && !scene->objects[i].hidden; }); hit && hit->distance > 0)
+                reach = std::min(reach, hit->distance);
+            return reach;
+        }
+
         glm::mat4 object_place(const ParkScene* scene, usize i)
         {
             if (i < scene->places.transforms.size())
@@ -312,12 +322,13 @@ namespace rct3::scene::park
                 if (fireworks.ways.empty())
                     continue;
                 const glm::vec3 way = glm::normalize(from.axes * fireworks.ways.front());
-                const auto hit = rct3::park::object::ground_hit({ .origin = from.position, .direction = way }, &scene->grid, laser.power);
-                if (!hit)
+                // A drawing laser always stops at the ground and scenery, whatever the Laser occlusion option says.
+                const f32 hit = beam_reach(scene, shining.object.value, { .origin = from.position, .direction = way }, laser.power);
+                if (hit >= laser.power)
                     continue;
                 const f32 t = at / laser.seconds;
                 const glm::vec3 light = glm::vec3(laser.colour[0].at(t), laser.colour[1].at(t), laser.colour[2].at(t)) * laser.colour[3].at(t);
-                fireworks.spots.push_back({ .from = from.position, .at = from.position + way * *hit, .light = light, .laid_at = scene->park_clock });
+                fireworks.spots.push_back({ .from = from.position, .at = from.position + way * hit, .light = light, .laid_at = scene->park_clock });
             }
         }
         std::erase_if(fireworks.spots, [&](const ParkFireworks::Spot& spot) { return scene->park_clock - spot.laid_at >= kSpotLife.value; });
@@ -418,8 +429,9 @@ namespace rct3::scene::park
                 for (const glm::vec3& way : fireworks.ways)
                 {
                     const glm::vec3 along = glm::normalize(from.axes * way);
-                    // A drawing laser's beam ends where it meets the ground, which its picture is drawn on.
-                    const f32 reach = laser.look == particles::LaserLook::Drawing ? rct3::park::object::ground_hit({ .origin = from.position, .direction = along }, &scene->grid, length).value_or(length) : length;
+                    // A drawing laser's beam always ends where its picture is drawn; the others as the option says.
+                    const bool stopped = laser.look == particles::LaserLook::Drawing || fireworks.occluded;
+                    const f32 reach = stopped ? beam_reach(scene, shining.object.value, { .origin = from.position, .direction = along }, length) : length;
                     beam(from.position, from.position + along * reach, near, far, light);
                 }
             }

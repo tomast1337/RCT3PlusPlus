@@ -85,6 +85,7 @@ namespace rct3::scene::park
         std::vector<Spot> spots;
         std::vector<glm::vec3> ways;          ///< A laser's beams, filled again for each
         std::vector<BeamCorner> beam_corners; ///< The beams' triangles, built again each frame
+        bool occluded = true;                 ///< The Laser occlusion option: beams stop at the ground and scenery in their way
         render::PipelineHandle beams;
     };
 

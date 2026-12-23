@@ -1007,8 +1007,11 @@ namespace rct3::simulation
                 const bool at_front = !queue.empty() && (line.empty() || !r.valid(queue.front()) || r.get<Stride>(queue.front()).along.value < 0.5f);
                 const bool ready = fleet != nullptr ? standing[station] && fleet->trains[*standing[station]].doors == Doors::Open : ride.phase == RidePhase::Loading;
                 auto* riders = !ready ? nullptr : fleet != nullptr ? &fleet->riders[*standing[station]] : &ride.riders;
-                // 1. Board: each pays, or rides free, and walks to their seat where the ride has ways on.
-                if (riders != nullptr && at_front && riders->size() < ride.capacity && !(walk_on && std::ranges::any_of(*riders, at_ticket)))
+                // 1. Board: each pays, or rides free, and walks to their seat where the ride has ways on. Riders walking
+                // on to a train one by one stop coming once it would leave, so that it goes once they sit.
+                const auto* departure = r.try_get<Departure>(e);
+                const bool leaving_soon = walk_on && fleet != nullptr && riders != nullptr && !attraction.testing && departure != nullptr && departs(departure, riders->size(), ride.capacity, timer.value);
+                if (riders != nullptr && at_front && riders->size() < ride.capacity && !(walk_on && std::ranges::any_of(*riders, at_ticket)) && !leaving_soon)
                 {
                     usize boarding = std::min<usize>(ride.capacity - riders->size(), queue.size());
                     // A party in line boards as far as the seats go, as in the game: one cut through by the seats left
@@ -1084,7 +1087,6 @@ namespace rct3::simulation
                 // 2. Leave, or wait on. A walk-through never leaves: each walks out on their own.
                 if (riders != nullptr && !upkeep.broken && through == nullptr)
                 {
-                    const auto* departure = r.try_get<Departure>(e);
                     // It waits for those still walking to their seats, but for a ride without trains whose longest
                     // wait is up: that shuts its gates on them and starts once they sit.
                     const Departure& rules = departure != nullptr ? *departure : Departure { };

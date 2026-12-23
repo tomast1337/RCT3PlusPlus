@@ -2,6 +2,7 @@
 #include "simulation/ride_walks.hpp"
 
 #include "core/types.hpp"
+#include "simulation/coaster.hpp"
 #include "simulation/enjoyment.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/rides.hpp"
@@ -226,3 +227,31 @@ TEST_CASE("a flat ride being tested goes once those walking on sit, without wait
     park.run(1);
     CHECK(r.get<CycleRide>(ride).phase != RidePhase::Loading);
 }
+
+TEST_CASE("riders walking on to a train one by one stop coming once its longest wait is up, and it goes once they sit")
+{
+    // A tower's car of many seats, its riders walking on past the ticket spot one at a time, a long line waiting.
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    const auto ride = park.flat_ride("Tower", { 4, 0 }, 100, { .capacity = 20, .cycle_seconds = 1000 });
+    auto& r = park.world().registry;
+    const glm::vec3 entrance = park.world().paths.centre(*r.get<Attraction>(ride).entrance);
+    RideWalks walks { .ticket = entrance };
+    for (i32 seat = 0; seat < 20; ++seat)
+        walks.on.push_back({ entrance + glm::vec3(8, 0, static_cast<f32>(seat)) });
+    r.emplace<RideWalks>(ride, std::move(walks));
+    r.emplace<Departure>(ride, Departure { .wait_for = LoadWait::Full, .max_wait = rct3::units::Seconds { 6 } });
+    Coaster car;
+    car.distance = { 0, 40 };
+    car.height = { 0, 40 };
+    car.kinds = { Stretch::Station, Stretch::Plain };
+    car.closed = false;
+    car.shuttle = Shuttle::UpAndDown;
+    car.fixed_speed = 4;
+    r.emplace<Trains>(ride, Trains { { car }, { { } } });
+    for (i32 i = 0; i < 20; ++i)
+        r.get<Errand>(park.guest({ 4, 0 }, { .cash = { 1000 } })) = { ErrandKind::Heading, ride, 0 };
+    CHECK(park.run_until([&] { return r.get<Trains>(ride).trains[0].running; }, 60));
+    CHECK(r.get<Trains>(ride).riders[0].size() < 20);
+}
+

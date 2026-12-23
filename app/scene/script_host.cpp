@@ -40,6 +40,7 @@
 #include "simulation/park/campaigns.hpp"
 #include "simulation/park/messages.hpp"
 #include "simulation/parties.hpp"
+#include "simulation/race.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/show_off.hpp"
@@ -2204,6 +2205,14 @@ namespace rct3::scene
                                 { { "front", c.at }, { "speed", c.speed }, { "lean", c.trough ? Json(c.lean.value) : Json(nullptr) }, { "swings", swings }, { "spins", spins }, { "spinRates", spin_rates }, { "length", c.train_length }, { "station", standing ? Json(*standing) : Json(nullptr) }, { "held", held ? Json(*held) : Json(nullptr) }, { "riders", t < fleet->riders.size() ? fleet->riders[t].size() : 0 }, { "doors", kDoors[std::to_underlying(c.doors)] }, { "lift", lift }, { "turned", turned } });
                         }
                         one["trainsAt"] = std::move(at);
+                        if (const auto* race = registry.try_get<simulation::Race>(e))
+                        {
+                            constexpr std::array kStages { "grid", "running", "over" };
+                            Json lanes = Json::array();
+                            for (const simulation::Racer& k : race->racers)
+                                lanes.push_back(k.lane);
+                            one["race"] = { { "stage", kStages[std::to_underlying(race->stage)] }, { "winner", race->winner ? Json(*race->winner) : Json(nullptr) }, { "laps", race->laps }, { "lanes", std::move(lanes) } };
+                        }
                         one["trackLength"] = fleet->trains.empty() ? 0.0f : fleet->trains.front().length();
                     }
                     if (const auto* a = registry.try_get<simulation::Attraction>(e))

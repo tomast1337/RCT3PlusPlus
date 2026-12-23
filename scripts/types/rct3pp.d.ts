@@ -977,6 +977,10 @@ interface RideRun {
         } | null;
         turned: number[];
     }[];
+    /** In race mode: where its race has got to (its karts in the station to set off, under way, or won and
+     *  coming in), the kart that won it (by train, null till one has), the laps it runs, and each kart's place
+     *  across the track (0 the middle of its left lane, 1 of its right). */
+    race?: { stage: "grid" | "running" | "over"; winner: number | null; laps: number; lanes: number[] };
     /** On a track or a lazy river: the length of its course, metres. */
     trackLength?: number;
     /** A lazy river: its stations, how many of them a pool complex joins, and the middle of the paving,

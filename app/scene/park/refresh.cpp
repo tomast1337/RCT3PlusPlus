@@ -29,6 +29,7 @@
 #include "simulation/components.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/import_park.hpp"
+#include "simulation/race.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/swimming.hpp"
@@ -872,6 +873,15 @@ namespace rct3::scene::park
                         const glm::vec3 pivot = rct3::park::track::course_point(&(*scene->courses[spot.ride.value]), (spot.front_wheels + spot.rear_wheels) / 2 + moved[i]);
                         place = glm::translate(glm::mat4(1.0f), pivot) * glm::rotate(glm::mat4(1.0f), turn, glm::normalize(glm::vec3(place[1]))) * glm::translate(glm::mat4(1.0f), -pivot) * place;
                     }
+                }
+                // A racing kart, as far across the track from where the park kept it as its lane is from the one it
+                // was kept in; one kept out of a race was in the track's middle.
+                if (const auto* race = scene->sim.registry.try_get<simulation::Race>(ride); race && spot.train < race->racers.size())
+                {
+                    const simulation::Racer& racer = race->racers[spot.train];
+                    const auto& kept = scene->rides.rides[spot.ride.value].trains[spot.train].racing;
+                    const f32 across = (std::lerp(racer.was_lane, racer.lane, along) - (kept ? kept->lane : 0.5f)) * simulation::kLaneWidth.value;
+                    place = glm::translate(glm::mat4(1.0f), simulation::track_right(&train, at) * across) * place;
                 }
                 // A car that spins whole turns about its up, before a slide's car swings in its trough.
                 if (train.spinning && !std::ranges::contains(scene->arm_cars, i, &ParkScene::ArmCar::car))

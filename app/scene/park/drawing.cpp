@@ -172,7 +172,7 @@ namespace rct3::scene::park
             const auto depth_pipeline = [&](const rct3::park::object::ObjectBatch& b) { return b.blend == rct3::park::object::PartBlend::DepthOnly ? sided(scene->depth_only_pipeline, b) : render::PipelineHandle { }; };
             // Slides' flowing water takes the water shader with the water, unless crossing a band of detail: those
             // objects' vertices carry the band too, which the water shader does not read.
-            const bool shaded_flow = parts.shaded_water && scene->water.shaded && parts.water && scene->show_scenery && parts.scenery && parts.see_through;
+            const bool shaded_flow = parts.shaded_water && scene->water.look.flow_environment && scene->water.shaded && parts.water && scene->show_scenery && parts.scenery && parts.see_through;
             // Opaque and cut-out parts in the solid pass, the others in their own.
             const bool still = parts.casters != Casters::Moving;
             const bool moving = parts.casters != Casters::Still;
@@ -833,8 +833,9 @@ namespace rct3::scene::park
             // Seen from the eye mirrored in the water's level, as the transform mirrors the world.
             prepare_park_water(device, &scene->water, view_projection, eye, scene->horizon, [&](const glm::mat4& transform, f32 level) {
                 draw_world(device, scene, transform, &scene->light, { .background = look.reflect_background, .terrain = look.reflect_terrain, .scenery = look.reflect_scenery, .people = look.reflect_people, .animals = look.reflect_animals, .water = false, .mirrored = true, .eye = { eye.x, 2 * level - eye.y, eye.z } });
-                // Bursts and fire shine in the water too.
-                draw_park_particles(device, &scene->particles, transform, { eye.x, 2 * level - eye.y, eye.z }, { scene->camera.target.x, 2 * level - scene->camera.target.y, scene->camera.target.z }, &scene->light);
+                // Bursts and fire shine in the water too, when the options ask.
+                if (look.reflect_particles)
+                    draw_park_particles(device, &scene->particles, transform, { eye.x, 2 * level - eye.y, eye.z }, { scene->camera.target.x, 2 * level - scene->camera.target.y, scene->camera.target.z }, &scene->light);
                 draw_park_lasers(device, scene, transform, { eye.x, 2 * level - eye.y, eye.z });
             });
         });

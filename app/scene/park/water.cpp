@@ -142,6 +142,8 @@ namespace rct3::scene::park
             .reflect_scenery = options->flag(GameOption::ReflectScenery),
             .reflect_people = options->flag(GameOption::ReflectPeople),
             .reflect_animals = options->flag(GameOption::ReflectAnimals),
+            .reflect_particles = options->flag(GameOption::ReflectParticles),
+            .flow_environment = options->flag(GameOption::FlowingWaterEnvironment),
         };
     }
 

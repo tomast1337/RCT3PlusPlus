@@ -634,7 +634,7 @@ namespace rct3::parkfile
                 for (usize t = 0; t < fleet->trains.size(); ++t)
                 {
                     const Coaster& c = fleet->trains[t];
-                    run.trains.push_back({ .running = c.running, .at = c.at, .travelled = c.travelled, .next_stop = static_cast<u32>(c.next_stop), .speed = c.speed, .launched = c.launched, .lean = c.lean, .lean_rate = c.lean_rate, .passed = c.passed, .push = c.push, .pushed = c.pushed, .held = c.held, .riders = t < fleet->riders.size() ? riders_of(fleet->riders[t]) : std::vector<SavedRider> { } });
+                    run.trains.push_back({ .running = c.running, .at = c.at, .travelled = c.travelled, .next_stop = static_cast<u32>(c.next_stop), .speed = c.speed, .launched = c.launched, .lean = c.lean, .lean_rate = c.lean_rate, .passed = c.passed, .push = c.push, .pushed = c.pushed, .held = c.held, .riders = t < fleet->riders.size() ? riders_of(fleet->riders[t]) : std::vector<SavedRider> { }, .turned = c.turned });
                 }
             out.push_back(std::move(run));
         }
@@ -705,6 +705,7 @@ namespace rct3::parkfile
                 c.push = saved.push;
                 c.pushed = saved.pushed;
                 c.held = saved.held;
+                c.turned = saved.turned;
                 fleet->riders.resize(fleet->trains.size());
                 seat(saved.riders, fleet->riders[t]);
             }
@@ -748,7 +749,7 @@ namespace rct3::parkfile
         if (!park->queues.empty())
             put_chunk(&w, "QUEU", 1, park->queues);
         if (!park->runs.empty())
-            put_chunk(&w, "RUNS", 1, park->runs);
+            put_chunk(&w, "RUNS", 2, park->runs);
         if (park->cheats_used)
             put_chunk(&w, "CHTS", 1, park->cheats_used);
         if (!park->campaigns.empty())
@@ -875,8 +876,11 @@ namespace rct3::parkfile
             }
             if (tag == "RUNS")
             {
-                if (!park.runs.empty() || version != 1)
+                if (!park.runs.empty() || version == 0 || version > 2) // 2 adds which cars are turned round
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
+                // A park saved before starts its rides' cycles afresh.
+                if (version == 1)
+                    return { };
                 return get_chunk(tag, &body, park.runs);
             }
             if (tag == "CHTS")

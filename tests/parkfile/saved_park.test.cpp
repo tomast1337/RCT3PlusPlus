@@ -1190,6 +1190,7 @@ TEST_CASE("a save keeps where a ride is in its cycle, its trains on the track an
     fleet.trains[1].at = 40;
     fleet.trains[1].speed = 15;
     fleet.trains[1].travelled = 140;
+    fleet.trains[1].turned = 0b101; // Its first and third cars face back along the track
     fleet.riders[1] = { rider };
 
     parkfile::SavedPark park = small_park();
@@ -1218,6 +1219,8 @@ TEST_CASE("a save keeps where a ride is in its cycle, its trains on the track an
     CHECK(fleet2.trains[1].was_at == 40);
     CHECK(fleet2.trains[1].speed == 15);
     CHECK(fleet2.trains[1].travelled == 140);
+    CHECK(fleet2.trains[1].turned == 0b101);
+    CHECK(fleet2.trains[0].turned == 0);
     REQUIRE(fleet2.riders[1].size() == 1);
     CHECK(l.get<Visitor>(fleet2.riders[1][0]).name == "Ann");
     CHECK(l.get<Errand>(fleet2.riders[1][0]).kind == ErrandKind::Riding);

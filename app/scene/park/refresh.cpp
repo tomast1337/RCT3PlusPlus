@@ -992,7 +992,11 @@ namespace rct3::scene::park
             // Eyes on a moving part turn with it, as the part is drawn turned below.
             glm::mat4 eye_place = scene->car_places[i] * *seat;
             if (const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&scene->cars[i])); model.ride_eyes_on_part && train && !spot.lift)
-                eye_place = scene->car_places[i] * rct3::park::part_move(&*model.car_part, &scene->car_places[i], model.car_part->moves.motion == ovl::PartMotion::Spins ? part_turn(i, *train, train->spins) : part_turn(i, *train, train->swings)) * *seat;
+            {
+                rct3::park::object::CarPart part = *model.car_part;
+                part.turned_by_track = train->swinging && train->swinging->turned_by_track;
+                eye_place = scene->car_places[i] * rct3::park::part_move(&part, &scene->car_places[i], part.moves.motion == ovl::PartMotion::Spins ? part_turn(i, *train, train->spins) : part_turn(i, *train, train->swings)) * *seat;
+            }
             const glm::vec2 dice { static_cast<f32>(random::unit(&scene->ride_dice)) * 2 - 1, static_cast<f32>(random::unit(&scene->ride_dice)) * 2 - 1 };
             const auto mat4_2 = rct3::park::ride_look(&scene->ride_view, &eye_place, ahead, scene->riding_eye != rct3::park::object::RideEye::Nose, &tuning, seconds, dice);
             scene->seat = rct3::park::looked_round(&mat4_2, scene->ride_turn);

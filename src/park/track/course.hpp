@@ -70,6 +70,7 @@ namespace rct3::park::track
         std::vector<bool> steady;                          ///< By piece: a slide's car's swing is not pushed by its turns
         std::vector<std::vector<PiecePush>> pushes;        ///< By piece, as piece_starts: from and to along the course
         std::vector<std::optional<PieceSpin>> spins;       ///< By piece, as piece_starts: PieceRecord::spin
+        std::vector<units::Radians> car_turns;             ///< By piece, as piece_starts: how far the player set the cars to turn on it
         bool closed = false;                               ///< The end joins the start, so cars go round
         std::optional<f32> reverse_lift { };               ///< Where the hill a reverse cable lift pulls the train up backwards ends; none without one
         bool splash_end = false;                           ///< Its last piece is a pool slide's open end

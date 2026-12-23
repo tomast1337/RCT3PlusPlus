@@ -47,6 +47,17 @@ namespace rct3::simulation
         if ((std::abs(angle) < kNearRest.value || angle * before <= 0) && (held || std::abs(rate) < kSlow.value))
             angle = rate = 0;
 
+        // One the track turns turns straight on to where its piece sets it, in what time its car has left there; with
+        // none left it would turn at once, so a moment is the least it takes (chosen as a guard).
+        if (part->turned_by_track)
+        {
+            constexpr units::Seconds kMoment { 0.01f };
+            rate = (car->turn.to.value - angle) / std::max(car->turn.left.value, kMoment.value);
+            if (part->fastest)
+                rate = std::clamp(rate, -part->fastest->value, part->fastest->value);
+            return;
+        }
+
         // Its spring holds harder the slower its car goes, and on a car standing still it holds it at rest once near.
         f32 spring = part->spring;
         for (const units::Pace slower : kStiffer)

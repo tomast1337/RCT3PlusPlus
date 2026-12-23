@@ -208,3 +208,36 @@ TEST_CASE("parts hung on a swinging part swing it quicker, as far")
     run(&b, &loaded, { 5, 0, 0 }, 20);
     CHECK(std::abs(b.angle.value) == doctest::Approx(std::abs(a.angle.value)).epsilon(1e-2));
 }
+
+TEST_CASE("a part the track turns reaches its piece's angle as its car leaves the piece, whatever turns the car")
+{
+    // A seat turning forward and back about the car's right, on a ride whose track turns it: a quarter turn
+    // to go, a second from the piece's end; banked hard and thrown out of a turn, none of which moves it.
+    const SwingingPart seat { .line = { 1, 0, 0 }, .damping = { 4 }, .pull = { 1 }, .turned_by_track = true };
+    const glm::mat3 banked(glm::rotate(glm::mat4(1.0f), 1.0f, glm::vec3(0, 0, 1)));
+    Swing swing;
+    constexpr f32 kStep = 0.05f;
+    for (f32 t = 0; t < 1 - kStep / 2; t += kStep)
+    {
+        const SwingCar car { .axes = banked, .acceleration = { 20, 0, 0 }, .speed = { 10 }, .turn = { .to = { 1.5f }, .left = { 1 - t } } };
+        swing_on(&swing, &seat, &car, kStep);
+    }
+    CHECK(swing.angle.value == doctest::Approx(1.5f).epsilon(0.05));
+
+    // Standing, with the piece's end out of reach, it barely turns on once its last step's turn is taken.
+    const SwingCar standing { .speed = { 0 }, .turn = { .to = { 0 }, .left = { 1e6f } } };
+    swing_on(&swing, &seat, &standing, kStep);
+    const f32 was = swing.angle.value;
+    swing_on(&swing, &seat, &standing, kStep);
+    CHECK(swing.angle.value == doctest::Approx(was).epsilon(0.01));
+
+    // Set past a half turn, it keeps on turning round: its angle stays within a half turn either way.
+    Swing round;
+    for (i32 i = 0; i < 100; ++i)
+    {
+        const SwingCar car { .speed = { 10 }, .turn = { .to = { 7.0f }, .left = { 0.5f } } };
+        swing_on(&round, &seat, &car, kStep);
+        CHECK(std::abs(round.angle.value) <= 3.1416f);
+    }
+    CHECK(round.rate.value > 0);
+}

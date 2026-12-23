@@ -7,7 +7,8 @@
 // feels them. Its swing dies down, it is drawn back to rest, a bearing's friction slows it, and it may be held to a
 // furthest angle and a fastest turn. Swinging slowly near rest it stops there. A spring holding it to its car holds
 // harder the slower the car goes. Some cars' parts only hang on a lift chain, on brakes and at a station: the car's
-// motion does not swing them there.
+// motion does not swing them there. On some rides the track turns the part instead, piece by piece, to where the
+// player set it on each.
 
 #include "core/types.hpp"
 #include "math/glm.hpp"
@@ -39,6 +40,9 @@ namespace rct3::simulation
         std::optional<units::TurnRate> fastest { }; ///< The fastest it turns, where it is held to one
         std::optional<units::Radians> furthest { }; ///< The furthest it swings from rest, where it is held to that
         bool held_at_stops = false;                 ///< It only hangs on a lift chain, on brakes and at a station
+        /// Its car's ride lets the player set how far the cars turn on each piece: the track turns it there, as
+        /// SwingCar::turn says, in place of its weight and its car's motion, and it rests as it sits on its car.
+        bool turned_by_track = false;
     };
 
     /// Where a swinging part is now: its angle from rest, turned as glm::rotate turns about its line, and how fast
@@ -57,6 +61,14 @@ namespace rct3::simulation
         Stop, ///< A lift chain, brakes or a station
     };
 
+    /// Where the track turns a part it turns: on to `to` by the time its car leaves the piece it is on, `left` from
+    /// now at the car's speed.
+    struct TrackTurn
+    {
+        units::Radians to { };
+        units::Seconds left { };
+    };
+
     /// What moves a swinging part's car: its axes in the world (columns: the car's +X, up and ahead), how hard it
     /// speeds up (world, m/s²), how fast it goes either way, and what it is on.
     struct SwingCar
@@ -65,6 +77,7 @@ namespace rct3::simulation
         glm::vec3 acceleration { };
         units::Pace speed { };
         SwingGround ground = SwingGround::Track;
+        TrackTurn turn { }; ///< Of a part SwingingPart::turned_by_track
     };
 
     /// Steps `swing` of `part` on by `seconds`, on `car`.

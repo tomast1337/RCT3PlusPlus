@@ -88,6 +88,9 @@ namespace rct3::park::track
     inline constexpr u32 kPieceLiftMiddle = 0x400;
     inline constexpr u32 kPieceLiftTop = 0x800;
     inline constexpr u32 kPieceLift = kPieceLiftBottom | kPieceLiftMiddle | kPieceLiftTop;
+    inline constexpr u32 kPieceReverser = 0x10000; ///< A car going over it turns round on it, its wheels taking the piece's second rails
+    /// PieceRecord::role of a log flume's turntable, which turns a log standing on it round
+    inline constexpr u32 kRoleLogReverser = 37;
     inline constexpr u32 kPieceReverseLift = 0x800000; ///< The hill a reverse cable lift ride's train is pulled up backwards
     inline constexpr u32 kPieceCommon = u32 { 1 } << 22;
     /// A track may start with the piece laid as drawn, and with the second bit also laid backwards.

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <doctest/doctest.h>
 #include <limits>
+#include <numbers>
 #include <vector>
 
 using namespace rct3::simulation;
@@ -220,4 +221,60 @@ TEST_CASE("a rotating tower's cap holds a train no shorter than its set time")
     const f32 took = drive_until(&c, &cars, [&] { return c.at > 36.1f; }, 10);
     CHECK(took >= 3.3f);
     CHECK(took < 3.6f);
+}
+
+TEST_CASE("a car turns round going over a reverser piece and runs on facing back, and turns again over the next")
+{
+    Coaster c = tower_cap();
+    std::ranges::fill(c.kinds, Stretch::Plain);
+    c.kinds[0] = Stretch::Station;
+    c.height = { 0, 0, 0, 0, 0, 0, 0 };
+    c.caps.clear();
+    c.reversers = { { 40, 48 } };
+    c.fixed_speed = 4;
+    c.cars = 1;
+    std::vector<Carriage> cars;
+    c.running = true;
+    c.at = 30;
+    c.travelled = 20;
+    c.speed = 4;
+    // Its middle, 2 m behind its front, halfway over the piece: half turned.
+    drive_until(&c, &cars, [&] { return c.at >= 46; }, 10);
+    CHECK(c.turned == 0);
+    CHECK(turned_round(&c, 0, 46).value == doctest::Approx(std::numbers::pi_v<f32> / 2));
+    drive_until(&c, &cars, [&] { return c.at > 51; }, 10);
+    CHECK(c.turned == 1);
+    CHECK(turned_round(&c, 0, c.at).value == doctest::Approx(std::numbers::pi_v<f32>));
+    CHECK(c.speed > 0); // Still going on along the track
+    // Over it again it turns back.
+    c.at = 30;
+    drive_until(&c, &cars, [&] { return c.at > 51; }, 10);
+    CHECK(c.turned == 0);
+}
+
+TEST_CASE("a log reverser's turntable holds a log centred on it while it turns, then for its hold, and lets it go facing back")
+{
+    Coaster c = tower_cap();
+    std::ranges::fill(c.kinds, Stretch::Plain);
+    c.kinds[0] = Stretch::Station;
+    c.height = { 0, 0, 0, 0, 0, -4, 0 }; // Downhill past the turntable, so a log let go rolls on
+    c.caps = { { .from = 40, .stop = 42, .hold = { 1 }, .turns = true, .turning = { 6 } } };
+    c.cars = 1;
+    std::vector<Carriage> cars;
+    c.running = true;
+    c.at = 35;
+    c.travelled = 25;
+    c.speed = 2.5f;
+    drive_until(&c, &cars, [&] { return c.speed == 0; }, 10);
+    REQUIRE(c.at == doctest::Approx(44)); // Its 4 m centred on the turntable's middle
+    drive_until(&c, &cars, [] { return false; }, 3);
+    CHECK(c.speed == 0);
+    CHECK(turned_round(&c, 0, c.at).value == doctest::Approx(std::numbers::pi_v<f32> / 2).epsilon(0.05));
+    CHECK(c.turned == 0);
+    // Turned the whole 6 s and held 1 s more, it is let go facing back.
+    const f32 took = drive_until(&c, &cars, [&] { return c.at > 44.01f; }, 10);
+    CHECK(took > 3.8f);
+    CHECK(took < 4.5f);
+    CHECK(c.turned == 1);
+    CHECK(turned_round(&c, 0, c.at).value == doctest::Approx(std::numbers::pi_v<f32>));
 }

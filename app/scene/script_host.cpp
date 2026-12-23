@@ -2196,8 +2196,12 @@ namespace rct3::scene
                                 spins.push_back(spin.angle.value);
                                 spin_rates.push_back(spin.rate.value);
                             }
+                            Json turned = Json::array();
+                            for (usize k = 0; k < static_cast<usize>(std::max(c.cars, 0)); ++k)
+                                turned.push_back(simulation::turned_round(&c, k, c.at).value);
                             const Json lift = c.lifted ? Json { { "phase", kPhases[std::to_underlying(c.lifted->phase)] }, { "aboard", c.lifted->aboard.value } } : Json(nullptr);
-                            at.push_back({ { "front", c.at }, { "speed", c.speed }, { "lean", c.trough ? Json(c.lean.value) : Json(nullptr) }, { "swings", swings }, { "spins", spins }, { "spinRates", spin_rates }, { "length", c.train_length }, { "station", standing ? Json(*standing) : Json(nullptr) }, { "held", held ? Json(*held) : Json(nullptr) }, { "riders", t < fleet->riders.size() ? fleet->riders[t].size() : 0 }, { "doors", kDoors[std::to_underlying(c.doors)] }, { "lift", lift } });
+                            at.push_back(
+                                { { "front", c.at }, { "speed", c.speed }, { "lean", c.trough ? Json(c.lean.value) : Json(nullptr) }, { "swings", swings }, { "spins", spins }, { "spinRates", spin_rates }, { "length", c.train_length }, { "station", standing ? Json(*standing) : Json(nullptr) }, { "held", held ? Json(*held) : Json(nullptr) }, { "riders", t < fleet->riders.size() ? fleet->riders[t].size() : 0 }, { "doors", kDoors[std::to_underlying(c.doors)] }, { "lift", lift }, { "turned", turned } });
                         }
                         one["trainsAt"] = std::move(at);
                         one["trackLength"] = fleet->trains.empty() ? 0.0f : fleet->trains.front().length();

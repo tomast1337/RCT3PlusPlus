@@ -957,7 +957,8 @@ interface RideRun {
      *  still in its seats; its cars' doors and restraints, shut while it runs, opening as it stops at a
      *  station (its riders get off once they are open), open while it loads, closing before it goes. On a
      *  lift's car, how far it has come up the lift and how far its front is along the car's track (metres);
-     *  else null. */
+     *  else null. How far each car is turned round from facing the way the track runs (radians, front car
+     *  first): pi once turned round by a reverser piece or turntable, part of that while it turns. */
     trainsAt?: {
         front: number;
         speed: number;
@@ -974,6 +975,7 @@ interface RideRun {
             phase: "Boarding" | "Engaging" | "Rising" | "AtTop" | "Releasing" | "Leaving";
             aboard: number;
         } | null;
+        turned: number[];
     }[];
     /** On a track or a lazy river: the length of its course, metres. */
     trackLength?: number;

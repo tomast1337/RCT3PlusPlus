@@ -858,7 +858,21 @@ namespace rct3::scene::park
                     place = rct3::park::track::moved_on_lift(&(*scene->courses[spot.ride.value]), scene->courses[spot.ride.value]->lifts[on.lift], &lifted->second, &lifted->first, &place, { spot.front_wheels, spot.rear_wheels }, wheels);
                 }
                 else
+                {
                     place = rct3::park::track::moved_along(&(*scene->courses[spot.ride.value]), &place, { spot.front_wheels, spot.rear_wheels }, moved[i]);
+                    // Turned round from the way the park kept it, which a car kept facing back shows by its front
+                    // wheels behind its rear ones, it turns about the middle of its wheels. Its train's cars come one
+                    // after another, front first.
+                    usize car = 0;
+                    while (car < i && scene->car_spots[i - car - 1].ride == spot.ride && scene->car_spots[i - car - 1].train == spot.train && !scene->car_spots[i - car - 1].lift)
+                        ++car;
+                    const f32 kept = spot.front_wheels < spot.rear_wheels ? std::numbers::pi_v<f32> : 0.0f;
+                    if (const f32 turn = std::remainder(simulation::turned_round(&train, car, at).value - kept, 2 * std::numbers::pi_v<f32>); std::abs(turn) > 1e-4f)
+                    {
+                        const glm::vec3 pivot = rct3::park::track::course_point(&(*scene->courses[spot.ride.value]), (spot.front_wheels + spot.rear_wheels) / 2 + moved[i]);
+                        place = glm::translate(glm::mat4(1.0f), pivot) * glm::rotate(glm::mat4(1.0f), turn, glm::normalize(glm::vec3(place[1]))) * glm::translate(glm::mat4(1.0f), -pivot) * place;
+                    }
+                }
                 // A car that spins whole turns about its up, before a slide's car swings in its trough.
                 if (train.spinning && !std::ranges::contains(scene->arm_cars, i, &ParkScene::ArmCar::car))
                     place = place * glm::rotate(glm::mat4(1.0f), part_turn(i, train, train.spins).value, glm::vec3(0, 1, 0));

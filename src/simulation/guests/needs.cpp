@@ -80,6 +80,8 @@ namespace rct3::simulation::guests
                 mood.energy.value = clamp01(mood.energy.value - kTuning.needs.tiring.value * dt);
                 if (std::max({ needs.thirst.value, needs.hunger.value, needs.bladder.value }) >= kTuning.needs.pressing.value)
                     mood.happiness.value = clamp01(mood.happiness.value - kTuning.needs.gloom.value * dt);
+                const f32 settle = kTuning.needs.settling.value * dt;
+                mood.happiness.value += std::clamp(kTuning.needs.neutral.value - mood.happiness.value, -settle, settle);
             }
         });
     }

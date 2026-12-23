@@ -41,6 +41,7 @@ namespace rct3::simulation
         std::vector<Body> bodies { };              ///< By cell, then entity
         std::vector<glm::vec2> steps { };          ///< Each body's step aside this tick
         std::vector<entt::entity> map_readers { }; ///< By guest walking this tick: themselves when their party looks at its map
+        std::vector<entt::entity> wishers { };     ///< By guest walking this tick: themselves when they found no ride to their liking
     };
 
     struct SimWorld

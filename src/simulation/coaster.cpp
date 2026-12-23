@@ -147,9 +147,10 @@ namespace rct3::simulation
 
     void record(LapRecorder* lap, const Coaster* c, f32 seconds)
     {
-        // A train standing on a lift's car as it sets off counts: it is on its way up.
-        const bool setting_off = c->lifted && c->lifted->phase == LiftPhase::Engaging;
-        if (seconds <= 0 || (c->speed == 0 && !setting_off))
+        // Carried on a lift's car, from the stop aboard till it is let go, a train is not under way on the track: the
+        // car's climb adds to neither the lap's time nor its length.
+        const bool carried = c->lifted && c->lifted->phase != LiftPhase::Boarding && c->lifted->phase != LiftPhase::Leaving;
+        if (seconds <= 0 || c->speed == 0 || carried)
             return;
         lap->under_way += seconds;
         const Felt forces = felt(c);

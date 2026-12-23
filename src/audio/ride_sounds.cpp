@@ -94,6 +94,12 @@ namespace rct3::audio
         return left * left;
     }
 
+    f32 speaker_music_level(units::Distance away, f32 loudness)
+    {
+        const f32 left = std::clamp((kSpeakerFar.value - away.value) / (kSpeakerFar.value - kSpeakerNear.value), 0.0f, 1.0f);
+        return left * left * std::clamp(loudness, 0.0f, 1.0f);
+    }
+
     usize tune_of(std::string_view file, std::span<const std::u16string> tunes)
     {
         file = file.substr(file.find_last_of("/\\") == std::string_view::npos ? 0 : file.find_last_of("/\\") + 1);

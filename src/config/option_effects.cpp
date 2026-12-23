@@ -44,6 +44,12 @@ namespace rct3::config
             O::ReflectAnimals,
             O::WaterBumps,
             O::Refraction,
+            O::WaterDroplets,
+            O::ReflectParticles,
+            O::FlowingWaterEnvironment,
+            O::SimpleTerrain,    // The ground, when a park loads
+            O::LaserOcclusion,   // The fireworks' lasers
+            O::ImposterDistance, // Where walls and fences take their coarsest look
             O::Shadows,
             O::BlendShadows,
             O::DetailBlendBand, // Scenery between levels of detail

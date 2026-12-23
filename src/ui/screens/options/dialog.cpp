@@ -427,8 +427,8 @@ namespace rct3::ui::screens::options
         rows.shown_when(details);
         rows.section();
         rows.level(O::DetailBlendBand, str(strings, "GameOptionsDialog_SceneryItemLODBlend"), str(strings, kBlendBandHelp));
-        rows.tick(O::CompressTextures, str(strings, "GameOptionsDialog_TextureCompress"), str(strings, "GameOptionsDialog_TextureCompress_TT"));
-        rows.tick(O::AggressiveDepthBias, str(strings, "GameOptionsDialog_AggressiveZBias"), str(strings, "GameOptionsDialog_AggressiveZBiasHelp"));
+        // Compress textures and aggressive depth bias are left out: they were for old graphics cards and change
+        // nothing here.
         rows.level(O::TextureDetail, str(strings, "GameOptionsDialog_TextureLOD"), str(strings, kTextureDetailHelp));
         rows.choice(O::SurfaceDetail, str(strings, kSurfaceDetail), items(strings, { "Rct3pp_SurfaceDetailOff", "Rct3pp_SurfaceDetailRelief", "Rct3pp_SurfaceDetailGrain" }), str(strings, kSurfaceDetailHelp));
         rows.choice(O::WaterfallDetail, str(strings, kWaterfallDetail), items(strings, { "Rct3pp_WaterfallDetailLow", "Rct3pp_WaterfallDetailMedium", "Rct3pp_WaterfallDetailHigh", "Rct3pp_WaterfallDetailUltra" }), str(strings, kWaterfallDetailHelp));

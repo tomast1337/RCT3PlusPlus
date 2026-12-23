@@ -113,8 +113,8 @@ namespace rct3::scene::park::frame
                     add_ride_cars(device, scene, &*assets->install, ride, 1, RideCarsAdded::LiftsOnly);
                 // Boats sail off a dock that is only station, which no train could run round.
                 const bool boats = (r.mode == save::model::OperatingMode::Boat || r.mode == save::model::OperatingMode::WaterTransport) && course && std::ranges::contains(course->kinds, rct3::park::track::CourseKind::Station);
-                const bool on_foot = course && (!course->climbs.empty() || r.mode == save::model::OperatingMode::Aquarium);
-                if (!assets->install || r.base.demolished || r.base.state == save::model::AttractionState::Closed || r.mode == save::model::OperatingMode::MiniGolf || (!coaster && !boats && !on_foot))
+                const bool on_foot = course && (!course->climbs.empty() || r.mode == save::model::OperatingMode::Aquarium || (r.mode == save::model::OperatingMode::MiniGolf && !course->holes.empty()));
+                if (!assets->install || r.base.demolished || r.base.state == save::model::AttractionState::Closed || (r.mode == save::model::OperatingMode::MiniGolf && !on_foot) || (!coaster && !boats && !on_foot))
                     continue;
                 const bool ghosted = coaster && !coaster->closed && coaster->shuttle == simulation::Shuttle::None && scene->building.ride == ride;
                 // A lazy river has no trains: swimmers float round it; nor has a slide climbed on foot, nor a walk-through.

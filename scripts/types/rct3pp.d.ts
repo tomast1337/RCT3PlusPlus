@@ -1295,6 +1295,22 @@ type PersonOnPaths = {
               floating?: "resting" | "paddling";
               /** On a slide climbed on foot, up its steps or down the slide. */
               climbing?: "climbing" | "sliding";
+              /** Playing a crazy golf course: the hole (from 0, in the order played), where they are on it, and their ball while it is out. */
+              golf?: {
+                  hole: number;
+                  phase:
+                      | "paying"
+                      | "to hole"
+                      | "waiting"
+                      | "walking on"
+                      | "turn"
+                      | "swinging"
+                      | "rolling"
+                      | "to ball"
+                      | "walking off"
+                      | "leaving";
+                  ball: { col: number; row: number } | null;
+              };
           }
         | {
               state: "sliding";

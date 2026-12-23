@@ -32,6 +32,7 @@
 #include "simulation/components.hpp"
 #include "simulation/crowds.hpp"
 #include "simulation/fingerprint.hpp"
+#include "simulation/golf.hpp"
 #include "simulation/guest_edits.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/import_park.hpp"
@@ -1688,6 +1689,18 @@ namespace rct3::scene
                         const auto* slide = r.valid(climbing->slide) ? r.try_get<simulation::ClimbSlide>(climbing->slide) : nullptr;
                         person["climbing"] = slide != nullptr && climbing->way < slide->ways.size() && climbing->along >= slide->ways[climbing->way].top ? "sliding" : "climbing";
                         if (const auto on = std::ranges::find(park.ride_entities, climbing->slide); on != park.ride_entities.end())
+                            person["ride"] = on - park.ride_entities.begin();
+                    }
+                    // Playing a crazy golf course (by its place in rides.list): the hole, where they are on it, and their ball.
+                    if (const auto* golfer = r.try_get<simulation::Golfer>(p.guest); golfer != nullptr && riding)
+                    {
+                        constexpr std::array<std::string_view, 10> kPhases { "paying", "to hole", "waiting", "walking on", "turn", "swinging", "rolling", "to ball", "walking off", "leaving" };
+                        Json golf = Json::object();
+                        golf["hole"] = golfer->hole;
+                        golf["phase"] = kPhases[std::to_underlying(golfer->phase)];
+                        golf["ball"] = golfer->ball ? Json { { "col", (golfer->ball->x - park.grid.origin_x) / park.grid.tile_size_x }, { "row", (golfer->ball->z - park.grid.origin_z) / park.grid.tile_size_z } } : Json(nullptr);
+                        person["golf"] = std::move(golf);
+                        if (const auto on = std::ranges::find(park.ride_entities, errand->target); on != park.ride_entities.end())
                             person["ride"] = on - park.ride_entities.begin();
                     }
                     // Food or drink from a stall in hand, or its empty.

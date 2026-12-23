@@ -97,6 +97,17 @@ namespace rct3::config::game
         std::vector<GameFolder> game_folders { };           ///< GOG and disc install folders
     };
 
+    /// A folder the search looks at, and where it came from, as the log names it.
+    struct InstallCandidate
+    {
+        std::filesystem::path path { };
+        std::string source { }; ///< "the program's folder", "Steam library ...", ...
+    };
+
+    /// Every folder the search looks at in `places`, in the order it looks: Steam's libraries as its lists name
+    /// them, Epic's installs as its lists hold them.
+    [[nodiscard]] std::vector<InstallCandidate> install_candidates(const InstallPlaces* places);
+
     /// This machine's usual places: the program's folder, the default Steam installs, Epic's lists of installs,
     /// and the GOG and disc install folders. Each platform has its own file: install_linux.cpp,
     /// install_windows.cpp.

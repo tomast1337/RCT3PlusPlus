@@ -541,7 +541,13 @@ namespace rct3::park::object
     f32 level_reach(const ObjectModel* model, usize level, LevelScale scale)
     {
         const f32 last = model->levels.back().distance * scale.distance;
-        return level + 1 < model->levels.size() ? std::min(model->levels[level].distance * scale.detail, last) : last;
+        if (level + 1 == model->levels.size())
+            return last;
+        const f32 reach = std::min(model->levels[level].distance * scale.detail, last);
+        using enum ItemCategory;
+        const auto category = static_cast<ItemCategory>(model->category);
+        const bool wall = category == Fence || category == Wall || category == WallCorner || category == EnclosureFence;
+        return wall && scale.walls_coarse_beyond ? std::min(reach, *scale.walls_coarse_beyond) : reach;
     }
 
     std::optional<usize> level_at(const ObjectModel* model, f32 distance, LevelScale scale)

@@ -212,7 +212,7 @@ namespace rct3::scene::park
         static_assert(config::game::kDetailPairs.size() == rct3::park::kDetailKinds); // In the same order
         rct3::park::object::LevelScales scales;
         for (usize i = 0; i < scales.size(); ++i)
-            scales[i] = { .detail = options->get(config::game::kDetailPairs[i].detail), .distance = options->get(config::game::kDetailPairs[i].distance) };
+            scales[i] = { .detail = options->get(config::game::kDetailPairs[i].detail), .distance = options->get(config::game::kDetailPairs[i].distance), .walls_coarse_beyond = options->get(config::game::GameOption::ImposterDistance) };
         return scales;
     }
 

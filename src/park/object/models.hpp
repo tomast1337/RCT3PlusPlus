@@ -369,10 +369,13 @@ namespace rct3::park::object
 
     /// How far an item's levels reach, as shares of the distances its model gives them: `detail` for every level
     /// but the last, so how long the finer levels hold, and `distance` for the last, beyond which it is not drawn.
+    /// Walls and fences, which can run long, take their last level from `walls_coarse_beyond` on, in world units,
+    /// when it is given (the Geometry imposter distance option).
     struct LevelScale
     {
         f32 detail = 1;
         f32 distance = 1;
+        std::optional<f32> walls_coarse_beyond { };
     };
     /// By DetailKind.
     using LevelScales = std::array<LevelScale, kDetailKinds>;

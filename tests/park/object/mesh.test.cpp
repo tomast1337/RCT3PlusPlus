@@ -4,10 +4,12 @@
 #include "core/empty.hpp"
 #include "core/types.hpp"
 #include "park/ground/textures.hpp"
+#include "park/item_category.hpp"
 
 #include <algorithm>
 #include <cstdint>
 #include <doctest/doctest.h>
+#include <utility>
 
 using namespace rct3;
 using namespace rct3::park;
@@ -187,6 +189,19 @@ TEST_CASE("detail stretches the finer levels and draw distance the last, which b
     CHECK(level_reach(&m, 1, { .detail = 3, .distance = 0.5f }) == doctest::Approx(100));
     CHECK(level_at(&m, 120, { .detail = 3, .distance = 0.5f }) == std::nullopt);
     CHECK(level_at(&m, 5, { .detail = 0 }) == 2u);
+}
+
+TEST_CASE("past the imposter distance walls and fences take their last level, other items as before")
+{
+    ObjectModel m = three_levels(); // Levels reach 10, 50 and 200
+    m.category = std::to_underlying(rct3::park::ItemCategory::Wall);
+    CHECK(level_at(&m, 30, { .walls_coarse_beyond = 20 }) == 2u);
+    CHECK(level_at(&m, 5, { .walls_coarse_beyond = 20 }) == 0u);
+    CHECK(level_at(&m, 5, { .walls_coarse_beyond = 0 }) == 2u);
+    CHECK(level_at(&m, 30, { .walls_coarse_beyond = 1500 }) == 1u);
+    CHECK_FALSE(level_at(&m, 250, { .walls_coarse_beyond = 20 }));
+    m.category = std::to_underlying(rct3::park::ItemCategory::SmallScenery);
+    CHECK(level_at(&m, 30, { .walls_coarse_beyond = 20 }) == 1u);
 }
 
 TEST_CASE("each item counts as one kind for its detail and draw distance")

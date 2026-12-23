@@ -242,6 +242,18 @@ namespace rct3::park::track
                     course.lifts.back().to = course.length();
                 if ((shape->record.flags & kPieceReverseLift) != 0)
                     course.reverse_lift = course.length();
+                if ((shape->record.flags & kPieceReverser) != 0)
+                    course.reversers.push_back({ start, course.length() });
+                // A turntable turns as long as its piece's turning animation runs.
+                if (role == kRoleLogReverser && (shape->record.flags & kPieceHolds) != 0)
+                {
+                    units::Seconds turning { };
+                    if (model != models->end())
+                        for (usize a = 0; a < model->second.animation_names.size() && a < model->second.animation_seconds.size(); ++a)
+                            if (model->second.animation_names[a].ends_with("Rotate"))
+                                turning = { model->second.animation_seconds[a] };
+                    course.caps.push_back({ .from = start, .stop = (start + course.length()) / 2, .hold = { static_cast<f32>(piece.holding_time) }, .turns = true, .turning = turning });
+                }
             }
             // Missing a piece, the track has no course; past the stretch trains run on, that stretch is left out.
             if (!whole_stretch && !stopping)

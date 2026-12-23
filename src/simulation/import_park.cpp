@@ -1148,7 +1148,8 @@ namespace rct3::simulation
         for (const rct3::park::track::LiftRun& run : course->lifts)
             c.lifts.push_back({ .entry = run.entry, .from = run.from, .to = run.to });
         for (const rct3::park::track::CapRun& cap : course->caps)
-            c.caps.push_back({ .from = cap.from, .stop = cap.stop, .hold = cap.hold });
+            c.caps.push_back({ .from = cap.from, .stop = cap.stop, .hold = cap.hold, .turns = cap.turns, .turning = cap.turning });
+        c.reversers = course->reversers;
         // A brake or block brake with no speed of its own, under 1 m/s, slows to the ride's for its kind.
         // shortcut: a booster with no speed of its own pushes up to the lift speed, upgrade when the speed a newly
         // built booster gets is known.
@@ -1208,8 +1209,11 @@ namespace rct3::simulation
         Trains out;
         for (const save::model::Train& saved : ride->trains)
         {
-            // Where the park kept it; a train away from the start runs on round to it, empty.
+            // Where the park kept it; a train away from the start runs on round to it, empty. Its cars face the way
+            // the park kept them.
             Coaster train = *coaster;
+            for (usize k = 0; k < saved.cars.size() && k < kTurnedCars; ++k)
+                train.turned |= saved.cars[k].reversed ? u32 { 1 } << k : 0;
             const f32 length = train.length();
             if (coaster->shuttle != Shuttle::None)
             {

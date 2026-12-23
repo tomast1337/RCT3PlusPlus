@@ -105,12 +105,16 @@ namespace rct3::simulation
 
     /// A rotating tower's cap on a coaster's track: a train comes onto it at `from` and is eased up to `stop`, where
     /// it is held while the cap turns, then let go standing for the chain over the cap's first half to take on.
+    /// Or a log reverser's turntable (`turns`): eased till the train stands centred on `stop`, the turntable's
+    /// middle, turned round with it over `turning`, held `hold` more and let go facing back along the track.
     /// Distances are along the track.
     struct TowerCap
     {
         f32 from = 0;
         f32 stop = 0;
         units::Seconds hold { }; ///< The least it is held, as the player set it
+        bool turns = false;
+        units::Seconds turning { };
     };
 
     /// A train on a rotating tower's cap, from its front coming onto it till its front is past where it was held.
@@ -328,8 +332,12 @@ namespace rct3::simulation
         std::optional<Flight> flight; ///< Of a car run off the end of a pool slide, till it is gone
         std::vector<Lift> lifts { };  ///< Its track's lift towers, in order along it
         std::optional<LiftRide> lifted { };
-        std::vector<TowerCap> caps { }; ///< Its track's rotating towers' caps, in order along it
+        std::vector<TowerCap> caps { }; ///< Its track's rotating towers' caps and turntables, in order along it
         std::optional<CapStay> capped { };
+        /// Its track's reverser pieces, from and to along it: each car turns round as its middle goes over one.
+        std::vector<std::array<f32, 2>> reversers { };
+        /// By car, front first, a bit each: the car faces back along the track, the way it has come.
+        u32 turned = 0;
 
         [[nodiscard]] f32 length() const
         {
@@ -414,6 +422,14 @@ namespace rct3::simulation
     /// The test results of the lap recorded into `lap` so far, measured from all its samples. Forces are kept as a
     /// park keeps them: in metres per second squared, over and under what riders feel at rest.
     [[nodiscard]] save::model::TestResults lap_results(const LapRecorder* lap);
+
+    /// The most cars of a train that keep whether they are turned round (Coaster::turned).
+    inline constexpr usize kTurnedCars = 32;
+
+    /// How far car `car` (front first) of `coaster` is turned round from facing the way its track runs, with the
+    /// train's front `at`: a half turn once turned, and part of one while it goes over a reverser piece or is
+    /// turned on a turntable.
+    [[nodiscard]] units::Radians turned_round(const Coaster* coaster, usize car, f32 at);
 
     /// Where `coaster`'s front is drawn `along` (0 to 1) through its last step, between where it began and ended it.
     [[nodiscard]] f32 between_drives(const Coaster* coaster, f32 along);

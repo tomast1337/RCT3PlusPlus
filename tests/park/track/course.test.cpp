@@ -506,6 +506,58 @@ TEST_CASE("a rotating tower's base laid reversed has no chain; its cap holds a t
     CHECK(kind_at(30) == park::track::CourseKind::Plain);
 }
 
+TEST_CASE("a reverser piece is where cars turn round; a log reverser's turntable holds a train at its middle while its turning animation runs")
+{
+    save::model::TerrainGrid grid;
+    grid.width = 8;
+    grid.height = 8;
+    grid.tile_size_x = 4;
+    grid.tile_size_z = 4;
+    grid.cells.resize(64);
+    park::track::PieceShape plain;
+    plain.line.path = { { 2, 0, 0 }, { -2, 0, 0 } };
+    park::track::PieceShape reverser = plain;
+    reverser.record.flags = park::track::kPieceReverser;
+    park::track::PieceShape turntable = plain;
+    turntable.record.role = park::track::kRoleLogReverser;
+    turntable.record.flags = park::track::kPieceHolds;
+    save::model::Ride ride;
+    auto& track = ride.track.emplace();
+    std::vector<save::model::PlacedObject> objects;
+    park::object::ObjectModels object_models;
+    const std::array<std::string, 3> symbols { "Plain", "Reverser", "Turntable" };
+    for (u64 i = 0; i < symbols.size(); ++i)
+    {
+        save::model::PlacedObject& o = objects.emplace_back();
+        o.id = 100 + i;
+        o.col = static_cast<i32>(i);
+        o.symbol = symbols[i];
+        o.force_absolute_height = true;
+        save::model::TrackPiece& piece = track.pieces.emplace_back();
+        piece.symbol = symbols[i];
+        piece.scenery = o.id;
+        piece.holding_time = 2;
+    }
+    park::object::ObjectModel turning;
+    turning.animation_names = { "TurntableIdle", "TurntableRotate" };
+    turning.animation_seconds = { 3, 6 };
+    object_models.emplace(park::object::model_key(&objects[2]), turning);
+    track.segments = { { .first_piece = 0, .piece_count = 3 } };
+    const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Reverser" ? reverser : p.symbol == "Turntable" ? turntable : plain; };
+    const park::object::Fitted fitted;
+    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of, park::track::CarsRun::OneWay);
+    REQUIRE(course);
+    REQUIRE(course->reversers.size() == 1);
+    CHECK(course->reversers[0][0] == doctest::Approx(4));
+    CHECK(course->reversers[0][1] == doctest::Approx(8));
+    REQUIRE(course->caps.size() == 1);
+    CHECK(course->caps[0].turns);
+    CHECK(course->caps[0].from == doctest::Approx(8));
+    CHECK(course->caps[0].stop == doctest::Approx(10));
+    CHECK(course->caps[0].turning.value == doctest::Approx(6));
+    CHECK(course->caps[0].hold.value == doctest::Approx(2));
+}
+
 TEST_CASE("a lift tower's foot, middle and top make one lift run, its foot keeping the start of the car's rails")
 {
     save::model::TerrainGrid grid;

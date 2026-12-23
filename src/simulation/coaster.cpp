@@ -932,12 +932,14 @@ namespace rct3::simulation
             // Up a rotating tower's cap it is eased to where the cap holds it, slowed if faster, and held there
             // standing, not under way, till its time is up and the block ahead is clear; let go standing, it is the
             // cap's chain that takes it on. On the way up the chain outpulls the cap's brake, so it climbs at the
-            // chain's speed; off any chain it crawls.
+            // chain's speed; off any chain it crawls. A turntable holds it likewise, centred on it, while it turns
+            // round with the train and for its hold after; let go, the train goes on facing back.
             for (usize k = 0; k < c->caps.size(); ++k)
             {
                 const TowerCap& cap = c->caps[k];
                 const bool here = c->capped && c->capped->cap == k;
-                if (c->at < cap.from || c->at > cap.stop + kArrived)
+                const f32 stop = cap.stop + (cap.turns ? c->train_length / 2 : 0.0f);
+                if (c->at < cap.from || c->at > stop + kArrived)
                 {
                     if (here)
                         c->capped.reset();
@@ -947,10 +949,10 @@ namespace rct3::simulation
                     c->capped = CapStay { .cap = k };
                 if (c->capped->let_go)
                     break;
-                if (c->at < cap.stop - kArrived)
+                if (c->at < stop - kArrived)
                 {
                     c->speed = std::max(c->speed - c->brake_pull * dt, chained ? std::max(c->lift_speed, kCapCrawl.value) : kCapCrawl.value);
-                    room = std::min(room, cap.stop - c->at);
+                    room = std::min(room, stop - c->at);
                     break;
                 }
                 // The block ahead is clear when its room reaches past the end of the stretch it stands on.
@@ -959,7 +961,11 @@ namespace rct3::simulation
                     ++end;
                 c->speed = 0;
                 c->capped->held.value += dt;
-                c->capped->let_go = c->capped->held >= cap.hold && room > c->distance[end + 1] - c->at + kArrived;
+                c->capped->let_go = c->capped->held >= cap.turning + cap.hold && room > c->distance[end + 1] - c->at + kArrived;
+                // shortcut: on a turntable each car turns round where it stands, the cars keep their order, as only
+                // logs of one car are known to ride one; upgrade if a longer train turns up on one.
+                if (c->capped->let_go && cap.turns)
+                    c->turned ^= c->cars >= static_cast<i32>(kTurnedCars) ? ~u32 { 0 } : (u32 { 1 } << c->cars) - 1;
                 break;
             }
             if (c->capped && c->capped->held.value > 0 && !c->capped->let_go)
@@ -1069,6 +1075,14 @@ namespace rct3::simulation
             const f32 before = c->at;
             c->at = wrap(c, c->at + moved);
             c->travelled += moved;
+            // Each car whose middle came off a reverser piece has turned round on it.
+            for (usize k = 0; k < kTurnedCars && k < static_cast<usize>(c->cars) && moved > 0; ++k)
+            {
+                const f32 middle = before - (static_cast<f32>(k) + 0.5f) * c->train_length / static_cast<f32>(c->cars);
+                for (const auto& [from, to] : c->reversers)
+                    if (ahead_of(middle, to) < moved)
+                        c->turned ^= u32 { 1 } << k;
+            }
             // Wholly off the platform, the station's tyres no longer push it.
             if (!c->launched && off_platform() >= c->train_length && !c->launch_speed)
                 c->slow = { };
@@ -1165,6 +1179,25 @@ namespace rct3::simulation
             if (c->kinds[point_at(c, wrap(c, c->start + d))] != Stretch::Station)
                 return std::nullopt;
         return stop ? c->next_stop + 1 : 0;
+    }
+
+    units::Radians turned_round(const Coaster* c, usize car, f32 at)
+    {
+        constexpr f32 kHalf = std::numbers::pi_v<f32>;
+        f32 turn = car < kTurnedCars && (c->turned >> car & 1) != 0 ? kHalf : 0.0f;
+        if (c->distance.size() < 2 || c->length() <= 0)
+            return { turn };
+        // Over a reverser piece it turns evenly from one end to the other.
+        // shortcut: turned about its middle, its wheels not on the piece's second rails; upgrade if a car is seen
+        // leaving the track there.
+        const f32 middle = wrap(c, at - (static_cast<f32>(car) + 0.5f) * c->train_length / static_cast<f32>(std::max(c->cars, 1)));
+        for (const auto& [from, to] : c->reversers)
+            if (middle >= from && middle < to && to > from)
+                turn += kHalf * (middle - from) / (to - from);
+        if (c->capped && c->capped->cap < c->caps.size() && !c->capped->let_go)
+            if (const TowerCap& cap = c->caps[c->capped->cap]; cap.turns && cap.turning.value > 0)
+                turn += kHalf * std::min(c->capped->held.value / cap.turning.value, 1.0f);
+        return { turn };
     }
 
     f32 between_drives(const Coaster* c, f32 along)

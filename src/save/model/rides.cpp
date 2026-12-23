@@ -242,6 +242,7 @@ namespace rct3::save::model
             constexpr std::string_view kPieceColours = "FlexiColourField";
             constexpr std::string_view kPieceBrake = "BrakeSpeed";
             constexpr std::string_view kPieceHolding = "HoldingTime";
+            constexpr std::string_view kPieceCarTurn = "UserAngleDegrees";
             constexpr std::string_view kArmAngles = "RobotArmAngles";
             constexpr std::string_view kArmAnglesList = "Angles";
             constexpr std::string_view kArmAnglesSet = "Set";
@@ -615,6 +616,7 @@ namespace rct3::save::model
                                 .brake_speed = core::none_if_negative(f[id::kPieceBrake].read_i32(-1)),
                                 .holding_time = f[id::kPieceHolding].read_i32(0),
                                 .speed_class = core::none_if_negative(f[id::kPieceSpeed].read_i32(-1)),
+                                .car_turn = static_cast<f32>(f[id::kPieceCarTurn].read_i32(0)),
                             },
                             .next = f[id::kNext].ref(),
                             .prev = f[id::kPrev].ref(),

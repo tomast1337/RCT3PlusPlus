@@ -207,6 +207,7 @@ namespace rct3::park::track
                 const bool level = std::abs(path.back().y - path.front().y) < 0.01f;
                 course.level.push_back(level);
                 course.spins.push_back(shape->record.spin);
+                course.car_turns.push_back({ glm::radians(piece.car_turn) });
                 for (PiecePush p : shape->record.pushes)
                 {
                     if (!level)

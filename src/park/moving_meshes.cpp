@@ -68,9 +68,9 @@ namespace rct3::park
             return glm::mat4(1.0f); // A car out of sight stands nowhere
         // The world's up and the part's in the pivot's space, each seen along the line it turns about; turned
         // from the one to the other. Seen end on, either is nothing, and any turn is as level as none. A part sprung
-        // to its car rests as it sits on it.
+        // to its car, or turned by its track, rests as it sits on it.
         f32 turn = swung.value;
-        if (part->moves.spring <= 0 && part->moves.motion != ovl::PartMotion::Spins)
+        if (part->moves.spring <= 0 && !part->turned_by_track && part->moves.motion != ovl::PartMotion::Spins)
         {
             const glm::vec3 world_up = glm::inverse(turned) * glm::vec3(0, 1, 0);
             const glm::vec3 to = world_up - part->axis * glm::dot(world_up, part->axis);

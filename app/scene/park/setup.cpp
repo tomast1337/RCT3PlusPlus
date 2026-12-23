@@ -838,7 +838,13 @@ namespace rct3::scene::park
         });
         for (usize i = first; i < scene->cars.size(); ++i)
             if (const auto model = scene->models.find(rct3::park::object::model_ref(&scene->cars[i])); model != scene->models.end() && model->second.car_part)
-                scene->arm_cars.push_back({ .car = i, .joints = { model->second.car_part->pivot }, .part = model->second.car_part });
+            {
+                // On a ride whose track turns its cars' parts they rest as they sit on their cars, not hung level.
+                const usize ride = scene->car_spots[i].ride.value;
+                rct3::park::object::CarPart part = *model->second.car_part;
+                part.turned_by_track = ride < scene->track_rules.size() && scene->track_rules[ride].car_rotation;
+                scene->arm_cars.push_back({ .car = i, .joints = { part.pivot }, .part = part });
+            }
             else if (model != scene->models.end() && !model->second.arm_joints.empty())
                 scene->arm_cars.push_back({ .car = i, .joints = model->second.arm_joints });
             else if (model != scene->models.end() && model->second.rowing)
@@ -918,6 +924,7 @@ namespace rct3::scene::park
                 .fastest = m.fastest,
                 .furthest = m.furthest,
                 .held_at_stops = part->held_at_stops,
+                .turned_by_track = rules && rules->car_rotation,
             };
         }
         // A part that spins, or a car spinning whole, spins as its car file has it, its spring over its own weight.

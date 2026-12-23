@@ -274,6 +274,7 @@ namespace rct3::simulation
         std::vector<bool> water { };                          ///< By piece, as piece_starts: water runs along it
         std::vector<bool> level { };                          ///< By piece, as piece_starts: its ends are at one height
         std::vector<std::optional<SpinPush>> spin_pushes { }; ///< By piece, as piece_starts: the turn it gives a spinning car on it
+        std::vector<units::Radians> car_turns { };            ///< By piece, as piece_starts: how far a part the track turns is turned by its end
         /// Of a ride whose water flows all along it, on every water piece: pushes each car on up to its speed, and on
         /// level water holds back a faster one. Nothing on other rides.
         struct Flow

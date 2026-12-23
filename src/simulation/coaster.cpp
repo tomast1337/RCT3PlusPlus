@@ -418,11 +418,21 @@ namespace rct3::simulation
                 const glm::vec3 x = glm::length(side) > 1e-6f ? glm::normalize(side) : glm::vec3(1, 0, 0);
                 const glm::mat3 axes(x, glm::cross(way, x), way);
                 const glm::vec3 acceleration = bend * speed * speed + way * along;
+                const auto piece = std::ranges::upper_bound(c->piece_starts, wrap(c, d)) - c->piece_starts.begin() - 1;
                 if (c->swinging)
                 {
                     const Stretch under = c->kinds[point_at(c, wrap(c, d))];
                     const bool stop = chain_at(c, d) || under == Stretch::Station || under == Stretch::Brake || under == Stretch::BlockBrake;
-                    const SwingCar swing_car { .axes = axes, .acceleration = acceleration, .speed = { std::abs(speed) }, .ground = stop ? SwingGround::Stop : SwingGround::Track };
+                    // A part the track turns is turned to its piece's angle by the time its car leaves the piece the
+                    // way it goes, at its speed, but for a crawl (chosen as a guard) that would leave it no time.
+                    TrackTurn turn;
+                    if (const auto p = static_cast<usize>(std::max<std::ptrdiff_t>(piece, 0)); c->swinging->turned_by_track && p < c->car_turns.size())
+                    {
+                        constexpr units::Pace kCrawl { 0.01f };
+                        const f32 leaves = speed > 0 ? (p + 1 < c->piece_starts.size() ? c->piece_starts[p + 1] : c->length()) : c->piece_starts[p];
+                        turn = { .to = c->car_turns[p], .left = { std::abs(leaves - wrap(c, d)) / std::max(std::abs(speed), kCrawl.value) } };
+                    }
+                    const SwingCar swing_car { .axes = axes, .acceleration = acceleration, .speed = { std::abs(speed) }, .ground = stop ? SwingGround::Stop : SwingGround::Track, .turn = turn };
                     swing_on(&c->swings[k], &*c->swinging, &swing_car, dt);
                 }
                 if (c->spinning)
@@ -434,7 +444,6 @@ namespace rct3::simulation
                     const SpinGround ground = station && speed == 0 ? SpinGround::Station : pulling_in ? SpinGround::Stopping : chain_at(c, d) ? SpinGround::Chain : SpinGround::Track;
                     // The car's heading turns about its up as fast as its way bends at its speed.
                     const units::TurnRate turning { speed * glm::dot(glm::cross(way, bend), axes[1]) };
-                    const auto piece = std::ranges::upper_bound(c->piece_starts, wrap(c, d)) - c->piece_starts.begin() - 1;
                     const auto push = piece >= 0 && static_cast<usize>(piece) < c->spin_pushes.size() ? c->spin_pushes[static_cast<usize>(piece)] : std::nullopt;
                     const SpinCar spin_car { .axes = axes, .acceleration = acceleration, .turning = turning, .ground = ground, .push = push };
                     spin_on(&c->spins[k], &*c->spinning, &spin_car, dt);

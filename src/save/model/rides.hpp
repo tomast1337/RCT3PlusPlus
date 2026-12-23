@@ -325,7 +325,8 @@ namespace rct3::save::model
         /// Of a ride whose cars ride on arms, the arm's four joint angles in degrees where the player set them:
         /// the arm holds them at the piece's middle.
         std::optional<std::array<f32, 4>> arm_angles { };
-        /// Of a ride whose cars turn as the player sets, degrees they turn to on this piece. Not read from files.
+        /// Of a ride whose cars turn as the player sets, degrees they turn to by the end of this piece: past a
+        /// half turn either way they keep turning on round. Other rides' pieces keep what the box last held.
         f32 car_turn = 0;
         /// Of a ride whose cars face as the player sets: 0 forwards, 1 backwards, 2 spinning freely. Not read from
         /// files.

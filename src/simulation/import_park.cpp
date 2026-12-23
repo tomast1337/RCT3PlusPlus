@@ -1120,6 +1120,7 @@ namespace rct3::simulation
         c.level = course->level;
         for (const auto& spin : course->spins)
             c.spin_pushes.push_back(spin.transform([](const rct3::park::track::PieceSpin& s) { return SpinPush { .turn = { s.turn }, .fastest = { s.fastest } }; }));
+        c.car_turns = course->car_turns;
         for (const auto& pushes : course->pushes)
         {
             auto& out = c.pushes.emplace_back();

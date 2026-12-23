@@ -95,7 +95,7 @@ namespace rct3::config::game
         TrackDistance,
         RideDetail,
         RideDistance,
-        ImposterDistance, ///< Beyond it, scenery is drawn as flat pictures
+        ImposterDistance, ///< World units beyond which walls and fences are drawn at their coarsest level
         DetailBlendBand,  ///< How far before a level's edge objects start blending into the next, as a share of its distance; 0 jumps
         CompressTextures,
         AggressiveDepthBias,

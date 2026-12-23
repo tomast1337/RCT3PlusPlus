@@ -13,6 +13,7 @@
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
 #include "simulation/crowds.hpp"
+#include "simulation/golf.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/name_cheats.hpp"
 #include "simulation/parties.hpp"
@@ -94,6 +95,8 @@ namespace rct3::scene::park
         constexpr f32 kBiteSeconds = 1.5f; ///< Chosen by eye: how long a bite or a sip shows
         /// How a guest hands over their ticket at a ride's entrance, as the game's motions name it.
         const i32 kTicketMotion = rct3::park::person::motion_number("handticket").value_or(rct3::park::person::motion::kIdle);
+        /// How a crazy golf player strikes the ball, as the game's motions name it.
+        const i32 kGolfMotion = rct3::park::person::motion_number("golf").value_or(rct3::park::person::motion::kIdle);
         /// How a guest counts the cash a cash machine gave them, as the game's motions name it.
         const i32 kCountCashMotion = rct3::park::person::motion_number("checkchange").value_or(rct3::park::person::motion::kIdle);
         /// How a person picked up hangs, enjoying it or cross, as the game's motions name it.
@@ -645,7 +648,8 @@ namespace rct3::scene::park
             const auto& stride = r.get<simulation::Stride>(shown.guest);
             const auto kind = r.get<simulation::Errand>(shown.guest).kind;
             const auto* ride_walk = r.try_get<simulation::RideWalk>(shown.guest);
-            if (kind == simulation::ErrandKind::Riding && ride_walk == nullptr)
+            const auto* golfer = r.try_get<simulation::Golfer>(shown.guest);
+            if (kind == simulation::ErrandKind::Riding && ride_walk == nullptr && golfer == nullptr)
                 return std::nullopt; // Seated riders go with their cars (pose_riders); the rest wait out of sight
             const simulation::Pose& now = r.get<simulation::Pose>(shown.guest);
             const bool at_ticket = ride_walk != nullptr && !ride_walk->off && ride_walk->next == 1 && ride_walk->pause.value > 0;
@@ -749,6 +753,18 @@ namespace rct3::scene::park
                 }
                 else if (pose.held != nullptr && idle && !r.all_of<simulation::Gesture>(shown.guest))
                     pose.motion = kHoldMotion;
+            }
+            // A crazy golf player's club in hand, a child's a smaller one, struck at the ball as they swing.
+            if (golfer != nullptr)
+            {
+                const auto* visitor = r.try_get<simulation::Visitor>(shown.guest);
+                const auto club = scene->carried_looks.find(visitor != nullptr && visitor->age == simulation::AgeGroup::Child ? "KidsGolfClub:cid" : "GolfClub:cid");
+                pose.held = club != scene->carried_looks.end() && club->second.full ? &*club->second.full : nullptr;
+                if (golfer->phase == simulation::GolfPhase::Swinging)
+                {
+                    pose.motion = kGolfMotion;
+                    pose.time = golfer->in_phase.value + scene->sim_time;
+                }
             }
             // An umbrella held up in the rain.
             // shortcut: put away, out of sight, when dry; draw it carried closed if guests should be seen

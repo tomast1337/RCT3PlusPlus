@@ -27,6 +27,7 @@
 #include "simulation/actions/ids.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
+#include "simulation/golf.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/race.hpp"
@@ -132,7 +133,7 @@ namespace rct3::scene::park
         {
             const auto& r = scene->sim.registry;
             const auto* walking = r.try_get<simulation::Errand>(guest); // None once gone home
-            if (walking == nullptr || walking->kind != simulation::ErrandKind::Riding || !r.all_of<simulation::CycleRide>(walking->target) || r.all_of<simulation::RideWalk>(guest))
+            if (walking == nullptr || walking->kind != simulation::ErrandKind::Riding || !r.all_of<simulation::CycleRide>(walking->target) || r.any_of<simulation::RideWalk, simulation::Golfer>(guest))
                 return std::nullopt;
             const simulation::Errand& errand = *walking;
             // On a ride with trains, the train the guest boarded and their place among its riders.
@@ -232,6 +233,12 @@ namespace rct3::scene::park
                 if (scene->swim_ring && shown.guest != entt::null && scene->sim.registry.all_of<simulation::Floating>(shown.guest) && !own_float(&*scene->person_models, &*pose))
                     placed.push_back({ .world = pose->world, .held = &*scene->swim_ring });
             }
+            // Crazy golf balls out on their holes.
+            if (moving && simulate)
+                if (const auto ball = scene->carried_looks.find("GolfBall:cid"); ball != scene->carried_looks.end() && ball->second.full)
+                    for (const auto [g, golfer] : scene->sim.registry.view<const simulation::Golfer>().each())
+                        if (golfer.ball && maybe_in_view(view, *golfer.ball))
+                            placed.push_back({ .world = glm::translate(glm::mat4(1.0f), *golfer.ball), .held = &*ball->second.full });
             // The racer, between its last two steps: its hull about its middle, each wheel turned on its point.
             if (moving && scene->racer && scene->racer_looks)
             {

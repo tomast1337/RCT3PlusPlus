@@ -295,6 +295,21 @@ TEST_CASE("without the variable or the setting, the usual places are searched in
     }
 }
 
+TEST_CASE("the folders looked in are listed in the search's order, with where each came from")
+{
+    // Nothing on disk: a Steam install without a list of libraries is its own only library.
+    const InstallPlaces places { .program_folder = "/games/tools/rct3pp", .steam_roots = { "/nowhere/steam" }, .game_folders = { { .path = "/games/gog", .source = "GOG" } } };
+    const auto candidates = install_candidates(&places);
+    REQUIRE(candidates.size() == 2 + kGameFolderNames.size() + 1);
+    CHECK(candidates[0].path == fs::path("/games/tools/rct3pp"));
+    CHECK(candidates[0].source == "the program's folder");
+    CHECK(candidates[1].path == fs::path("/games/tools"));
+    CHECK(candidates[2].path == fs::path("/nowhere/steam") / "steamapps" / "common" / kGameFolderNames[0]);
+    CHECK(candidates[2].source.starts_with("Steam library"));
+    CHECK(candidates.back().path == fs::path("/games/gog"));
+    CHECK(candidates.back().source == "GOG");
+}
+
 TEST_CASE("the usual places on Linux follow the home folder")
 {
     const auto environment = Environment::from_values({ { EnvVar::Home, "/home/someone" } });

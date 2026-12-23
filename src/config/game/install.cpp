@@ -179,6 +179,34 @@ namespace rct3::config::game
         return GameInstall(*root);
     }
 
+    std::vector<InstallCandidate> install_candidates(const InstallPlaces* places)
+    {
+        std::vector<InstallCandidate> candidates;
+        if (!places->program_folder.empty())
+        {
+            // Unpacked into the game's folder, or into a folder of its own inside it.
+            candidates.push_back({ places->program_folder, "the program's folder" });
+            candidates.push_back({ places->program_folder.parent_path(), "the folder above the program's" });
+        }
+        for (const fs::path& steam : places->steam_roots)
+        {
+            for (const fs::path& library : steam_libraries(&steam))
+            {
+                for (std::string_view name : kGameFolderNames)
+                    candidates.push_back({ library / "steamapps" / "common" / name, std::format("Steam library {}", library.string()) });
+            }
+        }
+        for (const fs::path& list : places->epic_lists)
+        {
+            for (const fs::path& folder : epic_installs(&list))
+                candidates.push_back({ folder, "Epic Games" });
+        }
+        for (const GameFolder& folder : places->game_folders)
+            candidates.push_back({ folder.path, std::string(folder.source) });
+
+        return candidates;
+    }
+
     std::expected<GameInstall, InstallProblem> find_game_install(const Environment* env, const Settings* settings, const InstallPlaces* places)
     {
         if (const auto root = env->path(EnvVar::GamePath))
@@ -199,30 +227,7 @@ namespace rct3::config::game
             return install;
         }
 
-        std::vector<std::pair<fs::path, std::string>> candidates;
-        if (!places->program_folder.empty())
-        {
-            // Unpacked into the game's folder, or into a folder of its own inside it.
-            candidates.emplace_back(places->program_folder, "the program's folder");
-            candidates.emplace_back(places->program_folder.parent_path(), "the folder above the program's");
-        }
-        for (const fs::path& steam : places->steam_roots)
-        {
-            for (const fs::path& library : steam_libraries(&steam))
-            {
-                for (std::string_view name : kGameFolderNames)
-                    candidates.emplace_back(library / "steamapps" / "common" / name, std::format("Steam library {}", library.string()));
-            }
-        }
-        for (const fs::path& list : places->epic_lists)
-        {
-            for (const fs::path& folder : epic_installs(&list))
-                candidates.emplace_back(folder, "Epic Games");
-        }
-        for (const GameFolder& folder : places->game_folders)
-            candidates.emplace_back(folder.path, std::string(folder.source));
-
-        for (auto& [path, source] : candidates)
+        for (auto& [path, source] : install_candidates(places))
         {
             if (auto install = open_game_install(&path))
             {

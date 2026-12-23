@@ -617,6 +617,8 @@ namespace
                     out.info("    platform {}", d->platform);
                     if (d->out_and_back)
                         out.info("    out and back");
+                    if (d->top_wait.value != 0 || d->top_short.value != 0)
+                        out.info("    waits {:g} s at the top, {:g} m short of it", d->top_wait.value, d->top_short.value);
                     if (!d->lift_car.empty())
                         out.info("    lift car {} up {:g} down {:g}", d->lift_car, d->lift_car_up, d->lift_car_down);
                 }

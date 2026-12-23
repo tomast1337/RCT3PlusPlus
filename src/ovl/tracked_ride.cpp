@@ -58,6 +58,8 @@ namespace rct3::ovl
             d.lift_car = r->text(0x24);
             d.lift_car_up = r->real(0x28);
             d.lift_car_down = r->real(0x2C);
+            d.top_wait = units::Seconds { r->real(0xB4) };
+            d.top_short = units::Distance { r->real(0xB8) };
             d.out_and_back = r->read_u32(0xBC) != 0;
             if (const auto water = layout == OvlLayout::NoStream ? std::nullopt : ItemRecord::open(space, refs, address, 0x194))
             {

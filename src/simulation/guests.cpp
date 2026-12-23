@@ -590,10 +590,11 @@ namespace rct3::simulation
     f64 drawn(const Draw* draw, u32 guests, u32 ideal, units::Money fair_fee)
     {
         // Against the plain rate: an unknown park's share, rising in step with the rating to all of it at the plain
-        // rating and on past it, up to the famous rating.
+        // rating and on past it, up to the famous rating. The park's own generation rate scales all of it: in the
+        // original's saves an empty park set to 0.65 drew 0.62 of the guests.
         const tuning::Arrivals& a = kTuning.arrivals;
         const f32 known = std::clamp(draw->rating.value_or(a.plain_rating.value), a.unknown_rating.value, a.famous_rating.value) - a.unknown_rating.value;
-        f64 rate = a.unknown_draw.value + (1 - a.unknown_draw.value) * known / (a.plain_rating.value - a.unknown_rating.value);
+        f64 rate = draw->generation_rate * (a.unknown_draw.value + (1 - a.unknown_draw.value) * known / (a.plain_rating.value - a.unknown_rating.value));
         if (guests >= ideal)
             rate *= kTuning.arrivals.crowded.value;
         if (draw->entrance_fee > fair_fee)

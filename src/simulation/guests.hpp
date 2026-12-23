@@ -159,6 +159,7 @@ namespace rct3::simulation
         std::optional<f32> start_happiness { };
         std::optional<f32> start_food { };
         std::optional<f32> start_drink { };
+        f32 generation_rate = 1; ///< The park's own setting, on how often parties come
     };
 
     /// What a ride, pool or viewing gallery charges a guest: its ticket price, or nothing in a park with free rides.

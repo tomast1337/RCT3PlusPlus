@@ -683,6 +683,7 @@ int main(int argc, char** argv)
             settings.start_happiness = park_model->park.initial_happiness;
             settings.start_food = park_model->park.initial_hunger;
             settings.start_drink = park_model->park.initial_thirst;
+            settings.generation_rate = park_model->park.guest_generation_rate;
         }
         if (weather == "rain" || weather == "storm")
             sky = simulation::Weather { .rain = true, .storm = weather == "storm", .temperature = { 15 } };

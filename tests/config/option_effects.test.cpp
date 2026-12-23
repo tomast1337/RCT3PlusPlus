@@ -17,4 +17,7 @@ TEST_CASE("the options nothing reads yet are the ones not acted on")
     CHECK_FALSE(inert.test(static_cast<usize>(GameOption::Refraction)));
     CHECK_FALSE(inert.test(static_cast<usize>(GameOption::AnimalDetail)));
     CHECK_FALSE(inert.test(static_cast<usize>(GameOption::Bloom)));
+    CHECK_FALSE(inert.test(static_cast<usize>(GameOption::LaserOcclusion)));
+    CHECK_FALSE(inert.test(static_cast<usize>(GameOption::ImposterDistance)));
+    CHECK(inert.test(static_cast<usize>(GameOption::CompressTextures)));
 }
